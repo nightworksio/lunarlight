@@ -15,7 +15,7 @@ import { without } from '@nightworksio/lunarlight-lines';
 import { TomlError } from './error.ts';
 import { type Bounds, Limits } from './limits.ts';
 import { bounded } from './lines.ts';
-import { read, Refusal, type Walk } from './document.ts';
+import { MOST_DEPTH, read, Refusal, type Walk } from './document.ts';
 import { spelt } from './spelt.ts';
 import { dottedKey, TomlValue } from './value.ts';
 import type { Document } from './walk.ts';
@@ -82,11 +82,11 @@ export class Toml {
      * @throws {TomlError} `too_large` and `too_many_lines` for a file past `limits`; of the kind
      * `toml` for a file whose structure a TOML reader refuses: a header, a key, a string, an array or
      * an inline table that is not written as TOML writes one, a bare value that is no boolean and
-     * starts as no number and no date, a control character in a string or a comment, or arrays and
-     * inline tables nested more than `MOST_DEPTH` deep; of the kind `duplicate_key` for a key
-     * or a table defined twice, an inline table a key is added to, or a table a header defines that
-     * a dotted key writes in. Either is at the byte the reader stops at, about the setting there,
-     * as `TomlError.refused` names one.
+     * starts as no number and no date, or a control character in a string or a comment; of the kind
+     * `duplicate_key` for a key or a table defined twice, an inline table a key is added to, or a
+     * table a header defines that a dotted key writes in; `too_deep` for arrays and inline tables
+     * nested more than `MOST_DEPTH` deep. Each is at the byte the reader stops at, about the setting
+     * there, as `TomlError.refused` names one.
      */
     static read(text: string, limits: Bounds = new Limits()): Toml {
         bounded(text, limits);
@@ -212,9 +212,11 @@ export class Toml {
      * the file's own table; `mismatch` where it steps into a value of another kind, or names an item
      * of an array of tables with a value that is no table, which only a table can be;
      * `duplicate_key` for a value with a table that holds a key twice, about that key's path within
-     * the value at `path`, at the first character that names what the path reaches in the file. The
-     * bounds of the limits it was read within over the file it would make, and a refusal of what it
-     * would make as {@link Toml.read} refuses a file, at its place in that text.
+     * the value at `path`, at the first character that names what the path reaches in the file.
+     * `too_deep` at no place for a value whose lists and tables nest more than `MOST_DEPTH` deep, which
+     * no file holds where it can be read back. The bounds of the limits it was read within over the
+     * file it would make, and a refusal of what it would make as {@link Toml.read} refuses a file,
+     * at its place in that text.
      */
     set(path: readonly string[], value: TomlValue): void {
         const index = this.#found(path);
@@ -581,10 +583,12 @@ export class Toml {
     }
 
     /**
-     * Refuses `value`, to be written at `path`, where a table of it holds a key twice, as
-     * {@link Toml.set} says. @throws {TomlError} `duplicate_key`
+     * Refuses `value`, to be written at `path`, where its lists and tables nest past `MOST_DEPTH`,
+     * or a table of it holds a key twice, as {@link Toml.set} says. @throws {TomlError} `toml` at no
+     * place, and `duplicate_key`
      */
     #unique(path: readonly string[], value: TomlValue): void {
+        shallow(path, value);
         const within = value.repeated();
         if (within === undefined) {
             return;
@@ -980,4 +984,21 @@ function spaces(text: string, at: number): number {
  */
 function lineOf(text: string, at: number): number {
     return text.lastIndexOf('\n', at) + 1;
+}
+
+/**
+ * Refuses `value`, to be written at `path`, where its lists and tables nest more than `MOST_DEPTH`
+ * deep, a list or a table in no other one deep.
+ *
+ * No file holds such a value where it can be read back: a TOML reader refuses arrays and inline
+ * tables nested so, and {@link Toml.get} answers nothing for tables nested so however they are
+ * written. Checking it for a key written twice, writing it and comparing it with the value there
+ * take a call for each level, so a value deep enough would use up the stack first. It is refused as
+ * the reader refuses what it would make, at no place, as the value is the reason and not the file.
+ * @throws {TomlError} `too_deep`
+ */
+function shallow(path: readonly string[], value: TomlValue): void {
+    if (value.nestedPast(MOST_DEPTH)) {
+        throw new TomlError('too_deep', undefined, path);
+    }
 }

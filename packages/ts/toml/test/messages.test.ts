@@ -33,6 +33,12 @@ test.each([
         'toml.kind.too_many_lines',
         { limit: 2 },
     ],
+    [
+        messages.kindTooDeep(80),
+        'lists and tables are nested deeper than 80',
+        'toml.kind.too_deep',
+        { limit: 80 },
+    ],
     [messages.kindNoPath(), 'the path names no value', 'toml.kind.no_path', {}],
     [
         messages.kindMismatch(),

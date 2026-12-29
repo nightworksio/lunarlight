@@ -27,6 +27,13 @@ export function kindTooManyLines(limit: number | bigint): said.Message {
     return new said.Message('toml.kind.too_many_lines', `the file has more than ${limit} lines`, given);
 }
 
+/** A list holds values in order, and a table is a group of settings under one name. */
+export function kindTooDeep(limit: number | bigint): said.Message {
+    return new said.Message('toml.kind.too_deep', `lists and tables are nested deeper than ${limit}`, [
+        said.publicly('limit', said.whole(limit)),
+    ]);
+}
+
 /** The path names a setting in the file by the keys that lead to it. */
 export function kindNoPath(): said.Message {
     return new said.Message('toml.kind.no_path', 'the path names no value');

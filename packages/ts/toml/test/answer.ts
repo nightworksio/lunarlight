@@ -85,6 +85,18 @@ function typedOf(json: unknown): TomlValue {
     }
 }
 
+/**
+ * The TOML value a vector writes, within as many lists, each its one item, as `lists` counts: so
+ * that a value as deep as the bound is written in fewer levels than a JSON reader takes.
+ */
+function valueOf(typed: unknown, lists: unknown): TomlValue {
+    let value = typedOf(typed);
+    for (let level = 0; level < (lists === undefined ? 0 : number(lists)); level += 1) {
+        value = TomlValue.list([value]);
+    }
+    return value;
+}
+
 /** The kinds of case that read a file and ask it something. */
 const ASKED = new Set([
     'read',
@@ -140,11 +152,22 @@ function answered(input: Fields): unknown {
             path: steps,
             key,
             typed,
+            lists,
             index,
             from,
             from_path: fromPath,
             comment,
-        } = fields(rest, ['text', 'path', 'key', 'typed', 'index', 'from', 'from_path', 'comment']);
+        } = fields(rest, [
+            'text',
+            'path',
+            'key',
+            'typed',
+            'lists',
+            'index',
+            'from',
+            'from_path',
+            'comment',
+        ]);
         const file = Toml.read(text(written), limits);
         const named = () => list(steps).map(text);
         switch (how) {
@@ -160,13 +183,13 @@ function answered(input: Fields): unknown {
                 return value === undefined ? null : shown(value);
             }
             case 'set':
-                file.set(named(), typedOf(typed));
+                file.set(named(), valueOf(typed, lists));
                 break;
             case 'put':
-                file.put(named(), typedOf(typed));
+                file.put(named(), valueOf(typed, lists));
                 break;
             case 'push':
-                file.push(named(), typedOf(typed));
+                file.push(named(), valueOf(typed, lists));
                 break;
             case 'clear':
                 file.clear(named());
@@ -189,10 +212,10 @@ function answered(input: Fields): unknown {
             case 'span':
                 return file.span(named()) ?? null;
             case 'insert':
-                file.insert(named(), text(key), typedOf(typed));
+                file.insert(named(), text(key), valueOf(typed, lists));
                 break;
             case 'insert_at':
-                file.insertAt(named(), number(index), text(key), typedOf(typed));
+                file.insertAt(named(), number(index), text(key), valueOf(typed, lists));
                 break;
             case 'rename':
                 file.rename(named(), text(key));

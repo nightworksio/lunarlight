@@ -90,12 +90,12 @@ interface Held {
     readonly names: [number, number][];
 }
 
-/** Why and where the file is refused. */
+/** Why and where the file is refused: as a reader refuses it, or for nesting past `MOST_DEPTH`. */
 export class Refusal extends Error {
-    readonly reason: TomlReason;
+    readonly reason: TomlReason | 'too_deep';
     readonly at: number;
 
-    constructor(reason: TomlReason, at: number) {
+    constructor(reason: TomlReason | 'too_deep', at: number) {
         super(reason);
         this.reason = reason;
         this.at = at;
@@ -512,7 +512,7 @@ class Reader {
         const held = this.node(index);
         if (character === '[' || character === '{') {
             if (frames.length >= MOST_DEPTH) {
-                throw refused(start);
+                throw new Refusal('too_deep', start);
             }
             this.advance(1);
             held.shape = character === '[' ? 'array' : 'table';

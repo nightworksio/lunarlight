@@ -3,6 +3,7 @@
 import { type Placed, dotted, placed, utf8 } from '@nightworksio/lunarlight-bytes';
 import { type Message, type Said, type Says, messageOf } from '@nightworksio/lunarlight-said';
 
+import { MOST_DEPTH } from './document.ts';
 import * as messages from './messages.ts';
 import {
     missingKey,
@@ -15,14 +16,16 @@ import {
 
 /**
  * Why a TOML file is not read or not changed, as the Rust crate's `Kind` names it: `too_large` and
- * `too_many_lines` for a file past its limits; `no_path` for a path that names no value,
+ * `too_many_lines` for a file past its limits; `too_deep` for lists and tables nested more than
+ * `MOST_DEPTH` deep, in the file at the bracket or brace one level too deep, or in a value to
+ * write at no place; `no_path` for a path that names no value,
  * `mismatch` for one that steps into a value of another kind or sets an item of an array of
  * tables, and `key_exists` for a key added to a table that has it, each at the first byte that
  * names what is in the way; and `refused` for what a TOML reader or the program refuses the file
  * for, whose own name is its `TomlReason`.
  */
 export type Kind =
-    'too_large' | 'too_many_lines' | 'no_path' | 'mismatch' | 'key_exists' | 'refused';
+    'too_large' | 'too_many_lines' | 'too_deep' | 'no_path' | 'mismatch' | 'key_exists' | 'refused';
 
 /** The name of a refusal, the same in every language: its kind's, or its reason's for `refused`. */
 export type Name = Exclude<Kind, 'refused'> | TomlReason;
@@ -31,6 +34,7 @@ export type Name = Exclude<Kind, 'refused'> | TomlReason;
 const SAID: Readonly<Record<Name, (limit: number) => Message>> = {
     too_large: messages.kindTooLarge,
     too_many_lines: messages.kindTooManyLines,
+    too_deep: () => messages.kindTooDeep(MOST_DEPTH),
     no_path: () => messages.kindNoPath(),
     mismatch: () => messages.kindMismatch(),
     key_exists: () => messages.kindKeyExists(),
@@ -92,7 +96,7 @@ export class TomlError extends Error implements Says {
     }
     readonly #path: readonly string[] | undefined;
     readonly #place: Placed | undefined;
-    /** The bound the file passed, for `too_large` and `too_many_lines`. */
+    /** The bound the file passed, for `too_large` and `too_many_lines`, and `MOST_DEPTH` for `too_deep`. */
     readonly limit: number | undefined;
     /** What it says, in no language: its key path is in none of it. */
     readonly said: Said;
@@ -119,7 +123,7 @@ export class TomlError extends Error implements Says {
         this.column = place?.column;
         this.#path = path.length === 0 ? undefined : [...path];
         this.#place = place;
-        this.limit = place?.limit;
+        this.limit = name === 'too_deep' ? MOST_DEPTH : place?.limit;
         this.said = message.said;
         this.fix = reader ? TOML_FIXES[name] : undefined;
     }
@@ -180,7 +184,7 @@ export class TomlError extends Error implements Says {
      * @internal The refusal of the TOML `text` a file is read from, named `name`, at the byte `at`
      * of its UTF-8, about the setting there as {@link TomlError.refused} names one.
      */
-    static read(text: string, at: number, name: TomlReason): TomlError {
+    static read(text: string, at: number, name: TomlReason | 'too_deep'): TomlError {
         return new TomlError(name, placed(utf8(text), at), tomlPath(text, at));
     }
 

@@ -179,6 +179,31 @@ export class TomlValue {
     }
 
     /**
+     * @internal Whether its lists and tables are nested more than `most` deep, a list or a table in
+     * no other one deep: found on a stack of its own, and never looked for past `most`, so that no
+     * value is too deep to be asked about.
+     */
+    nestedPast(most: number): boolean {
+        const open: [TomlValue, number][] = [[this, 0]];
+        for (let next = open.pop(); next !== undefined; next = open.pop()) {
+            const [value, outer] = next;
+            if (value.kind === 'list' || value.kind === 'table' || value.kind === 'inline') {
+                const depth = outer + 1;
+                if (depth > most) {
+                    return true;
+                }
+                for (const item of value.items()) {
+                    open.push([item, depth]);
+                }
+                for (const [, item] of value.#entries) {
+                    open.push([item, depth]);
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * @internal The key path within the value of the first key a table of it holds twice, which no
      * TOML reader takes; an item of a list is the step of its index. Nothing where every table
      * holds each key once.
