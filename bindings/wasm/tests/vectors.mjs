@@ -77,7 +77,7 @@ async function unvectored() {
   if (versions !== JSON.stringify({ redact: version })) failures.push(`the build with redact names ${versions}`);
   const redact = await import(pathToFileURL(join(root, "packages/ts/redact/dist/index.js")).href);
   for (const spelling of redact.SPELLINGS) {
-    const spelled = redacting.spelled(spelling, "a b/c");
+    const spelled = redacting.spelled(spelling, "a b/c", undefined);
     const expected = redact.spelled("a b/c", spelling);
     if (spelled !== expected) failures.push(`"a b/c" spelled ${spelling} is ${spelled}, not ${expected}`);
   }

@@ -1,12 +1,12 @@
 //! `redact`: what the module exports of the engine that removes credentials
 //! from text, JSON and streams, each a thin turn of what the bridge answers.
 
-use js_sys::{Date, Function, Reflect};
+use js_sys::{Array, Date, Function, Reflect};
 use lunarlight_bridge::redact;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
-use super::{Secret, held, lent, named, thrown};
+use super::{Secret, held, lent, named, texts, thrown};
 
 /// A redactor, made once from its rules and used for every text.
 #[wasm_bindgen]
@@ -35,10 +35,11 @@ impl Redactor {
         self.0.text(text)
     }
 
-    /// What `text` takes out of a text, as a JSON list of texts.
+    /// What `text` takes out of a text, a list of texts, each a credential
+    /// handed beside any JSON, never in it.
     #[must_use]
-    pub fn taken(&self, text: &str) -> String {
-        self.0.taken(text)
+    pub fn taken(&self, text: &str) -> Array {
+        texts(&self.0.taken(text))
     }
 
     /// Each secret the rules find in a text, as a JSON list of
@@ -320,22 +321,30 @@ fn read(clock: &JsValue) -> f64 {
         .map_or(f64::NAN, |date| date.get_time())
 }
 
-/// `value` in the spelling named `spelling`.
+/// `value`, a secret under `name` where it is given one, in the spelling
+/// named `spelling`, held as a secret while it is spelled.
 ///
 /// # Errors
 ///
 /// An `Error` of kind `request` for a spelling there is not.
 #[wasm_bindgen]
-pub fn spelled(spelling: &str, value: &str) -> Result<String, JsValue> {
-    redact::spelled(spelling, value).map_err(thrown)
+pub fn spelled(spelling: &str, value: String, name: Option<String>) -> Result<String, JsValue> {
+    let value = named(value, name);
+    let spelled = redact::spelled(spelling, &value).map_err(thrown)?;
+    Ok(String::from_utf8_lossy(spelled.expose()).into_owned())
 }
 
-/// `value` in every spelling, and in either case where `either_case`,
-/// as a JSON list.
+/// `value`, a secret under `name` where it is given one, in every
+/// spelling, and in either case where `either_case`, as a list of texts.
+///
+/// # Errors
+///
+/// An `Error` of kind `request`, which a text never is.
 #[wasm_bindgen]
-#[must_use]
-pub fn spellings(value: &str, either_case: bool) -> String {
-    redact::spellings(value, either_case)
+pub fn spellings(value: String, name: Option<String>, either_case: bool) -> Result<Array, JsValue> {
+    let value = named(value, name);
+    let spelled = redact::spellings(&value, either_case).map_err(thrown)?;
+    Ok(texts(&spelled))
 }
 
 /// Whether one of `keys`, the keys of rules as JSON, is `name`: whether that

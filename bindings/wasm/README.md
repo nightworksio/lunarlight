@@ -129,8 +129,8 @@ private argument `null`, or `null` where it is said in words alone.
   place in `values` under the name at the same place in `names`, where it
   has one.
   `text(text)` and `value(json)` answer JSON with the result and its report,
-  `taken(text)` answers, as a JSON list, what the redactor takes out of a
-  text, and `stream(longestLine?)` gives a `Stream` with `push`, `finish`
+  `taken(text)` answers, as a list of texts beside any JSON, what the
+  redactor takes out of a text, and `stream(longestLine?)` gives a `Stream` with `push`, `finish`
   and `report`.
   A value is read up to 1 024 lists and objects deep, deeper than the package
   ever hands one over: it writes what is more than a thousand deep as the
@@ -158,8 +158,11 @@ private argument `null`, or `null` where it is said in words alone.
   shape, and `difference(held, taken)` answers, as JSON, the pointers of the
   first difference of two JSON values, or `null`. A value nested deeper than
   the engine's JSON reader reads is refused as a `request`.
-- `spelled(spelling, value)` writes a value in one spelling, by its name,
-  and `spellings(value, eitherCase)` in every one, as a JSON list.
+- `spelled(spelling, value, name?)` writes a secret's value in one
+  spelling, by its name, and `spellings(value, name?, eitherCase)` in
+  every one, as a list of texts. The value is held as a secret while it is
+  spelled, and each spelling is handed back as a text of its own, never
+  inside JSON.
 - `holdsKey(keys, name)` answers whether one of the keys, written as rules
   write them, is `name`.
 - `isReference(name)` answers whether the UTF-8 bytes `name` are the name
@@ -213,11 +216,15 @@ private argument `null`, or `null` where it is said in words alone.
   token's hash or holds a token to one. `codeMint(request, random, secrets)`
   mints a one-time code and its kept form, `codeKept` keeps a code, and
   `codeHolds` holds a presented one to what was kept. `totpCode(request,
-  secrets)` works out a TOTP code of a step, and `totpCheck(request,
-  secrets)` answers the step a presented one holds at, or `null`. Every
-  key, token, code and TOTP secret is the text at its place in `secrets`.
+  secrets)` works out a TOTP code of a step, its digits as text, and
+  `totpCheck(request, secrets)` answers the step a presented one holds at,
+  or `null`. Every key, token, code and TOTP secret is the text at its
+  place in `secrets`. A token or a code minted is answered as
+  `{ json, secrets }`: the JSON names it by its place, `{ "secret": 0 }`,
+  among the texts of `secrets`, so no credential is written into JSON.
 - In a build with `session`, `sessionDraw(random)` draws a session's id
-  from the bytes handed and answers it with its key,
+  from the bytes handed and answers it with its key, as `{ json,
+  secrets }`, the id beside the JSON as a token is,
   `sessionKey(request, secrets)` works out or reads a key,
   `sessionStanding(request)` says where a session stands against its idle
   and absolute limits, and `sessionCheck(request, secrets)` says where a
