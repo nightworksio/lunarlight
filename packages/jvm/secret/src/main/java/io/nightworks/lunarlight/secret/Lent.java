@@ -102,7 +102,7 @@ public final class Lent {
         Arrays.fill(value, (byte) 0);
         String name = frame.call("lunarlight_secret_name").handle(handle).answeredOrNone();
         String bound = frame.call("lunarlight_secret_bound").handle(handle).answeredOrNone();
-        secret = name == null ? secret : secret.named(name);
+        secret = name == null ? secret : secret.withName(name);
         return bound == null ? secret : secret.boundTo(Bound.read(Answer.of(Json.read(bound))));
     }
 

@@ -136,11 +136,11 @@ final class Redactions {
         Map<String, @Nullable Object> given = Json.object(written);
         Secret secret = Secret.of(Json.text(given.get("value")));
         if (given.get("name") != null) {
-            secret = secret.named(Json.text(given.get("name")));
+            secret = secret.withName(Json.text(given.get("name")));
         }
         return given.get("expires") == null
                 ? secret
-                : secret.expires(moment(given.get("expires")));
+                : secret.withExpires(moment(given.get("expires")));
     }
 
     private static Instant moment(@Nullable Object written) {

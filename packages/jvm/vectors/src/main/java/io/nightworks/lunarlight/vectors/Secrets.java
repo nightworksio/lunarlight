@@ -53,7 +53,7 @@ final class Secrets {
                 if (credential != null) {
                     String named = Vectors.textOrNone(one.input.get("named"));
                     Secret secret = Secret.of(credential);
-                    value = value.and(named == null ? secret : secret.named(named));
+                    value = value.and(named == null ? secret : secret.withName(named));
                 }
                 return Vectors.field("ok", shown(one.text("name"), value));
             case "lines":
@@ -125,7 +125,7 @@ final class Secrets {
             case "redaction":
                 String name = Vectors.textOrNone(one.input.get("redaction"));
                 Secret held = Secret.of("hunter2");
-                return Vectors.field("ok", (name == null ? held : held.named(name)).toString());
+                return Vectors.field("ok", (name == null ? held : held.withName(name)).toString());
             case "expired":
                 return Vectors.field("ok", Vectors.field("expired", expired(one)));
             default:
@@ -181,7 +181,7 @@ final class Secrets {
     private static Secret secret(Map<String, @Nullable Object> given) {
         Secret secret = Secret.of(Json.text(given.get("value")));
         String name = Vectors.textOrNone(given.get("name"));
-        secret = name == null ? secret : secret.named(name);
+        secret = name == null ? secret : secret.withName(name);
         if (given.get("bound") != null) {
             for (Object binding : Json.list(given.get("bound"))) {
                 secret = secret.boundTo(bound(Json.object(binding)));
@@ -285,7 +285,7 @@ final class Secrets {
         Secret secret = Secret.of("hunter2");
         String expires = Vectors.textOrNone(one.input.get("expires"));
         if (expires != null) {
-            secret = secret.expires(OffsetDateTime.parse(expires).toInstant());
+            secret = secret.withExpires(OffsetDateTime.parse(expires).toInstant());
         }
         return secret.expiredAt(OffsetDateTime.parse(one.text("at")).toInstant());
     }

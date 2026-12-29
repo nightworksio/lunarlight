@@ -21,7 +21,7 @@ class SecretHeaderTest {
 
     @Test
     void aMarkerStaysAndWhatOnlyLooksLikeOneGoes() {
-        SecretText bearer = SecretText.of("Bearer ").and(Secret.of("hunter2").named("API_TOKEN"));
+        SecretText bearer = SecretText.of("Bearer ").and(Secret.named("API_TOKEN", "hunter2"));
         assertEquals(
                 "Authorization: Bearer [REDACTED:API_TOKEN]",
                 SecretHeader.of("Authorization", bearer).toString());
