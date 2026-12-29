@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/fi-all-zeros",
+  "input": {
+    "text": "FI00000000"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}
