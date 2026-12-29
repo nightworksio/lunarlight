@@ -3,7 +3,7 @@
 
 import { isWhole } from '@nightworksio/lunarlight-bytes';
 
-import { unescaped } from './place.ts';
+import { unescaped } from './lex.ts';
 import {
     MOST_DEPTH,
     type Node,
