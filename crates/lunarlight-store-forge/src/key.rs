@@ -127,7 +127,7 @@ pub(crate) fn directory(root: &str, key: &[String]) -> String {
 /// for: on every forge, so a key one of them holds is one they all do.
 pub(crate) fn path(root: &str, key: &[String]) -> Result<String, StoreError> {
     if key.is_empty() {
-        return Err(StoreError::refused("a key has at least one part"));
+        return Err(StoreError::partless());
     }
     let path = format!("{}/{VALUE}", directory(root, key));
     if mark(&path, &"0".repeat(STAMP)).len() > MOST_FILE_PATH {
