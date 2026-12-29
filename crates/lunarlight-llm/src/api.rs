@@ -297,9 +297,8 @@ impl Limits {
     }
 
     /// The same limits, checking an answer against its schema in at most
-    /// `steps`, and at least one: a step for each schema applied to a value
-    /// of the answer, each member looked up by its name and each pair of
-    /// values compared.
+    /// `steps`, and at least one, counted as [`MOST_STEPS`](crate::MOST_STEPS)
+    /// says.
     #[must_use]
     pub fn steps(self, steps: usize) -> Self {
         Self {
