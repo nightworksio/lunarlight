@@ -135,7 +135,7 @@ how many `times` it came and `said()`, the sentence for that, or nothing where
 it came once. The same is the same code and the same account of what
 happened: one code about two things is two problems.
 
-## Attempts and plurals
+## Attempts
 
 `stillFailing(attempts)` words a failure that was still there after it was
 tried again the same way everywhere, and says nothing of one tried once.
@@ -145,8 +145,6 @@ a `Backoff` of `@nightworksio/lunarlight-backoff`: 200 ms where none is
 given, doubled for each retry after the first, so the default three tries
 wait 200 ms and then 400 ms, and spread by a draw where the backoff is
 jittered. It answers as the Rust crate's `Retry` does. Nothing here waits.
-
-`s(count)` is the plural suffix of a count.
 
 ## Tests
 

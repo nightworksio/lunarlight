@@ -56,7 +56,7 @@ export {
     MemberError,
     type MemberRefused,
 } from './member.ts';
-export { FIRST_RETRY, Retry, s, stillFailing } from './tried.ts';
+export { FIRST_RETRY, Retry, stillFailing } from './tried.ts';
 export {
     REDACTED,
     Withholder,

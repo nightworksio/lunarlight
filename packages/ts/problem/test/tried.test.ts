@@ -2,17 +2,13 @@ import { expect, test } from 'vitest';
 
 import { Backoff, MOST_FAILURES, MOST_WAIT } from '@nightworksio/lunarlight-backoff';
 
-import { FIRST_RETRY, Retry, s, stillFailing } from '../src/index.ts';
+import { FIRST_RETRY, Retry, stillFailing } from '../src/index.ts';
 
 test('only something tried again is called persistent', () => {
     expect(stillFailing(0), 'nobody tried at all').toBeUndefined();
     expect(stillFailing(1), 'nobody tried twice').toBeUndefined();
     expect(stillFailing(2)).toBe('still failing after 2 attempts');
     expect(stillFailing(4_294_967_295)).toBe('still failing after 4294967295 attempts');
-});
-
-test('one is singular and everything else is not', () => {
-    expect([s(1), s(0), s(2), s(Number.MAX_SAFE_INTEGER)]).toEqual(['', 's', 's', 's']);
 });
 
 test('a retry waits twice as long each time until its attempts are spent', () => {

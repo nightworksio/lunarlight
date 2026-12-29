@@ -65,11 +65,3 @@ export class Retry {
 export function stillFailing(attempts: number): string | undefined {
     return attempts >= 2 ? messages.triedStillFailing(attempts).english : undefined;
 }
-
-/**
- * The plural suffix for a count: nothing for one, an `s` for anything else, zero included, as
- * English has it. Here once, because a reader of "1 others" stops trusting the rest of the line.
- */
-export function s(count: number): string {
-    return count === 1 ? '' : 's';
-}
