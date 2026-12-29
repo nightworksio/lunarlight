@@ -101,7 +101,8 @@
 //! addresses of the services most callers ask: the Microsoft identity
 //! platform in each of Microsoft's clouds, for a tenant checked before it
 //! is written into a path, Google, and GitHub, GitLab and Forgejo, on their
-//! public hosts and on an instance of one's own.
+//! public hosts and on an instance of one's own, and what GitLab says of a
+//! token it gave.
 //!
 //! It also has how Microsoft, Keycloak, Auth0 and Okta write the access
 //! tokens of an API. All of it is kept apart from the engine, which takes it

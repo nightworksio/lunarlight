@@ -138,7 +138,14 @@
 //!   `vendors/forge/endpoints/…`: `input` is `{ "forge" }`, `github`,
 //!   `gitlab` or `forgejo`, and `base` for an instance that is not its
 //!   public one. `expect` is `{ "ok": { "base", "authorize", "token",
-//!   "issuer" } }`, the issuer `null` where it is no `OpenID` provider.
+//!   "issuer", "device", "revocation", "token_info" } }`, the issuer `null`
+//!   where it is no `OpenID` provider, and each after it where the forge has
+//!   no such endpoint. `vendors/forge/info/request/…`: `input` is `{
+//!   "endpoint", "token" }`, and `expect` the request, as `request/…` writes
+//!   one. `vendors/forge/info/read/…`: `input` is as `revocation/read/…`'s,
+//!   and `expect` `{ "ok": { "owner", "scopes", "expires_in",
+//!   "application", "created" } }`, the last two in seconds and as RFC 3339
+//!   writes a time, or `failed`, as a revocation's is.
 //!
 //! - `access/…`, `introspection/…`, `resource/…`, `challenge/…` and
 //!   `vendors/access/…`, of an API that takes access tokens, as the head
@@ -910,7 +917,32 @@ mod runner {
             "authorize": instance.authorize_url(),
             "token": instance.token_url(),
             "issuer": instance.issuer(),
+            "device": instance.device_authorization_url(),
+            "revocation": instance.revocation_url(),
+            "token_info": instance.token_info_url(),
         }))
+    }
+
+    /// What GitLab is asked of a token, or what it says of one.
+    #[cfg(feature = "vendors")]
+    fn token_info(case: &str, input: &Value) -> Result<Value, Value> {
+        use lunarlight_oauth::vendors::forge::TokenInfo;
+
+        if case.starts_with("vendors/forge/info/request/") {
+            let token = Secret::new(text(&input["token"]).to_owned());
+            return TokenInfo::request(text(&input["endpoint"]), &token)
+                .map(|request| sent(request, input))
+                .map_err(|error| refused(&error));
+        }
+        Ok(match TokenInfo::read(&response(input)) {
+            Ok(info) => json!({
+                "owner": info.owner(), "scopes": info.scopes(),
+                "expires_in": info.expires_in().map(|lasts| lasts.as_secs()),
+                "application": info.application(),
+                "created": info.created().map(|at| at.to_string()),
+            }),
+            Err(error) => failed(&error),
+        })
     }
 
     fn answer(case: &str, input: &Value) -> Result<Value, Value> {
@@ -928,6 +960,8 @@ mod runner {
             "keys" => keys(input),
             #[cfg(feature = "vendors")]
             "vendors" if case.starts_with("vendors/forge/endpoints/") => forge_endpoints(input),
+            #[cfg(feature = "vendors")]
+            "vendors" if case.starts_with("vendors/forge/info/") => token_info(case, input),
             "authorization" => authorization(input),
             "device" | "revocation"
                 if !case.starts_with("device/read/")

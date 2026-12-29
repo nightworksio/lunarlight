@@ -2,7 +2,9 @@
 //! public hosts and on an instance of one's own.
 //!
 //! An [`Instance`] is a forge at a host, and names the endpoint a browser
-//! is sent to and the one a code is exchanged at. What a sign-in asks for
+//! is sent to and the one a code is exchanged at, and where the forge has
+//! them those that give a device its codes, revoke a token and say what a
+//! token is, which [`TokenInfo`] reads. What a sign-in asks for
 //! there is the caller's: the scopes that read whose account a token is
 //! are what `identity_scopes` of `lunarlight-forge` answers for the same
 //! [`Forge`], and its `Api::identity` reads the account with the token.
@@ -17,6 +19,8 @@
 //! | A token lasts | 8 hours, or until it is revoked | 2 hours | 1 hour, unless the instance says |
 //! | A refresh token | with a token that expires | yes, used once | yes |
 //! | An `OpenID` provider | no | yes | yes |
+//! | A device's codes (RFC 8628) | yes | yes, from 17.2 | no |
+//! | A token revoked (RFC 7009) | by its API alone | yes | no |
 //!
 //! - GitHub: <https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps>
 //!   and, for a GitHub App,
@@ -52,6 +56,10 @@
 //! [`WellKnown::OpenIdConfiguration`](crate::WellKnown::OpenIdConfiguration)
 //! is asked for: an application that signs people in with an ID token goes
 //! by that document in place of the endpoints here.
+
+mod info;
+
+pub use info::TokenInfo;
 
 use lunarlight_gitconfig::Forge;
 use lunarlight_http::{Base, Plain};
@@ -164,6 +172,42 @@ impl Instance {
     #[must_use]
     pub fn token_url(&self) -> String {
         format!("{}{}", self.base, paths(self.forge).1)
+    }
+
+    /// Where a device asks for its codes (RFC 8628, section 3.1), as a
+    /// [`DeviceAuthorization`](crate::DeviceAuthorization) does, whose token
+    /// is then asked for at [`token_url`](Self::token_url): GitHub's, for an
+    /// app whose settings enable the device flow, and GitLab's, from its 17.2
+    /// on. None for Forgejo, which has no such grant.
+    #[must_use]
+    pub fn device_authorization_url(&self) -> Option<String> {
+        let path = match self.forge {
+            Forge::GitHub => "/login/device/code",
+            Forge::GitLab => "/oauth/authorize_device",
+            Forge::Forgejo => return None,
+        };
+        Some(format!("{}{path}", self.base))
+    }
+
+    /// Where a token is revoked, as a [`Revocation`](crate::Revocation)
+    /// revokes one (RFC 7009): GitLab's. None for GitHub, which revokes an
+    /// app's token through its REST API, and for Forgejo, where a person
+    /// takes an application's access back in their settings.
+    #[must_use]
+    pub fn revocation_url(&self) -> Option<String> {
+        self.on_gitlab("/oauth/revoke")
+    }
+
+    /// Where a token says what it is, as [`TokenInfo`] asks and reads it:
+    /// GitLab's alone.
+    #[must_use]
+    pub fn token_info_url(&self) -> Option<String> {
+        self.on_gitlab("/oauth/token/info")
+    }
+
+    /// The URL of `path` below its root, on GitLab alone.
+    fn on_gitlab(&self, path: &str) -> Option<String> {
+        (self.forge == Forge::GitLab).then(|| format!("{}{path}", self.base))
     }
 
     /// The issuer its discovery document and its ID tokens name, where it is

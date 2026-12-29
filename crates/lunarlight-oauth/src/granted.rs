@@ -274,7 +274,7 @@ fn audiences(root: &Node<'_>) -> Result<Vec<String>, Error> {
 ///
 /// [`Reason::Malformed`] where it is no such number: a text, one below zero
 /// or written with an exponent, or one past the last second a time may be.
-fn instant(root: &Node<'_>, name: &str) -> Result<Option<Timestamp>, Error> {
+pub(crate) fn instant(root: &Node<'_>, name: &str) -> Result<Option<Timestamp>, Error> {
     let Some(node) = member(root, name) else {
         return Ok(None);
     };
