@@ -102,7 +102,7 @@ export function expectedSpaceOrPattern(): said.Message {
 
 /** The backslash is a character to write before one that has a meaning of its own. */
 export function expectedEscape(): said.Message {
-    return new said.Message('messageformat.expected.escape', 'a \\ before this character, or another character');
+    return new said.Message('messageformat.expected.escape', String.raw`a \ before this character, or another character`);
 }
 
 /** The braces are characters to write. */
