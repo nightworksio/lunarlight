@@ -309,6 +309,18 @@ final class RedactAnswersTest extends TestCase
         new Learned(8)->timed(new stdClass());
     }
 
+    public function testAValueAnsweredSharesNoReferenceWithTheOneHanded(): void
+    {
+        $n = 1;
+        $flag = true;
+        $answered = new Redactor()->value(['n' => &$n, 'flag' => &$flag]);
+        self::assertSame(['n' => 1, 'flag' => true], $answered);
+        $answered['n'] = 2;
+        $answered['flag'] = false;
+        self::assertSame(1, $n);
+        self::assertTrue($flag);
+    }
+
     public function testASecretThatIsNoTextIsRefused(): void
     {
         $this->expectException(TypeError::class);
