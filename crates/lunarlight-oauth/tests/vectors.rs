@@ -171,7 +171,8 @@
 #[path = "vectors/guarding.rs"]
 mod guarding;
 
-#[cfg(all(test, feature = "vendors"))]
+#[cfg(test)]
+#[cfg(feature = "vendors")]
 #[path = "vectors/vending.rs"]
 mod vending;
 
