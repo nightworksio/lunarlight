@@ -71,4 +71,32 @@ class WithholderTest {
             assertEquals(line, withholder.withheld(line), "a sentence lost its words");
         }
     }
+
+    @Test
+    void aWordThatRunsPastWhatIsReadIsWithheldWhereTheExcerptReachesIt() {
+        // A JWT is known by the `.` after its claims, which is past what is read.
+        String token = "eyJhbGciOiJIUzI1NiJ9.eyJ" + "x".repeat(1100) + ".c2lnbmF0dXJl";
+        Withholder withholder = Withholder.STANDARD;
+        assertEquals("refused " + Secret.REDACTED, withholder.excerpt("refused " + token, 256));
+        assertEquals("refus", withholder.excerpt("refused " + token, 5));
+        assertEquals(Secret.REDACTED, withholder.excerpt("z".repeat(2000), 300));
+        assertEquals(
+                "(set, not shown)",
+                Withholder.showing("(set, not shown)").excerpt("z".repeat(2000), 300));
+    }
+
+    @Test
+    void aTextWhoseReadEndsInWhiteSpaceOrThatEndsThereKeepsItsLastWord() {
+        for (String space : List.of(" ", "\u3000")) {
+            String read = "refused https://ana:" + "x".repeat(990) + "@host.example" + space;
+            assertEquals(1024, read.codePointCount(0, read.length()));
+            assertEquals(
+                    "refused https://" + Secret.REDACTED + "@host.example" + space,
+                    Withholder.STANDARD.excerpt(read + "tail", 256));
+        }
+        String ended = "refused https://ana:" + "x".repeat(900) + "@host.example tail";
+        assertEquals(
+                "refused https://" + Secret.REDACTED + "@host.example tail",
+                Withholder.STANDARD.excerpt(ended, 256));
+    }
 }

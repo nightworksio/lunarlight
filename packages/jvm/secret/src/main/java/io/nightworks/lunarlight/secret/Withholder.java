@@ -78,7 +78,14 @@ public final class Withholder {
 
     /**
      * At most {@code most} characters of {@code said}, withheld before it is cut and again after,
-     * so a credential the cut goes through is withheld whole. The second time may make it longer.
+     * so a credential the cut goes through is withheld whole. The second time may make it longer:
+     * what reads as a sentence whole, such as {@code Session: a b}, can read as a credential cut
+     * short.
+     *
+     * <p>A credential can still run past what is read: a JWT of a few kilobytes is known by the
+     * {@code .} after its claims, which is not read. So where {@code said} goes on past what is
+     * read, its last word, which that end cuts, is withheld whole wherever the excerpt reaches into
+     * it.
      *
      * @throws LunarlightException of kind {@code request} where {@code most} is below nothing
      */
@@ -89,7 +96,23 @@ public final class Withholder {
                     LunarlightException.REQUEST, "an excerpt is not shorter than nothing");
         }
         String read = first(said, Math.max(4L * most, READ_AHEAD));
+        if (read.length() < said.length()) {
+            read = withoutLastWord(read);
+        }
         return withheldText(first(withheldText(read), most));
+    }
+
+    /**
+     * {@code read} with its last word, what follows its last white space, as the marker: a word cut
+     * short is read as nothing else could be.
+     */
+    private String withoutLastWord(String read) {
+        int start = read.length();
+        // White space is one unit of UTF-16 each.
+        while (start > 0 && !Characters.isWhite(read.charAt(start - 1))) {
+            start--;
+        }
+        return start < read.length() ? read.substring(0, start) + marker : read;
     }
 
     private static String first(String text, long most) {
