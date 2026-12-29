@@ -154,12 +154,12 @@ test('a name and a time are written where that was asked for', async () => {
     expect(longer.cassette().exchanges[0]?.request.url).toBe(`${NOTES}?[REDACTED:LONG]`);
 });
 
-test('a time that goes back or past what 32 bits hold is no latency', async () => {
+test('a time that goes back is none, and one past what 32 bits hold the longest', async () => {
     for (const [step, latency] of [
         [-5, 0],
         [0, 0],
         [0xffff_ffff, 0xffff_ffff],
-        [0x1_0000_0000, 0],
+        [0x1_0000_0000, 0xffff_ffff],
     ] as const) {
         const clock = stopped();
         const moving: typeof fetch = async () => {
