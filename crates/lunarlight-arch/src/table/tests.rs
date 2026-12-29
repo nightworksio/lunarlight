@@ -523,9 +523,11 @@ fn every_rank_above_the_lowest_is_the_one_spec_2_2_writes() {
         [
             ("catalog", 1),
             ("aws-lambda", 1),
+            ("mail", 1),
             ("gateway", 1),
-            ("llm-workers", 1),
-            ("llm-spin", 1),
+            ("llm", 1),
+            ("llm-workers", 2),
+            ("llm-spin", 2),
             ("dom", 1),
             ("leptos", 2),
             ("activitypub", 1),

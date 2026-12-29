@@ -3072,6 +3072,7 @@ dependencies = [
 name = "lunarlight-llm"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-aws",
  "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-json",
@@ -3146,6 +3147,7 @@ name = "lunarlight-mail"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-aws",
  "lunarlight-clock",
  "lunarlight-encoding",
  "lunarlight-http",

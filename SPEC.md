@@ -271,15 +271,14 @@ L1 values    .0 problem · directive
              .4 cloudevents · typed · log
 L2 engines   .0 slack · redact · webhook · statement · messageformat · facts
                 markdown · aws · feed · signature · oauth · codeowners · hls · ci
-                oci · sigstore · mail · forge · config · llm · token
+                oci · sigstore · forge · config · token
                 webpush · ical · webauthn · session · registry · crawl
                 jsonld · translate · mcp · browser · prose · spa · client
                 shortcuts · parts
                 promql
-             .1 gateway · activitypub · catalog · aws-lambda · llm-workers
-                llm-spin
+             .1 gateway · activitypub · catalog · aws-lambda · mail · llm
                 dom
-             .2 chat · leptos
+             .2 chat · leptos · llm-workers · llm-spin
 L3 edges     .0 egress · pace · store · files · open · stop-tokio · prompt
              .1 cache · native · mcp-tokio · egress-fetch · egress-wasi · egress-workers
                 egress-fastly · store-postgres-dialect · store-sqlite-dialect
@@ -356,6 +355,9 @@ What stands above another in its own layer, and why:
   `chat` writes a post through `markdown`'s chat profiles, signs a Teams
   bot in through `oauth`, reads what a chat sends in once `webhook` has
   vouched for it, and reads a Discord interaction from `gateway`'s.
+- **L2, over `aws`.** `mail` names a refusal of Amazon SES's, and `llm` one
+  of Bedrock's, by the error `aws`'s protocol reads, under its one alphabet
+  and bound.
 - **L3, over `store`.** `cache` keeps its values through `Kv`, and takes
   its turn to work one out by a lease of `store`'s.
 - **L3, over `webhook`.** `store`'s `remote`, behind its feature of that

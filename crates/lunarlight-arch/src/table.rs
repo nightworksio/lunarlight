@@ -42,14 +42,15 @@ pub enum Layer {
     Values,
     /// L2: `slack`, `redact`, `webhook`, `statement`, `messageformat`,
     /// `facts`, `markdown`, `aws`, `feed`, `signature`, `oauth`,
-    /// `codeowners`, `hls`, `ci`, `oci`, `sigstore`, `mail`, `forge`,
-    /// `config`, `llm`, `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`,
+    /// `codeowners`, `hls`, `ci`, `oci`, `sigstore`, `forge`,
+    /// `config`, `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`,
     /// `crawl`, `jsonld`, `translate`, `mcp`, `browser`, `prose`,
     /// `spa`, `client`, `shortcuts`, `parts` and `promql`, which name no
-    /// engine; a rank above them `gateway`, `activitypub`, `catalog`, `aws-lambda`,
-    /// the adapter of `aws`, `llm-workers` and `llm-spin`, the adapters of `llm`, and `dom`, the
-    /// adapter of `shortcuts`; and above those `chat`, and `leptos`, the
-    /// adapter of `dom`. These are the engines, and they answer the shared
+    /// engine; a rank above them `gateway`, `activitypub`, `catalog`, `mail`
+    /// and `llm`, which name `aws`, `aws-lambda`, the adapter of `aws`, and
+    /// `dom`, the adapter of `shortcuts`; and above those `chat`, `llm-workers`
+    /// and `llm-spin`, the adapters of `llm`, and `leptos`, the adapter of
+    /// `dom`. These are the engines, and they answer the shared
     /// vectors.
     Engines,
     /// L3: `egress`, `pace`, `store`, `files`, and two that name none of
