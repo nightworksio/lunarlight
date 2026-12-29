@@ -13,7 +13,7 @@ use crate::{Error, Kind, Limits};
 /// is written, a boolean as `true` or `false`, and nothing for any other.
 pub(crate) fn get(text: &str, path: &[&str], limits: Limits) -> Result<Option<String>, Error> {
     lines(text, limits)?;
-    let document = parse(text, &options()).map_err(|error| refused(&error, text))?;
+    let document = parse(text, &options(limits)).map_err(|error| refused(&error, text))?;
     let (_, node) = followed(document.root(), path);
     Ok(node.and_then(|node| match node.value() {
         Value::String(text) => Some(text.to_owned()),
@@ -28,7 +28,7 @@ pub(crate) fn get(text: &str, path: &[&str], limits: Limits) -> Result<Option<St
 /// boolean where a boolean is and `value` is one, and a string otherwise.
 pub(crate) fn set(text: &str, path: &[&str], value: &str, limits: Limits) -> Result<String, Error> {
     lines(text, limits)?;
-    let document = parse(text, &options()).map_err(|error| refused(&error, text))?;
+    let document = parse(text, &options(limits)).map_err(|error| refused(&error, text))?;
     let (steps, old) = followed(document.root(), path);
     let new = match old.map(|node| (node.value(), node.span().start)) {
         // What it holds would go without a word, so it is not written over.
@@ -52,15 +52,22 @@ pub(crate) fn set(text: &str, path: &[&str], value: &str, limits: Limits) -> Res
 }
 
 /// What the file is read within: its bytes and its lines are counted
-/// before it is read and once it is written, so the reader bounds its
-/// depth alone.
-fn options() -> Options {
-    Options::new().limits(Bounds::new().bytes(usize::MAX))
+/// before it is read and once it is written, and the reader is held to the
+/// same bytes, so that an edit writes no further than they reach: what a
+/// wide indentation nests grows with the square of how deep it goes.
+fn options(limits: Limits) -> Options {
+    Options::new().limits(Bounds::new().bytes(limits.most_bytes()))
 }
 
-/// The JSON reader's refusal of `text`, or of an edit of it.
+/// The JSON reader's refusal of `text`, or of an edit of it: an edit past
+/// the bytes is refused as a file past them is, where the edit is, on the
+/// lines JSON has.
 fn refused(error: &lunarlight_json::Error, text: &str) -> Error {
-    Error::placed(Kind::Json(error.reason()), text, Ends::All, error.at())
+    let kind = match error.reason() {
+        lunarlight_json::Kind::TooLarge { limit } => Kind::TooLarge { limit },
+        reason => Kind::Json(reason),
+    };
+    Error::placed(kind, text, Ends::All, error.at())
 }
 
 /// The steps of `path` from `root`, each an index where it has reached an

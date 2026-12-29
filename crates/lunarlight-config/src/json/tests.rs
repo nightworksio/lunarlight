@@ -109,4 +109,32 @@ fn a_file_is_held_to_the_limits_as_it_is_read_and_as_it_is_written() {
         ("unexpected", Some(2), Some(5), None)
     );
     assert_eq!(put("{", &["a"], "x"), Err("end"));
+    // An edit past the bytes is refused as a file past them is, where the
+    // edit is.
+    let error = set(text, &["a"], "xyz", limits).unwrap_err();
+    assert_eq!(
+        (error.reason(), error.at(), error.line(), error.column()),
+        (Kind::TooLarge { limit: 12 }, Some(7), Some(1), Some(8))
+    );
+    // Its column is counted on the line a lone `\r` starts, as the reader
+    // counts its lines.
+    let error = set("{\r\"a\": \"x\"}\n", &["a"], "xy", limits).unwrap_err();
+    assert_eq!(
+        (error.reason(), error.at(), error.line(), error.column()),
+        (Kind::TooLarge { limit: 12 }, Some(8), Some(2), Some(7))
+    );
+}
+
+#[test]
+fn keys_added_under_a_wide_indentation_stop_at_the_bytes() {
+    // The file indents by half its bytes, so each key added is indented as
+    // wide as the file, and wider: what is written stops once it passes the
+    // bytes, and is refused for them.
+    let text = format!("{{\n{}\"a\": 1\n}}\n", " ".repeat(500_000));
+    let names: Vec<String> = (0..60).map(|name| format!("k{name}")).collect();
+    let mut path = vec!["b"];
+    path.extend(names.iter().map(String::as_str));
+    let error = set(&text, &path, "1", Limits::new()).unwrap_err();
+    let limit = Limits::new().most_bytes();
+    assert_eq!(error.reason(), Kind::TooLarge { limit });
 }
