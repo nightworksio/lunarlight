@@ -25,7 +25,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 }
 
 /// A well-formed language tag (RFC 5646), such as `nl-BE`.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct Tag(bridge::Tag);
 
 #[pymethods]
@@ -102,7 +102,7 @@ impl Tag {
 }
 
 /// What someone asks for: a language tag, or a pattern of one.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct Range(bridge::Range);
 
 #[pymethods]
@@ -131,7 +131,7 @@ impl Range {
 }
 
 /// What an `Accept-Language` header asks for.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct AcceptLanguage(bridge::AcceptLanguage);
 
 #[pymethods]

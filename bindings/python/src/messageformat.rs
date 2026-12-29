@@ -32,7 +32,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 }
 
 /// A message that was read, and has nothing wrong with it.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct Message(bridge::Message);
 
 #[pymethods]
@@ -67,7 +67,7 @@ impl Message {
 }
 
 /// The plural rules of a locale, cardinal or ordinal.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct PluralRules(bridge::PluralRules);
 
 #[pymethods]
@@ -101,7 +101,7 @@ impl PluralRules {
 }
 
 /// What a `Plural-Forms` field says.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct PluralForms(bridge::PluralForms);
 
 #[pymethods]

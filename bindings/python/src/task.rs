@@ -28,7 +28,7 @@ pub(crate) enum Asked {
 /// host's answer, `{ "ok": … }` or `{ "error": "<kind>" }`, and answers as
 /// the operation did: its answer, or the next task. A task is answered
 /// once, and one answered again fails as a `request`.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct Task {
     /// The bridge's task, until it is answered.
     held: Mutex<Option<Asked>>,

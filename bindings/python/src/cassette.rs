@@ -22,7 +22,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 }
 
 /// Recorded HTTP exchanges.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct Cassette(bridge::Cassette);
 
 #[pymethods]
@@ -60,7 +60,7 @@ impl Cassette {
 }
 
 /// A cassette played back.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct Replay(bridge::Replay);
 
 #[pymethods]
@@ -94,7 +94,7 @@ impl Replay {
 /// What sends each request through the host's client and records it. It reads
 /// its clock behind a lock, so each method lets go of the interpreter, as
 /// `clock` says.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct Recorder(bridge::Recorder);
 
 #[pymethods]
