@@ -1,0 +1,21 @@
+{
+  "component": "toml",
+  "case": "put/a-value-one-past-the-bound-is-refused",
+  "input": {
+    "text": "x = 1\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "text": "v"
+    },
+    "lists": 81
+  },
+  "expect": {
+    "ok": {
+      "error": "too_deep",
+      "at": null,
+      "line": null
+    }
+  }
+}

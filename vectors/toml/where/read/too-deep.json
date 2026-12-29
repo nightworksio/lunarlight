@@ -6,7 +6,7 @@
   },
   "expect": {
     "ok": {
-      "error": "toml",
+      "error": "too_deep",
       "at": 84,
       "line": 1,
       "column": 85,
@@ -92,8 +92,7 @@
         "0",
         "0",
         "0"
-      ],
-      "fix": "Correct the file at that place, as TOML writes it."
+      ]
     }
   }
 }
