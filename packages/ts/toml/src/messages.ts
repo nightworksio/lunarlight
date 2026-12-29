@@ -6,17 +6,6 @@
 import * as said from '@nightworksio/lunarlight-said';
 
 /** TOML is a way to write settings as text, a setting on each line. */
-export function kindTooLarge(limit: number | bigint): said.Message {
-    const given = [
-        said.publicly('limit', said.whole(limit)),
-    ];
-    if (String(limit) === '1') {
-        return new said.Message('toml.kind.too_large', `the file is longer than ${limit} byte`, given);
-    }
-    return new said.Message('toml.kind.too_large', `the file is longer than ${limit} bytes`, given);
-}
-
-/** TOML is a way to write settings as text, a setting on each line. */
 export function kindTooManyLines(limit: number | bigint): said.Message {
     const given = [
         said.publicly('limit', said.whole(limit)),
@@ -107,15 +96,6 @@ export function reasonInvalidLength(): said.Message {
 /** It is said of a setting that takes one of a few names. */
 export function reasonUnknownVariant(): said.Message {
     return new said.Message('toml.reason.unknown_variant', 'a value is not one of the names its setting takes');
-}
-
-/** The column is the place of the character on its line, counted from 1. */
-export function placed(line: number | bigint, column: number | bigint, fault: said.Message): said.Message {
-    return new said.Message('toml.placed', `line ${line}, column ${column}: ${fault.english}`, [
-        said.publicly('line', said.whole(line)),
-        said.publicly('column', said.whole(column)),
-        said.publicly('fault', said.nested(fault.said)),
-    ]);
 }
 
 /** The setting is named by the keys that lead to it, such as server.port. */

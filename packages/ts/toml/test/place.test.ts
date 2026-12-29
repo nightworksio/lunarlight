@@ -151,8 +151,8 @@ describe('a TOML reader refusal', () => {
             'line 1, column 5: the TOML reader refuses the file',
         ]);
         expect(JSON.parse(JSON.stringify(refused.said))).toEqual({
-            id: 'toml.placed',
-            arguments: { line: 1, column: 5, fault: { id: 'toml.reason.toml', arguments: {} } },
+            id: 'said.joined.at_line',
+            arguments: { line: 1, column: 5, what: { id: 'toml.reason.toml', arguments: {} } },
         });
     });
 });
