@@ -9,6 +9,7 @@ use Lunarlight\Clock\StoppedClock;
 use Lunarlight\Http\After;
 use Lunarlight\Http\Cursor;
 use Lunarlight\Http\Headers;
+use Lunarlight\Http\HttpError;
 use Lunarlight\Http\Jar;
 use Lunarlight\Http\Method;
 use Lunarlight\Http\ReadBack;
@@ -18,8 +19,10 @@ use Lunarlight\Http\Session;
 use Lunarlight\Http\SessionError;
 use Lunarlight\Http\Stamped;
 use Lunarlight\Http\Validators;
+use Lunarlight\Secret\Bound;
 use Lunarlight\Secret\SecretText;
 use RuntimeException;
+use stdClass;
 
 /**
  * What the classes of `Lunarlight\Http\` answer the vectors of a listing read back by a poll and of
@@ -45,6 +48,36 @@ final class HttpFlows
     public static function answer(string $case, Input $input): array
     {
         return ['ok' => str_starts_with($case, 'poll/read/') ? self::poll($input) : self::session($input)];
+    }
+
+    /**
+     * What `expected`, what the vector of `case` expects, is of the extension. Rust hands a request
+     * that would take a secret where it may not go to the client, which sends none, and a case's
+     * client answers it all the same. The extension refuses it before it asks the sender, so the run
+     * that asks for it, the last of its case, ends there.
+     */
+    public static function expected(string $case, mixed $expected): mixed
+    {
+        $ok = $expected instanceof stdClass ? $expected->ok ?? null : null;
+        if (!str_starts_with($case, 'session/signed/') || !$ok instanceof stdClass) {
+            return $expected;
+        }
+        [$sent, $runs] = [$ok->sent ?? null, $ok->runs ?? null];
+        if (!\is_array($sent) || !\is_array($runs)) {
+            return $expected;
+        }
+        foreach ($sent as $at => $request) {
+            $misdirected = $request instanceof stdClass ? $request->misdirected ?? null : null;
+            if ($misdirected !== null) {
+                return ['ok' => [
+                    'sent' => \array_slice($sent, 0, (int) $at),
+                    'runs' => \array_slice($runs, 0, -1),
+                    'misdirected' => $misdirected,
+                ]];
+            }
+        }
+
+        return $expected;
     }
 
     /**
@@ -167,14 +200,16 @@ final class HttpFlows
         $signIn = $setup->maybe('sign_in');
         $refused = $setup->any('refused_with');
         $refused = \is_int($refused) ? $refused : null;
+        $hosts = $setup->has('hosts') ? new Bound($setup->texts('hosts')) : null;
         $session = match ($setup->text('opening')) {
             'sign_in' => Session::signingIn(
                 $jar,
                 new Request(Method::Post, $signIn ?? throw new RuntimeException('a sign-in')),
                 $header,
                 $refused,
+                $hosts,
             ),
-            'handed' => Session::handed($jar, $header ?? throw new RuntimeException('a header'), $refused),
+            'handed' => Session::handed($jar, $header ?? throw new RuntimeException('a header'), $refused, $hosts),
             default => throw new RuntimeException('no such way to open a session'),
         };
         $answers = array_map(
@@ -191,6 +226,7 @@ final class HttpFlows
                 'request' => "{$request->method->value} {$request->url()->expose()}",
                 'cookie' => $request->headers()->get('Cookie')?->expose(),
                 'header' => $header === null ? null : $request->headers()->get($header)?->expose(),
+                'misdirected' => $request->misdirected()?->reason->value,
             ];
 
             return array_shift($answers) ?? throw new RuntimeException('the case answers each request sent');
@@ -201,6 +237,10 @@ final class HttpFlows
                 $runs[] = ['found' => $session->run($flow, $send)];
             } catch (SessionError $refused) {
                 $runs[] = ['error' => $refused->kind(), 'status' => $refused->status];
+            } catch (HttpError $refused) {
+                $misdirected = $refused->misdirected() ?? throw $refused;
+
+                return ['sent' => $sent, 'runs' => $runs, 'misdirected' => $misdirected->reason->value];
             }
         }
         if ($answers !== []) {

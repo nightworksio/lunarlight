@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http {
     use Lunarlight\Problem;
+    use Lunarlight\Secret\Bound;
     use RuntimeException;
     use SensitiveParameter;
     use TypeError;
@@ -87,7 +88,8 @@ namespace Lunarlight\Http {
          * A session opened by sending `signIn`, whose answer sets it, over `jar`, which keeps its
          * cookies from then on; carried in cookies, or in the header `carriedIn`, which the answer
          * that signs in names it in, and ended by an answer of `refusedWith`, 401 where it is left
-         * out.
+         * out. A token in `carriedIn` goes to the host of `signIn` alone, or to those of `hosts` where
+         * it is given, for a service that answers at several.
          *
          * @throws ValueError where `jar` keeps another session's cookies or `refusedWith` is no status
          */
@@ -103,7 +105,8 @@ namespace Lunarlight\Http {
         /**
          * A session handed over in the header `header` of the answer that refuses a request, by the
          * status `refusedWith`, 409 where it is left out, and carried back in that header, over
-         * `jar`.
+         * `jar`. It is taken from, and carried to, the host that first handed it alone, or those of
+         * `hosts` where it is given.
          *
          * @throws ValueError as `signingIn()`
          */
