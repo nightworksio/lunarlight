@@ -368,13 +368,24 @@ class Stryker(unittest.TestCase):
         self.assertIn("(Survived)", run.stdout)
         self.assertFalse(self.summary.exists())
 
-    def test_a_first_run_that_failed_fails_though_its_timeouts_are_killed_alone(self):
+    def test_a_first_run_that_failed_fails_though_its_timeouts_are_killed_alone_and_says_why(self):
         self.given(1, report(src__a_ts=[mutant("Timeout"), mutant("Survived", line=9)]), 1)
         self.given(2, report(src__a_ts=[mutant("Killed")]))
         run = self.stryker()
         self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
         self.assertEqual(len(self.ran()), 2)
-        self.assertNotIn("::error::", run.stdout)
+        self.assertIn("::error::kit-stryker: Stryker failed the first run, though the mutants that timed out in it "
+                      "are caught when they run alone: a mutant survived it, or its score is under the break "
+                      "threshold\n", run.stdout)
+        self.assertEqual(run.stdout.count("::error::"), 1)
+
+    def test_a_failed_second_run_is_the_cause_named_when_both_runs_failed(self):
+        self.given(1, report(src__a_ts=[mutant("Timeout")]), 1)
+        self.given(2, report(src__a_ts=[mutant("Killed")]), 2)
+        run = self.stryker()
+        self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
+        self.assertIn("::error::kit-stryker: Stryker failed the run of the timed-out mutants alone", run.stdout)
+        self.assertEqual(run.stdout.count("::error::"), 1)
 
     def test_a_second_run_stryker_failed_fails_though_its_report_holds_none_alive(self):
         self.given(1, report(src__a_ts=[mutant("Timeout")]))
