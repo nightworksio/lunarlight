@@ -74,11 +74,18 @@ impl Secret {
     }
 
     /// The secret whose value is the text `value`, named `name` where it
-    /// has a name. The text's own bytes become the value, with no copy
-    /// made, so the handle wipes them when it is dropped: the way a binding
-    /// holds a text it read from its host.
+    /// has a name, held as [`Secret::owned`] holds its bytes.
     #[must_use]
     pub fn of_text(value: String, name: Option<&str>) -> Self {
+        Self::owned(value.into_bytes(), name)
+    }
+
+    /// The secret whose value is `value`, named `name` where it has a name.
+    /// The bytes themselves become the value, with no copy made, so the
+    /// handle wipes them when it is dropped: the way a binding holds a
+    /// value it read from its host, a text or a key that is no text.
+    #[must_use]
+    pub fn owned(value: Vec<u8>, name: Option<&str>) -> Self {
         Self(lunarlight_secret::Secret::named_if(name, value))
     }
 
@@ -341,18 +348,18 @@ impl fmt::Debug for Secret {
     }
 }
 
-/// The secrets a host hands beside a request, each the text at its place in
-/// `values`, named the name at the same place in `names` where it is given
-/// one, held as [`Secret::of_text`] holds a text: each value the binding
-/// read is wiped when its handle is dropped.
+/// The secrets a host hands beside a request, each the value at its place
+/// in `values`, a text or bytes, named the name at the same place in
+/// `names` where it is given one, held as [`Secret::owned`] holds its
+/// bytes: each value the binding read is wiped when its handle is dropped.
 #[must_use]
-pub fn held(values: Vec<String>, names: &[Option<String>]) -> Vec<Secret> {
+pub fn held<V: Into<Vec<u8>>>(values: Vec<V>, names: &[Option<String>]) -> Vec<Secret> {
     values
         .into_iter()
         .enumerate()
         .map(|(place, value)| {
             let name = names.get(place).and_then(Option::as_deref);
-            Secret::of_text(value, name)
+            Secret::owned(value.into(), name)
         })
         .collect()
 }
@@ -563,7 +570,9 @@ mod tests {
         assert_eq!(handed.len(), 2);
         assert!(handed[0].same(&Secret::new(b"hunter2", Some("TOKEN"))));
         assert!(handed[1].same(&Secret::new(b"second", None)));
-        assert_eq!(held(Vec::new(), &[]), Vec::<Secret>::new());
+        assert_eq!(held(Vec::<Vec<u8>>::new(), &[]), Vec::<Secret>::new());
+        let keys = held(vec![vec![0, 0xff]], &[]);
+        assert!(keys[0].same(&Secret::new(&[0, 0xff], None)));
         let one = Secret::of_text("hunter2".to_owned(), Some("TOKEN"));
         assert_eq!(format!("{one:?}"), "[REDACTED:TOKEN]");
         assert_eq!(one.expose(), b"hunter2");
