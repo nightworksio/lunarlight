@@ -56,22 +56,26 @@
         {
           "request": "GET https://rpc.example/rpc",
           "cookie": null,
-          "header": null
+          "header": null,
+          "misdirected": null
         },
         {
           "request": "GET https://rpc.example/rpc",
           "cookie": null,
-          "header": "id1"
+          "header": "id1",
+          "misdirected": null
         },
         {
           "request": "GET https://rpc.example/rpc",
           "cookie": null,
-          "header": "id1"
+          "header": "id1",
+          "misdirected": null
         },
         {
           "request": "GET https://rpc.example/rpc",
           "cookie": null,
-          "header": "id3"
+          "header": "id3",
+          "misdirected": null
         }
       ],
       "runs": [

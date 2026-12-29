@@ -52,22 +52,26 @@
         {
           "request": "POST https://api.example/login",
           "cookie": null,
-          "header": null
+          "header": null,
+          "misdirected": null
         },
         {
           "request": "GET https://api.example/a",
           "cookie": "lang=nl",
-          "header": "t1"
+          "header": "t1",
+          "misdirected": null
         },
         {
           "request": "POST https://api.example/login",
           "cookie": null,
-          "header": null
+          "header": null,
+          "misdirected": null
         },
         {
           "request": "GET https://api.example/a",
           "cookie": null,
-          "header": "t2"
+          "header": "t2",
+          "misdirected": null
         }
       ],
       "runs": [

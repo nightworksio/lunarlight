@@ -40,17 +40,20 @@
         {
           "request": "POST https://api.example/login",
           "cookie": null,
-          "header": null
+          "header": null,
+          "misdirected": null
         },
         {
           "request": "GET https://api.example/a",
           "cookie": "SESSION=s1",
-          "header": null
+          "header": null,
+          "misdirected": null
         },
         {
           "request": "GET https://api.example/b",
           "cookie": "SESSION=s1",
-          "header": null
+          "header": null,
+          "misdirected": null
         }
       ],
       "runs": [
