@@ -294,17 +294,21 @@ enum Rel {
 }
 
 /// What an Atom link's `rel` says it leads to. Atom names a relation by
-/// its short name or by the IANA address of it.
+/// its short name or by the IANA address of it, and a relation's name is
+/// read in any case (RFC 8288, section 2.1.1).
 fn rel(written: Option<&str>) -> Rel {
-    let named = written.map(str::trim).map(|rel| {
-        rel.strip_prefix("http://www.iana.org/assignments/relation/")
-            .unwrap_or(rel)
-    });
+    let Some(written) = written else {
+        return Rel::Alternate;
+    };
+    let folded = written.trim().to_ascii_lowercase();
+    let named = folded
+        .strip_prefix("http://www.iana.org/assignments/relation/")
+        .unwrap_or(&folded);
     match named {
-        None | Some("alternate") => Rel::Alternate,
-        Some("self") => Rel::Own,
-        Some("next") => Rel::Next,
-        Some(_) => Rel::Other,
+        "alternate" => Rel::Alternate,
+        "self" => Rel::Own,
+        "next" => Rel::Next,
+        _ => Rel::Other,
     }
 }
 
