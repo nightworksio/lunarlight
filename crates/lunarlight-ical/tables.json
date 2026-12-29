@@ -79,6 +79,10 @@
     [
       "control",
       "a value holds a control character"
+    ],
+    [
+      "recurrence",
+      "the times an event recurs at do not fit its start"
     ]
   ],
   "MOST_BYTES": 16777216,
@@ -95,5 +99,6 @@
   "MOST_STEPS_OF_AN_EXPANSION": 4675104,
   "MOST_TIMES_OF_AN_EXPANSION": 200000,
   "MOST_TIMES_OF_A_RULE": 10000,
+  "MOST_VALUES_OF_A_PROPERTY": 50,
   "MOST_ZONE_NAME_BYTES": 256
 }

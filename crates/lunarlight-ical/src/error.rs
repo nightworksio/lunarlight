@@ -80,6 +80,11 @@ pub enum Kind {
     /// A value to be written as it is holds a control character, which
     /// would end its line early.
     Control,
+    /// An event to be written has a rule but no start, or a rule, an
+    /// `RDATE`, an `EXDATE` or a `RECURRENCE-ID` that is not of its start's
+    /// kind, a day or a date-time: a calendar that reads it would guess, and
+    /// this crate's reader refuses it as a [`Value`](Self::Value).
+    Recurrence,
 }
 
 impl Kind {
@@ -108,6 +113,7 @@ impl Kind {
             Self::Year => "year",
             Self::Name => "name",
             Self::Control => "control",
+            Self::Recurrence => "recurrence",
         }
     }
 }
@@ -137,6 +143,7 @@ impl Kind {
             Self::Year => messages::kind_year(),
             Self::Name => messages::kind_name(),
             Self::Control => messages::kind_control(),
+            Self::Recurrence => messages::kind_recurrence(),
         }
     }
 

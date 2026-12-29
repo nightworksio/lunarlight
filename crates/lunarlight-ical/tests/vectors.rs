@@ -93,7 +93,7 @@
 //! `too_many_params`, `too_deep`, `not_text`, `syntax`, `unclosed`,
 //! `mismatched`, `outside`, `empty`, `not_calendar`, `value`,
 //! `end_and_duration` and `zone` for a file read, and `year`, `name`,
-//! `control` and `zone` for a calendar written.
+//! `control`, `recurrence` and `zone` for a calendar written.
 //!
 //! # Where the cases come from
 //!

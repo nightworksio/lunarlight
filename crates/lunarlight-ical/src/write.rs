@@ -13,6 +13,27 @@ use crate::read::is_name;
 use crate::text::{control, param_written};
 use crate::tree::{Component, Property};
 
+/// The most values a written `FREEBUSY`, or a zone's `RDATE`, holds; a
+/// longer list is written as several properties of the same name, which a
+/// reader joins.
+///
+/// A reader reads a line of 256 KiB by default, and a caller may set less.
+/// Fifty of the longest value either list holds, a `FREEBUSY` period of two
+/// moments in UTC, 33 bytes and a comma, make a line of under 2 KiB with
+/// its name and parameter, which a reader held to a few KiB still reads.
+/// And the most bytes read of a file, 16 MiB, then hold some ten thousand
+/// such properties, far inside the 200,000 a reader reads.
+pub const MOST_VALUES_OF_A_PROPERTY: usize = 50;
+
+/// `values` as the values of properties of one name: joined by commas, at
+/// most [`MOST_VALUES_OF_A_PROPERTY`] to a property, in order, and none
+/// where there are none.
+pub(crate) fn listed(values: &[String]) -> impl Iterator<Item = String> + '_ {
+    values
+        .chunks(MOST_VALUES_OF_A_PROPERTY)
+        .map(|values| values.join(","))
+}
+
 /// `component` and every component it holds, as content lines.
 ///
 /// The components are written from a list of what is left to write rather

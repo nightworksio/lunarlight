@@ -224,10 +224,12 @@ fn the_times_an_event_recurs_by_are_typed_and_written_back() {
         Some((&at("2026-01-05T09:00:00Z"), Range::ThisAndFuture))
     );
     assert_eq!(read.rdates()[1].start(), &at("2026-01-08T09:00:00Z"));
-    let far = Event::new("f", stamp).with_rdate(Rdate::During(Period::ending(
-        at("2026-01-08T09:00:00Z"),
-        When::Date(jiff::civil::date(10_000 - 1, 1, 1)),
-    )));
+    let far = Event::new("f", stamp)
+        .with_start(at("2026-01-05T09:00:00Z"))
+        .with_rdate(Rdate::During(Period::ending(
+            at("2026-01-08T09:00:00Z"),
+            When::Date(jiff::civil::date(10_000 - 1, 1, 1)),
+        )));
     assert!(far.to_component().is_ok());
 }
 
@@ -250,4 +252,89 @@ fn a_recurrence_id_of_another_kind_than_the_start_is_refused_on_its_line() {
     )
     .unwrap_err();
     assert_eq!((error.kind(), error.line()), ("value", Some(4)));
+}
+
+#[test]
+fn what_its_reader_refuses_of_a_recurrence_is_refused_when_written() {
+    use crate::{Duration, Period, Range, Rdate, Rule};
+    let stamp = "2026-01-01T00:00:00Z".parse().unwrap();
+    let day = When::Date(date(2026, 1, 5));
+    let time = When::Floating(datetime(2026, 1, 5, 9, 0, 0, 0));
+    let event = || Event::new("u", stamp);
+    let rule = |text: &str| Rule::parse(text).unwrap();
+    let refused = [
+        event().with_rule(rule("FREQ=DAILY")),
+        event()
+            .with_start(day.clone())
+            .with_rule(rule("FREQ=HOURLY")),
+        event()
+            .with_start(day.clone())
+            .with_rule(rule("FREQ=DAILY;BYHOUR=9")),
+        event()
+            .with_start(day.clone())
+            .with_rule(rule("FREQ=DAILY;BYMINUTE=9")),
+        event()
+            .with_start(day.clone())
+            .with_rule(rule("FREQ=DAILY;BYSECOND=9")),
+        event()
+            .with_start(day.clone())
+            .with_rdate(Rdate::At(time.clone())),
+        event()
+            .with_start(time.clone())
+            .with_rdate(Rdate::At(day.clone())),
+        event()
+            .with_start(day.clone())
+            .with_rdate(Rdate::During(Period::lasting(
+                time.clone(),
+                Duration::new(false, 0, 60),
+            ))),
+        event().with_rdate(Rdate::During(Period::lasting(
+            time.clone(),
+            Duration::new(false, 0, 60),
+        ))),
+        event().with_start(day.clone()).with_exdate(time.clone()),
+        event().with_start(time.clone()).with_exdate(day.clone()),
+        event()
+            .with_start(day.clone())
+            .with_recurrence_id(time.clone(), Range::This),
+        event()
+            .with_start(time.clone())
+            .with_recurrence_id(day.clone(), Range::This),
+        event()
+            .with_start(When::Date(date(-1, 1, 1)))
+            .with_rule(rule("FREQ=HOURLY")),
+    ];
+    for event in refused {
+        let error = event.to_component().unwrap_err();
+        assert_eq!(
+            (error.kind(), error.line()),
+            ("recurrence", None),
+            "{event:?}"
+        );
+    }
+    let fits = [
+        event()
+            .with_start(day.clone())
+            .with_rule(rule("FREQ=DAILY"))
+            .with_rdate(Rdate::At(day.clone()))
+            .with_exdate(day.clone())
+            .with_recurrence_id(day.clone(), Range::This),
+        event()
+            .with_start(time.clone())
+            .with_rule(rule("FREQ=HOURLY;BYHOUR=9;BYMINUTE=0;BYSECOND=0"))
+            .with_rdate(Rdate::At(time.clone()))
+            .with_rdate(Rdate::During(Period::lasting(
+                time.clone(),
+                Duration::new(false, 0, 60),
+            )))
+            .with_exdate(time.clone())
+            .with_recurrence_id(time.clone(), Range::This),
+        event()
+            .with_rdate(Rdate::At(day.clone()))
+            .with_exdate(time.clone()),
+    ];
+    for event in fits {
+        let component = event.to_component().unwrap();
+        assert_eq!(Event::read(&component).unwrap(), event, "{event:?}");
+    }
 }

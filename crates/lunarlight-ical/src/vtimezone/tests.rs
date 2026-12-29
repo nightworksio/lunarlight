@@ -1,6 +1,6 @@
 use jiff::tz::TimeZone;
 
-use super::{offset_written, time_zone, years_named};
+use super::{observance, offset_written, time_zone, years_named};
 use crate::{Calendar, Limits, Property};
 
 #[test]
@@ -74,4 +74,29 @@ fn a_change_of_name_alone_is_no_change_of_the_clocks() {
             ("STANDARD", Some("19711031T030000"), Some("+0000")),
         ]
     );
+}
+
+#[test]
+fn the_times_an_observance_happens_again_are_written_a_bounded_number_to_a_line() {
+    let wall = jiff::civil::datetime(2026, 3, 29, 2, 0, 0, 0);
+    let most = crate::MOST_VALUES_OF_A_PROPERTY;
+    for (again, counts) in [
+        (0, vec![]),
+        (most, vec![most]),
+        (most.checked_add(1).unwrap(), vec![most, 1]),
+        (
+            most.checked_mul(2)
+                .and_then(|two| two.checked_add(1))
+                .unwrap(),
+            vec![most, most, 1],
+        ),
+    ] {
+        let walls = vec![wall; again];
+        let written = observance(wall, 3600, 7200, &walls).unwrap();
+        let listed: Vec<usize> = written
+            .find_all("RDATE")
+            .map(|rdate| rdate.value().split(',').count())
+            .collect();
+        assert_eq!(listed, counts, "{again}");
+    }
 }
