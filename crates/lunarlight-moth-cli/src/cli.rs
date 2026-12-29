@@ -172,9 +172,9 @@ impl<C: Send + Sync + 'static, K: Hold> Cli<C, K> {
     /// function is what is given here: on a native process, the one of an
     /// opened `lunarlight-moth-tokio` host, `move |app| host.serve(app)`. The
     /// host starts the application and says what it does itself, so the
-    /// program says only why it stopped where it failed, through a
-    /// redactor of the rules that ship, as a host does where it holds no
-    /// application.
+    /// program says only why it stopped where it failed, through the
+    /// redactor its other lines of failure pass through: the one given with
+    /// [`Cli::redactor`], or one of the rules that ship.
     #[must_use]
     pub fn serve<F, S, E>(mut self, serve: F) -> Self
     where
@@ -334,7 +334,7 @@ impl<C: Send + Sync + 'static, K: Hold> Cli<C, K> {
         } = self;
         match name.as_str() {
             "" | "serve" => match serving {
-                Some(serving) => served(serving, app),
+                Some(serving) => served(serving, app, redactor),
                 None => unoffered("serve"),
             },
             "routes" => Box::pin(ready(routes(&app))),
@@ -404,9 +404,13 @@ pub(crate) fn failure(redactor: Option<&Redactor>, said: &str) -> Outcome {
 }
 
 /// `app` served by `serving` until it stops, and why it failed where it
-/// did, through a redactor of the rules that ship: the program holds the
-/// application no more.
-fn served<C, K>(serving: Serving<C, K>, app: App<C, K>) -> Boxed<'static, Outcome>
+/// did, through `redactor`: why a program could not serve is the line most
+/// likely to quote its configuration.
+fn served<C, K>(
+    serving: Serving<C, K>,
+    app: App<C, K>,
+    redactor: Option<Redactor>,
+) -> Boxed<'static, Outcome>
 where
     C: Send + Sync + 'static,
     K: Hold,
@@ -414,10 +418,7 @@ where
     Box::pin(async move {
         match serving(app).await {
             Ok(()) => Outcome::done(Vec::<String>::new()),
-            Err(fault) => {
-                let shipped = Redactor::builder().build().ok();
-                failure(shipped.as_ref(), &told(&*fault))
-            }
+            Err(fault) => failure(redactor.as_ref(), &told(&*fault)),
         }
     })
 }

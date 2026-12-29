@@ -202,7 +202,9 @@ struct Afterwards(Context);
 impl lunarlight_moth::After for Afterwards {
     fn after(&self, then: Then) -> Option<Boxed<'static, ()>> {
         let kept = Arc::clone(&self.0);
-        Some(Box::pin(async move { kept.note(format!("after {then:?}")) }))
+        Some(Box::pin(
+            async move { kept.note(format!("after {then:?}")) },
+        ))
     }
 }
 
@@ -448,6 +450,19 @@ fn a_host_that_stops_serving_with_an_error_says_why_through_the_rules_that_ship(
         err.starts_with("error the address could not be bound: password="),
         "{err}"
     );
+    assert!(!err.contains("hunter2"), "{err}");
+}
+
+#[test]
+fn a_host_that_stops_serving_with_an_error_says_why_through_the_application_s_redactor() {
+    let kept = Context::default();
+    let cli = cli(app(&kept)).redactor(knowing()).serve(|_| async {
+        Err::<(), _>(io::Error::other("the tenant hunter2 could not be served"))
+    });
+    let failed = run(cli, &["serve"]);
+    assert_eq!(failed.code(), 1);
+    let err = failed.err();
+    assert!(err.starts_with("error the tenant "), "{err}");
     assert!(!err.contains("hunter2"), "{err}");
 }
 
