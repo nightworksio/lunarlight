@@ -39,6 +39,13 @@ final class Vectors {
     /** The file that marks a directory of vectors the crate alone answers. */
     private static final String CRATE_ONLY = "CRATE-ONLY.md";
 
+    /**
+     * The file that marks a directory of vectors the bridge carries no form of, which every
+     * package here is a layer over. What a package passes over is marked where the vectors are, so
+     * no answer keeps a list of its own.
+     */
+    private static final String PASSED_OVER = "PASSED-OVER-BY-BRIDGE.md";
+
     private static final List<String> SEAMED = Arrays.asList("redact", "webhook");
 
     private final File root;
@@ -239,7 +246,7 @@ final class Vectors {
         Arrays.sort(files);
         for (File file : files) {
             String name = below + file.getName();
-            if (new File(file, CRATE_ONLY).exists()) {
+            if (new File(file, CRATE_ONLY).exists() || new File(file, PASSED_OVER).exists()) {
                 continue;
             }
             if (file.isDirectory()) {
