@@ -59,11 +59,13 @@
 //!   sent, which is every answer of the case, each wait taken in order, and
 //!   the answer it came to, `{ "status" }`, or `{ "unanswered", "attempts" }`
 //!   with how many times it was sent where the last went unanswered.
-//! - `outcome/…`: `input` is `{ "hints", "answer" }`. `expect` is
-//!   `{ "ok": { "outcome", "after_ms" } }`: what the answer is to a
-//!   breaker, one of `answered`, `failed`, `throttled` and `untold`, and
-//!   for `throttled` the wait it names, `null` where it names none and for
-//!   every other outcome.
+//! - `outcome/…`: `input` is `{ "hints", "reset", "answer" }`, `reset`,
+//!   `true` where absent, whether a refusal for the rate limit names the
+//!   wait until its rate-limit fields say it resets, as a `retry`'s does.
+//!   `expect` is `{ "ok": { "outcome", "after_ms" } }`: what the answer
+//!   is to a breaker, one of `answered`, `failed`, `throttled` and
+//!   `untold`, and for `throttled` the wait it names, `null` where it
+//!   names none and for every other outcome.
 //! - `allowance/…`: `input` is `{ "most", "steps" }`: an allowance of
 //!   `most`, and what is done with it in turn, each step one of
 //!   `{ "reserve": <estimate> }`, `{ "spend": <amount> }`,
@@ -332,6 +334,7 @@ mod runner {
     struct Counted {
         #[serde(default)]
         hints: Vec<Hinted>,
+        reset: Option<bool>,
         answer: Answer,
     }
 
@@ -339,7 +342,7 @@ mod runner {
         let input: Counted = serde_json::from_value(input).unwrap();
         let answer = answer(input.answer)
             .map_err(|kind| HttpError::new(kind, &SecretText::plain(URL), "the vector says so"));
-        let counted = outcome(&answer, &hints(input.hints));
+        let counted = outcome(&answer, &hints(input.hints), input.reset.unwrap_or(true));
         let after = match counted {
             Outcome::Throttled(after) => after.map(millis),
             _ => None,

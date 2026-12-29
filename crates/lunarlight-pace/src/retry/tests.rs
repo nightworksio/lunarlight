@@ -115,6 +115,15 @@ fn a_request_that_timed_out_is_backed_off_where_the_caller_asks_and_not_sent_aga
 }
 
 #[test]
+fn a_request_timeout_is_sent_again_as_a_failure_of_the_server_s_own_is() {
+    let given_up = Ok(answered(408, &[]));
+    assert_eq!(again(Retry::STANDARD, 0, &given_up), Some(SECOND));
+    assert_eq!(again(Retry::STANDARD, 1, &given_up), Some(SECOND * 2));
+    let named = Ok(answered(408, &[("Retry-After", "5")]));
+    assert_eq!(again(Retry::STANDARD, 0, &named), Some(SECOND * 5));
+}
+
+#[test]
 fn a_success_or_a_lasting_failure_is_not_sent_again() {
     for answer in [
         Ok(answered(200, &[])),

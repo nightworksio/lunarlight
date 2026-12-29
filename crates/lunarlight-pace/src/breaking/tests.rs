@@ -172,7 +172,7 @@ fn which_answers_are_failures() {
         (answered(503, &[("retry-after", "30")]), failed),
     ] {
         assert_eq!(
-            outcome(&Ok(answer.clone()), &[]),
+            outcome(&Ok(answer.clone()), &[], true),
             expected,
             "{}",
             answer.status
@@ -186,7 +186,7 @@ fn which_answers_are_failures() {
         (UnansweredKind::TimedOut, failed),
     ] {
         let error = HttpError::new(unanswered, &NOTES.into(), "nothing");
-        assert_eq!(outcome(&Err(error), &[]), expected);
+        assert_eq!(outcome(&Err(error), &[], true), expected);
     }
 }
 
@@ -201,30 +201,66 @@ fn a_hint_reads_a_rate_limit_in_a_body() {
     );
     let hints = [limited.clone(), wait.clone()];
     assert_eq!(
-        outcome(&Ok(graphql.clone()), &hints),
+        outcome(&Ok(graphql.clone()), &hints, true),
         Outcome::Throttled(Some(Duration::from_secs(7)))
     );
     assert_eq!(
-        outcome(&Ok(graphql.clone()), &[limited]),
+        outcome(&Ok(graphql.clone()), &[limited], true),
         Outcome::Throttled(None)
     );
-    assert_eq!(outcome(&Ok(graphql), &[]), Outcome::Answered);
+    assert_eq!(outcome(&Ok(graphql), &[], true), Outcome::Answered);
     // A 403 whose wait a hint reads is a rate limit, and one without is not.
     let forbidden = Response::new(403, Headers::new(), r#"{"retry_in":3}"#);
     assert_eq!(
-        outcome(&Ok(forbidden.clone()), std::slice::from_ref(&wait)),
+        outcome(&Ok(forbidden.clone()), std::slice::from_ref(&wait), true),
         Outcome::Throttled(Some(Duration::from_secs(3)))
     );
     let named = Response::new(500, Headers::new(), r#"{"retry_in":3}"#);
-    assert_eq!(outcome(&Ok(named), &[wait]), Outcome::Failed(None));
+    assert_eq!(outcome(&Ok(named), &[wait], true), Outcome::Failed(None));
     let headed = answered(429, &[("retry-after", "9")]);
     let read = Hint::seconds(["none"]);
     assert_eq!(
-        outcome(&Ok(headed), &[read]),
+        outcome(&Ok(headed), &[read], true),
         Outcome::Throttled(Some(Duration::from_secs(9)))
     );
     let breaking = Breaking::new((), (), (), TRIP).hinted(Hint::seconds(["retry_in"]));
     assert_eq!(breaking.hints.len(), 1);
+}
+
+#[test]
+fn a_rate_limit_s_reset_is_read_unless_it_is_turned_off() {
+    let reset = answered(429, &[("ratelimit-reset", "45")]);
+    assert_eq!(
+        outcome(&Ok(reset.clone()), &[], true),
+        Outcome::Throttled(Some(Duration::from_secs(45)))
+    );
+    assert_eq!(outcome(&Ok(reset), &[], false), Outcome::Throttled(None));
+    let after = answered(429, &[("retry-after", "3"), ("ratelimit-reset", "45")]);
+    assert_eq!(
+        outcome(&Ok(after), &[], false),
+        Outcome::Throttled(Some(Duration::from_secs(3)))
+    );
+    assert!(Breaking::new((), (), (), TRIP).reset);
+    assert!(!Breaking::new((), (), (), TRIP).reset(false).reset);
+}
+
+#[test]
+fn a_breaker_that_reads_no_reset_pauses_for_its_own_wait() {
+    let reset = || answered(429, &[("ratelimit-reset", "35")]);
+    let http = ScriptedHttp::default()
+        .answering(Method::Get, NOTES, reset())
+        .answering(Method::Get, NOTES, reset());
+    let clock = FakeClock::default();
+    let (read, unread) = (Held::default(), Held::default());
+    assert_eq!(sent(&Breaking::new(&http, &clock, &read, TRIP)), Ok(429));
+    let blind = Breaking::new(&http, &clock, &unread, TRIP).reset(false);
+    assert_eq!(sent(&blind), Ok(429));
+    assert_eq!(
+        read.breaker().open_until(),
+        Some(Timestamp::UNIX_EPOCH + Duration::from_secs(35))
+    );
+    assert_ne!(read.breaker().open_until(), unread.breaker().open_until());
+    http.finish().unwrap();
 }
 
 #[test]
@@ -371,7 +407,7 @@ fn it_is_an_http_of_any_kind_and_shows_no_closure() {
         "{shown}"
     );
     assert!(
-        shown.ends_with("hints: [], targeted: true, drawing: false, unsettled: 0 }"),
+        shown.ends_with("hints: [], reset: true, targeted: true, drawing: false, unsettled: 0 }"),
         "{shown}"
     );
     http.finish().unwrap();

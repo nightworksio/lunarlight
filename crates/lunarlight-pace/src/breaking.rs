@@ -6,13 +6,14 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use jiff::Timestamp;
 use lunarlight_backoff::{Admission, AdmissionKind, Breaker, Outcome, Target, Trip};
 use lunarlight_clock::Clock;
-use lunarlight_http::{Http, HttpError, Request, Response, UnansweredKind, status};
+use lunarlight_http::{Http, HttpError, Request, Response, UnansweredKind};
 use lunarlight_rand::{Random, draw};
 use lunarlight_said::Message;
 
 use crate::hint::Hint;
 use crate::kept::{Kept, KeptError};
 use crate::messages;
+use crate::said::{Said, heard};
 
 /// How many times a change to a breaker is tried where another process
 /// changed it first. A change that keeps losing is to a breaker that many
@@ -104,6 +105,7 @@ pub struct Breaking<H, C, K> {
     kept: K,
     trip: Trip,
     hints: Vec<Hint>,
+    reset: bool,
     targeting: Option<Targeting>,
     random: Option<Box<dyn Random + Send>>,
     /// The admissions of requests given up as they went, which the next
@@ -124,6 +126,7 @@ impl<H: fmt::Debug, C: fmt::Debug, K: fmt::Debug> fmt::Debug for Breaking<H, C, 
             .field("kept", &self.kept)
             .field("trip", &self.trip)
             .field("hints", &self.hints)
+            .field("reset", &self.reset)
             .field("targeted", &self.targeting.is_some())
             .field("drawing", &self.random.is_some())
             .field("unsettled", &self.unsettled().len())
@@ -142,6 +145,7 @@ impl<H, C, K> Breaking<H, C, K> {
             kept,
             trip,
             hints: Vec::new(),
+            reset: true,
             targeting: None,
             random: None,
             unsettled: Mutex::new(Vec::new()),
@@ -154,6 +158,18 @@ impl<H, C, K> Breaking<H, C, K> {
     #[must_use]
     pub fn hinted(mut self, hint: Hint) -> Self {
         self.hints.push(hint);
+        self
+    }
+
+    /// The same, reading when a refusal for the rate limit that names no
+    /// wait in its `Retry-After` or through a [`Hint`] resets from its
+    /// rate-limit fields where `reset`, as it does unless told otherwise,
+    /// and pausing for no wait it names where not: as a
+    /// [`Retry`](crate::Retry)'s [`reset`](crate::Retry::reset) says, which
+    /// one inside it is given the same.
+    #[must_use]
+    pub const fn reset(mut self, reset: bool) -> Self {
+        self.reset = reset;
         self
     }
 
@@ -266,7 +282,7 @@ impl<H: Http, C: Clock, K: Kept> Http for Breaking<H, C, K> {
         };
         let answer = self.client.send(request).await;
         let admission = going.answered();
-        let outcome = match outcome(&answer, &self.hints) {
+        let outcome = match outcome(&answer, &self.hints, self.reset) {
             Outcome::Failed(_) => Outcome::Failed(target),
             outcome => outcome,
         };
@@ -308,7 +324,8 @@ impl<H, C, K> Drop for Going<'_, H, C, K> {
 
 /// What `answer` says of the service, as a [`Breaker`] counts it, reading a
 /// refusal for the rate limit and the wait it names from its body through
-/// `hints`.
+/// `hints`, and when its rate limit resets where `reset` says to, as a
+/// [`Retry`](crate::Retry) with the same `reset` reads it.
 ///
 /// - A failure of the server's own other than `501`, which says the server
 ///   does not do what was asked, a `408`, and a request that timed out,
@@ -316,30 +333,22 @@ impl<H, C, K> Drop for Going<'_, H, C, K> {
 /// - A refusal for the rate limit is one: a `429`, a `403` that `http`
 ///   reads as one or whose wait a hint reads, and any answer a hint reads
 ///   as refused for it. It names the wait the first hint reads, or else
-///   its `Retry-After` or when its limit resets, where it says.
+///   its `Retry-After`, or, where `reset`, when its limit resets.
 /// - A request that was not sent, which the egress policy or a budget
 ///   refused, or which no client sends as it is written, says nothing.
 /// - Every other answer, a `404` or a `400` among them, says the service
 ///   answered.
 #[must_use]
-pub fn outcome(answer: &Result<Response, HttpError>, hints: &[Hint]) -> Outcome {
+pub fn outcome(answer: &Result<Response, HttpError>, hints: &[Hint], reset: bool) -> Outcome {
     let response = match answer {
         Ok(response) => response,
         Err(error) if error.unanswered().refused_before_sending() => return Outcome::Untold,
         Err(_) => return Outcome::Failed(None),
     };
-    let hinted = || hints.iter().find_map(|hint| hint.read(response));
-    let limited = hints.iter().any(|hint| hint.limits(response))
-        || response.rate_limited()
-        || (response.status == status::FORBIDDEN && hinted().is_some());
-    if limited {
-        return Outcome::Throttled(hinted().or_else(|| response.rate_limit_wait()));
-    }
-    match response.status {
-        status::REQUEST_TIMEOUT => Outcome::Failed(None),
-        status::NOT_IMPLEMENTED => Outcome::Answered,
-        status if (status::SERVER_ERROR..600).contains(&status) => Outcome::Failed(None),
-        _ => Outcome::Answered,
+    match heard(response, hints, reset) {
+        Said::Limited { wait, .. } => Outcome::Throttled(wait),
+        Said::Failing(_) => Outcome::Failed(None),
+        Said::Forbidden | Said::Answered => Outcome::Answered,
     }
 }
 
