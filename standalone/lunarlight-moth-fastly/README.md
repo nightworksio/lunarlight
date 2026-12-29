@@ -136,12 +136,13 @@ the time of either is read from the clock at each piece.
 
 A Compute service has no executor, and needs none: Fastly answers each
 call before the program runs on, so the store and the egress client
-answer when they are first polled. The application's start, its answer,
-the work after it and a queue's consumers are each run as
-`lunarlight_moth::run` runs a future: one that wakes itself, as one that
-yields does, goes on, and one that waits unwoken waits for something
-nothing here will ever wake. Work after an answer that does is cut, with a
-line on the standard error.
+answer when they are first polled.
+
+The application's start, its answer, the work after it and a queue's
+consumers are each run as `lunarlight_moth::run` runs a future: one that
+wakes itself, as one that yields does, goes on, and one that waits unwoken
+waits for something nothing here will ever wake. Work after an answer that
+does is cut, with a line on the standard error.
 
 ## What is answered in the application's place
 
