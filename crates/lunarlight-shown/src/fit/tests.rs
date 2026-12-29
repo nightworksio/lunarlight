@@ -23,6 +23,10 @@ fn a_byte_that_is_no_text_is_written_as_its_escape() {
         format!("{:?}", ShownBytes(b"a\xff")),
         r#"ShownBytes("a\xff")"#
     );
+    assert_eq!(
+        format!("{:?}", ShownBytes(b"a\"b")),
+        r#"ShownBytes("a\"b")"#
+    );
 }
 
 #[test]

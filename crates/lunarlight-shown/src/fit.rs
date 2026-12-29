@@ -55,9 +55,10 @@ impl fmt::Display for ShownBytes<'_> {
 }
 
 impl fmt::Debug for ShownBytes<'_> {
-    /// As text, not as a list of numbers.
+    /// As text, not as a list of numbers, between quotes that a quote in the
+    /// text cannot close.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "ShownBytes(\"{self}\")")
+        write!(f, "ShownBytes(\"{}\")", self.to_string().replace('"', "\\\""))
     }
 }
 
