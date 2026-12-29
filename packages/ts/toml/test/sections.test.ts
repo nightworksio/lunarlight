@@ -3,7 +3,7 @@
 // the crate's own tests.
 import { describe, expect, test } from 'vitest';
 
-import { MOST_DEPTH, Toml, Value as TomlValue } from '../src/index.ts';
+import { Limits, MOST_DEPTH, Toml, Value as TomlValue } from '../src/index.ts';
 
 import { put, refusal } from './edits.ts';
 
@@ -402,4 +402,16 @@ test("a consumer's edits keep every other character", () => {
             '[[route]]\npath = "/home"\n\n[[route]]\npath = "/api"\n' +
             'auth = { user = "u", pass = "p" }\n\n[[route]]\npath = "/health"\n',
     );
+});
+
+test('a header through an array of many tables goes on in its last item alone', () => {
+    // More items than the engine takes as the arguments of one call, each a header goes through.
+    const count = 150_000;
+    const text = '[[a]]\n[a.b]\n'.repeat(count);
+    const file = Toml.read(text, new Limits().bytes(text.length).lines(2 * count + 1));
+    expect(
+        file
+            .get(['a'])
+            ?.equals(TomlValue.list(Array.from({ length: count }, () => table(['b', table()])))),
+    ).toBe(true);
 });

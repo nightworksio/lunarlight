@@ -263,7 +263,9 @@ export class Document {
                 if (header !== undefined && held.table !== undefined) {
                     ranges.push([header, held.table.last]);
                 }
-                stack.push(...(held.table?.keys.values() ?? []), ...held.items);
+                for (const child of [...(held.table?.keys.values() ?? []), ...held.items]) {
+                    stack.push(child);
+                }
             }
         }
         for (const [container, taken] of members) {

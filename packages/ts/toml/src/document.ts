@@ -388,8 +388,9 @@ class Reader {
             const held = this.named(named, step);
             if (held.shape === 'tables') {
                 // An array of tables is made with its first item, and each item is added after the
-                // last, so the last is the greatest.
-                at = Math.max(...held.items);
+                // last, so the last is the greatest. It is read alone, as the crate reads it: a
+                // header through an array of many items costs no more than one through one.
+                at = held.items.slice(-1).reduce((_, last) => last, named);
             } else if (held.table !== undefined && held.table.how !== 'inline') {
                 at = named;
             } else {
