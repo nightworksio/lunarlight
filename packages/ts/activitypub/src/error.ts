@@ -1,6 +1,6 @@
 // Why a document, a delivery or an answer was refused.
 
-import { KindedError, type Message } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message, joined } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -114,7 +114,7 @@ export class ActivityPubError extends KindedError<string> {
 
     /** Why the signature was refused, or could not be made or checked: its kind, and what it says. */
     static signature(kind: string, reason: Message): ActivityPubError {
-        const message = messages.partSignature(messages.kindSignature(), reason);
+        const message = joined.because(messages.kindSignature(), reason);
         return new ActivityPubError({ reason: 'signature', kind, message });
     }
 
