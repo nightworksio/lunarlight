@@ -10,7 +10,9 @@ use std::sync::Arc;
 use lunarlight_clock::{Clock, Timer};
 use lunarlight_moth::{App, Feature, Hold};
 use lunarlight_port::Boxed;
-use lunarlight_sql::{Entry, Migrated, MigrationError, Migrations, Migrator, Repair, SetError};
+use lunarlight_sql::{
+    Entry, Histories, Migrated, MigrationError, Migrations, Migrator, Repair, SetError,
+};
 use lunarlight_store::{Kv, Sql};
 
 /// A fault of a step, its type forgotten.
@@ -53,8 +55,8 @@ pub trait AppSql: Sized {
     /// # Errors
     ///
     /// [`SetError::History`] where the application was given a list of the
-    /// same history before: the two would be run over one record, and a
-    /// command could not tell them apart.
+    /// same history before, as [`Histories`] refuses it: the two would be
+    /// run over one record, and a command could not tell them apart.
     fn migrate<S, K, C, T>(
         self,
         migrator: Migrator<S, K, C, T>,
@@ -110,14 +112,8 @@ impl<A: Send + Sync + 'static, Holding: Hold> AppSql for App<A, Holding> {
         T: Timer + Clone + Send + 'static,
     {
         let mut migrating = self.take_feature::<Migrating>().unwrap_or_default();
-        let history = migrations.history();
-        if migrating.lists.iter().any(|list| list.history() == history) {
-            return Err(SetError::History {
-                history: history.to_owned(),
-            });
-        }
         let listed = Listed {
-            migrations: Arc::new(migrations),
+            migrations: migrating.histories.add(migrations)?,
             runner: Box::new(migrator),
         };
         let step = format!("migrations of {}", listed.history());
@@ -157,6 +153,8 @@ impl<A: Send + Sync + 'static, Holding: Hold> AppSql for App<A, Holding> {
 #[derive(Default)]
 pub struct Migrating {
     steps: Vec<Step>,
+    /// The histories of the lists, which refuse a second list of one.
+    histories: Histories,
     lists: Vec<Listed>,
 }
 
@@ -175,7 +173,7 @@ impl fmt::Debug for Migrating {
         f.debug_struct("Migrating")
             .field("steps", &self.steps)
             .field("lists", &self.lists)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
