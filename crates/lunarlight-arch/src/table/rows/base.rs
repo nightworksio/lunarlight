@@ -68,7 +68,7 @@ pub(super) const BASE: &[Component] = &[
     // way, and IANA's special-purpose blocks. Why a text is none it says
     // through `said`, a rank below it.
     at(1, core("lunarlight-ip", Layer::Base)),
-    // CBOR read within bounds in CTAP2's canonical form, for the keys and
+    // CBOR read within bounds in RFC 8949's deterministic form, for the keys and
     // attestations of passkeys. Why bytes are refused it says through
     // `said`, a rank below it.
     at(1, core("lunarlight-cbor", Layer::Base)),
