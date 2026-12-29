@@ -321,7 +321,7 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   process that writes the table is ever given that nonce, and a drawn
   versionstamp holds no `-`, so none is ever one of them. Over Spin's built-in store
   a write is a swap of an eight-byte cell the host's count makes, so making
-  a key has one winner too (proven in Spin 4.3.1, which CI pins); `store-spin`
+  a key has one winner too (proven in Spin 4.4.0, which CI pins); `store-spin`
   claims that store alone, and a deleted key keeps its cell. Over Spin's
   SQLite each transaction is a connection of its own, which waits as long
   as the caller says, keeps foreign keys and takes the write lock as it
@@ -334,7 +334,7 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   was said kept in its `Said`. `store-sqlite-dialect` holds those words
   beside each code, and the statement check, for every backend over SQLite.
   Over a Postgres server Spin reaches, through `spin:postgres@4.1.0`, which
-  Spin 4.3.1 has, each transaction is a connection of the host's pool of
+  Spin 4.4.0 has, each transaction is a connection of the host's pool of
   its own, begun with a `ROLLBACK` of what another left on it, and each
   statement is held to as many values as its text has parameters before
   any runs. An error is told by its SQLSTATE, with the server's message
