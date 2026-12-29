@@ -82,12 +82,18 @@ cat > "${build}/phpunit.xml" <<XML
   </testsuites>
 </phpunit>
 XML
-php -d "extension=${library}" "${tools}/phpunit" -c "${build}/phpunit.xml" "${picked[@]}"
+# Whether an exception keeps the arguments of its trace is told each run, as
+# php.ini-production has it and CI's PHP is set up with, and not left to the
+# machine's php.ini: printing one that kept them prints the PHPUnit objects
+# below it, every case of a component's vectors among them, past the memory
+# the tests are given. A test that reads the arguments turns them on itself.
+settings=(-d "extension=${library}" -d zend.exception_ignore_args=1)
+php "${settings[@]}" "${tools}/phpunit" -c "${build}/phpunit.xml" "${picked[@]}"
 
 # The adapters of nightworksio/lunarlight, with the frameworks they adapt to,
 # over the same library. They are quick, so they run beside the quick tests.
 if [[ "${1:-}" == "" ]]; then
   package="${PWD}/packages/php/lunarlight"
   adapters="$(bindings/php/tests/tools.sh "$package")"
-  php -d "extension=${library}" "${adapters}/phpunit" -c "${package}/phpunit.xml.dist"
+  php "${settings[@]}" "${adapters}/phpunit" -c "${package}/phpunit.xml.dist"
 fi
