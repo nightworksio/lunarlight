@@ -3,7 +3,6 @@
 // and each call's in `crates/lunarlight-forge/tests/vectors/pulls.rs`.
 
 import {
-    type Account,
     Comment,
     type Flow,
     type Listed,
@@ -17,7 +16,7 @@ import {
 
 import { answerWith, written as coreWritten } from '../../forge/test/answer.ts';
 import { counted } from '../../forge/test/extra/core.ts';
-import { time, whichOf } from '../../forge/test/item.ts';
+import { comment, identified as account, review, time, whichOf } from '../../forge/test/item.ts';
 import { restWritten } from '../../forge/test/rest.ts';
 import { type Answer, fields, number, text } from '../../tools/vectors.ts';
 import {
@@ -51,13 +50,6 @@ import { pulls } from './family.ts';
 
 /** The places a refusal names beside its kind, as the core's runner names them. */
 export { places } from '../../forge/test/answer.ts';
-
-/** An account as this family's vectors write one, with its number, or `null`. */
-function account(held: Account | undefined): unknown {
-    return held === undefined
-        ? null
-        : { login: held.login(), bot: held.bot(), id: held.id() ?? null };
-}
 
 /** A pull request as `pull` writes one. */
 function pull(found: PullRequest): Record<string, unknown> {
@@ -274,15 +266,7 @@ function written(found: unknown): unknown {
         return detailed(found);
     }
     if (found instanceof Comment) {
-        return {
-            id: found.id(),
-            body: found.body(),
-            author: account(found.author()),
-            url: found.url() ?? null,
-            created: time(found.created()),
-            updated: time(found.updated()),
-            system: found.system(),
-        };
+        return comment(found);
     }
     if (found instanceof LabelEvent) {
         return {
@@ -294,17 +278,7 @@ function written(found: unknown): unknown {
         };
     }
     if (found instanceof Review) {
-        return {
-            id: found.id() ?? null,
-            author: account(found.author()),
-            state: found.state(),
-            said: found.said(),
-            commit: found.commit() ?? null,
-            association: found.association() ?? null,
-            official: found.official() ?? null,
-            dismissed: found.dismissed(),
-            submitted: time(found.submitted()),
-        };
+        return review(found);
     }
     if (found instanceof Merged) {
         return { sha: found.sha() ?? null };

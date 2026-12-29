@@ -2,7 +2,16 @@
 // items a listing names: what `answer.ts` and `rest.ts` both write.
 
 import { optional } from '../../tools/vectors.ts';
-import type { Account, Enterprise, Moment, Person, RepositoryInfo, Which } from '../src/index.ts';
+import type {
+    Account,
+    Comment,
+    Enterprise,
+    Moment,
+    Person,
+    RepositoryInfo,
+    Review,
+    Which,
+} from '../src/index.ts';
 
 /** A moment as a vector writes it, or `null`. */
 export function time(at: Moment | undefined): string | null {
@@ -12,6 +21,41 @@ export function time(at: Moment | undefined): string | null {
 /** An account as a vector writes it, or `null`. */
 export function account(held: Account | undefined): unknown {
     return held === undefined ? null : { login: held.login(), bot: held.bot() };
+}
+
+/** An account as a vector writes one with its number, or `null`. */
+export function identified(held: Account | undefined): unknown {
+    return held === undefined
+        ? null
+        : { login: held.login(), bot: held.bot(), id: held.id() ?? null };
+}
+
+/** A review as a vector writes one. */
+export function review(held: Review): unknown {
+    return {
+        id: held.id() ?? null,
+        author: identified(held.author()),
+        state: held.state(),
+        said: held.said(),
+        commit: held.commit() ?? null,
+        association: held.association() ?? null,
+        official: held.official() ?? null,
+        dismissed: held.dismissed(),
+        submitted: time(held.submitted()),
+    };
+}
+
+/** A comment as a vector writes one whole, with when it changed and whether a system wrote it. */
+export function comment(held: Comment): unknown {
+    return {
+        id: held.id(),
+        body: held.body(),
+        author: identified(held.author()),
+        url: held.url() ?? null,
+        created: time(held.created()),
+        updated: time(held.updated()),
+        system: held.system(),
+    };
 }
 
 /** An enterprise as a vector writes it, or `null`. */

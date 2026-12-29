@@ -10,29 +10,14 @@ import {
 } from '@nightworksio/lunarlight-forge/family/read';
 import type { Node } from '@nightworksio/lunarlight-json';
 
+import type { IssueAction } from './issue-event.ts';
 import { Happened, type Told, hubRepository, hubTold } from './delivered.ts';
 
 /**
- * What a milestone event did, as each forge's actions are read into one: opened it (`opened`:
- * GitHub's `created`, GitLab's `create`); edited it (`edited`, GitHub's, as GitLab sends no such
- * event); closed it (`closed`: `closed`, GitLab's `close`); reopened it (`reopened`: GitHub's
- * `opened` of one that was closed, GitLab's `reopen`); deleted it (`deleted`: `deleted`, GitLab's
- * `delete`); or anything else (`other`), which the event's {@link MilestoneEvent.said} names.
+ * GitHub's words for the actions, each with the action it names: it says `created` of one opened,
+ * and `opened` of one that was closed.
  */
-export type MilestoneAction = 'opened' | 'edited' | 'closed' | 'reopened' | 'deleted' | 'other';
-
-/** Every milestone action, in the order Rust lists them. */
-export const MILESTONE_ACTIONS: readonly MilestoneAction[] = [
-    'opened',
-    'edited',
-    'closed',
-    'reopened',
-    'deleted',
-    'other',
-];
-
-/** GitHub's words for the actions, each with the action it names. */
-const GITHUB_ACTIONS: ReadonlyMap<string, MilestoneAction> = new Map<string, MilestoneAction>([
+const GITHUB_ACTIONS: ReadonlyMap<string, IssueAction> = new Map<string, IssueAction>([
     ['created', 'opened'],
     ['edited', 'edited'],
     ['closed', 'closed'],
@@ -41,7 +26,7 @@ const GITHUB_ACTIONS: ReadonlyMap<string, MilestoneAction> = new Map<string, Mil
 ]);
 
 /** GitLab's words for the actions, each with the action it names. */
-const GITLAB_ACTIONS: ReadonlyMap<string, MilestoneAction> = new Map<string, MilestoneAction>([
+const GITLAB_ACTIONS: ReadonlyMap<string, IssueAction> = new Map<string, IssueAction>([
     ['create', 'opened'],
     ['close', 'closed'],
     ['reopen', 'reopened'],
@@ -51,13 +36,13 @@ const GITLAB_ACTIONS: ReadonlyMap<string, MilestoneAction> = new Map<string, Mil
 /** A milestone event, as GitHub or GitLab describes it. Forgejo sends none. */
 export class MilestoneEvent extends Happened {
     readonly #source: RepositoryInfo | undefined;
-    readonly #action: MilestoneAction;
+    readonly #action: IssueAction;
     readonly #milestone: Milestone;
 
     private constructor(
         source: RepositoryInfo | undefined,
         told: Told,
-        action: MilestoneAction | undefined,
+        action: IssueAction | undefined,
         milestone: Milestone,
     ) {
         super(told);
@@ -101,7 +86,7 @@ export class MilestoneEvent extends Happened {
     }
 
     /** What it did to the milestone. */
-    action(): MilestoneAction {
+    action(): IssueAction {
         return this.#action;
     }
 

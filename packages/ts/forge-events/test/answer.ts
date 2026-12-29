@@ -1,17 +1,11 @@
 // What this package answers for a vector of `vectors/forge/event/`, a webhook delivery, through the
 // core's runner: the shape is written at the head of `crates/lunarlight-forge/tests/vectors.rs`.
 
-import {
-    type Check,
-    type CheckSuite,
-    type Comment,
-    type Review,
-    forgeNamed,
-} from '@nightworksio/lunarlight-forge';
+import { type Check, type CheckSuite, forgeNamed } from '@nightworksio/lunarlight-forge';
 
 import { type Answer, type Fields, number, optional, text } from '../../tools/vectors.ts';
 import { answerWith, headersOf, written } from '../../forge/test/answer.ts';
-import { account, info, time } from '../../forge/test/item.ts';
+import { account, comment, info, review, time } from '../../forge/test/item.ts';
 import { restWritten } from '../../forge/test/rest.ts';
 import {
     AlertEvent,
@@ -99,34 +93,6 @@ function suite(found: CheckSuite): unknown {
         said: found.said(),
         created: time(found.created()),
         updated: time(found.updated()),
-    };
-}
-
-/** A review, as a vector writes one. */
-function review(found: Review): unknown {
-    return {
-        id: found.id() ?? null,
-        author: account(found.author()),
-        state: found.state(),
-        said: found.said(),
-        commit: found.commit() ?? null,
-        association: found.association() ?? null,
-        official: found.official() ?? null,
-        dismissed: found.dismissed(),
-        submitted: time(found.submitted()),
-    };
-}
-
-/** A comment, as a vector writes one, with when it changed and whether a system wrote it. */
-function comment(found: Comment): unknown {
-    return {
-        id: found.id(),
-        body: found.body(),
-        author: account(found.author()),
-        url: found.url() ?? null,
-        created: time(found.created()),
-        updated: time(found.updated()),
-        system: found.system(),
     };
 }
 

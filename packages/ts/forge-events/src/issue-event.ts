@@ -30,7 +30,7 @@ import { hookAt, hookAtAny, hubRepository, labProject, wrote } from './delivered
  * (`closed`: `closed`, GitLab's `close`); reopened it (`reopened`: `reopened`, GitLab's `reopen`);
  * deleted it (`deleted`, on GitHub and Forgejo); or anything else (`other`), such as GitHub's
  * `labeled` or `assigned` and Forgejo's `label_updated`, which the event's
- * {@link IssueEvent.said} names.
+ * {@link IssueEvent.said} names. It is what a milestone's event did too.
  */
 export type IssueAction = 'opened' | 'edited' | 'closed' | 'reopened' | 'deleted' | 'other';
 

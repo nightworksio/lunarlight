@@ -58,7 +58,7 @@ export {
     RepositoryEvent,
 } from './owner-event.ts';
 export { MergeGroupEvent } from './merge-group-event.ts';
-export { MILESTONE_ACTIONS, type MilestoneAction, MilestoneEvent } from './milestone-event.ts';
+export { MilestoneEvent } from './milestone-event.ts';
 export { PULL_ACTIONS, type PullAction, PullEvent } from './pull-event.ts';
 export { REVIEW_ACTIONS, type ReviewAction, ReviewEvent } from './review-event.ts';
 export { WorkflowRun } from './run.ts';

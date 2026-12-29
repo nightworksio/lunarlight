@@ -215,6 +215,7 @@ test('a time a forge has none of is no time, and one with an offset of no colon 
         '2026-10-28 21:42:40 +020',
         '2026-10-28 21:42:40 0200',
         '2026-10-28 +0200',
+        '2026-10-28 21:42:40 +0200[Europe/Paris]',
     ]) {
         expect(kindOf(() => hookAt(written))).toBe('malformed');
     }

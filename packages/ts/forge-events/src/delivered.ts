@@ -28,9 +28,10 @@ const GITLAB_TIME = / (\S+) UTC/u;
 
 /**
  * A time as an older GitLab writes when a deployment changed: a date, a time of day and an offset
- * with no colon, parted by spaces, `2021-04-28 21:50:00 +0200`.
+ * with no colon, parted by spaces, `2021-04-28 21:50:00 +0200`. The date before it is
+ * kept as it is written, and with anything after it, it is no such time.
  */
-const GITLAB_OFFSET = /^(\S+) (\S+) ([+-]\d{2})(\d{2})$/u;
+const GITLAB_OFFSET = / (\S+) ([+-]\d{2})(\d{2})$/u;
 
 /**
  * The moment `written` writes, as RFC 3339 does, with any offset, or as GitLab writes most of the
@@ -38,7 +39,7 @@ const GITLAB_OFFSET = /^(\S+) (\S+) ([+-]\d{2})(\d{2})$/u;
  * changed, `2021-04-28 21:50:00 +0200`.
  */
 export function hookAt(written: string): Moment {
-    return at(written.replace(GITLAB_TIME, 'T$1Z').replace(GITLAB_OFFSET, '$1T$2$3:$4'));
+    return at(written.replace(GITLAB_TIME, 'T$1Z').replace(GITLAB_OFFSET, 'T$1$2:$3'));
 }
 
 /** The moment `written` writes as {@link hookAt} reads one, where it writes one. */
