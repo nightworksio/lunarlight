@@ -1,0 +1,24 @@
+{
+  "component": "exposition",
+  "case": "write/moment-in-milliseconds/text",
+  "input": {
+    "format": "text",
+    "families": [
+      {
+        "name": "a",
+        "type": "gauge",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": 1,
+            "at": 1001
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "# TYPE a gauge\na 1 1001\n"
+  }
+}

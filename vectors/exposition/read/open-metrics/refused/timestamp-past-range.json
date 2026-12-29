@@ -1,0 +1,12 @@
+{
+  "component": "exposition",
+  "case": "read/open-metrics/refused/timestamp-past-range",
+  "input": {
+    "format": "open_metrics",
+    "text": "a 1 1\nb 1 9223372036854775.808\n# EOF\n"
+  },
+  "expect": {
+    "error": "timestamp",
+    "line": 2
+  }
+}
