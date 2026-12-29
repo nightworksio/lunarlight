@@ -25,7 +25,8 @@ fn the_settings_say_what_is_written_and_what_is_retired() {
          [[written]]\nlanguage = \"swift\"\nfile = \"A.swift\"\n\
          [[written]]\nlanguage = \"java\"\nfile = \"src/main/java/a/A.java\"\n\
          [retired.\"tag.gone\"]\nsince = \"0.2.0\"\n\
-         [retired.\"tag.big\"]\nsince = \"0.1.0\"\nsuccessor = \"tag.long\"\n",
+         [retired.\"tag.big\"]\nsince = \"0.1.0\"\nsuccessor = \"tag.long\"\n\
+         [apart.\"tag.empty\"]\nfrom = \"name.empty\"\nbecause = \"A tag takes no article.\"\n",
     )
     .unwrap();
     let written: Vec<_> = settings
@@ -63,6 +64,14 @@ fn the_settings_say_what_is_written_and_what_is_retired() {
     );
     assert!(settings.is_retired("tag.gone"));
     assert!(!settings.is_retired("tag.long"));
+    let apart: Vec<_> = settings
+        .apart()
+        .map(|(id, apart)| (id, apart.from(), apart.because()))
+        .collect();
+    assert_eq!(
+        apart,
+        [("tag.empty", "name.empty", "A tag takes no article.")]
+    );
 }
 
 #[test]
@@ -154,6 +163,10 @@ fn settings_that_are_not_written_so_are_refused_at_their_line() {
         (
             "prefix = \"a\"\n[retired]\nb = 1",
             "catalog.toml:3: retired.b: the value is of another type than its key takes",
+        ),
+        (
+            "prefix = \"a\"\n[apart.b]\nfrom = \"c.b\"\nwith = \"d\"",
+            "catalog.toml:4: apart.b.with: nothing reads this key here",
         ),
     ];
     for (text, said) in refusals {
