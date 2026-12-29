@@ -1,6 +1,6 @@
 description = 'The engine a phone is handed: playlists, byte ranges and schedules, as JVM bytecode'
 
-ext.module = 'PhoneModule'
+ext.module = 'io.nightworks.lunarlight.internal.phone.PhoneModule'
 apply from: rootProject.file('gradle/compiled.gradle')
 
 dependencies {

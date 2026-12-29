@@ -1,5 +1,7 @@
-package io.nightworks.lunarlight.internal;
+package io.nightworks.lunarlight.internal.phone;
 
+import io.nightworks.lunarlight.internal.Component;
+import io.nightworks.lunarlight.internal.Engine;
 import run.endive.runtime.Instance;
 
 /** The engine that carries what a phone is handed: playlists, byte ranges and schedules. */

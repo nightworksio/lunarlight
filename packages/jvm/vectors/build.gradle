@@ -97,6 +97,25 @@ def sniff = tasks.register('sniff') {
     }
 }
 
+// Starts every jar on the module path, each as the module its manifest names,
+// where a package in two of them is refused before anything runs.
+def modular = tasks.register('modular', Exec) {
+    description = 'Calls each engine with every jar on the module path'
+    group = 'verification'
+    def jars = files(tasks.named('jar'), configurations.runtimeClasspath)
+    def java = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(11)
+    }
+    inputs.files(jars)
+    doFirst {
+        executable = java.get().executablePath.asFile.path
+        args = [
+            '--module-path', jars.asPath,
+            '--module', 'io.nightworks.lunarlight.vectors/io.nightworks.lunarlight.vectors.Modular',
+        ]
+    }
+}
+
 tasks.named('check') {
-    dependsOn sniff
+    dependsOn sniff, modular
 }
