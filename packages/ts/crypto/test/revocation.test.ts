@@ -175,7 +175,9 @@ test('a list is read up to its most bytes, and is a copy of them', () => {
     const most = filled(x509.MOST_LIST_BYTES);
     expect(most).toHaveLength(x509.MOST_LIST_BYTES);
     expect(RevocationList.read(most).size).toBe(0);
-    expect(() => RevocationList.read(filled(x509.MOST_LIST_BYTES + 1))).toThrow();
+    expect(() => RevocationList.read(filled(x509.MOST_LIST_BYTES + 1))).toThrow(
+        expect.objectContaining({ kind: 'unreadable_list' }),
+    );
 });
 
 test('a chain holds where a list of each issuer takes none of it back', async () => {
