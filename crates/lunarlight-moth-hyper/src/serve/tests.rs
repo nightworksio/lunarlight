@@ -563,6 +563,7 @@ async fn head(client: &mut DuplexStream) -> String {
 /// client closes it.
 fn socketed() -> App<(), Held> {
     hello()
+        .any_origin()
         .socket("/socket", |upgrade: Upgrade| async move {
             upgrade.on(|mut socket| async move {
                 while let Ok(Received::Text(_)) = socket.receive().await {}

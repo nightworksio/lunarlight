@@ -29,6 +29,7 @@ where
     Fut: Future<Output = ()> + Send + 'static,
 {
     let app = App::new(())
+        .any_origin()
         .socket("/socket", move |upgrade: Upgrade| {
             let work = work.clone();
             async move { upgrade.at_most(most).on(work) }
