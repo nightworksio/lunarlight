@@ -124,11 +124,16 @@ class Secret(_Redacted):
     _value: Callable[[], str]
 
     def __init__(self, value: str, name: str | None = None) -> None:
+        # The value is let go of before each refusal, so the frame a reporter
+        # shows the locals of holds nothing of it.
         if not isinstance(value, str):
+            del value
             raise TypeError("a secret's value is a str")
         if name is not None and not isinstance(name, str):
+            del value
             raise TypeError("a secret's name is a str")
         if whole(value) != value:
+            del value
             raise ValueError("a secret's value holds half of a character, which is no text in UTF-8")
         object.__setattr__(self, "_value", _held(value))
         object.__setattr__(self, "_name", name)
@@ -262,15 +267,15 @@ class Secret(_Redacted):
 
     def same_as(self, other: Secret) -> bool:
         """Whether ``other`` has the same name, the same expiry, the same
-        hosts it is bound to and the same value. Every byte is compared
-        whatever the first difference, so the time taken says nothing of
-        where they differ."""
-        return (
-            self._name == other._name
-            and self._expires == other._expires
-            and self._bound == other._bound
-            and hmac.compare_digest(self._value().encode(), other._value().encode())
-        )
+        hosts it is bound to and the same value. The values are compared
+        first, whatever else differs, as the SHA-256 of each, every byte
+        whatever the first difference, so the time taken tells neither where
+        the two differ nor how long either is."""
+        # No frame of Python's own holds a value as the digests are made.
+        mine = hashlib.sha256(self._value().encode()).digest()
+        theirs = hashlib.sha256(other._value().encode()).digest()
+        same = hmac.compare_digest(mine, theirs)
+        return same and self._name == other._name and self._expires == other._expires and self._bound == other._bound
 
     def matches(self, presented: str | bytes) -> bool:
         """Whether ``presented``, such as a token that came with a request,

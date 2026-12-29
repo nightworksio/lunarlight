@@ -11,6 +11,7 @@ import pickle
 import pprint
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta, timezone
+from functools import partial
 from typing import Any
 
 import pytest
@@ -33,7 +34,7 @@ from lunarlight.secret import (
     without_secrets,
 )
 from lunarlight_native import Fault
-from lunarlight_testing import Offsetless
+from lunarlight_testing import Offsetless, raising
 
 VALUE = "hunter2-sk-live-0123456789"
 
@@ -277,6 +278,17 @@ def test_a_value_that_is_no_text_in_utf_8_is_refused_and_not_shown(value: str) -
         assert VALUE not in repr(refused.value)
         assert refused.value.__context__ is None
     assert Secret("\U0001f600" + VALUE).expose() == "\U0001f600" + VALUE
+    # A reporter shows the locals of each frame the refusal went through.
+    assert VALUE not in raising(partial(Secret, value))
+
+
+def test_a_value_that_is_no_str_is_refused_and_not_shown() -> None:
+    no_str: Any = VALUE.encode()
+    no_name: Any = 1
+    for refused in (partial(Secret, no_str), partial(Secret, VALUE, name=no_name)):
+        shown = raising(refused)
+        assert "TypeError" in shown
+        assert VALUE not in shown
 
 
 def test_half_of_a_character_beside_a_secret_raises_nothing() -> None:
