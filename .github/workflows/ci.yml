@@ -646,8 +646,8 @@ jobs:
   # webhook, webpush, ip and url. Each is built, its SHA256SUMS checked, its
   # declarations read and its checks run by the package's name, in Node and
   # inside workerd (packages/ts/tools/bundled.ts), and kept as the run's
-  # artifact. `bindings/wasm/auth.sh --commit <tag>`, or web.sh, tags the
-  # same build, locally, for an application to install from.
+  # artifact. release.yml builds the same at a release's tag and attaches
+  # it, for an application to install from.
   auth:
     needs: reach
     if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'auth') }}
