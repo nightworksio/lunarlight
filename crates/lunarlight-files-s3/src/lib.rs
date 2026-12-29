@@ -302,16 +302,43 @@ impl<H: Http, C: Clock> S3Objects<H, C> {
         let request = request.map_err(ObjectsError::refused)?;
         let signed = self.signer.sign(request, self.clock.now());
         let signed = signed.map_err(ObjectsError::refused)?;
-        self.http.send(signed).await.map_err(ObjectsError::refused)
+        self.http.send(signed).await.map_err(|error| {
+            // Neither a request the policy refused nor one no client sends
+            // is answered by asking again; any other may be.
+            if error.unanswered().refused_before_sending() {
+                ObjectsError::refused(error)
+            } else {
+                ObjectsError::unavailable(error)
+            }
+        })
     }
 }
 
-/// `error` as the store's: an object larger than `most`, or a refusal in
-/// S3's words.
+/// S3's codes for a refusal that asking again later may pass, whatever its
+/// status: it was slowed down, or a request took too long.
+const AGAIN: [&str; 2] = ["SlowDown", "RequestTimeout"];
+
+/// `error` as the store's: an object larger than `most`, or what [`told`]
+/// makes of it.
 fn refused(error: &S3Error, most: u64) -> ObjectsError {
     match error.reason() {
         S3Kind::TooLarge => ObjectsError::too_large(most),
-        _ => ObjectsError::refused(error),
+        _ => told(error),
+    }
+}
+
+/// `error` as the store's, in S3's words: unavailable where S3 answered
+/// that it could not now, with a status of 429 or of 500 or more or a code
+/// of [`AGAIN`], and otherwise refused.
+fn told(error: &S3Error) -> ObjectsError {
+    let status = error
+        .status()
+        .is_some_and(|status| status == 429 || status >= 500);
+    let code = error.code().is_some_and(|code| AGAIN.contains(&code));
+    if status || code {
+        ObjectsError::unavailable(error)
+    } else {
+        ObjectsError::refused(error)
     }
 }
 
@@ -323,17 +350,17 @@ impl<H: Http, C: Clock> Objects for S3Objects<H, C> {
 
     async fn exists(&self, key: &str) -> Result<bool, ObjectsError> {
         let answer = self.sent(self.bucket.head(key)).await?;
-        s3::found(&answer).map_err(ObjectsError::refused)
+        s3::found(&answer).map_err(|error| told(&error))
     }
 
     async fn put(&self, key: &str, contents: Vec<u8>) -> Result<(), ObjectsError> {
         let answer = self.sent(self.bucket.put(key, contents)).await?;
-        s3::done(&answer).map_err(ObjectsError::refused)
+        s3::done(&answer).map_err(|error| told(&error))
     }
 
     async fn delete(&self, key: &str) -> Result<(), ObjectsError> {
         let answer = self.sent(self.bucket.delete(key)).await?;
-        s3::done(&answer).map_err(ObjectsError::refused)
+        s3::done(&answer).map_err(|error| told(&error))
     }
 
     async fn put_absent(&self, key: &str, contents: Vec<u8>) -> Result<bool, ObjectsError> {
@@ -343,12 +370,12 @@ impl<H: Http, C: Clock> Objects for S3Objects<H, C> {
             ));
         }
         let answer = self.sent(self.bucket.put_absent(key, contents)).await?;
-        s3::put_new(&answer).map_err(ObjectsError::refused)
+        s3::put_new(&answer).map_err(|error| told(&error))
     }
 
     async fn list(&self, prefix: &str, after: &str, deep: bool) -> Result<Keys, ObjectsError> {
         let answer = self.sent(self.bucket.list(prefix, after, deep)).await?;
-        let listed = s3::listed(&answer).map_err(ObjectsError::refused)?;
+        let listed = s3::listed(&answer).map_err(|error| told(&error))?;
         let (keys, prefixes, more) = listed.into_parts();
         Ok(Keys::new(keys, prefixes, more))
     }
@@ -361,7 +388,7 @@ impl<H: Http, C: Clock> Objects for S3Objects<H, C> {
 
     async fn modified(&self, key: &str) -> Result<Option<SystemTime>, ObjectsError> {
         let answer = self.sent(self.bucket.head(key)).await?;
-        let put = s3::modified(&answer).map_err(ObjectsError::refused)?;
+        let put = s3::modified(&answer).map_err(|error| told(&error))?;
         // A time the platform's clock does not hold is no time to answer.
         put.map(SystemTime::try_from)
             .transpose()
@@ -382,7 +409,7 @@ impl<H: Http, C: Clock> PartedObjects for S3Objects<H, C> {
 
     async fn begin(&self, key: &str) -> Result<String, ObjectsError> {
         let answer = self.sent(self.bucket.begin(key)).await?;
-        s3::begun(&answer).map_err(ObjectsError::refused)
+        s3::begun(&answer).map_err(|error| told(&error))
     }
 
     async fn put_part(
@@ -394,17 +421,17 @@ impl<H: Http, C: Clock> PartedObjects for S3Objects<H, C> {
     ) -> Result<String, ObjectsError> {
         let part = self.bucket.put_part(key, upload, number, contents);
         let answer = self.sent(part).await?;
-        s3::part_tag(&answer).map_err(ObjectsError::refused)
+        s3::part_tag(&answer).map_err(|error| told(&error))
     }
 
     async fn join(&self, key: &str, upload: &str, tags: &[String]) -> Result<(), ObjectsError> {
         let answer = self.sent(self.bucket.join(key, upload, tags)).await?;
-        s3::joined(&answer).map_err(ObjectsError::refused)
+        s3::joined(&answer).map_err(|error| told(&error))
     }
 
     async fn let_go(&self, key: &str, upload: &str) -> Result<(), ObjectsError> {
         let answer = self.sent(self.bucket.let_go(key, upload)).await?;
-        s3::let_gone(&answer).map_err(ObjectsError::refused)
+        s3::let_gone(&answer).map_err(|error| told(&error))
     }
 
     async fn unfinished(
@@ -415,7 +442,7 @@ impl<H: Http, C: Clock> PartedObjects for S3Objects<H, C> {
         let after = after.as_ref();
         let after = after.map(|after| (after.key.as_str(), after.upload.as_str()));
         let answer = self.sent(self.bucket.uploads(prefix, after)).await?;
-        let uploads = s3::uploads(&answer).map_err(ObjectsError::refused)?;
+        let uploads = s3::uploads(&answer).map_err(|error| told(&error))?;
         let uploads = uploads.into_iter().map(|one| {
             // A time the platform's clock does not hold is no time to answer.
             Ok(Unfinished {
@@ -441,7 +468,7 @@ impl<H: Http, C: Clock> RangedObjects for S3Objects<H, C> {
 
     async fn stored(&self, key: &str) -> Result<Option<Version>, ObjectsError> {
         let answer = self.sent(self.bucket.head(key)).await?;
-        let stored = s3::stored(&answer).map_err(ObjectsError::refused)?;
+        let stored = s3::stored(&answer).map_err(|error| told(&error))?;
         Ok(stored.map(|stored| Version {
             length: stored.length,
             tag: stored.tag,
@@ -463,7 +490,7 @@ impl<H: Http, C: Clock> RangedObjects for S3Objects<H, C> {
         let answer = self.sent(self.bucket.get_piece(key, tag, piece)).await?;
         s3::piece(answer, tag, piece).map_err(|error| match error.reason() {
             S3Kind::Changed => ObjectsError::new(FilesErrorKind::Changed, error),
-            _ => ObjectsError::refused(error),
+            _ => told(&error),
         })
     }
 }
