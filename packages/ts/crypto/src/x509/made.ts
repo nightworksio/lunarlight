@@ -271,8 +271,7 @@ export class SelfSigned {
      * control character.
      */
     withCommonName(name: string): SelfSigned {
-        // Characters, as RFC 5280 counts them: code points, not UTF-16's units.
-        const count = Array.from(name).length;
+        const count = characters(name);
         if (count === 0 || count > MOST_COMMON_NAME || holdsControl(name)) {
             throw new MadeError('common_name');
         }
@@ -378,14 +377,21 @@ export async function certificateOf(
     return Certificate.read(write(SEQUENCE, tbs, signed.identifier, bits));
 }
 
+/**
+ * The characters of `name`, as RFC 5280 counts them and the crate's `chars()` does: code points,
+ * not UTF-16's units.
+ */
+function characters(name: string): number {
+    return Array.from(name).length;
+}
+
 /** The common name `asked` is given, or the first name in DNS that fits one. */
 function common(asked: Asked): string | undefined {
-    // A name in DNS is of ASCII alone, so its length is its count of characters.
     return (
         asked.commonName ??
         asked.names
             .map((name) => writtenOf(name)[1])
-            .find((name) => name !== undefined && name.length <= MOST_COMMON_NAME)
+            .find((name) => name !== undefined && characters(name) <= MOST_COMMON_NAME)
     );
 }
 
