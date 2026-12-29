@@ -54,7 +54,7 @@ fn what_an_error_says_is_an_id_and_the_sources_words_are_private() {
     let error = Error::random(RandomError::unavailable("no entropy"));
     assert_eq!(
         error.said().json(),
-        r#"{"id":"session.because.unrandom","arguments":{"reason":null}}"#
+        r#"{"id":"said.unrandom.because","arguments":{"reason":null}}"#
     );
     assert!(matches!(
         error.said().arguments()[0].argument(),
@@ -62,7 +62,11 @@ fn what_an_error_says_is_an_id_and_the_sources_words_are_private() {
     ));
     for kind in KINDS {
         let group = if kind.refused() { "refused" } else { "unmade" };
-        let id = format!("session.{group}.{}", kind.name());
+        // Missing random bytes are said as every crate says them.
+        let id = match kind {
+            Kind::Unrandom => "said.refused.unrandom".to_owned(),
+            _ => format!("session.{group}.{}", kind.name()),
+        };
         assert_eq!(kind.said().id(), id);
         assert_eq!(Error::new(kind).said().id(), id);
     }

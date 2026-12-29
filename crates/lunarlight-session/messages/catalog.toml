@@ -9,9 +9,9 @@ explained = ["problem"]
 [[written]]
 language = "rust"
 file = "src/messages.rs"
-groups = ["because", "explained", "refused", "unmade"]
+groups = ["explained", "refused", "unmade"]
 
 [[written]]
 language = "typescript"
 file = "../../packages/ts/session/src/messages.ts"
-groups = ["explained", "refused", "thrown", "unmade"]
+groups = ["explained", "refused", "unmade"]
