@@ -81,7 +81,8 @@
 //!   client of each request is loopback's, and every request of one case
 //!   comes from it. The test host answers every case but those of `client` a
 //!   second time with no client beside its requests, as a host that is told
-//!   none does.
+//!   none does, and a host of an application's own, `tests/own/`, answers each
+//!   alike over plain values.
 //!
 //! - `audit/…`: `input` is `{ "actor", "action", "target", "at", "drawn"
 //!   }`: what `Audit::record` is handed, the instant the clock reads, in
@@ -112,22 +113,29 @@
 ))]
 
 #[cfg(test)]
+mod own;
+
+#[cfg(test)]
 mod runner {
-    use std::collections::BTreeMap;
+    use std::collections::{BTreeMap, VecDeque};
     use std::net::{IpAddr, Ipv4Addr};
     use std::sync::Arc;
-    use std::task::Poll;
+    use std::task::{Context, Poll};
     use std::time::Duration;
 
     use http::{HeaderName, Method, Request, Response};
+    use lunarlight_clock::Timer;
     use lunarlight_moth::{
-        App, Audit, Cors, CorsError, Hold, Peer, TestHost, Upgrade, conformance,
+        App, Audit, BodySource, Cors, CorsError, Hold, Peer, RouteError, TestHost, Then, Unread,
+        Upgrade, conformance,
     };
     use lunarlight_store::{Kv as _, Limiter, Once};
     use lunarlight_testkit::vectors::{Vector, unhex};
     use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
+
+    use super::own;
 
     /// A policy as a case writes it.
     #[derive(Deserialize)]
@@ -383,8 +391,43 @@ mod runner {
     }
 
     /// What the test host answers the requests of `exchanges`, each from
-    /// `peer`.
+    /// `peer`, once a host of an application's own answered them alike.
     fn asked(exchanges: &Exchanges, peer: Option<Peer>) -> Json {
+        let app = served().unwrap();
+        let host = polled(TestHost::start(app)).unwrap().unwrap().peer(peer);
+        let answers: Vec<Json> = exchanges
+            .exchanges
+            .iter()
+            .map(|exchange| {
+                let mut request = Request::builder()
+                    .method(Method::from_bytes(exchange.method.as_bytes()).unwrap())
+                    .uri(&exchange.path);
+                for (name, value) in &exchange.sent() {
+                    request = request.header(name, value);
+                }
+                let request = request.body(exchange.body.clone().into_bytes()).unwrap();
+                read(&polled(host.answer(request)).unwrap(), &exchange.reads)
+            })
+            .collect();
+        let owned = owned(exchanges, peer);
+        assert_eq!(owned, answers, "a host of an application's own");
+        json!({ "ok": answers })
+    }
+
+    impl Exchange {
+        /// Its headers, a `Host` of `localhost` first where they name none.
+        fn sent(&self) -> Vec<(String, String)> {
+            let mut headers = self.headers.clone();
+            let named = |(name, _): &(String, String)| name.eq_ignore_ascii_case("host");
+            if !headers.iter().any(named) {
+                headers.insert(0, ("host".to_owned(), "localhost".to_owned()));
+            }
+            headers
+        }
+    }
+
+    /// The suite's application, over a store and a clock in memory.
+    fn served() -> Result<App<()>, RouteError> {
         let limiter = Limiter::new(
             FakeKv::default(),
             FakeClock::default(),
@@ -396,32 +439,148 @@ mod runner {
             FakeRandom::seeded(2),
             vec!["receipts".to_owned()],
         );
-        let app = conformance::application(limiter, once).unwrap();
-        let app = conformance::streaming(app).unwrap();
-        let app = app.random(FakeRandom::seeded(1));
-        let host = polled(TestHost::start(app)).unwrap().unwrap().peer(peer);
-        let answers: Vec<Json> = exchanges
+        let app = conformance::streaming(conformance::application(limiter, once)?)?;
+        Ok(app.random(FakeRandom::seeded(1)))
+    }
+
+    /// What the host of `tests/own/` answers the requests of `exchanges`, each
+    /// from the address of `peer`, handed over as Fetch hands one over.
+    fn owned(exchanges: &Exchanges, peer: Option<Peer>) -> Vec<Json> {
+        let app = polled(own::started(served())).unwrap().unwrap();
+        exchanges
             .exchanges
             .iter()
             .map(|exchange| {
-                let mut request = Request::builder()
-                    .method(Method::from_bytes(exchange.method.as_bytes()).unwrap())
-                    .uri(&exchange.path);
-                if !exchange
-                    .headers
+                let headers = exchange.sent();
+                let host = headers
                     .iter()
-                    .any(|(name, _)| name.eq_ignore_ascii_case("host"))
-                {
-                    request = request.header("host", "localhost");
+                    .find(|(name, _)| name.eq_ignore_ascii_case("host"));
+                let (_, host) = host.unwrap();
+                let body = exchange.body.as_bytes().chunks(3).map(<[u8]>::to_vec);
+                let asked = own::Asked {
+                    method: exchange.method.clone(),
+                    url: format!("http://{host}{}", exchange.path),
+                    headers,
+                    address: peer.map(Peer::address),
+                    body: Box::new(Handed(body.collect())),
+                };
+                let (sent, pieces) = polled(own::answer(&app, asked, Unending)).unwrap();
+                let mut body = Whole(sent.body.clone().unwrap_or_default());
+                if let Some(pieces) = pieces {
+                    let whole = own::written(pieces, Unending, &mut body);
+                    assert!(polled(whole).unwrap(), "{} broke off", exchange.path);
                 }
-                for (name, value) in &exchange.headers {
-                    request = request.header(name, value);
+                if let Some(after) = app.afterwards(Then::Stops) {
+                    polled(after).unwrap();
                 }
-                let request = request.body(exchange.body.clone().into_bytes()).unwrap();
-                read(&polled(host.answer(request)).unwrap(), &exchange.reads)
+                let mut response = Response::builder().status(sent.status);
+                for (name, value) in sent.texts() {
+                    response = response.header(name, value);
+                }
+                let response = response.body(body.0).unwrap();
+                if exchange.method == "HEAD" {
+                    let length = response.headers().get("content-length");
+                    assert_eq!(length, None, "{}", exchange.path);
+                }
+                read(&response, &exchange.reads)
             })
-            .collect();
-        json!({ "ok": answers })
+            .collect()
+    }
+
+    /// The status and the kind the host of `tests/own/` answers a body of
+    /// `body` with, within the time of `timer`.
+    fn unread(body: impl BodySource, timer: impl Timer + Send + 'static) -> (u16, String) {
+        let app = polled(own::started(served())).unwrap().unwrap();
+        let asked = own::Asked {
+            method: "POST".to_owned(),
+            url: "http://localhost/echo".to_owned(),
+            headers: Vec::new(),
+            address: None,
+            body: Box::new(body),
+        };
+        let (sent, _) = polled(own::answer(&app, asked, timer)).unwrap();
+        let problem: Json = serde_json::from_slice(&sent.body.unwrap()).unwrap();
+        (sent.status, problem["kind"].as_str().unwrap().to_owned())
+    }
+
+    #[test]
+    fn a_host_of_one_s_own_hands_over_a_body_that_did_not_arrive_as_unread() {
+        let broken = Unfinished(Some(Unread::Broken));
+        assert_eq!(unread(broken, Unending), (400, "broken".to_owned()));
+        let late = Unfinished(None);
+        assert_eq!(unread(late, Ended), (408, "late".to_owned()));
+    }
+
+    #[test]
+    fn a_host_of_one_s_own_says_an_answer_its_client_did_not_take_is_not_whole() {
+        let app = polled(own::started(served())).unwrap().unwrap();
+        let asked = own::Asked {
+            method: "GET".to_owned(),
+            url: "http://localhost/numbers".to_owned(),
+            headers: Vec::new(),
+            address: None,
+            body: Box::new(Handed(VecDeque::new())),
+        };
+        let (_, pieces) = polled(own::answer(&app, asked, Unending)).unwrap();
+        let mut gone = Gone;
+        let sent = own::written(pieces.unwrap(), Unending, &mut gone);
+        assert!(!polled(sent).unwrap());
+    }
+
+    /// A body that breaks off as it says, or that sends nothing.
+    struct Unfinished(Option<Unread>);
+
+    impl BodySource for Unfinished {
+        fn poll_piece(&mut self, _: &mut Context<'_>) -> Poll<Option<Result<Vec<u8>, Unread>>> {
+            self.0
+                .map_or(Poll::Pending, |unread| Poll::Ready(Some(Err(unread))))
+        }
+    }
+
+    /// A client that went.
+    struct Gone;
+
+    impl own::Client for Gone {
+        fn write(&mut self, _: Vec<u8>) -> impl Future<Output = bool> {
+            std::future::ready(false)
+        }
+    }
+
+    /// A timer whose every wait is over.
+    struct Ended;
+
+    impl Timer for Ended {
+        fn sleep(&self, _: Duration) -> impl Future<Output = ()> + Send {
+            std::future::ready(())
+        }
+    }
+
+    /// A body handed over a piece at a time.
+    struct Handed(VecDeque<Vec<u8>>);
+
+    impl BodySource for Handed {
+        fn poll_piece(&mut self, _: &mut Context<'_>) -> Poll<Option<Result<Vec<u8>, Unread>>> {
+            Poll::Ready(self.0.pop_front().map(Ok))
+        }
+    }
+
+    /// A client that takes all it is sent.
+    struct Whole(Vec<u8>);
+
+    impl own::Client for Whole {
+        fn write(&mut self, piece: Vec<u8>) -> impl Future<Output = bool> {
+            self.0.extend(piece);
+            std::future::ready(true)
+        }
+    }
+
+    /// A timer no wait of which ends.
+    struct Unending;
+
+    impl Timer for Unending {
+        fn sleep(&self, _: Duration) -> impl Future<Output = ()> + Send {
+            std::future::pending()
+        }
     }
 
     /// An entry as a case writes it.

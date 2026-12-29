@@ -112,10 +112,11 @@ impl Peer {
 }
 
 /// Beside a request, that its connection to the host is over TLS the host
-/// ended itself.
+/// ended itself, or that its runtime says was.
 ///
-/// The host that did puts it there, as it puts a [`Peer`], and a request
-/// cannot. An application then answers with `Strict-Transport-Security` on
+/// The host puts it there, as it puts a [`Peer`], and a request cannot,
+/// unless its host names a header a client can write
+/// ([`TrustedHeaders::scheme`](crate::handover::TrustedHeaders::scheme)). An application then answers with `Strict-Transport-Security` on
 /// that connection and need not say it is served over TLS, as one served both
 /// so and in plain text could not. What a trusted proxy says of the client's
 /// connection comes first, as the one to the host is then the proxy's.

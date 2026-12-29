@@ -1,7 +1,8 @@
 //! A refusal, a route that cannot be added, a start that failed, a job
 //! that was not added or did not run, an event a stream did not take, a
-//! file or a redirect that is not made, a test's request that was not
-//! answered or whose answer is another, and work that failed, explained.
+//! file or a redirect that is not made, a request a host cannot hand over, a
+//! test's request that was not answered or whose answer is another, and work
+//! that failed, explained.
 
 use std::time::Duration;
 
@@ -16,6 +17,7 @@ use crate::events::Unsent;
 use crate::explained;
 use crate::feature::{FeatureRefusal, MemberRefused};
 use crate::file::FileError;
+use crate::handover::Unreceived;
 #[cfg(feature = "idempotency")]
 use crate::idempotency::IdempotencyRefused;
 #[cfg(feature = "schedule")]
@@ -332,6 +334,20 @@ impl Explain for Unmet {
             "Read the answer the error shows beside what was expected, and change the application or the check.",
         )
         .with_detail(self.expected())
+    }
+}
+
+/// A request its host cannot hand over is its sender's to write again; what
+/// was wrong is the detail, which quotes none of it.
+impl Explain for Unreceived {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "The request cannot be handed to the application.",
+            "The application did not see it, and nothing was done.",
+            "Send the request with a method, an address and headers as HTTP writes them.",
+        )
+        .with_detail(&self.to_string())
     }
 }
 

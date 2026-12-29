@@ -393,6 +393,9 @@
 //! A host that ended a connection's TLS itself puts an [`Encrypted`] beside
 //! its requests.
 //!
+//! A host of an application's own, on a runtime no crate of the kit serves,
+//! reads its requests and writes its answers through [`handover`].
+//!
 //! A host that hands a request to a connection it holds by means of its own,
 //! past the router, holds it to the same guards and to the admissions
 //! [`App::connecting`] names first, with [`App::admit`], and answers a
@@ -607,6 +610,7 @@ mod form;
 mod group;
 mod guard;
 mod handler;
+pub mod handover;
 #[cfg(feature = "health")]
 mod health;
 mod held;

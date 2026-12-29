@@ -180,6 +180,14 @@ fn a_cors_that_cannot_be_set_says_what_to_name() {
 }
 
 #[test]
+fn a_request_a_host_cannot_hand_over_says_what_was_wrong_with_it() {
+    let error = Unreceived::Field;
+    let problem = error.explain(REFUSED);
+    assert!(problem.todo().starts_with("Send the request with a method"));
+    assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+}
+
+#[test]
 fn proxies_that_cannot_be_trusted_say_what_to_name() {
     let error = ProxiesError::Everybody { at: 0 };
     let problem = error.explain(REFUSED);
