@@ -151,43 +151,34 @@ impl Failure {
         }
     }
 
-    /// The same, explained as `error`, the engine's own, explains itself.
-    #[cfg(all(
-        feature = "explain",
-        any(
-            feature = "cassette",
-            feature = "locale",
-            feature = "messageformat",
-            feature = "redact",
-            feature = "statement",
-            feature = "trace",
-            feature = "webhook"
-        )
+    /// The same, explained as `error`, the engine's own, explains itself,
+    /// where the build has explanations: one without them keeps nothing.
+    ///
+    /// The two builds share one body, so that what is mutated in a build
+    /// of every feature is what that build runs, and no body is left that
+    /// it does not compile.
+    #[cfg(any(
+        feature = "cassette",
+        feature = "locale",
+        feature = "messageformat",
+        feature = "redact",
+        feature = "statement",
+        feature = "trace",
+        feature = "webhook"
     ))]
     #[must_use]
-    pub(crate) fn explained_by(mut self, error: &impl Explains) -> Self {
-        self.explained = Some(Explained(std::sync::Arc::new(Kept(Box::new(
+    pub(crate) fn explained_by(self, error: &impl Explains) -> Self {
+        #[cfg(feature = "explain")]
+        let explained = Some(Explained(std::sync::Arc::new(Kept(Box::new(
             error.clone(),
         )))));
-        self
-    }
-
-    /// The same: this build carries no explanations.
-    #[cfg(all(
-        not(feature = "explain"),
-        any(
-            feature = "cassette",
-            feature = "locale",
-            feature = "messageformat",
-            feature = "redact",
-            feature = "statement",
-            feature = "trace",
-            feature = "webhook"
-        )
-    ))]
-    #[must_use]
-    pub(crate) fn explained_by(self, _: &impl Explains) -> Self {
-        self
+        #[cfg(not(feature = "explain"))]
+        let _ = error;
+        Self {
+            #[cfg(feature = "explain")]
+            explained,
+            ..self
+        }
     }
 
     /// The failure an engine's `error` is: its kind, and what it says.
