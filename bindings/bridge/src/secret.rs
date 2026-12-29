@@ -214,6 +214,25 @@ impl Secret {
         })
     }
 
+    /// A secret of `value`, made from this one: under its name, bound to
+    /// its hosts and expiring when it does, so what is made of a secret,
+    /// such as a spelling of it, goes where the secret may, for as long as
+    /// it may, and nowhere else.
+    #[cfg(feature = "redact")]
+    pub(crate) fn derived(&self, value: impl Into<Vec<u8>>) -> Self {
+        let derived: lunarlight_secret::Secret<Vec<u8>> = self.0.derived(value.into());
+        Self(match self.0.expires() {
+            Some(expires) => derived.with_expires(expires),
+            None => derived,
+        })
+    }
+
+    /// When it expires, where it does: for a test of what is made from it.
+    #[cfg(all(test, feature = "redact"))]
+    pub(crate) fn expires(&self) -> Option<Timestamp> {
+        self.0.expires()
+    }
+
     /// Its value, read as the text it holds.
     ///
     /// # Errors

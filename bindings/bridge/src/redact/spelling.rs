@@ -1,6 +1,8 @@
 //! A value in each way a text carries it, as the crate's `Spelling` writes
 //! it. The value is a secret, lent as a handle, and each spelling of it is
-//! answered as one, under its name, so no credential crosses as text.
+//! answered as one made from it, under its name, bound to its hosts and
+//! expiring when it does, so no credential crosses as text and none goes
+//! where the value may not.
 
 use lunarlight_redact::Spelling;
 
@@ -17,7 +19,7 @@ use crate::secret::Secret;
 pub fn spelled(spelling: &str, value: &Secret) -> Result<Secret, Failure> {
     let named = Spelling::named(spelling).ok_or_else(|| unspelled(spelling))?;
     let text = value.as_text()?;
-    Ok(Secret::of_text(named.of(text), value.name()))
+    Ok(value.derived(named.of(text)))
 }
 
 /// That there is no spelling `spelling`, naming the one it most likely
@@ -40,15 +42,15 @@ fn unspelled(spelling: &str) -> Failure {
 }
 
 /// `value` in every spelling, each text once, and each also in lower case
-/// and in upper case where `either_case`, each under the value's name. A
-/// blank value has none.
+/// and in upper case where `either_case`, each made from the value as
+/// [`spelled`] makes one. A blank value has none.
 ///
 /// # Errors
 ///
 /// A [`Failure`] of kind `request` where the value is not UTF-8, which
 /// quotes nothing of it.
 pub fn spellings(value: &Secret, either_case: bool) -> Result<Vec<Secret>, Failure> {
-    let secret = lunarlight_secret::Secret::named_if(value.name(), value.as_text()?.to_owned());
+    let secret = value.text()?;
     let spelled = if either_case {
         lunarlight_redact::spellings_in_either_case(&secret)
     } else {
@@ -56,6 +58,6 @@ pub fn spellings(value: &Secret, either_case: bool) -> Result<Vec<Secret>, Failu
     };
     Ok(spelled
         .iter()
-        .map(|spelling| Secret::new(spelling.expose().as_bytes(), spelling.name()))
+        .map(|spelling| value.derived(spelling.expose().as_bytes()))
         .collect())
 }
