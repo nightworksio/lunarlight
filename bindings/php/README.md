@@ -12,9 +12,10 @@ reads, and what it answers into PHP's, and names no engine.
 A component the extension alone carries, as `secret`, `clock`, `cbor`,
 `named`, `shown`, `backoff`, `glob`, `ip`, `units`, `csv`, `json`,
 `problem`, `sse`, `yaml`, `schedule`, `codegen`, `crypto`, `crawl`,
-`jsonld`, `prose`, `http`, `socket`, `merge`, `cloudevents`, `codeowners`,
-`ical`, `config`, `ci`, `token`, `toml`, `webpush`, `activitypub`,
-`gateway`, `mail`, `oauth` or `egress`, is glue over its crate instead.
+`jsonld`, `prose`, `http`, `ident`, `socket`, `merge`, `cloudevents`,
+`codeowners`, `ical`, `config`, `ci`, `token`, `toml`, `webpush`,
+`activitypub`, `gateway`, `mail`, `oauth` or `egress`, is glue over its
+crate instead.
 
 Where an engine asks something only PHP can answer, the bridge asks it
 through its question loop: an application's functions as a message is
@@ -239,7 +240,9 @@ as it would be without it.
 A build with debug assertions, the one the suite loads, carries two
 functions under `Lunarlight\Native\Tests\` that panic with a credential,
 one in each kind of handler, and a third that starts a thread that panics,
-which `tests/FaultTest.php` calls. A release carries none of them.
+which `tests/FaultTest.php` calls. A fourth, which
+`tests/EnumerationTest.php` calls, tells what each enum declares beside
+its cases. A release carries none of them.
 
 ## Objects compare by identity
 
