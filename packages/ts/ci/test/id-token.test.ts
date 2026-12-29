@@ -142,7 +142,7 @@ test('a refusal that said nothing is said without a colon', () => {
         thrown = error;
     }
     expect(thrown).toBeInstanceOf(IdTokenError);
-    expect((thrown as IdTokenError).said).toBe('');
+    expect((thrown as IdTokenError).answered).toBe('');
     expect((thrown as IdTokenError).message).toBe(
         'GitHub Actions refused the request for an ID token with 403',
     );
@@ -164,7 +164,7 @@ test('a refusal keeps its status and what was said, withheld', () => {
     })();
     expect(thrown?.kind).toBe('refused');
     expect(thrown?.status).toBe(401);
-    expect(thrown?.said).not.toContain(token);
+    expect(thrown?.answered).not.toContain(token);
     expect(
         thrown?.message.startsWith('GitHub Actions refused the request for an ID token with 401: '),
     ).toBe(true);
@@ -413,4 +413,17 @@ test('github is asked with a URL and a token the caller holds', () => {
         );
     }
     expect(Asking.github(Secret.of('http://127.0.0.1:8080/x'), token).ci).toBe('github_actions');
+});
+
+test('a refusal carries the id and the arguments of what it says', () => {
+    const down = new HttpError('unconnected', 'https://token.example/', 'down');
+    expect(JSON.stringify(new IdTokenError('unreachable', undefined, down).said)).toBe(
+        '{"id":"ci.part.unanswered","arguments":{"what":{"id":"ci.id_token.unreachable","arguments":{}},"reason":{"id":"http.unanswered.unconnected","arguments":{"url":null,"reason":null}}}}',
+    );
+    expect(JSON.stringify(new IdTokenError('address', 'gitlab_ci').said)).toBe(
+        '{"id":"ci.id_token.address","arguments":{"ci":"GitLab CI"}}',
+    );
+    expect(new IdTokenError('refused', 'gitlab_ci').message).toBe(
+        'GitLab CI refused the request for an ID token',
+    );
 });

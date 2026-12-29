@@ -626,3 +626,6 @@ The other engines that speak to a service are in
 - Every token, request token and signed address is a `Secret`, which no
   `Debug`, `Display` or error shows. Vectors under `vectors/ci/`. `doctor`
   writes its annotations and its summary through it.
+- What each refusal says is a message of the crate's catalog, and `said()`
+  its id with its arguments; what a service said of a refusal is private in
+  it. In TypeScript that text is the error's `answered`, and `said` the id.

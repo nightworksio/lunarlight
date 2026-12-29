@@ -63,8 +63,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // JWT's claims checked; base64url is `crypto`'s, the request, the URL's checks and the request
     // token's `http`'s. Raised for a JSON value on one line of a log, its `#`, control and
     // invisible characters escaped, the last by `shown`'s list, and for what is wrong with the URL
-    // to ask, named by a refusal of it.
-    ci: 3_400,
+    // to ask, named by a refusal of it. Raised for the id and the arguments of what each refusal says and
+    // is explained by.
+    ci: 4_000,
     clock: 400,
     // An event, its data and its message, the JSON format and its batch, and the HTTP binding with
     // the words of each refusal, near 700 of it; JSON is `json`'s, a media type `http`'s, a URI and

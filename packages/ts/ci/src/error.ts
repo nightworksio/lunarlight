@@ -5,10 +5,16 @@ import {
     type BaseFault,
     type CallError,
     Credential,
-    type HttpError,
-    tooLongClause,
+    HttpError,
 } from '@nightworksio/lunarlight-http';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
+import {
+    type Message,
+    messageOf,
+    type Said,
+    type Says,
+    type Sentence,
+} from '@nightworksio/lunarlight-said';
 
 import {
     AZURE_ACCESS_TOKEN,
@@ -19,6 +25,7 @@ import {
     MOST_ID_TOKEN_BYTES,
 } from './bounds.ts';
 import { type Ci, title } from './ci.ts';
+import * as messages from './messages.ts';
 
 /** Why the run's ID token was not had, by the name it has in every language. */
 export type IdTokenKind =
@@ -58,8 +65,11 @@ export const ID_TOKEN_KINDS: readonly IdTokenKind[] = [
  * refusal the status and what the CI said, withheld, as the Rust crate's `IdTokenError` says it. It
  * quotes no token, no request token and no URL.
  */
-export class IdTokenError extends Error implements Explain {
+export class IdTokenError extends Error implements Explain, Says {
     override readonly name = 'IdTokenError';
+    /** What it says, in no language. */
+    readonly said: Said;
+    readonly #message: Message;
     /** Why, the same in every language. */
     readonly kind: IdTokenKind;
     /** The CI the job runs in, where one runs it. */
@@ -72,7 +82,7 @@ export class IdTokenError extends Error implements Explain {
     /** The status the CI answered with, where it answered. */
     readonly status: number | undefined;
     /** What the CI said of a refusal, with every credential withheld. */
-    readonly said: string | undefined;
+    readonly answered: string | undefined;
     /**
      * The most bytes of an answer too long that were read, where the answer named them: the limit
      * that held, which may be less than the request asked for where a policy reads less.
@@ -82,107 +92,110 @@ export class IdTokenError extends Error implements Explain {
     /** @internal */
     constructor(kind: IdTokenKind, ci?: Ci, cause?: BaseError | CallError | HttpError) {
         const call = cause !== undefined && 'status' in cause ? cause : undefined;
-        super(says(kind, ci, call, cause), { cause });
+        const message = says(kind, ci, call, cause);
+        super(message.english, { cause });
+        this.said = message.said;
+        this.#message = message;
         this.kind = kind;
         this.ci = ci;
         this.fault = cause instanceof BaseError ? cause.kind : undefined;
         this.status = call?.status;
-        this.said = call?.said;
+        this.answered = call?.said;
         this.mostBytes = call?.mostBytes;
     }
 
     explain(code: Code): Problem {
         if (this.kind === 'bad_token') {
             // A request token is refused as every package refuses a credential.
-            const [what, means, todo] = Credential.EXPLAINED;
-            return new Problem(code, what, means, todo, this.message);
+            return Problem.saying(code, ...Credential.explained()).withDetail(this.#message);
         }
-        return new Problem(
+        return Problem.saying(
             code,
-            "The run's ID token could not be had.",
-            'Nothing that takes the token is reached without it.',
+            messages.explainedIdTokenWhat(),
+            messages.explainedIdTokenMeans(),
             todo(this.kind),
-            this.message,
-        );
+        ).withDetail(this.#message);
     }
 }
 
 /** What to do, for each kind, as the crate's problem says it. */
-function todo(kind: IdTokenKind): string {
+function todo(kind: IdTokenKind): Sentence {
     switch (kind) {
         case 'no_ci':
         case 'unsupported':
-            return 'Run the job on a CI that issues ID tokens, or name the variable that holds one.';
+            return messages.explainedIdTokenOtherCi();
         case 'unnamed':
         case 'not_set':
         case 'not_granted':
-            return "Give the job its ID token as its CI's documentation says, and name what the CI leaves to the job.";
+            return messages.explainedIdTokenGive();
         case 'address':
-            return "Run the job where the CI's address for ID tokens is https, with no login in it.";
+            return messages.explainedIdTokenAddress();
         case 'audience':
-            return 'Ask for the audience the token is made for, or have the CI make it for the one asked.';
+            return messages.explainedIdTokenAudience();
         default:
-            return 'Ask again; if the CI answers the same, read what it said.';
+            return messages.explainedIdTokenAgain();
     }
 }
 
-/**
- * What went wrong, as the Rust crate's `Display` writes it: an answer too long names the limit that
- * held, and none where the answer names none.
- */
+/** What went wrong, as the Rust crate says it. */
 function says(
     kind: IdTokenKind,
     ci: Ci | undefined,
     call: CallError | undefined,
-    cause: Error | undefined,
-): string {
-    const status = call?.status;
-    const said = call?.said;
+    cause: BaseError | CallError | HttpError | undefined,
+): Message {
     const named = ci === undefined ? 'the CI' : title(ci);
     const azure = ci === 'azure_pipelines';
     switch (kind) {
         case 'no_ci':
-            return 'no CI known here runs this job, so it has no ID token';
+            return messages.idTokenNoCi();
         case 'unsupported':
-            return `${named} hands a job no ID token in a way read here; name the variable that holds one`;
+            return messages.idTokenUnsupported(named);
         case 'unnamed':
             return azure
-                ? `${named} makes an ID token for a service connection; name it, or run the step in a task that sets ${AZURE_SERVICE_CONNECTION}`
-                : `${named} holds an ID token in the variable the job's id_tokens names; name that variable`;
+                ? messages.idTokenUnnamedConnection(named, AZURE_SERVICE_CONNECTION)
+                : messages.idTokenUnnamed(named);
         case 'not_set':
-            return `${named} set no variable that holds the ID token`;
+            return messages.idTokenNotSet(named);
         case 'not_granted':
             return azure
-                ? `${named} hands this step no ${AZURE_REQUEST_URL} and ${AZURE_ACCESS_TOKEN}; map System.AccessToken into the step's environment`
-                : `${named} hands this job no ${GITHUB_REQUEST_URL} and ${GITHUB_REQUEST_TOKEN}; give the job write access to id-token in its permissions`;
+                ? messages.idTokenNotMapped(named, AZURE_REQUEST_URL, AZURE_ACCESS_TOKEN)
+                : messages.idTokenNotGranted(named, GITHUB_REQUEST_URL, GITHUB_REQUEST_TOKEN);
         case 'bad_token':
-            return `${Credential.REFUSED}, so no ID token is asked of ${named}`;
-        case 'address':
-            return `${named} names an address for ID tokens that is refused${because(cause)}`;
-        case 'refused': {
-            let refused = `${named} refused the request for an ID token`;
-            if (status !== undefined) {
-                refused += ` with ${status}`;
-            }
-            if (said !== undefined && said !== '') {
-                refused += `: ${said}`;
-            }
-            return refused;
+            return messages.idTokenBadToken(Credential.refused(), named);
+        case 'address': {
+            const what = messages.idTokenAddress(named);
+            return cause instanceof BaseError ? messages.partFault(what, messageOf(cause)) : what;
         }
-        case 'too_long':
-            return `${named} answered the request for an ID token with more than is read${tooLongClause(call?.mostBytes)}`;
+        case 'refused':
+            return answeredWith(messages.idTokenRefused(named), call);
+        case 'too_long': {
+            const what = messages.idTokenTooLong(named);
+            const most = call?.mostBytes;
+            return most === undefined ? what : messages.partLimit(what, most);
+        }
         case 'unanswered':
-            return `${named} answered the request for an ID token with no token`;
+            return messages.idTokenUnanswered(named);
         case 'unreadable':
-            return `the ID token from ${named} is no JWT of at most ${MOST_ID_TOKEN_BYTES} bytes`;
+            return messages.idTokenUnreadable(named, MOST_ID_TOKEN_BYTES);
         case 'audience':
-            return `the ID token from ${named} is not meant for the audience asked`;
-        case 'unreachable':
-            return `the request for an ID token went unanswered${because(cause)}`;
+            return messages.idTokenAudience(named);
+        case 'unreachable': {
+            const what = messages.idTokenUnreachable();
+            return cause instanceof HttpError
+                ? messages.partUnanswered(what, messageOf(cause))
+                : what;
+        }
     }
 }
 
-/** What `cause` says, as the end of a sentence it is the reason of: nothing where there is none. */
-function because(cause: Error | undefined): string {
-    return cause === undefined ? '' : `: ${cause.message}`;
+/** `what`, with the status the CI answered with after it, and what it said where it said anything. */
+function answeredWith(what: Message, call: CallError | undefined): Message {
+    if (call === undefined) {
+        return what;
+    }
+    const status = messages.partStatus(what, call.status);
+    return call.said === undefined || call.said === ''
+        ? status
+        : messages.partSaid(status, call.said);
 }
