@@ -80,14 +80,17 @@ export function chacha20(key: Bytes, first: number, nonce: Bytes, text: Bytes): 
     const out = new Uint8Array(text.length);
     let counter = first;
     let stream = new Uint8Array(BLOCK);
+    // One view a block, not one a byte.
+    let view = viewOf(stream);
     text.forEach((byte, at) => {
         const on = at % BLOCK;
         if (on === 0) {
             stream.fill(0);
             stream = block(key, counter, nonce);
+            view = viewOf(stream);
             counter = (counter + 1) >>> 0;
         }
-        out[at] = byte ^ viewOf(stream).getUint8(on);
+        out[at] = byte ^ view.getUint8(on);
     });
     stream.fill(0);
     return out;
