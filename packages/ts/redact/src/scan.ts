@@ -53,7 +53,7 @@ export function firstOf<T>(sorted: readonly T[], holds: (one: T) => boolean): nu
     let low = 0;
     let high = sorted.length;
     while (low < high) {
-        const middle = (low + high) >>> 1;
+        const middle = Math.floor((low + high) / 2);
         const [isPast] = sorted.slice(middle, middle + 1).map(holds);
         if (isPast === true) {
             high = middle;
