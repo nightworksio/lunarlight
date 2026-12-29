@@ -8,9 +8,9 @@
   },
   "tools": {
     "cargo-nextest": {
-      "version": "0.9.152",
+      "version": "0.9.154",
       "url": "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-x86_64-unknown-linux-gnu.tar.gz",
-      "sha256": "d039b43c3e0958441b6ad0a39c8884d018b3d2e8fb9928f209074b1100b5e17a",
+      "sha256": "4168dffaa1d41dd9490c7027e4f59fe654d0a139cebcc96bf418d42c7c4b0e31",
       "member": "cargo-nextest"
     },
     "cargo-llvm-cov": {
