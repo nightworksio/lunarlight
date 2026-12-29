@@ -1,7 +1,6 @@
 package io.nightworks.lunarlight.messageformat;
 
 import io.nightworks.lunarlight.internal.Frame;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Kept;
@@ -29,7 +28,7 @@ public final class Message implements AutoCloseable {
         Given.here(text, "text");
         Given.here(syntax, "syntax");
         return new Message(
-                FullEngine.keep(
+                Carried.ENGINE.keep(
                         frame ->
                                 frame.call("lunarlight_message_parse")
                                         .text(text)
@@ -43,7 +42,8 @@ public final class Message implements AutoCloseable {
 
     /** Its arguments, by name. */
     public Map<String, Argument> arguments() {
-        Object read = FullEngine.run(frame -> call(frame, "lunarlight_message_arguments").read());
+        Object read = Carried.ENGINE.run(
+                frame -> call(frame, "lunarlight_message_arguments").read());
         Map<String, Argument> arguments = new LinkedHashMap<>();
         Json.object(read)
                 .forEach((name, argument) -> arguments.put(name, new Argument(argument)));
@@ -59,7 +59,7 @@ public final class Message implements AutoCloseable {
     public List<Finding> check(String locale) {
         Given.here(locale, "locale");
         return Json.each(
-                FullEngine.run(
+                Carried.ENGINE.run(
                         frame -> call(frame, "lunarlight_message_check").text(locale).read()),
                 Finding::read);
     }
@@ -68,7 +68,7 @@ public final class Message implements AutoCloseable {
     public List<Finding> compare(Message source) {
         Given.here(source, "source");
         return Json.each(
-                FullEngine.run(
+                Carried.ENGINE.run(
                         frame ->
                                 call(frame, "lunarlight_message_compare")
                                         .handle(source.kept.in(frame))

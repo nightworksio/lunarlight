@@ -3,7 +3,6 @@ package io.nightworks.lunarlight.egress;
 import io.nightworks.lunarlight.LunarlightException;
 import io.nightworks.lunarlight.internal.Answer;
 import io.nightworks.lunarlight.internal.Frame;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Kept;
@@ -29,7 +28,7 @@ public final class Egress implements AutoCloseable {
     public Egress(Policy policy) {
         Given.here(policy, "policy");
         kept =
-                FullEngine.keep(
+                Carried.ENGINE.keep(
                         frame ->
                                 frame.call("lunarlight_egress_new")
                                         .json(policy.written())
@@ -42,7 +41,8 @@ public final class Egress implements AutoCloseable {
      * carries an IPv4 one is judged by the IPv4 one.
      */
     public static List<String> internalRanges() {
-        return Json.texts(FullEngine.run(frame -> frame.call("lunarlight_egress_ranges").read()));
+        return Json.texts(Carried.ENGINE.run(
+                frame -> frame.call("lunarlight_egress_ranges").read()));
     }
 
     /**
@@ -89,7 +89,7 @@ public final class Egress implements AutoCloseable {
         List<IOException> failed = new ArrayList<>();
         try {
             String passed =
-                    FullEngine.run(
+                    Carried.ENGINE.run(
                             frame ->
                                     call.apply(frame)
                                             .asking(asked -> answered(asked, resolver, failed)));

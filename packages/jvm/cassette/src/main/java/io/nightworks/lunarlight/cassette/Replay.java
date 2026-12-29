@@ -3,7 +3,6 @@ package io.nightworks.lunarlight.cassette;
 import io.nightworks.lunarlight.LunarlightException;
 import io.nightworks.lunarlight.UnansweredException;
 import io.nightworks.lunarlight.internal.Answer;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Kept;
 import io.nightworks.lunarlight.secret.Lent;
@@ -25,8 +24,8 @@ public final class Replay implements Client, AutoCloseable {
         Given.here(rules, "rules");
         Map<String, Object> written = rules.written();
         kept =
-                FullEngine.held(
-                        FullEngine.run(
+                Carried.ENGINE.held(
+                        Carried.ENGINE.run(
                                 frame ->
                                         frame.call("lunarlight_replay_new")
                                                 .handle(cassette.in(frame))
@@ -49,7 +48,7 @@ public final class Replay implements Client, AutoCloseable {
         try {
             return Response.read(
                     Answer.of(
-                            FullEngine.run(
+                            Carried.ENGINE.run(
                                     frame ->
                                             frame.call("lunarlight_replay_send")
                                                     .handle(kept.in(frame))
@@ -70,7 +69,7 @@ public final class Replay implements Client, AutoCloseable {
      *     by its {@code place} and its {@code request}
      */
     public void finish() {
-        FullEngine.run(
+        Carried.ENGINE.run(
                 frame -> {
                     frame.call("lunarlight_replay_finish").handle(kept.in(frame)).done();
                     return null;

@@ -1,7 +1,6 @@
 package io.nightworks.lunarlight.redact;
 
 import io.nightworks.lunarlight.internal.Frame;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Kept;
 import io.nightworks.lunarlight.secret.Lent;
@@ -31,7 +30,7 @@ public final class Gate implements AutoCloseable {
             lent.place(secret);
         }
         kept =
-                FullEngine.keep(
+                Carried.ENGINE.keep(
                         frame ->
                                 frame.call("lunarlight_gate_new")
                                         .pointers(lent.handles(frame))
@@ -49,7 +48,8 @@ public final class Gate implements AutoCloseable {
     /** Whether {@code text} holds a secret. */
     public boolean finds(byte[] text) {
         Given.here(text, "text");
-        return FullEngine.run(frame -> call(frame, "lunarlight_gate_finds").bytes(text).holds());
+        return Carried.ENGINE.run(
+                frame -> call(frame, "lunarlight_gate_finds").bytes(text).holds());
     }
 
     /**
@@ -61,7 +61,7 @@ public final class Gate implements AutoCloseable {
     public Checked check(String text) {
         Given.here(text, "text");
         return new Checked(
-                FullEngine.run(
+                Carried.ENGINE.run(
                         frame -> call(frame, "lunarlight_gate_check").text(text).answered()));
     }
 
@@ -70,7 +70,7 @@ public final class Gate implements AutoCloseable {
         Given.here(redactor, "redactor");
         Given.here(text, "text");
         return new Checked(
-                FullEngine.run(
+                Carried.ENGINE.run(
                         frame ->
                                 call(frame, "lunarlight_gate_redacted")
                                         .handle(redactor.kept().in(frame))

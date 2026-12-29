@@ -1,6 +1,5 @@
 package io.nightworks.lunarlight.redact;
 
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.internal.Json;
@@ -24,7 +23,7 @@ public final class RedactingStream implements AutoCloseable {
     public byte[] push(byte[] piece) {
         Given.here(piece, "piece");
         return some(
-                FullEngine.run(
+                Carried.ENGINE.run(
                         frame ->
                                 frame.call("lunarlight_stream_push")
                                         .handle(handle)
@@ -35,7 +34,7 @@ public final class RedactingStream implements AutoCloseable {
     /** The rest of the redacted bytes. */
     public byte[] finish() {
         return some(
-                FullEngine.run(
+                Carried.ENGINE.run(
                         frame ->
                                 frame.call("lunarlight_stream_finish")
                                         .handle(handle)
@@ -53,7 +52,7 @@ public final class RedactingStream implements AutoCloseable {
     /** What each rule took out so far. */
     public Map<String, Integer> report() {
         return Redacted.report(
-                FullEngine.run(
+                Carried.ENGINE.run(
                         frame -> frame.call("lunarlight_stream_report").handle(handle).read()));
     }
 

@@ -1,6 +1,5 @@
 package io.nightworks.lunarlight.redact;
 
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.secret.Lent;
@@ -28,7 +27,7 @@ public final class Spellings {
         Given.here(value, "value");
         Given.here(spelling, "spelling");
         Secret held = Secret.of(value);
-        return FullEngine.run(
+        return Carried.ENGINE.run(
                 frame -> {
                     Handle one =
                             frame.call("lunarlight_redact_spelled")
@@ -60,7 +59,7 @@ public final class Spellings {
 
     private static List<Secret> all(Secret secret, boolean eitherCase) {
         List<byte[]> spelled =
-                FullEngine.run(
+                Carried.ENGINE.run(
                         frame -> {
                             Handle list =
                                     frame.call("lunarlight_redact_spellings")

@@ -2,7 +2,6 @@ package io.nightworks.lunarlight.redact;
 
 import io.nightworks.lunarlight.internal.Answer;
 import io.nightworks.lunarlight.internal.Frame;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.internal.Json;
@@ -42,7 +41,7 @@ public final class Redactor implements AutoCloseable {
         Lent lent = new Lent();
         String written = Json.write(rules.written(lent));
         kept =
-                FullEngine.keep(
+                Carried.ENGINE.keep(
                         frame ->
                                 frame.call("lunarlight_redactor_new")
                                         .text(written)
@@ -74,7 +73,7 @@ public final class Redactor implements AutoCloseable {
     }
 
     private @Nullable Object read(String function, String text) {
-        return FullEngine.run(frame -> call(frame, function).text(text).read());
+        return Carried.ENGINE.run(frame -> call(frame, function).text(text).read());
     }
 
     /** {@code text} without what the rules match. */
@@ -98,7 +97,7 @@ public final class Redactor implements AutoCloseable {
     /** What {@link #text} takes out of {@code text}, in the order it stands. */
     public List<Secret> taken(String text) {
         Given.here(text, "text");
-        return FullEngine.run(
+        return Carried.ENGINE.run(
                 frame -> {
                     Handle list =
                             call(frame, "lunarlight_redactor_taken")
@@ -132,7 +131,7 @@ public final class Redactor implements AutoCloseable {
         Given.here(json, "json");
         Map<String, String> answer =
                 Json.members(
-                        FullEngine.run(
+                        Carried.ENGINE.run(
                                 frame ->
                                         call(frame, "lunarlight_redactor_value")
                                                 .text(json)
@@ -152,7 +151,7 @@ public final class Redactor implements AutoCloseable {
     /** A stream that reads lines of up to {@code longestLine} bytes whole. */
     public RedactingStream stream(int longestLine) {
         return new RedactingStream(
-                FullEngine.run(
+                Carried.ENGINE.run(
                         frame ->
                                 call(frame, "lunarlight_redactor_stream")
                                         .limit(longestLine)
@@ -167,7 +166,7 @@ public final class Redactor implements AutoCloseable {
      */
     public static boolean isReference(String name) {
         Given.here(name, "name");
-        return FullEngine.run(
+        return Carried.ENGINE.run(
                 frame -> frame.call("lunarlight_redact_is_reference").text(name).holds());
     }
 

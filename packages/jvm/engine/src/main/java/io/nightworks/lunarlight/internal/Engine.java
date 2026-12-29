@@ -16,7 +16,8 @@ import run.endive.runtime.Memory;
  * An engine: the C ABI of the Rust crates, built as a WebAssembly module that imports nothing and
  * compiled to the bytecode of a jar when the jar is built, so nothing native is loaded and nothing
  * is compiled as it runs. There are two, which carry other components: {@code PhoneEngine} and
- * {@code FullEngine}, one of each in a process.
+ * {@code FullEngine}, one of each in a process. A package calls one through its {@link Component},
+ * which holds the engine to the package's version.
  *
  * <p>One instance runs one call at a time. Any number of threads may call a component: each call
  * holds the engine's lock from its first argument to its last answer, so two calls never meet in
@@ -41,6 +42,9 @@ public final class Engine {
     private @Nullable Instance current;
     private int scratch;
     private final Map<String, ExportFunction> functions = new HashMap<>();
+    // What the module carries, each component with its version: the same in every instance of it,
+    // so it is asked once.
+    private @Nullable Map<String, String> carried;
 
     /** The engine that {@code starts} starts an instance of. */
     public Engine(Supplier<Instance> starts) {
@@ -54,13 +58,21 @@ public final class Engine {
     }
 
     /**
+     * The component {@code name} of this engine, for a package at {@code version}: each of its
+     * operations is refused where the engine does not carry it at that version.
+     */
+    public Component component(String name, String version) {
+        return new Component(this, name, version);
+    }
+
+    /**
      * Runs {@code work} as one operation, and frees what it lent.
      *
      * <p>One the process has no room for is a {@code fault}, so a document that is too large costs
      * its own answer and not the application. The engine ends with it, since its memory grew to
      * what there was and gives nothing back while it lasts.
      */
-    public <T extends @Nullable Object> T run(Function<Frame, T> work) {
+    <T extends @Nullable Object> T run(Function<Frame, T> work) {
         return locked(
                 () -> {
                     @Nullable Frame frame = null;
@@ -137,7 +149,43 @@ public final class Engine {
         }
         scratch = page * Memory.PAGE_SIZE;
         current = made;
+        if (carried == null) {
+            carried = versions(made);
+        }
         return made;
+    }
+
+    /**
+     * What {@code made} carries, each component with its version, as {@code lunarlight_versions}
+     * answers. One that cannot tell breaks off as any call does, so the next asks again.
+     */
+    private Map<String, String> versions(Instance made) {
+        // It lends nothing, so the frame has nothing to free as it ends.
+        Frame frame = new Frame(this, made, scratch);
+        Map<String, String> read = new HashMap<>();
+        for (Map.Entry<String, @Nullable Object> each :
+                Json.object(frame.call("lunarlight_versions").read()).entrySet()) {
+            read.put(each.getKey(), Json.text(each.getValue()));
+        }
+        return read;
+    }
+
+    /**
+     * Refuses as a {@code fault} an engine that does not carry {@code name} at {@code version}: a
+     * package writes what the engine of its own version reads, and Gradle may hand it another's.
+     */
+    void carries(String name, String version) {
+        Map<String, String> read = carried;
+        @Nullable String found = read == null ? null : read.get(name);
+        if (found == null) {
+            throw new LunarlightException(
+                    LunarlightException.FAULT, "the engine is built without " + name);
+        }
+        if (!found.equals(version)) {
+            throw new LunarlightException(
+                    LunarlightException.FAULT,
+                    "the engine carries " + name + " " + found + ", and this package is " + version);
+        }
     }
 
     boolean isCurrent(Instance instance) {

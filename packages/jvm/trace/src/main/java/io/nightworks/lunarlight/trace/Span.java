@@ -1,7 +1,6 @@
 package io.nightworks.lunarlight.trace;
 
 import io.nightworks.lunarlight.internal.Frame;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.internal.Kept;
@@ -21,7 +20,7 @@ public final class Span implements AutoCloseable {
     private final AtomicBoolean closed = new AtomicBoolean();
 
     Span(Handle handle, SpanContext context, Clock clock) {
-        this.kept = FullEngine.held(handle);
+        this.kept = Carried.ENGINE.held(handle);
         this.context = context;
         this.clock = clock;
     }
@@ -36,7 +35,7 @@ public final class Span implements AutoCloseable {
     }
 
     private void tell(String function, UnaryOperator<Frame.Call> what) {
-        FullEngine.run(
+        Carried.ENGINE.run(
                 frame -> {
                     what.apply(call(frame, function)).done();
                     return null;
@@ -45,7 +44,7 @@ public final class Span implements AutoCloseable {
 
     /** Whether what it is told is kept: it has not ended, and its trace is sampled. */
     public boolean recording() {
-        return FullEngine.run(frame -> call(frame, "recording").holds());
+        return Carried.ENGINE.run(frame -> call(frame, "recording").holds());
     }
 
     /** Names it otherwise than it was begun. */

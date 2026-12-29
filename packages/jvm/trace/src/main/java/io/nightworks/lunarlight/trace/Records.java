@@ -4,7 +4,6 @@ import io.nightworks.lunarlight.LunarlightException;
 import io.nightworks.lunarlight.Unanswered;
 import io.nightworks.lunarlight.internal.Answer;
 import io.nightworks.lunarlight.internal.Frame;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.internal.Kept;
 import io.nightworks.lunarlight.internal.Word;
@@ -32,15 +31,15 @@ final class Records {
     }
 
     Counts counts() {
-        return new Counts(Answer.of(FullEngine.run(frame -> call(frame, "counts").read())));
+        return new Counts(Answer.of(Carried.ENGINE.run(frame -> call(frame, "counts").read())));
     }
 
     int pending() {
-        return FullEngine.run(frame -> call(frame, "pending").counted());
+        return Carried.ENGINE.run(frame -> call(frame, "pending").counted());
     }
 
     boolean due(Instant now) {
-        return FullEngine.run(frame -> call(frame, "due").moment(now).holds());
+        return Carried.ENGINE.run(frame -> call(frame, "due").moment(now).holds());
     }
 
     @Nullable Export take() {
@@ -49,7 +48,7 @@ final class Records {
 
     /** What is taken to be sent, by a call that {@code lends} what else it takes. */
     @Nullable Export take(BiFunction<Frame, Frame.Call, Frame.Call> lends) {
-        return FullEngine.run(
+        return Carried.ENGINE.run(
                 frame -> {
                     Handle held =
                             lends.apply(frame, call(frame, "take"))
@@ -79,7 +78,7 @@ final class Records {
     }
 
     private int settle(Export export, Map<String, Object> answer, byte[] body) {
-        return FullEngine.run(
+        return Carried.ENGINE.run(
                 frame ->
                         call(frame, "settle")
                                 .number(export.records())

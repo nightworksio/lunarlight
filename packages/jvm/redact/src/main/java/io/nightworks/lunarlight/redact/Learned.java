@@ -1,7 +1,6 @@
 package io.nightworks.lunarlight.redact;
 
 import io.nightworks.lunarlight.internal.Frame;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.internal.Json;
@@ -45,7 +44,7 @@ public final class Learned implements AutoCloseable {
     }
 
     private <T extends @Nullable Object> T run(Function<Frame, T> work) {
-        return FullEngine.run(told == null ? work : told.telling(work));
+        return Carried.ENGINE.run(told == null ? work : told.telling(work));
     }
 
     private Frame.Call call(Frame frame, String function) {
@@ -112,7 +111,7 @@ public final class Learned implements AutoCloseable {
     }
 
     private Kept made(String function, String free) {
-        return FullEngine.held(run(frame -> call(frame, function).made(free)));
+        return Carried.ENGINE.held(run(frame -> call(frame, function).made(free)));
     }
 
     /** Frees what the engine holds of it. What it made is still good. */
@@ -195,7 +194,7 @@ public final class Learned implements AutoCloseable {
             Told told = clock == null ? null : new Told(clock);
             Function<Frame, Handle> makes = frame -> made(frame, told);
             return new Learned(
-                    FullEngine.run(told == null ? makes : told.telling(makes)), told);
+                    Carried.ENGINE.run(told == null ? makes : told.telling(makes)), told);
         }
 
         private Handle made(Frame frame, @Nullable Told told) {

@@ -1,6 +1,5 @@
 package io.nightworks.lunarlight.locale;
 
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import java.util.List;
@@ -28,7 +27,7 @@ public final class Locales {
 
     private static @Nullable Object chosen(
             String function, List<Range> ranges, List<Tag> available) {
-        return FullEngine.run(
+        return Carried.ENGINE.run(
                 frame ->
                         frame.call(function)
                                 .json(Tag.texts(ranges))
@@ -40,7 +39,7 @@ public final class Locales {
     public static List<Tag> fallbacks(List<Tag> tags) {
         Given.here(tags, "tags");
         Object read =
-                FullEngine.run(
+                Carried.ENGINE.run(
                         frame ->
                                 frame.call("lunarlight_locale_fallbacks")
                                         .json(Tag.texts(tags))
@@ -55,14 +54,14 @@ public final class Locales {
     public static List<String> shortened(String text) {
         Given.here(text, "text");
         return Json.texts(
-                FullEngine.run(
+                Carried.ENGINE.run(
                         frame -> frame.call("lunarlight_locale_shortened").text(text).read()));
     }
 
     /** Whether {@code code} is a code of ISO 639-1, in any case. */
     public static boolean isIso6391(String code) {
         Given.here(code, "code");
-        return FullEngine.run(
+        return Carried.ENGINE.run(
                 frame -> frame.call("lunarlight_locale_is_iso_639_1").text(code).holds());
     }
 }

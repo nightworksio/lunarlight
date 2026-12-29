@@ -1,6 +1,5 @@
 package io.nightworks.lunarlight.statement;
 
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import java.util.Collections;
@@ -16,7 +15,7 @@ public final class Options {
 
     private Options(String written) {
         this.written = written;
-        FullEngine.run(
+        Carried.ENGINE.run(
                 frame -> {
                     frame.call("lunarlight_statement_check_options").text(written).done();
                     return null;
