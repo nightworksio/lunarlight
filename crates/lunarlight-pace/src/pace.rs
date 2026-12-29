@@ -4,7 +4,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use jiff::Timestamp;
-use lunarlight_backoff::Rate;
+use lunarlight_backoff::{Bucket, Rate};
 use lunarlight_clock::{Clock, Timer};
 use lunarlight_http::{Http, HttpError, Request, Response, UnansweredKind};
 
@@ -53,10 +53,10 @@ struct Ledger {
     /// step back counts as no time, so it cannot hold a run up for as long
     /// as the step was.
     passed: Duration,
-    /// When, on that count, the next request's turn is if the bucket held
-    /// one request. The bucket's level is how far this is ahead of
-    /// `passed`: written as a time, it needs no refilling.
-    due: Duration,
+    /// The token bucket the turns are taken from, `backoff`'s, judged on
+    /// that count as an instant since 1970, so a clock set back holds no
+    /// turn up.
+    bucket: Bucket,
     /// How many requests were let through.
     sent: u64,
     /// How many bytes of answers' bodies were read.
@@ -67,7 +67,7 @@ impl Ledger {
     const NEW: Self = Self {
         seen: None,
         passed: Duration::ZERO,
-        due: Duration::ZERO,
+        bucket: Bucket::FULL,
         sent: 0,
         read: 0,
     };
@@ -80,13 +80,12 @@ impl Ledger {
         });
         self.seen = Some(now);
         self.passed = self.passed.saturating_add(step);
-        // The turn it would have if the bucket held one request: the next
-        // free one, or now where the bucket filled up while nobody asked.
-        // A fuller bucket lets it go ahead of that by what it holds more.
-        let turn = self.due.max(self.passed);
-        self.due = turn.saturating_add(rate.every);
-        turn.saturating_sub(rate.ahead())
-            .saturating_sub(self.passed)
+        // The count, in the whole milliseconds a bucket keeps, as an
+        // instant. One past the latest a timestamp holds, after some 8,000
+        // years, is that latest, which the bucket holds to its own.
+        let counted = i64::try_from(self.passed.as_millis()).unwrap_or(i64::MAX);
+        let at = Timestamp::from_millisecond(counted).unwrap_or(Timestamp::MAX);
+        self.bucket.turn(rate, at)
     }
 }
 
@@ -153,7 +152,7 @@ impl<H, C: Clock, T> Pace<H, C, T> {
         let wait = ledger.turn(now, self.rate);
         let waiting = Waiting {
             pace: self,
-            due: ledger.due,
+            bucket: ledger.bucket,
             unsent: true,
         };
         Ok((wait, waiting))
@@ -169,9 +168,9 @@ impl<H, C: Clock, T> Pace<H, C, T> {
 /// never passed.
 struct Waiting<'p, H, C, T> {
     pace: &'p Pace<H, C, T>,
-    /// When the next turn is once this one is taken, which it still is
-    /// where no request has taken a turn after it.
-    due: Duration,
+    /// The bucket once this turn is taken, which it still is where no
+    /// request has taken a turn after it.
+    bucket: Bucket,
     /// Whether it is still to be sent.
     unsent: bool,
 }
@@ -190,8 +189,8 @@ impl<H, C, T> Drop for Waiting<'_, H, C, T> {
         }
         let mut ledger = self.pace.ledger();
         ledger.sent = ledger.sent.saturating_sub(1);
-        if ledger.due == self.due {
-            ledger.due = self.due.saturating_sub(self.pace.rate.every);
+        if ledger.bucket == self.bucket {
+            ledger.bucket.give_back(self.pace.rate, 1);
         }
     }
 }

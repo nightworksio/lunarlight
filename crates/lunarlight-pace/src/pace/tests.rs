@@ -150,6 +150,19 @@ fn a_clock_set_back_counts_as_no_time_and_holds_no_request_up_for_the_step() {
 }
 
 #[test]
+fn an_interval_is_whole_milliseconds_as_backoff_s_bucket_keeps_it_rounded_up() {
+    let http = answering(2, "[]");
+    let (clock, timer) = time();
+    let every = Duration::from_micros(1500);
+    let pace = Pace::new(&http, &clock, &timer, Rate::every(every), Budget::UNLIMITED);
+    let sends = (0..2).map(|_| pace.send(get(NOTES)));
+    let answers = timer.ran(together(sends)).unwrap();
+    assert!(answers.iter().all(Result::is_ok));
+    assert_eq!(timer.waits(), [Duration::from_millis(2)]);
+    assert_eq!(http.finish(), Ok(()));
+}
+
+#[test]
 fn an_unpaced_pace_never_asks_the_timer_to_wait() {
     let http = answering(3, "[]");
     let (clock, timer) = time();
