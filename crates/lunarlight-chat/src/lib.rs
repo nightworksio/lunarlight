@@ -138,9 +138,11 @@
 //!   [`Permissions`] the bot holds in the channel
 //!   ([`Target::permissions`]).
 //! - Who may read what is posted is read before it is: the [`Viewers`] of a
-//!   Discord channel ([`Target::viewers`]), and the [`JoinRules`] and the
-//!   [`HistoryVisibility`] of a Matrix room. So is what may be done there: a
-//!   Matrix room's [`PowerLevels`].
+//!   Discord channel ([`Target::viewers`]), the [`JoinRules`] and the
+//!   [`HistoryVisibility`] of a Matrix room, and whether a Mastodon account
+//!   approves its followers ([`Account::locked`]). So is what may be
+//!   posted: a Matrix room's [`PowerLevels`] and the longest status
+//!   a Mastodon server takes ([`StatusLimits`]).
 //! - A [`Command`] and a [`Press`] name the workspace, the thread and the
 //!   member they came from. A Discord member typing into an option that
 //!   completes is answered with choices ([`Inbox::completed`], or
@@ -212,6 +214,7 @@ mod post;
 mod problem;
 mod request;
 mod room;
+mod server;
 mod standing;
 #[cfg(test)]
 mod tables;
@@ -255,6 +258,7 @@ pub use note::Noting;
 pub use pinned::PAGE_PINS;
 pub use post::Post;
 pub use room::{HistoryVisibility, JoinRule, JoinRules, Power, PowerLevels, RoomAct};
+pub use server::StatusLimits;
 pub use standing::Standing;
 pub use target::{
     ArchiveAfter, DISCORD_API, MOST_NTFY_TOPIC_BYTES, MOST_PLACE_BYTES, SLACK_API, Statuses,

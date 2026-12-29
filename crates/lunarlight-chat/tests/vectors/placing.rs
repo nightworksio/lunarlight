@@ -26,6 +26,8 @@
 //! - `history_visibility`: who may read what was said in a Matrix room: its
 //!   name. This and `join_rules` name `room` where it is another room than
 //!   the target's.
+//! - `status_limits`: what a Mastodon server allows of a status: `{
+//!   "characters", "url_length" }`.
 
 use jiff::Timestamp;
 use lunarlight_chat::{Account, Error, Power, PowerLevels, Role, RoomAct, Target};
@@ -224,6 +226,17 @@ fn history_visibility(input: Asked) -> Result<Json, Error> {
     Ok(json!(target.read_history_visibility(&told)?.name()))
 }
 
+/// A `status_limits` call's answer.
+fn status_limits(input: Asked) -> Result<Json, Error> {
+    let target = target(input.target)?;
+    let Some(told) = input.answers else {
+        return Ok(asking(&[target.status_limits()?]));
+    };
+    let [told] = answers(told);
+    let read = target.read_status_limits(&told)?;
+    Ok(json!({ "characters": read.characters(), "url_length": read.url_length() }))
+}
+
 /// The answer to the call `name` asked with `input`, where it is one this
 /// module answers.
 pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
@@ -233,6 +246,7 @@ pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
         "power_levels" => power_levels,
         "join_rules" => join_rules,
         "history_visibility" => history_visibility,
+        "status_limits" => status_limits,
         _ => return None,
     };
     Some(outcome(answer(Asked::deserialize(input).unwrap())))

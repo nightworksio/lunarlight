@@ -140,9 +140,11 @@ them:
   `Permissions` the bot holds in the channel
   (`Target::permissions`).
 - Who may read what is posted is read before it is: the `Viewers` of a
-  Discord channel (`Target::viewers`), and the `JoinRules` and the
-  `HistoryVisibility` of a Matrix room. So is what may be done there: a
-  Matrix room's `PowerLevels`.
+  Discord channel (`Target::viewers`), the `JoinRules` and the
+  `HistoryVisibility` of a Matrix room, and whether a Mastodon account
+  approves its followers (`Account::locked`). So is what may be
+  posted: a Matrix room's `PowerLevels` and the longest status
+  a Mastodon server takes (`StatusLimits`).
 - A `Command` and a `Press` name the workspace, the thread and the
   member they came from. A Discord member typing into an option that
   completes is answered with choices (`Inbox::completed`, or

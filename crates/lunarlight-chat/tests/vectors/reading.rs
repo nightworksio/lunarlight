@@ -3,7 +3,8 @@
 //! account naming also `scopes`, those its token was granted, and
 //! `enterprise_install`, whether its Slack app is installed across an
 //! Enterprise Grid organization, each `null` where the vendor says
-//! nothing, and `account` itself `null` for a Slack token of no bot; each
+//! nothing, `locked`, whether a Mastodon account approves each follower,
+//! where its server says, and `account` itself `null` for a Slack token of no bot; each
 //! message a
 //! `history/` case finds naming also `route`, the route its marker is
 //! written beside, `crossposted`, whether it was published to the
@@ -104,11 +105,15 @@ pub(crate) fn whoami(input: Json) -> Result<Json, Error> {
         return Ok(written(&target.whoami()?));
     };
     let account = target.read_whoami(&response(status, input.headers, input.body))?;
-    Ok(json!({
+    let mut shown = json!({
         "account": account.id(),
         "scopes": account.scopes(),
         "enterprise_install": account.enterprise_install(),
-    }))
+    });
+    if let Some(locked) = account.locked() {
+        shown["locked"] = json!(locked);
+    }
+    Ok(shown)
 }
 
 /// A `history/` case's answer.

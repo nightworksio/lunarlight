@@ -121,6 +121,8 @@ pub struct Account {
     pub(crate) app: Option<String>,
     pub(crate) scopes: Option<Vec<String>>,
     pub(crate) enterprise_install: Option<bool>,
+    /// Whether a Mastodon account approves each follower.
+    pub(crate) locked: Option<bool>,
 }
 
 impl Account {
@@ -153,6 +155,7 @@ impl Account {
             app: None,
             scopes: None,
             enterprise_install: None,
+            locked: None,
         }
     }
 
@@ -427,7 +430,8 @@ impl Target {
     /// its app is installed across an Enterprise Grid organization. A
     /// Slack token that is no bot's names no `bot_id`: its account has no
     /// id, and names its scopes all the same, so that what a token lacks
-    /// is told of any token.
+    /// is told of any token. A Mastodon account says whether it is
+    /// [`locked`](Account::locked).
     ///
     /// # Errors
     ///
@@ -451,7 +455,9 @@ impl Target {
             .ok_or_else(nameless)?;
         let id = member(&read, name).and_then(|id| id.as_str());
         if vendor != Vendor::Slack {
-            return Account::kept(vendor, id.ok_or_else(nameless)?);
+            let locked = flag(&read.root(), "locked").filter(|_| vendor == Vendor::Mastodon);
+            let account = Account::kept(vendor, id.ok_or_else(nameless)?)?;
+            return Ok(Account { locked, ..account });
         }
         let account = match id {
             Some(id) => Account::kept(vendor, id)?,
