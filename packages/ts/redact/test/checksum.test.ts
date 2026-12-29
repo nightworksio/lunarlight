@@ -146,7 +146,9 @@ test('check digits that are never given out are removed where the sum holds', ()
     ] as const) {
         expect(held('iban', given)).toBe(given);
         expect(held('iban', never)).toBe(never);
-        expect(() => Iban.read(never), never).toThrow();
+        expect(() => Iban.read(never), never).toThrow(
+            expect.objectContaining({ scheme: 'iban', kind: 'check' }),
+        );
     }
 });
 
