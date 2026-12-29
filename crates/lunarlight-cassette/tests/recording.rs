@@ -84,6 +84,36 @@ mod tests {
         assert_eq!(http.finish(), Ok(()));
     }
 
+    /// A clock set to `then` while the answer is waited for.
+    struct Moved<'c>(&'c ScriptedHttp, &'c StoppedClock, jiff::Timestamp);
+
+    impl Http for Moved<'_> {
+        async fn send(&self, request: Request) -> Result<Response, HttpError> {
+            self.1.set(self.2);
+            self.0.send(request).await
+        }
+    }
+
+    #[test]
+    fn a_time_that_goes_back_is_none_and_one_past_32_bits_the_longest() {
+        let began: jiff::Timestamp = "2027-01-15T08:00:00.75Z".parse().unwrap();
+        let at = |millis: i64| began + jiff::SignedDuration::from_millis(millis);
+        for (then, latency) in [
+            (at(-5), 0),
+            (at(0), 0),
+            (at(0xffff_ffff), u32::MAX),
+            (at(0x1_0000_0000), u32::MAX),
+        ] {
+            let clock = clock();
+            let http = ScriptedHttp::default().answering(Method::Get, NOTES, answer(""));
+            let recorder = Recorder::new(Moved(&http, &clock, then), clock.clone()).timing();
+            answered(recorder.send(asking())).unwrap().unwrap();
+            let exchange = recorder.cassette().unwrap().exchanges.remove(0);
+            assert_eq!(exchange.latency_ms, Some(latency), "{then}");
+            http.finish().unwrap();
+        }
+    }
+
     #[test]
     fn a_name_and_a_time_are_written_where_that_was_asked_for() {
         let clock = clock();
