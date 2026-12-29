@@ -92,6 +92,44 @@ fn a_refusal_is_said_in_s3_s_words_and_a_large_object_as_too_large() {
 }
 
 #[test]
+fn a_store_that_could_not_answer_now_is_unavailable_and_one_that_said_no_refused() {
+    let slow = "<Error><Code>SlowDown</Code><Message>Reduce your rate</Message></Error>";
+    let late = "<Error><Code>RequestTimeout</Code><Message>Too slow</Message></Error>";
+    let denied = "<Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>";
+    let http = ScriptedHttp::default()
+        .answering(Method::Get, KEPT, answer(503, slow))
+        .answering(Method::Get, KEPT, answer(500, ""))
+        .answering(Method::Get, KEPT, answer(429, ""))
+        .answering(Method::Get, KEPT, answer(400, late))
+        .answering(Method::Get, KEPT, answer(400, slow))
+        .failing(Method::Get, KEPT, lunarlight_http::UnansweredKind::Broken)
+        .answering(Method::Get, KEPT, answer(499, ""))
+        .answering(Method::Get, KEPT, answer(428, ""))
+        .answering(Method::Get, KEPT, answer(403, denied));
+    let files = S3Files::new(S3Objects::new(&bucket(), keys(), &http, clock()).unwrap());
+    let read = || answered(files.read(&path(), 4)).unwrap().unwrap_err();
+    let slowed = read();
+    assert_eq!(slowed.reason(), FilesErrorKind::Unavailable);
+    assert_eq!(
+        slowed.detail(),
+        "S3 answered 503, SlowDown: Reduce your rate"
+    );
+    for status in [
+        "500",
+        "429",
+        "400 RequestTimeout",
+        "400 SlowDown",
+        "unanswered",
+    ] {
+        assert_eq!(read().reason(), FilesErrorKind::Unavailable, "{status}");
+    }
+    for status in ["499", "428", "403"] {
+        assert_eq!(read().reason(), FilesErrorKind::Refused, "{status}");
+    }
+    http.finish().unwrap();
+}
+
+#[test]
 fn a_request_unanswered_is_a_refusal_that_names_no_credential() {
     let http = ScriptedHttp::default().strays_answered();
     let files = S3Files::new(S3Objects::new(&bucket(), keys(), &http, clock()).unwrap());
@@ -592,7 +630,7 @@ fn a_file_opened_is_asked_for_a_piece_at_a_time_by_its_tag() {
     assert_eq!(read(1_048_576), Ok(b"end".to_vec()));
     let reason = |refused: Result<_, FilesError>| refused.unwrap_err().reason();
     assert_eq!(reason(read(0)), FilesErrorKind::Changed);
-    assert_eq!(reason(read(0)), FilesErrorKind::Refused);
+    assert_eq!(reason(read(0)), FilesErrorKind::Unavailable);
     http.finish().unwrap();
     let header = |at: usize, name| {
         let sent: &lunarlight_http::Request = &http.sent()[at];
