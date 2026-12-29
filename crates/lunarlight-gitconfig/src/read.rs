@@ -6,13 +6,20 @@
 //! ASCII are kept as they come: what is taken out or put in is ASCII, so
 //! what is kept is UTF-8 still.
 
+use lunarlight_lines::Place;
+
 use crate::config::{Header, Setting};
 use crate::{Error, Kind, Limits};
 
 /// The bytes of a text and where the reading is in them.
 struct Cursor<'a> {
     bytes: &'a [u8],
+    /// The bytes of the given text before `bytes`, a byte order mark's,
+    /// which a refusal's place counts as the caller gave the text.
+    skipped: usize,
     at: usize,
+    /// Where the last byte read starts, which a refusal names.
+    last: usize,
     /// The line the next byte is on.
     line: usize,
     /// The line the last byte read was on, which a refusal names.
@@ -24,6 +31,7 @@ impl Cursor<'_> {
     /// at the end, which ends a line as a `\n` does.
     fn next(&mut self) -> Option<u8> {
         let byte = *self.bytes.get(self.at)?;
+        self.last = self.at;
         self.at = self.at.saturating_add(1);
         self.here = self.line;
         let byte = if byte == b'\r' && self.bytes.get(self.at) == Some(&b'\n') {
@@ -38,9 +46,12 @@ impl Cursor<'_> {
         Some(byte)
     }
 
-    /// A refusal for `kind` on the line of the last byte read.
+    /// A refusal for `kind` at the last byte read, on its line.
     const fn refused(&self, kind: Kind) -> Error {
-        Error::on(kind, self.here)
+        Error::on(
+            kind,
+            Place::at(self.skipped.saturating_add(self.last), self.here),
+        )
     }
 }
 
@@ -62,15 +73,16 @@ fn text(bytes: &[u8]) -> String {
 /// read holds no more headers than settings and no more of a header's
 /// bytes than the text does.
 pub(crate) fn settings(text: &str, limits: Limits) -> Result<(Vec<Header>, Vec<Setting>), Error> {
-    if text.len() > limits.most_bytes() {
-        return Err(Error::whole(Kind::TooLarge {
-            most: limits.most_bytes(),
-        }));
+    let most = limits.most_bytes();
+    if text.len() > most {
+        return Err(Error::new(Kind::TooLarge { most }, text, most));
     }
     let body = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut cursor = Cursor {
         bytes: body.as_bytes(),
+        skipped: text.len().saturating_sub(body.len()),
         at: 0,
+        last: 0,
         line: 1,
         here: 1,
     };

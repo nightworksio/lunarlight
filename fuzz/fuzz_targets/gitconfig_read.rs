@@ -28,14 +28,15 @@ fuzz_target!(|input: Input| {
         Ok(_) => assert!(input.text.len() <= small.most_bytes()),
         Err(error) => {
             assert!(!error.kind().is_empty() && !error.to_string().is_empty());
-            assert!(error.line().is_some() || error.kind() == "too_large");
+            assert!(error.at() <= input.text.len() && error.line() >= 1);
         }
     }
     let lines = input.text.split('\n').count();
     let config = match GitConfig::read(&input.text, Limits::new()) {
         Ok(config) => config,
         Err(error) => {
-            assert!(error.line().is_some_and(|line| line >= 1 && line <= lines));
+            assert!(error.at() < input.text.len());
+            assert!(error.line() >= 1 && error.line() <= lines);
             return;
         }
     };

@@ -59,7 +59,7 @@
 //!
 //! So a [`GitConfig`] prints how many settings it has, an [`Entry`] its
 //! section, its key and how long its subsection and its value are, and an
-//! [`Error`] its kind and its line: none of them shows a subsection or a
+//! [`Error`] its kind and its place: none of them shows a subsection or a
 //! value. A value leaves only through [`Entry::value`] and
 //! [`GitConfig::remote_url`], which the caller asks for by name.
 //!
