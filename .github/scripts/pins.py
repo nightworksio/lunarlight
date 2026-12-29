@@ -86,8 +86,9 @@ REGISTRIES = {
 
 
 class Source(NamedTuple):
-    """A file of a repository on GitHub that a table is written from by hand:
-    the repository, and the file's path on its default branch."""
+    """A file of a repository on GitHub that a table is written from, by hand
+    or by the script beside it: the repository, and the file's path on its
+    default branch."""
     repository: str
     path: str
 
@@ -96,6 +97,8 @@ class Source(NamedTuple):
 # alone changes nothing a table holds, so it is dated by the last commit that
 # changed it.
 SOURCES = {
+    # Taken from publicsuffix.org, which serves the file this repository holds.
+    "public-suffix-list": Source("publicsuffix/list", "public_suffix_list.dat"),
     "laravel-message-selector": Source("laravel/framework",
                                        "src/Illuminate/Translation/MessageSelector.php"),
 }
