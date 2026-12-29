@@ -49,6 +49,10 @@ OWN = {"generator", "vectors"}
 # What Gradle writes beside each file, and what Central asks of them.
 SUMS = {"md5": True, "sha1": True, "sha256": False, "sha512": False}
 KINDS = (".pom", ".module", ".jar", "-sources.jar", "-javadoc.jar")
+# What has no classes, and so a POM and Gradle's module alone: the platform,
+# which holds every package to one version.
+PLATFORMS = {"lunarlight-platform"}
+DESCRIBED = (".pom", ".module")
 POM = {"m": "http://maven.apache.org/POM/4.0.0"}
 ASKED = ("name", "description", "url", "licenses/license/name", "licenses/license/url", "developers/developer/name",
          "developers/developer/url", "scm/connection", "scm/developerConnection", "scm/url")
@@ -77,7 +81,8 @@ def place(artifact: str, at: str) -> pathlib.PurePosixPath:
 
 def files(artifact: str, at: str) -> list[str]:
     """Each file of an artifact that is signed, from the top of a repository."""
-    return [str(place(artifact, at) / f"{artifact}-{at}{kind}") for kind in KINDS]
+    kinds = DESCRIBED if artifact in PLATFORMS else KINDS
+    return [str(place(artifact, at) / f"{artifact}-{at}{kind}") for kind in kinds]
 
 
 def described(pom: bytes, artifact: str, at: str, published: list[str]) -> list[str]:
