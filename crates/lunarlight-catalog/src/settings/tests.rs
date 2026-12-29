@@ -10,7 +10,7 @@ fn read(text: &str) -> Result<Settings, Error> {
 }
 
 fn refused(text: &str) -> String {
-    read(text).unwrap_err().to_string()
+    read(text).unwrap_err().with_path().to_string()
 }
 
 #[test]
@@ -170,7 +170,7 @@ fn a_file_of_code_is_written_once() {
         ("../../web/a.ts", "../../web/b/../a.ts"),
     ] {
         assert_eq!(
-            both(one, other).unwrap_err().to_string(),
+            both(one, other).unwrap_err().with_path().to_string(),
             "catalog.toml:7: written.1.file: the code of another entry is written to this file"
         );
     }

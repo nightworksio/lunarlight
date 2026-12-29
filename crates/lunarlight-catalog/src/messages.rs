@@ -84,7 +84,7 @@ pub(crate) fn placed_line<'m>(file: &'m str, line: impl Into<Whole>, what: &'m d
 pub(crate) fn placed_path<'m>(path: &'m str, what: &'m dyn Says) -> Message<'m> {
     let english = format!("{path}: {what}");
     Message::new("catalog.placed.path", english)
-        .public("path", path)
+        .private("path", path)
         .public("what", what.said())
 }
 

@@ -61,7 +61,7 @@ arguments.what = { kind = "message", shown = "public" }
 [placed.path]
 note = "The path is the names that lead to a value in the file."
 message = "{$path}: {$what}"
-arguments.path = { kind = "text", shown = "public", holds = "name" }
+arguments.path = { kind = "text", shown = "private", holds = "name" }
 arguments.what = { kind = "message", shown = "public" }
 
 # In three sentences: what happened, what it means and what to do.

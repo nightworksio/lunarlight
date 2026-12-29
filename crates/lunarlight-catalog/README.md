@@ -133,6 +133,12 @@ How a language writes a number, a list or a date is large data, so each
 is a feature, `numbers`, `lists` and `dates`, off by default: without the
 first a number has plain digits. The plural rules are there without any.
 
+An `Error` says the file, the line and what is wrong. A translation
+is a stranger's text as often as not, so the key path, which is keys
+its author wrote, is in neither its message, its `Debug` nor the detail
+of a problem: `Error::with_path` writes it, for the tool that shows the
+author their own file.
+
 With the `problem` feature, which is off by default, an `Error`
 explains itself as a `lunarlight_problem::Problem`.
 
