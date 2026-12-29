@@ -113,11 +113,11 @@ public struct Redactor: Sendable, CustomStringConvertible {
     /// stands for, in their order.
     public func taken(from text: String) throws -> [Secret] {
         let given = Array(text.utf8)
-        let read = try engine.json(handle) { frame in
+        let list = try engine.made(handle, freedBy: lunarlight_secret_list_free) { frame in
             lunarlight_redactor_taken(
-                frame.lend(handle), given, given.count, &frame.buffer, &frame.failure)
+                frame.lend(handle), given, given.count, &frame.handle, &frame.failure)
         }
-        return try texts(read).map { Secret($0) }
+        return try Secret.values(handedOver: list).map { Secret($0) }
     }
 
     /// Every secret the rules find in `text`, in the order they stand, told
