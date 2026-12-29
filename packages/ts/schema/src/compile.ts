@@ -303,8 +303,9 @@ export class Schema {
      * Its types: every named one, and the type of the document it checks.
      *
      * @throws {SchemaError} of the kind `unmodelled` at a keyword or a shape that has no type,
-     * `duplicate` where two types have one name, and `too_deep` where types are written in place
-     * deeper than the limits' nesting
+     * `duplicate` where two types have one name, `too_deep` where types are written in place
+     * deeper than the limits' nesting, and `too_much` where the types written are more work than
+     * the limits take
      */
     model(): Model {
         return modelOf(this);
