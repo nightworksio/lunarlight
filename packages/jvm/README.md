@@ -120,7 +120,13 @@ what is held through the application's client.
   is what the engine's error said in no language: its message's `id` and
   its `arguments`, each private one `null`, or `null` where it is said in
   words alone. `fault` is the engine breaking off, which no input should
-  make it do: the next call starts another. A `Zone` is made again in it.
+  make it do: the next call starts another.
+
+  What is made of what the package holds, such as a `Zone`, a `Redactor` or
+  a `Gate`, is made again in it. What the engine changed since, such as a
+  `Learned`, a `RedactingStream`, a `Recorder`, a `Replay`, a `Cassette` or
+  a `Span`, is lost: each later call is a `fault`, and the application makes
+  it again.
 - **Null.** Nothing is null where it is not said to be, in JSpecify's
   annotations, which Kotlin reads as its own types. Every public method
   refuses one that is not allowed with a `NullPointerException` that names
