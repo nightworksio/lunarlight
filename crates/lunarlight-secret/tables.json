@@ -872,6 +872,14 @@
       "joints": "",
       "least": 16
     },
+    "ATATT": {
+      "joints": "_=-",
+      "least": 41
+    },
+    "ATBB": {
+      "joints": "",
+      "least": 24
+    },
     "GOCSPX-": {
       "joints": "_-",
       "least": 10
@@ -932,7 +940,43 @@
       "joints": "_",
       "least": 20
     },
+    "glagent-": {
+      "joints": "._-",
+      "least": 20
+    },
+    "glcbt-": {
+      "joints": "._-",
+      "least": 20
+    },
+    "gldt-": {
+      "joints": "._-",
+      "least": 20
+    },
+    "glft-": {
+      "joints": "._-",
+      "least": 20
+    },
+    "glimt-": {
+      "joints": "._-",
+      "least": 20
+    },
+    "gloas-": {
+      "joints": "._-",
+      "least": 20
+    },
     "glpat-": {
+      "joints": "._-",
+      "least": 20
+    },
+    "glptt-": {
+      "joints": "._-",
+      "least": 20
+    },
+    "glrt-": {
+      "joints": "._-",
+      "least": 20
+    },
+    "glsoat-": {
       "joints": "._-",
       "least": 20
     },
@@ -947,6 +991,18 @@
     "lin_oauth_": {
       "joints": "",
       "least": 40
+    },
+    "mat_": {
+      "joints": "_",
+      "least": 20
+    },
+    "mcr_": {
+      "joints": "_",
+      "least": 20
+    },
+    "mct_": {
+      "joints": "_",
+      "least": 20
     },
     "npm_": {
       "joints": "",
@@ -1012,6 +1068,10 @@
       "joints": "",
       "least": 10
     },
+    "syt_": {
+      "joints": "_",
+      "least": 20
+    },
     "whsec_": {
       "joints": "+=",
       "least": 10
@@ -1025,6 +1085,14 @@
       "least": 10
     },
     "xoxb-": {
+      "joints": "-",
+      "least": 10
+    },
+    "xoxc-": {
+      "joints": "-",
+      "least": 10
+    },
+    "xoxd-": {
       "joints": "-",
       "least": 10
     },
