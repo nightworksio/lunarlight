@@ -147,6 +147,8 @@ by a `;`. A program carries them as files named for both, as
 `0001_notes.sql`, embedded as it is built. Each list has a history, its
 name, so that the application and each part of it with tables of its
 own keep their lists side by side in one database.
+`Histories` holds them, and refuses a second list of one history, which
+would be run over the same record.
 
 A run takes the list's lease, reads the record, and runs each migration
 that has not run, in the order of their versions, each in a

@@ -155,6 +155,29 @@ fn two_migrations_of_one_version_are_refused() {
 }
 
 #[test]
+fn histories_hold_a_list_of_each_history_and_refuse_a_second() {
+    let list = |history: &str, version| {
+        Migrations::new(history, [Migration::new(version, "notes", "").unwrap()]).unwrap()
+    };
+    let mut histories = Histories::new();
+    assert_eq!(histories, Histories::default());
+    let app = histories.add(list("app", 1)).unwrap();
+    assert_eq!(*app, list("app", 1));
+    histories.add(list("auth", 2)).unwrap();
+    assert_eq!(
+        histories.add(list("app", 3)),
+        Err(SetError::History {
+            history: "app".to_owned(),
+        })
+    );
+    assert_eq!(histories.get("app"), Some(&list("app", 1)));
+    assert_eq!(histories.get("auth"), Some(&list("auth", 2)));
+    assert_eq!(histories.get("queue"), None);
+    let held: Vec<_> = histories.lists().map(Migrations::history).collect();
+    assert_eq!(held, ["app", "auth"]);
+}
+
+#[test]
 fn a_list_is_read_from_files() {
     let list =
         Migrations::from_files("app", [("0002_tags.sql", "B;"), ("0001_notes.sql", "A;")]).unwrap();
