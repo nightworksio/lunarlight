@@ -365,3 +365,55 @@ fn a_file_that_is_no_text_is_not_read() {
         &["the catalog cannot be read", "en.toml: invalid utf-8"],
     );
 }
+
+/// `project` with a second catalog, of the door, whose settings end in
+/// `apart` and which says the shop's English in Dutch as `dutch`.
+fn door(project: &Project, apart: &str, dutch: &str) {
+    let settings = SETTINGS.replace("acme", "door");
+    project.write("door/messages/catalog.toml", &format!("{settings}{apart}"));
+    project.write("door/messages/en.toml", ENGLISH);
+    let translated = DUTCH.replace("het is gesloten", dutch);
+    project.write("door/messages/nl.toml", &translated);
+    project.write("door/src/messages.rs", "");
+    let written = project.run(&["messages", "--write"], &[]);
+    assert!(written.out.contains("door/messages"), "{}", written.out);
+}
+
+const TOGETHER: &str = "The catalogs together";
+
+#[test]
+fn one_english_said_two_ways_fails_by_each_place() {
+    let project = project("messages-differ", DUTCH);
+    door(&project, "", "het is dicht");
+    let answer = project.run(&["messages"], &[]);
+    let place = "nl.toml: acme.closed: door.closed says the same English";
+    says(
+        &answer,
+        1,
+        &[TOGETHER, "1 place of one English said two ways", place],
+    );
+    door(&project, "", "het is gesloten");
+    let answer = project.run(&["messages"], &[]);
+    let held = "each English text is said one way in each language";
+    says(&answer, 0, &[TOGETHER, held]);
+}
+
+#[test]
+fn a_pair_kept_apart_holds_and_one_kept_apart_for_nothing_fails() {
+    let project = project("messages-apart", DUTCH);
+    let apart = "\n[apart.closed]\nfrom = \"acme.closed\"\nbecause = \"A door is shut.\"\n";
+    door(&project, apart, "het is dicht");
+    says(&project.run(&["messages"], &[]), 0, &[TOGETHER]);
+    door(&project, apart, "het is gesloten");
+    let answer = project.run(&["messages"], &[]);
+    let needless =
+        "catalog.toml: door.closed: acme.closed is said as this message is in every language";
+    says(&answer, 1, &[TOGETHER, needless]);
+}
+
+#[test]
+fn one_catalog_is_held_to_no_other() {
+    let project = project("messages-alone", DUTCH);
+    let answer = project.run(&["messages"], &[]);
+    assert!(!answer.out.contains(TOGETHER), "{}", answer.out);
+}

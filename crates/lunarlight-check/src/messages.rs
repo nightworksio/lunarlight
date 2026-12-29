@@ -7,7 +7,7 @@ use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 use lunarlight_catalog::{
-    Catalog, Code, Finding as Found, Limits, SETTINGS, SOURCE, check, dropped,
+    Catalog, Code, Finding as Found, Limits, SETTINGS, SOURCE, agreed, check, dropped,
 };
 use lunarlight_doctor::{Finding, Report};
 
@@ -36,7 +36,9 @@ pub struct Messages {
 
 /// The messages tier over the project `tools` run in: each catalog read
 /// and checked by `lunarlight-catalog`, and the code its settings name held
-/// to what its messages are written as. Each catalog is a check of its own.
+/// to what its messages are written as. Each catalog is a check of its own,
+/// and the catalogs together one more: an English text two of them say is
+/// put into each language one way, but for a pair one keeps apart.
 #[must_use]
 pub fn messages(tools: &Tools, messages: &Messages) -> Report {
     let mut report = Report::new("lunarlight-check messages");
@@ -52,15 +54,39 @@ pub fn messages(tools: &Tools, messages: &Messages) -> Report {
         report.push("messages", "The catalogs", Finding::skip(none));
     }
     let project = project(tools);
+    let mut known = Vec::new();
     for (directory, files) in &catalogs {
-        let held = held(tools, &project, directory, files, messages);
+        let held = read(tools, files, directory).and_then(|catalog| {
+            let held = held(tools, &project, directory, &catalog, messages);
+            known.push(catalog);
+            held
+        });
         report.push(
             "messages",
             directory.as_str(),
             held.unwrap_or_else(|broken| *broken),
         );
     }
+    if known.len() > 1 {
+        let known: Vec<&Catalog> = known.iter().collect();
+        report.push("messages", "The catalogs together", together(&known));
+    }
     report
+}
+
+/// What is said of `catalogs` together: that each English text two of them
+/// say is put into a language one way, or where it is not.
+fn together(catalogs: &[&Catalog]) -> Finding {
+    let found = agreed(catalogs);
+    if found.is_empty() {
+        return Finding::ok("each English text is said one way in each language");
+    }
+    let differ = Finding::fail(
+        format!("{} of one English said two ways", counted(found.len())),
+        "a person reads another sentence for the same thing, by which part of the program said it",
+        "translate each as the other catalog does, or keep the pair apart in catalog.toml and say why",
+    );
+    differ.shown("found", listed(&found))
 }
 
 /// The directory of the repository `tools` run in, with every link in its path
@@ -124,16 +150,9 @@ fn catalogs(
     Ok(catalogs)
 }
 
-/// What is said of the catalog in `directory` of the project, whose files
-/// are `names`, in the repository in `root`: that it holds, or else why it
-/// does not.
-fn held(
-    tools: &Tools,
-    root: &Path,
-    directory: &str,
-    names: &[String],
-    messages: &Messages,
-) -> Result<Finding, Box<Finding>> {
+/// The catalog in `directory` of the project, whose files are `names`, or
+/// why it is not read.
+fn read(tools: &Tools, names: &[String], directory: &str) -> Result<Catalog, Box<Finding>> {
     let place = tools.directory().join(directory);
     let mut files = Vec::new();
     for name in names {
@@ -141,10 +160,22 @@ fn held(
         files.push((name.as_str(), text));
     }
     let files = files.iter().map(|(name, text)| (*name, text.as_str()));
-    let catalog = Catalog::read(files, Limits::new())
-        .map_err(|error| unread(error.with_path().to_string()))?;
+    Catalog::read(files, Limits::new())
+        .map_err(|error| unread(error.with_path().to_string()))
+}
+
+/// What is said of `catalog`, in `directory` of the project in the
+/// repository in `root`: that it holds, or else why it does not.
+fn held(
+    tools: &Tools,
+    root: &Path,
+    directory: &str,
+    catalog: &Catalog,
+    messages: &Messages,
+) -> Result<Finding, Box<Finding>> {
+    let place = tools.directory().join(directory);
     if let Some(since) = &messages.since {
-        kept(tools, directory, &catalog, since)?;
+        kept(tools, directory, catalog, since)?;
     }
     let codes = catalog.code().map_err(|found| {
         let faulty = Finding::fail(
@@ -155,7 +186,7 @@ fn held(
         Box::new(faulty.shown("found", listed(&found)))
     })?;
     code(root, &place, &codes, messages.write)?;
-    let left: Vec<Found> = check(&catalog);
+    let left: Vec<Found> = check(catalog);
     if left.is_empty() {
         return Ok(Finding::ok("every message holds in every language"));
     }
