@@ -75,6 +75,18 @@ class CallsTest {
     }
 
     @Test
+    void aSecretIsEqualOnlyToOneThatExpiresAndGoesWhereItDoes() {
+        Secret bare = Secret.of(VALUE);
+        Instant at = Instant.parse("2027-01-15T08:00:00Z");
+        assertEquals(bare.expires(at), Secret.of(VALUE).expires(at));
+        assertNotEquals(bare, bare.expires(at));
+        assertNotEquals(bare.expires(at), bare);
+        assertNotEquals(bare.expires(at), bare.expires(at.plusSeconds(1)));
+        assertNotEquals(bare, bare.onlyTo("a.example"));
+        assertNotEquals(bare.onlyTo("a.example"), bare);
+    }
+
+    @Test
     void aLoginIsPrintedWithNothingOfItsAddressThatIsACredential() {
         Login login = Login.in("postgres://app:hunter2@db/app?sslpassword=hunter2");
         assertEquals("postgres://[REDACTED]@db/app?[REDACTED]", String.valueOf(login));
