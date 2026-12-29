@@ -487,10 +487,23 @@ fn failed(reason: FilesErrorKind, path: &Below, detail: impl std::fmt::Display) 
     FilesError::new(reason, path, detail)
 }
 
+/// The system's refusal of `path`, in its words: unavailable where it said
+/// the call would wait, was cut short or took too long, which asking again
+/// later may pass, and refused otherwise.
+fn unready(path: &Below, error: std::io::Error) -> FilesError {
+    let reason = match error.kind() {
+        std::io::ErrorKind::WouldBlock
+        | std::io::ErrorKind::Interrupted
+        | std::io::ErrorKind::TimedOut => FilesErrorKind::Unavailable,
+        _ => FilesErrorKind::Refused,
+    };
+    failed(reason, path, error)
+}
+
 /// Writes `piece`, of the file for `path`, into `file` after what was written.
 fn added(file: &mut File, path: &Below, piece: &[u8]) -> Result<(), FilesError> {
     let written = file.write_all(piece);
-    written.map_err(|error| failed(FilesErrorKind::Refused, path, error))
+    written.map_err(|error| unready(path, error))
 }
 
 /// The directory a read or a removal reached, or nothing where a step on

@@ -12,7 +12,7 @@ use rustix::fs::{
 };
 use rustix::io::Errno;
 
-use crate::{ATTEMPTS, Directory, added, failed, found, larger};
+use crate::{ATTEMPTS, Directory, added, failed, found, larger, unready};
 
 mod made;
 mod seen;
@@ -102,7 +102,7 @@ pub(crate) fn read(
     let mut held = Vec::new();
     file.take(most.saturating_add(1))
         .read_to_end(&mut held)
-        .map_err(|error| failed(FilesErrorKind::Refused, path, error))?;
+        .map_err(|error| unready(path, error))?;
     if larger(held.len(), most) {
         return Err(FilesError::too_large(path, most));
     }
@@ -243,12 +243,10 @@ impl Stage {
     /// [`Stage::land`], through `calls`.
     fn landed(self, path: &Below, calls: &Calls<'_>) -> Result<(), FilesError> {
         let synced = self.file.sync_all();
-        let placed = synced
-            .map_err(|error| failed(FilesErrorKind::Refused, path, error))
-            .and_then(|()| {
-                renameat(&self.here, self.name.as_str(), &self.here, path.name())
-                    .map_err(|error| refused(path, error))
-            });
+        let placed = synced.map_err(|error| unready(path, error)).and_then(|()| {
+            renameat(&self.here, self.name.as_str(), &self.here, path.name())
+                .map_err(|error| refused(path, error))
+        });
         if let Err(error) = placed {
             let _ = self.take_away(path);
             return Err(error);
@@ -418,8 +416,9 @@ fn owned(here: &OwnedFd, place: Place<'_>) -> Result<(), FilesError> {
 }
 
 /// The refusal of a step on the way to `path`: a link or something other
-/// than a directory where one was expected, a step that is not there, or
-/// the platform's own.
+/// than a directory where one was expected, a step that is not there, a
+/// call the system said would wait, cut short or took too long, which is
+/// unavailable, or the platform's own.
 fn refused(path: &Below, error: Errno) -> FilesError {
     refused_at(Place::Below(path), error)
 }
@@ -429,6 +428,7 @@ fn refused_at(place: Place<'_>, error: Errno) -> FilesError {
     let reason = match error {
         Errno::LOOP | Errno::NOTDIR => FilesErrorKind::Escaped,
         Errno::NOENT => FilesErrorKind::Absent,
+        Errno::AGAIN | Errno::INTR | Errno::TIMEDOUT => FilesErrorKind::Unavailable,
         _ => FilesErrorKind::Refused,
     };
     FilesError::at(reason, place, std::io::Error::from(error))

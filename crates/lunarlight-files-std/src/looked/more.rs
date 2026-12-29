@@ -15,7 +15,7 @@ use std::time::SystemTime;
 use lunarlight_files::{Below, Entry, EntryKind, FilesError, FilesErrorKind, Kept, Place};
 
 use super::{Calls, SYSTEM, created, io, stepped, synced, walked};
-use crate::{Directory, failed, found};
+use crate::{Directory, failed, found, unready};
 
 /// `contents` put at `path` below `directory` only where nothing stands
 /// there, as `Files::create` says, with `meanwhile` run between reaching
@@ -45,7 +45,7 @@ fn created_new(
     // for, so a reader never sees part of it.
     let (staged, file) = created(directory, &here, path, calls)?;
     let standing = synced(file, contents)
-        .map_err(|error| failed(FilesErrorKind::Refused, path, error))
+        .map_err(|error| unready(path, error))
         .and_then(|()| taken(path, (calls.link)(&staged, &here.join(path.name()))));
     // The hidden name is taken away whatever the link answered: the file
     // keeps the name it was given, or was not wanted.
@@ -66,7 +66,7 @@ fn taken(path: &Below, answer: std::io::Result<()>) -> Result<bool, FilesError> 
             path,
             format_args!("the file system has no step that refuses to replace: {error}"),
         )),
-        Err(error) => Err(failed(FilesErrorKind::Refused, path, error)),
+        Err(error) => Err(unready(path, error)),
     }
 }
 
@@ -99,7 +99,7 @@ fn opened_new(
         // Windows refuses a file made at the name of a directory as denied
         // and not as taken, so a refusal is asked of what stands there.
         Err(_) if (calls.look)(&at).is_ok() => Ok(None),
-        Err(error) => Err(failed(FilesErrorKind::Refused, path, error)),
+        Err(error) => Err(unready(path, error)),
     }
 }
 
@@ -218,7 +218,7 @@ fn seen(
             "a link, or something that is neither a plain file nor a directory, stands at its name",
         )),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(failed(FilesErrorKind::Refused, path, error)),
+        Err(error) => Err(unready(path, error)),
     }
 }
 

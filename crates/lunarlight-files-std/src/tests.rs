@@ -386,3 +386,21 @@ fn a_reader_never_sees_part_of_a_file() {
     });
     assert_eq!(names(dir.path()), ["big.json"]);
 }
+
+#[test]
+fn a_call_the_system_said_would_wait_cut_short_or_took_too_long_is_unavailable() {
+    use std::io::{Error, ErrorKind};
+
+    let path = below("state/kept");
+    for (kind, reason) in [
+        (ErrorKind::WouldBlock, FilesErrorKind::Unavailable),
+        (ErrorKind::Interrupted, FilesErrorKind::Unavailable),
+        (ErrorKind::TimedOut, FilesErrorKind::Unavailable),
+        (ErrorKind::PermissionDenied, FilesErrorKind::Refused),
+        (ErrorKind::StorageFull, FilesErrorKind::Refused),
+    ] {
+        let refused = crate::unready(&path, Error::from(kind));
+        assert_eq!(refused.reason(), reason, "{kind:?}");
+        assert_eq!(refused.path(), "state/kept");
+    }
+}
