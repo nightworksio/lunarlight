@@ -70,9 +70,10 @@ impl Redactor {
         guarded(|| self.0.texts(texts))
     }
 
-    /// What `text` answers takes out of `text`, as a JSON list of texts.
-    fn taken(&self, text: &str) -> PyResult<String> {
-        answered(|| self.0.taken(text))
+    /// What `text` answers takes out of `text`, as a list of texts: each a
+    /// credential, handed as a text of its own, never inside JSON.
+    fn taken(&self, text: &str) -> PyResult<Vec<String>> {
+        answered(|| asked::texts(&self.0.taken(text)))
     }
 
     /// Each secret the rules find in `text`, as a JSON list of
