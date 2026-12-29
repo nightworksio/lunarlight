@@ -63,6 +63,16 @@ message = """
 state = "reviewed"
 source = "87cdbcb3b6c01ea0"
 
+[kind.too_many]
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{een document bevat meer dan {$limit :integer useGrouping=never} knoop}}
+* {{een document bevat meer dan {$limit :integer useGrouping=never} knopen}}
+"""
+state = "draft"
+source = "4d0058655cbd2ca1"
+
 [unwritable]
 message = "{$character} bij byte {$at :integer useGrouping=never} is een teken dat XML niet kan bevatten"
 state = "reviewed"

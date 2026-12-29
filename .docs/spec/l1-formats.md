@@ -39,8 +39,12 @@ in [L1 names](l1-names.md), the readers of archives in
   kept (`Html`, with the `html` feature). Nothing a document declares is ever expanded. A character
   XML does not allow is refused however it is written.
 - The caller sets the depth: 128 holds every document written by hand or
-  by a tool. A cap on the text one element holds is optional. Time and
-  memory are linear in the text.
+  by a tool. A cap on the text one element holds is optional, and so is
+  one on the nodes a document holds (`Options::nodes`, `too_many`),
+  counted by the reader for XML and HTML alike. Time and memory are
+  linear in the text; a tree is up to 32 times its text on a 64-bit
+  target, `<a/>` being a node of up to 128 bytes, and twice that while a
+  vector of nodes grows.
 - HTML, with the `html` feature and `Options::html`, read by a tokenizer
   of the crate that
   follows WHATWG's, into the same events, elements and ranges, so a

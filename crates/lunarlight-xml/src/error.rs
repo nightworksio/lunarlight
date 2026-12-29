@@ -51,6 +51,11 @@ pub enum Kind {
         /// The most bytes the caller allows.
         limit: usize,
     },
+    /// A document holds more nodes than the caller allows.
+    TooMany {
+        /// The most nodes the caller allows.
+        limit: usize,
+    },
 }
 
 impl Kind {
@@ -71,6 +76,7 @@ impl Kind {
             Self::OutsideRoot => "outside_root",
             Self::TooDeep { .. } => "too_deep",
             Self::TooLong { .. } => "too_long",
+            Self::TooMany { .. } => "too_many",
         }
     }
 }
@@ -93,6 +99,7 @@ impl Kind {
             Self::OutsideRoot => messages::kind_outside_root(),
             Self::TooDeep { limit } => messages::kind_too_deep(limit),
             Self::TooLong { limit } => messages::kind_too_long(limit),
+            Self::TooMany { limit } => messages::kind_too_many(limit),
         }
     }
 }

@@ -58,6 +58,16 @@ message = """
 """
 arguments.limit = { kind = "whole", shown = "public" }
 
+[kind.too_many]
+note = "A node is one part of a document: an element, a text, a comment or an instruction."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{a document holds more than {$limit :integer useGrouping=never} node}}
+* {{a document holds more than {$limit :integer useGrouping=never} nodes}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
 # A character that cannot be written, in one sentence.
 
 [unwritable]
