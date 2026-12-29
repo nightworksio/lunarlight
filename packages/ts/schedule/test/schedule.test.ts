@@ -169,7 +169,12 @@ describe('Cron', () => {
         });
         for (const [error, message] of said) {
             expect(error.message).toBe(message);
-            expect(error.said.id).toBe(`schedule.kind.${error.kind}`);
+            // A text longer than is read is said as every reader says it.
+            expect(error.said.id).toBe(
+                error.kind === 'too_long'
+                    ? 'said.refused.text_too_long'
+                    : `schedule.kind.${error.kind}`,
+            );
         }
     });
 });
