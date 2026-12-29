@@ -4,7 +4,7 @@
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Address, Range } from '@nightworksio/lunarlight-ip';
-import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+import { Bound, Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { wholeMilliseconds } from '@nightworksio/lunarlight-units';
 
 import { driven, each } from '../../tools/flows.ts';
@@ -79,6 +79,7 @@ import {
     nextPageOf,
     linksLenientOf,
     linksOf,
+    misdirected,
     originOf,
     withoutLogin,
     percentDecodeText,
@@ -699,7 +700,13 @@ function admits(input: Fields, path: string): unknown {
  */
 function signed(input: Fields): unknown {
     fields(input, ['case', 'session', 'runs', 'answers']);
-    const setup = fields(input['session'], ['opening', 'sign_in', 'header', 'refused_with']);
+    const setup = fields(input['session'], [
+        'opening',
+        'sign_in',
+        'header',
+        'refused_with',
+        'hosts',
+    ]);
     const jar = new Jar(new StoppedClock(new Date(0)));
     const header = nullable(setup['header']);
     let session: Session;
@@ -717,6 +724,9 @@ function signed(input: Fields): unknown {
     if (setup['refused_with'] !== null) {
         session = session.refusedWith(number(setup['refused_with']));
     }
+    if (setup['hosts'] !== undefined) {
+        session = session.forHosts(Bound.of(list(setup['hosts']).map(text)));
+    }
     const answers = list(input['answers']).map((held) => {
         const answered = fields(held, ['status', 'headers']);
         return { status: number(answered['status']), headers: headersOf(answered), body: '' };
@@ -733,6 +743,7 @@ function signed(input: Fields): unknown {
                 request: `${request.method} ${request.url.expose()}`,
                 cookie: shown(request, 'Cookie'),
                 header: shown(request, header),
+                misdirected: misdirected(request)?.kind ?? null,
             })),
         );
         if (ran.came === undefined) {
