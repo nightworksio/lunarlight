@@ -246,8 +246,10 @@ def test_a_moment_without_a_time_zone_is_no_instant() -> None:
 
 
 def test_what_is_made_of_wrong_parts_is_refused() -> None:
+    with pytest.raises(TypeError, match="^a secret's value is a str or bytes$"):
+        Secret(bytearray(b"bytes"))  # type: ignore[arg-type]
     with pytest.raises(TypeError):
-        Secret(b"bytes")  # type: ignore[arg-type]
+        Secret(1)  # type: ignore[arg-type]
     with pytest.raises(TypeError):
         Secret("a", 1)  # type: ignore[arg-type]
     with pytest.raises(TypeError):
@@ -308,6 +310,45 @@ def test_half_of_a_character_beside_a_secret_raises_nothing() -> None:
     assert VALUE not in repr(refused.value)
 
 
+RAW = bytes(range(256))
+"""A key that is no text: every byte there is, and most of them no UTF-8."""
+
+
+def test_a_secret_holds_bytes_that_are_no_text() -> None:
+    raw = Secret.named("SIGNING_KEY", RAW)
+    assert raw.expose_bytes() == RAW
+    with pytest.raises(ValueError, match=r"^a secret's value is no text in UTF-8: expose_bytes\(\) answers it$") as no:
+        raw.expose()
+    assert no.value.__context__ is None
+    assert set(shown(raw)[:3]) == {"[REDACTED:SIGNING_KEY]"}
+    assert raw.matches(RAW)
+    assert not raw.matches(RAW[:-1])
+    assert raw.same_as(Secret.named("SIGNING_KEY", RAW))
+    assert not raw.same_as(Secret.named("SIGNING_KEY", RAW[:-1]))
+    derived = raw.derived(RAW[:3])
+    assert (derived.name, derived.expose_bytes()) == ("SIGNING_KEY", RAW[:3])
+    assert raw.with_expires(UNTIL).expose_bytes() == RAW
+    assert raw.only_to(["api.example"]).expose_bytes() == RAW
+    with pytest.raises(ValueError, match="expose_bytes"):
+        SecretText(["Bearer ", raw]).expose()
+    # No text holds it, so a text is left as it is.
+    assert without_secrets("a line", [raw], Secret.redacted) == "a line"
+
+
+def test_bytes_that_are_text_are_the_text_and_a_text_is_its_utf_8() -> None:
+    held = Secret("Zoë".encode())
+    assert held.expose() == "Zoë"
+    assert held.same_as(Secret("Zoë"))
+    assert Secret("Zoë").expose_bytes() == "Zoë".encode()
+    assert Secret.of(b"").expose() == ""
+    assert without_secrets("for Zoë", [held], lambda _: "*") == "for *"
+
+    class Raw(bytes):
+        """Bytes of a class of their own, which a secret does not keep."""
+
+    assert type(Secret(Raw(b"key")).expose_bytes()) is bytes
+
+
 def test_secrets_are_taken_out_of_a_text_the_longest_first() -> None:
     short = Secret("abc", "SHORT")
     long = Secret("abcdef", "LONG")
@@ -358,7 +399,7 @@ def test_what_is_lent_is_named_by_its_place_and_its_value_leaves_only_through_ex
         {"plain": "!"},
     ]
     assert lent.names() == ["API_KEY", None]
-    assert lent.expose() == [VALUE, "other"]
+    assert lent.expose() == [VALUE.encode(), b"other"]
     assert lent.bounds() == [None, None]
     assert set(shown(lent)[:3]) == {"Lent(2)"}
     for showing in shown(lent):

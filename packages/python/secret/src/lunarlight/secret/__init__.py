@@ -23,6 +23,10 @@ beside it take credentials out of another service's words before an
 operator is shown them, as the Rust crate ``lunarlight-secret`` does, with
 the answers ``vectors/secret/`` holds.
 
+A secret's value is a text or bytes, so a raw key that is no text is held
+as it is: :meth:`Secret.expose` answers a text and
+:meth:`Secret.expose_bytes` the bytes.
+
 A secret says which hosts it may be sent to (:meth:`Secret.only_to`), as
 a :class:`Bound`, and carries that with it: :meth:`Secret.misdirected`
 answers why a request to another host, or in the clear, is not sent, as a

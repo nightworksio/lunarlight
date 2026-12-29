@@ -72,10 +72,11 @@ class Lent(_Redacted):
         bounds = (secret.bound for secret in self._secrets)
         return [None if bound is None else (list(bound.hosts), bound.takes_plain) for bound in bounds]
 
-    def expose(self) -> list[str]:
-        """The value of each, in the order of their places, for the engine
-        and nothing else."""
-        return [secret.expose() for secret in self._secrets]
+    def expose(self) -> list[bytes]:
+        """The value of each as bytes, in the order of their places, for the
+        engine and nothing else: a key that is no text crosses as the bytes
+        it is."""
+        return [secret.expose_bytes() for secret in self._secrets]
 
     def redacted(self) -> str:
         """How many secrets it holds."""
