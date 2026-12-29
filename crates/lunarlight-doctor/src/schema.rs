@@ -247,9 +247,9 @@ fn a_report_without_one_of_its_keys_is_refused() {
 #[test]
 fn a_status_that_is_not_one_of_the_four_is_refused() {
     for status in Status::ALL {
-        assert_eq!(refused(&with("/status", json!(status.as_str()))), None);
+        assert_eq!(refused(&with("/status", json!(status.name()))), None);
         assert_eq!(
-            refused(&with("/checks/0/status", json!(status.as_str()))),
+            refused(&with("/checks/0/status", json!(status.name()))),
             None
         );
     }
@@ -318,7 +318,7 @@ fn the_schema_names_the_statuses_and_the_version_the_code_does() {
         .filter_map(|alternative| alternative["const"].as_str())
         .collect();
     assert_eq!(named, ["ok", "warn", "fail", "skip"]);
-    let mut spelled: Vec<&str> = Status::ALL.iter().map(|status| status.as_str()).collect();
+    let mut spelled: Vec<&str> = Status::ALL.iter().map(|status| status.name()).collect();
     spelled.sort_unstable();
     assert_eq!(spelled, ["fail", "ok", "skip", "warn"]);
     assert_eq!(schema["properties"]["version"]["const"], json!(VERSION));
