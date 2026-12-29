@@ -15,18 +15,6 @@ test.each([
     [messages.kindAlias(), 'an alias names the value it is inside', 'yaml.kind.alias', {}],
     [messages.kindOverflow(), 'an integer is larger than 64 bits hold', 'yaml.kind.overflow', {}],
     [
-        messages.kindTooLarge(1),
-        'the text is longer than 1 byte',
-        'yaml.kind.too_large',
-        { limit: 1 },
-    ],
-    [
-        messages.kindTooLarge(2),
-        'the text is longer than 2 bytes',
-        'yaml.kind.too_large',
-        { limit: 2 },
-    ],
-    [
         messages.kindTooDeep(2),
         'the text nests deeper than 2 once its aliases are expanded',
         'yaml.kind.too_deep',

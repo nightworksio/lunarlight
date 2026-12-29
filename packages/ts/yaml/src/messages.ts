@@ -50,17 +50,6 @@ export function kindOverflow(): said.Message {
     return new said.Message('yaml.kind.overflow', 'an integer is larger than 64 bits hold');
 }
 
-/** YAML is a way to write settings as text. */
-export function kindTooLarge(limit: number | bigint): said.Message {
-    const given = [
-        said.publicly('limit', said.whole(limit)),
-    ];
-    if (String(limit) === '1') {
-        return new said.Message('yaml.kind.too_large', `the text is longer than ${limit} byte`, given);
-    }
-    return new said.Message('yaml.kind.too_large', `the text is longer than ${limit} bytes`, given);
-}
-
 /** An anchor names a value, and an alias stands for the value so named. */
 export function kindTooDeep(limit: number | bigint): said.Message {
     return new said.Message('yaml.kind.too_deep', `the text nests deeper than ${limit} once its aliases are expanded`, [

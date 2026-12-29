@@ -440,7 +440,10 @@ test('a refusal says its line, its reason and the limit it passed', () => {
     expect(error).toBeInstanceOf(YamlError);
     expect(JSON.parse(JSON.stringify((error as YamlError).said))).toEqual({
         id: 'lines.on_line',
-        arguments: { line: 1, fault: { id: 'yaml.kind.too_large', arguments: { limit: 2 } } },
+        arguments: {
+            line: 1,
+            fault: { id: 'said.refused.text_too_long', arguments: { limit: 2 } },
+        },
     });
 });
 
