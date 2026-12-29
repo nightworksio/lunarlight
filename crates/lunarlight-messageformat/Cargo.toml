@@ -34,6 +34,8 @@ icu_locale_core = { workspace = true, optional = true }
 icu_normalizer.workspace = true
 lunarlight-locale.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once, the keys and

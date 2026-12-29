@@ -10,7 +10,7 @@ use crate::tree::{
     Expression, Function, Key, Message, Operand, Part, Pattern, Select, Setting, Span, Text,
     Variant,
 };
-use crate::{ErrorKind, MessageError};
+use crate::{ErrorKind, Expected, MessageError};
 
 type Read<T> = Result<T, MessageError>;
 
@@ -197,29 +197,29 @@ impl<'t> Reader<'t> {
 
     /// What is after a `{`, with its `}`.
     fn argument(&mut self, start: usize, depth: usize) -> Read<Part> {
-        let name = normal(self.word("the name of an argument")?);
+        let name = normal(self.word(Expected::ArgumentName)?);
         if self.eat("}") {
             let span = self.since(start);
             return Ok(Part::Expression(expression(&name, None, span)));
         }
-        self.need(",", ", or }")?;
+        self.need(",", Expected::CommaOrClose)?;
         self.blank();
         let named = self.at();
-        let kind = self.word("a type")?.to_ascii_lowercase();
+        let kind = self.word(Expected::Type)?.to_ascii_lowercase();
         match kind.as_str() {
             "plural" | "selectordinal" | "select" => {
-                self.need(",", ", and the cases")?;
+                self.need(",", Expected::CommaAndCases)?;
                 self.select(start, &name, &kind, depth).map(Part::Select)
             }
             "choice" => Err(MessageError {
                 reason: ErrorKind::Syntax {
-                    expected: "plural or select, which replaced choice,",
+                    expected: Expected::PluralOrSelect,
                 },
                 span: named..named.saturating_add(kind.len()),
             }),
             _ => {
                 let style = if self.eat(",") { self.style() } else { "" };
-                self.need("}", ", or }")?;
+                self.need("}", Expected::CommaOrClose)?;
                 let span = self.since(start);
                 let function = formatted(&kind, style, &span);
                 Ok(Part::Expression(expression(&name, Some(function), span)))
@@ -249,7 +249,7 @@ impl<'t> Reader<'t> {
     }
 
     /// A word, and the white space around it.
-    fn word(&mut self, expected: &'static str) -> Read<&'t str> {
+    fn word(&mut self, expected: Expected) -> Read<&'t str> {
         self.blank();
         let word = self.take(in_word);
         if word.is_empty() {
@@ -268,7 +268,7 @@ impl<'t> Reader<'t> {
         let numeric = kind != "select";
         let offset = if numeric && self.eat("offset:") {
             self.blank();
-            let error = self.expected("a number under 100");
+            let error = self.expected(Expected::NumberUnderHundred);
             let offset = self.take(|next| next.is_ascii_digit()).parse();
             offset.ok().filter(|offset| *offset < 100).ok_or(error)?
         } else {
@@ -292,13 +292,13 @@ impl<'t> Reader<'t> {
         let start = self.at();
         let exact = numeric && self.eat("=");
         let key = if exact {
-            let error = self.expected("a number");
+            let error = self.expected(Expected::Number);
             let number = self.take(|next| next.is_ascii_digit() || matches!(next, '-' | '.'));
             let number: Number = number.parse().map_err(|_| error)?;
             self.blank();
             Key::Literal(number.shortest())
         } else {
-            match self.word("a case, or }")? {
+            match self.word(Expected::CaseOrClose)? {
                 "other" => Key::Any,
                 word => Key::Literal(normal(word)),
             }
@@ -309,9 +309,9 @@ impl<'t> Reader<'t> {
                 span: self.since(start),
             });
         }
-        self.need("{", "a message in { and }")?;
+        self.need("{", Expected::Nested)?;
         let pattern = self.message(depth.saturating_add(1), cases.hash.as_ref());
-        self.need("}", "}")?;
+        self.need("}", Expected::Close)?;
         Ok(Variant {
             keys: cases.keys(key, exact),
             pattern,

@@ -2,7 +2,7 @@
 
 use std::str::Chars;
 
-use crate::{ErrorKind, MessageError, Span};
+use crate::{ErrorKind, Expected, MessageError, Span};
 
 pub(crate) struct Reader<'t> {
     length: usize,
@@ -71,7 +71,7 @@ impl<'t> Reader<'t> {
     }
 
     /// The error that something else should be next.
-    pub(crate) fn expected(&self, expected: &'static str) -> MessageError {
+    pub(crate) fn expected(&self, expected: Expected) -> MessageError {
         let mut after = self.rest.clone();
         after.next();
         MessageError {
@@ -81,11 +81,7 @@ impl<'t> Reader<'t> {
     }
 
     /// Passes over `wanted`, which must be next.
-    pub(crate) fn need(
-        &mut self,
-        wanted: &str,
-        expected: &'static str,
-    ) -> Result<(), MessageError> {
+    pub(crate) fn need(&mut self, wanted: &str, expected: Expected) -> Result<(), MessageError> {
         if self.eat(wanted) {
             return Ok(());
         }

@@ -1,9 +1,7 @@
 //! Why the placeholders of a message cannot be told.
 
-use std::fmt;
-
 use super::{MOST_BYTES, MOST_PLACEHOLDERS};
-use crate::{ErrorKind, Span};
+use crate::{ErrorKind, Span, messages};
 
 /// A message whose placeholders cannot be told, and where it goes wrong.
 ///
@@ -83,44 +81,29 @@ impl PlaceholderErrorKind {
     }
 }
 
-impl fmt::Display for PlaceholderErrorKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let words = match self {
-            Self::TooLong => {
-                return write!(f, "the message is longer than {MOST_BYTES} bytes");
-            }
-            Self::TooMany => {
-                return write!(
-                    f,
-                    "the message has more than {MOST_PLACEHOLDERS} placeholders"
-                );
-            }
-            Self::TooLarge => {
-                return write!(
-                    f,
-                    "the placeholder names an argument past {MOST_PLACEHOLDERS}"
-                );
-            }
-            Self::Message(kind) => return kind.fmt(f),
-            Self::Unterminated => "the placeholder is not closed",
-            Self::UnknownConversion => "the placeholder ends in no conversion its syntax has",
-            Self::MixedArguments => {
-                "the message takes arguments both by their place and in their order or by name"
-            }
-            Self::NotPositional => {
-                "the string takes more than one argument, and not each by its place"
-            }
-            Self::BadPosition => "the placeholder names argument 0, and the first is 1",
-            Self::EmptyName => "the placeholder names nothing",
-            Self::BadName => "the placeholder has a character no name may have",
-            Self::BadEscape => "the escape is not one the syntax has",
-            Self::UnmatchedBrace => "the brace closes nothing",
-            Self::SetDelimiters => "the template changes its delimiters",
-            Self::TooDeep => "the placeholder is within others deeper than the syntax reads",
-        };
-        f.write_str(words)
+impl PlaceholderErrorKind {
+    fn message(self) -> lunarlight_said::Message<'static> {
+        match self {
+            Self::TooLong => messages::placeholder_too_long(MOST_BYTES),
+            Self::TooMany => messages::placeholder_too_many(MOST_PLACEHOLDERS),
+            Self::TooLarge => messages::placeholder_too_large(MOST_PLACEHOLDERS),
+            Self::Unterminated => messages::placeholder_unterminated(),
+            Self::UnknownConversion => messages::placeholder_unknown_conversion(),
+            Self::MixedArguments => messages::placeholder_mixed_arguments(),
+            Self::NotPositional => messages::placeholder_not_positional(),
+            Self::BadPosition => messages::placeholder_bad_position(),
+            Self::EmptyName => messages::placeholder_empty_name(),
+            Self::BadName => messages::placeholder_bad_name(),
+            Self::BadEscape => messages::placeholder_bad_escape(),
+            Self::UnmatchedBrace => messages::placeholder_unmatched_brace(),
+            Self::SetDelimiters => messages::placeholder_set_delimiters(),
+            Self::TooDeep => messages::placeholder_too_deep(),
+            Self::Message(kind) => kind.message(),
+        }
     }
 }
+
+lunarlight_said::says!(PlaceholderErrorKind);
 
 impl PlaceholderError {
     /// Why, in `snake_case`: the [`name`](PlaceholderErrorKind::name) of the
@@ -143,10 +126,12 @@ impl PlaceholderError {
     }
 }
 
-impl fmt::Display for PlaceholderError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} (at byte {})", self.reason, self.span.start)
+impl PlaceholderError {
+    fn message(&self) -> lunarlight_said::Message<'_> {
+        messages::at(&self.reason, self.span.start)
     }
 }
+
+lunarlight_said::says!(PlaceholderError);
 
 impl std::error::Error for PlaceholderError {}

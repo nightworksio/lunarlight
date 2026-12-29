@@ -1,0 +1,501 @@
+# What should be at a place of a message, where something else is. A message is
+# one of ICU MessageFormat 1 or MessageFormat 2, two ways to write a text in which
+# a program puts values. Each is a part of a sentence, which `kind.syntax_error`
+# ends.
+
+[expected.argument_name]
+note = "An argument is a value a program puts in the message."
+message = "the name of an argument"
+
+[expected.comma_or_close]
+note = "The comma and the brace are characters to write."
+message = ", or \\}"
+
+[expected.type]
+note = "The type is what an argument is written as, such as `number` or `date`."
+message = "a type"
+
+[expected.comma_and_cases]
+note = "The comma is a character to write. The cases are the texts one is chosen from."
+message = ", and the cases"
+
+[expected.plural_or_select]
+note = "`plural`, `select` and `choice` are words of the syntax, and stay as they are."
+message = "plural or select, which replaced choice,"
+
+[expected.number_under_hundred]
+note = "The number is what a count is lessened by before a text is chosen by it."
+message = "a number under 100"
+
+[expected.number]
+note = "The number is one a text is chosen by, such as the 1 of `=1`."
+message = "a number"
+
+[expected.case_or_close]
+note = "A case is a text one is chosen from, by its name. The brace is a character to write."
+message = "a case, or \\}"
+
+[expected.nested]
+note = "The braces are characters to write around it."
+message = "a message in \\{ and \\}"
+
+[expected.close]
+note = "The brace is a character to write."
+message = "\\}"
+
+[expected.end]
+note = "It is said where something follows a message that is whole."
+message = "the end of the message"
+
+[expected.declaration_or_pattern]
+note = "A declaration names a value before the text, and a pattern is the text. The braces are characters to write."
+message = "a declaration, or a pattern in \\{\\{ and \\}\\}"
+
+[expected.variable]
+note = "A variable is a value by its name, such as `$count`."
+message = "a variable"
+
+[expected.space]
+note = "It is a space, a tab or a line break."
+message = "white space"
+
+[expected.equals]
+note = "The sign is a character to write."
+message = "="
+
+[expected.expression]
+note = "An expression is the part of a message a value is put in place of. The braces are characters to write."
+message = "an expression in \\{ and \\}"
+
+[expected.space_and_variable]
+note = "A variable is a value by its name, such as `$count`."
+message = "white space and a variable"
+
+[expected.space_and_variant]
+note = "A variant is a text one is chosen from."
+message = "white space and a variant"
+
+[expected.space_or_pattern]
+note = "A pattern is the text of a variant. The braces are characters to write."
+message = "white space, or a pattern in \\{\\{ and \\}\\}"
+
+[expected.escape]
+note = "The backslash is a character to write before one that has a meaning of its own."
+message = "a \\\\ before this character, or another character"
+
+[expected.close_pattern]
+note = "The braces are characters to write."
+message = "\\}\\}"
+
+[expected.function]
+note = "A function is what writes a value, by its name, such as `:number`."
+message = "a function"
+
+[expected.name]
+note = "The name is that of a variable, a function or an option."
+message = "a name"
+
+[expected.value]
+note = "The value is that of an option, or one a text is chosen by."
+message = "a value"
+
+[expected.close_quote]
+note = "The | is a character to write."
+message = "the | after a value"
+
+# What is wrong with a message, or with the values it is given.
+
+[kind.too_long]
+note = "It is said of a message, or of a message with its values."
+message = "the message is too long"
+
+[kind.too_deep]
+note = "It is said of a message whose cases hold messages of their own."
+message = "there are over {$most :integer useGrouping=never} messages within each other"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.syntax_error]
+note = "The part is one of the messages under `expected`, such as `a name`."
+message = "{$part} should be here"
+arguments.part = { kind = "message", shown = "public" }
+
+[kind.variant_key_mismatch]
+note = "A variant is a text one is chosen from, by its keys, and a selector a value it is chosen by."
+message = "the variant does not have one key for each selector"
+
+[kind.missing_fallback_variant]
+note = "A variant is a text one is chosen from, by the values it is for."
+message = "no variant is there for every other value"
+
+[kind.missing_selector_annotation]
+note = "A variable is a value by its name, and a text is chosen by it."
+message = "nothing says how to choose by this variable"
+
+[kind.duplicate_declaration]
+note = "A variable is a value by its name."
+message = "the variable was declared or used before"
+
+[kind.duplicate_option_name]
+note = "An option says how a value is written, by its name."
+message = "the option is there twice"
+
+[kind.duplicate_variant]
+note = "A variant is a text one is chosen from, by its keys."
+message = "another variant has the same keys"
+
+[kind.unresolved_variable]
+note = "A variable is a value by its name."
+message = "there is no value for the variable"
+
+[kind.unknown_function]
+note = "A function is what writes a value, by its name."
+message = "there is no such function"
+
+[kind.bad_selector]
+note = "A text is chosen by the value."
+message = "nothing can be chosen by this value"
+
+[kind.bad_operand]
+note = "A function is what writes a value, by its name."
+message = "the function cannot take this value"
+
+[kind.bad_option]
+note = "A function is what writes a value, and its options say how."
+message = "the function cannot take these options"
+
+[kind.bad_variant_key]
+note = "The key is what a text is chosen by, and the selector the value it is compared with."
+message = "the key is none the selector chooses by"
+
+[kind.unsupported_operation]
+note = "A function is what writes a value, and its options say how."
+message = "the function cannot do what its options ask"
+
+[kind.too_many_calls]
+note = "The functions are those of the application that writes the message."
+message = "the message calls the application's functions over {$most :integer useGrouping=never} times"
+arguments.most = { kind = "whole", shown = "public" }
+
+[at]
+note = "What is one of the messages under `kind`, `placeholder` or `plural_forms`. The byte is where in the text it is, counted from 0."
+message = "{$what} (at byte {$at :integer useGrouping=never})"
+arguments.what = { kind = "message", shown = "public" }
+arguments.at = { kind = "whole", shown = "public" }
+
+# What is wrong with a `Plural-Forms` header, by which a catalog of gettext says how
+# many forms a word of its language has, and which a count takes.
+
+[plural_forms.expected.field_name]
+note = "It is a part of a sentence, which `plural_forms.syntax_error` ends. A field is a name with a value."
+message = "a field name"
+
+[plural_forms.expected.equals]
+note = "It is a part of a sentence, which `plural_forms.syntax_error` ends. The sign is a character to write."
+message = "`=`"
+
+[plural_forms.expected.number]
+note = "It is a part of a sentence, which `plural_forms.syntax_error` ends."
+message = "a number"
+
+[plural_forms.expected.semicolon]
+note = "It is a part of a sentence, which `plural_forms.syntax_error` ends. The sign is a character to write."
+message = "`;`"
+
+[plural_forms.expected.operator]
+note = "It is a part of a sentence, which `plural_forms.syntax_error` ends. An operator is a sign such as + or `==`."
+message = "an operator"
+
+[plural_forms.expected.colon]
+note = "It is a part of a sentence, which `plural_forms.syntax_error` ends. The sign is a character to write."
+message = "`:`"
+
+[plural_forms.expected.close]
+note = "It is a part of a sentence, which `plural_forms.syntax_error` ends. The sign is a character to write."
+message = "`)`"
+
+[plural_forms.expected.operand]
+note = "It is a part of a sentence, which `plural_forms.syntax_error` ends. An operand is what stands beside an operator: a number, the count or an expression."
+message = "an operand"
+
+[plural_forms.too_long]
+note = "The plural forms are the header's value."
+message = "the plural forms are longer than {$most :integer useGrouping=never} bytes"
+arguments.most = { kind = "whole", shown = "public" }
+
+[plural_forms.too_many]
+note = "A node is a number, the count or an operator of the expression."
+message = "the expression has more than {$most :integer useGrouping=never} nodes"
+arguments.most = { kind = "whole", shown = "public" }
+
+[plural_forms.too_deep]
+note = "The signs are ones of the expression."
+message = "more than {$most :integer useGrouping=never} parentheses, `!` and `?` are open at once"
+arguments.most = { kind = "whole", shown = "public" }
+
+[plural_forms.too_large]
+note = "The number is one of the expression."
+message = "the number is too large"
+
+[plural_forms.syntax_error]
+note = "The part is one of the messages under `plural_forms.expected`, such as `a number`."
+message = "{$part} should be here"
+arguments.part = { kind = "message", shown = "public" }
+
+[plural_forms.forms_out_of_range]
+note = "`nplurals` is the field that says how many forms there are."
+message = "nplurals is not from 1 to {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
+
+[plural_forms.unknown_field]
+note = "`nplurals` and `plural` are the names of the two fields."
+message = "the field is neither nplurals nor plural"
+
+[plural_forms.duplicate_field]
+note = "A field is a name with a value."
+message = "the field is there twice"
+
+[plural_forms.missing_nplurals]
+note = "`nplurals` is the field that says how many forms there are."
+message = "nplurals is missing"
+
+[plural_forms.missing_plural]
+note = "`plural` is the field that says which form a count takes."
+message = "plural is missing"
+
+# Why the expression of a `Plural-Forms` header has no value for a count.
+
+[evaluation.division_by_zero]
+note = "The expression says which form of a word a count takes."
+message = "the expression divides by zero"
+
+[evaluation.too_deep]
+note = "The expression says which form of a word a count takes, and a node is a number, the count or an operator of it."
+message = "the expression is more than {$most :integer useGrouping=never} nodes deep"
+arguments.most = { kind = "whole", shown = "public" }
+
+# Why a text is no number or no count.
+
+[number]
+note = "It is said of a text that was given as a number."
+message = "not a number, or one with too many digits"
+
+[count]
+note = "The text is what was given as a count, between quotes. A count is of things, such as files."
+message = "{$text} is no count: a count is a whole number from 0 to {$most :integer useGrouping=never}, in decimal"
+arguments.text = { kind = "text", shown = "private", holds = "name" }
+arguments.most = { kind = "whole", shown = "public" }
+
+# What is wrong with a placeholder of a message, such as the %s of a text for
+# `printf`: a part a program puts a value in place of.
+
+[placeholder.too_long]
+note = "The message is a text with parts a program puts values in place of."
+message = "the message is longer than {$most :integer useGrouping=never} bytes"
+arguments.most = { kind = "whole", shown = "public" }
+
+[placeholder.too_many]
+note = "A placeholder is a part of a text a program puts a value in place of."
+message = "the message has more than {$most :integer useGrouping=never} placeholders"
+arguments.most = { kind = "whole", shown = "public" }
+
+[placeholder.too_large]
+note = "A placeholder is a part of a text a program puts a value in place of, and an argument one of the values, by its number."
+message = "the placeholder names an argument past {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
+
+[placeholder.unterminated]
+note = "A placeholder is a part of a text a program puts a value in place of."
+message = "the placeholder is not closed"
+
+[placeholder.unknown_conversion]
+note = "A conversion is the letter a placeholder ends in, such as the d of %d, which says how a value is written."
+message = "the placeholder ends in no conversion its syntax has"
+
+[placeholder.mixed_arguments]
+note = "An argument is a value a program puts in the text."
+message = "the message takes arguments both by their place and in their order or by name"
+
+[placeholder.not_positional]
+note = "An argument is a value a program puts in the text, and its place its number, such as the 1 of `%1$s`."
+message = "the string takes more than one argument, and not each by its place"
+
+[placeholder.bad_position]
+note = "An argument is a value a program puts in the text, by its number."
+message = "the placeholder names argument 0, and the first is 1"
+
+[placeholder.empty_name]
+note = "A placeholder is a part of a text a program puts a value in place of, by its name."
+message = "the placeholder names nothing"
+
+[placeholder.bad_name]
+note = "A placeholder is a part of a text a program puts a value in place of, by its name."
+message = "the placeholder has a character no name may have"
+
+[placeholder.bad_escape]
+note = "An escape is a sign with another after it, which together stand for one character."
+message = "the escape is not one the syntax has"
+
+[placeholder.unmatched_brace]
+note = "The brace is one that closes a placeholder."
+message = "the brace closes nothing"
+
+[placeholder.set_delimiters]
+note = "The delimiters are the signs a placeholder of the template starts and ends with."
+message = "the template changes its delimiters"
+
+[placeholder.too_deep]
+note = "A placeholder is a part of a text a program puts a value in place of."
+message = "the placeholder is within others deeper than the syntax reads"
+
+# Why a message is not pseudo-localised: written with accents, brackets and more
+# length, so that whoever tests a program sees which texts would be translated.
+
+[pseudo.share_out_of_bounds]
+note = "The text is made longer, as a translation may be."
+message = "the text is lengthened by {$most :integer useGrouping=never} in 100 at most"
+arguments.most = { kind = "whole", shown = "public" }
+
+[pseudo.bracket_too_long]
+note = "The bracket is a text written before or after each message."
+message = "a bracket is {$most :integer useGrouping=never} bytes at most"
+arguments.most = { kind = "whole", shown = "public" }
+
+[pseudo.bracket_character]
+note = "The bracket is a text written before or after each message. The characters are some that have a meaning in one."
+message = "a bracket holds no control character and none of {$characters}"
+arguments.characters = { kind = "text", shown = "public", holds = "name" }
+
+[pseudo.too_long]
+note = "The message is one written with accents, brackets and more length."
+message = "the pseudo-localised message is longer than {$most :integer useGrouping=never} bytes"
+arguments.most = { kind = "whole", shown = "public" }
+
+[pseudo.keep_out_of_place]
+note = "The ranges are parts of the text that stay as they are, each from one byte to another."
+message = "the ranges to keep are in order, within the text and between its characters"
+
+[unreadable]
+note = "It is said where nothing more is known of what is wrong."
+message = "the message cannot be read"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.text.what]
+note = "The message is a text in which a program puts values."
+message = "Something is wrong with the message."
+
+[explained.text.written]
+note = "The text is that of a message with its values in it."
+message = "Its text is there, but a part of it may be missing or another than was meant."
+
+[explained.text.give_value]
+note = "The value is one a program puts in the message."
+message = "Give the message a value for it."
+
+[explained.text.check_values]
+note = "The values are those a program puts in the message."
+message = "Check the values the message is given, and what it does with them."
+
+[explained.text.too_much]
+note = "It is said of a message that is too long, or has too many parts within each other."
+message = "There is more in it than a message may have."
+
+[explained.text.split]
+note = "It is said of a message that is too long, or has too many parts within each other."
+message = "Make several messages of it."
+
+[explained.text.unwritten]
+note = "It is said of a message that cannot be read."
+message = "Nothing is written of it."
+
+[explained.text.correct]
+note = "The place is the byte the detail names, a sentence beside this one."
+message = "Correct the message there."
+
+[explained.header.what]
+note = "`Plural-Forms` is the name of the header. A catalog holds the messages of a program in one language."
+message = "The Plural-Forms header of the catalog cannot be read."
+
+[explained.header.means]
+note = "gettext is the name of the program that reads the catalog, and a form is one a word takes for a count."
+message = "gettext would take another form for some counts than the header means."
+
+[explained.header.todo]
+note = "The place is the byte the detail names, a sentence beside this one."
+message = "Correct the header there."
+
+[explained.evaluation.what]
+note = "`Plural-Forms` is the name of the header the expression is in, which says which form of a word a count takes."
+message = "The Plural-Forms expression has no value for a count."
+
+[explained.evaluation.means]
+note = "gettext is the name of the program that reads the catalog, and a form is one a word takes for a count."
+message = "gettext shows the first form for that count."
+
+[explained.evaluation.todo]
+note = "The header is `Plural-Forms`, of a catalog of gettext."
+message = "Correct the expression of the header."
+
+[explained.number.what]
+note = "The number is one that was given as a text."
+message = "A number could not be read."
+
+[explained.number.means]
+note = "The message is a text in which a program puts values."
+message = "No message is formatted with it."
+
+[explained.number.todo]
+note = "The numbers are examples of how one is written, with a point before the decimals."
+message = "Write it as a message writes a number, such as 12, -0.5 or 6.02e23, with no more digits than a number holds."
+
+[explained.count.what]
+note = "A count is of things, such as files."
+message = "A count could not be read."
+
+[explained.count.means]
+note = "A plural form is the one a word takes for a count."
+message = "No plural form is chosen by it."
+
+[explained.count.todo]
+note = "A count is of things, such as files."
+message = "Give a whole number of 0 or more in decimal digits, no larger than 64 bits hold."
+
+[explained.placeholder.what]
+note = "A placeholder is a part of a text a program puts a value in place of."
+message = "The placeholders of a message cannot be told."
+
+[explained.placeholder.means]
+note = "The source is the text the translation was made of."
+message = "Its translation cannot be checked against its source, and the program that writes it may write something else than was meant."
+
+[explained.placeholder.todo]
+note = "A placeholder is a part of a text a program puts a value in place of. The place is the byte the detail names, a sentence beside this one."
+message = "Correct the placeholder there."
+
+[explained.pseudo.what]
+note = "A pseudo-localised message is written with accents, brackets and more length, for whoever tests a program."
+message = "A message could not be written as a pseudo-localised one."
+
+[explained.pseudo.longer]
+note = "The message is one written with accents, brackets and more length."
+message = "What would be written is longer than a message that is read."
+
+[explained.pseudo.shorten]
+note = "The share is by how much a message is made longer."
+message = "Lengthen it by a smaller share, or make several messages of it."
+
+[explained.pseudo.correct]
+note = "The message is a text in which a program puts values."
+message = "Correct the message."
+
+[explained.pseudo.order]
+note = "The ranges are parts of the text that stay as they are, each from one byte to another."
+message = "Give the ranges in order, as bytes of the text, each around whole characters."
+
+[explained.pseudo.options]
+note = "The options are how much longer a message is made, and the brackets around it."
+message = "No message is written with these options."
+
+[explained.pseudo.bounds]
+note = "The share is by how much a message is made longer, and the brackets are around it."
+message = "Give a share and brackets within their bounds, and brackets without a character a message gives a meaning."

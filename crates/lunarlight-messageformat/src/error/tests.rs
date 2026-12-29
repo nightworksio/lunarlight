@@ -11,7 +11,9 @@ fn an_error_says_what_is_wrong_and_where() {
         ),
         (
             "syntax_error",
-            ErrorKind::Syntax { expected: "a name" },
+            ErrorKind::Syntax {
+                expected: Expected::Name,
+            },
             "a name should be here",
         ),
         (
@@ -111,5 +113,54 @@ fn a_function_answers_with_mf2_s_five_kinds_of_a_function_s_error() {
         assert_eq!(message, kind.kind());
         assert_eq!(message.name(), kind.name());
         assert_eq!(kind.to_string(), message.to_string());
+    }
+}
+
+#[test]
+fn what_should_be_there_has_a_name_and_a_message() {
+    let said = Expected::ALL.map(|expected| (expected.name(), expected.to_string()));
+    let as_pairs: Vec<(&str, &str)> = said
+        .iter()
+        .map(|(name, words)| (*name, words.as_str()))
+        .collect();
+    assert_eq!(
+        as_pairs,
+        [
+            ("argument_name", "the name of an argument"),
+            ("comma_or_close", ", or }"),
+            ("type", "a type"),
+            ("comma_and_cases", ", and the cases"),
+            (
+                "plural_or_select",
+                "plural or select, which replaced choice,"
+            ),
+            ("number_under_hundred", "a number under 100"),
+            ("number", "a number"),
+            ("case_or_close", "a case, or }"),
+            ("nested", "a message in { and }"),
+            ("close", "}"),
+            ("end", "the end of the message"),
+            (
+                "declaration_or_pattern",
+                "a declaration, or a pattern in {{ and }}"
+            ),
+            ("variable", "a variable"),
+            ("space", "white space"),
+            ("equals", "="),
+            ("expression", "an expression in { and }"),
+            ("space_and_variable", "white space and a variable"),
+            ("space_and_variant", "white space and a variant"),
+            ("space_or_pattern", "white space, or a pattern in {{ and }}"),
+            ("escape", "a \\ before this character, or another character"),
+            ("close_pattern", "}}"),
+            ("function", "a function"),
+            ("name", "a name"),
+            ("value", "a value"),
+            ("close_quote", "the | after a value"),
+        ]
+    );
+    for expected in Expected::ALL {
+        let kind = ErrorKind::Syntax { expected };
+        assert_eq!(kind.to_string(), format!("{expected} should be here"));
     }
 }

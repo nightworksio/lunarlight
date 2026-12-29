@@ -17,7 +17,6 @@
 //! A text whose placeholders none of these reads is written around the
 //! ranges its caller says to keep.
 
-use std::fmt;
 use std::iter::repeat_n;
 use std::ops::Range;
 
@@ -26,7 +25,7 @@ use crate::markup::tagged;
 use crate::name::{is_bidi, is_space};
 use crate::placeholder::laravel_names;
 use crate::tree::{Part, Select, Text};
-use crate::{Message, MessageError, Span, Syntax};
+use crate::{Message, MessageError, Span, Syntax, messages};
 
 /// The white space that text is not lengthened for, so that the filler is
 /// written before what a text ends in of it.
@@ -128,39 +127,23 @@ impl PseudoError {
     }
 }
 
-impl fmt::Display for PseudoError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl PseudoError {
+    fn message(&self) -> lunarlight_said::Message<'_> {
         match self {
-            Self::ShareOutOfBounds => write!(
-                f,
-                "the text is lengthened by {} in 100 at most",
-                Pseudo::MOST_SHARE
-            ),
-            Self::BracketTooLong => write!(
-                f,
-                "a bracket is {} bytes at most",
-                Pseudo::MOST_BRACKET_BYTES
-            ),
-            Self::BracketCharacter => write!(
-                f,
-                "a bracket holds no control character and none of {}",
-                Pseudo::BRACKET_REFUSED
-            ),
+            Self::ShareOutOfBounds => messages::pseudo_share_out_of_bounds(Pseudo::MOST_SHARE),
+            Self::BracketTooLong => messages::pseudo_bracket_too_long(Pseudo::MOST_BRACKET_BYTES),
+            Self::BracketCharacter => messages::pseudo_bracket_character(Pseudo::BRACKET_REFUSED),
             Self::Unreadable(errors) => match errors.first() {
-                Some(first) => first.fmt(f),
-                None => f.write_str("the message cannot be read"),
+                Some(first) => first.message(),
+                None => messages::unreadable(),
             },
-            Self::PseudoTooLong => write!(
-                f,
-                "the pseudo-localised message is longer than {} bytes",
-                Message::MOST_BYTES
-            ),
-            Self::KeepOutOfPlace => f.write_str(
-                "the ranges to keep are in order, within the text and between its characters",
-            ),
+            Self::PseudoTooLong => messages::pseudo_too_long(Message::MOST_BYTES),
+            Self::KeepOutOfPlace => messages::pseudo_keep_out_of_place(),
         }
     }
 }
+
+lunarlight_said::says!(PseudoError);
 
 impl std::error::Error for PseudoError {}
 

@@ -1,10 +1,8 @@
 //! What is wrong with a `Plural-Forms` header, and why an expression has no
 //! value for a count.
 
-use std::fmt;
-
 use super::PluralForms;
-use crate::Span;
+use crate::{Span, messages};
 
 /// Something that is wrong with a `Plural-Forms` header, and where it is.
 ///
@@ -33,8 +31,8 @@ pub enum PluralFormsErrorKind {
     TooLarge,
     /// Something else should be here.
     Syntax {
-        /// What should, such as "an operand".
-        expected: &'static str,
+        /// What should.
+        expected: PluralFormsExpected,
     },
     /// `nplurals` is 0, or more than [`PluralForms::MOST_FORMS`].
     FormsOutOfRange,
@@ -47,6 +45,73 @@ pub enum PluralFormsErrorKind {
     /// There is no `plural`.
     MissingPlural,
 }
+
+/// What should be at a place of a `Plural-Forms` header, where something else
+/// is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
+pub enum PluralFormsExpected {
+    /// The name of a field.
+    FieldName,
+    /// The sign between a field and its value.
+    Equals,
+    /// How many forms there are.
+    Number,
+    /// The sign that ends a field.
+    Semicolon,
+    /// An operator.
+    Operator,
+    /// The sign between the two answers of a `?`.
+    Colon,
+    /// The parenthesis that ends an expression.
+    Close,
+    /// A number, `n` or an expression.
+    Operand,
+}
+
+impl PluralFormsExpected {
+    /// Every one of them, so that a twin that names them knows each.
+    pub const ALL: [Self; 8] = [
+        Self::FieldName,
+        Self::Equals,
+        Self::Number,
+        Self::Semicolon,
+        Self::Operator,
+        Self::Colon,
+        Self::Close,
+        Self::Operand,
+    ];
+
+    /// The name it has in every language, in `snake_case`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::FieldName => "field_name",
+            Self::Equals => "equals",
+            Self::Number => "number",
+            Self::Semicolon => "semicolon",
+            Self::Operator => "operator",
+            Self::Colon => "colon",
+            Self::Close => "close",
+            Self::Operand => "operand",
+        }
+    }
+
+    const fn message(self) -> lunarlight_said::Message<'static> {
+        match self {
+            Self::FieldName => messages::plural_forms_expected_field_name(),
+            Self::Equals => messages::plural_forms_expected_equals(),
+            Self::Number => messages::plural_forms_expected_number(),
+            Self::Semicolon => messages::plural_forms_expected_semicolon(),
+            Self::Operator => messages::plural_forms_expected_operator(),
+            Self::Colon => messages::plural_forms_expected_colon(),
+            Self::Close => messages::plural_forms_expected_close(),
+            Self::Operand => messages::plural_forms_expected_operand(),
+        }
+    }
+}
+
+lunarlight_said::says!(PluralFormsExpected);
 
 impl PluralFormsErrorKind {
     /// The name the kind has in every language, in `snake_case`.
@@ -67,36 +132,28 @@ impl PluralFormsErrorKind {
     }
 }
 
-impl fmt::Display for PluralFormsErrorKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl PluralFormsErrorKind {
+    fn message(self) -> lunarlight_said::Message<'static> {
         match self {
-            Self::TooLong => write!(
-                f,
-                "the plural forms are longer than {} bytes",
-                PluralForms::MOST_BYTES
-            ),
-            Self::TooMany => write!(
-                f,
-                "the expression has more than {} nodes",
-                PluralForms::MOST_NODES
-            ),
-            Self::TooDeep => write!(
-                f,
-                "more than {} parentheses, `!` and `?` are open at once",
-                PluralForms::MOST_DEPTH
-            ),
-            Self::FormsOutOfRange => {
-                write!(f, "nplurals is not from 1 to {}", PluralForms::MOST_FORMS)
+            Self::TooLong => messages::plural_forms_too_long(PluralForms::MOST_BYTES),
+            Self::TooMany => messages::plural_forms_too_many(PluralForms::MOST_NODES),
+            Self::TooDeep => messages::plural_forms_too_deep(PluralForms::MOST_DEPTH),
+            Self::TooLarge => messages::plural_forms_too_large(),
+            Self::Syntax { expected } => {
+                messages::plural_forms_syntax_error(&expected).into_owned()
             }
-            Self::Syntax { expected } => write!(f, "{expected} should be here"),
-            Self::TooLarge => f.write_str("the number is too large"),
-            Self::UnknownField => f.write_str("the field is neither nplurals nor plural"),
-            Self::DuplicateField => f.write_str("the field is there twice"),
-            Self::MissingNplurals => f.write_str("nplurals is missing"),
-            Self::MissingPlural => f.write_str("plural is missing"),
+            Self::FormsOutOfRange => {
+                messages::plural_forms_forms_out_of_range(PluralForms::MOST_FORMS)
+            }
+            Self::UnknownField => messages::plural_forms_unknown_field(),
+            Self::DuplicateField => messages::plural_forms_duplicate_field(),
+            Self::MissingNplurals => messages::plural_forms_missing_nplurals(),
+            Self::MissingPlural => messages::plural_forms_missing_plural(),
         }
     }
 }
+
+lunarlight_said::says!(PluralFormsErrorKind);
 
 impl PluralFormsError {
     /// What is wrong, in `snake_case`: the [`name`](PluralFormsErrorKind::name) of the
@@ -119,11 +176,13 @@ impl PluralFormsError {
     }
 }
 
-impl fmt::Display for PluralFormsError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} (at byte {})", self.reason, self.span.start)
+impl PluralFormsError {
+    fn message(&self) -> lunarlight_said::Message<'_> {
+        messages::at(&self.reason, self.span.start)
     }
 }
+
+lunarlight_said::says!(PluralFormsError);
 
 impl std::error::Error for PluralFormsError {}
 
@@ -151,18 +210,16 @@ impl EvaluationError {
     }
 }
 
-impl fmt::Display for EvaluationError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl EvaluationError {
+    fn message(self) -> lunarlight_said::Message<'static> {
         match self {
-            Self::DivisionByZero => f.write_str("the expression divides by zero"),
-            Self::TooDeep => write!(
-                f,
-                "the expression is more than {} nodes deep",
-                PluralForms::EVALUATED_DEPTH
-            ),
+            Self::DivisionByZero => messages::evaluation_division_by_zero(),
+            Self::TooDeep => messages::evaluation_too_deep(PluralForms::EVALUATED_DEPTH),
         }
     }
 }
+
+lunarlight_said::says!(EvaluationError);
 
 impl std::error::Error for EvaluationError {}
 
@@ -191,16 +248,13 @@ impl NotACount {
     }
 }
 
-impl fmt::Display for NotACount {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{:?} is no count: a count is a whole number from 0 to {}, in decimal",
-            self.text,
-            u64::MAX
-        )
+impl NotACount {
+    fn message(&self) -> lunarlight_said::Message<'static> {
+        messages::count(&format!("{:?}", self.text), u64::MAX).into_owned()
     }
 }
+
+lunarlight_said::says!(NotACount);
 
 impl std::error::Error for NotACount {}
 

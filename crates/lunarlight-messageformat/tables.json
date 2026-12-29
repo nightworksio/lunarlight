@@ -1,4 +1,106 @@
 {
+  "EXPECTED": [
+    [
+      "argument_name",
+      "the name of an argument"
+    ],
+    [
+      "comma_or_close",
+      ", or }"
+    ],
+    [
+      "type",
+      "a type"
+    ],
+    [
+      "comma_and_cases",
+      ", and the cases"
+    ],
+    [
+      "plural_or_select",
+      "plural or select, which replaced choice,"
+    ],
+    [
+      "number_under_hundred",
+      "a number under 100"
+    ],
+    [
+      "number",
+      "a number"
+    ],
+    [
+      "case_or_close",
+      "a case, or }"
+    ],
+    [
+      "nested",
+      "a message in { and }"
+    ],
+    [
+      "close",
+      "}"
+    ],
+    [
+      "end",
+      "the end of the message"
+    ],
+    [
+      "declaration_or_pattern",
+      "a declaration, or a pattern in {{ and }}"
+    ],
+    [
+      "variable",
+      "a variable"
+    ],
+    [
+      "space",
+      "white space"
+    ],
+    [
+      "equals",
+      "="
+    ],
+    [
+      "expression",
+      "an expression in { and }"
+    ],
+    [
+      "space_and_variable",
+      "white space and a variable"
+    ],
+    [
+      "space_and_variant",
+      "white space and a variant"
+    ],
+    [
+      "space_or_pattern",
+      "white space, or a pattern in {{ and }}"
+    ],
+    [
+      "escape",
+      "a \\ before this character, or another character"
+    ],
+    [
+      "close_pattern",
+      "}}"
+    ],
+    [
+      "function",
+      "a function"
+    ],
+    [
+      "name",
+      "a name"
+    ],
+    [
+      "value",
+      "a value"
+    ],
+    [
+      "close_quote",
+      "the | after a value"
+    ]
+  ],
   "FORMATTER_MOST_BYTES": 1048576,
   "FORMATTER_MOST_CALLS": 64,
   "FUNCTION_ERROR_KINDS": [
@@ -11,6 +113,40 @@
   "MESSAGE_MOST_BYTES": 65536,
   "MESSAGE_MOST_DEPTH": 32,
   "PLURAL_FORMS_EVALUATED_DEPTH": 100,
+  "PLURAL_FORMS_EXPECTED": [
+    [
+      "field_name",
+      "a field name"
+    ],
+    [
+      "equals",
+      "`=`"
+    ],
+    [
+      "number",
+      "a number"
+    ],
+    [
+      "semicolon",
+      "`;`"
+    ],
+    [
+      "operator",
+      "an operator"
+    ],
+    [
+      "colon",
+      "`:`"
+    ],
+    [
+      "close",
+      "`)`"
+    ],
+    [
+      "operand",
+      "an operand"
+    ]
+  ],
   "PLURAL_FORMS_MOST_BYTES": 5140,
   "PLURAL_FORMS_MOST_DEPTH": 32,
   "PLURAL_FORMS_MOST_FORMS": 6,

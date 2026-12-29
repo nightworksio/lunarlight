@@ -12,7 +12,7 @@
 use std::fmt;
 
 use super::{EvaluationError, PluralFormsError, PluralFormsErrorKind, blank, leading, plus};
-use crate::Span;
+use crate::{PluralFormsExpected, Span};
 
 /// An expression of the count `n`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -298,7 +298,7 @@ impl<'t> Parser<'t> {
         let node = parser.choice()?;
         parser.blank();
         if parser.at < text.len() {
-            return Err(parser.expected("an operator"));
+            return Err(parser.expected(PluralFormsExpected::Operator));
         }
         Ok(node)
     }
@@ -333,7 +333,7 @@ impl<'t> Parser<'t> {
 
     /// The error that something else should be next: at its next character,
     /// or at the end.
-    fn expected(&self, expected: &'static str) -> PluralFormsError {
+    fn expected(&self, expected: PluralFormsExpected) -> PluralFormsError {
         let width = self.rest().chars().next().map_or(0, char::len_utf8);
         let kind = PluralFormsErrorKind::Syntax { expected };
         self.error(kind, self.at..plus(self.at, width))
@@ -378,7 +378,7 @@ impl<'t> Parser<'t> {
         let then = self.choice()?;
         self.blank();
         if !self.eat(':') {
-            return Err(self.expected("`:`"));
+            return Err(self.expected(PluralFormsExpected::Colon));
         }
         let otherwise = self.choice()?;
         self.leave();
@@ -430,7 +430,7 @@ impl<'t> Parser<'t> {
             let inner = self.choice()?;
             self.blank();
             if !self.eat(')') {
-                return Err(self.expected("`)`"));
+                return Err(self.expected(PluralFormsExpected::Close));
             }
             self.leave();
             return Ok(inner);
@@ -441,7 +441,7 @@ impl<'t> Parser<'t> {
         }
         let digits = leading(rest, |c| c.is_ascii_digit());
         if digits == 0 {
-            return Err(self.expected("an operand"));
+            return Err(self.expected(PluralFormsExpected::Operand));
         }
         self.pass(digits);
         self.count(at)?;

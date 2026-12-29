@@ -6,7 +6,7 @@ use crate::tree::{
     Attribute, Declaration, Expression, Function, Key, Markup, MarkupKind, Operand, Part, Pattern,
     Select, Setting, Text, Variant,
 };
-use crate::{ErrorKind, MessageError};
+use crate::{ErrorKind, Expected, MessageError};
 
 type Read<T> = Result<T, MessageError>;
 
@@ -45,11 +45,11 @@ impl Reader<'_> {
                 let pattern = self.pattern(true);
                 self.space();
                 if self.peek().is_some() {
-                    self.errors.push(self.expected("the end of the message"));
+                    self.errors.push(self.expected(Expected::End));
                 }
                 return (declarations, pattern);
             } else {
-                Err(self.expected("a declaration, or a pattern in {{ and }}"))
+                Err(self.expected(Expected::DeclarationOrPattern))
             };
             if let Err(error) = read {
                 self.fail(error);
@@ -67,7 +67,7 @@ impl Reader<'_> {
         let Some(Operand::Variable(name)) = value.operand.clone() else {
             return Err(MessageError {
                 reason: ErrorKind::Syntax {
-                    expected: "a variable",
+                    expected: Expected::Variable,
                 },
                 span: value.span,
             });
@@ -82,12 +82,12 @@ impl Reader<'_> {
 
     fn local(&mut self, start: usize) -> Read<Declaration> {
         if !self.space() {
-            return Err(self.expected("white space"));
+            return Err(self.expected(Expected::Space));
         }
-        self.need("$", "a variable")?;
+        self.need("$", Expected::Variable)?;
         let name = self.name()?;
         self.space();
-        self.need("=", "=")?;
+        self.need("=", Expected::Equals)?;
         self.space();
         Ok(Declaration {
             name,
@@ -99,7 +99,7 @@ impl Reader<'_> {
 
     fn braced(&mut self) -> Read<Expression> {
         let start = self.at();
-        self.need("{", "an expression in { and }")?;
+        self.need("{", Expected::Expression)?;
         self.space();
         self.expression(start)
     }
@@ -119,10 +119,10 @@ impl Reader<'_> {
             spaced = self.space();
         }
         if selectors.is_empty() {
-            return Err(self.expected("white space and a variable"));
+            return Err(self.expected(Expected::SpaceAndVariable));
         }
         if !spaced {
-            return Err(self.expected("white space and a variant"));
+            return Err(self.expected(Expected::SpaceAndVariant));
         }
         let mut variants = Vec::new();
         loop {
@@ -153,7 +153,7 @@ impl Reader<'_> {
         let mut spaced = true;
         while !self.eat("{{") {
             if !spaced {
-                return Err(self.expected("white space, or a pattern in {{ and }}"));
+                return Err(self.expected(Expected::SpaceOrPattern));
             }
             keys.push(if self.eat("*") {
                 Key::Any
@@ -194,13 +194,13 @@ impl Reader<'_> {
                 },
                 Some(_) => self.errors.push(MessageError {
                     reason: ErrorKind::Syntax {
-                        expected: "a \\ before this character, or another character",
+                        expected: Expected::Escape,
                     },
                     span: self.since(start),
                 }),
                 None => {
                     if quoted {
-                        self.errors.push(self.expected("}}"));
+                        self.errors.push(self.expected(Expected::ClosePattern));
                     }
                     return pattern;
                 }
@@ -248,7 +248,7 @@ impl Reader<'_> {
         let attributes = self.attributes()?;
         self.space();
         let alone = kind == MarkupKind::Open && self.eat("/");
-        self.need("}", "}")?;
+        self.need("}", Expected::Close)?;
         Ok(Markup {
             kind: if alone { MarkupKind::Standalone } else { kind },
             name,
@@ -268,7 +268,7 @@ impl Reader<'_> {
             _ => Some(Operand::Literal(self.literal()?)),
         };
         let function = if operand.is_none() || self.after_space(|next| next == ':') {
-            self.need(":", "a function")?;
+            self.need(":", Expected::Function)?;
             Some(Function {
                 name: self.identifier()?,
                 options: self.options()?,
@@ -278,7 +278,7 @@ impl Reader<'_> {
         };
         let attributes = self.attributes()?;
         self.space();
-        self.need("}", "}")?;
+        self.need("}", Expected::Close)?;
         Ok(Expression {
             operand,
             function,
@@ -293,7 +293,7 @@ impl Reader<'_> {
             let start = self.at();
             let name = self.identifier()?;
             self.space();
-            self.need("=", "=")?;
+            self.need("=", Expected::Equals)?;
             self.space();
             let value = if self.eat("$") {
                 Operand::Variable(self.name()?)
@@ -337,7 +337,7 @@ impl Reader<'_> {
     fn name(&mut self) -> Read<String> {
         self.bidi();
         if !self.peek().is_some_and(starts_name) {
-            return Err(self.expected("a name"));
+            return Err(self.expected(Expected::Name));
         }
         let name = self.take(in_name);
         self.bidi();
@@ -355,7 +355,7 @@ impl Reader<'_> {
         if !self.eat("|") {
             let literal = self.take(in_name);
             if literal.is_empty() {
-                return Err(self.expected("a value"));
+                return Err(self.expected(Expected::Value));
             }
             return Ok(literal.to_owned());
         }
@@ -367,7 +367,7 @@ impl Reader<'_> {
             }
             match self.escaped() {
                 Some(escaped) => literal.push(escaped),
-                None => return Err(self.expected("the | after a value")),
+                None => return Err(self.expected(Expected::CloseQuote)),
             }
         }
     }

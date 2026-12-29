@@ -5,6 +5,8 @@ use std::str::FromStr;
 
 use fixed_decimal::{Decimal, SignedRoundingMode, UnsignedRoundingMode};
 
+use crate::messages;
+
 /// A number, exactly as it was given: 1.0 is not 1.
 ///
 /// It is read as MF2 writes it, so `-1.5` and `1e6` are numbers,
@@ -108,11 +110,7 @@ impl NotANumber {
     }
 }
 
-impl fmt::Display for NotANumber {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("not a number, or one with too many digits")
-    }
-}
+lunarlight_said::says!(NotANumber => messages::number());
 
 impl std::error::Error for NotANumber {}
 

@@ -128,6 +128,10 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   the package is the engine on its own.
 - Vectors: the MessageFormat working group's MF2 conformance suite, and ICU
   cases for MF1.
+- What each refusal says is a message of the crate's catalog, and `said()`
+  its id with its arguments. What should be where a syntax error is has a
+  name, `Expected` for a message and `PluralFormsExpected` for a header, and
+  a message of its own. A text given as a count is private in it.
 
 ## L2 `lunarlight-catalog` (Rust only)
 

@@ -959,6 +959,7 @@ dependencies = [
  "icu_normalizer",
  "lunarlight-locale",
  "lunarlight-named",
+ "lunarlight-said",
 ]
 
 [[package]]

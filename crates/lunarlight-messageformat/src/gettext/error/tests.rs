@@ -25,7 +25,7 @@ fn each_kind_has_a_name_and_says_what_is_wrong() {
         ),
         (
             PluralFormsErrorKind::Syntax {
-                expected: "an operand",
+                expected: PluralFormsExpected::Operand,
             },
             "syntax_error",
             "an operand should be here",
@@ -78,5 +78,27 @@ fn an_expression_without_a_value_says_why() {
     assert_eq!(
         deep.to_string(),
         "the expression is more than 100 nodes deep"
+    );
+}
+
+#[test]
+fn what_should_be_there_has_a_name_and_a_message() {
+    let said = PluralFormsExpected::ALL.map(|expected| (expected.name(), expected.to_string()));
+    let as_pairs: Vec<(&str, &str)> = said
+        .iter()
+        .map(|(name, words)| (*name, words.as_str()))
+        .collect();
+    assert_eq!(
+        as_pairs,
+        [
+            ("field_name", "a field name"),
+            ("equals", "`=`"),
+            ("number", "a number"),
+            ("semicolon", "`;`"),
+            ("operator", "an operator"),
+            ("colon", "`:`"),
+            ("close", "`)`"),
+            ("operand", "an operand"),
+        ]
     );
 }

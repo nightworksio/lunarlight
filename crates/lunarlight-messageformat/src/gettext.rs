@@ -5,7 +5,9 @@ mod error;
 mod expression;
 mod mapping;
 
-pub use error::{EvaluationError, NotACount, PluralFormsError, PluralFormsErrorKind};
+pub use error::{
+    EvaluationError, NotACount, PluralFormsError, PluralFormsErrorKind, PluralFormsExpected,
+};
 pub use mapping::{FormFinding, FormMapping};
 
 use std::fmt;
@@ -317,10 +319,10 @@ impl Fields {
         }
         let end = plus(start, leading(rest, |c| c != '=' && !blank(c)));
         if end == start {
-            return Err(expected("a field name", start));
+            return Err(expected(PluralFormsExpected::FieldName, start));
         }
         if field.get(end..).is_none_or(|rest| !rest.starts_with('=')) {
-            return Err(expected("`=`", end));
+            return Err(expected(PluralFormsExpected::Equals, end));
         }
         let name = field.get(start..end).unwrap_or_default();
         let duplicate = match name {
@@ -341,12 +343,12 @@ impl Fields {
         let digits = field.get(first..).unwrap_or_default();
         let last = plus(first, leading(digits, |c| c.is_ascii_digit()));
         if last == first {
-            return Err(expected("a number", first));
+            return Err(expected(PluralFormsExpected::Number, first));
         }
         let after = field.get(last..).unwrap_or_default();
         let end = plus(last, leading(after, blank));
         if end < field.len() {
-            return Err(expected("`;`", end));
+            return Err(expected(PluralFormsExpected::Semicolon, end));
         }
         let forms = field
             .get(first..last)

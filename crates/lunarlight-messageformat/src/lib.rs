@@ -75,6 +75,9 @@ pub mod laravel;
 mod locales;
 mod localize;
 mod markup;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod mf1;
 mod mf2;
 mod name;
@@ -96,12 +99,12 @@ pub use arguments::{Argument, ArgumentKind};
 #[cfg(feature = "dates")]
 pub use carried::{DATE_LANGUAGES, carries_dates_in};
 pub use check::{Finding, FindingKind};
-pub use error::{ErrorKind, FunctionErrorKind, MessageError};
+pub use error::{ErrorKind, Expected, FunctionErrorKind, MessageError};
 pub use format::{Formatted, FormattedPart, Formatter};
 pub use function::{Call, Direction, Input, MessageFunction, Options, Resolved, Selection};
 pub use gettext::{
     EvaluationError, FormFinding, FormMapping, NotACount, PluralForms, PluralFormsError,
-    PluralFormsErrorKind,
+    PluralFormsErrorKind, PluralFormsExpected,
 };
 pub use number::{NotANumber, Number};
 pub use plural::{Category, PluralRules, Sample, Samples};
@@ -114,3 +117,12 @@ pub use value::{Arguments, Value};
 
 #[cfg(test)]
 mod testing;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// message is not read or written into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

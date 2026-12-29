@@ -6,71 +6,72 @@ use lunarlight_problem::{Code, Explain, Problem};
 use crate::placeholder::PlaceholderError;
 use crate::{
     ErrorKind, EvaluationError, MessageError, NotACount, NotANumber, PluralFormsError, PseudoError,
+    messages,
 };
-
-/// What it means that a message was written with errors.
-const WRITTEN: &str =
-    "Its text is there, but a part of it may be missing or another than was meant.";
 
 impl Explain for MessageError {
     fn explain(&self, code: Code) -> Problem {
         let (means, todo) = match self.reason() {
-            ErrorKind::UnresolvedVariable => (WRITTEN, "Give the message a value for it."),
+            ErrorKind::UnresolvedVariable => (
+                messages::explained_text_written(),
+                messages::explained_text_give_value(),
+            ),
             ErrorKind::UnknownFunction
             | ErrorKind::BadSelector
             | ErrorKind::BadOperand
             | ErrorKind::BadOption
             | ErrorKind::BadVariantKey
             | ErrorKind::UnsupportedOperation => (
-                WRITTEN,
-                "Check the values the message is given, and what it does with them.",
+                messages::explained_text_written(),
+                messages::explained_text_check_values(),
             ),
             ErrorKind::TooLong | ErrorKind::TooDeep | ErrorKind::TooManyCalls => (
-                "There is more in it than a message may have.",
-                "Make several messages of it.",
+                messages::explained_text_too_much(),
+                messages::explained_text_split(),
             ),
-            _ => ("Nothing is written of it.", "Correct the message there."),
+            _ => (
+                messages::explained_text_unwritten(),
+                messages::explained_text_correct(),
+            ),
         };
-        Problem::new(code, "Something is wrong with the message.", means, todo)
-            .with_detail(&self.to_string())
+        Problem::saying(code, &messages::explained_text_what(), &means, &todo).detailed(self)
     }
 }
 
 impl Explain for PluralFormsError {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "The Plural-Forms header of the catalog cannot be read.",
-            "gettext would take another form for some counts than the header means.",
-            "Correct the header there.",
+            &messages::explained_header_what(),
+            &messages::explained_header_means(),
+            &messages::explained_header_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
 impl Explain for EvaluationError {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "The Plural-Forms expression has no value for a count.",
-            "gettext shows the first form for that count.",
-            "Correct the expression of the header.",
+            &messages::explained_evaluation_what(),
+            &messages::explained_evaluation_means(),
+            &messages::explained_evaluation_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
 /// A number is handed to a message by the application, which wrote it.
 impl Explain for NotANumber {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "A number could not be read.",
-            "No message is formatted with it.",
-            "Write it as a message writes a number, such as 12, -0.5 or 6.02e23, with no more \
-             digits than a number holds.",
+            &messages::explained_number_what(),
+            &messages::explained_number_means(),
+            &messages::explained_number_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
@@ -78,13 +79,13 @@ impl Explain for NotANumber {
 /// by when it is no whole number.
 impl Explain for NotACount {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "A count could not be read.",
-            "No plural form is chosen by it.",
-            "Give a whole number of 0 or more in decimal digits, no larger than 64 bits hold.",
+            &messages::explained_count_what(),
+            &messages::explained_count_means(),
+            &messages::explained_count_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
@@ -93,14 +94,13 @@ impl Explain for NotACount {
 /// than meant.
 impl Explain for PlaceholderError {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "The placeholders of a message cannot be told.",
-            "Its translation cannot be checked against its source, and the program that writes \
-             it may write something else than was meant.",
-            "Correct the placeholder there.",
+            &messages::explained_placeholder_what(),
+            &messages::explained_placeholder_means(),
+            &messages::explained_placeholder_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
@@ -114,28 +114,34 @@ impl Explain for PseudoError {
         }
         let (means, todo) = match self {
             Self::PseudoTooLong => (
-                "What would be written is longer than a message that is read.",
-                "Lengthen it by a smaller share, or make several messages of it.",
+                messages::explained_pseudo_longer(),
+                messages::explained_pseudo_shorten(),
             ),
-            Self::Unreadable(_) => ("Nothing is written of it.", "Correct the message."),
+            Self::Unreadable(_) => (
+                messages::explained_text_unwritten(),
+                messages::explained_pseudo_correct(),
+            ),
             Self::KeepOutOfPlace => (
-                "Nothing is written of it.",
-                "Give the ranges in order, as bytes of the text, each around whole characters.",
+                messages::explained_text_unwritten(),
+                messages::explained_pseudo_order(),
             ),
             _ => (
-                "No message is written with these options.",
-                "Give a share and brackets within their bounds, and brackets without a character \
-                 a message gives a meaning.",
+                messages::explained_pseudo_options(),
+                messages::explained_pseudo_bounds(),
             ),
         };
-        let what = "A message could not be written as a pseudo-localised one.";
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &messages::explained_pseudo_what(), &means, &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
+
+    const WRITTEN: &str =
+        "Its text is there, but a part of it may be missing or another than was meant.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -180,6 +186,11 @@ mod tests {
             assert_eq!(problem.code(), BAD_MESSAGE);
             assert_eq!(problem.what(), "Something is wrong with the message.");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert!(problem.said().is_some(), "{error}");
+            assert_eq!(
+                problem.detail_said().map(lunarlight_said::Said::json),
+                Some(error.said().json())
+            );
             assert_eq!(problem.means(), means);
             assert_eq!(problem.todo(), todo);
         }
@@ -246,6 +257,11 @@ mod tests {
                 "A message could not be written as a pseudo-localised one."
             );
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert!(problem.said().is_some(), "{error}");
+            assert_eq!(
+                problem.detail_said().map(lunarlight_said::Said::json),
+                Some(error.said().json())
+            );
             assert_eq!((problem.means(), problem.todo()), (means, todo));
         }
         // A message that cannot be read is explained as its first error is.
@@ -302,5 +318,15 @@ mod tests {
             "Give a whole number of 0 or more in decimal digits, no larger than 64 bits hold."
         );
         assert_eq!(problem.detail(), Some(refused.to_string().as_str()));
+        // The text is whatever was given as a count, so it does not leave as JSON.
+        assert_eq!(
+            problem
+                .detail_said()
+                .map(lunarlight_said::Said::json)
+                .as_deref(),
+            Some(
+                r#"{"id":"messageformat.count","arguments":{"text":null,"most":"18446744073709551615"}}"#
+            )
+        );
     }
 }
