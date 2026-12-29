@@ -82,7 +82,7 @@ This is what each target holds:
 - `backoff_breaker`: a breaker read from any JSON a store holds and taken
   through any run of admissions and settlings, written back as JSON that reads
   as itself, and no trial let through while another's hold has not run out.
-- `cbor_read`: any bytes read as CTAP2's canonical CBOR, a refusal at a byte
+- `cbor_read`: any bytes read as RFC 8949's deterministic CBOR, a refusal at a byte
   within them, and what is read written again as the input byte for byte.
 - `units_read`: any text read as a size, a length of time and a rate, each
   written back and read as itself, and each refusal by the kind its text calls
