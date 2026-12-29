@@ -79,22 +79,25 @@ function weighing<T extends Dated>(
     return new Listing(asked.api(), asked.url() + tail, page, { weigh, ...polling });
 }
 
+/** What a {@link RunQuery} names of the runs it asks for, each as the forge names it. */
+export interface RunAsked {
+    readonly status?: string;
+    readonly scope?: string;
+    readonly event?: string;
+    readonly branch?: string;
+    readonly headSha?: string;
+}
+
 /**
  * Which runs a listing asks for: each it names, as the forge names it, where it names one, and
  * every run where it names none.
  */
 export class RunQuery {
-    readonly #status: string | undefined;
-    readonly #event: string | undefined;
-    readonly #branch: string | undefined;
-    readonly #headSha: string | undefined;
+    readonly #asked: RunAsked;
 
-    /** Every run. */
-    constructor(status?: string, event?: string, branch?: string, headSha?: string) {
-        this.#status = status;
-        this.#event = event;
-        this.#branch = branch;
-        this.#headSha = headSha;
+    /** Every run, or those `asked` names. */
+    constructor(asked: RunAsked = {}) {
+        this.#asked = asked;
     }
 
     /**
@@ -102,7 +105,17 @@ export class RunQuery {
      * either; GitLab's pipeline `status`; Forgejo's run `status`.
      */
     status(status: string): RunQuery {
-        return new RunQuery(status, this.#event, this.#branch, this.#headSha);
+        return new RunQuery({ ...this.#asked, status });
+    }
+
+    /**
+     * Only GitLab's pipelines of the scope GitLab names `scope`, one of `running`, `pending`,
+     * `finished`, `branches` and `tags`: `finished` is every one that is done, however it ended,
+     * which no one `status` is, so a poll for what came of them reads fewer. GitHub and Forgejo have
+     * no scopes.
+     */
+    scope(scope: string): RunQuery {
+        return new RunQuery({ ...this.#asked, scope });
     }
 
     /**
@@ -110,26 +123,28 @@ export class RunQuery {
      * `pull_request`, GitLab's pipeline `source`, such as `merge_request_event`.
      */
     event(event: string): RunQuery {
-        return new RunQuery(this.#status, event, this.#branch, this.#headSha);
+        return new RunQuery({ ...this.#asked, event });
     }
 
     /** Only runs on the branch `branch`: GitLab's pipelines of the ref of that name, which may be a tag's. */
     branch(branch: string): RunQuery {
-        return new RunQuery(this.#status, this.#event, branch, this.#headSha);
+        return new RunQuery({ ...this.#asked, branch });
     }
 
     /** Only runs on the commit `sha`. */
     headSha(sha: string): RunQuery {
-        return new RunQuery(this.#status, this.#event, this.#branch, sha);
+        return new RunQuery({ ...this.#asked, headSha: sha });
     }
 
     /**
-     * What it asks, in the order it is asked: the status, the event, the branch and the commit.
+     * What it asks, in the order it is asked: the status, the scope, the event, the branch and the
+     * commit.
      *
      * @internal
      */
     asked(): readonly (string | undefined)[] {
-        return [this.#status, this.#event, this.#branch, this.#headSha];
+        const { status, scope, event, branch, headSha } = this.#asked;
+        return [status, scope, event, branch, headSha];
     }
 }
 
@@ -379,19 +394,22 @@ function tasksOf(_forge: Forge, body: string): readonly Run[] {
  * limits of a page of 1.
  *
  * @throws {ForgeError} `bad_name` where a value `query` names is empty or longer than
- *   `MOST_NAME`
+ *   `MOST_NAME`, and `unsupported` where it names a scope, and the forge is not GitLab
  */
 export function runs(asked: Repository, query: RunQuery = new RunQuery()): Listing<Run> {
     const forge = asked.forge();
+    if (forge !== 'gitlab' && query.asked()[1] !== undefined) {
+        throw new ForgeError('unsupported');
+    }
     const size = String(pageSize(asked.api()));
     let tail = `/actions/runs?per_page=${size}`;
-    let names = ['status', 'event', 'branch', 'head_sha'];
+    let names = ['status', 'scope', 'event', 'branch', 'head_sha'];
     if (forge === 'gitlab') {
         tail = `/pipelines?per_page=${size}&order_by=updated_at&sort=desc`;
-        names = ['status', 'source', 'ref', 'sha'];
+        names = ['status', 'scope', 'source', 'ref', 'sha'];
     } else if (forge === 'forgejo') {
         tail = `/actions/runs?limit=${size}`;
-        names = ['status', 'event', 'ref', 'head_sha'];
+        names = ['status', 'scope', 'event', 'ref', 'head_sha'];
     }
     let listing = weighing(asked, tail, runsOf);
     query.asked().forEach((value, at) => {

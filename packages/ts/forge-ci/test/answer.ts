@@ -157,14 +157,16 @@ function verified(found: Commit | undefined): unknown {
 
 /** The runs `value` asks for. */
 function runQuery(value: unknown): RunQuery {
-    const asked = fields(value, ['status', 'event', 'branch', 'head_sha']);
+    const asked = fields(value, ['status', 'scope', 'event', 'branch', 'head_sha']);
     const named = (name: string) => (asked[name] === undefined ? undefined : text(asked[name]));
     let query = new RunQuery();
     const status = named('status');
+    const scope = named('scope');
     const event = named('event');
     const branch = named('branch');
     const sha = named('head_sha');
     query = status === undefined ? query : query.status(status);
+    query = scope === undefined ? query : query.scope(scope);
     query = event === undefined ? query : query.event(event);
     query = branch === undefined ? query : query.branch(branch);
     return sha === undefined ? query : query.headSha(sha);
