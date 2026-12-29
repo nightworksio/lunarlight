@@ -91,6 +91,7 @@ export {
     isControl,
     isDigit,
     isWhite,
+    isWhole,
     joined,
     longerThan,
     lossy,
