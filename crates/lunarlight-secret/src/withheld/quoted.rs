@@ -103,24 +103,27 @@ mod tests {
 
     #[test]
     fn a_cut_that_leaves_a_value_alone_is_withheld_again() {
-        assert_eq!(withheld_text("token: a b"), "token: a b");
+        assert_eq!(withheld_text("Session: a b"), "Session: a b");
         assert_eq!(
-            Quoted::excerpt("token: a b", 8).as_str(),
-            format!("token: {REDACTED}")
+            Quoted::excerpt("Session: a b", 10).as_str(),
+            format!("Session: {REDACTED}")
         );
     }
 
     #[test]
     fn a_withholder_keeps_an_excerpt_with_its_own_marker() {
         let worded = Withholder::new("(set, not shown)").unwrap();
-        assert_eq!(worded.excerpt("token: a b", 8), "token: (set, not shown)");
+        assert_eq!(
+            worded.excerpt("Session: a b", 10),
+            "Session: (set, not shown)"
+        );
         assert_eq!(
             worded.excerpt("refused https://ana:x@host.example", 100),
             "refused https://(set, not shown)@host.example"
         );
         assert_eq!(
-            Withholder::default().excerpt("token: a b", 8),
-            Quoted::excerpt("token: a b", 8).as_str()
+            Withholder::default().excerpt("Session: a b", 10),
+            Quoted::excerpt("Session: a b", 10).as_str()
         );
     }
 
@@ -139,8 +142,8 @@ mod tests {
         assert_eq!(Quoted::of("", 8), None);
         assert_eq!(Quoted::of(" \t\r\n", 8), None);
         assert_eq!(
-            Quoted::of("token: a b", 8).as_ref().map(Quoted::as_str),
-            Some(format!("token: {REDACTED}").as_str())
+            Quoted::of("Session: a b", 10).as_ref().map(Quoted::as_str),
+            Some(format!("Session: {REDACTED}").as_str())
         );
     }
 
