@@ -1,8 +1,8 @@
 """The vectors of ``vectors/egress/`` a binding answers, through this
 package: the dials and the WebSocket handshakes a policy judges, with every
 name looked up in the vector's ``names``, and the ranges refused as
-internal. The other vectors are of a client's requests, a proxy's tunnel and
-a list of pins, which the engine does not carry."""
+internal. A proxy's URL and a list of pins are marked as the bridge's to pass
+over, and a client's requests and a proxy's tunnel as the crate's alone."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from lunarlight.secret import Bound, Secret
 from lunarlight_testing import answer_every, shared, vector
 
 KINDS = ("dial", "handshake", "ranges")
+"""The kinds of case this package answers, and every one it reads."""
 
 
 def policy(given: dict[str, Any]) -> Egress:
@@ -84,7 +85,8 @@ def refusal(refused: Refused, given: dict[str, Any]) -> dict[str, Any]:
 
 
 def test_every_vector_is_answered_as_it_expects() -> None:
-    texts = {case: text for case, text in shared("egress") if case.split("/")[0] in KINDS}
+    texts = dict(shared("egress"))
+    assert {case.split("/")[0] for case in texts} == set(KINDS)
 
     def one(case: str) -> tuple[Any, Any]:
         given, expected = vector(texts[case], "egress", case)

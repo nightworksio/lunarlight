@@ -35,6 +35,10 @@ invented credential as a real one, in the components whose README says so."""
 CRATE_ONLY = "CRATE-ONLY.md"
 """The file that marks a directory of vectors the crate alone answers."""
 
+PASSED_OVER = "PASSED-OVER-BY-BRIDGE.md"
+"""The file that marks a directory of vectors the bridge carries no form of,
+which every package here is a layer over."""
+
 DEEPEST = 16
 """How deep the directories of one component's vectors go at the most."""
 
@@ -74,12 +78,15 @@ def read(component: str) -> list[tuple[str, str]]:
 
 
 def shared(component: str) -> list[tuple[str, str]]:
-    """The vectors of ``component`` a binding answers: those :func:`read`
-    reads, but for each below a directory that holds a ``CRATE-ONLY.md``."""
+    """The vectors of ``component`` a package here answers: those :func:`read`
+    reads, but for each below a directory that holds a ``CRATE-ONLY.md`` or
+    a ``PASSED-OVER-BY-BRIDGE.md``. What it passes over is marked where the
+    vectors are, so no runner keeps a list of its own."""
     below = [
-        name.removesuffix(CRATE_ONLY)
+        name.removesuffix(marker)
         for name, _ in files(component)
-        if name == CRATE_ONLY or name.endswith(f"/{CRATE_ONLY}")
+        for marker in (CRATE_ONLY, PASSED_OVER)
+        if name == marker or name.endswith(f"/{marker}")
     ]
     return [(case, text) for case, text in read(component) if not any(case.startswith(one) for one in below)]
 
