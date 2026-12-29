@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Webhook\Psr;
 
 use Closure;
+use Lunarlight\Secret\Secret;
 use Lunarlight\Webhook\Refused;
 use Lunarlight\Webhook\Sent;
 use Lunarlight\Webhook\Verified;
@@ -26,7 +27,14 @@ use SensitiveParameter;
 final readonly class VerifyWebhook implements MiddlewareInterface
 {
     /**
-     * @param ?string $url the address the vendor was given, without a query, for a vendor that signs it
+     * The address a vendor signs may carry a credential of its own, so it is held as a secret, which
+     * no printer shows.
+     */
+    private ?Secret $url;
+
+    /**
+     * @param string|Secret|null $url the address the vendor was given, without a query, for a vendor
+     *                                that signs it
      * @param ?Closure(Refused): mixed $refused told why a delivery is refused, such as to log it
      */
     public function __construct(
@@ -34,9 +42,10 @@ final readonly class VerifyWebhook implements MiddlewareInterface
         private ResponseFactoryInterface $responses,
         private StreamFactoryInterface $streams,
         #[SensitiveParameter]
-        private ?string $url = null,
+        string|Secret|null $url = null,
         private ?Closure $refused = null,
     ) {
+        $this->url = \is_string($url) ? new Secret($url) : $url;
     }
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
@@ -63,6 +72,6 @@ final readonly class VerifyWebhook implements MiddlewareInterface
         }
         $query = $request->getUri()->getQuery();
 
-        return new Sent($request->getMethod(), $this->url . ($query === '' ? '' : "?{$query}"));
+        return new Sent($request->getMethod(), $this->url->expose() . ($query === '' ? '' : "?{$query}"));
     }
 }
