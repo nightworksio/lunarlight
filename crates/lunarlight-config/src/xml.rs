@@ -107,6 +107,13 @@ pub(crate) fn get(text: &str, path: &[&str], limits: Limits) -> Result<Option<St
 pub(crate) fn set(text: &str, path: &[&str], value: &str, limits: Limits) -> Result<String, Error> {
     let (steps, attribute) = asked(path)?;
     let root = read(text, limits)?;
+    // A path of more names than elements may be deep makes a file that is
+    // refused when it is read back, and the elements it adds are built a
+    // level at a time, each over all those within it: so it is refused
+    // before they are built, at no place, as the path is the reason.
+    if steps.iter().filter(|step| index(step).is_none()).count() > MOST_DEPTH {
+        return Err(Error::asked(Kind::Xml(Reason::TooDeep)).about(path));
+    }
     let (found, left) = followed(&root, steps);
     let refused =
         |kind, element: &Element<'_>| Error::new(kind, text, element.outer().start).about(path);

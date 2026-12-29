@@ -275,3 +275,19 @@ fn a_file_is_held_to_the_limits_as_it_is_read_and_as_it_is_written() {
     assert_eq!(refused(&path), Err("too_deep"));
     assert!(refused(&path[1..]).is_ok());
 }
+
+#[test]
+fn a_path_far_past_the_depth_is_refused_before_its_elements_are_built() {
+    let path = vec!["a"; 100_000];
+    let error = set("<a/>", &path, "1", Limits::new()).unwrap_err();
+    assert_eq!(error.reason(), Kind::Xml(Reason::TooDeep));
+    assert_eq!(
+        (error.at(), error.path().map(<[String]>::len)),
+        (None, Some(100_000))
+    );
+    // An index names an element beside another, so it is no level deeper.
+    let mut indexed = vec!["a"; MOST_DEPTH];
+    indexed.insert(1, "0");
+    let written = set("<a/>", &indexed, "1", Limits::new()).unwrap();
+    assert!(written.contains("<a>1</a>"));
+}
