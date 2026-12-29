@@ -5,10 +5,20 @@ use std::ptr;
 
 use lunarlight_c::secret::{
     LunarlightSecret, LunarlightSecrets, lunarlight_secret_bound_to, lunarlight_secret_free,
-    lunarlight_secret_new, lunarlight_secret_with_expires,
+    lunarlight_secret_hosts, lunarlight_secret_new, lunarlight_secret_with_expires,
 };
 
-use super::{Failure, Owned, called};
+use super::{Failure, Owned, called, text};
+
+/// The hosts the JSON list `hosts` writes, each in the form it is matched
+/// in, as a JSON list, or the refusal of the entry that is no host.
+pub fn listed(hosts: &str) -> Result<String, Failure> {
+    called(|out, failure| {
+        // SAFETY: the list is lent for the call.
+        unsafe { lunarlight_secret_hosts(hosts.as_ptr(), hosts.len(), out, failure) }
+    })
+    .map(text)
+}
 
 /// A secret's value, held as the library's handle.
 pub struct Secret(pub Owned<LunarlightSecret>);
