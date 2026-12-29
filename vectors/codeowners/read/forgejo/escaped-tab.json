@@ -1,0 +1,30 @@
+{
+  "component": "codeowners",
+  "case": "read/forgejo/escaped-tab",
+  "input": {
+    "forge": "forgejo",
+    "file": "a\\\tb @x\n"
+  },
+  "expect": {
+    "ok": {
+      "rules": [
+        {
+          "approvals": 0,
+          "line": 1,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "user",
+              "owner": "@x"
+            }
+          ],
+          "pattern": "a b",
+          "section": null
+        }
+      ],
+      "sections": [],
+      "skipped": []
+    }
+  }
+}
