@@ -139,14 +139,14 @@ state = "reviewed"
 source = "c6930f15281e27f5"
 
 [secret.missing.what]
-message = "Er is geen geheim met de naam {$name}."
-state = "reviewed"
-source = "1155598f48872f01"
+message = "Een geheim dat dit nodig heeft, is niet ingesteld."
+state = "draft"
+source = "b010b76a2f78ba1e"
 
 [secret.missing.todo]
-message = "Stel {$name} in op de plek waar dit platform zijn geheimen bewaart."
-state = "reviewed"
-source = "9c19b4a21c76f80b"
+message = "Stel het geheim uit het detail in op de plek waar dit platform zijn geheimen bewaart."
+state = "draft"
+source = "4221f2c84e8f084e"
 
 [secret.needed]
 message = "Wat het nodig heeft, kan niet zonder."
@@ -154,9 +154,9 @@ state = "reviewed"
 source = "cad50f9434a75c3c"
 
 [secret.clashing.what]
-message = "Het geheim {$name} is op meer dan één manier opgegeven."
-state = "reviewed"
-source = "5389d0eb6ae60b73"
+message = "Een geheim dat dit nodig heeft, is op meer dan één manier opgegeven."
+state = "draft"
+source = "5c88823ca2a07850"
 
 [secret.clashing.means]
 message = "Het is onduidelijk welke waarde is bedoeld, dus wordt er geen gebruikt."
@@ -164,14 +164,14 @@ state = "reviewed"
 source = "6cfe30995e91aa24"
 
 [secret.clashing.todo]
-message = "Houd één over van {$name}, {$name}_FILE, het bestand in de map met geheimen en dat in de geheimenopslag, en verwijder de rest."
-state = "reviewed"
-source = "f98ec3da17a5c727"
+message = "Bewaar het geheim op één van de plekken uit het detail, en verwijder het van de andere."
+state = "draft"
+source = "a093563044f9ef87"
 
 [secret.unreadable.what]
-message = "Het bestand met het geheim {$name} kon niet worden gelezen."
-state = "reviewed"
-source = "c95d5243b585209c"
+message = "Het bestand met een geheim dat dit nodig heeft, kon niet worden gelezen."
+state = "draft"
+source = "4bc95cc3186990e7"
 
 [secret.unreadable.todo]
 message = "Controleer of het bestand uit het detail bestaat en of dit proces het mag lezen."
@@ -179,9 +179,9 @@ state = "reviewed"
 source = "fda0ee3ce158168e"
 
 [secret.unavailable.what]
-message = "Het geheim {$name} kon niet worden gelezen op de plek waar dit platform zijn geheimen bewaart."
-state = "reviewed"
-source = "fde833496d3eb52c"
+message = "Een geheim dat dit nodig heeft, kon niet worden gelezen op de plek waar dit platform zijn geheimen bewaart."
+state = "draft"
+source = "094d4da316dc6686"
 
 [secret.unavailable.means]
 message = "Wat het nodig heeft, kan niet zonder, en er is op geen andere plek naar gezocht."
@@ -189,9 +189,9 @@ state = "reviewed"
 source = "640c5a47b9b30e76"
 
 [secret.unavailable.todo]
-message = "Controleer of de geheimenopslag antwoordt, en of dit proces {$name} daaruit mag lezen."
-state = "reviewed"
-source = "76361f8ad3cf6c09"
+message = "Controleer of de geheimenopslag antwoordt, en of dit proces het geheim uit het detail daaruit mag lezen."
+state = "draft"
+source = "69af48286f8a7c1d"
 
 [secret.unbound.what]
 message = "Een geheim is gebonden aan een host die geen losse hostnaam of los adres is."
@@ -209,21 +209,11 @@ state = "reviewed"
 source = "4ffe2c474b956937"
 
 [secret.misdirected.plain]
-message = "Het geheim {$name} zou over onversleuteld HTTP zijn verstuurd."
-state = "reviewed"
-source = "22426d51d6134844"
-
-[secret.misdirected.plain_unnamed]
 message = "Een geheim zou over onversleuteld HTTP zijn verstuurd."
 state = "reviewed"
 source = "8612f403898b059f"
 
 [secret.misdirected.elsewhere]
-message = "Het geheim {$name} zou naar een host zijn verstuurd waaraan het niet is gebonden."
-state = "reviewed"
-source = "346bb15859b24cfd"
-
-[secret.misdirected.elsewhere_unnamed]
 message = "Een geheim zou naar een host zijn verstuurd waaraan het niet is gebonden."
 state = "reviewed"
 source = "ad97deb3cf995d9e"

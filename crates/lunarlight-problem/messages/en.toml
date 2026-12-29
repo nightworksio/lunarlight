@@ -136,17 +136,16 @@ note = "UTF-8 is the name of an encoding and stays as it is."
 message = "Save the file as UTF-8, and send it again."
 
 # A secret, such as a password or a key, that could not be read or would have
-# been sent to the wrong place. A secret is named and its value never shown.
+# been sent to the wrong place. Its value is never shown, and its name is kept
+# to the detail, which only whoever runs the program reads.
 
 [secret.missing.what]
-note = "The name is that of a secret, such as `SMTP_LOGIN`."
-message = "No secret is named {$name}."
-arguments.name = { kind = "text", shown = "public", holds = "name" }
+note = "The program needs a secret, such as a password or a key, that was given nowhere."
+message = "A secret this needs is not set."
 
 [secret.missing.todo]
-note = "The platform is where the program runs."
-message = "Set {$name} where this platform keeps its secrets."
-arguments.name = { kind = "text", shown = "public", holds = "name" }
+note = "The detail is the technical detail beside this text; the platform is where the program runs."
+message = "Set the secret the detail names where this platform keeps its secrets."
 
 [secret.needed]
 note = "What was asked for needs the secret."
@@ -154,22 +153,19 @@ message = "What needs it cannot be done without it."
 
 [secret.clashing.what]
 note = "The secret was found in more than one of the places it may be kept."
-message = "The secret {$name} is given more than one way."
-arguments.name = { kind = "text", shown = "public", holds = "name" }
+message = "A secret this needs is given more than one way."
 
 [secret.clashing.means]
 note = "The secret has several values, which may differ."
 message = "Which value is meant is unclear, so none of them is used."
 
 [secret.clashing.todo]
-note = "The four are the places a secret may be kept: two environment variables, a file and a store."
-message = "Keep one of {$name}, {$name}_FILE, the file in the secrets directory and the one in the secret store, and remove the others."
-arguments.name = { kind = "text", shown = "public", holds = "name" }
+note = "The detail is the technical detail beside this text, and names the places: two environment variables, a file and a store."
+message = "Keep the secret in one of the places the detail names, and remove it from the others."
 
 [secret.unreadable.what]
 note = "A secret may be kept in a file."
-message = "The file that holds the secret {$name} could not be read."
-arguments.name = { kind = "text", shown = "public", holds = "name" }
+message = "The file that holds a secret this needs could not be read."
 
 [secret.unreadable.todo]
 note = "The file holds the secret, and the detail is the technical detail beside this text; the process is the program that reads the file."
@@ -177,17 +173,15 @@ message = "Check that the file the detail names exists and that this process may
 
 [secret.unavailable.what]
 note = "The secret store of the platform gave an error."
-message = "The secret {$name} could not be read where this platform keeps its secrets."
-arguments.name = { kind = "text", shown = "public", holds = "name" }
+message = "A secret this needs could not be read where this platform keeps its secrets."
 
 [secret.unavailable.means]
 note = "No second store was tried."
 message = "What needs it cannot be done without it, and no other place was looked in for it."
 
 [secret.unavailable.todo]
-note = "The process is the program that reads the secret."
-message = "Check that the secret store answers, and that this process may read {$name} from it."
-arguments.name = { kind = "text", shown = "public", holds = "name" }
+note = "The detail is the technical detail beside this text; the process is the program that reads the secret."
+message = "Check that the secret store answers, and that this process may read the secret the detail names from it."
 
 [secret.unbound.what]
 note = "A secret can be bound to hosts, the only ones it may be sent to. One of the hosts is written wrong."
@@ -203,20 +197,10 @@ message = "Write each host as a name or an address alone, such as api.example, w
 
 [secret.misdirected.plain]
 note = "A request with the secret was to go out unencrypted, and was held back."
-message = "The secret {$name} would have been sent over plain HTTP."
-arguments.name = { kind = "text", shown = "public", holds = "name" }
-
-[secret.misdirected.plain_unnamed]
-note = "As the one with a name, for a secret that has none."
 message = "A secret would have been sent over plain HTTP."
 
 [secret.misdirected.elsewhere]
 note = "A secret can be bound to hosts, the only ones it may be sent to."
-message = "The secret {$name} would have been sent to a host it is not bound to."
-arguments.name = { kind = "text", shown = "public", holds = "name" }
-
-[secret.misdirected.elsewhere_unnamed]
-note = "As the one with a name, for a secret that has none."
 message = "A secret would have been sent to a host it is not bound to."
 
 [secret.misdirected.means]
