@@ -1,0 +1,25 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/info/request/an-endpoint-with-a-query",
+  "input": {
+    "endpoint": "https://gitlab.example/oauth/token/info?through=proxy",
+    "token": "a-token"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.example/oauth/token/info?through=proxy",
+      "headers": [
+        [
+          "Accept",
+          "application/json"
+        ],
+        [
+          "Authorization",
+          "Bearer a-token"
+        ]
+      ],
+      "body": ""
+    }
+  }
+}
