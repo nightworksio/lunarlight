@@ -614,6 +614,41 @@ impl Found<'_> {
             }
         }
     }
+
+    /// Keeps the firings of `alarms`, the alarms of the event `occurrence`
+    /// is a time of, that are set from its start or its end, and says
+    /// whether more may be tried: once none may, no later occurrence is
+    /// tried either.
+    fn relative(&mut self, occurrence: &Occurrence, alarms: &[Arc<Alarm>]) -> bool {
+        let event = occurrence.shared();
+        for (index, alarm) in alarms.iter().enumerate() {
+            let Trigger::Relative { offset, related } = alarm.trigger() else {
+                continue;
+            };
+            if !self.tries() {
+                return false;
+            }
+            let base = match related {
+                Related::Start => occurrence.starts(),
+                Related::End => occurrence.ends(),
+            };
+            if let Some(first) = shifted(occurrence.zone(), base, *offset, 1) {
+                let zone = occurrence.zone();
+                self.repeats((event, Some(occurrence)), (index, alarm), first, zone);
+            }
+        }
+        true
+    }
+
+    /// Keeps the firings of `alarms`, the alarms of `event`, that are set
+    /// at an instant, read in `utc`.
+    fn absolute(&mut self, event: &Arc<Event>, alarms: &[Arc<Alarm>], utc: &Zone) {
+        for (index, alarm) in alarms.iter().enumerate() {
+            if let Trigger::At(at) = alarm.trigger() {
+                self.repeats((event, None), (index, alarm), *at, utc);
+            }
+        }
+    }
 }
 
 /// Each event's alarms, shared, by the event they are of: copied once for
@@ -628,6 +663,24 @@ impl Shared {
             .entry(Arc::as_ptr(event))
             .or_insert_with(|| event.alarms().iter().cloned().map(Arc::new).collect())
     }
+}
+
+/// How far the alarms of `events` reach from the time each is set from,
+/// in seconds: back to the earliest one fires before it, its repeats with
+/// it, and ahead to the latest one fires after it.
+fn reaches(events: &[Arc<Event>]) -> (i64, i64) {
+    let (mut back, mut ahead) = (0_i64, 0_i64);
+    for alarm in events.iter().flat_map(|event| event.alarms()) {
+        if let Trigger::Relative { offset, .. } = alarm.trigger() {
+            let offset = seconds_of(*offset);
+            let repeats = alarm.repeat().map_or(0, |(count, every)| {
+                i64::from(count).saturating_mul(seconds_of(every))
+            });
+            back = back.max(offset.saturating_add(repeats));
+            ahead = ahead.max(offset.saturating_neg());
+        }
+    }
+    (back, ahead)
 }
 
 /// The instants the alarms of the events `calendar` holds fire at within
@@ -651,17 +704,7 @@ pub(crate) fn fired(
             events.push(Arc::new(Event::read(component)?));
         }
     }
-    let (mut back, mut ahead) = (0_i64, 0_i64);
-    for alarm in events.iter().flat_map(|event| event.alarms()) {
-        if let Trigger::Relative { offset, .. } = alarm.trigger() {
-            let offset = seconds_of(*offset);
-            let repeats = alarm.repeat().map_or(0, |(count, every)| {
-                i64::from(count).saturating_mul(seconds_of(every))
-            });
-            back = back.max(offset.saturating_add(repeats));
-            ahead = ahead.max(offset.saturating_neg());
-        }
-    }
+    let (back, ahead) = reaches(&events);
     let widened = window.widened(back.saturating_add(SLACK), ahead.saturating_add(SLACK));
     let expansion = expand(calendar, &widened, lookup)?;
     let mut found = Found {
@@ -672,25 +715,10 @@ pub(crate) fn fired(
     };
     let mut shared = Shared::default();
     let cancelled = |event: &Event| event.status() == Some(Status::Cancelled);
-    'times: for occurrence in expansion.occurrences() {
+    for occurrence in expansion.occurrences() {
         let event = occurrence.shared();
-        if cancelled(event) {
-            continue;
-        }
-        for (index, alarm) in shared.of(event).iter().enumerate() {
-            if let Trigger::Relative { offset, related } = alarm.trigger() {
-                if !found.tries() {
-                    break 'times;
-                }
-                let base = match related {
-                    Related::Start => occurrence.starts(),
-                    Related::End => occurrence.ends(),
-                };
-                if let Some(first) = shifted(occurrence.zone(), base, *offset, 1) {
-                    let zone = occurrence.zone();
-                    found.repeats((event, Some(occurrence)), (index, alarm), first, zone);
-                }
-            }
+        if !cancelled(event) && !found.relative(occurrence, shared.of(event)) {
+            break;
         }
     }
     // An alarm at an instant fires from it alone, whatever the times of its
@@ -698,11 +726,7 @@ pub(crate) fn fired(
     // repeats each looks at are tried.
     let utc = Zone::Database(TimeZone::UTC);
     for event in events.iter().filter(|event| !cancelled(event)) {
-        for (index, alarm) in shared.of(event).iter().enumerate() {
-            if let Trigger::At(at) = alarm.trigger() {
-                found.repeats((event, None), (index, alarm), *at, &utc);
-            }
-        }
+        found.absolute(event, shared.of(event), &utc);
     }
     let mut fired = found.fired;
     fired.sort_by_key(Firing::at);
