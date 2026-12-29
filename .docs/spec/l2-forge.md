@@ -221,6 +221,22 @@ The other engines that speak to a service are in
   and their `repository` a repository made or changed. GitHub's
   `installation_repositories` is an app's installation given repositories
   or losing them. GitLab sends none of these. `vectors/forge/event/`.
+- What is done to a repository's code and its plans is read too, each
+  with who did it and the core's item. A milestone (GitHub, GitLab); a
+  deployment, which GitHub tells in two events and GitLab in one; an
+  alert, GitHub's three events and GitLab's vulnerability; and a check, a
+  check run or a commit status, with its commit and when it changed.
+- And a check suite; a review (GitHub, Forgejo); a comment, on an issue, a
+  pull request, a commit or a snippet, `confidential` where any word of
+  GitLab's says that not everyone may read it; and a merge queue's group.
+  A secret scanning alert's secret is never read. An alert whose webhook
+  names no state is open, or `resolved` where it names when it closed.
+- A workflow run says when it changed and who started it, and a time a
+  forge has none of, which it writes as the first there is, is none.
+  GitLab names an issue's, a merge request's and a note's author by an id
+  alone, so its account is named where they acted.
+- `ready` and `drafted` are a pull request made ready to review and made a
+  draft again, on GitHub and GitLab. Forgejo tells a draft by its title.
 - A GitHub App's installation token: `App` signs the app's JWT through
   `crypto`'s `Signer` under RS256, its `iat` 60 seconds back for clocks
   that drift and its `exp` nine minutes on, or as long as the caller says
@@ -453,6 +469,18 @@ The other engines that speak to a service are in
   `createCommitOnBranch` from that head alone. A `STALE_DATA` error is a
   `Conflict`; the message is a headline and a body. GitLab and Forgejo
   are `unsupported`. `vectors/forge/flow/`, `request/`.
+- `read_files` reads many files at one commit, a hundred at most: on GitHub
+  in one GraphQL query, and through REST what that does not hold whole or
+  a token GraphQL refuses, and elsewhere one by one. Each is a
+  `FileRead`: a file with the revision a write names, nothing, no file, or
+  one too long to read, so none stops the others.
+- `repositories_by_rest` lists an owner's repositories through REST, whose
+  pages answer `304` to the validators a poll kept, in the same orders
+  and with a GitLab group's subgroups. `repositories` asks GraphQL where
+  that says more.
+- `found_branch` makes a GitHub branch with no history of `Files`, however
+  many: the bytes that are no text as blobs, the tree, a commit with no
+  parent, and the branch last, so a refusal leaves none half made.
 - `commit_at` and `replace_tree` write `Files` on a GitHub branch from the
   full sha of the head the caller knows, no revision of each named and no
   bound on how many. `commit_at` writes some in one `createCommitOnBranch`.

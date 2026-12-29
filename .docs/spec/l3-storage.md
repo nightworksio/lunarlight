@@ -395,6 +395,10 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   it, is past `Limits::most_answer`. So the store's own value is never taken
   for another's by its length. A write on no branch is `refused`, and came
   from `NoBranch`, which a caller that makes the branch tells it by.
+- `store_error` is a refusal of the forge as the store's: what may pass is
+  `unavailable` and the rest `refused`, with the forge's error kept as the
+  source. It is public, for an application that asks the forge beside its
+  store.
 - GitLab and Forgejo list a tree page by page, so `store-forge` lists one
   there at the commit the branch is at, and no write between two pages
   hides a key. It lists by `forge`'s `confirmed_tree`, so a store Forgejo

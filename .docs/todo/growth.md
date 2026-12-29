@@ -1,7 +1,7 @@
 # TODO: what the kit and the framework grow
 
 Work packages P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.186, P9.189 to
-P9.199, P9.210 to P9.217 and P9.219 to P9.227: what a self-hosted application, its clients
+P9.199, P9.210 to P9.217 and P9.219 to P9.234: what a self-hosted application, its clients
 and its plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the
 rules and every other package. Each box lands whole, with its vectors, its
 twins and its docs, as a pull request of its own or a stack of them.
@@ -521,6 +521,32 @@ twins and its docs, as a pull request of its own or a stack of them.
       share. A token that may not write is refused after a few requests, as
       `forge` makes a blob before it compares the files, in Rust and
       TypeScript, with vectors. `NoBranch` tells a branch that is not there.
+- [ ] **P9.229 `store-forge`: a forge's error as a store's.** (agent:
+      `lunarlight-extractor`, S) `store_error` says which of a forge's
+      refusals may pass and keeps the forge's error as the source, so an
+      application that writes its own store on `forge` tells them alike.
+- [ ] **P9.230 `forge`: many files read at one commit.** (agent:
+      `lunarlight-extractor`, M) `read_files` finds each file with the
+      revision a write names, in one GraphQL query on GitHub, and tells what
+      is no file or too long of its own path. Rust and TypeScript, with
+      vectors.
+- [ ] **P9.231 `forge`: an owner's repositories by REST.** (agent:
+      `lunarlight-extractor`, S) `repositories_by_rest` lists them through
+      pages that answer 304, in an order and with subgroups, as
+      `repositories` does. Rust and TypeScript, with vectors.
+- [ ] **P9.232 `forge`: a branch with no history of any number of files.**
+      (agent: `lunarlight-extractor`, S) `found_branch` makes one on GitHub
+      of `Files`, the branch last. Rust and TypeScript, with vectors.
+- [ ] **P9.233 `forge`: who did what, in the webhooks read.** (agent:
+      `lunarlight-extractor`, S) A workflow run says when it changed and who
+      started it, GitLab's author is named where they acted, and a draft made
+      ready is an action of its own. Rust and TypeScript, with vectors.
+- [ ] **P9.234 `forge`: the webhooks of plans, deployments, alerts, checks,
+      reviews and comments.** (agent: `lunarlight-extractor`, L) Eight kinds
+      of event: `milestone`, `deployment`, `alert`, `check`, `check_suite`,
+      `review`, `comment` and `merge_group`, as GitHub, GitLab, Forgejo and
+      Gitea send them. Rust and TypeScript, with vectors of the payloads each
+      vendor documents.
 - [ ] **P9.250 `chat`: more of what a Matrix bot reads and answers.** (agent:
       `lunarlight-extractor`, M) A press is read from a reply the caller
       kept, a sync asks for as many of a room's messages as the caller sets,
