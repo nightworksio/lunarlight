@@ -414,7 +414,8 @@ namespace Lunarlight\Config {
         }
 
         /**
-         * The sections of the file, in its order, null for the keys above every header.
+         * The name of every section header, in the file's order, a section written twice twice, and
+         * null for `General`. The keys above every header are in no section, and no header names them.
          *
          * @return list<?string>
          */

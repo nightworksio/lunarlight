@@ -117,7 +117,7 @@ final class ConfigClassesTest extends TestCase
         $file->insert('Window', 'open', IniValue::text('true'));
         $file->rename('Window', 'open', 'shown');
         self::assertSame("top=2\n[Window]\nsize=@Size(16 9)\nshown=true\n", $file->text());
-        self::assertSame([null, 'Window'], $file->sections());
+        self::assertSame(['Window'], $file->sections());
         self::assertSame([16, 9], $file->get('Window', 'size')?->numbers());
         [$section, $key, $value] = $file->settings()[0];
         self::assertSame([null, 'top', '2'], [$section, $key, $value->said()]);
