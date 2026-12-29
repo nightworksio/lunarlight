@@ -263,7 +263,11 @@ over every database a host has one for, and builds no query of its own.
   and runs none until an operator has repaired it as undone or as done.
   A write whose answer is lost is read back from the record: a migration
   done as it is written is done, and one recorded as begun stops the run
-  as begun, since its statements are not known to have run. A run that
+  as begun, since its statements are not known to have run. A record
+  that cannot be read back after a migration failed tells neither: the
+  error says whether it was kept is not known (`Kept::Unknown`, with the
+  read's error), never that nothing was, and the next run reads the
+  record again. A run that
   stops, at a migration that fails or at a fault of its database or its
   lease, names in its error those it ran before, which are kept.
 - What each refusal says is a message of the crate's catalog, and
