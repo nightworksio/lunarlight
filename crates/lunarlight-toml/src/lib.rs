@@ -114,7 +114,8 @@
 //! ```
 //! use lunarlight_toml::{Error, Kind, Limits, Reason, Toml, Value};
 //!
-//! let mut manifest = Toml::read("[package]\nversion = \"1.0.0\" # bumped by CI\n", Limits::new())?;
+//! let written = "[package]\nversion = \"1.0.0\" # bumped by CI\n";
+//! let mut manifest = Toml::read(written, Limits::new())?;
 //! manifest.set(&["package", "version"], &Value::Text("1.1.0".to_owned()))?;
 //! manifest.put(&["tool", "app", "strict"], &Value::Bool(true))?;
 //! assert_eq!(
@@ -127,7 +128,10 @@
 //! let error = Error::refused(text, Some(16..24), "invalid type: string \"eighty\", expected u16");
 //! assert_eq!(error.reason(), Kind::Refused(Reason::InvalidType));
 //! assert_eq!((error.line(), error.column()), (Some(2), Some(8)));
-//! assert_eq!(error.with_path().to_string(), "line 2, column 8, setting server.port: a value is not of the type its setting takes");
+//! assert_eq!(
+//!     error.with_path().to_string(),
+//!     "line 2, column 8, setting server.port: a value is not of the type its setting takes",
+//! );
 //! # Ok::<(), lunarlight_toml::Error>(())
 //! ```
 
