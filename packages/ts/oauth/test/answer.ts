@@ -55,7 +55,8 @@ import {
     bearerStatus,
     callback,
 } from '../src/index.ts';
-import { auth0, forge, google, keycloak, microsoft, okta } from '../src/vendors.ts';
+import { auth0, forge, keycloak, microsoft, okta } from '../src/vendors.ts';
+import { audience, cloudOf, endpoints, forgeEndpoints, scope, table, tenant } from './vending.ts';
 
 /**
  * The places a refusal names beside its kind: the most bytes read of an answer too long, the
@@ -816,11 +817,6 @@ function vendorForm(input: Fields): TokenForm {
     }
 }
 
-/** The cloud `input` names. */
-function cloudOf(input: Fields): microsoft.Cloud {
-    return microsoft.Cloud.ALL.find((one) => one.name === input['cloud']) ?? microsoft.Cloud.PUBLIC;
-}
-
 /** What comes of the token of `input`, the first issuer writing its own as `form` says. */
 async function access(input: Fields, form: TokenForm | undefined): Promise<unknown> {
     fields(input, [
@@ -937,66 +933,6 @@ function challenge(input: Fields): unknown {
         resource: resource === undefined ? undefined : ProtectedResource.of(resource),
     });
     return { status: bearerStatus(fault), header };
-}
-
-function endpoints(input: Fields): unknown {
-    fields(input, ['cloud', 'tenant']);
-    const cloud = cloudOf(input);
-    const of = microsoft.Tenant.of(text(input['tenant']));
-    return {
-        login: cloud.login(),
-        graph: cloud.graph(),
-        federation_audience: cloud.federationAudience(),
-        token: cloud.tokenUrl(of),
-        authorize: cloud.authorizeUrl(of),
-        openid_configuration: cloud.openidConfiguration(of),
-        issuer: cloud.issuer(of) ?? null,
-    };
-}
-
-function tenant(input: Fields): unknown {
-    fields(input, ['tenant']);
-    const of = microsoft.Tenant.of(text(input['tenant']));
-    return { kind: of.kind, one: of.isOne() };
-}
-
-function scope(input: Fields): unknown {
-    fields(input, ['resource']);
-    return microsoft.defaultScope(text(input['resource']));
-}
-
-function table(input: Fields): unknown {
-    fields(input, []);
-    return {
-        token_url: google.TOKEN_URL,
-        issuer: google.ISSUER,
-        id_token_issuers: google.ID_TOKEN_ISSUERS,
-        lifetime: google.LIFETIME,
-        sts_token_url: google.STS_TOKEN_URL,
-        openid_configuration: WellKnown.OPENID_CONFIGURATION.url(google.ISSUER),
-    };
-}
-
-function audience(input: Fields): unknown {
-    fields(input, ['provider']);
-    return google.workloadAudience(text(input['provider']));
-}
-
-function forgeEndpoints(input: Fields): unknown {
-    fields(input, ['forge', 'base']);
-    const named = text(input['forge']) as forge.Forge;
-    const base = optional(input['base']);
-    const instance =
-        base === undefined ? forge.Instance.public(named) : forge.Instance.at(named, base);
-    return {
-        base: instance.base,
-        authorize: instance.authorizeUrl(),
-        token: instance.tokenUrl(),
-        issuer: instance.issuer() ?? null,
-        device: instance.deviceAuthorizationUrl() ?? null,
-        revocation: instance.revocationUrl() ?? null,
-        token_info: instance.tokenInfoUrl() ?? null,
-    };
 }
 
 function tokenInfoRequest(input: Fields): unknown {

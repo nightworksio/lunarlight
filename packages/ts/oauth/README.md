@@ -102,12 +102,17 @@ unless the caller allows plain `http` to any host with `allowingHttp`,
 
 The entry `@nightworksio/lunarlight-oauth/vendors` names the addresses of the
 services most callers ask, kept apart so that a caller who needs none takes
-none: `microsoft`, its clouds and a tenant checked before it is written into a
-path, `google`, and `forge`, an `Instance` of GitHub, GitLab or Forgejo on its
-public host or on one's own, with where a device asks for its codes, a token is
-revoked and, on GitLab, a token says what it is, which `forge.TokenInfo` reads.
-`keycloak`, `auth0`, `okta` and `microsoft` have
-a `tokenForm`, how each writes the access tokens of an API.
+none:
+
+- `microsoft`: its clouds, and a tenant checked before it is written into a
+  path;
+- `google`;
+- `forge`: an `Instance` of GitHub, GitLab or Forgejo on its public host or on
+  one's own, with where a device asks for its codes, a token is revoked and, on
+  GitLab, a token says what it is, which `forge.TokenInfo` reads.
+
+`keycloak`, `auth0`, `okta` and `microsoft` have a `tokenForm`, how each writes
+the access tokens of an API.
 
 The answers are those of `vectors/oauth/`, which every implementation passes.
 
