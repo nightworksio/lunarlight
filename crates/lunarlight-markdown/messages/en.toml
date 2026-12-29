@@ -36,16 +36,6 @@ message = "the front matter has no field of that path"
 note = "The front matter is a part above the text that holds settings, such as its title."
 message = "the value cannot be written so that it reads back as itself"
 
-[kind.too_large]
-note = "Markdown is a way to write a formatted text in plain characters."
-message = "the text is longer than {$limit :integer useGrouping=never} bytes"
-arguments.limit = { kind = "whole", shown = "public" }
-
-[kind.too_deep]
-note = "Markdown is a way to write a formatted text in plain characters."
-message = "the text nests deeper than {$limit :integer useGrouping=never}"
-arguments.limit = { kind = "whole", shown = "public" }
-
 [kind.too_narrow]
 note = "A long message is cut into parts, and a link is a piece that is never cut."
 message = "a piece that cannot be cut is longer than {$limit :integer useGrouping=never}"

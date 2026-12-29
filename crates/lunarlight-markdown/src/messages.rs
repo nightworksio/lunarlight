@@ -47,22 +47,6 @@ pub(crate) const fn kind_unwritable() -> Message<'static> {
     Message::plain("markdown.kind.unwritable", "the value cannot be written so that it reads back as itself")
 }
 
-/// Markdown is a way to write a formatted text in plain characters.
-pub(crate) fn kind_too_large(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the text is longer than {limit} bytes");
-    Message::new("markdown.kind.too_large", english)
-        .public("limit", limit)
-}
-
-/// Markdown is a way to write a formatted text in plain characters.
-pub(crate) fn kind_too_deep(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the text nests deeper than {limit}");
-    Message::new("markdown.kind.too_deep", english)
-        .public("limit", limit)
-}
-
 /// A long message is cut into parts, and a link is a piece that is never cut.
 pub(crate) fn kind_too_narrow(limit: impl Into<Whole>) -> Message<'static> {
     let limit: Whole = limit.into();

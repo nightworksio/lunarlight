@@ -38,16 +38,6 @@ message = "de waarde kan niet zo worden geschreven dat ze als zichzelf wordt ter
 state = "reviewed"
 source = "74d89274c02acb67"
 
-[kind.too_large]
-message = "de tekst is langer dan {$limit :integer useGrouping=never} bytes"
-state = "reviewed"
-source = "6603eaa91f651aed"
-
-[kind.too_deep]
-message = "de tekst is dieper genest dan {$limit :integer useGrouping=never}"
-state = "reviewed"
-source = "01d405580c80a477"
-
 [kind.too_narrow]
 message = "een stuk dat niet kan worden geknipt is langer dan {$limit :integer useGrouping=never}"
 state = "reviewed"

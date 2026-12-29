@@ -141,8 +141,8 @@ impl Kind {
             Self::Yaml(kind) => kind.message(),
             Self::NoField => messages::kind_no_field(),
             Self::Unwritable => messages::kind_unwritable(),
-            Self::TooLarge { limit } => messages::kind_too_large(limit),
-            Self::TooDeep { limit } => messages::kind_too_deep(limit),
+            Self::TooLarge { limit } => lunarlight_said::refused::text_too_long(limit).into(),
+            Self::TooDeep { limit } => lunarlight_said::refused::too_deep(limit).into(),
             Self::TooNarrow { limit: Some(limit) } => messages::kind_too_narrow(limit),
             Self::TooNarrow { limit: None } => messages::kind_too_narrow_unfit(),
         }
