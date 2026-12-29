@@ -691,11 +691,13 @@ in [L1 names](l1-names.md), the readers of archives in
 - Everything is bounded by `Limits`: each document's bytes (1 MiB) and
   depth (128), the documents (256) and schemas (10,000), each pattern's
   instructions (2,000), how deep a check applies schemas within each other
-  (256), and the work of one check (10,000,000: each schema applied, each
-  pair of values compared, each member looked up by its key, a string
-  looked up among an `enum`'s strings at once counted as one, and each
-  pattern's instructions, a class counted by its ranges, for every
-  character searched).
+  (256), and the work of one check (10,000,000: each schema applied; each
+  pair of values compared, by the characters of the shorter of two strings
+  and the digits of the shorter of two numbers; each member looked up, by
+  its key's characters; each keyword a number is held to, by its digits;
+  each of these at least one; and each pattern's instructions, a class
+  counted by its ranges, for every character searched). A string's
+  characters are counted once, as the value is read.
 - `model` reads the schema into types: every `$defs` member is a named
   type, and so is every named document that says more than its `$defs`,
   by its file's name without its extension; a type is a struct, a
