@@ -16,17 +16,21 @@
 //!   ([`Glob::depth`]), where a walk starts and stops.
 //! - [`Options`] say how a glob is read: whether `**` crosses directories,
 //!   which a pattern over a claim does not want, whether the glob is kept
-//!   below its root, whether it reads classes, escapes and named slots, and
-//!   whether a class written wrongly, or a slot of a form other than
-//!   `word`, is refused. [`Options::segments`] reads a glob over a name, a
-//!   branch or a version, in which `/` is a character like any other, and
-//!   [`Limits`] raise or lower how long a glob may be, and how long two may
-//!   be that are compared.
+//!   below its root, whether it reads classes, escapes and named slots,
+//!   whether `?` is a wildcard or itself, and whether a class written
+//!   wrongly, or a slot of a form other than `word`, is refused.
+//!   [`Options::segments`] reads a glob over a name, a branch or a version,
+//!   in which `/` is a character like any other, and [`Limits`] raise or
+//!   lower how long a glob may be, and how long two may be that are
+//!   compared.
 //! - [`Glob::overlaps`] says whether one path matches two globs, worked out
 //!   exactly up to a bound on the product of their lengths, past which it
 //!   says they do, the cautious answer; and [`Glob::literal_characters`]
 //!   how many characters every path a glob matches holds as it writes
 //!   them: with [`Glob::is_literal`], how narrow a glob is.
+//! - [`Glob::could_match`] says whether some path that begins as a text
+//!   does could match, so that a walk passes over a directory that leads to
+//!   none.
 //! - [`Glob::captures`] says what each wildcard took of a path it matches,
 //!   each taking as little as the rest of the glob lets it, the first
 //!   first, and [`Glob::captures_with`] holds each named slot, such as the
@@ -57,6 +61,9 @@
 //! - [`Options::escapes`] reads `\*` as a star;
 //! - [`Options::slots`] reads `{locale}` as a run the caller names, and
 //!   `{to:word}` as the whole run up to white space.
+//!
+//! One reads less: [`Options::questions`], on unless turned off, reads `?`
+//! as itself where it is off.
 //!
 //! A choice, `{a,b}`, is never read. A path is matched whole and as it is
 //! written: segments are parted by `/`, case counts, a leading `.` is a

@@ -14,7 +14,8 @@
 //! matches no path that leaves its root. Without classes and escapes it
 //! agrees with the slow matcher. The first path, read as a glob with the
 //! same options, overlaps the glob wherever a path matches both, and the
-//! two overlap or not either way round. What each wildcard took is there
+//! two overlap or not either way round, and a path that matches could
+//! match from each of its beginnings. What each wildcard took is there
 //! exactly where the path matches, each text where its range says in the
 //! path, in order and none over another, and a slot held to a predicate,
 //! but a word, takes only what it accepts, of a path the glob matches,
@@ -89,6 +90,11 @@ fuzz_target!(|data: &[u8]| {
     for path in paths {
         kept(path);
         let matched = glob.matches(path);
+        // Each beginning walks the path again, so a path is cut in a few
+        // places alone.
+        for (at, _) in path.char_indices().filter(|_| matched).take(16) {
+            assert!(glob.could_match(&path[..at]), "{written:?} {path:?} {at}");
+        }
         captured(&glob, path, matched);
         if let Some(other) = other
             .as_ref()

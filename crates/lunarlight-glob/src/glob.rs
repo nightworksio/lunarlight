@@ -153,6 +153,8 @@ pub struct Options {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct Syntax {
     reads: Reads,
+    /// Whether `?` is any one character.
+    questions: bool,
     /// Whether a class or a slot written wrongly is refused.
     strict: bool,
 }
@@ -183,6 +185,7 @@ impl Options {
                     escapes: false,
                     slots: false,
                 },
+                questions: true,
                 strict: false,
             },
             limits: Limits::new(),
@@ -260,6 +263,16 @@ impl Options {
     #[must_use]
     pub const fn classes(mut self, classes: bool) -> Self {
         self.syntax.reads.classes = classes;
+        self
+    }
+
+    /// Whether `?` stands for any one character of a segment, or for
+    /// itself: a glob over addresses, in which `?` begins a query, or of a
+    /// format whose one wildcard is `*`, such as GitHub's lists of the
+    /// actions a repository may run, has no such wildcard. On by default.
+    #[must_use]
+    pub const fn questions(mut self, questions: bool) -> Self {
+        self.syntax.questions = questions;
         self
     }
 
@@ -435,7 +448,7 @@ fn segment(
     while let Some(written) = characters.next() {
         let token = match written {
             STAR => Token::Star,
-            ONE => Token::One,
+            ONE if options.syntax.questions => Token::One,
             ESCAPE if options.syntax.reads.escapes => {
                 Token::Char(characters.next().unwrap_or(ESCAPE))
             }
@@ -762,15 +775,21 @@ impl Glob {
         if !self.slots.is_empty() {
             return self.captures(path).is_some();
         }
-        // Every place in the glob the path so far can have reached. The
-        // place past the last token is the end.
+        self.reached(path).last().copied().unwrap_or_default()
+    }
+
+    /// Every place in the glob that a path which begins with `text` can
+    /// have reached once `text` is read, the place past the last token
+    /// being the end: none where no path that begins so matches. A slot and
+    /// a word are walked as a [`Token::Star`] is, whatever bounds them.
+    fn reached(&self, text: &str) -> Vec<bool> {
         let mut reached = vec![false; self.tokens.len().saturating_add(1)];
         let mut next = reached.clone();
         if let Some(start) = reached.first_mut() {
             *start = true;
         }
         self.skip_empty(&mut reached);
-        for character in path.chars() {
+        for character in text.chars() {
             next.fill(false);
             let places = reached.iter().zip(&self.tokens).enumerate();
             for (at, (_, token)) in places.filter(|(_, (here, _))| **here) {
@@ -784,9 +803,6 @@ impl Glob {
                             .get(at)
                             .is_some_and(|class| class.takes(character, self.segments)),
                     ),
-                    // A glob with a slot or a word is matched by `captures`
-                    // above, so neither is met here; they are named so that
-                    // the match is whole.
                     Token::Star | Token::Slot(_) | Token::Word(_) => {
                         (!self.segments || character != SLASH, false)
                     }
@@ -800,19 +816,17 @@ impl Glob {
                 }
             }
             self.skip_empty(&mut next);
-            if !next.contains(&true) {
-                return false;
-            }
             std::mem::swap(&mut reached, &mut next);
+            if !reached.contains(&true) {
+                break;
+            }
         }
-        reached.last().copied().unwrap_or_default()
+        reached
     }
 
     /// Adds to `reached` every place past a token that may take nothing.
     /// Each such token leads only to places after it, so one pass from the
-    /// first place to the last finds them all. Only [`matches`](Self::matches)
-    /// walks a glob this way, and never one with a slot or a word, which may
-    /// not take nothing: they are named so that the match is whole.
+    /// first place to the last finds them all.
     fn skip_empty(&self, reached: &mut [bool]) {
         for (at, token) in self.tokens.iter().enumerate() {
             if reached.get(at) != Some(&true) {
@@ -889,6 +903,7 @@ fn drive(text: &str) -> bool {
     matches!(text.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic())
 }
 
+mod begins;
 mod captures;
 mod class;
 mod fill;

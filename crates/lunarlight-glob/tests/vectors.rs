@@ -3,12 +3,13 @@
 //! # The shape of a vector
 //!
 //! - `match/…`: `input` is `{ "glob", "deep", "confined", "classes",
-//!   "escapes", "segments", "strict", "slots", "most_bytes", "most_slot",
+//!   "questions", "escapes", "segments", "strict", "slots", "most_bytes", "most_slot",
 //!   "paths" }`. `deep` says whether a `**` segment crosses directories,
 //!   and `segments` whether the glob is read over paths parted by `/` or
 //!   over a name, in which `/` is a character like any other, each `true`
 //!   where it is left out; `confined` whether the glob is kept below its
-//!   root, `classes` whether `[...]` is a class, `escapes` whether `\`
+//!   root, `classes` whether `[...]` is a class, `questions` whether `?` is
+//!   any one character, `true` where it is left out, `escapes` whether `\`
 //!   escapes, `strict` whether a class written wrongly is refused and
 //!   `slots` whether `{name}` is a named slot, each `false` where it is
 //!   left out; `most_bytes` the most bytes of a glob, 4096 where it is left
@@ -30,6 +31,9 @@
 //!   matches both, or the product is past `most_product`, and
 //!   `{ "ok": false }` where no path does, whatever its length; it is the
 //!   same answer either way round.
+//! - `begins/…`: `input` is `{ "glob", "texts" }` and the options of
+//!   `match/`. `expect` is `{ "ok": [ … ] }`, those of `texts`, in their
+//!   order, that some path the glob matches could begin with.
 //! - `below/…`: `input` is `{ "path" }`. `expect` is `{ "ok": null }` where
 //!   the path stays below its root.
 //! - `kept/…`: `input` is `{ "path" }`. `expect` is `{ "ok": [ … ] }`, the
@@ -92,6 +96,7 @@ mod runner {
         deep: Option<bool>,
         confined: Option<bool>,
         classes: Option<bool>,
+        questions: Option<bool>,
         escapes: Option<bool>,
         segments: Option<bool>,
         strict: Option<bool>,
@@ -101,6 +106,7 @@ mod runner {
         accepts: Option<BTreeMap<String, Accepted>>,
         most_product: Option<usize>,
         paths: Option<Vec<String>>,
+        texts: Option<Vec<String>>,
         globs: Option<Vec<String>>,
         path: Option<String>,
         from: Option<String>,
@@ -133,6 +139,7 @@ mod runner {
             .deep(input.deep.unwrap_or(true))
             .confined(input.confined.unwrap_or(false))
             .classes(input.classes.unwrap_or(false))
+            .questions(input.questions.unwrap_or(true))
             .escapes(input.escapes.unwrap_or(false))
             .segments(input.segments.unwrap_or(true))
             .strict(input.strict.unwrap_or(false))
@@ -246,6 +253,16 @@ mod runner {
         } else if case.starts_with("characters/") {
             let text = input.glob.as_deref().expect("the vector names a glob");
             Glob::with(text, options(input)).map(|glob| json!(glob.literal_characters()))
+        } else if case.starts_with("begins/") {
+            let text = input.glob.as_deref().expect("the vector names a glob");
+            Glob::with(text, options(input)).map(|glob| {
+                let texts = input.texts.iter().flatten();
+                json!(
+                    texts
+                        .filter(|text| glob.could_match(text))
+                        .collect::<Vec<_>>()
+                )
+            })
         } else if case.starts_with("overlap/") {
             overlap(input)
         } else if case.starts_with("captures/") || case.starts_with("word/") {
