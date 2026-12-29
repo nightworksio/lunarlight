@@ -112,15 +112,7 @@ impl<'a> Annotated<'a> {
     /// names none, in the order of the report.
     #[must_use]
     pub fn unplaced(&self) -> Vec<&'a Checked> {
-        self.report
-            .checks()
-            .iter()
-            .filter(|checked| {
-                level(checked.finding().status()).is_some()
-                    && self.unplaced.is_none()
-                    && checked.finding().location().is_none()
-            })
-            .collect()
+        super::unplaced(self.report, self.unplaced)
     }
 
     /// The annotations, in the order of the report, as
