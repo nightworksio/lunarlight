@@ -11,6 +11,11 @@ use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
 /// Writes `value` into the property `name` of `object` as the code of the
 /// class `scope` does, which may write the protected properties of its
 /// family and the private ones it declares itself.
+///
+/// It is for `Exception`'s own `message` and `previous` alone, which hold
+/// no type a value can fail and run no hook, so the write returns and the
+/// scope is restored. A typed or hooked property may bail out of the
+/// write, past any guard of Rust's, and leave the executor in `scope`.
 pub(crate) fn written(
     object: &mut ZendObject,
     scope: *mut ClassEntry,
