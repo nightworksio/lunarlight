@@ -186,7 +186,9 @@ impl PseudoAsked {
 /// Why a message is not written as a pseudo-localised one, with every
 /// error of a message that cannot be read under `errors` in its detail.
 fn pseudo_refused(refused: &PseudoError) -> Failure {
-    Failure::new(refused.kind(), refused).with("errors", errors(refused.errors()))
+    Failure::new(refused.kind(), refused)
+        .explained_by(refused)
+        .with("errors", errors(refused.errors()))
 }
 
 /// The message `text` writes, in `syntax`, written as a pseudo-localised
@@ -294,12 +296,13 @@ impl Message {
         lunarlight_messageformat::Message::parse(text, self::syntax(syntax)?)
             .map(Self)
             .map_err(|found| {
-                let (kind, message) = found
-                    .first()
-                    .map_or(("syntax_error", String::new()), |first| {
-                        (first.kind(), first.to_string())
-                    });
-                Failure::new(kind, message).with("errors", errors(&found))
+                let first = found.first();
+                let unnamed = Failure::new("syntax_error", "");
+                first
+                    .map_or(unnamed, |first| {
+                        Failure::new(first.kind(), first).explained_by(first)
+                    })
+                    .with("errors", errors(&found))
             })
     }
 
@@ -845,7 +848,9 @@ fn unreadable(error: &lunarlight_messageformat::PluralFormsError) -> Failure {
         "start": error.span().start,
         "end": error.span().end,
     }]);
-    Failure::new(error.kind(), error).with("errors", errors)
+    Failure::new(error.kind(), error)
+        .explained_by(error)
+        .with("errors", errors)
 }
 
 /// The count `text` writes.
@@ -902,7 +907,7 @@ impl PluralForms {
         self.0
             .evaluate(self::count(count)?)
             .map(|value| value.to_string())
-            .map_err(|error| Failure::new(error.kind(), error))
+            .map_err(|error| Failure::new(error.kind(), error).explained_by(&error))
     }
 
     /// The form gettext takes for `count`, in decimal: the value of the

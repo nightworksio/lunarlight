@@ -103,10 +103,11 @@ pub fn failed(mut failure: LunarlightFailure) -> Failure {
     let detail = serde_json::from_slice(&read(&failure.detail)).unwrap();
     // SAFETY: the failure is the library's, and nothing reads it after.
     unsafe { lunarlight_failure_free(Some(&mut failure)) };
+    // What a C caller is handed holds no engine's error to explain, which
+    // the bridge's failures leave out of what they compare.
     Failure {
-        kind,
-        message,
         detail,
+        ..Failure::new(kind, message)
     }
 }
 

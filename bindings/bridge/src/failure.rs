@@ -13,7 +13,7 @@ use serde_json::{Map, Value, json};
 /// a package that builds its own error from it: the subtag a tag is refused
 /// for, or every error of a message that cannot be read. It is empty for
 /// most.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct Failure {
     /// The name of the kind in every language.
     pub kind: &'static str,
@@ -21,7 +21,102 @@ pub struct Failure {
     pub message: String,
     /// What else the error says, by name.
     pub detail: Map<String, Value>,
+    /// The engine's own error, where one is why, which explains itself. It
+    /// is in no JSON of the failure.
+    #[cfg(feature = "explain")]
+    pub explained: Option<Explained>,
 }
+
+/// An engine's own error, kept with its failure to be explained under a
+/// code only the host knows.
+///
+/// An engine's error holds no secret, as no word it says may, so keeping it
+/// keeps none.
+#[cfg(feature = "explain")]
+#[derive(Clone)]
+pub struct Explained(std::sync::Arc<Kept>);
+
+/// The error itself, boxed within what is shared, so that a failure holds
+/// one pointer to it and stays small enough to be returned by value.
+#[cfg(feature = "explain")]
+struct Kept(Box<dyn lunarlight_problem::Explain + Send + Sync>);
+
+#[cfg(feature = "explain")]
+impl lunarlight_problem::Explain for Explained {
+    fn explain(&self, code: lunarlight_problem::Code) -> lunarlight_problem::Problem {
+        self.0.0.explain(code)
+    }
+}
+
+#[cfg(feature = "explain")]
+impl fmt::Debug for Explained {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Explained")
+    }
+}
+
+/// An engine's error a failure can carry: one that explains itself where
+/// the build has explanations, and any where it has none.
+#[cfg(all(
+    feature = "explain",
+    any(
+        feature = "cassette",
+        feature = "locale",
+        feature = "messageformat",
+        feature = "redact",
+        feature = "statement",
+        feature = "trace",
+        feature = "webhook"
+    )
+))]
+pub(crate) trait Explains:
+    lunarlight_problem::Explain + Clone + Send + Sync + 'static
+{
+}
+
+#[cfg(all(
+    feature = "explain",
+    any(
+        feature = "cassette",
+        feature = "locale",
+        feature = "messageformat",
+        feature = "redact",
+        feature = "statement",
+        feature = "trace",
+        feature = "webhook"
+    )
+))]
+impl<E: lunarlight_problem::Explain + Clone + Send + Sync + 'static> Explains for E {}
+
+/// An engine's error a failure can carry: one that explains itself where
+/// the build has explanations, and any where it has none.
+#[cfg(all(
+    not(feature = "explain"),
+    any(
+        feature = "cassette",
+        feature = "locale",
+        feature = "messageformat",
+        feature = "redact",
+        feature = "statement",
+        feature = "trace",
+        feature = "webhook"
+    )
+))]
+pub(crate) trait Explains {}
+
+#[cfg(all(
+    not(feature = "explain"),
+    any(
+        feature = "cassette",
+        feature = "locale",
+        feature = "messageformat",
+        feature = "redact",
+        feature = "statement",
+        feature = "trace",
+        feature = "webhook"
+    )
+))]
+impl<E> Explains for E {}
 
 impl Failure {
     /// The kind of a request that cannot be read: it is the caller's mistake,
@@ -51,7 +146,48 @@ impl Failure {
             kind,
             message: message.to_string(),
             detail: Map::new(),
+            #[cfg(feature = "explain")]
+            explained: None,
         }
+    }
+
+    /// The same, explained as `error`, the engine's own, explains itself.
+    #[cfg(all(
+        feature = "explain",
+        any(
+            feature = "cassette",
+            feature = "locale",
+            feature = "messageformat",
+            feature = "redact",
+            feature = "statement",
+            feature = "trace",
+            feature = "webhook"
+        )
+    ))]
+    #[must_use]
+    pub(crate) fn explained_by(mut self, error: &impl Explains) -> Self {
+        self.explained = Some(Explained(std::sync::Arc::new(Kept(Box::new(
+            error.clone(),
+        )))));
+        self
+    }
+
+    /// The same: this build carries no explanations.
+    #[cfg(all(
+        not(feature = "explain"),
+        any(
+            feature = "cassette",
+            feature = "locale",
+            feature = "messageformat",
+            feature = "redact",
+            feature = "statement",
+            feature = "trace",
+            feature = "webhook"
+        )
+    ))]
+    #[must_use]
+    pub(crate) fn explained_by(self, _: &impl Explains) -> Self {
+        self
     }
 
     /// The failure an engine's `error` is: its kind, and what it says.
@@ -95,6 +231,18 @@ impl Failure {
         written(&json!({ "kind": self.kind, "message": self.message, "detail": self.detail }))
     }
 }
+
+/// Two failures are told apart by their kind, their words and their detail,
+/// which are written from the engine's error, so the error adds nothing to
+/// compare: a failure a host is handed back, which carries none, is the one
+/// the engine answered.
+impl PartialEq for Failure {
+    fn eq(&self, other: &Self) -> bool {
+        (self.kind, &self.message, &self.detail) == (other.kind, &other.message, &other.detail)
+    }
+}
+
+impl Eq for Failure {}
 
 impl fmt::Display for Failure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -147,7 +295,7 @@ pub(crate) fn read<'a, T: serde::Deserialize<'a>>(json: &'a str) -> Result<T, Fa
 #[cfg(any(feature = "locale", feature = "messageformat"))]
 pub(crate) fn tag(error: &lunarlight_locale::TagError) -> Failure {
     use lunarlight_locale::TagError;
-    let failure = Failure::new(error.kind(), error);
+    let failure = Failure::new(error.kind(), error).explained_by(error);
     match error {
         TagError::Malformed { subtag }
         | TagError::Repeated { subtag }
@@ -245,6 +393,15 @@ mod tests {
         ))]
         assert_eq!(read::<Vec<u8>>("[1,2]"), Ok(vec![1, 2]));
         assert_eq!(written(&vec![1, 2]), "[1,2]");
+    }
+
+    #[test]
+    fn failures_are_told_apart_by_their_kind_words_and_detail() {
+        let failure = Failure::new("malformed", "the subtag is malformed");
+        assert_eq!(failure, failure.clone());
+        assert_ne!(failure, Failure::new("repeated", "the subtag is malformed"));
+        assert_ne!(failure, Failure::new("malformed", "it is malformed"));
+        assert_ne!(failure, failure.clone().with("subtag", "x"));
     }
 
     #[test]

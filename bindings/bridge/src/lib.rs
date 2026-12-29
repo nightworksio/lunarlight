@@ -54,6 +54,9 @@
 //!   the gate, the spellings of a value, the matching by shape, whether a
 //!   name is one of a set of keys and whether it is one left as a reference
 //!   beside it;
+//! - `explain`: each failure with the engine's own error beside it, which
+//!   explains itself under a code the host hands it. The default leaves it
+//!   out, and the extension alone asks for it;
 //! - `fast-patterns`: `redact`, whose patterns a module for WebAssembly
 //!   searches some three times faster for about 130 KB more, as every other
 //!   build does by itself. The default leaves it out;
@@ -266,6 +269,8 @@ pub mod webhook;
 #[cfg(test)]
 mod testing;
 
+#[cfg(feature = "explain")]
+pub use failure::Explained;
 pub use failure::Failure;
 #[cfg(any(
     feature = "cassette",

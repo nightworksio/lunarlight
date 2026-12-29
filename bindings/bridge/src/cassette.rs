@@ -276,7 +276,7 @@ fn scrubbing(given: Scrubbing, secrets: &[&Secret]) -> Result<Scrub, Failure> {
 
 /// Why a cassette could not be read or written, as the host is told it.
 fn unread(error: &lunarlight_cassette::ReadError) -> Failure {
-    let failure = Failure::new(error.kind(), error);
+    let failure = Failure::new(error.kind(), error).explained_by(error);
     match error.meant() {
         Some(meant) => failure.with("meant", meant),
         None => failure,
@@ -286,7 +286,7 @@ fn unread(error: &lunarlight_cassette::ReadError) -> Failure {
 /// Why a recording is not handed over, as the host is told it: the places
 /// a credential is still at, and never the credential.
 fn refused(why: &Refused) -> Failure {
-    let failure = Failure::new(why.kind(), why);
+    let failure = Failure::new(why.kind(), why).explained_by(why);
     match why {
         Refused::Leak(leaks) => failure.with("places", leaks.places()),
         _ => failure,
@@ -481,6 +481,7 @@ impl Replay {
                 .map(|(place, request)| json!({ "place": place, "request": request }))
                 .collect();
             Failure::new(strayed.kind(), &strayed)
+                .explained_by(&strayed)
                 .with("unmatched", strayed.unmatched())
                 .with("unused", unused)
         })
