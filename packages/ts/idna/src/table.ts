@@ -43,7 +43,7 @@ export class Runs {
         let low = 0;
         let high = this.#runs.length;
         while (low < high) {
-            const middle = (low + high) >>> 1;
+            const middle = Math.floor((low + high) / 2);
             if (Number(this.#runs[middle]?.[1]) < code) {
                 low = middle + 1;
             } else {
