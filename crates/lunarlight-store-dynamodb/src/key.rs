@@ -25,11 +25,19 @@ fn closed(part: &str) -> String {
 
 /// The key of the item with the partition `first` and the sort key `rest`, where
 /// it is one of ours.
+///
+/// An item is a key's only where writing that key gives its partition and sort
+/// key back. An item another program named otherwise, such as `a~2/` for the
+/// `a~02/` of `["a~2"]`, or the partition `a/b/` for the `a/` and `/b/` of
+/// `["a", "b"]`, is no key, and is refused as an item not this store's: listed,
+/// it would be under a key whose item is another.
 pub(crate) fn read(first: &str, rest: &str) -> Option<Vec<String>> {
     let all = format!("{first}{}", rest.strip_prefix('/')?);
     let parts = all.strip_suffix('/')?.split('/');
     let parts = parts.map(|part| part.replace("~1", "/").replace("~0", "~"));
-    Some(parts.collect())
+    let key: Vec<String> = parts.collect();
+    let (partition, sort) = written(&key).ok()?;
+    (partition == first && sort == rest).then_some(key)
 }
 
 #[cfg(test)]
@@ -57,5 +65,18 @@ mod tests {
     fn an_item_of_another_is_no_key() {
         assert_eq!(read("a/", "b/"), None);
         assert_eq!(read("a", "/b"), None);
+    }
+
+    #[test]
+    fn an_item_named_otherwise_than_its_key_is_written_is_no_key() {
+        // `~2` is no escape: the key it reads as is written `a~02/`.
+        assert_eq!(read("a~2/", "/"), None);
+        assert_eq!(read("a/", "/b~2/"), None);
+        // A partition of two parts is the item of no key, which writes its
+        // second part into the sort key.
+        assert_eq!(read("a/b/", "/"), None);
+        // Each read back as itself where it is written as its key writes it.
+        assert_eq!(read("a~02/", "/"), Some(key(&["a~2"])));
+        assert_eq!(read("a/", "/b~02/"), Some(key(&["a", "b~2"])));
     }
 }
