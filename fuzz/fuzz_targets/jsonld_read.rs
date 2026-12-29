@@ -13,15 +13,16 @@
 //! its types.
 //!
 //! A duration read is no longer than the most, and writes as a text that
-//! reads back as itself. A JSON text written into a script holds no `<`,
-//! is JSON still, and is found again as the one block of its element.
+//! reads back as itself. A JSON text written into a script holds no `<`
+//! and no `&`, is JSON still, and is found again as the one block of its
+//! element, whose text says what the JSON given says.
 
 #![no_main]
 
 use std::collections::HashSet;
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_json::{Limits as JsonLimits, Options as Json, parse};
+use lunarlight_json::{Integers, Limits as JsonLimits, Options as Json, parse};
 use lunarlight_jsonld::{
     Limits, MOST_SECONDS, Options, TYPE, read, read_duration, script, script_text, write_duration,
 };
@@ -86,7 +87,7 @@ fn written(json: &str, limits: JsonLimits) {
         assert!(script_text(json, limits).is_err() && script(json, limits).is_err());
         return;
     };
-    assert!(!text.contains('<'));
+    assert!(!text.contains(['<', '&']));
     assert!(
         parse(&text, &Json::new().limits(JsonLimits::new())).is_ok(),
         "{text}"
@@ -100,6 +101,12 @@ fn written(json: &str, limits: JsonLimits) {
     };
     let start = open.len();
     assert_eq!(block.span(), start..start + text.len());
+    let said = |json: &str| {
+        parse(json, &Json::new().limits(JsonLimits::new()))
+            .and_then(|document| document.canonical(Integers::Rounded))
+            .map_err(|error| error.kind())
+    };
+    assert_eq!(said(block.text()), said(json), "{element}");
 }
 
 fuzz_target!(|data: &[u8]| {
