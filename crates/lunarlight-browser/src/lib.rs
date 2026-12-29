@@ -167,6 +167,9 @@ pub mod cdp;
 mod driven;
 mod error;
 mod frame;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod page;
 mod plan;
 #[cfg(feature = "problem")]
@@ -194,3 +197,13 @@ pub use wire::{Protocol, SCRIPT, WORLD};
 
 #[cfg(test)]
 mod tables;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// frame was not read, a plan not made or a page not shot into its reader's
+/// language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

@@ -1,8 +1,9 @@
 //! Why a frame was not read, a plan not made, or a page not shot.
 
-use std::fmt;
-
 use lunarlight_json::{Refusal, Refused};
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// Why a frame was not read, a plan not made, or a page not shot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -150,41 +151,42 @@ impl Reason {
     }
 
     /// What the reason means, as a sentence without its full stop.
-    #[must_use]
-    pub const fn says(self) -> &'static str {
+    const fn message(self) -> Message<'static> {
         match self {
-            Self::Unreadable => "the frame is not JSON",
-            Self::TooLarge => "the frame is longer than the run reads",
-            Self::TooDeep => "the frame nests deeper than the run reads",
-            Self::Repeated => "the frame names a member twice",
-            Self::Malformed => "the frame is not written as the protocol writes one",
-            Self::NoPages => "the plan names no page",
-            Self::TooManyPages => "the plan names more pages than a run takes",
-            Self::BadUrl => "the page's address is no http or https URL a run takes",
-            Self::BadMarker => "the marker is no attribute name a run takes",
-            Self::BadViewport => "the viewport has a side a run does not take",
-            Self::BadScale => "the device scale is outside what a run takes",
-            Self::TimedOut => "the page was not shot within its time",
-            Self::Navigation => "the browser could not go to the page",
-            Self::Crashed => "the page's tab crashed or was closed",
-            Self::Refused => "the browser answered a command with an error",
-            Self::BadMeasure => "the page did not answer the measuring script as it writes",
-            Self::BadName => "a marked element's name is not one a run takes",
-            Self::DuplicateName => "two marked elements have the same name",
-            Self::TooMany => "the page marks more elements or texts than a run shoots",
-            Self::BadRect => "a rectangle is further out than any page reaches",
-            Self::BadImage => "the browser's capture is not a PNG in base64",
-            Self::Closed => "the connection to the browser ended",
-            Self::BadSelector => "a step's selector is not one a run takes",
-            Self::BadSteps => "the steps do not begin by going somewhere and end by waiting",
-            Self::Misdirected => "a step fills in a value on a host it is not bound to",
-            Self::BadMargin => "the margin around a text is wider than a run takes",
-            Self::Elsewhere => "the page is not of the origin a value was to be filled in at",
-            Self::Unfit => "the page has nothing the step can be done to",
-            Self::NotPrepared => "a step before the pages was not carried out",
+            Self::Unreadable => messages::reason_unreadable(),
+            Self::TooLarge => messages::reason_too_large(),
+            Self::TooDeep => messages::reason_too_deep(),
+            Self::Repeated => messages::reason_repeated(),
+            Self::Malformed => messages::reason_malformed(),
+            Self::NoPages => messages::reason_no_pages(),
+            Self::TooManyPages => messages::reason_too_many_pages(),
+            Self::BadUrl => messages::reason_bad_url(),
+            Self::BadMarker => messages::reason_bad_marker(),
+            Self::BadViewport => messages::reason_bad_viewport(),
+            Self::BadScale => messages::reason_bad_scale(),
+            Self::TimedOut => messages::reason_timed_out(),
+            Self::Navigation => messages::reason_navigation(),
+            Self::Crashed => messages::reason_crashed(),
+            Self::Refused => messages::reason_refused(),
+            Self::BadMeasure => messages::reason_bad_measure(),
+            Self::BadName => messages::reason_bad_name(),
+            Self::DuplicateName => messages::reason_duplicate_name(),
+            Self::TooMany => messages::reason_too_many(),
+            Self::BadRect => messages::reason_bad_rect(),
+            Self::BadImage => messages::reason_bad_image(),
+            Self::Closed => messages::reason_closed(),
+            Self::BadSelector => messages::reason_bad_selector(),
+            Self::BadSteps => messages::reason_bad_steps(),
+            Self::Misdirected => messages::reason_misdirected(),
+            Self::BadMargin => messages::reason_bad_margin(),
+            Self::Elsewhere => messages::reason_elsewhere(),
+            Self::Unfit => messages::reason_unfit(),
+            Self::NotPrepared => messages::reason_not_prepared(),
         }
     }
 }
+
+lunarlight_said::says!(Reason);
 
 /// Why a frame was not read or a plan not made.
 ///
@@ -250,16 +252,18 @@ impl From<Refused<Reason>> for Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.reason.says())?;
+impl Error {
+    fn message(&self) -> Message<'static> {
+        let reason = self.reason.message();
         match (self.reason, self.at) {
-            (Reason::BadUrl, Some(at)) => write!(f, ", at page {at}"),
-            (_, Some(at)) => write!(f, ", at byte {at}"),
-            (_, None) => Ok(()),
+            (Reason::BadUrl, Some(at)) => messages::at_page(&reason, at).into_owned(),
+            (_, Some(at)) => messages::at_byte(&reason, at).into_owned(),
+            (_, None) => reason,
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 
@@ -267,22 +271,28 @@ impl std::error::Error for Error {}
 mod tests {
     use std::collections::BTreeSet;
 
+    use lunarlight_said::Says as _;
+
     use super::*;
 
     #[test]
     fn each_reason_has_its_own_name_and_sentence() {
         let names: BTreeSet<&str> = Reason::ALL.iter().map(|reason| reason.name()).collect();
         assert_eq!(names.len(), Reason::ALL.len());
-        let sayings: BTreeSet<&str> = Reason::ALL.iter().map(|reason| reason.says()).collect();
+        let sayings: BTreeSet<String> = Reason::ALL.iter().map(ToString::to_string).collect();
         assert_eq!(sayings.len(), Reason::ALL.len());
         for reason in Reason::ALL {
             let error = Error::new(reason);
             assert_eq!(error.reason(), reason);
             assert_eq!(error.kind(), reason.name());
-            assert_eq!(error.to_string(), reason.says());
+            assert_eq!(error.to_string(), reason.to_string());
+            assert_eq!(
+                error.said().id(),
+                format!("browser.reason.{}", reason.name())
+            );
             assert_eq!(error.offset(), None);
             assert_ne!(reason.name(), "");
-            assert_ne!(reason.says(), "");
+            assert_ne!(reason.to_string(), "");
         }
     }
 
@@ -291,6 +301,10 @@ mod tests {
         let unreadable = Error::new(Reason::Unreadable).at(7);
         assert_eq!(unreadable.offset(), Some(7));
         assert_eq!(unreadable.to_string(), "the frame is not JSON, at byte 7");
+        assert_eq!(
+            unreadable.said().json(),
+            r#"{"id":"browser.at.byte","arguments":{"reason":{"id":"browser.reason.unreadable","arguments":{}},"at":7}}"#
+        );
         let address = Error::new(Reason::BadUrl).at(2);
         assert_eq!(
             address.to_string(),

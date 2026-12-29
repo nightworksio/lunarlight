@@ -281,6 +281,8 @@ The others are in [L2 engines](l2.md),
   feature an `Error` and a `Reason` explain themselves as a `Problem`.
   Vectors under `vectors/browser/`, written by hand from the published
   protocols and not recorded from a browser.
+- What each reason says is a message of the crate's catalog, and the byte or
+  the page beside it a message around it.
 - The TS package holds both protocols' frames and the run with its own
   code and answers the same vectors. Times are `Date`s, waits
   milliseconds, and a command's id a number, so a run sends up to

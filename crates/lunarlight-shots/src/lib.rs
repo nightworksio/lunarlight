@@ -285,11 +285,11 @@ pub fn shoot<S: Socket, C: Clock>(
         },
         Shot::Failed(failed) => {
             let (index, url) = (failed.index(), failed.url().shown());
-            let _ = writeln!(out, "failed {index} {url}: {}", failed.reason().says());
+            let _ = writeln!(out, "failed {index} {url}: {}", failed.reason());
             manifest.failed(&failed);
         }
         Shot::Unprepared(step) => {
-            let (at, why) = (step.step(), step.reason().says());
+            let (at, why) = (step.step(), step.reason());
             let _ = writeln!(out, "step {at} was not carried out: {why}");
             manifest.unprepared(&step);
         }

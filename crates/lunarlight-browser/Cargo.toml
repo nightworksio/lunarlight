@@ -31,6 +31,8 @@ lunarlight-lines.workspace = true
 # A receive raced against the run's next deadline.
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # A frame is handed to a socket as the text a socket sends.
 lunarlight-secret.workspace = true
 # The WebSocket a driven run is carried over.

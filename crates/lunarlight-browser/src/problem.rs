@@ -2,123 +2,113 @@
 //! not shot, explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
+use lunarlight_said::Sentence;
 
 use crate::error::{Error, Reason};
-
-/// What it means that a frame was not read.
-const UNREAD: &str = "Nothing of the frame was acted on.";
-
-/// What it means that a plan was not made.
-const UNPLANNED: &str = "No plan was made, so no browser was told anything.";
-
-/// What it means that a page was not shot.
-const UNSHOT: &str = "The page has no shots, and the run went on to the next page.";
-
-/// What it means that a step was not carried out.
-const UNPREPARED: &str = "The run ended there, and no page was shot.";
+use crate::messages;
 
 /// What `reason` is, what it means and what to do about it.
-const fn explained(reason: Reason) -> (&'static str, &'static str, &'static str) {
+const fn explained(reason: Reason) -> [Sentence<'static>; 3] {
     match reason {
-        Reason::Unreadable | Reason::Malformed | Reason::Repeated => (
-            "A frame the browser sent could not be read.",
-            UNREAD,
-            "Check that the endpoint is a browser's, and that the protocol is the one it speaks.",
-        ),
-        Reason::TooLarge | Reason::TooDeep => (
-            "A frame the browser sent is larger than the run reads.",
-            UNREAD,
-            "Raise the plan's limits where a page's capture is this large.",
-        ),
-        Reason::NoPages | Reason::TooManyPages => (
-            "The plan names no page, or more than a run takes.",
-            UNPLANNED,
-            "Name at least one page, and split a longer list over several runs.",
-        ),
-        Reason::BadUrl => (
-            "A page's address is not one a run takes.",
-            UNPLANNED,
-            "Give an http or https URL with a host and no login.",
-        ),
-        Reason::BadMarker => (
-            "The marker is not an attribute name a run takes.",
-            UNPLANNED,
-            "Name an attribute of lower-case letters, digits and hyphens, such as data-shot.",
-        ),
-        Reason::BadViewport | Reason::BadScale => (
-            "The viewport or the device scale is outside what a run takes.",
-            UNPLANNED,
-            "Give a viewport and a device scale a browser can lay a page out at.",
-        ),
-        Reason::TimedOut => (
-            "A page was not shot within its time.",
-            UNSHOT,
-            "Check that the page loads, or give the plan a longer time for each page.",
-        ),
-        Reason::Navigation => (
-            "The browser could not go to a page.",
-            UNSHOT,
-            "Check that the address is reachable from where the browser runs.",
-        ),
-        Reason::Crashed | Reason::Closed => (
-            "The page's tab or the connection to the browser was lost.",
-            UNSHOT,
-            "Check that the browser is still running, and run the page again.",
-        ),
-        Reason::Refused => (
-            "The browser answered a command with an error.",
-            UNSHOT,
-            "Check that the browser is one whose version speaks the protocol's commands.",
-        ),
-        Reason::BadMeasure | Reason::BadRect | Reason::BadImage => (
-            "What the page or the browser answered is not what a run reads.",
-            UNSHOT,
-            "Check that the endpoint is a browser's and the page is one it can lay out.",
-        ),
-        Reason::BadName | Reason::DuplicateName => (
-            "A marked element's name cannot be taken.",
-            UNSHOT,
-            "Name each marked element once, in letters, digits, dots, underscores and hyphens.",
-        ),
-        Reason::TooMany => (
-            "The page marks more elements or texts than a run shoots.",
-            UNSHOT,
-            "Mark fewer of them, or raise the plan's bound on them.",
-        ),
-        Reason::BadSelector | Reason::BadSteps | Reason::BadMargin => (
-            "The steps or the margin of the plan are not ones a run takes.",
-            UNPLANNED,
-            "Begin the steps by going somewhere, end them by waiting, and name each element.",
-        ),
-        Reason::Misdirected => (
-            "A step fills in a value on a host it is not bound to.",
-            UNPLANNED,
-            "Go to a host the value may be sent to, or wait there, before the step that fills it.",
-        ),
-        Reason::Elsewhere => (
-            "The page led elsewhere before a value was filled in.",
-            UNPREPARED,
-            "Wait for the address the page leads to in a step of its own, if the value is for it.",
-        ),
-        Reason::Unfit | Reason::NotPrepared => (
-            "What is done before the pages was not done.",
-            UNPREPARED,
-            "Check the step's selector against the page the step before leads to.",
-        ),
+        Reason::Unreadable | Reason::Malformed | Reason::Repeated => [
+            messages::explained_frame_what(),
+            messages::explained_unread(),
+            messages::explained_frame_todo(),
+        ],
+        Reason::TooLarge | Reason::TooDeep => [
+            messages::explained_larger_what(),
+            messages::explained_unread(),
+            messages::explained_larger_todo(),
+        ],
+        Reason::NoPages | Reason::TooManyPages => [
+            messages::explained_pages_what(),
+            messages::explained_unplanned(),
+            messages::explained_pages_todo(),
+        ],
+        Reason::BadUrl => [
+            messages::explained_url_what(),
+            messages::explained_unplanned(),
+            messages::explained_url_todo(),
+        ],
+        Reason::BadMarker => [
+            messages::explained_marker_what(),
+            messages::explained_unplanned(),
+            messages::explained_marker_todo(),
+        ],
+        Reason::BadViewport | Reason::BadScale => [
+            messages::explained_size_what(),
+            messages::explained_unplanned(),
+            messages::explained_size_todo(),
+        ],
+        Reason::TimedOut => [
+            messages::explained_timed_out_what(),
+            messages::explained_unshot(),
+            messages::explained_timed_out_todo(),
+        ],
+        Reason::Navigation => [
+            messages::explained_navigation_what(),
+            messages::explained_unshot(),
+            messages::explained_navigation_todo(),
+        ],
+        Reason::Crashed | Reason::Closed => [
+            messages::explained_lost_what(),
+            messages::explained_unshot(),
+            messages::explained_lost_todo(),
+        ],
+        Reason::Refused => [
+            messages::explained_refused_what(),
+            messages::explained_unshot(),
+            messages::explained_refused_todo(),
+        ],
+        Reason::BadMeasure | Reason::BadRect | Reason::BadImage => [
+            messages::explained_answer_what(),
+            messages::explained_unshot(),
+            messages::explained_answer_todo(),
+        ],
+        Reason::BadName | Reason::DuplicateName => [
+            messages::explained_name_what(),
+            messages::explained_unshot(),
+            messages::explained_name_todo(),
+        ],
+        Reason::TooMany => [
+            messages::explained_many_what(),
+            messages::explained_unshot(),
+            messages::explained_many_todo(),
+        ],
+        Reason::BadSelector | Reason::BadSteps | Reason::BadMargin => [
+            messages::explained_steps_what(),
+            messages::explained_unplanned(),
+            messages::explained_steps_todo(),
+        ],
+        Reason::Misdirected => [
+            messages::explained_misdirected_what(),
+            messages::explained_unplanned(),
+            messages::explained_misdirected_todo(),
+        ],
+        Reason::Elsewhere => [
+            messages::explained_elsewhere_what(),
+            messages::explained_unprepared(),
+            messages::explained_elsewhere_todo(),
+        ],
+        Reason::Unfit | Reason::NotPrepared => [
+            messages::explained_unfit_what(),
+            messages::explained_unprepared(),
+            messages::explained_unfit_todo(),
+        ],
     }
 }
 
 impl Explain for Reason {
     fn explain(&self, code: Code) -> Problem {
-        let (what, means, todo) = explained(*self);
-        Problem::new(code, what, means, todo).with_detail(self.says())
+        let [what, means, todo] = explained(*self);
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
-        let (what, means, todo) = explained(self.reason());
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        let [what, means, todo] = explained(self.reason());
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
@@ -126,7 +116,21 @@ impl Explain for Error {
 mod tests {
     use std::collections::BTreeSet;
 
+    use lunarlight_said::{Said, Says as _};
+
     use super::*;
+
+    /// What it means that a frame was not read.
+    const UNREAD: &str = "Nothing of the frame was acted on.";
+
+    /// What it means that a plan was not made.
+    const UNPLANNED: &str = "No plan was made, so no browser was told anything.";
+
+    /// What it means that a page was not shot.
+    const UNSHOT: &str = "The page has no shots, and the run went on to the next page.";
+
+    /// What it means that a step was not carried out.
+    const UNPREPARED: &str = "The run ended there, and no page was shot.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -137,8 +141,8 @@ mod tests {
     fn each_reason_says_what_it_means_and_what_to_do() {
         let mut classes = BTreeSet::new();
         for reason in Reason::ALL {
-            let (what, means, todo) = explained(reason);
-            classes.insert(what);
+            let [what, means, todo] = explained(reason).map(|one| one.english().to_owned());
+            classes.insert(what.clone());
             let means_by_kind = match reason.name() {
                 "unreadable" | "too_large" | "too_deep" | "repeated" | "malformed" => UNREAD,
                 "no_pages" | "too_many_pages" | "bad_url" | "bad_marker" | "bad_viewport"
@@ -154,21 +158,26 @@ mod tests {
             assert_eq!(problem.what(), what);
             assert_eq!(problem.means(), means);
             assert_eq!(problem.todo(), todo);
-            assert_eq!(problem.detail(), Some(reason.says()));
+            assert_eq!(problem.detail(), Some(reason.to_string().as_str()));
             let error = Error::new(reason).at(3);
             let problem = error.explain(NO_SHOT);
             assert_eq!(problem.what(), what);
             assert_eq!(problem.means(), means);
             assert_eq!(problem.todo(), todo);
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert!(problem.said().is_some(), "{error}");
+            assert_eq!(
+                problem.detail_said().map(Said::json),
+                Some(error.said().json())
+            );
         }
         assert_eq!(classes.len(), 17);
         assert_eq!(
-            explained(Reason::TimedOut).2,
+            explained(Reason::TimedOut)[2].english(),
             "Check that the page loads, or give the plan a longer time for each page."
         );
         assert_eq!(
-            explained(Reason::BadUrl).0,
+            explained(Reason::BadUrl)[0].english(),
             "A page's address is not one a run takes."
         );
     }

@@ -50,7 +50,7 @@ fn the_tables_are_the_constants() {
             "PROTOCOLS": Protocol::ALL.map(Protocol::name),
             "REASONS": Reason::ALL
                 .iter()
-                .map(|reason| json!([reason.name(), reason.says()]))
+                .map(|reason| json!([reason.name(), reason.to_string()]))
                 .collect::<Vec<_>>(),
             "SCALE": SCALE,
             "SCRIPT": SCRIPT,
