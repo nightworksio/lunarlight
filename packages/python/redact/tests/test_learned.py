@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from lunarlight.redact import Learned
+from lunarlight.redact import Learned, spellings
 from lunarlight.secret import Secret
 from lunarlight_testing import Offsetless, at_once
 
@@ -42,3 +42,17 @@ def test_threads_share_what_is_learned_by_a_clock_that_lets_another_run() -> Non
             assert f"{name}-{at}" not in learned.redactor().text(f"it is {name}-{at}-hunter2")
 
     at_once([lambda: learn("one"), lambda: learn("two"), lambda: learn("three")])
+
+
+def test_a_value_handed_as_bytes_is_learned_as_the_text_it_is() -> None:
+    learned = Learned(8)
+    learned.keep(Secret(b"hunter2hunter2"))
+    learned.keep_until(Secret(b"swordfish-swordfish"), datetime(2099, 1, 1, tzinfo=UTC))
+    shown = learned.redactor().text("a hunter2hunter2 and a swordfish-swordfish")
+    assert "hunter2hunter2" not in shown
+    assert "swordfish-swordfish" not in shown
+
+
+def test_a_value_that_is_no_text_has_no_spelling() -> None:
+    with pytest.raises(ValueError, match="expose_bytes"):
+        spellings(Secret(bytes(range(256))))
