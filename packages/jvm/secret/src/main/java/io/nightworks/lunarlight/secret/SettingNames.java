@@ -64,11 +64,16 @@ public final class SettingNames {
                     "compare", "diff", "patch", "raw", "rev", "revision", "revisions", "statuses",
                     "tree", "trees");
 
-    /** What the name of a credential ends with, whatever it is for, without what parts it. */
+    /**
+     * What the name of a credential ends with, whatever it is for, without what parts it: {@code
+     * DB_PASSWORD}, {@code githubToken}, {@code RAILS_MASTER_KEY}. An ending and not a word within,
+     * so that {@code max_tokens} and {@code API_KEY_FILE} are none.
+     */
     private static final List<String> CREDENTIAL_ENDINGS =
             listed(
                     "PASSWORD", "PASSWD", "PWD", "WACHTWOORD", "PASSPHRASE", "SECRET", "TOKEN",
-                    "APIKEY", "ACCESSKEY", "AUTHKEY", "PRIVATEKEY", "SECRETKEY", "SIGNINGKEY");
+                    "APIKEY", "ACCESSKEY", "AUTHKEY", "PRIVATEKEY", "SECRETKEY", "SIGNINGKEY",
+                    "SESSIONID", "ENCRYPTIONKEY", "MASTERKEY", "HMACKEY", "LICENSEKEY");
 
     /** The headers whose whole value is a credential, whatever it is written in. */
     public static final List<String> SECRET_HEADERS =
