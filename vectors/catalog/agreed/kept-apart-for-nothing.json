@@ -1,0 +1,27 @@
+{
+  "component": "catalog",
+  "case": "agreed/kept-apart-for-nothing",
+  "input": {
+    "catalogs": [
+      {
+        "catalog.toml": "prefix = \"shop\"\n",
+        "en.toml": "[shut]\nnote = \"Said.\"\nmessage = 'it is closed'\n",
+        "nl.toml": "[shut]\nmessage = 'het is dicht'\nstate = \"reviewed\"\nsource = \"0\"\n"
+      },
+      {
+        "catalog.toml": "prefix = \"door\"\n\n[apart.shut]\nfrom = \"shop.shut\"\nbecause = \"b\"\n",
+        "en.toml": "[shut]\nnote = \"Said.\"\nmessage = 'it is closed'\n",
+        "nl.toml": "[shut]\nmessage = 'het is dicht'\nstate = \"reviewed\"\nsource = \"0\"\n"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "kind": "needless_apart",
+        "file": "catalog.toml",
+        "id": "door.shut"
+      }
+    ]
+  }
+}
