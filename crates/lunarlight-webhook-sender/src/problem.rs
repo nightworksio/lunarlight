@@ -5,6 +5,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
+use crate::messages;
 use crate::policy::Unheld;
 use crate::webhooks::{RunError, Unsignable};
 
@@ -12,31 +13,31 @@ use crate::webhooks::{RunError, Unsignable};
 impl Explain for Unheld {
     fn explain(&self, code: Code) -> Problem {
         let mended = match self {
-            Self::Inward => "Send webhooks under a policy that lets a request lead out alone.",
-            Self::Unchecked => {
-                "Hold the client to `Policy::STANDARD`, which checks where each name leads."
-            }
-            Self::Following => "Send webhooks under a policy that follows no redirect.",
-            Self::Untimed => "Send webhooks under a policy that gives an answer a total time.",
+            Self::Inward => messages::explained_unheld_inward(),
+            Self::Unchecked => messages::explained_unheld_unchecked(),
+            Self::Following => messages::explained_unheld_following(),
+            Self::Untimed => messages::explained_unheld_untimed(),
         };
-        let said = [
-            "The webhooks have no client they may be sent through.",
-            "The application does not run as it was written.",
-            mended,
-        ];
-        Problem::of(code, said, self)
+        Problem::saying(
+            code,
+            &messages::explained_unheld_what(),
+            &messages::explained_unheld_means(),
+            &mended,
+        )
+        .detailed(self)
     }
 }
 
 /// An event no webhook can carry.
 impl Explain for Unsignable {
     fn explain(&self, code: Code) -> Problem {
-        let said = [
-            "An event cannot be sent as a webhook.",
-            "Nothing of it was written.",
-            "Give the event an id without a full stop.",
-        ];
-        Problem::of(code, said, self)
+        Problem::saying(
+            code,
+            &messages::explained_unsignable_what(),
+            &messages::explained_unsignable_means(),
+            &messages::explained_unsignable_todo(),
+        )
+        .detailed(self)
     }
 }
 
@@ -44,21 +45,23 @@ impl Explain for Unsignable {
 impl Explain for RunError {
     fn explain(&self, code: Code) -> Problem {
         let failed = match self {
-            Self::Store(_) => "The webhooks' tables could not be used.",
-            Self::Subscribers(_) => "The webhooks' subscribers could not be told of.",
+            Self::Store(_) => messages::explained_run_store(),
+            Self::Subscribers(_) => messages::explained_run_subscribers(),
         };
-        let said = [
-            failed,
-            "What was not written down is sent again, under its id.",
-            "Mend what the detail says; the next run goes on from there.",
-        ];
-        Problem::of(code, said, self)
+        Problem::saying(
+            code,
+            &failed,
+            &messages::explained_run_means(),
+            &messages::explained_run_todo(),
+        )
+        .detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use lunarlight_pace::Failure;
+    use lunarlight_said::{Said, Says as _};
     use lunarlight_store::StoreError;
 
     use super::*;
@@ -80,19 +83,38 @@ mod tests {
         for one in unheld {
             let problem = one.explain(FAILED);
             assert_eq!(problem.detail(), Some(one.to_string().as_str()));
+            assert!(problem.said().is_some(), "{one}");
+            assert_eq!(
+                problem.detail_said().map(Said::json),
+                Some(one.said().json())
+            );
             mended.push(problem.todo().to_owned());
         }
         mended.dedup();
         assert_eq!(mended.len(), unheld.len());
         let unsignable = Unsignable.explain(FAILED);
         assert_eq!(unsignable.detail(), Some(Unsignable.to_string().as_str()));
+        assert_eq!(
+            unsignable.detail_said().map(Said::id),
+            Some("webhook_sender.unsignable")
+        );
         let store = RunError::from(StoreError::unavailable("down"));
         let subscribers = RunError::from(Failure::again("down"));
         assert_eq!((store.kind(), subscribers.kind()), ("store", "subscribers"));
         assert_ne!(store.to_string(), subscribers.to_string());
+        // What the application says of a subscriber may name them.
+        assert_eq!(
+            subscribers.said().json(),
+            r#"{"id":"webhook_sender.run.subscribers","arguments":{"reason":{"id":"pace.work.failed","arguments":{"reason":null}}}}"#
+        );
         for error in [&store, &subscribers] {
             let problem = error.explain(FAILED);
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert!(problem.said().is_some(), "{error}");
+            assert_eq!(
+                problem.detail_said().map(Said::json),
+                Some(error.said().json())
+            );
         }
         assert_ne!(
             store.explain(FAILED).what(),

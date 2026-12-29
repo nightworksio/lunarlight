@@ -12,11 +12,13 @@ use lunarlight_http::{Http, Method, Request};
 use lunarlight_pace::Failure;
 use lunarlight_queue::{Aside, AsideKind, Delivery, MessageId, Outgoing, SqlQueue, Tries, Verdict};
 use lunarlight_rand::{Random, draw};
+use lunarlight_said::Message;
 use lunarlight_secret::SecretText;
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_store::{MigrateError, Sql, Statement, StoreError};
 
 use crate::answered::{Answered, MOST_READ};
+use crate::messages;
 use crate::policy::{Unheld, longest};
 use crate::pool::at_once;
 use crate::record::{Failing, Record, RecordState, Records};
@@ -160,14 +162,16 @@ impl RunError {
     }
 }
 
-impl fmt::Display for RunError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl RunError {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Store(error) => write!(f, "the webhooks' tables: {error}"),
-            Self::Subscribers(failure) => write!(f, "the webhooks' subscribers: {failure}"),
+            Self::Store(error) => messages::run_store(error),
+            Self::Subscribers(failure) => messages::run_subscribers(failure),
         }
     }
 }
+
+lunarlight_said::says!(RunError);
 
 impl std::error::Error for RunError {}
 
@@ -196,11 +200,7 @@ impl Unsignable {
     }
 }
 
-impl fmt::Display for Unsignable {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the id of a webhook's event holds a full stop, which none that is signed may")
-    }
-}
+lunarlight_said::says!(Unsignable => messages::unsignable());
 
 impl std::error::Error for Unsignable {}
 

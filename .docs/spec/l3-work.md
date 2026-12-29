@@ -493,6 +493,8 @@ those that come in, and signs these.
   the answer, its credentials withheld: no address, no key and no event.
 - **Keys.** They are read through the port `Subscribers`, which the
   application answers from where it seals them. `signing_key` draws one.
+- What each refusal says is a message of the crate's catalog, with the store's
+  or the application's own as an argument.
 - `testkit`'s `FakeSubscribers` holds a test's, and keeps what it is told.
 
 ## L3 `lunarlight-daemon` (+ `lunarlight-daemon-std`) (Rust only)

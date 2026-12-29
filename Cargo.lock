@@ -4814,6 +4814,7 @@ dependencies = [
  "lunarlight-problem",
  "lunarlight-queue",
  "lunarlight-rand",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-store",
  "lunarlight-store-sqlite",

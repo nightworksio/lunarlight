@@ -1,9 +1,11 @@
 //! What a client is held to before a webhook is sent through it.
 
-use std::fmt;
 use std::time::Duration;
 
 use lunarlight_egress::{Egress, OneLabel, Outward, Resolver, SpecialUse};
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// Why no webhook is sent through a client: its policy lets a request go
 /// where a subscriber's address must not lead, or wait without end.
@@ -61,22 +63,25 @@ pub(crate) fn longest<H, R: Resolver>(client: &Egress<H, R>) -> Result<Duration,
     Ok(policy.connect.get().saturating_add(total.get()))
 }
 
-impl fmt::Display for Unheld {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Inward => "the client's policy lets a webhook lead into the network",
-            Self::Unchecked => "the client leaves names unchecked that it could look up",
-            Self::Following => "the client's policy follows redirects",
-            Self::Untimed => "the client's policy gives an answer no total time",
-        })
+impl Unheld {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Inward => messages::unheld_inward(),
+            Self::Unchecked => messages::unheld_unchecked(),
+            Self::Following => messages::unheld_following(),
+            Self::Untimed => messages::unheld_untimed(),
+        }
     }
 }
+
+lunarlight_said::says!(Unheld);
 
 impl std::error::Error for Unheld {}
 
 #[cfg(test)]
 mod tests {
     use lunarlight_egress::{NoResolver, Policy};
+    use lunarlight_said::Says as _;
     use lunarlight_testkit::FakeResolver;
 
     use super::*;
@@ -117,6 +122,7 @@ mod tests {
         for (policy, kind) in refused {
             let unheld = longest_of(policy).unwrap_err();
             assert_eq!(unheld.kind(), kind);
+            assert_eq!(unheld.said().id(), format!("webhook_sender.unheld.{kind}"));
             said.push(unheld.to_string());
         }
         said.dedup();

@@ -1,0 +1,89 @@
+# Why no webhook is sent through a client.
+
+[unheld.inward]
+note = "A webhook is a request the application sends to the address of whoever wants to know what happens in it, a subscriber. The client is the part of the application that sends it, and its policy says where a request may go. The network is the one the application runs in."
+message = "the client's policy lets a webhook lead into the network"
+
+[unheld.unchecked]
+note = "A webhook is a request the application sends to the address of whoever wants to know what happens in it, a subscriber. The client is the part of the application that sends it, and its policy says where a request may go. The names are those of hosts."
+message = "the client leaves names unchecked that it could look up"
+
+[unheld.following]
+note = "A webhook is a request the application sends to the address of whoever wants to know what happens in it, a subscriber. The client is the part of the application that sends it, and its policy says where a request may go."
+message = "the client's policy follows redirects"
+
+[unheld.untimed]
+note = "A webhook is a request the application sends to the address of whoever wants to know what happens in it, a subscriber. The client is the part of the application that sends it, and its policy says where a request may go."
+message = "the client's policy gives an answer no total time"
+
+# Why a run ended before it was done.
+
+[run.store]
+note = "A webhook is a request the application sends to the address of whoever wants to know what happens in it, a subscriber. The tables are those of a database the application keeps them in. The reason is a message of its own."
+message = "the webhooks' tables: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+[run.subscribers]
+note = "A webhook is a request the application sends to the address of whoever wants to know what happens in it, a subscriber. The reason is what the application said of them, a message of its own."
+message = "the webhooks' subscribers: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+# Why no webhook carries an event.
+
+[unsignable]
+note = "A webhook is a request the application sends to the address of whoever wants to know what happens in it, a subscriber. An event is what happened, and its id is a text the application gave it."
+message = "the id of a webhook's event holds a full stop, which none that is signed may"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unheld.what]
+note = "A webhook is a request the application sends to the address of whoever wants to know what happens in it, a subscriber. The client is the part of the application that sends it, and its policy says where a request may go."
+message = "The webhooks have no client they may be sent through."
+
+[explained.unheld.means]
+note = "A webhook is a request the application sends to the address of whoever wants to know what happens in it, a subscriber. The client is the part of the application that sends it, and its policy says where a request may go."
+message = "The application does not run as it was written."
+
+[explained.unheld.inward]
+note = "A webhook is a request the application sends to the address of whoever wants to know what happens in it, a subscriber. The client is the part of the application that sends it, and its policy says where a request may go."
+message = "Send webhooks under a policy that lets a request lead out alone."
+
+[explained.unheld.unchecked]
+note = "A webhook is a request the application sends to the address of whoever wants to know what happens in it, a subscriber. The client is the part of the application that sends it, and its policy says where a request may go. `Policy::STANDARD` is a name in the code, and stays as it is."
+message = "Hold the client to `Policy::STANDARD`, which checks where each name leads."
+
+[explained.unheld.following]
+note = "A webhook is a request the application sends to the address of whoever wants to know what happens in it, a subscriber. The client is the part of the application that sends it, and its policy says where a request may go."
+message = "Send webhooks under a policy that follows no redirect."
+
+[explained.unheld.untimed]
+note = "A webhook is a request the application sends to the address of whoever wants to know what happens in it, a subscriber. The client is the part of the application that sends it, and its policy says where a request may go."
+message = "Send webhooks under a policy that gives an answer a total time."
+
+[explained.unsignable.what]
+note = "A webhook is a request the application sends to the address of whoever wants to know what happens in it, a subscriber."
+message = "An event cannot be sent as a webhook."
+
+[explained.unsignable.means]
+note = "A webhook is a request the application sends to the address of whoever wants to know what happens in it, a subscriber."
+message = "Nothing of it was written."
+
+[explained.unsignable.todo]
+note = "A webhook is a request the application sends to the address of whoever wants to know what happens in it, a subscriber. An event is what happened, and its id is a text the application gave it."
+message = "Give the event an id without a full stop."
+
+[explained.run.store]
+note = "A webhook is a request the application sends to the address of whoever wants to know what happens in it, a subscriber. The tables are those of a database the application keeps them in."
+message = "The webhooks' tables could not be used."
+
+[explained.run.subscribers]
+note = "A webhook is a request the application sends to the address of whoever wants to know what happens in it, a subscriber."
+message = "The webhooks' subscribers could not be told of."
+
+[explained.run.means]
+note = "A webhook is a request the application sends to the address of whoever wants to know what happens in it, a subscriber. Its id is that of what happened, the same each time it is sent."
+message = "What was not written down is sent again, under its id."
+
+[explained.run.todo]
+note = "The detail is a sentence that is shown beside this one. A run is one time that the webhooks that wait are sent."
+message = "Mend what the detail says; the next run goes on from there."
