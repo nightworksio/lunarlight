@@ -60,8 +60,9 @@ This is what each target holds:
   command line read back as its words with no line but its own, the others
   read as XML, and any bytes read as what a manager said.
 - `gzip_read`: any bytes read as gzip within its limits and small ones, no
-  more read out than a bound gives, and a member packed from any bytes, read
-  as them and, changed, as any bytes.
+  more read out than a bound gives, the same whole, a bit at a time and in
+  pieces cut anywhere, and a member packed from any bytes, read as them
+  and, changed, as any bytes.
 - `gzip_write`: any pieces, flushed anywhere, written as gzip and read again
   as what went in, the same however they were cut and no longer than the
   writer says.
