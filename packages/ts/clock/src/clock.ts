@@ -23,22 +23,43 @@ export class StoppedClock implements Clock {
     /** The time it tells, in milliseconds since 1970. */
     #at: number;
 
-    /** A clock at `at`. */
+    /**
+     * A clock at `at`.
+     *
+     * @throws RangeError where `at` is an Invalid Date, which no clock tells
+     */
     constructor(at: Date) {
-        this.#at = at.getTime();
+        this.#at = told(at.getTime());
     }
 
     now(): Date {
         return new Date(this.#at);
     }
 
-    /** It tells `at` from now on, forwards or back, as a host does that sets its own clock. */
+    /**
+     * It tells `at` from now on, forwards or back, as a host does that sets its own clock.
+     *
+     * @throws RangeError where `at` is an Invalid Date
+     */
     set(at: Date): void {
-        this.#at = at.getTime();
+        this.#at = told(at.getTime());
     }
 
-    /** It tells the time `milliseconds` later, or earlier where that is below zero. */
+    /**
+     * It tells the time `milliseconds` later, or earlier where that is below zero.
+     *
+     * @throws RangeError where that is no time a `Date` holds, `NaN` milliseconds among them, and
+     * the clock is left where it was
+     */
     advance(milliseconds: number): void {
-        this.#at += milliseconds;
+        this.#at = told(this.#at + milliseconds);
     }
+}
+
+/** `milliseconds` since 1970, where a `Date` holds them; a `Date` of any other is invalid. */
+function told(milliseconds: number): number {
+    if (Number.isNaN(new Date(milliseconds).getTime())) {
+        throw new RangeError(`no clock tells ${milliseconds} milliseconds since 1970`);
+    }
+    return milliseconds;
 }
