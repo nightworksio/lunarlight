@@ -181,6 +181,13 @@ pub fn quoted(text: &str) -> String {
 /// says why: a binding or a twin passes over every vector below it.
 pub const CRATE_ONLY: &str = "CRATE-ONLY.md";
 
+/// The start of the name of the file that marks a directory of vectors one
+/// carrier passes over, `PASSED-OVER-BY-<carrier>.md`, and says why: that
+/// carrier passes over every vector below it, and every other one answers
+/// them. `BRIDGE` is the bridge's, which the C ABI, Python, Go, Swift, the
+/// JVM and WIT carry a component over.
+pub const PASSED_OVER_BY: &str = "PASSED-OVER-BY-";
+
 /// Every vector under `directory` a binding answers: those [`read`] reads,
 /// but for each below a directory that holds a [`CRATE_ONLY`] file. The
 /// directories that mark themselves are passed over by every binding and
@@ -190,18 +197,44 @@ pub const CRATE_ONLY: &str = "CRATE-ONLY.md";
 ///
 /// As [`read`].
 pub fn shared(directory: impl AsRef<Path>) -> Result<Vec<(String, String)>, Failures> {
-    let directory = directory.as_ref();
+    passed_over(directory.as_ref(), &[CRATE_ONLY.to_owned()])
+}
+
+/// Every vector under `directory` that `carrier` answers: those [`shared`]
+/// reads, but for each below a directory that holds a
+/// `PASSED-OVER-BY-<carrier>.md` too, as [`PASSED_OVER_BY`] names it. What
+/// one carrier passes over is marked where the vectors are, so its runner
+/// keeps no list of its own.
+///
+/// # Errors
+///
+/// As [`read`].
+pub fn carried(
+    directory: impl AsRef<Path>,
+    carrier: &str,
+) -> Result<Vec<(String, String)>, Failures> {
+    let marker = format!("{PASSED_OVER_BY}{carrier}.md");
+    passed_over(directory.as_ref(), &[CRATE_ONLY.to_owned(), marker])
+}
+
+/// Every vector under `directory` [`read`] reads, but for each below a
+/// directory that holds a file named one of `markers`.
+fn passed_over(directory: &Path, markers: &[String]) -> Result<Vec<(String, String)>, Failures> {
     let mut found = BTreeMap::new();
     walk(directory, "", 0, &mut found).map_err(|why| failed(directory, &why))?;
-    let crate_only: Vec<&str> = found
+    let marked: Vec<&str> = found
         .keys()
-        .filter_map(|name| name.strip_suffix(CRATE_ONLY))
+        .filter_map(|name| {
+            markers
+                .iter()
+                .find_map(|marker| name.strip_suffix(marker.as_str()))
+        })
         .filter(|below| below.is_empty() || below.ends_with('/'))
         .collect();
     let vectors = read(directory)?;
     Ok(vectors
         .into_iter()
-        .filter(|(case, _)| !crate_only.iter().any(|below| case.starts_with(below)))
+        .filter(|(case, _)| !marked.iter().any(|below| case.starts_with(below)))
         .collect())
 }
 
