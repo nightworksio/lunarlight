@@ -573,6 +573,23 @@ namespace Lunarlight\Backoff {
     }
 
     /**
+     * The turn a {@see Bucket} gave a request, with the bucket after it. Only the extension makes
+     * one.
+     */
+    final class Turn
+    {
+        /** How long the request waits for its turn, in milliseconds: none where the bucket held it. */
+        public readonly int $wait;
+
+        /** The bucket after it, to be kept. */
+        public readonly Bucket $bucket;
+
+        private function __construct()
+        {
+        }
+    }
+
+    /**
      * A token bucket kept as one instant: when it is full again.
      *
      * A bucket that let a request through is full again {@see Rate::$every} later, and one that let
@@ -645,6 +662,20 @@ namespace Lunarlight\Backoff {
          * @throws TypeError as {@see Bucket::take()} throws
          */
         public function peek(Rate $rate, Clock|ClockInterface|null $clock = null, int $cost = 1): Taken
+        {
+        }
+
+        /**
+         * Takes the next turn from it at the time `clock` tells, as `rate` says, whether it holds a
+         * request or not, with the bucket after it. It never refuses: the turn waits until the
+         * bucket holds it, none where it does, so a sender that sends every request it is handed,
+         * each at its turn, takes them this way. A rate that paces nothing waits none and changes
+         * nothing.
+         *
+         * @throws TypeError where `clock` answers no date, or a date outside the years the engine
+         *                   reads
+         */
+        public function turn(Rate $rate, Clock|ClockInterface|null $clock = null): Turn
         {
         }
 
