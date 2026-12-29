@@ -1,0 +1,98 @@
+# Dutch, written by a machine. No reader of the language has approved any of
+# it, so each message is a draft: whoever approves one makes its state
+# "reviewed".
+
+[command.reserved]
+message = "de naam `{$name}` is een van de eigen commando's van het programma: {$commands}"
+state = "draft"
+source = "dfe11838809f7899"
+
+[command.repeated]
+message = "het programma heeft al een commando `{$name}`"
+state = "draft"
+source = "8d835e252b5e1961"
+
+[starter.empty]
+message = "een project wordt genoemd, en de naam is leeg"
+state = "draft"
+source = "636b78df04bddb7e"
+
+[starter.long]
+message = "de naam is {$bytes :integer useGrouping=never} bytes lang, en de naam van een crate bevat er hoogstens {$most :integer useGrouping=never}"
+state = "draft"
+source = "8b15c5b61e8340d4"
+
+[starter.start]
+message = "de naam {$name} begint niet met een van `a` tot `z`, zoals de naam van een crate"
+state = "draft"
+source = "6e2380793264a9eb"
+
+[starter.character]
+message = "de naam {$name} bevat, bij byte {$at :integer useGrouping=never}, iets anders dan `a` tot `z`, `0` tot `9`, `-` en `_`"
+state = "draft"
+source = "4a03c2c631220338"
+
+[starter.reserved]
+message = "de naam {$name} is een woord van Rust of van cargo, of een crate waarvan het project afhangt"
+state = "draft"
+source = "4f518a9a11470880"
+
+[starter.unportable]
+message = "de naam {$name} noemt geen map op elk platform"
+state = "draft"
+source = "e12a2274e0c2e6e5"
+
+[starter.occupied]
+message = "de map {$name} bestaat en bevat iets, en een project wordt in een eigen map geschreven"
+state = "draft"
+source = "bc730854ee882fd6"
+
+[starter.unwritten]
+message = "een bestand van het project is niet geschreven"
+state = "draft"
+source = "bfc616365c65998d"
+
+[explained.command.what]
+message = "Een commando van het programma kan niet worden toegevoegd."
+state = "draft"
+source = "ecd5a19dcdb145c1"
+
+[explained.command.means]
+message = "Het programma wordt niet gebouwd, en voert geen commando uit totdat het dat is."
+state = "draft"
+source = "579cb466914bcbe9"
+
+[explained.command.reserved_todo]
+message = "Noem het commando, en elk van zijn aliassen, anders dan de eigen commando's van het programma."
+state = "draft"
+source = "b0488545ea82c464"
+
+[explained.command.repeated_todo]
+message = "Geef elk commando van de applicatie, en elk van zijn aliassen, een eigen naam."
+state = "draft"
+source = "5e6b95fced3831ab"
+
+[explained.starter.what]
+message = "Een project is niet geschreven."
+state = "draft"
+source = "b8bf89024d0fa809"
+
+[explained.starter.means]
+message = "De map ervan bevat geen geheel project om te bouwen."
+state = "draft"
+source = "487e50d6e7a50cbc"
+
+[explained.starter.occupied_todo]
+message = "Noem een map die er niet is, of maak die er wel is leeg."
+state = "draft"
+source = "a1145c4badc063e4"
+
+[explained.starter.unwritten_todo]
+message = "Maak de map er een waarin het programma schrijft, haal weg wat het schreef, en voer het commando opnieuw uit."
+state = "draft"
+source = "ceddcf699eb341dd"
+
+[explained.starter.name_todo]
+message = "Noem het project zoals een crate en een map allebei genoemd worden: eerst `a` tot `z`, dan `a` tot `z`, `0` tot `9`, `-` en `_`."
+state = "draft"
+source = "fbea0e34436dcf52"
