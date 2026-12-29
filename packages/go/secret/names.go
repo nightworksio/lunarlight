@@ -38,10 +38,12 @@ var commitWords = []string{
 }
 
 // credentialEndings is what the name of a credential ends with, whatever it
-// is for.
+// is for: `DB_PASSWORD`, `githubToken`, `RAILS_MASTER_KEY`. An ending and
+// not a word within, so that `max_tokens` and `API_KEY_FILE` are none.
 var credentialEndings = []string{
 	"_password", "_passwd", "_pwd", "_wachtwoord", "_passphrase", "_secret", "_token", "_api_key", "_access_key",
-	"_auth_key", "_private_key", "_secret_key", "_signing_key",
+	"_auth_key", "_private_key", "_secret_key", "_signing_key", "_session_id", "_encryption_key", "_master_key",
+	"_hmac_key", "_license_key",
 }
 
 // The lists as they are compared, each spelled once.
