@@ -205,3 +205,12 @@ test('a field is spaced with tabs as with spaces, and its fault is at its byte',
     expect(() => ByteRanges.read('bytes=0-1 x')).toThrow(new ByteRangeError('malformed', 10));
     expect(() => ByteRanges.read('  ')).toThrow(new ByteRangeError('malformed', 2));
 });
+
+test('a number past twenty digits after its zeros is past 64 bits, and zeros before it are read', () => {
+    const past = new ByteRangeError('number', 6);
+    expect(() => ByteRanges.read(`bytes=${U64 + 1n}-`)).toThrow(past);
+    expect(() => ByteRanges.read(`bytes=1${'0'.repeat(20)}-`)).toThrow(past);
+    expect(() => ByteRanges.read(`bytes=${'9'.repeat(100_000)}-`)).toThrow(past);
+    expect(ByteRanges.read(`bytes=${'0'.repeat(30)}${U64}-`).toString()).toBe(`bytes=${U64}-`);
+    expect(ByteRanges.read(`bytes=${'0'.repeat(30)}-0`).toString()).toBe('bytes=0-0');
+});
