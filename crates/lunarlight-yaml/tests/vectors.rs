@@ -26,13 +26,14 @@
 //!   `single`, `double`, `literal` or `folded`, or `null` for any other
 //!   value, and its tag as it is written, or `null`.
 //! - `edit/set/…` and `edit/put/…`: the text with the scalar at `path`
-//!   written as `value`, by `edit::set` or by `edit::put`. `input` also
+//!   written as `value`, by `Yaml::set` or by `Yaml::put`. `input` also
 //!   has `path`, a list of steps, and `value`: `null`, a boolean, an
 //!   integer as below, or a string. `expect` is `{ "ok": <text> }`, or the
 //!   kind of the error.
 //! - `edit/push/…`, `edit/insert_at/…` and `edit/remove_at/…`: the text
 //!   with `value` added to the sequence at `path`, after its last item or
-//!   as the one at `index`, or without the one at `index`.
+//!   as the one at `index`, or without the one at `index`. Each is made on
+//!   a `Yaml` read from `input.text`, and the answer is its text.
 //!
 //! # The shape of a value
 //!
@@ -58,9 +59,9 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_testkit::vectors::Vector;
-    use lunarlight_yaml::edit::{self, Scalar};
     use lunarlight_yaml::{
-        Document, Error, Limits, MergeKeys, Node, Options, Quoting, Style, Value, read, read_all,
+        Document, Error, Limits, MergeKeys, Node, Options, Quoting, Scalar, Style, Value, Yaml,
+        read, read_all,
     };
     use serde::Deserialize;
     use serde_json::{Map, Value as Json, json};
@@ -259,20 +260,23 @@ mod runner {
                 ),
                 Json::Array(_) => panic!("{case}: a value is a scalar"),
             };
-            let edited = match how.split('/').next() {
-                Some("put") => edit::put(&input.text, &path, value, &options),
-                Some("set") => edit::set(&input.text, &path, value, &options),
-                Some("push") => edit::push(&input.text, &path, value, &options),
-                Some("insert_at") => {
-                    let index = input.index.expect("an item is added at an index");
-                    edit::insert_at(&input.text, &path, index, value, &options)
-                }
-                Some("remove_at") => {
-                    let index = input.index.expect("an item is taken out by its index");
-                    edit::remove_at(&input.text, &path, index, &options)
-                }
-                _ => panic!("{case} is no kind of edit this runner knows"),
-            };
+            let edited = Yaml::read(&input.text, &options).and_then(|mut file| {
+                match how.split('/').next() {
+                    Some("put") => file.put(&path, value),
+                    Some("set") => file.set(&path, value),
+                    Some("push") => file.push(&path, value),
+                    Some("insert_at") => {
+                        let index = input.index.expect("an item is added at an index");
+                        file.insert_at(&path, index, value)
+                    }
+                    Some("remove_at") => {
+                        let index = input.index.expect("an item is taken out by its index");
+                        file.remove_at(&path, index)
+                    }
+                    _ => panic!("{case} is no kind of edit this runner knows"),
+                }?;
+                Ok(file.text().to_owned())
+            });
             answered(edited.map(Json::String))
         } else if case.starts_with("node/") {
             let mut path = input.path.iter().flatten();

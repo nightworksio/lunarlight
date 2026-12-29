@@ -1,9 +1,11 @@
 //! An item of a sequence added or taken out, with every other byte of the
 //! text as it was.
 //!
-//! [`push`] adds an item after a sequence's last, [`insert_at`] adds one at
-//! an index, and [`remove_at`] takes one out. Each is given the path of the
-//! sequence, as [`set`](super::set) is given that of a scalar.
+//! [`Yaml::push`](crate::Yaml::push) adds an item after a sequence's
+//! last, [`Yaml::insert_at`](crate::Yaml::insert_at) adds one at an index,
+//! and [`Yaml::remove_at`](crate::Yaml::remove_at) takes one out. Each is
+//! given the path of the sequence, as [`Yaml::set`](crate::Yaml::set) is
+//! given that of a scalar.
 //!
 //! # Where an item is written
 //!
@@ -40,98 +42,14 @@ use saphyr_parser::Event;
 use super::events::{Read, but, events, holds};
 use super::{Scalar, after_line, column, index, line_end, opening, spell};
 use crate::read::blanks;
-use crate::{Document, Error, Kind, Options, Yaml, read};
-
-/// `text` with `value` added as an item after the last of the sequence at
-/// `path`.
-///
-/// ```
-/// use lunarlight_yaml::Options;
-/// use lunarlight_yaml::edit::{Scalar, push};
-///
-/// let text = "hosts:\n  - a # the first\n  # The one beside it.\n  - b\nport: 80\n";
-/// let added = push(text, &["hosts"], Scalar::Text("c"), &Options::new())?;
-/// assert_eq!(added, text.replace("  - b\n", "  - b\n  - c\n"));
-/// # Ok::<(), lunarlight_yaml::Error>(())
-/// ```
-///
-/// # Errors
-///
-/// Whatever [`read`] refuses the text for. [`Kind::NoPath`] where a key or
-/// an index on the path is not there, [`Kind::Mismatch`] where the path
-/// steps into a scalar, names an item by what is no index or names what is
-/// no sequence, and [`Kind::Shared`] where it reaches the sequence through
-/// an alias or an anchor. [`Kind::Layout`] where the item cannot be written
-/// there with every other value as it is. The bounds of `options` over the
-/// text that would be written, as [`read`] refuses it.
-pub fn push(
-    text: &str,
-    path: &[&str],
-    value: Scalar<'_>,
-    options: &Options,
-) -> Result<String, Error> {
-    let mut yaml = Yaml::read(text, options)?;
-    yaml.push(path, value)?;
-    Ok(yaml.text().to_owned())
-}
-
-/// `text` with `value` added to the sequence at `path` as its item at
-/// `index`, from 0, before the one that has it. The number of its items is
-/// the index after its last.
-///
-/// # Errors
-///
-/// As [`push`], and [`Kind::NoPath`] where `index` is past the sequence's
-/// end.
-pub fn insert_at(
-    text: &str,
-    path: &[&str],
-    index: usize,
-    value: Scalar<'_>,
-    options: &Options,
-) -> Result<String, Error> {
-    let mut yaml = Yaml::read(text, options)?;
-    yaml.insert_at(path, index, value)?;
-    Ok(yaml.text().to_owned())
-}
-
-/// `text` without the item at `index`, from 0, of the sequence at `path`,
-/// whatever the item is.
-///
-/// ```
-/// use lunarlight_yaml::Options;
-/// use lunarlight_yaml::edit::remove_at;
-///
-/// let options = Options::new();
-/// let one = remove_at("hosts:\n  # Kept.\n  - a\n  - b\n", &["hosts"], 0, &options)?;
-/// assert_eq!(one, "hosts:\n  # Kept.\n  - b\n");
-/// let none = remove_at(&one, &["hosts"], 0, &options)?;
-/// assert_eq!(none, "hosts: []\n  # Kept.\n");
-/// # Ok::<(), lunarlight_yaml::Error>(())
-/// ```
-///
-/// # Errors
-///
-/// As [`push`], [`Kind::NoPath`] where the sequence has no such item, and
-/// [`Kind::Shared`] where the item holds an anchor, which an alias
-/// elsewhere may name.
-pub fn remove_at(
-    text: &str,
-    path: &[&str],
-    index: usize,
-    options: &Options,
-) -> Result<String, Error> {
-    let mut yaml = Yaml::read(text, options)?;
-    yaml.remove_at(path, index)?;
-    Ok(yaml.text().to_owned())
-}
+use crate::{Document, Error, Kind, Options, read};
 
 /// `text`, which holds a document, without the item at `index` of the
 /// sequence at `path`, and the document the text it writes reads as.
 ///
 /// # Errors
 ///
-/// As [`Yaml::remove_at`] says.
+/// As [`Yaml::remove_at`](crate::Yaml::remove_at) says.
 pub(crate) fn removed(
     text: &str,
     path: &[&str],
@@ -163,7 +81,7 @@ pub(crate) fn removed(
 ///
 /// # Errors
 ///
-/// As [`Yaml::insert_at`] says.
+/// As [`Yaml::insert_at`](crate::Yaml::insert_at) says.
 pub(crate) fn added(
     text: &str,
     path: &[&str],
