@@ -1,0 +1,12 @@
+{
+  "HTML_KINDS": [
+    [
+      "syntax",
+      "the markup is not written as XML writes it"
+    ],
+    [
+      "too_deep",
+      "elements are nested deeper than 0"
+    ]
+  ]
+}
