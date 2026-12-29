@@ -148,7 +148,7 @@ impl Kind {
     /// that refused the file.
     fn message(self) -> Message<'static> {
         match self {
-            Self::TooLarge { limit } => messages::kind_too_large(limit),
+            Self::TooLarge { limit } => lunarlight_said::refused::file_too_long(limit).into(),
             Self::TooManyLines { limit } => messages::kind_too_many_lines(limit),
             Self::TooDeep { limit } => messages::kind_too_deep(limit),
             Self::LineBreak => messages::kind_line_break(),
@@ -433,7 +433,9 @@ impl Error {
     fn message(&self) -> Message<'static> {
         let fault = self.kind.message();
         match self.line().zip(self.column) {
-            Some((line, column)) => messages::placed(line, column, &fault).into_owned(),
+            Some((line, column)) => {
+                lunarlight_said::joined::at_line(line, column, &fault).into_owned()
+            }
             None => fault,
         }
     }
@@ -525,7 +527,8 @@ mod tests {
                 _ => "config",
             };
             let said = Says::said(&kind);
-            assert!(said.id().starts_with(crates), "{name}: {said:?}");
+            // What every reader of a file refuses is said by one sentence.
+            let shared = said.id().starts_with("said.refused.");
             // An XML file's own reason is named with its format first.
             let id = name.strip_prefix("xml_").unwrap_or(name);
             let own = said.id().starts_with(crates) && said.id().ends_with(id);
@@ -859,7 +862,7 @@ mod tests {
         );
         assert_eq!(
             Says::said(&placed).json(),
-            r#"{"id":"config.placed","arguments":{"line":1,"column":3,"fault":{"id":"config.kind.unclosed","arguments":{}}}}"#
+            r#"{"id":"said.joined.at_line","arguments":{"line":1,"column":3,"what":{"id":"config.kind.unclosed","arguments":{}}}}"#
         );
         assert_eq!(Says::said(&asked.with_path()).id(), "config.setting");
         assert_eq!(Says::said(&asked).id(), "config.kind.path");

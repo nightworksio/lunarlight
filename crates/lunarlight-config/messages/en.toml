@@ -2,16 +2,6 @@
 
 # What is wrong with a file or a change to it, in one sentence.
 
-[kind.too_large]
-note = "The file holds settings, as an application or a person writes them."
-message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the file is longer than {$limit :integer useGrouping=never} byte}}
-* {{the file is longer than {$limit :integer useGrouping=never} bytes}}
-"""
-arguments.limit = { kind = "whole", shown = "public" }
-
 [kind.too_many_lines]
 note = "The file holds settings, as an application or a person writes them."
 message = """
@@ -113,13 +103,6 @@ note = "XML is a way to write settings as text, in elements within each other."
 message = "the value holds a character XML cannot hold"
 
 # or a reader's own.
-
-[placed]
-note = "The column is the place of the character on its line, counted from 1."
-message = "line {$line :integer useGrouping=never}, column {$column :integer useGrouping=never}: {$fault}"
-arguments.line = { kind = "whole", shown = "public" }
-arguments.column = { kind = "whole", shown = "public" }
-arguments.fault = { kind = "message", shown = "public" }
 
 [placed_setting]
 note = "The setting is named by the keys that lead to it, such as server.port."

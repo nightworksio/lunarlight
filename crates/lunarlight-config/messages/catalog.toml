@@ -13,4 +13,4 @@ file = "src/messages.rs"
 [[written]]
 language = "typescript"
 file = "../../packages/ts/config/src/messages.ts"
-groups = ["kind", "php", "placed", "placed_setting", "setting", "xml"]
+groups = ["kind", "php", "placed_setting", "setting", "xml"]

@@ -8,18 +8,6 @@ use lunarlight_said::{Message, Says, Whole};
 use lunarlight_said::Sentence;
 
 /// The file holds settings, as an application or a person writes them.
-pub(crate) fn kind_too_large(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the file is longer than {limit} byte")
-    } else {
-        format!("the file is longer than {limit} bytes")
-    };
-    Message::new("config.kind.too_large", english)
-        .public("limit", limit)
-}
-
-/// The file holds settings, as an application or a person writes them.
 pub(crate) fn kind_too_many_lines(limit: impl Into<Whole>) -> Message<'static> {
     let limit: Whole = limit.into();
     let english = if limit.get() == 1 {
@@ -136,17 +124,6 @@ pub(crate) const fn xml_malformed() -> Message<'static> {
 /// XML is a way to write settings as text, in elements within each other.
 pub(crate) const fn xml_unwritable() -> Message<'static> {
     Message::plain("config.xml.unwritable", "the value holds a character XML cannot hold")
-}
-
-/// The column is the place of the character on its line, counted from 1.
-pub(crate) fn placed(line: impl Into<Whole>, column: impl Into<Whole>, fault: &dyn Says) -> Message<'_> {
-    let line: Whole = line.into();
-    let column: Whole = column.into();
-    let english = format!("line {line}, column {column}: {fault}");
-    Message::new("config.placed", english)
-        .public("line", line)
-        .public("column", column)
-        .public("fault", fault.said())
 }
 
 /// The setting is named by the keys that lead to it, such as server.port.
