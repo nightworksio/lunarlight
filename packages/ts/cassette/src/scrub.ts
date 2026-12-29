@@ -402,9 +402,17 @@ class Redact implements Message {
         this.#redactor = redactor;
     }
 
-    /** Whether `value` goes whole, for being under `name`. */
+    /**
+     * Whether `value` goes whole, for being under `name`, or for holding more values than a
+     * redactor reads: what was not read is not written.
+     */
     #under(name: string, value: unknown): boolean {
-        const member = this.#redactor.value({ [name]: value }) as Record<string, unknown>;
+        let member: Record<string, unknown>;
+        try {
+            member = this.#redactor.value({ [name]: value }) as Record<string, unknown>;
+        } catch {
+            return true;
+        }
         return Object.values(member).includes(REDACTED);
     }
 
@@ -443,8 +451,9 @@ class Redact implements Message {
         if (known !== undefined) {
             return known;
         }
-        // A value that says nothing of itself, so that the name alone is judged.
-        const announces = carries(name) || this.#under(name, {});
+        // A value that says nothing of itself, so that the name alone is judged: the same one
+        // the crate asks with.
+        const announces = carries(name) || this.#under(name, 'a value');
         this.#names.set(name, announces);
         return announces;
     }

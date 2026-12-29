@@ -1,5 +1,11 @@
 import { textOf, utf8 } from '@nightworksio/lunarlight-bytes';
-import { Gate, Redactor, segmentAfter, shapes } from '@nightworksio/lunarlight-redact';
+import {
+    Gate,
+    MOST_VALUES,
+    Redactor,
+    segmentAfter,
+    shapes,
+} from '@nightworksio/lunarlight-redact';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { expect, test, vi } from 'vitest';
@@ -422,6 +428,16 @@ test("the rules are the caller's", () => {
     const refusal = refused(wrong, 'a');
     expect([refusal.kind, refusal.places]).toEqual(['rules', []]);
     expect(refusal.message).not.toBe('');
+});
+
+test('a value too large to read goes whole, as the crate has it', () => {
+    // The name is no key of these rules, so the value is read: all of it where it can be, and it
+    // stays, and none of it where it is too large.
+    const scrub = new Scrub().redacting({ keys: {} }).atMost(1 << 23);
+    const numbers = (items: number) => `{"authorization":[${Array(items).fill('7').join(',')}]}`;
+    const read = numbers(MOST_VALUES - 2);
+    expect(scrubbed(scrub, read)).toBe(read);
+    expect(scrubbed(scrub, numbers(MOST_VALUES - 1))).toBe('{"authorization":"[REDACTED]"}');
 });
 
 /** A scrub that takes the segment after `/password/reset/` out of a path. */
