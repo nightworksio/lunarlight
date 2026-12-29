@@ -9,7 +9,8 @@
 //!
 //! `expect` is `{ "ok": { "hex" } }`, the bytes read out in hex, or
 //! `{ "error", "place" }`: the kind of the refusal by name, and the place
-//! in the input the reader stood at.
+//! in the input the reader stood at. Each is the answer whole, a bit at a
+//! time, and given in pieces of any size.
 //!
 //! A case below `write/` holds `pieces` instead, what is written, in turn:
 //! each `{ "hex" }`, bytes in hex, `times` over where it says so, or
@@ -33,7 +34,7 @@
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_gzip::{Error, Limits, Packer, read, read_bit_by_bit, write};
+    use lunarlight_gzip::{Error, Limits, Packer, Unpacker, read, read_bit_by_bit, write};
     use lunarlight_testkit::Seeded;
     use lunarlight_testkit::vectors::{Vector, hex, unhex};
     use serde::Deserialize;
@@ -132,11 +133,26 @@ mod runner {
         }
     }
 
+    /// What `packed` is read as given `size` bytes at a time, as a
+    /// stream gives it.
+    fn in_pieces(packed: &[u8], limits: Limits, size: usize) -> Result<Vec<u8>, Error> {
+        let mut unpacker = Unpacker::new(limits);
+        let mut made = Vec::new();
+        for piece in packed.chunks(size) {
+            made.extend(unpacker.push(piece)?);
+        }
+        unpacker.finish()?;
+        Ok(made)
+    }
+
     /// What the reader answers, which is what the one that reads a bit
-    /// at a time answers.
+    /// at a time answers, and what is read in pieces of any size.
     fn both(packed: &[u8], limits: Limits) -> Result<Vec<u8>, Error> {
         let answer = read(packed, limits);
         assert_eq!(answer, read_bit_by_bit(packed, limits), "a bit at a time");
+        for size in [1, 7, 4096] {
+            assert_eq!(in_pieces(packed, limits, size), answer, "by {size}");
+        }
         answer
     }
 

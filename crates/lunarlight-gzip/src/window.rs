@@ -143,6 +143,18 @@ impl<'i> Source<'i> for Window<'_, 'i> {
         self.leave();
         self.bits
     }
+
+    /// Where the bits stand less those taken and not read: where
+    /// [`leave`](Self::leave) would leave them, without handing them back.
+    fn mark(&self) -> (usize, u32) {
+        let (at, bit) = self.bits.mark();
+        let read = at
+            .saturating_mul(8)
+            .saturating_add(usize::try_from(bit).unwrap_or_default())
+            .saturating_sub(usize::from(self.held));
+        // A remainder of eight is a number a `u32` holds.
+        (read / 8, u32::try_from(read % 8).unwrap_or_default())
+    }
 }
 
 #[cfg(test)]
@@ -157,7 +169,9 @@ mod tests {
         let mut bits = Bits::new(input);
         let mut window = Window::new(&mut bits);
         let at_once: Vec<_> = counts.iter().map(|count| window.number(*count)).collect();
+        let mark = window.mark();
         window.leave();
+        assert_eq!(mark, slow.mark(), "{counts:?} of {input:?}");
         assert_eq!(at_once, by_bit, "{counts:?} of {input:?}");
         assert_eq!(bits.place(), slow.place(), "{counts:?} of {input:?}");
         // What is read on is the same too, to the last bit.

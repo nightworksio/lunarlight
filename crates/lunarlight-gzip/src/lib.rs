@@ -1,5 +1,5 @@
-//! Layer 1, values: gzip read from bytes to bytes, within limits, and
-//! written, whole or in pieces.
+//! Layer 1, values: gzip read within limits and written, bytes to bytes,
+//! whole or in pieces.
 //!
 //! A release, a backup and an upload each arrive packed, and each is a
 //! stranger's bytes. A kilobyte of gzip says nothing of how much it holds:
@@ -32,6 +32,13 @@
 //! - Every checksum is held: the header's own where it has one, and each
 //!   member's CRC-32 and size. What follows the last member must be a
 //!   member.
+//! - An [`Unpacker`] reads a stream a piece at a time, and answers the bytes
+//!   each piece makes ready. It holds the 32 KiB a match may reach back to
+//!   and what came of a step that has not wholly come: a header's field,
+//!   a block's codes, a symbol, or a stored block of at most 64 KiB. Its
+//!   pieces are what [`read`] answers of the whole, and so is its refusal,
+//!   wherever the stream was cut: the bound on the ratio is held to the
+//!   bytes given so far, and what would pass it waits for more.
 //!
 //! And gzip is written here, one member of the crate's own deflate:
 //!
@@ -65,7 +72,8 @@
 //! # Nothing printed
 //!
 //! An [`Error`] holds a kind and a place in the input, and nothing of the
-//! bytes, and a [`Packer`] shows how many wait and none of them.
+//! bytes, and a [`Packer`] or an [`Unpacker`] shows how many bytes wait and none
+//! of them.
 //!
 //! With the `problem` feature, which is off by default, [`Error`]
 //! explains itself as a `lunarlight_problem::Problem`.
@@ -114,12 +122,14 @@ mod read;
 mod table;
 #[cfg(test)]
 mod tables;
+mod unpack;
 mod window;
 mod write;
 
 pub use error::{Error, Kind};
 pub use limits::Limits;
 pub use read::{read, read_bit_by_bit};
+pub use unpack::Unpacker;
 pub use write::{Packer, write};
 
 /// The files of this crate's catalog, each its name and its text, for

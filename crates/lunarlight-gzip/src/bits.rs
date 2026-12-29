@@ -25,6 +25,11 @@ pub(crate) trait Source<'i> {
     /// The input itself, standing where this is read to, for what is read
     /// in whole bytes.
     fn whole(&mut self) -> &mut Bits<'i>;
+
+    /// Where this is read to: the byte the next bit is in, and how many
+    /// bits of it are read. A reader of pieces starts there again when
+    /// what follows has not come yet.
+    fn mark(&self) -> (usize, u32);
 }
 
 impl<'i> Source<'i> for Bits<'i> {
@@ -40,6 +45,10 @@ impl<'i> Source<'i> for Bits<'i> {
 
     fn whole(&mut self) -> &mut Self {
         self
+    }
+
+    fn mark(&self) -> (usize, u32) {
+        (self.at, self.bit)
     }
 }
 
@@ -304,9 +313,12 @@ mod tests {
         // B is 0, A is 10 and D is 111; then five bits, the first lowest.
         let mut bits = Bits::new(&[0b0111_1010, 0b0000_1011]);
         assert_eq!(bits.symbol(&table), Ok(1));
+        assert_eq!(bits.mark(), (0, 1));
         assert_eq!(bits.symbol(&table), Ok(0));
         assert_eq!(bits.symbol(&table), Ok(3));
+        assert_eq!(bits.mark(), (0, 6));
         assert_eq!(bits.number(5), Ok(0b01101));
+        assert_eq!(bits.mark(), (1, 3));
         assert_eq!(bits.whole().place(), 1);
         // What is left of the second byte is A, and B three times.
         assert_eq!(bits.symbol(&table), Ok(0));

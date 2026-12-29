@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-gzip"
-description = "gzip read and written, bytes to bytes: RFC 1952 members over RFC 1951 deflate, read within bounds on size, on ratio and on members, and written the same each time, whole or in pieces"
+description = "gzip read and written, bytes to bytes, whole or in pieces: RFC 1952 members over RFC 1951 deflate, read within bounds on size, on ratio and on members, and written the same each time"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
