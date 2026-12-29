@@ -20,7 +20,7 @@
         ],
         [
           "Signature",
-          "keyId=\"https://social.example/users/ana#main-key\",algorithm=\"rsa-sha256\",headers=\"host x-gone\",signature=\"K45iuZpXBU5jVsYgbvYhFctZ4x1z9UCp+zKmbZIK3AL0i9RQ84MaC4Z8yW1lBQV2HMnVEa7K2VaAosQIJBIIMzeTcs62H7gt98PEJycCkt+wXIMMNRDr9ByNmQGv3LJXand8M/cIJwqoEWqWtTMy3uMjora574Ue4qROhN0zmXqEljkSg2dpiCRawPwmhHk3Jv2FEn8aUbnGKui1Dv6DRTPo3hh/2f3DSBerNlhFMAUt/xszvcPgi5iUmbOG27wkghLzM87cwkppJBFigcFY5jj60cwy5s8GbSE/BS8MSTzS/xCaHFPvg4im6yyXjrEoBU1Qo+eRZcqTX5ISRDuJsA==\""
+          "keyId=\"https://social.example/users/ana#main-key\",algorithm=\"rsa-sha256\",headers=\"host date x-gone\",signature=\"K45iuZpXBU5jVsYgbvYhFctZ4x1z9UCp+zKmbZIK3AL0i9RQ84MaC4Z8yW1lBQV2HMnVEa7K2VaAosQIJBIIMzeTcs62H7gt98PEJycCkt+wXIMMNRDr9ByNmQGv3LJXand8M/cIJwqoEWqWtTMy3uMjora574Ue4qROhN0zmXqEljkSg2dpiCRawPwmhHk3Jv2FEn8aUbnGKui1Dv6DRTPo3hh/2f3DSBerNlhFMAUt/xszvcPgi5iUmbOG27wkghLzM87cwkppJBFigcFY5jj60cwy5s8GbSE/BS8MSTzS/xCaHFPvg4im6yyXjrEoBU1Qo+eRZcqTX5ISRDuJsA==\""
         ]
       ]
     },
