@@ -30,3 +30,18 @@ fn a_credential_and_a_known_value_are_taken_out_and_nothing_else() {
     );
     assert_eq!(format!("{scrub:?}"), "FakeScrub { known: 1 }");
 }
+
+#[test]
+fn every_password_is_taken_out_and_a_key_in_any_case() {
+    let scrub = FakeScrub::shipped();
+    assert_eq!(
+        scrub.text("password=a x password=b y password=c"),
+        "password=[REDACTED] x password=[REDACTED] y password=[REDACTED]"
+    );
+    let mut value = json!({ "Authorization": "Bearer x", "PASSWORD": 1, "Tokens": 2 });
+    Scrub::value(&scrub, &mut value);
+    assert_eq!(
+        value,
+        json!({ "Authorization": "[REDACTED]", "PASSWORD": "[REDACTED]", "Tokens": 2 })
+    );
+}

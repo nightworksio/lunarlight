@@ -7,14 +7,21 @@ use lunarlight_secret::REDACTED;
 use lunarlight_trace::Scrub;
 use serde_json::Value as Json;
 
-/// The keys whose value the rules a redactor ships with take whole.
+/// The keys whose value the rules a redactor ships with take whole, in any
+/// case.
 const CREDENTIALS: [&str; 4] = ["password", "api_key", "token", "authorization"];
+
+/// The shape of a credential in text: what follows it, to the next space.
+const SHAPE: &str = "password=";
 
 /// A [`Scrub`] that takes a credential out as the rules a redactor ships
 /// with do, so a crate below the redactor is tested without one: the value
-/// of a member whose key names a credential goes whole as the marker, what
-/// follows `password=` goes to the next space, and each value it was told
-/// of is taken out of any text.
+/// of a member whose key names a credential, in any case, goes whole as
+/// the marker, what follows each `password=` goes to the next space, and
+/// each value it was told of is taken out of any text.
+///
+/// It stands in for those rules alone: it reads a value however large it
+/// is, where a redactor leaves one too large to read as the marker whole.
 ///
 /// Its inherent [`FakeScrub::text`] and [`FakeScrub::value`] are what its
 /// port's methods answer, so a crate's own unit tests, where the port is
@@ -49,12 +56,19 @@ impl FakeScrub {
                 text = Cow::Owned(text.replace(known.as_str(), REDACTED));
             }
         }
-        // A credential's shape: what follows `password=`, to the next space.
-        if let Some((before, after)) = text.split_once("password=") {
-            let rest = after.find(' ').map_or("", |space| &after[space..]);
-            text = Cow::Owned(format!("{before}password={REDACTED}{rest}"));
+        if !text.contains(SHAPE) {
+            return text;
         }
-        text
+        let mut withheld = String::with_capacity(text.len());
+        let mut rest: &str = &text;
+        while let Some((before, after)) = rest.split_once(SHAPE) {
+            withheld.push_str(before);
+            withheld.push_str(SHAPE);
+            withheld.push_str(REDACTED);
+            rest = after.find(' ').map_or("", |space| &after[space..]);
+        }
+        withheld.push_str(rest);
+        Cow::Owned(withheld)
     }
 
     /// `value` with each credential's member withheld whole and each text
@@ -65,7 +79,10 @@ impl FakeScrub {
             Json::Array(items) => items.iter_mut().for_each(|item| self.value(item)),
             Json::Object(members) => {
                 for (key, member) in members.iter_mut() {
-                    if CREDENTIALS.contains(&key.as_str()) {
+                    let credential = CREDENTIALS
+                        .iter()
+                        .any(|credential| key.eq_ignore_ascii_case(credential));
+                    if credential {
                         *member = Json::String(REDACTED.to_owned());
                     } else {
                         self.value(member);
