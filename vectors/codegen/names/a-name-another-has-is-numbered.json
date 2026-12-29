@@ -1,0 +1,31 @@
+{
+  "component": "codegen",
+  "case": "names/a-name-another-has-is-numbered",
+  "input": {
+    "language": "python",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"body-setup\": {\"type\": \"object\", \"properties\": {\"house\": {\"type\": \"string\"}}}, \"Panel_of_Mark\": {\"type\": \"string\"}, \"BodySetup\": {\"type\": \"integer\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "names": [
+        [
+          "BodySetup",
+          "BodySetup"
+        ],
+        [
+          "Panel_of_Mark",
+          "Panel_of_Mark"
+        ],
+        [
+          "body-setup",
+          "BodySetup2"
+        ]
+      ]
+    }
+  }
+}

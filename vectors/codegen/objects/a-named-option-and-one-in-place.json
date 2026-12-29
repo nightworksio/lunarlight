@@ -1,0 +1,22 @@
+{
+  "component": "codegen",
+  "case": "objects/a-named-option-and-one-in-place",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Answer\": {\"oneOf\": [{\"$ref\": \"#/$defs/Skipped\"}, {\"type\": \"object\", \"properties\": {\"indexer-protocol\": {\"type\": \"string\"}}, \"required\": [\"indexer-protocol\"]}]}, \"Skipped\": {\"type\": \"object\", \"properties\": {\"at\": {\"type\": \"integer\"}}}}}"
+      ]
+    ],
+    "name": "Answer"
+  },
+  "expect": {
+    "ok": {
+      "objects": [
+        "Skipped",
+        "AnswerIndexerProtocol"
+      ]
+    }
+  }
+}

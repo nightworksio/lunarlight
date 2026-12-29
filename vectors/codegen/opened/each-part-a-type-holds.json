@@ -1,0 +1,93 @@
+{
+  "component": "codegen",
+  "case": "opened/each-part-a-type-holds",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"mode\": {\"enum\": [\"on\", \"off\"]}, \"modes\": {\"type\": \"array\", \"items\": {\"enum\": [\"a\", \"b\"]}}, \"byName\": {\"type\": \"object\", \"additionalProperties\": {\"enum\": [\"x\"]}}, \"pair\": {\"prefixItems\": [{\"enum\": [\"p\"]}, {\"type\": \"integer\"}], \"items\": false}, \"maybe\": {\"enum\": [\"m\", null]}, \"listed\": {\"type\": [\"array\", \"null\"], \"items\": {\"enum\": [\"n\"]}}, \"extra\": {\"type\": \"object\", \"properties\": {\"a\": {\"type\": \"string\"}}, \"additionalProperties\": {\"enum\": [\"r\"]}}, \"reach\": {\"anyOf\": [{\"enum\": [\"all\"]}, {\"type\": \"object\", \"properties\": {\"only\": {\"type\": \"string\"}}, \"required\": [\"only\"]}]}, \"either\": {\"anyOf\": [{\"enum\": [\"e\"]}, {\"type\": \"string\"}]}, \"shape\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"dot\"}, \"tone\": {\"enum\": [\"dark\", \"light\"]}}, \"required\": [\"kind\"]}, {\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"line\"}}, \"required\": [\"kind\"]}]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "open": [
+        [
+          "entry",
+          "field",
+          "mode"
+        ],
+        [
+          "entry",
+          "field",
+          "modes",
+          "item"
+        ],
+        [
+          "entry",
+          "field",
+          "byName",
+          "value"
+        ],
+        [
+          "entry",
+          "field",
+          "pair",
+          "element",
+          "0"
+        ],
+        [
+          "entry",
+          "field",
+          "maybe"
+        ],
+        [
+          "entry",
+          "field",
+          "listed",
+          "inner",
+          "item"
+        ],
+        [
+          "entry",
+          "field",
+          "extra",
+          "rest"
+        ],
+        [
+          "entry",
+          "field",
+          "shape",
+          "variant",
+          "dot",
+          "field",
+          "tone"
+        ]
+      ],
+      "known": [
+        {
+          "at": [
+            "entry",
+            "field",
+            "reach"
+          ],
+          "known": [
+            "all",
+            "only"
+          ]
+        },
+        {
+          "at": [
+            "entry",
+            "field",
+            "shape"
+          ],
+          "known": [
+            "dot",
+            "line"
+          ]
+        }
+      ]
+    }
+  }
+}

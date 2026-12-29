@@ -1,0 +1,44 @@
+{
+  "component": "codegen",
+  "case": "opened/asked-of-the-parts-of-the-model",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Colour\": {\"enum\": [\"red\", \"blue\"]}, \"Told\": {\"anyOf\": [{\"$ref\": \"#/$defs/Tone\"}, {\"type\": \"string\"}]}, \"Tone\": {\"enum\": [\"red\", \"blue\"]}, \"Reach\": {\"anyOf\": [{\"enum\": [\"all\"]}, {\"type\": \"object\", \"properties\": {\"only\": {\"type\": \"string\"}}, \"required\": [\"only\"]}]}, \"Shape\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"dot\"}}, \"required\": [\"kind\"]}, {\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"line\"}}, \"required\": [\"kind\"]}]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "open": [
+        [
+          "type",
+          "Colour"
+        ]
+      ],
+      "known": [
+        {
+          "at": [
+            "type",
+            "Reach"
+          ],
+          "known": [
+            "all",
+            "only"
+          ]
+        },
+        {
+          "at": [
+            "type",
+            "Shape"
+          ],
+          "known": [
+            "dot",
+            "line"
+          ]
+        }
+      ]
+    }
+  }
+}

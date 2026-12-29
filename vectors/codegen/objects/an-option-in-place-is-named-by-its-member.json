@@ -1,0 +1,22 @@
+{
+  "component": "codegen",
+  "case": "objects/an-option-in-place-is-named-by-its-member",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Pick\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"line-height\": {\"type\": \"number\"}}, \"required\": [\"line-height\"]}, {\"$ref\": \"#/$defs/Note\"}]}, \"Note\": {\"type\": \"object\", \"properties\": {\"text\": {\"type\": \"string\"}}}}}"
+      ]
+    ],
+    "name": "Pick"
+  },
+  "expect": {
+    "ok": {
+      "objects": [
+        "PickLineHeight",
+        "Note"
+      ]
+    }
+  }
+}
