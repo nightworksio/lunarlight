@@ -366,6 +366,20 @@ async fn a_connection_is_kept_per_origin_and_made_again_once_it_closed() {
     assert_eq!(one.accepted.load(Ordering::SeqCst), 2);
 }
 
+#[tokio::test]
+async fn two_first_requests_to_one_origin_keep_one_connection() {
+    let one = serving(Vec::new(), "0", None).await;
+    let grpc = client();
+    let to = || Request::new(Method::Post, SecretText::plain(format!("{}/x", one.origin)));
+    let (first, second) = tokio::join!(grpc.send(to()), grpc.send(to()));
+    first.unwrap();
+    second.unwrap();
+    assert_eq!(grpc.connections().len(), 1);
+    grpc.send(to()).await.unwrap();
+    assert_eq!(grpc.connections().len(), 1);
+    assert_eq!(one.seen.lock().unwrap().len(), 3);
+}
+
 #[test]
 fn each_method_is_sent_as_http_spells_it() {
     let methods = [

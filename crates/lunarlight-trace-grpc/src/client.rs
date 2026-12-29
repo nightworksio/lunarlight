@@ -162,7 +162,14 @@ impl Grpc {
         let made = tokio::time::timeout(opening, self.made(origin, addresses))
             .await
             .map_err(|_| "no connection was made in time".to_owned())??;
-        self.connections().push((key, made.clone()));
+        // Another request may have made one meanwhile: it is kept, and this
+        // one let go of, so an origin keeps one connection.
+        let mut kept = self.connections();
+        kept.retain(|(_, send)| !send.is_closed());
+        if let Some((_, send)) = kept.iter().find(|(held, _)| *held == key) {
+            return Ok(send.clone());
+        }
+        kept.push((key, made.clone()));
         Ok(made)
     }
 
