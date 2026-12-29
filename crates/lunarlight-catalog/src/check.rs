@@ -70,6 +70,12 @@ pub enum FindingKind {
     Missing,
     /// No reader of the language has approved the translation.
     Draft,
+    /// Another catalog says the same English, and puts it into the language
+    /// otherwise.
+    Disagreed,
+    /// A pair kept apart is of no two messages of one English that a
+    /// language says otherwise.
+    NeedlessApart,
 }
 
 impl FindingKind {
@@ -97,6 +103,8 @@ impl FindingKind {
             Self::Stale => "stale",
             Self::Missing => "missing",
             Self::Draft => "draft",
+            Self::Disagreed => "disagreed",
+            Self::NeedlessApart => "needless_apart",
         }
     }
 
@@ -219,6 +227,160 @@ pub fn dropped(before: &Catalog, now: &Catalog) -> Vec<Finding> {
         }
     }
     found
+}
+
+/// Everything about `catalogs` together someone should look at: each
+/// translation that puts an English text into its language otherwise than
+/// an earlier catalog's message of that English does, and each pair kept
+/// apart that is of no such two.
+///
+/// One English text is said in a language one way, so a person reads one
+/// sentence for it whichever crate said it, and a sentence translated twice
+/// drifts. A pair a catalog keeps [`Apart`](crate::Apart) is the exception.
+/// A translation is held to the first earlier one of its English that it is
+/// not kept apart from, so each that differs is found once. One catalog
+/// alone cannot show any of it, as with [`dropped`], so this is no part of
+/// [`check`]. A pair whose other message is of a catalog not given is left
+/// as it is.
+#[must_use]
+pub fn agreed(catalogs: &[&Catalog]) -> Vec<Finding> {
+    let said = said(catalogs);
+    let apart = kept_apart(catalogs);
+    let is_apart = |one: &str, other: &str| {
+        let pair = |one: &str, other: &str| (one.to_owned(), other.to_owned());
+        apart.contains(&pair(one, other)) || apart.contains(&pair(other, one))
+    };
+    let mut found = Vec::new();
+    for holders in said.values() {
+        for (at, mine) in holders.iter().enumerate() {
+            for translation in mine.catalog.translations() {
+                let Some(text) = translated(translation, mine.id) else {
+                    continue;
+                };
+                let language = translation.language();
+                let earlier = holders
+                    .iter()
+                    .take(at)
+                    .filter(|other| !is_apart(&mine.whole, &other.whole));
+                let first = earlier
+                    .filter_map(|other| Some((other, other.translated(language)?)))
+                    .next();
+                let Some((other, theirs)) = first else {
+                    continue;
+                };
+                if theirs != text {
+                    let what = format!(
+                        "{} says the same English, which this language says as {theirs:?}; say it one way, or keep the two apart in catalog.toml",
+                        other.whole
+                    );
+                    let file = translation.file();
+                    found.push(Finding::new(
+                        FindingKind::Disagreed,
+                        &file,
+                        mine.whole.clone(),
+                        what,
+                    ));
+                }
+            }
+        }
+    }
+    for catalog in catalogs {
+        for (id, kept) in catalog.settings().apart() {
+            if let Some(what) = needless(catalogs, &said, catalog, id, kept.from()) {
+                let whole = catalog.whole_id(id);
+                found.push(Finding::new(
+                    FindingKind::NeedlessApart,
+                    SETTINGS,
+                    whole,
+                    what,
+                ));
+            }
+        }
+    }
+    found
+}
+
+/// A message of one of several catalogs.
+struct Held<'c> {
+    /// Its id, the prefix before it.
+    whole: String,
+    /// Its id without the prefix.
+    id: &'c str,
+    catalog: &'c Catalog,
+}
+
+impl Held<'_> {
+    /// The message, as its catalog says it in `language`.
+    fn translated(&self, language: &Tag) -> Option<&str> {
+        let translations = self.catalog.translations().iter();
+        let mut translations = translations;
+        let translation = translations.find(|one| one.language() == language);
+        translation.and_then(|one| translated(one, self.id))
+    }
+}
+
+/// Each message of `catalogs`, by its English, in the order they are given.
+fn said<'c>(catalogs: &[&'c Catalog]) -> BTreeMap<&'c str, Vec<Held<'c>>> {
+    let mut said: BTreeMap<&str, Vec<Held<'_>>> = BTreeMap::new();
+    for &catalog in catalogs {
+        for entry in catalog.messages() {
+            let whole = catalog.whole_id(entry.id());
+            let held = Held {
+                whole,
+                id: entry.id(),
+                catalog,
+            };
+            said.entry(entry.message()).or_default().push(held);
+        }
+    }
+    said
+}
+
+/// Each pair the catalogs keep apart, by their whole ids.
+fn kept_apart(catalogs: &[&Catalog]) -> BTreeSet<(String, String)> {
+    let mut apart = BTreeSet::new();
+    for catalog in catalogs {
+        for (id, kept) in catalog.settings().apart() {
+            apart.insert((catalog.whole_id(id), kept.from().to_owned()));
+        }
+    }
+    apart
+}
+
+/// The message `id`, without the prefix, as `translation` says it.
+fn translated<'t>(translation: &'t Translation, id: &str) -> Option<&'t str> {
+    let found = translation.messages().iter().find(|one| one.id() == id);
+    found.map(Translated::message)
+}
+
+/// Why `catalog` keeps its message `id`, without the prefix, apart from
+/// `from` for nothing; or nothing where the two are of one English and a
+/// language says them otherwise, or where no catalog of `from` is given.
+fn needless(
+    catalogs: &[&Catalog],
+    said: &BTreeMap<&str, Vec<Held<'_>>>,
+    catalog: &Catalog,
+    id: &str,
+    from: &str,
+) -> Option<String> {
+    let Some(entry) = catalog.message(id) else {
+        return Some("the catalog has no message of the id it keeps apart".to_owned());
+    };
+    let holders = said.get(entry.message()).map_or(&[][..], Vec::as_slice);
+    let Some(other) = holders.iter().find(|other| other.whole == from) else {
+        let prefix = from.split_once('.').map_or(from, |(prefix, _)| prefix);
+        let given = catalogs.iter().any(|one| one.settings().prefix() == prefix);
+        return given.then(|| format!("{from} is no message of the same English"));
+    };
+    let otherwise = catalog.translations().iter().any(|translation| {
+        let mine = translated(translation, id);
+        let theirs = other.translated(translation.language());
+        mine.zip(theirs)
+            .is_some_and(|(mine, theirs)| mine != theirs)
+    });
+    (!otherwise).then(|| {
+        format!("{from} is said as this message is in every language; take the pair off the list")
+    })
 }
 
 struct Checked<'c> {

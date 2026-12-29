@@ -13,6 +13,9 @@
 //!   that says it alone, in English, Dutch and French. `expect` is `{ "ok":
 //!   { "text", "language" } }`, what it is in that language and which
 //!   language that is.
+//! - `agreed/…`: `input` is `{ "catalogs" }`, a list of the files of each
+//!   catalog as `check/…` has them. `expect` is `{ "ok": [{ "kind", "file",
+//!   "id" }, …] }`, everything `agreed` finds of them together, in its order.
 //! - `source/…`: `input` is `{ "message" }`. `expect` is `{ "ok": <text> }`,
 //!   what a translation of it names it by.
 
@@ -20,7 +23,7 @@
 mod runner {
     use std::time::Duration;
 
-    use lunarlight_catalog::{Catalog, Catalogs, Error, Limits, check, source_of};
+    use lunarlight_catalog::{Catalog, Catalogs, Error, Finding, Limits, agreed, check, source_of};
     use lunarlight_said::{Argument, ByteSize, Lasting, Said};
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Value as Json, json};
@@ -59,23 +62,38 @@ mod runner {
         json!({ "ok": { "text": rendered.text(), "language": rendered.language().as_str() } })
     }
 
-    fn checked(input: &Json) -> Json {
-        let files = input["files"].as_object().unwrap();
+    fn read(files: &Json) -> Result<Catalog, Error> {
+        let files = files.as_object().unwrap();
         let files = files
             .iter()
             .map(|(name, text)| (name.as_str(), text.as_str().unwrap()));
-        match Catalog::read(files, Limits::new()) {
-            Ok(catalog) => {
-                let found: Vec<Json> = check(&catalog)
-                    .iter()
-                    .map(|one| {
-                        json!({ "kind": one.kind().name(), "file": one.file(), "id": one.id() })
-                    })
-                    .collect();
-                json!({ "ok": found })
-            }
+        Catalog::read(files, Limits::new())
+    }
+
+    fn listed(found: &[Finding]) -> Json {
+        let found: Vec<Json> = found
+            .iter()
+            .map(|one| json!({ "kind": one.kind().name(), "file": one.file(), "id": one.id() }))
+            .collect();
+        json!({ "ok": found })
+    }
+
+    fn checked(input: &Json) -> Json {
+        match read(&input["files"]) {
+            Ok(catalog) => listed(&check(&catalog)),
             Err(error) => refused(&error),
         }
+    }
+
+    fn together(input: &Json) -> Json {
+        let catalogs: Vec<Catalog> = input["catalogs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|files| read(files).unwrap())
+            .collect();
+        let catalogs: Vec<&Catalog> = catalogs.iter().collect();
+        listed(&agreed(&catalogs))
     }
 
     fn refused(error: &Error) -> Json {
@@ -91,6 +109,8 @@ mod runner {
             checked(input)
         } else if case.starts_with("lasting/") {
             lasting(input)
+        } else if case.starts_with("agreed/") {
+            together(input)
         } else if case.starts_with("source/") {
             json!({ "ok": source_of(input["message"].as_str().unwrap()) })
         } else {
