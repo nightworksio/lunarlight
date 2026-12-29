@@ -187,6 +187,14 @@ static WHOLES: [Whole; 10] = [
 /// 64 bits, and a character or a text that is no `String`.
 const UNSAID: [&str; 4] = ["i128", "u128", "char", "str"];
 
+/// Where a member's schema refers to a type of the contract: a raw NUL,
+/// which every text [`New`] writes escapes, so that it stands nowhere
+/// else. The derive cuts the schema there and puts the JSON string of the
+/// type's place in its stead, written from the type's own `NAME` while the
+/// application is compiled, so that the reference says the name the type
+/// is held by however the field writes the type.
+const PLACE: &str = "\0";
+
 /// The fault of a field whose type the derive does not read.
 fn unread(ty: &Type) -> Error {
     Error::new_spanned(
@@ -217,9 +225,8 @@ enum Kind {
     Number,
     /// A `Vec` of these.
     List(Box<Kind>),
-    /// Another type of the contract, by the last name of its path, which
-    /// its `Typed::NAME` is where it is derived.
-    Named(String),
+    /// Another type of the contract, referred to by its `Typed::NAME`.
+    Named,
 }
 
 impl Kind {
@@ -246,7 +253,7 @@ impl Kind {
             return Err(unread(ty));
         }
         uses.push(ty);
-        Ok(Self::Named(name))
+        Ok(Self::Named)
     }
 
     /// What it is, as a message says it.
@@ -257,7 +264,7 @@ impl Kind {
             Self::Whole(whole) => whole.what,
             Self::Number => "a number",
             Self::List(_) => "a list",
-            Self::Named(_) => "a type of its own",
+            Self::Named => "a type of its own",
         }
     }
 
@@ -266,7 +273,7 @@ impl Kind {
         match self {
             Self::Text => &["min_length", "max_length", "format"],
             Self::Whole(_) | Self::Number => &["minimum", "maximum"],
-            Self::Flag | Self::List(_) | Self::Named(_) => &[],
+            Self::Flag | Self::List(_) | Self::Named => &[],
         }
     }
 
@@ -315,20 +322,17 @@ impl Kind {
             Self::List(item) => Some(item.schema(&item.own())),
             _ => None,
         };
-        let place = match self {
-            Self::Named(name) => Some(format!("#/$defs/{name}")),
-            _ => None,
-        };
+        let place = matches!(self, Self::Named).then_some(PLACE);
         let said = match self {
             Self::Text => Some("string"),
             Self::Flag => Some("boolean"),
             Self::Whole(_) => Some("integer"),
             Self::Number => Some("number"),
             Self::List(_) => Some("array"),
-            Self::Named(_) => None,
+            Self::Named => None,
         };
         let members = [
-            ("$ref", place.as_deref().map(New::String)),
+            ("$ref", place.map(New::Raw)),
             ("type", said.map(New::String)),
             ("format", rules.format.as_deref().map(New::String)),
             (low, least.as_deref().map(New::Number)),
@@ -509,15 +513,16 @@ pub(crate) fn derive(input: TokenStream) -> syn::Result<TokenStream> {
             (!required.is_empty()).then(|| New::strings(&required)),
         ),
     ];
-    let written = document
+    let given = document
         .into_iter()
         .filter_map(|(keyword, value)| Some((keyword, value?)));
-    let schema = New::Object(written.collect()).compact();
+    let schema = New::Object(given.collect()).compact();
     let ident = &shape.ident;
     let name = ident.unraw().to_string();
     // An application of Moth names the contract, which hands the trait on.
     let home = shape.home.as_ref();
     let home = home.map_or_else(|| quote!(::lunarlight_moth_contract), |home| quote!(#home));
+    let schema = written(&schema, &uses, ident, &home);
     let adds = (!uses.is_empty()).then(|| {
         quote! {
             fn uses(types: &mut #home::Types) {
@@ -533,6 +538,36 @@ pub(crate) fn derive(input: TokenStream) -> syn::Result<TokenStream> {
             #adds
         }
     })
+}
+
+/// The constant `schema` is, each [`PLACE`] in it the place of the type of
+/// `uses` at that place in turn, written from its `Typed::NAME` while the
+/// application is compiled: by an alias, or a type whose `NAME` is
+/// written by hand, the place is the one the type is held at.
+///
+/// A struct that names no type is its text. A field of `Self` refers to
+/// the struct `ident`, as `Self` is not named in a constant of its own.
+fn written(schema: &str, uses: &[&Type], ident: &Ident, home: &TokenStream) -> TokenStream {
+    if uses.is_empty() {
+        return quote!(#schema);
+    }
+    let mut pieces = schema.split(PLACE);
+    let mut joined = Vec::new();
+    for (ty, piece) in uses.iter().zip(pieces.by_ref()) {
+        let ty = if plain(ty).is_some_and(|name| name == "Self") {
+            quote!(#ident)
+        } else {
+            quote!(#ty)
+        };
+        joined.push(quote!(#piece));
+        joined.push(quote!(<#ty as #home::Typed>::NAME));
+    }
+    joined.extend(pieces.map(|piece| quote!(#piece)));
+    quote! {{
+        const PIECES: &[&str] = &[#(#joined),*];
+        const BYTES: &[u8] = &#home::Types::join::<{ #home::Types::measure(PIECES) }>(PIECES);
+        #home::Types::text(BYTES)
+    }}
 }
 
 #[cfg(test)]

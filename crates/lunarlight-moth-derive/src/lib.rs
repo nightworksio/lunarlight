@@ -348,12 +348,14 @@ pub fn named(written: TokenStream) -> TokenStream {
 /// | `isize` | an integer of the `format` `int` |
 /// | `Vec<T>` | `{"type":"array","items":…}`, of `T`'s |
 /// | `Option<T>` | `T`'s, and the member is not `required` |
-/// | any other name | `{"$ref":"#/$defs/Name"}`, and `uses` adds the type |
+/// | any other name | `{"$ref":"#/$defs/Name"}`, `Name` the type's `Typed::NAME`, and `uses` adds the type |
 ///
 /// A type is read by the last name of its path as the field writes it,
 /// so an alias of `String` is taken for a type of the contract's, and the
-/// compiler says it is not `Typed`. A type named so is `Typed` under its
-/// own name, as one this derive writes is.
+/// compiler says it is not `Typed`. A type of the contract is referred to
+/// by the `NAME` it is held by, which the compiler reads from its `impl`:
+/// an alias of one, or one whose `NAME` is written by hand as another
+/// than its name in Rust, is referred to as the contract holds it.
 ///
 /// The words of a field's `#[schema(…)]`, parted by commas:
 ///
@@ -507,6 +509,17 @@ pub fn named(written: TokenStream) -> TokenStream {
 ///     text: String,
 ///     #[schema(name = "text")]
 ///     body: String,
+/// }
+/// ```
+///
+/// An alias of `String`, which is read as a type of the contract's:
+///
+/// ```compile_fail
+/// type Text = String;
+///
+/// #[derive(lunarlight_moth_derive::Typed)]
+/// struct Note {
+///     text: Text,
 /// }
 /// ```
 ///
