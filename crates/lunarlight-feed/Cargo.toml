@@ -24,7 +24,8 @@ jiff.workspace = true
 lunarlight-http.workspace = true
 # The JSON a JSON Feed is written in, read within the caller's limits.
 lunarlight-json.workspace = true
-# The line an error is on, and the limits a reader is held to.
+# The line an error is on, the limits a reader is held to, and the bytes
+# of an old feed read as Windows-1252, with its places counted in them.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
@@ -39,7 +40,7 @@ lunarlight-xml = { workspace = true, features = ["html"] }
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once.
-lunarlight-testkit = { workspace = true, features = ["http", "vectors"] }
+lunarlight-testkit = { workspace = true, features = ["described", "http", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 

@@ -8,8 +8,8 @@ note = "A feed is a file in which a site lists its newest pages, each an entry. 
 message = "the text is no RSS, Atom or JSON Feed"
 
 [kind.encoding]
-note = "A feed is a file in which a site lists its newest pages, each an entry. UTF-8 is the name of an encoding."
-message = "the text is not UTF-8"
+note = "A feed is a file in which a site lists its newest pages, each an entry. An encoding is how the characters of a text are written as bytes."
+message = "the text is in no encoding a feed is read in"
 
 [kind.xml]
 note = "A feed is a file in which a site lists its newest pages, each an entry. The fault is a message of its own that says what is wrong with the XML."

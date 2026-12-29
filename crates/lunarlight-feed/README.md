@@ -24,6 +24,11 @@ it is.
 Nothing is fetched: the caller fetches the feed and hands over its
 bytes.
 
+The bytes are read as XML tells its encoding: UTF-8, or UTF-16 by
+its mark or its first `<`. An old site's feed that declares
+ISO-8859-1, windows-1252 or US-ASCII and is not UTF-8 is read as
+Windows-1252, as a browser reads it. JSON Feed is UTF-8 alone.
+
 A feed a reader follows is polled: `Poll` is a
 `Flow` that asks for each page and sends
 nothing itself, reading the feed back to where the poll that left a

@@ -15,8 +15,10 @@ pub enum Kind {
     /// answers a feed's address with its home page or an error page sends
     /// this.
     NotAFeed,
-    /// The text is not UTF-8. A feed declared in another encoding is not
-    /// read, because no table of other encodings is carried.
+    /// The bytes are in no encoding a feed is read in: not UTF-8, not
+    /// UTF-16, and not Windows-1252 where the XML declaration names it,
+    /// ISO-8859-1 or US-ASCII. Or the text is JSON and not UTF-8, as RFC
+    /// 8259 has JSON sent. [`read`](crate::read) says how each is told.
     Encoding,
     /// The text starts as XML and is not well formed. The kind of XML
     /// error is the reader's: see `lunarlight_xml::Kind`.
@@ -89,7 +91,8 @@ impl Reason for Kind {
 /// `line 3: the feed holds more than 100 entries`.
 ///
 /// [`at`](Refusal::at) is the start of the part that is wrong, where the
-/// text passes a limit, or the first byte that is not UTF-8.
+/// text passes a limit, or the first byte that is in no encoding a feed is
+/// read in. It counts in the bytes given, whatever they decode into.
 pub type Error = Refusal<Kind>;
 
 /// The XML reader's `error`, of `text`, as one of this crate. A depth the
