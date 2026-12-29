@@ -124,8 +124,9 @@ HTTP fixtures, and `doctor` reports.
    in a lower layer, or in its own layer at a lower rank, with the two
    exceptions 2.2 lists. An architecture test reads `cargo metadata` and
    fails on an edge that is not downward, on a rank that is not the one a
-   crate's dependencies give it, and on a core crate that names an adapter
-   as more than a dev-dependency where its row does not allow it. The table it
+   crate's dependencies give it, on a core crate that names an adapter
+   as more than a dev-dependency where its row does not allow it, and on
+   a core crate that names a host crate as more than a dev-dependency. The table it
    reads, `crates/lunarlight-arch/src/table.rs`, places every crate, and a
    crate that is not in it fails too. The rules read the root's workspace
    and every workspace of its own the table lists as one (ADR-0006), and
@@ -412,6 +413,10 @@ adapter over. `testkit`'s row lists `store-spin`, whose `Bucket`,
 `Database` and `Server` its fakes are written against, behind its
 `store-spin` feature, and `aws-lambda`, whose `Function` and `Serve` its
 fakes are written against, behind its `aws-lambda` feature.
+
+No core crate names a host crate but as a dev-dependency, and no row can
+allow it: a host crate starts a process, binds a runtime or runs on one
+host, so a core crate that named one would no longer build for every host.
 
 Two edges are not downward, and the table lists each:
 
