@@ -30,13 +30,6 @@ export function fieldWeekday(): said.Message {
     return new said.Message('schedule.field.weekday', 'the weekday field');
 }
 
-/** A schedule says when something runs. */
-export function kindTooLong(limit: number | bigint): said.Message {
-    return new said.Message('schedule.kind.too_long', `the text is longer than ${limit} bytes`, [
-        said.publicly('limit', said.whole(limit)),
-    ]);
-}
-
 /** A cron expression says when something runs, in five fields apart by spaces. */
 export function kindFields(found: number | bigint): said.Message {
     const given = [

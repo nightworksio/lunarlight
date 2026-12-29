@@ -1,6 +1,6 @@
 // Why a text is not a schedule or a quiet window.
 
-import { KindedError, type Message } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message, refused } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -62,7 +62,7 @@ const CALLED: Readonly<Record<Field, () => Message>> = {
 const SAID: Readonly<
     Record<Reason, (field: Message, low: number, high: number, found: number) => Message>
 > = {
-    too_long: () => messages.kindTooLong(MOST_BYTES),
+    too_long: () => refused.textTooLong(MOST_BYTES),
     fields: (_, __, ___, found) => messages.kindFields(found),
     shortcut: messages.kindShortcut,
     name: messages.kindName,

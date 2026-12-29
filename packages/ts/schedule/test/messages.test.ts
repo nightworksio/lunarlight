@@ -15,12 +15,6 @@ test.each([
     [messages.fieldMonth(), 'the month field', 'schedule.field.month', {}],
     [messages.fieldWeekday(), 'the weekday field', 'schedule.field.weekday', {}],
     [
-        messages.kindTooLong(2),
-        'the text is longer than 2 bytes',
-        'schedule.kind.too_long',
-        { limit: 2 },
-    ],
-    [
         messages.kindFields(1),
         'the expression has 1 field where it needs five',
         'schedule.kind.fields',
