@@ -54,14 +54,6 @@ pub(crate) fn part_code<'m>(what: &'m dyn Says, code: &'m str) -> Message<'m> {
         .private("code", code)
 }
 
-/// What is one of the messages under `kind`, or that within `part.status`. The reason is a message of its own.
-pub(crate) fn part_because<'m>(what: &'m dyn Says, reason: &'m dyn Says) -> Message<'m> {
-    let english = format!("{what}: {reason}");
-    Message::new("client.part.because", english)
-        .public("what", what.said())
-        .public("reason", reason.said())
-}
-
 /// What is one of the messages under `kind`, or that within `part.status`. The line and the column are where in the answer it is off.
 pub(crate) fn part_place(what: &dyn Says, line: impl Into<Whole>, column: impl Into<Whole>) -> Message<'_> {
     let line: Whole = line.into();

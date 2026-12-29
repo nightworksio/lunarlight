@@ -263,9 +263,9 @@ impl ClientError {
                 Some(name) => messages::part_code(&what, name).into_owned(),
                 None => what,
             },
-            Cause::Http(error) => messages::part_because(&what, &**error).into_owned(),
+            Cause::Http(error) => lunarlight_said::joined::because(&what, &**error).into_owned(),
             Cause::At(line, column) => messages::part_place(&what, *line, *column).into_owned(),
-            Cause::Why(why) => messages::part_because(&what, why).into_owned(),
+            Cause::Why(why) => lunarlight_said::joined::because(&what, why).into_owned(),
             Cause::Nothing => what,
         }
     }

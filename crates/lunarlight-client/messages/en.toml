@@ -38,12 +38,6 @@ message = "{$what}: {$code :lunarlight:quoted}"
 arguments.what = { kind = "message", shown = "public" }
 arguments.code = { kind = "text", shown = "private", holds = "words" }
 
-[part.because]
-note = "What is one of the messages under `kind`, or that within `part.status`. The reason is a message of its own."
-message = "{$what}: {$reason}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.reason = { kind = "message", shown = "public" }
-
 [part.place]
 note = "What is one of the messages under `kind`, or that within `part.status`. The line and the column are where in the answer it is off."
 message = "{$what}: line {$line :integer useGrouping=never}, column {$column :integer useGrouping=never}"

@@ -38,11 +38,6 @@ message = "{$what}: {$code :lunarlight:quoted}"
 state = "reviewed"
 source = "848618a86341f428"
 
-[part.because]
-message = "{$what}: {$reason}"
-state = "reviewed"
-source = "48b30790ef6a87d7"
-
 [part.place]
 message = "{$what}: regel {$line :integer useGrouping=never}, kolom {$column :integer useGrouping=never}"
 state = "reviewed"
