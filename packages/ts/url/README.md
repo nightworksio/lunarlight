@@ -25,8 +25,10 @@ does in Node. Where the platform's API runs two things together, it tells
 them apart as the crate does: a query or a fragment that is empty and one
 that is absent, a host that is empty and none, a path that is opaque.
 
-The platform says only that a text is no URL, so a `UrlError`'s `kind` is
-`invalid`, where the crate names why.
+A text longer than `MOST_URL_BYTES` of UTF-8 is refused before the
+platform reads it, as the crate refuses it, with the `kind` `too_long`.
+The platform says only that any other text is no URL, so the `kind` of
+its `UrlError` is `invalid`, where the crate names why.
 
 Some releases of the platform's `URL`, Node 26's among them, read a host of
 ASCII with a label that starts with `xn--` through UTS #46, as the URL
