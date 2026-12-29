@@ -354,6 +354,31 @@ pub enum Effect {
     Stop(Error),
 }
 
+impl Effect {
+    /// Every act's name, in the order of the variants: the same in every
+    /// language, as the TypeScript package's `act` writes it.
+    pub const ACTS: [&str; 8] = [
+        "open", "connect", "send", "close", "hello", "envelope", "lost", "stop",
+    ];
+
+    /// What the caller does, in `snake_case`, one of [`ACTS`](Self::ACTS):
+    /// a binding names its cases by it, and so has no case for an effect it
+    /// does not know.
+    #[must_use]
+    pub const fn act(&self) -> &'static str {
+        match self {
+            Self::Open(_) => "open",
+            Self::Connect { .. } => "connect",
+            Self::Send { .. } => "send",
+            Self::Close { .. } => "close",
+            Self::Hello { .. } => "hello",
+            Self::Envelope(_) => "envelope",
+            Self::Lost { .. } => "lost",
+            Self::Stop(_) => "stop",
+        }
+    }
+}
+
 /// Each effect with what it holds, and where a connection opens without its
 /// query, which holds the ticket.
 impl fmt::Debug for Effect {

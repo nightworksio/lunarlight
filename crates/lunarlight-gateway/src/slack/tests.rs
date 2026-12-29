@@ -916,3 +916,35 @@ fn each_effect_is_shown_with_what_it_holds() {
         assert_eq!(format!("{effect:?}"), shown);
     }
 }
+
+#[test]
+fn each_effect_names_its_act_in_the_order_acts_lists_them() {
+    let envelope = Envelope {
+        id: "e-1".to_owned(),
+        kind: "events_api".to_owned(),
+        payload: "{}".to_owned(),
+        accepts_response_payload: false,
+        retry_attempt: 0,
+        retry_reason: None,
+    };
+    let effects = [
+        Effect::Open(fresh().opening()),
+        Effect::Connect {
+            link: FIRST,
+            address: SecretText::plain(ADDRESS),
+        },
+        Effect::Send {
+            link: FIRST,
+            frame: SecretText::plain("{}"),
+        },
+        Effect::Close {
+            link: FIRST,
+            code: CLOSE,
+        },
+        Effect::Hello { connections: None },
+        Effect::Envelope(envelope),
+        lost(None, Lost::Silent, 1000),
+        Effect::Stop(Error::new(Reason::Disabled)),
+    ];
+    assert_eq!(effects.map(|effect| effect.act()), Effect::ACTS);
+}

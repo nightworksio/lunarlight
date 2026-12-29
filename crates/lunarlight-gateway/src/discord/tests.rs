@@ -894,3 +894,21 @@ fn a_session_that_waits_itself_counts_each_loss_and_one_that_does_not_counts_non
     assert!(format!("{caller:?}").contains("failures: 0"), "{caller:?}");
     assert!(format!("{own:?}").contains("failures: 2"), "{own:?}");
 }
+
+#[test]
+fn each_effect_names_its_act_in_the_order_acts_lists_them() {
+    let dispatch = Dispatch {
+        name: "READY".to_owned(),
+        sequence: Some(1),
+        data: "{}".to_owned(),
+    };
+    let effects = [
+        Effect::Connect(GATEWAY.to_owned()),
+        Effect::Send(SecretText::plain("{}")),
+        Effect::Close(ENDING_CLOSE),
+        Effect::Dispatch(dispatch),
+        lost(Lost::Asked, 1_000),
+        Effect::Stop(Error::closed(4004)),
+    ];
+    assert_eq!(effects.map(|effect| effect.act()), Effect::ACTS);
+}

@@ -404,6 +404,27 @@ pub enum Effect {
     Stop(Error),
 }
 
+impl Effect {
+    /// Every act's name, in the order of the variants: the same in every
+    /// language, as the TypeScript package's `act` writes it.
+    pub const ACTS: [&str; 6] = ["connect", "send", "close", "dispatch", "lost", "stop"];
+
+    /// What the caller does, in `snake_case`, one of [`ACTS`](Self::ACTS):
+    /// a binding names its cases by it, and so has no case for an effect it
+    /// does not know.
+    #[must_use]
+    pub const fn act(&self) -> &'static str {
+        match self {
+            Self::Connect(_) => "connect",
+            Self::Send(_) => "send",
+            Self::Close(_) => "close",
+            Self::Dispatch(_) => "dispatch",
+            Self::Lost { .. } => "lost",
+            Self::Stop(_) => "stop",
+        }
+    }
+}
+
 /// Where a session is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum State {
