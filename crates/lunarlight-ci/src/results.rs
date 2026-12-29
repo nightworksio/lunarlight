@@ -432,8 +432,10 @@ pub enum Reservation {
 ///
 /// The two are apart because a caller goes on from the first: what is kept
 /// is kept whether or not its id can be read, and one told of a failure
-/// saves it again.
+/// saves it again. The service is one nothing documents, so a third
+/// answer may be read in a minor release.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Done {
     /// It is done, to what has this id.
     Id(u64),
