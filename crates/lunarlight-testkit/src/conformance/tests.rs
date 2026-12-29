@@ -95,6 +95,35 @@ fn every_case_that_fails_is_named_with_why() {
     );
 }
 
+/// Panics where it is asked to double one, after a turn.
+struct Panics;
+
+impl Doubles for Panics {
+    async fn double(&self, number: i32) -> Result<i32, NoAnswer> {
+        a_turn().await;
+        assert_ne!(number, 1, "it cannot double one");
+        Ok(number.saturating_mul(2))
+    }
+}
+
+#[test]
+fn a_case_that_panics_has_failed_and_the_next_still_runs() {
+    crate::suite! {
+        /// What doubles a number does, the case that panics first.
+        fn panicking<D: Doubles>:
+            one_becomes_two,
+            zero_stays_zero,
+    }
+    let failures = finished(panicking().run(&Panics)).unwrap_err();
+    assert_eq!(failures.cases().collect::<Vec<_>>(), ["one becomes two"]);
+    let told = failures.to_string();
+    assert!(
+        told.starts_with("panicking: 1 of 2 cases failed\n- one becomes two: panicked: "),
+        "{told}"
+    );
+    assert!(told.contains("it cannot double one"), "{told}");
+}
+
 #[test]
 fn a_port_that_fails_has_failed_the_case() {
     let failures = finished(doubles().run(&Adds(None))).unwrap_err();
