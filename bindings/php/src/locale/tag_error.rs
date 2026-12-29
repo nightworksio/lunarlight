@@ -3,7 +3,9 @@
 //!
 //! It may hold a part of the text, which can be anything: the message
 //! quotes it as Rust's `{:?}` does, so that it reads the same in every
-//! language.
+//! language. The part is what makes the message useful, so it is kept,
+//! and it is bounded, since no tag longer than 128 bytes is read; what the
+//! error says in no language keeps it private.
 
 use ext_php_rs::args::Arg;
 use ext_php_rs::builders::{ClassBuilder, FunctionBuilder};
