@@ -2636,6 +2636,7 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-port",
  "lunarlight-problem",
+ "lunarlight-redact",
  "lunarlight-schema",
  "lunarlight-secret",
  "lunarlight-shown",
