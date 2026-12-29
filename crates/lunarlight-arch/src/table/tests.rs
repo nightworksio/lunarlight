@@ -502,7 +502,7 @@ fn every_rank_above_the_lowest_is_the_one_spec_2_2_writes() {
             ("yaml", 1),
             ("toml", 1),
             ("wrangler", 2),
-            ("crypto", 1),
+            ("crypto", 2),
             ("sse", 2),
             ("version", 1),
             ("schedule", 1),
@@ -513,9 +513,9 @@ fn every_rank_above_the_lowest_is_the_one_spec_2_2_writes() {
             ("schema", 2),
             ("exposition", 2),
             ("trace", 3),
-            ("crypto-rustcrypto", 2),
-            ("crypto-native", 3),
-            ("crypto-webcrypto", 3),
+            ("crypto-rustcrypto", 3),
+            ("crypto-native", 4),
+            ("crypto-webcrypto", 4),
         ]
     );
     assert_eq!(

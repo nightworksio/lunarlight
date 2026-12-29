@@ -265,10 +265,10 @@ L0 base      .0 port · backoff · named · bytes · calendar · unicode
 L1 values    .0 problem · directive
              .1 http · locale · xml · json · yaml · toml · version · schedule
                 csv · ident · gitconfig · re2 · tar · gzip · url · merge
-                settings · crypto
-             .2 socket · sse · schema · exposition · crypto-rustcrypto · wrangler
-             .3 codegen · trace · crypto-native · crypto-webcrypto
-             .4 cloudevents · typed · log
+                settings
+             .2 socket · sse · schema · exposition · crypto · wrangler
+             .3 codegen · trace · crypto-rustcrypto
+             .4 cloudevents · typed · log · crypto-native · crypto-webcrypto
 L2 engines   .0 slack · redact · webhook · statement · messageformat · facts
                 markdown · aws · feed · signature · oauth · codeowners · hls · ci
                 oci · sigstore · forge · config · token

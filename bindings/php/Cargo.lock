@@ -1515,6 +1515,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-encoding",
  "lunarlight-idna",
+ "lunarlight-json",
  "lunarlight-named",
  "lunarlight-port",
  "lunarlight-problem",

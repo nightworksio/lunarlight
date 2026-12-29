@@ -33,12 +33,14 @@ pub enum Layer {
     /// and `places`; and above those `secret`, `rand` and `shown`.
     Base,
     /// L1: `problem` and `directive`, which name none of the layer; a rank
-    /// above them `http`, `locale`, `xml`, `json`, `yaml`, `toml`, `crypto`,
+    /// above them `http`, `locale`, `xml`, `json`, `yaml`, `toml`,
     /// `version`, `schedule`, `csv`, `ident`, `gitconfig`, `re2`, `tar`,
-    /// `gzip`, `url`, `merge` and `settings`; above those `socket`, `sse`, `schema`,
-    /// `exposition`, `wrangler` and `crypto-rustcrypto`, the adapter of `crypto`; above
-    /// those `codegen`, `trace` and the adapters `crypto-native` and
-    /// `crypto-webcrypto`; and above those `cloudevents`, `typed` and `log`.
+    /// `gzip`, `url`, `merge` and `settings`; above those `socket`, `sse`,
+    /// `schema`, `exposition`, `wrangler` and `crypto`, which reads JSON
+    /// through `json`; above those `codegen`, `trace` and
+    /// `crypto-rustcrypto`, the adapter of `crypto`; and above those
+    /// `cloudevents`, `typed`, `log` and the adapters `crypto-native` and
+    /// `crypto-webcrypto`.
     Values,
     /// L2: `slack`, `redact`, `webhook`, `statement`, `messageformat`,
     /// `facts`, `markdown`, `aws`, `feed`, `signature`, `oauth`,

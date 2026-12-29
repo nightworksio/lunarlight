@@ -522,6 +522,15 @@ fn json_is_read_from_bytes_as_serde_json_reads_bytes() {
     }
     assert_eq!(read_json(br#"{"a":1}"#), Some(serde_json::json!({"a": 1})));
     assert_eq!(read_json(br#"{"a":1,"a":1}"#), None);
+    // A name written twice is one name however it is escaped, and at any
+    // depth.
+    assert_eq!(read_json(br#"{"a":1,"\u0061":2}"#), None);
+    assert_eq!(read_json(br#"[{"b":{"a":1,"a":2}}]"#), None);
+    // A colon in a string is no member.
+    assert_eq!(
+        read_json(br#"{"a":"b:c"}"#),
+        Some(serde_json::json!({"a": "b:c"}))
+    );
     assert_eq!(
         reason(Jwk::read(b"{\"kty\":\"oct\",\"k\":\"\xff\"}")),
         Reason::Json
