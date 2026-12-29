@@ -276,18 +276,6 @@ message = "the verifier would not check the signature"
 
 # The whole sentence, where a key, a certificate, a chain or the verifier says why.
 
-[because]
-note = "What is one of the messages under `kind` or `metadata`. The reason is a message of its own, which says why a key or a certificate is refused."
-message = "{$what}: {$reason}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.reason = { kind = "message", shown = "private" }
-
-[because_unanswered]
-note = "What is one of the messages under `metadata`. The reason is the words of the HTTP client that asked, in English."
-message = "{$what}: {$reason}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.reason = { kind = "text", shown = "private", holds = "words" }
-
 # Why the metadata of the models of authenticators was not taken.
 
 [metadata.unanswered]

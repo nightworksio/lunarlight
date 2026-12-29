@@ -523,7 +523,7 @@ impl Error {
             Some(Cause::Chain(error)) => error,
             None => return said,
         };
-        messages::because(&said, reason).into_owned()
+        lunarlight_said::joined::because_withheld(&said, reason).into_owned()
     }
 }
 
