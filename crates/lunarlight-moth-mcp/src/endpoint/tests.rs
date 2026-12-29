@@ -74,7 +74,9 @@ fn tools() -> Result<Mcp<()>, McpError> {
 }
 
 fn started<K: Hold>(app: App<(), K>) -> TestHost<(), K> {
-    answered(TestHost::start(app)).unwrap().unwrap()
+    answered(TestHost::start(app.any_origin()))
+        .unwrap()
+        .unwrap()
 }
 
 fn host() -> TestHost<(), Unheld> {
