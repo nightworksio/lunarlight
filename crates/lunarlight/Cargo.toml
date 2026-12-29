@@ -156,6 +156,7 @@ engines = [
   "webpush",
 ]
 edges = [
+  "audit",
   "cache",
   "claim",
   "daemon",
@@ -192,6 +193,7 @@ system = [
 # The components, each with every feature of its own but `problem`, `js`
 # and `system`.
 activitypub = ["dep:lunarlight-activitypub"]
+audit = ["dep:lunarlight-audit"]
 aws = ["dep:lunarlight-aws"]
 aws-lambda = ["dep:lunarlight-aws-lambda"]
 backoff = ["dep:lunarlight-backoff"]
@@ -482,6 +484,7 @@ yaml = ["dep:lunarlight-yaml"]
 
 [dependencies]
 lunarlight-activitypub = { workspace = true, optional = true }
+lunarlight-audit = { workspace = true, optional = true }
 lunarlight-aws = { workspace = true, optional = true }
 lunarlight-aws-lambda = { workspace = true, optional = true }
 lunarlight-backoff = { workspace = true, optional = true }

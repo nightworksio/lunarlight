@@ -13,6 +13,7 @@ and in a test.
 | [`store`](#store) | `Kv` and `Sql` ports, records, migrations, rate limits | yes | | |
 | [`store-*` backends](#the-backends) | each port over one database | yes | | |
 | [`cache`](#cache) | a value kept for a time, worked out once however many ask | yes | | |
+| [`audit`](#audit) | an audit log of who did what to what, and when | yes | | |
 | [`sql`](#sql) | statements written by hand, their rows and pages, and migrations | yes | | |
 | [`files`](#files) | files below a directory, written whole or not at all | yes | | |
 | [`files-*` backends](#the-backends) | the files port over a disk or a bucket | yes | | |
@@ -149,6 +150,34 @@ removes one nobody asks for again but `Cache::sweep`, which the
 application calls on a schedule.
 
 See the [crate README](../../crates/lunarlight-cache/README.md) and
+[the spec](../spec/l3-storage.md).
+
+## `audit`
+
+Who did what to what, and when, kept in the `Kv` every instance shares.
+The actor and the target are secrets, so a dump of an entry shows
+neither:
+
+<!-- from: crates/lunarlight-audit/src/lib.rs -->
+
+```rust
+let clock = FakeClock::at("2026-12-16T09:00:00Z".parse()?);
+let audit = Audit::new("audit", FakeKv::default(), clock, FakeRandom::seeded(7));
+answered(audit.record("user:7", "note.delete", "note:12"))??;
+
+let entries = answered(audit.entries())??;
+assert_eq!(entries[0].action(), "note.delete");
+assert_eq!(entries[0].actor().expose(), "user:7");
+assert!(!format!("{:?}", entries[0]).contains("user:7"));
+```
+
+- Each entry is written once, under its instant and a random suffix, so
+  two instances never write over each other.
+- `between` reads a stretch of time. `forget_before` deletes what need not
+  be kept, and counts a key the log does not write in place of stopping.
+- A field past its bound, or of a control character, is refused whole.
+
+See the [crate README](../../crates/lunarlight-audit/README.md) and
 [the spec](../spec/l3-storage.md).
 
 ## `sql`

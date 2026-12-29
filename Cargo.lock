@@ -1813,6 +1813,7 @@ name = "lunarlight"
 version = "0.0.0"
 dependencies = [
  "lunarlight-activitypub",
+ "lunarlight-audit",
  "lunarlight-aws",
  "lunarlight-aws-lambda",
  "lunarlight-backoff",
@@ -2010,6 +2011,22 @@ dependencies = [
  "lunarlight-version",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "lunarlight-audit"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-clock",
+ "lunarlight-encoding",
+ "lunarlight-json",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-shown",
+ "lunarlight-store",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

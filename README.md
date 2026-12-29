@@ -56,7 +56,7 @@ shared test vectors.
 | Apps in the browser | `spa` · `client` | [apps](.docs/components/apps.md) |
 | A page in a browser | `shortcuts` · `parts` · `dom` · `leptos` | [page](.docs/components/page.md) |
 | Services | `oauth` · `aws` · `llm` · `mail` · `chat` · `gateway` · `mcp` · `forge` · `registry` · `oci` · `translate` | [services](.docs/components/services.md) |
-| State | `store` · `cache` · `files`, with a backend per database | [storage](.docs/components/storage.md) |
+| State | `store` · `cache` · `audit` · `files`, with a backend per database | [storage](.docs/components/storage.md) |
 | Code | `facts` · `directive` · `codeowners` · `ci` · `version` · `check` | [code](.docs/components/code.md) |
 | Errors and traces | `problem` · `doctor` · `trace` · `log` · `exposition` · `promql` | [observing](.docs/components/observing.md) |
 | Testing | `testkit` · `cassette` | [testing](.docs/components/testing.md) |

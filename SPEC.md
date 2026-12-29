@@ -281,7 +281,7 @@ L2 engines   .0 slack · redact · webhook · statement · messageformat · fact
                 dom
              .2 chat · leptos · llm-workers · llm-spin
 L3 edges     .0 egress · pace · store · files · open · stop-tokio · prompt
-             .1 cache · native · mcp-tokio · egress-fetch · egress-wasi · egress-workers
+             .1 cache · audit · native · mcp-tokio · egress-fetch · egress-wasi · egress-workers
                 egress-fastly · store-postgres-dialect · store-sqlite-dialect
                 store-dynamodb · store-forge · store-fastly-kv · files-std
                 files-s3 · files-r2 · files-forge · workflow
@@ -360,7 +360,8 @@ What stands above another in its own layer, and why:
   of Bedrock's, by the error `aws`'s protocol reads, under its one alphabet
   and bound.
 - **L3, over `store`.** `cache` keeps its values through `Kv`, and takes
-  its turn to work one out by a lease of `store`'s.
+  its turn to work one out by a lease of `store`'s. `audit` keeps its log
+  through `Kv`, each entry written once with `set_if`.
 - **L3, over `webhook`.** `store`'s `remote`, behind its feature of that
   name, signs and checks each request to a database another host holds,
   and each answer, as `webhook` signs and checks a Standard Webhooks
@@ -511,7 +512,7 @@ Each layer's components are described in a file of their own:
 - [L3 edges](.docs/spec/l3.md), [those that keep
   data](.docs/spec/l3-storage.md), [those that carry an application's
   work](.docs/spec/l3-work.md), and [sign-in](.docs/spec/l3-signin.md): `egress`, `native`, `trace-grpc`, `stop-tokio`, `mcp-tokio`, `open`, `prompt`, `pace`, `store`, `cache`,
-  `store-js`, `store-postgres-dialect`, `store-sqlite-dialect`, `files`,
+  `store-js`, `store-postgres-dialect`, `store-sqlite-dialect`, `audit`, `files`,
   `files-std`, `files-s3`, `files-r2`, `files-forge`, `claim`, `claim-std`,
   `daemon`, `daemon-std`, `queue`,
   `sql`, `workflow`, `mailer`, `signin`,
