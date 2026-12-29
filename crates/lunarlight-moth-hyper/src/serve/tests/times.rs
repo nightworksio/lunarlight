@@ -217,6 +217,7 @@ async fn an_answer_in_pieces_its_client_reads_nothing_of_is_cut_once_its_time_is
 fn streaming(pause: Duration, kept: &Arc<Mutex<Option<Publisher>>>) -> App<(), Held> {
     let kept = Arc::clone(kept);
     App::new(())
+        .any_origin()
         .events("/events", move |stream: EventStream| {
             let (publisher, events) = stream.channel(4);
             *kept.lock().unwrap() = Some(publisher);
