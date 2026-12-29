@@ -1,0 +1,53 @@
+# Dutch, written by a machine. No reader of the language has approved any of
+# it, so each message is a draft: whoever approves one makes its state
+# "reviewed".
+
+[counted]
+message = "{$name}: {$failed :integer useGrouping=never} mislukt, {$warned :integer useGrouping=never} gewaarschuwd, {$ok :integer useGrouping=never} ok, {$skipped :integer useGrouping=never} overgeslagen"
+state = "draft"
+source = "65bd760aa1af747c"
+
+[tally]
+message = "{$failed :integer useGrouping=never} mislukt, {$warned :integer useGrouping=never} gewaarschuwd, {$ok :integer useGrouping=never} ok, {$skipped :integer useGrouping=never} overgeslagen"
+state = "draft"
+source = "7ea4cc537a684e18"
+
+[left_out]
+message = "Weggelaten om in {$limit :integer useGrouping=never} bytes te passen: {$left :integer useGrouping=never} van {$total :integer useGrouping=never} controles."
+state = "draft"
+source = "901745cc81d526b8"
+
+[field.what]
+message = "wat"
+state = "draft"
+source = "749ab2c0d06c42ae"
+
+[field.means]
+message = "betekent"
+state = "draft"
+source = "70332d559269a27a"
+
+[field.todo]
+message = "te doen"
+state = "draft"
+source = "602fae580f5863ab"
+
+[field.at]
+message = "bij"
+state = "draft"
+source = "b1d6b91b67c2afa5"
+
+[field.id]
+message = "id"
+state = "draft"
+source = "a56145270ce6b3be"
+
+[field.evidence]
+message = "bewijs"
+state = "draft"
+source = "ee8250fb76e094b3"
+
+[root]
+message = "De basis van waar de doctor naar kijkt, van waaruit elk bestand wordt geschreven."
+state = "draft"
+source = "7db19d034faf8724"
