@@ -1,0 +1,24 @@
+{
+  "component": "exposition",
+  "case": "write/moment-in-milliseconds/open-metrics",
+  "input": {
+    "format": "open_metrics",
+    "families": [
+      {
+        "name": "a",
+        "type": "gauge",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": 1,
+            "at": 1001
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "# TYPE a gauge\na 1 1.001\n# EOF\n"
+  }
+}

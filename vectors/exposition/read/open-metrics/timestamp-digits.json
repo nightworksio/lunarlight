@@ -1,0 +1,72 @@
+{
+  "component": "exposition",
+  "case": "read/open-metrics/timestamp-digits",
+  "input": {
+    "format": "open_metrics",
+    "text": "a 1 1.001\nb 1 -1.001\nc 1 1001e-3\nd 1 1.0019\ne 1 9223372036854775.807\n# EOF\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "a",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "1",
+            "at": 1001
+          }
+        ]
+      },
+      {
+        "name": "b",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "1",
+            "at": -1001
+          }
+        ]
+      },
+      {
+        "name": "c",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "1",
+            "at": 1001
+          }
+        ]
+      },
+      {
+        "name": "d",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "1",
+            "at": 1001
+          }
+        ]
+      },
+      {
+        "name": "e",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "1",
+            "at": { "$integer": "9223372036854775807" }
+          }
+        ]
+      }
+    ]
+  }
+}
