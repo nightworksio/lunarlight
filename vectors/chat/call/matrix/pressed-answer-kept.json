@@ -1,0 +1,37 @@
+{
+  "component": "chat",
+  "case": "call/matrix/pressed-answer-kept",
+  "input": {
+    "call": "pressed_answer",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "inbox": {
+      "vendor": "matrix",
+      "prefix": "!deploy",
+      "own": "@deploybot:matrix.example"
+    },
+    "kept": {
+      "reply": {
+        "room": "!ops:other.example",
+        "event": "$press:other.example"
+      },
+      "answer": "$answer:matrix.example",
+      "user": "@bob:other.example"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://matrix.example/_matrix/client/v3/rooms/%21ops%3Aother.example/event/%24answer%3Amatrix.example",
+      "headers": [
+        "Authorization: Bearer syt_test_token"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}
