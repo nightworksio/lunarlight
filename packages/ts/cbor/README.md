@@ -1,15 +1,18 @@
 # @nightworksio/lunarlight-cbor
 
-CBOR (RFC 8949) read within bounds, in the one canonical form CTAP2 writes it, as the Rust crate
+CBOR (RFC 8949) read within bounds, in its one deterministic form, as the Rust crate
 `lunarlight-cbor` reads it: a passkey's public key in its COSE form, an authenticator's attestation
 and the extensions it answers with.
 
 Each is read from bytes an attacker chose, so a reader that takes more than one spelling of a value
-lets two readers see two values in the same bytes. Only the canonical form is read:
+lets two readers see two values in the same bytes. Only the deterministic form of RFC 8949 §4.2.1
+is read:
 
 - every head in its fewest bytes;
 - every length given before its item;
-- the keys of a map each after the one before as bytes compare;
+- the keys of a map each after the one before as their encoded bytes compare (RFC 8949's
+  bytewise order; CTAP2 puts a shorter key first, which agrees for integer and text keys and
+  differs only for an array or a map as a key);
 - text in UTF-8;
 - no tag, no floating-point number and no simple value but `false`, `true` and `null`.
 
