@@ -1,0 +1,23 @@
+{
+  "component": "markdown",
+  "case": "parse/limits/an-export-across-blank-lines-is-read-once",
+  "input": {
+    "text": "export const a = {\nx\n\nx\n\nx\n\nx\n\nx\n\nx\n\nx\n\nx\n\n'}' // }\n\n}\n",
+    "syntax": [
+      "mdx"
+    ],
+    "limits": {
+      "bytes": 55,
+      "depth": 8
+    }
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..55",
+        "  mdxjsEsm 0..54"
+      ]
+    }
+  }
+}
