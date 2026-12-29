@@ -252,6 +252,33 @@ fn a_question_is_asked_after_a_pause_and_not_once_the_field_is_gone() {
 }
 
 #[wasm_bindgen_test]
+fn a_wait_given_up_on_leaves_no_timer_behind() {
+    let page = window();
+    let acted = Rc::new(RefCell::new(Vec::new()));
+    let acting = Rc::clone(&acted);
+    let owner = Owner::new();
+    let asking = owner.with(|| RwSignal::new_local(Asking::<bool>::new(300)));
+    let typed = owner.with(|| {
+        use_asking(page.clone(), asking, move |does| {
+            acting.borrow_mut().push((does.drops, does.asks));
+        })
+    });
+    typed("a", 1_000).unwrap();
+    // Asked at once, so the same text waits for nothing more.
+    asking.update(|asking| {
+        asking.again(1_100);
+    });
+    typed("a", 1_200).unwrap();
+    let before = acted.borrow().len();
+    send(&page, "later");
+    assert_eq!(
+        acted.borrow().len(),
+        before,
+        "the first wait's timer is gone"
+    );
+}
+
+#[wasm_bindgen_test]
 fn the_browser_asks_while_something_is_not_saved() {
     let page = window();
     let part = Owner::new();
