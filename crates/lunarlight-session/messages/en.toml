@@ -20,22 +20,8 @@ message = "a kept key is not `sha256:` and 64 lowercase hex digits"
 note = "An origin is the address of a site: its scheme, host and port."
 message = "an origin is no URL of https or http with a host"
 
-[unmade.unrandom]
-note = "A session's id is made of random bytes, so that nobody can guess it."
-message = "no random bytes could be drawn"
-
 # What was not made, with why the means of the host did not serve: as the crate
 # says it, and as a means that throws does.
-
-[because.unrandom]
-note = "The reason is a message of its own, which says why the source of the random bytes gave none."
-message = "no random bytes could be drawn: {$reason}"
-arguments.reason = { kind = "message", shown = "private" }
-
-[thrown.unrandom]
-note = "The reason is what the source of the random bytes threw, in English."
-message = "no random bytes could be drawn: {$reason}"
-arguments.reason = { kind = "text", shown = "private", holds = "words" }
 
 # In three sentences: what happened, what it means and what to do.
 
@@ -78,10 +64,6 @@ message = "An origin the application names as its own is not one."
 [explained.bad_origin.todo]
 note = "What is in backquotes is an example of an origin and stays as it is."
 message = "Name each origin as a browser does, such as `https://notes.example`."
-
-[explained.unrandom.what]
-note = "A session's id is made of random bytes, so that nobody can guess it."
-message = "No random bytes could be drawn."
 
 [explained.unrandom.todo]
 note = "The host is the machine or the platform the application runs on."

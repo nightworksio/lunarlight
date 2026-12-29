@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
 //! where the two differ.
 
-use lunarlight_said::{Message, Says};
+use lunarlight_said::Message;
 #[cfg(feature = "problem")]
 use lunarlight_said::Sentence;
 
@@ -25,18 +25,6 @@ pub(crate) const fn unmade_bad_key() -> Message<'static> {
 /// An origin is the address of a site: its scheme, host and port.
 pub(crate) const fn unmade_bad_origin() -> Message<'static> {
     Message::plain("session.unmade.bad_origin", "an origin is no URL of https or http with a host")
-}
-
-/// A session's id is made of random bytes, so that nobody can guess it.
-pub(crate) const fn unmade_unrandom() -> Message<'static> {
-    Message::plain("session.unmade.unrandom", "no random bytes could be drawn")
-}
-
-/// The reason is a message of its own, which says why the source of the random bytes gave none.
-pub(crate) fn because_unrandom(reason: &dyn Says) -> Message<'_> {
-    let english = format!("no random bytes could be drawn: {reason}");
-    Message::new("session.because.unrandom", english)
-        .private("reason", reason.said())
 }
 
 /// It follows what happened to the request.
@@ -97,12 +85,6 @@ pub(crate) const fn explained_bad_origin_what() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_bad_origin_todo() -> Sentence<'static> {
     Sentence::plain("session.explained.bad_origin.todo", "Name each origin as a browser does, such as `https://notes.example`.")
-}
-
-/// A session's id is made of random bytes, so that nobody can guess it.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unrandom_what() -> Sentence<'static> {
-    Sentence::plain("session.explained.unrandom.what", "No random bytes could be drawn.")
 }
 
 /// The host is the machine or the platform the application runs on.

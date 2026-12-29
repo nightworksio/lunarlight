@@ -51,13 +51,13 @@ impl Kind {
 }
 
 impl Kind {
-    const fn message(self) -> Message<'static> {
+    fn message(self) -> Message<'static> {
         match self {
             Self::CrossOrigin => messages::refused_cross_origin(),
             Self::FormToken => messages::refused_form_token(),
             Self::BadKey => messages::unmade_bad_key(),
             Self::BadOrigin => messages::unmade_bad_origin(),
-            Self::Unrandom => messages::unmade_unrandom(),
+            Self::Unrandom => lunarlight_said::refused::unrandom().into(),
         }
     }
 }
@@ -112,7 +112,7 @@ impl From<Kind> for Error {
 impl Error {
     fn message(&self) -> Message<'_> {
         match &self.cause {
-            Some(error) => messages::because_unrandom(error).into_owned(),
+            Some(error) => lunarlight_said::refused::unrandom_because(error).into_owned(),
             None => self.reason.message(),
         }
     }

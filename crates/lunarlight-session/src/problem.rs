@@ -24,7 +24,7 @@ impl Explain for Error {
                 messages::explained_bad_origin_todo(),
             ),
             Kind::Unrandom => (
-                messages::explained_unrandom_what(),
+                lunarlight_said::explained::unrandom(),
                 messages::explained_unrandom_todo(),
             ),
         };
@@ -70,7 +70,12 @@ mod tests {
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
             let said = problem.said().unwrap();
             let id = |part| format!("session.explained.{}.{part}", kind.name());
-            assert_eq!(said.what().id(), id("what"));
+            // Missing random bytes are said as every crate says them.
+            let what = match kind {
+                Kind::Unrandom => "said.explained.unrandom".to_owned(),
+                _ => id("what"),
+            };
+            assert_eq!(said.what().id(), what);
             assert_eq!(said.todo().id(), id("todo"));
         }
     }
