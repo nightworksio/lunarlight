@@ -67,8 +67,3 @@ source = "5ba3ac9ce37de8e0"
 message = "er staat nog iets na het item"
 state = "reviewed"
 source = "4ae9b35ed7131d51"
-
-[at]
-message = "{$what}, op byte {$at :integer useGrouping=never}"
-state = "reviewed"
-source = "ca046a349a963f43"

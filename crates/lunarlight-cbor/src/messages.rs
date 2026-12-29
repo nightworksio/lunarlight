@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
 //! where the two differ.
 
-use lunarlight_said::{Message, Says, Whole};
+use lunarlight_said::Message;
 
 /// CBOR is the name of a way to write values as bytes.
 pub(crate) const fn too_long() -> Message<'static> {
@@ -73,13 +73,4 @@ pub(crate) const fn duplicate_key() -> Message<'static> {
 /// An item is one value of CBOR, and the bytes hold one alone.
 pub(crate) const fn trailing() -> Message<'static> {
     Message::plain("cbor.trailing", "something follows the item")
-}
-
-/// What is one of the messages above, and the byte where in what was read it is, counted from 0.
-pub(crate) fn at(what: &dyn Says, at: impl Into<Whole>) -> Message<'_> {
-    let at: Whole = at.into();
-    let english = format!("{what}, at byte {at}");
-    Message::new("cbor.at", english)
-        .public("what", what.said())
-        .public("at", at)
 }

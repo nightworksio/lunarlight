@@ -168,7 +168,7 @@ impl Error {
 impl Error {
     fn message(&self) -> Message<'_> {
         match self.at {
-            Some(at) => messages::at(&self.reason, at),
+            Some(at) => lunarlight_said::joined::at_byte(&self.reason, at),
             None => self.reason.message(),
         }
     }
