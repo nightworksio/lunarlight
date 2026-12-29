@@ -317,6 +317,22 @@ class Reports(unittest.TestCase):
         self.assertIsNone(check_wrappers.verdict("secrets", "secret", 1, report))
 
 
+class Ran(unittest.TestCase):
+    def test_a_job_s_steps_run_until_one_fails_and_its_code_is_told(self):
+        with tempfile.TemporaryDirectory() as made:
+            source = pathlib.Path(made) / "source"
+            source.mkdir()
+            (source / "lib.rs").write_text("")
+            steps = [({}, "touch first"), ({}, "exit 3"), ({}, "touch never")]
+            with mock.patch.object(check_wrappers, "PROJECT", source):
+                code, copy = check_wrappers.ran(pathlib.Path(made) / "job", {}, steps, pathlib.Path(made) / "target")
+                self.assertEqual((code, copy.name), (3, "source"))
+                self.assertTrue((copy / "first").is_file())
+                self.assertFalse((copy / "never").exists())
+                code, _ = check_wrappers.ran(pathlib.Path(made) / "other", {}, steps[:1], pathlib.Path(made) / "target")
+                self.assertEqual(code, 0)
+
+
 class Checked(unittest.TestCase):
     def test_a_twin_s_job_runs_in_a_directory_of_its_own_and_is_held_to_its_report(self):
         job = ("forgejo", check_wrappers.FIRST_PUSH, "secrets", "lunarlight-check secrets", {}, [], "secret")
