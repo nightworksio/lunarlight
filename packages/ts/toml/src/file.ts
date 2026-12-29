@@ -374,7 +374,10 @@ export class Toml {
     #entryBefore(table: number, at: number, key: string, written: string): string {
         // `at` is in an entry, which starts at the last of those that start at it or before.
         const { members } = this.#document.node(table);
-        const start = Math.max(...members.map(([from]) => from).filter((from) => from <= at));
+        const start = members.reduce(
+            (latest, [from]) => (from <= at ? Math.max(latest, from) : latest),
+            -Infinity,
+        );
         return this.#spliced([start, start], `${key} = ${written}, `);
     }
 
@@ -677,7 +680,9 @@ export class Toml {
                 over = node;
                 // A table a header names, or one only named on the way to another's, has a
                 // section, and the first of them starts first.
-                at = Math.min(...document.runs(node).map(([start]) => start));
+                at = document
+                    .runs(node)
+                    .reduce((first, [start]) => Math.min(first, start), Infinity);
             } else if (held.shape === 'tables') {
                 item = true;
                 at = document.regionEnd(node);
