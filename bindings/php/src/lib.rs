@@ -336,6 +336,8 @@ mod socket;
 mod sse;
 #[cfg(feature = "statement")]
 mod statement;
+#[cfg(feature = "config")]
+mod steps;
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",

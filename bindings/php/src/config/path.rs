@@ -4,8 +4,8 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
-use super::steps::Steps;
 use super::{ConfigError, Limits};
+use crate::steps::Steps;
 use crate::thrown::made_by_factories;
 
 /// The format of a file a value is reached in.

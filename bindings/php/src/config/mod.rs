@@ -12,7 +12,6 @@ mod limits;
 mod path;
 mod php;
 mod region;
-mod steps;
 
 use ext_php_rs::builders::ModuleBuilder;
 

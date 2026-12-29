@@ -7,9 +7,9 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ClassRef, ZendHashTable, Zval};
 use lunarlight_config::php::Value;
 
-use super::steps::Steps;
 use super::{ConfigError, Limits, never_made};
 use crate::number::count;
+use crate::steps::Steps;
 use crate::{enumeration, failure};
 
 /// What a value of a PHP file's array is.

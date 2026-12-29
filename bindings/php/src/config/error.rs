@@ -11,6 +11,7 @@ use crate::number::whole;
 use crate::problem::made::explained_if_made;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
+use crate::steps;
 use crate::thrown::{Made, made_by_factories};
 
 /// Why a file is not read or not changed: what is wrong, by the name every
@@ -71,14 +72,13 @@ impl ConfigError {
     /// The key path of the setting it is about, as the steps `Path::get()`
     /// reaches it by, where it is about one.
     pub fn path(&self) -> Option<Vec<String>> {
-        self.refusal.as_ref()?.path().map(<[String]>::to_vec)
+        steps::path(self.refusal.as_ref()?.path())
     }
 
     /// The message with the key path of the setting it is about, for the
     /// file's author: `line 3, column 5, setting server.port: …`.
     pub fn with_path(&self) -> String {
-        let refusal = self.refusal.as_ref();
-        refusal.map_or_else(String::new, |refusal| refusal.with_path().to_string())
+        steps::with_path(self.refusal.as_ref(), Error::with_path)
     }
 }
 
