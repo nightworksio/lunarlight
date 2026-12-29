@@ -3,9 +3,10 @@
 //! The bridge carries the passkey ceremonies, so every case of
 //! `configuration/`, `registration-options/`, `authentication-options/`,
 //! `registration/`, `authentication/`, `record/` and `ceremony/` is
-//! answered through it. The cases of `app-attest/` and `android-attest/`
-//! are passed over: Apple's App Attest and Android's key attestation are
-//! not carried, and a package checks them with its own code. Every case
+//! answered through it. Apple's App Attest, Android's key attestation, the
+//! metadata service and the models are not carried, and a package checks
+//! them with its own code: their directories are marked
+//! `PASSED-OVER-BY-BRIDGE.md`. Every case
 //! is answered as the crate's own runner answers it, the bridge's `now`
 //! in milliseconds and its bytes as lists.
 
@@ -16,14 +17,11 @@ use crate::surface::webauthn::{
     begin_authentication, begin_registration, ceremony, configuration, finish_authentication,
     finish_registration, record,
 };
-use lunarlight_testkit::vectors::{answer_every, files, hex, unhex};
+use lunarlight_testkit::vectors::{answer_every, carried, hex, unhex};
 use serde_json::{Value, json};
 
 /// The directory of the vectors, read whole when the test runs.
 const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/webauthn");
-
-/// The parts of the vectors the bridge does not carry.
-const PASSED_OVER: [&str; 4] = ["android-attest/", "app-attest/", "metadata/", "models/"];
 
 /// `input` with `now`, in seconds, as the bridge reads it, in milliseconds.
 fn at_milliseconds(input: &Value) -> Value {
@@ -98,14 +96,12 @@ fn answer(case: &str, input: &Value) -> Result<Value, Failure> {
 
 #[test]
 fn every_passkey_vector_is_answered_through_the_bridge() {
-    let files = files(VECTORS).unwrap();
-    let vectors = files.iter().filter_map(|(path, text)| {
-        let case = path.strip_suffix(".json")?;
-        let passed = PASSED_OVER.iter().any(|part| case.starts_with(part));
-        (!passed).then_some((case, (case, text.as_slice())))
-    });
+    let kept = carried(VECTORS, "BRIDGE").unwrap();
+    let vectors = kept
+        .iter()
+        .map(|(case, text)| (case.as_str(), (case.as_str(), text.as_str())));
     let ran = answer_every(vectors, |(case, text)| {
-        let mut vector: Value = serde_json::from_slice(text).unwrap();
+        let mut vector: Value = serde_json::from_str(text).unwrap();
         let answered = match answer(case, &vector["input"]) {
             Ok(answer) => json!({ "ok": answer }),
             Err(failure) => json!({ "error": failure.kind }),

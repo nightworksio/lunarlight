@@ -1,16 +1,17 @@
 //! `vectors/egress/`, through the surface's `egress` module: the dials and
 //! the WebSocket handshakes a policy judges, with every name it looks up
 //! answered from the vector's `names`, and the ranges refused as internal.
-//! A tunnel's vectors read a proxy's request head, a proxy's vectors read a
-//! proxy's URL under the policy's `proxy_basic`, and a list of pins is read
-//! for the TLS a host makes itself, none of which the bridge carries.
+//! A proxy's URL and a list of pins are for a host that speaks to a proxy
+//! or makes its TLS itself, which the bridge carries neither of: their
+//! directories are marked `PASSED-OVER-BY-BRIDGE.md`, and those of a
+//! tunnel and a request through the policy `CRATE-ONLY.md`.
 
 #![cfg(feature = "egress")]
 
 use crate::surface::Step;
 use crate::surface::egress::{Egress, internal_ranges};
 use crate::surface::secret::Secret;
-use lunarlight_testkit::vectors::{Vector, answer_vectors_with};
+use lunarlight_testkit::vectors::{Vector, answer_vectors_with, carried};
 use serde_json::{Value, json};
 
 /// The directory of the vectors, read whole when the test runs.
@@ -128,15 +129,16 @@ fn answer(kind: &str, input: &Value) -> Value {
 }
 
 #[test]
-fn every_dial_handshake_and_range_vector_is_answered_through_the_bridge() {
+fn every_egress_vector_the_bridge_carries_is_answered_through_it() {
+    let kept: Vec<String> = carried(VECTORS, "BRIDGE")
+        .unwrap()
+        .into_iter()
+        .map(|(case, _)| case)
+        .collect();
     let ran = answer_vectors_with(
         VECTORS,
         "egress",
-        |case, text| {
-            let answered = ["dial/", "handshake/", "ranges/"];
-            let kept = answered.iter().any(|kind| case.starts_with(kind));
-            kept.then_some(text)
-        },
+        |case, text| kept.iter().any(|carried| carried == case).then_some(text),
         |vector: Vector| {
             let (kind, _) = vector.case.split_once('/').unwrap();
             let answer = answer(kind, &vector.input);
