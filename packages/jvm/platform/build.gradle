@@ -1,0 +1,39 @@
+description = 'Every package of Lunarlight held to one version, since they share an engine'
+
+apply plugin: 'java-platform'
+apply plugin: 'maven-publish'
+
+// Each package there is, which the build publishes. Every package takes this
+// platform, so taking one holds each other to its version.
+def packages = rootProject.subprojects*.name - ['generator', 'vectors', 'platform']
+
+dependencies {
+    constraints {
+        for (each in packages) {
+            // Strictly: Gradle takes the newest platform any package brings,
+            // and moves every package and engine to its version, so none is
+            // handed an engine of another.
+            api("${project.group}:lunarlight-${each}") {
+                version {
+                    strictly(project.version.toString())
+                }
+            }
+        }
+    }
+}
+
+publishing {
+    publications {
+        library(MavenPublication) {
+            from components.javaPlatform
+            artifactId = 'lunarlight-platform'
+            pom rootProject.described(project)
+        }
+    }
+    repositories {
+        maven {
+            name = 'local'
+            url = rootProject.repository
+        }
+    }
+}
