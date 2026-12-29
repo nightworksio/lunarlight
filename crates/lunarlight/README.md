@@ -8,9 +8,7 @@ of them alone.
 
 This crate is a convenience over them, not a requirement: it holds no
 code, and re-exports each component behind a Cargo feature of the
-component's short name,
-
-so `lunarlight::redact` is `lunarlight-redact` and
+component's short name, so `lunarlight::redact` is `lunarlight-redact` and
 `lunarlight::egress_reqwest` is `lunarlight-egress-reqwest`. A component
 is the same crate whether it is taken alone or through here.
 
@@ -25,9 +23,9 @@ lunarlight = { version = "0.0.0", default-features = false, features = ["redact"
 ```
 
 A component comes whole, with every feature of its own but the three
-that reach across the components (below): `http` hands a request and
-an answer to and from the `http` crate's, `markdown` writes HTML and
-`webhook` signs as well as it verifies.
+that reach across the components (below). So `http` hands a request
+and an answer to and from the `http` crate's, `markdown` writes HTML
+and `webhook` signs as well as it verifies.
 
 A feature per layer turns on that layer's components: `base`, `values`,
 `engines`, `edges` and `proof`. The layers below come in only as those
