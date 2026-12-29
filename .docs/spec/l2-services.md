@@ -185,6 +185,10 @@ one that speaks to GitHub, GitLab and Forgejo in
   alone, with no login, query or fragment. It may have a path on GitLab and
   Forgejo, and none on GitHub. The scopes a sign-in asks for are `forge`'s
   `identity_scopes`. `vectors/oauth/vendors/forge/`.
+- It names where a device asks for its codes, on GitHub and GitLab, and where
+  a token is revoked and says what it is, on GitLab, and none where the forge
+  has no such endpoint. `TokenInfo` asks the last with the token in a header
+  and reads whose it is, its scopes, how long it lasts and its application.
 - Each takes the client's secret in the body and a PKCE challenge of `S256`,
   which GitHub documents for no Enterprise Server, and answers JSON where
   `Accept` asks, as every `Grant` does. GitLab and Forgejo are `OpenID`

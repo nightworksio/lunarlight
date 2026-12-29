@@ -1,8 +1,8 @@
 # TODO: what the kit and the framework grow
 
 Work packages P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.186, P9.189 to
-P9.199, P9.210 to P9.217 and P9.219 to P9.234: what a self-hosted application, its clients
-and its plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the
+P9.199, P9.210 to P9.217, P9.219 to P9.234 and P9.257 to P9.260: what a
+self-hosted application, its clients and its plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the
 rules and every other package. Each box lands whole, with its vectors, its
 twins and its docs, as a pull request of its own or a stack of them.
 
@@ -584,3 +584,19 @@ twins and its docs, as a pull request of its own or a stack of them.
       a `404` to say so. A Discord webhook that is gone leaves what it
       posted, and a Discord or Matrix `404` with no code of the vendor's is
       not its word, so each is a refusal. Rust, with vectors.
+- [ ] **P9.257 `forge`: GitLab's pipelines of a scope.** (agent:
+      `lunarlight-extractor`, S) `RunQuery::scope`, `unsupported` on GitHub
+      and Forgejo. Rust and TypeScript, with vectors.
+- [ ] **P9.258 `forge`: the tags the newest first.** (agent:
+      `lunarlight-extractor`, S) `tags_newest_first` lists them so on every
+      forge, and a poll of it stops at a name it knows on GitHub too. Rust and
+      TypeScript, with vectors.
+- [ ] **P9.259 `forge`: a file read again keeps its path, and a refusal is
+      told.** (agent: `lunarlight-extractor`, S) `ReadFile` started again after
+      a blob names its file, and `commit_files_graphed` is `declined` where
+      GitHub shows the token none of the repository or of a file. Every link in
+      the crate's documentation resolves. Rust and TypeScript, with vectors.
+- [ ] **P9.260 `oauth`: a forge's other endpoints.** (agent:
+      `lunarlight-extractor`, S) `Instance` names where a device asks for its
+      codes, where a token is revoked and where it says what it is, and
+      `TokenInfo` asks and reads GitLab's. Rust and TypeScript, with vectors.

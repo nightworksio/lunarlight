@@ -474,6 +474,15 @@ The other engines that speak to a service are in
   a token GraphQL refuses, and elsewhere one by one. Each is a
   `FileRead`: a file with the revision a write names, nothing, no file, or
   one too long to read, so none stops the others.
+- `tags_newest_first` lists the tags so on every forge, GitHub's through
+  GraphQL by when each one's commit was committed, and a poll of it stops at
+  a name it knows. A tag of an old commit is past that page and not found,
+  where a poll of `tags` reads GitHub's whole.
+- `RunQuery::scope` asks for GitLab's pipelines of one scope, `finished`
+  among them, and is `unsupported` on the others.
+- `commit_files_graphed` writes nothing where GitHub shows the token none of
+  the repository or of a file: that is `declined`, and never read as a file
+  that is not there.
 - `repositories_by_rest` lists an owner's repositories through REST, whose
   pages answer `304` to the validators a poll kept, in the same orders
   and with a GitLab group's subgroups. `repositories` asks GraphQL where
