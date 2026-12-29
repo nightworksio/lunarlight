@@ -72,10 +72,13 @@ A case's kind is told by its first directory:
 - `limits`: `{ "answer", "depth", "excerpt", "steps" }`, each left out for
   its default: 2 MiB, 64 deep, 300 characters and 4,194,304 steps. A depth
   is taken from 1 to 127, the deepest `serde_json` and most other readers
-  read, and steps from 1; a check takes a step for each schema applied to
-  a value of the answer, each member looked up by its name and each pair
-  of values compared, a string looked up in an `enum` counted as one, as
-  `schema` counts its work.
+  read, and steps from 1. A check takes a step for each schema applied to
+  a value of the answer; for each name of the schema looked up in an
+  object of the answer, and each name of the answer looked up among the
+  schema's, a step for each character of the name; for a string looked up
+  in an `enum`, a step for each of its characters; and for any other value
+  held to an `enum`, a step for each value it is compared with; each
+  lookup at least one step.
 
 ## The ask
 
