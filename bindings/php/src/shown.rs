@@ -6,7 +6,7 @@
 //! sequence moves the cursor, and a right-to-left override shows it
 //! backwards. Every control character and every character that shows as
 //! nothing is written as its escape, as Rust's `char::escape_default`
-//! writes it. A piece of a text that is not UTF-8 is written as U+FFFD,
+//! writes it, and a backslash as two, so that no text reads as an escape. A piece of a text that is not UTF-8 is written as U+FFFD,
 //! and `bytes`, `within` and `wrapped` write each of its bytes as `\xff`
 //! is.
 
@@ -41,10 +41,17 @@ impl Shown {
     /// The line and paragraph separators, which end a line without being a
     /// line feed, as the body of a PCRE character class.
     const LINE_SEPARATORS: &str = "\\x{2028}\\x{2029}";
+    /// The characters that show as nothing and are no format characters of
+    /// Unicode, such as the variation selectors but `U+FE0F` and the Hangul
+    /// fillers, as the body of a PCRE character class. With `FORMAT` and
+    /// `LINE_SEPARATORS` they are every character `value` escapes besides
+    /// the control characters and the backslash.
+    const BLANK: &str = "\\x{34f}\\x{115f}-\\x{1160}\\x{180b}-\\x{180d}\\x{180f}\\x{3164}\\x{fe00}-\\x{fe0e}\\x{ffa0}\\x{e0100}-\\x{e01ef}";
 
     /// One value, such as a name or a path, with every control character
     /// and every character that shows as nothing written as its escape,
-    /// line feed and carriage return among them.
+    /// line feed and carriage return among them, and a backslash as two,
+    /// so that no text reads as an escape.
     #[php(sensitive(value))]
     pub fn value(value: BinarySlice<u8>) -> String {
         lunarlight_shown::Shown(&String::from_utf8_lossy(value.into())).to_string()
@@ -106,8 +113,8 @@ impl Shown {
     }
 
     /// Whether `character`, one character in UTF-8, changes what a reader
-    /// sees without a mark of its own: a format character, or a line or
-    /// paragraph separator.
+    /// sees without a mark of its own: a format character, a line or
+    /// paragraph separator, or a blank that is no format character.
     #[php(sensitive(character))]
     pub fn is_invisible(character: BinarySlice<u8>) -> bool {
         one(character.into()).is_some_and(is_invisible)
