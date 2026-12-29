@@ -56,6 +56,8 @@ serde_json.workspace = true
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
 js-sys.workspace = true
 send_wrapper.workspace = true
+# What an error says more of itself, written for `JSON.parse` to read.
+serde_json.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 
