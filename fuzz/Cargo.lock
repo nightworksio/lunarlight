@@ -1660,6 +1660,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-named",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-version",
  "lunarlight-xml",

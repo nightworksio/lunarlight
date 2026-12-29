@@ -24,6 +24,8 @@ lunarlight-json = { workspace = true, features = ["serde"] }
 # A registry found by the name it is written as.
 lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 # Each version read in its registry's scheme, which tells a pre-release and
 # orders two versions.
