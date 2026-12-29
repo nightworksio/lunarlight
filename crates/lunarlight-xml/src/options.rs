@@ -141,9 +141,10 @@ impl Options {
 
     /// The text is read as HTML, as WHATWG's tokenizer reads it, rather
     /// than as XML. The depth and the text an element holds are limited as
-    /// they are for XML. Memory is linear in the text; time is linear in the
-    /// text times the depth, since a tag may look through every element
-    /// open to find what it ends.
+    /// they are for XML. Memory and time are linear in the text: the
+    /// elements open keep what a tag asks of them, which element it ends
+    /// and which rules apply to it, as each opens and closes, so no tag
+    /// walks back over them.
     ///
     /// The reader gives HTML's tokens with the ends HTML implies, not the
     /// tree a browser builds: see [`Reader`](crate::Reader) for what that
@@ -171,8 +172,7 @@ impl Options {
     /// Such an element is in the deepest, one deeper than the depth, but
     /// holds no element, so nothing nests deeper, and no document is
     /// refused for its depth: a caller that wants every word of a page,
-    /// however it is nested, reads it all in time linear in the text times
-    /// the depth. XML is refused past the depth whatever this says, since
+    /// however it is nested, reads it all in time linear in the text. XML is refused past the depth whatever this says, since
     /// an element read beside another would end at another element's end
     /// tag, which XML does not allow.
     #[cfg(feature = "html")]

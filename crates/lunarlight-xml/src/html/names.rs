@@ -51,7 +51,7 @@ impl fmt::Debug for Name {
 /// The namespace an element is in. HTML's parser puts the elements of an
 /// `<svg>` or a `<math>` in a namespace of their own, where a tag can close
 /// itself and none holds raw text.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Space {
     Html,
     Svg,
@@ -327,11 +327,6 @@ pub(super) fn is_table_part(name: Name) -> bool {
         name.as_str(),
         "caption" | "col" | "colgroup" | "tbody" | "td" | "tfoot" | "th" | "thead" | "tr"
     )
-}
-
-/// `tbody`, `thead` and `tfoot`.
-pub(super) fn is_section(name: Name) -> bool {
-    matches!(name.as_str(), "tbody" | "thead" | "tfoot")
 }
 
 /// An HTML element that ends the SVG or `MathML` it is written in, and

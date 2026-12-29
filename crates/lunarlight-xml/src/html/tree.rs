@@ -12,41 +12,12 @@ use crate::decode::{Chars, Mode, html, literal};
 use crate::error::{Error, Kind};
 use crate::html::lex::{self, Tag, Token, is_space};
 use crate::html::names::{self, Name, Raw, Space};
+use crate::html::open::Elements;
 use crate::html::quirks::quirky;
 use crate::html::rules::Outcome;
 use crate::node::{Element, Text};
 use crate::options::Options;
 use crate::reader::Event;
-
-/// An element that is open.
-#[derive(Debug)]
-pub(super) struct Open<'t> {
-    /// Its name as written, which an end tag of a name HTML does not treat
-    /// apart is matched against.
-    pub(super) written: &'t str,
-    pub(super) name: Name,
-    pub(super) space: Space,
-    /// Whether it is a `MathML` `annotation-xml` whose encoding is HTML, in
-    /// which HTML is read.
-    point: bool,
-    /// The bytes of text it holds directly.
-    held: usize,
-}
-
-impl Open<'_> {
-    /// Whether it is the HTML element `name`, which is folded.
-    pub(super) fn is(&self, name: &str) -> bool {
-        self.space == Space::Html && self.name.as_str() == name
-    }
-
-    /// Whether what it holds is read as HTML although it is in SVG or
-    /// `MathML`: WHATWG's HTML integration point.
-    pub(super) fn integrates(&self) -> bool {
-        self.point
-            || (self.space == Space::Svg
-                && matches!(self.name.as_str(), "foreignobject" | "desc" | "title"))
-    }
-}
 
 /// The state of an HTML document being read.
 #[derive(Debug)]
@@ -56,7 +27,7 @@ pub(crate) struct Html<'t> {
     /// Where the next token starts.
     at: usize,
     /// The elements open once the queue is given, the innermost last.
-    pub(super) open: Vec<Open<'t>>,
+    pub(super) open: Elements<'t>,
     queue: VecDeque<Event<'t>>,
     /// How many elements are open in the events given.
     given: usize,
@@ -82,7 +53,7 @@ impl<'t> Html<'t> {
             text,
             options,
             at,
-            open: Vec::new(),
+            open: Elements::default(),
             queue: VecDeque::new(),
             given: 0,
             raw: None,
@@ -288,13 +259,7 @@ impl<'t> Html<'t> {
             self.queue.push_back(Event::End(end..end));
             return Ok(());
         }
-        self.open.push(Open {
-            written: tag.name,
-            name,
-            space,
-            point,
-            held: 0,
-        });
+        self.open.push(tag.name, name, space, point);
         self.raw = raw;
         Ok(())
     }

@@ -37,7 +37,6 @@ fn the_sets_hold_what_whatwg_lists() {
     assert!(is_implied(name("rtc")) && !is_implied(name("td")));
     assert!(is_head_content(name("meta")) && !is_head_content(name("div")));
     assert!(is_table_part(name("col")) && !is_table_part(name("table")));
-    assert!(is_section(name("thead")) && !is_section(name("tr")));
     assert!(breaks_out(name("h6"), false) && breaks_out(name("var"), false));
     assert!(breaks_out(name("font"), true) && !breaks_out(name("font"), false));
     assert!(!breaks_out(name("g"), true));
