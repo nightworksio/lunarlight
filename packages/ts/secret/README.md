@@ -30,6 +30,8 @@ await connect(url.expose()); // the one place the password is written out
   never held in pieces, such as a client's account of a failure that quotes
   the URL it failed on, the longest first, with what its caller writes for
   each in its place.
+- `Secrets` is the port a component asks for a secret by name through, an
+  interface alone: each host writes its own over what it has.
 - `secret.onlyTo(['api.example'])` binds a secret to the only hosts it may
   be sent to, and to `https`; `boundTo(Bound.of(hosts).overPlain())` lets it
   go over plain `http` too. A host is a name or an address, matched exactly:
