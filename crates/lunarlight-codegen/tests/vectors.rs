@@ -72,14 +72,34 @@
 //!   its place, as `{ "ok": { "collisions": [...] } }`: `{ "name",
 //!   "within", "first", "second" }`, `within` and `first` null where there
 //!   is none.
+//! - `objects/…`: `input` is `{ "language", "documents", "name" }`, with
+//!   `entry`, as a generator's. `expect` is `{ "ok": { "objects": [...] } }`,
+//!   the name the language writes each object a value of the type `name` is
+//!   one of by, or `null` where a value of it may be something else.
+//! - `names/…`: `input` is `{ "language", "documents" }`, with `entry`.
+//!   `expect` is `{ "ok": { "names": [...] } }`, a `[name, written]` pair for
+//!   each type of the model, in the order of their names' bytes: its name in
+//!   the model and the name the language writes it by.
+//! - `opened/…`: `input` is `{ "documents" }`, with `entry`. `expect` is
+//!   `{ "ok": { "open": [...], "known": [...] } }`: the place of each closed
+//!   set of strings that is opened and so holds any string, and `{ "at",
+//!   "known" }` for each union that is opened, with what it tells its values
+//!   apart by. A place is a list of texts: `["type", name]` for a named type
+//!   and `["entry"]` for the document's own, then, part by part, `"field"`
+//!   and its name, `"rest"` for the type of the members beside a struct's
+//!   fields, `"variant"` and its tag's value, `"option"` and its place from
+//!   0, `"item"` for a list's, `"element"` and its place from 0 for a
+//!   tuple's, `"value"` for a map's and `"inner"` for what may be null. A
+//!   type written in place, and a named type's own, is at the place of what
+//!   holds it. Each is listed in that order, a part before what it holds.
 
 #[cfg(test)]
 mod runner {
     use lunarlight_codegen::{
-        Casing, Collided, File, Generator, Indent, Language, Place, Quote, Scope, Style, Unkept,
-        Unnamed, Writer, inert, property, span,
+        Casing, Collided, File, Generator, Indent, Language, Opened, Place, Quote, Scope, Style,
+        Unkept, Unnamed, Writer, inert, names, objects, property, span,
     };
-    use lunarlight_schema::{Limits, Schema};
+    use lunarlight_schema::{Limits, Model, Rest, Schema, Shape, Struct, Type};
     use lunarlight_testkit::vectors::Vector;
     use markdown::mdast::Node;
     use markdown::{ParseOptions, to_mdast};
@@ -202,6 +222,33 @@ mod runner {
         shapes: Option<bool>,
         #[serde(default)]
         live_markdown: Option<bool>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Objects {
+        language: String,
+        documents: Vec<(String, String)>,
+        #[serde(default)]
+        entry: Option<String>,
+        name: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Names {
+        language: String,
+        documents: Vec<(String, String)>,
+        #[serde(default)]
+        entry: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Modelled {
+        documents: Vec<(String, String)>,
+        #[serde(default)]
+        entry: Option<String>,
     }
 
     fn language(name: &str) -> Language {
@@ -383,20 +430,106 @@ mod runner {
         } })
     }
 
-    fn generated(input: Json) -> Json {
-        let input: Generated = serde_json::from_value(input).unwrap();
-        let documents: Vec<(&str, &str)> = input
-            .documents
+    /// The model of the schema `documents` hold, read from the one `entry`
+    /// names, or from the first.
+    fn modelled(documents: &[(String, String)], entry: Option<&str>) -> Model {
+        let documents: Vec<(&str, &str)> = documents
             .iter()
             .map(|(name, text)| (name.as_str(), text.as_str()))
             .collect();
-        let entry = input
-            .entry
-            .as_deref()
-            .unwrap_or_else(|| documents.first().map_or("", |(name, _)| *name));
-        let model = Schema::read_all(entry, &documents, Limits::new())
+        let entry = entry.unwrap_or_else(|| documents.first().map_or("", |(name, _)| *name));
+        Schema::read_all(entry, &documents, Limits::new())
             .and_then(|schema| schema.model())
-            .unwrap();
+            .unwrap()
+    }
+
+    /// The parts of a model that are opened, each by its place, as the head
+    /// of this file places them.
+    struct Found<'a, 'm> {
+        opened: &'a Opened<'m>,
+        open: Vec<Vec<String>>,
+        known: Vec<Json>,
+    }
+
+    /// `at` and then `more`.
+    fn within(at: &[String], more: &[&str]) -> Vec<String> {
+        let more = more.iter().map(|part| (*part).to_owned());
+        at.iter().cloned().chain(more).collect()
+    }
+
+    impl Found<'_, '_> {
+        fn shape(&mut self, shape: &Shape, at: &[String]) {
+            if let Some(known) = self.opened.known(shape) {
+                self.known.push(json!({ "at": at, "known": known }));
+            }
+            match shape {
+                Shape::Struct(fields) => self.fields(fields, at),
+                Shape::Tagged(tagged) => {
+                    for variant in &tagged.variants {
+                        self.fields(&variant.fields, &within(at, &["variant", &variant.value]));
+                    }
+                }
+                Shape::Untagged(options) => {
+                    for (place, option) in options.iter().enumerate() {
+                        self.ty(option, &within(at, &["option", &place.to_string()]));
+                    }
+                }
+                Shape::Alias(ty) => self.ty(ty, at),
+                other => panic!("{other:?} is no shape the vectors know"),
+            }
+        }
+
+        fn fields(&mut self, fields: &Struct, at: &[String]) {
+            for field in &fields.fields {
+                self.ty(&field.ty, &within(at, &["field", &field.name]));
+            }
+            if let Rest::Typed(ty) = &fields.rest {
+                self.ty(ty, &within(at, &["rest"]));
+            }
+        }
+
+        fn ty(&mut self, ty: &Type, at: &[String]) {
+            match ty {
+                Type::Enum(_) => {
+                    if self.opened.holds_any(ty) {
+                        self.open.push(at.to_vec());
+                    }
+                }
+                Type::List(item) => self.ty(item, &within(at, &["item"])),
+                Type::Tuple(items) => {
+                    for (place, item) in items.iter().enumerate() {
+                        self.ty(item, &within(at, &["element", &place.to_string()]));
+                    }
+                }
+                Type::Map(value) => self.ty(value, &within(at, &["value"])),
+                Type::Nullable(inner) => self.ty(inner, &within(at, &["inner"])),
+                Type::Inline(shape) => self.shape(shape, at),
+                // Nothing else holds a closed set of strings or a union.
+                _ => {}
+            }
+        }
+    }
+
+    fn opened(input: Json) -> Json {
+        let input: Modelled = serde_json::from_value(input).unwrap();
+        let model = modelled(&input.documents, input.entry.as_deref());
+        let opened = Opened::of(&model);
+        let mut found = Found {
+            opened: &opened,
+            open: Vec::new(),
+            known: Vec::new(),
+        };
+        for definition in model.definitions() {
+            let at = ["type".to_owned(), definition.name.clone()];
+            found.shape(&definition.shape, &at);
+        }
+        found.ty(model.entry(), &["entry".to_owned()]);
+        json!({ "open": found.open, "known": found.known })
+    }
+
+    fn generated(input: Json) -> Json {
+        let input: Generated = serde_json::from_value(input).unwrap();
+        let model = modelled(&input.documents, input.entry.as_deref());
         let mut generator = Generator::new(language(&input.language));
         if let Some(root) = &input.root {
             generator = generator.root(root);
@@ -567,6 +700,18 @@ mod runner {
             Some("scope") => scoped(input),
             Some("writer") => written(input),
             Some("generate") => return generated(input),
+            Some("objects") => {
+                let input: Objects = serde_json::from_value(input).unwrap();
+                let model = modelled(&input.documents, input.entry.as_deref());
+                json!({ "objects": objects(&model, language(&input.language), &input.name) })
+            }
+            Some("names") => {
+                let input: Names = serde_json::from_value(input).unwrap();
+                let model = modelled(&input.documents, input.entry.as_deref());
+                let written = names(&model, language(&input.language));
+                json!({ "names": written.into_iter().collect::<Vec<(String, String)>>() })
+            }
+            Some("opened") => opened(input),
             _ => panic!("{case}: no such kind of case"),
         };
         json!({ "ok": answer })
