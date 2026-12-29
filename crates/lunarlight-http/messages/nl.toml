@@ -138,11 +138,6 @@ message = "de URL heeft een fragment"
 state = "reviewed"
 source = "48adf9e8b8750f30"
 
-[host.at_byte]
-message = "{$fault}, bij byte {$at :integer useGrouping=never}"
-state = "reviewed"
-source = "3f5ee63487c81bfc"
-
 [credential.refused]
 message = "de credential is leeg, of bevat een teken dat de header niet kan meenemen zoals het er staat"
 state = "reviewed"

@@ -160,15 +160,6 @@ pub(crate) const fn base_fragment() -> Message<'static> {
     Message::plain("http.base.fragment", "the URL has a fragment")
 }
 
-/// It is said of a text that is no name of a host. The fault is a message of its own that says what is wrong with it, and the byte where in the text it is, counted from 0.
-pub(crate) fn host_at_byte(fault: &dyn Says, at: impl Into<Whole>) -> Message<'_> {
-    let at: Whole = at.into();
-    let english = format!("{fault}, at byte {at}");
-    Message::new("http.host.at_byte", english)
-        .public("fault", fault.said())
-        .public("at", at)
-}
-
 /// A credential is a text the program proves itself by, such as a key. It is sent in a header, a line at the head of a request.
 pub(crate) const fn credential_refused() -> Message<'static> {
     Message::plain("http.credential.refused", "the credential is empty, or holds a character its header cannot carry as it is written")
