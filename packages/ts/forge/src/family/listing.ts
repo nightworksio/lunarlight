@@ -13,6 +13,7 @@
 import type { Api } from '../api.ts';
 
 export { changed, changedAt, type Page, type Weighed, weighed } from '../account.ts';
+export { Stamped } from '@nightworksio/lunarlight-http';
 export { type Reader } from '../flow.ts';
 export { pageOf, sizedBy, stateOf } from '../forge.ts';
 export {

@@ -4,7 +4,7 @@
 import {
     type After,
     Base,
-    type Cursor,
+    Cursor,
     type Flow,
     type HttpRequest,
     type HttpResponse,
@@ -128,6 +128,11 @@ export interface Graph<T> {
     readonly variables: Members;
     readonly read: (forge: Forge, response: HttpResponse) => Graphed<T> | undefined;
     readonly polled?: boolean;
+    /**
+     * Whether it is asked the newest first, so a poll stops at a page that holds what the poll
+     * before had read; one that is not is read whole.
+     */
+    readonly newestFirst?: boolean;
     /** Whether each page may be asked again where it failed in a way that may pass. */
     readonly repeatable?: boolean;
 }
@@ -295,9 +300,8 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      * @throws {RangeError} where `mostPages` is no whole number of none or more
      */
     readBack(cursor: Cursor, mostPages: number): Poll<T> {
-        const graph = typeof this.#read !== 'function';
-        const polled = typeof this.#read === 'function' ? false : this.#read.polled === true;
-        if (this.#polling === undefined && !polled) {
+        const graph = typeof this.#read === 'function' ? undefined : this.#read;
+        if (this.#polling === undefined && graph?.polled !== true) {
             throw new ForgeError('unsupported');
         }
         const since = this.#polling?.since;
@@ -307,11 +311,11 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
             byChange === undefined ? this.#first : `${this.#first}&${byChange}`,
         );
         // Forgejo lists issues, the one listing with a `since`, by when each was made, GitLab its
-        // vulnerabilities, the one listing of a GraphQL connection, by when each was detected, and
+        // vulnerabilities, a listing of a GraphQL connection, by when each was detected, and
         // a listing that says so, as GitHub's packages, in no order a poll can stop at but where the
         // caller says it is the newest first.
         const byMade =
-            graph ||
+            (graph !== undefined && graph.newestFirst !== true) ||
             (this.#polling?.byMade === true && !this.#newestFirst) ||
             (since !== undefined && this.forge() === 'forgejo');
         // A listing with a `since` is asked for what changed since the cursor's mark, and read whole.
@@ -328,7 +332,10 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
             since === undefined || mark === undefined
                 ? listing
                 : listing.asking(since, Moment.at(mark).toString());
-        return new Poll(held, cursor, mostPages, whole, !byMade, remembered);
+        // A query is sent by `POST`, which is asked with no validators.
+        const before =
+            graph === undefined ? cursor : new Cursor(undefined, cursor.mark, cursor.seen);
+        return new Poll(held, before, mostPages, whole, !byMade, remembered);
     }
 
     /**
