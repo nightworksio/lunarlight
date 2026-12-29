@@ -40,7 +40,7 @@ use saphyr_parser::Event;
 use super::events::{Read, but, events, holds};
 use super::{Scalar, after_line, column, index, line_end, opening, spell};
 use crate::read::blanks;
-use crate::{Error, Kind, Options, read};
+use crate::{Document, Error, Kind, Options, Yaml, read};
 
 /// `text` with `value` added as an item after the last of the sequence at
 /// `path`.
@@ -70,7 +70,9 @@ pub fn push(
     value: Scalar<'_>,
     options: &Options,
 ) -> Result<String, Error> {
-    added(text, path, None, value, options)
+    let mut yaml = Yaml::read(text, options)?;
+    yaml.push(path, value)?;
+    Ok(yaml.text().to_owned())
 }
 
 /// `text` with `value` added to the sequence at `path` as its item at
@@ -88,7 +90,9 @@ pub fn insert_at(
     value: Scalar<'_>,
     options: &Options,
 ) -> Result<String, Error> {
-    added(text, path, Some(index), value, options)
+    let mut yaml = Yaml::read(text, options)?;
+    yaml.insert_at(path, index, value)?;
+    Ok(yaml.text().to_owned())
 }
 
 /// `text` without the item at `index`, from 0, of the sequence at `path`,
@@ -117,7 +121,23 @@ pub fn remove_at(
     index: usize,
     options: &Options,
 ) -> Result<String, Error> {
-    read(text, options)?;
+    let mut yaml = Yaml::read(text, options)?;
+    yaml.remove_at(path, index)?;
+    Ok(yaml.text().to_owned())
+}
+
+/// `text`, which holds a document, without the item at `index` of the
+/// sequence at `path`, and the document the text it writes reads as.
+///
+/// # Errors
+///
+/// As [`Yaml::remove_at`] says.
+pub(crate) fn removed(
+    text: &str,
+    path: &[&str],
+    index: usize,
+    options: &Options,
+) -> Result<(String, Document), Error> {
     let old = events(text);
     let list = List::find(text, &old, path)?;
     let item = list
@@ -133,20 +153,24 @@ pub fn remove_at(
         .map(|cuts| applied(text, &cuts))
         .filter(|written| but(&old, &events(written), item, |fresh| fresh.is_empty()))
         .ok_or_else(|| list.refused(Kind::Layout))?;
-    read(&written, options)?;
-    Ok(written)
+    let document = read(&written, options)?;
+    Ok((written, document))
 }
 
-/// `text` with `value` added at `index` of the sequence at `path`, or after
-/// its last item.
-fn added(
+/// `text`, which holds a document, with `value` added at `index` of the
+/// sequence at `path`, or after its last item, and the document the text it
+/// writes reads as.
+///
+/// # Errors
+///
+/// As [`Yaml::insert_at`] says.
+pub(crate) fn added(
     text: &str,
     path: &[&str],
     index: Option<usize>,
     value: Scalar<'_>,
     options: &Options,
-) -> Result<String, Error> {
-    read(text, options)?;
+) -> Result<(String, Document), Error> {
     let old = events(text);
     let list = List::find(text, &old, path)?;
     let count = list.items.len();
@@ -167,8 +191,8 @@ fn added(
             })
         })
         .ok_or_else(|| list.refused(Kind::Layout))?;
-    read(&written, options)?;
-    Ok(written)
+    let document = read(&written, options)?;
+    Ok((written, document))
 }
 
 /// Bytes of a text, and what is written in their place, one after another.
