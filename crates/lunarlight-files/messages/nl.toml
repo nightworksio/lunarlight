@@ -68,6 +68,11 @@ message = "het is niet meer het bestand dat werd geopend"
 state = "reviewed"
 source = "a0a72d05bdf13ecd"
 
+[refused.unavailable]
+message = "het platform kon niet worden bereikt, of kon nu niet antwoorden"
+state = "draft"
+source = "4c80bf4dba671fc4"
+
 [detail.names]
 message = """
 .input {$most :integer useGrouping=never}
@@ -337,6 +342,21 @@ source = "18ff35be29152447"
 message = "Lees het opnieuw vanaf het begin."
 state = "reviewed"
 source = "4550f85532d4d4dd"
+
+[explained.unavailable.what]
+message = "De plek waar de bestanden worden bewaard kon niet worden bereikt, of kon nu niet antwoorden."
+state = "draft"
+source = "b29c5ac726301e2c"
+
+[explained.unavailable.means]
+message = "Een lezing heeft niets veranderd, en een schrijfactie is misschien toch gedaan."
+state = "draft"
+source = "5ebf5168e752e953"
+
+[explained.unavailable.todo]
+message = "Vraag het over een tijdje opnieuw."
+state = "draft"
+source = "731ce5c590fa1ec6"
 
 [explained.object.too_large.what]
 message = "Het object is groter dan het programma leest."

@@ -60,6 +60,11 @@ impl Explain for FilesError {
                 messages::explained_changed_means(),
                 messages::explained_changed_todo(),
             ),
+            FilesErrorKind::Unavailable => (
+                messages::explained_unavailable_what(),
+                messages::explained_unavailable_means(),
+                messages::explained_unavailable_todo(),
+            ),
         };
         Problem::saying(code, &what, &means, &todo).detailed(self)
     }
@@ -84,6 +89,11 @@ impl Explain for ObjectsError {
                 messages::explained_object_changed_what(),
                 messages::explained_object_changed_means(),
                 messages::explained_changed_todo(),
+            ),
+            FilesErrorKind::Unavailable => (
+                messages::explained_unavailable_what(),
+                messages::explained_unavailable_means(),
+                messages::explained_unavailable_todo(),
             ),
             _ => (
                 messages::explained_object_refused_what(),
@@ -190,6 +200,7 @@ mod tests {
             (FilesErrorKind::Refused, "The system refused"),
             (FilesErrorKind::Unsupported, "cannot do this in one step"),
             (FilesErrorKind::Changed, "while it was being read"),
+            (FilesErrorKind::Unavailable, "could not be reached"),
         ] {
             let error = FilesError::new(reason, &path, "said");
             let problem = error.explain(FILES);
@@ -216,6 +227,9 @@ mod tests {
         assert_eq!(unsupported.means(), "Nothing was changed.");
         let changed = ObjectsError::new(FilesErrorKind::Changed, "").explain(FILES);
         assert!(changed.what().contains("while it was being read"));
+        let unavailable = ObjectsError::unavailable("503").explain(FILES);
+        assert!(unavailable.what().contains("could not be reached"));
+        assert_eq!(unavailable.todo(), "Ask again in a while.");
     }
 
     #[test]

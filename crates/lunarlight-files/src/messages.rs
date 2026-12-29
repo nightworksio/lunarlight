@@ -85,6 +85,11 @@ pub(crate) const fn refused_changed() -> Message<'static> {
     Message::plain("files.refused.changed", "it is no longer the file that was opened")
 }
 
+/// It is said of a file or a directory the application asked for. The platform is the system the application runs on, or the store it keeps files in.
+pub(crate) const fn refused_unavailable() -> Message<'static> {
+    Message::plain("files.refused.unavailable", "the platform could not be reached, or could not answer now")
+}
+
 /// It stands after what was refused, and says more of it. It is said of a file or a directory the application asked for. A listing names the files below a directory.
 pub(crate) fn detail_names(most: impl Into<Whole>) -> Message<'static> {
     let most: Whole = most.into();
@@ -408,6 +413,24 @@ pub(crate) const fn explained_changed_means() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_changed_todo() -> Sentence<'static> {
     Sentence::plain("files.explained.changed.todo", "Read it again from its start.")
+}
+
+/// It is said of a file or a directory the application asked for.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_unavailable_what() -> Sentence<'static> {
+    Sentence::plain("files.explained.unavailable.what", "The place the files are kept could not be reached, or could not answer now.")
+}
+
+/// It is said of a file or a directory the application asked for.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_unavailable_means() -> Sentence<'static> {
+    Sentence::plain("files.explained.unavailable.means", "A read changed nothing, and a write may have been made all the same.")
+}
+
+/// It is said of a file or a directory the application asked for.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_unavailable_todo() -> Sentence<'static> {
+    Sentence::plain("files.explained.unavailable.todo", "Ask again in a while.")
 }
 
 /// An object is a file of a store that keeps files by name.
