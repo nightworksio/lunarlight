@@ -13,4 +13,4 @@ file = "src/messages.rs"
 [[written]]
 language = "typescript"
 file = "../../packages/ts/toml/src/messages.ts"
-groups = ["kind", "placed", "placed_setting", "reason", "setting"]
+groups = ["kind", "placed_setting", "reason", "setting"]

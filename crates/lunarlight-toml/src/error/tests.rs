@@ -166,7 +166,10 @@ fn a_message_with_its_path_names_the_setting_with_its_dots_escaped() {
         lunarlight_said::Says::said(&asked.with_path()).id(),
         "toml.setting"
     );
-    assert_eq!(lunarlight_said::Says::said(&placed).id(), "toml.placed");
+    assert_eq!(
+        lunarlight_said::Says::said(&placed).id(),
+        "said.joined.at_line"
+    );
     // About no one setting, it says what its message says.
     let unplaced = Error::new(Kind::TooManyLines { limit: 1 }, "a\nb\n", 2);
     assert_eq!(unplaced.with_path().to_string(), unplaced.to_string());

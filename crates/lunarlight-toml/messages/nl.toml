@@ -1,13 +1,3 @@
-[kind.too_large]
-message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{het bestand is langer dan {$limit :integer useGrouping=never} byte}}
-* {{het bestand is langer dan {$limit :integer useGrouping=never} bytes}}
-"""
-state = "reviewed"
-source = "694bfa7165256620"
-
 [kind.too_many_lines]
 message = """
 .input {$limit :integer useGrouping=never}
@@ -97,11 +87,6 @@ source = "8bba1cacf4aa9e3b"
 message = "een waarde is niet een van de namen die haar instelling aanneemt"
 state = "reviewed"
 source = "8a844c584aed75f4"
-
-[placed]
-message = "regel {$line :integer useGrouping=never}, kolom {$column :integer useGrouping=never}: {$fault}"
-state = "reviewed"
-source = "5b35a1fbe359804c"
 
 [placed_setting]
 message = "regel {$line :integer useGrouping=never}, kolom {$column :integer useGrouping=never}, instelling {$setting}: {$fault}"
