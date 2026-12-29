@@ -163,12 +163,13 @@ final class ConfigClassesTest extends TestCase
         self::assertSame(PhpKind::Array, $deepest->kind);
         $refused = Printing::thrown(static fn(): mixed => PhpValue::array([['k', $deepest]]));
         self::assertInstanceOf(ConfigError::class, $refused);
-        self::assertSame(['php_too_deep', null, null], [$refused->kind, $refused->at, $refused->path()]);
+        self::assertSame(['too_deep', null, null], [$refused->kind, $refused->at, $refused->path()]);
+        self::assertTrue($refused->isBound());
         $refused = Printing::thrown(static function () use ($deepest): void {
             Php::read('<?php return [];')->insert([], 'k', $deepest);
         });
         self::assertInstanceOf(ConfigError::class, $refused);
-        self::assertSame(['php_too_deep', ['k']], [$refused->kind, $refused->path()]);
+        self::assertSame(['too_deep', ['k']], [$refused->kind, $refused->path()]);
     }
 
     public function testAValueIsSetAtAPathInAnyFormat(): void
@@ -220,6 +221,7 @@ final class ConfigClassesTest extends TestCase
             $refused->kind, $refused->at, $refused->fileLine, $refused->column, $refused->fix,
         ]);
         self::assertSame(['A', 'B'], $refused->path());
+        self::assertFalse($refused->isBound());
         self::assertSame('the format cannot name the path', $refused->getMessage());
         self::assertSame(['id' => 'config.kind.path', 'arguments' => []], $refused->said());
         self::assertSame('setting A.B: the format cannot name the path', $refused->withPath());

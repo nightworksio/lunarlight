@@ -68,7 +68,7 @@ impl PhpValue {
     /// # Errors
     ///
     /// A `TypeError` where an entry is no such list, and a `ConfigError`
-    /// `php_too_deep` where its arrays nest past `Php::MOST_DEPTH`.
+    /// `too_deep` where its arrays nest past `Php::MOST_DEPTH`.
     #[php(sensitive(entries))]
     pub fn array(entries: &ZendHashTable) -> Result<Self, PhpException> {
         let entries = entries.values().map(|entry| {
@@ -200,7 +200,7 @@ impl Php {
     /// A `ConfigError` of kind `no_path` where the file has no value there,
     /// `mismatch` where the path steps into one that is no array,
     /// `php_expression` for a value that holds an expression, and
-    /// `php_too_deep` for one whose arrays nest past `MOST_DEPTH` with one
+    /// `too_deep` for one whose arrays nest past `MOST_DEPTH` with one
     /// for each step of the path.
     #[php(sensitive(value))]
     pub fn set(&mut self, path: Steps<'_>, value: &PhpValue) -> Result<(), PhpException> {

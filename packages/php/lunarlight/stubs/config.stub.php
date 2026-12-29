@@ -31,7 +31,8 @@ namespace Lunarlight\Config {
         /**
          * What is wrong, such as `no_path`, `key_exists` or `too_large`: a name of this
          * component's, or the one the reader of the file's own format, YAML's, TOML's or JSON's,
-         * has for its refusal.
+         * has for its refusal. A file of any format past its bytes, its lines or its depth is
+         * `too_large`, `too_many_lines` or `too_deep`.
          */
         public readonly string $kind;
 
@@ -72,6 +73,15 @@ namespace Lunarlight\Config {
          * column 5, setting server.port: …`.
          */
         public function withPath(): string
+        {
+        }
+
+        /**
+         * Whether the file, or what was to be written into it, passed a bound the caller may raise,
+         * rather than being wrong: `too_large`, `too_many_lines` or `too_deep` in any format, or a
+         * bound of YAML's own on how many values it holds and how long they say it is.
+         */
+        public function isBound(): bool
         {
         }
 
@@ -534,7 +544,7 @@ namespace Lunarlight\Config {
          *
          * @param list<array{?string, PhpValue}> $entries
          * @throws TypeError where an entry is no such list
-         * @throws ConfigError of kind `php_too_deep` where its arrays nest past `Php::MOST_DEPTH`
+         * @throws ConfigError of kind `too_deep` where its arrays nest past `Php::MOST_DEPTH`
          */
         public static function array(#[SensitiveParameter] array $entries): self
         {
@@ -611,7 +621,7 @@ namespace Lunarlight\Config {
          * @param list<string> $path
          * @throws ConfigError of kind `no_path` where the file has no value there, `mismatch` where
          *                     the path steps into one that is no array, `php_expression` for a
-         *                     value that holds an expression, and `php_too_deep` for one whose
+         *                     value that holds an expression, and `too_deep` for one whose
          *                     arrays nest past `Php::MOST_DEPTH` with one for each step of the path
          */
         public function set(array $path, #[SensitiveParameter] PhpValue $value): void
