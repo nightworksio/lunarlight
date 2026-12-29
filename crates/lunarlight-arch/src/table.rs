@@ -594,6 +594,8 @@ pub const TABLE: Table<Layer> = Table {
         ("crypto/box-open", "TS"),
         ("crypto/box-public", "TS"),
         ("crypto/box-seal", "TS"),
+        ("http/template/fill", "TS"),
+        ("http/template/match", "TS"),
     ],
 };
 
