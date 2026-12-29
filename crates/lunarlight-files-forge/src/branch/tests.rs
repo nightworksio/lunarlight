@@ -154,6 +154,25 @@ fn what_a_forge_answered_is_refused_in_its_words_and_escaped_where_it_is_no_file
 }
 
 #[test]
+fn a_forge_that_failed_itself_or_slowed_the_caller_is_unavailable() {
+    for (status, reason) in [
+        (500, FilesErrorKind::Unavailable),
+        (503, FilesErrorKind::Unavailable),
+        (403, FilesErrorKind::Refused),
+        (401, FilesErrorKind::Refused),
+    ] {
+        let mut read = repository().file("state", "kept").unwrap();
+        read.start();
+        let Err(error) = read.answer(response(status, &[], "{}")) else {
+            panic!("{status} was read as a file");
+        };
+        assert_eq!(error.transient(), reason == FilesErrorKind::Unavailable);
+        let told = failed(Place::Root, &error);
+        assert_eq!(told.reason(), reason, "{status}");
+    }
+}
+
+#[test]
 fn a_call_given_up_says_why() {
     let path = below("state/kept");
     let gone = no_branch(Place::Below(&path));
