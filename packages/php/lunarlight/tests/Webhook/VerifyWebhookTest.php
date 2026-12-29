@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Package\Tests\Webhook;
 
 use Closure;
+use Lunarlight\Secret\Secret;
 use Lunarlight\Webhook\Psr\VerifyWebhook;
 use Lunarlight\Webhook\Reason;
 use Lunarlight\Webhook\Refused;
@@ -75,6 +76,22 @@ final class VerifyWebhookTest extends TestCase implements RequestHandlerInterfac
             };
             self::assertSame(401, $this->process($verifier, $request, refused: $refused)->getStatusCode());
             self::assertSame(Reason::Unaddressed, $reason);
+        }
+    }
+
+    public function testTheAddressIsShownByNoPrinter(): void
+    {
+        $factory = new Psr17Factory();
+        $verifier = new Verifier(Vendor::Twilio, 'token');
+        $signed = 'https://example.com/hook?sig=opensesame';
+        foreach ([$signed, new Secret($signed)] as $url) {
+            $middleware = new VerifyWebhook($verifier, $factory, $factory, $url);
+            ob_start();
+            var_dump($middleware);
+            $dumped = (string) ob_get_clean();
+            foreach ([$dumped, print_r($middleware, true), var_export($middleware, true)] as $shown) {
+                self::assertStringNotContainsString('opensesame', $shown);
+            }
         }
     }
 
