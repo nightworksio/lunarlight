@@ -15,12 +15,23 @@
 //!   "gives" }`, Discord's bits of what it holds across the server, in
 //!   decimal, the position of its highest role, and the ids of those of
 //!   `roles`, each a role as Discord describes one, that it may give.
+//! - `power_levels`: what each may do in a Matrix room: `{ "powers",
+//!   "needed", "may" }`, for each of `users` the level they have, or
+//!   `creator`; for each of `acts` the level it takes; and for each of
+//!   `users` those of `acts` they may do. An act is `send` or `set` with
+//!   the event's type after a space, `invite`, `kick`, `ban`, `redact` or
+//!   `ping_room`.
+//! - `join_rules`: who may join a Matrix room: `{ "rule", "rooms",
+//!   "other_conditions" }`.
+//! - `history_visibility`: who may read what was said in a Matrix room: its
+//!   name. This and `join_rules` name `room` where it is another room than
+//!   the target's.
 
 use jiff::Timestamp;
-use lunarlight_chat::{Account, Error, Role, Target};
+use lunarlight_chat::{Account, Error, Power, PowerLevels, Role, RoomAct, Target};
 use lunarlight_http::{Request, Response};
 use serde::Deserialize;
-use serde_json::{Value as Json, json};
+use serde_json::{Map, Value as Json, json};
 
 use crate::acting::outcome;
 use crate::common::{Aimed, response, target, written};
@@ -34,8 +45,13 @@ struct Asked {
     account: Option<String>,
     guild: Option<String>,
     now: Option<String>,
+    room: Option<String>,
     #[serde(default)]
     roles: Vec<Json>,
+    #[serde(default)]
+    users: Vec<String>,
+    #[serde(default)]
+    acts: Vec<String>,
     answers: Option<Vec<Answer>>,
 }
 
@@ -122,12 +138,101 @@ fn standing(input: Asked) -> Result<Json, Error> {
     }))
 }
 
+/// The act `name` names.
+fn act(name: &str) -> RoomAct<'_> {
+    match name.split_once(' ') {
+        Some(("send", event)) => RoomAct::Send(event),
+        Some(("set", event)) => RoomAct::Set(event),
+        _ => match name {
+            "invite" => RoomAct::Invite,
+            "kick" => RoomAct::Kick,
+            "ban" => RoomAct::Ban,
+            "redact" => RoomAct::Redact,
+            "ping_room" => RoomAct::PingRoom,
+            other => panic!("no act {other}"),
+        },
+    }
+}
+
+/// The power the member `user` has, as a case expects it.
+fn power(levels: &PowerLevels, user: &str) -> Json {
+    match levels.power(user) {
+        Power::Level(level) => json!(level),
+        Power::Creator => json!("creator"),
+        other => panic!("{other:?} is no power a vector shows"),
+    }
+}
+
+/// A `power_levels` call's answer.
+fn power_levels(input: Asked) -> Result<Json, Error> {
+    let target = target(input.target)?;
+    let Some(told) = input.answers else {
+        return Ok(asking(&target.power_levels()?));
+    };
+    let told: [Response; 2] = answers(told);
+    let read = target.read_power_levels(told.each_ref())?;
+    let users = input.users.iter();
+    let powers: Map<String, Json> = users
+        .clone()
+        .map(|user| (user.clone(), power(&read, user)))
+        .collect();
+    let needed: Map<String, Json> = input
+        .acts
+        .iter()
+        .map(|name| (name.clone(), json!(read.needed(act(name)))))
+        .collect();
+    let may: Map<String, Json> = users
+        .map(|user| {
+            let acts = input.acts.iter().filter(|name| read.may(user, act(name)));
+            (user.clone(), json!(acts.collect::<Vec<_>>()))
+        })
+        .collect();
+    Ok(json!({ "powers": powers, "needed": needed, "may": may }))
+}
+
+/// The target of a call, in the room it names where it names one.
+fn placed(aimed: Aimed, room: Option<&str>) -> Result<Target, Error> {
+    let target = target(aimed)?;
+    match room {
+        Some(room) => target.in_room(room),
+        None => Ok(target),
+    }
+}
+
+/// A `join_rules` call's answer.
+fn join_rules(input: Asked) -> Result<Json, Error> {
+    let target = placed(input.target, input.room.as_deref())?;
+    let Some(told) = input.answers else {
+        return Ok(asking(&[target.join_rules()?]));
+    };
+    let [told] = answers(told);
+    let read = target.read_join_rules(&told)?;
+    Ok(json!({
+        "rule": read.rule().name(),
+        "rooms": read.rooms(),
+        "other_conditions": read.other_conditions(),
+    }))
+}
+
+/// A `history_visibility` call's answer.
+fn history_visibility(input: Asked) -> Result<Json, Error> {
+    let target = placed(input.target, input.room.as_deref())?;
+    let Some(told) = input.answers else {
+        return Ok(asking(&[target.history_visibility()?]));
+    };
+    let [told] = answers(told);
+    Ok(json!(target.read_history_visibility(&told)?.name()))
+}
+
 /// The answer to the call `name` asked with `input`, where it is one this
 /// module answers.
 pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
     let answer = match name {
         "viewers" => viewers,
         "standing" => standing,
+        "power_levels" => power_levels,
+        "join_rules" => join_rules,
+        "history_visibility" => history_visibility,
         _ => return None,
     };
     Some(outcome(answer(Asked::deserialize(input).unwrap())))

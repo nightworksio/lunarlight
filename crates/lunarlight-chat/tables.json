@@ -28,6 +28,21 @@
     "us_government_dod"
   ],
   "DISCORD_API": "https://discord.com/api/v10",
+  "HISTORY_VISIBILITIES": [
+    "world_readable",
+    "shared",
+    "invited",
+    "joined"
+  ],
+  "JOIN_RULES": [
+    "public",
+    "invite",
+    "knock",
+    "restricted",
+    "knock_restricted",
+    "private",
+    "other"
+  ],
   "MARKING": "lunarlight",
   "MASTODON_URL_LENGTH": 23,
   "MOST_ANSWER_BYTES": 1048576,

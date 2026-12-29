@@ -137,8 +137,10 @@
 //!   server a Discord bot's channel is in ([`Target::guild`]), and the
 //!   [`Permissions`] the bot holds in the channel
 //!   ([`Target::permissions`]).
-//! - Who may view a Discord channel is read before anything is posted there:
-//!   its [`Viewers`] ([`Target::viewers`]).
+//! - Who may read what is posted is read before it is: the [`Viewers`] of a
+//!   Discord channel ([`Target::viewers`]), and the [`JoinRules`] and the
+//!   [`HistoryVisibility`] of a Matrix room. So is what may be done there: a
+//!   Matrix room's [`PowerLevels`].
 //! - A [`Command`] and a [`Press`] name the workspace, the thread and the
 //!   member they came from. A Discord member typing into an option that
 //!   completes is answered with choices ([`Inbox::completed`], or
@@ -209,6 +211,7 @@ mod post;
 #[cfg(feature = "problem")]
 mod problem;
 mod request;
+mod room;
 mod standing;
 #[cfg(test)]
 mod tables;
@@ -251,6 +254,7 @@ pub use mention::{MOST_MENTION_NAME_CHARS, MOST_MENTIONS, Mention, Whom};
 pub use note::Noting;
 pub use pinned::PAGE_PINS;
 pub use post::Post;
+pub use room::{HistoryVisibility, JoinRule, JoinRules, Power, PowerLevels, RoomAct};
 pub use standing::Standing;
 pub use target::{
     ArchiveAfter, DISCORD_API, MOST_NTFY_TOPIC_BYTES, MOST_PLACE_BYTES, SLACK_API, Statuses,

@@ -379,19 +379,14 @@ impl Target {
         place: &str,
         named: fn(&str) -> bool,
     ) -> Result<Self, Error> {
-        // A place is written as a segment of a path, which nothing, `.`
-        // and `..` are not: whoever reads a URL takes a dot as a step
-        // through its path, however it is written.
-        if !is_segment_value(place) || place.len() > MOST_PLACE_BYTES || !named(place) {
-            return Err(Error::of(Kind::BadPlace, vendor));
-        }
+        let place = placed(vendor, place, named)?;
         let token = token.map(|token| carried(token, vendor)).transpose()?;
         Ok(Self::reached(
             vendor,
             Way::Api {
                 base: base.to_owned(),
                 token,
-                place: place.to_owned(),
+                place,
             },
         ))
     }
@@ -582,6 +577,29 @@ impl Target {
                 topic,
                 access,
             },
+        };
+        Ok(Self { way, ..self })
+    }
+
+    /// The same Matrix target in the room `room`, on the same homeserver
+    /// and with the same token: another room its user is in, such as one
+    /// whose members a [restricted](crate::JoinRules::rooms) room lets in.
+    /// Everything else the target was told is kept.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for a target that is no Matrix room's;
+    /// [`Kind::BadPlace`] where `room` is not a room's id, as
+    /// [`matrix`](Self::matrix) refuses one.
+    pub fn in_room(self, room: &str) -> Result<Self, Error> {
+        let vendor = self.vendor;
+        let (Way::Api { base, token, .. }, Vendor::Matrix) = (self.way, vendor) else {
+            return Err(Error::of(Kind::Unsupported, vendor));
+        };
+        let way = Way::Api {
+            base,
+            token,
+            place: placed(vendor, room, room_id)?,
         };
         Ok(Self { way, ..self })
     }
@@ -862,6 +880,21 @@ impl Target {
             _ => None,
         }
     }
+}
+
+/// `place` as one of `vendor`'s that `named` says it writes so.
+///
+/// # Errors
+///
+/// [`Kind::BadPlace`] where it is not.
+fn placed(vendor: Vendor, place: &str, named: fn(&str) -> bool) -> Result<String, Error> {
+    // A place is written as a segment of a path, which nothing, `.` and
+    // `..` are not: whoever reads a URL takes a dot as a step through its
+    // path, however it is written.
+    if !is_segment_value(place) || place.len() > MOST_PLACE_BYTES || !named(place) {
+        return Err(Error::of(Kind::BadPlace, vendor));
+    }
+    Ok(place.to_owned())
 }
 
 /// `token` checked as one a header carries as it is written, which

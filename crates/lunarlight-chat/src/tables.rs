@@ -8,10 +8,10 @@ use lunarlight_testkit::tables::Tables;
 use serde_json::{Map, Value as Json, json};
 
 use crate::{
-    ANSWER_PARTS, Act, ArchiveAfter, Cloud, DISCORD_API, MARKING, MASTODON_URL_LENGTH,
-    MOST_ANSWER_BYTES, MOST_ANSWER_PARTS, MOST_APPRISE_KEY_BYTES, MOST_APPRISE_TAGS,
-    MOST_BUTTON_ID_CHARS, MOST_BUTTON_LABEL_CHARS, MOST_BUTTON_VALUE_CHARS, MOST_BUTTONS,
-    MOST_CHOICE_CHARS, MOST_CHOICES, MOST_CODE, MOST_COMMAND_DESCRIPTION_CHARS,
+    ANSWER_PARTS, Act, ArchiveAfter, Cloud, DISCORD_API, HistoryVisibility, JoinRule, MARKING,
+    MASTODON_URL_LENGTH, MOST_ANSWER_BYTES, MOST_ANSWER_PARTS, MOST_APPRISE_KEY_BYTES,
+    MOST_APPRISE_TAGS, MOST_BUTTON_ID_CHARS, MOST_BUTTON_LABEL_CHARS, MOST_BUTTON_VALUE_CHARS,
+    MOST_BUTTONS, MOST_CHOICE_CHARS, MOST_CHOICES, MOST_CODE, MOST_COMMAND_DESCRIPTION_CHARS,
     MOST_COMMAND_NAME_CHARS, MOST_COMMANDS, MOST_CONFIRM_LABEL_CHARS, MOST_CONFIRM_TEXT_CHARS,
     MOST_CONFIRM_TITLE_CHARS, MOST_DELIVERY_BYTES, MOST_DISCORD_ALLOWED_MENTIONS,
     MOST_DISCORD_BUTTON_ID_CHARS, MOST_DISCORD_BUTTON_URL_CHARS, MOST_DISCORD_CONTENT_CHARS,
@@ -139,6 +139,14 @@ fn the_tables_are_the_constants() {
     for (name, most) in MORE {
         held.insert(name.to_owned(), json!(most));
     }
+    held.insert(
+        "HISTORY_VISIBILITIES".to_owned(),
+        json!(HistoryVisibility::ALL.map(HistoryVisibility::name)),
+    );
+    held.insert(
+        "JOIN_RULES".to_owned(),
+        json!(JoinRule::ALL.map(JoinRule::name)),
+    );
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&tables)
         .unwrap();

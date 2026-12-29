@@ -32,7 +32,7 @@ const EDIT_TXN: &str = "lunarlight-chat/edit/1";
 const REDACT_TXN: &str = "lunarlight-chat/redact/1";
 /// The state event that holds a Matrix room's pinned events
 /// (<https://spec.matrix.org/latest/client-server-api/#mroompinned_events>).
-const PINNED_EVENTS: &str = "m.room.pinned_events";
+pub(crate) const PINNED_EVENTS: &str = "m.room.pinned_events";
 /// Slack's error of a message that is not there, to delete or to unpin
 /// (<https://docs.slack.dev/reference/methods/chat.delete/>;
 /// <https://docs.slack.dev/reference/methods/pins.remove/>).
