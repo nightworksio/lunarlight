@@ -5,11 +5,6 @@
 
 import * as said from '@nightworksio/lunarlight-said';
 
-/** CSV is a table written as text: a row on each line, its cells split by commas. */
-export function kindTooLarge(): said.Message {
-    return new said.Message('csv.kind.too_large', 'the file is larger than is read');
-}
-
 /** CSV is a table written as text: a row on each line, its cells split by commas. An encoding is a way to write characters as bytes. */
 export function kindNotText(): said.Message {
     return new said.Message('csv.kind.not_text', 'a byte is not text in an encoding that is read');

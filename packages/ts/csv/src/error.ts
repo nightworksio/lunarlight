@@ -2,7 +2,14 @@
 // crate says it in.
 
 import { type DecodeError, Refusal, onLine } from '@nightworksio/lunarlight-lines';
-import { type Message, type Said, type Says, kindsOf, saysOf } from '@nightworksio/lunarlight-said';
+import {
+    type Message,
+    type Said,
+    type Says,
+    kindsOf,
+    refused,
+    saysOf,
+} from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -19,7 +26,7 @@ export type Kind =
 
 /** What each kind says, without where or how much, in the order the Rust crate declares them. */
 const SAID: Readonly<Record<Kind, () => Message>> = {
-    too_large: () => messages.kindTooLarge(),
+    too_large: () => refused.fileTooLarge(),
     not_text: () => messages.kindNotText(),
     unclosed: () => messages.kindUnclosed(),
     too_many_rows: () => messages.kindTooManyRows(),

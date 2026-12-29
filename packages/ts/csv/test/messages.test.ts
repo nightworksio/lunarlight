@@ -9,7 +9,6 @@ import * as messages from '../src/messages.ts';
 const within = new Message('acme.within', 'within');
 
 test.each([
-    [messages.kindTooLarge(), 'the file is larger than is read', 'csv.kind.too_large', {}],
     [
         messages.kindNotText(),
         'a byte is not text in an encoding that is read',
