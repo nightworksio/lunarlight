@@ -1,0 +1,80 @@
+{
+  "component": "forge",
+  "case": "event/github-review-approved",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "pull_request_review"
+      ]
+    ],
+    "body": "{\"action\": \"submitted\", \"review\": {\"id\": 237895671, \"user\": {\"login\": \"Codertocat\", \"id\": 21031067, \"type\": \"User\"}, \"body\": \"Fine by me\", \"commit_id\": \"ec26c3e57ca3a959ca5aad62de7213c562f8c821\", \"submitted_at\": \"2019-05-15T15:20:38Z\", \"state\": \"approved\", \"html_url\": \"https://github.com/Codertocat/Hello-World/pull/2#pullrequestreview-237895671\", \"author_association\": \"MEMBER\"}, \"pull_request\": {\"id\": 279147437, \"html_url\": \"https://github.com/Codertocat/Hello-World/pull/2\", \"number\": 2, \"state\": \"open\", \"title\": \"Update the README with new information.\", \"user\": {\"login\": \"Codertocat\", \"id\": 21031067, \"type\": \"User\"}, \"body\": \"This is a pretty simple change that we need to pull into master.\", \"created_at\": \"2019-05-15T15:20:33Z\", \"updated_at\": \"2019-05-15T15:20:38Z\", \"closed_at\": null, \"merged_at\": null, \"labels\": [], \"milestone\": null, \"head\": {\"label\": \"Codertocat:changes\", \"ref\": \"changes\", \"sha\": \"ec26c3e57ca3a959ca5aad62de7213c562f8c821\"}, \"base\": {\"label\": \"Codertocat:master\", \"ref\": \"master\", \"sha\": \"f95f852bd8fca8fcc58a9a2d6c842781e32a215e\"}, \"author_association\": \"OWNER\"}, \"repository\": {\"id\": 186853002, \"name\": \"Hello-World\", \"full_name\": \"Codertocat/Hello-World\", \"private\": false, \"html_url\": \"https://github.com/Codertocat/Hello-World\", \"description\": null, \"fork\": false, \"archived\": false, \"language\": \"Ruby\"}, \"sender\": {\"login\": \"Codertocat\", \"id\": 21031067, \"type\": \"User\"}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "github",
+      "name": "pull_request_review",
+      "kind": "review",
+      "event": {
+        "repository": "Codertocat/Hello-World",
+        "source": {
+          "id": 186853002,
+          "name": "Hello-World",
+          "title": "Hello-World",
+          "path": "Codertocat/Hello-World",
+          "url": "https://github.com/Codertocat/Hello-World",
+          "visibility": "public",
+          "topics": null,
+          "properties": null,
+          "archived": false,
+          "fork": false,
+          "template": null,
+          "language": "Ruby"
+        },
+        "said": "submitted",
+        "actor": {
+          "login": "Codertocat",
+          "bot": false
+        },
+        "action": "submitted",
+        "review": {
+          "id": 237895671,
+          "author": {
+            "login": "Codertocat",
+            "bot": false
+          },
+          "state": "approved",
+          "said": "approved",
+          "commit": "ec26c3e57ca3a959ca5aad62de7213c562f8c821",
+          "association": "MEMBER",
+          "official": null,
+          "dismissed": false,
+          "submitted": "2019-05-15T15:20:38Z"
+        },
+        "body": "Fine by me",
+        "url": "https://github.com/Codertocat/Hello-World/pull/2#pullrequestreview-237895671",
+        "pull": {
+          "number": 2,
+          "title": "Update the README with new information.",
+          "body": "This is a pretty simple change that we need to pull into master.",
+          "state": "open",
+          "draft": false,
+          "author": {
+            "login": "Codertocat",
+            "bot": false
+          },
+          "base": "master",
+          "head": "changes",
+          "head_sha": "ec26c3e57ca3a959ca5aad62de7213c562f8c821",
+          "merged_by": null,
+          "labels": [],
+          "url": "https://github.com/Codertocat/Hello-World/pull/2",
+          "created": "2019-05-15T15:20:33Z",
+          "updated": "2019-05-15T15:20:38Z",
+          "merged": null,
+          "closed": null
+        }
+      }
+    }
+  }
+}

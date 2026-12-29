@@ -1,0 +1,47 @@
+{
+  "component": "forge",
+  "case": "event/github-merge-group-checks-requested",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "merge_group"
+      ]
+    ],
+    "body": "{\"action\": \"checks_requested\", \"merge_group\": {\"head_sha\": \"2ffea6db159f6b6c47a24e778fb9ef40cf6b1c7d\", \"head_ref\": \"refs/heads/gh-readonly-queue/main/pr-104-929f8209d40f77f4abc622a499c93a83babdbe64\", \"base_sha\": \"380387fbc80638b734a49e1be1c4dfec1c01b33c\", \"base_ref\": \"refs/heads/main\"}, \"repository\": {\"id\": 17273051, \"name\": \"octo-repo\", \"full_name\": \"octo-org/octo-repo\", \"private\": true, \"html_url\": \"https://github.com/octo-org/octo-repo\", \"description\": \"My first repo on GitHub!\", \"fork\": false, \"archived\": false, \"language\": \"JavaScript\"}, \"sender\": {\"login\": \"Codertocat\", \"id\": 21031067, \"type\": \"User\"}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "github",
+      "name": "merge_group",
+      "kind": "merge_group",
+      "event": {
+        "repository": "octo-org/octo-repo",
+        "source": {
+          "id": 17273051,
+          "name": "octo-repo",
+          "title": "octo-repo",
+          "path": "octo-org/octo-repo",
+          "url": "https://github.com/octo-org/octo-repo",
+          "visibility": "private",
+          "topics": null,
+          "properties": null,
+          "archived": false,
+          "fork": false,
+          "template": null,
+          "language": "JavaScript"
+        },
+        "said": "checks_requested",
+        "actor": {
+          "login": "Codertocat",
+          "bot": false
+        },
+        "head_sha": "2ffea6db159f6b6c47a24e778fb9ef40cf6b1c7d",
+        "head_ref": "refs/heads/gh-readonly-queue/main/pr-104-929f8209d40f77f4abc622a499c93a83babdbe64",
+        "base_sha": "380387fbc80638b734a49e1be1c4dfec1c01b33c",
+        "base": "main",
+        "reason": null
+      }
+    }
+  }
+}

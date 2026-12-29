@@ -1,0 +1,61 @@
+{
+  "component": "forge",
+  "case": "event/gitlab-note-hook-on-a-design",
+  "input": {
+    "headers": [
+      [
+        "X-Gitlab-Event",
+        "Note Hook"
+      ]
+    ],
+    "body": "{\"object_kind\": \"note\", \"event_type\": \"note\", \"user\": {\"id\": 1, \"name\": \"Administrator\", \"username\": \"root\"}, \"project_id\": 5, \"project\": {\"id\": 5, \"name\": \"Gitlab Test\", \"web_url\": \"http://example.com/gitlab-org/gitlab-test\", \"namespace\": \"Gitlab Org\", \"visibility_level\": 10, \"path_with_namespace\": \"gitlab-org/gitlab-test\", \"default_branch\": \"master\"}, \"object_attributes\": {\"id\": 1241, \"internal\": false, \"note\": \"Hello world\", \"noteable_type\": \"DesignManagement::Design\", \"author_id\": 1, \"created_at\": \"2015-05-17T17:06:40.000Z\", \"updated_at\": \"2015-05-17T17:06:40.000Z\", \"project_id\": 5, \"attachment\": null, \"line_code\": null, \"commit_id\": \"\", \"noteable_id\": 92, \"system\": false, \"action\": \"create\", \"url\": \"http://example.com/gitlab-org/gitlab-test/issues/17#note_1241\"}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "gitlab",
+      "name": "Note Hook",
+      "kind": "comment",
+      "event": {
+        "repository": "gitlab-org/gitlab-test",
+        "source": {
+          "id": 5,
+          "name": "gitlab-test",
+          "title": "Gitlab Test",
+          "path": "gitlab-org/gitlab-test",
+          "url": "http://example.com/gitlab-org/gitlab-test",
+          "visibility": "internal",
+          "topics": null,
+          "properties": null,
+          "archived": null,
+          "fork": null,
+          "template": null,
+          "language": null
+        },
+        "said": "create",
+        "actor": {
+          "login": "root",
+          "bot": false
+        },
+        "action": "created",
+        "comment": {
+          "id": 1241,
+          "body": "Hello world",
+          "author": {
+            "login": "root",
+            "bot": false
+          },
+          "url": "http://example.com/gitlab-org/gitlab-test/issues/17#note_1241",
+          "created": "2015-05-17T17:06:40Z",
+          "updated": "2015-05-17T17:06:40Z",
+          "system": false
+        },
+        "confidential": false,
+        "on": "other",
+        "number": null,
+        "title": null,
+        "target_url": null,
+        "sha": null
+      }
+    }
+  }
+}

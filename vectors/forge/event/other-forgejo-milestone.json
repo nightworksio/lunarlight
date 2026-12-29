@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "event/other-forgejo-milestone",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "milestone"
+      ],
+      [
+        "X-Forgejo-Event",
+        "milestone"
+      ],
+      [
+        "X-Gitea-Event",
+        "milestone"
+      ]
+    ],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "forgejo",
+      "name": "milestone",
+      "kind": "other",
+      "event": null
+    }
+  }
+}

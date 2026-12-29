@@ -1,0 +1,61 @@
+{
+  "component": "forge",
+  "case": "event/gitlab-note-hook-on-a-merge-request",
+  "input": {
+    "headers": [
+      [
+        "X-Gitlab-Event",
+        "Note Hook"
+      ]
+    ],
+    "body": "{\"object_kind\": \"note\", \"event_type\": \"note\", \"user\": {\"id\": 1, \"name\": \"Administrator\", \"username\": \"root\"}, \"project_id\": 5, \"project\": {\"id\": 5, \"name\": \"Gitlab Test\", \"web_url\": \"http://example.com/gitlab-org/gitlab-test\", \"namespace\": \"Gitlab Org\", \"visibility_level\": 10, \"path_with_namespace\": \"gitlab-org/gitlab-test\", \"default_branch\": \"master\"}, \"object_attributes\": {\"id\": 1244, \"internal\": false, \"note\": \"This MR needs work.\", \"noteable_type\": \"MergeRequest\", \"author_id\": 1, \"created_at\": \"2015-05-17T18:21:36.000Z\", \"updated_at\": \"2015-05-17T18:21:36.000Z\", \"project_id\": 5, \"attachment\": null, \"line_code\": null, \"commit_id\": \"\", \"noteable_id\": 7, \"system\": false, \"action\": \"create\", \"url\": \"http://example.com/gitlab-org/gitlab-test/merge_requests/1#note_1244\"}, \"merge_request\": {\"id\": 7, \"author_id\": 8, \"title\": \"Tempora et eos debitis quae laborum et.\", \"created_at\": \"2015-03-01T20:12:53.000Z\", \"state\": \"opened\", \"iid\": 1}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "gitlab",
+      "name": "Note Hook",
+      "kind": "comment",
+      "event": {
+        "repository": "gitlab-org/gitlab-test",
+        "source": {
+          "id": 5,
+          "name": "gitlab-test",
+          "title": "Gitlab Test",
+          "path": "gitlab-org/gitlab-test",
+          "url": "http://example.com/gitlab-org/gitlab-test",
+          "visibility": "internal",
+          "topics": null,
+          "properties": null,
+          "archived": null,
+          "fork": null,
+          "template": null,
+          "language": null
+        },
+        "said": "create",
+        "actor": {
+          "login": "root",
+          "bot": false
+        },
+        "action": "created",
+        "comment": {
+          "id": 1244,
+          "body": "This MR needs work.",
+          "author": {
+            "login": "root",
+            "bot": false
+          },
+          "url": "http://example.com/gitlab-org/gitlab-test/merge_requests/1#note_1244",
+          "created": "2015-05-17T18:21:36Z",
+          "updated": "2015-05-17T18:21:36Z",
+          "system": false
+        },
+        "confidential": false,
+        "on": "pull",
+        "number": 1,
+        "title": "Tempora et eos debitis quae laborum et.",
+        "target_url": null,
+        "sha": null
+      }
+    }
+  }
+}

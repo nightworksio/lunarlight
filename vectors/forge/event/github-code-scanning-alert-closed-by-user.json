@@ -1,0 +1,62 @@
+{
+  "component": "forge",
+  "case": "event/github-code-scanning-alert-closed-by-user",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "code_scanning_alert"
+      ]
+    ],
+    "body": "{\"action\": \"closed_by_user\", \"alert\": {\"number\": 10, \"created_at\": \"2021-02-11T02:49:18Z\", \"html_url\": \"https://github.com/Codertocat/Hello-World/security/code-scanning/10\", \"state\": \"dismissed\", \"dismissed_by\": {\"login\": \"Codertocat\", \"id\": 21031067, \"type\": \"User\"}, \"dismissed_at\": \"2021-02-11T02:59:08Z\", \"dismissed_reason\": \"false positive\", \"rule\": {\"id\": \"ANCHOREVULN_CVE-2020-27218_java-archive_http2-hpack_9.4.27.v20200227\", \"severity\": \"error\", \"description\": \"CVE-2020-27218 Severity=Medium Package=http2-hpack Version=9.4.27.v20200227\", \"name\": \"\"}, \"tool\": {\"name\": \"Anchore Container Vulnerability Report (T0)\", \"guid\": null, \"version\": null}, \"instances\": [{\"ref\": \"refs/heads/master\", \"analysis_key\": \".github/workflows/container_scan.yml:container-scan\", \"environment\": \"{}\", \"state\": \"dismissed\", \"commit_sha\": \"b30b5f3b935825766a22ab1bce14788bf9627f6c\", \"message\": {\"text\": \"\"}, \"location\": {\"path\": \"/usr/local/jetty/lib/http2/http2-hpack-9.4.27.v20200227.jar\", \"start_line\": 1, \"end_line\": 1, \"start_column\": 1, \"end_column\": 1}, \"classifications\": [\"library\"]}]}, \"ref\": \"\", \"commit_oid\": \"\", \"repository\": {\"id\": 337911632, \"name\": \"Hello-World\", \"full_name\": \"Codertocat/Hello-World\", \"private\": true, \"html_url\": \"https://github.com/Codertocat/Hello-World\", \"description\": \"\", \"fork\": false, \"archived\": false, \"is_template\": false, \"language\": \"Java\", \"visibility\": \"public\", \"topics\": []}, \"sender\": {\"login\": \"Codertocat\", \"id\": 21031067, \"type\": \"User\"}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "github",
+      "name": "code_scanning_alert",
+      "kind": "alert",
+      "event": {
+        "source": {
+          "id": 337911632,
+          "name": "Hello-World",
+          "title": "Hello-World",
+          "path": "Codertocat/Hello-World",
+          "url": "https://github.com/Codertocat/Hello-World",
+          "visibility": "public",
+          "topics": [],
+          "properties": null,
+          "archived": false,
+          "fork": false,
+          "template": false,
+          "language": "Java"
+        },
+        "action": "closed",
+        "said": "closed_by_user",
+        "actor": {
+          "login": "Codertocat",
+          "bot": false
+        },
+        "project": null,
+        "alert": {
+          "tool": "code_scanning",
+          "number": 10,
+          "state": "dismissed",
+          "said": "dismissed",
+          "severity": "error",
+          "rule": "ANCHOREVULN_CVE-2020-27218_java-archive_http2-hpack_9.4.27.v20200227",
+          "summary": "CVE-2020-27218 Severity=Medium Package=http2-hpack Version=9.4.27.v20200227",
+          "package": null,
+          "ecosystem": null,
+          "path": null,
+          "resolution": null,
+          "url": "https://github.com/Codertocat/Hello-World/security/code-scanning/10",
+          "repository": null,
+          "created": "2021-02-11T02:49:18Z",
+          "confirmed": null,
+          "updated": null,
+          "closed": "2021-02-11T02:59:08Z"
+        }
+      }
+    }
+  }
+}

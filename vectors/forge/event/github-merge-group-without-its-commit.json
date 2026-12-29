@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "event/github-merge-group-without-its-commit",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "merge_group"
+      ]
+    ],
+    "body": "{\"action\": \"checks_requested\", \"merge_group\": {\"head_ref\": \"refs/heads/gh-readonly-queue/main/pr-104-929f8209d40f77f4abc622a499c93a83babdbe64\", \"base_sha\": \"380387fbc80638b734a49e1be1c4dfec1c01b33c\", \"base_ref\": \"refs/heads/main\"}, \"repository\": {\"id\": 17273051, \"name\": \"octo-repo\", \"full_name\": \"octo-org/octo-repo\", \"private\": true, \"html_url\": \"https://github.com/octo-org/octo-repo\", \"description\": \"My first repo on GitHub!\", \"fork\": false, \"archived\": false, \"language\": \"JavaScript\"}, \"sender\": {\"login\": \"Codertocat\", \"id\": 21031067, \"type\": \"User\"}}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "component": "forge",
+  "case": "event/github-check-suite-completed",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "check_suite"
+      ]
+    ],
+    "body": "{\"action\": \"completed\", \"check_suite\": {\"id\": 118578147, \"head_branch\": \"changes\", \"head_sha\": \"ec26c3e57ca3a959ca5aad62de7213c562f8c821\", \"status\": \"completed\", \"conclusion\": \"success\", \"before\": \"6113728f27ae82c7b1a177c8d03f9e96e0adf246\", \"after\": \"ec26c3e57ca3a959ca5aad62de7213c562f8c821\", \"app\": {\"id\": 29310, \"name\": \"octocoders-linter\", \"slug\": \"octocoders-linter\"}, \"created_at\": \"2019-05-15T15:20:31Z\", \"updated_at\": \"2019-05-15T15:21:14Z\", \"latest_check_runs_count\": 1}, \"repository\": {\"id\": 186853002, \"name\": \"Hello-World\", \"full_name\": \"Codertocat/Hello-World\", \"private\": false, \"html_url\": \"https://github.com/Codertocat/Hello-World\", \"description\": null, \"fork\": false, \"archived\": false, \"language\": \"Ruby\"}, \"sender\": {\"login\": \"Codertocat\", \"id\": 21031067, \"type\": \"User\"}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "github",
+      "name": "check_suite",
+      "kind": "check_suite",
+      "event": {
+        "repository": "Codertocat/Hello-World",
+        "source": {
+          "id": 186853002,
+          "name": "Hello-World",
+          "title": "Hello-World",
+          "path": "Codertocat/Hello-World",
+          "url": "https://github.com/Codertocat/Hello-World",
+          "visibility": "public",
+          "topics": null,
+          "properties": null,
+          "archived": false,
+          "fork": false,
+          "template": null,
+          "language": "Ruby"
+        },
+        "said": "completed",
+        "actor": {
+          "login": "Codertocat",
+          "bot": false
+        },
+        "suite": {
+          "id": 118578147,
+          "app": "octocoders-linter",
+          "app_name": "octocoders-linter",
+          "reference": "changes",
+          "sha": "ec26c3e57ca3a959ca5aad62de7213c562f8c821",
+          "state": "passed",
+          "said": "success",
+          "created": "2019-05-15T15:20:31Z",
+          "updated": "2019-05-15T15:21:14Z"
+        }
+      }
+    }
+  }
+}

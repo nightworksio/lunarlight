@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "event/github-review-without-its-pull-request",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "pull_request_review"
+      ]
+    ],
+    "body": "{\"action\": \"submitted\", \"review\": {\"id\": 237895671, \"user\": {\"login\": \"Codertocat\", \"id\": 21031067, \"type\": \"User\"}, \"body\": null, \"commit_id\": \"ec26c3e57ca3a959ca5aad62de7213c562f8c821\", \"submitted_at\": \"2019-05-15T15:20:38Z\", \"state\": \"commented\", \"html_url\": \"https://github.com/Codertocat/Hello-World/pull/2#pullrequestreview-237895671\", \"author_association\": \"OWNER\"}, \"repository\": {\"id\": 186853002, \"name\": \"Hello-World\", \"full_name\": \"Codertocat/Hello-World\", \"private\": false, \"html_url\": \"https://github.com/Codertocat/Hello-World\", \"description\": null, \"fork\": false, \"archived\": false, \"language\": \"Ruby\"}, \"sender\": {\"login\": \"Codertocat\", \"id\": 21031067, \"type\": \"User\"}}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

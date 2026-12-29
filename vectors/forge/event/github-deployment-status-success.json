@@ -1,0 +1,76 @@
+{
+  "component": "forge",
+  "case": "event/github-deployment-status-success",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "deployment_status"
+      ]
+    ],
+    "body": "{\"action\": \"created\", \"deployment_status\": {\"id\": 209916254, \"state\": \"success\", \"creator\": {\"login\": \"Codertocat\", \"id\": 21031067, \"type\": \"User\"}, \"description\": \"\", \"environment\": \"production\", \"target_url\": \"\", \"created_at\": \"2019-05-15T15:20:55Z\", \"updated_at\": \"2019-05-15T15:20:55Z\"}, \"deployment\": {\"id\": 145988746, \"sha\": \"f95f852bd8fca8fcc58a9a2d6c842781e32a215e\", \"ref\": \"master\", \"task\": \"deploy\", \"original_environment\": \"production\", \"environment\": \"production\", \"description\": null, \"creator\": {\"login\": \"Codertocat\", \"id\": 21031067, \"type\": \"User\"}, \"created_at\": \"2019-05-15T15:20:53Z\", \"updated_at\": \"2019-05-15T15:20:55Z\"}, \"repository\": {\"id\": 186853002, \"name\": \"Hello-World\", \"full_name\": \"Codertocat/Hello-World\", \"private\": false, \"html_url\": \"https://github.com/Codertocat/Hello-World\", \"description\": null, \"fork\": false, \"archived\": false, \"language\": \"Ruby\"}, \"sender\": {\"login\": \"Codertocat\", \"id\": 21031067, \"type\": \"User\"}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "github",
+      "name": "deployment_status",
+      "kind": "deployment",
+      "event": {
+        "repository": "Codertocat/Hello-World",
+        "source": {
+          "id": 186853002,
+          "name": "Hello-World",
+          "title": "Hello-World",
+          "path": "Codertocat/Hello-World",
+          "url": "https://github.com/Codertocat/Hello-World",
+          "visibility": "public",
+          "topics": null,
+          "properties": null,
+          "archived": false,
+          "fork": false,
+          "template": null,
+          "language": "Ruby"
+        },
+        "said": "created",
+        "actor": {
+          "login": "Codertocat",
+          "bot": false
+        },
+        "deployment": {
+          "id": 145988746,
+          "environment": "production",
+          "production": true,
+          "ref": "master",
+          "sha": "f95f852bd8fca8fcc58a9a2d6c842781e32a215e",
+          "task": "deploy",
+          "description": null,
+          "creator": {
+            "login": "Codertocat",
+            "bot": false
+          },
+          "state": null,
+          "said": null,
+          "environment_url": null,
+          "log_url": null,
+          "created": "2019-05-15T15:20:53Z",
+          "updated": "2019-05-15T15:20:55Z"
+        },
+        "status": {
+          "id": 209916254,
+          "state": "success",
+          "said": "success",
+          "description": null,
+          "environment_url": null,
+          "log_url": null,
+          "creator": {
+            "login": "Codertocat",
+            "bot": false
+          },
+          "created": "2019-05-15T15:20:55Z"
+        },
+        "state": "success",
+        "changed": "2019-05-15T15:20:55Z"
+      }
+    }
+  }
+}

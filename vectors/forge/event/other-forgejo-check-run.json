@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "event/other-forgejo-check-run",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "check_run"
+      ],
+      [
+        "X-Forgejo-Event",
+        "check_run"
+      ],
+      [
+        "X-Gitea-Event",
+        "check_run"
+      ]
+    ],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "forgejo",
+      "name": "check_run",
+      "kind": "other",
+      "event": null
+    }
+  }
+}

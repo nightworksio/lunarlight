@@ -1,0 +1,64 @@
+{
+  "component": "forge",
+  "case": "event/gitlab-deployment-hook-of-a-page-that-names-no-commit",
+  "input": {
+    "headers": [
+      [
+        "X-Gitlab-Event",
+        "Deployment Hook"
+      ]
+    ],
+    "body": "{\"object_kind\": \"deployment\", \"status\": \"success\", \"status_changed_at\": \"2021-04-28T21:50:00.000+02:00\", \"deployment_id\": 15, \"deployable_id\": 796, \"deployable_url\": \"http://10.126.0.2:3000/root/test-deployment-webhooks/-/jobs/796\", \"environment\": \"staging\", \"environment_tier\": \"staging\", \"environment_slug\": \"staging\", \"environment_external_url\": \"https://staging.example.com\", \"project\": {\"id\": 30, \"name\": \"test-deployment-webhooks\", \"web_url\": \"http://10.126.0.2:3000/root/test-deployment-webhooks\", \"namespace\": \"Administrator\", \"visibility_level\": 0, \"path_with_namespace\": \"root/test-deployment-webhooks\", \"default_branch\": \"master\"}, \"short_sha\": \"279484c0\", \"user\": {\"id\": 1, \"name\": \"Administrator\", \"username\": \"root\"}, \"user_url\": \"http://10.126.0.2:3000/root\", \"commit_url\": \"http://10.126.0.2:3000/root/test-deployment-webhooks/-/commit/279484c0\", \"commit_title\": \"Add new file\", \"ref\": \"master\"}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "gitlab",
+      "name": "Deployment Hook",
+      "kind": "deployment",
+      "event": {
+        "repository": "root/test-deployment-webhooks",
+        "source": {
+          "id": 30,
+          "name": "test-deployment-webhooks",
+          "title": "test-deployment-webhooks",
+          "path": "root/test-deployment-webhooks",
+          "url": "http://10.126.0.2:3000/root/test-deployment-webhooks",
+          "visibility": "private",
+          "topics": null,
+          "properties": null,
+          "archived": null,
+          "fork": null,
+          "template": null,
+          "language": null
+        },
+        "said": "success",
+        "actor": {
+          "login": "root",
+          "bot": false
+        },
+        "deployment": {
+          "id": 15,
+          "environment": "staging",
+          "production": false,
+          "ref": "master",
+          "sha": null,
+          "task": null,
+          "description": null,
+          "creator": {
+            "login": "root",
+            "bot": false
+          },
+          "state": "success",
+          "said": "success",
+          "environment_url": "https://staging.example.com",
+          "log_url": "http://10.126.0.2:3000/root/test-deployment-webhooks/-/jobs/796",
+          "created": null,
+          "updated": "2021-04-28T19:50:00Z"
+        },
+        "status": null,
+        "state": "success",
+        "changed": "2021-04-28T19:50:00Z"
+      }
+    }
+  }
+}

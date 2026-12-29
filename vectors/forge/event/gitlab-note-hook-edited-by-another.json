@@ -1,0 +1,58 @@
+{
+  "component": "forge",
+  "case": "event/gitlab-note-hook-edited-by-another",
+  "input": {
+    "headers": [
+      [
+        "X-Gitlab-Event",
+        "Note Hook"
+      ]
+    ],
+    "body": "{\"object_kind\": \"note\", \"event_type\": \"note\", \"user\": {\"id\": 2, \"name\": \"Ana\", \"username\": \"ana\"}, \"project_id\": 5, \"project\": {\"id\": 5, \"name\": \"Gitlab Test\", \"web_url\": \"http://example.com/gitlab-org/gitlab-test\", \"namespace\": \"Gitlab Org\", \"visibility_level\": 10, \"path_with_namespace\": \"gitlab-org/gitlab-test\", \"default_branch\": \"master\"}, \"object_attributes\": {\"id\": 1241, \"internal\": false, \"note\": \"Hello world\", \"noteable_type\": \"Issue\", \"author_id\": 1, \"created_at\": \"2015-05-17T17:06:40.000Z\", \"updated_at\": \"2015-05-17T17:06:40.000Z\", \"project_id\": 5, \"attachment\": null, \"line_code\": null, \"commit_id\": \"\", \"noteable_id\": 92, \"system\": false, \"action\": \"update\", \"url\": \"http://example.com/gitlab-org/gitlab-test/issues/17#note_1241\"}, \"issue\": {\"id\": 92, \"title\": \"test\", \"author_id\": 1, \"created_at\": \"2015-04-12T14:53:17.000Z\", \"state\": \"closed\", \"iid\": 17}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "gitlab",
+      "name": "Note Hook",
+      "kind": "comment",
+      "event": {
+        "repository": "gitlab-org/gitlab-test",
+        "source": {
+          "id": 5,
+          "name": "gitlab-test",
+          "title": "Gitlab Test",
+          "path": "gitlab-org/gitlab-test",
+          "url": "http://example.com/gitlab-org/gitlab-test",
+          "visibility": "internal",
+          "topics": null,
+          "properties": null,
+          "archived": null,
+          "fork": null,
+          "template": null,
+          "language": null
+        },
+        "said": "update",
+        "actor": {
+          "login": "ana",
+          "bot": false
+        },
+        "action": "edited",
+        "comment": {
+          "id": 1241,
+          "body": "Hello world",
+          "author": null,
+          "url": "http://example.com/gitlab-org/gitlab-test/issues/17#note_1241",
+          "created": "2015-05-17T17:06:40Z",
+          "updated": "2015-05-17T17:06:40Z",
+          "system": false
+        },
+        "confidential": false,
+        "on": "issue",
+        "number": 17,
+        "title": "test",
+        "target_url": null,
+        "sha": null
+      }
+    }
+  }
+}

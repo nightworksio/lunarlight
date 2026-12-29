@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "event/other-gitlab-emoji-hook",
+  "input": {
+    "headers": [
+      [
+        "X-Gitlab-Event",
+        "Emoji Hook"
+      ]
+    ],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "gitlab",
+      "name": "Emoji Hook",
+      "kind": "other",
+      "event": null
+    }
+  }
+}

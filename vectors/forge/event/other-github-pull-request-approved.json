@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "event/other-github-pull-request-approved",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "pull_request_approved"
+      ]
+    ],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "github",
+      "name": "pull_request_approved",
+      "kind": "other",
+      "event": null
+    }
+  }
+}
