@@ -10,7 +10,7 @@
 // an exact one the caller passes, left where it stands alone and nowhere else. A known value is
 // taken within a reference still: one that is held is a secret, whatever it is written beside.
 
-import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { isBreak } from './breaks.ts';
 import { anyOf, has, isBlank, members } from './bytes.ts';
@@ -68,8 +68,21 @@ export function withScheme(text: Uint8Array, [start]: Range): number {
     }
     // A scheme is a word of its own: `9Bearer`, as `XBearer`, is none.
     const isAlone = !isDigit(text[word - 1]);
-    const scheme = lower(String.fromCodePoint(...text.subarray(word, spaced)));
-    return isAlone && ONE_WORD.includes(scheme) ? word : start;
+    const scheme = text.subarray(word, spaced);
+    return isAlone && ONE_WORD.some((one) => isScheme(scheme, one)) ? word : start;
+}
+
+/**
+ * Whether the ASCII letters `letters` are `scheme`, which is in lower case, in either case. They are
+ * compared where they lie: the run before a value is a stranger's and of any length, and is never
+ * made into a text of its own.
+ */
+function isScheme(letters: Uint8Array, scheme: string): boolean {
+    // A letter's lower case is it with the bit of 0x20 set.
+    return (
+        letters.length === scheme.length &&
+        letters.every((letter, at) => (letter | 0x20) === scheme.codePointAt(at))
+    );
 }
 
 /** Whether `value`, under the key `key`, is a reference: a name, under one of `references`. */
