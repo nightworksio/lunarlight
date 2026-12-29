@@ -12,9 +12,9 @@ pub(crate) const fn kind_not_a_feed() -> Message<'static> {
     Message::plain("feed.kind.not_a_feed", "the text is no RSS, Atom or JSON Feed")
 }
 
-/// A feed is a file in which a site lists its newest pages, each an entry. UTF-8 is the name of an encoding.
+/// A feed is a file in which a site lists its newest pages, each an entry. An encoding is how the characters of a text are written as bytes.
 pub(crate) const fn kind_encoding() -> Message<'static> {
-    Message::plain("feed.kind.encoding", "the text is not UTF-8")
+    Message::plain("feed.kind.encoding", "the text is in no encoding a feed is read in"
 }
 
 /// A feed is a file in which a site lists its newest pages, each an entry. The fault is a message of its own that says what is wrong with the XML.

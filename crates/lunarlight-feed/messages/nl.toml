@@ -4,9 +4,9 @@ state = "reviewed"
 source = "f4dd71ad4d58d19c"
 
 [kind.encoding]
-message = "de tekst is geen UTF-8"
-state = "reviewed"
-source = "ca9d567d1a1af2ea"
+message = "de tekst staat in geen codering waarin een feed wordt gelezen"
+state = "draft"
+source = "b05bac3967cfd546"
 
 [kind.xml]
 message = "de XML is niet heel: {$fault}"

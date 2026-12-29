@@ -8,7 +8,11 @@ fn each_kind_has_a_name_and_a_message() {
             "not_a_feed",
             "the text is no RSS, Atom or JSON Feed",
         ),
-        (Kind::Encoding, "encoding", "the text is not UTF-8"),
+        (
+            Kind::Encoding,
+            "encoding",
+            "the text is in no encoding a feed is read in",
+        ),
         (
             Kind::Xml(lunarlight_xml::Kind::Mismatched),
             "xml",

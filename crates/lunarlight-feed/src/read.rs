@@ -1,45 +1,117 @@
 //! A feed's bytes, read as the format they are in.
 
+use lunarlight_lines::{DecodeError, DecodeKind, Decoded, Decoding, Encoding, Ends, Place};
+
 use crate::error::{Error, Kind};
 use crate::feed::Feed;
 use crate::options::Options;
 use crate::{json, xml};
 
+/// The encodings an XML declaration may name that are read as
+/// Windows-1252, matched without case as XML matches an encoding's name.
+/// WHATWG's encoding standard reads all three as Windows-1252, as every
+/// browser does: it holds every character of ISO-8859-1 and of US-ASCII
+/// at the same byte.
+const WINDOWS_1252: [&[u8]; 3] = [b"iso-8859-1", b"windows-1252", b"us-ascii"];
+
 /// Reads `bytes` as a feed: RSS 2.0, RSS 1.0 or Atom where they start as
 /// XML, JSON Feed where they start as JSON.
 ///
-/// The bytes are UTF-8, as JSON always is and nearly every XML feed is. A
-/// byte order mark at the start is passed over, and every place an error
-/// gives counts from the first byte, the mark included.
+/// The bytes are read as XML tells its encoding, through
+/// `lunarlight_xml::decoding`: UTF-8, or UTF-16 by its byte order mark or
+/// by a first `<`. Bytes that are not UTF-8, and whose XML declaration
+/// names ISO-8859-1, windows-1252 or US-ASCII, are read as Windows-1252,
+/// as an old site's feed often is. JSON is read only as UTF-8, as RFC 8259
+/// has it sent. A byte order mark at the start is passed over, and every
+/// place an error gives counts in the bytes given, from the first, the
+/// mark included, whatever they decode into.
 ///
 /// # Errors
 ///
 /// [`Kind::TooLarge`] for bytes longer than the limits allow, before
-/// anything is read, and [`Kind::Encoding`] for bytes that are not UTF-8.
-/// [`Kind::NotAFeed`] for a text that starts as neither, or whose root
-/// element or object is no feed's. [`Kind::Xml`] and [`Kind::Json`] for a
-/// text that is not whole, [`Kind::TooDeep`] for one that nests deeper than
-/// the limits allow, and [`Kind::TooMany`] for a feed with more entries than
-/// the options allow.
+/// anything is read, and [`Kind::Encoding`] for bytes in none of those
+/// encodings, and for JSON that is not UTF-8. [`Kind::NotAFeed`] for a
+/// text that starts as neither, or whose root element or object is no
+/// feed's. [`Kind::Xml`] and [`Kind::Json`] for a text that is not whole,
+/// [`Kind::TooDeep`] for one that nests deeper than the limits allow, and
+/// [`Kind::TooMany`] for a feed with more entries than the options allow.
 pub fn read(bytes: &[u8], options: &Options) -> Result<Feed, Error> {
-    let most = options.limits.most_bytes();
-    if bytes.len() > most {
-        let read = bytes.get(..most).unwrap_or(bytes);
-        return Err(Error::in_bytes(Kind::TooLarge { limit: most }, read, most));
-    }
-    let text = std::str::from_utf8(bytes)
-        .map_err(|error| Error::in_bytes(Kind::Encoding, bytes, error.valid_up_to()))?;
-    let start = text.trim_start_matches('\u{feff}').trim_start();
-    match start.chars().next() {
+    let decoded = decode(bytes, options.limits.most_bytes())?;
+    let text = decoded.text();
+    let start = text.trim_start();
+    // What is left once the start is trimmed is the end of the text.
+    let at = text.len().saturating_sub(start.len());
+    let read = match start.chars().next() {
         Some('<') => xml::read(text, options),
-        Some('{') => json::read(text, options),
-        // What is left once the start is trimmed is the end of the text.
-        _ => Err(Error::new(
-            Kind::NotAFeed,
-            text,
-            text.len().saturating_sub(start.len()),
-        )),
+        Some('{') if decoded.encoding() == Encoding::Utf8 => json::read(text, options),
+        Some('{') => Err(Error::new(Kind::Encoding, text, at)),
+        _ => Err(Error::new(Kind::NotAFeed, text, at)),
+    };
+    read.map_err(|error| placed(&decoded, &error))
+}
+
+/// `bytes` read as text, within `most` of them.
+fn decode(bytes: &[u8], most: usize) -> Result<Decoded<'_>, Error> {
+    let refused = |error: DecodeError| {
+        if let Some(place) = error.place() {
+            return Error::on(Kind::Encoding, place);
+        }
+        // Only bytes past the bound have no place: they are refused before
+        // one is decoded.
+        let read = bytes.get(..most).unwrap_or(bytes);
+        Error::in_bytes(Kind::TooLarge { limit: most }, read, most)
+    };
+    match lunarlight_xml::decoding(most).decode(bytes) {
+        Err(error)
+            if error.reason() == DecodeKind::NotUtf8
+                && declared(bytes).is_some_and(|name| {
+                    WINDOWS_1252
+                        .iter()
+                        .any(|known| name.eq_ignore_ascii_case(known))
+                }) =>
+        {
+            Decoding::new(most)
+                .windows_1252()
+                .ends(Ends::Newline)
+                .decode(bytes)
+                .map_err(refused)
+        }
+        decoded => decoded.map_err(refused),
     }
+}
+
+/// The encoding the XML declaration `bytes` open with names, if they open
+/// with one that names one. It is read in the bytes, before they are
+/// text: a declaration is written in ASCII whatever the encoding is.
+fn declared(bytes: &[u8]) -> Option<&[u8]> {
+    let rest = bytes.strip_prefix(b"<?xml")?;
+    // `<?xml-stylesheet` is an instruction, not the declaration.
+    if !rest.first()?.is_ascii_whitespace() {
+        return None;
+    }
+    let end = rest.windows(2).position(|pair| pair == b"?>")?;
+    let declaration = rest.get(..end)?;
+    let name = declaration
+        .windows(b"encoding".len())
+        .position(|word| word == b"encoding")?;
+    let value = declaration
+        .get(name.saturating_add(b"encoding".len())..)?
+        .trim_ascii_start()
+        .strip_prefix(b"=")?
+        .trim_ascii_start();
+    let (&quote, value) = value.split_first()?;
+    if !matches!(quote, b'"' | b'\'') {
+        return None;
+    }
+    value.get(..value.iter().position(|&byte| byte == quote)?)
+}
+
+/// `error`, found in the text `decoded` holds, placed in the bytes it was
+/// read from. Its line is the same in both: every encoding read here
+/// writes a line's end as the one character it is in the text.
+fn placed(decoded: &Decoded<'_>, error: &Error) -> Error {
+    let place = Place::at(decoded.source_offset(error.at()), error.line());
+    Error::on(error.reason(), place)
 }
 
 #[cfg(test)]
@@ -83,6 +155,107 @@ mod tests {
             refused(b"<rss>\n<title>x\xe9</title></rss>", &Options::new()),
             (Kind::Encoding, 14, 2)
         );
+    }
+
+    fn title(bytes: &[u8]) -> String {
+        let feed = read(bytes, &Options::new()).unwrap();
+        feed.title().unwrap().as_str().to_owned()
+    }
+
+    fn utf16le(text: &str) -> Vec<u8> {
+        let mut bytes = vec![0xFF, 0xFE];
+        bytes.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
+        bytes
+    }
+
+    #[test]
+    fn a_feed_declared_in_latin_1_is_read_as_windows_1252() {
+        let rss = "<rss><channel><title>Caf\u{e9} \u{80}</title></channel></rss>";
+        for declaration in [
+            "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>",
+            "<?xml version='1.0' encoding='windows-1252'?>",
+            "<?xml version=\"1.0\"\nencoding = \"US-ASCII\" ?>",
+        ] {
+            let mut bytes = declaration.as_bytes().to_vec();
+            bytes.extend(
+                rss.chars()
+                    .map(|char| u8::try_from(u32::from(char)).unwrap()),
+            );
+            assert_eq!(title(&bytes), "Caf\u{e9} \u{20ac}", "{declaration}");
+        }
+        // Bytes that are UTF-8 are read as that, whatever is declared.
+        let utf8 = "<?xml version=\"1.0\" encoding=\"iso-8859-1\"?><rss><channel><title>Caf\u{e9}</title></channel></rss>";
+        assert_eq!(title(utf8.as_bytes()), "Caf\u{e9}");
+    }
+
+    #[test]
+    fn bytes_that_declare_no_latin_1_are_not_read_as_it() {
+        for declaration in [
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+            "<?xml-stylesheet encoding=\"iso-8859-1\"?>",
+            "<?xml version=\"1.0\" encoding=iso-8859-1?>",
+            "<?xml version=\"1.0\" encoding=\"iso-8859-1",
+            "<?xml version=\"1.0\" encoding \"iso-8859-1\"?>",
+            "<?xml version=\"1.0\" encoding=\"iso-8859-1?>",
+            "<?xml?>",
+            "<?xml",
+        ] {
+            let mut bytes = declaration.as_bytes().to_vec();
+            bytes.extend(b"<rss>\xe9</rss>");
+            assert_eq!(
+                refused(&bytes, &Options::new()),
+                (Kind::Encoding, declaration.len().saturating_add(5), 1),
+                "{declaration}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_encoding_named_is_read_from_the_declaration_alone() {
+        assert_eq!(
+            declared(b"<?xml version=\"1.0\" encoding=\"x\"?><a/>"),
+            Some(b"x".as_slice())
+        );
+        assert_eq!(
+            declared(b"<?xml\tencoding='Latin'?>"),
+            Some(b"Latin".as_slice())
+        );
+        assert_eq!(
+            declared(b"<?xml version=\"1.0\"?><a encoding=\"x\"/>"),
+            None
+        );
+        assert_eq!(declared(b" <?xml encoding=\"x\"?>"), None);
+    }
+
+    #[test]
+    fn a_place_in_a_latin_1_feed_counts_in_its_bytes() {
+        let bytes = b"<?xml version=\"1.0\" encoding=\"iso-8859-1\"?>\n<!--\xe9\xe9\xe9-->\n<x/>";
+        assert_eq!(
+            refused(bytes, &Options::new()),
+            (Kind::NotAFeed, bytes.len().saturating_sub(4), 3)
+        );
+    }
+
+    #[test]
+    fn a_feed_in_utf_16_is_read_and_placed_in_its_bytes() {
+        let rss = utf16le("<rss><channel><title>Caf\u{e9}</title></channel></rss>");
+        assert_eq!(title(&rss), "Caf\u{e9}");
+        // Without a mark, its first `<` tells it.
+        assert_eq!(title(&rss[2..]), "Caf\u{e9}");
+        assert_eq!(
+            refused(&utf16le("<!--\u{e9}-->\n<x/>"), &Options::new()),
+            (Kind::NotAFeed, 20, 2)
+        );
+        // Half a pair is no text, and is refused where it is.
+        let mut lone = utf16le("<rss>");
+        lone.extend([0x00, 0xD8]);
+        assert_eq!(refused(&lone, &Options::new()), (Kind::Encoding, 12, 1));
+    }
+
+    #[test]
+    fn json_is_read_only_as_utf_8() {
+        let json = utf16le(r#"{"version": "https://jsonfeed.org/version/1.1", "items": []}"#);
+        assert_eq!(refused(&json, &Options::new()), (Kind::Encoding, 2, 1));
     }
 
     #[test]

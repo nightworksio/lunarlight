@@ -20,6 +20,10 @@ The others are in [L2 engines](l2.md),
   one, the address of its next page (`Feed::next`): Atom's link that is
   `next`, in an RSS feed too, and JSON Feed's `next_url`. `read` tells
   which format a text is in.
+- The bytes are read as XML tells its encoding, through `xml::decoding`:
+  UTF-8, or UTF-16. Bytes that are not UTF-8 and declare ISO-8859-1,
+  windows-1252 or US-ASCII are read as Windows-1252, as WHATWG reads all
+  three. JSON is read only as UTF-8. An error's place counts in the bytes.
 - A text is given as the feed declares it, plain, HTML or XHTML. Turning
   HTML into anything else is the caller's.
 - A relative link is read against its `xml:base` and the address the feed
