@@ -319,7 +319,17 @@ fn an_answer_that_is_no_success_is_refused_with_what_was_said_withheld() {
 #[test]
 fn an_answer_with_no_token_is_unanswered() {
     let asking = asked(&github(&[]), &Ask::new());
-    for body in ["not json", "{}", r#"{"value":""}"#, r#"{"value":7}"#, "[]"] {
+    // Of two tokens under one name another reader may hand on the first.
+    let token = jwt(r#"{"sub":"repo:acme/app"}"#);
+    let twice = format!(r#"{{"value":"{token}","value":"{token}"}}"#);
+    for body in [
+        "not json",
+        "{}",
+        r#"{"value":""}"#,
+        r#"{"value":7}"#,
+        "[]",
+        twice.as_str(),
+    ] {
         let error = asking.read(&answer(200, body)).unwrap_err();
         assert_eq!(error.reason(), IdTokenKind::Unanswered, "{body}");
     }

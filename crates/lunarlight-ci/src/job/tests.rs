@@ -198,6 +198,10 @@ fn the_event_names_the_default_branch_and_the_fork() {
     );
     assert_eq!(base.clone().with_event("not json"), base);
     assert_eq!(base.clone().with_event("{}"), base);
+    // An event that names a member twice says nothing: another reader of it
+    // may keep the other branch.
+    let twice = r#"{"repository": {"default_branch": "trunk", "default_branch": "main"}}"#;
+    assert_eq!(base.clone().with_event(twice), base);
 }
 
 #[test]

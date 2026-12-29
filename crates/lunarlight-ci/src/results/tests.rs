@@ -359,6 +359,8 @@ fn a_lookup_answers_the_entry_or_none() {
         r#"{"ok":true,"matched_key":"k","signed_download_url":""}"#,
         "[]",
         "not json",
+        // Of two values under one name another reader may keep the first.
+        r#"{"ok":true,"signed_download_url":"https://blob.example/x","matched_key":"k","matched_key":"j"}"#,
     ] {
         assert_eq!(
             read_lookup(&answer(200, unanswered)).unwrap_err().reason(),

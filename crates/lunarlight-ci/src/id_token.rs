@@ -27,6 +27,7 @@ use lunarlight_http::{
     Base, CallError, Credential, Flow, HttpError, MediaReading, Method, Plain, Request, Response,
     ServiceAnswer, Step, media,
 };
+use lunarlight_json::strict::{self, Mark};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
@@ -396,7 +397,8 @@ impl Asking {
     /// what the CI said with every credential withheld;
     /// [`IdTokenKind::TooLong`] where the answer is longer than is read;
     /// [`IdTokenKind::Unanswered`] where it is not JSON with the token as
-    /// text where the CI writes it; [`IdTokenKind::Unreadable`] where the
+    /// text where the CI writes it, or names a member twice, as another
+    /// reader could keep the other of the two; [`IdTokenKind::Unreadable`] where the
     /// token is longer than [`MOST_ID_TOKEN_BYTES`], or no JWT whose claims
     /// are a JSON object; and [`IdTokenKind::Audience`] where an audience
     /// was asked and the token's `aud` does not name it.
@@ -405,7 +407,13 @@ impl Asking {
             .json_body(MediaReading::Lenient)
             .map_err(|call| IdTokenError::called(call, self.ci))?;
         let unanswered = || IdTokenError::new(IdTokenKind::Unanswered, Some(self.ci));
-        let answer: Value = serde_json::from_slice(body).map_err(|_| unanswered())?;
+        // Read by `json`'s reader of a stranger's text, within the most an
+        // answer is read to: of two tokens under one name `serde_json` keeps
+        // the later and other readers the first.
+        let text = std::str::from_utf8(body).map_err(|_| unanswered())?;
+        let within = lunarlight_json::Limits::new().bytes(MOST_ANSWER_BYTES);
+        let answer: Value =
+            strict::unique(text, within, Mark::Refused).map_err(|_| unanswered())?;
         let token = answer
             .get(self.field)
             .and_then(Value::as_str)

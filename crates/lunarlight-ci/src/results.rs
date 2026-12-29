@@ -42,6 +42,7 @@ use lunarlight_http::{
     ServiceAnswer,
     base::{self, Fault},
 };
+use lunarlight_json::strict::{self, Mark};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
 
@@ -625,9 +626,15 @@ fn answered(response: &Response) -> Result<Map<String, Value>, ResultsError> {
     let body = response
         .json_body(MediaReading::Lenient)
         .map_err(ResultsError::called)?;
-    match serde_json::from_slice(body) {
+    // Read by `json`'s reader of a stranger's text, within the most an
+    // answer is read to: of two values under one name `serde_json` keeps
+    // the later and other readers the first.
+    let unanswered = || ResultsError::new(ResultsKind::Unanswered);
+    let text = std::str::from_utf8(body).map_err(|_| unanswered())?;
+    let within = lunarlight_json::Limits::new().bytes(MOST_ANSWER_BYTES);
+    match strict::unique(text, within, Mark::Refused) {
         Ok(Value::Object(answer)) => Ok(answer),
-        _ => Err(ResultsError::new(ResultsKind::Unanswered)),
+        _ => Err(unanswered()),
     }
 }
 

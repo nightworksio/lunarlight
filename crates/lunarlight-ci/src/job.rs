@@ -7,6 +7,7 @@ use std::fmt;
 
 use lunarlight_gitconfig::Remote;
 use lunarlight_http::percent::{self, Kept};
+use lunarlight_json::strict::{self, Mark};
 use serde_json::Value;
 
 use crate::messages;
@@ -494,7 +495,11 @@ impl Job {
         if !self.ci.speaks_github() {
             return self;
         }
-        let Ok(event) = serde_json::from_str::<Value>(event) else {
+        // Read by `json`'s reader of a stranger's text, within as many bytes
+        // as the runner wrote: of two members with one name `serde_json`
+        // keeps the later and other readers the first.
+        let within = lunarlight_json::Limits::new().bytes(event.len());
+        let Ok(event) = strict::unique::<Value>(event, within, Mark::Refused) else {
             return self;
         };
         if let Some(branch) = at(&event, &["repository", "default_branch"]).and_then(text) {
