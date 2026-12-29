@@ -6,6 +6,13 @@
 //! client that has nothing to say. A thread nobody waits for ends with the
 //! program. The output is written on one as well, as a client that does not
 //! read would hold the runtime's the same way.
+//!
+//! On Unix the thread that reads waits for the input beside a pipe of its
+//! own, whose other end the [`Input`] holds, and reads only once the input
+//! has something: so the input let go of ends the thread at once, and a later
+//! call that serves on the same input is not robbed of its first bytes by a
+//! read left waiting. tokio's `AsyncFd` would do the same without a thread,
+//! but only behind a call it marks `unsafe`.
 
 use std::io::{self, ErrorKind, Read, Write};
 use std::pin::Pin;
@@ -27,11 +34,34 @@ pub(crate) struct Input {
     part: Vec<u8>,
     /// How many bytes of the part were handed over.
     at: usize,
+    /// What tells the thread that reads, as it is let go of, to read no more.
+    _stops: Option<io::PipeWriter>,
 }
 
 impl Input {
-    /// `from`, read as it is asked for and one part ahead.
-    fn of(mut from: impl Read + Send + 'static) -> io::Result<Self> {
+    /// `from`, read as it is asked for and one part ahead. Unix reads the
+    /// program's input with `watched`.
+    #[cfg(any(not(unix), test))]
+    fn of(from: impl Read + Send + 'static) -> io::Result<Self> {
+        Self::stopped_by(from, None)
+    }
+
+    /// `from`, read as [`of`](Self::of) reads it, on a thread that ends as
+    /// soon as the input is let go of, where the system can say when the
+    /// input may be read.
+    #[cfg(unix)]
+    fn watched(from: std::fs::File) -> io::Result<Self> {
+        let (stop, stops) = io::pipe()?;
+        let watched = unix::Watched { from, stop };
+        Self::stopped_by(watched, Some(stops))
+    }
+
+    /// `from`, read on a thread of its own, which `stops` tells to read no
+    /// more as it is let go of.
+    fn stopped_by(
+        mut from: impl Read + Send + 'static,
+        stops: Option<io::PipeWriter>,
+    ) -> io::Result<Self> {
         let (send, parts) = mpsc::channel(1);
         thread::Builder::new()
             .name("mcp-input".to_owned())
@@ -54,6 +84,7 @@ impl Input {
             parts,
             part: Vec::new(),
             at: 0,
+            _stops: stops,
         })
     }
 }
@@ -176,8 +207,11 @@ pub(crate) fn taken() -> Result<(Input, Output, impl Sized), ServeError> {
     let sole = Sole::claimed()?;
     #[cfg(unix)]
     let (input, output, back) = unix::Taken::take()?;
+    #[cfg(unix)]
+    let input = Input::watched(input).map_err(ServeError::Input)?;
     #[cfg(not(unix))]
     let (input, output, back) = (io::stdin(), io::stdout(), ());
+    #[cfg(not(unix))]
     let input = Input::of(input).map_err(ServeError::Input)?;
     let output = Output::of(output).map_err(ServeError::Output)?;
     Ok((input, output, (back, sole)))
@@ -188,13 +222,49 @@ mod unix {
     //! The process's descriptors 0 and 1 kept aside, others in their place.
 
     use std::fs::File;
-    use std::io::{self, Write};
+    use std::io::{self, ErrorKind, PipeReader, Read, Write};
     use std::os::fd::{AsFd, OwnedFd};
 
-    use rustix::io::fcntl_dupfd_cloexec;
+    use rustix::event::{PollFd, PollFlags, poll};
+    use rustix::io::{Errno, fcntl_dupfd_cloexec};
     use rustix::stdio::{dup2_stdin, dup2_stdout};
 
     use crate::error::ServeError;
+
+    /// An input read only once it has something, and read as ended once the
+    /// other end of `stop` was let go of.
+    pub(crate) struct Watched {
+        pub(crate) from: File,
+        pub(crate) stop: PipeReader,
+    }
+
+    impl Read for Watched {
+        fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
+            loop {
+                let mut watched = [
+                    PollFd::new(&self.stop, PollFlags::IN),
+                    PollFd::new(&self.from, PollFlags::IN),
+                ];
+                match poll(&mut watched, None) {
+                    Err(Errno::INTR) => continue,
+                    Err(error) => return Err(error.into()),
+                    Ok(_) => {}
+                }
+                let [stop, from] = watched.map(|watched| watched.revents());
+                // The stop is looked at first: what came with it is the next
+                // call's to read.
+                if !stop.is_empty() {
+                    return Ok(0);
+                }
+                if !from.is_empty() {
+                    return match self.from.read(into) {
+                        Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+                        read => read,
+                    };
+                }
+            }
+        }
+    }
 
     /// The lowest descriptor a copy is given: past the three standard ones.
     const PAST: i32 = 3;
@@ -315,6 +385,48 @@ mod tests {
         let mut rest = Vec::new();
         input.read_to_end(&mut rest).await.unwrap();
         assert_eq!(rest, b"");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn an_input_let_go_of_leaves_what_comes_after_to_the_next() {
+        let (read, mut write) = io::pipe().unwrap();
+        let read = std::fs::File::from(std::os::fd::OwnedFd::from(read));
+        let first_read = read.try_clone().unwrap();
+        let mut first = Input::watched(first_read).unwrap();
+        write.write_all(b"one\n").unwrap();
+        let mut line = [0; 4];
+        first.read_exact(&mut line).await.unwrap();
+        assert_eq!(&line, b"one\n");
+        // The first reader waits for more as it is let go of.
+        drop(first);
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        let mut second = Input::watched(read).unwrap();
+        write.write_all(b"two\n").unwrap();
+        drop(write);
+        let mut rest = Vec::new();
+        second.read_to_end(&mut rest).await.unwrap();
+        assert_eq!(rest, b"two\n", "the first reader took some of it");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_watched_input_reads_what_it_has_and_ends_once_stopped() {
+        let (from, mut write) = io::pipe().unwrap();
+        let from = std::fs::File::from(std::os::fd::OwnedFd::from(from));
+        let mut kept = from.try_clone().unwrap();
+        let (stop, stops) = io::pipe().unwrap();
+        let mut watched = unix::Watched { from, stop };
+        write.write_all(b"ab").unwrap();
+        let mut into = [0; 8];
+        assert_eq!(watched.read(&mut into).unwrap(), 2);
+        assert_eq!(into.get(..2), Some(&b"ab"[..]));
+        write.write_all(b"cd").unwrap();
+        drop(stops);
+        assert_eq!(watched.read(&mut into).unwrap(), 0, "it read past the stop");
+        let mut left = [0; 2];
+        kept.read_exact(&mut left).unwrap();
+        assert_eq!(&left, b"cd", "what came with the stop is left");
     }
 
     #[tokio::test]

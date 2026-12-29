@@ -31,9 +31,10 @@ serde = { workspace = true, optional = true }
 tokio = { workspace = true, features = ["io-util", "macros", "rt", "sync", "time"] }
 
 # The program's standard streams taken for the protocol alone, by calls the
-# standard library has no safe form of.
+# standard library has no safe form of, and the input waited for beside the
+# pipe that stops its reader.
 [target.'cfg(unix)'.dependencies]
-rustix = { workspace = true, features = ["stdio"] }
+rustix = { workspace = true, features = ["event", "stdio"] }
 
 [dev-dependencies]
 # The runner of the shared vectors, and a program that a test starts.
