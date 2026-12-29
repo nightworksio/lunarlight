@@ -3,6 +3,7 @@ package secret
 import (
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // The words of the rule for a setting's name, in their order: each
@@ -177,9 +178,18 @@ func namesAField(word string) bool {
 }
 
 // readsAsSetting answers whether a name and what follows it read as a
-// setting rather than as the front of a sentence.
+// setting rather than as the front of a sentence. A credential's name, whole
+// and in small letters, is one whatever follows it: `password: correct horse
+// battery` is a passphrase, and nobody opens a sentence with a small letter.
 func readsAsSetting(name, value string) bool {
-	return namesAField(name) || len(words(value)) == 1
+	return namesAField(name) || len(words(value)) == 1 || isASmallKeyName(name)
+}
+
+// isASmallKeyName answers whether name is, whole, a credential's name and
+// opens with a small letter.
+func isASmallKeyName(name string) bool {
+	first, _ := utf8.DecodeRuneInString(name)
+	return isLowercase(first) && isAKeyName(name)
 }
 
 // namesAKey answers whether a path segment names a credential, so the
