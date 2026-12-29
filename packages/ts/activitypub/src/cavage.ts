@@ -11,6 +11,7 @@ import {
     trimmed,
     trimmedEnd,
     trimmedWhite,
+    utf8,
 } from '@nightworksio/lunarlight-bytes';
 import { base64, fromBase64 } from '@nightworksio/lunarlight-encoding';
 import { type Headers, headerValues, split } from '@nightworksio/lunarlight-http';
@@ -18,7 +19,7 @@ import type { Message } from '@nightworksio/lunarlight-said';
 import { Url } from '@nightworksio/lunarlight-url';
 
 import { rfc2822 } from './date.ts';
-import { ActivityPubError } from './error.ts';
+import { ActivityPubError, refused } from './error.ts';
 import * as messages from './signature.ts';
 
 /** Why a signature shown with a request is refused before, or instead of, its bytes being checked. */
@@ -123,10 +124,12 @@ export class Presented {
     }
 
     /**
-     * Whether it meets what is demanded of it for `request` at `now`, in milliseconds since 1970: it
-     * covers `covered`, was not made later than now and has not expired, within `skew`, and was
-     * signed no longer ago than `skew` and `longest`. When it was signed is its `created` where it
-     * covers `(created)`, and the request's `Date` where it covers that.
+     * The signature as it meets what is demanded of it for `request` at `now`, in milliseconds
+     * since 1970, which alone can be verified: it covers `covered`, was not made later than now and
+     * has not expired, within `skew`, and was signed no longer ago than `skew` and `longest`. When
+     * it was signed is its `created` where it covers `(created)`, and the request's `Date` where it
+     * covers that. A signature checked before it meets what is demanded of it may hold for a
+     * request it was never meant for, or for one long gone.
      */
     meets(
         covered: readonly string[],
@@ -134,7 +137,7 @@ export class Presented {
         longest: number,
         request: Target,
         now: number,
-    ): void {
+    ): Met {
         const left = covered.find((name) => !this.covers(name));
         if (left !== undefined) {
             throw refusal('uncovered', messages.refusedUncovered(left));
@@ -162,8 +165,39 @@ export class Presented {
         if (Math.max(now - signed - skew, 0) > longest) {
             throw refusal('stale', messages.draftStale());
         }
+        return new Met(this);
     }
 }
+
+/** Whether `signature` is a key's signature of `message`. */
+type Verifies = (message: Bytes, signature: Bytes) => Promise<boolean>;
+
+/**
+ * A signature that meets what its receiver demands of it, still to be verified. Only
+ * {@link Presented.meets} makes one, so a signature is checked only once it covers what its
+ * receiver demands and is live.
+ */
+class Met {
+    /** The signature that meets the demands. */
+    readonly presented: Presented;
+
+    constructor(presented: Presented) {
+        this.presented = presented;
+    }
+
+    /**
+     * Nothing where `verifies` holds the signature over `request`'s signing string; a signature
+     * that does not hold is refused as forged, so no caller takes it by leaving an answer unread.
+     */
+    async verify(verifies: Verifies, request: Target): Promise<void> {
+        const string = this.presented.signingString(request);
+        if (!(await verifies(utf8(string), this.presented.signature))) {
+            throw refused('forged');
+        }
+    }
+}
+
+export type { Met };
 
 /** When the `Date` header of `headers` says the request was made. */
 function dated(headers: Headers): number {

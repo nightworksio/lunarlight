@@ -29,14 +29,14 @@
 // changed its key since: fetch it again before the delivery is refused, unless it was fetched a
 // moment ago.
 
-import { type Bytes, lower, trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, lower, trimmedWhite } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { Parts } from '@nightworksio/lunarlight-crypto';
 import { type Headers, type HttpRequest, headerValues } from '@nightworksio/lunarlight-http';
 
 import { Activity } from './activity.ts';
 import type { Owned } from './actor.ts';
-import { BOUNDS, type Bounds, Presented, type Target, refusal } from './cavage.ts';
+import { BOUNDS, type Bounds, type Met, Presented, type Target, refusal } from './cavage.ts';
 import { checkContentDigest, checkDigest } from './digest.ts';
 import { ActivityPubError, refused } from './error.ts';
 import { fetch } from './fetch.ts';
@@ -131,7 +131,8 @@ export class Inbox {
             target: `https://${this.#host}${delivery.path}`,
             headers: delivery.headers,
         };
-        presented.meets(covered, this.#window, 0, request, clock.now().getTime());
+        // Only a signature that meets the demands is verified, once its key is fetched.
+        const met = presented.meets(covered, this.#window, 0, request, clock.now().getTime());
         const [host] = headerValues(delivery.headers, 'host');
         if (host === undefined) {
             throw refusal('missing', signature.draftMissing('host'));
@@ -145,7 +146,7 @@ export class Inbox {
         // Every value it covers is there and on one line, so no key is fetched for a delivery
         // that cannot hold.
         presented.signingString(request);
-        return new Signed(presented, request, body);
+        return new Signed(met, request, body);
     }
 }
 
@@ -180,11 +181,13 @@ export class Signed {
      * it verified.
      */
     readonly presented: Presented;
+    readonly #met: Met;
     readonly #request: Target;
     readonly #body: Bytes;
 
-    constructor(presented: Presented, request: Target, body: Bytes) {
-        this.presented = presented;
+    constructor(met: Met, request: Target, body: Bytes) {
+        this.presented = met.presented;
+        this.#met = met;
         this.#request = request;
         this.#body = body;
     }
@@ -219,15 +222,16 @@ export class Signed {
         if (!agrees) {
             throw ActivityPubError.signature('algorithm', messages.signatureAlgorithm());
         }
-        const string = this.presented.signingString(this.#request);
-        if (!(await owned.key.verifies(utf8(string), this.presented.signature))) {
-            throw refused('forged');
-        }
+        await this.#met.verify(
+            (message, signature) => owned.key.verifies(message, signature),
+            this.#request,
+        );
         const activity = Activity.read(this.#body, rules);
         const own = activity.id === undefined || rules.ids.sameOrigin(activity.id, owned.actor);
         if (activity.actor !== owned.actor || !own) {
             throw refused('impersonated');
         }
+        const string = this.presented.signingString(this.#request);
         const name = new Parts('big_endian', NAME).part(string).digest().hex();
         return new Verified(owned.actor, activity, name);
     }
