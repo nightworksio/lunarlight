@@ -459,7 +459,9 @@ function measure(value: NewValue): {
         } else if (held.kind === 'array' || held.kind === 'object') {
             measured.depth = Math.max(measured.depth, depth + 1);
             const inner = held.kind === 'array' ? held.items : held.members.map(([, item]) => item);
-            pending.push(...inner.map((item): [NewValue, number] => [item, depth + 1]));
+            for (const item of inner) {
+                pending.push([item, depth + 1]);
+            }
         }
     }
     return measured;
