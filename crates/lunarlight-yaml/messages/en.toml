@@ -39,16 +39,6 @@ message = "an alias names the value it is inside"
 note = "YAML is a way to write settings as text. An integer is a whole number."
 message = "an integer is larger than 64 bits hold"
 
-[kind.too_large]
-note = "YAML is a way to write settings as text."
-message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the text is longer than {$limit :integer useGrouping=never} byte}}
-* {{the text is longer than {$limit :integer useGrouping=never} bytes}}
-"""
-arguments.limit = { kind = "whole", shown = "public" }
-
 [kind.too_deep]
 note = "An anchor names a value, and an alias stands for the value so named."
 message = "the text nests deeper than {$limit :integer useGrouping=never} once its aliases are expanded"
