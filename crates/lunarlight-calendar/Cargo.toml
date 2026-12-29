@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-calendar"
-description = "The proleptic Gregorian calendar as numbers: a date as the days from 1970 and back, the days of a month, and the day of the week"
+description = "The proleptic Gregorian calendar as numbers: a date as the days from 1970 and back, the days of a month, the day of the week, and a date, a time and a moment of RFC 3339 told from a text that is none"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
