@@ -175,6 +175,20 @@ final class CryptoClassesTest extends TestCase
         );
     }
 
+    public function testLowerHexIsDigitsAndSmallLettersUpToF(): void
+    {
+        self::assertSame(
+            [true, true, false, false, false],
+            [
+                Encoding::isLowerHex(''),
+                Encoding::isLowerHex('0123456789abcdef'),
+                Encoding::isLowerHex('0A'),
+                Encoding::isLowerHex('0g'),
+                Encoding::isLowerHex('0 '),
+            ],
+        );
+    }
+
     public function testASharedKeyIsNamedAfterItsSecret(): void
     {
         $named = new SharedKey('key', 'RECORD_KEY');
