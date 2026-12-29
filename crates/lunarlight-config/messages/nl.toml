@@ -104,7 +104,7 @@ state = "reviewed"
 source = "fd85b5ee3e849d91"
 
 [xml.entity]
-message = "een entiteit is niet een van de vijf die XML definieert"
+message = "een entiteit is niet een van de vijf die XML vastlegt"
 state = "reviewed"
 source = "49b42f55ba6f68e5"
 
@@ -189,7 +189,7 @@ state = "reviewed"
 source = "4fa4e55627c49b8d"
 
 [explained.no_path.todo]
-message = "Vergelijk het pad met het bestand, of voeg de instelling toe als die ontbreekt."
+message = "Vergelijk het pad met het bestand, of voeg de instelling toe waar die ontbreekt."
 state = "reviewed"
 source = "801ec01cab19b8a8"
 
@@ -199,7 +199,7 @@ state = "reviewed"
 source = "8cd1502f8aaa178a"
 
 [explained.mismatch.todo]
-message = "Vergelijk elke stap van het pad met wat er in het bestand staat."
+message = "Vergelijk elke stap van het pad met wat er op die plek in het bestand staat."
 state = "reviewed"
 source = "0d26bd760559957c"
 
