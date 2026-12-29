@@ -1,9 +1,10 @@
 # @nightworksio/lunarlight-clock
 
 The clock a component reads the time from and the timer it waits through,
-as in the Rust crate `lunarlight-clock`, and a clock and a timer that stand
-still for a test. No other package,
-and nothing of Node's: it runs in a Worker as it does in Node.
+as the Rust crates `lunarlight-port` and `lunarlight-testkit` hand them, a
+clock and a timer that stand still for a test, and the whole second an
+instant is in, as `lunarlight-clock` counts it. No other package, and
+nothing of Node's: it runs in a Worker as it does in Node.
 
 ```ts
 import { type Clock, StoppedClock, systemClock } from '@nightworksio/lunarlight-clock';
@@ -30,3 +31,7 @@ stamped(clock); // 2027-01-15T08:00:01.500Z
 - `StoppedTimer` waits no real time: each wait moves the `StoppedClock` it
   is given on by as long as it is, at once, and `waits()` lists them, so
   code that waits is tested at the times it reads.
+- `wholeSecond(millis)` is the whole second an instant is in, rounded down
+  as the crate's `whole_second` rounds it: half a second before 1970 is in
+  the last second before it. The crate's `Timeout` has no twin, since a
+  host's `AbortSignal` does its work.

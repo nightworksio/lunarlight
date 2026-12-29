@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 
 import { failures } from '../../tools/vectors.ts';
-import { StoppedClock, StoppedTimer, systemClock, systemTimer } from '../src/index.ts';
+import { StoppedClock, StoppedTimer, systemClock, systemTimer, wholeSecond } from '../src/index.ts';
 import { answer } from './answer.ts';
 import { cases } from './workerd.ts';
 
@@ -87,4 +87,10 @@ test('a stopped timer moves its clock on by each wait, and keeps them', async ()
     expect(waits).toEqual([1500, -40, 0.5]);
     waits.push(9);
     expect(timer.waits()).toEqual([1500, -40, 0.5]);
+});
+
+test('an instant is in the whole second before it, on either side of 1970', () => {
+    expect([-1500, -500, -1, 0, 1, 999, 1000, 1_800_000_000_500].map(wholeSecond)).toEqual([
+        -2, -1, -1, 0, 0, 0, 1, 1_800_000_000,
+    ]);
 });
