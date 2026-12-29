@@ -121,7 +121,7 @@ impl<'a> Withholder<'a> {
     /// is known by the `@` after it, which a cut before it takes away. A character is a
     /// Unicode scalar value.
     ///
-    /// The cut is withheld again: what reads as a sentence whole, such as `token: a b`,
+    /// The cut is withheld again: what reads as a sentence whole, such as `Session: a b`,
     /// can read as a credential cut short, and is withheld as one, which may make the
     /// excerpt longer than the cut.
     ///

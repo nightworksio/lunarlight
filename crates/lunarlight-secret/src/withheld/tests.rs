@@ -54,6 +54,30 @@ fn a_sentence_keeps_every_word_after_its_colon() {
 }
 
 #[test]
+fn a_passphrase_under_a_credential_s_name_in_small_letters_is_withheld_whole() {
+    // A value of several words is a value still where its name is a credential's
+    // whole: a passphrase is written with spaces in it.
+    for (line, kept) in [
+        ("password: correct horse battery staple", "password:"),
+        ("passphrase=correct horse battery", "passphrase="),
+        ("secret: two words", "secret:"),
+        ("tokens: two words", "tokens:"),
+    ] {
+        assert_eq!(withheld(line), format!("{kept} {REDACTED}"), "{line}");
+    }
+    // Capitalised, the name opens a sentence, and a name that is no
+    // credential's whole is read by the words after it.
+    for line in [
+        "Password: the account is locked until tomorrow",
+        "Secret: the vault answered nothing",
+        "session: the cookie had expired",
+        "passwordless: the link was sent",
+    ] {
+        assert_eq!(withheld(line), line, "a sentence lost its words");
+    }
+}
+
+#[test]
 fn the_reason_an_indexer_gives_for_refusing_a_key_reaches_the_operator() {
     // The live one. A check builds this from the indexer's own description, and
     // it is carried to a browser as a finding's detail, where the detail *is* the

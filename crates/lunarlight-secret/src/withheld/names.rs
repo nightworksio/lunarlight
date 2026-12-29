@@ -232,8 +232,19 @@ pub(super) fn names_a_field(word: &str) -> bool {
 /// enough (`password: …`, `api_key: …`) that the first alone would print one, and a
 /// value with a space in it is a value still, so the second alone would print whatever
 /// part of it did not sit next to the separator.
+///
+/// A name that is, whole, a credential's and is written in small letters is a setting
+/// whatever follows it: `password: correct horse battery` is a passphrase, and nobody
+/// opens a sentence with a small letter. Capitalised, the same name opens one, as in
+/// `Password: the account is locked`, and is read by the words after it.
 pub(super) fn reads_as_setting(name: &str, value: &str) -> bool {
-    names_a_field(name) || words(value).count() == 1
+    names_a_field(name) || words(value).count() == 1 || is_a_small_key_name(name)
+}
+
+/// Whether `name` is, whole, a credential's name and opens with a small letter: of a
+/// name that names no field, every letter is small then.
+fn is_a_small_key_name(name: &str) -> bool {
+    name.chars().next().is_some_and(is_lowercase) && is_a_key_name(name)
 }
 
 /// The words of `text`: what stands between its runs of white space.
