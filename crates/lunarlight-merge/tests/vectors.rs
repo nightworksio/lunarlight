@@ -7,7 +7,11 @@
 //! - `keyed/…`: `input` holds `base`, `ours` and `theirs`, each an object
 //!   of keys and what the map holds for them, and may hold `judge`,
 //!   `equal` unless it says `digest`. Under `equal` a value is any JSON
-//!   value, and two are the same where they are equal as JSON. Under
+//!   value, and two are the same where they are equal as JSON, a number
+//!   compared as it is written. So a number of such a case is an integer
+//!   of at most 2^53 − 1 in size: a float, or an integer past that, is
+//!   one value in one language and two in another (`1` and `1.0`), and
+//!   the runner refuses a vector that holds one. Under
 //!   `digest` a side's value is a text and the base holds the digest of
 //!   each value as it was: a text's digest is the text up to its first
 //!   `DIGEST_CUT` of the crate's `tables.json`, or all of it where it has
@@ -135,6 +139,7 @@ mod runner {
         let maps = [input.base, input.ours, input.theirs];
         match input.judge.as_deref() {
             None | Some("equal") => {
+                maps.iter().for_each(as_written);
                 let [base, ours, theirs] = maps.map(map::<Json>);
                 merged(merge(&base, &ours, &theirs, &Equal))
             }
@@ -143,6 +148,26 @@ mod runner {
                 merged(merge(&base, &ours, &theirs, &Digest::named()))
             }
             Some(judge) => panic!("{judge} is no judge this runner knows"),
+        }
+    }
+
+    /// The largest integer every language reads as itself.
+    const EXACT: u64 = (1 << 53) - 1;
+
+    /// Refuses a value of the `equal` judge that holds a number not every
+    /// language reads as written: a float, which JavaScript reads as the
+    /// integer it equals, or an integer past [`EXACT`], which it reads as
+    /// a neighbour.
+    fn as_written(value: &Json) {
+        match value {
+            Json::Number(number) => assert!(
+                number.as_i64().is_some_and(|n| n.unsigned_abs() <= EXACT),
+                "{number} is kept out of the corpus: only an integer of at most \
+                 2^53 - 1 in size is compared alike in every language"
+            ),
+            Json::Array(items) => items.iter().for_each(as_written),
+            Json::Object(members) => members.values().for_each(as_written),
+            _ => {}
         }
     }
 
@@ -238,5 +263,27 @@ mod runner {
             },
         )
         .unwrap();
+    }
+    #[test]
+    fn an_integer_as_large_as_every_language_reads_is_compared() {
+        as_written(&json!({ "k": [9_007_199_254_740_991_i64, -9_007_199_254_740_991_i64, 0] }));
+    }
+
+    #[test]
+    #[should_panic(expected = "1.0 is kept out of the corpus")]
+    fn a_float_is_kept_out_of_the_corpus() {
+        as_written(&serde_json::from_str::<Json>(r#"{ "k": [1.0] }"#).unwrap());
+    }
+
+    #[test]
+    #[should_panic(expected = "9007199254740992 is kept out of the corpus")]
+    fn an_integer_past_what_every_language_reads_is_kept_out() {
+        as_written(&json!([9_007_199_254_740_992_u64]));
+    }
+
+    #[test]
+    #[should_panic(expected = "-9007199254740992 is kept out of the corpus")]
+    fn a_negative_integer_past_what_every_language_reads_is_kept_out() {
+        as_written(&json!({ "k": { "deep": -9_007_199_254_740_992_i64 } }));
     }
 }
