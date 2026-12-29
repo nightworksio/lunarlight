@@ -381,7 +381,7 @@ fn detailed(found: &PullRequest) -> Json {
     written
 }
 
-fn review(review: &Review) -> Json {
+pub(crate) fn review(review: &Review) -> Json {
     json!({
         "id": review.id(), "author": account(review.author()), "state": review.state().name(),
         "said": review.said(), "commit": review.commit(), "association": review.association(),
@@ -397,7 +397,7 @@ fn label_event(event: &LabelEvent) -> Json {
     })
 }
 
-fn comment(comment: &Comment) -> Json {
+pub(crate) fn comment(comment: &Comment) -> Json {
     json!({
         "id": comment.id(), "body": comment.body(), "author": account(comment.author()),
         "url": comment.url(), "created": time(Some(comment.created())),

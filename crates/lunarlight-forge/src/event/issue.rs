@@ -11,20 +11,24 @@ use crate::info::{HubInfo, LabInfo, RepositoryInfo};
 use crate::issue::{HubIssue, Issue};
 use crate::state::State;
 
-/// What an issue event did, as every forge's actions are read into one.
+/// What an issue event did, or a milestone's, as every forge's actions are
+/// read into one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum IssueAction {
-    /// Opened it: `opened`, and GitLab's `open`.
+    /// Opened it: `opened`, and GitLab's `open`; of a milestone GitHub's
+    /// `created`, and GitLab's `create`.
     Opened,
     /// Edited it: `edited`, and GitLab's `update`, which GitLab sends for
     /// any change but its state, its labels and its assignees among them.
     Edited,
     /// Closed it: `closed`, and GitLab's `close`.
     Closed,
-    /// Reopened it: `reopened`, and GitLab's `reopen`.
+    /// Reopened it: `reopened`, and GitLab's `reopen`; of a milestone
+    /// GitHub's `opened`.
     Reopened,
-    /// Deleted it, on GitHub and Forgejo: `deleted`.
+    /// Deleted it, on GitHub and Forgejo: `deleted`; and of a milestone
+    /// GitLab's `delete`.
     Deleted,
     /// Anything else, such as GitHub's `labeled` or `assigned` and
     /// Forgejo's `label_updated`, which the event's

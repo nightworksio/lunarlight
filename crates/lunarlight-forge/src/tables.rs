@@ -21,9 +21,9 @@ use crate::{
     MOST_APP_JWT, MOST_CHANGED, MOST_CHECK_SUMMARY, MOST_CHECK_TEXT, MOST_DISPLAY_NAME, MOST_EMAIL,
     MOST_EMAILS, MOST_EVENT_BYTES, MOST_FILE_PATH, MOST_GITLAB_NAMES, MOST_ITEMS, MOST_LOGIN,
     MOST_NAME, MOST_NUMBER, MOST_PAGE, MOST_PAGES, MOST_PATH, MOST_PUSHED, MOST_SAID,
-    MOST_TOKEN_REPOSITORIES, Membership, MergeMethod, MilestoneAction, NamespaceKind, OwnerKind,
-    PullAction, QueueState, ReleaseAction, RepositoryOrder, ReviewAction, ReviewState, Severity,
-    SquashOption, StatusState, Update, Visibility,
+    MOST_TOKEN_REPOSITORIES, Membership, MergeMethod, NamespaceKind, OwnerKind, PullAction,
+    QueueState, ReleaseAction, RepositoryOrder, ReviewAction, ReviewState, Severity, SquashOption,
+    StatusState, Update, Visibility,
 };
 
 /// The closed sets a webhook delivery's events are read into.
@@ -34,7 +34,6 @@ fn events() -> Value {
         "COMMENT_ONS": names(&CommentOn::ALL, CommentOn::name),
         "EVENT_KINDS": names(&EventKind::ALL, EventKind::name),
         "ISSUE_ACTIONS": names(&IssueAction::ALL, IssueAction::name),
-        "MILESTONE_ACTIONS": names(&MilestoneAction::ALL, MilestoneAction::name),
         "PULL_ACTIONS": names(&PullAction::ALL, PullAction::name),
         "RELEASE_ACTIONS": names(&ReleaseAction::ALL, ReleaseAction::name),
         "REVIEW_ACTIONS": names(&ReviewAction::ALL, ReviewAction::name),

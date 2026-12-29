@@ -402,9 +402,8 @@ pub use event::{
     AlertAction, AlertEvent, CheckEvent, CheckSuiteEvent, CommentAction, CommentEvent, CommentOn,
     CreateEvent, Delivery, DeploymentEvent, Event, EventKind, EventLimits, GITHUB_PUSHED,
     InstallationRepositoriesEvent, IssueAction, IssueEvent, MOST_EVENT_BYTES, MOST_PUSHED,
-    MergeGroupEvent, MilestoneAction, MilestoneEvent, PackageEvent, PullAction, PullEvent, Push,
-    PushedCommit, ReleaseAction, ReleaseEvent, RepositoryEvent, ReviewAction, ReviewEvent,
-    WorkflowRun,
+    MergeGroupEvent, MilestoneEvent, PackageEvent, PullAction, PullEvent, Push, PushedCommit,
+    ReleaseAction, ReleaseEvent, RepositoryEvent, ReviewAction, ReviewEvent, WorkflowRun,
 };
 pub use file::{
     Change, Committed, Committing, CommittingAt, CommittingGraphed, Ensured, Ensuring, File,

@@ -212,14 +212,6 @@
     "rebase",
     "fast_forward"
   ],
-  "MILESTONE_ACTIONS": [
-    "opened",
-    "edited",
-    "closed",
-    "reopened",
-    "deleted",
-    "other"
-  ],
   "MOST_ANNOTATIONS": 50,
   "MOST_ANNOTATION_DETAILS": 64000,
   "MOST_ANNOTATION_MESSAGE": 64000,

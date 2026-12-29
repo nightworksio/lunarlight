@@ -53,7 +53,7 @@ pub use check::{CheckEvent, CheckSuiteEvent};
 pub use comment::{CommentAction, CommentEvent, CommentOn};
 pub use deployment::DeploymentEvent;
 pub use issue::{IssueAction, IssueEvent};
-pub use milestone::{MilestoneAction, MilestoneEvent};
+pub use milestone::MilestoneEvent;
 pub use owner::{CreateEvent, InstallationRepositoriesEvent, PackageEvent, RepositoryEvent};
 pub use pull::{PullAction, PullEvent};
 pub use push::{Push, PushedCommit};

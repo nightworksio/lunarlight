@@ -1,9 +1,8 @@
 //! The `event/…` cases: a webhook delivery read, and its event written.
 
 use lunarlight_forge::{
-    AlertEvent, CheckEvent, Comment, CommentEvent, Delivery, DeploymentEvent, DeploymentState,
-    Error, Event, EventLimits, Forge, MergeGroupEvent, MilestoneEvent, Push, Review, ReviewEvent,
-    WorkflowRun,
+    AlertEvent, CheckEvent, CommentEvent, Delivery, DeploymentEvent, DeploymentState, Error, Event,
+    EventLimits, Forge, MergeGroupEvent, MilestoneEvent, Push, ReviewEvent, WorkflowRun,
 };
 use lunarlight_http::Headers;
 use serde_json::{Value as Json, json};
@@ -11,6 +10,7 @@ use serde_json::{Value as Json, json};
 use crate::app::installation;
 use crate::ci::{identified, suite};
 use crate::item::{account, commit, info, issue, pull, release, time};
+use crate::pulls::{comment, review};
 use crate::rest::{alert, deployment, deployment_status, milestone};
 use crate::runner::Input;
 
@@ -127,15 +127,6 @@ fn reviewed(event: &ReviewEvent) -> Json {
     })
 }
 
-fn review(review: &Review) -> Json {
-    json!({
-        "id": review.id(), "author": account(review.author()), "state": review.state().name(),
-        "said": review.said(), "commit": review.commit(), "association": review.association(),
-        "official": review.official(), "dismissed": review.dismissed(),
-        "submitted": time(review.submitted()),
-    })
-}
-
 fn commented(event: &CommentEvent) -> Json {
     json!({
         "repository": event.repository(), "source": info(event.source()), "said": event.said(),
@@ -143,14 +134,6 @@ fn commented(event: &CommentEvent) -> Json {
         "comment": comment(event.comment()), "confidential": event.confidential(),
         "on": event.on().name(), "number": event.number(), "title": event.title(),
         "target_url": event.target_url(), "sha": event.sha(),
-    })
-}
-
-fn comment(comment: &Comment) -> Json {
-    json!({
-        "id": comment.id(), "body": comment.body(), "author": account(comment.author()),
-        "url": comment.url(), "created": time(Some(comment.created())),
-        "updated": time(comment.updated()), "system": comment.system(),
     })
 }
 
