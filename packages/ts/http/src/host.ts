@@ -6,13 +6,15 @@
 import {
     type HostNameFault,
     hostNameFault,
-    hostNameSays,
     isNumberLabel,
     lower,
     MOST_HOST_BYTES,
     MOST_HOST_LABEL_BYTES,
 } from '@nightworksio/lunarlight-bytes';
+import type { Said, Says } from '@nightworksio/lunarlight-said';
+import { hostNameMessage } from '@nightworksio/lunarlight-secret';
 
+import * as messages from './messages.ts';
 import { customary, specialUse } from './special.ts';
 
 /** The most bytes of a name, its root's dot left out (RFC 1035, section 2.3.4). */
@@ -24,8 +26,10 @@ export const MOST_LABEL_BYTES: number = MOST_HOST_LABEL_BYTES;
 export type { HostNameFault };
 
 /** Why a text is no host name: the first fault from the left, and the byte it is at. */
-export class HostNameError extends Error {
+export class HostNameError extends Error implements Says {
     override readonly name = 'HostNameError';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** The fault's name, the same in every language. */
     readonly kind: HostNameFault;
     /** The byte the fault is at, counted from 0 in the text's UTF-8. */
@@ -33,7 +37,9 @@ export class HostNameError extends Error {
 
     /** @internal */
     constructor(kind: HostNameFault, at: number) {
-        super(`${hostNameSays(kind)}, at byte ${at}`);
+        const message = messages.hostAtByte(hostNameMessage(kind), at);
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
         this.at = at;
     }

@@ -1,8 +1,13 @@
 // Each message this package says, its English, its id and what of it leaves as JSON: the text of a
 // failure is held where it fails, and the id and the arguments are what a client reads instead.
+import { Message } from '@nightworksio/lunarlight-said';
 import { expect, test } from 'vitest';
 
+import { HostNameError } from '../src/host.ts';
 import * as messages from '../src/messages.ts';
+
+/** A message within another. */
+const within = new Message('acme.within', 'within');
 
 test.each([
     [
@@ -87,7 +92,19 @@ test.each([
         'http.unanswered.timed_out',
         { url: null, reason: null },
     ],
+    [
+        messages.hostAtByte(within, 2),
+        'within, at byte 2',
+        'http.host.at_byte',
+        { fault: { id: 'acme.within', arguments: {} }, at: 2 },
+    ],
 ])('%s', (message, english, id, given) => {
     expect(message.english).toBe(english);
     expect(JSON.stringify(message.said)).toBe(JSON.stringify({ id, arguments: given }));
+});
+
+test("an error of a host's name carries the id and the arguments of what it says", () => {
+    expect(JSON.stringify(new HostNameError('numeric', 4).said)).toBe(
+        '{"id":"http.host.at_byte","arguments":{"fault":{"id":"idna.host.numeric","arguments":{}},"at":4}}',
+    );
 });
