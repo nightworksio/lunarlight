@@ -56,6 +56,8 @@ struct Layer {
     needs: Vec<Need>,
     /// What they read where the application has what gives it.
     reads: Vec<Need>,
+    /// What they need of a route that changes something.
+    changing: Vec<Need>,
     #[cfg(feature = "idempotency")]
     idempotent: Option<Arc<Idempotent>>,
 }
@@ -248,9 +250,15 @@ impl Group {
     /// and is not put beside a request.
     #[must_use]
     pub fn wired(mut self, wiring: Wiring) -> Self {
-        let Wiring { needs, reads, .. } = wiring;
+        let Wiring {
+            needs,
+            reads,
+            changing,
+            ..
+        } = wiring;
         self.layer.needs.extend(needs);
         self.layer.reads.extend(reads);
+        self.layer.changing.extend(changing);
         self
     }
 
@@ -471,7 +479,8 @@ impl Scope {
             wiring.and(Wiring {
                 needs: layer.needs.clone(),
                 reads: layer.reads.clone(),
-                kept: Vec::new(),
+                changing: layer.changing.clone(),
+                ..Wiring::nothing()
             })
         })
     }
@@ -572,7 +581,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         #[cfg(feature = "idempotency")]
         let (wiring, handler) = self.scope.repeated(&method, wiring, handler);
         let pieces = wiring.reads_pieces();
-        let wiring = self.scope.wired(wiring);
+        let wiring = self.scope.wired(wiring).of_method(&method);
         let asks = wiring.asks();
         let Wiring { needs, kept, .. } = self.scope.given(wiring).settled();
         let route = format!("{method} {written}");
