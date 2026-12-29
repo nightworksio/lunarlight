@@ -30,9 +30,8 @@ pub use {proc_macro2, syn};
 /// its string literals where it is not. Rust throws nothing.
 ///
 /// The parser keeps the text of every source it reads, for as long as the
-/// thread lives. A program that reads without end calls
-/// `proc_macro2::extra::invalidate_current_thread_spans` now and then, when
-/// it holds no tree of its own.
+/// thread lives. A program that reads without end, such as a daemon or a
+/// language server, calls [`forget`] now and then.
 #[must_use]
 pub fn read(source: &str) -> Facts {
     let text = plain(source);
@@ -53,6 +52,23 @@ pub fn read(source: &str) -> Facts {
     }
     reader.facts.place_comments();
     reader.facts
+}
+
+/// Lets go of the text of every source read on this thread.
+///
+/// The parser keeps it so that a token can point into it, and [`read`]
+/// answers with byte offsets alone, so nothing it answered points there.
+/// A [`tree`] does: the places of the tokens of one made on this thread
+/// before the call are lost, and asking for them answers wrong or panics,
+/// so a program calls this when it holds no tree. That is why `read` does
+/// not call it itself.
+///
+/// # Panics
+///
+/// Inside a procedural macro, where the compiler keeps the text and the
+/// parser cannot let it go.
+pub fn forget() {
+    proc_macro2::extra::invalidate_current_thread_spans();
 }
 
 /// The syntax tree of a Rust source, for what the facts leave out.
