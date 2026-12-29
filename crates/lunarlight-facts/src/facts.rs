@@ -1,5 +1,7 @@
 //! The facts of one source, the same for every language.
 
+use lunarlight_secret::withheld::Quoted;
+
 use crate::messages;
 use crate::{Comment, Location, Text, Value};
 
@@ -476,11 +478,21 @@ pub enum Reason {
     /// An expression cannot be read.
     Expression,
     /// The parser of the language refused it, in these words of its own.
-    /// They may quote the source.
-    Parser(String),
+    ///
+    /// They may quote the source, and a source holds passwords it should
+    /// not, so they are held as another system's words are: what reads as a
+    /// credential is withheld before they are kept, in `Debug` and `Display`
+    /// alike. [`Quoted::as_str`] hands over what was kept.
+    Parser(Quoted),
 }
 
 impl Reason {
+    /// The parser's refusal, its words withheld as they are kept.
+    #[cfg(any(test, feature = "php", feature = "rust", feature = "script"))]
+    pub(crate) fn parser(words: &(impl std::fmt::Display + ?Sized)) -> Self {
+        Self::Parser(Quoted::new(words))
+    }
+
     pub(crate) fn message(&self) -> lunarlight_said::Message<'_> {
         match self {
             Self::UnclosedComment => messages::unclosed_comment(),
@@ -494,7 +506,7 @@ impl Reason {
             Self::TooDeepFromHere => messages::too_deep_from_here(),
             Self::Language => messages::language(),
             Self::Expression => messages::expression(),
-            Self::Parser(words) => messages::parser(words),
+            Self::Parser(words) => messages::parser(words.as_str()),
         }
     }
 }

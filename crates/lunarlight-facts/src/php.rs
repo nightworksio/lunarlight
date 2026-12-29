@@ -113,7 +113,7 @@ impl Reader<'_> {
             let at = self.lines.locate(start..end);
             self.facts.errors.push(Error {
                 code: error.code(),
-                reason: Reason::Parser(error.to_string()),
+                reason: Reason::parser(error),
                 at,
             });
         }

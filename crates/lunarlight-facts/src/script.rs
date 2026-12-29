@@ -219,7 +219,7 @@ impl Reader<'_, '_> {
             });
             Error {
                 code: SYNTAX,
-                reason: Reason::Parser(error.to_string()),
+                reason: Reason::parser(&error),
                 at: self.lines.locate(
                     bytes.start.saturating_add(place.start)..bytes.start.saturating_add(place.end),
                 ),

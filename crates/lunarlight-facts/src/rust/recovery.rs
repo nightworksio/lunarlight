@@ -37,7 +37,7 @@ impl Reader<'_> {
                     Ok(tokens) => self.tokens(tokens),
                     Err(error) => {
                         let at = self.at(error.span());
-                        let reason = Reason::Parser(error.to_string());
+                        let reason = Reason::parser(&error);
                         self.facts.errors.push(Error {
                             code: TOKEN,
                             reason,
@@ -61,7 +61,7 @@ impl Reader<'_> {
                         self.statements(&read);
                         continue;
                     }
-                    Err(error) => (SYNTAX, Reason::Parser(error.to_string()), error.span()),
+                    Err(error) => (SYNTAX, Reason::parser(&error), error.span()),
                 },
             };
             let mut inside: Vec<_> = split(tokens.clone())
