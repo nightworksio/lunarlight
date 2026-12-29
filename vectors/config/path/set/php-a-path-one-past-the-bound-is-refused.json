@@ -92,7 +92,7 @@
   "expect": {
     "ok": {
       "at": null,
-      "error": "php_too_deep",
+      "error": "too_deep",
       "line": null
     }
   }

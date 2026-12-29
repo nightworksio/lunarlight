@@ -12,7 +12,7 @@
     "ok": {
       "at": 11,
       "column": 1,
-      "error": "no_root",
+      "error": "xml_no_root",
       "line": 2,
       "path": null
     }
