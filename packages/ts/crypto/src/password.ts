@@ -43,6 +43,7 @@ import {
     type Random,
     byteLength,
     counts,
+    isWhole,
     utf8,
     wholeWithin,
 } from '@nightworksio/lunarlight-bytes';
@@ -462,7 +463,7 @@ async function derived(
 
 /** The number `text` writes in decimal, as the PHC string format writes one, or a refusal. */
 function decimal(text: string): number {
-    const value = /^(?:0|[1-9]\d*)$/.test(text) ? Number(text) : Number.NaN;
+    const value = isWhole(text) ? Number(text) : Number.NaN;
     if (Number.isNaN(value) || value > MOST_PARAMETER) {
         throw new PasswordError('malformed');
     }
