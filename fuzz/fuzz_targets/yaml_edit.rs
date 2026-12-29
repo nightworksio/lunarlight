@@ -1,7 +1,8 @@
-//! Every edit of `lunarlight_yaml::edit` gives a text that reads again
+//! Every edit of a `lunarlight_yaml::Yaml` gives a text that reads again
 //! within the same bounds, holds the value it wrote at the path it was
 //! asked, and leaves every other value of the document as it was: a set
-//! changes one scalar, and a put adds keys besides.
+//! changes one scalar, and a put adds keys besides. The document the file
+//! keeps after an edit is the one its text reads as.
 //!
 //! The path is one the document has, picked by the input, so the edit
 //! reaches as far into a text as the reader does; a put adds keys beside
@@ -11,8 +12,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_yaml::edit::{Scalar, insert_at, put, remove_at, set};
-use lunarlight_yaml::{Limits, Node, Options, Quoting, Value, read};
+use lunarlight_yaml::{Limits, Node, Options, Quoting, Scalar, Value, Yaml, read};
 
 /// Texts that each style writes in its own way, or not at all.
 const TEXTS: [&str; 10] = [
@@ -44,7 +44,10 @@ fuzz_target!(|data: &[u8]| {
         .limits(Limits::default().bytes(4096).depth(16))
         .values(1000)
         .quoting(Quoting::ALL[usize::from(op / 2) % 2]);
-    let Ok(document) = read(text, &options) else {
+    let Ok(file) = Yaml::read(text, &options) else {
+        return;
+    };
+    let Some(document) = file.document() else {
         return;
     };
     let before = leaves(document.root());
@@ -59,7 +62,7 @@ fuzz_target!(|data: &[u8]| {
         _ => Scalar::Text(said),
     };
     let steps: Vec<&str> = path.iter().map(String::as_str).collect();
-    items(text, document.root(), &steps, value, &options);
+    items(&file, document.root(), &steps, value, &options);
     // A key added beside the scalar, in the mapping it is a value of.
     let mut longer: Vec<&str> = steps
         .iter()
@@ -68,15 +71,18 @@ fuzz_target!(|data: &[u8]| {
         .collect();
     longer.extend(["new", said]);
     let adds = op % 2 == 1;
-    let edited = if adds {
-        put(text, &longer, value, &options)
+    let mut edited = file.clone();
+    let made = if adds {
+        edited.put(&longer, value)
     } else {
-        set(text, &steps, value, &options)
+        edited.set(&steps, value)
     };
-    let Ok(written) = edited else {
+    if made.is_err() {
+        assert_eq!(edited, file, "a refused edit leaves the file as it was");
         return;
-    };
-    let again = read(&written, &options).expect("what an edit writes reads again");
+    }
+    let again = read(edited.text(), &options).expect("what an edit writes reads again");
+    kept(&edited, &again);
     let target = if adds { &longer } else { &steps };
     let node = at(again.root(), target).expect("the path names the value written");
     holds(node, value);
@@ -103,9 +109,15 @@ fn holds(node: Node<'_>, value: Scalar<'_>) {
     }
 }
 
+/// Holds the document `file` keeps to be `again`, the one its text reads as.
+fn kept(file: &Yaml, again: &lunarlight_yaml::Document) {
+    let document = file.document().expect("an edit leaves a document");
+    assert_eq!(leaves(document.root()), leaves(again.root()));
+}
+
 /// Where the scalar at `path` is an item, holds an item added at its index
 /// to be the value, and the sequence without it to be one shorter.
-fn items(text: &str, root: Node<'_>, path: &[&str], value: Scalar<'_>, options: &Options) {
+fn items(file: &Yaml, root: Node<'_>, path: &[&str], value: Scalar<'_>, options: &Options) {
     let Some((last, list)) = path.split_last() else {
         return;
     };
@@ -113,14 +125,18 @@ fn items(text: &str, root: Node<'_>, path: &[&str], value: Scalar<'_>, options: 
         return;
     };
     let index: usize = last.parse().expect("an item is named by its index");
-    if let Ok(written) = insert_at(text, list, index, value, options) {
-        let again = read(&written, options).expect("what an edit writes reads again");
+    let mut added = file.clone();
+    if added.insert_at(list, index, value).is_ok() {
+        let again = read(added.text(), options).expect("what an edit writes reads again");
+        kept(&added, &again);
         let node = at(again.root(), list).expect("the sequence is there still");
         holds(node.item(index).expect("the item is there"), value);
         assert!(node.item(old.len()).is_some() && node.item(old.len() + 1).is_none());
     }
-    if let Ok(written) = remove_at(text, list, index, options) {
-        let again = read(&written, options).expect("what an edit writes reads again");
+    let mut removed = file.clone();
+    if removed.remove_at(list, index).is_ok() {
+        let again = read(removed.text(), options).expect("what an edit writes reads again");
+        kept(&removed, &again);
         let node = at(again.root(), list).expect("the sequence is there still");
         let Value::Sequence(kept) = node.value() else {
             panic!("the sequence is one still");
