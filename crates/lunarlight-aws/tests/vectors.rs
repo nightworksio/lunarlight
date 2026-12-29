@@ -7,6 +7,7 @@ mod runner {
     use std::collections::BTreeMap;
 
     use lunarlight_aws::lambda::{self, RequestPayload};
+    use lunarlight_aws::protocol::error_name;
     use lunarlight_aws::s3::{self, Bucket};
     use lunarlight_aws::secrets::{GetSecretValue, SecretValue, SecretsError};
     use lunarlight_aws::{
@@ -21,7 +22,7 @@ mod runner {
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
-    /// What a vector asks: one of fourteen things.
+    /// What a vector asks: one of fifteen things.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields, rename_all = "snake_case")]
     enum Input {
@@ -39,6 +40,29 @@ mod runner {
         S3Request(AskedObject),
         S3Answer(AnsweredObject),
         S3Form(Box<AskedForm>),
+        ErrorName(Refusal),
+    }
+
+    /// A refusal of AWS's: the `X-Amzn-ErrorType` it answered with, where
+    /// it did, and its body, or none where it was longer than was read.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Refusal {
+        header: Option<String>,
+        body: Option<String>,
+    }
+
+    impl Refusal {
+        fn response(&self) -> Response {
+            let mut headers = Headers::new();
+            if let Some(value) = &self.header {
+                headers.add("X-Amzn-ErrorType", SecretText::plain(value.as_str()));
+            }
+            Response {
+                body: self.body.as_ref().map(|body| body.clone().into_bytes()),
+                ..Response::new(400, headers, "")
+            }
+        }
     }
 
     #[derive(Deserialize)]
@@ -739,6 +763,7 @@ mod runner {
             Input::S3Request(asked) => s3_request(asked),
             Input::Policy(asked) => policy(asked).map_err(Error::kind),
             Input::S3Form(asked) => s3_form(asked),
+            Input::ErrorName(refusal) => Ok(json!(error_name(&refusal.response()))),
             Input::S3Answer(_) | Input::SecretAnswer(_) | Input::SecretValues(_) => {
                 unreachable!("an answer that names more than its kind is answered in `answer`")
             }

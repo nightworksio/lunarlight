@@ -28,6 +28,12 @@ What is here:
 - `is_region`, whether a setting names a region as AWS writes one,
   which a signer and a region's endpoint take alone.
 - `Error`, why a request cannot be signed or a service reached.
+- `protocol`: AWS's JSON protocols, as every client of a JSON service
+  shares them: the request an action is, with
+  `json_request`, and the name of the error a
+  refusal answers with, read by `error_name`
+  under one alphabet and one bound, with the names that say to ask
+  again later, `THROTTLED`.
 - `secrets`: a secret asked for from Secrets Manager with
   `GetSecretValue`, and the answer read into
   its value, or the named values it holds, each a `Secret`, the body it
