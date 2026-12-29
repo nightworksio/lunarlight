@@ -53,8 +53,8 @@
 //!   `lunarlight_textmark::Error` with the `textmark` feature, each off by
 //!   default.
 //! - What every problem's wording passes through: [`withheld`], which keeps a
-//!   credential out of it, [`still_failing`], for a failure that survived
-//!   being tried again, and [`plural`], for a count in a sentence.
+//!   credential out of it, and [`still_failing`], for a failure that
+//!   survived being tried again.
 //! - [`Retry`], how often to try and how long to wait in between, each wait
 //!   twice the one before as `lunarlight-backoff` works it out. Nothing here
 //!   waits: the caller does, and hands over how many attempts it made. [`file`](mod@file) has the
@@ -91,7 +91,6 @@ mod member;
 // Written by the generator, and laid out as it lays a file out.
 #[rustfmt::skip]
 mod messages;
-pub mod plural;
 mod problem;
 #[cfg(feature = "rand")]
 mod rand;
