@@ -3060,9 +3060,9 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-said",
  "lunarlight-testkit",
+ "lunarlight-unicode",
  "serde",
  "serde_json",
- "unicode-segmentation",
 ]
 
 [[package]]
