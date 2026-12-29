@@ -530,7 +530,8 @@ pub const TABLE: Table<Layer> = Table {
     // of a Rust program. What a CI job's variables say of its run, the rest
     // of what it writes to its log and summary, its workflows and its
     // results service are `ci`'s alone, beside the ID token and JSON on a
-    // line of a log, which the twins carry. A tunnel's proxy head, and a
+    // line of a log, which the twins carry. Reading, ordering and stepping
+    // versions are `version`'s, beside a dependency bot's titles. A tunnel's proxy head, and a
     // request sent through `egress`'s policy to a client, are the crate's:
     // every twin judges a connection its host dials itself.
     crate_only: &[
@@ -556,6 +557,10 @@ pub const TABLE: Table<Layer> = Table {
         "mail/conversation",
         "messageformat/laravel",
         "messageformat/placeholder",
+        "version/build",
+        "version/compare",
+        "version/mixed",
+        "version/read",
     ],
     // What one carrier has no form of, which every other one answers. The
     // bridge's hosts dial and make their TLS themselves, its problem says no
