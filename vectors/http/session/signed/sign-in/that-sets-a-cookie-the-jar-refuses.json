@@ -31,7 +31,8 @@
         {
           "request": "POST https://api.example/login",
           "cookie": null,
-          "header": null
+          "header": null,
+          "misdirected": null
         }
       ],
       "runs": [

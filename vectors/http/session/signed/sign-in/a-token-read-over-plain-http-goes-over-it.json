@@ -1,0 +1,69 @@
+{
+  "component": "http",
+  "case": "session/signed/sign-in/a-token-read-over-plain-http-goes-over-it",
+  "input": {
+    "session": {
+      "opening": "sign_in",
+      "sign_in": "http://127.0.0.1:8080/login",
+      "header": "X-Auth-Token",
+      "refused_with": null
+    },
+    "runs": [
+      [
+        "http://127.0.0.1:8080/a",
+        "http://127.0.0.2:8080/a"
+      ]
+    ],
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-Auth-Token",
+            "t1"
+          ]
+        ]
+      },
+      {
+        "status": 200,
+        "headers": []
+      },
+      {
+        "status": 200,
+        "headers": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": [
+        {
+          "request": "POST http://127.0.0.1:8080/login",
+          "cookie": null,
+          "header": null,
+          "misdirected": null
+        },
+        {
+          "request": "GET http://127.0.0.1:8080/a",
+          "cookie": null,
+          "header": "t1",
+          "misdirected": null
+        },
+        {
+          "request": "GET http://127.0.0.2:8080/a",
+          "cookie": null,
+          "header": "t1",
+          "misdirected": "unlisted"
+        }
+      ],
+      "runs": [
+        {
+          "found": [
+            200,
+            200
+          ]
+        }
+      ]
+    }
+  }
+}

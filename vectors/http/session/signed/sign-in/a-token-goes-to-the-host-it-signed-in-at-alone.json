@@ -1,0 +1,81 @@
+{
+  "component": "http",
+  "case": "session/signed/sign-in/a-token-goes-to-the-host-it-signed-in-at-alone",
+  "input": {
+    "session": {
+      "opening": "sign_in",
+      "sign_in": "https://api.example/login",
+      "header": "X-Auth-Token",
+      "refused_with": null
+    },
+    "runs": [
+      [
+        "https://API.example/a",
+        "https://uploads.example/b",
+        "http://api.example/c"
+      ]
+    ],
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-Auth-Token",
+            "t1"
+          ]
+        ]
+      },
+      {
+        "status": 200,
+        "headers": []
+      },
+      {
+        "status": 200,
+        "headers": []
+      },
+      {
+        "status": 200,
+        "headers": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": [
+        {
+          "request": "POST https://api.example/login",
+          "cookie": null,
+          "header": null,
+          "misdirected": null
+        },
+        {
+          "request": "GET https://API.example/a",
+          "cookie": null,
+          "header": "t1",
+          "misdirected": null
+        },
+        {
+          "request": "GET https://uploads.example/b",
+          "cookie": null,
+          "header": "t1",
+          "misdirected": "unlisted"
+        },
+        {
+          "request": "GET http://api.example/c",
+          "cookie": null,
+          "header": "t1",
+          "misdirected": "plain"
+        }
+      ],
+      "runs": [
+        {
+          "found": [
+            200,
+            200,
+            200
+          ]
+        }
+      ]
+    }
+  }
+}
