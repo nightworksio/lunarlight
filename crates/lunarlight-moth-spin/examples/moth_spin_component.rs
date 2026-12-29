@@ -72,7 +72,7 @@ mod component {
             let (sql, name) = (self.sql.clone(), self.name.get()?.clone());
             Some(Box::pin(async move {
                 add(&sql, &name).await.ok();
-                std::future::pending().await
+                std::future::pending::<()>().await;
             }))
         }
     }
