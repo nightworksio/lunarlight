@@ -1450,10 +1450,10 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-said",
  "lunarlight-toml",
+ "lunarlight-unicode",
  "lunarlight-xml",
  "lunarlight-yaml",
  "markdown",
- "unicode-segmentation",
 ]
 
 [[package]]
