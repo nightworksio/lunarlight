@@ -41,8 +41,9 @@ export async function answer(input: Fields): Promise<unknown> {
         case 'send':
             return send(rest);
         case 'outcome': {
-            const read = fields(rest, ['hints', 'answer']);
-            const counted = outcome(answered(read['answer']), hints(read['hints']));
+            const read = fields(rest, ['hints', 'reset', 'answer']);
+            const reset = read['reset'] !== false;
+            const counted = outcome(answered(read['answer']), hints(read['hints']), reset);
             return {
                 outcome: counted.kind,
                 after_ms: counted.kind === 'throttled' ? (counted.after ?? null) : null,

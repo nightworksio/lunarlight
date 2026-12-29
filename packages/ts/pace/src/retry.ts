@@ -2,16 +2,10 @@
 
 import { Backoff, MOST_WAIT } from '@nightworksio/lunarlight-backoff';
 import { counted } from '@nightworksio/lunarlight-bytes';
-import {
-    HttpError,
-    type HttpResponse,
-    type Unanswered,
-    rateLimitWait,
-    rateLimited,
-    retryAfterOf,
-} from '@nightworksio/lunarlight-http';
+import { HttpError, type HttpResponse, type Unanswered } from '@nightworksio/lunarlight-http';
 
 import type { Hint } from './hint.ts';
+import { heard } from './said.ts';
 
 /** The nanoseconds in a millisecond, as the http package counts a wait. */
 const NANOS = 1_000_000n;
@@ -235,33 +229,24 @@ export class Retry implements Decision {
     }
 
     /**
-     * What `response` asks of a retry, reading a wait its body names through `hints`, and when its
-     * rate limit resets where {@link Retry.reset} says to.
+     * What `response` asks of a retry, as {@link heard} reads it with {@link Retry.reset}.
      *
-     * A rate limit names its wait, as the first of the hints that reads one, its `Retry-After`, or,
-     * where it reads the reset, when the limit resets: a `429` that names none is not asked again. A
-     * `403` is a refusal for the rate limit where the http package reads it as one, naming a wait or
-     * no requests left, or where a hint names a wait: one that does none of these refuses the
-     * credential, which no wait cures. A failure of the server's own, and an answer of any status
-     * that a hint reads as refused for the rate limit, may name its wait, and is otherwise sent again
-     * after a wait the sender chooses.
+     * A refusal for the rate limit, or a failure that may pass, is asked again after the wait it
+     * names. One that names none is asked again after a wait the sender chooses where it is a
+     * failure, or a refusal a hint read in its body, whose services name no reset and are waited out
+     * by backing off; and is not asked again where its status refuses, because asking blindly is
+     * what the limit is there to stop. Any other answer is not asked again.
      */
     #asked(response: HttpResponse, hints: readonly Hint[]): Asked {
-        const hinted = hintedWait(response, hints);
-        const limited = hinted ?? (this.reset ? rateLimitWait(response) : retryAfterOf(response));
-        if (hints.some((hint) => hint.limits(response))) {
-            return limited ?? 'unsaid';
+        const said = heard(response, hints, this.reset);
+        switch (said.kind) {
+            case 'limited':
+                return said.wait ?? (said.inBody ? 'unsaid' : 'not');
+            case 'failing':
+                return said.wait ?? 'unsaid';
+            default:
+                return 'not';
         }
-        if (rateLimited(response)) {
-            return limited ?? 'not';
-        }
-        if (response.status === 403) {
-            return hinted ?? 'not';
-        }
-        if (failing(response.status)) {
-            return hinted ?? retryAfterOf(response) ?? 'unsaid';
-        }
-        return 'not';
     }
 
     /**
@@ -281,17 +266,6 @@ export class Retry implements Decision {
  */
 type Asked = bigint | 'unsaid' | 'not';
 
-/** The wait the first of `hints` that reads one reads in `response`'s body, in nanoseconds. */
-export function hintedWait(response: HttpResponse, hints: readonly Hint[]): bigint | undefined {
-    for (const hint of hints) {
-        const read = hint.read(response);
-        if (read !== undefined) {
-            return read;
-        }
-    }
-    return undefined;
-}
-
 /**
  * What a request that went `unanswered` asks: one that found no connection or broke off is sent
  * again; one that timed out would cost the whole wait again and may have been acted on, so it is
@@ -308,12 +282,4 @@ function unanswered(unanswered: Unanswered, timedOut: boolean): Asked {
         default:
             return 'not';
     }
-}
-
-/**
- * Whether `status` is a failure of the server's own that may pass: any of the 500s but `501`, which
- * says the server does not do what was asked.
- */
-export function failing(status: number): boolean {
-    return status >= 500 && status < 600 && status !== 501;
 }

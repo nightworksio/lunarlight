@@ -239,6 +239,12 @@ test('a request that timed out is backed off where the caller asks and not sent 
     );
 });
 
+test("a request timeout is sent again as a failure of the server's own is", () => {
+    expect(alike(Retry.STANDARD, 0, answer(408))).toBe(SECOND);
+    expect(alike(Retry.STANDARD, 1, answer(408))).toBe(2 * SECOND);
+    expect(alike(Retry.STANDARD, 0, answer(408, [['Retry-After', '5']]))).toBe(5 * SECOND);
+});
+
 test('a success or a lasting failure is not sent again', () => {
     for (const answered of [
         answer(200),

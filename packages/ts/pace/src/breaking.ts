@@ -16,8 +16,6 @@ import {
     type HttpResponse,
     type Send,
     type Sending,
-    rateLimitWait,
-    rateLimited,
     refusedBeforeSending,
     unsendable,
 } from '@nightworksio/lunarlight-http';
@@ -27,7 +25,8 @@ import { type Said, type Says, type Sentence, messageOf } from '@nightworksio/lu
 import type { Hint } from './hint.ts';
 import { type Kept, KeptError, same } from './kept.ts';
 import * as messages from './messages.ts';
-import { type Answer, hintedWait } from './retry.ts';
+import type { Answer } from './retry.ts';
+import { heard } from './said.ts';
 import { answerOf, handedBack } from './sent.ts';
 
 /**
@@ -47,6 +46,7 @@ interface Parts {
     readonly kept: Kept;
     readonly trip: Trip;
     readonly hints: readonly Hint[];
+    readonly reset: boolean;
     readonly targeting: ((request: HttpRequest) => Target | undefined) | undefined;
     readonly random: Random | undefined;
 }
@@ -88,6 +88,7 @@ export class Breaking {
             kept,
             trip,
             hints: [],
+            reset: true,
             targeting: undefined,
             random: undefined,
         };
@@ -99,6 +100,16 @@ export class Breaking {
      */
     hinted(hint: Hint): Breaking {
         return this.#with({ hints: [...this.#parts.hints, hint] });
+    }
+
+    /**
+     * The same, reading when a refusal for the rate limit that names no wait in its `Retry-After` or
+     * through a {@link Hint} resets from its rate-limit fields where `reset`, as it does unless told
+     * otherwise, and pausing for no wait it names where not: as a {@link Retry}'s
+     * {@link Retry.reset} says, which one inside it is given the same.
+     */
+    reset(reset: boolean): Breaking {
+        return this.#with({ reset });
     }
 
     /**
@@ -174,7 +185,7 @@ export class Breaking {
             throw fault;
         }
         sending?.signal?.throwIfAborted();
-        const { send, hints, targeting } = this.#parts;
+        const { send, hints, reset, targeting } = this.#parts;
         const target = targeting?.(request);
         const admission = await this.admit().catch((error: unknown) => {
             throw error instanceof Tripped
@@ -188,7 +199,7 @@ export class Breaking {
             await this.settle(admission, { kind: 'untold' }).catch(() => undefined);
             throw error;
         }
-        const counted = outcome(answer, hints);
+        const counted = outcome(answer, hints, reset);
         // The request went, and its answer is the answer: a breaker the store cannot keep refuses the
         // next request instead.
         await this.settle(
@@ -237,36 +248,36 @@ function unkept(error: unknown): never {
 
 /**
  * What `answer` says of the service, as a `Breaker` counts it, reading a refusal for the rate limit
- * and the wait it names from its body through `hints`.
+ * and the wait it names from its body through `hints`, and when its rate limit resets where `reset`
+ * says to, as a {@link Retry} with the same `reset` reads it.
  *
  * - A failure of the server's own other than `501`, which says the server does not do what was
  *   asked, a `408`, and a request that timed out, found no connection or broke off are failures,
  *   about no target.
  * - A refusal for the rate limit is one: a `429`, a `403` that the http package reads as one or whose
  *   wait a hint reads, and any answer a hint reads as refused for it. It names the wait the first
- *   hint reads, or else its `Retry-After` or when its limit resets, where it says, in whole
+ *   hint reads, or else its `Retry-After`, or, where `reset`, when its limit resets, in whole
  *   milliseconds, rounded down as a breaker counts them.
  * - A request that was not sent, which a policy or a budget refused, or which no client sends as it
  *   is written, says nothing.
  * - Every other answer, a `404` or a `400` among them, says the service answered.
  */
-export function outcome(answer: Answer, hints: readonly Hint[] = []): Outcome {
+export function outcome(answer: Answer, hints: readonly Hint[] = [], reset = true): Outcome {
     if (answer instanceof HttpError) {
         return refusedBeforeSending(answer.kind) ? { kind: 'untold' } : { kind: 'failed' };
     }
-    const hinted = hintedWait(answer, hints);
-    if (
-        hints.some((hint) => hint.limits(answer)) ||
-        rateLimited(answer) ||
-        (answer.status === 403 && hinted !== undefined)
-    ) {
-        const after = hinted ?? rateLimitWait(answer);
-        return { kind: 'throttled', after: after === undefined ? undefined : millis(after) };
+    const said = heard(answer, hints, reset);
+    switch (said.kind) {
+        case 'limited':
+            return {
+                kind: 'throttled',
+                after: said.wait === undefined ? undefined : millis(said.wait),
+            };
+        case 'failing':
+            return { kind: 'failed' };
+        default:
+            return { kind: 'answered' };
     }
-    const { status } = answer;
-    return status === 408 || (status >= 500 && status < 600 && status !== 501)
-        ? { kind: 'failed' }
-        : { kind: 'answered' };
 }
 
 /** `nanos` in whole milliseconds, rounded down, and the most a wait holds where it is longer. */
