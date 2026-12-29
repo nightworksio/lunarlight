@@ -27,7 +27,8 @@ crate::suite! {
     /// What every [`Kv`] does: it keeps each value at its versionstamp, writes and
     /// deletes only against the versionstamp it was given, never gives one out
     /// again, lets one of several writers win, lists what lies under a prefix
-    /// and nothing else, and reads the keys it lists apart from their values.
+    /// and nothing else, reads the keys it lists apart from their values, and
+    /// refuses a key of no parts.
     ///
     /// Its keys are read a page at a time as well: each key under a prefix
     /// once, in one order whatever the size of a page, on past what was
@@ -53,6 +54,7 @@ crate::suite! {
         a_prefix_lists_what_lies_under_it_and_nothing_else,
         the_keys_under_a_prefix_are_those_it_lists,
         a_key_is_the_list_of_its_parts,
+        a_key_of_no_parts_is_refused,
         of_writers_making_one_key_one_wins,
         of_writers_replacing_one_value_one_wins,
         of_a_write_and_a_delete_at_one_versionstamp_one_wins,
@@ -302,6 +304,18 @@ async fn the_keys_under_a_prefix_are_those_it_lists<K: Kv>(kv: &K) -> Result<(),
         keys == expected,
         "the keys under a prefix are not every key under it and nothing else",
     )
+}
+
+/// A key is built from a list that may be empty, so a store that held one of
+/// no parts would hide in a test what another refuses in production.
+async fn a_key_of_no_parts_is_refused<K: Kv>(kv: &K) -> Result<(), Failure> {
+    let key = cleared(kv, "partless").await?;
+    let versionstamp = made(kv, &key, b"1").await?;
+    ensure(kv.get(&[]).await.is_err(), "a key of no parts was read")?;
+    let written = kv.set_if(&[], b"1".to_vec(), None).await;
+    ensure(written.is_err(), "a key of no parts was written")?;
+    let deleted = kv.delete_if(&[], versionstamp).await;
+    ensure(deleted.is_err(), "a key of no parts was deleted")
 }
 
 /// A store with keys of one text joins the parts, and what it joins them with

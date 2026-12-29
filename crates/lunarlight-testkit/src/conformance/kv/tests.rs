@@ -554,7 +554,13 @@ const FLAWS: &[(Flaw, &[&str])] = &[
             "a page tells keys apart whatever bytes their parts hold",
         ],
     ),
-    (Flaw::Joins, &["a key is the list of its parts"]),
+    (
+        Flaw::Joins,
+        &[
+            "a key is the list of its parts",
+            "a key of no parts is refused",
+        ],
+    ),
     (
         Flaw::KeysEverything,
         &["the keys under a prefix are those it lists"],
