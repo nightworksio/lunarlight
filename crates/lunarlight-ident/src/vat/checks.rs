@@ -66,6 +66,11 @@ pub(super) fn digits_of(number: &[u8], length: usize) -> Checked {
 
 /// `number` is digits, and does not start with a zero, which these states
 /// never give a number.
+/// A number of zeros alone, which no state issues though its sum passes.
+fn issued(number: &[u8]) -> Checked {
+    so(number.iter().any(|digit| *digit != b'0'), Kind::Unissued)
+}
+
 fn no_leading_zero(number: &[u8], length: usize) -> Checked {
     digits_of(number, length)?;
     so(number.first() != Some(&b'0'), Kind::Unissued)
@@ -172,6 +177,7 @@ fn denmark(number: &[u8]) -> Checked {
 /// Nine digits weighted 3, 7 and 1 in turn to a multiple of ten.
 fn estonia(number: &[u8]) -> Checked {
     digits_of(number, 9)?;
+    issued(number)?;
     so(
         weighted(number, &[3, 7, 1, 3, 7, 1, 3, 7, 1]).is_multiple_of(10),
         Kind::Check,
@@ -183,6 +189,7 @@ fn estonia(number: &[u8]) -> Checked {
 /// modulo 11, then modulo 10.
 fn greece(number: &[u8]) -> Checked {
     digits_of(number, 9)?;
+    issued(number)?;
     let eight = number.get(..8).unwrap_or_default();
     let sum = values(eight).fold(0_u32, |sum, digit| {
         sum.saturating_mul(2).saturating_add(digit)
@@ -241,6 +248,7 @@ fn spain(number: &[u8]) -> Checked {
 /// eleven.
 fn finland(number: &[u8]) -> Checked {
     digits_of(number, 8)?;
+    issued(number)?;
     so(
         weighted(number, &[7, 9, 10, 5, 8, 4, 2, 1]).is_multiple_of(11),
         Kind::Check,
@@ -301,6 +309,7 @@ fn croatia(number: &[u8]) -> Checked {
 /// Eight digits weighted 9, 7, 3 and 1 in turn to a multiple of ten.
 fn hungary(number: &[u8]) -> Checked {
     digits_of(number, 8)?;
+    issued(number)?;
     so(
         weighted(number, &[9, 7, 3, 1, 9, 7, 3, 1]).is_multiple_of(10),
         Kind::Check,
@@ -385,6 +394,7 @@ fn lithuania(number: &[u8]) -> Checked {
 /// 89.
 fn luxembourg(number: &[u8]) -> Checked {
     digits_of(number, 8)?;
+    issued(number)?;
     let (six, check) = number.split_at(6);
     so(modulo(six, 89) == decimal(check), Kind::Check)
 }
@@ -425,6 +435,7 @@ fn netherlands(number: &[u8]) -> Checked {
 /// eleven.
 fn poland(number: &[u8]) -> Checked {
     digits_of(number, 10)?;
+    issued(number)?;
     // -1 is written as 10, the same modulo 11.
     so(
         weighted(number, &[6, 5, 7, 2, 3, 4, 5, 6, 7, 10]).is_multiple_of(11),
@@ -469,6 +480,7 @@ fn sweden(number: &[u8]) -> Checked {
     digits_of(number, 12)?;
     let (ten, branch) = number.split_at(10);
     so(branch == b"01", Kind::Unissued)?;
+    issued(ten)?;
     so(luhn(ten) == 0, Kind::Check)
 }
 
@@ -496,6 +508,7 @@ fn northern_ireland(number: &[u8]) -> Checked {
         9 | 12 => {
             so(digits(number), Kind::Form)?;
             let nine = number.get(..9).unwrap_or_default();
+            issued(nine)?;
             let left = weighted(nine, &[8, 7, 6, 5, 4, 3, 2, 10, 1]) % 97;
             let newer = decimal(nine.get(..3).unwrap_or_default()) >= 100;
             so(left == 0 || (newer && matches!(left, 42 | 55)), Kind::Check)
