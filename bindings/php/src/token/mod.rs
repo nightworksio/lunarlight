@@ -23,7 +23,8 @@ mod totp;
 
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::exception::PhpException;
-use jiff::Timestamp;
+
+use crate::at::At;
 
 pub(crate) use code::{Code, Codes, KeptCode, MintedCode};
 pub(crate) use error::{Reason, TokenError};
@@ -32,18 +33,6 @@ pub(crate) use keys::{Keys, Signing};
 pub(crate) use mint::{Mint, Minted, Token};
 pub(crate) use read::{Claims, Expect, Spend};
 pub(crate) use totp::Totp;
-
-/// The clock the crate reads: the moment the caller's clock, or PHP's, told
-/// just before the call. A PHP value is not `Sync`, so the crate cannot hold
-/// the caller's clock, and it is asked once, here.
-#[derive(Debug, Clone, Copy)]
-struct At(Timestamp);
-
-impl lunarlight_clock::Clock for At {
-    fn now(&self) -> Timestamp {
-        self.0
-    }
-}
 
 /// The codes of the crate that have a number of digits: those an
 /// application sends, and those of an authenticator app.

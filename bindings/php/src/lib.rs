@@ -133,6 +133,8 @@
     feature = "secret"
 ))]
 mod asked;
+#[cfg(feature = "token")]
+mod at;
 #[cfg(feature = "backoff")]
 mod backoff;
 #[cfg(any(
