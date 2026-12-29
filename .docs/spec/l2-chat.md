@@ -191,6 +191,15 @@ others are in [L2 engines](l2.md).
   the post's key, the message's place, the event it replaces and what it
   says, so that each different edit is a transaction of its own, or under
   the caller's own key, its fallback shortened to fit.
+- A deletion alone is done, too, where what the message was in is not
+  there: a Discord channel or thread (`10003`), a Teams conversation
+  (`ConversationNotFound`). A Discord webhook that is not there (`10015`)
+  is `gone`, as what it posted stays in the channel.
+- A proxy or a wrong base answers `404` too, so a Discord or Matrix one is
+  the vendor's word by its code alone: with none, with Discord's `0` or
+  Matrix's `M_UNRECOGNIZED`, it is a refusal. `M_UNKNOWN` leaves the status
+  to say it, so with a `404` the event is not there. Mastodon names no code
+  and Teams may name none, and either's `404` is taken as done.
 - A Matrix room's pinned events that are not read whole are refused,
   never read as none: not JSON, a member named twice, `pinned` no list
   or an entry no text. A room has none only where its list names none,
@@ -265,7 +274,10 @@ others are in [L2 engines](l2.md).
   none for a direct message's. The permissions it holds in its channel are
   resolved from the server's roles and the channel's overwrites in the
   order Discord's permissions page gives; a bot timed out keeps only
-  seeing the channel and reading its history until the timeout is over.
+  seeing the channel and reading its history until the timeout is over,
+  and `timed_out` says until when, of its permissions and its standing.
+  A timeout holds back neither the server's owner nor an administrator,
+  and is said of neither.
 - `viewers` asks who may view a Discord channel: its overwrites, its
   server's roles and owner, and its server's onboarding. It names whether
   `@everyone` may, each role that lets in a member who holds it alone, and
