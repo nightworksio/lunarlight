@@ -61,9 +61,10 @@ its facts by a tool, and the tools are Rust.
    module carries the component. The extension carries `redact`,
    `webhook`, `statement`, `messageformat` and `locale`, and a component of
    decision 1 it does not carry has no PHP. The module carries `redact`,
-   `webhook` and `statement`: in TypeScript `messageformat` and `locale`
-   are small and fast on their own, and crossing into the module would
-   cost more than the work. Every other twin is small in TypeScript, reads
+   `webhook` and `statement`, and `token`, `session` and `webauthn` for
+   sign-in on Workers (ADR-0015): in TypeScript `messageformat` and
+   `locale` are small and fast on their own, and crossing into the module
+   would cost more than the work. Every other twin is small in TypeScript, reads
    text where the application is, or spends its time waiting on a
    network, so it is TypeScript alone. SPEC 2.3 has the table.
 
