@@ -2,8 +2,9 @@
 // would take it for one of its types.
 import { describe, expect, test } from 'vitest';
 
-import { Options, put, read, set } from '../src/index.ts';
+import { Options, read } from '../src/index.ts';
 import { typed } from '../src/yaml11.ts';
+import { put, set } from './edits.ts';
 
 const quoting = new Options({ quoting: 'yaml_1_1' });
 

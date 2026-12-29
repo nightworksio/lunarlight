@@ -12,8 +12,9 @@ import {
     keyed,
     lineEnd,
 } from '../src/edit.ts';
-import { Limits, Options, put, read, type Scalar, set, YamlError } from '../src/index.ts';
+import { Limits, Options, read, type Scalar, YamlError } from '../src/index.ts';
 import { own, properties } from '../src/properties.ts';
+import { put, set } from './edits.ts';
 
 /** A configuration a person keeps, with a comment for every setting. */
 const KEPT = `# Where each curator is reached.

@@ -32,7 +32,7 @@ export {
     type Value,
 } from './document.ts';
 export { type Reason, YamlError } from './error.ts';
-export { insertAt, push, put, removeAt, set, Yaml } from './file.ts';
+export { Yaml } from './file.ts';
 export {
     BYTES,
     DEPTH,

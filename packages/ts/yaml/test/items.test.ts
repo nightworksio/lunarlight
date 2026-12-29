@@ -1,15 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import {
-    insertAt,
-    Limits,
-    Options,
-    push,
-    read,
-    type Reason,
-    removeAt,
-    YamlError,
-} from '../src/index.ts';
+import { Limits, Options, read, type Reason, YamlError } from '../src/index.ts';
+import { insertAt, push, removeAt } from './edits.ts';
 
 const steps = (path: string): string[] => (path === '' ? [] : path.split('.'));
 
