@@ -114,11 +114,15 @@ export class Backoff {
  * wait alike for the same draw:
  *
  * ```text
- * spread = wait × percent ÷ 100, rounded down
- * moved  = wait − spread + (2 × spread × draw) ÷ 65,536, rounded down
+ * base   = the wait in whole milliseconds, rounded down
+ * spread = base × percent ÷ 100, rounded down
+ * moved  = base − spread + (2 × spread × draw) ÷ 65,536, rounded down,
+ *          held to the longer of base and 2^53 − 1
  * ```
  *
- * The moved wait is at least `wait − spread` and less than `wait + spread`, and on average `wait`.
+ * where the draw is two random bytes read as a big-endian number, from 0 to 65,535. The moved wait
+ * is at least `base − spread` and less than `base + spread`, and on average `base`. A wait here is
+ * whole milliseconds already, and at most {@link MOST_WAIT}, which is 2^53 − 1.
  */
 export class Jitter {
     /**
