@@ -745,12 +745,14 @@ pub const MESSAGES: [(&str, &str); 3] = [
 ];
 
 /// Every catalog a refusal of the core's is said by, each for
-/// `lunarlight_catalog::Catalog::read`: its own [`MESSAGES`], and those of
+/// `lunarlight_catalog::Catalog::read`: its own [`MESSAGES`], those of
 /// `lunarlight-json` and `lunarlight-http`, whose faults it gives as the
-/// reason a body was not read. A refusal whose reason is in no catalog an
-/// application has is told in English whole.
-pub const CATALOGS: [[(&str, &str); 3]; 3] = [
+/// reason a body was not read, and that of `lunarlight-said`, whose
+/// sentences those faults are joined and placed by. A refusal whose reason
+/// is in no catalog an application has is told in English whole.
+pub const CATALOGS: [[(&str, &str); 3]; 4] = [
     MESSAGES,
     lunarlight_json::MESSAGES,
     lunarlight_http::MESSAGES,
+    lunarlight_said::MESSAGES,
 ];
