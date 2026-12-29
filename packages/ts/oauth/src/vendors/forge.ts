@@ -16,6 +16,8 @@
 // | A token lasts | 8 hours, or until it is revoked | 2 hours | 1 hour, unless the instance says |
 // | A refresh token | with a token that expires | yes, used once | yes |
 // | An OpenID provider | no | yes | yes |
+// | A device's codes (RFC 8628) | yes | yes, from 17.2 | no |
+// | A token revoked (RFC 7009) | by its API alone | yes | no |
 //
 // - GitHub: <https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps>.
 // - GitLab: <https://docs.gitlab.com/api/oauth2/>.
@@ -36,6 +38,8 @@ import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
 import { based } from '../address.ts';
 import { Failure } from '../failure.ts';
 
+export { TokenInfo } from './token-info.ts';
+
 /** A forge, by the name it has in every language: the `Forge` of `@nightworksio/lunarlight-forge`. */
 export type Forge = 'github' | 'gitlab' | 'forgejo';
 
@@ -44,14 +48,21 @@ interface Asked {
     readonly at: string;
     readonly authorize: string;
     readonly exchange: string;
+    /** Where a device asks for its codes, where the forge has the grant. */
+    readonly device?: string;
 }
 
 /** GitHub's paths, which Forgejo has too. */
 const LOGIN = { authorize: '/login/oauth/authorize', exchange: '/login/oauth/access_token' };
 
 const FORGES: Readonly<Record<Forge, Asked>> = {
-    github: { at: 'https://github.com', ...LOGIN },
-    gitlab: { at: 'https://gitlab.com', authorize: '/oauth/authorize', exchange: '/oauth/token' },
+    github: { at: 'https://github.com', ...LOGIN, device: '/login/device/code' },
+    gitlab: {
+        at: 'https://gitlab.com',
+        authorize: '/oauth/authorize',
+        exchange: '/oauth/token',
+        device: '/oauth/authorize_device',
+    },
     forgejo: { at: 'https://codeberg.org', ...LOGIN },
 };
 
@@ -104,6 +115,36 @@ export class Instance {
     /** Where a code is exchanged and a token refreshed (RFC 6749, section 3.2). */
     tokenUrl(): string {
         return this.base + FORGES[this.forge].exchange;
+    }
+
+    /**
+     * Where a device asks for its codes (RFC 8628, section 3.1), as a `DeviceAuthorization` does,
+     * whose token is then asked for at {@link Instance.tokenUrl}: GitHub's, for an app whose settings
+     * enable the device flow, and GitLab's, from its 17.2 on. None for Forgejo, which has no such
+     * grant.
+     */
+    deviceAuthorizationUrl(): string | undefined {
+        const path = FORGES[this.forge].device;
+        return path === undefined ? undefined : this.base + path;
+    }
+
+    /**
+     * Where a token is revoked, as a `Revocation` revokes one (RFC 7009): GitLab's. None for GitHub,
+     * which revokes an app's token through its REST API, and for Forgejo, where a person takes an
+     * application's access back in their settings.
+     */
+    revocationUrl(): string | undefined {
+        return this.#onGitlab('/oauth/revoke');
+    }
+
+    /** Where a token says what it is, as {@link TokenInfo} asks and reads it: GitLab's alone. */
+    tokenInfoUrl(): string | undefined {
+        return this.#onGitlab('/oauth/token/info');
+    }
+
+    /** The URL of `path` below its root, on GitLab alone. */
+    #onGitlab(path: string): string | undefined {
+        return this.forge === 'gitlab' ? this.base + path : undefined;
     }
 
     /**

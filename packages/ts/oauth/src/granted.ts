@@ -227,7 +227,7 @@ function audiences(root: JsonObject): readonly string[] {
  * 7519, section 2), whose fraction is passed over. It is `malformed` where it is no such number: a
  * text, one below zero or written with an exponent, or one past the last second a time may be.
  */
-function instant(root: JsonObject, name: string): Date | undefined {
+export function instant(root: JsonObject, name: string): Date | undefined {
     const said = root.member(name);
     if (said === undefined) {
         return undefined;

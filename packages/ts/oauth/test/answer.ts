@@ -103,6 +103,8 @@ const KINDS: readonly (readonly [string, (input: Fields) => unknown])[] = [
     ['vendors/google/table/', table],
     ['vendors/google/audience/', audience],
     ['vendors/forge/endpoints/', forgeEndpoints],
+    ['vendors/forge/info/request/', tokenInfoRequest],
+    ['vendors/forge/info/read/', tokenInfoRead],
     ['vendors/access/', (input) => access(input, vendorForm(input))],
 ];
 
@@ -235,7 +237,7 @@ function sent(request: HttpRequest, input: Fields): unknown {
         method: request.method,
         url: request.url.expose(),
         headers: request.headers.map(([name, value]) => [name, value.expose()]),
-        body: exposedBody(request),
+        body: exposedBody(request) ?? '',
         ...(input['within'] === undefined ? {} : { most: request.mostBytes }),
         ...(binds(input) ? { misdirected: misdirection(request) } : {}),
     };
@@ -991,5 +993,29 @@ function forgeEndpoints(input: Fields): unknown {
         authorize: instance.authorizeUrl(),
         token: instance.tokenUrl(),
         issuer: instance.issuer() ?? null,
+        device: instance.deviceAuthorizationUrl() ?? null,
+        revocation: instance.revocationUrl() ?? null,
+        token_info: instance.tokenInfoUrl() ?? null,
     };
+}
+
+function tokenInfoRequest(input: Fields): unknown {
+    fields(input, ['endpoint', 'token']);
+    return sent(forge.TokenInfo.request(text(input['endpoint']), secret(input['token'])), input);
+}
+
+function tokenInfoRead(input: Fields): unknown {
+    fields(input, ['status', 'headers', 'body']);
+    try {
+        const info = forge.TokenInfo.read(response(input));
+        return {
+            owner: info.owner ?? null,
+            scopes: info.scopes,
+            expires_in: info.expiresIn ?? null,
+            application: info.application ?? null,
+            created: info.created?.toISOString().replace('.000Z', 'Z') ?? null,
+        };
+    } catch (error) {
+        return failed(error);
+    }
 }
