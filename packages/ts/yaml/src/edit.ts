@@ -60,7 +60,9 @@ export function set(
  * holds no document is an empty mapping.
  *
  * @throws {YamlError} as {@link set}, but for a key that is not there; `flow` where the key would be
- * added to a flow mapping, and `no_path` where an index is not there
+ * added to a flow mapping, `no_path` where an index is not there, and `too_deep` where the path has
+ * more steps than the depth of `options`, before anything is written, at the end of the mapping the
+ * keys would be added to
  */
 export function put(
     text: string,
@@ -86,6 +88,7 @@ function edit(
         if (found.scalar) {
             written = replaced(chars, found, value, options.quoting());
         } else if (adds && found.place) {
+            within(chars, path, found, options);
             written = added(chars, found, path.slice(found.depth), value, options.quoting());
         } else {
             throw refusal(adds && found.mapping ? 'flow' : 'no_path', chars, found.start);
@@ -95,17 +98,48 @@ function edit(
             throw error;
         }
         const empty = { column: 0, step: STEP, end: chars.length };
+        within(chars, path, empty, options);
         written = added(chars, empty, path, value, options.quoting());
     }
     read(written, options);
     return written;
 }
 
-/** @internal The error of `reason` at character `at` of `chars`, with the byte it is at. */
-export function refusal(reason: Reason, chars: readonly string[], at: number): YamlError {
+/**
+ * @internal The error of `reason` at character `at` of `chars`, with the byte it is at, and the
+ * bound passed where it is one of passing a bound.
+ */
+export function refusal(
+    reason: Reason,
+    chars: readonly string[],
+    at: number,
+    limit?: number,
+): YamlError {
     const before = chars.slice(0, at);
     const byte = before.reduce((sum, character) => sum + utf8Length(character), 0);
-    return new YamlError(reason, utf8(chars.join('')), byte);
+    return new YamlError(reason, utf8(chars.join('')), byte, limit);
+}
+
+/**
+ * Refuses the keys of `path` added at `place` where the text would then nest deeper than `options`
+ * allow: each step of a path is a collection within the one before, the document's own value the
+ * first, so the mapping the last key is added to is as deep as the path is long.
+ *
+ * Such a text is refused once it is read back, but each key added is on a line of its own,
+ * indented a step deeper than the one before, so what is written grows with the square of their
+ * number: it is refused before it is written, where the keys would be added. @throws {YamlError}
+ * `too_deep`
+ */
+function within(
+    chars: readonly string[],
+    path: readonly string[],
+    place: Place,
+    options: Options,
+): void {
+    const limit = options.limits().mostDepth();
+    if (path.length > limit) {
+        throw refusal('too_deep', chars, place.end, limit);
+    }
 }
 
 /** What a path names in a text that was read, its places counted in characters. */

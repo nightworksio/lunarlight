@@ -430,3 +430,35 @@ test('a refusal says its line, its reason and the limit it passed', () => {
         arguments: { line: 1, fault: { id: 'yaml.kind.too_large', arguments: { limit: 2 } } },
     });
 });
+
+describe('keys put past the depth', () => {
+    test('are refused before they are written', () => {
+        const options = new Options({ limits: new Limits().depth(3) });
+        const refusedAt = (text: string, path: readonly string[]): unknown => {
+            try {
+                return put(text, path, 2n, options);
+            } catch (error) {
+                if (error instanceof YamlError) {
+                    return [error.kind, error.limit];
+                }
+                throw error;
+            }
+        };
+        const deep = ['too_deep', 3];
+        expect(refusedAt('a: 1\n', ['b', 'c', 'd'])).toBe('a: 1\nb:\n  c:\n    d: 2\n');
+        expect(refusedAt('a: 1\n', ['b', 'c', 'd', 'e'])).toEqual(deep);
+        // The steps the text has count with those added.
+        expect(typeof refusedAt('b:\n  c: 1\n', ['b', 'x', 'y'])).toBe('string');
+        expect(refusedAt('b:\n  c: 1\n', ['b', 'x', 'y', 'z'])).toEqual(deep);
+        // Into a text that holds no document, every key is added.
+        expect(typeof refusedAt('# c\n', ['b', 'c', 'd'])).toBe('string');
+        expect(refusedAt('# c\n', ['b', 'c', 'd', 'e'])).toEqual(deep);
+        // A path far past it is refused before its lines are written.
+        const far = Array.from({ length: 100_000 }, () => 'k').join('.');
+        const limit = new Limits().mostDepth();
+        for (const text of ['a: 1\n', '']) {
+            const error = refused(text, far, true, null);
+            expect([error.kind, error.limit]).toEqual(['too_deep', limit]);
+        }
+    });
+});
