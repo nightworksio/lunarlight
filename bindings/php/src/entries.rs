@@ -34,9 +34,6 @@ use ext_php_rs::zend::ClassEntry;
 ))]
 /// SPL's `RuntimeException`, for a refusal of what happened at run time.
 pub(crate) fn runtime_exception() -> &'static ClassEntry {
-    unsafe extern "C" {
-        static spl_ce_RuntimeException: *mut ClassEntry;
-    }
     // SAFETY: SPL is part of every PHP, and starts before any extension
     // php.ini loads, so the static has been written before the extension
     // reads it. SPL points it at the class it registered, which lives until
@@ -112,6 +109,31 @@ pub(crate) unsafe fn registered(entry: *mut ClassEntry) -> &'static ClassEntry {
 // them. A loaded extension's undefined symbols are PHP's, found when it is
 // loaded.
 unsafe extern "C" {
+    #[cfg(any(
+        feature = "codegen",
+        feature = "codeowners",
+        feature = "crawl",
+        feature = "crypto",
+        feature = "csv",
+        feature = "glob",
+        feature = "http",
+        feature = "ical",
+        feature = "ident",
+        feature = "ip",
+        feature = "json",
+        feature = "jsonld",
+        feature = "merge",
+        feature = "messageformat",
+        feature = "redact",
+        feature = "schedule",
+        feature = "secret",
+        feature = "sse",
+        feature = "toml",
+        feature = "units",
+        feature = "webhook",
+        feature = "yaml"
+    ))]
+    static spl_ce_RuntimeException: *mut ClassEntry;
     #[cfg(any(
         feature = "cbor",
         feature = "crypto",
