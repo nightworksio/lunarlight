@@ -198,7 +198,7 @@ features, is the one application every host is held to. The suite in `vectors/mo
 runs it in `TestHost` and inside each real host: hyper, workerd, Spin,
 Viceroy and the Lambda runtime emulator.
 
-A host of your own passes the same suite, from a repository of its own too. Its
+[A host of your own](own-host.md) passes the same suite, from a repository of its own too. Its
 test builds the application of `conformance`, and hands its script
 `conformance::SUITE`, the path of the script that asks the cases:
 

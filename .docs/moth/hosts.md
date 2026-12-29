@@ -4,6 +4,8 @@ A host crate runs the application. It turns its own request into an
 `http::Request`, hands it to `App::answer`, and gives the application
 what the platform has. The application names none of it.
 
+On any other runtime, write [a host of your own](own-host.md).
+
 ## What each host gives
 
 | Host | Store | SQL | Queue | Scheduled job | Connection held |

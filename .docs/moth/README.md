@@ -125,6 +125,8 @@ assert_eq!(response.body(), b"Buy milk");
 - [Uploads and downloads](files.md): a link by which a client writes or reads
   one file.
 - [The hosts](hosts.md): tokio, Workers, Spin, Fastly and Lambda.
+- [A host of your own](own-host.md): an application served on any other
+  runtime.
 - [Auth](auth.md): sessions, CSRF, bearer tokens, access tokens, access
   keys and policies.
 - [Sign-in](sign-in.md): passwords, links, a provider, passkeys, a second

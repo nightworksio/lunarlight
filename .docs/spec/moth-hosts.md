@@ -153,6 +153,29 @@ On Lambda the EventBridge rule of the job's name has the schedule, and the
 application's own is not read: an interval is written there as a rate, whose
 instants EventBridge counts from the rule and not from the epoch.
 
+## A host of an application's own
+
+The kit has a host for the five platforms above and no other. On another
+runtime an application serves itself, through the core's `handover`, which
+`moth-workers`, `moth-spin` and `moth-lambda` are written over too. `hyper` and
+Fastly hand over the `http` crate's own types, and need none of it.
+
+- `Received` is a request as plain values: a method, a whole URL or the parts of
+  one, and headers as bytes or as Fetch's texts. A request with no `Host` gains
+  one of the authority it was sent to, without a login. What is no request is
+  `method`, `target` or `field`, and is answered `400`.
+- `TrustedHeaders` names the header a runtime says a request's client in, and
+  its scheme. It names none by default. A client that can write a header named
+  there chooses its own address or scheme.
+- `Sent` is an answer as plain values. It has no body where its status has none.
+
+An answer with no body announces no length: that of a `HEAD`, and a `204`, `205`
+or `304`. Spin holds a body to a `Content-Length` and fails such an answer.
+Workers, `hyper` and Lambda are handed the length as the application wrote it.
+
+The test host's cases are asked of such a host too, in the core's own tests.
+The guide is [A host of your own](../moth/own-host.md).
+
 ## The client of a request
 
 | Host | Its client is |
