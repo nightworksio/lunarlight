@@ -1,5 +1,5 @@
 // A scalar set at a path, with every other byte of the text as it was, as the Rust crate's `edit`
-// sets one.
+// sets one. A `Yaml` makes each edit on the text and the document it keeps.
 //
 // A file of settings that a person keeps by hand says why each setting is what it is in the
 // comments around it. A writer that reads the values and writes them out again loses every
@@ -13,11 +13,12 @@
 import { firstLineEnd, stepIndex, utf8, wellFormed } from '@nightworksio/lunarlight-bytes';
 
 import { block } from './block.ts';
+import type { Document } from './document.ts';
 import { YamlError, type Reason } from './error.ts';
 import { utf8Length } from './input.ts';
 import { type Event, Parser } from './parser.ts';
 import { BLANKS, own } from './properties.ts';
-import { Options, type Quoting, read } from './read.ts';
+import { type Options, type Quoting, read } from './read.ts';
 import { plain } from './scalar.ts';
 import { isText, key, type Scalar, scalar } from './spell.ts';
 import type { ScalarStyle, Span } from './tokens.ts';
@@ -28,70 +29,26 @@ export type { Scalar } from './spell.ts';
 const STEP = 2;
 
 /**
- * `text` with the scalar `path` names written as `value`.
+ * @internal `text`, which holds a document where `held` says so, with the scalar `path` names
+ * written as `value`, and, where it `adds`, the keys on the way that a block mapping does not have
+ * added; and the document the text it writes reads as. A text that holds no document is given one,
+ * a mapping of the keys of `path`.
  *
- * A step names a key of a mapping, or, where the value is a sequence, the item at an index written
- * in decimal digits, from 0, without a leading zero. The empty path names the document's own
- * value. Text keeps the style of the value it replaces where that style holds it, and is quoted
- * wherever a reader that the options' {@link Quoting} names would take it for anything else. A
- * value that already says what the new one says is left as it is.
- *
- * A text written over a block, after `|` or `>`, is a block of the same mark where one can hold it
- * there: its lines at the column the old ones stood at, the comment after its mark kept, and the
- * chomping indicator the one that says how the text ends. A folded block, after `>`, joins its lines
- * with spaces, so each line of the text is one line of it, with an empty line more where it would
- * join two. Where no block can hold the text, it is written as a text over any other scalar is, in
- * double quotes where it holds a line end.
- *
- * @throws {YamlError} whatever {@link read} refuses the text for; `no_path` where a key or an index
- * on the path is not there, `mismatch` where the path steps into a scalar or names an item by what
- * is no index, `not_scalar` where it names a sequence or a mapping, and `shared` where it reaches
- * its value through an alias or an anchor; the bounds over the text that would be written; and
- * `layout` at the old value where that text says anything else but the new value
+ * @throws {YamlError} as `Yaml.set` and `Yaml.put` say
  */
-export function set(
+export function edited(
     text: string,
-    path: readonly string[],
-    value: Scalar,
-    options: Options = new Options(),
-): string {
-    return edit(text, path, value, options, false);
-}
-
-/**
- * `text` with the scalar `path` names written as `value`, as {@link set} writes it, and with the
- * keys on the way that a block mapping does not have added, each in a line of its own after the
- * mapping's last member, at the column of its keys and with the text's own line end. A text that
- * holds no document is an empty mapping.
- *
- * @throws {YamlError} as {@link set}, but for a key that is not there; `flow` where the key would be
- * added to a flow mapping, `no_path` where an index is not there, and `too_deep` where the path has
- * more steps than the depth of `options`, before anything is written, at the end of the mapping the
- * keys would be added to; and `layout` there where the text that would be written says anything
- * else but the keys added
- */
-export function put(
-    text: string,
-    path: readonly string[],
-    value: Scalar,
-    options: Options = new Options(),
-): string {
-    return edit(text, path, value, options, true);
-}
-
-function edit(
-    text: string,
+    held: boolean,
     path: readonly string[],
     value: Scalar,
     options: Options,
     adds: boolean,
-): string {
+): [string, Document] {
     const chars = Array.from(text);
     const quoting = options.quoting();
-    const document = holdsOne(text, options, adds && path.length > 0);
     let written: string;
     let change: Change;
-    if (document) {
+    if (held) {
         const found = new Walker(chars, path).walk();
         if (found.scalar) {
             written = replaced(chars, found, value, quoting);
@@ -113,26 +70,8 @@ function edit(
         const fresh = (events: readonly Event[]) => documented(events, path, value, quoting);
         change = { from: -1, to: -1, at: chars.length, fresh };
     }
-    read(written, options);
-    return checked(chars, written, change);
-}
-
-/**
- * Whether `text` holds a document, which it is refused for holding none of but where `adds` a key,
- * which makes one.
- *
- * @throws {YamlError} whatever {@link read} refuses the text for
- */
-function holdsOne(text: string, options: Options, adds: boolean): boolean {
-    try {
-        read(text, options);
-        return true;
-    } catch (error) {
-        if (adds && error instanceof YamlError && error.kind === 'empty') {
-            return false;
-        }
-        throw error;
-    }
+    const document = read(written, options);
+    return [checked(chars, written, change), document];
 }
 
 /**

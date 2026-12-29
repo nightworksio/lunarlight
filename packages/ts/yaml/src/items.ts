@@ -27,63 +27,29 @@ import {
     scalarEnd,
     unindented,
 } from './edit.ts';
+import type { Document } from './document.ts';
 import type { YamlError } from './error.ts';
 import type { Event } from './parser.ts';
 import { BLANKS, blanks, own } from './properties.ts';
-import { Options, read } from './read.ts';
+import { type Options, read } from './read.ts';
 import { type Scalar, scalar } from './spell.ts';
 import type { ScalarStyle, Span } from './tokens.ts';
 
 /**
- * `text` with `value` added as an item after the last of the sequence at `path`: a line of its own at
- * the column of the others, or in the brackets they stand in.
- *
- * @throws {YamlError} whatever {@link read} refuses the text for; `no_path` where a key or an index
- * on the path is not there, `mismatch` where the path steps into a scalar, names an item by what is
- * no index or names what is no sequence, `shared` where it reaches the sequence through an alias or
- * an anchor, and `layout` where the item cannot be written there with every other value as it is;
- * and the bounds over the text that would be written
- */
-export function push(
-    text: string,
-    path: readonly string[],
-    value: Scalar,
-    options: Options = new Options(),
-): string {
-    return added(text, path, undefined, value, options);
-}
-
-/**
- * `text` with `value` added to the sequence at `path` as its item at `index`, from 0, before the one
- * that has it. The number of its items is the index after its last.
- *
- * @throws {YamlError} as {@link push}, and `no_path` where `index` is none of those
- */
-export function insertAt(
-    text: string,
-    path: readonly string[],
-    index: number,
-    value: Scalar,
-    options: Options = new Options(),
-): string {
-    return added(text, path, index, value, options);
-}
-
-/**
- * `text` without the item at `index`, from 0, of the sequence at `path`, whatever the item is.
+ * @internal `text`, which holds a document, without the item at `index`, from 0, of the sequence at
+ * `path`, whatever the item is; and the document the text it writes reads as.
  *
  * It takes its own lines, and a comment at the end of the last of them. Every other comment and
  * every blank line stays, and `[]` is left of a block sequence whose last item goes.
  *
- * @throws {YamlError} as {@link push}, `no_path` where the sequence has no such item, and `shared`
- * where the item holds an anchor, which an alias elsewhere may name
+ * @throws {YamlError} as `Yaml.removeAt` says
  */
-export function removeAt(
+export function removedItem(
     text: string,
     path: readonly string[],
     index: number,
-    options: Options = new Options(),
-): string {
+    options: Options,
+): [string, Document] {
     const list = new List(text, path, options);
     const item = list.items[index];
     if (item === undefined) {
@@ -97,14 +63,20 @@ export function removeAt(
     return list.written(list.without(index), kept);
 }
 
-/** `text` with `value` added at `index` of the sequence at `path`, or after its last item. */
-function added(
+/**
+ * @internal `text`, which holds a document, with `value` added at `index` of the sequence at
+ * `path`, or after its last item where there is no index; and the document the text it writes
+ * reads as.
+ *
+ * @throws {YamlError} as `Yaml.push` and `Yaml.insertAt` say
+ */
+export function addedItem(
     text: string,
     path: readonly string[],
     index: number | undefined,
     value: Scalar,
     options: Options,
-): string {
+): [string, Document] {
     const list = new List(text, path, options);
     const count = list.items.length;
     const at = index ?? count;
@@ -308,9 +280,8 @@ class List {
     readonly #member: boolean;
     readonly #options: Options;
 
-    /** The sequence at `path` of `text`. */
+    /** The sequence at `path` of `text`, which holds a document. */
     constructor(text: string, path: readonly string[], options: Options) {
-        read(text, options);
         this.chars = Array.from(text);
         this.#options = options;
         const [events, whole] = tree(this.chars);
@@ -343,15 +314,17 @@ class List {
         return refusal(reason, this.chars, this.#value.start);
     }
 
-    /** The text with `cuts` made, where it says what `wanted` does, as {@link told} has it. */
-    written(cuts: readonly Cut[], wanted: readonly string[]): string {
+    /**
+     * The text with `cuts` made, where it says what `wanted` does, as {@link told} has it, and the
+     * document it reads as.
+     */
+    written(cuts: readonly Cut[], wanted: readonly string[]): [string, Document] {
         const text = applied(this.chars, cuts);
         const [events] = tree(Array.from(text));
         if (JSON.stringify(told(events)) !== JSON.stringify(wanted)) {
             throw this.refused('layout');
         }
-        read(text, this.#options);
-        return text;
+        return [text, read(text, this.#options)];
     }
 
     /** The cuts that write `spelled` as the item at `index`. */

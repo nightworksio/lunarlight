@@ -3,20 +3,16 @@
 
 import { type Fields, fields, number, text } from '../../tools/vectors.ts';
 import {
-    insertAt,
     Limits,
     type MergeKeys,
     type Node,
     Options,
-    push,
-    put,
     type Quoting,
     read,
     readAll,
-    removeAt,
     type Scalar,
     Sequence,
-    set,
+    Yaml,
     YamlError,
 } from '../src/index.ts';
 import { float } from './float.ts';
@@ -102,20 +98,27 @@ export function answer(input: Fields): unknown {
         }
         case 'edit': {
             const steps = Array.isArray(path) ? path.map((step) => text(step)) : [];
+            const file = Yaml.read(yaml, options);
             switch (how) {
                 case 'put':
-                    return put(yaml, steps, scalarOf(given), options);
+                    file.put(steps, scalarOf(given));
+                    break;
                 case 'set':
-                    return set(yaml, steps, scalarOf(given), options);
+                    file.set(steps, scalarOf(given));
+                    break;
                 case 'push':
-                    return push(yaml, steps, scalarOf(given), options);
+                    file.push(steps, scalarOf(given));
+                    break;
                 case 'insert_at':
-                    return insertAt(yaml, steps, number(index), scalarOf(given), options);
+                    file.insertAt(steps, number(index), scalarOf(given));
+                    break;
                 case 'remove_at':
-                    return removeAt(yaml, steps, number(index), options);
+                    file.removeAt(steps, number(index));
+                    break;
                 default:
                     throw new TypeError(`edit/${String(how)} is no kind of edit this runner knows`);
             }
+            return file.text;
         }
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
