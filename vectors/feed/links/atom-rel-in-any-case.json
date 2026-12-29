@@ -1,0 +1,31 @@
+{
+  "component": "feed",
+  "case": "links/atom-rel-in-any-case",
+  "input": {
+    "text": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Notes</title>\n<link rel=\"NEXT\" href=\"?page=2\"/>\n<entry><id>a</id><link rel=\" Alternate \" href=\"/b\"/></entry>\n</feed>\n",
+    "address": "https://notes.example/feed"
+  },
+  "expect": {
+    "ok": {
+      "format": "atom",
+      "title": {
+        "markup": "plain",
+        "value": "Notes"
+      },
+      "link": null,
+      "next": "https://notes.example/feed?page=2",
+      "entries": [
+        {
+          "id": "a",
+          "link": "https://notes.example/b",
+          "written_link": "/b",
+          "title": null,
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        }
+      ]
+    }
+  }
+}
