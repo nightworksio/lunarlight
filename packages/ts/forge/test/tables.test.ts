@@ -74,29 +74,36 @@ import {
     MOST_TOKEN_REPOSITORIES,
     OWNER_KINDS,
     QUEUE_STATES,
+    REVIEW_STATES,
     SEVERITIES,
     VISIBILITIES,
 } from '../src/index.ts';
 import {
+    ALERT_ACTIONS,
+    COMMENT_ACTIONS,
+    COMMENT_ONS,
     EVENT_KINDS,
     GITHUB_PUSHED,
     ISSUE_ACTIONS,
+    MILESTONE_ACTIONS,
     MOST_EVENT_BYTES,
     MOST_PUSHED,
     PULL_ACTIONS,
     RELEASE_ACTIONS,
+    REVIEW_ACTIONS,
 } from '../../forge-events/src/index.ts';
 import {
     GRAPHQL_MOST_FIRST,
     GRAPHQL_MOST_NODES,
     GRAPHQL_RATE_LIMIT_FIELD,
 } from '../../forge-graphql/src/index.ts';
-import { MERGE_METHODS, REVIEW_STATES, UPDATES } from '../../forge-pulls/src/index.ts';
+import { MERGE_METHODS, UPDATES } from '../../forge-pulls/src/index.ts';
 
 test("the constants are the crate's own, each time in whole seconds", () => {
     expect(tables('forge')).toEqual({
         ACCESS_LEVELS,
         AGENT,
+        ALERT_ACTIONS,
         ALERT_STATES,
         ALERT_TOOLS,
         ALLOWED_ACTIONS,
@@ -107,6 +114,8 @@ test("the constants are the crate's own, each time in whole seconds", () => {
         CHECK_STATES,
         CODEBERG_API,
         CODEBERG_HOST,
+        COMMENT_ACTIONS,
+        COMMENT_ONS,
         COMPARE_STATUSES,
         CONCLUSIONS,
         DEPLOYMENT_STATES,
@@ -138,6 +147,7 @@ test("the constants are the crate's own, each time in whole seconds", () => {
         ISSUE_ACTIONS,
         MEMBERSHIPS,
         MERGE_METHODS,
+        MILESTONE_ACTIONS,
         MOST_ANNOTATIONS,
         MOST_ANNOTATION_DETAILS,
         MOST_ANNOTATION_MESSAGE,
@@ -169,6 +179,7 @@ test("the constants are the crate's own, each time in whole seconds", () => {
         QUEUE_STATES,
         RELEASE_ACTIONS,
         REPOSITORY_ORDERS,
+        REVIEW_ACTIONS,
         REVIEW_STATES,
         SEVERITIES,
         SQUASH_OPTIONS,

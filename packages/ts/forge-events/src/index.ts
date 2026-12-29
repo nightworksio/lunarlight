@@ -14,8 +14,15 @@
  * holds is the core's `Commit`, `Release`, `PullRequest` or `Issue`, its `source` the core's
  * `RepositoryInfo`, what the forge says of its repository, and a refusal its `ForgeError`. What an
  * owner's repositories came to on GitHub and Forgejo is a {@link CreateEvent}, a
- * {@link PackageEvent}, a {@link RepositoryEvent} or an {@link InstallationRepositoriesEvent}. Whether the delivery came from the forge is the `webhook` package's to verify, by
- * the scheme of the forge the headers name, before its body is read.
+ * {@link PackageEvent}, a {@link RepositoryEvent} or an {@link InstallationRepositoriesEvent}.
+ *
+ * What is done to a repository's code and its plans is a {@link MilestoneEvent}, a
+ * {@link DeploymentEvent}, an {@link AlertEvent}, a {@link CheckEvent}, a {@link CheckSuiteEvent},
+ * a {@link ReviewEvent}, a {@link CommentEvent} or a {@link MergeGroupEvent}, each with who did it,
+ * the forge's own word for it, and the core's item.
+ *
+ * Whether the delivery came from the forge is the `webhook` package's to verify, by the scheme of
+ * the forge the headers name, before its body is read.
  */
 
 export {
@@ -23,19 +30,26 @@ export {
     GITHUB_PUSHED,
     MOST_EVENT_BYTES,
     MOST_PUSHED,
-    PULL_ACTIONS,
     RELEASE_ACTIONS,
     Delivery,
     type Event,
     type EventKind,
     EventLimits,
-    type PullAction,
-    PullEvent,
     Push,
     PushedCommit,
     type ReleaseAction,
     ReleaseEvent,
 } from './event.ts';
+export { ALERT_ACTIONS, type AlertAction, AlertEvent } from './alert-event.ts';
+export { CheckEvent, CheckSuiteEvent } from './check-event.ts';
+export {
+    COMMENT_ACTIONS,
+    COMMENT_ONS,
+    type CommentAction,
+    CommentEvent,
+    type CommentOn,
+} from './comment-event.ts';
+export { DeploymentEvent } from './deployment-event.ts';
 export { ISSUE_ACTIONS, type IssueAction, IssueEvent } from './issue-event.ts';
 export {
     CreateEvent,
@@ -43,4 +57,8 @@ export {
     PackageEvent,
     RepositoryEvent,
 } from './owner-event.ts';
+export { MergeGroupEvent } from './merge-group-event.ts';
+export { MILESTONE_ACTIONS, type MilestoneAction, MilestoneEvent } from './milestone-event.ts';
+export { PULL_ACTIONS, type PullAction, PullEvent } from './pull-event.ts';
+export { REVIEW_ACTIONS, type ReviewAction, ReviewEvent } from './review-event.ts';
 export { WorkflowRun } from './run.ts';

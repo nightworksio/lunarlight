@@ -3,7 +3,7 @@
 import { expect, test } from 'vitest';
 
 import { kindOf } from '../../forge/test/thrown.ts';
-import { hookAt, hookAtAny } from '../src/delivered.ts';
+import { hookAt, hookAtAny, latest } from '../src/delivered.ts';
 import {
     Delivery,
     EventLimits,
@@ -171,4 +171,51 @@ test('each event names its repository as the delivery describes it', () => {
     const run = { id: 3, status: 'success', repository: { ...hub, internal: true } };
     const ran = read('forgejo', 'workflow_run_success', { run });
     expect(ran.source().visibility).toBe('internal');
+});
+
+test('a pull request action is read of the forge that says it so alone', () => {
+    const action = (forge: 'github' | 'forgejo', said: string): string =>
+        (
+            delivered(forge, 'pull_request').read(
+                JSON.stringify({
+                    action: said,
+                    pull_request: {
+                        number: 7,
+                        title: 't',
+                        html_url: 'u',
+                        state: 'open',
+                        created_at: '2026-01-01T00:00:00Z',
+                    },
+                    repository: { full_name: 'acme/app' },
+                }),
+            ) as PullEvent
+        ).action();
+    const cases = [
+        ['synchronize', 'pushed', 'other'],
+        ['synchronized', 'other', 'pushed'],
+        ['ready_for_review', 'ready', 'other'],
+        ['converted_to_draft', 'drafted', 'other'],
+        ['reopened', 'reopened', 'reopened'],
+    ];
+    for (const [said, github, forgejo] of cases as [string, string, string][]) {
+        expect([action('github', said), action('forgejo', said)]).toEqual([github, forgejo]);
+    }
+});
+
+test('a time a forge has none of is no time, and one with an offset of no colon is read', () => {
+    const none = '0001-01-01T00:00:00Z';
+    const first = '1970-01-01T00:00:00Z';
+    expect(latest(undefined, none, first, '2026-01-01 00:00:00 UTC')?.toString()).toBe(
+        '2026-01-01T00:00:00Z',
+    );
+    expect(latest(undefined, none, first)).toBeUndefined();
+    expect(hookAt('2021-04-28 21:50:00 +0200').toString()).toBe('2021-04-28T19:50:00Z');
+    for (const written of [
+        '2026-10-28 21:42:40 +02:00',
+        '2026-10-28 21:42:40 +020',
+        '2026-10-28 21:42:40 0200',
+        '2026-10-28 +0200',
+    ]) {
+        expect(kindOf(() => hookAt(written))).toBe('malformed');
+    }
 });

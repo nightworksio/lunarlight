@@ -23,6 +23,12 @@ it: a branch or a tag made (`CreateEvent`), a package's version published
 installation given repositories or losing them
 (`InstallationRepositoriesEvent`).
 
+What is done to a repository's code and its plans is read the same way: a
+`MilestoneEvent`, a `DeploymentEvent`, an `AlertEvent`, a `CheckEvent`, a
+`CheckSuiteEvent`, a `ReviewEvent`, a `CommentEvent` and a `MergeGroupEvent`,
+each with who did it. A comment says whether it is `confidential`, and an
+alert's secret is never read.
+
 Whether a delivery came from its forge is `@nightworksio/lunarlight-webhook`'s
 to verify, by the scheme of the forge the headers name, before its body is
 read.

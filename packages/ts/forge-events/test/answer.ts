@@ -1,23 +1,39 @@
 // What this package answers for a vector of `vectors/forge/event/`, a webhook delivery, through the
 // core's runner: the shape is written at the head of `crates/lunarlight-forge/tests/vectors.rs`.
 
-import { forgeNamed } from '@nightworksio/lunarlight-forge';
+import {
+    type Check,
+    type CheckSuite,
+    type Comment,
+    type Review,
+    forgeNamed,
+} from '@nightworksio/lunarlight-forge';
 
 import { type Answer, type Fields, number, optional, text } from '../../tools/vectors.ts';
 import { answerWith, headersOf, written } from '../../forge/test/answer.ts';
-import { account, info } from '../../forge/test/item.ts';
+import { account, info, time } from '../../forge/test/item.ts';
+import { restWritten } from '../../forge/test/rest.ts';
 import {
+    AlertEvent,
+    CheckEvent,
+    CheckSuiteEvent,
+    CommentEvent,
     CreateEvent,
     Delivery,
+    DeploymentEvent,
     type Event,
     EventLimits,
     InstallationRepositoriesEvent,
     IssueEvent,
+    MergeGroupEvent,
+    MilestoneEvent,
     PackageEvent,
     PullEvent,
     Push,
     ReleaseEvent,
     RepositoryEvent,
+    ReviewEvent,
+    WorkflowRun,
 } from '../src/index.ts';
 import { events } from './family.ts';
 
@@ -54,6 +70,143 @@ function event(input: Fields): unknown {
         name: delivery.name(),
         kind: delivery.kind(),
         event: found === undefined ? null : writtenEvent(found),
+    };
+}
+
+/** A check, as a vector writes one, with its id. */
+function check(found: Check): unknown {
+    return {
+        id: found.id() ?? null,
+        name: found.name(),
+        kind: found.kind(),
+        state: found.state(),
+        said: found.said(),
+        url: found.url() ?? null,
+        description: found.description() ?? null,
+        allowed_to_fail: found.allowedToFail(),
+    };
+}
+
+/** A check suite, as a vector writes one. */
+function suite(found: CheckSuite): unknown {
+    return {
+        id: found.id(),
+        app: found.app() ?? null,
+        app_name: found.appName() ?? null,
+        reference: found.reference() ?? null,
+        sha: found.sha(),
+        state: found.state(),
+        said: found.said(),
+        created: time(found.created()),
+        updated: time(found.updated()),
+    };
+}
+
+/** A review, as a vector writes one. */
+function review(found: Review): unknown {
+    return {
+        id: found.id() ?? null,
+        author: account(found.author()),
+        state: found.state(),
+        said: found.said(),
+        commit: found.commit() ?? null,
+        association: found.association() ?? null,
+        official: found.official() ?? null,
+        dismissed: found.dismissed(),
+        submitted: time(found.submitted()),
+    };
+}
+
+/** A comment, as a vector writes one, with when it changed and whether a system wrote it. */
+function comment(found: Comment): unknown {
+    return {
+        id: found.id(),
+        body: found.body(),
+        author: account(found.author()),
+        url: found.url() ?? null,
+        created: time(found.created()),
+        updated: time(found.updated()),
+        system: found.system(),
+    };
+}
+
+/** An event of what is done to a repository's code and its plans, as a vector writes it. */
+function happened(found: Event): unknown {
+    if (found instanceof MilestoneEvent || found instanceof AlertEvent) {
+        const source = found.source();
+        const said = {
+            source: source === undefined ? null : info(source),
+            action: found.action(),
+            said: found.said(),
+            actor: account(found.actor()),
+        };
+        return found instanceof MilestoneEvent
+            ? { ...said, milestone: restWritten(found.milestone()) }
+            : { ...said, project: found.project() ?? null, alert: restWritten(found.alert()) };
+    }
+    if (!(
+        found instanceof DeploymentEvent ||
+        found instanceof CheckEvent ||
+        found instanceof CheckSuiteEvent ||
+        found instanceof ReviewEvent ||
+        found instanceof CommentEvent ||
+        found instanceof MergeGroupEvent
+    )) {
+        return undefined;
+    }
+    const said = {
+        repository: found.repository(),
+        source: info(found.source()),
+        said: found.said(),
+        actor: account(found.actor()),
+    };
+    if (found instanceof DeploymentEvent) {
+        const status = found.status();
+        return {
+            ...said,
+            deployment: restWritten(found.deployment()),
+            status: status === undefined ? null : restWritten(status),
+            state: found.state() ?? null,
+            changed: time(found.changed()),
+        };
+    }
+    if (found instanceof CheckEvent) {
+        const changed = time(found.changed());
+        return { ...said, check: check(found.check()), sha: found.sha(), changed };
+    }
+    if (found instanceof CheckSuiteEvent) {
+        return { ...said, suite: suite(found.suite()) };
+    }
+    if (found instanceof ReviewEvent) {
+        return {
+            ...said,
+            action: found.action(),
+            review: review(found.review()),
+            body: found.body() ?? null,
+            url: found.url() ?? null,
+            pull: written(found.pull()),
+        };
+    }
+    if (found instanceof CommentEvent) {
+        return {
+            ...said,
+            action: found.action(),
+            comment: comment(found.comment()),
+            confidential: found.confidential(),
+            on: found.on(),
+            number: found.number() ?? null,
+            title: found.title() ?? null,
+            target_url: found.targetUrl() ?? null,
+            sha: found.sha() ?? null,
+        };
+    }
+    return {
+        ...said,
+        head_sha: found.headSha(),
+        head_ref: found.headRef(),
+        base_sha: found.baseSha(),
+        base: found.base(),
+        reason: found.reason() ?? null,
     };
 }
 
@@ -143,6 +296,9 @@ function writtenEvent(found: Event): unknown {
             added: found.added().map(info),
             removed: found.removed().map(info),
         };
+    }
+    if (!(found instanceof WorkflowRun)) {
+        return happened(found);
     }
     return {
         repository: found.repository(),

@@ -76,6 +76,14 @@ describe('a webhook delivery', () => {
             ['X-GitHub-Event', 'repository', 'repository'],
             ['X-GitHub-Event', 'installation_repositories', 'installation_repositories'],
             ['X-Forgejo-Event', 'installation_repositories', 'other'],
+            ['X-Forgejo-Event', 'deployment', 'other'],
+            ['X-Forgejo-Event', 'merge_group', 'other'],
+            ['X-Forgejo-Event', 'secret_scanning_alert', 'other'],
+            ['X-Forgejo-Event', 'pull_request_review', 'other'],
+            ['X-GitHub-Event', 'pull_request_comment', 'other'],
+            ['X-GitHub-Event', 'Note Hook', 'other'],
+            ['X-Gitlab-Event', 'issue_comment', 'other'],
+            ['X-Gitlab-Event', 'status', 'other'],
         ];
         for (const [header, name, kind] of cases) {
             expect(Delivery.fromHeaders([[header, name]]).kind()).toBe(kind);
@@ -90,6 +98,14 @@ describe('a webhook delivery', () => {
             'package',
             'repository',
             'installation_repositories',
+            'milestone',
+            'deployment',
+            'alert',
+            'check',
+            'check_suite',
+            'review',
+            'comment',
+            'merge_group',
             'other',
         ]);
         expect(RELEASE_ACTIONS).toEqual(['published', 'edited', 'deleted', 'other']);
