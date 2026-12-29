@@ -6,7 +6,7 @@ use lunarlight_said::Sentence;
 
 use crate::messages;
 
-/// A message of this crate's catalog, as the function that makes it: a table
+/// A message of a catalog, as the function that makes it: a table
 /// that is there as the program starts holds no text it would have to drop.
 type Message = fn() -> Sentence<'static>;
 
@@ -487,7 +487,7 @@ pub(crate) const STORE: Said = Said {
 pub(crate) const UNRANDOM: Said = Said {
     kind: "unrandom",
     status: StatusCode::SERVICE_UNAVAILABLE,
-    sentence: Some(messages::refused_unrandom),
+    sentence: Some(lunarlight_said::refused::host_unrandom),
     explained: [
         messages::explained_unrandom_what,
         messages::undone,

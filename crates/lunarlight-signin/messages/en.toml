@@ -139,10 +139,6 @@ message = "what the request asks for is not there"
 note = "The store is a database the application keeps sessions in."
 message = "the store the application keeps sign-ins in did not answer"
 
-[refused.unrandom]
-note = "The host is the machine or the platform the application runs on."
-message = "the host gave no random bytes"
-
 [refused.overfull]
 note = "A browser keeps no cookie longer than a few thousand characters."
 message = "what a cookie is to hold is longer than a browser keeps"

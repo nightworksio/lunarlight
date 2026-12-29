@@ -525,7 +525,12 @@ fn a_refusal_is_a_message_in_its_sentence_and_its_explanation() {
         let sentence = refusal.sentence().map(|said| said.said().id().to_owned());
         // `state` is a key of a catalog, and no part of an id.
         let named = if kind == "state" { "other_state" } else { kind };
-        let expected = (kind != "setting").then(|| format!("signin.refused.{named}"));
+        // A host that gave no random bytes is said as every crate says it.
+        let expected = match kind {
+            "setting" => None,
+            "unrandom" => Some("said.refused.host_unrandom".to_owned()),
+            _ => Some(format!("signin.refused.{named}")),
+        };
         assert_eq!(sentence, expected);
         let explained = refusal.explained();
         let texts = explained.each_ref().map(Sentence::english);
