@@ -47,6 +47,18 @@ impl Generator {
         self.language
     }
 
+    /// Each `format` that names how wide a whole number is, with the Rust
+    /// type a number of it is held in, as a pair: `int` and `uint` alone
+    /// are a machine's own, held in 64 bits. A generator reads a width from
+    /// these, and whoever holds a schema to the formats a client is written
+    /// from reads the names from them.
+    pub fn widths() -> Vec<Vec<String>> {
+        lunarlight_codegen::WIDTHS
+            .iter()
+            .map(|(format, held)| vec![(*format).to_owned(), (*held).to_owned()])
+            .collect()
+    }
+
     /// This generator, naming the document's type after `name` where the
     /// schema names it nothing. It is cased as a type's name is.
     pub fn root(&self, name: &str) -> Self {
@@ -205,7 +217,7 @@ fn said(answer: &Zval) -> Option<Said> {
 ///
 /// A `TypeError` where a document's text is no string, and a `ValueError`
 /// where it is not UTF-8 or the documents are not a schema.
-fn model(documents: &ZendHashTable, entry: Option<&str>) -> Result<Model, PhpException> {
+pub(super) fn model(documents: &ZendHashTable, entry: Option<&str>) -> Result<Model, PhpException> {
     let mut texts = Vec::with_capacity(documents.len());
     for (name, text) in documents {
         let read = match text.str() {

@@ -10,6 +10,7 @@ use Lunarlight\Codegen\File;
 use Lunarlight\Codegen\Generator;
 use Lunarlight\Codegen\Indent;
 use Lunarlight\Codegen\Language;
+use Lunarlight\Codegen\Model;
 use Lunarlight\Codegen\Place;
 use Lunarlight\Codegen\Quote;
 use Lunarlight\Codegen\Scope;
@@ -30,7 +31,9 @@ use RuntimeException;
  *
  * A writer's steps are its calls, chained as a caller chains them. A generator's files are those
  * `Generator::kept()` keeps, each PHP file read back by PHP's own parser and the others by
- * nothing, as PHP has no grammar of theirs; `Generator::files()` writes the same.
+ * nothing, as PHP has no grammar of theirs; `Generator::files()` writes the same. A model's names
+ * are a pair for each, as a name of digits is an integer key in PHP, and what is opened is
+ * `Opened`'s own lists, which name each part by its place as the vectors do.
  */
 final class CodegenVectorsTest extends VectorsTestCase
 {
@@ -59,6 +62,11 @@ final class CodegenVectorsTest extends VectorsTestCase
             str_starts_with($case, 'doc/') => self::documented($input),
             str_starts_with($case, 'scope/') => self::scoped($input),
             str_starts_with($case, 'writer/') => self::written($input),
+            str_starts_with($case, 'objects/') => [
+                'objects' => self::modelled($input, $case)->objects(self::language($input), $input->text('name')),
+            ],
+            str_starts_with($case, 'names/') => self::named($input, $case),
+            str_starts_with($case, 'opened/') => self::opened($input, $case),
             default => throw new RuntimeException("no kind of case {$case}"),
         }];
     }
@@ -211,11 +219,11 @@ final class CodegenVectorsTest extends VectorsTestCase
     }
 
     /**
-     * The files kept, or each two names written alike where the generator refuses them.
+     * The documents of `input`, each its name and its text.
      *
-     * @return array<string, mixed>
+     * @return array<array-key, string>
      */
-    private static function generated(Input $input, string $case): array
+    private static function documents(Input $input, string $case): array
     {
         $documents = [];
         foreach ($input->list('documents') as $document) {
@@ -228,6 +236,52 @@ final class CodegenVectorsTest extends VectorsTestCase
             }
             $documents[$name] = $text;
         }
+
+        return $documents;
+    }
+
+    /** The model of the schema the documents of `input` hold, read from its entry or the first. */
+    private static function modelled(Input $input, string $case): Model
+    {
+        return new Model(self::documents($input, $case), $input->maybe('entry'));
+    }
+
+    /**
+     * Each type of the model by its name there and the name the language writes it by.
+     *
+     * @return array{names: list<array{string, string}>}
+     */
+    private static function named(Input $input, string $case): array
+    {
+        $names = [];
+        foreach (self::modelled($input, $case)->names(self::language($input)) as $name => $written) {
+            $names[] = [(string) $name, $written];
+        }
+
+        return ['names' => $names];
+    }
+
+    /**
+     * The place of each part of the model that is opened, and what each opened union tells its
+     * values apart by.
+     *
+     * @return array{open: list<list<string>>, known: list<array{at: list<string>, known: list<string>}>}
+     */
+    private static function opened(Input $input, string $case): array
+    {
+        $opened = self::modelled($input, $case)->opened();
+
+        return ['open' => $opened->open(), 'known' => $opened->unions()];
+    }
+
+    /**
+     * The files kept, or each two names written alike where the generator refuses them.
+     *
+     * @return array<string, mixed>
+     */
+    private static function generated(Input $input, string $case): array
+    {
+        $documents = self::documents($input, $case);
         $entry = $input->maybe('entry');
         $generator = new Generator(self::language($input));
         $root = $input->maybe('root');

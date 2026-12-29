@@ -432,6 +432,18 @@ namespace Lunarlight\Codegen {
         {
         }
 
+        /**
+         * Each `format` that names how wide a whole number is, with the Rust type a number of it is
+         * held in, as a pair: `int` and `uint` alone are a machine's own, held in 64 bits. A generator
+         * reads a width from these, and whoever holds a schema to the formats a client is written from
+         * reads the names from them.
+         *
+         * @return list<array{string, string}>
+         */
+        public static function widths(): array
+        {
+        }
+
         /** This generator, naming the document's type after `name` where the schema names it nothing. */
         public function root(string $name): self
         {
@@ -531,6 +543,97 @@ namespace Lunarlight\Codegen {
          *                   answers neither null nor a string
          */
         public function kept(#[SensitiveParameter] array $documents, callable $grammar, ?string $entry = null): array
+        {
+        }
+    }
+
+    /**
+     * The types of a JSON Schema, read once from its documents, for what writes a client beside a
+     * {@see Generator}: the name each is written by in a language, and the objects a value of one may
+     * be.
+     */
+    final class Model
+    {
+        /**
+         * The types of the schema `documents` hold, each its name and its text, read from the one
+         * `entry` names, or from the first. A name PHP keeps as an integer key is read as its digits.
+         *
+         * @param array<array-key, string> $documents
+         * @throws ValueError where the documents are not a schema, or a text is not UTF-8
+         * @throws TypeError where a document's text is no string
+         */
+        public function __construct(#[SensitiveParameter] array $documents, ?string $entry = null)
+        {
+        }
+
+        /**
+         * The name `language` writes each object a value of the type `name` is one of by, each once: a
+         * struct or a tagged union, and of a union, each of its options, a type named so or an object
+         * written in place that its one member names (`AnswerIndexerProtocol`). A client's function
+         * that takes or answers such a value names each class. Null where a value of it may be
+         * something else, or the model has no type of that name.
+         *
+         * @return ?list<string>
+         */
+        public function objects(Language $language, string $name): ?array
+        {
+        }
+
+        /**
+         * The name `language` writes each of the model's types by, under its name in the model, in
+         * the order of those names' bytes: as it is where every language writes a type by it, and
+         * otherwise made of its words (`body-setup` is `BodySetup`), with a number after it where
+         * another type has it. A name of digits is a key PHP keeps as an integer.
+         *
+         * @return array<array-key, string>
+         */
+        public function names(Language $language): array
+        {
+        }
+
+        /** Which of its parts a {@see Generator} asked for open types opens, the same in every language. */
+        public function opened(): Opened
+        {
+        }
+    }
+
+    /**
+     * Which parts of a {@see Model} a {@see Generator} asked for open types opens, for what reads a
+     * value by the model rather than by the types, as a client in TypeScript does. Only the extension
+     * makes one.
+     *
+     * Each part is named by its place, a list of texts: `["type", name]` for a named type and
+     * `["entry"]` for the document's own, then, part by part, `"field"` and its name, `"rest"` for
+     * the type of the members beside a struct's fields, `"variant"` and its tag's value, `"option"`
+     * and its place from 0, `"item"` for a list's, `"element"` and its place from 0 for a tuple's,
+     * `"value"` for a map's and `"inner"` for what may be null. A type written in place, and a named
+     * type's own, is at the place of what holds it. Each part is listed before what it holds, the
+     * named types in the order of their names' bytes, before the document's own.
+     */
+    final class Opened
+    {
+        private function __construct()
+        {
+        }
+
+        /**
+         * The place of each closed set of strings, `null` among them or not, that is opened, and so
+         * holds any string.
+         *
+         * @return list<list<string>>
+         */
+        public function open(): array
+        {
+        }
+
+        /**
+         * Each union that is opened: its place, `at`, and what it tells its values apart by, `known`:
+         * the values of its tag, or, where it has none, each string an option is and the name of each
+         * object's one member. A value of any other is one the union does not name.
+         *
+         * @return list<array{at: list<string>, known: list<string>}>
+         */
+        public function unions(): array
         {
         }
     }

@@ -14,7 +14,9 @@ use Lunarlight\Codegen\File;
 use Lunarlight\Codegen\Generator;
 use Lunarlight\Codegen\Indent;
 use Lunarlight\Codegen\Language;
+use Lunarlight\Codegen\Model;
 use Lunarlight\Codegen\Named;
+use Lunarlight\Codegen\Opened;
 use Lunarlight\Codegen\Place;
 use Lunarlight\Codegen\Quote;
 use Lunarlight\Codegen\Scope;
@@ -39,8 +41,9 @@ use ValueError;
  * The classes of `Lunarlight\Codegen\`, for what the vectors do not ask: the crate's tables, a
  * writer's calls chained and its depth, an indent and a style made and changed, a scope changed
  * and what it refuses a name with, a generator's
- * documents and grammar, what a file not read back holds and explains, what is refused before the
- * crate is asked, and that only the extension makes a file, an indent or a refusal.
+ * documents and grammar, what a file not read back holds and explains, a model's documents and
+ * the keys of its names, what is refused before the crate is asked, and that only the extension
+ * makes a file, an indent, what is opened or a refusal.
  */
 final class CodegenClassesTest extends TestCase
 {
@@ -402,6 +405,55 @@ final class CodegenClassesTest extends TestCase
         self::assertSame(["{$root}.php"], array_map(static fn(File $file): string => $file->path, $files));
         self::assertStringContainsString("namespace {$namespace};", $files[0]->text());
         self::assertStringContainsString($header, $files[0]->text());
+    }
+
+    public function testTheWidthsOfAWholeNumberAreTheCrates(): void
+    {
+        $widths = Generator::widths();
+
+        self::assertSame(Tables::of('codegen')['WIDTHS'], $widths);
+        self::assertSame(['int32', 'i32'], $widths[2]);
+    }
+
+    public function testAModelReadsFromTheFirstDocumentOrTheOneItIsToldToStartAt(): void
+    {
+        $documents = [
+            'pet.json' => self::PET,
+            'owner.json' => '{"type": "object", "properties": {"pet": {"$ref": "pet.json#/$defs/Pet"}}}',
+        ];
+
+        // Each document of a name is a type of that name, whichever one the model is read from.
+        $names = ['Pet' => 'Pet', 'owner' => 'Owner'];
+        self::assertSame($names, new Model($documents)->names(Language::Rust));
+        self::assertSame($names, new Model($documents, 'pet.json')->names(Language::Rust));
+        self::assertSame($names, new Model($documents, 'owner.json')->names(Language::Php));
+        self::assertSame(['Owner'], new Model($documents)->objects(Language::Python, 'owner'));
+        self::assertNull(new Model($documents)->objects(Language::Python, 'Owner'));
+    }
+
+    public function testATypeNamedByANumberIsAnIntegerKeyOfItsNames(): void
+    {
+        $names = new Model(['' => '{"$defs": {"7": {"type": "object"}, "a": {"type": "string"}}}'])
+            ->names(Language::Php);
+
+        self::assertSame([7 => 'Type7', 'a' => 'A'], $names);
+    }
+
+    public function testWhatIsOpenedIsListedByPlace(): void
+    {
+        $opened = new Model(['' => '{"type": "object", "properties": {"mode": {"enum": ["on", "off"]},
+            "shape": {"oneOf": [
+                {"type": "object", "properties": {"kind": {"const": "dot"}}, "required": ["kind"]},
+                {"type": "object", "properties": {"kind": {"const": "line"}}, "required": ["kind"]}
+            ]}}}'])->opened();
+
+        self::assertSame([['entry', 'field', 'mode']], $opened->open());
+        self::assertSame(
+            [['at' => ['entry', 'field', 'shape'], 'known' => ['dot', 'line']]],
+            $opened->unions(),
+        );
+        $closed = new Model(['' => self::PET])->opened();
+        self::assertSame([[], []], [$closed->open(), $closed->unions()]);
     }
 
     public function testAWritersCallsAnswerTheWriterItself(): void
@@ -775,6 +827,23 @@ final class CodegenClassesTest extends TestCase
                 ValueError::class,
                 "a document's text is not UTF-8",
             ],
+            'a model of documents that are no schema' => [
+                static fn(): Model => new Model(['pet.json' => '{"type": 7}']),
+                ValueError::class,
+                'the documents are not a schema: ',
+            ],
+            'a model of a text that is no string' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): Model => new Model(['' => 7]),
+                TypeError::class,
+                "a document's text is a string",
+            ],
+            'a model asked of no language' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): array => new Model(['' => self::PET])->names('rust'),
+                TypeError::class,
+                'language',
+            ],
             'a grammar that is no callable' => [
                 // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
                 static fn(): array => $generator->kept(['' => '{}'], new stdClass()),
@@ -868,6 +937,7 @@ final class CodegenClassesTest extends TestCase
                 static fn(): string => 'no',
             )),
             Named::class => new Scope(Language::Php, Place::Type)->numbered('Pet', Casing::Pascal, 'pet'),
+            Opened::class => new Model(['' => self::PET])->opened(),
             Unnamed::class => self::thrown(
                 static fn(): Named => new Scope(Language::Php, Place::Type)->numbered('', Casing::Pascal, 'pet'),
             ),
