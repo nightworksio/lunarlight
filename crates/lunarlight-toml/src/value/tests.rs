@@ -180,7 +180,7 @@ fn a_table_or_a_list_of_tables_is_written_as_sections() {
     let sections = |value: &Value, keys: &[&str]| {
         let mut keys: Vec<String> = keys.iter().map(|key| (*key).to_owned()).collect();
         let mut out = String::new();
-        value.sections(&mut keys, "\r\n", &mut out);
+        value.sections_within(&mut keys, "\r\n", usize::MAX, &mut out);
         out
     };
     let value = table(&[
@@ -209,6 +209,35 @@ fn a_table_or_a_list_of_tables_is_written_as_sections() {
             assert_eq!(sections(&value, &["a"]), "");
         }
     }
+}
+
+#[test]
+fn sections_are_written_only_until_they_pass_the_bytes() {
+    let written = |value: &Value, most: usize| {
+        let mut out = String::new();
+        value.sections_within(&mut vec!["a".to_owned()], "\n", most, &mut out);
+        out
+    };
+    // A table's own tables stop once what is written is longer than
+    // `most`: as long as it, the next is written still.
+    let tables = table(&[("b", table(&[])), ("c", table(&[]))]);
+    assert_eq!(written(&tables, 4), "[a]\n\n[a.b]\n");
+    assert_eq!(written(&tables, 11), "[a]\n\n[a.b]\n\n[a.c]\n");
+    // A list of tables stops so between its items.
+    let items = Value::List(vec![table(&[]), table(&[]), table(&[])]);
+    assert_eq!(written(&items, 0), "[[a]]\n");
+    assert_eq!(written(&items, 6), "[[a]]\n\n[[a]]\n");
+    // What a table within them writes counts towards the bytes as theirs
+    // does.
+    let within = table(&[("b", table(&[("c", table(&[])), ("d", table(&[]))]))]);
+    assert_eq!(written(&within, 19), "[a]\n\n[a.b]\n\n[a.b.c]\n");
+    assert_eq!(written(&within, 20), "[a]\n\n[a.b]\n\n[a.b.c]\n\n[a.b.d]\n");
+    let held = Value::List(vec![
+        table(&[("c", table(&[]))]),
+        table(&[("c", table(&[]))]),
+    ]);
+    assert_eq!(written(&held, 5), "[[a]]\n");
+    assert_eq!(written(&held, 6), "[[a]]\n\n[a.c]\n");
 }
 
 #[test]
@@ -244,7 +273,7 @@ fn an_inline_table_is_written_in_braces_wherever_it_goes() {
     // It is never a section, and nor is a list of them.
     let sections = |value: &Value| {
         let mut out = String::new();
-        value.sections(&mut vec!["a".to_owned()], "\n", &mut out);
+        value.sections_within(&mut vec!["a".to_owned()], "\n", usize::MAX, &mut out);
         out
     };
     for value in [

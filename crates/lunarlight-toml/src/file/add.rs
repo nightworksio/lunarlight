@@ -97,7 +97,7 @@ impl Toml {
     }
 
     /// The text with `value` written at byte `at` as the sections of the
-    /// key path `keys`, as [`Value::sections`] writes them.
+    /// key path `keys`, as [`Value::sections_within`] writes them.
     pub(super) fn sections_added(
         &self,
         at: usize,
@@ -105,7 +105,8 @@ impl Toml {
         value: &Value,
     ) -> String {
         let mut written = String::new();
-        value.sections(keys, self.line_end(), &mut written);
+        let most = self.limits.most_bytes();
+        value.sections_within(keys, self.line_end(), most, &mut written);
         self.headed(at, &written)
     }
 

@@ -1055,6 +1055,26 @@ fn a_value_as_deep_as_the_bound_is_written_and_one_deeper_is_refused() {
     assert_eq!((error.reason(), error.path()), (deep.0, None));
 }
 
+#[test]
+fn tables_written_under_a_long_header_stop_at_the_bytes() {
+    // The file's header is half its bytes long, and each table written
+    // within it names that header again: what is written stops once it
+    // passes the bytes, and is refused for them.
+    let long = "a".repeat(500_000);
+    let start = format!("[{long}]\nx = 1\n");
+    let table = |name: usize| {
+        let inner = Value::Table(vec![("v".to_owned(), Value::Bool(true))]);
+        (format!("c{name}"), inner)
+    };
+    let value = Value::Table((0..60).map(table).collect());
+    let error = read(&start).put(&[long.as_str(), "b"], &value).unwrap_err();
+    let limit = Limits::new().most_bytes();
+    assert_eq!(
+        (error.reason(), error.at()),
+        (Kind::TooLarge { limit }, Some(limit))
+    );
+}
+
 fn none() -> &'static [&'static str] {
     &[]
 }

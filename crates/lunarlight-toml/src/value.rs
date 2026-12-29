@@ -163,13 +163,25 @@ impl Value {
     /// after a blank line, as TOML has every line of a section before the
     /// next header. A value that is not [`sectioned`](Self::sectioned)
     /// writes nothing.
-    pub(crate) fn sections(&self, keys: &mut Vec<String>, end: &str, out: &mut String) {
+    ///
+    /// It is written only until `out` passes `most` bytes. Each header
+    /// names its table's whole key path, which the file may write as long
+    /// as it likes, so what a value of many tables is written as grows
+    /// with that path for each of them: what passes the bytes a file may
+    /// have is refused for them, so it is written no further.
+    pub(crate) fn sections_within(
+        &self,
+        keys: &mut Vec<String>,
+        end: &str,
+        most: usize,
+        out: &mut String,
+    ) {
         if let Self::Table(entries) = self {
             out.push('[');
             out.push_str(&dotted(keys));
             out.push(']');
             out.push_str(end);
-            body(entries, keys, end, out);
+            body(entries, keys, end, most, out);
         }
         for (index, entries) in self
             .items_tables()
@@ -177,6 +189,9 @@ impl Value {
             .into_iter()
             .enumerate()
         {
+            if out.len() > most {
+                return;
+            }
             if index > 0 {
                 out.push_str(end);
             }
@@ -184,7 +199,7 @@ impl Value {
             out.push_str(&dotted(keys));
             out.push_str("]]");
             out.push_str(end);
-            body(entries, keys, end, out);
+            body(entries, keys, end, most, out);
         }
     }
 
@@ -241,8 +256,15 @@ impl Value {
 }
 
 /// The lines of the keys of a table's `entries` at the key path `keys`,
-/// and after them the sections of its own tables and arrays of tables.
-fn body(entries: &[(String, Value)], keys: &mut Vec<String>, end: &str, out: &mut String) {
+/// and after them the sections of its own tables and arrays of tables,
+/// written only until `out` passes `most` bytes.
+fn body(
+    entries: &[(String, Value)],
+    keys: &mut Vec<String>,
+    end: &str,
+    most: usize,
+    out: &mut String,
+) {
     for (step, item) in entries.iter().filter(|(_, item)| !item.sectioned()) {
         out.push_str(&key(step));
         out.push_str(" = ");
@@ -250,9 +272,12 @@ fn body(entries: &[(String, Value)], keys: &mut Vec<String>, end: &str, out: &mu
         out.push_str(end);
     }
     for (step, item) in entries.iter().filter(|(_, item)| item.sectioned()) {
+        if out.len() > most {
+            return;
+        }
         out.push_str(end);
         keys.push(step.clone());
-        item.sections(keys, end, out);
+        item.sections_within(keys, end, most, out);
         keys.pop();
     }
 }
