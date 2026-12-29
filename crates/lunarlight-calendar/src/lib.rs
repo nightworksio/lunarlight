@@ -15,6 +15,10 @@
 //! - [`weekday`] is the day of the week a count is, Monday as 0, the one rule
 //!   `ical` walks a week by, and [`ERA`] the days of 400 years, after which
 //!   every date and weekday repeats.
+//! - [`is_date`], [`is_time`] and [`is_date_time`] are whether a text is a
+//!   date, a time or a moment as RFC 3339 writes one, its day held to
+//!   [`days_in`]: the one grammar `schema`'s formats and `cloudevents`'
+//!   `time` read a moment by.
 //!
 //! ```rust
 //! use lunarlight_calendar::{civil, days, days_in, leap, weekday};
@@ -47,13 +51,17 @@
 //! within 24 trillion of the year 0, whose days are all counted below
 //! 2⁵³, and refuses the rest; the vectors past them are this crate's alone.
 //!
-//! Each is a `const fn` and names nothing. The answers are in
+//! Each count is a `const fn`, and the crate names nothing. The answers are in
 //! `vectors/calendar/`, for every implementation that reads them.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
 // sum is saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
+
+mod rfc3339;
+
+pub use rfc3339::{is_date, is_date_time, is_time};
 
 /// The days of a 400-year era, after which the calendar's dates and
 /// weekdays repeat: a walk through dates that has met no day it looks

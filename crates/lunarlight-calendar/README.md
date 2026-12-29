@@ -17,6 +17,10 @@ A date is checked, compared and stepped through as a count of days:
 - `weekday` is the day of the week a count is, Monday as 0, the one rule
   `ical` walks a week by, and `ERA` the days of 400 years, after which
   every date and weekday repeats.
+- `is_date`, `is_time` and `is_date_time` are whether a text is a
+  date, a time or a moment as RFC 3339 writes one, its day held to
+  `days_in`: the one grammar `schema`'s formats and `cloudevents`'
+  `time` read a moment by.
 
 ```rust
 use lunarlight_calendar::{civil, days, days_in, leap, weekday};
@@ -49,7 +53,7 @@ The TypeScript package counts in doubles, so it answers the years
 within 24 trillion of the year 0, whose days are all counted below
 2⁵³, and refuses the rest; the vectors past them are this crate's alone.
 
-Each is a `const fn` and names nothing. The answers are in
+Each count is a `const fn`, and the crate names nothing. The answers are in
 `vectors/calendar/`, for every implementation that reads them.
 
 ## Lunarlight
