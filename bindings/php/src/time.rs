@@ -14,21 +14,6 @@ use crate::{failure, php};
     feature = "schedule",
     feature = "webhook"
 ))]
-/// The clocks a caller hands over where it tells the time: the extension's
-/// own, and PSR-20's, which a framework's clock implements. Both ask
-/// `now()` for a `DateTimeImmutable`, and an extension cannot implement an
-/// interface PHP code declares, so either is taken. Where one is not
-/// declared, as PSR-20's without `psr/clock` or the extension's in a build
-/// without `clock`, a clock of it is never handed over.
-const CLOCKS: [&str; 2] = ["Lunarlight\\Clock\\Clock", "Psr\\Clock\\ClockInterface"];
-
-#[cfg(any(
-    feature = "backoff",
-    feature = "http",
-    feature = "redact",
-    feature = "schedule",
-    feature = "webhook"
-))]
 /// The instant `clock` tells, a `Lunarlight\Clock\Clock` or a PSR-20
 /// `ClockInterface`, by its `now()`, or this moment where it is left out, as
 /// PHP's clock tells it.
@@ -38,6 +23,14 @@ const CLOCKS: [&str; 2] = ["Lunarlight\\Clock\\Clock", "Psr\\Clock\\ClockInterfa
 /// A `TypeError` where `clock` is neither, what its `now()` throws, as it
 /// is, and what [`instant`] refuses of what it answers.
 pub(crate) fn told(clock: Option<&Zval>) -> Result<Timestamp, PhpException> {
+    // The clocks a caller hands over where it tells the time: the extension's
+    // own, and PSR-20's, which a framework's clock implements. Both ask
+    // `now()` for a `DateTimeImmutable`, and an extension cannot implement an
+    // interface PHP code declares, so either is taken. Where one is not
+    // declared, as PSR-20's without `psr/clock` or the extension's in a build
+    // without `clock`, a clock of it is never handed over.
+    const CLOCKS: [&str; 2] = ["Lunarlight\\Clock\\Clock", "Psr\\Clock\\ClockInterface"];
+
     let Some(clock) = clock.filter(|clock| !clock.is_null()) else {
         return instant(None);
     };
@@ -100,6 +93,7 @@ pub(crate) fn instant(when: Option<&Zval>) -> Result<Timestamp, PhpException> {
 #[cfg(any(
     feature = "clock",
     feature = "http",
+    feature = "ical",
     feature = "schedule",
     feature = "secret"
 ))]
@@ -120,6 +114,7 @@ pub(crate) fn given(at: &Zval) -> Result<Timestamp, PhpException> {
 #[cfg(any(
     feature = "clock",
     feature = "http",
+    feature = "ical",
     feature = "schedule",
     feature = "secret",
     feature = "webhook"

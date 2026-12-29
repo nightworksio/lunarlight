@@ -37,6 +37,7 @@ lunarlight-egress-tokio = { path = "../../crates/lunarlight-egress-tokio" }
 lunarlight-encoding = { path = "../../crates/lunarlight-encoding" }
 lunarlight-glob = { path = "../../crates/lunarlight-glob" }
 lunarlight-http = { path = "../../crates/lunarlight-http" }
+lunarlight-ical = { path = "../../crates/lunarlight-ical" }
 lunarlight-ident = { path = "../../crates/lunarlight-ident" }
 lunarlight-ip = { path = "../../crates/lunarlight-ip" }
 lunarlight-json = { path = "../../crates/lunarlight-json" }
@@ -104,7 +105,7 @@ doctest = false
 default = ["base", "crypto-rustcrypto", "edges", "egress-tokio", "engines", "proof", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
 values = ["cloudevents", "codegen", "crypto", "csv", "http", "ident", "json", "locale", "merge", "problem", "schedule", "socket", "sse", "trace", "yaml"]
-engines = ["codeowners", "crawl", "jsonld", "messageformat", "prose", "redact", "statement", "webhook"]
+engines = ["codeowners", "crawl", "ical", "jsonld", "messageformat", "prose", "redact", "statement", "webhook"]
 edges = ["egress"]
 proof = ["cassette", "doctor"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
@@ -180,6 +181,9 @@ glob = ["dep:lunarlight-glob"]
 # through the clock crate's port, and the client a proxy names as `ip`'s
 # address.
 http = ["dep:lunarlight-http", "dep:lunarlight-clock", "dep:jiff", "ip", "secret"]
+# An iCalendar file read within its bounds, asked when its events happen,
+# and written; a zone is read from the database that is bundled.
+ical = ["dep:lunarlight-ical", "dep:jiff", "jiff/tzdb-bundle-always"]
 # GTINs, IBANs, VAT numbers, KvK numbers, Dutch postcodes and phone
 # numbers, read and written as the crate reads and writes them.
 ident = ["dep:lunarlight-ident"]
@@ -229,6 +233,7 @@ problem = [
   "lunarlight-egress?/problem",
   "lunarlight-egress-tokio?/problem",
   "lunarlight-http?/problem",
+  "lunarlight-ical?/problem",
   "lunarlight-ident?/problem",
   "lunarlight-json?/problem",
   "lunarlight-jsonld?/problem",
@@ -311,6 +316,7 @@ lunarlight-egress-tokio = { workspace = true, optional = true }
 lunarlight-encoding = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
+lunarlight-ical = { workspace = true, optional = true }
 lunarlight-ident = { workspace = true, optional = true }
 lunarlight-ip = { workspace = true, optional = true }
 lunarlight-json = { workspace = true, optional = true }

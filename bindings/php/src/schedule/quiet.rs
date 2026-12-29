@@ -6,7 +6,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
 use jiff::Timestamp;
 
-use super::{ScheduleError, unmade, zoned};
+use super::{ScheduleError, never_made, zoned};
 use crate::time;
 
 /// One stretch of a window, as instants: from its start, which it holds,
@@ -93,14 +93,14 @@ pub struct Quiet {
 
 #[php_impl]
 impl Quiet {
-    /// Refuses to make one: only `parse()` does (see `unmade`).
+    /// Refuses to make one: only `parse()` does (see `never_made`).
     ///
     /// # Errors
     ///
     /// Always an `Error`.
     #[php(vis = "private")]
     pub fn __construct() -> Result<Self, PhpException> {
-        unmade()
+        never_made()
     }
 
     /// The window `text` describes, as `HH:MM-HH:MM`, read in `zone`, a

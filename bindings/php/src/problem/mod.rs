@@ -10,7 +10,7 @@
 
 mod beside;
 mod code;
-#[cfg(feature = "codeowners")]
+#[cfg(any(feature = "codeowners", feature = "ical"))]
 pub(crate) mod made;
 mod raised;
 mod retry;
@@ -55,6 +55,7 @@ const _: fn(&(dyn Explain + 'static), &Code) -> Result<Problem, PhpException> =
     feature = "crypto",
     feature = "csv",
     feature = "http",
+    feature = "ical",
     feature = "ident",
     feature = "json",
     feature = "jsonld",

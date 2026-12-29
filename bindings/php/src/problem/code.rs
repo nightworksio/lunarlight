@@ -245,6 +245,7 @@ impl Code {
     feature = "crypto",
     feature = "csv",
     feature = "http",
+    feature = "ical",
     feature = "ident",
     feature = "json",
     feature = "jsonld",

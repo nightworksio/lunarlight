@@ -13,7 +13,7 @@ instant. Beside them: retries, dates, cron and calendars.
 | [`lock`](#lock) | an async lock with no runtime, and one for each key | yes | | |
 | [`calendar`](#calendar) | the Gregorian calendar as numbers | yes | | yes |
 | [`schedule`](#schedule) | cron and quiet hours in a time zone | yes | yes | yes |
-| [`ical`](#ical) | iCalendar files read, expanded and written | yes | | yes |
+| [`ical`](#ical) | iCalendar files read, expanded and written | yes | yes | yes |
 
 ## `clock`
 
@@ -275,6 +275,19 @@ expect(starts(file, '2026-10-19T00:00:00Z', '2026-11-03T00:00:00Z')).toEqual([
     '2026-10-26T08:00:00.000Z',
     '2026-11-02T08:00:00.000Z',
 ]);
+```
+
+In PHP, on the clock of the zone the event names:
+
+<!-- from: bindings/php/tests/IcalClassesTest.php -->
+
+```php
+$event = new Event('standup@acme.example', new DateTimeImmutable('2026-03-01T00:00:00Z'))
+    ->withStart(When::zoned(2026, 3, 27, 9, 0, 0, 'Europe/Amsterdam'))
+    ->withDuration(new Duration(false, 0, 900))
+    ->withSummary('Stand-up; bring coffee')
+    ->withRule(new Rule('FREQ=DAILY;COUNT=4'));
+$file = new Calendar(self::PRODUCT)->withEvent($event)->withTimeZones()->write();
 ```
 
 See the [crate README](../../crates/lunarlight-ical/README.md),

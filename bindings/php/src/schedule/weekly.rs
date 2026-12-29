@@ -7,7 +7,7 @@ use ext_php_rs::types::ClassRef;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use jiff::civil::Weekday;
 
-use super::{ScheduleError, Stretch, unmade, zoned};
+use super::{ScheduleError, Stretch, never_made, zoned};
 use crate::thrown::made_by_factories;
 use crate::{failure, time};
 
@@ -114,14 +114,14 @@ pub struct Part(lunarlight_schedule::Part);
 
 #[php_impl]
 impl Part {
-    /// Refuses to make one: only its factories do (see `unmade`).
+    /// Refuses to make one: only its factories do (see `never_made`).
     ///
     /// # Errors
     ///
     /// Always an `Error`.
     #[php(vis = "private")]
     pub fn __construct() -> Result<Self, PhpException> {
-        unmade()
+        never_made()
     }
 
     /// The part `text` describes: days, as `Days::parse()` reads them, and
@@ -196,14 +196,14 @@ pub struct Weekly {
 
 #[php_impl]
 impl Weekly {
-    /// Refuses to make one: only its factories do (see `unmade`).
+    /// Refuses to make one: only its factories do (see `never_made`).
     ///
     /// # Errors
     ///
     /// Always an `Error`.
     #[php(vis = "private")]
     pub fn __construct() -> Result<Self, PhpException> {
-        unmade()
+        never_made()
     }
 
     /// The window of `parts`, joined, read in `zone`, a name of the time

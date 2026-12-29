@@ -25,6 +25,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::clock::register(module);
     #[cfg(feature = "codeowners")]
     let module = crate::codeowners::register(module);
+    #[cfg(feature = "ical")]
+    let module = crate::ical::register(module);
     #[cfg(feature = "crawl")]
     let module = crate::crawl::register(module);
     #[cfg(feature = "crypto")]
@@ -142,6 +144,9 @@ fn started(kind: i32, module_number: i32) -> i32 {
         // them, which `#[php_enum]` refuses.
         #[cfg(feature = "http")]
         crate::http::startup,
+        // `ical`'s `Reason` has a case named `Empty` too.
+        #[cfg(feature = "ical")]
+        crate::cases::plain::<crate::ical::Reason>,
         // `ident`'s `Reason` has a case named `Empty`, a word of PHP's, which
         // `#[php_enum]` refuses, and its enums have methods of their cases.
         #[cfg(feature = "ident")]

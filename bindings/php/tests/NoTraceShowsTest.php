@@ -16,6 +16,7 @@ use Lunarlight\Crypto;
 use Lunarlight\Csv;
 use Lunarlight\Doctor;
 use Lunarlight\Http;
+use Lunarlight\Ical;
 use Lunarlight\Ident;
 use Lunarlight\Ip\Address;
 use Lunarlight\Ip\Range as IpRange;
@@ -92,6 +93,8 @@ final class NoTraceShowsTest extends TestCase
                 static fn(): mixed => new Doctor\Evidence('token', [self::SECRET]),
             ],
             'a cassette that is none' => [static fn(): mixed => new Cassette\Cassette(self::SECRET)],
+            'a calendar that is none' => [static fn(): mixed => Ical\Calendar::read(self::SECRET)],
+            'a stream of calendars that is none' => [static fn(): mixed => Ical\Calendar::readAll(self::SECRET)],
             'a text that is no GTIN' => [static fn(): mixed => Ident\Gtin::read(self::SECRET)],
             'a text that is no IBAN' => [static fn(): mixed => Ident\Iban::read('NL' . self::SECRET)],
             'a text that is no KvK number' => [static fn(): mixed => Ident\Kvk::read(self::SECRET)],

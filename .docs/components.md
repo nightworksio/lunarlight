@@ -28,9 +28,9 @@ how the extension, the module and the packages carry them.
 |---|---|---|
 | `redact` · `webhook` · `statement` | extension | package, module |
 | `token` · `webauthn` · `session` | | package, module |
-| `locale` · `messageformat` · `secret` · `clock` · `cbor` · `named` · `shown` · `backoff` · `glob` · `ip` · `units` · `json` · `sse` · `problem` · `csv` · `yaml` · `schedule` · `codegen` · `crypto` · `crypto-rustcrypto` · `crawl` · `jsonld` · `http` · `ident` · `trace` · `socket` · `merge` · `prose` · `cloudevents` · `cassette` · `doctor` | extension | package |
+| `locale` · `messageformat` · `secret` · `clock` · `cbor` · `named` · `shown` · `backoff` · `glob` · `ip` · `units` · `json` · `sse` · `problem` · `csv` · `yaml` · `schedule` · `codegen` · `crypto` · `crypto-rustcrypto` · `crawl` · `jsonld` · `http` · `ident` · `trace` · `socket` · `merge` · `prose` · `cloudevents` · `cassette` · `doctor` · `ical` | extension | package |
 | `codeowners` · `egress` · `egress-tokio` (its WebSocket) | extension | |
-| `activitypub` · `config` · `toml` · `forge` (+ its six families of calls) · `gateway` · `mail` · `said` · `textmark` · `oauth` · `ical` · `webpush` · `version` · `ci` · `lines` · `pace` · `calendar` · `schema` · `url` · `idna` · `hls` · `mcp` · `browser` · `shortcuts` · `parts` · `bytes` and `encoding` (which the other packages share) | | package |
+| `activitypub` · `config` · `toml` · `forge` (+ its six families of calls) · `gateway` · `mail` · `said` · `textmark` · `oauth` · `webpush` · `version` · `ci` · `lines` · `pace` · `calendar` · `schema` · `url` · `idna` · `hls` · `mcp` · `browser` · `shortcuts` · `parts` · `bytes` and `encoding` (which the other packages share) | | package |
 
 No other component has a PHP class or a TypeScript package.
 [SPEC.md](../SPEC.md) 2.3 says why each row is as it is.

@@ -760,6 +760,7 @@ final class NothingPrintsTest extends TestCase
             ...RedactPrintsNothingTest::made(),
             ...WebhookPrintsNothingTest::made(),
             ...HttpPrintsNothingTest::made(),
+            ...IcalPrintsNothingTest::made(),
             ...IdentPrintsNothingTest::made(),
             ...SocketPrintsNothingTest::made(),
             ...EgressPrintsNothingTest::made(),

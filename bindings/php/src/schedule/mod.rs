@@ -15,7 +15,7 @@
 //! schedule only by reading or asking for one, so their objects have no
 //! value PHP could make before it refuses `new`, as it makes one of `Days`
 //! and of `ScheduleError`: each such class has a private constructor of
-//! its own, which refuses itself where reflection reaches it (`unmade`).
+//! its own, which refuses itself where reflection reaches it (`never_made`).
 
 mod cron;
 mod error;
@@ -25,9 +25,7 @@ mod quiet;
 mod weekly;
 
 use ext_php_rs::builders::ModuleBuilder;
-use ext_php_rs::exception::PhpException;
 use ext_php_rs::prelude::*;
-use jiff::tz::TimeZone;
 
 pub(crate) use cron::{Cron, Wall};
 pub(crate) use error::{Field, Reason, ScheduleError};
@@ -36,7 +34,8 @@ pub(crate) use interval::Interval;
 pub(crate) use quiet::{Quiet, Stretch};
 pub(crate) use weekly::{Days, Part, Weekly};
 
-use crate::{failure, thrown};
+use crate::thrown::never_made;
+use crate::zone::zoned;
 
 /// What a wall-clock time the clocks skip stands for, as the crate's `Gap`
 /// names it.
@@ -62,28 +61,6 @@ impl Gap {
             Self::Shift => lunarlight_schedule::Gap::Shift,
         }
     }
-}
-
-/// The zone the time zone database names `name`.
-///
-/// # Errors
-///
-/// A `ValueError` where it names none. It quotes no name, as it quotes
-/// nothing PHP handed over.
-fn zoned(name: &str) -> Result<TimeZone, PhpException> {
-    let none = failure::value_error("the time zone database names no such zone");
-    TimeZone::get(name).or(Err(none))
-}
-
-/// What the private constructor of a class the crate makes only by reading
-/// answers, where reflection reaches it: the refusal PHP's `new` meets in
-/// every class only the extension makes.
-///
-/// # Errors
-///
-/// Always.
-fn unmade<T>() -> Result<T, PhpException> {
-    Err(thrown::unmade_object())
 }
 
 /// The classes of the component.

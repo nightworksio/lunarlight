@@ -37,6 +37,9 @@
 //!   took of a path and the path written back from it, and paths kept
 //!   below their root;
 //! - `http`: HTTP's values, from headers and credentials to byte ranges;
+//! - `ical`: iCalendar files read within bounds, their events expanded on
+//!   the wall clock of their zone, their alarms and the time they take, and
+//!   files written so that nothing in a value starts a property;
 //! - `ident`: identifiers a business is given, each read in its one form;
 //! - `ip`: IP addresses and the ranges they are listed in, each read one
 //!   way and written one way;
@@ -115,7 +118,12 @@
 //! principle 6). It holds it only where PHP's memory is read or written
 //! without a safe wrapper, and every block says why that is sound.
 
-#[cfg(any(feature = "codegen", feature = "glob", feature = "secret"))]
+#[cfg(any(
+    feature = "codegen",
+    feature = "glob",
+    feature = "ical",
+    feature = "secret"
+))]
 mod asked;
 #[cfg(feature = "backoff")]
 mod backoff;
@@ -131,6 +139,7 @@ mod bridged;
 #[cfg(any(
     feature = "cbor",
     feature = "glob",
+    feature = "ical",
     feature = "ident",
     feature = "ip",
     feature = "locale",
@@ -173,6 +182,7 @@ mod egress;
     feature = "crawl",
     feature = "csv",
     feature = "glob",
+    feature = "ical",
     feature = "ident",
     feature = "ip",
     feature = "locale",
@@ -191,6 +201,7 @@ mod entries;
     feature = "cbor",
     feature = "codegen",
     feature = "glob",
+    feature = "ical",
     feature = "ident",
     feature = "ip",
     feature = "schedule",
@@ -215,6 +226,7 @@ mod explanation;
     feature = "crawl",
     feature = "csv",
     feature = "glob",
+    feature = "ical",
     feature = "ident",
     feature = "ip",
     feature = "locale",
@@ -236,6 +248,8 @@ mod fault;
 mod glob;
 #[cfg(feature = "http")]
 mod http;
+#[cfg(feature = "ical")]
+mod ical;
 #[cfg(feature = "ident")]
 mod ident;
 #[cfg(any(feature = "messageformat", feature = "secret", feature = "webhook"))]
@@ -268,6 +282,7 @@ mod number;
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
+    feature = "ical",
     feature = "named",
     feature = "schedule",
     feature = "secret",
@@ -281,7 +296,12 @@ mod property;
 mod prose;
 #[cfg(feature = "redact")]
 mod redact;
-#[cfg(any(feature = "codeowners", feature = "csv", feature = "merge"))]
+#[cfg(any(
+    feature = "codeowners",
+    feature = "csv",
+    feature = "ical",
+    feature = "merge"
+))]
 mod refused;
 #[cfg(any(feature = "cbor", feature = "ident", feature = "ip", feature = "units"))]
 mod says;
@@ -305,6 +325,7 @@ mod statement;
     feature = "crawl",
     feature = "csv",
     feature = "glob",
+    feature = "ical",
     feature = "ident",
     feature = "ip",
     feature = "locale",
@@ -322,6 +343,7 @@ mod thrown;
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
+    feature = "ical",
     feature = "schedule",
     feature = "secret",
     feature = "webhook"
@@ -336,3 +358,5 @@ mod version;
 mod webhook;
 #[cfg(feature = "yaml")]
 mod yaml;
+#[cfg(any(feature = "ical", feature = "schedule"))]
+mod zone;

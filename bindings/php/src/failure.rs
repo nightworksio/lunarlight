@@ -7,6 +7,7 @@
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
+    feature = "ical",
     feature = "schedule",
     feature = "secret",
     feature = "webhook"
@@ -15,6 +16,7 @@ use ext_php_rs::convert::IntoZval;
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
+    feature = "ical",
     feature = "redact",
     feature = "schedule",
     feature = "secret",
@@ -25,6 +27,7 @@ use ext_php_rs::exception::PhpException;
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
+    feature = "ical",
     feature = "redact",
     feature = "schedule",
     feature = "secret",
@@ -34,6 +37,7 @@ use ext_php_rs::types::ZendCallable;
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
+    feature = "ical",
     feature = "schedule",
     feature = "secret",
     feature = "webhook"
@@ -42,6 +46,7 @@ use ext_php_rs::types::ZendObject;
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
+    feature = "ical",
     feature = "redact",
     feature = "schedule",
     feature = "secret",
@@ -52,6 +57,7 @@ use ext_php_rs::zend::ce;
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
+    feature = "ical",
     feature = "schedule",
     feature = "secret",
     feature = "webhook"
@@ -70,6 +76,7 @@ use lunarlight_bridge::Failure;
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
+    feature = "ical",
     feature = "redact",
     feature = "schedule",
     feature = "secret",
@@ -92,6 +99,7 @@ pub(crate) fn call(method: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zva
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
+    feature = "ical",
     feature = "schedule",
     feature = "secret",
     feature = "webhook"
@@ -126,6 +134,7 @@ pub(crate) fn throw(object: Zval) -> PhpException {
     feature = "clock",
     feature = "codegen",
     feature = "glob",
+    feature = "ical",
     feature = "messageformat",
     feature = "redact",
     feature = "schedule",
@@ -148,6 +157,7 @@ pub(crate) fn thrown() -> PhpException {
     feature = "crawl",
     feature = "csv",
     feature = "glob",
+    feature = "ical",
     feature = "ident",
     feature = "ip",
     feature = "json",
@@ -182,6 +192,7 @@ pub(crate) fn failed(what: &str, why: impl std::fmt::Display) -> PhpException {
     feature = "crypto",
     feature = "csv",
     feature = "glob",
+    feature = "ical",
     feature = "ident",
     feature = "ip",
     feature = "json",
@@ -204,6 +215,7 @@ pub(crate) fn uncased(kind: impl std::fmt::Display) -> PhpException {
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
+    feature = "ical",
     feature = "redact",
     feature = "schedule",
     feature = "secret",
@@ -220,6 +232,7 @@ const MISSING: &str = "PHP has no such class or function";
     feature = "crawl",
     feature = "csv",
     feature = "glob",
+    feature = "ical",
     feature = "json",
     feature = "jsonld",
     feature = "locale",
@@ -264,6 +277,7 @@ pub(crate) fn randomizer(
     feature = "crawl",
     feature = "csv",
     feature = "glob",
+    feature = "ical",
     feature = "json",
     feature = "jsonld",
     feature = "merge",

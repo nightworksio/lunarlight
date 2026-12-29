@@ -1652,6 +1652,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-ical"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-calendar",
+ "lunarlight-lines",
+ "lunarlight-problem",
+ "lunarlight-said",
+ "lunarlight-schedule",
+]
+
+[[package]]
 name = "lunarlight-ident"
 version = "0.0.0"
 dependencies = [
@@ -1789,6 +1801,7 @@ dependencies = [
  "lunarlight-encoding",
  "lunarlight-glob",
  "lunarlight-http",
+ "lunarlight-ical",
  "lunarlight-ident",
  "lunarlight-ip",
  "lunarlight-json",

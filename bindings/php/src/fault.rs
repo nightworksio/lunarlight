@@ -156,6 +156,7 @@ fn ours() -> bool {
     feature = "crawl",
     feature = "csv",
     feature = "glob",
+    feature = "ical",
     feature = "ident",
     feature = "ip",
     feature = "json",

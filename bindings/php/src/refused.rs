@@ -32,6 +32,13 @@ impl Refusal for lunarlight_csv::Error {
     }
 }
 
+#[cfg(feature = "ical")]
+impl Refusal for lunarlight_ical::Error {
+    fn kind(&self) -> &'static str {
+        Self::kind(self)
+    }
+}
+
 #[cfg(feature = "merge")]
 impl Refusal for lunarlight_merge::Error {
     fn kind(&self) -> &'static str {

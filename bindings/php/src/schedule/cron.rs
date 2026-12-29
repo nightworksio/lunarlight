@@ -5,7 +5,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use jiff::civil::DateTime;
 
-use super::{Field, ScheduleError, unmade};
+use super::{Field, ScheduleError, never_made};
 use crate::failure;
 
 /// A schedule, as the minutes, hours, days of the month, months and days
@@ -28,14 +28,14 @@ impl Cron {
     /// The most bytes an expression may have, as UTF-8.
     const MOST_BYTES: i64 = 1024;
 
-    /// Refuses to make one: only `parse()` does (see `unmade`).
+    /// Refuses to make one: only `parse()` does (see `never_made`).
     ///
     /// # Errors
     ///
     /// Always an `Error`.
     #[php(vis = "private")]
     pub fn __construct() -> Result<Self, PhpException> {
-        unmade()
+        never_made()
     }
 
     /// The schedule `text` names: five fields, or one of the shortcuts,

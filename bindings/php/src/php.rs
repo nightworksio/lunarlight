@@ -9,6 +9,7 @@ use ext_php_rs::convert::IntoZval;
     feature = "backoff",
     feature = "clock",
     feature = "http",
+    feature = "ical",
     feature = "redact",
     feature = "schedule",
     feature = "secret",
@@ -19,6 +20,7 @@ use ext_php_rs::exception::PhpException;
     feature = "backoff",
     feature = "clock",
     feature = "http",
+    feature = "ical",
     feature = "named",
     feature = "redact",
     feature = "schedule",
@@ -30,6 +32,7 @@ use ext_php_rs::types::Zval;
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
+    feature = "ical",
     feature = "redact",
     feature = "schedule",
     feature = "secret",
@@ -40,6 +43,7 @@ use crate::failure;
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
+    feature = "ical",
     feature = "named",
     feature = "redact",
     feature = "schedule",
@@ -55,6 +59,7 @@ pub(crate) fn bytes(value: &Zval) -> Option<&[u8]> {
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
+    feature = "ical",
     feature = "redact",
     feature = "schedule",
     feature = "secret",

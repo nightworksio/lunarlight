@@ -29,6 +29,18 @@ extern "C" fn unmade(_: &mut ExecuteData, _: &mut Zval) {
     });
 }
 
+#[cfg(any(feature = "ical", feature = "schedule"))]
+/// What the private constructor of a class whose fields have no default
+/// answers, where reflection reaches it: the refusal PHP's `new` meets in
+/// every class only the extension makes.
+///
+/// # Errors
+///
+/// Always.
+pub(crate) fn never_made<T>() -> Result<T, PhpException> {
+    Err(unmade_object())
+}
+
 /// That an object of a class only the extension makes was not made by
 /// it: what PHP's `new` meets, and what a private constructor answers
 /// where reflection reaches it.

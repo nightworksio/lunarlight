@@ -105,6 +105,7 @@ pub(crate) fn named<T: Copy + RegisteredClass>(
 
 #[cfg(any(
     feature = "cbor",
+    feature = "ical",
     feature = "ident",
     feature = "ip",
     feature = "json",

@@ -7,7 +7,7 @@ use ext_php_rs::types::Zval;
 use ext_php_rs::zend::ce;
 use jiff::Timestamp;
 
-use super::{Cron, Gap, Wall, unmade, zoned};
+use super::{Cron, Gap, Wall, never_made, zoned};
 use crate::time;
 
 /// A `Cron` read in a zone, by its name in the time zone database: the
@@ -164,14 +164,14 @@ impl Fires {
 
 #[php_impl]
 impl Fires {
-    /// Refuses to make one: only what fires does (see `unmade`).
+    /// Refuses to make one: only what fires does (see `never_made`).
     ///
     /// # Errors
     ///
     /// Always an `Error`.
     #[php(vis = "private")]
     pub fn __construct() -> Result<Self, PhpException> {
-        unmade()
+        never_made()
     }
 
     /// The instant it is at, or `null` past the last.

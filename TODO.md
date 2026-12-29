@@ -146,9 +146,9 @@ Not now, with what would change that:
 
       In the tree: all of that, the suite as a cargo test, and its coverage
       and mutants held on every change. Left: the classes of
-      `activitypub`, `ci`, `config`, `forge`, `gateway`, `ical`, `mail`,
-      `oauth`, `token` and `webpush`, each a part of its own, in the order
-      PHP applications ask for them.
+      `activitypub`, `ci`, `config`, `forge`, `gateway`, `mail`, `oauth`,
+      `token` and `webpush`, each a part of its own, in the order PHP
+      applications ask for them.
 
 - [x] **P4.1 PHP polyfills** for redact, webhook, statement, cassette, doctor,
       problem, locale, messageformat under `packages/php/`, passing the vectors. The redact package

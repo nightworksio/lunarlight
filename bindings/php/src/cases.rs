@@ -12,14 +12,6 @@
 use ext_php_rs::builders::{EnumBuilder, FunctionBuilder};
 use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::enum_::RegisteredEnum;
-#[cfg(any(
-    feature = "codegen",
-    feature = "crypto",
-    feature = "locale",
-    feature = "named",
-    feature = "statement"
-))]
-use ext_php_rs::flags::DataType;
 use ext_php_rs::flags::MethodFlags;
 #[cfg(any(
     feature = "codegen",
@@ -61,6 +53,7 @@ use ext_php_rs::{convert::IntoZval, exception::PhpException, types::Zval};
     feature = "codegen",
     feature = "crypto",
     feature = "glob",
+    feature = "ical",
     feature = "ident",
     feature = "ip",
     feature = "schedule",
@@ -84,6 +77,7 @@ pub(crate) fn register<T: RegisteredEnum + RegisteredClass>(
     feature = "codegen",
     feature = "glob",
     feature = "http",
+    feature = "ical",
     feature = "schedule",
     feature = "secret",
     feature = "yaml"
@@ -160,14 +154,14 @@ pub(crate) fn this<T: RegisteredEnum>(call: &mut ExecuteData) -> Result<T, PhpEx
 /// a file or what is hashed, which may be a key or a password, so no trace
 /// shows it.
 pub(crate) fn bytes() -> Arg<'static> {
-    Arg::new("bytes", DataType::String).sensitive()
+    Arg::new("bytes", ext_php_rs::flags::DataType::String).sensitive()
 }
 
 #[cfg(any(feature = "codegen", feature = "locale", feature = "named"))]
 /// The parameter `text` of a method of a case: a string from someone
 /// else, a name or a description, which no trace shows.
 pub(crate) fn text() -> Arg<'static> {
-    Arg::new("text", DataType::String).sensitive()
+    Arg::new("text", ext_php_rs::flags::DataType::String).sensitive()
 }
 
 #[cfg(any(
