@@ -98,6 +98,21 @@ impl BusyPeriod {
     pub fn get_until(&self) -> Result<Zval, PhpException> {
         time::date(self.0.until())
     }
+
+    /// When it starts, in nanoseconds from 1970, which holds a part of a
+    /// microsecond `from` does not: a stretch cut to a window ends where the
+    /// window does. `null` where an int holds no such number, before 1677 or
+    /// after 2262.
+    #[php(getter)]
+    pub fn get_from_nanoseconds(&self) -> Option<i64> {
+        i64::try_from(self.0.from().as_nanosecond()).ok()
+    }
+
+    /// When it ends, in nanoseconds from 1970, as `fromNanoseconds` is.
+    #[php(getter)]
+    pub fn get_until_nanoseconds(&self) -> Option<i64> {
+        i64::try_from(self.0.until().as_nanosecond()).ok()
+    }
 }
 
 /// The stretches a calendar's events take within a window, those of one type

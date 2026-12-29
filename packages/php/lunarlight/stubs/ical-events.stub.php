@@ -337,6 +337,16 @@ namespace Lunarlight\Ical {
         public readonly DateTimeImmutable $until;
 
         /**
+         * When it starts, in nanoseconds from 1970, which holds a part of a microsecond `from` does
+         * not: a stretch cut to a window ends where the window does. `null` where an int holds no
+         * such number, before 1677 or after 2262.
+         */
+        public readonly ?int $fromNanoseconds;
+
+        /** When it ends, in nanoseconds from 1970, as `fromNanoseconds` is. */
+        public readonly ?int $untilNanoseconds;
+
+        /**
          * The stretch from `from` to `until`, taken as `kind` says.
          *
          * @throws TypeError where either is no date, or is outside the years the engine reads

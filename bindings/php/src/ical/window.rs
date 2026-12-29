@@ -5,11 +5,29 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
+use jiff::Timestamp;
 
 use super::{Alarm, Event, When, never_made};
 use crate::number::whole;
-use crate::time;
 use crate::zone::zoned;
+use crate::{failure, time};
+
+/// The instant `at` names: a date, or a whole number of nanoseconds from
+/// 1970 in UTC. A bound a part of a microsecond past a time decides what is
+/// in a window, and a date of PHP's holds no part of a microsecond, so the
+/// nanoseconds name what no date can.
+///
+/// # Errors
+///
+/// A `TypeError` where `at` is neither, or is a date outside the years the
+/// engine reads.
+fn bound(at: &Zval) -> Result<Timestamp, PhpException> {
+    match at.long() {
+        Some(nanoseconds) => Timestamp::from_nanosecond(i128::from(nanoseconds))
+            .map_err(|_| failure::type_error("the instant is outside the years the engine reads")),
+        None => time::given(at),
+    }
+}
 
 /// The stretch of time a calendar is asked about, from its first instant to
 /// the first after it.
@@ -20,13 +38,15 @@ pub struct Window(pub(super) lunarlight_ical::Window);
 
 #[php_impl]
 impl Window {
-    /// The window from `from` to `until`. A time with no zone of its own is
-    /// read on the clock of `floating`, a name of the time zone database, and
-    /// of UTC where it is left out.
+    /// The window from `from` to `until`, each a date or a whole number of
+    /// nanoseconds from 1970 in UTC, which holds a part of a microsecond no
+    /// date does. A time with no zone of its own is read on the clock of
+    /// `floating`, a name of the time zone database, and of UTC where it is
+    /// left out.
     ///
     /// # Errors
     ///
-    /// A `TypeError` where either is no date, or is outside the years the
+    /// A `TypeError` where either is neither, or is outside the years the
     /// engine reads, and a `ValueError` where the time zone database names no
     /// zone `floating`.
     pub fn __construct(
@@ -34,7 +54,7 @@ impl Window {
         until: &Zval,
         floating: Option<&str>,
     ) -> Result<Self, PhpException> {
-        let window = lunarlight_ical::Window::new(time::given(from)?, time::given(until)?);
+        let window = lunarlight_ical::Window::new(bound(from)?, bound(until)?);
         let zone = floating.map(zoned).transpose()?;
         Ok(Self(match zone {
             Some(zone) => window.floating(zone),
