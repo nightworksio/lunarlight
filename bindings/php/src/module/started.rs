@@ -6,6 +6,56 @@
 /// `startup` says.
 pub(super) fn started(kind: i32, module_number: i32) -> i32 {
     crate::fault::startup();
+    // Every class registered is given the handler that makes two of its
+    // objects equal only where they are one (`identity`).
+    #[cfg(any(
+        feature = "activitypub",
+        feature = "backoff",
+        feature = "cassette",
+        feature = "cbor",
+        feature = "ci",
+        feature = "clock",
+        feature = "cloudevents",
+        feature = "codegen",
+        feature = "codeowners",
+        feature = "config",
+        feature = "crawl",
+        feature = "crypto",
+        feature = "csv",
+        feature = "doctor",
+        feature = "egress",
+        feature = "gateway",
+        feature = "glob",
+        feature = "http",
+        feature = "ical",
+        feature = "ident",
+        feature = "ip",
+        feature = "json",
+        feature = "jsonld",
+        feature = "locale",
+        feature = "mail",
+        feature = "merge",
+        feature = "messageformat",
+        feature = "named",
+        feature = "oauth",
+        feature = "problem",
+        feature = "prose",
+        feature = "redact",
+        feature = "schedule",
+        feature = "secret",
+        feature = "shown",
+        feature = "socket",
+        feature = "sse",
+        feature = "statement",
+        feature = "token",
+        feature = "toml",
+        feature = "trace",
+        feature = "units",
+        feature = "webhook",
+        feature = "webpush",
+        feature = "yaml"
+    ))]
+    crate::identity::startup();
     let steps: &[fn() -> ext_php_rs::error::Result<()>] = &[
         // `activitypub`'s `Context` is made as `http`'s enums are, as a case
         // of it is the default of a parameter.

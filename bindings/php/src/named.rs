@@ -17,6 +17,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Iterable;
 
+use crate::identity::Classes;
 use crate::number::{count, whole};
 use crate::{failure, php};
 
@@ -26,7 +27,9 @@ pub(crate) use casing::Casing;
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
-    module.class::<Budget>().class::<Nearest>()
+    module
+        .identity_class::<Budget>()
+        .identity_class::<Nearest>()
 }
 
 /// Registers `Casing`, an enum whose cases have a method, when PHP starts

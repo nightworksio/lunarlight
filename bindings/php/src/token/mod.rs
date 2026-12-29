@@ -26,6 +26,8 @@ use ext_php_rs::exception::PhpException;
 
 use crate::at::At;
 
+use crate::identity::Classes;
+
 pub(crate) use code::{Code, Codes, KeptCode, MintedCode};
 pub(crate) use error::{Reason, TokenError};
 pub(crate) use hash::Hash;
@@ -69,19 +71,19 @@ fn of_digits<T: Digits>(codes: &T, digits: i64) -> Result<T, PhpException> {
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Reason>()
-        .class::<TokenError>()
-        .class::<Hash>()
-        .class::<Token>()
-        .class::<Mint>()
-        .class::<Minted>()
-        .class::<Signing>()
-        .class::<Expect>()
-        .class::<Spend>()
-        .class::<Claims>()
-        .class::<Keys>()
-        .class::<Code>()
-        .class::<KeptCode>()
-        .class::<MintedCode>()
-        .class::<Codes>()
-        .class::<Totp>()
+        .identity_class::<TokenError>()
+        .identity_class::<Hash>()
+        .identity_class::<Token>()
+        .identity_class::<Mint>()
+        .identity_class::<Minted>()
+        .identity_class::<Signing>()
+        .identity_class::<Expect>()
+        .identity_class::<Spend>()
+        .identity_class::<Claims>()
+        .identity_class::<Keys>()
+        .identity_class::<Code>()
+        .identity_class::<KeptCode>()
+        .identity_class::<MintedCode>()
+        .identity_class::<Codes>()
+        .identity_class::<Totp>()
 }

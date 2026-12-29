@@ -21,14 +21,15 @@ use ext_php_rs::types::Zval;
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock as Told;
 
+use crate::identity::Classes;
 use crate::{failure, time};
 
 /// The interface, and the two clocks of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .interface::<PhpInterfaceClock>()
-        .class::<SystemClock>()
-        .class::<StoppedClock>()
+        .identity_class::<SystemClock>()
+        .identity_class::<StoppedClock>()
 }
 
 /// The current instant, which a component is told by what an application

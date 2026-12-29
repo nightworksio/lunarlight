@@ -52,6 +52,7 @@ use lunarlight_bridge::secret::Secret;
 use lunarlight_bridge::webhook as bridge;
 use serde_json::{Map, Value, json};
 
+use crate::identity::Classes;
 use crate::lent::Lent;
 use crate::{bridged, failure, php, time};
 
@@ -112,24 +113,24 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<Hash>()
         .enumeration::<Encoding>()
         .enumeration::<Proof>()
-        .class::<Refused>()
-        .class::<Key>()
-        .class::<Sent>()
-        .class::<Scheme>()
-        .class::<Verifier>()
-        .class::<Verified>()
-        .class::<OpenId>()
-        .class::<Jwks>()
-        .class::<IdTokenRules>()
-        .class::<Screened>()
-        .class::<IdToken>()
-        .class::<BotFramework>()
-        .class::<Endorsement>();
+        .identity_class::<Refused>()
+        .identity_class::<Key>()
+        .identity_class::<Sent>()
+        .identity_class::<Scheme>()
+        .identity_class::<Verifier>()
+        .identity_class::<Verified>()
+        .identity_class::<OpenId>()
+        .identity_class::<Jwks>()
+        .identity_class::<IdTokenRules>()
+        .identity_class::<Screened>()
+        .identity_class::<IdToken>()
+        .identity_class::<BotFramework>()
+        .identity_class::<Endorsement>();
     #[cfg(feature = "webhook-sign")]
     let module = module
-        .class::<Unsigned>()
-        .class::<sign::PrivateKey>()
-        .class::<sign::Signer>();
+        .identity_class::<Unsigned>()
+        .identity_class::<sign::PrivateKey>()
+        .identity_class::<sign::Signer>();
     module
 }
 

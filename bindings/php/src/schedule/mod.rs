@@ -34,6 +34,7 @@ pub(crate) use interval::Interval;
 pub(crate) use quiet::{Quiet, Stretch};
 pub(crate) use weekly::{Days, Part, Weekly};
 
+use crate::identity::Classes;
 use crate::thrown::never_made;
 use crate::zone::zoned;
 
@@ -68,15 +69,15 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Field>()
         .enumeration::<Gap>()
-        .class::<ScheduleError>()
-        .class::<Wall>()
-        .class::<Cron>()
-        .class::<Schedule>()
-        .class::<Interval>()
-        .class::<Fires>()
-        .class::<Stretch>()
-        .class::<Quiet>()
-        .class::<Days>()
-        .class::<Part>()
-        .class::<Weekly>()
+        .identity_class::<ScheduleError>()
+        .identity_class::<Wall>()
+        .identity_class::<Cron>()
+        .identity_class::<Schedule>()
+        .identity_class::<Interval>()
+        .identity_class::<Fires>()
+        .identity_class::<Stretch>()
+        .identity_class::<Quiet>()
+        .identity_class::<Days>()
+        .identity_class::<Part>()
+        .identity_class::<Weekly>()
 }

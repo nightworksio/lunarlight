@@ -37,6 +37,7 @@ pub(crate) use scope::{Named, Scope, Unnamed};
 pub(crate) use writer::{Indent, Writer};
 
 use crate::cases;
+use crate::identity::Classes;
 // A casing is `named`'s, which a language takes to write an identifier in.
 pub(crate) use crate::named::Casing;
 use crate::thrown::Made;
@@ -52,17 +53,17 @@ fn thrown<E: Display, T: RegisteredClass>(refusal: E, hold: fn(E) -> T) -> PhpEx
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Quote>()
-        .class::<Style>()
-        .class::<Indent>()
-        .class::<Writer>()
-        .class::<File>()
-        .class::<Unread>()
-        .class::<Collision>()
-        .class::<Collided>()
-        .class::<Generator>()
-        .class::<Named>()
-        .class::<Unnamed>()
-        .class::<Scope>()
+        .identity_class::<Style>()
+        .identity_class::<Indent>()
+        .identity_class::<Writer>()
+        .identity_class::<File>()
+        .identity_class::<Unread>()
+        .identity_class::<Collision>()
+        .identity_class::<Collided>()
+        .identity_class::<Generator>()
+        .identity_class::<Named>()
+        .identity_class::<Unnamed>()
+        .identity_class::<Scope>()
 }
 
 /// Registers the enums whose cases have methods, and `Place`, whose cases

@@ -21,6 +21,8 @@ use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::prelude::*;
 
+use crate::identity::Classes;
+
 pub(crate) use finding::{Check, Evidence, Location};
 pub(crate) use report::{ExitCodes, Report};
 
@@ -48,11 +50,11 @@ pub enum Status {
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Status>()
-        .class::<Location>()
-        .class::<Evidence>()
-        .class::<Check>()
-        .class::<ExitCodes>()
-        .class::<Report>()
+        .identity_class::<Location>()
+        .identity_class::<Evidence>()
+        .identity_class::<Check>()
+        .identity_class::<ExitCodes>()
+        .identity_class::<Report>()
 }
 
 /// `bytes` as a text of a report, with U+FFFD for what is not UTF-8.

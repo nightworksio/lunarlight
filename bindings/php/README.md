@@ -241,6 +241,30 @@ functions under `Lunarlight\Native\Tests\` that panic with a credential,
 one in each kind of handler, and a third that starts a thread that panics,
 which `tests/FaultTest.php` calls. A release carries none of them.
 
+## Objects compare by identity
+
+Two objects of the extension are never `==`: an object is equal to itself
+alone. So `==` answers as `===` does, `<` and `>` answer false, and
+`in_array` without its strict flag finds an object only where that object
+is in the list.
+
+An object keeps its state in Rust, and its properties do not show all of
+it. A compare of what they show would find two different secrets or two
+different addresses equal, and a check written with `==` would pass for
+any of them.
+
+Whether two values are alike is a method of the class, where it has one:
+`Secret::sameAs`, `Address::same`, `Bound::sameAs`. An object compared with
+a value that is no object, such as a string, is compared as PHP compares
+any object with it.
+
+PHPUnit's `assertEquals` compares what an object's properties show, not
+`==`, so it is no test of whether two objects hold the same.
+
+`src/identity.rs` gives every class the extension registers this compare,
+and `tests/IdentityTest.php` holds each class in the table of
+`tests/NothingPrintsTest.php` to it.
+
 ## Building and installing
 
 It is a Cargo workspace of its own, which depends on the bridge by its

@@ -21,6 +21,8 @@ mod sent;
 
 use ext_php_rs::builders::ModuleBuilder;
 
+use crate::identity::Classes;
+
 pub(crate) use errors::{ReadError, Refused, Strayed, Unused};
 pub(crate) use recorded::{Answered, Asked, Body, Cassette, Exchange};
 pub(crate) use recorder::Recorder;
@@ -30,17 +32,17 @@ pub(crate) use scrub::Scrub;
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
-        .class::<ReadError>()
-        .class::<Refused>()
-        .class::<Strayed>()
-        .class::<Unused>()
-        .class::<Body>()
-        .class::<Asked>()
-        .class::<Answered>()
-        .class::<Exchange>()
-        .class::<Cassette>()
-        .class::<Scrub>()
-        .class::<Matching>()
-        .class::<Replay>()
-        .class::<Recorder>()
+        .identity_class::<ReadError>()
+        .identity_class::<Refused>()
+        .identity_class::<Strayed>()
+        .identity_class::<Unused>()
+        .identity_class::<Body>()
+        .identity_class::<Asked>()
+        .identity_class::<Answered>()
+        .identity_class::<Exchange>()
+        .identity_class::<Cassette>()
+        .identity_class::<Scrub>()
+        .identity_class::<Matching>()
+        .identity_class::<Replay>()
+        .identity_class::<Recorder>()
 }

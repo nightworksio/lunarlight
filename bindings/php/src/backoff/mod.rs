@@ -22,6 +22,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
 use crate::failure;
+use crate::identity::Classes;
 use crate::number::{ms, whole};
 use crate::thrown::made_by_factories;
 
@@ -33,22 +34,22 @@ pub(crate) use bucket::{Bucket, Rate, Taken, Turn, UnreadableBucket};
 /// The classes and enums of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
-        .class::<Backoff>()
-        .class::<Jitter>()
-        .class::<Draw>()
-        .class::<Target>()
-        .class::<Trip>()
+        .identity_class::<Backoff>()
+        .identity_class::<Jitter>()
+        .identity_class::<Draw>()
+        .identity_class::<Target>()
+        .identity_class::<Trip>()
         .enumeration::<AdmissionKind>()
         .enumeration::<OutcomeKind>()
-        .class::<Admission>()
-        .class::<Outcome>()
-        .class::<Breaker>()
-        .class::<UnreadableBreaker>()
-        .class::<Rate>()
-        .class::<Taken>()
-        .class::<Turn>()
-        .class::<Bucket>()
-        .class::<UnreadableBucket>()
+        .identity_class::<Admission>()
+        .identity_class::<Outcome>()
+        .identity_class::<Breaker>()
+        .identity_class::<UnreadableBreaker>()
+        .identity_class::<Rate>()
+        .identity_class::<Taken>()
+        .identity_class::<Turn>()
+        .identity_class::<Bucket>()
+        .identity_class::<UnreadableBucket>()
 }
 
 /// The longest wait and the latest instant, in milliseconds: 2^53 − 1,

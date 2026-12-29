@@ -20,15 +20,16 @@ pub(crate) use limits::Limits;
 pub(crate) use value::{Spelt, Value, ValueKind};
 
 use crate::cases;
+use crate::identity::Classes;
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Reason>()
-        .class::<TomlError>()
-        .class::<Limits>()
-        .class::<Value>()
-        .class::<Toml>()
+        .identity_class::<TomlError>()
+        .identity_class::<Limits>()
+        .identity_class::<Value>()
+        .identity_class::<Toml>()
 }
 
 /// Registers the enums with a case named as a type of PHP's, `Bool` and

@@ -17,17 +17,18 @@ pub(crate) use error::{IpError, Reason};
 pub(crate) use range::Range;
 
 use crate::cases;
+use crate::identity::Classes;
 use crate::says::{self, Says};
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Form>()
-        .class::<IpError>()
-        .class::<Address>()
-        .class::<Carried>()
-        .class::<Special>()
-        .class::<Range>()
+        .identity_class::<IpError>()
+        .identity_class::<Address>()
+        .identity_class::<Carried>()
+        .identity_class::<Special>()
+        .identity_class::<Range>()
 }
 
 /// `Reason`, whose cases say what they mean, which `#[php_impl]` cannot

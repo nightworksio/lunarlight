@@ -43,6 +43,7 @@ use serde_json::{Map, Value, json};
 use crate::bridged;
 use crate::entries::json_serializable;
 use crate::failure::refused;
+use crate::identity::Classes;
 
 pub(crate) use alike::{Alike, Difference};
 pub(crate) use checked::Checked;
@@ -59,24 +60,24 @@ pub(crate) use spelling::Spelling;
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
-        .class::<TooMany>()
-        .class::<InvalidRule>()
-        .class::<Leak>()
-        .class::<Checked>()
+        .identity_class::<TooMany>()
+        .identity_class::<InvalidRule>()
+        .identity_class::<Leak>()
+        .identity_class::<Checked>()
         .enumeration::<Checksum>()
-        .class::<Keys>()
-        .class::<Shape>()
-        .class::<Rules>()
-        .class::<Report>()
-        .class::<Redactor>()
-        .class::<Stream>()
-        .class::<Sighting>()
-        .class::<Gate>()
-        .class::<Alike>()
-        .class::<Difference>()
-        .class::<Learned>()
-        .class::<Spelling>()
-        .class::<Reference>()
+        .identity_class::<Keys>()
+        .identity_class::<Shape>()
+        .identity_class::<Rules>()
+        .identity_class::<Report>()
+        .identity_class::<Redactor>()
+        .identity_class::<Stream>()
+        .identity_class::<Sighting>()
+        .identity_class::<Gate>()
+        .identity_class::<Alike>()
+        .identity_class::<Difference>()
+        .identity_class::<Learned>()
+        .identity_class::<Spelling>()
+        .identity_class::<Reference>()
 }
 
 /// The `InvalidRule` for a rule that cannot be made, in the engine's

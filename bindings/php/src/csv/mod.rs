@@ -17,6 +17,8 @@ use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
+use crate::identity::Classes;
+
 pub(crate) use error::{CsvError, Reason};
 pub(crate) use read::{Limits, Reading, Row, Table};
 pub(crate) use write::Writer;
@@ -88,11 +90,11 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Delimiter>()
         .enumeration::<Reason>()
-        .class::<CsvError>()
-        .class::<Limits>()
-        .class::<Row>()
-        .class::<Table>()
-        .class::<Reading>()
-        .class::<Writer>()
-        .class::<Guard>()
+        .identity_class::<CsvError>()
+        .identity_class::<Limits>()
+        .identity_class::<Row>()
+        .identity_class::<Table>()
+        .identity_class::<Reading>()
+        .identity_class::<Writer>()
+        .identity_class::<Guard>()
 }

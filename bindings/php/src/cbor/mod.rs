@@ -23,18 +23,19 @@ pub use error::{CborError, Reason, Shape};
 pub use item::{Entries, Integer, Item};
 
 use crate::cases;
+use crate::identity::Classes;
 use crate::number::{limit, whole};
 use crate::says::{self, Says};
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
-        .class::<CborError>()
-        .class::<Limits>()
-        .class::<Document>()
-        .class::<Item>()
-        .class::<Entries>()
-        .class::<Integer>()
+        .identity_class::<CborError>()
+        .identity_class::<Limits>()
+        .identity_class::<Document>()
+        .identity_class::<Item>()
+        .identity_class::<Entries>()
+        .identity_class::<Integer>()
 }
 
 /// `Reason`, whose cases say what they mean, which `#[php_impl]` cannot

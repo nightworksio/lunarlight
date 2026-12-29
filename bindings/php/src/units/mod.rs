@@ -21,6 +21,7 @@ pub(crate) use error::{Reason, TimeError, TimeReason, UnitsError};
 pub(crate) use size::{Bare, Places, Size, System, Unit, Written};
 pub(crate) use time::{Duration, Rate, TimeUnit};
 
+use crate::identity::Classes;
 use crate::says::{self, Says};
 use crate::{cases, failure};
 
@@ -28,13 +29,13 @@ use crate::{cases, failure};
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Bare>()
-        .class::<UnitsError>()
-        .class::<TimeError>()
-        .class::<Size>()
-        .class::<Places>()
-        .class::<Written>()
-        .class::<Duration>()
-        .class::<Rate>()
+        .identity_class::<UnitsError>()
+        .identity_class::<TimeError>()
+        .identity_class::<Size>()
+        .identity_class::<Places>()
+        .identity_class::<Written>()
+        .identity_class::<Duration>()
+        .identity_class::<Rate>()
 }
 
 /// The enums whose cases have methods, which `#[php_impl]` cannot give a

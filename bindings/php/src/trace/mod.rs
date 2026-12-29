@@ -46,6 +46,7 @@ use lunarlight_bridge::Failure;
 use serde_json::{Value, json};
 
 use crate::failure::refused;
+use crate::identity::Classes;
 use crate::{bridged, failure, php, time};
 
 use context::context;
@@ -59,22 +60,22 @@ pub(crate) use tracer::{Span, Tracer};
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
-        .class::<TraceparentError>()
-        .class::<TraceStateError>()
-        .class::<ExportError>()
-        .class::<TraceState>()
-        .class::<SpanContext>()
-        .class::<Limits>()
-        .class::<Scope>()
-        .class::<Endpoint>()
-        .class::<Export>()
-        .class::<Answer>()
-        .class::<Tracer>()
-        .class::<Span>()
-        .class::<Meter>()
-        .class::<Counter>()
-        .class::<Histogram>()
-        .class::<Logger>()
+        .identity_class::<TraceparentError>()
+        .identity_class::<TraceStateError>()
+        .identity_class::<ExportError>()
+        .identity_class::<TraceState>()
+        .identity_class::<SpanContext>()
+        .identity_class::<Limits>()
+        .identity_class::<Scope>()
+        .identity_class::<Endpoint>()
+        .identity_class::<Export>()
+        .identity_class::<Answer>()
+        .identity_class::<Tracer>()
+        .identity_class::<Span>()
+        .identity_class::<Meter>()
+        .identity_class::<Counter>()
+        .identity_class::<Histogram>()
+        .identity_class::<Logger>()
 }
 
 /// The exception of `failure`, by its kind: a header's, an export's, or a

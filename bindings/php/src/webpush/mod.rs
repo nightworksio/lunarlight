@@ -23,6 +23,8 @@ mod send;
 
 use ext_php_rs::builders::ModuleBuilder;
 
+use crate::identity::Classes;
+
 pub(crate) use answer::{Answer, AnswerKind};
 pub(crate) use endpoint::{Endpoint, Subscription};
 pub(crate) use error::{Reason, WebPushError};
@@ -35,11 +37,11 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<Reason>()
         .enumeration::<Urgency>()
         .enumeration::<AnswerKind>()
-        .class::<WebPushError>()
-        .class::<Endpoint>()
-        .class::<Subscription>()
-        .class::<Topic>()
-        .class::<Message>()
-        .class::<Sender>()
-        .class::<Answer>()
+        .identity_class::<WebPushError>()
+        .identity_class::<Endpoint>()
+        .identity_class::<Subscription>()
+        .identity_class::<Topic>()
+        .identity_class::<Message>()
+        .identity_class::<Sender>()
+        .identity_class::<Answer>()
 }

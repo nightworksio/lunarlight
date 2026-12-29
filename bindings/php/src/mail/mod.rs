@@ -31,6 +31,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ClassRef, ZendHashTable};
 
 use crate::failure;
+use crate::identity::Classes;
 use crate::number::whole;
 
 pub(crate) use address::{Address, Mailbox, MessageId};
@@ -54,28 +55,28 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<Next>()
         .enumeration::<Provider>()
         .enumeration::<VendorReason>()
-        .class::<MailError>()
-        .class::<Address>()
-        .class::<Mailbox>()
-        .class::<MessageId>()
-        .class::<Mail>()
-        .class::<Recipients>()
-        .class::<Envelope>()
-        .class::<Attachment>()
-        .class::<Message>()
-        .class::<Written>()
-        .class::<Auth>()
-        .class::<Reply>()
-        .class::<Replies>()
-        .class::<Step>()
-        .class::<Dialogue>()
-        .class::<VendorError>()
-        .class::<Api>()
-        .class::<Extras>()
-        .class::<Sent>()
-        .class::<InTurn>()
-        .class::<Waiting>()
-        .class::<Outcome>()
+        .identity_class::<MailError>()
+        .identity_class::<Address>()
+        .identity_class::<Mailbox>()
+        .identity_class::<MessageId>()
+        .identity_class::<Mail>()
+        .identity_class::<Recipients>()
+        .identity_class::<Envelope>()
+        .identity_class::<Attachment>()
+        .identity_class::<Message>()
+        .identity_class::<Written>()
+        .identity_class::<Auth>()
+        .identity_class::<Reply>()
+        .identity_class::<Replies>()
+        .identity_class::<Step>()
+        .identity_class::<Dialogue>()
+        .identity_class::<VendorError>()
+        .identity_class::<Api>()
+        .identity_class::<Extras>()
+        .identity_class::<Sent>()
+        .identity_class::<InTurn>()
+        .identity_class::<Waiting>()
+        .identity_class::<Outcome>()
 }
 
 /// Each of `given`, a list PHP handed over, as the `T` it holds, in order.

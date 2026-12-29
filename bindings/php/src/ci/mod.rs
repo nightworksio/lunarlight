@@ -14,6 +14,8 @@ mod log;
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::prelude::*;
 
+use crate::identity::Classes;
+
 pub(crate) use error::{IdTokenError, IdTokenReason};
 pub(crate) use id_token::{Ask, Asking, IdToken};
 pub(crate) use log::Log;
@@ -66,9 +68,9 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Ci>()
         .enumeration::<IdTokenReason>()
-        .class::<IdTokenError>()
-        .class::<Ask>()
-        .class::<Asking>()
-        .class::<IdToken>()
-        .class::<Log>()
+        .identity_class::<IdTokenError>()
+        .identity_class::<Ask>()
+        .identity_class::<Asking>()
+        .identity_class::<IdToken>()
+        .identity_class::<Log>()
 }

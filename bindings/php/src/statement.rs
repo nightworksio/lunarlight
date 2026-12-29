@@ -33,6 +33,7 @@ use crate::bridged;
 use crate::entries::unexpected_value_exception;
 use crate::explanation::{Explanation, kinded};
 use crate::failure::refused;
+use crate::identity::Classes;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::thrown::thrown_by_factories;
@@ -42,10 +43,10 @@ pub(crate) use format::{Format, startup};
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
-        .class::<Options>()
-        .class::<Reader>()
-        .class::<Statement>()
-        .class::<Unreadable>()
+        .identity_class::<Options>()
+        .identity_class::<Reader>()
+        .identity_class::<Statement>()
+        .identity_class::<Unreadable>()
 }
 
 /// What a reader is told besides the file: the year it is read in, which

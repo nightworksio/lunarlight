@@ -29,6 +29,7 @@ use ext_php_rs::zend::ce;
 use lunarlight_secret::{REDACTED, REDACTED_PREFIX};
 
 use crate::entries::json_serializable;
+use crate::identity::Classes;
 use crate::{cases, interface, time};
 
 pub(crate) use bound::{Bound, BoundError, Carried, HostFault, Misdirected, MisdirectedKind};
@@ -41,13 +42,13 @@ pub(crate) use withholder::Withholder;
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<MisdirectedKind>()
-        .class::<BoundError>()
-        .class::<Bound>()
-        .class::<Carried>()
-        .class::<Misdirected>()
-        .class::<Secret>()
-        .class::<SecretText>()
-        .class::<Withholder>()
+        .identity_class::<BoundError>()
+        .identity_class::<Bound>()
+        .identity_class::<Carried>()
+        .identity_class::<Misdirected>()
+        .identity_class::<Secret>()
+        .identity_class::<SecretText>()
+        .identity_class::<Withholder>()
 }
 
 /// The interface a class of an application's own implements that is made
