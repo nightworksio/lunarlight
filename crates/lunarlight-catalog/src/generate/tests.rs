@@ -239,6 +239,34 @@ fn words_that_meet_open_no_value_of_a_template() {
     );
 }
 
+/// The TypeScript string a message of words alone is, written from
+/// `message` as the catalog writes it.
+fn typescript_words(message: &str) -> String {
+    let english = format!("[a]\nnote = \"n\"\nmessage = \"{message}\"\n");
+    let code = catalog(BOTH, &english).code().unwrap();
+    let text = code[1].text();
+    let (_, said) = text.split_once("new said.Message(").unwrap();
+    let (_, string) = said.split_once(", ").unwrap();
+    string.split_once(");\n").unwrap().0.to_owned()
+}
+
+/// A backslash in words alone is written once, in a raw template, where
+/// the template writes the words as they are, and in quotes where it
+/// cannot.
+#[test]
+fn a_backslash_is_written_raw_where_a_raw_template_holds_the_words() {
+    assert_eq!(typescript_words(r"a \\\\ b"), r"String.raw`a \ b`");
+    assert_eq!(typescript_words(r"\\\\ it's"), r"String.raw`\ it's`");
+    // At the end it would escape the backtick that closes the template.
+    assert_eq!(typescript_words(r"a \\\\"), r"'a \\'");
+    // A backtick ends it, and `${` opens a value.
+    assert!(!typescript_words(r"\\\\ `a`").starts_with("String.raw"));
+    assert!(!typescript_words(r"\\\\ $\\{").starts_with("String.raw"));
+    // A line end is escaped in quotes.
+    assert!(!typescript_words(r"\\\\\na").starts_with("String.raw"));
+    assert_eq!(typescript_words("a b"), "'a b'");
+}
+
 #[test]
 fn a_message_named_as_the_import_is_written_beside_it() {
     let english = "[said]\nnote = \"n\"\nmessage = \"m\"\n";

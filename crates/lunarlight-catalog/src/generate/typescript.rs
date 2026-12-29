@@ -158,8 +158,35 @@ fn variable(name: &str) -> String {
     }
 }
 
+/// `text` as a TypeScript string: a raw template where it holds a
+/// backslash that one writes as it is, so that the backslash is written
+/// once, and a literal otherwise.
 fn literal(text: &str) -> String {
+    if raw(text) {
+        format!("String.raw`{text}`")
+    } else {
+        quoted(text)
+    }
+}
+
+/// `text` as a TypeScript literal in quotes.
+fn quoted(text: &str) -> String {
     Language::TypeScript.literal(text, Style::default().prefer(Quote::Single))
+}
+
+/// Whether a raw template writes `text` as it is, with a backslash it
+/// would escape in quotes: it holds one, but not at its end, where it
+/// would escape the backtick that closes the template; no backtick or
+/// `${`, which would end the template or open a value in it; and no other
+/// character that is escaped in quotes.
+fn raw(text: &str) -> bool {
+    let bare = text.replace('\\', "");
+    let written = quoted(&bare);
+    text.contains('\\')
+        && !text.ends_with('\\')
+        && !text.contains('`')
+        && !text.contains("${")
+        && written.get(1..written.len().saturating_sub(1)) == Some(bare.as_str())
 }
 
 /// The expression that writes a sentence as a string: a literal of words
@@ -203,7 +230,7 @@ fn within(words: &str) -> String {
         match character {
             '\'' | '"' => written.push(character),
             _ => {
-                let quoted = literal(character.encode_utf8(&mut [0; 4]));
+                let quoted = quoted(character.encode_utf8(&mut [0; 4]));
                 written.push_str(quoted.trim_matches('\''));
             }
         }
