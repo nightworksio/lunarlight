@@ -36,7 +36,9 @@ pub use sarif::Sarif;
 pub use text::Text;
 
 #[cfg(feature = "ci")]
-use crate::report::Checked;
+use crate::report::{Checked, Report};
+#[cfg(feature = "ci")]
+use crate::status::Status;
 
 /// What a finding says to a CI, one sentence or one piece of evidence to a
 /// line: its `what`, `means` and `todo`, and then each piece of evidence as
@@ -57,6 +59,24 @@ fn message(checked: &Checked) -> String {
         .chain(seen)
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// Each check of `report` that did not simply hold and that a renderer for
+/// a CI places at no file, as it points at none and `at` names none, in the
+/// order of the report: what [`Annotated::unplaced`] and
+/// [`CodeQuality::unplaced`] answer, the same checks for the same `at`.
+#[cfg(feature = "ci")]
+fn unplaced<'a>(report: &'a Report, at: Option<&str>) -> Vec<&'a Checked> {
+    if at.is_some() {
+        return Vec::new();
+    }
+    report
+        .checks()
+        .iter()
+        .filter(|checked| {
+            checked.finding().status() != Status::Ok && checked.finding().location().is_none()
+        })
+        .collect()
 }
 
 #[cfg(test)]
