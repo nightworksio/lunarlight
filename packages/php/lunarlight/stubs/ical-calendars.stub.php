@@ -29,14 +29,19 @@ namespace Lunarlight\Ical {
         public readonly DateTimeImmutable $until;
 
         /**
-         * The window from `from` to `until`. A time with no zone of its own is read on the clock of
-         * `floating`, a name of the time zone database, and of UTC where it is left out.
+         * The window from `from` to `until`, each a date or a whole number of nanoseconds from 1970
+         * in UTC, which holds a part of a microsecond no date does. A time with no zone of its own
+         * is read on the clock of `floating`, a name of the time zone database, and of UTC where it
+         * is left out.
          *
-         * @throws TypeError where either is no date, or is outside the years the engine reads
+         * @throws TypeError where either is neither, or is outside the years the engine reads
          * @throws ValueError where the time zone database names no zone `floating`
          */
-        public function __construct(DateTimeInterface $from, DateTimeInterface $until, ?string $floating = null)
-        {
+        public function __construct(
+            DateTimeInterface|int $from,
+            DateTimeInterface|int $until,
+            ?string $floating = null,
+        ) {
         }
     }
 

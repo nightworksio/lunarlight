@@ -49,15 +49,6 @@ final class IcalVectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'ical';
 
-    /**
-     * A window whose end is a nanosecond past a second, which decides the answer: a date of PHP's
-     * holds the microsecond, so no caller can ask for it.
-     */
-    protected const array PASSED_OVER = [
-        'busy/cut-to-a-window-of-parts-of-a-millisecond',
-        'expand/bounds/a-window-until-a-part-of-a-millisecond-past-a-time',
-    ];
-
     /** The kind of the vector being answered: the first directory of its case. */
     private string $kind = '';
 
@@ -264,9 +255,22 @@ final class IcalVectorsTest extends VectorsTestCase
     {
         return [
             'type' => strtolower($period->kind->value),
-            'from' => self::instant($period->from),
-            'until' => self::instant($period->until),
+            'from' => self::exactly($period->fromNanoseconds) ?? self::instant($period->from),
+            'until' => self::exactly($period->untilNanoseconds) ?? self::instant($period->until),
         ];
+    }
+
+    /** The instant `nanoseconds` from 1970 names, as the vectors write one, or nothing for none. */
+    private static function exactly(?int $nanoseconds): ?string
+    {
+        if ($nanoseconds === null) {
+            return null;
+        }
+        $part = (($nanoseconds % 1_000_000_000) + 1_000_000_000) % 1_000_000_000;
+        $second = intdiv($nanoseconds - $part, 1_000_000_000);
+        $written = rtrim(str_pad((string) $part, 9, '0', STR_PAD_LEFT), '0');
+
+        return gmdate('Y-m-d\TH:i:s', $second) . ($written === '' ? '' : ".{$written}") . 'Z';
     }
 
     /** @return array<string, mixed> */
@@ -287,10 +291,24 @@ final class IcalVectorsTest extends VectorsTestCase
     private static function window(Input $input): Window
     {
         return new Window(
-            new DateTimeImmutable($input->text('from')),
-            new DateTimeImmutable($input->text('until')),
+            self::bound($input->text('from')),
+            self::bound($input->text('until')),
             $input->maybe('floating'),
         );
+    }
+
+    /**
+     * A bound of a window as `written` names it: a date, or where it is written to a part of a
+     * microsecond, which a date does not hold, its nanoseconds from 1970.
+     */
+    private static function bound(string $written): DateTimeImmutable|int
+    {
+        if (preg_match('/^(.*:\d{2})\.(\d{7,9})([Zz]|[+-]\d{2}:\d{2})$/', $written, $found) !== 1) {
+            return new DateTimeImmutable($written);
+        }
+        $second = new DateTimeImmutable($found[1] . $found[3])->getTimestamp();
+
+        return $second * 1_000_000_000 + (int) str_pad($found[2], 9, '0');
     }
 
     /** @return Closure(string): ?string a lookup that knows the zones the case lists, and no other */
