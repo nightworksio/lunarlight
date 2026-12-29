@@ -11,6 +11,15 @@
 //! the path is forgotten. A revision on GitHub is a blob sha, the hash of
 //! what the file holds, and each file holds a stamp of its own, so no
 //! revision a path had comes back.
+//!
+//! No file is not so. A path the store made held none before the write,
+//! and holds none again once another removes the file, so a read that
+//! finds none there may be from before the write or from after a removal.
+//! The branch's head tells them apart: while it does not hold the write,
+//! the read is from before it; once it does, the file was removed since,
+//! and the path is read at that head and forgotten. A path kept here is so
+//! read as removed on the first read after the removal, not once others
+//! push it out.
 
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -43,7 +52,9 @@ pub(crate) struct Wrote {
 
 impl Wrote {
     /// Whether `seen`, the revision a read of the branch found, or none
-    /// where it found no file, is from before the write.
+    /// where it found no file, may be from before the write: a revision
+    /// is, and none is where the path held no file before, which a read
+    /// past another's removal of it finds too, as the module says.
     pub(crate) fn before(&self, seen: Option<&Revision>) -> bool {
         self.before.iter().any(|before| before.as_ref() == seen)
     }

@@ -11,7 +11,7 @@ use lunarlight_http::Http;
 use lunarlight_rand::Random;
 use lunarlight_store::{FailedKind, Pair, Stamped, StoreError};
 
-use super::BranchKv;
+use super::{BranchKv, Heads};
 use crate::error::store_error;
 use crate::key::{VALUE, directory, goes_on, key_of, part, within};
 use crate::stored::read;
@@ -238,6 +238,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
             }
         }
         let mut removed = BTreeSet::new();
+        let mut heads = Heads::new();
         for (path, wrote) in self.remembered.below(&below) {
             // None where the path is the prefix's own, or that of a longer
             // part which begins with the prefix's last.
@@ -245,7 +246,13 @@ impl<H: Http, R: Random> BranchKv<H, R> {
                 .and_then(|key| key.strip_prefix(prefix)?.first().cloned());
             if wrote.gone {
                 removed.extend(next);
-            } else if wrote.before(None) {
+            } else if wrote.before(None)
+                && next.as_ref().is_some_and(|next| !found.contains(next))
+                && self
+                    .unlisted(&path, &wrote.commit, &mut heads)
+                    .await?
+                    .is_some()
+            {
                 found.extend(next);
             }
         }
@@ -266,7 +273,8 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     /// file is read: on GitHub, a file the store wrote that the tree lists
     /// as it was before the write is read at the write's commit, or passed
     /// over where the write removed it, and one it made that the tree does
-    /// not list yet is read there too.
+    /// not list is read there too while the branch's head does not hold
+    /// the write, and passed over once it does and no file stands there.
     ///
     /// # Errors
     ///
@@ -316,6 +324,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
             }
         }
         let mut at = BTreeMap::new();
+        let mut heads = Heads::new();
         for (path, wrote) in self.remembered.below(&below) {
             let Some(key) = ours(&path) else {
                 continue;
@@ -329,8 +338,16 @@ impl<H: Http, R: Random> BranchKv<H, R> {
                 files.remove(&path);
                 continue;
             }
+            let read_at = if seen.is_some() {
+                Some(wrote.commit)
+            } else {
+                self.unlisted(&path, &wrote.commit, &mut heads).await?
+            };
+            let Some(read_at) = read_at else {
+                continue;
+            };
             files.entry(path.clone()).or_insert((key, None));
-            at.insert(path, wrote.commit);
+            at.insert(path, read_at);
         }
         let files = files
             .into_iter()

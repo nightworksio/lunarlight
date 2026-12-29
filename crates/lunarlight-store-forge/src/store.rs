@@ -1,12 +1,15 @@
 //! A branch, as a key-value store.
 
+use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use lunarlight_forge::{Change, Committed, Committing, Error, Forge, Kind, Repository, Revision};
+use lunarlight_forge::{
+    Change, Committed, Committing, CompareStatus, Error, Forge, Kind, Repository, Revision,
+};
 use lunarlight_http::{Http, run};
 use lunarlight_rand::Random;
-use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
+use lunarlight_store::{FailedKind, Kv, Pair, Stamped, StoreError, Versionstamp};
 
 use crate::error::store_error;
 use crate::key::{mark, path, taken};
@@ -40,6 +43,11 @@ const PATHS: usize = 32;
 
 /// What names the commit of each write of a key.
 type Naming = Box<dyn Fn(&[String]) -> String + Send + Sync>;
+
+/// For each commit of the store's own writes a listing asked of, the
+/// branch's head where it holds that commit, or none where it does not
+/// yet: asked once for each commit, as an import makes many values by one.
+type Heads = BTreeMap<String, Option<String>>;
 
 /// What a file of the store holds where it is read to be written: its stamp
 /// and the revision a write names to replace it.
@@ -248,6 +256,12 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     /// The file at `path`, its stamp read, where there is one: read at the
     /// branch, or on GitHub at the commit of the store's own last write of
     /// it where the branch answers it as it was before that write.
+    ///
+    /// Where the store made the file and the branch answers none, the
+    /// branch's head says which: while it does not hold the write, the
+    /// answer is from before it, and once it does, another removed the
+    /// file, and the path is read at that head, which a read of the branch
+    /// answered late is not.
     async fn held(&self, path: &str) -> Result<Option<(Stamped, Revision)>, StoreError> {
         let read = self.read_at(&self.branch, path).await?;
         let Some(wrote) = self.remembered.get(path) else {
@@ -260,7 +274,79 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         if wrote.gone {
             return Ok(None);
         }
+        if read.is_none()
+            && let Some(head) = self.moved_past(&wrote.commit).await?
+        {
+            self.remembered.forget(path);
+            return self.read_at(&head, path).await;
+        }
         self.read_at(&wrote.commit, path).await
+    }
+
+    /// The branch's head where it holds `commit`, one of the store's own
+    /// writes, as that commit or one after it, and none where it does not
+    /// yet: where the head is before it, or GitHub does not find the branch
+    /// or the commit, as it may not right after the write.
+    ///
+    /// # Errors
+    ///
+    /// Where the forge refuses or does not answer.
+    async fn moved_past(&self, commit: &str) -> Result<Option<String>, StoreError> {
+        let flow = self.repository.branch(&self.branch).map_err(store_error)?;
+        let Some(branch) = run(flow, &self.http).await.map_err(store_error)? else {
+            return Ok(None);
+        };
+        let head = branch.sha();
+        let flow = self.repository.compare(commit, head).map_err(store_error)?;
+        let compared = run(flow, &self.http).await.map_err(store_error)?;
+        let status = compared.and_then(|compared| compared.status());
+        if matches!(status, None | Some(CompareStatus::Behind)) {
+            return Ok(None);
+        }
+        Ok(Some(head.to_owned()))
+    }
+
+    /// [`moved_past`](Self::moved_past) of `commit`, asked once of `heads`.
+    ///
+    /// # Errors
+    ///
+    /// As [`moved_past`](Self::moved_past).
+    async fn past(&self, commit: &str, heads: &mut Heads) -> Result<Option<String>, StoreError> {
+        if let Some(head) = heads.get(commit) {
+            return Ok(head.clone());
+        }
+        let head = self.moved_past(commit).await?;
+        heads.insert(commit.to_owned(), head.clone());
+        Ok(head)
+    }
+
+    /// Where a listing reads the file at `path`, which the store made by
+    /// `commit` and the tree the listing read does not hold: at `commit`
+    /// while the branch's head does not hold it, as
+    /// [`held`](Self::held) says; and once it does, at that head where a
+    /// file stands there, as the tree may have been read before it, with
+    /// the path forgotten. None where no file stands there: another
+    /// removed it.
+    ///
+    /// # Errors
+    ///
+    /// Where the forge refuses or does not answer.
+    async fn unlisted(
+        &self,
+        path: &str,
+        commit: &str,
+        heads: &mut Heads,
+    ) -> Result<Option<String>, StoreError> {
+        let Some(head) = self.past(commit, heads).await? else {
+            return Ok(Some(commit.to_owned()));
+        };
+        self.remembered.forget(path);
+        match self.read_at(&head, path).await {
+            Ok(None) => Ok(None),
+            Err(error) if error.failed() != FailedKind::Foreign => Err(error),
+            // What another wrote there is the listing's to pass over.
+            Ok(Some(_)) | Err(_) => Ok(Some(head)),
+        }
     }
 
     /// The file at `path` at `reference`, a branch or a commit, its stamp

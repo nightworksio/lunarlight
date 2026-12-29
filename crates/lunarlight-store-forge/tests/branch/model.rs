@@ -416,6 +416,9 @@ impl State {
         if let (Method::Get, Some(commit)) = (method, path.strip_prefix("/git/commits/")) {
             return Some(self.commit_read(commit));
         }
+        if let (Method::Get, Some(compared)) = (method, path.strip_prefix("/compare/")) {
+            return Some(self.compare(compared));
+        }
         if path.starts_with("/git/") {
             return self.git_data(method, path, body);
         }

@@ -3,6 +3,7 @@
 //! and GitHub's, which writes many files a mutation, GitHub's Git data API and Forgejo's API of changed files, which write
 //! several files a commit.
 
+use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
 use lunarlight_encoding::decode_base64;
@@ -214,6 +215,39 @@ impl State {
             .get(sha)
             .cloned()
             .unwrap_or_else(|| sha.to_owned())
+    }
+
+    /// GitHub's comparison of the two commits `compared` names, as
+    /// `base...head`: how many each holds past the other on the branch's
+    /// one line of commits, one its Git data API made counted as the
+    /// branch's it is. Not found where either is no commit the branch had.
+    pub(super) fn compare(&self, compared: &str) -> Response {
+        let counted = |sha: &str| {
+            let commit = self.commit_of(sha);
+            if commit != format!("{:040x}", 0) && !self.history.contains_key(&commit) {
+                return None;
+            }
+            u64::from_str_radix(&commit, 16).ok()
+        };
+        let counts = compared
+            .split_once("...")
+            .and_then(|(base, head)| Some((counted(base)?, counted(head)?)));
+        let Some((base, head)) = counts else {
+            return answer(404, &json!({"message": "Not Found"}));
+        };
+        let status = match head.cmp(&base) {
+            Ordering::Greater => "ahead",
+            Ordering::Less => "behind",
+            Ordering::Equal => "identical",
+        };
+        answer(
+            200,
+            &json!({
+                "status": status,
+                "ahead_by": head.saturating_sub(base),
+                "behind_by": base.saturating_sub(head),
+            }),
+        )
     }
 
     /// GitHub's answer to a read of the commit `sha` for its tree.

@@ -48,8 +48,10 @@
 //! the path at that commit, and one that answers anything else is of that
 //! write or a later one, and the path is read at the branch from then on.
 //!
-//! A path another store removed after this one made it is read as this one
-//! made it until this one writes it again, which the forge refuses.
+//! A path another store removed after this one made it is read as removed
+//! on the first read that finds no file there: the store then asks for the
+//! branch's head, and reads the path at its own write's commit only while
+//! the head is before that write.
 //!
 //! A list reads the tree below its prefix once, and its values a hundred to
 //! a query of GitHub's or GitLab's GraphQL API, where the forge has one that

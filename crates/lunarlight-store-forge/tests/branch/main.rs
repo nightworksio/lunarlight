@@ -3,6 +3,8 @@
 //! refuses, fails or holds what the store did not write.
 
 #[cfg(test)]
+mod absent;
+#[cfg(test)]
 mod listing;
 #[cfg(test)]
 mod making;
