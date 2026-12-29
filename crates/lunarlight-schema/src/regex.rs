@@ -17,6 +17,8 @@
 
 mod parse;
 
+use std::sync::Arc;
+
 use parse::{Node, parse};
 
 /// Why a pattern is not taken.
@@ -163,10 +165,15 @@ enum Instruction {
 }
 
 /// A pattern compiled into instructions.
+///
+/// A repeated part is written once for each repetition, and a class in it
+/// is shared by each, not copied: a class is as large as the pattern that
+/// writes it, and a copy for each of a thousand repetitions would hold a
+/// thousand times the pattern.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Regex {
     program: Vec<Instruction>,
-    classes: Vec<Class>,
+    classes: Vec<Arc<Class>>,
 }
 
 impl Regex {
@@ -344,7 +351,7 @@ impl Compiler {
             Node::Class(class) => {
                 let index = self.regex.classes.len();
                 self.push(Instruction::Class(index))?;
-                self.regex.classes.push(class.clone());
+                self.regex.classes.push(Arc::clone(class));
             }
             Node::Assert(assertion) => {
                 self.push(Instruction::Assert(*assertion))?;

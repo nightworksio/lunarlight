@@ -9,6 +9,8 @@
 //! machine that is not linear in the text, or tables this reader does not
 //! carry.
 
+use std::sync::Arc;
+
 use super::{Assertion, Class};
 
 /// The most groups open within each other. The pattern is read a call for
@@ -19,8 +21,9 @@ pub(super) const MOST_GROUPS: usize = 64;
 /// A pattern, read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Node {
-    /// One character of a set.
-    Class(Class),
+    /// One character of a set, shared by each repetition it is written
+    /// for.
+    Class(Arc<Class>),
     /// A place between characters.
     Assert(Assertion),
     /// One after the other: an alternative, which matches what is empty
@@ -140,15 +143,15 @@ impl Reader {
                     return Ok(Node::Assert(Assertion::NotWord));
                 }
                 _ => match self.atom_escape()? {
-                    Atom::One(one) => Node::Class(Class::one(one)),
-                    Atom::Set(set) => Node::Class(set),
+                    Atom::One(one) => Node::Class(Arc::new(Class::one(one))),
+                    Atom::Set(set) => Node::Class(Arc::new(set)),
                 },
             },
             '(' => self.group()?,
-            '.' => Node::Class(Class::dot()),
-            '[' => Node::Class(self.class()?),
+            '.' => Node::Class(Arc::new(Class::dot())),
+            '[' => Node::Class(Arc::new(self.class()?)),
             '*' | '+' | '?' | '{' | '}' | ']' => return Err(Untaken),
-            other => Node::Class(Class::one(u32::from(other))),
+            other => Node::Class(Arc::new(Class::one(u32::from(other)))),
         };
         self.repeated(atom)
     }
