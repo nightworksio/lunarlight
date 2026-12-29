@@ -30,7 +30,7 @@ from lunarlight.locale import Range, Tag
 from lunarlight.messageformat import Number, PluralForms
 from lunarlight.problem import Came, Declared, Problem, Remedy, Step, document, folded
 from lunarlight.redact import Gate, Learned, Redactor, Shape, spellings, spellings_in_either_case
-from lunarlight.secret import Bound, HoldsSecret, Lent, Secret, SecretText, without_secrets
+from lunarlight.secret import Bound, HoldsSecret, Lent, Secret, SecretHeader, SecretText, without_secrets
 from lunarlight.statement import Options
 from lunarlight.trace import Endpoint, Export, Logger, Meter, Sent, Tracer
 from lunarlight.webhook import (
@@ -179,6 +179,7 @@ CALLS: dict[str, Callable[[], object]] = {
     "secret.Secret.derived": lambda: HELD.derived(VALUE),
     "secret.Secret.expired_at": lambda: HELD.with_expires(AT).expired_at(AT),
     "secret.Secret.expose": lambda: HELD.expose(),
+    "secret.Secret.expose_bytes": lambda: HELD.expose_bytes(),
     "secret.Secret.matches": lambda: HELD.matches("another"),
     "secret.Secret.misdirected": lambda: HELD.only_to(["api.example"]).misdirected("evil.example", True),
     "secret.Secret.named": lambda: Secret.named("API_TOKEN", VALUE),
@@ -188,6 +189,10 @@ CALLS: dict[str, Callable[[], object]] = {
     "secret.Secret.same_as": lambda: HELD.same_as(HELD),
     "secret.Secret.stand_in": lambda: Secret.stand_in("API_TOKEN"),
     "secret.Secret.with_expires": lambda: HELD.with_expires(AT),
+    "secret.SecretHeader.__init__": lambda: SecretHeader("authorization", TEXT),
+    "secret.SecretHeader.redacted": lambda: SecretHeader("x-note", TEXT).redacted(),
+    "secret.SecretHeader.shown": lambda: SecretHeader.shown([SecretHeader("link", TEXT), SecretHeader("cookie", HELD)]),
+    "secret.SecretHeader.withholds": lambda: SecretHeader.withholds("authorization"),
     "secret.SecretText.__init__": lambda: SecretText([HELD]),
     "secret.SecretText.and_": lambda: TEXT.and_("!"),
     "secret.SecretText.and_secret": lambda: TEXT.and_secret(HELD),
@@ -225,7 +230,7 @@ CALLS: dict[str, Callable[[], object]] = {
     "webhook.verify": delivered,
 }
 
-SECRETS = {"HoldsSecret", "Secret", "SecretText"}
+SECRETS = {"HoldsSecret", "Secret", "SecretHeader", "SecretText"}
 """The classes that are a secret, whose every public call is in the table."""
 
 TAKES = re.compile(
