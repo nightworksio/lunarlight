@@ -557,12 +557,21 @@ pub const TABLE: Table<Layer> = Table {
         "messageformat/laravel",
         "messageformat/placeholder",
     ],
-    // What one carrier has no form of, which every other one answers. PHP's
+    // What one carrier has no form of, which every other one answers. The
+    // bridge's hosts dial and make their TLS themselves, its problem says no
+    // message, and it carries the passkey ceremonies alone. PHP's
     // extension is asked a dial and a handshake where its own socket opens,
     // holds no buffer a caller lends, nor the lenient reader of base64, nor
     // a spelling of base64 or hexadecimal its `crypto` and `http` do not
     // hand on, and its problem takes texts and says no message.
     passed_over: &[
+        ("egress/pins", "BRIDGE"),
+        ("egress/proxy", "BRIDGE"),
+        ("problem/told", "BRIDGE"),
+        ("webauthn/android-attest", "BRIDGE"),
+        ("webauthn/app-attest", "BRIDGE"),
+        ("webauthn/metadata", "BRIDGE"),
+        ("webauthn/models", "BRIDGE"),
         ("egress/dial", "PHP"),
         ("egress/handshake", "PHP"),
         ("encoding/base64/decode-into", "PHP"),
