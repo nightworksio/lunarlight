@@ -30,8 +30,9 @@ name backwards, so that it reads as another than it is.
 - `shown` writes one value, such as a name or a path, with every control
   character, line breaks included, and every character that shows as nothing
   (bidirectional controls, zero-width and tag characters, the line and
-  paragraph separators) as its escape, as Rust's `char::escape_default`
-  writes it.
+  paragraph separators, variation selectors but `U+FE0F` and fillers) as its
+  escape, as Rust's `char::escape_default` writes it, and a backslash as two,
+  so that no text reads as an escape.
 - `shownLines` keeps the text's own line breaks, writing each as `\n`, and
   escapes everything else in each line as `shown` does.
 - `shownBytes` writes bytes that should be text and need not be, as a file's
@@ -42,8 +43,9 @@ name backwards, so that it reads as another than it is.
   break no grapheme cluster or escape but one wider than a line. `columns` is
   how many columns a text takes, for a table lined up.
 - `isFormat` says whether a character is one of the format characters of
-  Unicode, and `isInvisible` whether it is one of them or one of the two
-  separators that end a line without being a line feed. A component that
+  Unicode, and `isInvisible` whether it is one of them, one of the two
+  separators that end a line without being a line feed, or a blank that is
+  no format character, such as a variation selector or a Hangul filler. A component that
   drops these characters rather than escaping them, as a CI's log does, asks
   the same list, so that what one shows as an escape no other lets through.
 
