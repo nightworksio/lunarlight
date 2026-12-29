@@ -17,7 +17,7 @@ access-key = ["lunarlight-signin/access-key"]
 # The arguments and the answer of a sign-in at a provider, and the access
 # tokens of an authorization server's. On by default, as every part of an
 # application is; one that takes neither turns it off and builds no OAuth.
-oauth = ["dep:lunarlight-http", "dep:lunarlight-oauth", "dep:lunarlight-said", "lunarlight-signin/oauth"]
+oauth = ["dep:lunarlight-http", "dep:lunarlight-oauth", "lunarlight-signin/oauth"]
 # Every refusal explains itself as a `lunarlight_problem::Problem` under the
 # application's code. On by default, as Moth's core is, since an application
 # answers each error as a problem; the crate of problems stays an optional
@@ -54,8 +54,8 @@ lunarlight-problem = { workspace = true, optional = true }
 # The random bytes a test's session is drawn from.
 lunarlight-rand.workspace = true
 # What a refused access token is told of as, a message's id and its English,
-# with the `oauth` feature.
-lunarlight-said = { workspace = true, optional = true }
+# and the catalog of what several crates say alike.
+lunarlight-said.workspace = true
 # When the job that sweeps what a sign-in keeps is due, with the `schedule`
 # feature.
 lunarlight-schedule = { workspace = true, optional = true }

@@ -156,14 +156,21 @@ pub const MESSAGES: [(&str, &str); 3] = [
 ];
 
 /// Every catalog a refusal of a sign-in or of an access token is told by, for
-/// an application to add each of.
+/// an application to add each of: `lunarlight-said`'s holds what several
+/// crates say alike, such as a host that gave no random bytes.
 #[cfg(feature = "oauth")]
-pub const CATALOGS: [[(&str, &str); 3]; 2] = [lunarlight_signin::MESSAGES, MESSAGES];
+pub const CATALOGS: [[(&str, &str); 3]; 3] = [
+    lunarlight_said::MESSAGES,
+    lunarlight_signin::MESSAGES,
+    MESSAGES,
+];
 
 /// Every catalog a refusal of a sign-in is told by, for an application to add
-/// each of.
+/// each of: `lunarlight-said`'s holds what several crates say alike, such as
+/// a host that gave no random bytes.
 #[cfg(not(feature = "oauth"))]
-pub const CATALOGS: [[(&str, &str); 3]; 1] = [lunarlight_signin::MESSAGES];
+pub const CATALOGS: [[(&str, &str); 3]; 2] =
+    [lunarlight_said::MESSAGES, lunarlight_signin::MESSAGES];
 
 #[cfg(test)]
 mod testing;
