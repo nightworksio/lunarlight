@@ -243,7 +243,9 @@ function stepAt(millis: number): number | undefined {
 
 /** `bytes` in base32, upper case and without padding. */
 function base32(bytes: Bytes): string {
-    let written = '';
+    // The letters are gathered and joined once, so no text of a part of the secret is left behind
+    // for each letter added.
+    const written: string[] = [];
     let buffer = 0;
     let bits = 0;
     for (const byte of bytes) {
@@ -251,14 +253,14 @@ function base32(bytes: Bytes): string {
         bits += 8;
         while (bits > 4) {
             bits -= 5;
-            written += ALPHABET.charAt((buffer >> bits) & 0x1f);
+            written.push(ALPHABET.charAt((buffer >> bits) & 0x1f));
         }
         buffer &= (1 << bits) - 1;
     }
     if (bits > 0) {
-        written += ALPHABET.charAt((buffer << (5 - bits)) & 0x1f);
+        written.push(ALPHABET.charAt((buffer << (5 - bits)) & 0x1f));
     }
-    return written;
+    return written.join('');
 }
 
 /** The bytes `text` writes in base32, or nothing where it is no base32 of whole bytes. */
@@ -270,22 +272,32 @@ function unbase32(text: string): Uint8Array<ArrayBuffer> | undefined {
         end--;
     }
     const letters = spaced.slice(0, end);
-    const bytes: number[] = [];
+    // The bytes are written straight into what is answered, which is as long as the letters make
+    // whole bytes of, and wiped where it is not answered: no plain list of them is left to the
+    // collector.
+    const bytes = new Uint8Array(Math.floor((letters.length * 5) / 8));
+    let written = 0;
     let buffer = 0;
     let bits = 0;
     for (const letter of letters) {
         const value = EITHER_CASE.indexOf(letter) % ALPHABET.length;
         if (value < 0) {
+            bytes.fill(0);
             return undefined;
         }
         buffer = (buffer << 5) | value;
         bits += 5;
         if (bits >= 8) {
             bits -= 8;
-            bytes.push((buffer >> bits) & 0xff);
+            bytes[written] = (buffer >> bits) & 0xff;
+            written += 1;
             buffer &= (1 << bits) - 1;
         }
     }
     // A last letter of whole bytes carries at most four bits past them, each of them zero.
-    return bits < 5 && buffer === 0 ? Uint8Array.from(bytes) : undefined;
+    if (bits < 5 && buffer === 0) {
+        return bytes;
+    }
+    bytes.fill(0);
+    return undefined;
 }
