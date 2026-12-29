@@ -322,8 +322,8 @@ no other engine.
 What stands above another in its own layer, and why:
 
 - **L0.** `secret`, `clock` and `rand` write their ports with `port`.
-  `lines`, `idna`, `glob`, `units`, `ip`, `cbor` and `textmark` say why
-  they refuse what they are given through `said`. `shown` ends a line where
+  `lines`, `idna`, `glob`, `units`, `ip`, `cbor`, `textmark`, `rand` and
+  `secret` say why they refuse what they are given through `said`. `shown` ends a line where
   `lines` ends it. `units` finds a unit by its symbol, and the symbol a
   misspelt one meant, through `named`.
 - **L0, over `ip`.** `places` counts a client by the range `ip` says it is.

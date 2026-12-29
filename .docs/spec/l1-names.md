@@ -196,7 +196,7 @@ The other written forms are in [L1 formats](l1-formats.md).
   under their BSD-3 licence, and `shown/`, a URL as its `Display`
   writes it. The TypeScript package `@nightworksio/lunarlight-url` reads
   through the platform's own `URL` and answers the same vectors, but
-  where the platform still reads an ASCII host with an `xn--` label
+  where a platform reads an ASCII host with an `xn--` label
   through UTS #46, which the standard does not: there it passes the case
   over and says why.
 - What each refusal says is a message of the crate's catalog, and

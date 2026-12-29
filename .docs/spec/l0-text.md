@@ -158,7 +158,8 @@ the tables of Unicode. The rest of the layer is in [L0 base](l0.md).
 - `columns` is how many columns of a terminal a text takes: two for a
   character whose East_Asian_Width is Wide or Fullwidth and for one drawn
   as an emoji by U+FE0F, none for a mark over another, a format character
-  and the jamo a leading one takes into its block, and one for any other.
+  but the soft hyphen, which a terminal draws, and the jamo a leading one
+  takes into its block, and one for any other.
   Where terminals differ, as on a family of emoji, the larger is counted.
 - `idna::Tables::get()` answers what IDNA2008 reads of a character a
   label may hold, under IDNA2008 or once UTS #46 has mapped it:
@@ -176,7 +177,8 @@ the tables of Unicode. The rest of the layer is in [L0 base](l0.md).
   holds that rule.
 - The tables are the files of `data/`: `alphabetic.txt`,
   `lowercase.txt`, `numeric.txt`, `white-space.txt`, `marks.txt`,
-  `graphemes.txt`, `width.txt`, `idna.txt` and `uts46.txt`, each read the
+  `graphemes.txt`, `width.txt`, `word.txt`, `small-letters.txt`,
+  `idna.txt` and `uts46.txt`, each read the
   first time it is asked for. `grapheme-break-test.txt` holds every test Unicode
   publishes of UAX #29's rules, and the crate's tests run each.
 - `data/regenerate.py` writes them all from files of the Unicode
