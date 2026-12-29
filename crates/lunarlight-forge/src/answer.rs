@@ -389,6 +389,7 @@ mod tests {
             "2026-10-28 21:42:40 +020",
             "2026-10-28 21:42:40 0200",
             "2026-10-28 +0200",
+            "2026-10-28 21:42:40 +0200[Europe/Paris]",
             " UTC",
         ] {
             assert_eq!(hook_at(written).unwrap_err().reason(), Kind::Malformed);
