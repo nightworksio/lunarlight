@@ -9,7 +9,8 @@
 # nothing else takes its time. That run's report is the answer
 # (kit-timeouts.py verdict): a mutant that survives it fails this script,
 # and one that times out again is named in the job's summary and counted as
-# caught. Only the timed-out mutants and those of the same code run twice,
+# caught. Each way this fails writes an `::error::` line naming its cause,
+# so an issue opened from the run says more than its exit code. Only the timed-out mutants and those of the same code run twice,
 # after a first run of the tests related to their files.
 #
 # The project's Stryker configuration lists the `json` reporter, which
@@ -63,6 +64,8 @@ if [[ "$caught" -ne 0 ]]; then
   echo "::error::kit-stryker: a mutant that timed out is not caught when it runs alone"
 elif [[ "$alone" -ne 0 ]]; then
   echo "::error::kit-stryker: Stryker failed the run of the timed-out mutants alone, though its report holds none that is not caught"
+elif [[ "$status" -ne 0 ]]; then
+  echo "::error::kit-stryker: Stryker failed the first run, though the mutants that timed out in it are caught when they run alone: a mutant survived it, or its score is under the break threshold"
 fi
 if [[ "$status" -ne 0 || "$alone" -ne 0 || "$caught" -ne 0 ]]; then
   exit 1
