@@ -153,7 +153,8 @@ function isProse(text: string, thresholds: Thresholds): boolean {
  * 7. `pattern`: printf's before a date's.
  * 8. `regex`.
  * 9. `css_classes`: so `btn-a btn-b` is class names, and `btn-a` alone is an identifier.
- * 10. `identifier`: two words or more, so `Save` is none.
+ * 10. `identifier`: two words or more, or one word with an underscore before or after it, so `Save`
+ *     is none and `_private` is one.
  * 11. `symbol`: no letter and no digit.
  * 12. `prose`, where the text meets the thresholds: {@link THRESHOLDS}, with those `thresholds`
  *     sets.
