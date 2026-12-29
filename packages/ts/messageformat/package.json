@@ -32,6 +32,7 @@
     "@nightworksio/lunarlight-bytes": "workspace:^",
     "@nightworksio/lunarlight-locale": "workspace:^",
     "@nightworksio/lunarlight-named": "workspace:^",
-    "@nightworksio/lunarlight-problem": "workspace:^"
+    "@nightworksio/lunarlight-problem": "workspace:^",
+    "@nightworksio/lunarlight-said": "workspace:^"
   }
 }

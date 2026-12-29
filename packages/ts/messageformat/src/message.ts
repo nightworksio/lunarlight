@@ -2,6 +2,7 @@
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { Tag } from '@nightworksio/lunarlight-locale';
 
+import { MOST_DEPTH } from './bounds.ts';
 import { type Finding, check, compare } from './checker.ts';
 import { Unreadable } from './error.ts';
 import { type Argument, needs } from './needs.ts';
@@ -27,7 +28,7 @@ export class Message {
     /** The longest message that is read, in bytes. */
     static readonly MOST_BYTES: number = MOST_BYTES;
     /** How many messages within each other are read. */
-    static readonly MOST_DEPTH: number = 32;
+    static readonly MOST_DEPTH: number = MOST_DEPTH;
 
     readonly #syntax: Syntax;
     readonly #tree: Tree;

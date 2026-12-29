@@ -2,7 +2,7 @@
 import { lossy } from '@nightworksio/lunarlight-bytes';
 
 import { item, point, width } from './chars.ts';
-import { MessageError, Mistake } from './error.ts';
+import { type Expected, MessageError, Mistake } from './error.ts';
 
 export class Reader {
     /** Where the next character is, in bytes. */
@@ -79,13 +79,13 @@ export class Reader {
     }
 
     /** The error that something else should be next. */
-    expected(expected: string): Mistake {
+    expected(expected: Expected): Mistake {
         const wide = this.at < this.length ? width(item(this.bytes, this.at, 0)) : 0;
         return new Mistake(new MessageError('syntax_error', this.at, this.at + wide, expected));
     }
 
     /** Passes over `wanted`, which must be next. */
-    need(wanted: string, expected: string): void {
+    need(wanted: string, expected: Expected): void {
         if (!this.eat(wanted)) {
             throw this.expected(expected);
         }

@@ -15,10 +15,12 @@
 // keep.
 import { holdsControl, lossy, points, utf8, wholeWithin } from '@nightworksio/lunarlight-bytes';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
+import type { Message as Told, Said, Says, Sentence } from '@nightworksio/lunarlight-said';
 
 import { isBlank, item, whole } from './chars.ts';
 import { type Tag, tagged } from './marks.ts';
 import { type Syntax, Message, treeOf } from './message.ts';
+import * as messages from './messages.ts';
 import { type Pattern, type Select, type Text, MOST_BYTES } from './tree.ts';
 
 /** Options that go together, by the name they have in every language. */
@@ -95,34 +97,26 @@ function conditioned(segment: string): number {
 const NAME = /(?<![\p{Alphabetic}\p{N}_:]):[\p{Alphabetic}_][\p{Alphabetic}\p{N}_]*/gu;
 
 /** What each kind says. */
-const WORDS: Readonly<Record<PseudoRefusedKind, string>> = {
-    share_out_of_bounds: `the text is lengthened by ${MOST_SHARE} in 100 at most`,
-    bracket_too_long: `a bracket is ${MOST_BRACKET_BYTES} bytes at most`,
-    bracket_character: `a bracket holds no control character and none of ${BRACKET_REFUSED}`,
-    pseudo_too_long: `the pseudo-localised message is longer than ${MOST_BYTES} bytes`,
-    keep_out_of_place:
-        'the ranges to keep are in order, within the text and between its characters',
+const SAID: Readonly<Record<PseudoRefusedKind, () => Told>> = {
+    share_out_of_bounds: () => messages.pseudoShareOutOfBounds(MOST_SHARE),
+    bracket_too_long: () => messages.pseudoBracketTooLong(MOST_BRACKET_BYTES),
+    bracket_character: () => messages.pseudoBracketCharacter(BRACKET_REFUSED),
+    pseudo_too_long: () => messages.pseudoTooLong(MOST_BYTES),
+    keep_out_of_place: messages.pseudoKeepOutOfPlace,
 };
 
 /** What options past a bound mean, and what to do about them. */
-const PAST_BOUNDS: readonly [string, string] = [
-    'No message is written with these options.',
-    'Give a share and brackets within their bounds, and brackets without a character a message gives a meaning.',
-];
+function pastBounds(): readonly [Sentence, Sentence] {
+    return [messages.explainedPseudoOptions(), messages.explainedPseudoBounds()];
+}
 
 /** What each kind means, and what to do about it. */
-const EXPLAINED: Readonly<Record<PseudoRefusedKind, readonly [string, string]>> = {
-    share_out_of_bounds: PAST_BOUNDS,
-    bracket_too_long: PAST_BOUNDS,
-    bracket_character: PAST_BOUNDS,
-    pseudo_too_long: [
-        'What would be written is longer than a message that is read.',
-        'Lengthen it by a smaller share, or make several messages of it.',
-    ],
-    keep_out_of_place: [
-        'Nothing is written of it.',
-        'Give the ranges in order, as bytes of the text, each around whole characters.',
-    ],
+const EXPLAINED: Readonly<Record<PseudoRefusedKind, () => readonly [Sentence, Sentence]>> = {
+    share_out_of_bounds: pastBounds,
+    bracket_too_long: pastBounds,
+    bracket_character: pastBounds,
+    pseudo_too_long: () => [messages.explainedPseudoLonger(), messages.explainedPseudoShorten()],
+    keep_out_of_place: () => [messages.explainedTextUnwritten(), messages.explainedPseudoOrder()],
 };
 
 /** The options of each preset: whether letters are accented, the share, and the brackets. */
@@ -136,26 +130,28 @@ const PRESETS: Readonly<Record<PseudoPreset, readonly [boolean, number, string, 
  * Options of a {@link Pseudo} past their bounds, a message it would write longer than one that is
  * read, or a range to keep out of its place.
  */
-export class PseudoRefused extends Error implements Explain {
+export class PseudoRefused extends Error implements Explain, Says {
     override readonly name = 'PseudoRefused';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** Why, by the name it has in every language. */
     readonly kind: PseudoRefusedKind;
+    readonly #message: Told;
 
     /** @internal */
     constructor(kind: PseudoRefusedKind) {
-        super(WORDS[kind]);
+        const message = SAID[kind]();
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
+        this.#message = message;
     }
 
     /** The options are the application's own, and a message too long to be written is one to lengthen by less. */
     explain(code: Code): Problem {
-        const [means, todo] = EXPLAINED[this.kind];
-        return new Problem(
-            code,
-            'A message could not be written as a pseudo-localised one.',
-            means,
-            todo,
-            this.message,
+        const [means, todo] = EXPLAINED[this.kind]();
+        return Problem.saying(code, messages.explainedPseudoWhat(), means, todo).withDetail(
+            this.#message,
         );
     }
 }

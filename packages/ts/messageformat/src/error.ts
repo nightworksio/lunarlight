@@ -1,6 +1,18 @@
 // What is wrong with a message or a `Plural-Forms` header, and where; and why an expression has no
 // value for a count.
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
+import type { Message, Said, Says, Sentence } from '@nightworksio/lunarlight-said';
+
+import {
+    EVALUATED_DEPTH,
+    MOST_CALLS,
+    MOST_DEPTH,
+    MOST_FORMS,
+    MOST_FORMS_BYTES,
+    MOST_NODES,
+    MOST_OPEN,
+} from './bounds.ts';
+import * as messages from './messages.ts';
 
 /**
  * What is wrong with a message, by the name it has in every language. The first three and the
@@ -26,24 +38,81 @@ export type ErrorKind =
     | 'unsupported_operation'
     | 'too_many_calls';
 
+/** What should be at a place of a message, by its name, which is the Rust crate's. */
+export type Expected =
+    | 'argument_name'
+    | 'comma_or_close'
+    | 'type'
+    | 'comma_and_cases'
+    | 'plural_or_select'
+    | 'number_under_hundred'
+    | 'number'
+    | 'case_or_close'
+    | 'nested'
+    | 'close'
+    | 'end'
+    | 'declaration_or_pattern'
+    | 'variable'
+    | 'space'
+    | 'equals'
+    | 'expression'
+    | 'space_and_variable'
+    | 'space_and_variant'
+    | 'space_or_pattern'
+    | 'escape'
+    | 'close_pattern'
+    | 'function'
+    | 'name'
+    | 'value'
+    | 'close_quote';
+
+/** What each says, as a part of a sentence. */
+const EXPECTED: Readonly<Record<Expected, () => Message>> = {
+    argument_name: messages.expectedArgumentName,
+    comma_or_close: messages.expectedCommaOrClose,
+    type: messages.expectedType,
+    comma_and_cases: messages.expectedCommaAndCases,
+    plural_or_select: messages.expectedPluralOrSelect,
+    number_under_hundred: messages.expectedNumberUnderHundred,
+    number: messages.expectedNumber,
+    case_or_close: messages.expectedCaseOrClose,
+    nested: messages.expectedNested,
+    close: messages.expectedClose,
+    end: messages.expectedEnd,
+    declaration_or_pattern: messages.expectedDeclarationOrPattern,
+    variable: messages.expectedVariable,
+    space: messages.expectedSpace,
+    equals: messages.expectedEquals,
+    expression: messages.expectedExpression,
+    space_and_variable: messages.expectedSpaceAndVariable,
+    space_and_variant: messages.expectedSpaceAndVariant,
+    space_or_pattern: messages.expectedSpaceOrPattern,
+    escape: messages.expectedEscape,
+    close_pattern: messages.expectedClosePattern,
+    function: messages.expectedFunction,
+    name: messages.expectedName,
+    value: messages.expectedValue,
+    close_quote: messages.expectedCloseQuote,
+};
+
 /** What each kind says, but a syntax error, which says what should be there. */
-const WORDS: Readonly<Record<Exclude<ErrorKind, 'syntax_error'>, string>> = {
-    too_long: 'the message is too long',
-    too_deep: 'there are over 32 messages within each other',
-    variant_key_mismatch: 'the variant does not have one key for each selector',
-    missing_fallback_variant: 'no variant is there for every other value',
-    missing_selector_annotation: 'nothing says how to choose by this variable',
-    duplicate_declaration: 'the variable was declared or used before',
-    duplicate_option_name: 'the option is there twice',
-    duplicate_variant: 'another variant has the same keys',
-    unresolved_variable: 'there is no value for the variable',
-    unknown_function: 'there is no such function',
-    bad_selector: 'nothing can be chosen by this value',
-    bad_operand: 'the function cannot take this value',
-    bad_option: 'the function cannot take these options',
-    bad_variant_key: 'the key is none the selector chooses by',
-    unsupported_operation: 'the function cannot do what its options ask',
-    too_many_calls: "the message calls the application's functions over 64 times",
+const SAID: Readonly<Record<Exclude<ErrorKind, 'syntax_error'>, () => Message>> = {
+    too_long: messages.kindTooLong,
+    too_deep: () => messages.kindTooDeep(MOST_DEPTH),
+    variant_key_mismatch: messages.kindVariantKeyMismatch,
+    missing_fallback_variant: messages.kindMissingFallbackVariant,
+    missing_selector_annotation: messages.kindMissingSelectorAnnotation,
+    duplicate_declaration: messages.kindDuplicateDeclaration,
+    duplicate_option_name: messages.kindDuplicateOptionName,
+    duplicate_variant: messages.kindDuplicateVariant,
+    unresolved_variable: messages.kindUnresolvedVariable,
+    unknown_function: messages.kindUnknownFunction,
+    bad_selector: messages.kindBadSelector,
+    bad_operand: messages.kindBadOperand,
+    bad_option: messages.kindBadOption,
+    bad_variant_key: messages.kindBadVariantKey,
+    unsupported_operation: messages.kindUnsupportedOperation,
+    too_many_calls: () => messages.kindTooManyCalls(MOST_CALLS),
 };
 
 /**
@@ -93,27 +162,24 @@ export class FunctionError extends Error {
     }
 }
 
-/** What it means that a message was written with errors. */
-const WRITTEN = 'Its text is there, but a part of it may be missing or another than was meant.';
-
 /** What a problem says of each kind of error: what it means, and what to do. */
-function explained(kind: ErrorKind): readonly [string, string] {
+function explained(kind: ErrorKind): readonly [Sentence, Sentence] {
     switch (kind) {
         case 'unresolved_variable':
-            return [WRITTEN, 'Give the message a value for it.'];
+            return [messages.explainedTextWritten(), messages.explainedTextGiveValue()];
         case 'unknown_function':
         case 'bad_selector':
         case 'bad_operand':
         case 'bad_option':
         case 'bad_variant_key':
         case 'unsupported_operation':
-            return [WRITTEN, 'Check the values the message is given, and what it does with them.'];
+            return [messages.explainedTextWritten(), messages.explainedTextCheckValues()];
         case 'too_long':
         case 'too_deep':
         case 'too_many_calls':
-            return ['There is more in it than a message may have.', 'Make several messages of it.'];
+            return [messages.explainedTextTooMuch(), messages.explainedTextSplit()];
         default:
-            return ['Nothing is written of it.', 'Correct the message there.'];
+            return [messages.explainedTextUnwritten(), messages.explainedTextCorrect()];
     }
 }
 
@@ -121,7 +187,7 @@ function explained(kind: ErrorKind): readonly [string, string] {
  * Something that is wrong with a message, and where it is in its text: the first byte it is about
  * in UTF-8, and the one after the last. It never quotes the message, which may hold anything.
  */
-export class MessageError implements Explain {
+export class MessageError implements Explain, Says {
     /** What is wrong, by the name it has in every language. */
     readonly kind: ErrorKind;
     /** The first byte it is about. */
@@ -130,17 +196,25 @@ export class MessageError implements Explain {
     readonly end: number;
     /** What it says, with the byte it is at. */
     readonly message: string;
+    /** What it says, in no language. */
+    readonly said: Said;
     /** What should be here, for a syntax error. */
-    readonly #expected: string | undefined;
+    readonly expected: Expected | undefined;
+    readonly #message: Message;
 
     /** @internal */
-    constructor(kind: ErrorKind, start: number, end: number, expected?: string) {
+    constructor(kind: ErrorKind, start: number, end: number, expected?: Expected) {
         this.kind = kind;
         this.start = start;
         this.end = end;
-        this.#expected = expected;
-        const reason = kind === 'syntax_error' ? `${String(expected)} should be here` : WORDS[kind];
-        this.message = `${reason} (at byte ${start})`;
+        this.expected = expected;
+        const reason =
+            expected === undefined
+                ? SAID[kind as Exclude<ErrorKind, 'syntax_error'>]()
+                : messages.kindSyntaxError(EXPECTED[expected]());
+        this.#message = messages.at(reason, start);
+        this.message = this.#message.english;
+        this.said = this.#message.said;
     }
 
     /**
@@ -149,9 +223,7 @@ export class MessageError implements Explain {
      */
     same(other: MessageError): boolean {
         return (
-            this.#expected === other.#expected &&
-            this.start === other.start &&
-            this.end === other.end
+            this.expected === other.expected && this.start === other.start && this.end === other.end
         );
     }
 
@@ -161,7 +233,9 @@ export class MessageError implements Explain {
 
     explain(code: Code): Problem {
         const [means, todo] = explained(this.kind);
-        return new Problem(code, 'Something is wrong with the message.', means, todo, this.message);
+        return Problem.saying(code, messages.explainedTextWhat(), means, todo).withDetail(
+            this.#message,
+        );
     }
 }
 
@@ -180,16 +254,33 @@ export type FormsErrorKind =
     | 'missing_nplurals'
     | 'missing_plural';
 
-const FORMS_WORDS: Readonly<Record<Exclude<FormsErrorKind, 'syntax_error'>, string>> = {
-    too_long: 'the plural forms are longer than 5140 bytes',
-    too_many: 'the expression has more than 256 nodes',
-    too_deep: 'more than 32 parentheses, `!` and `?` are open at once',
-    too_large: 'the number is too large',
-    forms_out_of_range: 'nplurals is not from 1 to 6',
-    unknown_field: 'the field is neither nplurals nor plural',
-    duplicate_field: 'the field is there twice',
-    missing_nplurals: 'nplurals is missing',
-    missing_plural: 'plural is missing',
+/** What should be at a place of a header, by its name, which is the Rust crate's. */
+export type PluralFormsExpected =
+    'field_name' | 'equals' | 'number' | 'semicolon' | 'operator' | 'colon' | 'close' | 'operand';
+
+/** What each says, as a part of a sentence. */
+const FORMS_EXPECTED: Readonly<Record<PluralFormsExpected, () => Message>> = {
+    field_name: messages.pluralFormsExpectedFieldName,
+    equals: messages.pluralFormsExpectedEquals,
+    number: messages.pluralFormsExpectedNumber,
+    semicolon: messages.pluralFormsExpectedSemicolon,
+    operator: messages.pluralFormsExpectedOperator,
+    colon: messages.pluralFormsExpectedColon,
+    close: messages.pluralFormsExpectedClose,
+    operand: messages.pluralFormsExpectedOperand,
+};
+
+/** What each kind says, but a syntax error, which says what should be there. */
+const FORMS_SAID: Readonly<Record<Exclude<FormsErrorKind, 'syntax_error'>, () => Message>> = {
+    too_long: () => messages.pluralFormsTooLong(MOST_FORMS_BYTES),
+    too_many: () => messages.pluralFormsTooMany(MOST_NODES),
+    too_deep: () => messages.pluralFormsTooDeep(MOST_OPEN),
+    too_large: messages.pluralFormsTooLarge,
+    forms_out_of_range: () => messages.pluralFormsFormsOutOfRange(MOST_FORMS),
+    unknown_field: messages.pluralFormsUnknownField,
+    duplicate_field: messages.pluralFormsDuplicateField,
+    missing_nplurals: messages.pluralFormsMissingNplurals,
+    missing_plural: messages.pluralFormsMissingPlural,
 };
 
 /** Something that is wrong with a `Plural-Forms` header, and where: what is missing has the empty place after the last byte. */
@@ -197,14 +288,18 @@ export interface FormsError {
     readonly kind: FormsErrorKind;
     readonly start: number;
     readonly end: number;
+    /** What should be here, for a syntax error. */
+    readonly expected?: PluralFormsExpected | undefined;
 }
 
 /**
  * A message, or a `Plural-Forms` header, that cannot be read. Its message names the first error,
  * and its kind is that error's.
  */
-export class Unreadable extends Error implements Explain {
+export class Unreadable extends Error implements Explain, Says {
     override readonly name = 'Unreadable';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** The kind of the first error. */
     readonly kind: ErrorKind | FormsErrorKind;
     /**
@@ -212,70 +307,74 @@ export class Unreadable extends Error implements Explain {
      * is about in UTF-8, and the one after the last. A header has one.
      */
     readonly errors: readonly (MessageError | FormsError)[];
-    readonly #forms: boolean;
+    /** What is wrong with a header, and nothing where it is a message. */
+    readonly #forms: Message | undefined;
 
     /** @internal */
-    constructor(errors: readonly MessageError[] | FormsError, expected?: string) {
+    constructor(errors: readonly MessageError[] | FormsError) {
         const forms = Array.isArray(errors) ? undefined : (errors as FormsError);
         const all = forms === undefined ? (errors as readonly MessageError[]) : [forms];
         const [first] = all as readonly [MessageError | FormsError];
-        super(
-            forms === undefined ? (first as MessageError).message : formsMessage(forms, expected),
-        );
+        const message = forms === undefined ? undefined : formsMessage(forms);
+        super(message === undefined ? (first as MessageError).message : message.english);
+        this.said = message === undefined ? (first as MessageError).said : message.said;
         this.kind = first.kind;
         this.errors = all;
-        this.#forms = forms !== undefined;
+        this.#forms = message;
     }
 
     explain(code: Code): Problem {
-        if (!this.#forms) {
+        if (this.#forms === undefined) {
             return (this.errors[0] as MessageError).explain(code);
         }
-        return new Problem(
+        return Problem.saying(
             code,
-            'The Plural-Forms header of the catalog cannot be read.',
-            'gettext would take another form for some counts than the header means.',
-            'Correct the header there.',
-            this.message,
-        );
+            messages.explainedHeaderWhat(),
+            messages.explainedHeaderMeans(),
+            messages.explainedHeaderTodo(),
+        ).withDetail(this.#forms);
     }
 }
 
-function formsMessage(error: FormsError, expected: string | undefined): string {
+function formsMessage(error: FormsError): Message {
     const reason =
-        error.kind === 'syntax_error'
-            ? `${String(expected)} should be here`
-            : FORMS_WORDS[error.kind];
-    return `${reason} (at byte ${error.start})`;
+        error.expected === undefined
+            ? FORMS_SAID[error.kind as Exclude<FormsErrorKind, 'syntax_error'>]()
+            : messages.pluralFormsSyntaxError(FORMS_EXPECTED[error.expected]());
+    return messages.at(reason, error.start);
 }
 
 /** Why a `Plural-Forms` expression has no value for a count, by the name it has in every language. */
 export type EvaluationKind = 'division_by_zero' | 'too_deep';
 
 /** A `Plural-Forms` expression that has no value for a count. gettext then takes the first form. */
-export class Unevaluable extends Error implements Explain {
+export class Unevaluable extends Error implements Explain, Says {
     override readonly name = 'Unevaluable';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** Why: `division_by_zero`, or `too_deep` where a node more than 100 deep is reached. */
     readonly kind: EvaluationKind;
+    readonly #message: Message;
 
     /** @internal */
     constructor(kind: EvaluationKind) {
-        super(
+        const message =
             kind === 'too_deep'
-                ? 'the expression is more than 100 nodes deep'
-                : 'the expression divides by zero',
-        );
+                ? messages.evaluationTooDeep(EVALUATED_DEPTH)
+                : messages.evaluationDivisionByZero();
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
+        this.#message = message;
     }
 
     explain(code: Code): Problem {
-        return new Problem(
+        return Problem.saying(
             code,
-            'The Plural-Forms expression has no value for a count.',
-            'gettext shows the first form for that count.',
-            'Correct the expression of the header.',
-            this.message,
-        );
+            messages.explainedEvaluationWhat(),
+            messages.explainedEvaluationMeans(),
+            messages.explainedEvaluationTodo(),
+        ).withDetail(this.#message);
     }
 }
 

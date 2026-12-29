@@ -6,7 +6,8 @@ import { byteLength, isWhite, lower, trimmedWhite } from '@nightworksio/lunarlig
 
 import { inName, isDigit, nfc } from './chars.ts';
 import { Decimal } from './decimal.ts';
-import { MessageError, Mistake } from './error.ts';
+import { MOST_DEPTH } from './bounds.ts';
+import { type Expected, MessageError, Mistake } from './error.ts';
 import { mistaken } from './mf2.ts';
 import { Reader } from './reader.ts';
 import {
@@ -17,9 +18,6 @@ import {
     type Variant,
     moved,
 } from './tree.ts';
-
-/** How many messages within each other are read. */
-export const MOST_DEPTH = 32;
 
 /** Reads what a message says, and what is wrong with it. */
 export function parseMf1(bytes: Uint8Array): [Part[], MessageError[]] {
@@ -220,16 +218,16 @@ class Mf1 {
     /** What is after a `{`, with its `}`. */
     argument(start: number, depth: number): Expression | Select {
         const reader = this.#reader;
-        const name = nfc(this.word('the name of an argument'));
+        const name = nfc(this.word('argument_name'));
         if (reader.eat('}')) {
             return expression(name, undefined, start, reader.at);
         }
-        reader.need(',', ', or }');
+        reader.need(',', 'comma_or_close');
         this.blank();
         const named = reader.at;
-        const kind = lower(this.word('a type'));
+        const kind = lower(this.word('type'));
         if (kind === 'plural' || kind === 'selectordinal' || kind === 'select') {
-            reader.need(',', ', and the cases');
+            reader.need(',', 'comma_and_cases');
             return this.select(start, name, kind, depth);
         }
         if (kind === 'choice') {
@@ -238,12 +236,12 @@ class Mf1 {
                     'syntax_error',
                     named,
                     named + byteLength(kind),
-                    'plural or select, which replaced choice,',
+                    'plural_or_select',
                 ),
             );
         }
         const style = reader.eat(',') ? this.style() : '';
-        reader.need('}', ', or }');
+        reader.need('}', 'comma_or_close');
         return expression(name, formatted(kind, style, start, reader.at), start, reader.at);
     }
 
@@ -270,7 +268,7 @@ class Mf1 {
     }
 
     /** A word, and the white space around it. */
-    word(expected: string): string {
+    word(expected: Expected): string {
         this.blank();
         const word = this.#reader.take(inWord);
         if (word === '') {
@@ -291,7 +289,7 @@ class Mf1 {
         let offset = 0;
         if (numeric && reader.eat('offset:')) {
             this.blank();
-            const error = reader.expected('a number under 100');
+            const error = reader.expected('number_under_hundred');
             const digits = reader.take(isDigit);
             if (digits === '' || digits.replace(/^0+/, '').length > 2) {
                 throw error;
@@ -319,7 +317,7 @@ class Mf1 {
         const exact = numeric && reader.eat('=');
         let key: string | undefined;
         if (exact) {
-            const error = reader.expected('a number');
+            const error = reader.expected('number');
             const number = reader.take((next) => isDigit(next) || next === 0x2d || next === 0x2e);
             const read = Decimal.number(number);
             if (read === undefined) {
@@ -328,15 +326,15 @@ class Mf1 {
             key = read.shortest();
             this.blank();
         } else {
-            const word = this.word('a case, or }');
+            const word = this.word('case_or_close');
             key = word === 'other' ? undefined : nfc(word);
         }
         if (depth === MOST_DEPTH) {
             throw new Mistake(new MessageError('too_deep', start, reader.at));
         }
-        reader.need('{', 'a message in { and }');
+        reader.need('{', 'nested');
         const pattern = this.message(depth + 1, hash);
-        reader.need('}', '}');
+        reader.need('}', 'close');
         let keys = [key];
         if (selectors !== 1) {
             keys = exact ? [key, undefined] : [undefined, key];

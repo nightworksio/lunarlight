@@ -68,11 +68,11 @@ class Mf2 {
                     const pattern = this.pattern(true);
                     this.space();
                     if (reader.peek() !== undefined) {
-                        reader.errors.push(reader.expected('the end of the message').error);
+                        reader.errors.push(reader.expected('end').error);
                     }
                     return [declarations, pattern];
                 } else {
-                    throw reader.expected('a declaration, or a pattern in {{ and }}');
+                    throw reader.expected('declaration_or_pattern');
                 }
             } catch (error) {
                 reader.fail(mistaken(error));
@@ -88,21 +88,19 @@ class Mf2 {
         this.space();
         const value = this.braced();
         if (value.operand?.variable !== true) {
-            throw new Mistake(
-                new MessageError('syntax_error', value.start, value.end, 'a variable'),
-            );
+            throw new Mistake(new MessageError('syntax_error', value.start, value.end, 'variable'));
         }
         return { name: value.operand.value, value, input: true, start, end: this.#reader.at };
     }
 
     local(start: number): Declaration {
         if (!this.space()) {
-            throw this.#reader.expected('white space');
+            throw this.#reader.expected('space');
         }
-        this.#reader.need('$', 'a variable');
+        this.#reader.need('$', 'variable');
         const name = this.name();
         this.space();
-        this.#reader.need('=', '=');
+        this.#reader.need('=', 'equals');
         this.space();
         const value = this.braced();
         return { name, value, input: false, start, end: this.#reader.at };
@@ -110,7 +108,7 @@ class Mf2 {
 
     braced(): Expression {
         const start = this.#reader.at;
-        this.#reader.need('{', 'an expression in { and }');
+        this.#reader.need('{', 'expression');
         this.space();
         return this.expression(start);
     }
@@ -134,10 +132,10 @@ class Mf2 {
             spaced = this.space();
         }
         if (selectors.length === 0) {
-            throw reader.expected('white space and a variable');
+            throw reader.expected('space_and_variable');
         }
         if (!spaced) {
-            throw reader.expected('white space and a variant');
+            throw reader.expected('space_and_variant');
         }
         const variants: Variant[] = [];
         for (;;) {
@@ -163,7 +161,7 @@ class Mf2 {
         let spaced = true;
         while (!reader.eat('{{')) {
             if (!spaced) {
-                throw reader.expected('white space, or a pattern in {{ and }}');
+                throw reader.expected('space_or_pattern');
             }
             keys.push(reader.eat('*') ? undefined : nfc(this.literal()));
             spaced = this.space();
@@ -190,17 +188,10 @@ class Mf2 {
             if (next === 0x7b) {
                 this.#placeholderOf(pattern, start);
             } else if (next !== undefined) {
-                reader.errors.push(
-                    new MessageError(
-                        'syntax_error',
-                        start,
-                        reader.at,
-                        String.raw`a \ before this character, or another character`,
-                    ),
-                );
+                reader.errors.push(new MessageError('syntax_error', start, reader.at, 'escape'));
             } else {
                 if (quoted) {
-                    reader.errors.push(reader.expected('}}').error);
+                    reader.errors.push(reader.expected('close_pattern').error);
                 }
                 return pattern;
             }
@@ -266,7 +257,7 @@ class Mf2 {
         const attributes = this.attributes();
         this.space();
         const alone = kind === 'open' && this.#reader.eat('/');
-        this.#reader.need('}', '}');
+        this.#reader.need('}', 'close');
         return {
             type: 'markup',
             kind: alone ? 'standalone' : kind,
@@ -296,7 +287,7 @@ class Mf2 {
         }
         const attributes = this.attributes();
         this.space();
-        reader.need('}', '}');
+        reader.need('}', 'close');
         return {
             type: 'expression',
             operand,
@@ -318,7 +309,7 @@ class Mf2 {
             const start = this.#reader.at;
             const name = this.identifier();
             this.space();
-            this.#reader.need('=', '=');
+            this.#reader.need('=', 'equals');
             this.space();
             const value: Operand = this.#reader.eat('$')
                 ? { value: this.name(), variable: true }
@@ -361,7 +352,7 @@ class Mf2 {
         this.bidi();
         const next = this.#reader.peek();
         if (next === undefined || !startsName(next)) {
-            throw this.#reader.expected('a name');
+            throw this.#reader.expected('name');
         }
         const name = this.#reader.take(inName);
         this.bidi();
@@ -381,7 +372,7 @@ class Mf2 {
         if (!reader.eat('|')) {
             const literal = reader.take(inName);
             if (literal === '') {
-                throw reader.expected('a value');
+                throw reader.expected('value');
             }
             return literal;
         }
@@ -393,7 +384,7 @@ class Mf2 {
             }
             const escaped = this.escaped();
             if (escaped === undefined) {
-                throw reader.expected('the | after a value');
+                throw reader.expected('close_quote');
             }
             literal += escaped;
         }

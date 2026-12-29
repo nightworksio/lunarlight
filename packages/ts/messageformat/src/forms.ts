@@ -13,26 +13,17 @@
 import type { Tag } from '@nightworksio/lunarlight-locale';
 import { lossy, lower, MOST_U64 } from '@nightworksio/lunarlight-bytes';
 
+import { EVALUATED_DEPTH, MOST_FORMS, MOST_FORMS_BYTES, MOST_NODES, MOST_OPEN } from './bounds.ts';
 import { isDigit, item, width } from './chars.ts';
 import { Decimal } from './decimal.ts';
-import { type EvaluationKind, type FormsErrorKind, Unreadable } from './error.ts';
+import {
+    type EvaluationKind,
+    type FormsErrorKind,
+    type PluralFormsExpected,
+    Unreadable,
+} from './error.ts';
 import { CATEGORIES, type Category, Plural } from './plural.ts';
 
-/**
- * The longest value that is read, in bytes: the room the largest expression takes as it is written,
- * so that what is read from a text without a space is written as a text that is read too. No node
- * is written in more than 20 bytes, the digits of the largest number, which is 5120 for the most
- * nodes, and `nplurals=N; plural=` with the `;` at the end is 20 more.
- */
-export const MOST_BYTES = 5140;
-/** The most nodes an expression may have: each `n`, number and operator is one, and a parenthesis none. */
-export const MOST_NODES = 256;
-/** The most parentheses, `!` and `?` that may be open at once while an expression is read. */
-export const MOST_DEPTH = 32;
-/** The most forms there may be: one for each category of CLDR. */
-export const MOST_FORMS = 6;
-/** How deep a node may be and still be evaluated, the root being 1 deep: gettext's own `EVAL_MAXDEPTH`. */
-export const EVALUATED_DEPTH = 100;
 /** The counts the forms are matched by: each from 0 to this, which is what `msgfmt` checks a header with. */
 const COUNTED = 1000;
 
@@ -236,9 +227,9 @@ function unreadable(
     kind: FormsErrorKind,
     start: number,
     end: number,
-    expected?: string,
+    expected?: PluralFormsExpected,
 ): Unreadable {
-    return new Unreadable({ kind, start, end }, expected);
+    return new Unreadable({ kind, start, end, expected });
 }
 
 /** Reads the expression of a `Plural-Forms` header, from its first byte to its last. */
@@ -264,7 +255,7 @@ class Parser {
         // A choice passes over the blanks after it.
         const node = parser.#choice();
         if (parser.#at < text.length) {
-            throw parser.#expected('an operator');
+            throw parser.#expected('operator');
         }
         return node;
     }
@@ -298,7 +289,7 @@ class Parser {
     }
 
     /** The error that something else should be next: at its next character, or at the end. */
-    #expected(expected: string): Unreadable {
+    #expected(expected: PluralFormsExpected): Unreadable {
         const wide = this.#at < this.#text.length ? width(item(this.#text, this.#at, 0)) : 0;
         const at = this.#base + this.#at;
         return unreadable('syntax_error', at, at + wide, expected);
@@ -313,7 +304,7 @@ class Parser {
 
     /** Opens the `(`, `!` or `?` at `at`. */
     #enter(at: number): void {
-        if (++this.#open > MOST_DEPTH) {
+        if (++this.#open > MOST_OPEN) {
             throw this.#error('too_deep', at, at + 1);
         }
     }
@@ -333,7 +324,7 @@ class Parser {
         this.#enter(at);
         const then = this.#choice();
         if (!this.#eat(':')) {
-            throw this.#expected('`:`');
+            throw this.#expected('colon');
         }
         const otherwise = this.#choice();
         this.#open--;
@@ -376,7 +367,7 @@ class Parser {
             this.#enter(at);
             const inner = this.#choice();
             if (!this.#eat(')')) {
-                throw this.#expected('`)`');
+                throw this.#expected('close');
             }
             this.#open--;
             return inner;
@@ -387,7 +378,7 @@ class Parser {
         }
         const digits = span(this.#text, at, isDigit);
         if (digits === 0) {
-            throw this.#expected('an operand');
+            throw this.#expected('operand');
         }
         this.#at += digits;
         this.#count(at);
@@ -450,7 +441,7 @@ export class Forms {
 
     /** Reads `value`, which begins at `base` in what the caller gave. */
     static #read(value: Uint8Array, base: number): Forms {
-        if (value.length > MOST_BYTES) {
+        if (value.length > MOST_FORMS_BYTES) {
             throw unreadable('too_long', base, base + value.length);
         }
         const fields: Fields = {};
@@ -469,7 +460,7 @@ export class Forms {
 
     /** Reads the field between two `;`, which begins at `base`. */
     static #field(field: Uint8Array, base: number, fields: Fields): void {
-        const expected = (what: string, at: number): Unreadable =>
+        const expected = (what: PluralFormsExpected, at: number): Unreadable =>
             unreadable(
                 'syntax_error',
                 base + at,
@@ -482,10 +473,10 @@ export class Forms {
         }
         const end = start + span(field, start, (byte) => byte !== 0x3d && !isBlank(byte));
         if (end === start) {
-            throw expected('a field name', start);
+            throw expected('field_name', start);
         }
         if (field[end] !== 0x3d) {
-            throw expected('`=`', end);
+            throw expected('equals', end);
         }
         const name = lossy(field.subarray(start, end));
         if (name !== 'nplurals' && name !== 'plural') {
@@ -502,11 +493,11 @@ export class Forms {
         const first = equals + span(field, equals, isBlank);
         const last = first + span(field, first, isDigit);
         if (last === first) {
-            throw expected('a number', first);
+            throw expected('number', first);
         }
         const after = last + span(field, last, isBlank);
         if (after < field.length) {
-            throw expected('`;`', after);
+            throw expected('semicolon', after);
         }
         const digits = lossy(field.subarray(first, last)).replace(/^0+/, '');
         if (digits.length !== 1 || Number(digits) > MOST_FORMS) {

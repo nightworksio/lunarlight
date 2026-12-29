@@ -1,6 +1,7 @@
 // Writing messages for a locale.
 import { Tag } from '@nightworksio/lunarlight-locale';
 
+import { MOST_CALLS } from './bounds.ts';
 import { nfc, whole } from './chars.ts';
 import type { MessageError } from './error.ts';
 import {
@@ -14,7 +15,7 @@ import {
     named,
 } from './function.ts';
 import { type Message, treeOf } from './message.ts';
-import { type FormattedPart, MOST_BYTES, MOST_CALLS, Writing } from './writing.ts';
+import { type FormattedPart, MOST_BYTES, Writing } from './writing.ts';
 
 /** How a {@link Formatter} writes. */
 export interface FormatterOptions {

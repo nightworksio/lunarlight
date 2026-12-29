@@ -27,11 +27,13 @@ export { type Finding, type FindingKind } from './checker.ts';
 export {
     type ErrorKind,
     type EvaluationKind,
+    type Expected,
     type FormsError,
     type FormsErrorKind,
     FunctionError,
     type FunctionErrorKind,
     MessageError,
+    type PluralFormsExpected,
     Unevaluable,
     Unreadable,
 } from './error.ts';

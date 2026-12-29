@@ -3,6 +3,7 @@
 import { byBytes, byteLength } from '@nightworksio/lunarlight-bytes';
 import type { Tag } from '@nightworksio/lunarlight-locale';
 
+import { MOST_CALLS } from './bounds.ts';
 import { item, nfc } from './chars.ts';
 import { Decimal } from './decimal.ts';
 import { type ErrorKind, type FunctionErrorKind, MessageError } from './error.ts';
@@ -25,14 +26,6 @@ import type { Annotation, Expression, Markup, Pattern, Setting, Tree, Variant } 
 
 /** How many bytes of values are written before the rest are left out. A short message can use a long value very often. */
 export const MOST_BYTES = 1_048_576;
-
-/**
- * How many times one message calls the application's functions, to format a value or to select by
- * one: a call past it is not made, and is an error of its own. No message a translator writes
- * calls them as often, and a host asked each call across a boundary that cannot call back writes
- * the message once for each one.
- */
-export const MOST_CALLS = 64;
 
 // The isolates of Unicode's bidirectional algorithm, written as escapes so that a reader sees them.
 const LTR = '\u2066';

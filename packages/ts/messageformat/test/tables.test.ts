@@ -3,10 +3,19 @@
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
-import { type ErrorKind, isFunctionKind } from '../src/error.ts';
+import {
+    type ErrorKind,
+    type Expected,
+    isFunctionKind,
+    MessageError,
+    type PluralFormsExpected,
+    Unevaluable,
+    Unreadable,
+} from '../src/error.ts';
 import { Formatter } from '../src/formatter.ts';
 import { Message } from '../src/message.ts';
 import { PluralForms } from '../src/plural-forms.ts';
+import { PseudoRefused } from '../src/pseudo.ts';
 
 /** Every kind of error, in the order the crate names them; a kind left off fails to compile. */
 const EVERY = {
@@ -59,4 +68,38 @@ test('the bounds of a message, of what it is formatted with and of gettext are t
         PLURAL_FORMS_MOST_FORMS: crate['PLURAL_FORMS_MOST_FORMS'],
         PLURAL_FORMS_EVALUATED_DEPTH: crate['PLURAL_FORMS_EVALUATED_DEPTH'],
     });
+});
+
+test('what should be where a syntax error is has the Rust crate’s names and words', () => {
+    const crate = tables('messageformat');
+    const named = crate['EXPECTED'] as [Expected, string][];
+    expect(named.length).toBeGreaterThan(20);
+    for (const [name, words] of named) {
+        const error = new MessageError('syntax_error', 0, 1, name);
+        expect(error.expected).toBe(name);
+        expect(error.message).toBe(`${words} should be here (at byte 0)`);
+    }
+    const fields = crate['PLURAL_FORMS_EXPECTED'] as [PluralFormsExpected, string][];
+    expect(fields.length).toBeGreaterThan(5);
+    for (const [name, words] of fields) {
+        const error = new Unreadable({ kind: 'syntax_error', start: 2, end: 3, expected: name });
+        expect(error.message).toBe(`${words} should be here (at byte 2)`);
+    }
+});
+
+test('an error carries the id and the arguments of what it says', () => {
+    const error = new MessageError('syntax_error', 0, 1, 'name');
+    const said =
+        '{"id":"messageformat.at","arguments":{"what":{"id":"messageformat.kind.syntax_error","arguments":{"part":{"id":"messageformat.expected.name","arguments":{}}}},"at":0}}';
+    expect(JSON.stringify(error.said)).toBe(said);
+    expect(JSON.stringify(new Unreadable([error]).said)).toBe(said);
+    expect(JSON.stringify(new Unreadable({ kind: 'missing_plural', start: 2, end: 2 }).said)).toBe(
+        '{"id":"messageformat.at","arguments":{"what":{"id":"messageformat.plural_forms.missing_plural","arguments":{}},"at":2}}',
+    );
+    expect(JSON.stringify(new Unevaluable('too_deep').said)).toBe(
+        '{"id":"messageformat.evaluation.too_deep","arguments":{"most":100}}',
+    );
+    expect(JSON.stringify(new PseudoRefused('keep_out_of_place').said)).toBe(
+        '{"id":"messageformat.pseudo.keep_out_of_place","arguments":{}}',
+    );
 });

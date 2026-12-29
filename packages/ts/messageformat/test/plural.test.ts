@@ -217,7 +217,7 @@ test('forms that cannot be read are refused', () => {
     const syntax = thrown(() => PluralForms.parse('nplurals=2; plural=n +;')) as Unreadable;
     expect(syntax.message).toBe('an operand should be here (at byte 22)');
     expect((thrown(() => PluralForms.parse('nplurals=2; plural=é;')) as Unreadable).errors).toEqual(
-        [{ kind: 'syntax_error', start: 19, end: 21 }],
+        [{ kind: 'syntax_error', start: 19, end: 21, expected: 'operand' }],
     );
 });
 

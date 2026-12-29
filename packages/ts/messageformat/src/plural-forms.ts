@@ -2,17 +2,9 @@
 import { debugQuoted, MOST_U64, utf8 } from '@nightworksio/lunarlight-bytes';
 import { Tag } from '@nightworksio/lunarlight-locale';
 
+import { EVALUATED_DEPTH, MOST_FORMS, MOST_FORMS_BYTES, MOST_NODES, MOST_OPEN } from './bounds.ts';
 import { Unevaluable } from './error.ts';
-import {
-    EVALUATED_DEPTH,
-    type FormMapping,
-    Forms,
-    MOST_BYTES,
-    MOST_DEPTH,
-    MOST_FORMS,
-    MOST_NODES,
-    u64,
-} from './forms.ts';
+import { type FormMapping, Forms, u64 } from './forms.ts';
 
 /**
  * gettext's `Plural-Forms`, the field of a PO file's header that says how many forms a message
@@ -25,14 +17,14 @@ import {
  */
 export class PluralForms {
     /** The longest value that is read, in bytes. */
-    static readonly MOST_BYTES: number = MOST_BYTES;
+    static readonly MOST_BYTES: number = MOST_FORMS_BYTES;
     /** The most nodes an expression may have: each `n`, number and operator is one, and a parenthesis none. */
     static readonly MOST_NODES: number = MOST_NODES;
     /**
      * The most parentheses, `!` and `?` that may be open at once while an expression is read. A `(`
      * is open until its `)`, a `!` until its operand is read, and a `?` until its last branch is.
      */
-    static readonly MOST_DEPTH: number = MOST_DEPTH;
+    static readonly MOST_DEPTH: number = MOST_OPEN;
     /** The most forms there may be: one for each category of CLDR. */
     static readonly MOST_FORMS: number = MOST_FORMS;
     /** How deep a node may be and still be evaluated, the root being 1 deep: gettext's own limit. */

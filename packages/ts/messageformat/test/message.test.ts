@@ -212,9 +212,9 @@ test('each error explains itself as a problem', () => {
         too_many_calls: more,
     };
     for (const [kind, means] of Object.entries(kinds)) {
-        expect(said(new MessageError(kind as ErrorKind, 0, 1, 'a name'))).toEqual([kind, ...means]);
+        expect(said(new MessageError(kind as ErrorKind, 0, 1, 'name'))).toEqual([kind, ...means]);
     }
-    expect(new MessageError('syntax_error', 3, 4, 'a name').toString()).toBe(
+    expect(new MessageError('syntax_error', 3, 4, 'name').toString()).toBe(
         'a name should be here (at byte 3)',
     );
     const error = unreadable('{');

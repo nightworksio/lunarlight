@@ -58,12 +58,12 @@ test('a tag’s name starts with a letter', () => {
 });
 
 test('an error is the same as another of the same kind, the same expectation and the same place', () => {
-    const error = new MessageError('syntax_error', 1, 2, '}');
-    expect(error.same(new MessageError('syntax_error', 1, 2, '}'))).toBe(true);
+    const error = new MessageError('syntax_error', 1, 2, 'close');
+    expect(error.same(new MessageError('syntax_error', 1, 2, 'close'))).toBe(true);
     expect(error.same(new MessageError('too_long', 1, 2))).toBe(false);
-    expect(error.same(new MessageError('syntax_error', 1, 2, '{'))).toBe(false);
-    expect(error.same(new MessageError('syntax_error', 0, 2, '}'))).toBe(false);
-    expect(error.same(new MessageError('syntax_error', 1, 3, '}'))).toBe(false);
+    expect(error.same(new MessageError('syntax_error', 1, 2, 'expression'))).toBe(false);
+    expect(error.same(new MessageError('syntax_error', 0, 2, 'close'))).toBe(false);
+    expect(error.same(new MessageError('syntax_error', 1, 3, 'close'))).toBe(false);
 });
 
 test('each error of a message says what the crate says', () => {

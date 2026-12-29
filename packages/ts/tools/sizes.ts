@@ -374,7 +374,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // the escapes of both syntaxes, the bounds of its options, and the segments, conditions and
     // names of a plain message of Laravel. Raised by 300 for a text written around the ranges it
     // keeps: each held to the characters it is between, and the tags of what is between them.
-    messageformat: 23_600,
+    // Raised for the id and the arguments of what each refusal says and is explained by, and of what
+    // should be where a syntax error is.
+    messageformat: 25_400,
     // The distance of two names counted by code point and the budget it is held to, and a name
     // split into its words and joined in each casing; ASCII's case and half a character are
     // `bytes`'. Raised near 40 for a budget whose share of the length adds to its fewest.
