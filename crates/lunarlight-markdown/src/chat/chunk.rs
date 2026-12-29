@@ -8,6 +8,13 @@
 //! it: between the blocks it holds, then at a line, a word and a grapheme.
 //! The pieces that fit are then packed, as many to a part as fit.
 //!
+//! A block is cut lazily: of the places that split it, only those where a
+//! run that fits ends are cut at, each found by [`longest`], and the places
+//! within a run are kept as where packing may cut it again. A block of a
+//! deep quote cut at every grapheme would otherwise be as many pieces as it
+//! has graphemes, each holding every element open around it twice and each
+//! written out to be measured.
+//!
 //! A piece that is never cut, a grapheme or a link, and that does not fit
 //! by itself is refused, or, where the profile cuts as a last resort, cut
 //! after all: written without the elements around it, its link written as
@@ -40,12 +47,48 @@ struct Open {
 
 /// A run of steps, with the elements open before it and after it, and
 /// where the block it is from starts in the Markdown.
+///
+/// A run gathered of several that each fit by itself holds the places
+/// between them as `joins`, in order: it is packed as those several are,
+/// each a unit a part takes whole or not at all.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Piece {
     before: Vec<Open>,
     events: Vec<Event>,
     after: Vec<Open>,
     at: usize,
+    joins: Vec<Place>,
+}
+
+/// A place in the steps of a piece: before the step at `event`, or, where
+/// `byte` is not 0, within the text of that step, after so many bytes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Place {
+    event: usize,
+    byte: usize,
+}
+
+impl Place {
+    /// The end of `events`, after the last of them.
+    const fn end(events: &[Event]) -> Self {
+        Self {
+            event: events.len(),
+            byte: 0,
+        }
+    }
+
+    /// This place, counted in the steps of a piece that starts at `from`.
+    const fn after(self, from: Self) -> Self {
+        let byte = if self.event == from.event {
+            self.byte.saturating_sub(from.byte)
+        } else {
+            self.byte
+        };
+        Self {
+            event: self.event.saturating_sub(from.event),
+            byte,
+        }
+    }
 }
 
 /// Where a piece is cut, coarsest first. Between characters only as a last
@@ -72,7 +115,7 @@ pub(crate) fn chunk(
 ) -> Result<Vec<Message>, Error> {
     let blocks = events::read(markdown, profile)?;
     let pieces = pieces(profile, markdown, blocks, fits, limit)?;
-    let mut parts = pack(profile, &pieces, fits);
+    let mut parts = pack(profile, pieces, fits);
     if parts.is_empty() {
         parts.push(super::write(profile, std::iter::empty()));
     }
@@ -171,7 +214,7 @@ fn edge(event: Option<&mut Event>, trim: fn(&str) -> &str) {
 /// within the elements the one before it ends in, but for one written
 /// without them as a last resort: there the elements of the one before are
 /// closed, and those of the next opened, so each run reads whole.
-fn run(profile: &Profile, pieces: &[Piece]) -> Message {
+fn run(profile: &Profile, pieces: &[&Piece]) -> Message {
     let mut all = Vec::new();
     let mut from = 0;
     for (index, piece) in pieces.iter().enumerate() {
@@ -259,6 +302,7 @@ fn pieces(
             events: block.events,
             after: Vec::new(),
             at: block.at,
+            joins: Vec::new(),
         })
         .collect();
     while let Some(mut piece) = pending.pop() {
@@ -270,12 +314,13 @@ fn pieces(
             pending.push(piece);
             continue;
         }
-        let finer = LEVELS
+        let places = LEVELS
             .into_iter()
             .map(|level| cut(&piece, level))
-            .find(|finer| finer.len() > 1);
-        if let Some(finer) = finer {
-            pending.extend(finer.into_iter().rev());
+            .find(|places| !places.is_empty());
+        if let Some(places) = places {
+            let runs = gathered(&piece, &places, &fits);
+            pending.extend(runs.into_iter().rev());
         } else if profile.last == LastResort::Cut {
             match last_resort(&piece) {
                 Some(resorted) => pending.extend(resorted.into_iter().rev()),
@@ -343,6 +388,7 @@ fn bare(piece: &Piece) -> Piece {
         events,
         after: paragraph,
         at: piece.at,
+        joins: Vec::new(),
     }
 }
 
@@ -396,6 +442,7 @@ fn unlinked(piece: &Piece) -> Option<Piece> {
         events,
         after: piece.after.clone(),
         at: piece.at,
+        joins: Vec::new(),
     })
 }
 
@@ -430,13 +477,114 @@ fn unlabelled(profile: &Profile, piece: &mut Piece, test: Fits<'_>) -> bool {
     true
 }
 
-/// `piece` cut at every place of `level` in it, or whole where there is
-/// none.
-fn cut(piece: &Piece, level: Level) -> Vec<Piece> {
+/// The places of `level` in `piece`, each where a cut leaves a step on
+/// either side of it, or none.
+fn cut(piece: &Piece, level: Level) -> Vec<Place> {
     match level {
-        Level::Blocks => at_events(piece, &blocks(piece)),
-        level => at_text(piece, &places(piece, level)),
+        Level::Blocks => {
+            let leaves = piece.events.iter().map(Event::is_leaf);
+            showing(&blocks(piece), leaves)
+                .into_iter()
+                .map(|event| Place { event, byte: 0 })
+                .collect()
+        }
+        level => located(piece, &places(piece, level)),
     }
+}
+
+/// `piece`, which does not fit, cut at `places`, the places of one level
+/// in it, into runs of what lies between them, in order: each the longest
+/// from where the last one ends that fits as `fits` says, with the places
+/// within it as its joins, or what lies between two places alone where
+/// even that does not fit, to be cut finer.
+///
+/// What fits is found by [`longest`], so a piece is written out to be
+/// measured about twice for each run, however many places it has, and
+/// what lies between two places is a piece of its own only where it is cut
+/// finer. What fits together, each part of it fits by itself, so the runs
+/// are packed as the pieces between every place would be.
+fn gathered(piece: &Piece, places: &[Place], fits: &dyn Fn(&Piece) -> bool) -> Vec<Piece> {
+    let end = Place::end(&piece.events);
+    // Where each of what lies between two places ends.
+    let ends: Vec<Place> = places.iter().copied().chain([end]).collect();
+    let mut runs = Vec::new();
+    let mut from = Place::default();
+    let mut before = piece.before.clone();
+    let mut done = 0;
+    while let Some(left) = ends.get(done..).filter(|left| !left.is_empty()) {
+        let run = |count: usize| {
+            let to = left.get(count.saturating_sub(1)).copied().unwrap_or(end);
+            slice(piece, before.clone(), from, to)
+        };
+        let count = longest(left.len(), &|count: usize| fits(&run(count)));
+        let taken = count.max(1);
+        let mut found = run(taken);
+        found.joins = left
+            .get(..taken.saturating_sub(1))
+            .unwrap_or_default()
+            .iter()
+            .map(|place| place.after(from))
+            .collect();
+        from = left.get(taken.saturating_sub(1)).copied().unwrap_or(end);
+        before.clone_from(&found.after);
+        done = done.saturating_add(taken);
+        runs.push(found);
+    }
+    runs
+}
+
+/// The steps of `piece` from `from` to `to`, within the elements of
+/// `before`, which are those open at `from`, as a piece.
+fn slice(piece: &Piece, before: Vec<Open>, from: Place, to: Place) -> Piece {
+    let mut after = before.clone();
+    let mut events = Vec::new();
+    let within = piece
+        .events
+        .iter()
+        .enumerate()
+        .take(to.event.saturating_add(1))
+        .skip(from.event);
+    for (index, event) in within {
+        let start = if index == from.event { from.byte } else { 0 };
+        let stop = (index == to.event).then_some(to.byte);
+        let part = |text: &String| {
+            let stop = stop.unwrap_or(text.len());
+            text.get(start..stop).unwrap_or_default().to_owned()
+        };
+        let event = match (event, stop) {
+            (_, Some(0)) => break,
+            (Event::Text(text), _) => Event::Text(part(text)),
+            (Event::Code(text), _) => Event::Code(part(text)),
+            (event, _) => event.clone(),
+        };
+        replay(&mut after, &event);
+        events.push(event);
+    }
+    Piece {
+        before,
+        events,
+        after,
+        at: piece.at,
+        joins: Vec::new(),
+    }
+}
+
+/// `piece` cut at each of `places`, in order, leaving out what is empty
+/// between two of them.
+fn apart(piece: &Piece, places: &[Place]) -> Vec<Piece> {
+    let end = Place::end(&piece.events);
+    let mut pieces = Vec::new();
+    let mut from = Place::default();
+    let mut before = piece.before.clone();
+    for &to in places.iter().chain([&end]) {
+        let between = slice(piece, before.clone(), from, to);
+        if !between.events.is_empty() {
+            before.clone_from(&between.after);
+            pieces.push(between);
+        }
+        from = to;
+    }
+    pieces
 }
 
 /// Where in `piece` a block may be cut from the next: before each block
@@ -488,21 +636,6 @@ const fn block(tag: &Tag) -> bool {
             | Tag::Item(_)
             | Tag::Code(_)
     )
-}
-
-/// `piece` cut before each of the steps at `cuts`, where each side shows
-/// something.
-fn at_events(piece: &Piece, cuts: &[usize]) -> Vec<Piece> {
-    let leaves = piece.events.iter().map(Event::is_leaf);
-    let mut cuts = showing(cuts, leaves).into_iter().peekable();
-    let mut cutter = Cutter::new(piece);
-    for (index, event) in piece.events.iter().enumerate() {
-        if cuts.next_if_eq(&index).is_some() {
-            cutter.cut();
-        }
-        cutter.push(event.clone());
-    }
-    cutter.finish()
 }
 
 /// Those of `cuts`, the places of steps in order, that leave something
@@ -591,91 +724,101 @@ fn outside(
     })
 }
 
-/// `piece` cut at each of `cuts`, in bytes of what it shows. A cut where
-/// one step ends and another starts goes after the steps that close
-/// elements and before those that open them.
-fn at_text(piece: &Piece, cuts: &[usize]) -> Vec<Piece> {
-    let mut cutter = Cutter::new(piece);
+/// Where in the steps of `piece` each of `cuts` is, in bytes of what it
+/// shows, in order. A cut where one step ends and another starts goes
+/// after the steps that close elements and before those that open them.
+fn located(piece: &Piece, cuts: &[usize]) -> Vec<Place> {
+    let mut found = Vec::with_capacity(cuts.len());
     let mut cuts = cuts.iter().copied().peekable();
     let mut offset = 0;
-    for event in &piece.events {
-        let length = shown(event).len();
-        if !matches!(event, Event::End(_)) && cuts.next_if_eq(&offset).is_some() {
-            cutter.cut();
+    for (event, step) in piece.events.iter().enumerate() {
+        let length = shown(step).len();
+        if !matches!(step, Event::End(_)) && cuts.next_if_eq(&offset).is_some() {
+            found.push(Place { event, byte: 0 });
         }
-        match event {
-            Event::Text(text) | Event::Code(text) => {
-                let same = |part: &str| match event {
-                    Event::Code(_) => Event::Code(part.to_owned()),
-                    _ => Event::Text(part.to_owned()),
-                };
-                let mut from = 0;
-                while let Some(cut) = cuts.next_if(|&cut| cut < offset.saturating_add(length)) {
-                    let within = cut.saturating_sub(offset);
-                    cutter.push(same(text.get(from..within).unwrap_or_default()));
-                    cutter.cut();
-                    from = within;
-                }
-                cutter.push(same(text.get(from..).unwrap_or_default()));
+        if matches!(step, Event::Text(_) | Event::Code(_)) {
+            while let Some(cut) = cuts.next_if(|&cut| cut < offset.saturating_add(length)) {
+                let byte = cut.saturating_sub(offset);
+                found.push(Place { event, byte });
             }
-            event => cutter.push(event.clone()),
         }
         offset = offset.saturating_add(length);
     }
-    cutter.finish()
+    found
 }
 
-/// The pieces a piece is being cut into, and the one being filled.
-struct Cutter {
-    pieces: Vec<Piece>,
-    stack: Vec<Open>,
-    before: Vec<Open>,
-    current: Vec<Event>,
-    at: usize,
+/// `piece` cut at each of `cuts`, in bytes of what it shows, as
+/// [`located`] places them.
+fn at_text(piece: &Piece, cuts: &[usize]) -> Vec<Piece> {
+    apart(piece, &located(piece, cuts))
 }
 
-impl Cutter {
-    fn new(piece: &Piece) -> Self {
-        Self {
-            pieces: Vec::new(),
-            stack: piece.before.clone(),
-            before: piece.before.clone(),
-            current: Vec::new(),
-            at: piece.at,
+/// `piece` cut after the first `count` of the runs it was gathered of:
+/// what comes before, and what is left.
+fn split(piece: &Piece, count: usize) -> (Piece, Piece) {
+    let joins = &piece.joins;
+    let at = joins
+        .get(count.saturating_sub(1))
+        .copied()
+        .unwrap_or_else(|| Place::end(&piece.events));
+    let mut head = slice(piece, piece.before.clone(), Place::default(), at);
+    head.joins = joins
+        .get(..count.saturating_sub(1))
+        .unwrap_or_default()
+        .to_vec();
+    let end = Place::end(&piece.events);
+    let mut tail = slice(piece, head.after.clone(), at, end);
+    tail.joins = joins
+        .get(count..)
+        .unwrap_or_default()
+        .iter()
+        .map(|place| place.after(at))
+        .collect();
+    (head, tail)
+}
+
+/// How many units a piece is packed as: one, and one more for each join.
+fn units(piece: &Piece) -> usize {
+    piece.joins.len().saturating_add(1)
+}
+
+/// The first `count` units of `pieces`, as packing counts them, written as
+/// one message, with how many of `pieces` it holds whole and what is left
+/// of the one it ends within.
+fn first(profile: &Profile, pieces: &[Piece], count: usize) -> (Message, usize, Option<Piece>) {
+    let mut whole = 0_usize;
+    let mut within = count;
+    for piece in pieces {
+        let size = units(piece);
+        if within < size {
+            break;
         }
+        within = within.saturating_sub(size);
+        whole = whole.saturating_add(1);
     }
-
-    fn push(&mut self, event: Event) {
-        replay(&mut self.stack, &event);
-        self.current.push(event);
-    }
-
-    /// Ends the piece being filled, where it holds a step. One that holds
-    /// none would leave the piece it is cut from whole beside it, to be cut
-    /// again the same way for ever.
-    fn cut(&mut self) {
-        if !self.current.is_empty() {
-            let before = std::mem::replace(&mut self.before, self.stack.clone());
-            self.pieces.push(Piece {
-                before,
-                events: std::mem::take(&mut self.current),
-                after: self.stack.clone(),
-                at: self.at,
-            });
-        }
-    }
-
-    fn finish(mut self) -> Vec<Piece> {
-        self.cut();
-        self.pieces
-    }
+    let cut = pieces
+        .get(whole)
+        .filter(|_| within > 0)
+        .map(|piece| split(piece, within));
+    let mut held: Vec<&Piece> = pieces.get(..whole).unwrap_or_default().iter().collect();
+    held.extend(cut.as_ref().map(|(head, _)| head));
+    let message = run(profile, &held);
+    (message, whole, cut.map(|(_, tail)| tail))
 }
 
 /// `pieces` packed into parts, as many to a part as fit it: the first part
 /// as `test` holds a first part to, and every later one as it holds a later
 /// one to.
-fn pack(profile: &Profile, pieces: &[Piece], test: Fits<'_>) -> Vec<Message> {
+///
+/// A part is counted in units: a piece, or each of the runs a gathered
+/// piece holds, so a part may end within a gathered piece, as it would
+/// between the pieces it was gathered of.
+fn pack(profile: &Profile, mut pieces: Vec<Piece>, test: Fits<'_>) -> Vec<Message> {
     let mut parts = Vec::new();
+    let mut left = pieces
+        .iter()
+        .map(units)
+        .fold(0_usize, usize::saturating_add);
     let mut start = 0;
     while let Some(rest) = pieces.get(start..).filter(|rest| !rest.is_empty()) {
         let part = if parts.is_empty() {
@@ -683,13 +826,17 @@ fn pack(profile: &Profile, pieces: &[Piece], test: Fits<'_>) -> Vec<Message> {
         } else {
             Part::Later
         };
-        let fits = |count: usize| {
-            let message = run(profile, rest.get(..count).unwrap_or_default());
-            test(&message, part)
-        };
-        let count = longest(rest.len(), &fits).max(1);
-        parts.push(run(profile, rest.get(..count).unwrap_or_default()));
-        start = start.saturating_add(count);
+        let fits = |count: usize| test(&first(profile, rest, count).0, part);
+        let count = longest(left, &fits).max(1);
+        let (message, whole, tail) = first(profile, rest, count);
+        parts.push(message);
+        start = start.saturating_add(whole);
+        if let Some(tail) = tail
+            && let Some(cut) = pieces.get_mut(start)
+        {
+            *cut = tail;
+        }
+        left = left.saturating_sub(count);
     }
     parts
 }
