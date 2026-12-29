@@ -1,14 +1,20 @@
 //! Why a text is not a language tag, or not one that can be used.
 
+use std::fmt;
+
 use lunarlight_said::Message;
 
 use crate::messages;
 
 /// Why a text is not a language tag.
 ///
-/// It may hold a part of the text, which can be anything: the message
-/// escapes it, and what the error says in no language keeps it private.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// It may hold a part of the text, which can be anything. The part is what
+/// makes the sentence useful, so it is kept, and it is bounded: no tag longer
+/// than [`Tag::MOST_BYTES`](crate::Tag::MOST_BYTES) is read. The message
+/// escapes it, what the error says in no language keeps it private, and its
+/// `Debug` gives only the part's length, since a log takes `{:?}` of
+/// whatever it is handed.
+#[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TagError {
     /// The text is longer than [`Tag::MOST_BYTES`](crate::Tag::MOST_BYTES).
@@ -69,6 +75,18 @@ impl TagError {
 }
 
 impl TagError {
+    /// The part of the text the error holds, if it holds one.
+    fn part(&self) -> Option<&str> {
+        match self {
+            Self::TooLong | Self::NotUtf8 => None,
+            Self::Malformed { subtag }
+            | Self::Repeated { subtag }
+            | Self::Unregistered { subtag } => Some(subtag),
+            Self::Unspellable { part } => Some(part),
+            Self::NoLikelySubtags { language } => Some(language),
+        }
+    }
+
     fn message(&self) -> Message<'_> {
         match self {
             Self::TooLong => messages::tag_too_long(crate::Tag::MOST_BYTES),
@@ -83,6 +101,19 @@ impl TagError {
 }
 
 lunarlight_said::says!(TagError);
+
+/// The kind and the length of the part in bytes, each a field of its own, and
+/// never the part.
+impl fmt::Debug for TagError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut out = f.debug_struct("TagError");
+        out.field("kind", &self.kind());
+        if let Some(part) = self.part() {
+            out.field("part_bytes", &part.len());
+        }
+        out.finish()
+    }
+}
 
 impl std::error::Error for TagError {}
 
