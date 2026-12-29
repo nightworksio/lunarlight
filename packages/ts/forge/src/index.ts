@@ -73,6 +73,8 @@
  *   {@link Api.installationToken} asks for an {@link InstallationToken}, narrowed by a
  *   {@link Narrowing}, which {@link InstallationToken.within} holds GitHub's answer to; and
  *   {@link Api.revokeInstallationToken} revokes the token with itself.
+ * - {@link Review}, {@link CheckSuite} and {@link Comment} are the items the families and the
+ *   webhook deliveries share, which `-pulls` and `-ci` list and `-events` reads.
  * - A webhook delivery, named by its headers and read from its body into these items, is
  *   `@nightworksio/lunarlight-forge-events`'s; the other families of calls are packages of their
  *   own too, `-pulls`, `-ci`, `-contents`, `-admin` and `-graphql`, each free functions over a
@@ -114,6 +116,8 @@ export {
     Required,
     Requiring,
 } from './check.ts';
+export { CheckSuite } from './suite.ts';
+export { REVIEW_STATES, Review, type ReviewState } from './review.ts';
 export { type KeptAs, Keeping, Kept, On } from './keep.ts';
 export {
     MOST_CHANGED,

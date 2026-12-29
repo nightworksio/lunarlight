@@ -140,6 +140,15 @@ export class Alert {
         return new Alert(fields);
     }
 
+    /**
+     * The alert `tool` raised, as GitHub's webhook describes it in `node`.
+     *
+     * @internal
+     */
+    static hooked(tool: AlertTool, node: Node): Alert {
+        return hubAlert(tool, node, true);
+    }
+
     /** What raised it. */
     tool(): AlertTool {
         return this.#of.tool;
@@ -264,9 +273,11 @@ function textOf(found: Members | undefined, name: string): string | undefined {
 
 /**
  * The alert `tool` raised, as GitHub describes it for any tool: only what is read of it, so a
- * secret's value is never read.
+ * secret's value is never read. Where a webhook sent it, `hooked`, GitHub says no state of a secret
+ * scanning alert, and none of a code scanning alert of another branch than the default until it is
+ * closed: it is open, or `resolved` where it names when it was closed.
  */
-function hubAlert(tool: AlertTool, node: Node): Alert {
+function hubAlert(tool: AlertTool, node: Node, hooked = false): Alert {
     const found = members(node);
     const rule = within(maybe(found, 'rule'));
     const instance = within(maybe(found, 'most_recent_instance'));
@@ -277,7 +288,7 @@ function hubAlert(tool: AlertTool, node: Node): Alert {
     const linked = within(maybe(found, 'repository'));
     const read = {
         number: number(found, 'number'),
-        state: text(found, 'state'),
+        state: hooked ? maybeText(found, 'state') : text(found, 'state'),
         url: text(found, 'html_url'),
         created: text(found, 'created_at'),
         updated: maybeText(found, 'updated_at'),
@@ -300,6 +311,9 @@ function hubAlert(tool: AlertTool, node: Node): Alert {
         secretName: maybeText(found, 'secret_type_display_name'),
         repository: textOf(linked, 'full_name'),
     };
+    // The first of the times it was closed at that it is written with.
+    const closed = read.closings.find((one) => one !== undefined);
+    const said = read.state ?? (closed === undefined ? 'open' : 'resolved');
     let named: readonly [string | undefined, string | undefined, string | undefined];
     if (tool === 'code_scanning') {
         const severity = read.ruleSeverities.find((one) => one !== undefined);
@@ -313,8 +327,8 @@ function hubAlert(tool: AlertTool, node: Node): Alert {
     return Alert.of({
         tool,
         number: read.number,
-        state: githubState(read.state, read.resolution),
-        said: read.state,
+        state: githubState(said, read.resolution),
+        said,
         severity: severityNamed(severity),
         rule: ruled,
         summary,
@@ -327,8 +341,7 @@ function hubAlert(tool: AlertTool, node: Node): Alert {
         created: at(read.created),
         confirmed: undefined,
         updated: atAny(read.updated),
-        // The first of the times it was closed at that it is written with.
-        closed: atAny(read.closings.find((one) => one !== undefined)),
+        closed: atAny(closed),
     });
 }
 

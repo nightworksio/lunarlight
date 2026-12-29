@@ -96,27 +96,7 @@ export class Check {
      */
     static runs(body: string): readonly [readonly Check[], number] {
         const runs = items(needed(members(root(body)), 'check_runs'));
-        const checks = runs.map((node) => {
-            const found = members(node);
-            const id = maybeNumber(found, 'id');
-            const name = text(found, 'name');
-            const status = text(found, 'status');
-            const conclusion = maybeText(found, 'conclusion');
-            const url = maybeText(found, 'html_url');
-            const output = maybe(found, 'output');
-            const title = output === undefined ? undefined : maybeText(members(output), 'title');
-            const state = runState(status, conclusion);
-            return new Check({
-                id,
-                name,
-                kind: 'run',
-                state,
-                said: conclusion ?? status,
-                url,
-                description: title,
-                allowedToFail: false,
-            });
-        });
+        const checks = runs.map((node) => Check.run(node));
         return [checks, runs.length];
     }
 
@@ -135,27 +115,62 @@ export class Check {
             const statuses = maybe(members(root(body)), 'statuses');
             nodes = statuses === undefined ? [] : items(statuses);
         }
-        const checks = nodes.map((node) => {
-            const found = members(node);
-            const id = maybeNumber(found, 'id');
-            const name = text(found, gitlab ? 'name' : 'context');
-            const said = text(found, stateIn(forge, found));
-            const allowed = gitlab && flag(found, 'allow_failure');
-            const description = maybeText(found, 'description');
-            const url = maybeText(found, 'target_url');
-            const state = statusState(forge, said, allowed);
-            return new Check({
-                id,
-                name,
-                kind: 'status',
-                state,
-                said,
-                url,
-                description,
-                allowedToFail: allowed,
-            });
-        });
+        const checks = nodes.map((node) => Check.status(forge, node));
         return [checks, nodes.length];
+    }
+
+    /**
+     * The check run `node` describes, as GitHub writes one.
+     *
+     * @internal
+     */
+    static run(node: Node): Check {
+        const found = members(node);
+        const id = maybeNumber(found, 'id');
+        const name = text(found, 'name');
+        const status = text(found, 'status');
+        const conclusion = maybeText(found, 'conclusion');
+        const url = maybeText(found, 'html_url');
+        const output = maybe(found, 'output');
+        const title = output === undefined ? undefined : maybeText(members(output), 'title');
+        const state = runState(status, conclusion);
+        return new Check({
+            id,
+            name,
+            kind: 'run',
+            state,
+            said: conclusion ?? status,
+            url,
+            description: title,
+            allowedToFail: false,
+        });
+    }
+
+    /**
+     * The commit status `node` describes, as `forge` writes one.
+     *
+     * @internal
+     */
+    static status(forge: Forge, node: Node): Check {
+        const gitlab = forge === 'gitlab';
+        const found = members(node);
+        const id = maybeNumber(found, 'id');
+        const name = text(found, gitlab ? 'name' : 'context');
+        const said = text(found, stateIn(forge, found));
+        const allowed = gitlab && flag(found, 'allow_failure');
+        const description = maybeText(found, 'description');
+        const url = maybeText(found, 'target_url');
+        const state = statusState(forge, said, allowed);
+        return new Check({
+            id,
+            name,
+            kind: 'status',
+            state,
+            said,
+            url,
+            description,
+            allowedToFail: allowed,
+        });
     }
 
     /**

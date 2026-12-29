@@ -5,8 +5,9 @@
  *
  * `githubAlertsAt` is how GitHub lists the alerts below a URL, which `Listing.weighing` lists by
  * with `GITHUB_BY_CHANGE`, and `groupVulnerabilityGraph` what GitLab's GraphQL API is asked of a
- * group's vulnerabilities, which `Listing.graphed` lists.
+ * group's vulnerabilities, which `Listing.graphed` lists. `vulnerabilityHooked` is the alert
+ * GitLab's webhook describes.
  */
 
 export { GITHUB_BY_CHANGE, githubAlertsAt } from '../alert.ts';
-export { groupVulnerabilityGraph } from '../vulnerabilities.ts';
+export { groupVulnerabilityGraph, vulnerabilityHooked } from '../vulnerabilities.ts';

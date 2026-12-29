@@ -101,7 +101,7 @@ function stateNamed(forge: Forge, said: string): DeploymentState {
 }
 
 /** What a deployment holds. */
-interface DeploymentFields {
+export interface DeploymentFields {
     readonly id: number;
     readonly environment: string;
     readonly production: boolean;
@@ -123,6 +123,24 @@ export class Deployment {
 
     private constructor(fields: DeploymentFields) {
         this.#of = fields;
+    }
+
+    /**
+     * The deployment that holds `fields`.
+     *
+     * @internal
+     */
+    static of(fields: DeploymentFields): Deployment {
+        return new Deployment(fields);
+    }
+
+    /**
+     * The state `forge` names `said`.
+     *
+     * @internal
+     */
+    static stateOf(forge: Forge, said: string): DeploymentState {
+        return stateNamed(forge, said);
     }
 
     /**

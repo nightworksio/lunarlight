@@ -1,6 +1,7 @@
 // GitLab's vulnerabilities, of a project or of every project of a group, which GitLab lists through
 // its GraphQL API alone, a page at a time by the cursor each page ends at.
 
+import { upper } from '@nightworksio/lunarlight-bytes';
 import type { HttpResponse } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 
@@ -16,7 +17,19 @@ import { ForgeError } from './error.ts';
 import type { Forge, Which } from './forge.ts';
 import { type Connection, connectionIn, found, globalNumber, graphedOf } from './graphql.ts';
 import { type Graph, type Graphed, Listing } from './listing.ts';
-import { at, atAny, malformed, maybe, maybeText, members, text } from './read.ts';
+import type { Moment } from './moment.ts';
+import {
+    type Members,
+    at,
+    atAny,
+    digits,
+    listed,
+    malformed,
+    maybe,
+    maybeText,
+    members,
+    text,
+} from './read.ts';
 import type { Api } from './api.ts';
 import type { Owner } from './owner.ts';
 import type { Repository } from './repository.ts';
@@ -68,7 +81,7 @@ function reported(said: string | undefined): AlertTool {
     return ALERT_TOOLS.find((tool) => REPORT_TYPES[tool].includes(said)) ?? 'other';
 }
 
-/** The state GitLab names `said`. */
+/** The state GitLab names `said`, as its GraphQL API writes one, in capitals. */
 function stateOf(said: string): AlertState {
     if (OPEN.includes(said)) {
         return 'open';
@@ -82,6 +95,66 @@ function stateOf(said: string): AlertState {
 /** The text `name` of the object `node` is, where it is one and holds it. */
 function inner(node: Node | undefined, name: string): string | undefined {
     return node === undefined ? undefined : maybeText(members(node), name);
+}
+
+/** Where a vulnerability was found, each place read whether or not it is kept, and the package it is in. */
+function placeOf(found: Members): readonly [string | undefined, string | undefined] {
+    const location = maybe(found, 'location');
+    if (location === undefined) {
+        return [undefined, undefined];
+    }
+    const where = members(location);
+    const dependency = maybe(where, 'dependency');
+    const held = dependency === undefined ? undefined : maybe(members(dependency), 'package');
+    const places = ['file', 'image', 'path'].map((name) => maybeText(where, name));
+    return [places.find((one) => one !== undefined), inner(held, 'name')];
+}
+
+/**
+ * The alert GitLab's webhook describes in `node`, each time it names read by `time`, and its id at
+ * the end of its page's URL, where alone the webhook says it.
+ *
+ * @internal
+ * @throws {ForgeError} `malformed` where it is none, or its URL ends with no id
+ */
+export function vulnerabilityHooked(node: Node, time: (written: string) => Moment): Alert {
+    const found = members(node);
+    const state = text(found, 'state');
+    const [path, held] = placeOf(found);
+    const [first] = listed(found, 'identifiers').map((one) => maybeText(members(one), 'name'));
+    const read = {
+        url: text(found, 'url'),
+        title: maybeText(found, 'title'),
+        severity: maybeText(found, 'severity'),
+        reportType: maybeText(found, 'report_type'),
+        created: text(found, 'created_at'),
+        confirmed: maybeText(found, 'confirmed_at'),
+        resolved: maybeText(found, 'resolved_at'),
+        dismissed: maybeText(found, 'dismissed_at'),
+        updated: maybeText(found, 'updated_at'),
+    };
+    const any = (written: string | undefined): Moment | undefined =>
+        written === undefined ? undefined : time(written);
+    return Alert.of({
+        // The webhook writes a type and a state in lower case.
+        tool: reported(read.reportType === undefined ? undefined : upper(read.reportType)),
+        number: digits(read.url.slice(read.url.lastIndexOf('/') + 1)),
+        state: stateOf(upper(state)),
+        said: state,
+        severity: severityNamed(read.severity),
+        rule: first,
+        summary: read.title,
+        package: held,
+        ecosystem: undefined,
+        path,
+        resolution: undefined,
+        url: read.url,
+        repository: undefined,
+        created: time(read.created),
+        confirmed: any(read.confirmed),
+        updated: any(read.updated),
+        closed: any(read.resolved ?? read.dismissed),
+    });
 }
 
 /** What GitLab's GraphQL API writes of a vulnerability, each member read as what it should be. */
@@ -98,7 +171,7 @@ interface Written {
     readonly updated: string | undefined;
     readonly url: string | undefined;
     readonly rule: string | undefined;
-    readonly places: readonly (string | undefined)[];
+    readonly path: string | undefined;
     readonly package: string | undefined;
     readonly project: string | undefined;
 }
@@ -106,10 +179,7 @@ interface Written {
 /** A vulnerability, as GitLab's GraphQL API describes it. */
 function written(node: Node): Written {
     const found = members(node);
-    const location = maybe(found, 'location');
-    const where = location === undefined ? undefined : members(location);
-    const dependency = where === undefined ? undefined : maybe(where, 'dependency');
-    const held = dependency === undefined ? undefined : maybe(members(dependency), 'package');
+    const [path, held] = placeOf(found);
     return {
         id: text(found, 'id'),
         title: maybeText(found, 'title'),
@@ -123,12 +193,8 @@ function written(node: Node): Written {
         updated: maybeText(found, 'updatedAt'),
         url: maybeText(found, 'webUrl'),
         rule: inner(maybe(found, 'primaryIdentifier'), 'name'),
-        // Where it was found, each read whether or not it is the one kept.
-        places:
-            where === undefined
-                ? []
-                : ['file', 'image', 'path'].map((name) => maybeText(where, name)),
-        package: inner(held, 'name'),
+        path,
+        package: held,
         project: inner(maybe(found, 'project'), 'fullPath'),
     };
 }
@@ -154,7 +220,7 @@ function vulnerability(read: Written): Alert {
         summary: read.title,
         package: read.package,
         ecosystem: undefined,
-        path: read.places.find((one) => one !== undefined),
+        path: read.path,
         resolution: undefined,
         url: read.url,
         repository: read.project,

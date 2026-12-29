@@ -7,28 +7,34 @@ import { Account } from './account.ts';
 import type { Forge } from './forge.ts';
 import type { End } from './listing.ts';
 import type { Moment } from './moment.ts';
-import { at, flag, items, maybe, maybeText, members, number, root, text } from './read.ts';
+import { at, atAny, flag, items, maybe, maybeText, members, number, root, text } from './read.ts';
+
+/** What a comment holds. */
+export interface CommentFields {
+    readonly id: number;
+    readonly body: string;
+    readonly author: Account | undefined;
+    readonly url: string | undefined;
+    readonly created: Moment;
+    readonly updated: Moment | undefined;
+    readonly system: boolean;
+}
 
 /** A comment on an issue or a pull request: GitHub's and Forgejo's comment, GitLab's note. */
 export class Comment {
-    readonly #id: number;
-    readonly #body: string;
-    readonly #author: Account | undefined;
-    readonly #url: string | undefined;
-    readonly #created: Moment;
+    readonly #of: CommentFields;
 
-    private constructor(
-        id: number,
-        body: string,
-        author: Account | undefined,
-        url: string | undefined,
-        created: Moment,
-    ) {
-        this.#id = id;
-        this.#body = body;
-        this.#author = author;
-        this.#url = url;
-        this.#created = created;
+    private constructor(fields: CommentFields) {
+        this.#of = fields;
+    }
+
+    /**
+     * The comment that holds `fields`.
+     *
+     * @internal
+     */
+    static of(fields: CommentFields): Comment {
+        return new Comment(fields);
     }
 
     /**
@@ -37,14 +43,14 @@ export class Comment {
      * @internal
      */
     static one(forge: Forge, body: string): Comment {
-        return Comment.read(forge, root(body))[0];
+        return Comment.read(forge, root(body));
     }
 
     /**
-     * The comments one page of `forge`'s comments on an issue or a pull request lists, oldest
-     * first, GitLab's notes the system wrote of what was done left out; how many it lists in all;
-     * and where the listing stands after it. Forgejo answers every comment in one page, as it pages
-     * none of them, and so it is the last.
+     * The comments one page of `forge`'s lists, how many it lists, and where the listing stands
+     * after it: Forgejo answers every comment in one page, as it pages none of them, and so it is
+     * the last. GitLab lists the notes its system wrote of what was done, such as a push or a
+     * label added, among those people wrote, and they are left out: they are nobody's comment.
      *
      * @internal
      */
@@ -52,55 +58,71 @@ export class Comment {
         const nodes = items(root(body));
         const comments = nodes
             .map((node) => Comment.read(forge, node))
-            .filter(([, system]) => !system)
-            .map(([comment]) => comment);
+            .filter((comment) => !comment.system());
         return [comments, nodes.length, forge === 'forgejo' ? 'last' : 'paged'];
     }
 
-    /** The comment `node` describes, as `forge` writes one, and whether it is a note GitLab's system wrote. */
-    static read(forge: Forge, node: Node): readonly [Comment, boolean] {
+    /**
+     * The comment `node` describes, as `forge` writes one.
+     *
+     * @internal
+     */
+    static read(forge: Forge, node: Node): Comment {
         const gitlab = forge === 'gitlab';
         const found = members(node);
         const read = {
             id: number(found, 'id'),
-            text: maybeText(found, 'body'),
+            body: maybeText(found, 'body'),
             author: Account.maybe(forge, maybe(found, gitlab ? 'author' : 'user')),
             url: gitlab ? undefined : maybeText(found, 'html_url'),
             created: text(found, 'created_at'),
+            updated: maybeText(found, 'updated_at'),
+            system: gitlab && flag(found, 'system'),
         };
-        const system = gitlab && flag(found, 'system');
-        const comment = new Comment(
-            read.id,
-            read.text ?? '',
-            read.author,
-            read.url,
-            at(read.created),
-        );
-        return [comment, system];
+        return new Comment({
+            ...read,
+            body: read.body ?? '',
+            created: at(read.created),
+            updated: atAny(read.updated),
+        });
     }
 
     /** Its id, the forge's own. */
     id(): number {
-        return this.#id;
+        return this.#of.id;
     }
 
     /** Its text. */
     body(): string {
-        return this.#body;
+        return this.#of.body;
     }
 
     /** Who wrote it, where the forge names them. */
     author(): Account | undefined {
-        return this.#author;
+        return this.#of.author;
     }
 
     /** Its web page, on GitHub and Forgejo; GitLab names none for a note. */
     url(): string | undefined {
-        return this.#url;
+        return this.#of.url;
     }
 
     /** When it was written. */
     created(): Moment {
-        return this.#created;
+        return this.#of.created;
+    }
+
+    /** When it last changed, where the forge says. */
+    updated(): Moment | undefined {
+        return this.#of.updated;
+    }
+
+    /**
+     * Whether GitLab's system wrote it, of something done to the issue or the merge request, such
+     * as a push or a label added, and not someone's comment: GitHub and Forgejo have no such
+     * comment.
+     */
+    system(): boolean {
+        return this.#of.system;
     }
 }

@@ -174,8 +174,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Raised, with each family's, for the member an answer did not read for.
     // The security alerts below any URL of GitHub's or any group of GitLab's: how GitHub lists them
     // and what GitLab's GraphQL API is asked of a group, with the readers of an alert and of a page
-    // of a GraphQL connection.
-    'forge/family/alerts': 7_050,
+    // of a GraphQL connection. Raised for a vulnerability as GitLab's webhook describes one.
+    'forge/family/alerts': 7_300,
     // What an answer is held to, and what a refusal keeps of what the forge said.
     'forge/family/answer': 3_800,
     // The requests below a repository or an owner, a body written as the Rust crate writes it, and
@@ -223,15 +223,17 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // A webhook delivery named by its headers and its push, release, pull request, run or issue read
     // from its body; the items it holds and their readers are `forge`'s. Raised for the repository
     // each names as the delivery describes it, and for a reference made, a package published, a
-    // repository changed and an installation's repositories.
-    'forge-events': 5_050,
+    // repository changed and an installation's repositories. Raised near 2,500 for a milestone, a
+    // deployment, an alert, a check, a check suite, a review, a comment and a merge queue's group.
+    'forge-events': 7_700,
     // A caller's own GraphQL queries, mutations and connections, and the batch of several
     // repositories' releases and tags in one query; the GraphQL request and its readers are
     // `forge`'s. Raised for many files read in one query, each blob's size read as Rust's `u64`
     // reads one, and for a change written on a GitHub branch in one query and one mutation.
     // Raised for a batch's member that GitHub refuses alone, and for files and a whole tree
-    // written from a head the caller knows.
-    'forge-graphql': 7_050,
+    // written from a head the caller knows. Raised for many files read at one commit, each with
+    // its revision, and for a branch made of files with no history.
+    'forge-graphql': 7_400,
     // Raised for the pull requests from one head, each read in detail to pass over a fork's, and
     // the pull request of a branch kept up to date.
     'forge-pulls': 8_000,
