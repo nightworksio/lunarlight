@@ -207,6 +207,9 @@ pub fn inert_json(text: &str) -> Option<String> {
 #[must_use]
 pub fn inert_json_within(text: &str, options: &Options) -> Option<String> {
     parse(text, options).ok()?;
+    // A byte order mark the parser takes before the value is no part of it,
+    // and is a format character a line may not start with.
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut inert = String::with_capacity(text.len());
     let mut characters = text.chars();
     let mut quoted = false;

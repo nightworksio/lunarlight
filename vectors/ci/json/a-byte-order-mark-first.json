@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "json/a-byte-order-mark-first",
+  "input": {
+    "text": "\uFEFF{\"a\":1}"
+  },
+  "expect": {
+    "ok": "{\"a\":1}"
+  }
+}
