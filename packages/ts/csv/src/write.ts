@@ -1,6 +1,7 @@
 // Writing rows a spreadsheet opens as text.
 
 import { guarded } from './guard.ts';
+import { checkedDelimiter, DELIMITERS } from './read.ts';
 
 /**
  * The byte order mark, written first, that makes Excel read a file as UTF-8: without it, Excel
@@ -15,7 +16,7 @@ export const MARK = '\ufeff';
 export type Delimiter = ',' | ';' | '\t' | '|';
 
 /** What makes a cell quoted: a quote, a line end, or any delimiter a reader may cut at. */
-const QUOTED = /["\r\n,;\t|]/;
+const QUOTED = new RegExp(`["\r\n${DELIMITERS.join('')}]`);
 
 /**
  * Writes rows of cells as CSV that a spreadsheet opens as text. Each cell is guarded where a
@@ -26,9 +27,13 @@ const QUOTED = /["\r\n,;\t|]/;
 export class Writer {
     readonly #delimiter: Delimiter;
 
-    /** A writer that cuts cells with `delimiter`, a comma unless it says otherwise. */
+    /**
+     * A writer that cuts cells with `delimiter`, a comma unless it says otherwise.
+     *
+     * @throws {RangeError} where `delimiter` is none of the four a reading finds
+     */
     constructor(delimiter: Delimiter = ',') {
-        this.#delimiter = delimiter;
+        this.#delimiter = checkedDelimiter(delimiter);
     }
 
     /** The same writer, cutting cells with `delimiter`. */

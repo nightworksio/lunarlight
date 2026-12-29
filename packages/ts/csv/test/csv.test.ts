@@ -119,6 +119,10 @@ test('a delimiter is one of the four a reading finds', () => {
         expect(() => new Reading().delimiter(delimiter as Delimiter)).toThrow(
             new RangeError('a delimiter is one of `,`, `;`, a tab and `|`'),
         );
+        expect(() => new Writer(delimiter as Delimiter)).toThrow(
+            new RangeError('a delimiter is one of `,`, `;`, a tab and `|`'),
+        );
+        expect(() => new Writer().delimiter(delimiter as Delimiter)).toThrow(RangeError);
     }
 });
 

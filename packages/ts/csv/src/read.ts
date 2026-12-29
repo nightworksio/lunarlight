@@ -19,6 +19,18 @@ import type { Delimiter } from './write.ts';
  */
 export const DELIMITERS: readonly Delimiter[] = [',', ';', '\t', '|'];
 
+/**
+ * `delimiter`, where it is one of {@link DELIMITERS}.
+ *
+ * @throws {RangeError} where it is none of them
+ */
+export function checkedDelimiter(delimiter: Delimiter): Delimiter {
+    if (!DELIMITERS.includes(delimiter)) {
+        throw new RangeError('a delimiter is one of `,`, `;`, a tab and `|`');
+    }
+    return delimiter;
+}
+
 /** The byte order mark, as text. */
 const MARK = '\ufeff';
 
@@ -112,11 +124,8 @@ export class Reading {
      *     end cuts nothing a reader can tell from a cell
      */
     constructor(limits: Limits = new Limits(), delimiter?: Delimiter, windows1252 = false) {
-        if (delimiter !== undefined && !DELIMITERS.includes(delimiter)) {
-            throw new RangeError('a delimiter is one of `,`, `;`, a tab and `|`');
-        }
         this.#limits = limits;
-        this.#delimiter = delimiter;
+        this.#delimiter = delimiter === undefined ? undefined : checkedDelimiter(delimiter);
         this.#windows1252 = windows1252;
     }
 
