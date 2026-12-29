@@ -1,7 +1,13 @@
 // The package's own comparison by shape, for a host that has no module, or a module of another
 // version, and for a value the module does not read.
 
-import { byBytes, isList, jsonMembers, jsonTree } from '@nightworksio/lunarlight-bytes';
+import {
+    byBytes,
+    isList,
+    isWellFormed,
+    jsonMembers,
+    jsonTree,
+} from '@nightworksio/lunarlight-bytes';
 import { realDate } from '@nightworksio/lunarlight-ident';
 import { Limits, Pointer, parseUnique } from '@nightworksio/lunarlight-json';
 import { REDACTED } from '@nightworksio/lunarlight-secret';
@@ -155,7 +161,7 @@ function names(held: object, taken: object): string[] {
  * text that has one says two things, and is held to be no document.
  */
 function documented(text: string): { readonly value: unknown } | undefined {
-    if (/\p{Cs}/u.test(text) || !isReadOnce(text)) {
+    if (!isWellFormed(text) || !isReadOnce(text)) {
         return undefined;
     }
     const value = jsonTree(text)?.[0];
