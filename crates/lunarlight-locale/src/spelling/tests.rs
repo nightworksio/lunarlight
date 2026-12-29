@@ -126,6 +126,12 @@ fn a_posix_name_with_no_tag_is_refused() {
     assert_eq!(refused("sr@"), malformed(""));
     assert_eq!(refused("sr@latin@x"), malformed("latin@x"));
     assert_eq!(refused("sr@lat-in"), malformed("lat-in"));
+    // A language that is not letters is refused before the codeset, the
+    // modifier or the territory is looked at.
+    assert_eq!(refused("12.latin1"), malformed("12"));
+    assert_eq!(refused("12@euro"), malformed("12"));
+    assert_eq!(refused("éé@euro"), malformed("éé"));
+    assert_eq!(refused("12_ZZZZ"), malformed("12"));
 }
 
 #[test]
