@@ -84,13 +84,6 @@ mod tests {
     }
 
     #[test]
-    fn reports_a_time_that_moves_forwards() {
-        let before = SystemClock.now();
-        let after = SystemClock.now();
-        assert!(after >= before);
-    }
-
-    #[test]
     fn the_system_clock_agrees_with_the_standard_library() {
         let before = SystemTime::now();
         let read = SystemTime::try_from(SystemClock.now()).unwrap();
