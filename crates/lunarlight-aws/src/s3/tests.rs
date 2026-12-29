@@ -1,4 +1,5 @@
 use lunarlight_http::Headers;
+use lunarlight_said::Says as _;
 use lunarlight_secret::Secret;
 
 use super::*;
@@ -143,6 +144,7 @@ fn an_object_is_read_whole_within_its_bound() {
         large.to_string(),
         "the object holds more than the read takes, which is 3 bytes"
     );
+    assert_eq!(large.said().id(), "http.answer.limit");
     let mut dropped = answer(200, "");
     dropped.body = None;
     let refused = object(dropped, 4).unwrap_err();
@@ -160,6 +162,7 @@ fn an_object_is_read_whole_within_its_bound() {
         unbound.to_string(),
         "the object holds more than the read takes"
     );
+    assert_eq!(unbound.said().id(), "aws.s3.too_large");
     assert_eq!(object(answer(403, ""), 4).unwrap_err().most(), None);
 }
 
@@ -183,6 +186,15 @@ fn a_key_that_is_not_there_is_absent_and_a_bucket_that_is_not_is_refused() {
     assert_eq!(
         refused.to_string(),
         "S3 answered 404, NoSuchBucket: The specified bucket does not exist"
+    );
+    assert_eq!(
+        refused.said().json(),
+        concat!(
+            r#"{"id":"aws.part.words","arguments":{"what":{"id":"aws.part.code","#,
+            r#""arguments":{"what":{"id":"aws.part.status","arguments":{"what":"#,
+            r#"{"id":"aws.s3.refused","arguments":{}},"status":404}},"code":null}},"#,
+            r#""words":null}}"#
+        )
     );
 }
 

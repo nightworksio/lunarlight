@@ -1,0 +1,381 @@
+# Why a request to AWS cannot be signed, or a service of AWS's cannot be
+# reached or read. AWS, S3, Lambda and Secrets Manager are names, and stay as
+# they are.
+
+[error.bad_name]
+note = "A region is where AWS runs a service, such as eu-west-1. A service is one of AWS's, such as dynamodb. The `-` stays as it is."
+message = "a region is not named in lower case from a letter, with letters, digits and `-` alone, or a service with ASCII letters, digits and `-` alone"
+
+[error.bad_url]
+note = "A host is a computer a request is sent to. A base URL is the one a path is added to."
+message = "the URL is not the address of a host over HTTP or HTTPS, or a base URL has a query or a fragment"
+
+[error.bad_expires]
+note = "A presigned URL is one that carries its own signature, and holds for a while."
+message = "a presigned URL holds for at least a second and at most seven days"
+
+[error.misdirected]
+note = "A key is what signs a request. It may be bound to hosts, and to https alone. Plain http is the unencrypted way to send a request."
+message = "a key bound to hosts signs a request to no other host, and to none over plain http unless its binding takes it"
+
+[payload.unreadable]
+note = "The event is what Lambda, AWS's service that runs a function, hands the function. Payload 2.0 is the format of an HTTP request it hands one."
+message = "the event is not JSON"
+
+[payload.too_large]
+note = "The event is what Lambda, AWS's service that runs a function, hands the function. Payload 2.0 is the format of an HTTP request it hands one."
+message = "the event is longer than is read"
+
+[payload.too_deep]
+note = "The event is what Lambda, AWS's service that runs a function, hands the function. Payload 2.0 is the format of an HTTP request it hands one."
+message = "the event nests deeper than is read"
+
+[payload.repeated]
+note = "The event is what Lambda, AWS's service that runs a function, hands the function. Payload 2.0 is the format of an HTTP request it hands one."
+message = "the event names a member twice"
+
+[payload.not_http]
+note = "The event is what Lambda, AWS's service that runs a function, hands the function. Payload 2.0 is the format of an HTTP request it hands one."
+message = "the event is no HTTP request of payload 2.0"
+
+[payload.malformed]
+note = "The event is what Lambda, AWS's service that runs a function, hands the function. Payload 2.0 is the format of an HTTP request it hands one."
+message = "the event is not written as Lambda writes a request"
+
+[payload.bad_status]
+note = "A response is what the function answers with, and its status the number it answers with."
+message = "a response's status is not from 100 to 599"
+
+[s3.bad_bucket]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key."
+message = "the bucket's name is not one S3 gives a bucket: 3 to 63 lower-case letters, digits, `.` and `-`"
+
+[s3.bad_key]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key."
+message = "the key is empty, longer than 1024 bytes, or has a segment that is `.` or `..`, or a listing begins with or goes on after more than a key holds, or a key to upload to holds `$\\{`"
+
+[s3.bad_media_type]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key."
+message = "the media type an upload is held to is not one in printable ASCII, such as `image/png`"
+
+[s3.refused]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key. Its status, its code and its words may follow."
+message = "S3 answered"
+
+[s3.too_large]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key."
+message = "the object holds more than the read takes"
+
+[s3.undated]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key."
+message = "S3 answered an object and not when it was last put"
+
+[s3.bad_listing]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key."
+message = "S3 answered a listing of keys that is not one, or not whole"
+
+[s3.bad_part]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key."
+message = "an upload has 1 to 10000 parts, and S3 names each upload and tags each part"
+
+[s3.changed]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key."
+message = "another object, or none, is at the key than the one being read"
+
+[s3.unversioned]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key."
+message = "S3 answered an object with no length or no strong entity tag"
+
+[s3.bad_piece]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key."
+message = "S3 answered other bytes of the object than those asked for"
+
+[secrets.bad_request]
+note = "Secrets Manager is AWS's service that keeps secrets, and its name stays as it is."
+message = "the secret is asked for with an id, a version or a stage of a length Secrets Manager does not take"
+
+[secrets.refused]
+note = "Secrets Manager is AWS's service that keeps secrets, and its name stays as it is."
+message = "Secrets Manager answered"
+
+[secrets.too_long]
+note = "Secrets Manager is AWS's service that keeps secrets, and its name stays as it is."
+message = "Secrets Manager's answer is longer than is read"
+
+[secrets.malformed]
+note = "Secrets Manager is AWS's service that keeps secrets, and its name stays as it is."
+message = "Secrets Manager's answer is not a secret's value as it writes one"
+
+[secrets.not_an_object]
+note = "Secrets Manager is AWS's service that keeps secrets, and its name stays as it is."
+message = "the secret holds no JSON object of names and their values, each named once"
+
+[secrets.not_text]
+note = "Secrets Manager is AWS's service that keeps secrets, and its name stays as it is. The name is that of a member of the secret, and true and false stay as they are."
+message = "the secret holds {$name} as something other than text, a number, true or false"
+arguments.name = { kind = "text", shown = "private", holds = "name" }
+
+[part.status]
+note = "What is one of the messages that ends in `answered`. The status is the number the service answered with."
+message = "{$what} {$status :integer useGrouping=never}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.status = { kind = "whole", shown = "public" }
+
+[part.code]
+note = "What is one of the messages that ends in `answered`, or one around it. The code is the service's name for the error, such as AccessDenied, and stays as it is."
+message = "{$what}, {$code}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.code = { kind = "text", shown = "private", holds = "name" }
+
+[part.words]
+note = "What is one of the messages that ends in `answered`, or one around it. The words are what the service said, in its own language."
+message = "{$what}: {$words}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.words = { kind = "text", shown = "private", holds = "words" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unsent]
+note = "AWS is Amazon Web Services, and its name stays as it is."
+message = "Nothing was sent to AWS, so nothing was changed there."
+
+[explained.unasked]
+note = "AWS is Amazon Web Services, and its name stays as it is."
+message = "Nothing was sent to AWS."
+
+[explained.name.what]
+note = "A region is where AWS runs a service. A service is one of AWS's."
+message = "The AWS region or service is not named as AWS names one."
+
+[explained.name.todo]
+note = "eu-west-1 is a region and dynamodb a service, and both stay as they are."
+message = "Set the region as AWS writes it, such as eu-west-1, and the service as it signs, such as dynamodb."
+
+[explained.url.what]
+note = "The endpoint is the address of AWS's service."
+message = "The AWS endpoint is not a URL this can reach."
+
+[explained.url.todo]
+note = "A login is a user name and password in a URL."
+message = "Set the endpoint to an http or https URL of a host, without a login, a query or a fragment."
+
+[explained.expires.what]
+note = "A presigned URL is one that carries its own signature, and holds for a while."
+message = "A presigned AWS URL is asked to hold for a time AWS does not honour."
+
+[explained.expires.todo]
+note = "It is a presigned URL that is asked for."
+message = "Ask for a URL that holds for at least a second and at most seven days."
+
+[explained.misdirected.what]
+note = "A key is what signs a request. It may be bound to hosts."
+message = "An AWS key is bound to hosts, and the request is to another."
+
+[explained.misdirected.todo]
+note = "The endpoint is the address of AWS's service, and the key is read where the application is set up."
+message = "Set the endpoint to a host the key is bound to, over https, or bind the key to the endpoint's host where it is read."
+
+[explained.secrets.asked.what]
+note = "Secrets Manager is AWS's service that keeps secrets, and its name stays as it is."
+message = "The secret is asked for in a way Secrets Manager does not take."
+
+[explained.secrets.asked.todo]
+note = "Secrets Manager is AWS's service that keeps secrets, and its name stays as it is. An ARN is the name AWS gives a thing, and a stage a label of a version."
+message = "Name the secret by its ARN or its name, and a version or a stage as Secrets Manager writes them."
+
+[explained.secrets.refused.what]
+note = "Secrets Manager is AWS's service that keeps secrets, and its name stays as it is."
+message = "Secrets Manager refused to give the secret's value."
+
+[explained.secrets.refused.means]
+note = "The secret is one kept by Secrets Manager."
+message = "No secret was read."
+
+[explained.secrets.refused.todo]
+note = "The role is the identity the application runs as at AWS, and the key the one the secret is encrypted with."
+message = "Check that the secret exists in the region asked, and that the role may read it and decrypt it with its key."
+
+[explained.secrets.too_long.what]
+note = "Secrets Manager is AWS's service that keeps secrets, and its name stays as it is."
+message = "Secrets Manager's answer is longer than a secret's value can be."
+
+[explained.secrets.too_long.means]
+note = "The answer is Secrets Manager's."
+message = "The answer was not read, so no secret was taken from it."
+
+[explained.secrets.malformed.what]
+note = "Secrets Manager is AWS's service that keeps secrets, and its name stays as it is."
+message = "Secrets Manager's answer is not a secret's value."
+
+[explained.secrets.malformed.means]
+note = "It is the answer that nothing was taken from."
+message = "Nothing was taken from it."
+
+[explained.secrets.endpoint]
+note = "Secrets Manager is AWS's service that keeps secrets, and its name stays as it is. The endpoint is the address it is reached at."
+message = "Check that the endpoint is Secrets Manager's."
+
+[explained.secrets.not_an_object.what]
+note = "The secret is one kept by Secrets Manager."
+message = "The secret holds no JSON object of names and their values."
+
+[explained.secrets.untaken]
+note = "It is the secret that no value was taken from."
+message = "No value was taken from it."
+
+[explained.secrets.not_an_object.todo]
+note = "The console is AWS's web site, which writes a secret as key/value pairs."
+message = "Write the secret as one JSON object of each name and its value, each name once, as the console writes key/value pairs."
+
+[explained.secrets.not_text.what]
+note = "The secret is one kept by Secrets Manager. True and false stay as they are."
+message = "The secret holds a value that is not text, a number, true or false."
+
+[explained.secrets.not_text.todo]
+note = "A list or an object is a JSON value, which can be written as text."
+message = "Write each value of the secret as text; a list or an object is held as text of its own."
+
+[explained.s3.named.what]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key."
+message = "The S3 object is named in a way S3 does not take."
+
+[explained.s3.named.todo]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key. A segment is a part of a key between two `/`."
+message = "Name the bucket as S3 names one, and the object by a key of at most 1024 bytes with no segment that is . or .."
+
+[explained.s3.media_type.what]
+note = "A media type says what a file holds, and an upload is held to one."
+message = "The media type an upload is held to is not one."
+
+[explained.s3.media_type.means]
+note = "AWS is Amazon Web Services, and its name stays as it is."
+message = "Nothing was signed, and nothing was sent to AWS."
+
+[explained.s3.media_type.todo]
+note = "Content-Type is the name of a header and image/png a media type, and both stay as they are."
+message = "Name one as a Content-Type writes it, such as image/png."
+
+[explained.s3.refused.what]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key."
+message = "S3 refused the request for an object."
+
+[explained.s3.refused.failed]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key. What stands before it is what passes a request on to it."
+message = "S3, or what stands before it, failed: a write or a removal may still have been done, though nothing was read."
+
+[explained.s3.refused.unchanged]
+note = "It is the request that was refused."
+message = "Nothing was read or changed by it."
+
+[explained.s3.refused.todo]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key. The endpoint is the address it is reached at, and the role the identity the application runs as at AWS."
+message = "Check that the bucket exists at the endpoint asked, and that the role may read, write and list it."
+
+[explained.s3.too_large.what]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key."
+message = "The S3 object holds more than the read takes."
+
+[explained.s3.too_large.means]
+note = "It is the object that was not read."
+message = "It was not read."
+
+[explained.s3.too_large.todo]
+note = "A bound is the most bytes that are read."
+message = "Read it with a larger bound, where the object is one to read whole."
+
+[explained.s3.undated.what]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key."
+message = "S3 answered that the object is there, and not when it was last written."
+
+[explained.s3.undated.means]
+note = "It is the object S3 answered of."
+message = "The object is there, and nothing was changed."
+
+[explained.s3.undated.todo]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key. Last-Modified is the name of a header, and stays as it is."
+message = "Check that the endpoint is S3's or one that speaks its API whole: it leaves out Last-Modified."
+
+[explained.s3.listing.what]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key."
+message = "S3 answered a listing of keys that is not one, or not whole."
+
+[explained.s3.listing.means]
+note = "It is the listing that no key was read from."
+message = "No key was read from it, and nothing was changed."
+
+[explained.s3.listing.todo]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key. ListObjectsV2 and ListBucketResult are names in its API, and stay as they are."
+message = "Check that the endpoint is S3's or one that speaks its API whole: it answers ListObjectsV2 with a ListBucketResult."
+
+[explained.s3.part.what]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key. A large object is put in parts."
+message = "An S3 object was not put in parts."
+
+[explained.s3.part.means]
+note = "It is an object that was to be put in parts."
+message = "No object was put, and any that was there is there still."
+
+[explained.s3.part.todo]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key. A tag is what S3 answers a part with."
+message = "Put 1 to 10000 parts, at an endpoint that is S3's or speaks its API whole: it names each upload and tags each part."
+
+[explained.s3.changed.what]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key."
+message = "The S3 object was replaced or taken away while it was being read."
+
+[explained.s3.changed.means]
+note = "The old one is the object as it was when its reading began."
+message = "What was read of it is the start of the old one, and nothing of the new one was read."
+
+[explained.s3.changed.todo]
+note = "It is the object that is read again."
+message = "Read it again from its start."
+
+[explained.s3.piece.what]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key. A piece is a range of an object's bytes."
+message = "The S3 object cannot be read a piece at a time."
+
+[explained.s3.piece.means]
+note = "It is the answer of S3's that nothing was read from."
+message = "Nothing was read from the answer, and nothing was changed."
+
+[explained.s3.piece.todo]
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key. HEAD, Content-Length, ETag and Range are names of HTTP's, and stay as they are."
+message = "Check that the endpoint is S3's or one that speaks its API whole: it answers a HEAD with a Content-Length and an ETag, and a Range with those bytes."
+
+[explained.payload.not_http.what]
+note = "Lambda is AWS's service that runs a function, and an event what it hands the function. Payload 2.0 is the format of an HTTP request."
+message = "The Lambda event is not an HTTP request of payload 2.0."
+
+[explained.payload.unanswered]
+note = "It is the event that was not answered."
+message = "It was not answered as a request."
+
+[explained.payload.not_http.todo]
+note = "A function URL and an HTTP API are ways to invoke a function. Payload format 2.0 stays as it is."
+message = "Invoke the function through its function URL, or an HTTP API whose integration sends payload format 2.0."
+
+[explained.payload.status.what]
+note = "A response is what the function answers with, and its status the number it answers with."
+message = "The response's status is one Lambda does not answer with."
+
+[explained.payload.status.means]
+note = "It is the response that was not written."
+message = "No response was written."
+
+[explained.payload.status.todo]
+note = "A status is the number a response answers with."
+message = "Answer with a status from 100 to 599."
+
+[explained.payload.event.what]
+note = "Lambda is AWS's service that runs a function, and an event what it hands the function."
+message = "The Lambda event is not a request as Lambda writes one."
+
+[explained.payload.event.todo]
+note = "The limits are those the event is read within."
+message = "Check what invoked the function: Lambda writes no such event, and a larger one is read where the limits are raised."
+
+[explained.secrets.not_text.detail]
+note = "The name is that of a member of the secret."
+message = "The value of {$name} is not text."
+arguments.name = { kind = "text", shown = "private", holds = "name" }

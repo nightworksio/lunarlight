@@ -106,6 +106,9 @@ mod endpoint;
 mod error;
 mod json;
 pub mod lambda;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(feature = "problem")]
 mod problem;
 pub mod protocol;
@@ -127,3 +130,13 @@ pub use sign::{
     Escaping, MOST_EXPIRES, PathForm, Payload, Presign, Preview, Rules, SIGNATURE, Signature,
     Signer, TokenPlace, UNSIGNED_PAYLOAD, Unkeyed,
 };
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a request
+/// to AWS cannot be signed, or a service of AWS's cannot be reached or read
+/// into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

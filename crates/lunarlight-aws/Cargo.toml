@@ -39,6 +39,8 @@ lunarlight-lock.workspace = true
 # The twin and the forwards of `Provide`, written by its macro.
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 # The host a URL names, read as the client that sends the request reads it.
 lunarlight-url.workspace = true
