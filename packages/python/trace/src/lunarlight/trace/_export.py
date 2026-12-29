@@ -43,7 +43,7 @@ _Hosts: TypeAlias = tuple[list[str], bool] | None
 to them over plain ``http`` too, or nothing."""
 
 
-def _secret(value: str, name: str | None, bound: _Hosts) -> tuple[Secret, _Hosts]:
+def _secret(value: bytes, name: str | None, bound: _Hosts) -> tuple[Secret, _Hosts]:
     """The secret the engine handed back, and what it was bound to. Its plain
     text is a local of this frame alone, in which nothing fails."""
     return Secret(value, name), bound
