@@ -29,7 +29,7 @@ impl Spin {
     }
 }
 
-/// Of Spin's built-in store, by the source of Spin 4.3.1, as Spin promises
+/// Of Spin's built-in store, by the source of Spin 4.4.0, as Spin promises
 /// nothing of it in its documentation: a write is run on the one connection
 /// the host has to its SQLite before it is answered, a read is read from there,
 /// and nothing between the two keeps a value. The first write of a key in a
