@@ -48,7 +48,7 @@ from lunarlight.webhook import (
     verify,
     verify_token,
 )
-from lunarlight_testing import ROOT, answer_every, body, read, tables, vector, without_seams
+from lunarlight_testing import ROOT, answer_every, body, shared, tables, vector, without_seams
 
 PEM = (
     "-----BEGIN PRIVATE KEY-----\n"
@@ -236,7 +236,7 @@ def test_every_vector_is_answered_as_it_expects() -> None:
         given, expected = vector(without_seams(text), "webhook", case)
         return expected, answer(given)
 
-    assert answer_every(((case, (case, text)) for case, text in read("webhook")), one) > 0
+    assert answer_every(((case, (case, text)) for case, text in shared("webhook")), one) > 0
 
 
 def signed_at(headers: list[tuple[str, str]]) -> datetime | None:
@@ -302,7 +302,7 @@ def signed_again(case: str, given: dict[str, Any]) -> list[tuple[list[list[str]]
 def test_every_signed_delivery_is_signed_again_to_the_same_answer() -> None:
     signed: Counter[str] = Counter()
     reproduced: Counter[str] = Counter()
-    for case, text in read("webhook"):
+    for case, text in shared("webhook"):
         given, expected = vector(without_seams(text), "webhook", case)
         if signs_again(given, expected):
             resigned(case, given, expected, signed, reproduced)

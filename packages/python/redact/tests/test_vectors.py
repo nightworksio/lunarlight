@@ -33,7 +33,7 @@ from lunarlight.redact import (
     spellings_in_either_case,
 )
 from lunarlight.secret import REDACTED, Secret, SecretText
-from lunarlight_testing import answer_every, described, read, repeated, tables, texts, vector, without_seams
+from lunarlight_testing import answer_every, described, repeated, shared, tables, texts, vector, without_seams
 
 DEEPEST: int = 20_000
 """How deep Python reads and writes JSON here: the deepest vector nests 1500
@@ -271,7 +271,7 @@ def test_every_vector_is_answered_as_it_expects() -> None:
         given, expected = vector(without_seams(written), "redact", case)
         return expected, answer(given)
 
-    assert answer_every(((case, (case, written)) for case, written in read("redact")), one) > 0
+    assert answer_every(((case, (case, written)) for case, written in shared("redact")), one) > 0
 
 
 def test_the_constants_are_the_crates() -> None:
