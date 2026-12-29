@@ -3,6 +3,7 @@
 
 import { columnOf, stepIndex, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
+    DEPTH,
     type Document,
     type JsonError,
     Limits as JsonLimits,
@@ -75,7 +76,8 @@ function read(text: string, limits: Limits): Document {
 
 /**
  * What `run` answers of `text`, a refusal of the json package as this package's error: an edit past
- * the bytes of `limits` as a file past them is refused, where the edit is, on the lines JSON has.
+ * the bytes of `limits`, or the json package's depth, as a file past them is refused, where the edit
+ * is, on the lines JSON has.
  */
 function refusing<T>(text: string, limits: Limits, run: () => T): T {
     try {
@@ -83,10 +85,11 @@ function refusing<T>(text: string, limits: Limits, run: () => T): T {
     } catch (error) {
         // The json package refuses a text, and an edit of one, with nothing but a `JsonError`.
         const refused = error as JsonError;
-        if (refused.kind === 'too_large') {
+        if (refused.kind === 'too_large' || refused.kind === 'too_deep') {
             const { at, line } = refused;
             const column = columnOf(utf8(text), at, true);
-            throw new ConfigError('too_large', { at, line, column, limit: limits.mostBytes() });
+            const limit = refused.kind === 'too_large' ? limits.mostBytes() : DEPTH;
+            throw ConfigError.bound(refused.kind, limit, { at, line, column });
         }
         throw ConfigError.read('json', refused, text);
     }

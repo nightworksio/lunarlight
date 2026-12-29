@@ -2,6 +2,8 @@
 // vectors leave to each language.
 import { expect, test } from 'vitest';
 
+import { DEPTH } from '@nightworksio/lunarlight-json';
+
 import { get, Limits, set } from '../src/index.ts';
 import { refusal } from './refusal.ts';
 
@@ -231,6 +233,15 @@ test('a file is held to the limits as it is read and as it is written', () => {
     // Its column is counted on the line a lone `\r` starts, as the reader counts its lines.
     const after = refusal(() => set('json', '{\r"a": "x"}\n', ['a'], 'xy', limits));
     expect([after.reason, after.at, after.line, after.column]).toEqual(['too_large', 8, 2, 7]);
+    // Arrays nested past the reader's depth are a bound, as in every format.
+    const deep = refusal(() => get('json', '['.repeat(DEPTH + 1), ['a']));
+    expect([deep.reason, deep.kind, deep.limit, deep.isBound()]).toEqual([
+        'too_deep',
+        'too_deep',
+        DEPTH,
+        true,
+    ]);
+    expect(refusal(() => get('json', '{', ['a'])).isBound()).toBe(false);
 });
 
 test('keys added under a wide indentation stop at the bytes', () => {

@@ -91,8 +91,9 @@ describe('a refusal of the TOML', () => {
     test('carries the bound a file passed', () => {
         const error = thrown(() => get('toml', 'a = 1\n', ['a'], new Limits().bytes(5)));
         expect([error.reason, error.kind, error.at, error.line, error.column, error.limit]).toEqual(
-            ['toml', 'too_large', 5, 1, 6, 5],
+            ['too_large', 'too_large', 5, 1, 6, 5],
         );
+        expect(error.isBound()).toBe(true);
         expect(error.message).toBe('line 1, column 6: the file is longer than 5 bytes');
         expect([error.fix, error.path]).toEqual([undefined, undefined]);
         expect(error.withPath().english).toBe(error.message);

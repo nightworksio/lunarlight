@@ -52,17 +52,13 @@ const IN_VALUE: Readonly<Record<string, string>> = {
     '\r': '&#13;',
 };
 
-/** What the reader's refusals are named here. */
-const REASONS: Readonly<Record<XmlRefusal['kind'], XmlReason>> = {
-    doctype: 'doctype',
-    entity: 'entity',
-    too_deep: 'too_deep',
-    no_root: 'no_root',
+/** What the reader's refusals are named here, but elements nested too deep, which are a bound. */
+const REASONS: Readonly<Record<Exclude<XmlRefusal['kind'], 'too_deep'>, XmlReason>> = {
+    doctype: 'xml_doctype',
+    entity: 'xml_entity',
+    no_root: 'xml_no_root',
     malformed: 'xml',
 };
-
-/** The bounds a written file may pass, by the kinds they are refused as. */
-const BOUNDS: ReadonlySet<string> = new Set(['too_large', 'too_many_lines', 'too_deep']);
 
 /**
  * The value at `path` of the XML `text` as text: an attribute's value, or the text of an element,
@@ -90,7 +86,7 @@ export function setXml(
     // back, and the elements it adds are built a level at a time, each over all those within it: so
     // it is refused before they are built, at no place, as the path is the reason.
     if (steps.filter((step) => stepIndex(step) === undefined).length > XML_MOST_DEPTH) {
-        throw ConfigError.xml('too_deep', undefined, path);
+        throw ConfigError.bound('too_deep', XML_MOST_DEPTH, undefined, path);
     }
     // An unpaired surrogate is written as the U+FFFD that UTF-8 holds in its place.
     const held = wellFormed(value);
@@ -113,7 +109,7 @@ function readBack(written: string, path: readonly string[], limits: Limits): str
         return gotXml(written, path, limits);
     } catch (error) {
         // A file is refused with nothing but a `ConfigError`.
-        if (BOUNDS.has((error as ConfigError).kind)) {
+        if ((error as ConfigError).isBound()) {
             throw error;
         }
         return undefined;
@@ -154,7 +150,10 @@ function read(text: string, limits: Limits): XmlElement {
     } catch (error) {
         // The reader refuses a file with nothing but an `XmlRefusal`.
         const { kind, at } = error as XmlRefusal;
-        throw ConfigError.xml(REASONS[kind], placed(utf8(text), bytesBefore(text, at)));
+        const place = placed(utf8(text), bytesBefore(text, at));
+        throw kind === 'too_deep'
+            ? ConfigError.bound('too_deep', XML_MOST_DEPTH, place)
+            : ConfigError.xml(REASONS[kind], place);
     }
 }
 
@@ -269,7 +268,7 @@ class Edit {
     /** The value, which XML has a way to write. */
     #writable(): string {
         if (!xmlHolds(this.#value)) {
-            throw ConfigError.xml('unwritable', undefined, this.#path);
+            throw ConfigError.xml('xml_unwritable', undefined, this.#path);
         }
         return this.#value;
     }

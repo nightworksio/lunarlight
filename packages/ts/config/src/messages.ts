@@ -27,6 +27,17 @@ export function kindTooManyLines(limit: number | bigint): said.Message {
     return new said.Message('config.kind.too_many_lines', `the file has more than ${limit} lines`, given);
 }
 
+/** The file holds settings, as an application or a person writes them, some within others. A level is one setting within another. */
+export function kindTooDeep(limit: number | bigint): said.Message {
+    const given = [
+        said.publicly('limit', said.whole(limit)),
+    ];
+    if (String(limit) === '1') {
+        return new said.Message('config.kind.too_deep', `the file is nested more than ${limit} level deep`, given);
+    }
+    return new said.Message('config.kind.too_deep', `the file is nested more than ${limit} levels deep`, given);
+}
+
 /** The file holds settings, as an application or a person writes them. */
 export function kindLineBreak(): said.Message {
     return new said.Message('config.kind.line_break', 'what is written into one line holds a line end');
@@ -88,11 +99,6 @@ export function phpRefused(): said.Message {
 }
 
 /** PHP is a language, and the file one of its programs that returns settings. */
-export function phpTooDeep(): said.Message {
-    return new said.Message('config.php.too_deep', 'arrays are nested too deep');
-}
-
-/** PHP is a language, and the file one of its programs that returns settings. */
 export function phpNoArray(): said.Message {
     return new said.Message('config.php.no_array', 'the file returns no array written in it');
 }
@@ -110,11 +116,6 @@ export function xmlDoctype(): said.Message {
 /** XML is a way to write settings as text, in elements within each other. An entity is a name for a character, such as `&amp;`. */
 export function xmlEntity(): said.Message {
     return new said.Message('config.xml.entity', 'an entity is not one of the five XML defines');
-}
-
-/** XML is a way to write settings as text, in elements within each other. */
-export function xmlTooDeep(): said.Message {
-    return new said.Message('config.xml.too_deep', 'elements are nested too deep');
 }
 
 /** XML is a way to write settings as text, in elements within each other. */

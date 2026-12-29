@@ -34,6 +34,18 @@ test.each([
         { limit: 2 },
     ],
     [
+        messages.kindTooDeep(1),
+        'the file is nested more than 1 level deep',
+        'config.kind.too_deep',
+        { limit: 1 },
+    ],
+    [
+        messages.kindTooDeep(2),
+        'the file is nested more than 2 levels deep',
+        'config.kind.too_deep',
+        { limit: 2 },
+    ],
+    [
         messages.kindLineBreak(),
         'what is written into one line holds a line end',
         'config.kind.line_break',
@@ -80,7 +92,6 @@ test.each([
         {},
     ],
     [messages.phpRefused(), 'the file is not PHP as it is read here', 'config.php.refused', {}],
-    [messages.phpTooDeep(), 'arrays are nested too deep', 'config.php.too_deep', {}],
     [messages.phpNoArray(), 'the file returns no array written in it', 'config.php.no_array', {}],
     [
         messages.phpExpression(),
@@ -90,7 +101,6 @@ test.each([
     ],
     [messages.xmlDoctype(), 'a document type is not read', 'config.xml.doctype', {}],
     [messages.xmlEntity(), 'an entity is not one of the five XML defines', 'config.xml.entity', {}],
-    [messages.xmlTooDeep(), 'elements are nested too deep', 'config.xml.too_deep', {}],
     [messages.xmlNoRoot(), 'the file has no element', 'config.xml.no_root', {}],
     [messages.xmlMalformed(), 'the file is not XML', 'config.xml.malformed', {}],
     [
