@@ -1,8 +1,8 @@
 # lunarlight-trace-grpc
 
-Layer 3, edges, runtime adapter: OTLP over gRPC for a native process, a
-client of HTTP/2 over tokio and rustls that sends what
-`lunarlight-trace` writes for its `Encoding::Grpc`.
+Layer 3, edges, host: OTLP over gRPC for a native process, a client of
+HTTP/2 over tokio and rustls that sends what `lunarlight-trace` writes
+for its `Encoding::Grpc`.
 
 `lunarlight-trace` writes an export over gRPC as it writes any other: a
 request of `lunarlight_http`'s, its body a gRPC frame of protobuf, sent
