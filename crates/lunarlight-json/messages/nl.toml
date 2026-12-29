@@ -59,7 +59,7 @@ state = "reviewed"
 source = "50e3bc9495b4731f"
 
 [kind.mismatch]
-message = "het pad stapt in een waarde van een andere soort"
+message = "het pad gaat door een waarde van een andere soort"
 state = "reviewed"
 source = "bd46482430b3098e"
 
