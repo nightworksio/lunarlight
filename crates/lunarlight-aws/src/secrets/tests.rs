@@ -1,4 +1,5 @@
-use lunarlight_http::Headers;
+use lunarlight_http::{Headers, Method};
+use lunarlight_secret::SecretText;
 use serde_json::json;
 
 use super::*;
@@ -66,12 +67,15 @@ fn a_request_is_a_post_of_the_json_api_that_may_be_sent_again() {
     assert_eq!(
         headers,
         [
-            ("Content-Type".to_owned(), JSON_1_1.to_owned()),
+            (
+                "Content-Type".to_owned(),
+                JsonVersion::V1_1.media_type().to_owned()
+            ),
             ("X-Amz-Target".to_owned(), GET_SECRET_VALUE.to_owned()),
         ]
     );
     assert_eq!(request.body, br#"{"SecretId":"app"}"#);
-    assert!(!request.sealed);
+    assert!(request.sealed);
     assert_eq!(request.most, Some(MOST_ANSWER_BYTES));
     assert!(request.repeats());
 }
@@ -370,6 +374,24 @@ fn a_refusal_is_named_by_its_type_and_says_what_it_said_withheld() {
     let dropped = answer(403, r#"{"__type":"AccessDeniedException"}"#).within(1);
     let error = SecretValue::read(dropped).unwrap_err();
     assert_eq!((error.status(), error.code()), (Some(403), None));
+}
+
+#[test]
+fn a_refusal_is_named_by_its_header_before_its_body() {
+    let mut headers = Headers::new();
+    headers.add(
+        "X-Amzn-ErrorType",
+        SecretText::plain("ThrottlingException:http://internal.amazon.com/"),
+    );
+    let body = r#"{"__type":"AccessDeniedException","message":"m"}"#;
+    let error = SecretValue::read(Response::new(400, headers.clone(), body)).unwrap_err();
+    assert_eq!(error.code(), Some("ThrottlingException"));
+    assert_eq!(error.said().map(Quoted::as_str), Some("m"));
+    let error = SecretValue::read(Response::new(400, headers, "")).unwrap_err();
+    assert_eq!(
+        (error.status(), error.code(), error.said()),
+        (Some(400), Some("ThrottlingException"), None)
+    );
 }
 
 #[test]
