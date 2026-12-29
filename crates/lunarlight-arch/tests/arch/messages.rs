@@ -1,5 +1,7 @@
 //! Each crate that keeps a catalog of its messages, held to it: no fault in
-//! any language, and the code beside it the code it is written as.
+//! any language, and the code beside it the code it is written as. The
+//! catalogs are held to one another too: one English text is said one way in
+//! each language, whichever crate says it.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -73,4 +75,29 @@ fn every_crate_s_messages_have_no_fault_and_are_the_code_beside_them() {
     assert_ne!(homes, Vec::<PathBuf>::new());
     let broken: Vec<String> = homes.iter().flat_map(|home| broken(home)).collect();
     held("a crate's messages are not whole", &broken);
+}
+
+/// A person reads one sentence for one thing, whichever crate said it: a
+/// translation that differs from another of the same English fails here, but
+/// for a pair a catalog keeps apart and says why.
+#[test]
+fn one_english_text_is_said_one_way_in_every_catalog() {
+    // A catalog that cannot be read fails the test above, by its crate.
+    let catalogs: Vec<Catalog> = homes()
+        .iter()
+        .filter_map(|home| {
+            let files = files(&home.join("messages"));
+            let files = files
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()));
+            Catalog::read(files, Limits::new()).ok()
+        })
+        .collect();
+    assert!(!catalogs.is_empty());
+    let catalogs: Vec<&Catalog> = catalogs.iter().collect();
+    let found: Vec<String> = lunarlight_catalog::agreed(&catalogs)
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    held("one English text is said two ways", &found);
 }
