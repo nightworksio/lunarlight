@@ -16,11 +16,14 @@ problem = ["dep:lunarlight-problem"]
 # A message handed to Postmark, Resend, Mailgun, Microsoft Graph, Gmail or
 # Amazon SES through its HTTP API, in `vendors`. Off by default, so that the rest
 # names no provider unless its caller asks for these.
-vendors = ["dep:lunarlight-json"]
+vendors = ["dep:lunarlight-aws", "dep:lunarlight-json"]
 
 [dependencies]
 # The instant a message is dated, written as RFC 5322 §3.3 writes a date.
 jiff.workspace = true
+# The name of the error a refusal of Amazon SES's answers with, read as
+# every client of AWS's JSON protocols reads it.
+lunarlight-aws = { workspace = true, optional = true }
 # The caller's clock and timer, which `deliver` waits by.
 lunarlight-clock.workspace = true
 # The credentials of `AUTH` (RFC 4954) and an attachment's bytes

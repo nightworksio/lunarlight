@@ -15,6 +15,9 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# The name of the error a refusal of Bedrock's answers with, read as every
+# client of AWS's JSON protocols reads it.
+lunarlight-aws.workspace = true
 # An image a message carries is sent as base64, the one way every provider
 # takes its bytes in JSON.
 lunarlight-encoding.workspace = true

@@ -57,8 +57,10 @@ pub(super) const ENGINES: &[Component] = &[
     // `json`.
     core("lunarlight-sigstore", Layer::Engines),
     // Mail as values: messages written as RFC 5322 writes them, and an
-    // SMTP dialogue that sends and reads bytes it is handed.
-    core("lunarlight-mail", Layer::Engines),
+    // SMTP dialogue that sends and reads bytes it is handed. A refusal of
+    // Amazon SES's is named as `aws`'s protocol names one, so it stands a
+    // rank above `aws`.
+    at(1, core("lunarlight-mail", Layer::Engines)),
     // Discord's Gateway and Slack's Socket Mode as sessions that do no I/O,
     // over `http`'s request and response and `json`'s reader, with
     // Slack's error codes read as `slack`, a rank below it, reads them.
@@ -73,17 +75,18 @@ pub(super) const ENGINES: &[Component] = &[
     core("lunarlight-config", Layer::Engines),
     // Requests to language models that answer within a JSON schema, and
     // their answers read, over `http`'s request and response, `json`'s
-    // bounded reader and `secret`'s keys.
-    core("lunarlight-llm", Layer::Engines),
+    // bounded reader and `secret`'s keys. A refusal of Bedrock's is named
+    // as `aws`'s protocol names one, so it stands a rank above `aws`.
+    at(1, core("lunarlight-llm", Layer::Engines)),
     // `llm`'s port over the models Workers AI runs, through a Worker's
     // binding. An adapter stands a rank above what it adapts.
     at(
-        1,
+        2,
         adapter("lunarlight-llm-workers", Layer::Engines, "lunarlight-llm"),
     ),
     // `llm`'s port over the models Spin runs, through its `llm` interface.
     at(
-        1,
+        2,
         adapter("lunarlight-llm-spin", Layer::Engines, "lunarlight-llm"),
     ),
     // Short signed tokens for a purpose, with an expiry, signed and checked
