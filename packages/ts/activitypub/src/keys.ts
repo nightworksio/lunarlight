@@ -168,7 +168,11 @@ export async function sign(key: Signing, message: string): Promise<Bytes> {
     if (curve === undefined) {
         return signature;
     }
-    // The ports make an ECDSA signature at the length of its curve, which is always written as DER.
-    const [der] = [signatureToDer(curve, signature)] as [Bytes];
+    // The ports make an ECDSA signature at the length of its curve, which is written as DER; one of
+    // another length is the implementation's fault, and refused as it would be had it thrown.
+    const der = signatureToDer(curve, signature);
+    if (der === undefined) {
+        throw unsupported();
+    }
     return der;
 }
