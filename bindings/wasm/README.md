@@ -52,10 +52,9 @@ package's name, in Node and inside workerd.
 | [`@nightworksio/lunarlight-auth`](auth/README.md) | `auth.sh` | `auth` | `session`, `token`, `webauthn`, `webhook` |
 | [`@nightworksio/lunarlight-web`](web/README.md) | `web.sh` | `webhook-id-token` + `webhook-sign` | `webhook`, and `webpush`, `ip` and `url`, which are pure TypeScript |
 
-With `--commit <tag>` a script commits the package alone and tags it,
-`auth-v<version>` or `web-v<version>`, and `auth-publish.sh` or
-`web-publish.sh` publishes such a tag to GitHub Packages, its bytes as the
-tag holds them.
+A release carries both. `release.yml` builds each from the release's tag
+at its version, `bundle-pack.sh` packs it, and the run that built it
+attests the tarball and attaches it to the release, once.
 
 ## Size
 

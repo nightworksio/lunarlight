@@ -65,10 +65,14 @@ sure of it.
    and the TypeScript twin answers. Each has its vectors in
    `vectors/<component>/`, and each feature of the module its size budget.
 
-5. **The module's build for sign-in is published as a tag of its own.**
+5. **The module's build for sign-in ships with each release.**
    An application that builds where no Rust is installed takes the
-   built module and the packages it needs from `auth-v<version>`, a
-   commit of the built files alone with a manifest of their SHA-256.
+   built module and the packages it needs from
+   `@nightworksio/lunarlight-auth`, at the release's version, which
+   CI builds from the release's tag, attests and attaches to the
+   release with a manifest of every file's SHA-256. It installs the
+   tarball by its address there. Nothing a workstation builds is
+   shipped.
 
 ## Alternatives
 

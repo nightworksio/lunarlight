@@ -43,24 +43,27 @@ const party = webauthn.RelyingParty.of({ id: 'example.org', name: 'Example', ori
   has no module, and nothing where every one has one.
 
 `SHA256SUMS` holds the SHA-256 of every file the package ships, as
-`sha256sum -c` reads it. `bindings/wasm/auth.sh` builds the package, and
-with `--commit <tag>` commits it, alone, as a commit of its own and tags it.
+`sha256sum -c` reads it. `bindings/wasm/auth.sh` builds the package.
 
-`bindings/wasm/auth-publish.sh` publishes such a tag's package, its bytes
-as the tag holds them, to GitHub Packages at that exact version
-(`auth-publish.yml` runs it with an attestation of the tarball, from main
-alone, of a tag and a commit signed by a key `.github/allowed_signers`
-names).
+Each release carries it at the release's version, built from the
+release's tag by `release.yml` and attested by the run that built it, as
+`nightworksio-lunarlight-auth-<version>.tgz`. An application installs that
+tarball by its address on the release, and its lockfile keeps the
+integrity:
 
-It is installed with the scope's registry set:
-`@nightworksio:registry=https://npm.pkg.github.com`, and a token that may
-read the packages of nightworksio in `NODE_AUTH_TOKEN`.
+```sh
+npm install https://github.com/nightworksio/lunarlight/releases/download/v<version>/nightworksio-lunarlight-auth-<version>.tgz
+```
 
-The tarball's attestation is checked against the workflow that made it,
-as main has it:
+The tarball's attestation is checked against the workflow that built it,
+at the release's tag:
 
 ```sh
 gh attestation verify <tarball> --repo nightworksio/lunarlight \
-  --signer-workflow nightworksio/lunarlight/.github/workflows/auth-publish.yml \
-  --source-ref refs/heads/main
+  --signer-workflow nightworksio/lunarlight/.github/workflows/release.yml \
+  --source-ref refs/tags/v<version>
 ```
+
+The earlier tags `auth-v0.1.0-pre.1` to `auth-v0.1.0-pre.4` hold packages
+built outside CI, which nothing attests: install a release's tarball
+instead.
