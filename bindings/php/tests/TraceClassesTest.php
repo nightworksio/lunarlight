@@ -157,6 +157,8 @@ final class TraceClassesTest extends TestCase
         $span->setAll(['int' => 1, 'bool' => true, 'double' => 0.5, 'nan' => NAN, 'up' => INF, 'down' => -INF]);
         $span->set('texts', ['a', 'b']);
         $span->setAll(['ints' => [1], 'none' => [], 'flags' => [true, false], 'doubles' => [1, 0.5, NAN]]);
+        $flag = true;
+        $span->setAll(['referenced' => &$flag]);
         $span->status('ok');
         self::assertSame('0af7651916cd43dd8448eb211c80319c', $span->context()->traceId);
         $span->end($clock);

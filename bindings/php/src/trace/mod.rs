@@ -176,6 +176,9 @@ fn attribute(key: &str, value: &Zval) -> Result<Value, PhpException> {
 /// The kind of `value` as the bridge names it, and the value as it reads
 /// it; none for a value of a type no attribute has.
 fn said(value: &Zval) -> Option<(&'static str, Value)> {
+    // `is_bool` asks the zval itself, where the readers below look through a
+    // reference.
+    let value = value.dereference();
     if let Some(flag) = value.is_bool().then(|| value.bool()).flatten() {
         return Some(("bool", json!(flag)));
     }
