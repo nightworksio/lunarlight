@@ -207,8 +207,6 @@ assert_eq!(response.body(), b"Buy milk");
   the application is up, whether it is ready, as the checks of a
   `Health` say, and `lunarlight-doctor`'s report of every check, past
   a guard the application chooses, as Health says.
-- `Audit`: who did what to what, and when, kept in the store every
-  instance shares, as The audit log says.
 - `App::answer_from`: what a host hands each request over with, its
   head and its body as a `HostBody`: the body read
   whole or piece by piece, as the application reads it, once for every
@@ -235,8 +233,9 @@ assert_eq!(response.body(), b"Buy milk");
   `Unmet`.
 
 With the `problem` feature, on by default, a `Refusal`, a
-`RouteError`, a `CorsError`, a `StartError`, a `JobError` and an
-`AuditError` each explain themselves as a
+`RouteError`, a `CorsError`, a `StartError`, a `JobError` and,
+with the `audit` feature, `lunarlight-audit`'s `AuditError` each explain
+themselves as a
 `lunarlight_problem::Problem`, and a handler answers with one of the
 application's own.
 
@@ -252,7 +251,7 @@ that takes none to leave out:
 | `limit` | rate limits |
 | `caching` | answers that are kept, and conditions |
 | `compression` | answers packed with gzip |
-| `audit` | the audit log |
+| `audit` | an `AuditError` of `lunarlight-audit` answered as a problem |
 | `sse` | streams of events |
 | `socket` | sockets |
 
@@ -569,30 +568,11 @@ assert_eq!(response.body(), br#"{"status":"pass"}"#);
 
 ## The audit log
 
-`Audit` keeps who did what to what, and when, in the application's
-key-value store, which every instance shares, at the instant the host's
-clock reads.
-
-Each entry is written once, under the log's prefix, its instant as twenty
-digits of nanoseconds since the Unix epoch and a suffix of random bytes,
-with the store's check that the key is free. So two instances that write
-at one instant each keep theirs, and none writes over another's.
-
-`Audit::entries` reads the log back in the order it was written, and
-`Audit::between` the entries of a stretch of time.
-`Audit::forget_before` deletes what the application need not keep, and
-passes over a key it does not write, which it counts.
-
-An entry's actor, its action and its target are each bounded, by
-`MOST_ACTOR`, `MOST_ACTION` and `MOST_TARGET` bytes. One past its
-bound, an empty actor or action, or one with a character that would
-not read as it is, such as a line separator or a bidi override, is
-refused whole rather than cut, as a log that keeps part of an entry says
-something else happened.
-
-An actor and a target may name a credential, so an `Entry` holds each
-as a `lunarlight_secret::Secret`, which prints as redacted and is read
-with `expose`.
+The audit log is the kit's `lunarlight-audit`, which names no request and
+no application. An application holds its `Audit` in its context, and a
+handler writes an entry with `record`. With the `audit` feature, an
+`AuditError` a handler answers with is a problem document, as each of the
+core's errors is.
 
 ## Moth
 

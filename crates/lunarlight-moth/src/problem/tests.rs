@@ -33,7 +33,7 @@ fn what_a_handler_answers_with_explains_itself_as_the_refusal_it_is() {
 #[cfg(feature = "audit")]
 #[test]
 fn an_audit_error_says_whose_it_is_and_names_no_field_s_value() {
-    use crate::audit::{AuditError, Field};
+    use lunarlight_audit::{AuditError, Field};
     use lunarlight_store::StoreError;
     let what = |error: AuditError| error.explain(REFUSED).what().to_owned();
     assert_eq!(

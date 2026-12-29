@@ -9,8 +9,6 @@ use std::time::Duration;
 use lunarlight_problem::{Code, Explain, Problem};
 use lunarlight_said::Sentence;
 
-#[cfg(feature = "audit")]
-use crate::audit::AuditError;
 use crate::cors::CorsError;
 #[cfg(feature = "sse")]
 use crate::events::Unsent;
@@ -33,6 +31,8 @@ use crate::router::RouteError;
 use crate::start::StartError;
 use crate::stream::BodyFault;
 use crate::test_host::{Unasked, Unmet};
+#[cfg(feature = "audit")]
+use lunarlight_audit::AuditError;
 
 /// Each refusal says what of the request was not as the application reads
 /// it, and how to send it so that it is; the refusal's own sentence is the

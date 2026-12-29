@@ -173,7 +173,7 @@ impl Ids {
 }
 
 /// `bytes` as lowercase hexadecimal digits, two for each: how a drawn id is
-/// written, and the suffix an audit entry's key ends in.
+/// written.
 pub(crate) fn lower_hex(bytes: &[u8]) -> String {
     lunarlight_encoding::encode_hex(bytes)
 }

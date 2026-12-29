@@ -167,7 +167,7 @@ Rows for a test are made by a `Factory` of
 
 The audit log in a test, over a fake store, clock and random bytes:
 
-<!-- from: crates/lunarlight-moth/src/audit.rs -->
+<!-- from: crates/lunarlight-audit/src/lib.rs -->
 
 ```rust
 let clock = StoppedClock::at("2026-12-16T09:00:00Z".parse()?);
