@@ -172,3 +172,21 @@ test('a key id is printable ASCII and no quote', () => {
         ).toBe('key_id');
     }
 });
+
+test('only a signature that meets its demands is verified, and one that does not hold is forged', async () => {
+    const signature = found('keyId="k",signature="AQI=",created=1000,headers="(created)"');
+    const met = signature.meets([], 0, Infinity, target('https://a.example/'), 1_000_000);
+    expect(met.presented).toBe(signature);
+    const seen: [string, number[]][] = [];
+    const verifies =
+        (holds: boolean) =>
+        (message: Uint8Array, bytes: Uint8Array): Promise<boolean> => {
+            seen.push([new TextDecoder().decode(message), [...bytes]]);
+            return Promise.resolve(holds);
+        };
+    await expect(met.verify(verifies(true), target('https://a.example/'))).resolves.toBeUndefined();
+    expect(seen).toEqual([['(created): 1000', [1, 2]]]);
+    await expect(met.verify(verifies(false), target('https://a.example/'))).rejects.toMatchObject({
+        kind: 'forged',
+    });
+});
