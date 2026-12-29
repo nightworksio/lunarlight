@@ -697,7 +697,9 @@ in [L1 names](l1-names.md), the readers of archives in
   its key's characters; each keyword a number is held to, by its digits;
   each of these at least one; and each pattern's instructions, a class
   counted by its ranges, for every character searched). A string's
-  characters are counted once, as the value is read.
+  characters are counted once, as the value is read. Reading a model is
+  held to the same work: a schema reached in place in many ways is read
+  once, and each type it writes again is spent by its size.
 - `model` reads the schema into types: every `$defs` member is a named
   type, and so is every named document that says more than its `$defs`,
   by its file's name without its extension; a type is a struct, a
