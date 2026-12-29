@@ -12,7 +12,7 @@
     "ok": {
       "at": 6,
       "column": 2,
-      "error": "entity",
+      "error": "xml_entity",
       "line": 2,
       "path": null
     }

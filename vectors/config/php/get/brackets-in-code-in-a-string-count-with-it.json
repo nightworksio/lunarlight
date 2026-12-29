@@ -8,7 +8,7 @@
   "expect": {
     "ok": {
       "at": 105,
-      "error": "php_too_deep",
+      "error": "too_deep",
       "line": 3
     }
   }
