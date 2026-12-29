@@ -78,3 +78,12 @@ test('each character Markdown or HTML reads as syntax is written as its referenc
         '&amp;&lt;&gt;&#33;&#35;&#36;&#42;&#58;&#64;&#91;&#92;&#92;&#93;&#95;&#96;&#124;&#126;a',
     );
 });
+
+test('a check that is no issue is named apart, unless a file is named for it', () => {
+    const one = report();
+    one.push('c', 'C', Finding.ok('fine'));
+    expect(one.codeQualityUnplaced().map(({ id }) => id)).toEqual(['b']);
+    expect(one.codeQualityUnplaced()).toEqual(one.annotated().unplaced);
+    expect(JSON.parse(one.codeQuality())).toHaveLength(1);
+    expect(one.codeQualityUnplaced('doctor.toml')).toEqual([]);
+});

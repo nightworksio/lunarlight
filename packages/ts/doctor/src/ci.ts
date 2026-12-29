@@ -149,6 +149,19 @@ function uri(file: string): string {
     return percentEncode(file, '/');
 }
 
+/**
+ * Each check of `report` that did not simply hold and that a rendering for a CI places at no file,
+ * as it points at none and `unplaced` names none, in the order of the report: the checks no Code
+ * Quality issue and no annotation of a check run is of.
+ */
+export function unplacedChecks(report: Report, unplaced: string | undefined): Checked[] {
+    return unplaced === undefined
+        ? report.checks.filter(
+              ({ finding }) => finding.status !== 'ok' && finding.location === undefined,
+          )
+        : [];
+}
+
 /** Where the result or the issue of `checked` is: its finding's file, or `unplaced`. */
 function fileOf({ finding }: Checked, unplaced: string | undefined): string | undefined {
     return finding.location?.file ?? unplaced;
