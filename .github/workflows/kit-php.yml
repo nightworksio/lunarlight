@@ -49,6 +49,10 @@ on:
         description: The directory whose composer.lock names Composer tools kept between runs, or empty for none
         type: string
         default: ""
+      coverage-setup:
+        description: What the coverage and mutants tiers set up beside PHP and the dependencies, `php-ext` for what a PHP extension the project is tested with builds with, or empty for nothing more
+        type: string
+        default: ""
       everything:
         description: Whether mutants and vectors take everything rather than the change since their green base
         type: boolean
@@ -408,7 +412,7 @@ jobs:
       - &covered
         uses: ./.lunarlight-kit/.github/actions/kit-setup # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          setup: composer
+          setup: composer ${{ inputs.coverage-setup }}
           before: ${{ inputs.before }}
           working-directory: ${{ inputs.working-directory }}
           php-version: ${{ inputs.php-version }}
