@@ -1,0 +1,82 @@
+{
+  "component": "forge",
+  "case": "poll/github-tags-newest-first-read-to-a-name-seen",
+  "input": {
+    "forge": "github",
+    "call": {
+      "tags_newest_first": {}
+    },
+    "cursor": {
+      "etag": "\"1\"",
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "v2"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"2\""
+          ]
+        ],
+        "body": "{\"data\": {\"repository\": {\"refs\": {\"nodes\": [{\"name\": \"v3\", \"target\": {\"__typename\": \"Commit\", \"oid\": \"0123456789abcdef0123456789abcdef01234567\", \"committedDate\": \"2026-01-03T00:00:00Z\"}}], \"pageInfo\": {\"hasNextPage\": true, \"endCursor\": \"a\"}}}}}"
+      },
+      {
+        "status": 200,
+        "body": "{\"data\": {\"repository\": {\"refs\": {\"nodes\": [{\"name\": \"v2\", \"target\": {\"__typename\": \"Tag\", \"oid\": \"7a90000000000000000000000000000000000002\", \"message\": \"Second\", \"tagger\": {\"date\": \"2026-01-02T01:00:00Z\"}, \"target\": {\"__typename\": \"Commit\", \"oid\": \"0123456789abcdef0123456789abcdef01234567\", \"committedDate\": \"2026-01-02T00:00:00Z\"}}}, {\"name\": \"v1\", \"target\": {\"__typename\": \"Commit\", \"oid\": \"0123456789abcdef0123456789abcdef01234567\", \"committedDate\": \"2026-01-01T00:00:00Z\"}}], \"pageInfo\": {\"hasNextPage\": true, \"endCursor\": \"b\"}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "name": "v3",
+          "target": {
+            "kind": "commit",
+            "id": "0123456789abcdef0123456789abcdef01234567"
+          },
+          "message": null,
+          "created": null,
+          "committed": "2026-01-03T00:00:00Z",
+          "object": null,
+          "unconfirmed": false
+        },
+        {
+          "name": "v1",
+          "target": {
+            "kind": "commit",
+            "id": "0123456789abcdef0123456789abcdef01234567"
+          },
+          "message": null,
+          "created": null,
+          "committed": "2026-01-01T00:00:00Z",
+          "object": null,
+          "unconfirmed": false
+        }
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": "\"2\"",
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "v3",
+          "v2",
+          "v1"
+        ]
+      },
+      "asked": [
+        "https://api.github.com/graphql",
+        "https://api.github.com/graphql"
+      ],
+      "conditional": []
+    }
+  }
+}

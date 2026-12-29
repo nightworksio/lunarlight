@@ -1,0 +1,45 @@
+{
+  "component": "forge",
+  "case": "poll/gitlab-tags-newest-first-asked-last-changed-first",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "tags_newest_first": {}
+    },
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "v1"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[{\"name\": \"v1\", \"target\": \"0123456789abcdef0123456789abcdef01234567\", \"commit\": {\"id\": \"0123456789abcdef0123456789abcdef01234567\"}}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "v1"
+        ]
+      },
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/tags?per_page=100&order_by=updated&sort=desc"
+      ],
+      "conditional": []
+    }
+  }
+}

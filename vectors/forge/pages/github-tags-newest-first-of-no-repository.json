@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "pages/github-tags-newest-first-of-no-repository",
+  "input": {
+    "forge": "github",
+    "call": {
+      "tags_newest_first": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"repository\": null}, \"errors\": [{\"type\": \"NOT_FOUND\", \"path\": [\"repository\"], \"message\": \"Could not resolve to a Repository with the name 'acme/app'.\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://api.github.com/graphql"
+      ]
+    }
+  }
+}
