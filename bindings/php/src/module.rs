@@ -101,7 +101,7 @@ pub(crate) const SUCCESS: i32 = ext_php_rs::ffi::ZEND_RESULT_CODE_SUCCESS;
 pub(crate) const FAILURE: i32 = ext_php_rs::ffi::ZEND_RESULT_CODE_FAILURE;
 
 /// What the extension does when PHP starts it: sets the hooks that tell a
-/// panic as a fault, registers the exception classes of its own, the
+/// panic as a fault, registers the
 /// interfaces an application implements and the enums whose cases have
 /// methods, then each component's version.
 ///
@@ -116,8 +116,6 @@ extern "C" fn startup(kind: i32, module_number: i32) -> i32 {
 fn started(kind: i32, module_number: i32) -> i32 {
     crate::fault::startup();
     let steps: &[fn() -> ext_php_rs::error::Result<()>] = &[
-        #[cfg(feature = "trace")]
-        exceptions,
         #[cfg(feature = "cbor")]
         crate::cbor::startup,
         // `cloudevents`' enums are made as `http`'s are.
@@ -176,19 +174,4 @@ fn started(kind: i32, module_number: i32) -> i32 {
     ];
     let started = steps.iter().try_for_each(|step| step());
     started.map_or(FAILURE, |()| crate::version::startup(kind, module_number))
-}
-
-#[cfg(feature = "trace")]
-/// Registers the exception classes of the extension's own.
-fn exceptions() -> ext_php_rs::error::Result<()> {
-    [
-        #[cfg(feature = "trace")]
-        crate::trace::TRACEPARENT_ERROR,
-        #[cfg(feature = "trace")]
-        crate::trace::TRACESTATE_ERROR,
-        #[cfg(feature = "trace")]
-        crate::trace::EXPORT_ERROR,
-    ]
-    .iter()
-    .try_for_each(crate::failure::Exception::register)
 }

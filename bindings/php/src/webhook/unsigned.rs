@@ -8,10 +8,14 @@ use ext_php_rs::flags::{ClassFlags, DataType, MethodFlags};
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
 use ext_php_rs::zend::ExecuteData;
+use lunarlight_bridge::Failure;
 
-use super::enums::{UnsignedReason, unsigned_words};
+use super::enums::{UnsignedReason, unsigned_told};
 use crate::cases;
 use crate::entries;
+use crate::explanation::Explanation;
+#[cfg(feature = "problem")]
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::thrown::{self, Made};
 
 /// Why a delivery cannot be signed.
@@ -23,6 +27,7 @@ use crate::thrown::{self, Made};
 #[derive(Default)]
 pub struct Unsigned {
     reason: UnsignedReason,
+    explanation: Explanation,
 }
 
 #[php_impl]
@@ -35,10 +40,30 @@ impl Unsigned {
 }
 
 impl Unsigned {
-    /// The refusal to sign for `reason`, in the words the bridge gave
-    /// it, to be thrown.
-    pub(crate) fn thrown(reason: UnsignedReason, message: &str) -> PhpException {
-        Made::new(Self { reason }, message).thrown()
+    /// The refusal to sign for `reason`, in the words of the `failure` the
+    /// bridge gave it as.
+    fn made(reason: UnsignedReason, failure: &Failure) -> Made<Self> {
+        let explanation = Explanation::of(failure);
+        let fields = Self {
+            reason,
+            explanation,
+        };
+        Made::new(fields, failure.message.as_str())
+    }
+
+    /// The same, to be thrown.
+    pub(crate) fn thrown(reason: UnsignedReason, failure: &Failure) -> PhpException {
+        Self::made(reason, failure).thrown()
+    }
+}
+
+/// The refusal turns into the problem its reader sees, under the code the
+/// caller gives it, as the engine explains it.
+#[cfg(feature = "problem")]
+#[php_impl_interface]
+impl Explain for Unsigned {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
+        self.explanation.under(code)
     }
 }
 
@@ -64,7 +89,7 @@ extern "C" fn construct_unsigned(call: &mut ExecuteData, _: &mut Zval) {
             return;
         }
         let made = cases::given::<UnsignedReason>(&mut reason, "reason")
-            .and_then(|reason| Ok(Made::new(Unsigned { reason }, unsigned_words(reason)?)));
+            .and_then(|reason| Ok(Unsigned::made(reason, &unsigned_told(reason)?)));
         thrown::construct(call, made);
     });
 }

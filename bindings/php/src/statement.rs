@@ -31,8 +31,11 @@ use serde_json::{Map, Value, json};
 
 use crate::bridged;
 use crate::entries::unexpected_value_exception;
+use crate::explanation::{Explanation, kinded};
 use crate::failure::refused;
-use crate::thrown::{Made, made_by_factories};
+#[cfg(feature = "problem")]
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
+use crate::thrown::made_by_factories;
 
 pub(crate) use format::{Format, startup};
 
@@ -223,6 +226,7 @@ impl Statement {
 #[derive(Default)]
 pub struct Unreadable {
     kind: &'static str,
+    explanation: Explanation,
 }
 
 #[php_impl]
@@ -237,6 +241,16 @@ impl Unreadable {
 impl Unreadable {
     /// The `Unreadable` of a file the bridge could not read, in its words.
     fn thrown(failure: &Failure) -> PhpException {
-        Made::new(Self { kind: failure.kind }, failure.message.clone()).thrown()
+        kinded(failure, |kind, explanation| Self { kind, explanation })
+    }
+}
+
+/// The refusal turns into the problem its reader sees, under the code the
+/// caller gives it, as the engine explains it.
+#[cfg(feature = "problem")]
+#[php_impl_interface]
+impl Explain for Unreadable {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
+        self.explanation.under(code)
     }
 }

@@ -14,6 +14,7 @@ use ext_php_rs::flags::DataType;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
 use ext_php_rs::zend::ExecuteData;
+use lunarlight_bridge::Failure;
 use lunarlight_bridge::webhook as bridge;
 use serde_json::json;
 
@@ -286,7 +287,7 @@ extern "C" fn says(call: &mut ExecuteData, answered: &mut Zval) {
         }
         let said = cases::this::<Timing>(call).and_then(|timing| {
             let kind: &str = timing.into();
-            failure::words(kind, bridge::timing(kind))
+            failure::known(kind, bridge::timing(kind))
         });
         cases::answer(answered, said);
     });
@@ -321,27 +322,27 @@ extern "C" fn message(call: &mut ExecuteData, answered: &mut Zval) {
             .and_then(|what| Ok((what, cases::maybe::<Timing>(&mut timing, "timing")?)));
         let said = given.and_then(|(what, timing)| {
             let reason = cases::this::<Reason>(call)?;
-            words(reason, &what, timing)
+            told(reason, &what, timing).map(|failure| failure.message)
         });
         cases::answer(answered, said);
     });
 }
 
-/// What a refusal of `reason` says, about `what` and of the time `timing`,
-/// in the engine's words.
+/// The refusal of `reason`, about `what` and of the time `timing`, as the
+/// engine tells it.
 ///
 /// # Errors
 ///
 /// An `Error` that names the reason where the bridge knows no such
 /// refusal, which no case of the enum is.
-pub(crate) fn words(
+pub(crate) fn told(
     reason: Reason,
     what: &str,
     timing: Option<Timing>,
-) -> Result<String, PhpException> {
+) -> Result<Failure, PhpException> {
     let kind: &str = reason.into();
     let about = json!({ "what": what, "timing": timing.map(<&str>::from) });
-    failure::words(kind, bridge::refused(kind, &about.to_string()))
+    failure::known(kind, bridge::refused(kind, &about.to_string()))
 }
 
 #[cfg(feature = "webhook-sign")]
@@ -352,19 +353,20 @@ extern "C" fn unsigned_message(call: &mut ExecuteData, answered: &mut Zval) {
         if call.parser().parse().is_err() {
             return;
         }
-        let said = cases::this::<UnsignedReason>(call).and_then(unsigned_words);
+        let said = cases::this::<UnsignedReason>(call).and_then(unsigned_told);
+        let said = said.map(|failure| failure.message);
         cases::answer(answered, said);
     });
 }
 
 #[cfg(feature = "webhook-sign")]
-/// What a refusal to sign for `reason` says, in the engine's words.
+/// The refusal to sign for `reason`, as the engine tells it.
 ///
 /// # Errors
 ///
 /// An `Error` that names the reason where the bridge knows no such
 /// refusal, which no case of the enum is.
-pub(crate) fn unsigned_words(reason: UnsignedReason) -> Result<String, PhpException> {
+pub(crate) fn unsigned_told(reason: UnsignedReason) -> Result<Failure, PhpException> {
     let kind: &str = reason.into();
-    failure::words(kind, bridge::refused_to_sign(kind))
+    failure::known(kind, bridge::refused_to_sign(kind))
 }

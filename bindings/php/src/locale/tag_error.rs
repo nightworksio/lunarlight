@@ -12,11 +12,15 @@ use ext_php_rs::flags::{ClassFlags, DataType, MethodFlags};
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
 use ext_php_rs::zend::ExecuteData;
+use lunarlight_bridge::Failure;
 use lunarlight_bridge::locale as bridge;
 use serde_json::json;
 
 use super::Fault;
 use crate::entries;
+use crate::explanation::Explanation;
+#[cfg(feature = "problem")]
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::thrown::{self, Made};
 use crate::{cases, failure};
 
@@ -30,6 +34,7 @@ use crate::{cases, failure};
 pub struct TagError {
     fault: Fault,
     subtag: Option<String>,
+    explanation: Explanation,
 }
 
 #[php_impl]
@@ -51,23 +56,43 @@ impl TagError {
 }
 
 impl TagError {
-    /// The refusal of `fault`, about `subtag`, in the words the bridge gave
-    /// it, to be thrown.
-    pub(crate) fn thrown(fault: Fault, subtag: Option<String>, message: String) -> PhpException {
-        Made::new(Self { fault, subtag }, message).thrown()
+    /// The refusal of `fault`, about `subtag`, in the words of the `failure`
+    /// the bridge gave it as.
+    fn made(fault: Fault, subtag: Option<String>, failure: Failure) -> Made<Self> {
+        let fields = Self {
+            fault,
+            subtag,
+            explanation: Explanation::of(&failure),
+        };
+        Made::new(fields, failure.message)
+    }
+
+    /// The same, to be thrown.
+    pub(crate) fn thrown(fault: Fault, subtag: Option<String>, failure: Failure) -> PhpException {
+        Self::made(fault, subtag, failure).thrown()
     }
 }
 
-/// What a refusal of `fault` about `subtag` says, in the engine's words.
+/// The refusal turns into the problem its reader sees, under the code the
+/// caller gives it, as the engine explains it.
+#[cfg(feature = "problem")]
+#[php_impl_interface]
+impl Explain for TagError {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
+        self.explanation.under(code)
+    }
+}
+
+/// The refusal of `fault` about `subtag`, as the engine tells it.
 ///
 /// # Errors
 ///
 /// An `Error` that names the fault where the bridge knows no such refusal,
 /// which no case of `Fault` is.
-fn words(fault: Fault, subtag: Option<&str>) -> Result<String, PhpException> {
+fn refusal(fault: Fault, subtag: Option<&str>) -> Result<Failure, PhpException> {
     let kind: &str = fault.into();
     let about = json!({ "subtag": subtag.unwrap_or_default() });
-    failure::words(kind, bridge::refused(kind, &about.to_string()))
+    failure::known(kind, bridge::refused(kind, &about.to_string()))
 }
 
 /// Adds `TagError`'s constructor to its class.
@@ -111,8 +136,8 @@ extern "C" fn construct(call: &mut ExecuteData, _: &mut Zval) {
         let made = (|| {
             let fault = cases::given::<Fault>(&mut fault, "fault")?;
             let subtag = cases::maybe::<String>(&mut subtag, "subtag")?;
-            let message = words(fault, subtag.as_deref())?;
-            Ok(Made::new(TagError { fault, subtag }, message))
+            let failure = refusal(fault, subtag.as_deref())?;
+            Ok(TagError::made(fault, subtag, failure))
         })();
         thrown::construct(call, made);
     });

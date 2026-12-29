@@ -9,7 +9,10 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::entries::{runtime_exception, unexpected_value_exception};
+use crate::explanation::Explanation;
 use crate::failure;
+#[cfg(feature = "problem")]
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::thrown::{Made, made_by_factories};
 
 /// A text that is no cassette, by its kind, `not_json`, `too_long`,
@@ -24,6 +27,7 @@ use crate::thrown::{Made, made_by_factories};
 pub struct ReadError {
     kind: &'static str,
     meant: Option<String>,
+    explanation: Explanation,
 }
 
 #[php_impl]
@@ -47,8 +51,22 @@ impl ReadError {
     pub(super) fn thrown(failure: &Failure) -> PhpException {
         let meant = failure.detail.get("meant").and_then(Value::as_str);
         let meant = meant.map(str::to_owned);
-        let kind = failure.kind;
-        Made::new(Self { kind, meant }, failure.message.clone()).thrown()
+        let fields = Self {
+            kind: failure.kind,
+            meant,
+            explanation: Explanation::of(failure),
+        };
+        Made::new(fields, failure.message.clone()).thrown()
+    }
+}
+
+/// The refusal turns into the problem its reader sees, under the code the
+/// caller gives it, as the engine explains it.
+#[cfg(feature = "problem")]
+#[php_impl_interface]
+impl Explain for ReadError {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
+        self.explanation.under(code)
     }
 }
 
@@ -65,6 +83,7 @@ impl ReadError {
 pub struct Refused {
     kind: &'static str,
     places: Vec<String>,
+    explanation: Explanation,
 }
 
 #[php_impl]
@@ -89,8 +108,22 @@ impl Refused {
         if failure.kind == Failure::REQUEST {
             return failure::refused(failure);
         }
-        let (kind, places) = (failure.kind, told(failure, "places"));
-        Made::new(Self { kind, places }, failure.message.clone()).thrown()
+        let fields = Self {
+            kind: failure.kind,
+            places: told(failure, "places"),
+            explanation: Explanation::of(failure),
+        };
+        Made::new(fields, failure.message.clone()).thrown()
+    }
+}
+
+/// The refusal turns into the problem its reader sees, under the code the
+/// caller gives it, as the engine explains it.
+#[cfg(feature = "problem")]
+#[php_impl_interface]
+impl Explain for Refused {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
+        self.explanation.under(code)
     }
 }
 
@@ -132,6 +165,7 @@ impl Unused {
 pub struct Strayed {
     unmatched: Vec<String>,
     unused: Vec<Unused>,
+    explanation: Explanation,
 }
 
 #[php_impl]
@@ -156,8 +190,19 @@ impl Strayed {
         let strayed = Self {
             unmatched: told(failure, "unmatched"),
             unused: told(failure, "unused"),
+            explanation: Explanation::of(failure),
         };
         Made::new(strayed, failure.message.clone()).thrown()
+    }
+}
+
+/// The refusal turns into the problem its reader sees, under the code the
+/// caller gives it, as the engine explains it.
+#[cfg(feature = "problem")]
+#[php_impl_interface]
+impl Explain for Strayed {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
+        self.explanation.under(code)
     }
 }
 

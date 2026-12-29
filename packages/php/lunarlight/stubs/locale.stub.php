@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale {
     use InvalidArgumentException;
+    use Lunarlight\Problem\Code;
+    use Lunarlight\Problem\Explain;
+    use Lunarlight\Problem\Problem;
     use SensitiveParameter;
 
     /** The kind of a {@see TagError}, by the name it has in every language. */
@@ -24,7 +27,7 @@ namespace Lunarlight\Locale {
     }
 
     /** Why a text is not a language tag, or not one that can be used. */
-    final class TagError extends InvalidArgumentException
+    final class TagError extends InvalidArgumentException implements Explain
     {
         public readonly Fault $fault;
 
@@ -32,6 +35,11 @@ namespace Lunarlight\Locale {
         public readonly ?string $subtag;
 
         public function __construct(Fault $fault, #[SensitiveParameter] ?string $subtag = null)
+        {
+        }
+
+        /** This error, explained as the engine explains it, as the problem `code`. */
+        public function explain(Code $code): Problem
         {
         }
     }

@@ -13,7 +13,10 @@ use lunarlight_bridge::messageformat as bridge;
 use super::unreadable;
 use crate::bridged;
 use crate::entries::runtime_exception;
+use crate::explanation::Explanation;
 use crate::failure::refused;
+#[cfg(feature = "problem")]
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::thrown::{Made, made_by_factories};
 
 /// An expression that has no value for a count. Its message says why.
@@ -26,6 +29,7 @@ use crate::thrown::{Made, made_by_factories};
 #[derive(Default)]
 pub struct Unevaluable {
     kind: &'static str,
+    explanation: Explanation,
 }
 
 #[php_impl]
@@ -35,6 +39,16 @@ impl Unevaluable {
     #[php(getter)]
     pub fn get_kind(&self) -> &'static str {
         self.kind
+    }
+}
+
+/// The refusal turns into the problem its reader sees, under the code the
+/// caller gives it, as the engine explains it.
+#[cfg(feature = "problem")]
+#[php_impl_interface]
+impl Explain for Unevaluable {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
+        self.explanation.under(code)
     }
 }
 
@@ -48,8 +62,11 @@ fn unevaluable(failure: &Failure) -> PhpException {
     if failure.kind == NOT_A_COUNT {
         return refused(failure);
     }
-    let kind = failure.kind;
-    Made::new(Unevaluable { kind }, failure.message.clone()).thrown()
+    let fields = Unevaluable {
+        kind: failure.kind,
+        explanation: Explanation::of(failure),
+    };
+    Made::new(fields, failure.message.clone()).thrown()
 }
 
 /// What a `Plural-Forms` field says: how many forms a language has, and

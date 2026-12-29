@@ -2,11 +2,8 @@
 //! no caller can have caused what failed or where a value is not of the
 //! type a parameter takes.
 //!
-//! The exceptions of trace are classes PHP makes as it makes every
-//! exception; those of the other components are in `thrown`.
+//! The exceptions of the extension's own are in `thrown`.
 
-#[cfg(feature = "trace")]
-use ext_php_rs::builders::{ClassBuilder, ClassProperty};
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
@@ -25,8 +22,6 @@ use ext_php_rs::convert::IntoZval;
 ))]
 use ext_php_rs::convert::IntoZvalDyn;
 use ext_php_rs::exception::PhpException;
-#[cfg(feature = "trace")]
-use ext_php_rs::flags::{ClassFlags, PropertyFlags};
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
@@ -44,8 +39,6 @@ use ext_php_rs::types::ZendCallable;
     feature = "webhook"
 ))]
 use ext_php_rs::types::ZendObject;
-#[cfg(feature = "trace")]
-use ext_php_rs::types::ZendStr;
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
@@ -122,18 +115,10 @@ pub(crate) fn new(class: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zval,
     object.into_zval(false).map_err(PhpException::from)
 }
 
-#[cfg(any(feature = "cassette", feature = "trace"))]
+#[cfg(feature = "cassette")]
 /// `object`, which is an exception, to be thrown as it is.
 pub(crate) fn throw(object: Zval) -> PhpException {
     PhpException::new(String::new(), 0, ce::exception()).with_object(object)
-}
-
-#[cfg(feature = "trace")]
-/// The exception `made` holds, to be thrown as it is, or what failed as it
-/// was being made: an exception PHP constructs can itself throw, and then
-/// what it threw is the answer.
-pub(crate) fn thrown_or(made: Result<Zval, PhpException>) -> PhpException {
-    made.map_or_else(|failed| failed, throw)
 }
 
 #[cfg(any(
@@ -317,30 +302,8 @@ pub(crate) fn refused(failure: &Failure) -> PhpException {
 }
 
 #[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
-/// What the bridge answers when asked what the engine says of a kind: the
-/// refusal it made, or the words alone.
-pub(crate) trait Said {
-    /// The words.
-    fn said(self) -> String;
-}
-
-#[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
-impl Said for Failure {
-    fn said(self) -> String {
-        self.message
-    }
-}
-
-#[cfg(feature = "webhook")]
-impl Said for String {
-    fn said(self) -> String {
-        self
-    }
-}
-
-#[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
-/// What the engine says of `kind`, from what a component of the bridge
-/// `answered` when asked it: a refusal, or a time a refusal names.
+/// What a component of the bridge `answered` when asked what the engine
+/// says of `kind`: a refusal, or the words for a time a refusal names.
 ///
 /// # Errors
 ///
@@ -348,12 +311,9 @@ impl Said for String {
 /// no case or class of the extension's own asks it of. It is made before it
 /// is known to be needed, as a closure for it would be code no refusal
 /// runs.
-pub(crate) fn words(
-    kind: &str,
-    answered: Result<impl Said, Failure>,
-) -> Result<String, PhpException> {
+pub(crate) fn known<T>(kind: &str, answered: Result<T, Failure>) -> Result<T, PhpException> {
     let unanswered = failed("the engine did not answer", kind);
-    answered.map(Said::said).or(Err(unanswered))
+    answered.or(Err(unanswered))
 }
 
 #[cfg(any(feature = "locale", feature = "webhook"))]
@@ -371,72 +331,4 @@ pub(crate) fn words(
 pub(crate) fn case<C>(failure: &Failure, why: &str, case: Option<C>) -> Result<C, PhpException> {
     let unknown = failed(why, failure);
     case.ok_or(unknown)
-}
-
-#[cfg(feature = "trace")]
-/// What ext-php-rs is told once a class is registered. The class is found by
-/// its name where it is thrown, and has no methods whose argument tables
-/// would have to be kept.
-fn registered(_: &'static mut ClassEntry, _: ext_php_rs::args::ArgInfoTables) {}
-
-#[cfg(feature = "trace")]
-/// An exception class of the extension's own, for a component whose
-/// exceptions are under `Native\`: its name and the public properties it
-/// says what went wrong with.
-pub(crate) struct Exception {
-    pub(crate) name: &'static str,
-    pub(crate) fields: &'static [&'static str],
-}
-
-#[cfg(feature = "trace")]
-impl Exception {
-    /// Registers the class, which extends `Exception` and holds nothing of
-    /// Rust's: PHP makes its objects as it makes every exception, with the
-    /// file, the line and the trace of where it is thrown. None can be
-    /// serialised, as no object of the extension can.
-    ///
-    /// # Errors
-    ///
-    /// Where PHP refuses the class, which it does only for a name in use.
-    pub(crate) fn register(&self) -> ext_php_rs::error::Result<()> {
-        let mut class = ClassBuilder::new(self.name)
-            .extends((ce::exception, "\\Exception"))
-            .flags(ClassFlags::Final.union(ClassFlags::NotSerializable))
-            .registration(registered);
-        for field in self.fields {
-            class = class.property(ClassProperty {
-                name: (*field).to_owned(),
-                flags: PropertyFlags::Public,
-                default: Some(Box::new(|| Ok(Zval::null()))),
-                docs: &[],
-                ty: None,
-                nullable: true,
-                readonly: false,
-                default_stub: None,
-            });
-        }
-        class.register()
-    }
-
-    /// One of `failure`, with its message, and its kind, such as
-    /// `malformed`, for its one field: a text of the bridge's own, which PHP
-    /// takes as it is.
-    pub(crate) fn of_kind(&self, failure: &Failure) -> PhpException {
-        let mut kind = Zval::new();
-        kind.set_zend_string(ZendStr::new(failure.kind, false));
-        self.thrown(&failure.message, vec![kind])
-    }
-
-    /// One, with `message`, and `values` for its fields in their order.
-    pub(crate) fn thrown(&self, message: &str, values: Vec<Zval>) -> PhpException {
-        let made = new(self.name, vec![&message]).and_then(|mut exception| {
-            // What `new` made is an object, so its fields are set on it.
-            let mut fields = self.fields.iter().zip(values);
-            let set = exception.object_mut().map_or(Ok(()), |object| {
-                fields.try_for_each(|(field, value)| object.set_property(field, value))
-            });
-            set.map(|()| exception).map_err(PhpException::from)
-        });
-        thrown_or(made)
-    }
 }

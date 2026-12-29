@@ -11,6 +11,9 @@ declare(strict_types=1);
 namespace Lunarlight\Webhook {
     use DateTimeImmutable;
     use DateTimeInterface;
+    use Lunarlight\Problem\Code;
+    use Lunarlight\Problem\Explain;
+    use Lunarlight\Problem\Problem;
     use RuntimeException;
     use SensitiveParameter;
     use Throwable;
@@ -127,7 +130,7 @@ namespace Lunarlight\Webhook {
     }
 
     /** Why a delivery is refused. Answer every one the same way, and keep the reason for your own log. */
-    final class Refused extends RuntimeException
+    final class Refused extends RuntimeException implements Explain
     {
         public readonly Reason $reason;
 
@@ -147,6 +150,11 @@ namespace Lunarlight\Webhook {
 
         /** The refusal of a delivery whose store threw `$failed`, which it keeps withheld. */
         public static function unkept(#[SensitiveParameter] Throwable $failed): self
+        {
+        }
+
+        /** This error, explained as the engine explains it, as the problem `code`. */
+        public function explain(Code $code): Problem
         {
         }
     }

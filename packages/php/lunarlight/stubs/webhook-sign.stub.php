@@ -11,6 +11,9 @@ declare(strict_types=1);
 
 namespace Lunarlight\Webhook {
     use DateTimeInterface;
+    use Lunarlight\Problem\Code;
+    use Lunarlight\Problem\Explain;
+    use Lunarlight\Problem\Problem;
     use RuntimeException;
     use SensitiveParameter;
 
@@ -35,11 +38,16 @@ namespace Lunarlight\Webhook {
     }
 
     /** Why a delivery cannot be signed. */
-    final class Unsigned extends RuntimeException
+    final class Unsigned extends RuntimeException implements Explain
     {
         public readonly UnsignedReason $reason;
 
         public function __construct(UnsignedReason $reason)
+        {
+        }
+
+        /** This error, explained as the engine explains it, as the problem `code`. */
+        public function explain(Code $code): Problem
         {
         }
     }

@@ -9,6 +9,9 @@
 declare(strict_types=1);
 
 namespace Lunarlight\Statement {
+    use Lunarlight\Problem\Code;
+    use Lunarlight\Problem\Explain;
+    use Lunarlight\Problem\Problem;
     use SensitiveParameter;
     use UnexpectedValueException;
     use ValueError;
@@ -154,12 +157,17 @@ namespace Lunarlight\Statement {
     }
 
     /** A file that cannot be read. It says where, and never what. Only the extension makes one. */
-    final class Unreadable extends UnexpectedValueException
+    final class Unreadable extends UnexpectedValueException implements Explain
     {
         /** The name of the refusal in every language, such as `malformed`. */
         public readonly string $kind;
 
         private function __construct()
+        {
+        }
+
+        /** This error, explained as the engine explains it, as the problem `code`. */
+        public function explain(Code $code): Problem
         {
         }
     }

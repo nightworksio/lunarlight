@@ -110,6 +110,10 @@ arrived before is handed once by `Frames::beforeFault()`.
 Rust program takes, and blocks each call until it is done
 ([websockets-in-php.md](../../.docs/guides/websockets-in-php.md)).
 
+Each refusal over the bridge implements `Problem\Explain` where the build
+carries `problem`, one an application constructs too: the bridge hands the
+engine's own error over with it, which holds no secret.
+
 The classes of `trace` follow the bridge's. A `Tracer`, a `Meter` and a
 `Logger` are each made with a `Redactor`, which every text they are told
 passes through. Each holds what it is told until `take()` writes it as an

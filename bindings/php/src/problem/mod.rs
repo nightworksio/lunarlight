@@ -58,9 +58,14 @@ const _: fn(&(dyn Explain + 'static), &Code) -> Result<Problem, PhpException> =
     feature = "ident",
     feature = "json",
     feature = "jsonld",
+    feature = "locale",
     feature = "merge",
+    feature = "messageformat",
+    feature = "redact",
     feature = "schedule",
     feature = "sse",
+    feature = "statement",
+    feature = "webhook",
     feature = "yaml"
 ))]
 /// `error` explained as its crate explains it, under `code`: what the

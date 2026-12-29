@@ -1353,6 +1353,7 @@ dependencies = [
  "lunarlight-locale",
  "lunarlight-messageformat",
  "lunarlight-port",
+ "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-said",
@@ -1382,6 +1383,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-named",
+ "lunarlight-problem",
  "lunarlight-redact",
  "lunarlight-said",
  "lunarlight-secret",
@@ -1711,6 +1713,7 @@ name = "lunarlight-locale"
 version = "0.0.0"
 dependencies = [
  "lunarlight-named",
+ "lunarlight-problem",
  "lunarlight-said",
  "lunarlight-unicode",
 ]
@@ -1737,6 +1740,7 @@ dependencies = [
  "icu_normalizer",
  "lunarlight-locale",
  "lunarlight-named",
+ "lunarlight-problem",
  "lunarlight-said",
 ]
 
@@ -1870,6 +1874,7 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-lines",
  "lunarlight-named",
+ "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-secret",
  "lunarlight-trace",
@@ -1955,6 +1960,7 @@ dependencies = [
  "lunarlight-csv",
  "lunarlight-lines",
  "lunarlight-named",
+ "lunarlight-problem",
  "lunarlight-said",
  "lunarlight-xml",
  "serde",
@@ -1970,6 +1976,7 @@ dependencies = [
  "lunarlight-exposition",
  "lunarlight-http",
  "lunarlight-json",
+ "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-secret",
  "serde_json",
@@ -2011,6 +2018,7 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-named",
  "lunarlight-port",
+ "lunarlight-problem",
  "lunarlight-said",
  "lunarlight-secret",
  "serde_json",

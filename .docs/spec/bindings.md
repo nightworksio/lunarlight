@@ -30,6 +30,10 @@ is built, what it holds and what a package over it adds.
   over its crate.
 - A refusal a caller constructs in PHP says what the engine says of it:
   the extension asks the bridge for the words, and holds no copy of them.
+  Each such refusal, constructed or thrown, implements `Problem\Explain`
+  where the build carries `problem`: the bridge's failure brings the
+  engine's own error along, behind the `explain` feature, which the
+  extension alone asks for. No engine's error holds a secret.
 - A failure of the bridge's own, a request the extension wrote or a kind
   no case of PHP's enum names, is an `Error` that names the failure, never
   a `ValueError`.

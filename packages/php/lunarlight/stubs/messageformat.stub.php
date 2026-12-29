@@ -11,6 +11,9 @@ declare(strict_types=1);
 namespace Lunarlight\MessageFormat {
     use Exception;
     use InvalidArgumentException;
+    use Lunarlight\Problem\Code;
+    use Lunarlight\Problem\Explain;
+    use Lunarlight\Problem\Problem;
     use RuntimeException;
     use SensitiveParameter;
     use TypeError;
@@ -315,7 +318,7 @@ namespace Lunarlight\MessageFormat {
     }
 
     /** A message that cannot be read. Its message names the first error. Only the extension makes one. */
-    final class Unreadable extends InvalidArgumentException
+    final class Unreadable extends InvalidArgumentException implements Explain
     {
         /** @var list<array{kind: string, start: int, end: int}> every error */
         public readonly array $errors;
@@ -323,15 +326,25 @@ namespace Lunarlight\MessageFormat {
         private function __construct()
         {
         }
+
+        /** This error, explained as the engine explains it, as the problem `code`. */
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /** An expression of gettext that has no value for a count. Only the extension makes one. */
-    final class Unevaluable extends RuntimeException
+    final class Unevaluable extends RuntimeException implements Explain
     {
         /** `division_by_zero` or `too_deep`, the name it has in every language. */
         public readonly string $kind;
 
         private function __construct()
+        {
+        }
+
+        /** This error, explained as the engine explains it, as the problem `code`. */
+        public function explain(Code $code): Problem
         {
         }
     }
@@ -394,7 +407,7 @@ namespace Lunarlight\MessageFormat {
      * Options past their bounds, a message that would be written too long, or a range to keep out
      * of its place. Only the extension makes one.
      */
-    final class PseudoRefused extends InvalidArgumentException
+    final class PseudoRefused extends InvalidArgumentException implements Explain
     {
         /**
          * `share_out_of_bounds`, `bracket_too_long`, `bracket_character`, `pseudo_too_long` or
@@ -403,6 +416,11 @@ namespace Lunarlight\MessageFormat {
         public readonly string $kind;
 
         private function __construct()
+        {
+        }
+
+        /** This error, explained as the engine explains it, as the problem `code`. */
+        public function explain(Code $code): Problem
         {
         }
     }

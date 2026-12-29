@@ -169,7 +169,5 @@ fn unsigned(failure: &Failure) -> PhpException {
     let reason = UnsignedReason::try_from(failure.kind).ok();
     let why = "the engine would not sign for no reason PHP knows";
     let reason = failure::case(failure, why, reason);
-    reason.map_or_else(identity, |reason| {
-        Unsigned::thrown(reason, &failure.message)
-    })
+    reason.map_or_else(identity, |reason| Unsigned::thrown(reason, failure))
 }

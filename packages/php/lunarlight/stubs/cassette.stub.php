@@ -15,6 +15,9 @@ namespace Lunarlight\Cassette {
     use Lunarlight\Http\Request;
     use Lunarlight\Http\Response;
     use Lunarlight\Http\UnansweredKind;
+    use Lunarlight\Problem\Code;
+    use Lunarlight\Problem\Explain;
+    use Lunarlight\Problem\Problem;
     use Lunarlight\Redact\Keys;
     use Lunarlight\Redact\Shape;
     use Lunarlight\Secret\Secret;
@@ -26,7 +29,7 @@ namespace Lunarlight\Cassette {
     use ValueError;
 
     /** A text that is no cassette. Only the extension makes one. */
-    final class ReadError extends UnexpectedValueException
+    final class ReadError extends UnexpectedValueException implements Explain
     {
         /** The name of the refusal in every language: `not_json`, `too_long`, `version`, `invalid`. */
         public readonly string $kind;
@@ -37,13 +40,18 @@ namespace Lunarlight\Cassette {
         private function __construct()
         {
         }
+
+        /** This error, explained as the engine explains it, as the problem `code`. */
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /**
      * A scrub that hands nothing over. Neither it nor its message says the credential. Only the
      * extension makes one.
      */
-    final class Refused extends RuntimeException
+    final class Refused extends RuntimeException implements Explain
     {
         /**
          * The name of the refusal in every language: `leak` where a credential is still in the
@@ -59,6 +67,11 @@ namespace Lunarlight\Cassette {
         public readonly array $places;
 
         private function __construct()
+        {
+        }
+
+        /** This error, explained as the engine explains it, as the problem `code`. */
+        public function explain(Code $code): Problem
         {
         }
     }
@@ -81,7 +94,7 @@ namespace Lunarlight\Cassette {
      * A replay that strayed from its cassette. It names each request and exchange without its
      * credentials. Only the extension makes one.
      */
-    final class Strayed extends RuntimeException
+    final class Strayed extends RuntimeException implements Explain
     {
         /**
          * Each request the cassette holds no answer to, in a line, in the order they were sent.
@@ -98,6 +111,11 @@ namespace Lunarlight\Cassette {
         public readonly array $unused;
 
         private function __construct()
+        {
+        }
+
+        /** This error, explained as the engine explains it, as the problem `code`. */
+        public function explain(Code $code): Problem
         {
         }
     }

@@ -157,12 +157,7 @@ fn refusal(failure: &Failure) -> PhpException {
     let why = "the engine refused for no reason PHP knows";
     let case = failure::case(failure, why, reason.zip(timing));
     case.map_or_else(identity, |(reason, timing)| {
-        Refused::thrown(
-            reason,
-            said("what").map(str::to_owned),
-            timing,
-            &failure.message,
-        )
+        Refused::thrown(reason, said("what").map(str::to_owned), timing, failure)
     })
 }
 

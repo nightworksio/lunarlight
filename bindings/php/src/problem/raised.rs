@@ -268,9 +268,14 @@ impl Problem {
     feature = "ident",
     feature = "json",
     feature = "jsonld",
+    feature = "locale",
     feature = "merge",
+    feature = "messageformat",
+    feature = "redact",
     feature = "schedule",
     feature = "sse",
+    feature = "statement",
+    feature = "webhook",
     feature = "yaml"
 ))]
 impl Problem {

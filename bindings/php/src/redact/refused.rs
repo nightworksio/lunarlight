@@ -19,27 +19,34 @@ use lunarlight_bridge::redact as bridge;
 use serde_json::{Value, json};
 
 use crate::entries;
+use crate::explanation::Explanation;
 use crate::failure;
+#[cfg(feature = "problem")]
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::thrown::{self, Made, made_by_factories};
 
-/// What the engine says of a refusal of `kind` about `about`.
+/// The refusal of `kind` about `about`, as the engine tells it.
 ///
 /// # Errors
 ///
 /// An `Error` that names the kind where the bridge knows no such refusal,
 /// which none of these classes asks of it.
-fn words(kind: &str, about: &Value) -> Result<String, PhpException> {
-    failure::words(kind, bridge::refused(kind, &about.to_string()))
+fn told(kind: &str, about: &Value) -> Result<Failure, PhpException> {
+    failure::known(kind, bridge::refused(kind, &about.to_string()))
 }
 
-/// The refusal `fields` of `kind`, which is about nothing, in the engine's
-/// words.
+/// The refusal of `kind`, which is about nothing, in the engine's words,
+/// its fields what `held` makes of its explanation.
 ///
 /// # Errors
 ///
-/// An `Error` where the bridge knows no such refusal, as `words`.
-fn said<T: RegisteredClass>(fields: T, kind: &str) -> Result<Made<T>, PhpException> {
-    words(kind, &json!({})).map(|message| Made::new(fields, message))
+/// An `Error` where the bridge knows no such refusal, as `told`.
+fn said<T: RegisteredClass>(
+    kind: &str,
+    held: impl FnOnce(Explanation) -> T,
+) -> Result<Made<T>, PhpException> {
+    let failure = told(kind, &json!({}))?;
+    Ok(Made::new(held(Explanation::of(&failure)), failure.message))
 }
 
 /// Why a value was not redacted: it holds more values than a redactor
@@ -50,7 +57,9 @@ fn said<T: RegisteredClass>(fields: T, kind: &str) -> Result<Made<T>, PhpExcepti
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = too_many_constructor)]
 #[derive(Default)]
-pub struct TooMany;
+pub struct TooMany {
+    explanation: Explanation,
+}
 
 #[php_impl]
 impl TooMany {
@@ -62,7 +71,17 @@ impl TooMany {
 impl TooMany {
     /// The refusal, to be thrown.
     pub(crate) fn thrown() -> PhpException {
-        said(Self, Self::KIND).map_or_else(identity, Made::thrown)
+        said(Self::KIND, |explanation| Self { explanation }).map_or_else(identity, Made::thrown)
+    }
+}
+
+/// The refusal turns into the problem its reader sees, under the code the
+/// caller gives it, as the engine explains it.
+#[cfg(feature = "problem")]
+#[php_impl_interface]
+impl Explain for TooMany {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
+        self.explanation.under(code)
     }
 }
 
@@ -80,7 +99,10 @@ extern "C" fn construct_too_many(call: &mut ExecuteData, _: &mut Zval) {
         if call.parser().parse().is_err() {
             return;
         }
-        thrown::construct(call, said(TooMany, TooMany::KIND));
+        thrown::construct(
+            call,
+            said(TooMany::KIND, |explanation| TooMany { explanation }),
+        );
     });
 }
 
@@ -95,6 +117,7 @@ extern "C" fn construct_too_many(call: &mut ExecuteData, _: &mut Zval) {
 #[derive(Default)]
 pub struct InvalidRule {
     kind: String,
+    explanation: Explanation,
 }
 
 #[php_impl]
@@ -154,9 +177,12 @@ impl InvalidRule {
 
     /// The refusal of `kind` about `about`, in the engine's words.
     fn made(kind: &str, about: &Value) -> Result<ZBox<ZendClassObject<Self>>, PhpException> {
-        let message = words(kind, about)?;
-        let kind = kind.to_owned();
-        Made::new(Self { kind }, message).object()
+        let failure = told(kind, about)?;
+        let fields = Self {
+            kind: kind.to_owned(),
+            explanation: Explanation::of(&failure),
+        };
+        Made::new(fields, failure.message).object()
     }
 
     /// The refusal for what the bridge refused, in its words, to be thrown.
@@ -169,10 +195,21 @@ impl InvalidRule {
         // closure for it would be code no refusal runs.
         let unknown = failure::failed("the redaction rules cannot be made", &failure);
         let kind = Self::KINDS.into_iter().find(|kind| *kind == failure.kind);
-        let message = failure.message;
+        let explanation = Explanation::of(&failure);
         kind.map_or(unknown, |kind| {
-            Made::new(Self { kind: kind.into() }, message).thrown()
+            let kind = kind.to_owned();
+            Made::new(Self { kind, explanation }, failure.message).thrown()
         })
+    }
+}
+
+/// The refusal turns into the problem its reader sees, under the code the
+/// caller gives it, as the engine explains it.
+#[cfg(feature = "problem")]
+#[php_impl_interface]
+impl Explain for InvalidRule {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
+        self.explanation.under(code)
     }
 }
 
@@ -185,7 +222,9 @@ impl InvalidRule {
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = leak_constructor)]
 #[derive(Default)]
-pub struct Leak;
+pub struct Leak {
+    explanation: Explanation,
+}
 
 #[php_impl]
 impl Leak {
@@ -197,7 +236,17 @@ impl Leak {
 impl Leak {
     /// The refusal, to be thrown.
     pub(crate) fn thrown() -> PhpException {
-        said(Self, Self::KIND).map_or_else(identity, Made::thrown)
+        said(Self::KIND, |explanation| Self { explanation }).map_or_else(identity, Made::thrown)
+    }
+}
+
+/// The refusal turns into the problem its reader sees, under the code the
+/// caller gives it, as the engine explains it.
+#[cfg(feature = "problem")]
+#[php_impl_interface]
+impl Explain for Leak {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
+        self.explanation.under(code)
     }
 }
 
@@ -215,6 +264,6 @@ extern "C" fn construct_leak(call: &mut ExecuteData, _: &mut Zval) {
         if call.parser().parse().is_err() {
             return;
         }
-        thrown::construct(call, said(Leak, Leak::KIND));
+        thrown::construct(call, said(Leak::KIND, |explanation| Leak { explanation }));
     });
 }

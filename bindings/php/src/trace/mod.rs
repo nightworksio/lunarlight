@@ -31,6 +31,7 @@
 //! own, where either is left out.
 
 mod context;
+mod errors;
 mod export;
 mod logger;
 mod meter;
@@ -49,6 +50,7 @@ use crate::{bridged, failure, php, time};
 
 use context::context;
 pub(crate) use context::{SpanContext, TraceState};
+pub(crate) use errors::{ExportError, TraceStateError, TraceparentError};
 pub(crate) use export::{Answer, Endpoint, Export};
 pub(crate) use logger::Logger;
 pub(crate) use meter::{Counter, Histogram, Meter};
@@ -57,6 +59,9 @@ pub(crate) use tracer::{Span, Tracer};
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
+        .class::<TraceparentError>()
+        .class::<TraceStateError>()
+        .class::<ExportError>()
         .class::<TraceState>()
         .class::<SpanContext>()
         .class::<Limits>()
@@ -72,61 +77,17 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Logger>()
 }
 
-/// A `traceparent` that cannot be read, with its `kind`, such as
-/// `malformed`.
-pub(crate) const TRACEPARENT_ERROR: failure::Exception = failure::Exception {
-    name: "Lunarlight\\Native\\Trace\\TraceparentError",
-    fields: &["kind"],
-};
-
-/// A `tracestate` that cannot be read, with its `kind`, such as `key`.
-pub(crate) const TRACESTATE_ERROR: failure::Exception = failure::Exception {
-    name: "Lunarlight\\Native\\Trace\\TraceStateError",
-    fields: &["kind"],
-};
-
-/// Records a collector did not take: its `kind`, `unanswered`, `refused`
-/// or `failed`, how many `records` were lost, whether the next request
-/// `mayPass`, and the `status` it answered with, or `null`. It never names
-/// the collector's address.
-pub(crate) const EXPORT_ERROR: failure::Exception = failure::Exception {
-    name: "Lunarlight\\Native\\Trace\\ExportError",
-    fields: &["kind", "records", "mayPass", "status"],
-};
-
 /// The exception of `failure`, by its kind: a header's, an export's, or a
 /// `ValueError` for what the bridge does not take.
 fn thrown(failure: &Failure) -> PhpException {
     match failure.kind {
         "malformed" | "forbidden_version" | "trailing" | "zero_trace_id" | "zero_parent_id" => {
-            TRACEPARENT_ERROR.of_kind(failure)
+            TraceparentError::thrown(failure)
         }
-        "member" | "key" | "value" | "repeated" | "too_many" => TRACESTATE_ERROR.of_kind(failure),
-        "unanswered" | "refused" | "failed" => {
-            export_error(failure).unwrap_or_else(|failed| failed)
-        }
+        "member" | "key" | "value" | "repeated" | "too_many" => TraceStateError::thrown(failure),
+        "unanswered" | "refused" | "failed" => ExportError::thrown(failure),
         _ => refused(failure),
     }
-}
-
-/// The `ExportError` of `failure`, or what failed as it was made.
-fn export_error(failure: &Failure) -> Result<PhpException, PhpException> {
-    let field = |name: &str| failure.detail.get(name);
-    let (mut kind, mut counted, mut passes, mut status) =
-        (Zval::new(), Zval::new(), Zval::new(), Zval::new());
-    kind.set_string(failure.kind, false)?;
-    counted.set_long(field("records").and_then(Value::as_i64).unwrap_or_default());
-    passes.set_bool(
-        field("may_pass")
-            .and_then(Value::as_bool)
-            .unwrap_or_default(),
-    );
-    // A status the collector did not answer with is `null`.
-    status.set_null();
-    if let Some(answered) = field("status").and_then(Value::as_i64) {
-        status.set_long(answered);
-    }
-    Ok(EXPORT_ERROR.thrown(&failure.message, vec![kind, counted, passes, status]))
 }
 
 /// What the bridge answers, its failure thrown as the exception of its

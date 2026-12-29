@@ -19,7 +19,10 @@ use serde_json::{Value as Json, json};
 
 use super::{MF2, unreadable};
 use crate::entries::invalid_argument_exception;
+use crate::explanation::Explanation;
 use crate::failure::type_error;
+#[cfg(feature = "problem")]
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::thrown::{Made, made_by_factories};
 
 /// Options past their bounds, a message that would be written too long, or
@@ -33,6 +36,7 @@ use crate::thrown::{Made, made_by_factories};
 #[derive(Default)]
 pub struct PseudoRefused {
     kind: &'static str,
+    explanation: Explanation,
 }
 
 #[php_impl]
@@ -43,6 +47,16 @@ impl PseudoRefused {
     #[php(getter)]
     pub fn get_kind(&self) -> &'static str {
         self.kind
+    }
+}
+
+/// The refusal turns into the problem its reader sees, under the code the
+/// caller gives it, as the engine explains it.
+#[cfg(feature = "problem")]
+#[php_impl_interface]
+impl Explain for PseudoRefused {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
+        self.explanation.under(code)
     }
 }
 
@@ -60,7 +74,9 @@ fn thrown(failure: &Failure) -> PhpException {
             | "pseudo_too_long"
             | "keep_out_of_place"
     ) {
-        return Made::new(PseudoRefused { kind }, failure.message.clone()).thrown();
+        let explanation = Explanation::of(failure);
+        let fields = PseudoRefused { kind, explanation };
+        return Made::new(fields, failure.message.clone()).thrown();
     }
     unreadable(failure)
 }

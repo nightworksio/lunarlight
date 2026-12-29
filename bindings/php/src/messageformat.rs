@@ -26,6 +26,7 @@ mod function;
 mod gettext;
 mod pseudo;
 mod samples;
+mod unreadable;
 
 use std::collections::BTreeMap;
 
@@ -35,16 +36,16 @@ use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, ZendHashTable, Zval};
+use lunarlight_bridge::Step;
 use lunarlight_bridge::messageformat as bridge;
-use lunarlight_bridge::{Failure, Step};
 use serde_json::{Map, Value as Json, json};
 
-use crate::entries::invalid_argument_exception;
 use crate::failure::{refused, value_error};
-use crate::thrown::{Made, made_by_factories};
 use crate::{bridged, failure};
 
 pub(crate) use function::startup;
+pub(crate) use unreadable::Unreadable;
+use unreadable::unreadable;
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -234,44 +235,6 @@ impl Message {
     pub fn compare(&self, source: &Message) -> Result<Zval, PhpException> {
         bridged::answer(&self.0.compare(&source.0))
     }
-}
-
-/// A message that cannot be read. Its message names the first error, and
-/// its `errors` every one. Only the extension makes one.
-#[php_class]
-#[php(name = "Lunarlight\\MessageFormat\\Unreadable")]
-#[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
-#[derive(Default)]
-pub struct Unreadable {
-    errors: Json,
-}
-
-#[php_impl]
-impl Unreadable {
-    /// Every error, each `['kind' => …, 'start' => …, 'end' => …]`, its
-    /// place the first byte of the message in UTF-8 and the one after the
-    /// last.
-    ///
-    /// # Errors
-    ///
-    /// None in practice: memory for the arrays.
-    #[php(getter)]
-    pub fn get_errors(&self) -> Result<Zval, PhpException> {
-        bridged::php(&self.errors)
-    }
-}
-
-/// The `Unreadable` of `failure`, with the errors under `errors` in its
-/// detail, or the `ValueError` of one that names no error: a syntax there
-/// is not.
-fn unreadable(failure: &Failure) -> PhpException {
-    let Some(errors) = failure.detail.get("errors") else {
-        return refused(failure);
-    };
-    let errors = errors.clone();
-    Made::new(Unreadable { errors }, failure.message.clone()).thrown()
 }
 
 /// Writes messages for a locale.

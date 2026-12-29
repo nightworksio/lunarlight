@@ -10,37 +10,73 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Trace {
     use Exception;
+    use Lunarlight\Problem\Code;
+    use Lunarlight\Problem\Explain;
+    use Lunarlight\Problem\Problem;
     use Lunarlight\Redact\Redactor;
     use Lunarlight\Secret\Secret;
     use Random\Randomizer;
     use TypeError;
     use ValueError;
 
-    final class TraceparentError extends Exception
+    /** A `traceparent` that cannot be read. Only the extension makes one. */
+    final class TraceparentError extends Exception implements Explain
     {
         /** @var 'malformed'|'forbidden_version'|'trailing'|'zero_trace_id'|'zero_parent_id' */
-        public $kind;
+        public readonly string $kind;
+
+        private function __construct()
+        {
+        }
+
+        /** This error, explained as the engine explains it, as the problem `code`. */
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
-    final class TraceStateError extends Exception
+    /** A `tracestate` that cannot be read. Only the extension makes one. */
+    final class TraceStateError extends Exception implements Explain
     {
         /** @var 'member'|'key'|'value'|'repeated'|'too_many' */
-        public $kind;
+        public readonly string $kind;
+
+        private function __construct()
+        {
+        }
+
+        /** This error, explained as the engine explains it, as the problem `code`. */
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
-    final class ExportError extends Exception
+    /**
+     * Records a collector did not take. It never names the collector's address. Only the extension
+     * makes one.
+     */
+    final class ExportError extends Exception implements Explain
     {
         /** @var 'unanswered'|'refused'|'failed' */
-        public $kind;
+        public readonly string $kind;
 
-        /** @var int */
-        public $records;
+        /** How many records were lost. */
+        public readonly int $records;
 
-        /** @var bool */
-        public $mayPass;
+        /** Whether the next request may fare better. */
+        public readonly bool $mayPass;
 
-        /** @var int|null */
-        public $status;
+        /** The status the collector answered with, or nothing where it did not answer. */
+        public readonly ?int $status;
+
+        private function __construct()
+        {
+        }
+
+        /** This error, explained as the engine explains it, as the problem `code`. */
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     final class TraceState

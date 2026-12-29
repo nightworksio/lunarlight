@@ -13,10 +13,14 @@ use ext_php_rs::flags::{ClassFlags, DataType, MethodFlags};
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, ZendObject, Zval};
 use ext_php_rs::zend::{ExecuteData, ce};
+use lunarlight_bridge::Failure;
 use lunarlight_secret::withheld::withheld_text;
 
-use super::enums::{Reason, Timing, words};
+use super::enums::{Reason, Timing, told};
 use crate::entries;
+use crate::explanation::Explanation;
+#[cfg(feature = "problem")]
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::thrown::{self, Made};
 use crate::{cases, failure};
 
@@ -32,6 +36,7 @@ pub struct Refused {
     reason: Reason,
     what: Option<String>,
     timing: Option<Timing>,
+    explanation: Explanation,
 }
 
 #[php_impl]
@@ -76,17 +81,25 @@ impl Refused {
         reason: Reason,
         what: Option<String>,
         timing: Option<Timing>,
-        message: &str,
+        failure: &Failure,
     ) -> PhpException {
-        Made::new(
-            Self {
-                reason,
-                what,
-                timing,
-            },
-            message,
-        )
-        .thrown()
+        let fields = Self {
+            reason,
+            what,
+            timing,
+            explanation: Explanation::of(failure),
+        };
+        Made::new(fields, failure.message.as_str()).thrown()
+    }
+}
+
+/// The refusal turns into the problem its reader sees, under the code the
+/// caller gives it, as the engine explains it.
+#[cfg(feature = "problem")]
+#[php_impl_interface]
+impl Explain for Refused {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
+        self.explanation.under(code)
     }
 }
 
@@ -110,14 +123,15 @@ pub(crate) fn unkept(failed: &ZendObject) -> Result<Made<Refused>, PhpException>
     let message = message.str().unwrap_or_default();
     let said = withheld_text(&format!("{class}: {message}"));
     let previous = failure::new("RuntimeException", vec![&said])?;
-    let message = words(Reason::Unkept, &said, None)?;
+    let refusal = told(Reason::Unkept, &said, None)?;
     Ok(Made {
         fields: Refused {
             reason: Reason::Unkept,
             what: Some(said),
             timing: None,
+            explanation: Explanation::of(&refusal),
         },
-        message,
+        message: refusal.message,
         previous: Some(previous),
     })
 }
@@ -179,14 +193,15 @@ extern "C" fn construct_refused(call: &mut ExecuteData, _: &mut Zval) {
                 Some(given) if !given.is_null() => Some(thrown::throwable(given, "previous")?),
                 _ => None,
             };
-            let message = words(reason, what.as_deref().unwrap_or_default(), timing)?;
+            let refusal = told(reason, what.as_deref().unwrap_or_default(), timing)?;
             Ok(Made {
                 fields: Refused {
                     reason,
                     what,
                     timing,
+                    explanation: Explanation::of(&refusal),
                 },
-                message,
+                message: refusal.message,
                 previous,
             })
         })();

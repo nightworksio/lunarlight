@@ -55,9 +55,7 @@ fn refusal(failure: Failure) -> PhpException {
     let fault = Fault::try_from(failure.kind).ok();
     let why = "the engine refused a tag for no fault PHP knows";
     let fault = failure::case(&failure, why, fault);
-    fault.map_or_else(identity, |fault| {
-        TagError::thrown(fault, subtag, failure.message)
-    })
+    fault.map_or_else(identity, |fault| TagError::thrown(fault, subtag, failure))
 }
 
 /// The texts of a JSON list the bridge answered.

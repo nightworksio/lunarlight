@@ -219,6 +219,7 @@ named = ["dep:lunarlight-named"]
 problem = [
   "dep:lunarlight-problem",
   "backoff",
+  "lunarlight-bridge/explain",
   "lunarlight-cloudevents?/problem",
   "lunarlight-codegen?/problem",
   "lunarlight-codeowners?/problem",

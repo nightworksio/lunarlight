@@ -12,6 +12,9 @@ namespace Lunarlight\Redact {
     use Countable;
     use InvalidArgumentException;
     use JsonSerializable;
+    use Lunarlight\Problem\Code;
+    use Lunarlight\Problem\Explain;
+    use Lunarlight\Problem\Problem;
     use Lunarlight\Secret\Secret;
     use OverflowException;
     use RuntimeException;
@@ -20,17 +23,22 @@ namespace Lunarlight\Redact {
     use TypeError;
 
     /** Why a value was not redacted: it holds more values than a redactor reads. */
-    final class TooMany extends OverflowException
+    final class TooMany extends OverflowException implements Explain
     {
         public const string KIND = 'too_many';
 
         public function __construct()
         {
         }
+
+        /** This error, explained as the engine explains it, as the problem `code`. */
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /** Why a redactor could not be made from the rules it was given. */
-    final class InvalidRule extends InvalidArgumentException
+    final class InvalidRule extends InvalidArgumentException implements Explain
     {
         /** `marker`, `pattern`, `known` or `marker_key`. */
         public readonly string $kind;
@@ -54,14 +62,24 @@ namespace Lunarlight\Redact {
         public static function markerKey(): self
         {
         }
+
+        /** This error, explained as the engine explains it, as the problem `code`. */
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /** Why a text is not {@see Checked}: the gate found a secret in it, and says neither which nor where. */
-    final class Leak extends RuntimeException
+    final class Leak extends RuntimeException implements Explain
     {
         public const string KIND = 'leak';
 
         public function __construct()
+        {
+        }
+
+        /** This error, explained as the engine explains it, as the problem `code`. */
+        public function explain(Code $code): Problem
         {
         }
     }

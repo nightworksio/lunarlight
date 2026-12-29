@@ -200,6 +200,14 @@ mod entries;
 ))]
 mod enumeration;
 #[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement",
+    feature = "webhook"
+))]
+mod explanation;
+#[cfg(any(
     feature = "backoff",
     feature = "cbor",
     feature = "clock",
