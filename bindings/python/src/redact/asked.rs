@@ -2,6 +2,7 @@
 //! keys or a name, with no redactor made.
 
 use lunarlight_bridge::redact as bridge;
+use lunarlight_bridge::secret::Secret;
 use pyo3::prelude::*;
 
 use crate::failure::{answered, guarded};
@@ -30,17 +31,35 @@ fn redact_check_shape(shape: &str) -> PyResult<()> {
     guarded(|| bridge::check_shape(shape))
 }
 
-/// `value` in the spelling named `spelling`.
+/// `value`, a secret under `name` where it has one, in the spelling named
+/// `spelling`. The value is held as the bridge's secret while it is spelled,
+/// and its spelling is handed back as a text of its own.
 #[pyfunction]
-fn redact_spelled(spelling: &str, value: &str) -> PyResult<String> {
-    guarded(|| bridge::spelled(spelling, value))
+#[pyo3(signature = (spelling, value, name=None))]
+fn redact_spelled(spelling: &str, value: String, name: Option<&str>) -> PyResult<String> {
+    let value = Secret::of_text(value, name);
+    guarded(|| bridge::spelled(spelling, &value)).map(|spelled| text(&spelled))
 }
 
-/// `value` in every spelling, each text once, and each also in lower case
-/// and in upper case where `either_case`, as a JSON list.
+/// `value`, a secret under `name` where it has one, in every spelling, each
+/// text once, and each also in lower case and in upper case where
+/// `either_case`, as a list of texts, none inside JSON.
 #[pyfunction]
-fn redact_spellings(value: &str, either_case: bool) -> PyResult<String> {
-    answered(|| bridge::spellings(value, either_case))
+#[pyo3(signature = (value, either_case, name=None))]
+fn redact_spellings(value: String, either_case: bool, name: Option<&str>) -> PyResult<Vec<String>> {
+    let value = Secret::of_text(value, name);
+    guarded(|| bridge::spellings(&value, either_case)).map(|spelled| texts(&spelled))
+}
+
+/// The text `secret` holds, as Python takes it: a credential the bridge made
+/// is handed to the package's own `Secret`, which holds it from there.
+fn text(secret: &Secret) -> String {
+    String::from_utf8_lossy(secret.expose()).into_owned()
+}
+
+/// The text of each of `secrets`, in their order.
+pub(super) fn texts(secrets: &[Secret]) -> Vec<String> {
+    secrets.iter().map(text).collect()
 }
 
 /// Whether one of `keys`, the keys of rules as JSON, is `name`.
