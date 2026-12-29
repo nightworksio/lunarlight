@@ -101,14 +101,20 @@ export class CommittingGraphed implements Flow<Committed> {
      * @throws {ForgeError} `missing` where the repository or the branch is not there; `conflict`
      *   where the branch holds other than the change expects, naming the file that differs, or
      *   moved on from the head read before the commit was written; as a query of the GraphQL API
-     *   is refused; `declined` where the mutation is refused for any other reason, saying what
-     *   GitHub said; and `malformed` where it answers no commit and says nothing
+     *   is refused; `declined` where GitHub shows the token none of the repository or of a file, or
+     *   refuses the mutation for any other reason, saying what GitHub said; and `malformed` where it answers no commit and says nothing
      */
     answer(response: HttpResponse): Step<Committed> {
         const given = answered('github', response);
         const data = given.data();
         if (this.#written) {
             return { act: 'done', found: landed(response.status, given) };
+        }
+        // What GitHub shows the token none of is `null`, as what is not there is, and is not to be
+        // taken for it, or a file there would be written over as one made.
+        const errors = given.errors();
+        if (errors.some((error) => error.kind() !== NOT_FOUND)) {
+            throw declined(response.status, saidBy(errors));
         }
         const head = memberOf(memberOf(memberOf(data, 'repository'), 'ref'), 'target');
         const oid = memberOf(head, 'oid');
