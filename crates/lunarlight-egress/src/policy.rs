@@ -561,7 +561,7 @@ pub enum ProxyCredentials {
 }
 
 /// Certificate authorities trusted beside the public ones.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Roots {
     /// Where they were read from, as an error names it.
     pub origin: String,
@@ -569,11 +569,46 @@ pub struct Roots {
     pub pem: String,
 }
 
+/// Where they were read from, and the length of their PEM: kilobytes of
+/// base64 say nothing in a log line that prints a policy, as
+/// [`Identity`](crate::Identity)'s chain says nothing either.
+impl fmt::Debug for Roots {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Roots")
+            .field("origin", &self.origin)
+            .field(
+                "pem",
+                &format_args!(
+                    "{} {}",
+                    self.pem.len(),
+                    if self.pem.len() == 1 { "byte" } else { "bytes" }
+                ),
+            )
+            .finish()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
 
     use super::*;
+
+    #[test]
+    fn roots_print_where_they_were_read_from_and_how_long_their_pem_is() {
+        let roots = |pem: &str| Roots {
+            origin: "ca.pem".to_owned(),
+            pem: pem.to_owned(),
+        };
+        assert_eq!(
+            format!("{:?}", roots("-----BEGIN CERTIFICATE-----")),
+            r#"Roots { origin: "ca.pem", pem: 27 bytes }"#
+        );
+        assert_eq!(
+            format!("{:?}", roots("x")),
+            r#"Roots { origin: "ca.pem", pem: 1 byte }"#
+        );
+    }
 
     #[test]
     fn the_standard_policy_is_the_internet_directly_and_bounded() {
