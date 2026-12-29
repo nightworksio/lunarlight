@@ -1,6 +1,6 @@
 {
-  "component": "moth",
-  "case": "audit/epoch",
+  "component": "audit",
+  "case": "record/epoch",
   "input": {
     "actor": "system",
     "action": "boot",

@@ -1,6 +1,6 @@
 {
-  "component": "moth",
-  "case": "audit/before-the-epoch",
+  "component": "audit",
+  "case": "record/before-the-epoch",
   "input": {
     "actor": "user:7",
     "action": "note.delete",

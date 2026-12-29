@@ -1,6 +1,6 @@
 {
-  "component": "moth",
-  "case": "audit/written",
+  "component": "audit",
+  "case": "record/written",
   "input": {
     "actor": "user:7",
     "action": "note.delete",

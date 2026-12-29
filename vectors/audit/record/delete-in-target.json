@@ -1,10 +1,10 @@
 {
-  "component": "moth",
-  "case": "audit/control-in-target",
+  "component": "audit",
+  "case": "record/delete-in-target",
   "input": {
     "actor": "user:7",
     "action": "note.delete",
-    "target": "note:12\n",
+    "target": "note:12\u007f",
     "at": "2026-12-16T09:00:00Z",
     "drawn": "0000000000000000"
   },

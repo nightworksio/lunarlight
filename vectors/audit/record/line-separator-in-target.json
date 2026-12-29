@@ -1,10 +1,10 @@
 {
-  "component": "moth",
-  "case": "audit/right-to-left-override-in-target",
+  "component": "audit",
+  "case": "record/line-separator-in-target",
   "input": {
     "actor": "user:7",
     "action": "note.delete",
-    "target": "note:12\u202e",
+    "target": "note:12\u2028",
     "at": "2026-12-16T09:00:00Z",
     "drawn": "0000000000000000"
   },

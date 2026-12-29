@@ -1,6 +1,6 @@
 {
-  "component": "moth",
-  "case": "audit/too-long-target",
+  "component": "audit",
+  "case": "record/too-long-target",
   "input": {
     "actor": "user:7",
     "action": "note.delete",

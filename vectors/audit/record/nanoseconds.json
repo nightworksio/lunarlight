@@ -1,6 +1,6 @@
 {
-  "component": "moth",
-  "case": "audit/nanoseconds",
+  "component": "audit",
+  "case": "record/nanoseconds",
   "input": {
     "actor": "user:7",
     "action": "sign-in",

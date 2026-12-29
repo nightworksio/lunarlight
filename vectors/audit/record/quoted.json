@@ -1,6 +1,6 @@
 {
-  "component": "moth",
-  "case": "audit/quoted",
+  "component": "audit",
+  "case": "record/quoted",
   "input": {
     "actor": "a \"quoted\" \\ name",
     "action": "note.rename",
