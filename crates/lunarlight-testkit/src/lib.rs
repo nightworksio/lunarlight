@@ -315,7 +315,7 @@ pub use mailer::FakeTransport;
 pub use mix::Seeded;
 #[cfg(feature = "files")]
 pub use objects::FakeObjects;
-pub use polled::{Counted, StillWaiting, a_turn, answered, poll_once, poll_with};
+pub use polled::{Counted, StillWaiting, a_turn, answered, poll_once, poll_with, waited};
 #[cfg(feature = "claim")]
 pub use presence::FakePresence;
 #[cfg(feature = "program")]
