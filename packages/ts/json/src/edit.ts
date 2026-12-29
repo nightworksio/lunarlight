@@ -78,7 +78,7 @@ export class Planner {
                 live.fill(at, text);
             });
         }
-        const text = style.spell(value, lead(style, path, at));
+        const text = style.spell(value, lead(style, path, at), live.limits.mostBytes());
         return this.#planned({ ahead, skip: 0, width, text }, () => {
             live.write(at, text);
         });
@@ -103,7 +103,7 @@ export class Planner {
             return this.#add(
                 { path: path.slice(0, taken), object: at, index },
                 step,
-                (style, before) => style.chain(keys, value, before),
+                (style, before) => style.chain(keys, value, before, this.#live.limits.mostBytes()),
             );
         }
         return this.set(path, value);
@@ -260,7 +260,8 @@ export class Planner {
     /** Adds a member of `key` and `value` at `at`. */
     #insertInto(at: Place, key: string, value: NewValue): Planned {
         this.#check(value, at.path.length + 1, at.object);
-        return this.#add(at, key, (style, before) => style.spell(value, before));
+        const most = this.#live.limits.mostBytes();
+        return this.#add(at, key, (style, before) => style.spell(value, before, most));
     }
 
     /**

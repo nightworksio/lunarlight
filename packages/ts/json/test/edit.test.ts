@@ -250,6 +250,26 @@ describe('the style of a document', () => {
         expect(pretty.chain([], NewValue.null(), '\n\t')).toBe('null');
     });
 
+    test('writes what is added only until it passes the bytes', () => {
+        const pretty = style('{\n\t"x": 1\n}');
+        // A chain stops before a key once what is written is longer than `most`: as long as it, the
+        // key is written still.
+        const chained = (most: number): string =>
+            pretty.chain(['a', 'b'], NewValue.string('c'), '\n\t', most);
+        expect(chained(0)).toBe('{\n\t\t"a": ');
+        expect(chained(8)).toBe('{\n\t\t"a": ');
+        expect(chained(9)).toBe('{\n\t\t"a": {\n\t\t\t"b": "c"\n\t\t}\n\t}');
+        // What the value writes counts towards the bytes as the keys do.
+        const listed = NewValue.array([NewValue.number('1'), NewValue.number('2')]);
+        expect(pretty.chain(['a'], listed, '\n\t', 9)).toBe('{\n\t\t"a": [\n\t}');
+        expect(pretty.chain(['a'], listed, '\n\t', 10)).toBe('{\n\t\t"a": [\n\t\t\t1\n\t}');
+        // A value stops so before an element or a member.
+        const value = NewValue.array([NewValue.number('1'), NewValue.number('2')]);
+        expect(pretty.spell(value, '\n\t', 0)).toBe('[');
+        expect(pretty.spell(value, '\n\t', 1)).toBe('[\n\t\t1');
+        expect(pretty.spell(value, '\n\t', 5)).toBe('[\n\t\t1,\n\t\t2');
+    });
+
     test('follows the lead inside and at the end where it has a line end', () => {
         const pretty = style('{\n  "x": 1\n}');
         expect(pretty.inside('\n  ')).toBe('\n    ');
@@ -285,6 +305,22 @@ describe('the style of a document', () => {
 
 describe('an edit', () => {
     const keys = (...path: string[]): Step[] => path;
+
+    test('of what a wide indentation would nest stops at the bytes', () => {
+        // The document indents by half its bytes, so each level written within it is indented as
+        // wide as the document, and wider: what is written stops once it passes the bytes, and is
+        // refused for them.
+        const document = parse(`{\n${' '.repeat(500_000)}"a": 1\n}`);
+        const path = keys('b', ...Array.from({ length: 60 }, (_, name) => `k${name}`));
+        const kind = (run: () => unknown): string => refused(run)[0];
+        expect(kind(() => document.put(path, NewValue.null()))).toBe('too_large');
+        let nested = NewValue.null();
+        for (let level = 0; level < 60; level += 1) {
+            nested = NewValue.array([nested]);
+        }
+        expect(kind(() => document.set(keys('a'), nested))).toBe('too_large');
+        expect(kind(() => document.insert([], 'b', nested))).toBe('too_large');
+    });
 
     test('that would pass the limits is refused', () => {
         const text = '{"a": [1]}';

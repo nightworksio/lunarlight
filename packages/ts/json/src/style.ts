@@ -12,6 +12,9 @@ import { upper } from '@nightworksio/lunarlight-bytes';
 import type { Marks } from './marks.ts';
 import { type Indent, type LineEnd, NewValue } from './new.ts';
 
+/** The bytes a value written for no file may take: as many as it needs. */
+const UNBOUNDED = Number.POSITIVE_INFINITY;
+
 /**
  * How what an edit adds is laid out where the document shows nothing of its own, as the Rust
  * crate's `Options` say: each level indented by `indent`, two spaces where it is left out, and
@@ -225,11 +228,20 @@ export class Style {
      *
      * The value is the caller's and may nest as deep as it likes, so it is written with a list of
      * what is open rather than a call for each level.
+     *
+     * It is written only until it is longer than `most`: each level is indented a step deeper than
+     * the one it is in, by as much as the document indents, so what a document of wide indentation
+     * is given grows with the square of how deep it nests, and what passes the bytes a document may
+     * have is refused for them. A string is no longer than its UTF-8, so one past `most` is past
+     * as many bytes.
      */
-    spell(value: NewValue, lead: string = this.lead): string {
+    spell(value: NewValue, lead: string = this.lead, most: number = UNBOUNDED): string {
         const open: Frame[] = [];
         let out = this.#start(value, lead, open);
         for (let frame = open.at(-1); frame !== undefined; frame = open.at(-1)) {
+            if (out.length > most) {
+                return out;
+            }
             const next = frame.rest.next();
             if (next.done === true) {
                 out += this.end(frame.lead) + frame.close;
@@ -284,18 +296,29 @@ export class Style {
         return opening;
     }
 
-    /** `value` within an object for each of `keys`, one within the other, where `lead` is before the outermost. */
-    chain(keys: readonly string[], value: NewValue, lead: string): string {
+    /**
+     * `value` within an object for each of `keys`, one within the other, where `lead` is before the
+     * outermost, written only until it is longer than `most`, as {@link Style.spell} writes it.
+     */
+    chain(
+        keys: readonly string[],
+        value: NewValue,
+        lead: string,
+        most: number = UNBOUNDED,
+    ): string {
         const leads: string[] = [];
         let out = '';
         let current = lead;
         for (const key of keys) {
+            if (out.length > most) {
+                return out;
+            }
             const inside = this.inside(current);
             out += `{${inside}${this.quote(key)}${this.colon}`;
             leads.push(current);
             current = inside;
         }
-        out += this.spell(value, current);
+        out += this.spell(value, current, most - out.length);
         for (const outer of leads.reverse()) {
             out += `${this.end(outer)}}`;
         }
