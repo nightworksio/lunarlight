@@ -438,6 +438,28 @@ final class WithholderTests: XCTestCase {
             XCTAssertEqual(Withholder.standard.withheld(line), line, "a sentence lost its words")
         }
     }
+
+    func testAWordThatRunsPastWhatIsReadIsWithheldWhereTheExcerptReachesIt() throws {
+        // A JWT is known by the `.` after its claims, which is past what is read.
+        let token = "eyJhbGciOiJIUzI1NiJ9.eyJ\(String(repeating: "x", count: 1100)).c2lnbmF0dXJl"
+        XCTAssertEqual(Withholder.standard.excerpt("refused \(token)", most: 256), "refused \(redacted)")
+        XCTAssertEqual(Withholder.standard.excerpt("refused \(token)", most: 5), "refus")
+        let word = String(repeating: "z", count: 2000)
+        XCTAssertEqual(Withholder.standard.excerpt(word, most: 300), redacted)
+        let worded = try XCTUnwrap(Withholder(marker: "(set, not shown)"))
+        XCTAssertEqual(worded.excerpt(word, most: 300), "(set, not shown)")
+    }
+
+    func testATextWhoseReadEndsInWhiteSpaceOrThatEndsThereKeepsItsLastWord() {
+        for space in [" ", "\u{3000}"] {
+            let read = "refused https://ana:\(String(repeating: "x", count: 990))@host.example\(space)"
+            XCTAssertEqual(read.unicodeScalars.count, 1024)
+            let shown = "refused https://\(redacted)@host.example\(space)"
+            XCTAssertEqual(Withholder.standard.excerpt("\(read)tail", most: 256), shown)
+        }
+        let ended = "refused https://ana:\(String(repeating: "x", count: 900))@host.example tail"
+        XCTAssertEqual(Withholder.standard.excerpt(ended, most: 256), "refused https://\(redacted)@host.example tail")
+    }
 }
 
 /// That nothing shows a secret.

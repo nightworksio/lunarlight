@@ -71,12 +71,27 @@ public struct Withholder: Sendable, Hashable {
     ///
     /// Four times as many characters, and 1024 at the least, are withheld
     /// before the cut, and the cut is withheld again, which may make the
-    /// excerpt longer.
+    /// excerpt longer: what reads as a sentence whole, such as `Session: a b`,
+    /// can read as a credential cut short.
+    ///
+    /// A credential can still run past what is read: a JWT of a few
+    /// kilobytes is known by the `.` after its claims, which is not read. So
+    /// where `said` goes on past what is read, its last word, which that end
+    /// cuts, is withheld whole wherever the excerpt reaches into it.
     public func excerpt(_ said: String, most: Int) -> String {
         let most = max(most, 0)
         let given = Array(said.utf8)
-        let read = most <= Int.max / 4 ? prefix(given, max(4 * most, 1024)) : given
+        var read = most <= Int.max / 4 ? prefix(given, max(4 * most, 1024)) : given
+        if read.count < given.count { read = withoutLastWord(read) }
         return text(everyLine(prefix(everyLine(read), most)))
+    }
+
+    /// `read` with its last word, what follows its last white space, as the
+    /// marker: a word cut short is read as nothing else could be.
+    private func withoutLastWord(_ read: [UInt8]) -> [UInt8] {
+        let space = scalars(read).last { isWhite($0.value) }
+        let start = space.map { $0.at + scalar(read, $0.at).width } ?? 0
+        return start < read.count ? Array(read[..<start]) + mark : read
     }
 
     /// `value` with anything after its question mark withheld: which
