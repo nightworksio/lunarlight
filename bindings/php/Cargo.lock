@@ -1871,6 +1871,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-ip",
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-secret",
  "rustls",
  "tokio",

@@ -53,6 +53,9 @@ mod error;
 mod head;
 #[cfg(feature = "policy")]
 mod link;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(feature = "problem")]
 mod problem;
 #[cfg(feature = "policy")]
@@ -76,3 +79,12 @@ pub use proxy::{Carrying, Proxied, Proxies};
 pub use resolver::SystemResolver;
 pub use server::{Clients, Shown, server};
 pub use tls::{Accepting, Identity, PIN, Roots, TlsError, client, pin};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why TLS, or a
+/// client a policy asks for, could not be made into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

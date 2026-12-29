@@ -1,10 +1,10 @@
 //! Which certificates a client accepts, and which it shows.
 
 use std::error::Error;
-use std::fmt;
 use std::sync::Arc;
 
 use lunarlight_crypto::der::{self, Reader, Tag};
+use lunarlight_said::Message;
 use lunarlight_secret::Secret;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::{CryptoProvider, verify_tls12_signature, verify_tls13_signature};
@@ -13,6 +13,8 @@ use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
 use rustls::{
     CertificateError, ClientConfig, DigitallySignedStruct, RootCertStore, SignatureScheme,
 };
+
+use crate::messages;
 
 /// The bytes of a pin: a SHA-256.
 pub const PIN: usize = aws_lc_rs::digest::SHA256_OUTPUT_LEN;
@@ -375,25 +377,18 @@ impl TlsError {
     }
 }
 
-impl fmt::Display for TlsError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl TlsError {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Roots { origin, reason } => {
-                write!(
-                    f,
-                    "the certificate authorities in {origin} could not be read: {reason}"
-                )
-            }
-            Self::Identity { reason } => {
-                write!(f, "the client's certificate could not be read: {reason}")
-            }
-            Self::Certificate { reason } => {
-                write!(f, "the server's certificate could not be read: {reason}")
-            }
-            Self::Unmade { reason } => write!(f, "TLS could not be set up: {reason}"),
+            Self::Roots { origin, reason } => messages::tls_roots(origin, reason),
+            Self::Identity { reason } => messages::tls_identity(reason),
+            Self::Certificate { reason } => messages::tls_certificate(reason),
+            Self::Unmade { reason } => messages::tls_unmade(reason),
         }
     }
 }
+
+lunarlight_said::says!(TlsError);
 
 impl Error for TlsError {}
 

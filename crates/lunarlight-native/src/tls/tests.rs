@@ -1,5 +1,6 @@
 use std::net::Ipv4Addr;
 
+use lunarlight_said::Says as _;
 use rustls::crypto::aws_lc_rs::default_provider;
 use rustls::pki_types::PrivatePkcs8KeyDer;
 use rustls::sign::{CertifiedKey, SingleCertAndKey};
@@ -379,6 +380,8 @@ fn each_error_reads_as_a_sentence_and_names_its_kind() {
     ] {
         assert_eq!(error.to_string(), said);
         assert_eq!(error.kind(), kind);
+        assert_eq!(error.said().id(), format!("native.tls.{kind}"));
+        assert!(!error.said().json().contains("empty"), "{error}");
     }
 }
 

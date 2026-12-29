@@ -3992,6 +3992,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-ip",
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-secret",
  "rcgen",
  "rustls",
