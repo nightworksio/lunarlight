@@ -298,6 +298,11 @@ impl Php {
     /// elements for after the last. It is written before the comments
     /// above the element at `index`, which stay with that element.
     ///
+    /// An element after it written with no key is given the key PHP gave
+    /// it, where PHP would number it otherwise behind the new one:
+    /// `['a', 'b']` with `2 => 'x'` added at `0` is `[2 => 'x', 0 => 'a', 1 => 'b']`,
+    /// so that `1` still reads `'b'`.
+    ///
     /// # Errors
     ///
     /// As [`insert`](Self::insert), and [`Kind::NoPath`](crate::Kind::NoPath) where `index` is
@@ -320,6 +325,12 @@ impl Php {
     /// comments above it; one on a line with others, with the comma and
     /// the space that part it from them.
     ///
+    /// An element written with no key is taken out of a list, which closes
+    /// up behind it as PHP numbers it: `['a', 'b']` without `0` is
+    /// `['b']`, which `0` reads. The elements after one written with a key
+    /// keep the keys PHP gave them, written where PHP would number them
+    /// otherwise: `[5 => 'a', 'b']` without `5` is `[6 => 'b']`.
+    ///
     /// # Errors
     ///
     /// As [`set`](Self::set).
@@ -332,6 +343,11 @@ impl Php {
     /// in its quotes, and with its `=>` in the column of the array's
     /// others where they are aligned. An element written with no key is
     /// given one.
+    ///
+    /// An element after it written with no key is given the key PHP gave
+    /// it, where PHP would number it otherwise: `['x', 'y']` with `0`
+    /// renamed `k` is `['k' => 'x', 1 => 'y']`, so that `1` still reads
+    /// `'y'`.
     ///
     /// # Errors
     ///

@@ -86,7 +86,7 @@ impl Node {
 
 /// The keys PHP gives an array's elements that have none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Numbers {
+pub(super) struct Numbers {
     /// The highest integer key so far.
     highest: Option<i64>,
     /// Whether a key PHP works out when it runs came before, which may be
@@ -95,7 +95,7 @@ struct Numbers {
 }
 
 impl Numbers {
-    const NONE: Self = Self {
+    pub(super) const NONE: Self = Self {
         highest: None,
         unknown: false,
     };
@@ -104,20 +104,34 @@ impl Numbers {
     fn next(&mut self, key: Option<&Key>) -> Option<String> {
         let name = match key {
             Some(key) => key.name.clone(),
-            None if self.unknown => None,
-            None => self
-                .highest
-                .map_or(Some(0), |highest| highest.checked_add(1))
-                .map(|number| number.to_string()),
+            None => self.given(),
         };
-        match name.as_deref().map(integer) {
+        self.take(name.as_deref());
+        name
+    }
+
+    /// The key PHP gives the next element written with none: one past the
+    /// highest integer key, `0` where there is none, and nothing known
+    /// after a key PHP works out when it runs.
+    pub(super) fn given(&self) -> Option<String> {
+        if self.unknown {
+            return None;
+        }
+        self.highest
+            .map_or(Some(0), |highest| highest.checked_add(1))
+            .map(|number| number.to_string())
+    }
+
+    /// Counts an element PHP reads by `name`, nothing where it works the
+    /// name out when it runs.
+    pub(super) fn take(&mut self, name: Option<&str>) {
+        match name.map(integer) {
             Some(Some(number)) => {
                 self.highest = Some(self.highest.map_or(number, |highest| highest.max(number)));
             }
             Some(None) => {}
             None => self.unknown = true,
         }
-        name
     }
 }
 
