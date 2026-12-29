@@ -58,10 +58,11 @@ function guards(cell: string): boolean {
 }
 
 /**
- * `cell` as it is written so that no spreadsheet runs it: with a `'` before it where it would run as
- * a formula, as OWASP advises, and as it is otherwise. A plain decimal number, as `-5` and `+5.5`
- * are, is written as it is: a spreadsheet reads it as a number and runs nothing. A cell that starts with `'`s before such a
- * cell is guarded too, so {@link unguarded} gives back every cell this was handed.
+ * `cell` as it is written so that no spreadsheet runs it: with a `'` before it where it would run
+ * as a formula, as OWASP advises, and as it is otherwise. A plain decimal number, as `-5` and
+ * `+5.5` are, is written as it is: a spreadsheet reads it as a number and runs nothing. A cell that
+ * starts with `'`s before such a cell is guarded too, so {@link unguarded} gives back every cell
+ * this was handed.
  */
 export function guarded(cell: string): string {
     return guards(cell) ? `'${cell}` : cell;
