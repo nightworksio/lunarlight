@@ -6,6 +6,7 @@ import {
     type RuleError,
     spellings,
 } from '@nightworksio/lunarlight-redact';
+import type { Said, Says, Message as Told } from '@nightworksio/lunarlight-said';
 import { inspectedAs, Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Body, Held, bytesOf } from './body.ts';
@@ -14,8 +15,9 @@ import { carries, held, masked } from './credentials.ts';
 import { Cassette } from './file.ts';
 import { Given, type Ids } from './ids.ts';
 import { type Rewrite, rewritten as rewrittenJson } from './json.ts';
-import { leaks } from './leak.ts';
+import { leaks, listed } from './leak.ts';
 import { Marked, REDACTED, alone, outside } from './marker.ts';
+import * as messages from './messages.ts';
 import { parsed } from './parse.ts';
 
 /** No secrets: a list that can hold nothing else. */
@@ -62,22 +64,25 @@ export type RefusedKind = 'leak' | 'rules' | 'format';
  * Why a recording is not handed over: a credential is still in it, the rules of the redactor are
  * not ones it can be made of, or it is nothing a reader takes. It says where, and never what.
  */
-export class Refused extends Error {
+export class Refused extends Error implements Says {
     override readonly name = 'Refused';
+    /** What it says, in no language. */
+    readonly said: Said;
     readonly kind: RefusedKind;
     /** Each place that still holds a credential, as a sentence. */
     readonly places: readonly string[];
 
-    constructor(kind: RefusedKind, message: string, places: readonly string[] = []) {
-        super(message);
+    /** @internal */
+    constructor(kind: RefusedKind, message: Told, places: readonly string[] = []) {
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
         this.places = Object.freeze([...places]);
     }
 
     /** A refusal for the credentials still in each of `places`. */
     static leak(places: readonly string[]): Refused {
-        const listed = places.map((place) => `\n- ${place}`).join('');
-        return new Refused('leak', `the cassette would hold a credential:${listed}`, places);
+        return new Refused('leak', messages.refusedLeak(listed(places)), places);
     }
 }
 
@@ -282,7 +287,7 @@ function ruled<Made>(make: () => Made): Made {
     try {
         return make();
     } catch (error) {
-        throw new Refused('rules', (error as RuleError).message);
+        throw new Refused('rules', messages.refusedRules((error as RuleError).message));
     }
 }
 

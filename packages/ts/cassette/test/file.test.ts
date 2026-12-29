@@ -49,7 +49,7 @@ test('an error says where and quotes nothing', () => {
         'ReadError',
         'invalid',
         'exchanges[0].request.url',
-        'an absolute URL without a login or a fragment',
+        'url',
     ]);
     expect(refusal('{"version":1}').message).toBe('exchanges in the cassette is not a list');
     expect(refusal('{"version":1,"exchanges":[1]}').message).toBe(
@@ -185,10 +185,7 @@ test('a time is written in UTC and whole seconds, and read only so', () => {
         'Fri, 15 Jan 2027 08:00:00 GMT',
     ]) {
         const error = refusal(time(wrong));
-        expect([error.at, error.wanted], wrong).toEqual([
-            'recorded_at',
-            'a time in UTC and whole seconds',
-        ]);
+        expect([error.at, error.wanted], wrong).toEqual(['recorded_at', 'time']);
     }
     expect(refusal('{"version":1,"recorded_at":1,"exchanges":[]}').kind).toBe('invalid');
     const made = new Cassette([], new Date('2027-01-15T08:00:00.999Z'));
@@ -230,132 +227,124 @@ test('a response and a request are read as the schema says', () => {
         [
             '{"status":199,"headers":[],"body":{"text":[]}}',
             'exchanges[0].response.status',
-            'a final status code',
+            'final_status',
         ],
         [
             '{"status":1000,"headers":[],"body":{"text":[]}}',
             'exchanges[0].response.status',
-            'a final status code',
+            'final_status',
         ],
         [
             '{"status":65536,"headers":[],"body":{"text":[]}}',
             'exchanges[0].response.status',
-            'a status code',
+            'status',
         ],
         [
             '{"status":200.5,"headers":[],"body":{"text":[]}}',
             'exchanges[0].response.status',
-            'a status code',
+            'status',
         ],
-        [
-            '{"status":200,"headers":{},"body":{"text":[]}}',
-            'exchanges[0].response.headers',
-            'a list',
-        ],
+        ['{"status":200,"headers":{},"body":{"text":[]}}', 'exchanges[0].response.headers', 'list'],
         [
             '{"status":200,"headers":["a:b"],"body":{"text":[]}}',
             'exchanges[0].response.headers[0]',
-            'a header, as `Name: value`',
+            'header',
         ],
         [
             '{"status":200,"headers":["abc"],"body":{"text":[]}}',
             'exchanges[0].response.headers[0]',
-            'a header, as `Name: value`',
+            'header',
         ],
         [
             '{"status":200,"headers":[": b"],"body":{"text":[]}}',
             'exchanges[0].response.headers[0]',
-            'a header, as `Name: value`',
+            'header',
         ],
         [
             '{"status":200,"headers":["a b: c"],"body":{"text":[]}}',
             'exchanges[0].response.headers[0]',
-            'a header, as `Name: value`',
+            'header',
         ],
         [
             '{"status":200,"headers":["A: b\\u0000"],"body":{"text":[]}}',
             'exchanges[0].response.headers[0]',
-            'a header, as `Name: value`',
+            'header',
         ],
         [
             '{"status":200,"headers":["A: b\\r"],"body":{"text":[]}}',
             'exchanges[0].response.headers[0]',
-            'a header, as `Name: value`',
+            'header',
         ],
         [
             '{"status":200,"headers":["A: b\\n"],"body":{"text":[]}}',
             'exchanges[0].response.headers[0]',
-            'a header, as `Name: value`',
+            'header',
         ],
         [
             '{"status":200,"headers":["Transfer-encoding: chunked"],"body":{"text":[]}}',
             'exchanges[0].response.headers[0]',
-            'a header, as `Name: value`',
+            'header',
         ],
         [
             '{"status":200,"headers":[1],"body":{"text":[]}}',
             'exchanges[0].response.headers[0]',
-            'a header, as `Name: value`',
+            'header',
         ],
         [
             '{"status":200,"headers":["Content-length: 1"],"body":{"text":["a"]}}',
             'exchanges[0].response.headers',
-            'without `Content-Length`, which an empty body alone has',
+            'no_length',
         ],
         [
             '{"status":200,"headers":["Content-Length: 1"],"body":{"omitted":"secret"}}',
             'exchanges[0].response.headers',
-            'without `Content-Length`, which an empty body alone has',
+            'no_length',
         ],
         [
             '{"status":200,"headers":["Content-Encoding: gzip"],"body":{"text":["a"]}}',
             'exchanges[0].response.headers',
-            'without `Content-Encoding`, which a text has not',
+            'no_encoding',
         ],
         [
             '{"status":200,"headers":[],"body":{"text":[""]}}',
             'exchanges[0].response.body.text[0]',
-            'a piece of text',
+            'piece',
         ],
         [
             '{"status":200,"headers":[],"body":{"text":[1]}}',
             'exchanges[0].response.body.text[0]',
-            'a piece of text',
+            'piece',
         ],
         [
             '{"status":200,"headers":[],"body":{"base64":""}}',
             'exchanges[0].response.body.base64',
-            'bytes in base64',
+            'base64',
         ],
         [
             '{"status":200,"headers":[],"body":{"base64":"a b="}}',
             'exchanges[0].response.body.base64',
-            'bytes in base64',
+            'base64',
         ],
         [
             '{"status":200,"headers":[],"body":{"omitted":"big"}}',
             'exchanges[0].response.body.omitted',
-            'a reason to leave a body out',
+            'omitted',
         ],
         [
             '{"status":200,"headers":[],"body":{"text":[],"base64":"YQ=="}}',
             'exchanges[0].response.body',
-            'a body in one of its forms: `text`, `base64` or `omitted`',
+            'body',
         ],
-        [
-            '{"status":200,"headers":[],"body":{}}',
-            'exchanges[0].response.body',
-            'a body in one of its forms: `text`, `base64` or `omitted`',
-        ],
+        ['{"status":200,"headers":[],"body":{}}', 'exchanges[0].response.body', 'body'],
         [
             '{"status":200,"headers":[],"body":{"text":[],"scrubbed":false}}',
             'exchanges[0].response.body.scrubbed',
-            '`true`',
+            'true',
         ],
         [
             '{"status":200,"headers":[],"body":{"text":[],"scrubbed":1}}',
             'exchanges[0].response.body.scrubbed',
-            '`true`',
+            'true',
         ],
     ];
     for (const [response, at, wanted] of cases) {
@@ -398,18 +387,18 @@ test('a request names its method in capitals and its URL in full', () => {
         0xffff_ffff,
     );
     for (const method of ['"get"', '"-A"', '""', '1', '"A B"']) {
-        expect(refusal(request(method, '"http://a"')).wanted, method).toBe('a method');
+        expect(refusal(request(method, '"http://a"')).wanted, method).toBe('method');
     }
     expect(refusal(request('"GET"', '"http://a"').replace('"refused"', '"lost"')).wanted).toBe(
-        'a kind of failure',
+        'failure',
     );
     expect(refusal(request('"GET"', '"http://a"').replace('4294967295', '4294967296')).wanted).toBe(
-        'a number of milliseconds',
+        'milliseconds',
     );
     expect(
         refusal(request('"GET"', '"http://a"').replace('"failure"', '"response":1,"failure"'))
             .wanted,
-    ).toBe('a request with either a response or a failure');
+    ).toBe('answer');
     for (const [url, address] of [
         ['https://a.example/b?c', true],
         ['http://a', true],

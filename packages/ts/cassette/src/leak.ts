@@ -37,6 +37,11 @@ export function leaks(gate: Gate, recording: Recording): string[] {
     return found;
 }
 
+/** Each of `lines` on a line of its own, after the sentence they follow. */
+export function listed(lines: readonly string[]): string {
+    return lines.map((line) => `\n- ${line}`).join('');
+}
+
 /** The name of each of `headers` that holds a secret, or a credential in the clear. */
 function held(gate: Gate, headers: readonly Header[]): string[] {
     return headers

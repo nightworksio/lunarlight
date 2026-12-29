@@ -1,14 +1,8 @@
-import {
-    counts,
-    jsonMembers,
-    longerThan,
-    lower,
-    numbered,
-    utf8,
-} from '@nightworksio/lunarlight-bytes';
+import { counts, jsonMembers, longerThan, lower, utf8 } from '@nightworksio/lunarlight-bytes';
 import { fromBase64 } from '@nightworksio/lunarlight-encoding';
 import { hasLogin, malformed } from '@nightworksio/lunarlight-http';
 import { nearest } from '@nightworksio/lunarlight-named';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
 import { type Body, Held, OMISSIONS } from './body.ts';
 import {
@@ -20,6 +14,7 @@ import {
     type Header,
     type Recording,
 } from './cassette.ts';
+import * as messages from './messages.ts';
 import { parsed } from './parse.ts';
 
 /** The version of the format this reads and writes, and the only one it reads. */
@@ -65,6 +60,49 @@ export class Limits {
     }
 }
 
+/** What a part of a cassette has to be, by the name it has in every language. */
+export type Wanted =
+    | 'object'
+    | 'list'
+    | 'time'
+    | 'failure'
+    | 'answer'
+    | 'method'
+    | 'url'
+    | 'milliseconds'
+    | 'status'
+    | 'final_status'
+    | 'header'
+    | 'no_length'
+    | 'no_encoding'
+    | 'true'
+    | 'piece'
+    | 'base64'
+    | 'omitted'
+    | 'body';
+
+/** What each says, as a part of a sentence. */
+const WANTED: Readonly<Record<Wanted, () => Message>> = {
+    object: messages.wantedObject,
+    list: messages.wantedList,
+    time: messages.wantedTime,
+    failure: messages.wantedFailure,
+    answer: messages.wantedAnswer,
+    method: messages.wantedMethod,
+    url: messages.wantedUrl,
+    milliseconds: messages.wantedMilliseconds,
+    status: messages.wantedStatus,
+    final_status: messages.wantedFinalStatus,
+    header: messages.wantedHeader,
+    no_length: messages.wantedNoLength,
+    no_encoding: messages.wantedNoEncoding,
+    true: messages.wantedTrue,
+    piece: messages.wantedPiece,
+    base64: messages.wantedBase64,
+    omitted: messages.wantedOmitted,
+    body: messages.wantedBody,
+};
+
 /** Why a cassette could not be read, by the kind it has in every language. */
 export type ReadErrorKind = 'too_long' | 'not_json' | 'version' | 'invalid';
 
@@ -73,13 +111,15 @@ export type ReadErrorKind = 'too_long' | 'not_json' | 'version' | 'invalid';
  *
  * It says where, and never quotes the file: what does not belong in a cassette may be a credential.
  */
-export class ReadError extends Error {
+export class ReadError extends Error implements Says {
     override readonly name = 'ReadError';
+    /** What it says, in no language. */
+    readonly said: Said;
     readonly kind: ReadErrorKind;
     /** Where it is not what the schema says, as a path: `exchanges[0].request.url`. */
     readonly at: string | undefined;
-    /** What it has to be. */
-    readonly wanted: string | undefined;
+    /** What it has to be, by its name. */
+    readonly wanted: Wanted | undefined;
     /**
      * The version a file of another version says it is, where that is a whole number. A file of a
      * later version is told apart from one that is no cassette at all.
@@ -93,10 +133,11 @@ export class ReadError extends Error {
 
     private constructor(
         kind: ReadErrorKind,
-        message: string,
-        more: { at?: string; wanted?: string; found?: number; meant?: string } = {},
+        message: Message,
+        more: { at?: string; wanted?: Wanted; found?: number; meant?: string } = {},
     ) {
-        super(message);
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
         this.at = more.at;
         this.wanted = more.wanted;
@@ -106,41 +147,30 @@ export class ReadError extends Error {
 
     /** The file is longer than its limits let a file be: `limit` bytes. */
     static tooLong(limit: number): ReadError {
-        return new ReadError(
-            'too_long',
-            `the cassette is longer than ${numbered(limit, 'byte', 'bytes')}`,
-        );
+        return new ReadError('too_long', messages.readTooLong(limit));
     }
 
     /** The file is not JSON. */
     static notJson(): ReadError {
-        return new ReadError('not_json', 'the cassette is not JSON');
+        return new ReadError('not_json', messages.readNotJson());
     }
 
     /** The file is of the version `found`, or says none that is a whole number. */
     static version(found: number | undefined): ReadError {
-        const only = `and this reads version ${VERSION} only`;
         return found === undefined
-            ? new ReadError(
-                  'version',
-                  `the cassette says no version that is a whole number, ${only}`,
-              )
-            : new ReadError('version', `the cassette is of version ${found}, ${only}`, { found });
+            ? new ReadError('version', messages.readNoVersion(VERSION))
+            : new ReadError('version', messages.readVersion(found, VERSION), { found });
     }
 
     /**
      * What is at `at` is not what the schema says: it has to be `wanted`, and where it is a
      * misspelt name of the format, `meant` is the one it most likely meant.
      */
-    static invalid(at: string, wanted: string, meant?: string): ReadError {
-        const message = `${at} in the cassette is not ${wanted}`;
+    static invalid(at: string, wanted: Wanted, meant?: string): ReadError {
+        const message = messages.readInvalid(at, WANTED[wanted]());
         return meant === undefined
             ? new ReadError('invalid', message, { at, wanted })
-            : new ReadError('invalid', `${message}; did you mean \`${meant}\`?`, {
-                  at,
-                  wanted,
-                  meant,
-              });
+            : new ReadError('invalid', messages.readMeant(message, meant), { at, wanted, meant });
     }
 }
 
@@ -154,12 +184,12 @@ class At {
         this.path = path;
     }
 
-    wrong(wanted: string): never {
+    wrong(wanted: Wanted): never {
         throw ReadError.invalid(this.path, wanted);
     }
 
     fields(): Readonly<Record<string, unknown>> {
-        return jsonMembers(this.value) ?? this.wrong('an object');
+        return jsonMembers(this.value) ?? this.wrong('object');
     }
 
     /** The field `name`, where there is one. */
@@ -181,11 +211,11 @@ class At {
         const { value } = this;
         return Array.isArray(value)
             ? value.map((one: unknown, index) => item(new At(one, `${this.path}[${index}]`)))
-            : this.wrong('a list');
+            : this.wrong('list');
     }
 
     /** The text `read` makes something of. */
-    text<T>(wanted: string, read: (text: string) => T | undefined): T {
+    text<T>(wanted: Wanted, read: (text: string) => T | undefined): T {
         const found = typeof this.value === 'string' ? read(this.value) : undefined;
         return found ?? this.wrong(wanted);
     }
@@ -194,7 +224,7 @@ class At {
      * One of `names`; where the text is none of them, the refusal names the one it most likely
      * meant.
      */
-    name<T extends string>(wanted: string, names: readonly T[]): T {
+    name<T extends string>(wanted: Wanted, names: readonly T[]): T {
         const { value } = this;
         if (typeof value !== 'string') {
             return this.wrong(wanted);
@@ -207,7 +237,7 @@ class At {
     }
 
     /** A whole number up to `most`. `200.0` is one: JavaScript writes no other. */
-    number(wanted: string, most: number): number {
+    number(wanted: Wanted, most: number): number {
         const { value } = this;
         return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= most
             ? value
@@ -236,7 +266,7 @@ export function read(json: string, limits: Limits = new Limits()): Recording {
         throw ReadError.version(whole ? version : undefined);
     }
     const file = new At(value, '');
-    const recordedAt = file.optional('recorded_at')?.text('a time in UTC and whole seconds', time);
+    const recordedAt = file.optional('recorded_at')?.text('time', time);
     return { recordedAt, exchanges: file.field('exchanges').list(exchange) };
 }
 
@@ -280,26 +310,22 @@ function exchange(at: At): Exchange {
     if (response !== undefined && failure === undefined) {
         answer = answered(response);
     } else if (response === undefined && failure !== undefined) {
-        answer = failure.name('a kind of failure', FAILURES);
+        answer = failure.name('failure', FAILURES);
     } else {
-        return at.wrong('a request with either a response or a failure');
+        return at.wrong('answer');
     }
     const [headers, body] = message(request);
-    const asked = request.field('method').text('a method', method);
-    const url = request
-        .field('url')
-        .text('an absolute URL without a login or a fragment', (one) =>
-            isAddress(one) ? one : undefined,
-        );
-    const latency = at.optional('latency_ms')?.number('a number of milliseconds', 0xff_ff_ff_ff);
+    const asked = request.field('method').text('method', method);
+    const url = request.field('url').text('url', (one) => (isAddress(one) ? one : undefined));
+    const latency = at.optional('latency_ms')?.number('milliseconds', 0xff_ff_ff_ff);
     return { request: new Asked(asked, url, headers, body), answer, latencyMs: latency };
 }
 
 function answered(response: At): Answered {
     const status = response.field('status');
-    const code = status.number('a status code', 0xffff);
+    const code = status.number('status', 0xffff);
     if (code < 200 || code > 999) {
-        status.wrong('a final status code');
+        status.wrong('final_status');
     }
     const [headers, body] = message(response);
     return new Answered(code, headers, body);
@@ -326,15 +352,15 @@ export function isAddress(url: string): boolean {
 /** The headers and the body of a request or a response, which have to fit. */
 function message(at: At): [Header[], Body] {
     const headers = at.field('headers');
-    const lines = headers.list((line) => line.text('a header, as `Name: value`', header));
+    const lines = headers.list((line) => line.text('header', header));
     const [body, text] = readBody(at.field('body'));
     const has = (wanted: string) => lines.some(([name]) => lower(name) === wanted);
     const empty = 'bytes' in body && body.bytes.length === 0;
     if (has('content-length') && !empty) {
-        headers.wrong('without `Content-Length`, which an empty body alone has');
+        headers.wrong('no_length');
     }
     if (has('content-encoding') && text && !empty) {
-        headers.wrong('without `Content-Encoding`, which a text has not');
+        headers.wrong('no_encoding');
     }
     return [lines, body];
 }
@@ -356,29 +382,29 @@ function header(line: string): Header | undefined {
 function readBody(at: At): [Body, boolean] {
     const flag = at.optional('scrubbed');
     if (flag !== undefined && flag.value !== true) {
-        flag.wrong('`true`');
+        flag.wrong('true');
     }
     const scrubbed = flag !== undefined;
     const [form, ...others] = (['text', 'base64', 'omitted'] as const).filter(
         (one) => at.optional(one) !== undefined,
     );
     if (form === undefined || others.length > 0) {
-        return at.wrong('a body in one of its forms: `text`, `base64` or `omitted`');
+        return at.wrong('body');
     }
     const held = at.field(form);
     if (form === 'text') {
         const parts = held.list((piece) =>
-            piece.text('a piece of text', (one) => (one === '' ? undefined : one)),
+            piece.text('piece', (one) => (one === '' ? undefined : one)),
         );
         return [new Held(utf8(parts.join('')), scrubbed), true];
     }
     if (form === 'base64') {
-        const bytes = held.text('bytes in base64', (one) => {
+        const bytes = held.text('base64', (one) => {
             const decoded = fromBase64(one);
             return decoded?.length === 0 ? undefined : decoded;
         });
         return [new Held(bytes, scrubbed), false];
     }
-    const why = held.name('a reason to leave a body out', OMISSIONS);
+    const why = held.name('omitted', OMISSIONS);
     return [{ omitted: why }, false];
 }

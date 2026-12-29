@@ -1,16 +1,21 @@
 import { withoutCredentials } from '@nightworksio/lunarlight-problem';
+import type { Said, Says } from '@nightworksio/lunarlight-said';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { bytesOf } from './body.ts';
 import { type Answered, type Exchange, shown } from './cassette.ts';
 import type { Cassette } from './file.ts';
+import { listed } from './leak.ts';
 import { Matching } from './matching.ts';
+import * as messages from './messages.ts';
 import { type FetchInput, type Sent, sent } from './sent.ts';
 import { Unanswered } from './unanswered.ts';
 
 /** Where what was asked and what the cassette holds differ. */
-export class Strayed extends Error {
+export class Strayed extends Error implements Says {
     override readonly name = 'Strayed';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** Each request the cassette holds no answer to, in a line. */
     readonly unmatched: readonly string[];
     /** Each exchange nothing asked for, by its place in the cassette and in a line. */
@@ -23,7 +28,9 @@ export class Strayed extends Error {
                 ([index, request]) => `recorded, and not asked: ${request} (exchange ${index})`,
             ),
         ];
-        super(['what was asked is not what the cassette holds', ...lines].join('\n- '));
+        const message = messages.strayedDiffers(listed(lines));
+        super(message.english);
+        this.said = message.said;
         this.unmatched = unmatched;
         this.unused = unused;
     }

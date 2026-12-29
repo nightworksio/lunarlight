@@ -1,6 +1,7 @@
 import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
 import { type Clock, systemClock } from '@nightworksio/lunarlight-clock';
 import { malformed } from '@nightworksio/lunarlight-http';
+import { messageOf } from '@nightworksio/lunarlight-said';
 import { type Secret, inspectedAs, withoutSecrets } from '@nightworksio/lunarlight-secret';
 
 import { Held } from './body.ts';
@@ -157,7 +158,7 @@ export class Recorder {
         } catch (error) {
             throw error instanceof Refused
                 ? error
-                : new Refused('format', (error as ReadError).message);
+                : new Refused('format', messageOf(error as ReadError));
         }
     }
 
