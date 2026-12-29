@@ -267,25 +267,98 @@ fn what_was_written_before_an_instant_is_forgotten() {
     let second = ready(audit.record("u", "second", "")).unwrap();
     clock.advance(Duration::from_secs(1));
     ready(audit.record("u", "third", "")).unwrap();
+    let forgotten = |before: SystemTime| ready(audit.forget_before(before)).unwrap().forgotten();
     assert_eq!(
-        ready(audit.forget_before(SystemTime::UNIX_EPOCH - Duration::from_secs(1))).unwrap(),
+        forgotten(SystemTime::UNIX_EPOCH - Duration::from_secs(1)),
         0
     );
-    assert_eq!(ready(audit.forget_before(second.at())).unwrap(), 1);
+    assert_eq!(forgotten(second.at()), 1);
     let left: Vec<String> = ready(audit.entries())
         .unwrap()
         .iter()
         .map(|entry| entry.action().to_owned())
         .collect();
     assert_eq!(left, ["second", "third"]);
-    assert_eq!(
-        ready(audit.forget_before(SystemTime::UNIX_EPOCH + PAST_THE_LAST)).unwrap(),
-        2
-    );
+    assert_eq!(forgotten(SystemTime::UNIX_EPOCH + PAST_THE_LAST), 2);
     assert_eq!(ready(audit.entries()).unwrap(), []);
+}
+
+#[test]
+fn a_key_the_log_does_not_write_is_passed_over_and_counted_and_the_rest_forgotten() {
+    let kv = Arc::new(FakeKv::default());
+    let (audit, clock) = log(&kv, FakeRandom::seeded(1));
     put(&kv, &["x"], "");
-    let error = ready(audit.forget_before(SystemTime::UNIX_EPOCH + PAST_THE_LAST)).unwrap_err();
+    ready(audit.record("u", "first", "")).unwrap();
+    put(&kv, &["01797411600000000000", "000000000000000G"], "");
+    clock.advance(Duration::from_secs(1));
+    let second = ready(audit.record("u", "second", "")).unwrap();
+    let done = ready(audit.forget_before(second.at())).unwrap();
+    assert_eq!((done.forgotten(), done.unreadable()), (1, 2));
+    assert_eq!(
+        format!("{done:?}"),
+        "Forgotten { forgotten: 1, unreadable: 2 }"
+    );
+    assert_eq!(
+        held(&kv).len(),
+        3,
+        "both stray keys and the second are kept"
+    );
+    assert_eq!(Forgotten::default().forgotten(), 0);
+}
+
+#[test]
+fn a_stretch_of_the_log_reads_the_entries_of_its_instants_alone() {
+    let kv = Arc::new(FakeKv::default());
+    let (audit, clock) = log(
+        &kv,
+        FakeRandom::of([[9; SUFFIX], [1; SUFFIX], [5; SUFFIX]].concat()),
+    );
+    let first = ready(audit.record("u", "first", "")).unwrap();
+    clock.advance(Duration::from_secs(1));
+    let second = ready(audit.record("u", "second", "")).unwrap();
+    clock.advance(Duration::from_secs(1));
+    let third = ready(audit.record("u", "third", "")).unwrap();
+    let read = |from: SystemTime, to: SystemTime| -> Vec<String> {
+        let entries = ready(sendable(audit.between(from, to))).unwrap();
+        entries
+            .iter()
+            .map(|entry| entry.action().to_owned())
+            .collect()
+    };
+    assert_eq!(read(first.at(), third.at()), ["first", "second"]);
+    assert_eq!(read(second.at(), second.at()), Vec::<String>::new());
+    assert_eq!(
+        read(
+            SystemTime::UNIX_EPOCH - Duration::from_secs(1),
+            SystemTime::UNIX_EPOCH + PAST_THE_LAST
+        ),
+        ["first", "second", "third"]
+    );
+    assert_eq!(
+        read(third.at(), SystemTime::UNIX_EPOCH + PAST_THE_LAST),
+        ["third"]
+    );
+    // A value in the stretch that is no entry fails the read; one outside
+    // it is not read.
+    put(&kv, &["01797411601000000000", "0000000000000000"], "{}");
+    assert_eq!(
+        read(third.at(), SystemTime::UNIX_EPOCH + PAST_THE_LAST),
+        ["third"]
+    );
+    let error = ready(audit.between(second.at(), third.at())).unwrap_err();
     assert_eq!(error.kind(), "unreadable");
+    // So does a key whose instant nobody can tell.
+    put(&kv, &["x"], "");
+    let error =
+        ready(audit.between(third.at(), SystemTime::UNIX_EPOCH + PAST_THE_LAST)).unwrap_err();
+    assert_eq!(error.kind(), "unreadable");
+    kv.fail_next(StoreError::unavailable("the store is down"));
+    assert_eq!(
+        ready(audit.between(first.at(), third.at()))
+            .unwrap_err()
+            .kind(),
+        "store"
+    );
 }
 
 #[test]

@@ -580,7 +580,9 @@
 //! at one instant each keep theirs, and none writes over another's.
 //!
 //! [`Audit::entries`] reads the log back in the order it was written, and
-//! [`Audit::forget_before`] deletes what the application need not keep.
+//! [`Audit::between`] the entries of a stretch of time.
+//! [`Audit::forget_before`] deletes what the application need not keep, and
+//! passes over a key it does not write, which it counts.
 //!
 //! An entry's actor, its action and its target are each bounded, by
 //! [`MOST_ACTOR`], [`MOST_ACTION`] and [`MOST_TARGET`] bytes. One past its
@@ -690,7 +692,7 @@ pub use after::{After, DynAfter, Then};
 pub use answer::{Answer, Answered, Response};
 pub use app::App;
 #[cfg(feature = "audit")]
-pub use audit::{Audit, AuditError, Entry, Field, MOST_ACTION, MOST_ACTOR, MOST_TARGET};
+pub use audit::{Audit, AuditError, Entry, Field, Forgotten, MOST_ACTION, MOST_ACTOR, MOST_TARGET};
 pub use before::{Before, BeforeFn, DynBefore, before_fn};
 #[cfg(feature = "caching")]
 pub use cached::{Cached, OtherVersion, precondition};

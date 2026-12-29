@@ -254,6 +254,33 @@ impl Entry {
     }
 }
 
+/// What [`Audit::forget_before`] did: how many entries it deleted, and how
+/// many keys under the log's prefix it passed over as none the log writes.
+///
+/// A key the log does not write stops no retention, so a log that must
+/// forget after a period does, and the count says that something else
+/// writes under its prefix, for an operator to look into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Forgotten {
+    forgotten: usize,
+    unreadable: usize,
+}
+
+impl Forgotten {
+    /// How many entries were deleted.
+    #[must_use]
+    pub const fn forgotten(self) -> usize {
+        self.forgotten
+    }
+
+    /// How many keys under the log's prefix are none the log writes, and
+    /// were left as they are.
+    #[must_use]
+    pub const fn unreadable(self) -> usize {
+        self.unreadable
+    }
+}
+
 /// The application's audit log, kept in a store under one prefix.
 ///
 /// It is made with [`Audit::new`] where the application's context is, and
@@ -346,8 +373,9 @@ impl Audit {
     /// instants, and those of one instant by their keys' random suffixes.
     ///
     /// The whole log is read into memory, as the store's `list` reads a
-    /// prefix, so an application that keeps it long forgets what it need
-    /// not keep with [`Audit::forget_before`].
+    /// prefix, so an application that keeps it long reads a stretch of it
+    /// with [`Audit::between`], and forgets what it need not keep with
+    /// [`Audit::forget_before`].
     ///
     /// # Errors
     ///
@@ -365,32 +393,71 @@ impl Audit {
             .collect()
     }
 
-    /// Deletes every entry written before `before`, and answers how many
-    /// it deleted: what an application runs from a job of its own, so
-    /// that the log keeps what its rules say to keep.
+    /// The entries written at `from` or after it and before `to`, in the
+    /// order they were written, as [`Audit::entries`] orders them.
+    ///
+    /// The keys under the log's prefix are listed, and the value of each
+    /// whose instant is in the stretch alone is read, as an entry's key
+    /// starts with its instant: a stretch of a long log costs its keys and
+    /// its own entries, and not every entry's bytes.
+    ///
+    /// # Errors
+    ///
+    /// As [`Audit::entries`]: [`AuditError::Store`] where the store did not
+    /// answer, and [`AuditError::Unreadable`] where the prefix holds a key
+    /// the log does not write, whose instant nobody can tell, or a value in
+    /// the stretch that is no entry it writes.
+    pub fn between(
+        &self,
+        from: SystemTime,
+        to: SystemTime,
+    ) -> impl Future<Output = Result<Vec<Entry>, AuditError>> + Send + '_ {
+        let (from, to) = (nanos(from), nanos(to));
+        async move {
+            let mut keys = self.kv.keys(std::slice::from_ref(&self.prefix)).await?;
+            keys.sort();
+            let mut entries = Vec::new();
+            for key in keys {
+                let (at, _) = parts(&key).ok_or_else(|| unreadable(&key))?;
+                if at < from || at >= to {
+                    continue;
+                }
+                // One another instance forgot since the keys were listed is
+                // no longer in the log.
+                if let Some(stamped) = self.kv.get(&key).await? {
+                    entries.push(read(&key, &stamped.value)?);
+                }
+            }
+            Ok(entries)
+        }
+    }
+
+    /// Deletes every entry written before `before`, and answers how many it
+    /// deleted and how many keys it passed over: what an application runs
+    /// from a job of its own, so that the log keeps what its rules say to
+    /// keep.
+    ///
+    /// A key under the log's prefix that the log does not write is left as
+    /// it is and counted, and the rest are forgotten all the same: one stray
+    /// key does not stop retention.
     ///
     /// # Errors
     ///
     /// [`AuditError::Store`] where the store did not answer; what was
-    /// deleted before it stays deleted. [`AuditError::Unreadable`] where
-    /// the prefix holds a key the log does not write, which is left as it
-    /// is.
+    /// deleted before it stays deleted.
     pub fn forget_before(
         &self,
         before: SystemTime,
-    ) -> impl Future<Output = Result<usize, AuditError>> + Send + '_ {
-        // An instant before the epoch is before every entry, and one past
-        // the last a key holds is past each.
-        let before = before
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .map_or(0, |since| {
-                u64::try_from(since.as_nanos()).unwrap_or(u64::MAX)
-            });
+    ) -> impl Future<Output = Result<Forgotten, AuditError>> + Send + '_ {
+        let before = nanos(before);
         async move {
             let keys = self.kv.keys(std::slice::from_ref(&self.prefix)).await?;
-            let mut forgotten: usize = 0;
+            let mut done = Forgotten::default();
             for key in keys {
-                let (at, _) = parts(&key).ok_or_else(|| unreadable(&key))?;
+                let Some((at, _)) = parts(&key) else {
+                    done.unreadable = done.unreadable.saturating_add(1);
+                    continue;
+                };
                 if at >= before {
                     continue;
                 }
@@ -399,10 +466,10 @@ impl Audit {
                 if let Some(stamped) = self.kv.get(&key).await?
                     && self.kv.delete_if(&key, stamped.versionstamp).await?
                 {
-                    forgotten = forgotten.saturating_add(1);
+                    done.forgotten = done.forgotten.saturating_add(1);
                 }
             }
-            Ok(forgotten)
+            Ok(done)
         }
     }
 
@@ -456,6 +523,16 @@ fn fit(field: Field, text: &str) -> Result<(), AuditError> {
     Ok(())
 }
 
+/// The nanoseconds since the Unix epoch of `at`: an instant before the
+/// epoch is before every entry, and one past the last a key holds is past
+/// each.
+fn nanos(at: SystemTime) -> u64 {
+    at.duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |since| {
+            u64::try_from(since.as_nanos()).unwrap_or(u64::MAX)
+        })
+}
+
 /// `at` nanoseconds since the Unix epoch, in [`DIGITS`] digits.
 fn instant(at: u64) -> String {
     format!("{at:0DIGITS$}")
@@ -484,12 +561,7 @@ fn parts(key: &[String]) -> Option<(u64, &str)> {
 /// between, each string quoted as `JSON.stringify` quotes it, so that every
 /// language writes the same bytes.
 fn written(entry: &Entry) -> Vec<u8> {
-    let at = entry
-        .at
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .map_or(0, |since| {
-            u64::try_from(since.as_nanos()).unwrap_or(u64::MAX)
-        });
+    let at = nanos(entry.at);
     let mut out = String::from("{\"actor\":");
     quote_into(&mut out, entry.actor.expose());
     out.push_str(",\"action\":");
