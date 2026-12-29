@@ -38,6 +38,12 @@ pub const KEY_PREFIXES: &[(&str, &str, usize)] = &[
     // AWS: gitleaks' `aws-access-token`, a key that lasts and one that does not.
     ("AKIA", "", 16),
     ("ASIA", "", 16),
+    // Atlassian: an API token, `ATATT`, a digit and the rest, as gitleaks'
+    // `atlassian-api-token` has it, and a Bitbucket app password; the redactor takes 41
+    // and 24. The digit is counted with the rest, or the shortest that is no key would
+    // read as one drawn at random.
+    ("ATATT", "_=-", 41),
+    ("ATBB", "", 24),
     // Google's client secrets, which the redactor names.
     ("GOCSPX-", "_-", 10),
     // SendGrid: the redactor's, an id of 20, a `.` and a secret of 40; gitleaks'
@@ -61,13 +67,30 @@ pub const KEY_PREFIXES: &[(&str, &str, usize)] = &[
     ("ghs_", "", 20),
     ("ghu_", "", 20),
     ("github_pat_", "_", 20),
-    // GitLab: gitleaks' `gitlab-pat`, and `gitlab-pat-routable` for the `.`.
+    // GitLab: gitleaks' `gitlab-pat`, and `gitlab-pat-routable` for the `.`, and the
+    // other tokens GitLab's documentation of its token prefixes names, as long: of an
+    // agent, a CI/CD job, a deploy token, a feed, an incoming mail, an OAuth application,
+    // a pipeline trigger, a runner and a service account.
+    ("glagent-", "._-", 20),
+    ("glcbt-", "._-", 20),
+    ("gldt-", "._-", 20),
+    ("glft-", "._-", 20),
+    ("glimt-", "._-", 20),
+    ("gloas-", "._-", 20),
     ("glpat-", "._-", 20),
+    ("glptt-", "._-", 20),
+    ("glrt-", "._-", 20),
+    ("glsoat-", "._-", 20),
     // Hugging Face: gitleaks' `huggingface-access-token`, letters alone.
     ("hf_", "", 34),
     // Linear: the redactor's, and gitleaks' `linear-api-key`.
     ("lin_api_", "", 40),
     ("lin_oauth_", "", 40),
+    // Matrix: the redactor's, for the access tokens of Synapse, `syt_`, and of the
+    // Matrix Authentication Service, `mat_`, `mct_` and `mcr_`.
+    ("mat_", "_", 20),
+    ("mcr_", "_", 20),
+    ("mct_", "_", 20),
     // npm: gitleaks' `npm-access-token`, and GitHub's changelog of 2021-09-23.
     ("npm_", "", 36),
     // PyPI: gitleaks' `pypi-upload-token`, from the first bytes every token opens with.
@@ -97,6 +120,8 @@ pub const KEY_PREFIXES: &[(&str, &str, usize)] = &[
     // Stripe, as above.
     ("sk_live_", "", 10),
     ("sk_test_", "", 10),
+    // Matrix, as above.
+    ("syt_", "_", 20),
     // Standard Webhooks, and Stripe's: base64 of 24 bytes at the least; the redactor takes
     // 10. A `/` in it parts the segment.
     ("whsec_", "+=", 10),
@@ -105,6 +130,8 @@ pub const KEY_PREFIXES: &[(&str, &str, usize)] = &[
     ("xapp-", "-", 10),
     ("xoxa-", "-", 10),
     ("xoxb-", "-", 10),
+    ("xoxc-", "-", 10),
+    ("xoxd-", "-", 10),
     ("xoxe-", "-", 10),
     ("xoxo-", "-", 10),
     ("xoxp-", "-", 10),
