@@ -3,7 +3,7 @@
 
 import { fromPunycode, lower, punycode } from '@nightworksio/lunarlight-bytes';
 
-import { normalized } from './normal.ts';
+import { normalized, textOf } from './normal.ts';
 import { type Bidi, type Joining, Tables } from './table.ts';
 
 /** What an A-label starts with (RFC 5890, section 2.3.2.1). */
@@ -32,9 +32,7 @@ export function aLabel(label: string): number[] | undefined {
     if (characters === undefined || punycode(characters) !== encoded) {
         return undefined;
     }
-    return !ascii(String.fromCodePoint(...characters)) && uLabel(characters)
-        ? characters
-        : undefined;
+    return !ascii(textOf(characters)) && uLabel(characters) ? characters : undefined;
 }
 
 /**

@@ -74,3 +74,8 @@ test('an A-label writes a character past ASCII', () => {
     expect(aLabel('xn--abc-')).toBeUndefined();
     expect(aLabel('xn--bcher-kva')).toEqual(points('bücher'));
 });
+
+test('an A-label of any length is read, past what one call takes as arguments', () => {
+    // 200 000 characters are more than about 124 000, which V8 takes as one call's arguments.
+    expect(aLabel(`xn--${'a'.repeat(200_000)}-`)).toBeUndefined();
+});

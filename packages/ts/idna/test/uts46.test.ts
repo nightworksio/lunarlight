@@ -77,3 +77,8 @@ test('a name with a label written right to left holds every label to the Bidi ru
     expect(keptAsAscii(named('a\u05d0'))).toBe(false);
     expect(keptAsAscii(named('\u05d0a'))).toBe(false);
 });
+
+test('a name with an A-label of any length is read, past what one call takes as arguments', () => {
+    // 200 000 characters are more than about 124 000, which V8 takes as one call's arguments.
+    expect(keptAsAscii(`xn--${'a'.repeat(200_000)}-.example`)).toBe(false);
+});

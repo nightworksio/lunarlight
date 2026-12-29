@@ -4,7 +4,7 @@
 import { fromPunycode, points, punycode } from '@nightworksio/lunarlight-bytes';
 
 import { ACE, ascii, bidiDomain, joiners } from './label.ts';
-import { normalized } from './normal.ts';
+import { normalized, textOf } from './normal.ts';
 import { Tables } from './table.ts';
 
 /**
@@ -43,7 +43,7 @@ export function keptAsAscii(name: string): boolean {
  * joiner where its rule takes it.
  */
 function valid(tables: Tables, label: readonly number[]): boolean {
-    const text = String.fromCodePoint(...label);
+    const text = textOf(label);
     return (
         !ascii(text) &&
         normalized(tables, label) &&
