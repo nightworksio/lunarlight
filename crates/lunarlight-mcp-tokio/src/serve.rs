@@ -179,9 +179,11 @@ impl Serve {
     /// middle by the end of the grace stays cut, and a program that prints
     /// after it prints to a client that expects the protocol.
     ///
-    /// Unless it is the input that ended, a read of it may still be waiting on
-    /// a thread of its own, which takes the next bytes there are. It keeps
-    /// neither the runtime nor the program from ending.
+    /// On Unix the thread that reads the input ends as this returns, having
+    /// read nothing more, so a later call serves on the input from where this
+    /// one left it. Elsewhere a read of it may still be waiting on a thread of
+    /// its own, which takes the next bytes there are. Neither keeps the
+    /// runtime nor the program from ending.
     ///
     /// A program that was started before this and prints on the output it was
     /// given then still prints to the client, so start none that does.
