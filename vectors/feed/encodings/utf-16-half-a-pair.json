@@ -1,0 +1,10 @@
+{
+  "component": "feed",
+  "case": "encodings/utf-16-half-a-pair",
+  "input": {
+    "text_base64": "//48AHIAcwBzAD4AANg="
+  },
+  "expect": {
+    "error": "encoding"
+  }
+}

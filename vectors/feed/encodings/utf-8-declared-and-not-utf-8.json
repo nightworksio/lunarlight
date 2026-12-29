@@ -1,0 +1,10 @@
+{
+  "component": "feed",
+  "case": "encodings/utf-8-declared-and-not-utf-8",
+  "input": {
+    "text_base64": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHJzcyB2ZXJzaW9uPSIyLjAiPjxjaGFubmVsPjx0aXRsZT5DYWbpPC90aXRsZT48aXRlbT48Z3VpZD5hPC9ndWlkPjx0aXRsZT54PC90aXRsZT48L2l0ZW0+PC9jaGFubmVsPjwvcnNzPgo="
+  },
+  "expect": {
+    "error": "encoding"
+  }
+}

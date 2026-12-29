@@ -1,0 +1,10 @@
+{
+  "component": "feed",
+  "case": "encodings/latin-1-not-declared",
+  "input": {
+    "text_base64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+Cjxyc3MgdmVyc2lvbj0iMi4wIj48Y2hhbm5lbD48dGl0bGU+Q2Fm6TwvdGl0bGU+PGl0ZW0+PGd1aWQ+YTwvZ3VpZD48dGl0bGU+eDwvdGl0bGU+PC9pdGVtPjwvY2hhbm5lbD48L3Jzcz4K"
+  },
+  "expect": {
+    "error": "encoding"
+  }
+}
