@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "results/answer/deleted-with-the-id-twice",
+  "input": {
+    "read": "deleted",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ok\": true, \"artifactId\": \"6\", \"artifactId\": \"7\"}"
+  },
+  "expect": {
+    "error": "unanswered"
+  }
+}
