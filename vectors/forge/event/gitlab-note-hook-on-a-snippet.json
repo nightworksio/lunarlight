@@ -42,7 +42,8 @@
           "body": "Is this snippet doing what it's supposed to be doing?",
           "author": {
             "login": "root",
-            "bot": false
+            "bot": false,
+            "id": 1
           },
           "url": "http://example.com/gitlab-org/gitlab-test/-/snippets/53#note_1245",
           "created": "2015-05-17T18:35:50Z",

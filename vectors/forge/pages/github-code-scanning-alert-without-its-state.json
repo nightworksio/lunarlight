@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "pages/github-code-scanning-alert-without-its-state",
+  "input": {
+    "forge": "github",
+    "call": {
+      "alerts": {
+        "tool": "code_scanning"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"number\": 4, \"html_url\": \"https://github.com/acme/app/security/code-scanning/4\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-03T00:00:00Z\", \"dismissed_at\": \"2026-01-02T00:00:00Z\", \"fixed_at\": null, \"rule\": {\"id\": \"js/xss\", \"severity\": \"error\", \"security_severity_level\": \"high\", \"description\": \"Cross-site scripting\"}, \"most_recent_instance\": {\"ref\": \"refs/heads/main\", \"location\": {\"path\": \"src/app.js\", \"start_line\": 3}}}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

@@ -49,7 +49,8 @@
           "id": null,
           "author": {
             "login": "ana",
-            "bot": false
+            "bot": false,
+            "id": 2
           },
           "state": "commented",
           "said": "pull_request_comment",

@@ -28,12 +28,12 @@
       {
         "status": 200,
         "headers": [],
-        "body": "{\"data\": {\"repository\": {\"ref\": {\"target\": {\"oid\": \"h1\", \"f0\": null, \"f1\": {\"type\": \"blob\", \"mode\": 33188, \"oid\": \"r1\"}, \"f2\": {\"type\": \"blob\", \"mode\": 33261, \"oid\": \"r2\"}}}}}, \"errors\": [{\"type\": \"FORBIDDEN\", \"path\": [\"repository\", \"ref\", \"target\", \"f0\"], \"message\": \"Resource not accessible by integration\"}]}"
+        "body": "{\"data\": {\"repository\": {\"ref\": {\"target\": {\"oid\": \"h1\", \"f0\": null, \"f1\": {\"type\": \"blob\", \"mode\": 33188, \"oid\": \"r1\"}, \"f2\": {\"type\": \"blob\", \"mode\": 33261, \"oid\": \"r2\"}}}}}, \"errors\": [{\"type\": \"NOT_FOUND\", \"path\": [\"repository\", \"ref\", \"target\", \"f1\"], \"message\": \"No such file\"}, {\"type\": \"FORBIDDEN\", \"path\": [\"repository\", \"ref\", \"target\", \"f0\"], \"message\": \"Resource not accessible by integration\"}]}"
       }
     ]
   },
   "expect": {
     "error": "declined",
-    "said": "Resource not accessible by integration"
+    "said": "No such file; Resource not accessible by integration"
   }
 }

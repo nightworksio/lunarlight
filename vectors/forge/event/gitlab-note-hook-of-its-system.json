@@ -42,7 +42,8 @@
           "body": "closed",
           "author": {
             "login": "root",
-            "bot": false
+            "bot": false,
+            "id": 1
           },
           "url": "http://example.com/gitlab-org/gitlab-test/issues/17#note_1241",
           "created": "2015-05-17T17:06:40Z",

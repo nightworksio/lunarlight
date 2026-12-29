@@ -6,7 +6,8 @@
     "call": {
       "runs": {
         "scope": "finished",
-        "branch": "main"
+        "branch": "main",
+        "status": "success"
       }
     },
     "answers": [
@@ -21,7 +22,7 @@
       "found": [],
       "whole": true,
       "asked": [
-        "https://gitlab.com/api/v4/projects/acme%2Fapp/pipelines?per_page=100&order_by=updated_at&sort=desc&scope=finished&ref=main"
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/pipelines?per_page=100&order_by=updated_at&sort=desc&scope=finished&status=success&ref=main"
       ]
     }
   }

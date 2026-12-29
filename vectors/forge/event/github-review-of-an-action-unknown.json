@@ -41,7 +41,8 @@
           "id": 237895671,
           "author": {
             "login": "Codertocat",
-            "bot": false
+            "bot": false,
+            "id": 21031067
           },
           "state": "commented",
           "said": "commented",
