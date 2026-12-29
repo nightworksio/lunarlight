@@ -158,9 +158,11 @@
 //! `Worker::every`. A job whose hour is the choice of whoever deploys the
 //! Worker is given a trigger of its own with `Worker::cron`, by the text the
 //! deployment writes it with: that trigger fires that job and no other, and
-//! the trigger of the rest leaves it alone. A firing whose jobs did not all run throws, naming the
-//! jobs that failed, so that the platform counts it as failed; the
-//! application logged each failure as it happened.
+//! the trigger of the rest leaves it alone.
+//!
+//! A firing whose jobs did not all run throws, naming the jobs that failed,
+//! so that the platform counts it as failed; the application logged each
+//! failure as it happened.
 //!
 //! # Work after an answer
 //!
