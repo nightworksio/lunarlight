@@ -1,0 +1,165 @@
+# Why a request to a registry could not be written, or its answer was
+# refused. A registry is where packages are published: npm, crates.io,
+# Packagist, PyPI or Docker Hub. Their names stay as they are.
+
+[kind.bad_url]
+note = "The API is the address of the registry that is asked. HTTPS is the encrypted way to ask it."
+message = "the API is not the URL of a host over HTTPS, on its own"
+
+[kind.bad_name]
+note = "The package is one published at the registry."
+message = "the package's name is not written as its registry names one"
+
+[kind.bad_namespace]
+note = "A namespace is one that holds packages at a registry: an npm scope, a Packagist vendor or a Docker Hub namespace."
+message = "the namespace is not written as its registry names one"
+
+[kind.unsupported]
+note = "It may be to list a namespace, to read development versions, or to take a credential."
+message = "the registry cannot do what was asked of it"
+
+[kind.no_agent]
+note = "crates.io is a registry, and stays as it is. A request says who sends it by its User-Agent header."
+message = "crates.io refuses a request that does not say who sends it"
+
+[kind.malformed]
+note = "The answer is the registry's, which should be JSON or HTML."
+message = "the registry's answer is not what it should be"
+
+[kind.too_long]
+note = "The answer is the registry's, read within a limit."
+message = "the registry's answer is longer than is read"
+
+[kind.too_many]
+note = "A registry lists the versions of a package, or the packages of a namespace, and no more than a limit of them are read."
+message = "the registry lists more than is read"
+
+[kind.unknown_format]
+note = "The index is a Python package index, such as `PyPI`. Its format is a version of its API, or a media type."
+message = "the index answers in a format that is not read"
+
+[kind.outside]
+note = "The listing is the registry's list of the packages of a namespace."
+message = "the listing names a package outside the namespace"
+
+[kind.no_token]
+note = "Docker Hub is a registry, and stays as it is. It is asked for a token of its own in return for the account's."
+message = "Docker Hub answered no token for the account's"
+
+[kind.unauthorized]
+note = "A credential is what says who asks, such as a token."
+message = "the registry asks for a credential that was not given or was refused"
+
+[kind.forbidden]
+note = "A credential is what says who asks, such as a token."
+message = "the credential may not read what was asked"
+
+[kind.rate_limited]
+note = "A rate limit is how many requests a registry takes in a while."
+message = "the registry's rate limit was reached"
+
+[kind.answered]
+note = "A status is the number a registry answers a request with."
+message = "the registry answered with a status that is no answer to what was asked"
+
+[kind.unanswered]
+note = "It is said where a registry gave no answer, and a message of the client follows it."
+message = "nothing answered"
+
+# What more is known, after what it says.
+
+[part.resets]
+note = "What is one of the messages under `kind`, with the status after it. The seconds are how long until the registry's rate limit resets."
+message = "{$what}; it resets in {$seconds :integer useGrouping=never}s"
+arguments.what = { kind = "message", shown = "public" }
+arguments.seconds = { kind = "whole", shown = "public" }
+
+[part.named]
+note = "What is the message `kind.outside`. The name is that of the package the registry's listing gave, as it gave it."
+message = "{$what}: {$name}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.name = { kind = "text", shown = "private", holds = "name" }
+
+[part.words]
+note = "What is one of the messages under `kind`, or one around it. The words are what the registry said of it, in its own language."
+message = "{$what}: {$words}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.words = { kind = "text", shown = "private", holds = "words" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unasked]
+note = "A registry is where packages are published."
+message = "Nothing was asked of the registry."
+
+[explained.refused]
+note = "A registry is where packages are published."
+message = "Nothing the registry answered was used."
+
+[explained.written.what]
+note = "A registry is where packages are published, and a namespace holds packages there."
+message = "The registry, the package or the namespace is not written as the registry reads it."
+
+[explained.written.todo]
+note = "The API is the address of the registry. `vendor/name` and `@scope` are examples, and stay as they are, as do Packagist and npm."
+message = "Name the API by its HTTPS URL, and the package or the namespace as the registry writes it, such as `vendor/name` on Packagist or `@scope` on npm."
+
+[explained.unsupported.what]
+note = "A registry is where packages are published."
+message = "The registry cannot do what was asked of it."
+
+[explained.unsupported.todo]
+note = "A token says who asks. Packagist is a registry, and stays as it is."
+message = "Ask it another way it takes: a token where it takes one and with the account where it wants one, a namespace where it lists one, and development versions of Packagist alone."
+
+[explained.no_agent.what]
+note = "crates.io is a registry, and stays as it is."
+message = "crates.io refuses a request that does not say who sends it."
+
+[explained.no_agent.todo]
+note = "`my-bot (help@my-bot.example)` is an example of who sends a request, and stays as it is."
+message = "Name the program and how to reach whoever runs it, such as `my-bot (help@my-bot.example)`."
+
+[explained.credential.what]
+note = "A credential is what says who asks, such as a token."
+message = "The registry refuses the credential, or what it may read."
+
+[explained.credential.todo]
+note = "A token says who asks. Some registries want the account it is of beside it."
+message = "Give a token, and its account where the registry wants one, that may read the package."
+
+[explained.rate_limited.what]
+note = "A rate limit is how many requests a registry takes in a while."
+message = "The registry's rate limit was reached."
+
+[explained.rate_limited.todo]
+note = "It is the registry's rate limit."
+message = "Wait until it resets, then ask again."
+
+[explained.too_much.what]
+note = "A registry's answer is read within limits."
+message = "The registry answered more than is read."
+
+[explained.too_much.todo]
+note = "The limits are those an answer is read within."
+message = "Raise the limits, if a package or a namespace that large is expected."
+
+[explained.unanswered.what]
+note = "A registry is where packages are published."
+message = "The registry did not answer."
+
+[explained.unanswered.means]
+note = "The request is the one sent to the registry."
+message = "The request may or may not have reached it."
+
+[explained.unanswered.todo]
+note = "A registry is where packages are published."
+message = "Check that the registry can be reached from here, then try again."
+
+[explained.unread.what]
+note = "The answer is the registry's."
+message = "The registry's answer cannot be read."
+
+[explained.unread.todo]
+note = "The API is the address of the registry that is asked."
+message = "Check that the API is the registry's, then try again later."

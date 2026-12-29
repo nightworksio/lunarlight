@@ -1,11 +1,12 @@
 //! Why a request could not be written or a registry's answer was refused.
 
-use std::fmt;
 use std::time::Duration;
 
 use lunarlight_http::{Credential, ServiceAnswer, UnansweredKind};
+use lunarlight_said::Message;
 use lunarlight_secret::withheld::Quoted;
 
+use crate::messages;
 use crate::name::MOST_NAME;
 
 /// What went wrong.
@@ -96,33 +97,31 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::BadUrl => "the API is not the URL of a host over HTTPS, on its own",
-            Self::BadName => "the package's name is not written as its registry names one",
-            Self::BadNamespace => "the namespace is not written as its registry names one",
-            Self::BadToken => Credential::REFUSED,
-            Self::Unsupported => "the registry cannot do what was asked of it",
-            Self::NoAgent => "crates.io refuses a request that does not say who sends it",
-            Self::Malformed => "the registry's answer is not what it should be",
-            Self::TooLong => "the registry's answer is longer than is read",
-            Self::TooMany => "the registry lists more than is read",
-            Self::UnknownFormat => "the index answers in a format that is not read",
-            Self::Outside => "the listing names a package outside the namespace",
-            Self::NoToken => "Docker Hub answered no token for the account's",
-            Self::Unauthorized => {
-                "the registry asks for a credential that was not given or was refused"
-            }
-            Self::Forbidden => "the credential may not read what was asked",
-            Self::RateLimited => "the registry's rate limit was reached",
-            Self::Answered => {
-                "the registry answered with a status that is no answer to what was asked"
-            }
-            Self::Unanswered(_) => "nothing answered",
-        })
+impl Kind {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::BadUrl => messages::kind_bad_url(),
+            Self::BadName => messages::kind_bad_name(),
+            Self::BadNamespace => messages::kind_bad_namespace(),
+            Self::BadToken => Credential::refused(),
+            Self::Unsupported => messages::kind_unsupported(),
+            Self::NoAgent => messages::kind_no_agent(),
+            Self::Malformed => messages::kind_malformed(),
+            Self::TooLong => messages::kind_too_long(),
+            Self::TooMany => messages::kind_too_many(),
+            Self::UnknownFormat => messages::kind_unknown_format(),
+            Self::Outside => messages::kind_outside(),
+            Self::NoToken => messages::kind_no_token(),
+            Self::Unauthorized => messages::kind_unauthorized(),
+            Self::Forbidden => messages::kind_forbidden(),
+            Self::RateLimited => messages::kind_rate_limited(),
+            Self::Answered => messages::kind_answered(),
+            Self::Unanswered(_) => messages::kind_unanswered(),
+        }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// Why something was refused, with what the registry said where it said
 /// anything that is part of the reason.
@@ -195,26 +194,29 @@ impl Error {
     }
 }
 
-/// The reason, then the most bytes that were read, the status, the wait, the
-/// name a listing gave and what the registry said, where there are any.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.answered.fmt_after(&self.kind, f)?;
+impl Error {
+    /// The reason, then the most bytes that were read, the status, the
+    /// wait, the name a listing gave and what the registry said, where there
+    /// are any.
+    fn message(&self) -> Message<'static> {
+        let mut said = self.answered.around(&self.kind);
         if self.answered.unanswered_by().is_some() {
-            return Ok(());
+            return said;
         }
         if let Some(wait) = self.answered.retry_after() {
-            write!(f, "; it resets in {}s", wait.as_secs())?;
+            said = messages::part_resets(&said, wait.as_secs()).into_owned();
         }
         if let Some(named) = &self.named {
-            write!(f, ": {named}")?;
+            said = messages::part_named(&said, named.as_str()).into_owned();
         }
         match self.answered.said() {
-            Some(said) => write!(f, ": {said}"),
-            None => Ok(()),
+            Some(words) => messages::part_words(&said, words.as_str()).into_owned(),
+            None => said,
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 lunarlight_http::answers!(Error.answered:
     status,

@@ -399,6 +399,9 @@ registries images and packages are published to; the others are in
   Every JSON answer is read through `json`'s strict reader. A credential
   is a secret, and a refusal keeps what the registry said with anything
   that reads as a credential withheld. Vectors under `vectors/registry/`.
+- What a refusal says is a message of the crate's catalog, the client's
+  account of the answer around it, and the registry's words and the name its
+  listing gave private in it. `said()` is its id with its arguments.
 - `lunarlight-ask`, a tool, asks this engine, `oci`, `version` and `forge`
   what a script needs of them: 21 questions, each two names and its words.
   It reads and never writes. It is one command and no package of each

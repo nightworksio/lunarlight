@@ -124,6 +124,9 @@ mod elsewhere;
 mod error;
 mod hub;
 mod limits;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod name;
 mod namespace;
 mod npm;
@@ -156,3 +159,13 @@ pub use registry::{
     CRATES_IO_API, HUB_API, NPM_API, PACKAGIST_API, PACKAGIST_LISTING_API, PYPI_API, Registry,
 };
 pub use release::{Answered, Release, Releases};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// registry was not asked, or its answer was refused, into its reader's
+/// language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];
