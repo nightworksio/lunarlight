@@ -135,10 +135,16 @@ fn raw_end(bytes: &[u8], at: usize) -> usize {
     let mut at = open.saturating_add(1);
     while let Some(&byte) = bytes.get(at) {
         at = at.saturating_add(1);
+        // The `#`s are counted after a `"` alone: counted after every byte,
+        // a string of many `#`s in a raw string of as many would take their
+        // square.
+        if byte != b'"' {
+            continue;
+        }
         let closed = bytes
             .get(at..at.saturating_add(hashes))
             .is_some_and(|after| after.iter().all(|&byte| byte == b'#'));
-        if byte == b'"' && closed {
+        if closed {
             return at.saturating_add(hashes);
         }
     }
