@@ -704,14 +704,31 @@ class Withholder:
 
         Four times as many characters, and 1024 at the least, are withheld
         before the cut, and the cut is withheld again, which may make the
-        excerpt longer. ``most`` is a count: a whole number, not negative.
+        excerpt longer: what reads as a sentence whole, such as
+        ``Session: a b``, can read as a credential cut short. ``most`` is a
+        count: a whole number, not negative.
+
+        A credential can still run past what is read: a JWT of a few
+        kilobytes is known by the ``.`` after its claims, which is not read.
+        So where ``said`` goes on past what is read, its last word, which
+        that end cuts, is withheld whole wherever the excerpt reaches into it.
         """
         if isinstance(most, bool) or not isinstance(most, int):
             raise TypeError("the most characters of an excerpt is an int")
         if most < 0:
             raise ValueError("the most characters of an excerpt is not negative")
         read = said[: max(4 * most, 1024)]
+        if len(read) < len(said):
+            read = self._without_last_word(read)
         return self.withheld_text(self.withheld_text(read)[:most])
+
+    def _without_last_word(self, read: str) -> str:
+        """``read`` with its last word, what follows its last white space, as
+        the marker: a word cut short is read as nothing else could be."""
+        start = len(read)
+        while start > 0 and read[start - 1] not in WHITE:
+            start -= 1
+        return read[:start] + self._marker if start < len(read) else read
 
     def withheld_by(self, given: str, vouched_for: Callable[[str], bool]) -> str:
         """One line as it is safe to show: a setting whose name
