@@ -48,7 +48,12 @@ fn each_kind_has_a_name_and_a_message() {
         assert_eq!(kind.name(), name);
         assert_eq!(Reason::name(kind), name);
         assert_eq!(kind.to_string(), message);
-        let id = format!("feed.kind.{name}");
+        // What every reader refuses alike is said as said says it.
+        let id = match name {
+            "too_large" => "said.refused.text_too_long".to_owned(),
+            "too_deep" => "said.refused.too_deep".to_owned(),
+            _ => format!("feed.kind.{name}"),
+        };
         assert_eq!(lunarlight_said::Says::said(&kind).id(), id);
     }
 }

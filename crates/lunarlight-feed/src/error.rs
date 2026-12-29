@@ -69,8 +69,8 @@ impl Kind {
             Self::Encoding => messages::kind_encoding(),
             Self::Xml(kind) => messages::kind_xml(&kind.message()).into_owned(),
             Self::Json(kind) => messages::kind_json(&kind.message()).into_owned(),
-            Self::TooLarge { limit } => messages::kind_too_large(limit),
-            Self::TooDeep { limit } => messages::kind_too_deep(limit),
+            Self::TooLarge { limit } => lunarlight_said::refused::text_too_long(limit).into(),
+            Self::TooDeep { limit } => lunarlight_said::refused::too_deep(limit).into(),
             Self::TooMany { limit } => messages::kind_too_many(limit),
         }
     }

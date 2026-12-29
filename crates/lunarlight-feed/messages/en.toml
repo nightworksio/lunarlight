@@ -21,21 +21,6 @@ note = "A feed is a file in which a site lists its newest pages, each an entry. 
 message = "the JSON is not whole: {$fault}"
 arguments.fault = { kind = "message", shown = "public" }
 
-[kind.too_large]
-note = "A feed is a file in which a site lists its newest pages, each an entry."
-message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the text is longer than {$limit :integer useGrouping=never} byte}}
-* {{the text is longer than {$limit :integer useGrouping=never} bytes}}
-"""
-arguments.limit = { kind = "whole", shown = "public" }
-
-[kind.too_deep]
-note = "A feed is a file in which a site lists its newest pages, each an entry."
-message = "the text nests deeper than {$limit :integer useGrouping=never}"
-arguments.limit = { kind = "whole", shown = "public" }
-
 [kind.too_many]
 note = "A feed is a file in which a site lists its newest pages, each an entry."
 message = "the feed holds more than {$limit :integer useGrouping=never} entries"
