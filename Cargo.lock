@@ -4943,6 +4943,7 @@ dependencies = [
  "lunarlight-crypto-rustcrypto",
  "lunarlight-encoding",
  "lunarlight-http",
+ "lunarlight-json",
  "lunarlight-named",
  "lunarlight-problem",
  "lunarlight-said",
