@@ -1,4 +1,11 @@
-import { counts, cut, first, trimmedWhite, wellFormed } from '@nightworksio/lunarlight-bytes';
+import {
+    counts,
+    cut,
+    first,
+    isWhite,
+    trimmedWhite,
+    wellFormed,
+} from '@nightworksio/lunarlight-bytes';
 
 import { read, writtenAt } from './escaped.ts';
 import { withoutJwts } from './jwt.ts';
@@ -40,6 +47,19 @@ const NOTHING: Announced = { credential: false, commit: false, owned: false };
 
 /** The segments that are none: a client takes the last two out of a path. */
 const PASSED_OVER: ReadonlySet<string> = new Set(['', '.', '..']);
+
+/**
+ * `read` with its last word, what follows its last white space, as `marker`: a word cut short is
+ * read as nothing else could be.
+ */
+function withoutLastWord(read: string, marker: string): string {
+    const characters = Array.from(read);
+    let start = characters.length;
+    while (start > 0 && !isWhite(characters[start - 1] ?? ' ')) {
+        start -= 1;
+    }
+    return start < characters.length ? `${characters.slice(0, start).join('')}${marker}` : read;
+}
 
 /**
  * What stands in front of the `@` in `standing` where a commit's hash follows it, as in
@@ -111,14 +131,18 @@ export class Withholder {
      * number, and not negative.
      *
      * A credential that starts inside the excerpt ends within a few hundred characters of it, so
-     * four times as many, and 1024 at the least, are withheld before the cut. The cut is withheld
-     * again: what reads as a sentence whole, such as `token: a b`, can read as a credential cut
-     * short, and is withheld as one, which may make the excerpt longer.
+     * four times as many, and 1024 at the least, are withheld before the cut. Where `said` goes on
+     * past them, the last word they hold, which that end cuts, is withheld whole: a JWT is known by
+     * the `.` after its claims, which is not read. The cut is withheld again: what reads as a
+     * sentence whole, such as `Session: a b`, can read as a credential cut short, and is withheld
+     * as one, which may make the excerpt longer.
      */
     excerpt(said: string, most: number): string {
         const [count] = counts(most);
-        const read = first(wellFormed(said), Math.max(4 * count, 1024));
-        return this.withheldText(first(this.withheldText(read), count));
+        const whole = wellFormed(said);
+        const read = first(whole, Math.max(4 * count, 1024));
+        const ahead = read.length < whole.length ? withoutLastWord(read, this.marker) : read;
+        return this.withheldText(first(this.withheldText(ahead), count));
     }
 
     /**
