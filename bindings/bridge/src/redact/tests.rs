@@ -496,6 +496,24 @@ fn a_value_is_spelled_by_the_name_of_its_spelling() {
 }
 
 #[test]
+fn a_spelling_goes_where_its_value_may_for_as_long_as_it_may() {
+    let value = secret("a b", Some("PIN"))
+        .with_expires(1_800_000_000_000.0)
+        .bound_to(&["api.example.com"], false)
+        .unwrap();
+    let held = |spelled: &Secret| {
+        assert_eq!(spelled.name(), Some("PIN"));
+        assert_eq!(spelled.bound(), value.bound());
+        assert_eq!(spelled.expires(), value.expires());
+        assert!(spelled.expires().is_some());
+    };
+    held(&spelled("base64url", &value).unwrap());
+    let every = spellings(&value, true).unwrap();
+    assert_ne!(every.len(), 0);
+    every.iter().for_each(held);
+}
+
+#[test]
 fn a_name_is_held_by_keys_in_either_form_they_are_written_in() {
     let words = r#"{ "sets": ["credentials"], "ending": ["_pin"] }"#;
     let pieces = r#"[{ "set": "credentials" }, { "ending": ["_pin"] }]"#;
