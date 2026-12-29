@@ -204,3 +204,8 @@ fn each_refusal_says_its_id_and_a_sentence_of_its_own() {
         said.push(error.to_string());
     }
 }
+
+#[test]
+fn the_ace_characters_spell_the_ace() {
+    assert!(ACE_CHARACTERS.iter().copied().eq(ACE.chars()));
+}

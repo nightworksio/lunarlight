@@ -217,12 +217,10 @@ impl Fault {
             Self::Numeric => "numeric",
         }
     }
-}
 
-/// What is wrong, as a sentence without its full stop and without the byte
-/// it is at: for a caller that says where in its own terms, such as which
-/// byte of a longer text the name began at.
-impl Fault {
+    /// What is wrong, as a sentence without its full stop and without the
+    /// byte it is at: for a caller that says where in its own terms, such as
+    /// which byte of a longer text the name began at.
     const fn message(self) -> Message<'static> {
         match self {
             Self::Empty => messages::host_empty(),

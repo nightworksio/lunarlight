@@ -11,6 +11,7 @@ use lunarlight_said::Message;
 use lunarlight_unicode::idna::Tables;
 use lunarlight_unicode::uts46::{Mapping, Status};
 
+use crate::host::{MOST_BYTES, MOST_LABEL_BYTES};
 use crate::label::{ACE, bidi_rule, hyphens_third_and_fourth, is_bidi, joiners};
 use crate::messages;
 use crate::normal::nfc;
@@ -24,10 +25,9 @@ use crate::punycode;
 /// far below this.
 pub const MOST_LABEL_CHARACTERS: usize = 4096;
 
-/// The most bytes DNS takes in a label, and in a name without its root's
-/// dot, which [`Options::verify_dns_length`] holds a name to.
-const DNS_LABEL_BYTES: usize = 63;
-const DNS_NAME_BYTES: usize = 253;
+/// [`ACE`] as the characters a mapped label is read as, so a label is
+/// matched against it without building it again for each label.
+const ACE_CHARACTERS: [char; 4] = ['x', 'n', '-', '-'];
 
 /// The options of UTS #46 (section 4), each named as UTS #46 names it.
 ///
@@ -313,8 +313,7 @@ fn processed(domain: &str, options: Options) -> Result<Vec<Vec<char>>, Error> {
         if label.len() > MOST_LABEL_CHARACTERS {
             return Err(Error::TooLong);
         }
-        let ace: Vec<char> = ACE.chars().collect();
-        if let Some(encoded) = label.strip_prefix(ace.as_slice()) {
+        if let Some(encoded) = label.strip_prefix(ACE_CHARACTERS.as_slice()) {
             if !encoded.iter().all(char::is_ascii) {
                 return Err(Error::Punycode);
             }
@@ -366,10 +365,7 @@ fn valid(label: &[char], options: Options) -> Result<(), Error> {
         {
             return Err(Error::Hyphen);
         }
-    } else if label
-        .get(..ACE.len())
-        .is_some_and(|start| start.iter().copied().eq(ACE.chars()))
-    {
+    } else if label.starts_with(&ACE_CHARACTERS) {
         return Err(Error::Hyphen);
     }
     if label
@@ -399,14 +395,15 @@ fn valid(label: &[char], options: Options) -> Result<(), Error> {
     Ok(())
 }
 
-/// Whether a name written in ASCII is of the lengths DNS takes: its root's
-/// dot aside, 1 to 253 bytes, each label 1 to 63.
+/// Whether a name written in ASCII is of the lengths DNS takes, which
+/// [`Options::verify_dns_length`] holds a name to: its root's dot aside, 1
+/// to [`MOST_BYTES`] bytes, each label 1 to [`MOST_LABEL_BYTES`].
 fn dns_length(name: &str) -> bool {
     let name = name.strip_suffix('.').unwrap_or(name);
-    (1..=DNS_NAME_BYTES).contains(&name.len())
+    (1..=MOST_BYTES).contains(&name.len())
         && name
             .split('.')
-            .all(|label| (1..=DNS_LABEL_BYTES).contains(&label.len()))
+            .all(|label| (1..=MOST_LABEL_BYTES).contains(&label.len()))
 }
 
 #[cfg(test)]
