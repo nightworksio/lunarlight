@@ -53,7 +53,7 @@ pub extern "C" fn lunarlight_task_question(
         let out = place(out)?;
         Ok(told(
             out,
-            LunarlightStr::of(held(task, "the task")?.0.question()),
+            LunarlightStr::lent(held(task, "the task")?.0.question()),
         ))
     })
 }

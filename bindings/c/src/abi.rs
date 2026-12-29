@@ -90,8 +90,17 @@ pub struct LunarlightStr {
 }
 
 impl LunarlightStr {
-    /// `text`, kept by the library for as long as it lives.
-    pub(crate) const fn of(text: &str) -> Self {
+    /// `text`, kept by the library for as long as it lives. A name read
+    /// from a handle is no such text, and the compiler refuses it here, so
+    /// no host is handed a pointer that dangles once the handle is freed.
+    pub(crate) const fn of(text: &'static str) -> Self {
+        Self::lent(text)
+    }
+
+    /// `text`, which lasts as long as what it is borrowed from: the one
+    /// caller, `lunarlight_task_question`, says the host's copy lasts as
+    /// long as the task.
+    pub(crate) const fn lent(text: &str) -> Self {
         Self {
             ptr: text.as_ptr(),
             len: text.len(),
