@@ -124,6 +124,31 @@ mod run {
         assert_eq!(unstarted, Err(NoBrowser::Failed));
     }
 
+    /// A shell started to run `script`, as `ran` starts an opener.
+    fn started(script: &str) -> Child {
+        Command::new("/bin/sh")
+            .args(["-c", script])
+            .stdin(Stdio::null())
+            .spawn()
+            .unwrap()
+    }
+
+    #[test]
+    fn an_opener_no_thread_waits_for_is_looked_at_until_the_wait_is_over() {
+        let mut ended = started("exit 3");
+        let looked = looked_at(&mut ended, WAITS);
+        assert_eq!(settled(looked), Err(NoBrowser::NoOpener));
+        let mut done = started("exit 0");
+        assert_eq!(settled(looked_at(&mut done, WAITS)), Ok(()));
+        let began = Instant::now();
+        let mut running = started("exec sleep 5");
+        let looked = looked_at(&mut running, Duration::from_millis(50));
+        assert!(matches!(looked, Err(RecvTimeoutError::Timeout)));
+        assert!(began.elapsed() < Duration::from_secs(4));
+        running.kill().unwrap();
+        running.wait().unwrap();
+    }
+
     #[test]
     fn an_opener_that_became_the_browser_is_not_waited_for() {
         let began = Instant::now();
@@ -131,6 +156,17 @@ mod run {
         assert_eq!(opened, Ok(()));
         assert!(began.elapsed() < Duration::from_secs(4));
     }
+}
+
+#[test]
+fn an_opener_nobody_could_wait_for_failed_and_one_still_running_opened() {
+    assert_eq!(
+        settled(Err(RecvTimeoutError::Disconnected)),
+        Err(NoBrowser::Failed)
+    );
+    assert_eq!(settled(Err(RecvTimeoutError::Timeout)), Ok(()));
+    let unread = io::Error::other("no status");
+    assert_eq!(settled(Ok(Err(unread))), Err(NoBrowser::Failed));
 }
 
 #[test]

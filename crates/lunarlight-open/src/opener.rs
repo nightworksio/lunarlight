@@ -3,10 +3,10 @@
 
 use std::ffi::{OsStr, OsString};
 use std::io;
-use std::process::{Command, Stdio};
-use std::sync::mpsc;
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use lunarlight_said::Message;
 
@@ -16,6 +16,9 @@ use crate::page::Page;
 /// How long an opener is waited for. One that hands the page to a browser
 /// that runs is done in a moment, and one that starts a browser in a few.
 const WAITS: Duration = Duration::from_secs(5);
+
+/// How often an opener is looked at where no thread of its own waits for it.
+const LOOKS: Duration = Duration::from_millis(10);
 
 /// What SSH sets for a command it runs, one of which every version does.
 const REMOTE: [&str; 3] = ["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"];
@@ -116,17 +119,58 @@ fn ran(program: &OsStr, before: &[&str], page: &Page, waits: Duration) -> Result
             _ => NoBrowser::Failed,
         })?;
     let (tell, told) = mpsc::channel();
+    let (hand, handed) = mpsc::channel::<Child>();
     // A thread of its own waits, for as long as the opener runs, so that a
     // browser that outlives the wait leaves nothing unread when it ends.
-    let waiting = thread::Builder::new().spawn(move || tell.send(opening.wait()).ok());
-    drop(waiting);
-    let Ok(ended) = told.recv_timeout(waits) else {
-        return Ok(());
+    let waiting = thread::Builder::new().spawn(move || {
+        if let Ok(mut opening) = handed.recv() {
+            tell.send(opening.wait()).ok();
+        }
+    });
+    // Where that thread could not be started, or is gone, the opener is
+    // looked at from here until the wait is over.
+    let ended = match waiting {
+        Ok(_) => match hand.send(opening) {
+            Ok(()) => told.recv_timeout(waits),
+            Err(mpsc::SendError(mut opening)) => looked_at(&mut opening, waits),
+        },
+        Err(_) => looked_at(&mut opening, waits),
     };
-    match ended.map(|status| status.code()) {
-        Ok(Some(0)) => Ok(()),
-        Ok(Some(NOTHING_OPENS)) => Err(NoBrowser::NoOpener),
-        _ => Err(NoBrowser::Failed),
+    settled(ended)
+}
+
+/// How an opener went: still running once the wait was over is opened, and
+/// one nobody could wait for is failed.
+fn settled(ended: Result<io::Result<ExitStatus>, RecvTimeoutError>) -> Result<(), NoBrowser> {
+    match ended {
+        Err(RecvTimeoutError::Timeout) => Ok(()),
+        Err(RecvTimeoutError::Disconnected) => Err(NoBrowser::Failed),
+        Ok(ended) => match ended.map(|status| status.code()) {
+            Ok(Some(0)) => Ok(()),
+            Ok(Some(NOTHING_OPENS)) => Err(NoBrowser::NoOpener),
+            _ => Err(NoBrowser::Failed),
+        },
+    }
+}
+
+/// How `opening` ended, looked at every few milliseconds on this thread
+/// until `waits` is over.
+fn looked_at(
+    opening: &mut Child,
+    waits: Duration,
+) -> Result<io::Result<ExitStatus>, RecvTimeoutError> {
+    let began = Instant::now();
+    loop {
+        match opening.try_wait() {
+            Ok(Some(status)) => return Ok(Ok(status)),
+            Ok(None) => {}
+            Err(error) => return Ok(Err(error)),
+        }
+        let waited = began.elapsed();
+        if waited >= waits {
+            return Err(RecvTimeoutError::Timeout);
+        }
+        thread::sleep(LOOKS.min(waits.saturating_sub(waited)));
     }
 }
 
