@@ -42,7 +42,7 @@ use super::code::{self, closing};
 use super::{Reader, Target, known};
 use crate::markup::blank;
 use crate::place::Place;
-use crate::{Argument, Call, CallKind, Facts, Kind, Position, Quote, Text, Value};
+use crate::{Argument, Call, CallKind, Facts, Kind, Position, Quote, Reason, Text, Value};
 
 /// What is at a place in the value of an attribute.
 enum Written {
@@ -77,7 +77,7 @@ impl Reader<'_> {
             cursor = self.until(cursor, |byte| !blank(byte));
             let rest = self.source.get(cursor..).unwrap_or_default();
             if rest.is_empty() {
-                break self.unclosed(at..named, "tag");
+                break self.unclosed(at..named, Reason::UnclosedTag);
             } else if rest.starts_with('>') {
                 break cursor.saturating_add(1);
             } else if rest.starts_with("/>") {
@@ -165,7 +165,10 @@ impl Reader<'_> {
         let start = at.saturating_add(open.len());
         let (end, after) = match self.find(start, close) {
             Some(end) => (end, end.saturating_add(close.len())),
-            None => (self.source.len(), self.unclosed(at..start, "echo")),
+            None => (
+                self.source.len(),
+                self.unclosed(at..start, Reason::UnclosedEcho),
+            ),
         };
         let argument = Argument {
             name: None,
@@ -203,7 +206,7 @@ impl Reader<'_> {
             Some(close) => (close, close.saturating_add(1)),
             None => (
                 self.source.len(),
-                self.unclosed(open..open.saturating_add(1), "directive"),
+                self.unclosed(open..open.saturating_add(1), Reason::UnclosedDirective),
             ),
         };
         let argument = Argument {

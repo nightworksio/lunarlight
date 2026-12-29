@@ -142,7 +142,7 @@ impl<'r> Read<'r> {
         for error in &facts.errors {
             self.place(error.at());
             assert!(!error.kind().is_empty());
-            let _ = error.message();
+            assert!(!error.to_string().is_empty());
         }
     }
 

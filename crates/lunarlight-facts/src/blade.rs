@@ -75,7 +75,7 @@ use self::code::closing;
 use self::relocate::Origin;
 use self::template::Template;
 use crate::place::Place;
-use crate::{Argument, Call, CallKind, Error, Facts, Piece, Position, Quote, Text, php};
+use crate::{Argument, Call, CallKind, Error, Facts, Piece, Position, Quote, Reason, Text, php};
 
 /// The facts of a Blade template.
 ///
@@ -205,7 +205,7 @@ impl<'template> Reader<'template> {
         if rest.starts_with("{{--") {
             // The template is without the comments that are closed.
             self.shown(at);
-            let end = self.unclosed(at..at.saturating_add(4), "comment");
+            let end = self.unclosed(at..at.saturating_add(4), Reason::UnclosedComment);
             self.resume(end)
         } else if rest.starts_with("{{") {
             self.echo(at, "{{", "}}")
@@ -345,10 +345,10 @@ impl<'template> Reader<'template> {
 
     /// Keeps that what `opening` opens is never closed, and answers the end
     /// of the template.
-    fn unclosed(&mut self, opening: Range<usize>, what: &str) -> usize {
+    fn unclosed(&mut self, opening: Range<usize>, reason: Reason) -> usize {
         self.facts.errors.push(Error {
             code: SYNTAX,
-            message: format!("nothing closes this {what}"),
+            reason,
             at: self.template.locate(opening),
         });
         self.source.len()
@@ -396,7 +396,10 @@ impl<'template> Reader<'template> {
         let start = at.saturating_add(open.len());
         let (end, after) = match self.find(start, close) {
             Some(end) => (end, end.saturating_add(close.len())),
-            None => (self.source.len(), self.unclosed(at..start, "echo")),
+            None => (
+                self.source.len(),
+                self.unclosed(at..start, Reason::UnclosedEcho),
+            ),
         };
         let part = self.php(start..end, "<?php echo ", "?>");
         self.merge(part, None);
@@ -444,7 +447,7 @@ impl<'template> Reader<'template> {
             (_, close) => {
                 let close = close.flatten();
                 if close.is_none() {
-                    self.unclosed(open..open.saturating_add(1), "directive");
+                    self.unclosed(open..open.saturating_add(1), Reason::UnclosedDirective);
                 }
                 let inner = open.saturating_add(1)..close.unwrap_or(self.source.len());
                 let directive = Directive {
@@ -532,7 +535,10 @@ impl<'template> Reader<'template> {
         let close = "@endverbatim";
         let (stop, after) = match self.find(end, close) {
             Some(stop) => (stop, stop.saturating_add(close.len())),
-            None => (self.source.len(), self.unclosed(at..end, "`@verbatim`")),
+            None => (
+                self.source.len(),
+                self.unclosed(at..end, Reason::UnclosedVerbatim),
+            ),
         };
         self.shown(stop);
         self.resume(after)
@@ -544,7 +550,10 @@ impl<'template> Reader<'template> {
         let close = "@endphp";
         let (stop, after) = match self.find(end, close) {
             Some(stop) => (stop, stop.saturating_add(close.len())),
-            None => (self.source.len(), self.unclosed(at..end, "`@php`")),
+            None => (
+                self.source.len(),
+                self.unclosed(at..end, Reason::UnclosedPhp),
+            ),
         };
         self.half(end..stop, "");
         self.resume(after)

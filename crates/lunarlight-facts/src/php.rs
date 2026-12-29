@@ -19,7 +19,7 @@ use php_rs_parser::{ArenaParseResult, ParseOptions, bumpalo::Bump};
 use self::tokens::Tokens;
 use crate::place::{ANYWHERE, Place};
 use crate::scope::Scopes;
-use crate::{DeclarationKind, Error, Facts, Lines, Location, Text, Value};
+use crate::{DeclarationKind, Error, Facts, Lines, Location, Reason, Text, Value};
 
 /// The parser and its syntax tree, for a caller of [`read_with`] to name
 /// their types. Another version of them is a breaking change here.
@@ -113,7 +113,7 @@ impl Reader<'_> {
             let at = self.lines.locate(start..end);
             self.facts.errors.push(Error {
                 code: error.code(),
-                message: error.to_string(),
+                reason: Reason::Parser(error.to_string()),
                 at,
             });
         }
@@ -121,7 +121,7 @@ impl Reader<'_> {
         if read < whole {
             self.facts.errors.push(Error {
                 code: "nesting-too-deep",
-                message: "the code is nested too deep, and is not read from here on".to_owned(),
+                reason: Reason::TooDeepFromHere,
                 at: self.lines.locate(read..whole),
             });
         }

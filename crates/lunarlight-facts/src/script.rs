@@ -35,7 +35,7 @@ use oxc_span::{SourceType, Span};
 
 use crate::place::Place;
 use crate::scope::Scopes;
-use crate::{CommentKind as Kept, DeclarationKind, Error, Facts, Lines, Location, Text};
+use crate::{CommentKind as Kept, DeclarationKind, Error, Facts, Lines, Location, Reason, Text};
 
 pub use self::blocks::{Block, blocks};
 /// The syntax tree, for a caller of [`read_with`] to name its types. Another
@@ -216,7 +216,7 @@ impl Reader<'_, '_> {
             });
             Error {
                 code: SYNTAX,
-                message: error.to_string(),
+                reason: Reason::Parser(error.to_string()),
                 at: self.lines.locate(
                     bytes.start.saturating_add(place.start)..bytes.start.saturating_add(place.end),
                 ),
@@ -238,7 +238,7 @@ impl Reader<'_, '_> {
             Ok(end) => Ok(source.get(..end).unwrap_or(source)),
             Err(at) => Err(Error {
                 code: DEPTH,
-                message: "the code is nested too deep to be read".to_owned(),
+                reason: Reason::TooDeep,
                 at: self
                     .lines
                     .locate(base.saturating_add(at)..base.saturating_add(at)),

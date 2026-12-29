@@ -75,6 +75,9 @@ mod markup;
 pub mod php;
 #[cfg(any(feature = "php", feature = "rust", feature = "script"))]
 mod place;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(feature = "problem")]
 mod problem;
 #[cfg(feature = "rust")]
@@ -91,7 +94,8 @@ pub use comment::{Comment, CommentKind};
 pub use directive::{Directed, Fact};
 pub use facts::{
     Argument, Attribute, Binding, Call, CallKind, Declaration, DeclarationKind, Error, Exit,
-    ExitKind, Facts, Import, ImportKind, Literal, Parameter, Parent, ParentKind, Position, Step,
+    ExitKind, Facts, Import, ImportKind, Literal, Parameter, Parent, ParentKind, Position, Reason,
+    Step,
 };
 pub use location::{Lines, Location};
 pub use lookup::Lookup;
@@ -102,3 +106,12 @@ pub use lunarlight_directive::{Covers, Directive, Form, Nothing};
 /// this.
 pub const MOST_DEPTH: usize = 32;
 pub use value::{Element, Kind, Piece, Quote, Text, Value};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// part of a source is not read into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

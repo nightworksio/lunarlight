@@ -2,30 +2,28 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::Error;
+use crate::{Error, messages};
 
 /// Where it is wrong is in what happened, as a person finds it: the line and
 /// the column. The parser's own sentence is the detail, with the word for it
 /// that stays the same.
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        let place = &self.at.position;
+        Problem::saying(
             code,
-            format!(
-                "The source could not be read at line {}, column {}.",
-                self.at.position.line, self.at.position.column
-            ),
-            "What it holds from there on may be missing from what was read of it.",
-            "Correct the source there, or leave the file out of what is read.",
+            &messages::explained_what(place.line, place.column),
+            &messages::explained_means(),
+            &messages::explained_todo(),
         )
-        .with_detail(&format!("{}: {}", self.code, self.message))
+        .detailed(&messages::detail(self.code, self))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Lines;
+    use crate::{Lines, Reason};
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -37,7 +35,7 @@ mod tests {
         let source = "first\nsecond {";
         let error = Error {
             code: "syntax",
-            message: "nothing closes this brace".to_owned(),
+            reason: Reason::Parser("nothing closes this brace".to_owned()),
             at: Lines::new(source).locate(13..14),
         };
         let problem = error.explain(UNREAD);
@@ -55,5 +53,15 @@ mod tests {
             "Correct the source there, or leave the file out of what is read."
         );
         assert_eq!(problem.detail(), Some("syntax: nothing closes this brace"));
+        // A parser's words may quote the source, so they do not leave as JSON.
+        assert_eq!(
+            problem
+                .detail_said()
+                .map(lunarlight_said::Said::json)
+                .as_deref(),
+            Some(
+                r#"{"id":"facts.detail","arguments":{"code":"syntax","what":{"id":"facts.parser","arguments":{"words":null}}}}"#
+            )
+        );
     }
 }

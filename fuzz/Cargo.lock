@@ -1120,6 +1120,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-directive",
  "lunarlight-lines",
+ "lunarlight-said",
  "oxc_allocator",
  "oxc_ast",
  "oxc_ast_visit",

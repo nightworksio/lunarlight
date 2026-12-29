@@ -1,5 +1,6 @@
 //! The facts of one source, the same for every language.
 
+use crate::messages;
 use crate::{Comment, Location, Text, Value};
 
 /// What one source says, in the order it says it.
@@ -448,14 +449,68 @@ impl ImportKind {
     }
 }
 
+/// Why something in a source could not be read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Reason {
+    /// Nothing closes a comment.
+    UnclosedComment,
+    /// Nothing closes an echo of a template.
+    UnclosedEcho,
+    /// Nothing closes the parentheses of a directive.
+    UnclosedDirective,
+    /// Nothing closes a `@verbatim`.
+    UnclosedVerbatim,
+    /// Nothing closes a `@php`.
+    UnclosedPhp,
+    /// Nothing closes a tag.
+    UnclosedTag,
+    /// Nothing closes what starts there.
+    Unclosed,
+    /// The code is nested too deep to be read.
+    TooDeep,
+    /// The code is nested too deep, and what stands before is read.
+    TooDeepFromHere,
+    /// A block is in a language that is not read.
+    Language,
+    /// An expression cannot be read.
+    Expression,
+    /// The parser of the language refused it, in these words of its own.
+    /// They may quote the source.
+    Parser(String),
+}
+
+impl Reason {
+    pub(crate) fn message(&self) -> lunarlight_said::Message<'_> {
+        match self {
+            Self::UnclosedComment => messages::unclosed_comment(),
+            Self::UnclosedEcho => messages::unclosed_echo(),
+            Self::UnclosedDirective => messages::unclosed_directive(),
+            Self::UnclosedVerbatim => messages::unclosed_verbatim(),
+            Self::UnclosedPhp => messages::unclosed_php(),
+            Self::UnclosedTag => messages::unclosed_tag(),
+            Self::Unclosed => messages::unclosed_other(),
+            Self::TooDeep => messages::too_deep(),
+            Self::TooDeepFromHere => messages::too_deep_from_here(),
+            Self::Language => messages::language(),
+            Self::Expression => messages::expression(),
+            Self::Parser(words) => messages::parser(words),
+        }
+    }
+}
+
+lunarlight_said::says!(Reason);
+
 /// Something in a source that could not be read.
+///
+/// Its `Display` is what is wrong, in a sentence, without the place.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Error {
     /// What is wrong, in a word that stays the same.
     pub(crate) code: &'static str,
-    /// What is wrong, in a sentence.
-    pub(crate) message: String,
+    /// Why.
+    pub(crate) reason: Reason,
     /// Where it is wrong.
     pub(crate) at: Location,
 }
@@ -468,10 +523,10 @@ impl Error {
         self.code
     }
 
-    /// What is wrong, in a sentence.
+    /// Why.
     #[must_use]
-    pub fn message(&self) -> &str {
-        &self.message
+    pub const fn reason(&self) -> &Reason {
+        &self.reason
     }
 
     /// Where it is wrong.
@@ -479,7 +534,15 @@ impl Error {
     pub const fn at(&self) -> &Location {
         &self.at
     }
+
+    fn message(&self) -> lunarlight_said::Message<'_> {
+        self.reason.message()
+    }
 }
+
+lunarlight_said::says!(Error);
+
+impl std::error::Error for Error {}
 
 #[cfg(test)]
 mod tests;

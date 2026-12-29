@@ -18,7 +18,9 @@ use super::Reader;
 use crate::location::next;
 use crate::markup::{Attribute, Tag, opening, opens, raw};
 use crate::place::Place;
-use crate::{Argument, Call, CallKind, CommentKind, Error, Kind, Position, Quote, Text, Value};
+use crate::{
+    Argument, Call, CallKind, CommentKind, Error, Kind, Position, Quote, Reason, Text, Value,
+};
 
 /// What a byte of PHP is written over with, which no tag gives a meaning.
 const OVER: u8 = b'_';
@@ -113,7 +115,7 @@ impl Reader<'_> {
     fn unclosed_html(&mut self, open: usize) -> usize {
         self.facts.errors.push(Error {
             code: SYNTAX,
-            message: "nothing closes this tag".to_owned(),
+            reason: Reason::UnclosedTag,
             at: self.lines.locate(open..open.saturating_add(1)),
         });
         self.tokens.readable.len()

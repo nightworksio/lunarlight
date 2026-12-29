@@ -1,0 +1,72 @@
+# Why a part of a program's source could not be read, at the place an error names.
+
+[unclosed.comment]
+note = "A comment is text in the source that is not run."
+message = "nothing closes this comment"
+
+[unclosed.echo]
+note = "An echo is a part of a template a value is written in place of."
+message = "nothing closes this echo"
+
+[unclosed.directive]
+note = "A directive is a command of a template, such as `@if`."
+message = "nothing closes this directive"
+
+[unclosed.verbatim]
+note = "`@verbatim` is a word of the template's language, and stays as it is."
+message = "nothing closes this `@verbatim`"
+
+[unclosed.php]
+note = "`@php` is a word of the template's language, and stays as it is."
+message = "nothing closes this `@php`"
+
+[unclosed.tag]
+note = "A tag is a mark of HTML, such as `<p>`."
+message = "nothing closes this tag"
+
+[unclosed.other]
+note = "It is said of a part of the source, at its place, that has a start and no end."
+message = "nothing closes this"
+
+[too_deep]
+note = "The source has parts within each other, such as parentheses."
+message = "the code is nested too deep to be read"
+
+[too_deep_from_here]
+note = "The source has parts within each other, such as parentheses."
+message = "the code is nested too deep, and is not read from here on"
+
+[language]
+note = "A block is a part of the source that is written in a language of its own."
+message = "the block is in a language that is not read"
+
+[expression]
+note = "An expression is a part of the source that has a value."
+message = "the expression cannot be read"
+
+[parser]
+note = "The words are those of the program that reads the source's language, in English."
+message = "{$words}"
+arguments.words = { kind = "text", shown = "private", holds = "words" }
+
+[detail]
+note = "The code is a word that stays the same, such as `syntax`. What is one of the messages above."
+message = "{$code}: {$what}"
+arguments.code = { kind = "text", shown = "public", holds = "name" }
+arguments.what = { kind = "message", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.what]
+note = "The source is the text of a program."
+message = "The source could not be read at line {$line :integer useGrouping=never}, column {$column :integer useGrouping=never}."
+arguments.line = { kind = "whole", shown = "public" }
+arguments.column = { kind = "whole", shown = "public" }
+
+[explained.means]
+note = "The source is the text of a program."
+message = "What it holds from there on may be missing from what was read of it."
+
+[explained.todo]
+note = "The source is the text of a program."
+message = "Correct the source there, or leave the file out of what is read."

@@ -15,7 +15,7 @@ use super::element::quoted;
 use super::{Dialect, Reader, SYNTAX};
 use crate::markup::{Attribute, Tag, opening};
 use crate::place::Place;
-use crate::{Argument, CallKind, CommentKind, Error, Kind, Position, Value};
+use crate::{Argument, CallKind, CommentKind, Error, Kind, Position, Reason, Value};
 
 /// The code of a block in a language that is not read.
 const LANGUAGE: &str = "unknown-language";
@@ -67,7 +67,7 @@ impl<'source> Reader<'source, '_> {
     fn unknown(&mut self, at: usize) {
         self.facts.errors.push(Error {
             code: LANGUAGE,
-            message: "the block is in a language that is not read".to_owned(),
+            reason: Reason::Language,
             at: self.lines.locate(at..at),
         });
     }
@@ -237,7 +237,7 @@ impl<'source> Reader<'source, '_> {
             Err(_) => {
                 self.facts.errors.push(Error {
                     code: SYNTAX,
-                    message: "the expression cannot be read".to_owned(),
+                    reason: Reason::Expression,
                     at: nothing.at,
                 });
                 nothing
@@ -326,7 +326,7 @@ impl<'source> Reader<'source, '_> {
     fn unclosed(&mut self, start: usize) -> usize {
         self.facts.errors.push(Error {
             code: SYNTAX,
-            message: "nothing closes this".to_owned(),
+            reason: Reason::Unclosed,
             at: self.lines.locate(start..start),
         });
         self.source.len()

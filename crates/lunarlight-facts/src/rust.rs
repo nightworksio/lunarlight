@@ -17,7 +17,7 @@ use proc_macro2::{Span, TokenStream};
 
 use crate::place::Place;
 use crate::scope::Scopes;
-use crate::{DeclarationKind, Error, Facts, Lines, Location, Text};
+use crate::{DeclarationKind, Error, Facts, Lines, Location, Reason, Text};
 
 /// The tree and its tokens, for a caller of [`tree`] to name their types.
 /// Another version of them is a breaking change here.
@@ -62,26 +62,27 @@ pub fn read(source: &str) -> Facts {
 /// Where the source has a syntax error, or nests too deep to be read.
 pub fn tree(source: &str) -> Result<syn::File, Error> {
     let lines = Lines::new(source);
-    let wrong = |code, message, span: Span| Error {
+    let wrong = |code, reason, span: Span| Error {
         code,
-        message,
+        reason,
         at: lines.locate(span.byte_range()),
     };
     let tokens: TokenStream = plain(source)
         .parse()
-        .map_err(|error: proc_macro2::LexError| wrong(TOKEN, error.to_string(), error.span()))?;
+        .map_err(|error: proc_macro2::LexError| {
+            wrong(TOKEN, Reason::Parser(error.to_string()), error.span())
+        })?;
     if let Some(span) = depth::too_deep(tokens.clone(), depth::MOST) {
-        return Err(wrong(DEPTH, DEEP.to_owned(), span));
+        return Err(wrong(DEPTH, Reason::TooDeep, span));
     }
-    syn::parse2(tokens).map_err(|error| wrong(SYNTAX, error.to_string(), error.span()))
+    syn::parse2(tokens)
+        .map_err(|error| wrong(SYNTAX, Reason::Parser(error.to_string()), error.span()))
 }
 
 /// The code of a source that is not made of tokens.
 const TOKEN: &str = "unreadable-token";
 /// The code of a source that nests too deep.
 const DEPTH: &str = "nesting-too-deep";
-/// What is said of one.
-const DEEP: &str = "the code is nested too deep to be read";
 /// The code of any other error.
 const SYNTAX: &str = "syntax";
 

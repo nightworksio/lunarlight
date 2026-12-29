@@ -250,6 +250,10 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   column counts characters, and `doctor`'s `Location` is made from it.
 - Fast enough to run over a whole large application on every commit: a full
   pass takes seconds. A benchmark holds it to that.
+- Why a part of a source is not read is a `Reason`, one for each refusal the
+  crate itself makes and `Parser` with a parser's own words. Each is a
+  message of the crate's catalog, and `said()` its id with its arguments; a
+  parser's words are private in it, since they may quote the source.
 
 ## L2 `lunarlight-markdown` (Rust only)
 

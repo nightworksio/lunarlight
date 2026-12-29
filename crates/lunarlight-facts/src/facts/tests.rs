@@ -94,10 +94,36 @@ fn an_error_answers_its_code_its_message_and_its_place() {
     };
     let error = Error {
         code: "unclosed",
-        message: "the string is not closed".to_owned(),
+        reason: Reason::Parser("the string is not closed".to_owned()),
         at,
     };
     assert_eq!(error.kind(), "unclosed");
-    assert_eq!(error.message(), "the string is not closed");
+    assert_eq!(error.to_string(), "the string is not closed");
+    assert_eq!(error.reason().to_string(), error.to_string());
     assert_eq!(error.at(), &at);
+}
+
+#[test]
+fn each_reason_says_what_is_wrong() {
+    for (reason, said) in [
+        (Reason::UnclosedComment, "nothing closes this comment"),
+        (Reason::UnclosedEcho, "nothing closes this echo"),
+        (Reason::UnclosedDirective, "nothing closes this directive"),
+        (Reason::UnclosedVerbatim, "nothing closes this `@verbatim`"),
+        (Reason::UnclosedPhp, "nothing closes this `@php`"),
+        (Reason::UnclosedTag, "nothing closes this tag"),
+        (Reason::Unclosed, "nothing closes this"),
+        (Reason::TooDeep, "the code is nested too deep to be read"),
+        (
+            Reason::TooDeepFromHere,
+            "the code is nested too deep, and is not read from here on",
+        ),
+        (
+            Reason::Language,
+            "the block is in a language that is not read",
+        ),
+        (Reason::Expression, "the expression cannot be read"),
+    ] {
+        assert_eq!(reason.to_string(), said);
+    }
 }

@@ -184,7 +184,10 @@ fn blank_text_around_the_code_is_no_fact() {
 fn an_error_says_what_is_wrong() {
     let facts = read("<?php f(;");
     let error = facts.errors.first().unwrap();
-    assert_eq!((error.code, error.message.is_empty()), ("expected", false));
+    assert_eq!(
+        (error.code, error.to_string().is_empty()),
+        ("expected", false)
+    );
     assert_eq!(error.at.start, 8);
 }
 

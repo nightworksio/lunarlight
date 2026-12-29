@@ -6,8 +6,8 @@
 //! compiles an echo wherever it stands.
 
 use super::Reader;
-use crate::CommentKind;
 use crate::markup;
+use crate::{CommentKind, Reason};
 
 impl Reader<'_> {
     /// Reads a comment of HTML at `at`, and answers where to go on: into
@@ -45,7 +45,7 @@ impl Reader<'_> {
         self.shown(at);
         let end = match self.find(at, ">") {
             Some(end) => end.saturating_add(1),
-            None => self.unclosed(at..at.saturating_add(opening), "tag"),
+            None => self.unclosed(at..at.saturating_add(opening), Reason::UnclosedTag),
         };
         self.resume(end)
     }
