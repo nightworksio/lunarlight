@@ -32,42 +32,12 @@ fn what_a_handler_answers_with_explains_itself_as_the_refusal_it_is() {
 
 #[cfg(feature = "audit")]
 #[test]
-fn an_audit_error_says_whose_it_is_and_names_no_field_s_value() {
-    use crate::audit::{AuditError, Field};
-    use lunarlight_store::StoreError;
-    let what = |error: AuditError| error.explain(REFUSED).what().to_owned();
+fn an_audit_error_answers_as_a_problem() {
+    let problem = lunarlight_audit::AuditError::Taken.explain(REFUSED);
+    assert_eq!(problem.code(), REFUSED);
     assert_eq!(
-        what(AuditError::TooLong {
-            field: Field::Actor,
-            most: 256
-        }),
-        "An audit entry does not fit the log."
-    );
-    assert_eq!(
-        what(AuditError::Clock),
-        "An audit entry could not be given its key."
-    );
-    assert_eq!(
-        what(AuditError::Store {
-            fault: StoreError::unavailable("down")
-        }),
-        "The audit log's store failed."
-    );
-    assert_eq!(
-        what(AuditError::Taken),
+        problem.what(),
         "An audit entry's key holds an entry already."
-    );
-    let unreadable = AuditError::Unreadable {
-        entry: "x".to_owned(),
-    }
-    .explain(REFUSED);
-    assert_eq!(
-        unreadable.what(),
-        "The audit log holds what it does not write."
-    );
-    assert_eq!(
-        unreadable.detail(),
-        Some("the audit log holds no entry it can read at `x`")
     );
 }
 

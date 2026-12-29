@@ -727,22 +727,10 @@ assert_eq!(response.body(), br#"{"status":"pass"}"#);
 
 ## The audit log
 
-`Audit` keeps who did what to what, and when, in the store every instance
-shares. The actor and the target are secrets, so a dump of an entry shows
-neither:
-
-<!-- from: crates/lunarlight-moth/src/audit.rs -->
-
-```rust
-let clock = StoppedClock::at("2026-12-16T09:00:00Z".parse()?);
-let audit = Audit::new("audit", FakeKv::default(), clock, FakeRandom::seeded(7));
-answered(audit.record("user:7", "note.delete", "note:12"))??;
-
-let entries = answered(audit.entries())??;
-assert_eq!(entries[0].action(), "note.delete");
-assert_eq!(entries[0].actor().expose(), "user:7");
-assert!(!format!("{:?}", entries[0]).contains("user:7"));
-```
+The audit log is the kit's [`audit`](../components/storage.md#audit). An
+application holds its `Audit` in its context, and a handler writes an
+entry with `record`. The core's `audit` feature answers an `AuditError` as
+a problem document.
 
 ## Features
 

@@ -11,11 +11,10 @@ publish.workspace = true
 
 [features]
 default = ["audit", "caching", "compression", "health", "idempotency", "limit", "problem", "schedule", "socket", "sse", "webhook"]
-# An audit log: who did what to what, and when, each entry kept once in
-# `lunarlight-store`'s key-value store every instance shares, at the
-# instant the host's clock reads. On by default, as every part of an
-# application is; an application that keeps no log leaves out the store.
-audit = ["dep:lunarlight-store"]
+# An `AuditError` of `lunarlight-audit`, the audit log, answered as a
+# problem document. On by default, as every part of an application is; an
+# application that keeps no log leaves out the log's crate.
+audit = ["dep:lunarlight-audit", "lunarlight-audit/problem"]
 # An answer that says how long it is kept and which version it is, and a
 # request answered only where its client holds another (RFC 9111, RFC 9110).
 # On by default, as every part of an application is; an application that
@@ -70,10 +69,12 @@ socket = ["dep:lunarlight-crypto", "dep:lunarlight-socket"]
 # The method, the target, the headers and the response a host hands over.
 http.workspace = true
 # The clock each line of the log is timed by, a webhook's signed time is
-# judged by, a delivery remembered until, a rate limit's buckets judged by,
-# an idempotency key ended by and an audit entry written at; and the timer a
-# stream of events is kept open by.
+# judged by, a delivery remembered until, a rate limit's buckets judged by
+# and an idempotency key ended by; and the timer a stream of events is kept
+# open by.
 lunarlight-clock.workspace = true
+# The audit log's error, which the core answers as a problem document.
+lunarlight-audit = { workspace = true, optional = true }
 # The port a webhook's signature is checked through, the digest and base64
 # a WebSocket's handshake is answered with, and the digest an answer's
 # entity tag is made of.
@@ -83,8 +84,7 @@ lunarlight-crypto = { workspace = true, optional = true }
 # default features: its renderers for a CI, and what they are written
 # with, are no part of an application.
 lunarlight-doctor = { workspace = true, optional = true, default-features = false }
-# The hexadecimal a drawn id is written in, and the suffix an audit
-# entry's key ends in.
+# The hexadecimal a drawn id is written in.
 lunarlight-encoding.workspace = true
 # What an answer is packed with on its way out.
 lunarlight-gzip = { workspace = true, optional = true }
@@ -104,8 +104,7 @@ lunarlight-log.workspace = true
 # answers.
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
-# The host's source of random bytes a request's id is drawn from, and an
-# audit entry's key ends in.
+# The host's source of random bytes a request's id is drawn from.
 lunarlight-rand.workspace = true
 # What every line a request logs, and each field of one, passes through
 # before it is written: a redactor is `trace`'s scrubber.
@@ -113,20 +112,16 @@ lunarlight-redact = { workspace = true, features = ["trace"] }
 # What a refusal says, an id with its arguments beside its English, so that
 # whoever reads it is told in a language of theirs.
 lunarlight-said.workspace = true
-# The reason a piece of work failed, what a panic said, and an audit entry's
-# actor and target, kept with every credential withheld.
+# The reason a piece of work failed and what a panic said, kept with every
+# credential withheld.
 lunarlight-secret.workspace = true
-# The characters an audit entry refuses besides the control characters:
-# the ones that show as nothing, such as a bidi override, and the line and
-# paragraph separators, so that a field reads as one line, in its order.
-lunarlight-shown.workspace = true
 # The port a WebSocket's work is handed its socket through.
 lunarlight-socket = { workspace = true, optional = true }
 # The events of a stream written so that none starts a field of its own,
 # and the last event a reconnecting client read.
 lunarlight-sse = { workspace = true, optional = true }
-# The token buckets of the rate limits, the idempotency keys and the audit
-# log, kept in a store every instance of the application shares.
+# The token buckets of the rate limits and the idempotency keys, kept in a
+# store every instance of the application shares.
 lunarlight-store = { workspace = true, optional = true, features = ["limit"] }
 # The span a watch follows a request or a job in, which each line it logs
 # belongs to.
@@ -158,8 +153,8 @@ lunarlight-cassette.workspace = true
 # The types the tests read a JSON body into and write an answer from.
 serde = { workspace = true, features = ["derive", "std"] }
 # A clock the tests move, a store of deliveries that remembers them on it,
-# a store of the rate limits and of an audit log that fails when a test
-# says, random bytes a test chooses, and the reader of the shared vectors.
+# a store of the rate limits that fails when a test says, random bytes a
+# test chooses, and the reader of the shared vectors.
 lunarlight-testkit = { workspace = true, features = ["clock", "limit", "rand", "schedule", "vectors", "webhook"] }
 
 [lints]
