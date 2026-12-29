@@ -8,7 +8,7 @@ mod read {
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use lunarlight_testkit::vectors::{CRATE_ONLY, files, read, shared};
+    use lunarlight_testkit::vectors::{CRATE_ONLY, PASSED_OVER_BY, carried, files, read, shared};
 
     /// A directory of `files` for the test `case`.
     fn scratch(case: &str, files: &[(&str, &[u8])]) -> PathBuf {
@@ -83,6 +83,49 @@ mod read {
             .collect();
         assert_eq!(shared, ["alonely/four", "kept/one"]);
         assert!(shared_of("not-there").is_err());
+    }
+
+    #[test]
+    fn a_carrier_passes_over_the_vectors_marked_for_it_alone() {
+        let alone = format!("alone/{CRATE_ONLY}");
+        let php = format!("apart/{PASSED_OVER_BY}PHP.md");
+        let bridge = format!("bridged/{PASSED_OVER_BY}BRIDGE.md");
+        let directory = scratch(
+            "carried",
+            &[
+                ("kept/one.json", b"1"),
+                ("alone/two.json", b"2"),
+                (&alone, b"# the crate's"),
+                ("apart/three.json", b"3"),
+                (&php, b"# not PHP's"),
+                ("bridged/four.json", b"4"),
+                (&bridge, b"# not the bridge's"),
+                ("apartment/five.json", b"5"),
+            ],
+        );
+        let cases = |carrier: &str| -> Vec<String> {
+            carried(&directory, carrier)
+                .unwrap()
+                .into_iter()
+                .map(|(case, _)| case)
+                .collect()
+        };
+        assert_eq!(cases("PHP"), ["apartment/five", "bridged/four", "kept/one"]);
+        assert_eq!(
+            cases("BRIDGE"),
+            ["apart/three", "apartment/five", "kept/one"]
+        );
+        assert_eq!(
+            cases("TS"),
+            ["apart/three", "apartment/five", "bridged/four", "kept/one"]
+        );
+        let shared: Vec<String> = shared(&directory)
+            .unwrap()
+            .into_iter()
+            .map(|(case, _)| case)
+            .collect();
+        assert_eq!(shared, cases("TS"), "no carrier's marker is every twin's");
+        assert!(carried(directory.join("not-there"), "PHP").is_err());
     }
 
     /// What [`shared`] reads of a directory under the scratch root.
