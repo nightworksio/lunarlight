@@ -118,6 +118,28 @@ fn the_tree_is_the_one_of_syn() {
     assert_eq!(file.items.len(), 2);
 }
 
+/// Where the parser has put the first token of `source`, among every
+/// source read on this thread.
+fn kept_at(source: &str) -> String {
+    let tokens: TokenStream = source.parse().unwrap();
+    format!("{:?}", tokens.into_iter().next().unwrap().span())
+}
+
+#[test]
+fn forgetting_lets_go_of_every_source_read_and_reading_goes_on() {
+    forget();
+    let first = kept_at("a");
+    assert_ne!(
+        kept_at("a"),
+        first,
+        "a second source is kept after the first"
+    );
+    assert_eq!(read("fn f() {}"), read("fn f() {}"));
+    forget();
+    assert_eq!(kept_at("a"), first, "nothing read before is kept");
+    assert_eq!(read("fn f() {}").declarations.len(), 1);
+}
+
 #[test]
 fn a_source_without_a_tree_says_where_and_why() {
     let deep = format!("fn f() {{ {}a }}", "!".repeat(OFTEN));
