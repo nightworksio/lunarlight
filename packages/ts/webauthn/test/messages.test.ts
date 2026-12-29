@@ -388,18 +388,6 @@ test.each([
         {},
     ],
     [
-        messages.because(within, within),
-        'within: within',
-        'webauthn.because',
-        { what: { id: 'acme.within', arguments: {} }, reason: null },
-    ],
-    [
-        messages.becauseUnanswered(within, 'r1'),
-        'within: r1',
-        'webauthn.because_unanswered',
-        { what: { id: 'acme.within', arguments: {} }, reason: null },
-    ],
-    [
         messages.metadataUnanswered(),
         'the metadata service did not answer',
         'webauthn.metadata.unanswered',

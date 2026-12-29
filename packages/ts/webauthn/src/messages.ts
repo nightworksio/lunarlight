@@ -340,22 +340,6 @@ export function kindUnverifiable(): said.Message {
     return new said.Message('webauthn.kind.unverifiable', 'the verifier would not check the signature');
 }
 
-/** What is one of the messages under `kind` or `metadata`. The reason is a message of its own, which says why a key or a certificate is refused. */
-export function because(what: said.Message, reason: said.Message): said.Message {
-    return new said.Message('webauthn.because', `${what.english}: ${reason.english}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.privately('reason', said.nested(reason.said)),
-    ]);
-}
-
-/** What is one of the messages under `metadata`. The reason is the words of the HTTP client that asked, in English. */
-export function becauseUnanswered(what: said.Message, reason: string): said.Message {
-    return new said.Message('webauthn.because_unanswered', `${what.english}: ${reason}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.privately('reason', said.text(reason)),
-    ]);
-}
-
 /** The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. */
 export function metadataUnanswered(): said.Message {
     return new said.Message('webauthn.metadata.unanswered', 'the metadata service did not answer');

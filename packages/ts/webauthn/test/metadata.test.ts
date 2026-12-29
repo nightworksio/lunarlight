@@ -188,7 +188,7 @@ test('a list that cannot be had refuses the metadata', async () => {
     expect([refused.kind, refused.chain?.kind]).toEqual(['chain', 'revocation_unknown']);
     expect(refused.message).toContain(refused.chain?.message);
     expect(refused.cause).toBe(refused.chain);
-    expect(refused.said.id).toBe('webauthn.because');
+    expect(refused.said.id).toBe('said.joined.because_withheld');
     expect(refused.name).toBe('MetadataError');
     const dropped = scripted({
         [URL]: answer(200, metadata),
@@ -275,7 +275,7 @@ test('each kind says what is wrong', () => {
     // What the client said is for whoever runs it, and in no JSON.
     const silent = new MetadataError('unanswered', { cause: new Error('no route') });
     expect(silent.message).toBe('the metadata service did not answer: no route');
-    expect(silent.said.id).toBe('webauthn.because_unanswered');
+    expect(silent.said.id).toBe('said.joined.because_words');
     expect(JSON.stringify(silent.said)).not.toContain('no route');
 });
 

@@ -571,7 +571,7 @@ test('an AAGUID is written as a UUID in lower case alone', () => {
 test('the refusal one passes on is private in what it says', () => {
     const error = new WebAuthnError('chain', new x509.ChainError('no_root'));
     expect(JSON.parse(JSON.stringify(error.said))).toEqual({
-        id: 'webauthn.because',
+        id: 'said.joined.because_withheld',
         arguments: { what: { id: 'webauthn.kind.chain', arguments: {} }, reason: null },
     });
     expect(error.said.given[1]?.argument).toMatchObject({
