@@ -46,22 +46,6 @@ pub(crate) fn part_said<'m>(what: &'m dyn Says, answer: &'m str) -> Message<'m> 
         .private("answer", answer)
 }
 
-/// What says that an address is refused, and the fault why.
-pub(crate) fn part_fault<'m>(what: &'m dyn Says, fault: &'m dyn Says) -> Message<'m> {
-    let english = format!("{what}: {fault}");
-    Message::new("ci.part.fault", english)
-        .public("what", what.said())
-        .public("fault", fault.said())
-}
-
-/// What says that nothing answered a request, and the reason how far it got.
-pub(crate) fn part_unanswered<'m>(what: &'m dyn Says, reason: &'m dyn Says) -> Message<'m> {
-    let english = format!("{what}: {reason}");
-    Message::new("ci.part.unanswered", english)
-        .public("what", what.said())
-        .public("reason", reason.said())
-}
-
 /// What says that an answer is longer than is read.
 pub(crate) fn part_limit(what: &dyn Says, most: impl Into<Whole>) -> Message<'_> {
     let most: Whole = most.into();
