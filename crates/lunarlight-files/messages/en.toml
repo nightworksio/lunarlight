@@ -63,6 +63,10 @@ message = "it cannot be done here in one step"
 note = "It is said of a file or a directory the application asked for."
 message = "it is no longer the file that was opened"
 
+[refused.unavailable]
+note = "It is said of a file or a directory the application asked for. The platform is the system the application runs on, or the store it keeps files in."
+message = "the platform could not be reached, or could not answer now"
+
 # More of what was refused.
 
 [detail.names]
@@ -302,6 +306,18 @@ message = "What was read is the start of the old file, and nothing of the new on
 [explained.changed.todo]
 note = "It is said of a file or a directory the application asked for."
 message = "Read it again from its start."
+
+[explained.unavailable.what]
+note = "It is said of a file or a directory the application asked for."
+message = "The place the files are kept could not be reached, or could not answer now."
+
+[explained.unavailable.means]
+note = "It is said of a file or a directory the application asked for."
+message = "A read changed nothing, and a write may have been made all the same."
+
+[explained.unavailable.todo]
+note = "It is said of a file or a directory the application asked for."
+message = "Ask again in a while."
 
 [explained.object.too_large.what]
 note = "An object is a file of a store that keeps files by name."

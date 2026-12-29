@@ -14,8 +14,9 @@ use crate::{Below, Place};
 /// What tells them apart is what the caller does next. A link on the way is
 /// somebody's attempt to reach a file elsewhere, and is reported rather than
 /// tried again; a file too large is the caller's bound speaking; a directory
-/// that is somebody else's or missing is the operator's to put right; and the
-/// rest is the platform's.
+/// that is somebody else's or missing is the operator's to put right; a
+/// platform that could not be reached is asked again later; and the rest is
+/// the platform's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum FilesErrorKind {
@@ -47,7 +48,7 @@ pub enum FilesErrorKind {
     /// what a move was to take, is not there.
     Absent,
     /// The platform refused, in its own words: a permission, a full disk, a
-    /// directory where the file would go.
+    /// directory where the file would go. Asking again answers the same.
     Refused,
     /// The implementation cannot do what was asked in one step, and does
     /// not do it in several, where a failure between two of them loses a
@@ -58,6 +59,11 @@ pub enum FilesErrorKind {
     /// away since it was opened, and the version it was opened as is there no
     /// more. No byte of another version was answered.
     Changed,
+    /// The platform could not be reached, or answered that it could not now:
+    /// a connection that failed, a store that was down or slowed the caller
+    /// down, a call the system cut short. Asking again later may pass. A read
+    /// changed nothing; a write so answered may have been made all the same.
+    Unavailable,
 }
 
 impl FilesErrorKind {
@@ -76,6 +82,7 @@ impl FilesErrorKind {
             Self::Refused => "refused",
             Self::Unsupported => "unsupported",
             Self::Changed => "changed",
+            Self::Unavailable => "unavailable",
         }
     }
 
@@ -92,6 +99,7 @@ impl FilesErrorKind {
             Self::Refused => messages::refused_refused(),
             Self::Unsupported => messages::refused_unsupported(),
             Self::Changed => messages::refused_changed(),
+            Self::Unavailable => messages::refused_unavailable(),
         }
     }
 }
@@ -429,6 +437,11 @@ mod tests {
                 FilesErrorKind::Changed,
                 "changed",
                 "it is no longer the file that was opened",
+            ),
+            (
+                FilesErrorKind::Unavailable,
+                "unavailable",
+                "could not be reached, or could not answer now",
             ),
         ] {
             assert_eq!(kind.name(), name);

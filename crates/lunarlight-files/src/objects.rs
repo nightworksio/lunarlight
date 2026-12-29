@@ -176,8 +176,8 @@ impl Keys {
 }
 
 /// Why a store of objects did not do what it was asked: an object larger
-/// than the read takes, what the store cannot do in one step, or the
-/// store's refusal, in its own words.
+/// than the read takes, what the store cannot do in one step, a store that
+/// could not be reached, or the store's refusal, in its own words.
 ///
 /// It names no key, which may say whose a file is, and quotes the store's
 /// words as a [`Quoted`](lunarlight_secret::withheld::Quoted), so a
@@ -198,10 +198,17 @@ impl ObjectsError {
         }
     }
 
-    /// The store refused, or could not be reached, saying `detail`.
+    /// The store refused, saying `detail`: asking again answers the same.
     #[must_use]
     pub fn refused(detail: impl fmt::Display) -> Self {
         Self::new(FilesErrorKind::Refused, detail)
+    }
+
+    /// The store could not be reached, or answered that it could not now,
+    /// saying `detail`: asking again later may pass.
+    #[must_use]
+    pub fn unavailable(detail: impl fmt::Display) -> Self {
+        Self::new(FilesErrorKind::Unavailable, detail)
     }
 
     /// The store cannot do what was asked in one step, as `detail` says.
@@ -292,6 +299,10 @@ mod tests {
             ObjectsError::too_large(1).detail(),
             "the read takes at most 1 byte"
         );
+        let unavailable = ObjectsError::unavailable("S3 answered 503, SlowDown");
+        assert_eq!(unavailable.reason(), FilesErrorKind::Unavailable);
+        assert_eq!(unavailable.kind(), "unavailable");
+        assert_eq!(unavailable.detail(), "S3 answered 503, SlowDown");
         let unsupported = ObjectsError::unsupported("no conditional put");
         assert_eq!(unsupported.reason(), FilesErrorKind::Unsupported);
         assert_eq!(
