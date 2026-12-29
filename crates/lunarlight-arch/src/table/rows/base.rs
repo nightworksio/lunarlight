@@ -33,7 +33,8 @@ pub(super) const BASE: &[Component] = &[
     // `port` in the same way.
     at(1, core("lunarlight-rand", Layer::Base)),
     // A text's lines and places, and why a reader refused one, which it says
-    // through `said`, a rank below it.
+    // through `said`, a rank below it. Its graphemes end where `unicode`,
+    // a rank below it too, ends them.
     at(1, core("lunarlight-lines", Layer::Base)),
     // Patterns of paths. Why one is refused it says through `said`, a rank
     // below it.
