@@ -335,8 +335,7 @@ which each component's manifest takes. It then runs the tests under
 They run on tools of their own, which `tests/tools.sh` installs from
 `tests/composer.json`, with what they share in `tests/Support/`. They load
 no Composer package of this repository: `tests/NoPackageTest.php` fails
-where a class or a file of one is in reach. Redact's runner passes over
-`learned/`, which the extension has no class for.
+where a class or a file of one is in reach.
 
 `library.sh` builds the library `vectors.sh` loads where it is run by
 itself, and prints where it is. Where `LUNARLIGHT_PHP_EXTENSION` names one
