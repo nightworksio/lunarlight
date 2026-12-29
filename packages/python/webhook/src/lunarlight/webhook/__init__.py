@@ -500,11 +500,12 @@ def _lent(secret: Secret, secrets: list[Secret]) -> int:
     return len(secrets) - 1
 
 
-def _exposed(secrets: list[Secret]) -> list[str]:
-    """The value of each of ``secrets``, for the module and nothing else. It
+def _exposed(secrets: list[Secret]) -> list[bytes]:
+    """The value of each of ``secrets`` as bytes, a key that is no text as
+    the bytes it is, for the module and nothing else. It
     is called where the module is, so that no value is a local of a frame,
     which a traceback that shows them would show."""
-    return [secret.expose() for secret in secrets]
+    return [secret.expose_bytes() for secret in secrets]
 
 
 def _headers(headers: Iterable[tuple[str, str]], secrets: list[Secret]) -> list[list[Any]]:
