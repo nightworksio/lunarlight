@@ -5,9 +5,10 @@ use lunarlight_store::{Current, Kv, Pair, Stamped, Versionstamp};
 use lunarlight_testkit::{FakeClock, FakeKv, FalselyCurrent, LaggingKv};
 
 use super::*;
+use crate::Tries;
 use crate::consumer::{Consumer, Received};
 use crate::testing::{Note, event, id, mail, mail_queue, now};
-use crate::tries::{AsideKind, Tries};
+use crate::tries::{AsideKind, STANDARD_TRIES};
 
 fn prefix() -> Vec<String> {
     vec!["once".to_owned()]
@@ -27,7 +28,7 @@ fn counting(handled: &'static AtomicU32, answer: Result<(), Failure>) -> Queues 
     };
     let queue = mail_queue().tries(Tries {
         attempts: 2,
-        ..Tries::STANDARD
+        ..STANDARD_TRIES
     });
     Queues::new()
         .with(Consumer::new(queue, handle, Undrawn))

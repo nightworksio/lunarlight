@@ -2,7 +2,9 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use lunarlight_json::{New, Node, Step};
-use lunarlight_queue::{Consumer, Envelope, Failure, Message, Queue, Received, Tries, Unfit};
+use lunarlight_queue::{
+    Consumer, Envelope, Failure, Message, Queue, Received, STANDARD_TRIES, Tries, Unfit,
+};
 use lunarlight_rand::Undrawn;
 use lunarlight_testkit::{FakeClock, FakeKv, answered};
 
@@ -48,7 +50,7 @@ fn queues() -> Queues {
     let queue = Queue::new(mail(), notes()).tries(Tries {
         attempts: 3,
         longest_named: Duration::from_hours(72),
-        ..Tries::STANDARD
+        ..STANDARD_TRIES
     });
     Queues::new()
         .with(Consumer::new(queue, handler, Undrawn))

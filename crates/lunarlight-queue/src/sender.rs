@@ -9,11 +9,12 @@ use lunarlight_secret::withheld::Quoted;
 use lunarlight_store::{FailedKind, StoreError};
 use lunarlight_trace::{SpanContext, TraceState};
 
+use crate::Tries;
 use crate::event::Envelope;
 use crate::message::{Message, written};
 use crate::messages;
 use crate::name::{MessageId, QueueName};
-use crate::tries::{Tries, kept};
+use crate::tries::{STANDARD_TRIES, kept};
 
 /// A queue of messages of the type `M`: its name, the [`Envelope`] that says
 /// what its messages are as events, and the [`Tries`] each is held to.
@@ -50,13 +51,13 @@ impl<M> Clone for Queue<M> {
 
 impl<M: Message> Queue<M> {
     /// The queue `name`, whose messages are the events `envelope` says, held
-    /// to [`Tries::STANDARD`].
+    /// to [`STANDARD_TRIES`].
     #[must_use]
     pub const fn new(name: QueueName, envelope: Envelope) -> Self {
         Self {
             name,
             envelope,
-            tries: Tries::STANDARD,
+            tries: STANDARD_TRIES,
             message: PhantomData,
         }
     }

@@ -218,7 +218,8 @@ impl<K: Kv + Current, C: Clock> Once<K, C> {
             Ok(false) => {}
             Err(error) => {
                 let unknown = format!("whether it was done is not known: {error}");
-                return Ok(tries.decide(attempt, &Failure::again(unknown), None));
+                let failure = Failure::again(unknown);
+                return Ok(Verdict::decided(&tries, attempt, &failure, None));
             }
         }
         let verdict = queues.deliver(queue, delivery).await?;

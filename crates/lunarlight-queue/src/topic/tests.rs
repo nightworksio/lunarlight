@@ -8,7 +8,7 @@ use lunarlight_testkit::{FakeClock, ScriptedSql};
 use super::*;
 use crate::consumer::{Delivery, Received};
 use crate::testing::{Kept, Note, id, mail_queue, note, notes, now};
-use crate::{Failure, Verdict};
+use crate::{Failure, STANDARD_TRIES, Verdict};
 
 fn named(text: &str) -> QueueName {
     QueueName::new(text).unwrap()
@@ -24,9 +24,9 @@ fn receivers(done: &Arc<Mutex<Vec<String>>>) -> Receivers<Note> {
     };
     let fails = |_: Received<Note>| async { Err::<(), Failure>(Failure::again("down")) };
     Receivers::new(notes())
-        .with(named("mailing"), Tries::STANDARD, does, Undrawn)
+        .with(named("mailing"), STANDARD_TRIES, does, Undrawn)
         .unwrap()
-        .with(named("counting"), Tries::ONCE, fails, Undrawn)
+        .with(named("counting"), STANDARD_TRIES.once(), fails, Undrawn)
         .unwrap()
 }
 
@@ -78,14 +78,17 @@ fn each_receiver_is_handed_the_event_and_decides_of_its_own() {
     assert_eq!(delivered("counting").name(), "aside");
     assert_eq!(delivered("mailing"), Verdict::Done);
     assert_eq!(*done.lock().unwrap(), ["hi"]);
-    assert_eq!(queues.tries(&named("counting")), Some(Tries::ONCE));
+    assert_eq!(
+        queues.tries(&named("counting")),
+        Some(STANDARD_TRIES.once())
+    );
 }
 
 #[test]
 fn a_receiver_listed_twice_is_refused() {
     let does = |_: Received<Note>| async { Ok::<(), Failure>(()) };
     let doubled = receivers(&Arc::default())
-        .with(named("mailing"), Tries::STANDARD, does, Undrawn)
+        .with(named("mailing"), STANDARD_TRIES, does, Undrawn)
         .unwrap_err();
     assert_eq!(doubled.queue(), &named("mailing"));
 }
@@ -96,7 +99,7 @@ fn a_receiver_listed_later_is_no_part_of_a_topic_made_before() {
     let before = none.topic();
     let does = |_: Received<Note>| async { Ok::<(), Failure>(()) };
     let one = none
-        .with(named("mailing"), Tries::STANDARD, does, Undrawn)
+        .with(named("mailing"), STANDARD_TRIES, does, Undrawn)
         .unwrap();
     assert_eq!(before.receivers(), [] as [QueueName; 0]);
     assert_eq!(one.topic().receivers(), [named("mailing")]);

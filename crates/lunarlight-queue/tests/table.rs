@@ -13,7 +13,8 @@ mod table {
     use lunarlight_json::{New, Node, Step};
     use lunarlight_queue::{
         AsideKind, Consumer, DeadLetter, Delivery, Envelope, Failure, Message, MessageId, Polled,
-        Queue, QueueName, Queues, Received, Receivers, Sender, SqlQueue, Tries, Unfit, Verdict,
+        Queue, QueueName, Queues, Received, Receivers, STANDARD_TRIES, Sender, SqlQueue, Tries,
+        Unfit, Verdict,
     };
     use lunarlight_rand::Undrawn;
     use lunarlight_store::{Sql as _, Statement, Value};
@@ -80,7 +81,7 @@ mod table {
         Tries {
             attempts,
             backoff: Backoff::new(Duration::from_secs(1), Duration::from_mins(1)),
-            ..Tries::STANDARD
+            ..STANDARD_TRIES
         }
     }
 
@@ -274,7 +275,7 @@ mod table {
         let sqlite = Sqlite::in_memory().unwrap();
         let queue = table(&sqlite, &FakeClock::default());
         queue.lay_out().await.unwrap();
-        let queues = consuming(&Log::default(), Tries::ONCE, down);
+        let queues = consuming(&Log::default(), STANDARD_TRIES.once(), down);
         send(&queue, &[("a", 1), ("b", 2), ("c", 3)]).await;
         assert_eq!(queue.poll(&queues).await.unwrap(), polled(0, 0, 3));
         let ids = |letters: Vec<DeadLetter>| -> Vec<String> {
@@ -370,7 +371,7 @@ mod table {
         let clock = FakeClock::default();
         let queue = table(&sqlite, &clock);
         queue.lay_out().await.unwrap();
-        let queues = consuming(&Log::default(), Tries::ONCE, DONE);
+        let queues = consuming(&Log::default(), STANDARD_TRIES.once(), DONE);
         let first = stopped(&queue, &clock).await;
         assert_eq!(queue.poll(&queues).await.unwrap(), polled(0, 0, 1));
         assert!(queue.revive(&jobs(), &id("s-1")).await.unwrap());
@@ -383,7 +384,7 @@ mod table {
         let clock = FakeClock::default();
         let queue = table(&sqlite, &clock);
         queue.lay_out().await.unwrap();
-        let queues = consuming(&Log::default(), Tries::ONCE, DONE);
+        let queues = consuming(&Log::default(), STANDARD_TRIES.once(), DONE);
         let first = stopped(&queue, &clock).await;
         assert_eq!(queue.poll(&queues).await.unwrap(), polled(0, 0, 1));
         assert!(queue.discard(&jobs(), &id("s-1")).await.unwrap());
@@ -426,7 +427,7 @@ mod table {
         let queue = table(&sqlite, &clock);
         queue.lay_out().await.unwrap();
         let log = Log::default();
-        let queues = consuming(&log, Tries::ONCE, DONE);
+        let queues = consuming(&log, STANDARD_TRIES.once(), DONE);
         send(&queue, &[("s-1", 1)]).await;
         let stopped: Vec<Delivery> = queue.claim(&jobs()).await.unwrap();
         assert_eq!(stopped.len(), 1);

@@ -6,11 +6,11 @@ fn a_queue_is_its_name_and_its_tries() {
     let queue = mail_queue();
     assert_eq!(queue.name(), &mail());
     assert_eq!(queue.envelope(), &notes());
-    assert_eq!(queue.held_to(), Tries::STANDARD);
-    let once = queue.clone().tries(Tries::ONCE);
-    assert_eq!(once.held_to(), Tries::ONCE);
+    assert_eq!(queue.held_to(), STANDARD_TRIES);
+    let once = queue.clone().tries(STANDARD_TRIES.once());
+    assert_eq!(once.held_to(), STANDARD_TRIES.once());
     assert_eq!(once.envelope(), &notes());
-    assert_eq!(queue.held_to(), Tries::STANDARD);
+    assert_eq!(queue.held_to(), STANDARD_TRIES);
     let shown = format!("{once:?}");
     assert!(shown.contains("mail"), "{shown}");
 }

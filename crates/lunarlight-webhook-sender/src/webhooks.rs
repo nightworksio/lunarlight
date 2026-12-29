@@ -513,7 +513,7 @@ where
         subscriber: &Subscriber,
         delivery: &Delivery,
     ) -> Result<Came, RunError> {
-        if let Some(lapsed) = self.tries.lapsed(delivery.attempt()) {
+        if let Some(lapsed) = Aside::lapsed(&self.tries, delivery.attempt()) {
             let (state, said) = (RecordState::GivenUp, lapsed.reason().to_owned());
             let record = self.record(delivery, state, Some(&said), &Answered::unsent(&said), 0);
             self.records.unsent(to, &record).await?;
@@ -541,7 +541,7 @@ where
         };
         let (attempt, failure) = (delivery.attempt(), &failed.failure);
         let drawn = draw(&self.random);
-        let verdict = match self.tries.decide(attempt, failure, drawn) {
+        let verdict = match Verdict::decided(&self.tries, attempt, failure, drawn) {
             // A wait the subscriber names lengthens the tries' own and never
             // shortens it: one that is down for a night may name a second.
             Verdict::Again { after } => {
