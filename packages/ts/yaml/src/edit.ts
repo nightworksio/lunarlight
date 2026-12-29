@@ -5,6 +5,10 @@
 // comments around it. A writer that reads the values and writes them out again loses every
 // comment, every blank line and the order the author chose, so a program that changes one setting
 // in a file someone else owns changes the bytes of that one value and no others.
+//
+// No edit is a guess: the text an edit writes is read again, and it is handed back only where its
+// events are those of the old text but for the ones the edit says it writes. A slip in where its
+// characters are placed, which would change another value with it, is refused as `layout`.
 
 import { firstLineEnd, stepIndex, utf8, wellFormed } from '@nightworksio/lunarlight-bytes';
 
@@ -42,7 +46,8 @@ const STEP = 2;
  * @throws {YamlError} whatever {@link read} refuses the text for; `no_path` where a key or an index
  * on the path is not there, `mismatch` where the path steps into a scalar or names an item by what
  * is no index, `not_scalar` where it names a sequence or a mapping, and `shared` where it reaches
- * its value through an alias or an anchor; and the bounds over the text that would be written
+ * its value through an alias or an anchor; the bounds over the text that would be written; and
+ * `layout` at the old value where that text says anything else but the new value
  */
 export function set(
     text: string,
@@ -62,7 +67,8 @@ export function set(
  * @throws {YamlError} as {@link set}, but for a key that is not there; `flow` where the key would be
  * added to a flow mapping, `no_path` where an index is not there, and `too_deep` where the path has
  * more steps than the depth of `options`, before anything is written, at the end of the mapping the
- * keys would be added to
+ * keys would be added to; and `layout` there where the text that would be written says anything
+ * else but the keys added
  */
 export function put(
     text: string,
@@ -81,28 +87,188 @@ function edit(
     adds: boolean,
 ): string {
     const chars = Array.from(text);
+    const quoting = options.quoting();
+    const document = holdsOne(text, options, adds && path.length > 0);
     let written: string;
-    try {
-        read(text, options);
+    let change: Change;
+    if (document) {
         const found = new Walker(chars, path).walk();
         if (found.scalar) {
-            written = replaced(chars, found, value, options.quoting());
+            written = replaced(chars, found, value, quoting);
+            const fresh = (events: readonly Event[]) => holds(events, value, quoting);
+            change = { from: found.event, to: found.event + 1, at: found.start, fresh };
         } else if (adds && found.place) {
             within(chars, path, found, options);
-            written = added(chars, found, path.slice(found.depth), value, options);
+            const rest = path.slice(found.depth);
+            written = added(chars, found, rest, value, options);
+            const fresh = (events: readonly Event[]) => keyed(events, rest, value, quoting);
+            change = { from: found.close, to: found.close, at: found.end, fresh };
         } else {
             throw refusal(adds && found.mapping ? 'flow' : 'no_path', chars, found.start);
         }
-    } catch (error) {
-        if (!(error instanceof YamlError) || !adds || error.kind !== 'empty' || path.length === 0) {
-            throw error;
-        }
+    } else {
         const empty = { column: 0, step: STEP, end: chars.length };
         within(chars, path, empty, options);
         written = added(chars, empty, path, value, options);
+        const fresh = (events: readonly Event[]) => documented(events, path, value, quoting);
+        change = { from: -1, to: -1, at: chars.length, fresh };
     }
     read(written, options);
+    return checked(chars, written, change);
+}
+
+/**
+ * Whether `text` holds a document, which it is refused for holding none of but where `adds` a key,
+ * which makes one.
+ *
+ * @throws {YamlError} whatever {@link read} refuses the text for
+ */
+function holdsOne(text: string, options: Options, adds: boolean): boolean {
+    try {
+        read(text, options);
+        return true;
+    } catch (error) {
+        if (adds && error instanceof YamlError && error.kind === 'empty') {
+            return false;
+        }
+        throw error;
+    }
+}
+
+/**
+ * @internal What an edit writes in place of the events of a text: those from `from` up to `to`, a
+ * negative place counted back from the end, as `fresh` takes them, and refused at `at` where the
+ * text it writes says anything else.
+ */
+export interface Change {
+    readonly from: number;
+    readonly to: number;
+    readonly at: number;
+    readonly fresh: (events: readonly Event[]) => boolean;
+}
+
+/**
+ * @internal `written`, where its events say what those of `chars` did but for what `change` writes.
+ *
+ * @throws {YamlError} `layout` at the place `change` names where they say anything else
+ */
+export function checked(chars: readonly string[], written: string, change: Change): string {
+    const old = eventsOf(chars);
+    const from = change.from < 0 ? old.length + change.from : change.from;
+    const to = change.to < 0 ? old.length + change.to : change.to;
+    if (!but(old, eventsOf(Array.from(written)), from, to, change.fresh)) {
+        throw refusal('layout', chars, change.at);
+    }
     return written;
+}
+
+/** @internal The events `chars` reads as, up to the first the parser refuses. */
+export function eventsOf(chars: readonly string[]): Event[] {
+    return Array.from(parsed(chars), ([event]) => event);
+}
+
+/**
+ * @internal What each of `events` says, wherever it is: every event of a kind is made with its
+ * fields in one order.
+ */
+export function said(events: readonly Event[]): string[] {
+    return events.map((event) => JSON.stringify(event));
+}
+
+/**
+ * @internal Whether `fresh` says what `old` does but for the events of `old` from `from` up to `to`,
+ * which an edit writes as the events `written` takes: those of `fresh` from `from` on, up to the
+ * ones that say what the rest of `old` does.
+ */
+export function but(
+    old: readonly Event[],
+    fresh: readonly Event[],
+    from: number,
+    to: number,
+    written: (events: readonly Event[]) => boolean,
+): boolean {
+    const end = fresh.length - (old.length - to);
+    const agree = (one: readonly Event[], other: readonly Event[]) =>
+        JSON.stringify(said(one)) === JSON.stringify(said(other));
+    return (
+        end >= from &&
+        agree(fresh.slice(0, from), old.slice(0, from)) &&
+        agree(fresh.slice(end), old.slice(to)) &&
+        written(fresh.slice(from, end))
+    );
+}
+
+/**
+ * @internal Whether `events` is one scalar that says what `value` does, to the readers `quoting`
+ * names, with no anchor and no tag: what an edit writes in a scalar's place, or as an item.
+ */
+export function holds(events: readonly Event[], value: Scalar, quoting: Quoting): boolean {
+    return events.length === 1 && saysAlone(events[0], value, quoting);
+}
+
+/** Whether `event` is a scalar that says what `value` does, with no anchor and no tag. */
+function saysAlone(event: Event | undefined, value: Scalar, quoting: Quoting): boolean {
+    return (
+        event?.kind === 'Scalar' &&
+        event.anchor === 0 &&
+        !event.tagged &&
+        same(event.text, event.style, value, quoting)
+    );
+}
+
+/**
+ * @internal Whether `events` is what adding the keys of `path` writes, each a mapping within the one
+ * before but the last, which holds `value`: each key, a mapping opened after each but the last,
+ * `value`, and the mappings closed again. None has an anchor or a tag.
+ */
+export function keyed(
+    events: readonly Event[],
+    path: readonly string[],
+    value: Scalar,
+    quoting: Quoting,
+): boolean {
+    const opened = path.length - 1;
+    let at = 0;
+    for (const [number, name] of path.entries()) {
+        const named = events[at++];
+        if (named?.kind !== 'Scalar' || named.anchor !== 0 || named.tagged || named.text !== name) {
+            return false;
+        }
+        if (number < opened) {
+            const mapping = events[at++];
+            if (mapping?.kind !== 'MappingStart' || mapping.anchor !== 0 || mapping.tagged) {
+                return false;
+            }
+        }
+    }
+    const closed = events.slice(at + 1);
+    return (
+        saysAlone(events[at], value, quoting) &&
+        closed.length === opened &&
+        closed.every(({ kind }) => kind === 'MappingEnd')
+    );
+}
+
+/**
+ * @internal Whether `events` is the document that adding the keys of `path` to a text that holds
+ * none writes: a mapping that holds them, as {@link keyed} has them.
+ */
+export function documented(
+    events: readonly Event[],
+    path: readonly string[],
+    value: Scalar,
+    quoting: Quoting,
+): boolean {
+    const kinds = [events[0], events[1], events.at(-2), events.at(-1)].map((event) => event?.kind);
+    const framed = ['DocumentStart', 'MappingStart', 'MappingEnd', 'DocumentEnd'];
+    const [, mapping] = events;
+    return (
+        JSON.stringify(kinds) === JSON.stringify(framed) &&
+        mapping?.kind === 'MappingStart' &&
+        mapping.anchor === 0 &&
+        !mapping.tagged &&
+        keyed(events.slice(2, -2), path, value, quoting)
+    );
 }
 
 /**
@@ -146,6 +312,8 @@ function within(
 type Found =
     | {
           readonly scalar: true;
+          /** Its event. */
+          readonly event: number;
           /** Where its characters start and end, a block scalar's at its last line of text. */
           readonly start: number;
           readonly end: number;
@@ -168,6 +336,8 @@ type Found =
           readonly scalar: false;
           /** Where the collection starts. */
           readonly start: number;
+          /** The event of its end. */
+          readonly close: number;
           /** How many steps of the path name values that are there. */
           readonly depth: number;
           readonly mapping: boolean;
@@ -221,17 +391,17 @@ class Walker {
     walk(): Found {
         // A text is read as its UTF-8, where an unpaired surrogate is U+FFFD.
         const parser = new Parser(readable(this.#chars));
-        for (;;) {
+        for (let number = 0; ; number++) {
             // A text that reads has the value or the collection the walk ends at, before its end.
             const [event, span] = parser.next() as readonly [Event, Span];
-            const found = this.#take(event, span.start.index, span.end.index);
+            const found = this.#take(event, number, span.start.index, span.end.index);
             if (found !== undefined) {
                 return found;
             }
         }
     }
 
-    #take(event: Event, start: number, end: number): Found | undefined {
+    #take(event: Event, number: number, start: number, end: number): Found | undefined {
         switch (event.kind) {
             case 'Scalar': {
                 const frame = this.#open.at(-1);
@@ -239,7 +409,7 @@ class Walker {
                     this.#key(frame, event.text);
                     return undefined;
                 }
-                return this.#scalar(event, start, end);
+                return this.#scalar(event, number, start, end);
             }
             case 'Alias':
                 if (this.#slot()[0] !== undefined) {
@@ -254,13 +424,18 @@ class Walker {
             case 'SequenceEnd':
             case 'MappingEnd':
                 // An end has the collection it ends open.
-                return this.#open.splice(-1).map((closed) => this.#closed(closed, end))[0];
+                return this.#open.splice(-1).map((closed) => this.#closed(closed, number, end))[0];
             default:
                 return undefined;
         }
     }
 
-    #scalar(event: Event & { kind: 'Scalar' }, start: number, end: number): Found | undefined {
+    #scalar(
+        event: Event & { kind: 'Scalar' },
+        number: number,
+        start: number,
+        end: number,
+    ): Found | undefined {
         const { text, style, anchor, tagged } = event;
         const [depth, flow] = this.#slot();
         if (depth === undefined) {
@@ -276,6 +451,7 @@ class Walker {
         const frame = this.#open.at(-1);
         return {
             scalar: true,
+            event: number,
             start,
             end: scalarEnd(this.#chars, start, end, style),
             style,
@@ -359,8 +535,8 @@ class Walker {
         });
     }
 
-    /** The innermost collection, `closed`, closes, its event ending at `end`. */
-    #closed(closed: Frame, end: number): Found | undefined {
+    /** The innermost collection, `closed`, closes, its event the `number`th and ending at `end`. */
+    #closed(closed: Frame, number: number, end: number): Found | undefined {
         const last = closed.flow ? end : closed.end;
         // A collection on the path that has the next step never closes: the walk ends at the value
         // that step names, or deeper. One that closes does not have it.
@@ -368,6 +544,7 @@ class Walker {
             return {
                 scalar: false,
                 start: closed.at,
+                close: number,
                 depth: closed.depth,
                 mapping: closed.mapping,
                 place: closed.mapping && !closed.flow,
@@ -625,12 +802,17 @@ export function afterDash(chars: readonly string[], start: number): number {
 
 /** Whether the target already says what `value` says, a text to the readers `quoting` names. */
 function says(target: Found & { scalar: true }, value: Scalar, quoting: Quoting): boolean {
-    if (target.tagged) {
-        // A tag says something of the value the new one does not.
-        return false;
-    }
-    const held = target.style === 'plain' ? plain(target.text) : target.text;
-    return held === value || (target.text === value && isText(target.text, quoting));
+    // A tag says something of the value the new one does not.
+    return !target.tagged && same(target.text, target.style, value, quoting);
+}
+
+/**
+ * Whether the scalar `text` of `style` says what `value` does, a text to the readers `quoting`
+ * names.
+ */
+function same(text: string, style: ScalarStyle, value: Scalar, quoting: Quoting): boolean {
+    const held = style === 'plain' ? plain(text) : text;
+    return held === value || (text === value && isText(text, quoting));
 }
 
 /**
