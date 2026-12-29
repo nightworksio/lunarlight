@@ -104,7 +104,7 @@ impl Kind {
 impl Kind {
     fn message(self) -> Message<'static> {
         match self {
-            Self::TooLarge { limit } => messages::kind_too_large(limit),
+            Self::TooLarge { limit } => lunarlight_said::refused::file_too_long(limit).into(),
             Self::TooManyLines { limit } => messages::kind_too_many_lines(limit),
             Self::TooDeep { limit } => messages::kind_too_deep(limit),
             Self::NoPath => messages::kind_no_path(),
@@ -265,7 +265,9 @@ impl Error {
     fn message(&self) -> Message<'static> {
         let fault = self.kind.message();
         match (self.line(), self.column) {
-            (Some(line), Some(column)) => messages::placed(line, column, &fault).into_owned(),
+            (Some(line), Some(column)) => {
+                lunarlight_said::joined::at_line(line, column, &fault).into_owned()
+            }
             _ => fault,
         }
     }

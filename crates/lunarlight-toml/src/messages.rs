@@ -8,18 +8,6 @@ use lunarlight_said::{Message, Says, Whole};
 use lunarlight_said::Sentence;
 
 /// TOML is a way to write settings as text, a setting on each line.
-pub(crate) fn kind_too_large(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the file is longer than {limit} byte")
-    } else {
-        format!("the file is longer than {limit} bytes")
-    };
-    Message::new("toml.kind.too_large", english)
-        .public("limit", limit)
-}
-
-/// TOML is a way to write settings as text, a setting on each line.
 pub(crate) fn kind_too_many_lines(limit: impl Into<Whole>) -> Message<'static> {
     let limit: Whole = limit.into();
     let english = if limit.get() == 1 {
@@ -112,17 +100,6 @@ pub(crate) const fn reason_invalid_length() -> Message<'static> {
 /// It is said of a setting that takes one of a few names.
 pub(crate) const fn reason_unknown_variant() -> Message<'static> {
     Message::plain("toml.reason.unknown_variant", "a value is not one of the names its setting takes")
-}
-
-/// The column is the place of the character on its line, counted from 1.
-pub(crate) fn placed(line: impl Into<Whole>, column: impl Into<Whole>, fault: &dyn Says) -> Message<'_> {
-    let line: Whole = line.into();
-    let column: Whole = column.into();
-    let english = format!("line {line}, column {column}: {fault}");
-    Message::new("toml.placed", english)
-        .public("line", line)
-        .public("column", column)
-        .public("fault", fault.said())
 }
 
 /// The setting is named by the keys that lead to it, such as server.port.
