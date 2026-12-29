@@ -34,9 +34,10 @@ fn one(
     )
 }
 
-fn refused(text: &str) -> (&'static str, Option<usize>) {
+/// The kind of the refusal of `text`, the byte it names and its line.
+fn refused(text: &str) -> (&'static str, usize, usize) {
     let error = settings(text, Limits::new()).unwrap_err();
-    (error.kind(), error.line())
+    (error.kind(), error.at(), error.line())
 }
 
 #[test]
@@ -71,26 +72,27 @@ fn a_section_s_name_is_any_case_and_a_quoted_subsection_its_own() {
 }
 
 #[test]
-fn a_header_git_does_not_read_is_refused_on_its_line() {
-    for (text, line) in [
-        ("[core\n", 1),
-        ("[core", 1),
-        ("\n[]\n", 2),
-        ("[co re]\n", 1),
-        ("[core \"x]\n", 1),
-        ("[core \"x\n", 1),
-        ("[core \"x\\\n\"]\n", 1),
-        ("[core \"x\\", 1),
-        ("[core \"x\" ]\n", 1),
-        ("[core \"x\"", 1),
-        ("[core x]\n", 1),
-        ("[core\n\"x\"]\n", 1),
-        ("[core ", 1),
-        ("[ \"x\"]\n", 1),
-        ("[co_re]\n", 1),
-        ("[é]\n", 1),
+fn a_header_git_does_not_read_is_refused_at_its_last_byte() {
+    for (text, at, line) in [
+        ("[core\n", 5, 1),
+        ("[core", 4, 1),
+        ("\n[]\n", 2, 2),
+        ("[co re]\n", 4, 1),
+        ("[core \"x]\n", 9, 1),
+        ("[core \"x\n", 8, 1),
+        ("[core \"x\\\n\"]\n", 9, 1),
+        ("[core \"x\\", 8, 1),
+        ("[core \"x\" ]\n", 9, 1),
+        ("[core \"x\"", 8, 1),
+        ("[core x]\n", 6, 1),
+        ("[core\n\"x\"]\n", 5, 1),
+        ("[core ", 5, 1),
+        ("[ \"x\"]\n", 5, 1),
+        ("[co_re]\n", 3, 1),
+        ("[é]\n", 1, 1),
+        ("\u{feff}[core", 7, 1),
     ] {
-        assert_eq!(refused(text), ("header", Some(line)), "{text:?}");
+        assert_eq!(refused(text), ("header", at, line), "{text:?}");
     }
 }
 
@@ -140,20 +142,20 @@ fn a_name_alone_has_no_value() {
 
 #[test]
 fn a_name_git_does_not_read_is_refused() {
-    assert_eq!(refused("[s]\nk # note\n"), ("key", Some(2)));
-    assert_eq!(refused("[s]\n1k = a\n"), ("key", Some(2)));
-    assert_eq!(refused("[s]\nk_1 = a\n"), ("key", Some(2)));
-    assert_eq!(refused("[s]\nk\r= a\n"), ("key", Some(2)));
-    assert_eq!(refused("[s]\n\n= a\n"), ("key", Some(3)));
-    assert_eq!(refused("[s]\nk.x = a\n"), ("key", Some(2)));
+    assert_eq!(refused("[s]\nk # note\n"), ("key", 6, 2));
+    assert_eq!(refused("[s]\n1k = a\n"), ("key", 4, 2));
+    assert_eq!(refused("[s]\nk_1 = a\n"), ("key", 5, 2));
+    assert_eq!(refused("[s]\nk\r= a\n"), ("key", 5, 2));
+    assert_eq!(refused("[s]\n\n= a\n"), ("key", 5, 3));
+    assert_eq!(refused("[s]\nk.x = a\n"), ("key", 5, 2));
 }
 
 #[test]
 fn a_value_git_does_not_read_is_refused() {
-    assert_eq!(refused("[s]\nk = \\x\n"), ("escape", Some(2)));
-    assert_eq!(refused("[s]\nk = \"a\n"), ("unclosed", Some(2)));
-    assert_eq!(refused("[s]\nk = \"a"), ("unclosed", Some(2)));
-    assert_eq!(refused("[s]\nk = \"a\\\nb\n"), ("unclosed", Some(3)));
+    assert_eq!(refused("[s]\nk = \\x\n"), ("escape", 9, 2));
+    assert_eq!(refused("[s]\nk = \"a\n"), ("unclosed", 10, 2));
+    assert_eq!(refused("[s]\nk = \"a"), ("unclosed", 9, 2));
+    assert_eq!(refused("[s]\nk = \"a\\\nb\n"), ("unclosed", 13, 3));
     assert_eq!(
         read("[s]\nk = a # \"\n").pop().unwrap().3.as_deref(),
         Some("a"),
@@ -187,7 +189,7 @@ fn each_setting_knows_its_line() {
     let (_, entries) = settings("[s]\n\nk = \\\n a\nl\r\nm", Limits::new()).unwrap();
     let lines: Vec<usize> = entries.iter().map(|entry| entry.line).collect();
     assert_eq!(lines, [3, 5, 6]);
-    assert_eq!(refused("[s]\r\n\r\nk = \"\r\n"), ("unclosed", Some(3)));
+    assert_eq!(refused("[s]\r\n\r\nk = \"\r\n"), ("unclosed", 12, 3));
 }
 
 #[test]
@@ -196,13 +198,15 @@ fn a_file_is_held_to_its_most_bytes() {
     assert!(settings(text, Limits::new().bytes(text.len())).is_ok());
     let error = settings(text, Limits::new().bytes(text.len() - 1)).unwrap_err();
     assert_eq!(
-        (error.reason(), error.line()),
+        (error.reason(), error.at(), error.line()),
         (
             Kind::TooLarge {
                 most: text.len() - 1
             },
-            None
-        )
+            text.len() - 1,
+            2
+        ),
+        "refused at the first byte past the bound, the last line end"
     );
 }
 

@@ -1,6 +1,6 @@
 //! Why a text is not a git config file.
 
-use lunarlight_lines::on_line;
+use lunarlight_lines::{Ends, Reason, Refusal};
 use lunarlight_said::Message;
 
 use crate::messages;
@@ -57,126 +57,92 @@ impl Kind {
 
 lunarlight_said::says!(Kind);
 
-/// Why a text is not a git config file, and on which line, as git counts
-/// them from 1.
+/// A line ends at `\n`, and `\r\n` is one end, as git counts lines; a lone
+/// `\r` is a character of its line.
+impl Reason for Kind {
+    const ENDS: Ends = Ends::Newline;
+
+    fn name(self) -> &'static str {
+        Self::name(self)
+    }
+}
+
+/// Why a text is not a git config file, and where:
+/// `line 2: a value opens a quote its line does not close`.
 ///
+/// [`at`](Refusal::at) is the last byte read when the reader stopped, the
+/// `\r` of a `\r\n`, counted in the text given, a byte order mark
+/// included; a text past its bytes is refused at the first byte past them.
 /// It holds nothing of the file: a config holds the URLs of remotes, a
 /// credential in one of them among it, and an error is the thing most
 /// often printed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Error {
-    kind: Kind,
-    line: Option<usize>,
-}
-
-impl Error {
-    /// A refusal of the whole text.
-    pub(crate) const fn whole(kind: Kind) -> Self {
-        Self { kind, line: None }
-    }
-
-    /// A refusal at `line`.
-    pub(crate) const fn on(kind: Kind, line: usize) -> Self {
-        Self {
-            kind,
-            line: Some(line),
-        }
-    }
-
-    /// What is wrong.
-    #[must_use]
-    pub const fn reason(&self) -> Kind {
-        self.kind
-    }
-
-    /// The name of what is wrong, as [`Kind::name`] gives it.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        self.kind.name()
-    }
-
-    /// The line it is on, counted from 1, or `None` for a refusal of the
-    /// whole text.
-    #[must_use]
-    pub const fn line(&self) -> Option<usize> {
-        self.line
-    }
-}
-
-impl Error {
-    /// `line 2: a value opens a quote its line does not close`.
-    fn message(&self) -> Message<'_> {
-        match self.line {
-            Some(line) => on_line(line, &self.kind),
-            None => self.kind.message(),
-        }
-    }
-}
-
-lunarlight_said::says!(Error);
-
-impl std::error::Error for Error {}
+pub type Error = Refusal<Kind>;
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_lines::Place;
     use lunarlight_said::Says as _;
 
     use super::*;
 
+    fn at(kind: Kind, offset: usize, line: usize) -> Error {
+        Error::on(kind, Place::at(offset, line))
+    }
+
     #[test]
-    fn each_refusal_has_a_kind_a_line_and_a_message_without_the_text() {
+    fn each_refusal_has_a_kind_a_place_and_a_message_without_the_text() {
         let cases = [
             (
-                Error::whole(Kind::TooLarge { most: 9 }),
+                at(Kind::TooLarge { most: 9 }, 9, 2),
                 "too_large",
-                None,
-                "the file is larger than 9 bytes",
+                "line 2: the file is larger than 9 bytes",
             ),
             (
-                Error::whole(Kind::TooLarge { most: 1 }),
+                at(Kind::TooLarge { most: 1 }, 1, 1),
                 "too_large",
-                None,
-                "the file is larger than 1 byte",
+                "line 1: the file is larger than 1 byte",
             ),
             (
-                Error::on(Kind::Header, 2),
+                at(Kind::Header, 7, 2),
                 "header",
-                Some(2),
                 "line 2: a section's header is not written as git writes one",
             ),
             (
-                Error::on(Kind::Key, 3),
+                at(Kind::Key, 8, 3),
                 "key",
-                Some(3),
                 "line 3: a line is not a section's header, a setting or a comment",
             ),
             (
-                Error::on(Kind::Escape, 4),
+                at(Kind::Escape, 9, 4),
                 "escape",
-                Some(4),
                 "line 4: a value holds a backslash before a character git does not escape",
             ),
             (
-                Error::on(Kind::Unclosed, 5),
+                at(Kind::Unclosed, 10, 5),
                 "unclosed",
-                Some(5),
                 "line 5: a value opens a quote its line does not close",
             ),
         ];
-        for (error, kind, line, message) in cases {
+        for (error, kind, message) in cases {
             assert_eq!(error.kind(), kind);
-            assert_eq!(error.reason().name(), kind);
-            assert_eq!(error.line(), line);
+            assert_eq!(<Kind as Reason>::name(error.reason()), kind);
             assert_eq!(error.to_string(), message);
             assert_eq!(error.reason().said().id(), format!("gitconfig.kind.{kind}"));
         }
         assert_eq!(
-            Error::on(Kind::Key, 3).said().json(),
+            at(Kind::Key, 8, 3).said().json(),
             r#"{"id":"lines.on_line","arguments":{"line":3,"fault":{"id":"gitconfig.kind.key","arguments":{}}}}"#
         );
         assert_eq!(
-            Error::whole(Kind::TooLarge { most: 9 }).said().json(),
+            Kind::TooLarge { most: 9 }.said().json(),
             r#"{"id":"gitconfig.kind.too_large","arguments":{"most":9}}"#
         );
+    }
+
+    #[test]
+    fn a_line_is_counted_as_git_counts_it() {
+        assert_eq!(Kind::ENDS, Ends::Newline);
+        assert_eq!(Error::new(Kind::Key, "a\r\r\nb", 4).line(), 2);
+        assert_eq!(Error::new(Kind::Key, "a\rb", 2).line(), 1);
     }
 }
