@@ -410,15 +410,9 @@ class Expanding {
             last: latest + frame.zone.offsets(latest)[1],
         };
         const times = this.#times(component, event, start, frame, ends);
-        const excluded = new Set<number | undefined>();
-        for (const exdate of event.exdates()) {
-            // Each is a step. Past what the expansion may take, a time it excludes would be
-            // answered, so none of this recurrence is.
-            if (!this.#budget.takes(1)) {
-                this.cutShort = true;
-                return;
-            }
-            excluded.add(this.place(component, exdate, frame));
+        const excluded = this.#excluded(component, event, frame);
+        if (excluded === undefined) {
+            return;
         }
         times.sort((a, b) => a[0] - b[0]);
         // The first has none before it, and is kept.
@@ -442,6 +436,27 @@ class Expanding {
                     : Expanding.occurrence(mover[4], mover[3], at + mover[1], mover[2], id),
             );
         }
+    }
+
+    /**
+     * The places of the times the `EXDATE`s of `event` exclude, or none where the expansion has cut
+     * short: each is a step, and past what the expansion may take, a time one excludes would be
+     * answered, so none of this recurrence is.
+     */
+    #excluded(
+        component: Component,
+        event: Event,
+        frame: Frame,
+    ): Set<number | undefined> | undefined {
+        const excluded = new Set<number | undefined>();
+        for (const exdate of event.exdates()) {
+            if (!this.#budget.takes(1)) {
+                this.cutShort = true;
+                return undefined;
+            }
+            excluded.add(this.place(component, exdate, frame));
+        }
+        return excluded;
     }
 
     /**

@@ -188,6 +188,39 @@ export function fired(
     lookup: (name: string) => string | undefined,
     found: Found = new Found(window),
 ): Alarms {
+    const [back, ahead] = reaches(events);
+    // Widened by whole seconds from the whole seconds of each bound, as the crate widens it.
+    const [from, until] = [asSecond(window.from), asSecond(window.until)];
+    const widened = new Window(
+        nanosAt(Math.max(from - back - SLACK, EARLIEST_TIMESTAMP)),
+        nanosAt(Math.min(until + ahead + SLACK, LATEST_TIMESTAMP)),
+        window.floating,
+    );
+    const expansion = expand(calendar, widened, lookup);
+    for (const occurrence of expansion.occurrences) {
+        if (occurrence.event.status() !== 'CANCELLED' && !relative(occurrence, found)) {
+            break;
+        }
+    }
+    // An alarm at an instant fires from it alone, whatever the times of its event, so these are as
+    // many as the alarms in the file, and only the repeats each looks at are tried.
+    for (const event of events.filter((each) => each.status() !== 'CANCELLED')) {
+        absolute(event, found);
+    }
+    // The sort is stable: firings at the same instant stay in the order they were found.
+    const all = found.fired.toSorted((a, b) => a[0] - b[0]).map(([, each]) => each);
+    return {
+        fired: all.slice(0, MOST_FIRINGS),
+        cutShort: expansion.cutShort || all.length > MOST_FIRINGS || found.spent,
+    };
+}
+
+/**
+ * How far the alarms of `events` reach from the time each is relative to, in seconds: `back` to the
+ * earliest an alarm fires before it, its repeats with it, and `ahead` to the latest one fires after
+ * it.
+ */
+function reaches(events: readonly Event[]): [back: number, ahead: number] {
     let [back, ahead] = [0, 0];
     for (const alarm of events.flatMap((event) => event.alarms())) {
         const trigger = alarm.trigger();
@@ -199,48 +232,39 @@ export function fired(
             ahead = Math.max(ahead, -offset);
         }
     }
-    // Widened by whole seconds from the whole seconds of each bound, as the crate widens it.
-    const [from, until] = [asSecond(window.from), asSecond(window.until)];
-    const widened = new Window(
-        nanosAt(Math.max(from - back - SLACK, EARLIEST_TIMESTAMP)),
-        nanosAt(Math.min(until + ahead + SLACK, LATEST_TIMESTAMP)),
-        window.floating,
-    );
-    const expansion = expand(calendar, widened, lookup);
-    times: for (const occurrence of expansion.occurrences) {
-        const event = occurrence.event;
-        if (event.status() === 'CANCELLED') {
+    return [back, ahead];
+}
+
+/**
+ * Keeps in `found` the firings of the alarms relative to the start or the end of `occurrence`, and
+ * says whether `found` may try more: once it may not, no later occurrence is tried either.
+ */
+function relative(occurrence: Occurrence, found: Found): boolean {
+    const event = occurrence.event;
+    for (const [index, alarm] of event.alarms().entries()) {
+        const trigger = alarm.trigger();
+        if (!('offset' in trigger)) {
             continue;
         }
-        for (const [index, alarm] of event.alarms().entries()) {
-            const trigger = alarm.trigger();
-            if ('offset' in trigger) {
-                if (!found.tries()) {
-                    break times;
-                }
-                const base = trigger.related === 'END' ? occurrence.ends : occurrence.starts;
-                const zone = occurrence.zone();
-                const first = shifted(zone, base.getTime() / 1000, trigger.offset, 1);
-                if (first !== undefined) {
-                    found.repeats(event, occurrence, [index, alarm], first, zone);
-                }
-            }
+        if (!found.tries()) {
+            return false;
+        }
+        const base = trigger.related === 'END' ? occurrence.ends : occurrence.starts;
+        const zone = occurrence.zone();
+        const first = shifted(zone, base.getTime() / 1000, trigger.offset, 1);
+        if (first !== undefined) {
+            found.repeats(event, occurrence, [index, alarm], first, zone);
         }
     }
-    // An alarm at an instant fires from it alone, whatever the times of its event, so these are as
-    // many as the alarms in the file, and only the repeats each looks at are tried.
-    for (const event of events.filter((each) => each.status() !== 'CANCELLED')) {
-        for (const [index, alarm] of event.alarms().entries()) {
-            const trigger = alarm.trigger();
-            if ('at' in trigger) {
-                found.repeats(event, undefined, [index, alarm], trigger.at.getTime() / 1000, UTC);
-            }
+    return true;
+}
+
+/** Keeps in `found` the firings of the alarms of `event` at an instant. */
+function absolute(event: Event, found: Found): void {
+    for (const [index, alarm] of event.alarms().entries()) {
+        const trigger = alarm.trigger();
+        if ('at' in trigger) {
+            found.repeats(event, undefined, [index, alarm], trigger.at.getTime() / 1000, UTC);
         }
     }
-    // The sort is stable: firings at the same instant stay in the order they were found.
-    const all = found.fired.toSorted((a, b) => a[0] - b[0]).map(([, each]) => each);
-    return {
-        fired: all.slice(0, MOST_FIRINGS),
-        cutShort: expansion.cutShort || all.length > MOST_FIRINGS || found.spent,
-    };
 }
