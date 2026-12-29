@@ -1,0 +1,39 @@
+{
+  "component": "forge",
+  "case": "flow/github-files-graphed-of-a-repository-the-token-may-not-read",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files_graphed": {
+        "branch": "main",
+        "message": "Sync\n\nWhy it is",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "update": "b",
+            "content": "2",
+            "revision": "r1"
+          },
+          {
+            "delete": "c",
+            "revision": "r2"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": null}, \"errors\": [{\"type\": \"FORBIDDEN\", \"path\": [\"repository\"], \"message\": \"Resource not accessible by integration\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "declined",
+    "said": "Resource not accessible by integration"
+  }
+}
