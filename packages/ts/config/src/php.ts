@@ -10,7 +10,7 @@ import { linesOf } from './lines.ts';
 import { arrayValue, Edit, EditRefusal, nodeValue } from './php-edit.ts';
 import { Layout } from './php-layout.ts';
 import { itemOf, type PhpArray, readArray } from './php-read.ts';
-import { Refusal } from './php-scan.ts';
+import { MOST_DEPTH, Refusal } from './php-scan.ts';
 import type { PhpValue } from './php-value.ts';
 
 /**
@@ -51,7 +51,7 @@ export class Php {
      * The PHP file `text`.
      *
      * @throws {ConfigError} `too_large` and `too_many_lines` for a file past `limits`;
-     * `php_no_array` where it returns no array written in it, `php_too_deep` for arrays, or code
+     * `php_no_array` where it returns no array written in it, `too_deep` for arrays, or code
      * within strings, nested more than `PHP_MOST_DEPTH` deep, and `php` where it is not PHP as it
      * is read here: at the byte the reader stops at
      */
@@ -62,10 +62,10 @@ export class Php {
         } catch (error) {
             // The reader refuses a file with nothing but a `Refusal`.
             const refusal = error as Refusal;
-            throw ConfigError.php(
-                refusal.reason,
-                placed(utf8(text), bytesBefore(text, refusal.at)),
-            );
+            const place = placed(utf8(text), bytesBefore(text, refusal.at));
+            throw refusal.reason === 'too_deep'
+                ? ConfigError.bound('too_deep', MOST_DEPTH, place)
+                : ConfigError.php(refusal.reason, place);
         }
     }
 
@@ -105,7 +105,7 @@ export class Php {
      * @throws {ConfigError} `no_path` where the file has no value at `path`, the empty path among
      * them, at the first byte of the array the path stops in; `mismatch` where it steps into a value
      * that is no array, at that value; `php_expression` for a value that holds an expression;
-     * `php_too_deep` at no place for one whose arrays go past `PHP_MOST_DEPTH` with one for each
+     * `too_deep` at no place for one whose arrays go past `PHP_MOST_DEPTH` with one for each
      * step of the path; and the bounds of the limits the file was read within over the file it
      * would make
      */
@@ -203,8 +203,9 @@ export class Php {
         // Only a value is refused at no place, an expression or one too deep: what is refused is
         // the value, not the file.
         if (refusal.at === undefined) {
-            const reason = refusal.reason as 'php_expression' | 'php_too_deep';
-            return ConfigError.php(reason, undefined, path);
+            return refusal.reason === 'too_deep'
+                ? ConfigError.bound('too_deep', MOST_DEPTH, undefined, path)
+                : ConfigError.php('php_expression', undefined, path);
         }
         const place = placed(utf8(this.#text), bytesBefore(this.#text, refusal.at));
         return new ConfigError(

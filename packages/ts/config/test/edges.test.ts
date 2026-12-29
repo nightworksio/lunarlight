@@ -96,6 +96,29 @@ describe('an error', () => {
             2,
         );
     });
+
+    test('of the YAML past its bytes or its depth is a bound of every format', () => {
+        const text = '[[[';
+        const read = (kind: 'too_large' | 'too_deep' | 'too_many' | 'too_long' | 'syntax') =>
+            ConfigError.read('yaml', new YamlError(kind, utf8(text), 2, 2), text);
+        const seen = (['too_large', 'too_deep', 'too_many', 'too_long', 'syntax'] as const).map(
+            (kind) => {
+                const refused = read(kind);
+                return [refused.reason, refused.kind, refused.limit, refused.isBound()];
+            },
+        );
+        expect(seen).toEqual([
+            ['too_large', 'too_large', 2, true],
+            ['too_deep', 'too_deep', 2, true],
+            ['yaml', 'too_many', undefined, true],
+            ['yaml', 'too_long', undefined, true],
+            ['yaml', 'syntax', undefined, false],
+        ]);
+        expect(read('too_deep').message).toBe(
+            'line 1, column 3: the file is nested more than 2 levels deep',
+        );
+        expect(read('too_deep').cause).toBeInstanceOf(YamlError);
+    });
 });
 
 describe('a YAML edit', () => {

@@ -19,7 +19,7 @@ import { PhpValue } from './php-value.ts';
 
 /** @internal An edit refused for a kind of the path module's, at an index of the text, or for no place. */
 export class EditRefusal extends Error {
-    readonly reason: 'no_path' | 'mismatch' | 'key_exists' | 'php_expression' | 'php_too_deep';
+    readonly reason: 'no_path' | 'mismatch' | 'key_exists' | 'php_expression' | 'too_deep';
     readonly at: number | undefined;
     readonly path: readonly string[];
 
@@ -155,7 +155,7 @@ function nestedPast(value: PhpValue, most: number): boolean {
  */
 function within(deep: number, value: PhpValue, steps: readonly string[]): void {
     if (deep > MOST_DEPTH || nestedPast(value, MOST_DEPTH - deep)) {
-        throw new EditRefusal('php_too_deep', undefined, steps);
+        throw new EditRefusal('too_deep', undefined, steps);
     }
 }
 

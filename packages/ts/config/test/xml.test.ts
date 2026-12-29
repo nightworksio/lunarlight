@@ -254,13 +254,22 @@ test.each([
         '<!DOCTYPE a>\n<a/>',
         ['a'],
         undefined,
-        'doctype',
+        'xml_doctype',
         [0, 1, 1],
         false,
         undefined,
     ],
-    ['an entity', '<a>\n\u{e9}&e;</a>', ['a'], undefined, 'entity', [6, 2, 2], false, undefined],
-    ['no element', '<!-- c -->\n', ['a'], undefined, 'no_root', [11, 2, 1], false, undefined],
+    [
+        'an entity',
+        '<a>\n\u{e9}&e;</a>',
+        ['a'],
+        undefined,
+        'xml_entity',
+        [6, 2, 2],
+        false,
+        undefined,
+    ],
+    ['no element', '<!-- c -->\n', ['a'], undefined, 'xml_no_root', [11, 2, 1], false, undefined],
     ['a second root', '\u{feff}<a/>\n<b/>', ['a'], undefined, 'xml', [8, 2, 1], false, undefined],
     [
         'past the bytes',
@@ -438,7 +447,7 @@ test.each([
         '<a/>',
         ['a'],
         'x\u0001',
-        'unwritable',
+        'xml_unwritable',
         [undefined, undefined, undefined],
         true,
         undefined,
@@ -458,10 +467,9 @@ test.each([
 
 test('a refusal says what it means', () => {
     for (const [text, kind, says] of [
-        ['<!DOCTYPE a><a/>', 'doctype', 'a document type is not read'],
-        ['<a>&e;</a>', 'entity', 'an entity is not one of the five XML defines'],
-        ['<a>'.repeat(129), 'too_deep', 'elements are nested too deep'],
-        ['', 'no_root', 'the file has no element'],
+        ['<!DOCTYPE a><a/>', 'xml_doctype', 'a document type is not read'],
+        ['<a>&e;</a>', 'xml_entity', 'an entity is not one of the five XML defines'],
+        ['', 'xml_no_root', 'the file has no element'],
         ['<a>', 'xml', 'the file is not XML'],
     ] as const) {
         const error = refusal(() => get('xml', text, ['a']));
@@ -469,6 +477,17 @@ test('a refusal says what it means', () => {
         expect(error.message.endsWith(`: ${says}`)).toBe(true);
         expect(refusal(() => set('xml', text, ['a'], 'x')).kind).toBe(kind);
     }
+    // Elements nested past the depth are a bound, as in every format.
+    const deep = refusal(() => get('xml', '<a>'.repeat(129), ['a']));
+    expect([deep.reason, deep.kind, deep.limit, deep.at, deep.isBound()]).toEqual([
+        'too_deep',
+        'too_deep',
+        128,
+        384,
+        true,
+    ]);
+    expect(deep.message).toBe('line 1, column 385: the file is nested more than 128 levels deep');
+    expect(refusal(() => set('xml', '<a/>', ['a'], '\u0001')).isBound()).toBe(false);
     const unwritable = refusal(() => set('xml', '<a/>', ['a'], '\u0001'));
     expect([unwritable.reason, unwritable.message]).toEqual([
         'xml',
@@ -476,7 +495,7 @@ test('a refusal says what it means', () => {
     ]);
     for (const path of ['a.@b', 'a.c', 'a.c.@d']) {
         const error = refusal(() => set('xml', '<a/>', dotted(path), 'x\u0001'));
-        expect([error.kind, error.path]).toEqual(['unwritable', dotted(path)]);
+        expect([error.kind, error.path]).toEqual(['xml_unwritable', dotted(path)]);
     }
     const held = refusal(() => set('xml', '<a><b/></a>', ['a'], 'x'));
     expect([held.reason, held.message]).toEqual([
