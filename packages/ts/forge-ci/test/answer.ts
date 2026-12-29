@@ -7,6 +7,7 @@ import { answerWith } from '../../forge/test/answer.ts';
 import { account, time } from '../../forge/test/item.ts';
 import type { Answer } from '../../tools/vectors.ts';
 import {
+    CheckSuite,
     type Check,
     type Commit,
     type Flow,
@@ -25,7 +26,6 @@ import {
     type CheckOutput,
     CheckRun,
     type CheckRunEdit,
-    CheckSuite,
     CheckValidators,
     CommitStatus,
     Compared,

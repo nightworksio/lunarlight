@@ -8,6 +8,7 @@ import {
     Account,
     Check,
     type CheckState,
+    CheckSuite,
     Checking,
     type Forge,
     ForgeError,
@@ -667,103 +668,10 @@ export function job(asked: Repository, id: number): Get<Job> {
     );
 }
 
-/** What a check suite holds. */
-interface SuiteFields {
-    readonly id: number;
-    readonly app: string | undefined;
-    readonly appName: string | undefined;
-    readonly reference: string | undefined;
-    readonly sha: string;
-    readonly state: CheckState;
-    readonly said: string;
-    readonly created: Moment | undefined;
-    readonly updated: Moment | undefined;
-}
-
-/** A GitHub check suite: the check runs one app made of one commit. */
-export class CheckSuite {
-    readonly #of: SuiteFields;
-
-    private constructor(fields: SuiteFields) {
-        this.#of = fields;
-    }
-
-    /**
-     * The check suite `found` describes, as GitHub writes one.
-     *
-     * @internal
-     */
-    static read(found: Members): CheckSuite {
-        const status = maybeText(found, 'status') ?? 'queued';
-        const conclusion = maybeText(found, 'conclusion');
-        const app = maybe(found, 'app');
-        const made = app === undefined ? undefined : members(app);
-        return new CheckSuite({
-            id: number(found, 'id'),
-            app: made === undefined ? undefined : maybeText(made, 'slug'),
-            appName: made === undefined ? undefined : maybeText(made, 'name'),
-            reference: maybeText(found, 'head_branch'),
-            sha: text(found, 'head_sha'),
-            state: Check.stateOfRun(status, conclusion),
-            said: conclusion ?? status,
-            created: momentOf(found, 'created_at'),
-            updated: momentOf(found, 'updated_at'),
-        });
-    }
-
-    /** Its id on GitHub. */
-    id(): number {
-        return this.#of.id;
-    }
-
-    /** The slug of the app it is of, where GitHub names it. */
-    app(): string | undefined {
-        return this.#of.app;
-    }
-
-    /** The name of the app it is of, where GitHub names it. */
-    appName(): string | undefined {
-        return this.#of.appName;
-    }
-
-    /** The branch it ran on, where GitHub names it. */
-    reference(): string | undefined {
-        return this.#of.reference;
-    }
-
-    /** The commit it ran on. */
-    sha(): string {
-        return this.#of.sha;
-    }
-
-    /** Where it stands: pending until it is done, then passed or failed. */
-    state(): CheckState {
-        return this.#of.state;
-    }
-
-    /**
-     * GitHub's own word for where it stands, which {@link CheckSuite.state} reads: its conclusion,
-     * or its status before it has one, `queued` where it says neither.
-     */
-    said(): string {
-        return this.#of.said;
-    }
-
-    /** When it was made, where GitHub says. */
-    created(): Moment | undefined {
-        return this.#of.created;
-    }
-
-    /** When it last changed, where GitHub says. */
-    updated(): Moment | undefined {
-        return this.#of.updated;
-    }
-}
-
 /** The check suites one page of GitHub's lists, as it reads them. */
 function suitesOf(_forge: Forge, body: string): readonly CheckSuite[] {
     const listed = needed(members(root(body)), 'check_suites');
-    return items(listed).map((node) => CheckSuite.read(members(node)));
+    return items(listed).map((node) => CheckSuite.read(node));
 }
 
 /**
