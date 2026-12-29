@@ -99,7 +99,7 @@ impl McpError {
             McpErrorKind::Unlisted => messages::typed_unlisted(&self.tool),
         };
         match self.source.as_deref() {
-            Some(source) => messages::typed_because(&what, source).into_owned(),
+            Some(source) => lunarlight_said::joined::because(&what, source).into_owned(),
             None => what,
         }
     }
@@ -147,7 +147,7 @@ mod tests {
             assert_eq!(
                 error.said().json(),
                 format!(
-                    r#"{{"id":"mcp.typed.because","arguments":{{"what":{{"id":"mcp.typed.{}","arguments":{{"tool":"t"}}}},"reason":{{"id":"mcp.reason.duplicate","arguments":{{}}}}}}}}"#,
+                    r#"{{"id":"said.joined.because","arguments":{{"what":{{"id":"mcp.typed.{}","arguments":{{"tool":"t"}}}},"reason":{{"id":"mcp.reason.duplicate","arguments":{{}}}}}}}}"#,
                     kind.name()
                 )
             );
