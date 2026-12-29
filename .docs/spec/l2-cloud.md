@@ -267,6 +267,9 @@ registries images and packages are published to; the others are in
 - Credentials HTTP Basic cannot carry (a username with a `:`, a control
   character in either) are refused when they are given, so no request of
   a registry given credentials goes out without them.
+- What a refusal says is a message of the crate's catalog, the client's
+  account of the answer around it and the origin it led to private in it.
+  `said()` is its id with its arguments.
 - A token, a password and a URL a registry signs are secrets. Reads are
   bounded by `Limits`, a page by `Limits::page_bytes`, and a manifest's
   4 MiB bound is raised past the specification's only where the caller
