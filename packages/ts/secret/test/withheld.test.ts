@@ -150,7 +150,7 @@ test('an excerpt is withheld before it is cut, and the cut again', () => {
     expect(excerpt('é€\u{1F600}b', 3)).toBe('é€\u{1F600}');
     expect(excerpt('\u{1F600}\u{1F600}', 1)).toBe('\u{1F600}');
     expect(excerpt('abc', Number.MAX_SAFE_INTEGER)).toBe('abc');
-    expect(excerpt('token: a b', 8)).toBe('token: [REDACTED]');
+    expect(excerpt('Session: a b', 10)).toBe('Session: [REDACTED]');
     // Half a character is read as its UTF-8 reads it, and a count is a whole number, not negative.
     expect(excerpt('a\ud800b', 2)).toBe('a\ufffd');
     expect(excerpt('\udc00', 1)).toBe('\ufffd');
@@ -160,6 +160,20 @@ test('an excerpt is withheld before it is cut, and the cut again', () => {
     expect(Withholder.of('(set, not shown)')?.excerpt(said, 100)).toBe(
         'refused https://(set, not shown)@host.example',
     );
+});
+
+test("a passphrase under a credential's name in small letters is withheld whole", () => {
+    expect(withheld('password: correct horse battery staple')).toBe('password: [REDACTED]');
+    expect(withheld('passphrase=correct horse battery')).toBe('passphrase= [REDACTED]');
+    expect(withheld('tokens: two words')).toBe('tokens: [REDACTED]');
+    for (const line of [
+        'Password: the account is locked until tomorrow',
+        'Secret: the vault answered nothing',
+        'session: the cookie had expired',
+        'passwordless: the link was sent',
+    ]) {
+        expect(withheld(line), line).toBe(line);
+    }
 });
 
 test('every address in a value loses its login', () => {
