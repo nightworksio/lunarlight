@@ -35,6 +35,8 @@ pub fn use_asking<A: 'static>(
         };
         act(does);
         let Some(due_ms) = due_ms else {
+            // Nothing is waited for now, so an earlier wait is given up.
+            waiting.set_value(None);
             return Ok(());
         };
         let acting = Rc::clone(&act);
