@@ -1,6 +1,6 @@
 {
-  "component": "moth",
-  "case": "audit/too-long-actor",
+  "component": "audit",
+  "case": "record/too-long-actor",
   "input": {
     "actor": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
     "action": "note.delete",

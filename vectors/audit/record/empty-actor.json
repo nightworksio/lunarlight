@@ -1,15 +1,15 @@
 {
-  "component": "moth",
-  "case": "audit/empty-action",
+  "component": "audit",
+  "case": "record/empty-actor",
   "input": {
-    "actor": "user:7",
-    "action": "",
+    "actor": "",
+    "action": "note.delete",
     "target": "note:12",
     "at": "2026-12-16T09:00:00Z",
     "drawn": "0000000000000000"
   },
   "expect": {
     "error": "empty",
-    "field": "action"
+    "field": "actor"
   }
 }

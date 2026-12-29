@@ -1,6 +1,6 @@
 {
-  "component": "moth",
-  "case": "audit/too-long-action",
+  "component": "audit",
+  "case": "record/too-long-action",
   "input": {
     "actor": "user:7",
     "action": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
