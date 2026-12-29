@@ -161,7 +161,7 @@ fn edit(
                 end: text.len(),
             };
             within(text, path, &place, options)?;
-            added(text, &place, path, value, options.quoting)
+            added(text, &place, path, value, options)
         }
         Err(error) => return Err(error),
         Ok(_) => match walk(text, path).map_err(|(kind, at)| Error::new(kind, text, at))? {
@@ -173,7 +173,7 @@ fn edit(
             } if adds => {
                 within(text, path, &place, options)?;
                 let rest = path.get(depth..).unwrap_or_default();
-                added(text, &place, rest, value, options.quoting)
+                added(text, &place, rest, value, options)
             }
             Found::Missing {
                 place: None,
@@ -787,12 +787,23 @@ fn same(text: &str, style: ScalarStyle, value: Scalar<'_>, quoting: Quoting) -> 
 /// `text` with the keys of `path` added after the last member of the block
 /// mapping at `place`, each a mapping within the one before but the last,
 /// which holds `value`.
-fn added(text: &str, place: &Place, path: &[&str], value: Scalar<'_>, quoting: Quoting) -> String {
+fn added(text: &str, place: &Place, path: &[&str], value: Scalar<'_>, options: &Options) -> String {
+    let quoting = options.quoting;
     let end = line_end(text);
     let (range, lead) = opening(text, place.end);
+    let before = text.get(..range.start).unwrap_or_default();
+    let after = text.get(range.end..).unwrap_or_default();
+    // Each line is indented a step deeper than the one before, by as much
+    // as the text indents, so the lines stop once the text passes its
+    // bytes: it is refused for them once it is read back, at the same
+    // byte, as what comes before that byte is written all the same.
+    let room = options.limits.most_bytes().saturating_sub(before.len());
     let mut lines = String::from(lead);
     let mut indent = place.column;
     for (number, name) in path.iter().enumerate() {
+        if lines.len() > room {
+            break;
+        }
         lines.push_str(&" ".repeat(indent));
         lines.push_str(&spell::key(name, quoting));
         lines.push(':');
@@ -803,8 +814,6 @@ fn added(text: &str, place: &Place, path: &[&str], value: Scalar<'_>, quoting: Q
         lines.push_str(end);
         indent = indent.saturating_add(place.step);
     }
-    let before = text.get(..range.start).unwrap_or_default();
-    let after = text.get(range.end..).unwrap_or_default();
     format!("{before}{lines}{after}")
 }
 

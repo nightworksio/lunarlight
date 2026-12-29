@@ -583,6 +583,43 @@ fn keys_added_past_the_depth_are_refused_before_they_are_written() {
 }
 
 #[test]
+fn keys_put_under_a_wide_indentation_stop_at_the_bytes() {
+    // The text indents by half its bytes, so each key added is indented as
+    // wide as the text, and wider: what is written stops once it passes the
+    // bytes, and is refused for them at the byte the whole would be.
+    let text = format!("a:\n{}b: 1\n", " ".repeat(500_000));
+    let keys: Vec<String> = (0..60).map(|key| format!("k{key}")).collect();
+    let mut path = vec!["a"];
+    path.extend(keys.iter().map(String::as_str));
+    let refused = put(&text, &path, Scalar::Null, &Options::new()).unwrap_err();
+    let limit = Options::new().limits.most_bytes();
+    // The text's two lines, and the first key's, end before that byte, and
+    // the second key's indentation holds it.
+    assert_eq!(
+        (refused.reason(), refused.at(), refused.line()),
+        (Kind::TooLarge { limit }, limit, 4)
+    );
+}
+
+#[test]
+fn keys_added_are_written_only_until_the_text_passes_its_bytes() {
+    let text = "x: 1\n";
+    let place = Place {
+        column: 0,
+        step: 2,
+        end: text.len(),
+    };
+    let written = |bytes: usize| {
+        let options = Options::new().limits(Limits::default().bytes(bytes));
+        added(text, &place, &["a", "b", "c"], Scalar::Null, &options)
+    };
+    // What the text has before them counts: a line is written while the
+    // whole is no longer than the bytes, as long as them included.
+    assert_eq!(written(5), "x: 1\na:\n");
+    assert_eq!(written(8), "x: 1\na:\n  b:\n");
+}
+
+#[test]
 fn an_error_names_where_the_path_stops() {
     let refused = set("a:\n  b: 1\n", &["a", "c"], Scalar::Null, &Options::new()).unwrap_err();
     assert_eq!((refused.at(), refused.line()), (5, 2));
