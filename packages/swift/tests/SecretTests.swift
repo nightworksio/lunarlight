@@ -288,6 +288,25 @@ final class SecretVectorTests: XCTestCase {
             XCTAssertEqual(wrong.prefix(5), [], "the withholder and the pattern find other tokens")
         }
     }
+
+    func testAJWTBehindAGluedNameOrAJSONEscapeIsWithheldAndItsRunReadOnce() {
+        let token = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl"
+        let marker = Secret.redacted
+        let standard = Withholder.standard
+        XCTAssertEqual(standard.withheld("cookie session-\(token)"), "cookie session-\(marker)")
+        XCTAssertEqual(standard.withheld("my_app-session_\(token)"), "my_app-session_\(marker)")
+        XCTAssertEqual(
+            standard.withheld(#"{\u0022jwt\u0022:\u0022"# + token + #"\u0022}"#),
+            #"{\u0022jwt\u0022:\u0022"# + marker + #"\u0022}"#)
+        for kept in ["a_b-c_d-\(token)", #"\u002"# + token, "x1234\(token)"] {
+            XCTAssertEqual(standard.withheld(kept), kept, "a token glued to a word was taken")
+        }
+        let runs = [
+            String(repeating: "-eyJ_eyJ", count: 25_000),
+            String(repeating: "a-eyJhbGciOiIifQ", count: 12_500) + ".eyJ",
+        ]
+        for run in runs { XCTAssertEqual(standard.withheld(run), run) }
+    }
 }
 
 /// What the vectors do not ask of the rules: how long they take.
