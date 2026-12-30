@@ -40,6 +40,16 @@ fn every_kind_has_its_name_and_says_what_it_means() {
             "the table has that key already",
         ),
         (
+            Kind::NoSource,
+            "no_source",
+            "the path in the file to take from names no value",
+        ),
+        (
+            Kind::SourceMismatch,
+            "source_mismatch",
+            "the path in the file to take from steps into a value of another kind",
+        ),
+        (
             Kind::Refused(Reason::DuplicateKey),
             "duplicate_key",
             "a key is written twice",
@@ -60,6 +70,8 @@ fn only_a_refusal_of_a_reader_or_a_program_carries_a_fix() {
         Kind::NoPath,
         Kind::Mismatch,
         Kind::KeyExists,
+        Kind::NoSource,
+        Kind::SourceMismatch,
     ] {
         assert_eq!(kind.fix(), None, "{kind:?}");
         assert_eq!(Error::asked(kind).fix(), None, "{kind:?}");

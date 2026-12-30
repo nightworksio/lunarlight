@@ -727,6 +727,20 @@ impl Toml {
 
     /// The node `steps` names, or why it names none.
     fn found(&self, steps: &[&str]) -> Result<usize, Error> {
+        self.reached(steps, [Kind::NoPath, Kind::Mismatch])
+    }
+
+    /// The node `steps` names in the file a section is spliced from, or
+    /// why it names none, as [`Kind::NoSource`] and
+    /// [`Kind::SourceMismatch`]: the caller tells by the kind which of the
+    /// two files the place is in.
+    fn source(&self, steps: &[&str]) -> Result<usize, Error> {
+        self.reached(steps, [Kind::NoSource, Kind::SourceMismatch])
+    }
+
+    /// The node `steps` names, or the refusal of `missing` where it names
+    /// none and of `mismatch` where it steps into a value of another kind.
+    fn reached(&self, steps: &[&str], [missing, mismatch]: [Kind; 2]) -> Result<usize, Error> {
         let (kind, node) = match self.document.walk(steps) {
             Walk::Found(node) if !steps.is_empty() => return Ok(node),
             Walk::Found(node)
@@ -734,11 +748,11 @@ impl Toml {
             | Walk::Blocked {
                 node,
                 mismatch: false,
-            } => (Kind::NoPath, node),
+            } => (missing, node),
             Walk::Blocked {
                 node,
                 mismatch: true,
-            } => (Kind::Mismatch, node),
+            } => (mismatch, node),
         };
         Err(self.refusal(kind, node, steps))
     }

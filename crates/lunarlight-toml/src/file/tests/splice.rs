@@ -218,26 +218,30 @@ fn what_is_no_section_is_not_spliced() {
             error.path().map(<[String]>::to_vec).unwrap_or_default(),
         )
     };
-    // About the file spliced from.
+    // About the file spliced from, by kinds of its own.
     assert_eq!(
         refused("", &["t"], "x = 1\n", &["x"]),
-        ("mismatch", Some(0), steps(&["x"]))
+        ("source_mismatch", Some(0), steps(&["x"]))
+    );
+    assert_eq!(
+        refused("", &["t"], "x = 1\n", &["x", "y"]),
+        ("source_mismatch", Some(0), steps(&["x", "y"]))
     );
     assert_eq!(
         refused("", &["t"], "[a.b]\n", &["a"]),
-        ("mismatch", Some(1), steps(&["a"]))
+        ("source_mismatch", Some(1), steps(&["a"]))
     );
     assert_eq!(
         refused("", &["t"], "t = { k = 1 }\n", &["t"]),
-        ("mismatch", Some(0), steps(&["t"]))
+        ("source_mismatch", Some(0), steps(&["t"]))
     );
     assert_eq!(
         refused("", &["t"], "[[p]]\n", &["p"]),
-        ("mismatch", Some(2), steps(&["p"]))
+        ("source_mismatch", Some(2), steps(&["p"]))
     );
     assert_eq!(
         refused("", &["t"], "[t]\n", &["u"]),
-        ("no_path", Some(0), steps(&["u"]))
+        ("no_source", Some(0), steps(&["u"]))
     );
     // About this file.
     assert_eq!(

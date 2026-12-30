@@ -54,6 +54,16 @@ pub(crate) const fn kind_key_exists() -> Message<'static> {
     Message::plain("toml.kind.key_exists", "the table has that key already")
 }
 
+/// A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it.
+pub(crate) const fn kind_no_source() -> Message<'static> {
+    Message::plain("toml.kind.no_source", "the path in the file to take from names no value")
+}
+
+/// A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it.
+pub(crate) const fn kind_source_mismatch() -> Message<'static> {
+    Message::plain("toml.kind.source_mismatch", "the path in the file to take from steps into a value of another kind")
+}
+
 /// TOML is a way to write settings as text, a setting on each line.
 pub(crate) const fn reason_toml() -> Message<'static> {
     Message::plain("toml.reason.toml", "the TOML reader refuses the file")
@@ -159,6 +169,18 @@ pub(crate) const fn explained_what_key_exists() -> Sentence<'static> {
     Sentence::plain("toml.explained.what.key_exists", "The file has that setting already.")
 }
 
+/// A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_what_no_source() -> Sentence<'static> {
+    Sentence::plain("toml.explained.what.no_source", "The path names no setting the file to take from has.")
+}
+
+/// A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_what_source_mismatch() -> Sentence<'static> {
+    Sentence::plain("toml.explained.what.source_mismatch", "The path goes through a setting of the file to take from of another kind than it names, or names no section of it.")
+}
+
 /// A key is the name of a setting. A table is a group of settings under one name.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_what_duplicate_key() -> Sentence<'static> {
@@ -241,6 +263,18 @@ pub(crate) const fn explained_todo_mismatch() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_todo_key_exists() -> Sentence<'static> {
     Sentence::plain("toml.explained.todo.key_exists", "Set the setting that is there, or add one of another name.")
+}
+
+/// A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_todo_no_source() -> Sentence<'static> {
+    Sentence::plain("toml.explained.todo.no_source", "Check the path against the file to take from.")
+}
+
+/// A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_todo_source_mismatch() -> Sentence<'static> {
+    Sentence::plain("toml.explained.todo.source_mismatch", "Name a section of the file to take from: a table a header opens, or an item of an array of tables.")
 }
 
 /// It is shown beside what is wrong with the file.

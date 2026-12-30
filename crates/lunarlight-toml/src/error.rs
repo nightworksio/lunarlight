@@ -49,6 +49,18 @@ pub enum Kind {
     /// A key added to a table that has it already, at the first byte of
     /// the key that is there.
     KeyExists,
+    /// The path of the other file a section is
+    /// [`splice`](crate::Toml::splice)d from names no value there, as
+    /// [`NoPath`](Self::NoPath) says of a path of this one, and its place
+    /// is in that file's text. A kind of its own, so that a caller knows
+    /// which of the two files to open.
+    NoSource,
+    /// The path of the other file a section is
+    /// [`splice`](crate::Toml::splice)d from steps into a value of another
+    /// kind there, as [`Mismatch`](Self::Mismatch) says of a path of this
+    /// one, or names what is neither a table a header opens nor an item of
+    /// an array of tables; its place is in that file's text.
+    SourceMismatch,
     /// A TOML reader refused the file, for the reason its message says, as
     /// [`Error::refused`] reads it; a program refused a setting of it, as
     /// [`Error::setting`] places one; or [`Toml`](crate::Toml) refuses a
@@ -69,6 +81,8 @@ impl Kind {
             Self::NoPath => "no_path",
             Self::Mismatch => "mismatch",
             Self::KeyExists => "key_exists",
+            Self::NoSource => "no_source",
+            Self::SourceMismatch => "source_mismatch",
             Self::Refused(reason) => reason.name(),
         }
     }
@@ -96,6 +110,8 @@ impl Kind {
             Self::NoPath => messages::kind_no_path(),
             Self::Mismatch => messages::kind_mismatch(),
             Self::KeyExists => messages::kind_key_exists(),
+            Self::NoSource => messages::kind_no_source(),
+            Self::SourceMismatch => messages::kind_source_mismatch(),
             Self::Refused(reason) => reason.message(),
         }
     }

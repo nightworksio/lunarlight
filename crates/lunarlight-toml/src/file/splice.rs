@@ -52,10 +52,12 @@ impl Toml {
     ///
     /// # Errors
     ///
-    /// [`Kind::NoPath`] and [`Kind::Mismatch`] as for [`set`](Self::set),
-    /// about `from` and in its text, where `from` has no table at
-    /// `from_path`, and [`Kind::Mismatch`] where what it names is no table
-    /// a header opens and no item of an array of tables. As for
+    /// [`Kind::NoSource`] and [`Kind::SourceMismatch`], where
+    /// [`set`](Self::set) would refuse `from_path` as [`Kind::NoPath`] and
+    /// [`Kind::Mismatch`], about `from` and in its text, and
+    /// [`Kind::SourceMismatch`] where what it names is no table a header
+    /// opens and no item of an array of tables: kinds of their own, so that
+    /// a caller knows which of the two files the place is in. As for
     /// [`set`](Self::set) about this file where `path` is empty or steps
     /// into a value of another kind, and [`Kind::Mismatch`] where it names a
     /// value that is neither a table a header can open nor an array of
@@ -75,11 +77,11 @@ impl Toml {
     ) -> Result<(), Error> {
         let path = steps(path);
         let from_steps = steps(from_path);
-        let source = from.found(&from_steps)?;
+        let source = from.source(&from_steps)?;
         let from_item = match from.document.table(source).map(|table| table.how) {
             Some(How::Header) => false,
             Some(How::Item) => true,
-            _ => return Err(from.refusal(Kind::Mismatch, source, &from_steps)),
+            _ => return Err(from.refusal(Kind::SourceMismatch, source, &from_steps)),
         };
         let (into, item, keys) = if let Walk::Missing { table, depth } = self.document.walk(&path) {
             if !self.headed_table(table) {

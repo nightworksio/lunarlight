@@ -40,6 +40,14 @@ message = "the path steps into a value of another kind"
 note = "A table is a group of settings under one name. A key is the name of a setting."
 message = "the table has that key already"
 
+[kind.no_source]
+note = "A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it."
+message = "the path in the file to take from names no value"
+
+[kind.source_mismatch]
+note = "A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it."
+message = "the path in the file to take from steps into a value of another kind"
+
 # Why a reader or the program refuses it, in one sentence.
 
 [reason.toml]
@@ -123,6 +131,14 @@ message = "The path goes through a setting of another kind than it names."
 note = "TOML is a way to write settings as text, a setting on each line."
 message = "The file has that setting already."
 
+[explained.what.no_source]
+note = "A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it."
+message = "The path names no setting the file to take from has."
+
+[explained.what.source_mismatch]
+note = "A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it."
+message = "The path goes through a setting of the file to take from of another kind than it names, or names no section of it."
+
 [explained.what.duplicate_key]
 note = "A key is the name of a setting. A table is a group of settings under one name."
 message = "A key is written twice in one table."
@@ -178,6 +194,14 @@ message = "Check each step of the path against what the file holds there."
 [explained.todo.key_exists]
 note = "TOML is a way to write settings as text, a setting on each line."
 message = "Set the setting that is there, or add one of another name."
+
+[explained.todo.no_source]
+note = "A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it."
+message = "Check the path against the file to take from."
+
+[explained.todo.source_mismatch]
+note = "A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it."
+message = "Name a section of the file to take from: a table a header opens, or an item of an array of tables."
 
 [explained.todo.refused]
 note = "It is shown beside what is wrong with the file."
