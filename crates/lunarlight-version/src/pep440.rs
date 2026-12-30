@@ -72,6 +72,11 @@ enum Local {
 /// that folded the case of other letters would read some of them as
 /// letters of the pattern. A number is held up to 2⁶⁴ − 1, and one past it
 /// refused.
+///
+/// `==` and [`Hash`] compare the normalized form, trailing zeros of the
+/// release included, and [`against`](Self::against) compares order: `1.0`
+/// and `1.0.0` are unequal and the same version. A set of versions keeps
+/// both; one that should keep one of each order compares by `against`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Pep440 {
     epoch: u64,

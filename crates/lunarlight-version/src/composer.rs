@@ -55,6 +55,12 @@ const NUMBER: i8 = 4;
 /// `patch` after it. A branch is ordered against nothing but itself: it
 /// moves, so no number says where it stands. A number is held up to
 /// 2⁶³ − 1, what PHP holds, and one past it refused.
+///
+/// `==` and [`Hash`] compare the normalized form, and
+/// [`against`](Self::against) compares order, as `version_compare` does:
+/// two forms it reads as one version are unequal and the same. A set of
+/// versions keeps both; one that should keep one of each order compares by
+/// `against`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Composer {
     normalized: String,
