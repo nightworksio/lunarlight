@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "request/commit-files-author-with-no-email",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "t0ken"
+    },
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Add a",
+        "files": [
+          {
+            "create": "d/a b",
+            "content": "hi"
+          }
+        ],
+        "author": {
+          "name": "Ada",
+          "email": " "
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

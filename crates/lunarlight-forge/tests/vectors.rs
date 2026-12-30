@@ -111,7 +111,8 @@
 //!   "force" }`, `force` `true` where the branch is moved wherever it is,
 //!   which may be left out; `tree` `{ "reference", "path" }`, `path` left
 //!   out for the root.
-//! - `commit_files` `{ "branch", "message", "files" }`, each file `{
+//! - `commit_files` `{ "branch", "message", "files", "author", "committer"
+//!   }`, the last two `{ "name", "email" }` where the commit names one, each file `{
 //!   "create" }`, `{ "update", "revision" }` or `{ "delete", "revision" }`
 //!   with its path, and what it holds as `content`, a text, or `base64`;
 //!   `commit_files_graphed` the same; `create_orphan_branch` and
@@ -119,7 +120,8 @@
 //! - `commit_files_from` `{ "head", "change" }`: the commit the caller read
 //!   the branch at, and the change as `commit_files` takes one.
 //! - `commit_at` and `replace_tree` `{ "branch", "head", "message",
-//!   "files" }`: the commit the caller read the branch at, and each file `{
+//!   "files", "author", "committer" }`, the last two as `commit_files` has
+//!   them: the commit the caller read the branch at, and each file `{
 //!   "path" }` with what it holds as `content`, a text, or `base64`, or with
 //!   neither where it is to be gone;
 //! - `write_files` `{ "branch", "message", "files" }`, each file `{ "path"

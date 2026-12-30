@@ -1,0 +1,56 @@
+{
+  "component": "forge",
+  "case": "request/github-create-file-by-an-author",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "t0ken"
+    },
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Add a",
+        "files": [
+          {
+            "create": "d/a b",
+            "content": "hi"
+          }
+        ],
+        "author": {
+          "name": "Ada Lovelace",
+          "email": "ada@example.com"
+        },
+        "committer": {
+          "name": "Translations",
+          "email": "bot@example.com"
+        }
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://api.github.com/repos/acme/app/contents/d/a%20b",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge",
+        "Authorization: Bearer t0ken",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "message": "Add a",
+        "branch": "main",
+        "content": "aGk=",
+        "author": {
+          "name": "Ada Lovelace",
+          "email": "ada@example.com"
+        },
+        "committer": {
+          "name": "Translations",
+          "email": "bot@example.com"
+        }
+      }
+    }
+  }
+}

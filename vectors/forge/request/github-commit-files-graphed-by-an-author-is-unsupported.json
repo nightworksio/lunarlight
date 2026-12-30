@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "request/github-commit-files-graphed-by-an-author-is-unsupported",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "t0ken"
+    },
+    "call": {
+      "commit_files_graphed": {
+        "branch": "main",
+        "message": "Add a",
+        "files": [
+          {
+            "create": "d/a b",
+            "content": "hi"
+          }
+        ],
+        "author": {
+          "name": "Ada Lovelace",
+          "email": "ada@example.com"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

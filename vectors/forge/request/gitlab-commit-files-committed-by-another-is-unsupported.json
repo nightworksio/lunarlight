@@ -1,0 +1,39 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-commit-files-committed-by-another-is-unsupported",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Sync",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "update": "b",
+            "content": "2",
+            "revision": "r1"
+          },
+          {
+            "delete": "c",
+            "revision": "r2"
+          }
+        ],
+        "author": {
+          "name": "Ada Lovelace",
+          "email": "ada@example.com"
+        },
+        "committer": {
+          "name": "Translations",
+          "email": "bot@example.com"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

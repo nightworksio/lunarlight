@@ -11,9 +11,9 @@
 use jiff::Timestamp;
 use lunarlight_encoding::decode_base64;
 use lunarlight_forge::{
-    Change, Comment, Commit, Cursor, Error, FileAt, Files, Flow, Issue, Judged, Keeping, List,
-    Listed, NewIssue, NewPull, NewRelease, On, Pollable, Polled, PullEdit, PullRequest, Release,
-    Repository, Revision, Step, Wanted, Which, WriteError,
+    Author, Change, Comment, Commit, Cursor, Error, FileAt, Files, Flow, Issue, Judged, Keeping,
+    List, Listed, NewIssue, NewPull, NewRelease, On, Pollable, Polled, PullEdit, PullRequest,
+    Release, Repository, Revision, Step, Wanted, Which, WriteError,
 };
 use lunarlight_http::{Request, Response};
 use lunarlight_testkit::exchange;
@@ -156,6 +156,22 @@ pub(crate) struct Changing {
     branch: String,
     message: String,
     files: Vec<Changed>,
+    author: Option<Person>,
+    committer: Option<Person>,
+}
+
+/// Who a commit names: `{ "name", "email" }`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Person {
+    name: String,
+    email: String,
+}
+
+impl Person {
+    fn author(&self) -> Author {
+        Author::new(&self.name, &self.email)
+    }
 }
 
 #[derive(Deserialize)]
@@ -172,16 +188,21 @@ pub(crate) struct Changed {
 impl Changing {
     /// The change the case names.
     fn change(&self) -> Change {
-        self.files
-            .iter()
-            .fold(Change::new(&self.message), |change, file| {
-                match (&file.create, &file.update, &file.delete) {
-                    (Some(path), None, None) => change.create(path, file.bytes()),
-                    (None, Some(path), None) => change.update(path, file.bytes(), file.revision()),
-                    (None, None, Some(path)) => change.delete(path, file.revision()),
-                    _ => panic!("a file is created, updated or deleted"),
-                }
-            })
+        let mut change = Change::new(&self.message);
+        if let Some(author) = &self.author {
+            change = change.by(author.author());
+        }
+        if let Some(committer) = &self.committer {
+            change = change.committed_by(committer.author());
+        }
+        self.files.iter().fold(change, |change, file| {
+            match (&file.create, &file.update, &file.delete) {
+                (Some(path), None, None) => change.create(path, file.bytes()),
+                (None, Some(path), None) => change.update(path, file.bytes(), file.revision()),
+                (None, None, Some(path)) => change.delete(path, file.revision()),
+                _ => panic!("a file is created, updated or deleted"),
+            }
+        })
     }
 }
 
@@ -195,6 +216,8 @@ pub(crate) struct Known {
     head: String,
     message: String,
     files: Vec<Left>,
+    author: Option<Person>,
+    committer: Option<Person>,
 }
 
 #[derive(Deserialize)]
@@ -208,15 +231,20 @@ struct Left {
 impl Known {
     /// The files the case names.
     fn files(&self) -> Files {
+        let mut files = Files::new(&self.message);
+        if let Some(author) = &self.author {
+            files = files.by(author.author());
+        }
+        if let Some(committer) = &self.committer {
+            files = files.committed_by(committer.author());
+        }
         self.files
             .iter()
-            .fold(Files::new(&self.message), |files, file| {
-                match (&file.content, &file.base64) {
-                    (Some(text), None) => files.hold(&file.path, text.as_str()),
-                    (None, Some(text)) => files.hold(&file.path, decode_base64(text).unwrap()),
-                    (None, None) => files.remove(&file.path),
-                    (Some(_), Some(_)) => panic!("a file holds a text or bytes"),
-                }
+            .fold(files, |files, file| match (&file.content, &file.base64) {
+                (Some(text), None) => files.hold(&file.path, text.as_str()),
+                (None, Some(text)) => files.hold(&file.path, decode_base64(text).unwrap()),
+                (None, None) => files.remove(&file.path),
+                (Some(_), Some(_)) => panic!("a file holds a text or bytes"),
             })
     }
 }
