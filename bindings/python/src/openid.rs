@@ -41,7 +41,7 @@ impl IdToken {
         answered(|| self.0.id())
     }
 
-    /// The last instant it is accepted, its expiry with the leeway, in
+    /// The instant it stops being accepted, its expiry with the leeway, in
     /// RFC 3339.
     fn until(&self) -> PyResult<String> {
         answered(|| self.0.until())
