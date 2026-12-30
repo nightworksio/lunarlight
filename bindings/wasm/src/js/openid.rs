@@ -69,7 +69,7 @@ impl IdToken {
         self.0.id()
     }
 
-    /// The last instant it is accepted, its expiry with the leeway, in
+    /// The instant it stops being accepted, its expiry with the leeway, in
     /// RFC 3339.
     #[must_use]
     pub fn until(&self) -> String {
