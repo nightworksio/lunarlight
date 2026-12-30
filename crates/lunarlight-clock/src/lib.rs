@@ -73,7 +73,6 @@ mod until;
 pub use clock::Clock;
 // What a clock answers, so a clock is written without naming jiff.
 pub use jiff::Timestamp;
-pub use lunarlight_port::Boxed;
 pub use second::{whole_second, whole_seconds};
 #[cfg(any(
     not(all(target_family = "wasm", target_os = "unknown")),
