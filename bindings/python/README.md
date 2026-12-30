@@ -26,6 +26,8 @@ Each component is behind a feature of its name, as in the bridge:
 - `egress`: a dial and a WebSocket's handshake judged by a policy of
   where a connection may lead, every name looked up by the host's own
   resolver, asked through the question loop;
+- `hls`: an HLS playlist read within limits, every address in it found
+  and resolved, and the playlist written again with addresses replaced;
 - `http`: byte ranges alone, a `Range` written and read, a
   `Content-Range` read, how a server answers a range, and what came back
   held to what was asked;

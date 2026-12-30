@@ -19,6 +19,8 @@ pub(crate) fn versions() -> String {
         "doctor",
         #[cfg(feature = "egress")]
         "egress",
+        #[cfg(feature = "hls")]
+        "hls",
         #[cfg(feature = "http")]
         "http",
         #[cfg(feature = "locale")]

@@ -11,7 +11,7 @@
 
 #[cfg(any(feature = "egress", feature = "trace"))]
 pub(crate) use bounds::{Bounds, bound};
-#[cfg(any(feature = "redact", feature = "webhook"))]
+#[cfg(any(feature = "hls", feature = "redact", feature = "webhook"))]
 pub(crate) use lunarlight_bridge::secret::held;
 pub(crate) use lunarlight_bridge::secret::lent;
 #[cfg(any(feature = "doctor", feature = "redact"))]

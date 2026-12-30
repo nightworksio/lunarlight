@@ -689,6 +689,7 @@ dependencies = [
  "lunarlight-doctor",
  "lunarlight-egress",
  "lunarlight-encoding",
+ "lunarlight-hls",
  "lunarlight-http",
  "lunarlight-locale",
  "lunarlight-messageformat",
@@ -887,6 +888,16 @@ name = "lunarlight-glob"
 version = "0.0.0"
 dependencies = [
  "lunarlight-said",
+]
+
+[[package]]
+name = "lunarlight-hls"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-http",
+ "lunarlight-lines",
+ "lunarlight-said",
+ "lunarlight-secret",
 ]
 
 [[package]]
