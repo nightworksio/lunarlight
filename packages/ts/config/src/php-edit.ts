@@ -2,6 +2,8 @@
 // characters it is about rewritten, and every other character as it was. A key and a value are
 // written as the file writes its own.
 
+import { largest } from '@nightworksio/lunarlight-shared';
+
 import { chars, type Layout, type Style } from './php-layout.ts';
 import { changed, type Quote, quoted, said } from './php-literal.ts';
 import {
@@ -450,7 +452,7 @@ export class Edit {
             const shown = keyOf(key);
             return shown === undefined ? [] : [chars(this.#key(shown, this.#style.quote))];
         });
-        return width + Math.max(0, ...widths) + 1;
+        return width + largest(widths, 0) + 1;
     }
 
     /** The text with the key `key` and `value` added to `array` at `index` among its elements. */
