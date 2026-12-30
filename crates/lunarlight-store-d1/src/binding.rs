@@ -74,6 +74,11 @@ impl Sql for D1 {
         Dialect::Sqlite
     }
 
+    /// D1's own: a row, a text or bytes of up to 2,000,000 bytes.
+    fn most_bytes(&self) -> usize {
+        crate::MOST_ROW
+    }
+
     fn transaction(
         &self,
         statements: Vec<Statement>,
