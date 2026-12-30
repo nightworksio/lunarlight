@@ -495,8 +495,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // from bytes under either choice of line ends. Raised for the one grammar of a host's name,
     // which http, crypto, webauthn and mail share, and for what each of its faults says, which
     // http and secret share, and for Punycode, near 900 of it, which schema and secret share, and
-    // for the line end a text is written with. Raised near 100 for the character class a table of
-    // Unicode's is made into.
+    // for the line end a text is written with.
     // Raised near 500 for what the editors of a file of lines share: a byte's line and column, the
     // bytes a string's places are at, the line end a file keeps and a line's indentation. Raised near
     // 500 for the characters XML's names are made of and where each part of an element is written.

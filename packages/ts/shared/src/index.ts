@@ -84,7 +84,6 @@ export {
     byUnits,
     byteLength,
     bytewise,
-    classOf,
     cut,
     debugQuoted,
     decoderOf,
