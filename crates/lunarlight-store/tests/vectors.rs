@@ -70,8 +70,36 @@
 //!   where the store holds what it held before. It is
 //!   `{ "error": "refused" }` where the batch writes a key twice, and
 //!   nothing is written.
+//!
+//! They hold as well the bodies a remote database is asked and answers
+//! with, as `remote::wire` writes and reads them. A value is written as the
+//! wire writes one: `null`, `{ "integer": <decimal text> }`,
+//! `{ "text" }` or `{ "bytes": <padded base64> }`. A catalog is a list of
+//! `{ "name", "sql", "answers" }`, `answers` being `rows` or `changes`, of
+//! a SQLite database. An answer is `{ "names", "rows", "changed" }`, the
+//! count as decimal text.
+//!
+//! - `remote/request/…`: `input` is `{ "statements" }`, each
+//!   `{ "name", "values" }`, answered as `{ "ok": <text> }`, the body.
+//! - `remote/read/…`: `input` is `{ "catalog", "body", "bounds" }`, the
+//!   bounds optional and each of `request_bytes`, `statements` and
+//!   `values` in them too, the rest as `Bounds::new` has them. It is
+//!   answered as `{ "ok": [<statement>] }`, each `{ "sql", "answers",
+//!   "values" }`, or `{ "error": "refused" }`.
+//! - `remote/answers/…`: `input` is `{ "answers" }`, answered as
+//!   `{ "ok": <text> }`, the body.
+//! - `remote/answered/…`: `input` is `{ "body", "asked", "most" }`: the
+//!   body, what each statement asked for, `rows` or `changes`, and the
+//!   most bytes it is read within, which is optional. It is answered as
+//!   `{ "ok": [<answer>] }`, or `{ "error": "unreadable" }`.
+//! - `remote/error/…`: `input` is `{ "kind", "reason", "sqlstate",
+//!   "sqlite_code", "constraint" }`, the last three optional and the code
+//!   a whole number, answered as `{ "ok": <text> }`, the body.
+//! - `remote/failed/…`: `input` is `{ "body" }`, answered as `{ "ok":
+//!   <error> }` in the shape of `remote/error/`'s input, or
+//!   `{ "error": "unreadable" }`.
 
-#![cfg(feature = "limit")]
+#![cfg(all(feature = "limit", feature = "remote"))]
 
 #[cfg(test)]
 mod runner {
@@ -319,6 +347,12 @@ mod runner {
             ["page", "cursor"] => cursor(input),
             ["page", "cut"] => cut(input),
             ["together", _] => together(input),
+            ["remote", "request"] => remote::request(input),
+            ["remote", "read"] => remote::read(input),
+            ["remote", "answers"] => remote::answers(input),
+            ["remote", "answered"] => remote::answered(input),
+            ["remote", "error"] => remote::error(input),
+            ["remote", "failed"] => remote::failed(input),
             _ => panic!("{case} is no kind of case store answers"),
         }
     }
@@ -335,5 +369,239 @@ mod runner {
         )
         .unwrap();
         assert!(answered > 0, "vectors/store holds no case");
+    }
+
+    /// The cases of `remote/`, answered through `remote::wire`.
+    mod remote {
+        use lunarlight_encoding::{decode_base64, encode_base64};
+        use lunarlight_store::remote::{Bounds, Catalog, wire};
+        use lunarlight_store::{Answer, Answers, Dialect, FailedKind, Said, StoreError, Value};
+        use serde_json::{Value as Json, json};
+
+        fn text<'j>(given: &'j Json, key: &str) -> &'j str {
+            given[key]
+                .as_str()
+                .unwrap_or_else(|| panic!("{key} is no text"))
+        }
+
+        fn list<'j>(given: &'j Json, key: &str) -> &'j [Json] {
+            given[key]
+                .as_array()
+                .unwrap_or_else(|| panic!("{key} is no list"))
+        }
+
+        fn value(given: &Json) -> Value {
+            if given.is_null() {
+                return Value::Null;
+            }
+            let (kind, written) = given.as_object().unwrap().iter().next().unwrap();
+            let written = written.as_str().unwrap();
+            match kind.as_str() {
+                "integer" => Value::Integer(written.parse().unwrap()),
+                "text" => Value::Text(written.to_owned()),
+                "bytes" => Value::Bytes(decode_base64(written).unwrap()),
+                other => panic!("{other} is no kind of value"),
+            }
+        }
+
+        fn shown(value: &Value) -> Json {
+            match value {
+                Value::Null => Json::Null,
+                Value::Integer(integer) => json!({ "integer": integer.to_string() }),
+                Value::Text(text) => json!({ "text": text }),
+                Value::Bytes(bytes) => json!({ "bytes": encode_base64(bytes) }),
+            }
+        }
+
+        fn asked(name: &str) -> Answers {
+            match name {
+                "rows" => Answers::Rows,
+                "changes" => Answers::Changes,
+                other => panic!("{other} is nothing a statement answers with"),
+            }
+        }
+
+        const fn named(answers: Answers) -> &'static str {
+            match answers {
+                Answers::Rows => "rows",
+                Answers::Changes => "changes",
+            }
+        }
+
+        fn catalog(given: &[Json]) -> Catalog {
+            given
+                .iter()
+                .fold(Catalog::new(Dialect::Sqlite), |catalog, allowed| {
+                    let (name, sql) = (text(allowed, "name"), text(allowed, "sql"));
+                    match asked(text(allowed, "answers")) {
+                        Answers::Rows => catalog.query(name, sql),
+                        Answers::Changes => catalog.change(name, sql),
+                    }
+                    .unwrap()
+                })
+        }
+
+        fn bounds(given: Option<&Json>) -> Bounds {
+            let mut bounds = Bounds::new();
+            let Some(given) = given else {
+                return bounds;
+            };
+            let most = |key: &str| {
+                let most = given.get(key)?.as_u64().unwrap();
+                Some(usize::try_from(most).unwrap())
+            };
+            if let Some(bytes) = most("request_bytes") {
+                bounds = bounds.request_bytes(bytes);
+            }
+            if let Some(statements) = most("statements") {
+                bounds = bounds.statements(statements);
+            }
+            if let Some(values) = most("values") {
+                bounds = bounds.values(values);
+            }
+            bounds
+        }
+
+        fn answer(given: &Json) -> Answer {
+            let names = list(given, "names").iter();
+            let rows = list(given, "rows").iter();
+            Answer {
+                names: names
+                    .map(|name| name.as_str().unwrap().to_owned())
+                    .collect(),
+                rows: rows
+                    .map(|row| row.as_array().unwrap().iter().map(value).collect())
+                    .collect(),
+                changed: text(given, "changed").parse().unwrap(),
+            }
+        }
+
+        fn answer_shown(answer: &Answer) -> Json {
+            let rows: Vec<Vec<Json>> = answer
+                .rows
+                .iter()
+                .map(|row| row.iter().map(shown).collect())
+                .collect();
+            json!({ "names": answer.names, "rows": rows, "changed": answer.changed.to_string() })
+        }
+
+        pub(super) fn request(input: &Json) -> Json {
+            let statements: Vec<(&str, Vec<Value>)> = list(input, "statements")
+                .iter()
+                .map(|statement| {
+                    let values = list(statement, "values").iter().map(value).collect();
+                    (text(statement, "name"), values)
+                })
+                .collect();
+            let asked = statements
+                .iter()
+                .map(|(name, values)| (*name, values.as_slice()));
+            json!({ "ok": wire::request(asked) })
+        }
+
+        pub(super) fn read(input: &Json) -> Json {
+            let body = text(input, "body").as_bytes();
+            let catalog = catalog(list(input, "catalog"));
+            match wire::read_request(body, &catalog, &bounds(input.get("bounds"))) {
+                Ok(statements) => {
+                    let read: Vec<Json> = statements
+                        .iter()
+                        .map(|statement| {
+                            let values: Vec<Json> = statement.params.iter().map(shown).collect();
+                            let answers = named(statement.answers);
+                            json!({ "sql": statement.sql, "answers": answers, "values": values })
+                        })
+                        .collect();
+                    json!({ "ok": read })
+                }
+                Err(error) => {
+                    assert_eq!(error.failed(), FailedKind::Refused, "{error}");
+                    json!({ "error": "refused" })
+                }
+            }
+        }
+
+        pub(super) fn answers(input: &Json) -> Json {
+            let answers: Vec<Answer> = list(input, "answers").iter().map(answer).collect();
+            json!({ "ok": wire::answers(&answers) })
+        }
+
+        pub(super) fn answered(input: &Json) -> Json {
+            let body = text(input, "body").as_bytes();
+            let asked: Vec<Answers> = list(input, "asked")
+                .iter()
+                .map(|name| self::asked(name.as_str().unwrap()))
+                .collect();
+            let most = input
+                .get("most")
+                .map_or(Bounds::new().most_answer_bytes(), |most| {
+                    usize::try_from(most.as_u64().unwrap()).unwrap()
+                });
+            match wire::read_answers(body, &asked, most) {
+                Some(answers) => {
+                    let shown: Vec<Json> = answers.iter().map(answer_shown).collect();
+                    json!({ "ok": shown })
+                }
+                None => json!({ "error": "unreadable" }),
+            }
+        }
+
+        fn kind(name: &str) -> FailedKind {
+            let kinds = [
+                FailedKind::Unavailable,
+                FailedKind::Refused,
+                FailedKind::Unaddressed,
+                FailedKind::Foreign,
+                FailedKind::Standby,
+            ];
+            kinds
+                .into_iter()
+                .find(|kind| kind.name() == name)
+                .unwrap_or_else(|| panic!("{name} is no kind of failure"))
+        }
+
+        pub(super) fn error(input: &Json) -> Json {
+            let optional = |key: &str| input.get(key).map(|written| written.as_str().unwrap());
+            let reason = text(input, "reason");
+            let mut error = StoreError::new(kind(text(input, "kind")), reason);
+            let code = input
+                .get("sqlite_code")
+                .map(|code| i32::try_from(code.as_i64().unwrap()).unwrap());
+            let (sqlstate, constraint) = (optional("sqlstate"), optional("constraint"));
+            if sqlstate.is_some() || code.is_some() || constraint.is_some() {
+                let mut said = Said::new(reason);
+                if let Some(sqlstate) = sqlstate {
+                    said = said.with_sqlstate(sqlstate);
+                }
+                if let Some(code) = code {
+                    said = said.with_sqlite_code(code);
+                }
+                if let Some(constraint) = constraint {
+                    said = said.with_constraint(constraint);
+                }
+                error = error.with_said(said);
+            }
+            json!({ "ok": wire::error(&error) })
+        }
+
+        pub(super) fn failed(input: &Json) -> Json {
+            let body = text(input, "body").as_bytes();
+            let Some(error) = wire::read_error(body, Bounds::new().most_answer_bytes()) else {
+                return json!({ "error": "unreadable" });
+            };
+            let mut shown = json!({ "kind": error.kind(), "reason": error.reason() });
+            if let Some(said) = error.said() {
+                if let Some(sqlstate) = said.sqlstate() {
+                    shown["sqlstate"] = json!(sqlstate);
+                }
+                if let Some(code) = said.sqlite_code() {
+                    shown["sqlite_code"] = json!(code);
+                }
+                if let Some(constraint) = said.constraint() {
+                    shown["constraint"] = json!(constraint);
+                }
+            }
+            json!({ "ok": shown })
+        }
     }
 }

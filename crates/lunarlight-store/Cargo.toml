@@ -132,7 +132,7 @@ required-features = ["remote"]
 
 [[test]]
 name = "vectors"
-required-features = ["limit"]
+required-features = ["limit", "remote"]
 
 [lints]
 workspace = true
