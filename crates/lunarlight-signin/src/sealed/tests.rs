@@ -130,14 +130,14 @@ fn a_cookie_is_as_long_as_a_browser_keeps_and_no_longer() {
 fn a_value_longer_than_any_cookie_is_not_opened() {
     let keys = CookieKeys::new(shared(1)).unwrap();
     let seal = seal(&keys, "a", "b");
-    // Sealed, 28 bytes more, and in base64 a third longer.
+    // Sealed, 44 bytes more, and in base64 a third longer.
     let value = |plain: usize| {
         let sealing = Sealing::new("a", b"b");
         let plain = "x".repeat(plain);
         let sealed = run(sealer(1).seal(&shared(1), sealing, plain.as_bytes())).unwrap();
         record(&encode_base64url(&sealed))
     };
-    let (most, over) = (value(3_044), value(3_045));
+    let (most, over) = (value(3_028), value(3_029));
     assert_eq!(most.expose().len(), MOST_BYTES);
     assert!(opened(&seal, &most).is_some());
     assert_eq!(opened(&seal, &over), None);
