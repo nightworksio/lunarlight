@@ -27,6 +27,8 @@ dbg_macro = "deny"
 print_stdout = "deny"
 print_stderr = "deny"
 unimplemented = "deny"
+unreachable = "deny"
+exit = "deny"
 # `Vec::from_raw_parts` is `unsafe`, which these lints forbid, so this lint
 # can fire only on what a macro of another crate writes; the main workspace
 # allows it for the code `wit_bindgen::generate!` writes.
