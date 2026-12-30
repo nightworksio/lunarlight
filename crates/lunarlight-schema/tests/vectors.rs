@@ -7,14 +7,15 @@
 //! them where there is none. `limits` sets any of `bytes`, `depth`,
 //! `documents`, `schemas`, `pattern`, `nesting` and `work` on the defaults.
 //!
-//! - `suite/`: the official JSON Schema Test Suite's cases of one of its
-//!   files, at the commit `suite/convert.py` names and under the licence in
-//!   `suite/LICENSE.txt`. `input` is `{ "cases": [{ "description", "schema",
-//!   "external"?: [[uri, text]], "formats"?, "tests": [{ "description",
-//!   "data" }] }] }`, the schema named `""` and each external one by its
-//!   URI, and `formats` `true` where `format` asserts, as in the suite's
-//!   cases tagged `format-assertion`; `expect` is `{ "ok": [ { "valid":
-//!   [bool] } | error ] }`, a case at a time.
+//! - `suite/`: a case of the official JSON Schema Test Suite, in a
+//!   directory named as its file, at the commit `suite/convert.py` names
+//!   and under the licence in `suite/LICENSE.txt`. `input` is `{
+//!   "description", "schema", "external"?: [[uri, text]], "formats"?,
+//!   "tests": [{ "description", "data" }] }`, the schema named `""` and
+//!   each external one by its URI, and `formats` `true` where `format`
+//!   asserts, as in the suite's cases tagged `format-assertion`; `expect` is
+//!   `{ "ok": [bool] }`, whether each test is valid, or the error reading
+//!   the schema, or checking a test, gives.
 //! - `read/`: `input` is `{ "documents", "entry"?, "limits"? }`; `expect`
 //!   is `{ "ok": null }`, or the error reading them gives.
 //! - `check/`: `input` adds `"value"`, the text checked, and `"formats"`,
@@ -79,7 +80,7 @@ mod runner {
 
     fn answered(case: &str, input: &Json) -> Json {
         match case.split('/').next().unwrap_or_default() {
-            "suite" => suite(input),
+            "suite" => outcome(suite(input)),
             "read" => outcome(read(input).map(|_| Json::Null)),
             "check" => outcome(asserting(input).and_then(|schema| {
                 let failure = schema.check(text(&input["value"]))?;
@@ -248,40 +249,26 @@ mod runner {
         json!({ "ok": valid })
     }
 
-    /// Each case of a file of the suite, answered.
-    fn suite(input: &Json) -> Json {
-        let answers: Vec<Json> = input["cases"]
+    /// A case of the suite, answered: whether each test is valid, or the
+    /// first refusal.
+    fn suite(case: &Json) -> Result<Json, Error> {
+        let mut documents = vec![("", text(&case["schema"]))];
+        if let Some(external) = case["external"].as_array() {
+            documents.extend(external.iter().map(|pair| (text(&pair[0]), text(&pair[1]))));
+        }
+        let schema = Schema::read_all("", &documents, Limits::new())?;
+        let schema = if case["formats"] == json!(true) {
+            schema.asserting_formats()
+        } else {
+            schema
+        };
+        let valid = case["tests"]
             .as_array()
-            .expect("cases")
+            .expect("tests")
             .iter()
-            .map(|case| {
-                let mut documents = vec![("", text(&case["schema"]))];
-                if let Some(external) = case["external"].as_array() {
-                    documents.extend(external.iter().map(|pair| (text(&pair[0]), text(&pair[1]))));
-                }
-                match Schema::read_all("", &documents, Limits::new()) {
-                    Err(error) => refused(&error),
-                    Ok(schema) => {
-                        let schema = if case["formats"] == json!(true) {
-                            schema.asserting_formats()
-                        } else {
-                            schema
-                        };
-                        let valid: Vec<Json> = case["tests"]
-                            .as_array()
-                            .expect("tests")
-                            .iter()
-                            .map(|test| match schema.check(text(&test["data"])) {
-                                Ok(failure) => json!(failure.is_none()),
-                                Err(error) => refused(&error),
-                            })
-                            .collect();
-                        json!({ "valid": valid })
-                    }
-                }
-            })
-            .collect();
-        json!({ "ok": answers })
+            .map(|test| Ok(json!(schema.check(text(&test["data"]))?.is_none())))
+            .collect::<Result<Vec<Json>, Error>>()?;
+        Ok(json!(valid))
     }
 
     /// A model as a vector writes it.
