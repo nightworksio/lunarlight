@@ -15,6 +15,8 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# Digits read as a number within a bound, as every component reads one.
+lunarlight-bytes.workspace = true
 # The days of a month, which a birth date in a personal number is held to.
 lunarlight-calendar.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
