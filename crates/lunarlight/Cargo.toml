@@ -138,6 +138,7 @@ engines = [
   "messageformat",
   "oauth",
   "oci",
+  "openid",
   "parts",
   "promql",
   "prose",
@@ -302,6 +303,7 @@ oauth = [
   "lunarlight-oauth/vendors",
 ]
 oci = ["dep:lunarlight-oci"]
+openid = ["dep:lunarlight-openid"]
 pace = ["dep:lunarlight-pace"]
 signin-mailer = ["dep:lunarlight-signin-mailer"]
 textmark = ["dep:lunarlight-textmark"]
@@ -380,6 +382,7 @@ problem = [
   "lunarlight-messageformat?/problem",
   "lunarlight-oauth?/problem",
   "lunarlight-oci?/problem",
+  "lunarlight-openid?/problem",
   "lunarlight-pace?/problem",
   "lunarlight-parts?/problem",
   "lunarlight-promql?/problem",
@@ -566,6 +569,7 @@ lunarlight-named = { workspace = true, optional = true }
 lunarlight-number = { workspace = true, optional = true }
 lunarlight-oauth = { workspace = true, optional = true }
 lunarlight-oci = { workspace = true, optional = true }
+lunarlight-openid = { workspace = true, optional = true }
 lunarlight-pace = { workspace = true, optional = true }
 lunarlight-places = { workspace = true, optional = true }
 lunarlight-port = { workspace = true, optional = true }

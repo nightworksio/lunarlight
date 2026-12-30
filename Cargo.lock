@@ -1894,6 +1894,7 @@ dependencies = [
  "lunarlight-number",
  "lunarlight-oauth",
  "lunarlight-oci",
+ "lunarlight-openid",
  "lunarlight-pace",
  "lunarlight-parts",
  "lunarlight-places",
