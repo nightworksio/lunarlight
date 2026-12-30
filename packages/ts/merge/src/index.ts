@@ -16,7 +16,7 @@
  *   {@link MergeError}, and nothing coarser is tried in their place.
  */
 
-export { KINDS, MergeError, type Reason, VERSIONS, type Version, says } from './error.ts';
+export { KINDS, type Kind, MergeError, VERSIONS, type Version, says } from './error.ts';
 export {
     CONFLICTS,
     type Conflict,

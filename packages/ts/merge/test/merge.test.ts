@@ -67,7 +67,7 @@ test("the bounds, markers, names and kinds are the crate's own", () => {
         CONFLICTS,
         DIGEST,
         DIGEST_CUT,
-        KINDS,
+        KINDS: KINDS.map((kind) => [kind, says(kind)]),
         MARKERS,
         MOST_EDITS,
         MOST_LINES,
