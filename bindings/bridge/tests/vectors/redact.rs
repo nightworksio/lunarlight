@@ -149,6 +149,14 @@ fn compared(given: &Value) -> Result<Value, Failure> {
     Ok(json!({ "difference": deep(&difference) }))
 }
 
+/// The host's clock, in milliseconds after the Unix epoch.
+fn system_millis() -> f64 {
+    let since = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap();
+    since.as_secs_f64() * 1000.0
+}
+
 /// The answer of each step to values learned as `input` says.
 fn learning(input: &Value) -> Result<Value, Failure> {
     let given = &input["learned"];
@@ -157,7 +165,13 @@ fn learning(input: &Value) -> Result<Value, Failure> {
     let mut learned = Learned::new(&rules, shortest, &lent(&secrets))?;
     let told = Told::new();
     if let Some(now) = given.get("timed") {
-        told.set(millis(now));
+        // A `timed` of `system` is told the host's clock, as each
+        // language's values are by default.
+        told.set(if now.as_str() == Some("system") {
+            system_millis()
+        } else {
+            millis(now)
+        });
         learned = learned.told(&told);
     }
     if let Some(many) = given.get("many") {
