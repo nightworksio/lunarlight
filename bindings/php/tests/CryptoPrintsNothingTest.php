@@ -18,12 +18,12 @@ use Random\Randomizer;
 use RuntimeException;
 
 /**
- * Nothing a class of `Lunarlight\Crypto\` holds can be printed (AGENTS.md rule 3), as
- * NothingPrintsTest holds every other class the extension registers: each made holding a
- * credential wherever it can hold one, printed every way PHP prints an object and refused by
- * `serialize`. A key, a secret, an auth secret and a JWK show their redaction alone; a public key,
- * a sealing and a coded body's header are no secret, and show what they are. The credentials here
- * are made up, and spelled in two halves so that no scanner reads them as real ones.
+ * Nothing a class of `Lunarlight\Crypto\` holds can be printed (AGENTS.md rule 3), as each other
+ * component's test holds its own: each made holding a credential wherever it can hold one, printed
+ * every way PHP prints an object and refused by `serialize`. A key, a secret, an auth secret and a
+ * JWK show their redaction alone; a public key, a sealing and a coded body's header are no secret,
+ * and show what they are. The credentials here are made up, and spelled in two halves so that no
+ * scanner reads them as real ones.
  */
 final class CryptoPrintsNothingTest extends TestCase
 {
@@ -40,8 +40,8 @@ final class CryptoPrintsNothingTest extends TestCase
         . 'pZGH6SRpkNtoIAiw4=';
 
     /**
-     * Every class of crypto the extension registers objects of, as {@see NothingPrintsTest::made()}
-     * lists those of the other components.
+     * Every class of crypto the extension registers objects of, as each other component's `made()`
+     * lists its own.
      *
      * @return array<string, non-empty-list<(Closure(): object)|string|null>>
      */

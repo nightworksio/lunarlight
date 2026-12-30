@@ -90,6 +90,22 @@ final class Printing
         return $printed;
     }
 
+    /**
+     * `object`, which a test makes sure is there.
+     *
+     * @template T of object
+     *
+     * @param ?T $object
+     *
+     * @return T
+     */
+    public static function present(?object $object): object
+    {
+        Assert::assertNotNull($object);
+
+        return $object;
+    }
+
     /** What `call` throws, given `arguments`. */
     public static function thrown(Closure $call, mixed ...$arguments): Throwable
     {

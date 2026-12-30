@@ -13,9 +13,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Nothing a class of `Lunarlight\Ci\` holds can be printed (AGENTS.md rule 3), as NothingPrintsTest
- * holds every other class the extension registers: each made holding a credential, printed every
- * way PHP prints an object and refused by `serialize`.
+ * Nothing a class of `Lunarlight\Ci\` holds can be printed (AGENTS.md rule 3), as each other
+ * component's test holds its own: each made holding a credential, printed every way PHP prints an
+ * object and refused by `serialize`.
  */
 final class CiPrintsNothingTest extends TestCase
 {
@@ -24,8 +24,7 @@ final class CiPrintsNothingTest extends TestCase
     private const string PATH = 'a-signed-path-9z';
 
     /**
-     * Every class of ci the extension registers, as {@see NothingPrintsTest::made()} lists those of
-     * the other components.
+     * Every class of ci the extension registers, as each other component's `made()` lists its own.
      *
      * @return array<class-string, non-empty-list<(Closure(): object)|string|null>>
      */

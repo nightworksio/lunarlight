@@ -15,9 +15,9 @@ use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 
 /**
- * Nothing a class of `Lunarlight\Token\` holds can be printed (AGENTS.md rule 3), as
- * NothingPrintsTest holds every other class the extension registers: each made holding a key, a
- * token or a code, printed every way PHP prints an object and refused by `serialize`.
+ * Nothing a class of `Lunarlight\Token\` holds can be printed (AGENTS.md rule 3), as each other
+ * component's test holds its own: each made holding a key, a token or a code, printed every way PHP
+ * prints an object and refused by `serialize`.
  */
 final class TokenPrintsNothingTest extends TestCase
 {
@@ -39,8 +39,8 @@ final class TokenPrintsNothingTest extends TestCase
     private static ?Token\MintedCode $code = null;
 
     /**
-     * Every class of token the extension registers, as {@see NothingPrintsTest::made()} lists those
-     * of the other components.
+     * Every class of token the extension registers, as each other component's `made()` lists its
+     * own.
      *
      * @return array<class-string, non-empty-list<(Closure(): object)|string>>
      */

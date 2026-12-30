@@ -27,13 +27,12 @@ use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 /**
- * Nothing a class of `Lunarlight\Webhook\` holds can be printed (AGENTS.md rule 3), as
- * NothingPrintsTest holds every other class the extension registers: each made holding a
- * credential wherever it can hold one, printed every way PHP prints an object and refused by
- * `serialize`. A key, how a delivery was sent, a verifier, a signer and what an ID token is held
- * to show the redaction of what they hold; an ID token shows its issuer and nothing of whom it is
- * about. The credentials here are made up, and spelled in two halves so that no scanner reads them
- * as real ones.
+ * Nothing a class of `Lunarlight\Webhook\` holds can be printed (AGENTS.md rule 3), as each other
+ * component's test holds its own: each made holding a credential wherever it can hold one, printed
+ * every way PHP prints an object and refused by `serialize`. A key, how a delivery was sent, a
+ * verifier, a signer and what an ID token is held to show the redaction of what they hold; an ID
+ * token shows its issuer and nothing of whom it is about. The credentials here are made up, and
+ * spelled in two halves so that no scanner reads them as real ones.
  */
 final class WebhookPrintsNothingTest extends TestCase
 {
@@ -43,8 +42,8 @@ final class WebhookPrintsNothingTest extends TestCase
     private const string SHOWN = 'n0t-a-real-one-4u';
 
     /**
-     * Every class of webhook the extension registers objects of, as
-     * {@see NothingPrintsTest::made()} lists those of the other components.
+     * Every class of webhook the extension registers objects of, as each other component's `made()`
+     * lists its own.
      *
      * @return array<string, array{(Closure(): object)|null, string}>
      */

@@ -25,15 +25,14 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Nothing a class of `Lunarlight\Redact\` holds can be printed (AGENTS.md rule 3), as
- * NothingPrintsTest holds every other class the extension registers: each made holding a
- * credential wherever it can hold one, printed every way PHP prints an object and refused by
- * `serialize`. A redactor shows its marker alone, a stream its report, a gate how many secrets
- * it was handed, and values learned the fewest characters they remove one of, how many are many
- * and whether they are told the time; what a redactor took out of a text is a secret that prints
- * nothing, and a difference says where two values differ and never what. The
- * credentials here are made up, and spelled in two halves so that no scanner reads them as real
- * ones.
+ * Nothing a class of `Lunarlight\Redact\` holds can be printed (AGENTS.md rule 3), as each other
+ * component's test holds its own: each made holding a credential wherever it can hold one, printed
+ * every way PHP prints an object and refused by `serialize`. A redactor shows its marker alone, a
+ * stream its report, a gate how many secrets it was handed, and values learned the fewest
+ * characters they remove one of, how many are many and whether they are told the time; what a
+ * redactor took out of a text is a secret that prints nothing, and a difference says where two
+ * values differ and never what. The credentials here are made up, and spelled in two halves so that
+ * no scanner reads them as real ones.
  */
 final class RedactPrintsNothingTest extends TestCase
 {
@@ -43,8 +42,8 @@ final class RedactPrintsNothingTest extends TestCase
     private const string SHOWN = 'n0t-a-real-one-4u';
 
     /**
-     * Every class of redact the extension registers objects of, as {@see NothingPrintsTest::made()}
-     * lists those of the other components.
+     * Every class of redact the extension registers objects of, as each other component's `made()`
+     * lists its own.
      *
      * @return array<string, array{(Closure(): object)|null, string}>
      */

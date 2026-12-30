@@ -22,11 +22,11 @@ use ReflectionClass;
 use ReflectionMethod;
 
 /**
- * Nothing a class of `Lunarlight\OAuth\` holds can be printed (AGENTS.md rule 3), as
- * NothingPrintsTest holds every other class the extension registers: each made, printed every way
- * PHP prints an object and refused by `serialize`. What no printing may show is a client's secret,
- * a token, a code, a PKCE verifier, a state and what a provider said of a refusal. The credentials
- * here are made up, and spelled in two halves so that no scanner reads them as real ones.
+ * Nothing a class of `Lunarlight\OAuth\` holds can be printed (AGENTS.md rule 3), as each other
+ * component's test holds its own: each made, printed every way PHP prints an object and refused by
+ * `serialize`. What no printing may show is a client's secret, a token, a code, a PKCE verifier, a
+ * state and what a provider said of a refusal. The credentials here are made up, and spelled in two
+ * halves so that no scanner reads them as real ones.
  */
 final class OAuthPrintsNothingTest extends TestCase
 {
@@ -59,8 +59,8 @@ final class OAuthPrintsNothingTest extends TestCase
     ];
 
     /**
-     * Every class of oauth the extension registers, as {@see NothingPrintsTest::made()} lists those
-     * of the other components.
+     * Every class of oauth the extension registers, as each other component's `made()` lists its
+     * own.
      *
      * @return array<class-string, non-empty-list<(Closure(): object)|string|null>>
      */

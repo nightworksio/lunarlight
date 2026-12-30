@@ -16,10 +16,10 @@ use RuntimeException;
 
 /**
  * Nothing a class of `Lunarlight\Egress\` holds can be printed past what it is (AGENTS.md rule 3),
- * as NothingPrintsTest holds every other class the extension registers: each made, printed every
- * way PHP prints an object and refused by `serialize`. A proxy's URL may carry a password, a key is
- * a secret, a socket's URL may carry a ticket and a message what another service put in it. A
- * refusal names its fault and nothing of what it read. The credential here is made up.
+ * as each other component's test holds its own: each made, printed every way PHP prints an object
+ * and refused by `serialize`. A proxy's URL may carry a password, a key is a secret, a socket's URL
+ * may carry a ticket and a message what another service put in it. A refusal names its fault and
+ * nothing of what it read. The credential here is made up.
  */
 final class EgressPrintsNothingTest extends TestCase
 {
@@ -28,7 +28,7 @@ final class EgressPrintsNothingTest extends TestCase
 
     /**
      * Every class of egress the extension registers objects of, and what its socket receives, as
-     * {@see NothingPrintsTest::made()} lists those of the other components.
+     * each other component's `made()` lists its own.
      *
      * @return array<string, non-empty-list<(Closure(): object)|string|null>>
      */

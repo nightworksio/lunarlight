@@ -19,13 +19,13 @@ use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 /**
- * Nothing a class of `Lunarlight\Http\` holds can be printed (AGENTS.md rule 3), as
- * NothingPrintsTest holds every other class the extension registers: each made holding a
- * credential wherever it can hold one, printed every way PHP prints an object and refused by
- * `serialize`. A header's value, an `Authorization`, a credential, a cookie, a jar, a form, a form in
- * parts, a link's target and a URL with a login show their redaction or their names alone; a host name, a media
- * type and a range are no secret, and show what they are. The credentials here are made up, and
- * spelled in two halves so that no scanner reads them as real ones.
+ * Nothing a class of `Lunarlight\Http\` holds can be printed (AGENTS.md rule 3), as each other
+ * component's test holds its own: each made holding a credential wherever it can hold one, printed
+ * every way PHP prints an object and refused by `serialize`. A header's value, an `Authorization`,
+ * a credential, a cookie, a jar, a form, a form in parts, a link's target and a URL with a login
+ * show their redaction or their names alone; a host name, a media type and a range are no secret,
+ * and show what they are. The credentials here are made up, and spelled in two halves so that no
+ * scanner reads them as real ones.
  */
 final class HttpPrintsNothingTest extends TestCase
 {
@@ -38,8 +38,8 @@ final class HttpPrintsNothingTest extends TestCase
     private const string BASIC = 'dG9rZW46bjB0LWEtcmVhbC1vbmUtNHU=';
 
     /**
-     * Every class of http the extension registers objects of, as {@see NothingPrintsTest::made()}
-     * lists those of the other components.
+     * Every class of http the extension registers objects of, as each other component's `made()`
+     * lists its own.
      *
      * @return array<string, non-empty-list<(Closure(): object)|string|null>>
      */

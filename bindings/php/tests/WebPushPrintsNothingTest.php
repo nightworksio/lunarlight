@@ -18,10 +18,9 @@ use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 
 /**
- * Nothing a class of `Lunarlight\WebPush\` holds can be printed (AGENTS.md rule 3), as
- * NothingPrintsTest holds every other class the extension registers: each made holding an
- * endpoint, a browser's secret, a payload or a private key, printed every way PHP prints an object
- * and refused by `serialize`.
+ * Nothing a class of `Lunarlight\WebPush\` holds can be printed (AGENTS.md rule 3), as each other
+ * component's test holds its own: each made holding an endpoint, a browser's secret, a payload or a
+ * private key, printed every way PHP prints an object and refused by `serialize`.
  */
 final class WebPushPrintsNothingTest extends TestCase
 {
@@ -51,8 +50,8 @@ final class WebPushPrintsNothingTest extends TestCase
     ];
 
     /**
-     * Every class of webpush the extension registers, as {@see NothingPrintsTest::made()} lists
-     * those of the other components.
+     * Every class of webpush the extension registers, as each other component's `made()` lists its
+     * own.
      *
      * @return array<class-string, non-empty-list<(Closure(): object)|string>>
      */

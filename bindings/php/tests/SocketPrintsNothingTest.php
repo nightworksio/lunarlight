@@ -14,11 +14,11 @@ use RuntimeException;
 
 /**
  * Nothing a class of `Lunarlight\Socket\` holds can be printed past what it is (AGENTS.md rule 3),
- * as NothingPrintsTest holds every other class the extension registers: each made, printed every
- * way PHP prints an object and refused by `serialize`. A handshake's URL may carry a ticket and its
- * headers a token, and a message what another service put in it: a dump shows the URL withheld,
- * the headers by their names and a message by its length. A refusal names its fault and nothing of
- * what it read. The credential here is made up.
+ * as each other component's test holds its own: each made, printed every way PHP prints an object
+ * and refused by `serialize`. A handshake's URL may carry a ticket and its headers a token, and a
+ * message what another service put in it: a dump shows the URL withheld, the headers by their names
+ * and a message by its length. A refusal names its fault and nothing of what it read. The
+ * credential here is made up.
  */
 final class SocketPrintsNothingTest extends TestCase
 {
@@ -26,8 +26,8 @@ final class SocketPrintsNothingTest extends TestCase
     private const string TICKET = 'tkt_n0t-a-real-one-7c';
 
     /**
-     * Every class of socket the extension registers objects of, as {@see NothingPrintsTest::made()}
-     * lists those of the other components.
+     * Every class of socket the extension registers objects of, as each other component's `made()`
+     * lists its own.
      *
      * @return array<string, non-empty-list<(Closure(): object)|string|null>>
      */

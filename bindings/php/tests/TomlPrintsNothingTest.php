@@ -13,10 +13,10 @@ use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 
 /**
- * Nothing a class of `Lunarlight\Toml\` holds can be printed (AGENTS.md rule 3), as
- * NothingPrintsTest holds every other class the extension registers: each made holding a file of
- * settings or a value of one, printed every way PHP prints an object and refused by `serialize`.
- * The credential is made up, and spelled in two halves so that no scanner reads it as a real one.
+ * Nothing a class of `Lunarlight\Toml\` holds can be printed (AGENTS.md rule 3), as each other
+ * component's test holds its own: each made holding a file of settings or a value of one, printed
+ * every way PHP prints an object and refused by `serialize`. The credential is made up, and spelled
+ * in two halves so that no scanner reads it as a real one.
  */
 final class TomlPrintsNothingTest extends TestCase
 {
@@ -29,8 +29,8 @@ final class TomlPrintsNothingTest extends TestCase
     private const array MADE_BY_IT = [Toml\Toml::class, Toml\Value::class];
 
     /**
-     * Every class of TOML the extension registers, as {@see NothingPrintsTest::made()} lists those
-     * of the other components.
+     * Every class of TOML the extension registers, as each other component's `made()` lists its
+     * own.
      *
      * @return array<class-string, non-empty-list<(Closure(): object)|string>>
      */

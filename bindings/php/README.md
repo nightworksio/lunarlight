@@ -207,19 +207,19 @@ No object can be serialised, and every parameter that may carry a
 credential is a `SensitiveParameter`, so no trace shows it;
 `tests/StubTest.php` holds each mark to the stubs'.
 
-`tests/NothingPrintsTest.php` has a row for every class the extension
-registers, but its enums and its interface. Each is made holding a
-credential wherever it can hold one, then printed by each of these, none of
-which may show it:
+Each component's `tests/<Component>PrintsNothingTest.php` has a row for
+every class of it the extension registers, but its enums and interfaces.
+Each is made holding a credential wherever it can hold one, then printed by
+each of these, none of which may show it:
 
 - `var_dump`, `print_r`, `var_export` and `debug_zval_dump`;
 - `json_encode` and a cast to an array;
 - the trace of a call it is handed to.
 
-`serialize` refuses it. A class the extension adds fails the test until it
-has its row. Each component's `tests/<Component>NoTraceShowsTest.php`
-reads the message and the trace of each refusal a credential is handed in,
-none of which may show it either.
+`serialize` refuses it. A class the extension adds fails
+`tests/NothingPrintsTest.php` until it has its row. Each component's
+`tests/<Component>NoTraceShowsTest.php` reads the message and the trace of
+each refusal a credential is handed in, none of which may show it either.
 
 A panic, which no code of the extension or of an engine makes on purpose,
 is a fault, the bridge's `Failure::FAULT`. PHP is thrown an `Error` whose

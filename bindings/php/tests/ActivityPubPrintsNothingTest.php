@@ -18,11 +18,11 @@ use ReflectionClass;
 use ReflectionMethod;
 
 /**
- * Nothing a class of `Lunarlight\ActivityPub\` holds can be printed (AGENTS.md rule 3), as
- * NothingPrintsTest holds every other class the extension registers: each made, a delivery holding
- * a signed body and headers that are nobody's word yet, printed every way PHP prints an object and
- * refused by `serialize`. Documents are published, so what is read of them is shown; what no
- * printing may show of any is the private key a delivery is signed with.
+ * Nothing a class of `Lunarlight\ActivityPub\` holds can be printed (AGENTS.md rule 3), as each
+ * other component's test holds its own: each made, a delivery holding a signed body and headers
+ * that are nobody's word yet, printed every way PHP prints an object and refused by `serialize`.
+ * Documents are published, so what is read of them is shown; what no printing may show of any is
+ * the private key a delivery is signed with.
  */
 final class ActivityPubPrintsNothingTest extends TestCase
 {
@@ -39,8 +39,8 @@ final class ActivityPubPrintsNothingTest extends TestCase
     ];
 
     /**
-     * Every class of activitypub the extension registers, as {@see NothingPrintsTest::made()}
-     * lists those of the other components, a class of static methods alone made by none.
+     * Every class of activitypub the extension registers, as each other component's `made()` lists
+     * its own, a class of static methods alone made by none.
      *
      * @return array<class-string, non-empty-list<(Closure(): object)|string|null>>
      */

@@ -12,12 +12,12 @@ use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 /**
- * Nothing a class of `Lunarlight\Ident\` holds can be printed past what it is (AGENTS.md rule 3), as
- * NothingPrintsTest holds every other class the extension registers: each made, printed every way
- * PHP prints an object and refused by `serialize`. An identifier is no credential, and shows what
- * it is, as the crate's and the TypeScript package's do. A refusal says which identifier and what
- * is wrong with it, and nothing of the text, which may be an account or a phone number a person
- * mistyped. The numbers here are made up.
+ * Nothing a class of `Lunarlight\Ident\` holds can be printed past what it is (AGENTS.md rule 3),
+ * as each other component's test holds its own: each made, printed every way PHP prints an object
+ * and refused by `serialize`. An identifier is no credential, and shows what it is, as the crate's
+ * and the TypeScript package's do. A refusal says which identifier and what is wrong with it, and
+ * nothing of the text, which may be an account or a phone number a person mistyped. The numbers
+ * here are made up.
  */
 final class IdentPrintsNothingTest extends TestCase
 {
@@ -25,8 +25,8 @@ final class IdentPrintsNothingTest extends TestCase
     private const string MISTYPED = 'NL03ABNA0123456789';
 
     /**
-     * Every class of ident the extension registers objects of, as {@see NothingPrintsTest::made()}
-     * lists those of the other components.
+     * Every class of ident the extension registers objects of, as each other component's `made()`
+     * lists its own.
      *
      * @return array<string, non-empty-list<(Closure(): object)|string|null>>
      */

@@ -14,10 +14,10 @@ use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 
 /**
- * Nothing a class of `Lunarlight\Ical\` holds can be printed (AGENTS.md rule 3), as
- * NothingPrintsTest holds every other class the extension registers: each made, printed every way
- * PHP prints an object and refused by `serialize`. A value of a calendar may be anything its author
- * wrote, a password to a meeting among them, so each is behind a method and no dump shows one.
+ * Nothing a class of `Lunarlight\Ical\` holds can be printed (AGENTS.md rule 3), as each other
+ * component's test holds its own: each made, printed every way PHP prints an object and refused by
+ * `serialize`. A value of a calendar may be anything its author wrote, a password to a meeting
+ * among them, so each is behind a method and no dump shows one.
  */
 final class IcalPrintsNothingTest extends TestCase
 {
@@ -31,8 +31,8 @@ final class IcalPrintsNothingTest extends TestCase
     ];
 
     /**
-     * Every class of ical the extension registers, as {@see NothingPrintsTest::made()} lists those
-     * of the other components.
+     * Every class of ical the extension registers, as each other component's `made()` lists its
+     * own.
      *
      * @return array<class-string, array{(Closure(): object)|null, string}>
      */

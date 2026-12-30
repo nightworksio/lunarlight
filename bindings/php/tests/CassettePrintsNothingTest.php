@@ -17,10 +17,10 @@ use RuntimeException;
 
 /**
  * Nothing a class of `Lunarlight\Cassette\` holds can be printed past what it is (AGENTS.md rule
- * 3), as NothingPrintsTest holds every other class the extension registers: each made, printed every
- * way PHP prints an object and refused by `serialize`. A cassette written elsewhere may hold a
- * credential in a URL, a header and a body, and a dump of what is read of it shows none of the
- * three. The credential here is made up.
+ * 3), as each other component's test holds its own: each made, printed every way PHP prints an
+ * object and refused by `serialize`. A cassette written elsewhere may hold a credential in a URL, a
+ * header and a body, and a dump of what is read of it shows none of the three. The credential here
+ * is made up.
  */
 final class CassettePrintsNothingTest extends TestCase
 {
@@ -28,8 +28,8 @@ final class CassettePrintsNothingTest extends TestCase
     private const string TICKET = 'tkt_n0t-a-real-one-7c';
 
     /**
-     * Every class of cassette the extension registers objects of, as
-     * {@see NothingPrintsTest::made()} lists those of the other components.
+     * Every class of cassette the extension registers objects of, as each other component's
+     * `made()` lists its own.
      *
      * @return array<string, non-empty-list<(Closure(): object)|string|null>>
      */

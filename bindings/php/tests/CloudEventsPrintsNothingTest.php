@@ -14,9 +14,9 @@ use RuntimeException;
 
 /**
  * Nothing a class of `Lunarlight\CloudEvents\` holds can be printed past what it is (AGENTS.md rule
- * 3), as NothingPrintsTest holds every other class the extension registers: each made, printed every
- * way PHP prints an object and refused by `serialize`. A source, an extension and the data may each
- * hold a credential: a dump shows an event's id and type, and its data by its kind and its length. A
+ * 3), as each other component's test holds its own: each made, printed every way PHP prints an
+ * object and refused by `serialize`. A source, an extension and the data may each hold a
+ * credential: a dump shows an event's id and type, and its data by its kind and its length. A
  * refusal names an attribute and never its value. The credential here is made up.
  */
 final class CloudEventsPrintsNothingTest extends TestCase
@@ -25,8 +25,8 @@ final class CloudEventsPrintsNothingTest extends TestCase
     private const string TICKET = 'tkt_n0t-a-real-one-7c';
 
     /**
-     * Every class of cloudevents the extension registers objects of, as
-     * {@see NothingPrintsTest::made()} lists those of the other components.
+     * Every class of cloudevents the extension registers objects of, as each other component's
+     * `made()` lists its own.
      *
      * @return array<string, non-empty-list<(Closure(): object)|string|null>>
      */

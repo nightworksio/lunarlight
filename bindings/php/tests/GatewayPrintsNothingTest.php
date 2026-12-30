@@ -24,12 +24,11 @@ use ReflectionClass;
 use ReflectionMethod;
 
 /**
- * Nothing a class of `Lunarlight\Gateway\` holds can be printed (AGENTS.md rule 3), as
- * NothingPrintsTest holds every other class the extension registers: each made, printed every way
- * PHP prints an object and refused by `serialize`. What no printing may show is a token, a frame
- * that carries one, a session's id, the ticket in Slack's address, a dispatch's data and an
- * envelope's payload. The credentials here are made up, and spelled in two halves so that no
- * scanner reads them as real ones.
+ * Nothing a class of `Lunarlight\Gateway\` holds can be printed (AGENTS.md rule 3), as each other
+ * component's test holds its own: each made, printed every way PHP prints an object and refused by
+ * `serialize`. What no printing may show is a token, a frame that carries one, a session's id, the
+ * ticket in Slack's address, a dispatch's data and an envelope's payload. The credentials here are
+ * made up, and spelled in two halves so that no scanner reads them as real ones.
  */
 final class GatewayPrintsNothingTest extends TestCase
 {
@@ -52,8 +51,8 @@ final class GatewayPrintsNothingTest extends TestCase
     ];
 
     /**
-     * Every class of gateway the extension registers, as {@see NothingPrintsTest::made()} lists
-     * those of the other components.
+     * Every class of gateway the extension registers, as each other component's `made()` lists its
+     * own.
      *
      * @return array<class-string, non-empty-list<(Closure(): object)|string|null>>
      */
