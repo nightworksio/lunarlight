@@ -26,6 +26,10 @@
 # own gate, which runs this workflow, is what a release waits on: a tier
 # that called it would check each commit with the command of an older one,
 # and the commit that changes a script with the script as it was.
+#
+# A push's run is held as its event says, but where `pull-request-base`
+# names a commit: then every tier holds it as a pull request's run against
+# that base, for a branch the caller checks before it opens one.
 name: kit-rust
 
 on:
@@ -63,6 +67,10 @@ on:
         description: Whether mutants and vectors take everything rather than the change since their green base
         type: boolean
         default: false
+      pull-request-base:
+        description: A commit a push's run is held against as a pull request's is against its base, for a branch the caller checks before it opens one, such as Lunarlight's preflight/* branches. Empty, a run is held as its event says
+        type: string
+        default: ""
       continue-on-error:
         description: Whether every job passes, its tier's outcome in the workflow's outputs
         type: boolean
@@ -248,6 +256,10 @@ jobs:
     outputs:
       repository: ${{ steps.kit.outputs.repository }}
       revision: ${{ steps.kit.outputs.revision }}
+      # The event every tier holds the run as, and a pull request's base:
+      # those of a pull request where `pull-request-base` names one.
+      event: ${{ inputs.pull-request-base && 'pull_request' || github.event_name }}
+      base: ${{ inputs.pull-request-base || github.event.pull_request.base.sha }}
     steps:
       - id: kit
         env:
@@ -323,9 +335,9 @@ jobs:
           persist-credentials: false
       - id: bases
         env:
-          EVENT: ${{ github.event_name }}
+          EVENT: ${{ needs.kit.outputs.event }}
           BEFORE: ${{ github.event.before }}
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ needs.kit.outputs.base }}
           GH_TOKEN: ${{ github.token }}
           WORKFLOW_REF: ${{ github.workflow_ref }}
           BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
@@ -348,7 +360,7 @@ jobs:
           before: ${{ inputs.before }}
           working-directory: ${{ inputs.working-directory }}
       - id: ledger
-        if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') && github.event_name == 'push' && !inputs.everything }}
+        if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') && needs.kit.outputs.event == 'push' && !inputs.everything }}
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
@@ -359,11 +371,11 @@ jobs:
         if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') }}
         working-directory: ${{ inputs.working-directory }}
         env:
-          EVENT: ${{ (steps.ledger.outputs.base || steps.bases.outputs.mutants) && github.event_name || 'everything' }}
+          EVENT: ${{ (steps.ledger.outputs.base || steps.bases.outputs.mutants) && needs.kit.outputs.event || 'everything' }}
           BASE: ${{ steps.ledger.outputs.base || steps.bases.outputs.mutants }}
           LIST: ${{ inputs.mutants-list }}
           # Only a push carries what it cannot take to the next one.
-          MUTANTS_CAP: ${{ github.event_name == 'push' && !inputs.everything && 'shards' || 'none' }}
+          MUTANTS_CAP: ${{ needs.kit.outputs.event == 'push' && !inputs.everything && 'shards' || 'none' }}
           MUTANTS_PER_SHARD: ${{ inputs.mutants-per-shard }}
         run: |
           set -euo pipefail
@@ -408,9 +420,9 @@ jobs:
       - *kit
       - id: base
         env:
-          EVENT: ${{ github.event_name }}
+          EVENT: ${{ needs.kit.outputs.event }}
           BEFORE: ${{ github.event.before }}
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ needs.kit.outputs.base }}
           GH_TOKEN: ${{ github.token }}
           WORKFLOW_REF: ${{ github.workflow_ref }}
           BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
@@ -548,9 +560,9 @@ jobs:
       - *kit
       - id: base
         env:
-          EVENT: ${{ github.event_name }}
+          EVENT: ${{ needs.kit.outputs.event }}
           BEFORE: ${{ github.event.before }}
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ needs.kit.outputs.base }}
           GH_TOKEN: ${{ github.token }}
           WORKFLOW_REF: ${{ github.workflow_ref }}
           BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
@@ -569,7 +581,7 @@ jobs:
         continue-on-error: true
         uses: ./.lunarlight-kit/.github/actions/kit-run # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         env:
-          EVENT: ${{ github.event_name }}
+          EVENT: ${{ needs.kit.outputs.event }}
           BASE: ${{ steps.base.outputs.supply-chain }}
           # A reading a registry did not answer is made again.
           ADVISORIES_TRIES: 3
@@ -688,7 +700,7 @@ jobs:
           mkdir -p "${RUNNER_TEMP}/mutants-results"
           find "${RUNNER_TEMP}/mutants-results" -name baseline-said.txt -exec cat {} + |
             python3 "${KIT}/.github/scripts/kit-ledger.py" settle "${RUNNER_TEMP}/mutants-selection" "${RUNNER_TEMP}/mutants-results" "${RUNNER_TEMP}/ledger/backlog.txt"
-      - if: ${{ always() && github.event_name == 'push' && !inputs.everything }}
+      - if: ${{ always() && needs.kit.outputs.event == 'push' && !inputs.everything }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.caller }}-mutants-ledger
@@ -767,7 +779,7 @@ jobs:
         continue-on-error: true
         uses: ./.lunarlight-kit/.github/actions/kit-run # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         env:
-          EVENT: ${{ github.event_name }}
+          EVENT: ${{ needs.kit.outputs.event }}
           BASE: ${{ needs.bases.outputs.vectors }}
           VECTORS_RUNNER: ${{ inputs.vectors-runner }}
           VECTORS_DIRECTORY: ${{ inputs.vectors-directory || format('{0}/.lunarlight-kit/vectors', github.workspace) }}
