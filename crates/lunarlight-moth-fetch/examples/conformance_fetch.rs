@@ -8,7 +8,9 @@
 //! Beside it are what this host adds: `/region` answers the variable
 //! `REGION` handed in, and `/token` how long the secret `TOKEN` is; and the
 //! job an answer wakes and the work after it, as `conformance::waking` adds
-//! them.
+//! them. It reads a body within five seconds rather than the minute the
+//! shared application gives one, so that the test of a body that trickles in
+//! past that time ends soon.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod module {
@@ -27,7 +29,8 @@ mod module {
         let region = ports.var("REGION")?;
         let token = ports.secret("TOKEN")?;
         let length = token.expose().len().to_string();
-        let app = conformance::streaming(conformance::application(limiter, once)?)?
+        let app = conformance::reading_within(limiter, once, Duration::from_secs(5))?;
+        let app = conformance::streaming(app)?
             .get("/region", move || {
                 let region = region.clone();
                 async move { region }

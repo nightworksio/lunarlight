@@ -3,7 +3,8 @@
 // the shared suite of vectors/moth/hosts/ over HTTP; then what this host adds: the ports
 // handed in, the limits it reads, its jobs run by their names, and a job an answer wakes,
 // handed to the `wake` handed in and else run within `waitUntil`, and the work after
-// it. Prints that it conforms, or each answer that was not the one its case expects.
+// it; and a body that trickles in past its time, answered 408. Prints that it conforms,
+// or each answer that was not the one its case expects.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -119,6 +120,25 @@ try {
     const woke = log.slice(ticked);
     const afterTick = woke.indexOf("after the tick");
     check("the work after the job it wakes is done after it", afterTick >= 0 && afterTick > woke.indexOf("ticked"));
+
+    // A body that trickles in, a byte a second, past the five seconds the application
+    // reads one in is answered 408, and the stream it came through is cancelled.
+    let cancelled = false;
+    let trickling;
+    const trickle = new ReadableStream({
+      start(controller) {
+        trickling = setInterval(() => controller.enqueue(new TextEncoder().encode("p")), 1_000);
+      },
+      cancel() {
+        cancelled = true;
+        clearInterval(trickling);
+      },
+    });
+    const slow = new Request("http://localhost/echo", { method: "POST", body: trickle, duplex: "half" });
+    const refused = await served.fetch(slow, {});
+    clearInterval(trickling);
+    check(`a body that trickles in past its time: ${refused.status}`, refused.status === 408);
+    check("the body that trickled in past its time is cancelled", cancelled);
 
     // The jobs run each at its instant until they are stopped.
     const stop = every(served);
