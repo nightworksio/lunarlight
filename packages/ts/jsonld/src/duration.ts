@@ -7,7 +7,7 @@
 // length of time that is not placed on a calendar has them.
 
 import { MOST_I64 } from '@nightworksio/lunarlight-shared';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message } from '@nightworksio/lunarlight-said';
 import {
     type TimeUnit,
     iso8601Parts,
@@ -55,19 +55,12 @@ export function durationSays(kind: DurationKind): string {
 }
 
 /** Why a text is not read as a duration. It never quotes the text. */
-export class DurationError extends Error implements Says {
+export class DurationError extends KindedError<DurationKind> {
     override readonly name = 'DurationError';
-    /** The kind's name, the same in every language. */
-    readonly kind: DurationKind;
-    /** What it says, in no language. */
-    readonly said: Said;
 
     /** @internal */
     constructor(kind: DurationKind) {
-        const message = SAID[kind]();
-        super(message.english);
-        this.kind = kind;
-        this.said = message.said;
+        super(kind, SAID[kind]());
     }
 }
 
