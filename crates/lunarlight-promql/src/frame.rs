@@ -1,6 +1,6 @@
 //! When a query is asked, and which moments each part of it looks at.
 
-use lunarlight_exposition::number::{double, whole};
+use lunarlight_number::{double, whole};
 
 use crate::ast::{Expr, Extended, Length, Moment, Node, Pin, Select, Subquery};
 use crate::error::Kind;

@@ -1510,6 +1510,10 @@ name = "lunarlight-named"
 version = "0.0.0"
 
 [[package]]
+name = "lunarlight-number"
+version = "0.0.0"
+
+[[package]]
 name = "lunarlight-oauth"
 version = "0.0.0"
 dependencies = [
@@ -1557,6 +1561,7 @@ dependencies = [
  "lunarlight-exposition",
  "lunarlight-http",
  "lunarlight-json",
+ "lunarlight-number",
  "lunarlight-port",
  "lunarlight-re2",
  "lunarlight-said",

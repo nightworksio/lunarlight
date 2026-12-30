@@ -6,6 +6,7 @@ use std::time::Duration;
 use lunarlight_clock::Timestamp;
 use lunarlight_exposition::number;
 use lunarlight_http::form::{Form, FormError, Limits};
+use lunarlight_number::whole;
 
 use super::reply::{Failed, Failure};
 use crate::word::duration;
@@ -116,7 +117,7 @@ impl Request {
 /// The moment `written` is: seconds since 1970, or a date in RFC 3339.
 fn moment(written: &str) -> Option<i64> {
     if let Some(seconds) = number::read(written) {
-        return number::whole((seconds * 1000.0).round());
+        return whole((seconds * 1000.0).round());
     }
     // The reader takes more than RFC 3339 has: a space for the `T`, and the
     // name of a time zone after it.

@@ -25,6 +25,9 @@ lunarlight-exposition.workspace = true
 lunarlight-http.workspace = true
 # The one way a text is quoted in JSON, which an answer is written with.
 lunarlight-json.workspace = true
+# A double cut to a whole number and back, exactly, as lengths of time,
+# moments and the bits of an operator are counted.
+lunarlight-number.workspace = true
 # The port samples are read through.
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }

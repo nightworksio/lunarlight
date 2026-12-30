@@ -214,7 +214,7 @@ fn kept(numbers: &[f64]) -> Result<Option<Vec<usize>>, Kind> {
         return Err(Kind::Parameter);
     }
     let whole = |number: &f64| {
-        number::whole(*number)
+        lunarlight_number::whole(*number)
             .and_then(|kept| usize::try_from(kept).ok())
             .unwrap_or_default()
     };
