@@ -37,6 +37,7 @@ use lunarlight_bridge::Failure;
     feature = "egress",
     feature = "hls",
     feature = "redact",
+    feature = "session",
     feature = "webhook"
 ))]
 use lunarlight_bridge::secret::Secret;
@@ -47,6 +48,7 @@ use zeroize::Zeroize;
     feature = "egress",
     feature = "hls",
     feature = "redact",
+    feature = "session",
     feature = "webhook"
 ))]
 use crate::secret::{LunarlightSecret, LunarlightSecrets};
@@ -438,6 +440,7 @@ pub(crate) unsafe fn text_or_none<'a>(
     feature = "egress",
     feature = "hls",
     feature = "redact",
+    feature = "session",
     feature = "webhook"
 ))]
 pub(crate) unsafe fn secrets<'a>(lent: LunarlightSecrets) -> Result<Vec<&'a Secret>, Failure> {

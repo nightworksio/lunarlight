@@ -40,7 +40,7 @@ default = [
 ]
 base = ["secret"]
 values = ["cloudevents", "http", "locale", "problem", "schedule", "trace"]
-engines = ["hls", "messageformat", "redact", "statement", "webhook"]
+engines = ["hls", "messageformat", "redact", "session", "statement", "webhook"]
 edges = ["egress"]
 proof = ["cassette", "doctor"]
 # A recorder reads the time from a clock the host tells it, which is
@@ -67,6 +67,9 @@ redact = ["secret", "lunarlight-bridge/redact"]
 fast-patterns = ["redact", "lunarlight-bridge/fast-patterns"]
 schedule = ["lunarlight-bridge/schedule"]
 secret = ["lunarlight-bridge/secret"]
+# A session's id and a form's tokens are lent as secret handles, and an id
+# drawn is handed back as one.
+session = ["secret", "lunarlight-bridge/session"]
 statement = ["lunarlight-bridge/statement"]
 # Each text is told through a redactor's handle, and a collector's address
 # and headers are lent as secret handles.

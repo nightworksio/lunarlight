@@ -50,6 +50,10 @@
 //!   quiet window of every day or of chosen days holds, in a zone read from
 //!   its file; with `zones`, a zone by its name, from a time zone database
 //!   a build may leave out;
+//! - `session`: a cookie session's id drawn from random bytes the host
+//!   hands, the key it is kept under, where it stands against its limits,
+//!   and the check that a request which changes something came from the
+//!   application's own pages;
 //! - `statement`: detecting and reading a bank's export, and its
 //!   self-check;
 //! - `trace`: a span's context read from a request and carried on, and a
@@ -138,6 +142,7 @@
 //! - a handshake's URL and headers;
 //! - a cassette's requests and scrubs;
 //! - a playlist's address, and those it is rewritten with;
+//! - a session's id and a form's tokens;
 //! - the values a redactor's rules know, a gate looks for and the values
 //!   learned were sent;
 //! - a webhook's keys and the headers it is verified by, and the key a
@@ -148,6 +153,10 @@
 //! A value the values learned keep is lent as its own handle, and each
 //! secret an export's request names is handed back as one, which the host
 //! exposes as it sends the request.
+//!
+//! A call whose answer names a credential it made, such as a session's id
+//! drawn, writes its JSON to one out-parameter and a `LunarlightSecretList`
+//! to the next, and the JSON names each secret by its place in the list.
 //!
 //! # The question loop
 //!
@@ -235,6 +244,8 @@ pub mod redact;
 pub mod schedule;
 #[cfg(feature = "secret")]
 pub mod secret;
+#[cfg(feature = "session")]
+pub mod session;
 #[cfg(feature = "statement")]
 pub mod statement;
 #[cfg(any(

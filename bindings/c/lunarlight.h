@@ -1841,6 +1841,55 @@ enum LunarlightStatus lunarlight_secret_list_secret(const struct LunarlightSecre
 // null `list` is nothing to free.
 void lunarlight_secret_list_free(struct LunarlightSecretList *list);
 
+// A new session's id drawn from the `random_len` bytes at `random`, of
+// which it takes 32: `{ "id": { "secret": 0 }, "key" }` at `out`, and the
+// id, the one secret it names, in the list at `secrets`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_session_draw(const uint8_t *random,
+                                              size_t random_len,
+                                              struct LunarlightBuffer *out,
+                                              struct LunarlightSecretList **secrets,
+                                              struct LunarlightFailure *failure);
+
+// The key the store keeps a session under, of the id the JSON at
+// `request` names among `secrets` or of the key it writes: `{ "key" }`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_session_key(const uint8_t *request,
+                                             size_t request_len,
+                                             struct LunarlightSecrets secrets,
+                                             struct LunarlightBuffer *out,
+                                             struct LunarlightFailure *failure);
+
+// Where the session the JSON at `request` describes stands, and how long
+// its cookie is kept: `{ "standing", "left" }`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_session_standing(const uint8_t *request,
+                                                  size_t request_len,
+                                                  struct LunarlightBuffer *out,
+                                                  struct LunarlightFailure *failure);
+
+// Whether the request the JSON at `request` describes may change
+// something, its form tokens among `secrets`: `{ "sent" }`, or a failure
+// of kind `cross_origin` or `form_token` where it is refused.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_session_check(const uint8_t *request,
+                                               size_t request_len,
+                                               struct LunarlightSecrets secrets,
+                                               struct LunarlightBuffer *out,
+                                               struct LunarlightFailure *failure);
+
 // The format the bytes at `bytes` are in, by its name, without reading the
 // whole file, or the buffer that holds nothing where none reads them.
 //

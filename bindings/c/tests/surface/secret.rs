@@ -107,3 +107,43 @@ pub fn listed(made: Option<Box<LunarlightSecretList>>) -> Vec<Secret> {
         })
         .collect()
 }
+
+/// An answer that names the secrets it made by their places: its JSON,
+/// read from the buffer the library wrote, and its secrets, each a handle
+/// of its own taken from the list it wrote beside.
+#[cfg(any(feature = "session", feature = "token"))]
+pub struct Answer {
+    json: String,
+    secrets: Vec<Secret>,
+}
+
+#[cfg(any(feature = "session", feature = "token"))]
+impl Answer {
+    pub fn json(&self) -> &str {
+        &self.json
+    }
+
+    pub fn secrets(&self) -> &[Secret] {
+        &self.secrets
+    }
+}
+
+/// What a call that answers JSON and the secrets it names comes to: both
+/// read back, the buffer and the list freed, or the failure it wrote.
+#[cfg(any(feature = "session", feature = "token"))]
+pub fn made(
+    call: impl FnOnce(
+        Option<&mut super::Out<lunarlight_c::LunarlightBuffer>>,
+        Option<&mut super::Out<Option<Box<LunarlightSecretList>>>>,
+        Option<&mut super::Out<lunarlight_c::LunarlightFailure>>,
+    ) -> lunarlight_c::LunarlightStatus,
+) -> Result<Answer, Failure> {
+    let mut list = super::Out::uninit();
+    let json = called(|out, failure| call(out, Some(&mut list), failure))?;
+    // SAFETY: a call that is done wrote its list beside its JSON.
+    let list = unsafe { list.assume_init() };
+    Ok(Answer {
+        json: super::text(json),
+        secrets: listed(list),
+    })
+}

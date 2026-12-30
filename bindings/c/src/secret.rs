@@ -41,6 +41,21 @@ pub struct LunarlightSecretList(pub(crate) Vec<Secret>, Broken);
 
 handle!(LunarlightSecretList(Vec<Secret>));
 
+/// Hands `answer` over: its JSON where `out` points, and the secrets it
+/// names by their places as a list where `secrets` points, each of which
+/// `boundary!` found a place at. The host takes each secret as a handle of its own with
+/// [`lunarlight_secret_list_secret`], and frees the list.
+#[cfg(any(feature = "session", feature = "token"))]
+pub(crate) fn made(
+    out: &mut MaybeUninit<LunarlightBuffer>,
+    secrets: &mut MaybeUninit<Option<Box<LunarlightSecretList>>>,
+    answer: secret::Answer,
+) -> LunarlightStatus {
+    let (json, held) = answer.into_parts();
+    let _done = handed(secrets, LunarlightSecretList::of(held));
+    answered(out, json)
+}
+
 /// Secrets a call is lent, in the order its JSON names them by their
 /// places, the first being 0: `len` handles at `ptr`, each one the library
 /// handed over. A list of length 0 is none, whatever `ptr` is.
