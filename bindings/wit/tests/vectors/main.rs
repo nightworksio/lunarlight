@@ -2,9 +2,9 @@
 //! component by the bridge's own runners.
 //!
 //! This is built into a component of its own, which imports the world that
-//! `lunarlight_component` exports. `tests/wasmtime.mjs` composes the two and
-//! runs them under wasmtime, so each vector crosses the boundary between two
-//! components as an application's call does: its request a value of the
+//! `lunarlight-wit-component` exports. `tests/wasmtime.mjs` composes the two
+//! and runs them under wasmtime, so each vector crosses the boundary between
+//! two components as an application's call does: its request a value of the
 //! world's types, its answer one too, and every secret a handle.
 //!
 //! The runners are the bridge's files, which reach the surface through
