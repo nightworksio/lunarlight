@@ -53,7 +53,9 @@ store(signedIn.record.toJson());
 ```
 
 The defaults are the safe ones: the user verified, `none` and `packed`
-self-attestation only, no frame of another origin, a signature counter that
+self-attestation only, no frame of another origin (one is taken on the pages
+`topOrigins` names, where the browser names the page, and `unnamedTop`
+`'allowed'` takes one whose browser names none), a signature counter that
 must go up where one counts, and synced passkeys taken. A ceremony is
 dropped once it is answered, taken or refused. A refusal is a
 `WebAuthnError` whose `kind` is for the logs: show the person one refusal

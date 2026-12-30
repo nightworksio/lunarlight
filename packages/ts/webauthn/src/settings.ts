@@ -53,6 +53,16 @@ export type Format = 'none' | 'packed' | 'tpm' | 'android-key' | 'fido-u2f' | 'a
 export type Unrooted = 'refused' | 'allowed';
 
 /**
+ * Whether a ceremony run in a frame of another origin is taken where the browser does not name the
+ * page the frame is in. A browser names it in the client data's `topOrigin`, which is checked
+ * against the relying party's top origins; one that does not write it, as browsers before Web
+ * Authentication level 3 do not, says only that the ceremony ran in a frame, and a ceremony from it
+ * may have been framed by any page. `refused`, the default, refuses it as `top_origin`; `allowed`
+ * takes it, for a relying party that accepts that the page it was framed in is not known.
+ */
+export type UnnamedTop = 'refused' | 'allowed';
+
+/**
  * Where an Android key may be kept for its attestation to be taken: in the phone's secure hardware
  * alone, or in software too.
  */
@@ -98,6 +108,8 @@ export interface Configuration {
     readonly origins: readonly string[];
     /** The pages a ceremony may run in a frame of, none by default. */
     readonly topOrigins?: readonly string[];
+    /** Whether a ceremony in a frame whose browser names no page is taken, `refused` by default. */
+    readonly unnamedTop?: UnnamedTop;
     readonly userVerification?: UserVerification;
     readonly discoverable?: Discoverable;
     /** The COSE numbers of the algorithms it takes, preferred first. */
@@ -131,6 +143,7 @@ const MEMBERS = [
     'name',
     'origins',
     'top_origins',
+    'unnamed_top',
     'user_verification',
     'discoverable',
     'algorithms',
@@ -161,6 +174,7 @@ export function built(configuration: Configuration): Settings {
         name: text(configuration.name),
         origins: frozen(texts(configuration.origins)),
         topOrigins: frozen(texts(configuration.topOrigins ?? [])),
+        unnamedTop: word(configuration.unnamedTop ?? 'refused', UNNAMED_TOPS),
         userVerification: word(configuration.userVerification ?? 'required', LEVELS),
         discoverable: word(configuration.discoverable ?? 'preferred', LEVELS),
         algorithms: frozen(list(configuration.algorithms ?? ALGORITHMS).map(number)),
@@ -266,6 +280,9 @@ const DEFAULT_FORMATS: readonly Format[] = ['none', 'packed'];
 
 /** The words of each setting that is one of a few, in the order the Rust crate names them. */
 const UNROOTED: readonly Unrooted[] = ['refused', 'allowed'];
+
+/** The rules for a frame whose browser names no page. */
+const UNNAMED_TOPS: readonly UnnamedTop[] = ['refused', 'allowed'];
 const KEYSTORES: readonly Keystore[] = ['hardware', 'software'];
 const COUNTERS: readonly Counter[] = ['increasing', 'unchecked'];
 const BACKUPS: readonly Backup[] = ['allowed', 'refused'];
@@ -348,7 +365,7 @@ export function wantsChains(settings: Settings): boolean {
 
 /**
  * The settings a configuration's JSON describes, as the Rust crate reads it: an object with `id`,
- * `name` and `origins`, and, each where the default is not wanted, `top_origins`,
+ * `name` and `origins`, and, each where the default is not wanted, `top_origins`, `unnamed_top`,
  * `user_verification`, `discoverable`, `algorithms`, `formats`, `roots` (an object of each
  * format's roots, a list of certificates in DER, each in base64 with its padding), `status_list`
  * (Google's status list, the object it serves), `models` (the object `Models.toJson` writes),
@@ -392,6 +409,7 @@ export function writtenConfiguration(settings: Settings): string {
         name: settings.name,
         origins: settings.origins,
         top_origins: settings.topOrigins,
+        unnamed_top: settings.unnamedTop,
         user_verification: settings.userVerification,
         discoverable: settings.discoverable,
         algorithms: settings.algorithms,
@@ -422,6 +440,8 @@ function setting(name: (typeof MEMBERS)[number], value: unknown): Record<string,
             return { origins: texts(value) };
         case 'top_origins':
             return { topOrigins: texts(value) };
+        case 'unnamed_top':
+            return { unnamedTop: word(value, UNNAMED_TOPS) };
         case 'user_verification':
             return { userVerification: word(value, LEVELS) };
         case 'discoverable':

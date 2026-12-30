@@ -142,7 +142,7 @@ export function kindCrossOrigin(): said.Message {
 
 /** A frame is a page within another page. */
 export function kindTopOrigin(): said.Message {
-    return new said.Message('webauthn.kind.top_origin', 'the page the frame ran in is not one of the configured top origins');
+    return new said.Message('webauthn.kind.top_origin', 'the browser does not name the page the frame ran in, or it is not one of the configured top origins');
 }
 
 /** CBOR is the name of a binary format; the three names are those of its members and stay as they are. */

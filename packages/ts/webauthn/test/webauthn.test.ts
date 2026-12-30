@@ -73,6 +73,8 @@ describe('a relying party', () => {
             { roots: { packed: 'root' } },
             { roots: { packed: ['root'] } },
             { unrooted: 'Allowed' },
+            { unnamedTop: 'Allowed' },
+            { unnamedTop: true },
             { keystore: 'cloud' },
             { counter: 'decreasing' },
             { backup: true },

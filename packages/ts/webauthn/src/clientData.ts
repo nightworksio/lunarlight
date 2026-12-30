@@ -19,7 +19,10 @@ export const GET = 'webauthn.get';
  * Authentication's sections 7.1 and 7.2 have a relying party check it: a JSON object whose `type`,
  * `challenge` and `origin` are text, with a truth value for `crossOrigin` and a text for
  * `topOrigin` where they are written; then the type, the challenge, the origin, and the frame the
- * ceremony ran in, in that order. Any other member is passed over, as a browser may add one.
+ * ceremony ran in, in that order: one in a frame of another origin is taken where top origins are
+ * configured and the browser names the page it ran on as one of them, or names none and the
+ * relying party takes that (`unnamedTop`). Any other member is passed over, as a browser may add
+ * one.
  */
 export function checkClientData(
     settings: Settings,
@@ -44,10 +47,14 @@ export function checkClientData(
         refuse('origin');
     }
     // A ceremony in a frame of another origin is taken only by a relying party that names the pages
-    // it may be framed in; the page is checked where the browser names it, which an older one does
-    // not.
+    // it may be framed in, and only from a browser that names the page it ran on, unless the
+    // relying party takes one that does not: a browser before level 3 writes no `topOrigin`, and
+    // its ceremony may have been framed by any page.
     if (crossOrigin && settings.topOrigins.length === 0) {
         refuse('cross_origin');
+    }
+    if (crossOrigin && topOrigin === undefined && settings.unnamedTop === 'refused') {
+        refuse('top_origin');
     }
     if (topOrigin !== undefined && !settings.topOrigins.includes(topOrigin)) {
         refuse('top_origin');

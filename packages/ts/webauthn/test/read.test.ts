@@ -197,7 +197,20 @@ describe('the client data', () => {
         );
         const top = { topOrigins: ['https://top.example'] };
         expect(checked(changed(base, { crossOrigin: true }))).toBe('cross_origin');
-        expect(checked(changed(base, { crossOrigin: true }), top)).toBe('taken');
+        // A browser that does not name the page it ran on is refused, unless the relying party
+        // takes one; one not framed need name none.
+        expect(checked(changed(base, { crossOrigin: true }), top)).toBe('top_origin');
+        expect(checked(changed(base, { crossOrigin: false }), top)).toBe('taken');
+        const unnamed = { ...top, unnamedTop: 'allowed' } as const;
+        expect(checked(changed(base, { crossOrigin: true }), unnamed)).toBe('taken');
+        const elsewhere = changed(base, { crossOrigin: true, topOrigin: 'https://else.example' });
+        expect(checked(elsewhere, unnamed)).toBe('top_origin');
+        expect(checked(changed(base, { crossOrigin: true }), { unnamedTop: 'allowed' })).toBe(
+            'cross_origin',
+        );
+        expect(
+            checked(changed(base, { crossOrigin: true, topOrigin: 'https://top.example' }), top),
+        ).toBe('taken');
         expect(checked(changed(base, { topOrigin: 'https://top.example' }))).toBe('top_origin');
         expect(checked(changed(base, { topOrigin: 'https://top.example' }), top)).toBe('taken');
         expect(checked(changed(base, { topOrigin: 'https://else.example' }), top)).toBe(
