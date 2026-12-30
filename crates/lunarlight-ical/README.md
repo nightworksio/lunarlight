@@ -136,10 +136,11 @@ expanded in the window widened by the furthest any alarm reaches, and
 each firing is then kept where it is in the window. The repeats before
 the window are counted past rather than walked.
 
-At most `MOST_FIRINGS` are answered, the first found time by time, after
-at most `MOST_FIRINGS_TRIED` instants worked out, in the window or not,
-`Alarms::cut_short` saying where a bound cut the answer short. Every
-firing shares its alarm, which may be large, rather than copying it.
+At most `MOST_FIRINGS` are answered, the earliest, as an expansion
+answers its earliest occurrences, after at most `MOST_FIRINGS_TRIED`
+instants worked out, in the window or not, `Alarms::cut_short` saying where
+a bound cut the answer short. Every firing shares its alarm, which may be
+large, rather than copying it.
 
 ## Free and busy
 
