@@ -29,6 +29,11 @@ pub const MOST_TAG_BYTES: usize = 128;
 /// a tag that is not a version, `latest` or `nightly`, against any but
 /// itself. Where the caller knows how a builder counts its builds,
 /// [`against_built`](Self::against_built) orders those of one release.
+///
+/// `==` and [`Hash`] compare the tag as it is written, and
+/// [`against`](Self::against) compares order: `v1.0` and `1.0.0` are
+/// unequal and the same version. A set of tags keeps both; one that should
+/// keep one of each order compares by `against`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Tag {
     text: String,

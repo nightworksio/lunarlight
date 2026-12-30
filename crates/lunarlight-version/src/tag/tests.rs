@@ -143,3 +143,9 @@ fn only_what_a_registry_takes_is_a_tag() {
         Err(Error::TooLong { limit: 4 })
     );
 }
+
+#[test]
+fn equal_is_the_tag_as_written_and_against_is_order() {
+    assert_ne!(tag("v1.0"), tag("1.0.0"));
+    assert_eq!(against("v1.0", "1.0.0"), Standing::Same);
+}

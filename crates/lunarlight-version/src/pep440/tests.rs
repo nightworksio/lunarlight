@@ -169,3 +169,12 @@ fn the_step_is_the_first_part_that_moved_in_the_order_versions_compare() {
     assert_eq!(step("1.0", "1.0.0"), Step::Same);
     assert_eq!(step("1.0+007", "1.0+7"), Step::Same);
 }
+
+#[test]
+fn equal_is_the_normalized_form_and_against_is_order() {
+    let one = read("1.0").unwrap();
+    let two = read("1.0.0").unwrap();
+    assert_ne!(one, two);
+    assert_eq!(one.against(&two), Standing::Same);
+    assert_eq!(read("1.0").unwrap(), read("1.0").unwrap());
+}

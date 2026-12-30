@@ -20,6 +20,11 @@ use crate::{Error, Limits, Standing, Step};
 /// ASCII order, and more identifiers after fewer. Build metadata takes no
 /// part, so two versions that differ only there are the [`Standing::Same`],
 /// a [`Step::Build`] apart.
+///
+/// `==` and [`Hash`] compare what is written, build metadata included, and
+/// [`against`](Self::against) compares precedence: `1.0.0+a` and `1.0.0+b`
+/// are unequal and the same version. A set of versions keeps both; one
+/// that should keep one of each precedence compares by `against`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct SemVer {
     major: u64,

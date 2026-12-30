@@ -130,3 +130,11 @@ fn what_the_grammar_does_not_allow_is_refused_and_where() {
         Err(Error::TooLong { limit: 4 })
     );
 }
+
+#[test]
+fn equal_is_what_is_written_and_against_is_precedence() {
+    let one = version("1.0.0+a");
+    let two = version("1.0.0+b");
+    assert_ne!(one, two);
+    assert_eq!(one.against(&two), Standing::Same);
+}

@@ -79,6 +79,11 @@ impl Default for Limits {
 }
 
 /// A version of one of the schemes.
+///
+/// `==` and [`Hash`] compare what each scheme holds of the text, as its
+/// type says, and [`against`](Self::against) compares order: two spellings
+/// of one version are unequal and the same. A set of versions keeps both;
+/// one that should keep one of each order compares by `against`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Version {
