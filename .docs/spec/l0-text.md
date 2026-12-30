@@ -183,6 +183,11 @@ the tables of Unicode. The rest of the layer is in [L0 base](l0.md).
   `idna.txt` and `uts46.txt`, each read the
   first time it is asked for. `grapheme-break-test.txt` holds every test Unicode
   publishes of UAX #29's rules, and the crate's tests run each.
+- `escaped.txt` holds the characters Rust's `{:?}` writes as their
+  escape. The crate reads none of it, since the crates write `{:?}` by
+  the Unicode of their toolchain: it is the table the TypeScript
+  `debugQuoted` of `@nightworksio/lunarlight-shared` writes it by, whose
+  copy `shared` holds itself, since it reads no other package.
 - `data/regenerate.py` writes them all from files of the Unicode
   Character Database and UTS #46's mapping table, each held to its
   SHA-256 at the one version, and the copy of a file that a package in

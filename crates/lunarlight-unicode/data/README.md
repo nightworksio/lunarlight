@@ -30,6 +30,10 @@ publishes of those rules, which the crate's tests run.
 `width.txt` holds how many columns of a terminal a character takes, where
 that is not one.
 
+`escaped.txt` holds the characters Rust's `{:?}` writes as their escape in
+a text. The crates write `{:?}` by the Unicode of their toolchain; a twin
+writes it by this table, at this version.
+
 `idna.txt` holds what IDNA2008 and UTS #46 ask of each character a label
 may hold: whether RFC 5892 derives it as PVALID, and the properties of
 Unicode's that the rules of RFC 5891, 5892 and 5893 read, for every
@@ -47,7 +51,7 @@ files of Unicode 17.0.0 alone, so any Python runs it:
 | File of the database | What is read of it |
 |------|---------------|
 | `extracted/DerivedGeneralCategory.txt` | The general category. |
-| `DerivedCoreProperties.txt` | Alphabetic, Lowercase, Default_Ignorable_Code_Point and Indic_Conjunct_Break. |
+| `DerivedCoreProperties.txt` | Alphabetic, Lowercase, Default_Ignorable_Code_Point, Grapheme_Extend and Indic_Conjunct_Break. |
 | `PropList.txt` | White_Space, Noncharacter_Code_Point and Join_Control. |
 | `EastAsianWidth.txt` | East_Asian_Width. |
 | `extracted/DerivedBidiClass.txt` | The bidirectional class. |
@@ -134,6 +138,10 @@ the last of every text, which no line writes.
 | `width` | The version of Unicode the lines were read at. |
 | `none` | The characters that take no column: a mark over another (general category `Mn` or `Me`), a format character (`Cf`) but for the soft hyphen, and a vowel or a trailing consonant of Hangul, drawn in the block of its leading one. |
 | `wide` | The characters that take two: East_Asian_Width `W` or `F`, but for those of `none`. |
+
+| Line of `escaped.txt` | What it holds |
+|------|---------------|
+| `escaped` | First the version of Unicode the characters were read at. The second line of that name holds every character that extends the grapheme before it (Grapheme_Extend), and every one of the general category `Cc`, `Cf`, `Co`, `Cn`, `Zl`, `Zp` or `Zs` but U+0020, which `{:?}` does not print. A surrogate is no character of a text, and is on neither. |
 
 | Line of `idna.txt` | What it holds |
 |------|---------------|
