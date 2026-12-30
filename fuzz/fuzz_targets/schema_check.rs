@@ -15,7 +15,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_schema::{KEYWORDS, Limits, Schema, compare};
+use lunarlight_schema::{Bound, KEYWORDS, Kind, Limits, Schema, compare};
 use serde_json::Value;
 
 /// Whether `at` is a JSON Pointer to a value of `text`, where `serde_json`
@@ -41,24 +41,31 @@ fuzz_target!(|data: &[u8]| {
         Ok(read) => read,
         Err(error) => {
             assert!(
-                [
-                    "json",
-                    "untaken",
-                    "dialect",
-                    "invalid",
-                    "pattern",
-                    "remote",
-                    "unresolved",
-                    "duplicate",
-                    "cycle",
-                    "too_large",
-                ]
-                .contains(&error.kind()),
+                matches!(
+                    error.reason(),
+                    Kind::Json(_)
+                        | Kind::Untaken
+                        | Kind::Dialect
+                        | Kind::Invalid
+                        | Kind::Pattern
+                        | Kind::Remote
+                        | Kind::Unresolved
+                        | Kind::Duplicate
+                        | Kind::Cycle
+                        | Kind::TooLarge { .. }
+                        | Kind::TooDeep {
+                            what: Bound::Depth,
+                            ..
+                        }
+                ),
                 "{error}"
             );
             assert_eq!(error.document(), Some(""), "{error}");
-            if error.kind() != "json" {
-                assert!(within(schema, error.at()), "{error}");
+            // What the JSON reader refuses is placed by its byte, which is
+            // in the text, and anything else by its pointer.
+            match error.offset() {
+                Some(offset) => assert!(offset <= schema.len(), "{error}"),
+                None => assert!(within(schema, error.at()), "{error}"),
             }
             if let Some(keyword) = error.keyword() {
                 assert!(names(error.at(), keyword), "{error}");
@@ -84,7 +91,16 @@ fuzz_target!(|data: &[u8]| {
         }
         Err(error) => {
             assert!(
-                ["json", "too_deep", "too_much"].contains(&error.kind()),
+                matches!(
+                    error.reason(),
+                    Kind::Json(_)
+                        | Kind::TooLarge {
+                            what: Bound::Bytes,
+                            ..
+                        }
+                        | Kind::TooDeep { .. }
+                        | Kind::TooMuch { .. }
+                ),
                 "{error}"
             );
             assert_eq!(error.document(), None, "{error}");
