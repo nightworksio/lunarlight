@@ -64,9 +64,9 @@ recording: the answer may echo it, as a reset token in a hidden field, a
 header may carry it where no rule looks, and an answer before it may have
 handed the URL out, as a mail API's answer holds the reset link.
 
-It is taken out of every exchange's headers and bodies, in each of
-redact's spellings, and the gate refuses the recording while it still
-holds it in another. A value shorter than `SHORTEST_FROM_URL`
+It is taken out of every exchange's headers and bodies, escaped or not
+and in each of redact's spellings, and the gate refuses the recording
+while it still holds it in another way. A value shorter than `SHORTEST_FROM_URL`
 characters is taken out of the URL alone, as one that short is a word or
 a number of an answer as often as it is the secret.
 
