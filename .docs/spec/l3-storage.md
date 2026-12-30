@@ -39,6 +39,16 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   after a failed check to name the one that moved. `Sealed` and `Pieced` say what
   the store beneath them does; Spin's store and a forge's branch write
   nothing together.
+- `Kv` names `MOST_KEY_BYTES`, 512, the longest key every store keeps, its
+  parts' bytes and one for each part, and a store's `most_key` and
+  `most_value` say its own bounds: `MOST_KEY_BYTES` on every store but
+  `Pieced`, 28 bytes less, and Fastly's, 341, and the largest value as its database or host
+  documents it. Every store refuses a key or a value past them before it is
+  asked, in a batch as alone, through `key_held` and `value_held`, in one sentence and as
+  `refused`, and a value's bound before its versionstamp is looked at. The
+  `Sql` port's `most_bytes` says the most bytes of a row, which `SqlKv`
+  draws its value's bound from. `kv_conformance` holds each store at both
+  bounds and one past them.
 - `MemoryKv` is a `Kv` in the process's memory, for a program with no store. A
   stop empties it, and a write past its bytes, 64 MiB unless told, is not made.
 - `Kv`'s `page` answers at most a `PageSize` of the keys under a prefix,
