@@ -11,6 +11,8 @@ HTTP read as the Rust crate `lunarlight-http` reads it:
   endpoint beside a REST API;
 - a reference resolved against a base, and the links a response points
   onward with;
+- whether a text is a URI, an IRI, a reference to either or a URI
+  Template;
 - the `Authorization` a request carries, and a credential checked once so
   that a header carries it as it is written;
 - a header held to what can be written as one header, and its target held

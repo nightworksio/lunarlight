@@ -2,7 +2,8 @@
 // `Retry-After` asks for, whether a response refuses for a rate limit and for how long, the kind of
 // refusal a response is, the length a response announces for its body, a structured field's
 // dictionary, a host name, a base a credential may be sent below and the GraphQL endpoint beside a
-// REST API, a reference resolved against a base, the links a response points onward with and an RFC
+// REST API, a reference resolved against a base and whether a text is a URI, an IRI, a reference to
+// either or a URI Template, the links a response points onward with and an RFC
 // 3339 timestamp; the `Authorization` a request carries, and a credential checked once so that a
 // header carries it as it is written; a header held to what can be written as one header; its
 // target held to its normal form; cookies read and written, and kept in a jar by origin or by host,
@@ -198,6 +199,7 @@ export {
     rangeAnswer,
     rangeReceived,
 } from './range.ts';
+export { isIri, isIriReference, isUri, isUriReference, isUriTemplate } from './grammar.ts';
 export { type Parts, resolve, split } from './reference.ts';
 export {
     QUERY_READINGS,
