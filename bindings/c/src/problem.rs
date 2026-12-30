@@ -6,9 +6,7 @@ use std::mem::MaybeUninit;
 
 use lunarlight_bridge::problem;
 
-use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, called, place, text, told,
-};
+use crate::abi::{LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, boundary, told};
 
 /// The document of the problem the JSON at `problem` writes, and the exit
 /// code a process that ends on it exits with: `{ "document", "exit" }`.
@@ -23,10 +21,7 @@ pub unsafe extern "C" fn lunarlight_problem_document(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `problem_len` bytes at `problem`.
-        let problem = unsafe { text(problem, problem_len) }?;
+    boundary!(failure, place[out], read[text(problem, problem_len)] => {
         Ok(answered(out, problem::document(problem)?))
     })
 }
@@ -44,10 +39,7 @@ pub unsafe extern "C" fn lunarlight_problem_folded(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `problems_len` bytes at `problems`.
-        let problems = unsafe { text(problems, problems_len) }?;
+    boundary!(failure, place[out], read[text(problems, problems_len)] => {
         Ok(answered(out, problem::folded(problems)?))
     })
 }
@@ -65,10 +57,7 @@ pub unsafe extern "C" fn lunarlight_problem_explained(
     out: Option<&mut MaybeUninit<bool>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `declared_len` bytes at `declared`.
-        let declared = unsafe { text(declared, declared_len) }?;
+    boundary!(failure, place[out], read[text(declared, declared_len)] => {
         Ok(told(out, problem::explained(declared)?))
     })
 }
@@ -86,10 +75,7 @@ pub unsafe extern "C" fn lunarlight_problem_retry(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `retry_len` bytes at `retry`.
-        let retry = unsafe { text(retry, retry_len) }?;
+    boundary!(failure, place[out], read[text(retry, retry_len)] => {
         Ok(answered(out, problem::retry(retry)?))
     })
 }

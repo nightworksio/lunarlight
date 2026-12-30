@@ -11,8 +11,8 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::doctor::Report;
 
 use crate::abi::{
-    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered, called,
-    handed, handle, held, place, secrets, text, text_or_none, told,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered,
+    boundary, called, handed, handle, held, place, told,
 };
 use crate::secret::LunarlightSecrets;
 
@@ -36,12 +36,7 @@ pub unsafe extern "C" fn lunarlight_report_new(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightReport>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `report_len` bytes at `report`.
-        let report = unsafe { text(report, report_len) }?;
-        // SAFETY: the caller lends the handles of `secrets`.
-        let secrets = unsafe { self::secrets(secrets) }?;
+    boundary!(failure, place[out], read[text(report, report_len), secrets(secrets)] => {
         Ok(handed(
             out,
             LunarlightReport::of(Report::new(report, &secrets)?),
@@ -57,8 +52,7 @@ pub extern "C" fn lunarlight_report_status(
     out: Option<&mut MaybeUninit<LunarlightStr>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         let status = held(report, "the report")?.0.status();
         Ok(told(out, LunarlightStr::of(status)))
     })
@@ -74,8 +68,7 @@ pub extern "C" fn lunarlight_report_exit_code(
     out: Option<&mut MaybeUninit<u8>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(told(
             out,
             held(report, "the report")?.0.exit_code(warn, fail),
@@ -144,14 +137,7 @@ pub unsafe extern "C" fn lunarlight_report_sarif(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let report = held(report, "the report")?;
-        // SAFETY: the caller lends `unplaced_len` bytes at `unplaced`, or
-        // none.
-        let unplaced = unsafe { text_or_none(unplaced, unplaced_len) }?;
-        // SAFETY: the caller lends `root_len` bytes at `root`, or none.
-        let root = unsafe { text_or_none(root, root_len) }?;
+    boundary!(failure, place[out], held[report "the report"], read[text_or_none(unplaced, unplaced_len), text_or_none(root, root_len)] => {
         Ok(answered(out, report.0.sarif(unplaced, root)))
     })
 }
@@ -171,12 +157,7 @@ pub unsafe extern "C" fn lunarlight_report_code_quality(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let report = held(report, "the report")?;
-        // SAFETY: the caller lends `unplaced_len` bytes at `unplaced`, or
-        // none.
-        let unplaced = unsafe { text_or_none(unplaced, unplaced_len) }?;
+    boundary!(failure, place[out], held[report "the report"], read[text_or_none(unplaced, unplaced_len)] => {
         Ok(answered(out, report.0.code_quality(unplaced)))
     })
 }
@@ -197,12 +178,7 @@ pub unsafe extern "C" fn lunarlight_report_annotations(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let report = held(report, "the report")?;
-        // SAFETY: the caller lends `unplaced_len` bytes at `unplaced`, or
-        // none.
-        let unplaced = unsafe { text_or_none(unplaced, unplaced_len) }?;
+    boundary!(failure, place[out], held[report "the report"], read[text_or_none(unplaced, unplaced_len)] => {
         Ok(answered(out, report.0.annotations(unplaced)))
     })
 }

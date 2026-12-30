@@ -8,7 +8,7 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::hls;
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, called, place, secrets, text,
+    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, boundary, secrets, text,
 };
 use crate::secret::LunarlightSecrets;
 
@@ -29,8 +29,7 @@ pub unsafe extern "C" fn lunarlight_hls_read(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         // SAFETY: the caller lends `bytes_len` bytes at `bytes`.
         let bytes = unsafe { crate::abi::bytes(bytes, bytes_len) }?;
         // SAFETY: the caller lends `options_len` bytes at `options`.
@@ -60,8 +59,7 @@ pub unsafe extern "C" fn lunarlight_hls_rewrite(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         // SAFETY: the caller lends `bytes_len` bytes at `bytes`.
         let bytes = unsafe { crate::abi::bytes(bytes, bytes_len) }?;
         // SAFETY: the caller lends `options_len` bytes at `options`.
@@ -90,10 +88,7 @@ pub unsafe extern "C" fn lunarlight_hls_value(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `value_len` bytes at `value`.
-        let value = unsafe { text(value, value_len) }?;
+    boundary!(failure, place[out], read[text(value, value_len)] => {
         Ok(answered(out, hls::value(value)))
     })
 }

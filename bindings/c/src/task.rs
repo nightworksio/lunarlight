@@ -11,8 +11,8 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::{Failure, Step, Task};
 
 use crate::abi::{
-    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered, called,
-    handle, held, place, text, told,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered,
+    boundary, handle, held, text, told,
 };
 
 /// An operation that asks the host, waiting for its answer: writing a
@@ -51,8 +51,7 @@ pub extern "C" fn lunarlight_task_question(
     out: Option<&mut MaybeUninit<LunarlightStr>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(told(
             out,
             LunarlightStr::lent(held(task, "the task")?.0.question()),
@@ -79,9 +78,7 @@ pub unsafe extern "C" fn lunarlight_task_answer(
     next: Option<&mut MaybeUninit<Option<Box<LunarlightTask>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let next = place(next)?;
+    boundary!(failure, place[out, next] => {
         let LunarlightTask(task, _) = *held(task, "the task")?;
         // SAFETY: the caller lends `answer_len` bytes at `answer`.
         let answer = unsafe { text(answer, answer_len) }?;

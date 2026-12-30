@@ -25,7 +25,7 @@ use lunarlight_bridge::secret::{self, Secret};
 
 use crate::abi::{
     Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none,
-    bytes, called, handed, handle, held, place, text, text_or_none, told,
+    boundary, handed, handle, held, told,
 };
 
 /// A secret's value, with the name its configuration gives it where it has
@@ -69,12 +69,7 @@ pub unsafe extern "C" fn lunarlight_secret_new(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightSecret>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `value_len` bytes at `value`.
-        let value = unsafe { bytes(value, value_len) }?;
-        // SAFETY: the caller lends `name_len` bytes at `name`, or no name.
-        let name = unsafe { text_or_none(name, name_len) }?;
+    boundary!(failure, place[out], read[bytes(value, value_len), text_or_none(name, name_len)] => {
         Ok(handed(out, LunarlightSecret::of(Secret::new(value, name))))
     })
 }
@@ -91,9 +86,7 @@ pub extern "C" fn lunarlight_secret_with_expires(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightSecret>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let secret = held(secret, "the secret")?;
+    boundary!(failure, place[out], held[secret "the secret"] => {
         Ok(handed(
             out,
             LunarlightSecret::of(secret.0.clone().with_expires(expires)),
@@ -123,11 +116,7 @@ pub unsafe extern "C" fn lunarlight_secret_bound_to(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightSecret>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let secret = held(secret, "the secret")?;
-        // SAFETY: the caller lends `hosts_len` bytes at `hosts`.
-        let hosts = unsafe { text(hosts, hosts_len) }?;
+    boundary!(failure, place[out], held[secret "the secret"], read[text(hosts, hosts_len)] => {
         let bound = secret.0.clone().bound_to_listed(hosts, plain)?;
         Ok(handed(out, LunarlightSecret::of(bound)))
     })
@@ -141,9 +130,7 @@ pub extern "C" fn lunarlight_secret_name(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let secret = held(secret, "the secret")?;
+    boundary!(failure, place[out], held[secret "the secret"] => {
         Ok(answered_or_none(out, secret.0.name()))
     })
 }
@@ -158,9 +145,7 @@ pub extern "C" fn lunarlight_secret_bound(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let secret = held(secret, "the secret")?;
+    boundary!(failure, place[out], held[secret "the secret"] => {
         Ok(answered_or_none(out, secret.0.bound_written()))
     })
 }
@@ -174,9 +159,7 @@ pub extern "C" fn lunarlight_secret_expose(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let secret = held(secret, "the secret")?;
+    boundary!(failure, place[out], held[secret "the secret"] => {
         Ok(answered(out, secret.0.expose()))
     })
 }
@@ -189,9 +172,7 @@ pub extern "C" fn lunarlight_secret_redacted(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let secret = held(secret, "the secret")?;
+    boundary!(failure, place[out], held[secret "the secret"] => {
         Ok(answered(out, secret.0.redacted()))
     })
 }
@@ -206,10 +187,7 @@ pub extern "C" fn lunarlight_secret_same(
     out: Option<&mut MaybeUninit<bool>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let secret = held(secret, "the secret")?;
-        let other = held(other, "the other secret")?;
+    boundary!(failure, place[out], held[secret "the secret", other "the other secret"] => {
         Ok(told(out, secret.0.same(&other.0)))
     })
 }
@@ -233,10 +211,7 @@ pub unsafe extern "C" fn lunarlight_secret_hosts(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `hosts_len` bytes at `hosts`.
-        let hosts = unsafe { text(hosts, hosts_len) }?;
+    boundary!(failure, place[out], read[text(hosts, hosts_len)] => {
         Ok(answered(out, secret::listed(hosts)?))
     })
 }
@@ -257,10 +232,7 @@ pub unsafe extern "C" fn lunarlight_secret_host(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `host_len` bytes at `host`.
-        let host = unsafe { text(host, host_len) }?;
+    boundary!(failure, place[out], read[text(host, host_len)] => {
         Ok(answered_or_none(out, secret::host(host)))
     })
 }
@@ -279,8 +251,7 @@ pub extern "C" fn lunarlight_secret_list_len(
     out: Option<&mut MaybeUninit<usize>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(told(out, held(list, "the list")?.0.len()))
     })
 }
@@ -294,9 +265,7 @@ pub extern "C" fn lunarlight_secret_list_secret(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightSecret>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = self::place(out)?;
-        let list = held(list, "the list")?;
+    boundary!(failure, place[out], held[list "the list"] => {
         let secret = list.0.get(place).ok_or_else(|| nowhere(place))?;
         Ok(handed(out, LunarlightSecret::of(secret.clone())))
     })

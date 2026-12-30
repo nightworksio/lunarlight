@@ -12,8 +12,8 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::messageformat::{self, Message, PluralForms, PluralRules};
 
 use crate::abi::{
-    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered, called,
-    handed, handle, held, place, text, told,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered,
+    boundary, handed, handle, held, told,
 };
 use crate::task::{self, LunarlightTask};
 
@@ -47,10 +47,7 @@ pub unsafe extern "C" fn lunarlight_messageformat_number(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `number_len` bytes at `number`.
-        let number = unsafe { text(number, number_len) }?;
+    boundary!(failure, place[out], read[text(number, number_len)] => {
         Ok(answered(out, messageformat::number(number)?))
     })
 }
@@ -68,10 +65,7 @@ pub unsafe extern "C" fn lunarlight_messageformat_is_function_error(
     out: Option<&mut MaybeUninit<bool>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `kind_len` bytes at `kind`.
-        let kind = unsafe { text(kind, kind_len) }?;
+    boundary!(failure, place[out], read[text(kind, kind_len)] => {
         Ok(told(out, messageformat::is_function_error(kind)))
     })
 }
@@ -91,12 +85,7 @@ pub unsafe extern "C" fn lunarlight_message_parse(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightMessage>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `text_len` bytes at `text`.
-        let text = unsafe { self::text(text, text_len) }?;
-        // SAFETY: the caller lends `syntax_len` bytes at `syntax`.
-        let syntax = unsafe { self::text(syntax, syntax_len) }?;
+    boundary!(failure, place[out], read[text(text, text_len), text(syntax, syntax_len)] => {
         Ok(handed(
             out,
             LunarlightMessage::of(Message::parse(text, syntax)?),
@@ -111,8 +100,7 @@ pub extern "C" fn lunarlight_message_arguments(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(answered(out, held(message, "the message")?.0.arguments()))
     })
 }
@@ -131,11 +119,7 @@ pub unsafe extern "C" fn lunarlight_message_check(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let message = held(message, "the message")?;
-        // SAFETY: the caller lends `locale_len` bytes at `locale`.
-        let locale = unsafe { text(locale, locale_len) }?;
+    boundary!(failure, place[out], held[message "the message"], read[text(locale, locale_len)] => {
         Ok(answered(out, message.0.check(locale)?))
     })
 }
@@ -149,10 +133,7 @@ pub extern "C" fn lunarlight_message_compare(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let message = held(message, "the message")?;
-        let source = held(source, "the source")?;
+    boundary!(failure, place[out], held[message "the message", source "the source"] => {
         Ok(answered(out, message.0.compare(&source.0)))
     })
 }
@@ -173,12 +154,7 @@ pub unsafe extern "C" fn lunarlight_message_format(
     task: Option<&mut MaybeUninit<Option<Box<LunarlightTask>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let task = place(task)?;
-        let message = held(message, "the message")?;
-        // SAFETY: the caller lends `request_len` bytes at `request`.
-        let request = unsafe { text(request, request_len) }?;
+    boundary!(failure, place[out, task], held[message "the message"], read[text(request, request_len)] => {
         task::stepped(out, task, || message.0.format(request))
     })
 }
@@ -201,10 +177,7 @@ pub unsafe extern "C" fn lunarlight_plural_rules_cardinal(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightPluralRules>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `locale_len` bytes at `locale`.
-        let locale = unsafe { text(locale, locale_len) }?;
+    boundary!(failure, place[out], read[text(locale, locale_len)] => {
         Ok(handed(
             out,
             LunarlightPluralRules::of(PluralRules::cardinal(locale)?),
@@ -224,10 +197,7 @@ pub unsafe extern "C" fn lunarlight_plural_rules_ordinal(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightPluralRules>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `locale_len` bytes at `locale`.
-        let locale = unsafe { text(locale, locale_len) }?;
+    boundary!(failure, place[out], read[text(locale, locale_len)] => {
         Ok(handed(
             out,
             LunarlightPluralRules::of(PluralRules::ordinal(locale)?),
@@ -249,11 +219,7 @@ pub unsafe extern "C" fn lunarlight_plural_rules_category(
     out: Option<&mut MaybeUninit<LunarlightStr>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let rules = held(rules, "the rules handle")?;
-        // SAFETY: the caller lends `number_len` bytes at `number`.
-        let number = unsafe { text(number, number_len) }?;
+    boundary!(failure, place[out], held[rules "the rules handle"], read[text(number, number_len)] => {
         Ok(told(out, LunarlightStr::of(rules.0.category(number)?)))
     })
 }
@@ -265,8 +231,7 @@ pub extern "C" fn lunarlight_plural_rules_categories(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(answered(
             out,
             held(rules, "the rules handle")?.0.categories(),
@@ -281,8 +246,7 @@ pub extern "C" fn lunarlight_plural_rules_samples(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(answered(out, held(rules, "the rules handle")?.0.samples()))
     })
 }
@@ -306,10 +270,7 @@ pub unsafe extern "C" fn lunarlight_plural_forms_parse(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightPluralForms>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `value_len` bytes at `value`.
-        let value = unsafe { text(value, value_len) }?;
+    boundary!(failure, place[out], read[text(value, value_len)] => {
         Ok(handed(
             out,
             LunarlightPluralForms::of(PluralForms::parse(value)?),
@@ -330,10 +291,7 @@ pub unsafe extern "C" fn lunarlight_plural_forms_from_header(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightPluralForms>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `header_len` bytes at `header`.
-        let header = unsafe { text(header, header_len) }?;
+    boundary!(failure, place[out], read[text(header, header_len)] => {
         let found = PluralForms::from_header(header)?;
         Ok(told(
             out,
@@ -349,8 +307,7 @@ pub extern "C" fn lunarlight_plural_forms_nplurals(
     out: Option<&mut MaybeUninit<usize>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(told(out, held(forms, "the forms handle")?.0.nplurals()))
     })
 }
@@ -368,11 +325,7 @@ pub unsafe extern "C" fn lunarlight_plural_forms_evaluate(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let forms = held(forms, "the forms handle")?;
-        // SAFETY: the caller lends `count_len` bytes at `count`.
-        let count = unsafe { text(count, count_len) }?;
+    boundary!(failure, place[out], held[forms "the forms handle"], read[text(count, count_len)] => {
         Ok(answered(out, forms.0.evaluate(count)?))
     })
 }
@@ -390,11 +343,7 @@ pub unsafe extern "C" fn lunarlight_plural_forms_form(
     out: Option<&mut MaybeUninit<usize>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let forms = held(forms, "the forms handle")?;
-        // SAFETY: the caller lends `count_len` bytes at `count`.
-        let count = unsafe { text(count, count_len) }?;
+    boundary!(failure, place[out], held[forms "the forms handle"], read[text(count, count_len)] => {
         Ok(told(out, forms.0.form(count)?))
     })
 }
@@ -413,11 +362,7 @@ pub unsafe extern "C" fn lunarlight_plural_forms_categories(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let forms = held(forms, "the forms handle")?;
-        // SAFETY: the caller lends `locale_len` bytes at `locale`.
-        let locale = unsafe { text(locale, locale_len) }?;
+    boundary!(failure, place[out], held[forms "the forms handle"], read[text(locale, locale_len)] => {
         Ok(answered(out, forms.0.categories(locale)?))
     })
 }
@@ -429,8 +374,7 @@ pub extern "C" fn lunarlight_plural_forms_written(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(answered(out, held(forms, "the forms handle")?.0.written()))
     })
 }

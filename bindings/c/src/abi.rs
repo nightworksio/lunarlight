@@ -225,6 +225,74 @@ pub fn called(
     LunarlightStatus::Failed
 }
 
+/// The body of a C function, written from one line: the rest of it, `work`,
+/// called as [`called`] calls it, once it found where each answer named in
+/// `place` is written, was lent each handle named in `held`, and in
+/// `changed` each it changes, and read each pointer named in `read`. That
+/// order is the one of every function, so each tells its host of the first
+/// thing it handed wrong in it.
+///
+/// A name is the parameter's, which it binds to what it reads: `held` and
+/// `changed` name each handle beside what a null one is said to be, and
+/// `read` names how a pointer is read, `text(ptr, len)`, `bytes(ptr, len)`,
+/// `text_or_none(ptr, len)` or `numbers(ptr, len)`, or a list of secrets,
+/// `secrets(list)`. Each read is unsafe, and only an `unsafe extern "C" fn`
+/// names one: its `# Safety` is what each read's `SAFETY` rests on.
+///
+/// The signature and its doc are written out beside it, as cbindgen reads
+/// the source of the crate and not what a macro writes, and the header is
+/// what cbindgen writes.
+macro_rules! boundary {
+    (@read text($ptr:ident, $len:ident)) => {
+        let (ptr, len) = ($ptr, $len);
+        // SAFETY: the function's caller lends `len` bytes at `ptr` as its
+        // `# Safety` asks, which is what `text` asks.
+        let $ptr = unsafe { $crate::abi::text(ptr, len) }?;
+    };
+    (@read bytes($ptr:ident, $len:ident)) => {
+        let (ptr, len) = ($ptr, $len);
+        // SAFETY: the function's caller lends `len` bytes at `ptr` as its
+        // `# Safety` asks, which is what `bytes` asks.
+        let $ptr = unsafe { $crate::abi::bytes(ptr, len) }?;
+    };
+    (@read text_or_none($ptr:ident, $len:ident)) => {
+        let (ptr, len) = ($ptr, $len);
+        // SAFETY: the function's caller lends `len` bytes at `ptr`, or a
+        // null `ptr`, as its `# Safety` asks, which is what `text_or_none`
+        // asks.
+        let $ptr = unsafe { $crate::abi::text_or_none(ptr, len) }?;
+    };
+    (@read numbers($ptr:ident, $len:ident)) => {
+        let (ptr, len) = ($ptr, $len);
+        // SAFETY: the function's caller lends `len` numbers at `ptr` as its
+        // `# Safety` asks, which is what `numbers` asks.
+        let $ptr = unsafe { $crate::abi::numbers(ptr, len) }?;
+    };
+    (@read secrets($list:ident)) => {
+        let list = $list;
+        // SAFETY: the function's caller lends the handles the list points
+        // to as its `# Safety` asks, which is what `secrets` asks.
+        let $list = unsafe { $crate::abi::secrets(list) }?;
+    };
+    (
+        $failure:ident
+        $(, place[$($out:ident),* $(,)?])?
+        $(, held[$($handle:ident $what:literal),* $(,)?])?
+        $(, changed[$($changing:ident $said:literal),* $(,)?])?
+        $(, read[$($how:ident $lent:tt),* $(,)?])?
+        => $work:block
+    ) => {
+        $crate::abi::called($failure, || {
+            $($(let $out = $crate::abi::place($out)?;)*)?
+            $($(let $handle = $crate::abi::held($handle, $what)?;)*)?
+            $($(let mut $changing = $crate::abi::held($changing, $said)?;)*)?
+            $($($crate::abi::boundary!(@read $how $lent);)*)?
+            $work
+        })
+    };
+}
+pub(crate) use boundary;
+
 /// A request the host wrote wrong: what is named `what` is not there.
 fn missing(what: &str) -> Failure {
     Failure::new(Failure::REQUEST, format_args!("{what} is null"))
@@ -809,8 +877,7 @@ pub extern "C" fn lunarlight_buffer_new(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         let mut held = Vec::new();
         held.try_reserve_exact(len).map_err(|_| {
             Failure::new(Failure::REQUEST, "no buffer of that many bytes can be made")

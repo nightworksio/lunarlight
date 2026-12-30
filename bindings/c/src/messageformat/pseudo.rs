@@ -7,9 +7,7 @@ use std::mem::MaybeUninit;
 
 use lunarlight_bridge::messageformat;
 
-use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, called, place, text,
-};
+use crate::abi::{LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, boundary};
 
 /// The message the text at `text` writes, in the syntax named at `syntax`,
 /// written as a pseudo-localised message in the same syntax, as the JSON at
@@ -29,14 +27,7 @@ pub unsafe extern "C" fn lunarlight_messageformat_pseudo(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `text_len` bytes at `text`.
-        let text = unsafe { self::text(text, text_len) }?;
-        // SAFETY: the caller lends `syntax_len` bytes at `syntax`.
-        let syntax = unsafe { self::text(syntax, syntax_len) }?;
-        // SAFETY: the caller lends `options_len` bytes at `options`.
-        let options = unsafe { self::text(options, options_len) }?;
+    boundary!(failure, place[out], read[text(text, text_len), text(syntax, syntax_len), text(options, options_len)] => {
         Ok(answered(out, messageformat::pseudo(text, syntax, options)?))
     })
 }
@@ -57,12 +48,7 @@ pub unsafe extern "C" fn lunarlight_messageformat_pseudo_laravel(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `text_len` bytes at `text`.
-        let text = unsafe { self::text(text, text_len) }?;
-        // SAFETY: the caller lends `options_len` bytes at `options`.
-        let options = unsafe { self::text(options, options_len) }?;
+    boundary!(failure, place[out], read[text(text, text_len), text(options, options_len)] => {
         Ok(answered(out, messageformat::pseudo_laravel(text, options)?))
     })
 }
@@ -86,14 +72,7 @@ pub unsafe extern "C" fn lunarlight_messageformat_pseudo_keeping(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `text_len` bytes at `text`.
-        let text = unsafe { self::text(text, text_len) }?;
-        // SAFETY: the caller lends `keep_len` bytes at `keep`.
-        let keep = unsafe { self::text(keep, keep_len) }?;
-        // SAFETY: the caller lends `options_len` bytes at `options`.
-        let options = unsafe { self::text(options, options_len) }?;
+    boundary!(failure, place[out], read[text(text, text_len), text(keep, keep_len), text(options, options_len)] => {
         let written = messageformat::pseudo_keeping(text, keep, options)?;
         Ok(answered(out, written))
     })
@@ -120,16 +99,7 @@ pub unsafe extern "C" fn lunarlight_messageformat_pseudo_write_keeping(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `text_len` bytes at `text`.
-        let text = unsafe { self::text(text, text_len) }?;
-        // SAFETY: the caller lends `syntax_len` bytes at `syntax`.
-        let syntax = unsafe { self::text(syntax, syntax_len) }?;
-        // SAFETY: the caller lends `keep_len` bytes at `keep`.
-        let keep = unsafe { self::text(keep, keep_len) }?;
-        // SAFETY: the caller lends `options_len` bytes at `options`.
-        let options = unsafe { self::text(options, options_len) }?;
+    boundary!(failure, place[out], read[text(text, text_len), text(syntax, syntax_len), text(keep, keep_len), text(options, options_len)] => {
         let written = messageformat::pseudo_write_keeping(text, syntax, keep, options)?;
         Ok(answered(out, written))
     })
@@ -154,14 +124,7 @@ pub unsafe extern "C" fn lunarlight_messageformat_pseudo_laravel_keeping(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `text_len` bytes at `text`.
-        let text = unsafe { self::text(text, text_len) }?;
-        // SAFETY: the caller lends `keep_len` bytes at `keep`.
-        let keep = unsafe { self::text(keep, keep_len) }?;
-        // SAFETY: the caller lends `options_len` bytes at `options`.
-        let options = unsafe { self::text(options, options_len) }?;
+    boundary!(failure, place[out], read[text(text, text_len), text(keep, keep_len), text(options, options_len)] => {
         let written = messageformat::pseudo_laravel_keeping(text, keep, options)?;
         Ok(answered(out, written))
     })

@@ -203,6 +203,22 @@ A null pointer where an answer is needed is a failure of kind `request`,
 and never read: the call refuses it before it reads or does anything
 else, so a stream, a replay or a handle it was lent is as it was.
 
+Every function checks what it is handed in one order: the places its
+answers are written to, then the handles it is lent, then the bytes it
+reads. `boundary!` in `src/abi.rs` writes that from one line, with the
+`SAFETY` of each read, so a new function writes its signature, its doc
+and what it does, and nothing of the boundary itself:
+
+<!-- from: bindings/c/src/redact.rs -->
+```rust
+boundary!(failure, place[out], held[redactor "the redactor"], read[text(text, text_len)] => {
+    Ok(answered(out, redactor.0.text(text)))
+})
+```
+
+The signature and its doc stay written out, as cbindgen reads the
+source and not what a macro writes.
+
 ## Vectors
 
 `tests/vectors` answers every vector of each component the bridge
