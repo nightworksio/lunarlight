@@ -216,6 +216,16 @@ final class IdentAnswersTest extends TestCase
             [$refused->scheme, $refused->reason, $refused->reason(), $refused->kind(), $refused->getMessage()],
         );
         self::assertSame(
+            [
+                'id' => 'ident.refused',
+                'arguments' => [
+                    'scheme' => ['id' => 'ident.scheme.iban', 'arguments' => []],
+                    'fault' => ['id' => 'ident.kind.check', 'arguments' => []],
+                ],
+            ],
+            $refused->said(),
+        );
+        self::assertSame(
             'not a phone number: it is not written in international form, and is no national number where it is read',
             self::refused(static fn(): mixed => Phone::readIn('612345678', self::plan(31)))->getMessage(),
         );

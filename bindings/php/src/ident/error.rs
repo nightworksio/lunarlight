@@ -194,8 +194,7 @@ impl IdentError {
     pub(crate) fn thrown(error: Error) -> PhpException {
         let unknown = failure::uncased(error.kind());
         let cased = Scheme::of(error.scheme()).zip(Reason::of(error.reason()));
-        let made =
-            cased.map(|(scheme, reason)| Made::new(Self { scheme, reason }, error.to_string()));
+        let made = cased.map(|(scheme, reason)| Made::of(Self { scheme, reason }, &error));
         made.map_or(unknown, Made::thrown)
     }
 }
