@@ -41,8 +41,6 @@ the areas.
   numbers.
 - [`ip`](components/http.md#ip), [`idna`](components/http.md#idna):
   addresses and domain names read one way.
-- [`places`](components/http.md#places): what each client of a process may
-  hold at a time.
 - [`glob`](components/text.md#glob), [`named`](components/text.md#named),
   [`lines`](components/text.md#lines): globs, closed sets of names, places
   in a text.
@@ -185,7 +183,8 @@ the areas.
 - [`sql`](components/storage.md#sql): SQL written by hand, and
   migrations.
 - [`native`](components/egress.md#native),
-  [`trace-grpc`](components/observing.md#trace): what native hosts share.
+  [`trace-grpc`](components/observing.md#trace): what native hosts share,
+  and what each client of a native server may hold at a time.
 - [`claim`](components/storage.md#claim): a lock held across processes, in a
   file that says who holds it.
 - [`daemon`](components/work.md#daemon): a program kept running by systemd,

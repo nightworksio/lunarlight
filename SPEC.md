@@ -284,7 +284,7 @@ L0 base      .0 port · backoff · named · bytes · calendar · unicode
                 encoding · lock · said · number
              .1 withheld · clock · lines · units · idna · glob · ip · cbor
                 textmark · forges
-             .2 secret · rand · shown · places
+             .2 secret · rand · shown
 L1 values    .0 problem · directive · vendors
              .1 http · locale · xml · json · yaml · toml · version · schedule
                 csv · ident · gitconfig · re2 · tar · gzip · url · merge
@@ -351,7 +351,6 @@ What stands above another in its own layer, and why:
   `lines` ends it. `units` finds a unit by its symbol, and the symbol a
   misspelt one meant, through `named`.
 - **L0, over `withheld`.** `rand` holds what a host said as its `Quoted`.
-- **L0, over `ip`.** `places` counts a client by the range `ip` says it is.
 - **L0, over `unicode`.** `idna` reads each character by `unicode`'s
   tables, and `withheld` a word by its classes. `secret` holds a host it
   is bound to to `idna`'s grammar, reads an address as `ip` does, and
@@ -395,7 +394,8 @@ What stands above another in its own layer, and why:
   and each answer, as `webhook` signs and checks a Standard Webhooks
   delivery, and refuses a replay through its `Seen`.
 - **L3.** `native`, what the native adapters share, reads `egress`'s
-  policy and resolver behind its `policy` feature. `egress-reqwest`,
+  policy and resolver behind its `policy` feature, and counts a server's
+  clients by the range `ip` says each is. `egress-reqwest`,
   `egress-tokio`, `store-postgres` and `trace-grpc`, the native client
   `trace` sends gRPC through, use `native`.
 - **L3, alone.** `open` hands a page of this machine to the platform's
@@ -524,7 +524,7 @@ Each layer's components are described in a file of their own:
   by](.docs/spec/l0-text.md): `secret`, `withheld`, `clock`, `rand`, `port`,
   `lines`, `glob`, `shown`, `backoff`, `named`, `number`, `ip`, `cbor`,
   `units`, `bytes`, `calendar`, `idna`, `encoding`, `unicode`, `lock`,
-  `places`, `said`, `textmark`, `forges`.
+  `said`, `textmark`, `forges`.
 - [L1 values](.docs/spec/l1.md), [those of HTTP](.docs/spec/l1-http.md),
   [those that read and write a written form](.docs/spec/l1-formats.md),
   [schemas and the code written from them](.docs/spec/l1-schemas.md),

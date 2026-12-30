@@ -1898,7 +1898,6 @@ dependencies = [
  "lunarlight-openid",
  "lunarlight-pace",
  "lunarlight-parts",
- "lunarlight-places",
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-promql",
@@ -4136,13 +4135,6 @@ dependencies = [
  "lunarlight-unicode",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "lunarlight-places"
-version = "0.0.0"
-dependencies = [
- "lunarlight-ip",
 ]
 
 [[package]]

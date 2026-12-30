@@ -13,7 +13,7 @@ gets them without knowing which client sends.
 | [`egress`](#egress) | the policy every outbound request and connection must pass | yes | yes | |
 | [`egress-*` adapters](#the-adapters) | the policy carried out by a real client | yes | `egress-tokio`'s WebSocket | |
 | [`pace`](#pace) | rate, budget, retries and a breaker | yes | | yes |
-| [`native`](#native) | what the native adapters share: TLS roots, name lookup | yes | | |
+| [`native`](#native) | what the native adapters share: TLS roots, name lookup, what each client of a server holds | yes | | |
 
 ## `egress`
 
@@ -293,6 +293,33 @@ See the [crate README](../../crates/lunarlight-pace/README.md),
 
 What the native adapters share, written once: which certificates a TLS
 client accepts and shows, built from a policy's `Roots`, `Pin`s and
-`Identity`, and names looked up as this machine does. See the
-[crate README](../../crates/lunarlight-native/README.md) and
+`Identity`, and names looked up as this machine does.
+
+`native::clients` bounds what each client of a native server may hold:
+one client that keeps connecting can take every connection a process
+holds. An IPv6 client is counted by its network, the clients remembered
+are bounded, and a refusal is due a line in the log once a minute. It
+needs no TLS, so a server behind a proxy takes `native` without its
+default features.
+
+<!-- from: crates/lunarlight-native/src/clients.rs -->
+
+```rust
+use std::num::NonZeroU32;
+use std::sync::Arc;
+use std::time::Duration;
+
+use lunarlight_native::clients::{Clients, PerClient};
+
+let clients = Arc::new(Clients::new(PerClient::new(NonZeroU32::MIN)));
+let now = Duration::ZERO;
+let seat = clients.seat("2001:db8::1".parse()?, now);
+assert!(seat.is_ok());
+
+// Another address of the same network is the same client.
+let crowded = clients.seat("2001:db8::2".parse()?, now).unwrap_err();
+assert_eq!(crowded.client.to_string(), "2001:db8::/64");
+```
+
+See the [crate README](../../crates/lunarlight-native/README.md) and
 [the spec](../spec/l3.md).

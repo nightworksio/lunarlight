@@ -157,7 +157,6 @@ lunarlight-open = { path = "crates/lunarlight-open", version = "0.0.0" }
 lunarlight-openid = { path = "crates/lunarlight-openid", version = "0.0.0" }
 lunarlight-pace = { path = "crates/lunarlight-pace", version = "0.0.0" }
 lunarlight-parts = { path = "crates/lunarlight-parts", version = "0.0.0" }
-lunarlight-places = { path = "crates/lunarlight-places", version = "0.0.0" }
 lunarlight-port = { path = "crates/lunarlight-port", version = "0.0.0" }
 lunarlight-problem = { path = "crates/lunarlight-problem", version = "0.0.0" }
 lunarlight-prompt = { path = "crates/lunarlight-prompt", version = "0.0.0" }
