@@ -264,6 +264,38 @@ test('a stream holds a body of long lines to a bound, and shows none of it', () 
     );
 });
 
+test('a key a later reading finds in lines let go of takes the lines after it', () => {
+    // A known value right before the start of a private key hides the key from the first reading,
+    // and a later one finds it. The words of its lines that a stream lets go of past what it holds
+    // are read by every reading first, so the key goes on over the lines after them, as in the whole
+    // text.
+    const redactor = new Redactor({ known: known('hunter2') });
+    const line = `${'QUJD'.repeat(500)}\n`;
+    const text = joined('log hunter2MIIEvQIB<>ADANBgQUJD\n') + line.repeat(40);
+    const answer = streamed(redactor.stream(), text.split(/(?<=\n)/u).map(utf8));
+    expect(answer[0]).toBe('log [REDACTED][REDACTED]');
+    expect(answer).toEqual(whole(redactor, text));
+    // A word let go of beside what a rule took is the marker beside its own.
+    const beside = `hunter2 ${line}${line.repeat(39)}`;
+    const [out, report] = streamed(redactor.stream(), beside.split(/(?<=\n)/u).map(utf8));
+    expect(out).toBe(`[REDACTED] [REDACTED]\n${'[REDACTED]\n'.repeat(7)}${line.repeat(32)}`);
+    expect(report).toEqual({ known: 1, overlong: 8 });
+    // And at the start of a word, within one and at its end, with all the words at once.
+    const body = 'QUJD'.repeat(499);
+    const inner = `${line}hunter2${body}\nQUJDhunter2${body}\n${body}hunter2\n${line.repeat(36)}`;
+    const [split, parts] = streamed(redactor.stream(), [utf8(inner)]);
+    const marked = '[REDACTED]\n[REDACTED][REDACTED]\n[REDACTED][REDACTED][REDACTED]\n';
+    const ends = `[REDACTED][REDACTED]\n${'[REDACTED]\n'.repeat(4)}`;
+    expect(split).toBe(`${marked}${ends}${line.repeat(32)}`);
+    expect(parts).toEqual({ known: 3, overlong: 9 });
+    // And so is one after where the key ends, in what a later reading starts to write past it.
+    const key = joined('log hunter2MIIEvQIB<>ADANBgQUJD\n');
+    const rest = joined('-----END PRIV<>ATE KEY-----\n') + line.repeat(40);
+    const [after, counted] = streamed(redactor.stream(), [utf8(key), utf8(rest)]);
+    expect(after).toBe(`log [REDACTED][REDACTED]\n${'[REDACTED]\n'.repeat(8)}${line.repeat(32)}`);
+    expect(counted).toEqual({ known: 1, overlong: 8, 'shape:private_key': 1 });
+});
+
 test('an end runs back over what is let go of, and over none of it past a marker', () => {
     const rules = new Rules(
         '[X]',

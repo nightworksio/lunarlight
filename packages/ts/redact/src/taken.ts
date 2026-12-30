@@ -103,6 +103,18 @@ export class Places {
         this.#pieces = [{ now: [0, length], given: [0, length] }];
     }
 
+    /** The places once what reads before `from` now is let go of, with no marker in its place. */
+    after(from: number): void {
+        const pieces: Piece[] = [];
+        this.#copied([from, this.#pieces.at(-1)?.now[1] ?? 0], 0, pieces);
+        this.#pieces = pieces;
+    }
+
+    /** Each run of the text as it reads now that is the same bytes as it was given, with where. */
+    kept(): { readonly now: Range; readonly given: Range }[] {
+        return this.#pieces.filter(({ order }) => order === undefined);
+    }
+
     /**
      * The places after a reading of the text as it reads now, `length` bytes, wrote `marks`, each a
      * marker as many bytes long as `marker` answers for it. A mark that was a marker already is the

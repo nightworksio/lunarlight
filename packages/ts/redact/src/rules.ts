@@ -763,15 +763,50 @@ export class Rules {
     ): { readonly covered: number; readonly open: LeftOpen | undefined } {
         const found = marked(spans, from, (order) => this.#shownAs(order), open);
         const covered = Math.max(found.covered - to, 0);
-        const last = found.marks.at(-1);
-        if (covered === 0 || found.joined || last === undefined || typeof last.shown === 'string') {
+        const last = leftOpen(found, to);
+        if (last === undefined) {
             this.#writeMarks(text, to, found, out, report);
             return { covered, open: undefined };
         }
-        found.marks.pop();
         this.#writeMarks(text, last.start, found, out, report);
         const drawn = this.#written(text, { ...last, shown: 'plain' });
         return { covered, open: { ...last, shown: last.shown, drawn } };
+    }
+
+    /**
+     * Where each part of what {@link write} writes of a part of `text`, with `spans` and the mark left
+     * `open` before it, came from in `text`.
+     */
+    places(
+        text: Uint8Array,
+        [from, to]: Range,
+        spans: readonly Span[],
+        open: LeftOpen | undefined,
+    ): Places {
+        const found = marked(spans, from, (order) => this.#shownAs(order), open);
+        const end = leftOpen(found, to)?.start ?? to;
+        const places = new Places(end);
+        this.#place(places, text, found, end);
+        return places;
+    }
+
+    /**
+     * Moves `places` on over a writing of what is `found` in `text`, up to `end`: what is before
+     * where the writing starts is let go of, and each mark stands that much less far into it.
+     */
+    #place(places: Places, text: Uint8Array, found: Marked, end: number): void {
+        const { from } = found;
+        const back = ([start, stop]: Range): Range => [start - from, stop - from];
+        const marks = found.marks.map((mark): Mark => ({
+            ...mark,
+            start: mark.start - from,
+            end: mark.end - from,
+            value: { ...mark.value, end: mark.value.end - from },
+            ...(mark.quote === undefined ? {} : { quote: back(mark.quote) }),
+        }));
+        const part = text.subarray(from);
+        places.after(from);
+        places.read(marks, Math.max(end - from, 0), (mark) => this.#markerLength(part, mark));
     }
 
     /**
@@ -900,10 +935,7 @@ export class Rules {
         // which end it. So what each reading starts with is nothing.
         const read = this.#readingMarked(text, before, {}, report);
         if (read !== undefined) {
-            places?.read(read.marks, text.length, (mark) => {
-                const quote = mark.quote ? mark.quote[1] - mark.quote[0] : 0;
-                return this.#written(text, mark).length + 2 * quote;
-            });
+            places?.read(read.found.marks, text.length, (mark) => this.#markerLength(text, mark));
         }
         return read?.out;
     }
@@ -917,8 +949,19 @@ export class Rules {
         before: number,
         carried: Carried,
         report: Report,
+        places?: Places,
     ): Uint8Array | undefined {
-        return this.#readingMarked(text, before, carried, report)?.out;
+        const read = this.#readingMarked(text, before, carried, report);
+        if (read !== undefined && places !== undefined) {
+            this.#place(places, text, read.found, text.length);
+        }
+        return read?.out;
+    }
+
+    /** How many bytes the marker of a mark in `text` is written as, with the quote it is between. */
+    #markerLength(text: Uint8Array, mark: Mark): number {
+        const quote = mark.quote ? mark.quote[1] - mark.quote[0] : 0;
+        return this.#written(text, mark).length + 2 * quote;
     }
 
     /** As {@link reading}, with where each marker it wrote stands in `text`. */
@@ -927,7 +970,7 @@ export class Rules {
         before: number,
         carried: Carried,
         report: Report,
-    ): { readonly out: Uint8Array; readonly marks: readonly Mark[] } | undefined {
+    ): { readonly out: Uint8Array; readonly found: Marked } | undefined {
         const spans = this.spans(text, text.length, carried);
         if (spans.every((span) => span.order === MARKER)) {
             return undefined;
@@ -939,7 +982,7 @@ export class Rules {
                 ? marked(wholeLines(text, spans), 0, () => 'plain')
                 : marked(spans, 0, (order) => this.#shownAs(order));
         this.#writeMarks(text, text.length, found, out, report);
-        return { out: joined(out), marks: found.marks };
+        return { out: joined(out), found };
     }
 }
 
@@ -958,6 +1001,24 @@ interface Marked {
      * What is in those names it no more.
      */
     joined: boolean;
+}
+
+/**
+ * Takes out the last mark of `found` where it goes on past `end` and is named, and so is not written
+ * yet: a value of another name that starts further on and overlaps it would make it the plain marker.
+ */
+function leftOpen(found: Marked, end: number): (Mark & { readonly shown: Uint8Array }) | undefined {
+    const last = found.marks.at(-1);
+    if (
+        found.covered <= end ||
+        found.joined ||
+        last === undefined ||
+        typeof last.shown === 'string'
+    ) {
+        return undefined;
+    }
+    found.marks.pop();
+    return { ...last, shown: last.shown };
 }
 
 /**

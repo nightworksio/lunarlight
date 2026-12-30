@@ -4,8 +4,8 @@ import { lastLine, lineEnd, lines } from './breaks.ts';
 import type { Stream as Public } from './engine.ts';
 import { type Report, inOrder } from './report.ts';
 import { type Carried, type Span, Looked, OVERLONG, READINGS, Rules, meets } from './rules.ts';
-import type { Range } from './scan.ts';
-import type { LeftOpen } from './taken.ts';
+import { type Range, firstOf } from './scan.ts';
+import type { LeftOpen, Places } from './taken.ts';
 
 /** The longest line that is read whole, in bytes, unless the caller says otherwise. */
 export const LONGEST: number = 64 * 1024;
@@ -240,7 +240,7 @@ export class Stream implements Public {
      */
     #release(most: number, out: Uint8Array[]): void {
         const unread = this.#unread();
-        const overlong = [...unread, ...this.#standIn]
+        const overlong = unread
             .filter(([start]) => meets([[0, most]], start, start + 1))
             .map(([start, end]): Span => ({ start, end, order: OVERLONG }));
         const found = this.#rules.spans(
@@ -253,15 +253,24 @@ export class Stream implements Public {
         );
         // With lines, one is let go of whole, and what is next is another. Without, a marker that is
         // already there is let go of whole, or the rest of it would be read as text.
-        this.#standIn = [];
         const until = this.#rules.byLine ? most : Rules.cut(found, most);
         this.#overlong = false;
         this.#cut = false;
+        const words = this.#standIn;
+        this.#standIn = [];
+        const spans = [...found, ...overlong];
+        // A word that stands in for itself is written as the marker once every reading has read it: a
+        // later reading may find a key that begins in it once what is before it is removed, which
+        // goes on into the lines after it, or take the word into a marker of its own. So the readings
+        // read the text as it is, and of what they leave of the word, the marker is written.
+        const part: Range = [this.#covered, until];
+        const places =
+            words.length > 0 ? this.#rules.places(this.#held, part, spans, this.#open) : undefined;
         const written: Uint8Array[] = [];
         const { covered, open } = this.#rules.write(
             this.#held,
-            [this.#covered, until],
-            [...found, ...overlong],
+            part,
+            spans,
             this.#open,
             written,
             this.report,
@@ -271,7 +280,34 @@ export class Stream implements Public {
         const wall = open?.shown ?? new Uint8Array();
         const once = joined([...written, wall]);
         this.#forget(until);
-        out.push(this.#readBefore(once, wall));
+        const read = this.#readBefore(once, wall, places);
+        out.push(places === undefined ? read : this.#stoodIn(read, places, words));
+    }
+
+    /**
+     * `read` with the marker in place of what is left in it of `words`, each a range of the text as
+     * it was held, in order, which `places` says where each part of `read` came from in.
+     */
+    #stoodIn(read: Uint8Array, places: Places, words: readonly Range[]): Uint8Array {
+        const out: Uint8Array[] = [];
+        // How far `read` is written.
+        let written = 0;
+        for (const { now, given } of places.kept()) {
+            for (let at = firstOf(words, ([, end]) => end > given[0]); at < words.length; at++) {
+                const [wordStart, wordEnd] = words[at] ?? given;
+                if (wordStart >= given[1]) {
+                    break;
+                }
+                // Where the word and the run meet, in what is read.
+                const start = Math.max(wordStart, given[0]) - given[0];
+                const end = Math.min(wordEnd, given[1]) - given[0];
+                out.push(read.subarray(written, now[0] + start));
+                this.#rules.mark(OVERLONG, out, this.report);
+                written = now[0] + end;
+            }
+        }
+        out.push(read.subarray(written));
+        return joined(out);
     }
 
     /**
@@ -283,8 +319,8 @@ export class Stream implements Public {
      * line ends with. So it is read with a marker behind it, and that marker is left off again. A
      * line that went whole took the marker with it, and leaves none.
      */
-    #readBefore(written: Uint8Array, wall: Uint8Array): Uint8Array {
-        const read = this.#readAgain(written);
+    #readBefore(written: Uint8Array, wall: Uint8Array, places?: Places): Uint8Array {
+        const read = this.#readAgain(written, places);
         const end = read.length - wall.length;
         return same(read.subarray(end), wall) ? read.subarray(0, end) : read;
     }
@@ -303,13 +339,13 @@ export class Stream implements Public {
      * marker is a wall that nothing after it changes how what is before it reads. Where known values
      * alone are looked for, nothing is read by its line.
      */
-    #readAgain(written: Uint8Array): Uint8Array {
+    #readAgain(written: Uint8Array, places?: Places): Uint8Array {
         // What the first reading wrote is new to the second.
         let changed = true;
         let text = written;
         for (const [index, carried] of this.#again.entries()) {
             if (changed || carried.open !== undefined) {
-                const read = this.#rules.reading(text, index + 1, carried, this.report);
+                const read = this.#rules.reading(text, index + 1, carried, this.report, places);
                 changed = read !== undefined;
                 text = read ?? text;
             }

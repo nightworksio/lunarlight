@@ -28,6 +28,20 @@ const ranges = (places: Places) => places.taken().map(({ given }) => given);
 const taken = (redactor: Redactor, text: string): string[] =>
     redactor.taken(text).map((secret) => secret.expose());
 
+test('what is kept is placed in the text as it was given', () => {
+    // `ab secret cd`, of which `secret cd` is written, as `[X] cd`, then that read as `[X] [X]`, and
+    // of that, what is after the first marker.
+    const places = new Places(12);
+    places.after(3);
+    places.read([mark(0, 6, true)], 9, () => 3);
+    expect(places.kept()).toEqual([{ now: [3, 6], given: [9, 12] }]);
+    places.read([mark(0, 3, false), mark(4, 6, true)], 6, () => 3);
+    expect(places.kept()).toEqual([{ now: [3, 4], given: [9, 10] }]);
+    places.after(3);
+    expect(places.kept()).toEqual([{ now: [0, 1], given: [9, 10] }]);
+    expect(places.taken()).toEqual([{ given: [10, 12], order: 2 }]);
+});
+
 test('a marker stands for what it took through every reading', () => {
     // `ab secret cd` read as `ab [X] cd`, then `ab [X] cd` read as `[X]`, the whole of it, where a
     // marker of three bytes stands.
