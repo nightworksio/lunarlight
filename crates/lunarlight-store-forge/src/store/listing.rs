@@ -5,8 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use lunarlight_forge::{Confirming, Entry, EntryKind, Error, FileAt, Forge, MOST_TEXTS, Revision};
-use lunarlight_http::Http;
-use lunarlight_http::run;
+use lunarlight_http::{Http, run};
 use lunarlight_rand::Random;
 use lunarlight_store::{FailedKind, Pair, Stamped, StoreError};
 

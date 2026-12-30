@@ -92,9 +92,8 @@ the ones that show as nothing are written as their escapes. In an annotation,
 line breaks, `%`, `:` and `,` are escaped as the runner's toolkit escapes them.
 
 The rule is the one of `@nightworksio/lunarlight-shown`, whose `shown` and
-`shownLines` are handed out here as well, for a tool that prints text it did
-not write itself, such as the names of directories in a repository it
-scanned. An annotation drops the format characters of that package's list
+`shownLines` a tool that prints text it did not write itself, such as the
+names of directories in a repository it scanned, imports from there. An annotation drops the format characters of that package's list
 instead, as a CI's log does.
 
 It depends on `@nightworksio/lunarlight-secret`,
