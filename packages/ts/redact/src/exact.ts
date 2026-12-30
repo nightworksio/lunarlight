@@ -1,5 +1,7 @@
 // Looking for many exact texts at once.
 
+import { append } from '@nightworksio/lunarlight-shared';
+
 import type { Range } from './scan.ts';
 
 /** A start of one of the texts. */
@@ -32,7 +34,7 @@ export class Exact {
         for (const at of nodes) {
             for (const [byte, next] of at.next) {
                 next.shorter = this.#after(at.shorter, byte);
-                next.ended.push(...next.shorter.ended);
+                append(next.ended, next.shorter.ended);
                 nodes.push(next);
             }
         }

@@ -23,7 +23,7 @@
 //
 // It is read once, from the front, and `scan.ts` says what keeps that linear.
 
-import { lossy, lower } from '@nightworksio/lunarlight-shared';
+import { append, lossy, lower } from '@nightworksio/lunarlight-shared';
 
 import { anyOf, has, members, noneOf } from './bytes.ts';
 import { Flags } from './flags.ts';
@@ -229,7 +229,7 @@ export function fieldsIn(
             continue;
         }
         if (has(line, '<', at)) {
-            found.push(...tags.read(at));
+            append(found, tags.read(at));
             continue;
         }
         // What is written within a value that goes is gone with it.
@@ -252,7 +252,7 @@ export function fieldsIn(
             found.push(read);
         }
     }
-    found.push(...tags.unfinished());
+    append(found, tags.unfinished());
     return { found, below: under };
 }
 
