@@ -17,7 +17,7 @@ import {
     passed,
     wordCount,
 } from './block.ts';
-import { LONGEST_BODY_LINE, afterKey, previous, runStart } from './body.ts';
+import { afterKey, previous, runStart } from './body.ts';
 import { isBreak, isWithinLine, lines } from './breaks.ts';
 import { anyOf, isBlank, noneOf } from './bytes.ts';
 import { LONGEST_ESCAPE, MOST_PER_BYTE, quiet, readings } from './decoded.ts';
@@ -66,6 +66,14 @@ export const READINGS = 8;
  * many again above an end that stands among them.
  */
 const MOST_HELD = 2 * RUN;
+
+/**
+ * The most bytes of the lines of a body a stream holds for an end still to come: as many lines as
+ * it holds, each four times as long as PEM writes one, which leaves room for what a log writes
+ * before it. It bounds what is held and never what is shown: a line of a body above that is let go
+ * of with the marker in place of its word, as an end may still run back over it.
+ */
+export const MOST_HELD_BYTES = 65_536;
 
 /**
  * The fewest bytes a marker has. A shorter one is a sign text is full of, `*` or `-`, which a known
@@ -143,17 +151,18 @@ export class Looked {
 
 /**
  * What a line above an end still to come is to the body the end may run back over: where it begins,
- * how long it is, and its last word where the line can be one of a body.
+ * and its last word where the line can be one of a body.
  */
 interface Above {
     readonly start: number;
-    readonly length: number;
     readonly word?: {
         /**
          * How long it is, with a byte more where a word stands right before it: a marker may be
          * written between quotes, and the one after it is of the word then.
          */
         readonly length: number;
+        /** Where it begins in its line. */
+        readonly at: number;
         /** Whether a word stands right before it, with no space between. */
         readonly isTop: boolean;
         /** Whether the end of a key stands before it. */
@@ -354,17 +363,18 @@ export class Rules {
      * `text`, as `carried` says, is gone whole. And no more than twice the lines of one end are
      * held: {@link spans} reads the ends in what is held with what is let go of before them.
      *
-     * A line longer than {@link LONGEST_BODY_LINE} is held where it would be, and none above it but
-     * those an end in it runs back over: no end below runs back over it as it stands, and where a
-     * reading writes a marker in it, what is after the marker is the most of it an end reaches.
-     * What each line is to a body is `looked` up, so a line is read for it once however long it is
-     * held.
+     * No more than {@link MOST_HELD_BYTES} of them are held either. Of a line that would be held
+     * past that, and of each above it that an end may still run back over, the word is put in
+     * `standIn`, for the marker to be written in its place: what bounds what is held does not
+     * decide what is shown. What each line is to a body is `looked` up, so a line is read for it
+     * once however long it is held.
      */
     heldBack(
         text: Uint8Array,
         until: number,
         carried: Carried | undefined,
         looked: Looked = new Looked(),
+        standIn: Range[] = [],
     ): number {
         if (!this.#shapes.some((shape) => shape.isBlock)) {
             return until;
@@ -376,8 +386,12 @@ export class Rules {
         // to one of them, which alone may be short.
         let left = RUN;
         let isNearest = true;
+        // The words of the lines walked over above the last one held, which stand in for themselves
+        // once one is too many bytes to hold.
+        let above: Range[] = [];
+        let isOver = false;
         for (let taken = 0; taken < MOST_HELD && left > 0; taken++) {
-            const { start, length, word } = aboveHeld(text, floor, next, looked);
+            const { start, word } = aboveHeld(text, floor, next, looked);
             if (word === undefined) {
                 break;
             }
@@ -385,8 +399,12 @@ export class Rules {
             if (!(isFull || isNearest) || word.keeps) {
                 break;
             }
-            if (isFull) {
+            const from = start + word.at;
+            above.push([from, from + word.length - Number(word.isTop)]);
+            isOver ||= isFull && until - start > MOST_HELD_BYTES;
+            if (isFull && !isOver) {
                 held = start;
+                above = [];
             }
             left = word.isTop ? 0 : left - 1;
             if (word.isEnd) {
@@ -394,9 +412,9 @@ export class Rules {
             }
             isNearest = word.isEnd;
             next = start;
-            if (length > LONGEST_BODY_LINE && !word.isEnd) {
-                break;
-            }
+        }
+        if (isOver) {
+            standIn.push(...above.reverse());
         }
         return held;
     }
@@ -661,9 +679,7 @@ export class Rules {
         }
         const before = wordCount(text.subarray(start, start + last[0]));
         const first = runStart(text, floor, start, ([from, to]) =>
-            meets(unread, from, from + 1) || to - from > LONGEST_BODY_LINE
-                ? undefined
-                : bodyIn(text.subarray(from, to), before),
+            meets(unread, from, from + 1) ? undefined : bodyIn(text.subarray(from, to), before),
         );
         if (first !== undefined) {
             spans.push({ start: first, end: start + last[1], order: this.#firstShape + index });
@@ -1143,7 +1159,7 @@ function above(text: Uint8Array, floor: number, next: number): Above {
     const line = text.subarray(start, end);
     const found = bodyEnd(line);
     if (found === undefined) {
-        return { start, length: end - start };
+        return { start };
     }
     const ahead = line.subarray(0, found[0]);
     const isTop = isWord(ahead.at(-1));
@@ -1151,8 +1167,8 @@ function above(text: Uint8Array, floor: number, next: number): Above {
     // The lines after a key that begins in a line are its own. Holding them is no fault, so it is
     // asked only of a line that would be held for the end of its word.
     const keeps = isTop && !isEnd && keepsKey(line);
-    const word = { length: found[1] - found[0] + Number(isTop), isTop, isEnd, keeps };
-    return { start, length: end - start, word };
+    const word = { length: found[1] - found[0] + Number(isTop), at: found[0], isTop, isEnd, keeps };
+    return { start, word };
 }
 
 /** Whether one of `ranges`, which are in order and apart, shares text with `start` to `end`. */
