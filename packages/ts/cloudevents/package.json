@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-cloudevents",
   "description": "CloudEvents 1.0 read and written: one event and a batch in JSON, and an event over HTTP in every mode, with the W3C Trace Context it carries, as the Rust crate does",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-jsonld",
   "description": "The JSON-LD a web page holds, found as a browser finds it and walked within bounds, and JSON-LD written so that no value can close its element, as the Rust crate reads and writes it",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

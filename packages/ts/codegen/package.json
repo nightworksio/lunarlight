@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-codegen",
   "description": "What a code generator writes for each language, as the Rust crate writes it: names cased and kept clear of reserved words, string literals that say exactly their text, indented lines with doc comments, and a client's types from a schema's model",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

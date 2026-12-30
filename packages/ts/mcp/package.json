@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-mcp",
   "description": "A Model Context Protocol server as a state machine that does no I/O: messages in, replies and questions to the application out, over stdio's lines or streamable HTTP",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

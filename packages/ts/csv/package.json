@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-csv",
   "description": "CSV read from the bytes a person or a tool exports, and written so that a spreadsheet opens it as text, as the Rust crate reads and writes it",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-prose",
   "description": "Whether a text is prose or a token: a URL, an email address, a path, an identifier, class names, a number, a date or printf pattern, a media type, a regular expression or a symbol, as the Rust crate answers it",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

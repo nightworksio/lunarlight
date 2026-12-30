@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-sse",
   "description": "Server-Sent Events as the HTML standard defines them, as the Rust crate reads and writes them: a bounded parser fed in any chunks, a writer that cannot be made to inject a field, and the state a reconnection needs",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

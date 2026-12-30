@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-url",
   "description": "A URL read as the WHATWG URL Standard reads one, through the platform's URL: parsed and joined against a base, its host a domain or an address, its login redacted wherever it is shown, as the Rust crate answers it",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

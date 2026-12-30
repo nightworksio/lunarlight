@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-bytes",
   "description": "Internal to Lunarlight's packages: text as bytes, bytes as text, and Base64, read as the Rust crates read them",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

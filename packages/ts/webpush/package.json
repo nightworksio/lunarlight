@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-webpush",
   "description": "A Web Push message as the whole request a push service takes: the payload sealed for the browser, TTL, Urgency, Topic and the VAPID authorization, and the push service's answer read",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

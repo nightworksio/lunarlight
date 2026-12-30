@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-locale",
   "description": "Language tags, and the best match between the languages asked for and the ones there are",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-idna",
   "description": "What a label of a domain name may hold, by IDNA2008 and UTS #46 over Unicode's tables, as the Rust crate reads it",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

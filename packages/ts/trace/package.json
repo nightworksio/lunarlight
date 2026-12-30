@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-trace",
   "description": "Traces, metrics and logs as OpenTelemetry carries them: W3C Trace Context, OTLP in JSON and protobuf, and Prometheus text, each attribute through a redactor",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

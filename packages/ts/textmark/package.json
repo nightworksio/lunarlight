@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-textmark",
   "description": "A name put around a text so that nothing of it is seen, and the names a text holds read back with where each is, as the Rust crate answers it",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

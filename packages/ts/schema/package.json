@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-schema",
   "description": "A JSON document checked against a JSON Schema (2020-12), its formats asserted where a caller asks, the schema read into a model of types, and two models compared for what a change breaks, as the Rust crate does each",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

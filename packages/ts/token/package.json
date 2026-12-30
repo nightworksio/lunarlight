@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-token",
   "description": "Short signed tokens for a purpose, with an expiry, for a magic link, an invite or a consent value, kept only as their SHA-256",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

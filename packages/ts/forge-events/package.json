@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-forge-events",
   "description": "GitHub's, GitLab's and Forgejo's webhook deliveries read as @nightworksio/lunarlight-forge reads their answers: which forge sent one and which event it is, told by its headers, and its push, release, pull request, workflow run or issue read from its body into one model within its limits",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

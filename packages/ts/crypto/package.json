@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-crypto",
   "description": "The keys a signature is made and checked with, read as the Rust crate reads them: JWKs, PEM, PKCS#8, PKCS#1, SEC1, SubjectPublicKeyInfo and COSE keys, and the JWS and COSE algorithms",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

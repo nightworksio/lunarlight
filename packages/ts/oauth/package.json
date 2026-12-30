@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-oauth",
   "description": "OAuth 2.0 token requests as values and their answers read: client credentials, refresh, JWT-bearer, token exchange, the authorization code with PKCE, a device's grant, revocation, discovery, and the access tokens an API takes",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

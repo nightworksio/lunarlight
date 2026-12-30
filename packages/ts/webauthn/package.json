@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-webauthn",
   "description": "Passkeys on the server: Web Authentication's registration and authentication checked by a relying party, sans I/O",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

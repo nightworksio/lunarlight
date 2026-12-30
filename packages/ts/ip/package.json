@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-ip",
   "description": "IP addresses and CIDR ranges, each read one way and written one way, the IPv4 address an IPv6 one carries, the range a client is counted by, and IANA's special-purpose blocks, as the Rust crate answers them",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

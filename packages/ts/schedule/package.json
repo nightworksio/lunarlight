@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-schedule",
   "description": "Cron expressions and quiet hours read on the wall clock of a time zone, the nights the clocks change included, as the Rust crate reads them",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

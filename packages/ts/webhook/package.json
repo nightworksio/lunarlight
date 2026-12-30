@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-webhook",
   "description": "Verifying that a webhook came from who it says, for a catalogue of vendors",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

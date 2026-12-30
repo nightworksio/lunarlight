@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-shown",
   "description": "Text from elsewhere, written so that a terminal or a log shows what it is",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-statement",
   "description": "Reading a bank's export, with a self-check of each statement, by its own reader or the wasm module",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

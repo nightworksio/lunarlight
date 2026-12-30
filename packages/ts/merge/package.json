@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-merge",
   "description": "A three-way merge of two maps by their keys, and of two texts by their lines, each with its conflicts named, as the Rust crate merges them",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

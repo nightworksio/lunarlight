@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-gateway",
   "description": "Discord's Gateway and Slack's Socket Mode as sessions that do no I/O: greeting, heartbeats, acknowledgements, resuming, reconnecting after a wait and the close codes that end a session, with the WebSocket, the timer and the HTTP client left to the caller",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

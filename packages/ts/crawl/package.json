@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-crawl",
   "description": "A site's robots.txt read as RFC 9309 reads it, within a bound of work, and its sitemaps read and written, as the Rust crate reads and writes them",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

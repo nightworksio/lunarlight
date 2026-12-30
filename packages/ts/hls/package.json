@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-hls",
   "description": "HLS playlists read within bounds, every address in them found and resolved, and the addresses rewritten with nothing else changed, as the Rust crate reads and rewrites them",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

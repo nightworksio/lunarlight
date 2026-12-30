@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-messageformat",
   "description": "Translated messages in ICU MessageFormat 1 and Unicode MessageFormat 2, plural rules and gettext's Plural-Forms",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

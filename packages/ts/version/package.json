@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-version",
   "description": "What a dependency bot's pull request and commit message propose, read as the Rust crate reads them: the packages and the versions they go from and to",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

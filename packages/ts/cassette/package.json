@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-cassette",
   "description": "Recording HTTP exchanges to a file with the secrets scrubbed, and replaying them",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

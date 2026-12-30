@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-browser",
   "description": "A browser driven over the Chrome DevTools Protocol or WebDriver BiDi as state machines that do no I/O, and screenshots of a page's marked elements and marked texts on top, with the WebSocket and the timer left to the caller",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

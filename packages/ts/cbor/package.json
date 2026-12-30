@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-cbor",
   "description": "CBOR read within bounds, in the one canonical form CTAP2 writes it, as the Rust crate reads it",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

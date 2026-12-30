@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-clock",
   "description": "The clock a component reads the time from and the timer it waits through, and a clock and a timer that stand still for a test",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

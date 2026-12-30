@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-lines",
   "description": "Where a byte offset is in a text as a line and a column and back, text read from bytes, and how long a text is as a limit counts it, answered as the Rust crate answers them",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

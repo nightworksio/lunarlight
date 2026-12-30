@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-parts",
   "description": "The accessible behaviour of the parts of a page, without a look: a long list walked by keys, a dialog, tabs, a notice, a field, an answer asked for while a person types, and text that is not saved",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

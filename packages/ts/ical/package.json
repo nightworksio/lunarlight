@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-ical",
   "description": "iCalendar files read within bounds and written so that nothing in a value can start a property of its own, as the Rust crate reads and writes them",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

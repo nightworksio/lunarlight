@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-doctor",
   "description": "The checks a doctor runs, and its report for a person, a program and a CI",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

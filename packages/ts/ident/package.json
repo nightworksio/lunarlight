@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-ident",
   "description": "GTINs, IBANs, EU VAT numbers, KvK numbers, Dutch postcodes and E.164 phone numbers, each checked by its issuer's rule and written in its normal form, as the Rust crate reads and writes them",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

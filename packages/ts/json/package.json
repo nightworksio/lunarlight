@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-json",
   "description": "JSON read strictly, as the Rust crate reads it: every value with the bytes it stands at, a key written twice noticed, and the same refusals",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {

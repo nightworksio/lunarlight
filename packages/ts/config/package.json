@@ -2,7 +2,6 @@
   "name": "@nightworksio/lunarlight-config",
   "description": "Files other programs own, edited a value at a time with every other byte as it was, as the Rust crate edits them: .env files as Compose reads them, INI with Qt's keys, TOML, a PHP file's array, a value at a dotted path in any of them or in YAML, JSON or XML, regions marked as ours, and a marker that says a whole file is",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {
