@@ -1,6 +1,5 @@
-import { withoutCredentials } from '@nightworksio/lunarlight-problem';
 import type { Said, Says } from '@nightworksio/lunarlight-said';
-import { inspectedAs } from '@nightworksio/lunarlight-secret';
+import { inspectedAs, withoutCredentials } from '@nightworksio/lunarlight-secret';
 
 import { bytesOf } from './body.ts';
 import { type Answered, type Exchange, shown } from './cassette.ts';
