@@ -16,8 +16,9 @@
 //!     Comment { text: " lint-enable c", first: 4, last: 4, trailing: false },
 //! ];
 //! let reaches = resolve("lint", comments, 6);
-//! assert_eq!(reaches[0].covers, Covers::Lines { first: 1, last: 1 });
-//! assert_eq!(reaches[1].covers, Covers::Unclosed { first: 3 });
+//! assert_eq!(reaches[0].covers, Covers::Lines { first: 1, last: 1, rules: vec![] });
+//! let rules = vec![("b".to_owned(), None)];
+//! assert_eq!(reaches[1].covers, Covers::Unclosed { first: 3, rules });
 //! assert_eq!(reaches[2].covers, Covers::Nothing(Nothing::Unmatched));
 //! ```
 //!
@@ -29,8 +30,9 @@
 //!   its reason after ` -- `.
 //! - [`resolve`]: what each directive of a file covers, in lines: the line
 //!   it trails, the line after it, a region from a disable to the enable of
-//!   its rules or to the file's end, or the file. One that covers nothing
-//!   says why, and none is dropped.
+//!   its rules or to the file's end, or the file, with the last line of
+//!   each rule it names, and of each rule an enable takes out of a region
+//!   of every rule. One that covers nothing says why, and none is dropped.
 //! - No parser of any language. A comment is handed over as its text and
 //!   its lines, by whatever read the file; `lunarlight-facts` hands over
 //!   those of the languages it reads.
