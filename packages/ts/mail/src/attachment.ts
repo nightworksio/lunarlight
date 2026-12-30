@@ -2,8 +2,7 @@
 // RFC 2231 and RFC 2047 write one, its content id where the HTML shows it, and its bytes in base64.
 
 import { byteLength, holdsControl, lower } from '@nightworksio/lunarlight-shared';
-import { base64 } from '@nightworksio/lunarlight-encoding';
-import { percentEncode } from '@nightworksio/lunarlight-http';
+import { base64, percentEncode } from '@nightworksio/lunarlight-encoding';
 import { hides } from '@nightworksio/lunarlight-ident';
 
 import { identified } from './address.ts';

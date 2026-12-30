@@ -7,6 +7,7 @@
 // the actor's document is fetched next, and its id must be the URL it is fetched from.
 
 import { longerThan, lower } from '@nightworksio/lunarlight-shared';
+import { percentForm } from '@nightworksio/lunarlight-encoding';
 import {
     HostName,
     type HttpRequest,
@@ -14,7 +15,6 @@ import {
     formFields,
     hasLogin,
     hostAndPort,
-    percentForm,
 } from '@nightworksio/lunarlight-http';
 
 import { refused } from './error.ts';

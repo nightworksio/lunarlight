@@ -2,8 +2,7 @@
 // host that has no module, or a module of another version.
 
 import { smallest, utf8, XML_ENTITIES } from '@nightworksio/lunarlight-shared';
-import { fromLenientBase64 } from '@nightworksio/lunarlight-encoding';
-import { percentDecode } from '@nightworksio/lunarlight-http';
+import { fromLenientBase64, percentDecode } from '@nightworksio/lunarlight-encoding';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 /**

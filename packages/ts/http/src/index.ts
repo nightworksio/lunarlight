@@ -10,7 +10,7 @@
 // written, and kept in a jar by origin or by host, with the Public Suffix List it refuses a cookie
 // for a public suffix by; a JSON call sent and read; an idempotency key made, carried and read, and
 // a UUID's text; how a request went unanswered; a media type read; whether a text is a token of RFC
-// 9110; percent-encoding written and read; the content coding an answer is sent in, chosen by a
+// 9110; a percent-encoded value read strictly; the content coding an answer is sent in, chosen by a
 // request's `Accept-Encoding`, with its `Vary` and its weak `ETag`; a form's fields read within
 // bounds, and a form posted in parts; a listing read back by a poll to where the poll before
 // stopped; byte ranges read, written and answered; the client a request came
@@ -130,17 +130,12 @@ export {
     XML_TYPE,
 } from './media.ts';
 export {
-    FORM_KEPT,
     PercentError,
     type PercentKind,
-    UNRESERVED,
     formFields,
     isSegmentValue,
-    percentDecode,
     percentDecodeText,
     percentDecoded,
-    percentEncode,
-    percentForm,
 } from './percent.ts';
 export { type After, Cursor, Polled, ReadBack, Stamped, Validators } from './poll.ts';
 export { Listening, NotHere, type NotHereKind, staysHere } from './local.ts';

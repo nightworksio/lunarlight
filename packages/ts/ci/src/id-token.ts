@@ -2,6 +2,7 @@
 
 import { jsonUnique } from '@nightworksio/lunarlight-shared';
 import { Compact } from '@nightworksio/lunarlight-crypto';
+import { percentEncode } from '@nightworksio/lunarlight-encoding';
 import {
     Base,
     type BaseError,
@@ -15,7 +16,6 @@ import {
     type Step,
     httpRequest,
     jsonBodyOf,
-    percentEncode,
 } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 

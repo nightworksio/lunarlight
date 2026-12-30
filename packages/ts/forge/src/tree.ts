@@ -1,7 +1,6 @@
 // A tree of a repository: every entry below a path, however deep, or those of one directory alone.
 
-import { percentForm } from '@nightworksio/lunarlight-http';
-
+import { percentForm } from '@nightworksio/lunarlight-encoding';
 import { checkedPath, pathSegments } from './files.ts';
 import type { Forge } from './forge.ts';
 import { type End, Listing } from './listing.ts';
