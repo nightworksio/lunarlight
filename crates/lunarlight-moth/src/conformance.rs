@@ -64,6 +64,13 @@
 //!   comes; `GET /numbers`, one to three, a line each, written so; `GET
 //!   /sized`, the same, its length said in its head; and `GET /large`,
 //!   [`LARGE`] bytes, for a client that takes none of them.
+//! - Where [`waking`] added them, for a host that fires a job an answer
+//!   wakes: `POST /wake`, `woken`, which wakes the job `tick` at the instant
+//!   its query's `at` names, in whole milliseconds since the epoch, as
+//!   JavaScript counts one. `tick` writes `ticked` as it runs, and the work
+//!   after the answer it ran beside writes `after the tick`: before it ran
+//!   there is no work after an answer, so a host that does the work after a
+//!   job an answer woke is told apart from one that leaves it.
 //! - `GET /panicking`, which panics, on a host whose process unwinds.
 //! - `GET /staff`, `desk`, and `GET /staff/{name}`, the `name` the path
 //!   names: the routes of a group, behind its guard, which hides them,
@@ -135,6 +142,10 @@ pub const LARGE: u64 = 16 << 20;
 /// reads nothing of `GET /large` is held to.
 pub const WRITTEN_WITHIN: Duration = Duration::from_secs(5);
 
+/// How long a body may take to arrive, read whole or piece by piece, unless
+/// the host's test asks for less with [`reading_within`].
+pub const READ_WITHIN: Duration = Duration::from_secs(60);
+
 /// How many requests to `GET /limited` one client may send a minute.
 pub const BURST: u32 = 2;
 
@@ -154,6 +165,28 @@ const PORT: u16 = 80;
 pub fn application<K, C, S, T, R>(
     limiter: Limiter<K, C>,
     once: Once<S, T, R>,
+) -> Result<App<()>, RouteError>
+where
+    K: Kv + Send + 'static,
+    C: Clock + Send + 'static,
+    S: Kv + Send + 'static,
+    T: Clock + Send + 'static,
+    R: Random + Send + 'static,
+{
+    reading_within(limiter, once, READ_WITHIN)
+}
+
+/// The same application, a body given `within` to arrive rather than
+/// [`READ_WITHIN`]: for a host's test of a body that trickles in past that
+/// time, which then ends soon.
+///
+/// # Errors
+///
+/// As [`application`].
+pub fn reading_within<K, C, S, T, R>(
+    limiter: Limiter<K, C>,
+    once: Once<S, T, R>,
+    within: Duration,
 ) -> Result<App<()>, RouteError>
 where
     K: Kv + Send + 'static,
@@ -189,7 +222,7 @@ where
         .limits(
             Limits::new()
                 .body(MOST_BODY)
-                .reading(StreamBounds::new(MOST_STREAMED, Duration::from_secs(60)))
+                .reading(StreamBounds::new(MOST_STREAMED, within))
                 .writing(StreamBounds::new(LARGE, WRITTEN_WITHIN)),
         )
         .admitting(Acquaintances)
@@ -490,3 +523,7 @@ async fn member(path: Path) -> String {
 
 #[cfg(test)]
 mod tests;
+#[cfg(feature = "schedule")]
+mod waking;
+#[cfg(feature = "schedule")]
+pub use waking::waking;

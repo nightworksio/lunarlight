@@ -4,8 +4,11 @@ use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
 use super::*;
 use crate::TestHost;
 
-/// The application, over a store in memory.
-fn kept() -> App<()> {
+/// Its rate limit's store and its receipts', in memory.
+fn stores() -> (
+    Limiter<FakeKv, FakeClock>,
+    Once<FakeKv, FakeClock, FakeRandom>,
+) {
     let limiter = Limiter::new(
         FakeKv::default(),
         FakeClock::default(),
@@ -17,7 +20,24 @@ fn kept() -> App<()> {
         FakeRandom::seeded(1),
         vec!["receipts".to_owned()],
     );
+    (limiter, once)
+}
+
+/// The application, over a store in memory.
+fn kept() -> App<()> {
+    let (limiter, once) = stores();
     application(limiter, once).unwrap()
+}
+
+#[test]
+fn a_body_is_read_within_a_minute_unless_the_host_s_test_asks_for_less() {
+    assert_eq!(kept().most_read().within(), READ_WITHIN);
+    assert_eq!(READ_WITHIN, Duration::from_secs(60));
+    let (limiter, once) = stores();
+    let hurried = reading_within(limiter, once, Duration::from_secs(5)).unwrap();
+    assert_eq!(hurried.most_read().within(), Duration::from_secs(5));
+    assert_eq!(hurried.most_read().most(), MOST_STREAMED);
+    assert_eq!(hurried.most_body(), Some(MOST_BODY));
 }
 
 /// The application, started by a test host.
