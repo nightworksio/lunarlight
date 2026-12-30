@@ -408,7 +408,7 @@ fn a_flow_started_again_asks_for_the_account_again() {
         let first = identifying.start();
         let step = identifying.answer(response(200, &[], HUB)).unwrap();
         let Step::Send(emails) = step else {
-            unreachable!("the addresses are asked for after the account")
+            panic!("the addresses are asked for after the account")
         };
         assert_ne!(url(&emails), url(&first));
         assert_eq!(url(&identifying.start()), url(&first));
@@ -416,7 +416,7 @@ fn a_flow_started_again_asks_for_the_account_again() {
         assert!(matches!(&again, Step::Send(next) if url(next) == url(&emails)));
         let done = identifying.answer(response(200, &[], ONE)).unwrap();
         let Step::Done(found) = done else {
-            unreachable!("the addresses are the last asked for")
+            panic!("the addresses are the last asked for")
         };
         assert_eq!(found.email(), Some("octocat@example.com"));
     }
