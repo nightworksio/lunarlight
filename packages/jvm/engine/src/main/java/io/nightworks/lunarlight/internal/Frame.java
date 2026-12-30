@@ -405,6 +405,13 @@ public final class Frame {
         /** Where {@code bytes} are, in a buffer the engine hands out and wipes as the frame ends. */
         private int lent(byte[] bytes) {
             int length = bytes.length;
+            if (length > engine.room()) {
+                throw new LunarlightException(
+                        LunarlightException.FAULT,
+                        "what is handed over does not fit the engine's memory, of at most "
+                                + engine.ceilingMiB()
+                                + " MiB");
+            }
             long status =
                     engine.invoke(
                             "lunarlight_buffer_new",

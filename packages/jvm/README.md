@@ -147,8 +147,11 @@ what is held through the application's client.
   no package is in two jars, so they start on the module path as on the class
   path. CI starts them there and calls each engine.
 - **Memory.** The engine's memory grows to what its largest document takes
-  and does not shrink. A document the process has no room for is refused as
-  a `fault`, and that engine's memory is given back.
+  and does not shrink while it lasts. It keeps at most 256 MiB, as in Go: an
+  input longer than that leaves is refused as a `fault`, and an engine grown
+  past it is ended after its call once nothing made in it is still reached.
+  A document the process has no room for is refused as a `fault`, and that
+  engine's memory is given back.
 
 ## Android
 

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -251,6 +252,58 @@ class EngineTest {
         assertEquals(
                 LunarlightException.FAULT,
                 assertThrows(LunarlightException.class, () -> quiet(before)).kind());
+    }
+
+    /** The pages an instance of the engine holds once it is started and has told its versions. */
+    private static int started() {
+        return HLS.engine
+                .within(Integer.MAX_VALUE)
+                .component("hls", VERSION)
+                .run(frame -> frame.memory().pages());
+    }
+
+    @Test
+    void anInputPastTheMemorysCeilingIsAFaultAndTheNextCallIsAnswered() {
+        int start = started();
+        Component small = HLS.engine.within(start + 1).component("hls", VERSION);
+        // Longer than the whole ceiling, whatever the instance starts with.
+        String past = "x".repeat((start + 2) * Memory.PAGE_SIZE);
+        LunarlightException refused =
+                assertThrows(
+                        LunarlightException.class,
+                        () ->
+                                small.run(
+                                        frame ->
+                                                frame.call("lunarlight_hls_value")
+                                                        .text(past)
+                                                        .read()));
+        assertEquals(LunarlightException.FAULT, refused.kind());
+        assertTrue(refused.getMessage().contains("does not fit"), refused.getMessage());
+        Object answered =
+                small.run(frame -> frame.call("lunarlight_hls_value").text("YES").read());
+        assertEquals("YES", Json.object(answered).get("enumerated"));
+    }
+
+    @Test
+    void anInstanceGrownPastTheCeilingEndsWhereNothingMadeInItIsReached() {
+        Component small = HLS.engine.within(started() + 1).component("hls", VERSION);
+        Memory grown = small.run(frame -> grown(frame.memory()));
+        assertNotSame(grown, small.run(Frame::memory));
+        Handle zone =
+                small.run(
+                        frame ->
+                                frame.call("lunarlight_zone_tzif")
+                                        .bytes(UTC)
+                                        .made("lunarlight_zone_free"));
+        Memory held = small.run(frame -> grown(frame.memory()));
+        assertSame(held, small.run(Frame::memory));
+        Reference.reachabilityFence(zone);
+    }
+
+    /** {@code memory}, grown by two pages. */
+    private static Memory grown(Memory memory) {
+        assertTrue(memory.grow(2) >= 0);
+        return memory;
     }
 
     @Test
