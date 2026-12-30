@@ -1,7 +1,8 @@
 //! The constants the twins in other languages hold themselves to, written
 //! into `tables.json` for their tests to read: the version of the report
 //! format, every status in the order a summary counts them, the exit codes
-//! a report is given, and the most bytes of a step's summary.
+//! a report is given, the most bytes of a step's summary, and what a check
+//! that gave no answer in time is found to be.
 //!
 //! The file holds the limit of a step's summary, which the renderers for a
 //! CI name, so it is checked where `ci` is on, as every test is run in CI.
@@ -12,6 +13,7 @@ use lunarlight_testkit::every;
 use lunarlight_testkit::tables::Tables;
 use serde_json::{Value, json};
 
+use crate::report::LATE;
 use crate::{ExitCodes, Markdown, Status, VERSION};
 
 #[test]
@@ -25,6 +27,7 @@ fn the_tables_are_the_constants() {
                 "FAILURES": codes(ExitCodes::FAILURES),
                 "GRADED": codes(ExitCodes::GRADED),
             },
+            "LATE": LATE,
             "STATUSES": statuses.map(Status::name),
             "STEP_SUMMARY": Markdown::STEP_SUMMARY,
             "VERSION": VERSION,

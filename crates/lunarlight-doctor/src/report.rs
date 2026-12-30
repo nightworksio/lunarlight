@@ -1,6 +1,11 @@
 //! What a doctor found, check by check.
 
-use std::future::Future;
+use std::future::{Future, poll_fn};
+use std::pin::pin;
+use std::task::Poll;
+use std::time::Duration;
+
+use lunarlight_clock::Timer;
 
 use serde::Serialize;
 use serde_json::value::RawValue;
@@ -164,6 +169,38 @@ impl Report {
         async move {
             for check in checks {
                 let finding = check.run().await;
+                report.push(check.id(), check.title(), finding);
+            }
+            report
+        }
+    }
+
+    /// Runs each of `checks` as [`run`](Self::run) does, and gives each
+    /// `within` to answer, as `timer` counts it.
+    ///
+    /// A doctor is run when something is wrong, which is when a service
+    /// does not answer, so a check that waits on one must not hang the
+    /// doctor. A check that has not answered once `within` has passed is
+    /// given up, its future dropped, and reported as failed: it says it
+    /// gave no answer within that many milliseconds, and the next check
+    /// runs. The checks still run one after another, so the doctor takes at
+    /// most `within` for each.
+    ///
+    /// The wait is `timer`'s, the clock crate's port, so no runtime is named
+    /// here (ADR-0002): a host hands the timer of its own executor, and a
+    /// test one that waits no real time.
+    pub fn run_within<C: Check, T: Timer>(
+        name: impl Into<String>,
+        checks: &[C],
+        timer: &T,
+        within: Duration,
+    ) -> impl Future<Output = Self> + Send {
+        let mut report = Self::new(name);
+        async move {
+            for check in checks {
+                let finding = in_time(check.run(), timer.sleep(within))
+                    .await
+                    .unwrap_or_else(|| late(within));
                 report.push(check.id(), check.title(), finding);
             }
             report
@@ -415,9 +452,43 @@ impl std::error::Error for ExtensionError {
     }
 }
 
-/// `json`, which is JSON, with the space between its tokens taken out and
-/// every other character kept: inside a string a space is part of the
-/// value, and a quote that a backslash escapes does not end it.
+/// What a check that gave no answer in time is found to be: its `what`,
+/// with `{ms}` for how many milliseconds it was given, its `means` and its
+/// `todo`. The twins read them from `tables.json`, so every language says
+/// the same.
+pub(crate) const LATE: [&str; 3] = [
+    "The check gave no answer within {ms} ms.",
+    "What it looks at may wait on a service that does not answer, so what it would have found is not known.",
+    "Find out what it waits on, or give it more time.",
+];
+
+/// The finding of a check that gave no answer within `within`.
+fn late(within: Duration) -> Finding {
+    let [what, means, todo] = LATE;
+    Finding::fail(
+        what.replace("{ms}", &within.as_millis().to_string()),
+        means,
+        todo,
+    )
+}
+
+/// What `check` answers, or nothing where `late` completes first. A check
+/// that answers in the same poll as the wait ends has answered in time.
+async fn in_time(
+    check: impl Future<Output = Finding>,
+    late: impl Future<Output = ()>,
+) -> Option<Finding> {
+    let mut check = pin!(check);
+    let mut late = pin!(late);
+    poll_fn(|context| {
+        if let Poll::Ready(finding) = check.as_mut().poll(context) {
+            return Poll::Ready(Some(finding));
+        }
+        late.as_mut().poll(context).map(|()| None)
+    })
+    .await
+}
+
 /// `unmarked`, the object of `object` without its byte order mark, as the
 /// raw text every renderer writes: compacted, and taken by `serde_json`,
 /// or refused as `unexpected` at the start of `object` where it is not.
@@ -546,6 +617,66 @@ mod tests {
         let last = held();
         let checks: [&dyn DynCheck; 2] = [&Never, &last];
         assert_eq!(poll_once(Report::run("doctor", &checks)), Poll::Pending);
+        assert_eq!(last.asked(), 0);
+    }
+
+    /// A timer whose wait ends at once, and one whose wait never ends.
+    struct Now;
+    struct Ever;
+
+    impl Timer for Now {
+        fn sleep(&self, _: Duration) -> impl Future<Output = ()> + Send {
+            std::future::ready(())
+        }
+    }
+
+    impl Timer for Ever {
+        fn sleep(&self, _: Duration) -> impl Future<Output = ()> + Send {
+            std::future::pending()
+        }
+    }
+
+    #[test]
+    fn a_check_that_gives_no_answer_in_time_fails_and_the_next_runs() {
+        let last = held();
+        let checks: [&dyn DynCheck; 2] = [&Never, &last];
+        let within = Duration::from_millis(2_500);
+        let report = answered(Report::run_within("doctor", &checks, &Now, within)).unwrap();
+        let [what, means, todo] = LATE;
+        assert_eq!(
+            report.checks()[0].finding(),
+            &Finding::fail(what.replace("{ms}", "2500"), means, todo)
+        );
+        assert_eq!(
+            report.checks()[0].finding().what(),
+            "The check gave no answer within 2500 ms."
+        );
+        assert_eq!(report.checks()[0].id(), Never.id());
+        assert_eq!(report.checks()[1].finding(), &Finding::ok("It reads."));
+        assert_eq!(last.asked(), 1);
+    }
+
+    #[test]
+    fn a_check_that_answers_in_time_is_reported_as_it_answered() {
+        let checks = [held(), failed()];
+        let report = answered(Report::run_within("doctor", &checks, &Now, Duration::ZERO)).unwrap();
+        assert_eq!(report, ran(&checks));
+        let report = answered(Report::run_within(
+            "doctor",
+            &checks,
+            &Ever,
+            Duration::from_secs(1),
+        ))
+        .unwrap();
+        assert_eq!(report, ran(&checks));
+    }
+
+    #[test]
+    fn a_report_with_a_bound_waits_while_neither_answers() {
+        let last = held();
+        let checks: [&dyn DynCheck; 2] = [&Never, &last];
+        let run = Report::run_within("doctor", &checks, &Ever, Duration::from_secs(1));
+        assert_eq!(poll_once(sendable(run)), Poll::Pending);
         assert_eq!(last.asked(), 0);
     }
 
