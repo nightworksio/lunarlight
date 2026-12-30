@@ -6,10 +6,11 @@
 
 use lunarlight_testkit::every;
 use lunarlight_testkit::tables::Tables;
+use lunarlight_unicode::UNICODE;
 use serde_json::json;
 
 use crate::host::{Fault, MOST_BYTES, MOST_LABEL_BYTES};
-use crate::{ACE, MOST_LABEL_CHARACTERS, UNICODE};
+use crate::{ACE, MOST_LABEL_CHARACTERS};
 
 #[test]
 fn the_tables_are_the_constants() {
