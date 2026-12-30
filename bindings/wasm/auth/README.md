@@ -2,7 +2,8 @@
 
 Sign-in, whole, in one package: passkeys, short signed tokens, one-time
 codes and TOTP (RFC 6238) codes of an authenticator app, sessions and the
-cross-site check, and the signing and checking of a request, each
+cross-site check, the signing and checking of a request, and the check of
+an ID token, each
 answered by Lunarlight's wasm module built with `auth` (ADR-0015).
 
 It holds the module and its glue, the packages of sign-in and everything
@@ -39,8 +40,9 @@ const party = webauthn.RelyingParty.of({ id: 'example.org', name: 'Example', ori
   Cloudflare Workers the package's `workerd` entry imports it as a
   `WebAssembly.Module`, which the Worker's bundler uploads beside the
   script.
-- `whyNot()` says, for each package that answers with its own code, why it
-  has no module, and nothing where every one has one.
+- `whyNot()` says, for each package or part of one that answers with its
+  own code, why it has no module, and nothing where every one has one:
+  `webhook-id-token` and `webhook-sign` are the parts of `webhook`.
 
 `SHA256SUMS` holds the SHA-256 of every file the package ships, as
 `sha256sum -c` reads it. `bindings/wasm/auth.sh` builds the package.

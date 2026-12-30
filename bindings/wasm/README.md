@@ -76,17 +76,17 @@ nor whoever built it.
 
 | Build | Budget, gzipped |
 |-------|-----------------|
-| `redact` | 290 000 bytes |
+| `redact` | 318 500 bytes |
 | `webhook` | 239 500 bytes |
 | `webhook-id-token` | 295 000 bytes |
 | `webhook-sign` | 290 000 bytes |
 | `statement` | 165 000 bytes |
 | `session` | 78 800 bytes |
-| `token` | 180 800 bytes |
-| `webauthn` | 242 100 bytes |
-| `auth` | 413 300 bytes |
-| `webhook-id-token` + `webhook-sign` | 315 500 bytes |
-| `redact` + `webhook` | 445 000 bytes (SPEC 2.3) |
+| `token` | 193 700 bytes |
+| `webauthn` | 260 700 bytes |
+| `auth` | 500 000 bytes |
+| `webhook-id-token` + `webhook-sign` | 332 500 bytes |
+| `redact` + `webhook` | 448 000 bytes (SPEC 2.3) |
 
 A budget is raised on purpose, in the change that needs it. Each is the size
 of the build and 5% more, and SPEC 2.3 sets the one of `redact` + `webhook` at

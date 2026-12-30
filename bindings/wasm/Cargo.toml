@@ -25,9 +25,10 @@ crate-type = ["cdylib", "rlib"]
 default = ["engines", "webhook-id-token", "webhook-sign"]
 engines = ["redact", "session", "statement", "token", "webauthn", "webhook"]
 # Sign-in, whole, as one module answers it (ADR-0015): passkeys, tokens and
-# one-time codes, sessions and the cross-site check, and the signing of a
-# request beside the check of its signature.
-auth = ["session", "token", "webauthn", "webhook-sign"]
+# one-time codes, sessions and the cross-site check, the signing of a
+# request beside the check of its signature, and the check of an ID token,
+# which a sign-in service is the likeliest caller of.
+auth = ["session", "token", "webauthn", "webhook-id-token", "webhook-sign"]
 redact = ["lunarlight-bridge/redact"]
 session = ["lunarlight-bridge/session"]
 statement = ["lunarlight-bridge/statement"]

@@ -6,7 +6,8 @@
 # target/lunarlight-<bundle>, and prints that directory. The package needs
 # no Rust, no checkout and no other package.
 #
-#   auth   sign-in, whole (ADR-0015): the module built with `auth`.
+#   auth   sign-in, whole (ADR-0015): the module built with `auth`, which
+#          carries webhook whole.
 #   web    what the web sends an application and what it pushes back:
 #          webhook whole, so the module built with `webhook-id-token` and
 #          `webhook-sign`, and webpush, ip and url, which are pure

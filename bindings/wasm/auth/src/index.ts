@@ -41,6 +41,7 @@ export function whyNot(): Readonly<Record<string, string>> | undefined {
         token: token.whyNot(),
         webauthn: webauthn.whyNot(),
         webhook: webhook.whyNot(),
+        'webhook-id-token': webhook.whyNotCheckingIdTokens(),
         'webhook-sign': webhook.whyNotSigning(),
     }).filter((entry): entry is [string, string] => entry[1] !== undefined);
     return why.length === 0 ? undefined : Object.fromEntries(why);
