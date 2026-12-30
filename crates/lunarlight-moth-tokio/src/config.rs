@@ -16,7 +16,7 @@ use lunarlight_settings::{Error, Fault, Reader, Setting};
 use lunarlight_store::address::Address;
 
 use crate::messages;
-pub use lunarlight_store::address::{DATABASE_URL, Unaddressed};
+use lunarlight_store::address::{DATABASE_URL, Unaddressed};
 use lunarlight_store_postgres::Options;
 
 use crate::listen::{LOCAL, listen_address};

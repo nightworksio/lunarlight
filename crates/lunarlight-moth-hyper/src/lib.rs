@@ -17,7 +17,8 @@
 //! - [`Server`], a process that serves a request, a stream, a WebSocket and
 //!   a scheduled job, and polls the queue it is handed.
 //! - [`Connections`], how the connections of its clients are held,
-//!   [`Full`], what becomes of one that finds no place, [`PerClient`], how
+//!   [`Full`], what becomes of one that finds no place,
+//!   [`PerClient`](lunarlight_native::clients::PerClient), how
 //!   many places one may take, and [`Protocols`], what
 //!   they may speak.
 //! - [`Beside`], a listener beside the process's own, [`At`] an address or a
@@ -85,9 +86,6 @@ pub use ahead::Ahead;
 pub use connections::{Connections, Full, GRACE, Protocols, Terms};
 pub use doors::{At, Beside, Door, Opening};
 pub use error::HostError;
-pub use lunarlight_native::clients::PerClient;
-#[cfg(feature = "tls")]
-pub use lunarlight_native::{Clients, Identity, PIN, Roots, TlsError};
 pub use notes::{Notes, Sink};
 pub use queued::Queued;
 pub use redirecting::ToTls;
