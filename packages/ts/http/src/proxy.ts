@@ -36,6 +36,28 @@ export const HOP_BY_HOP: readonly string[] = [
     'upgrade',
 ];
 
+/**
+ * The headers a proxy passes on whatever a `Connection` lists, in lower case: those the server
+ * behind it decides by. A client may list any name in its `Connection`, so a proxy that dropped each
+ * would strip, at the client's word, what the server reads of who asks (`Authorization`, `Cookie`),
+ * of who the client is (`Forwarded` and the `X-Forwarded-` headers, `X-Real-IP`), or of what the
+ * message is (`Host` and the `Content-` headers that frame and read its body). None of them belongs
+ * to one connection, and {@link HOP_BY_HOP} names none of them.
+ */
+export const END_TO_END: readonly string[] = [
+    'authorization',
+    'content-encoding',
+    'content-length',
+    'content-type',
+    'cookie',
+    'forwarded',
+    'host',
+    'x-forwarded-for',
+    'x-forwarded-host',
+    'x-forwarded-proto',
+    'x-real-ip',
+];
+
 /** The header a caller's proxies name each client in. */
 export type Forwarding = 'Forwarded' | 'X-Forwarded-For';
 
@@ -143,7 +165,8 @@ function forwardedFor(field: string, hops: (Client | undefined)[]): void {
 
 /**
  * `headers` without those of one connection: each that {@link HOP_BY_HOP} names, and each that
- * `Connection` lists, whatever the case of its name.
+ * `Connection` lists but {@link END_TO_END} does not, whatever the case of its name. A proxy that
+ * writes headers of its own, such as `X-Forwarded-For`, writes them after this, onto what it answers.
  */
 export function endToEnd(headers: Headers): Headers {
     const dropped = new Set(HOP_BY_HOP);
@@ -151,7 +174,7 @@ export function endToEnd(headers: Headers): Headers {
         if (lower(name) === 'connection') {
             for (const listed of value.split(',')) {
                 const token = lower(trimmed(listed, ' \t'));
-                if (isToken(token)) {
+                if (isToken(token) && !END_TO_END.includes(token)) {
                     dropped.add(token);
                 }
             }

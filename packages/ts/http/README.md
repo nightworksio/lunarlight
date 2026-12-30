@@ -241,7 +241,8 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   or names no address, stops the walk at the hop before it. A `Forwarded`
   element is read as RFC 7239 writes one, and its `proto` and `host` come
   with its address. `endToEnd` leaves out the headers of one connection,
-  those `HOP_BY_HOP` names and those `Connection` lists.
+  those `HOP_BY_HOP` names and those `Connection` lists, but never those
+  `END_TO_END` names, which the server behind a proxy decides by.
 - A `Listening` says where an API on this machine listens: its port,
   whether it is served over TLS (`encrypted`), whether it is offered past
   this machine (`beyond`) and the names it answers to besides loopback's
