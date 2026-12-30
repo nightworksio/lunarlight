@@ -913,13 +913,13 @@ fn a_message_given_another_names_it_by_its_place_among_those_said() {
         messageformat::Message::parse("Hello {$name", messageformat::Syntax::Mf2).unwrap_err();
     let told = refused.said.unwrap();
     let at = &told.messages[0];
-    assert_eq!(at.id, "messageformat.at");
+    assert_eq!(at.id, "lines.on_line");
     let argument = |name: &str| {
         let given = at.arguments.iter().find(|given| given.name == name);
         given.and_then(|given| given.value.clone())
     };
-    assert!(matches!(argument("at"), Some(said::Value::Whole(12))));
-    let Some(said::Value::Message(place)) = argument("what") else {
+    assert!(matches!(argument("line"), Some(said::Value::Whole(1))));
+    let Some(said::Value::Message(place)) = argument("fault") else {
         panic!("what is wrong is a message of its own");
     };
     let place = usize::try_from(place).unwrap();
