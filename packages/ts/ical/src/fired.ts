@@ -13,10 +13,10 @@ import type { Event } from './event.ts';
 import { type Occurrence, Window, expand } from './expand.ts';
 import type { Component } from './tree.ts';
 import { Duration, held } from './value.ts';
-import { DAY } from './walk.ts';
+import { DAY, search } from './walk.ts';
 import { UTC, type Zone } from './zone.ts';
 
-/** The most firings one answer lists; past them it is cut short. */
+/** The most firings one answer lists, the earliest; past them it is cut short. */
 export const MOST_FIRINGS = 10_000;
 
 /**
@@ -73,12 +73,15 @@ function shifted(zone: Zone, base: number, length: Duration, times: number): num
 }
 
 /**
- * The firings found so far, at most one past {@link MOST_FIRINGS}: once that many are found, no more
- * is worked out. The package exports it to its tests alone.
+ * The earliest firings found so far, at most one past {@link MOST_FIRINGS}, by the instant each
+ * fires at and then the order each was found in, which is the order of those at one instant: the
+ * latest is let go once one past the most answered are held, as an expansion holds its
+ * occurrences. The package exports it to its tests alone.
  */
 export class Found {
     readonly #window: Window;
-    readonly fired: [number, Firing][] = [];
+    /** The firings held, earliest first, each with the instant it fires at. */
+    readonly #held: [number, Firing][] = [];
     /** How many instants were asked for: those worked out, and one past the most of them. */
     #tried = 0;
     /** Whether {@link MOST_FIRINGS_TRIED} were, after which none is. */
@@ -93,15 +96,17 @@ export class Found {
         return this.#tried;
     }
 
+    /** The firings held, earliest first. */
+    get fired(): Firing[] {
+        return this.#held.map(([, firing]) => firing);
+    }
+
     /**
-     * Counts one more instant to work out and says whether to: not once one past the most have been
-     * found, nor past the most that are worked out, which cuts the answer short. One asked for past
-     * them is counted too, so that the count says where the asking stopped.
+     * Counts one more instant to work out and says whether to: not past the most that are worked
+     * out, which cuts the answer short. One asked for past them is counted too, so that the count
+     * says where the asking stopped.
      */
     tries(): boolean {
-        if (this.fired.length > MOST_FIRINGS) {
-            return false;
-        }
         this.#tried += 1;
         if (this.#tried > MOST_FIRINGS_TRIED) {
             this.spent = true;
@@ -113,6 +118,9 @@ export class Found {
     /**
      * Each time `alarm`, the `index`th of `event`, fires within the window, from `first` on and
      * every repeat after it, on `zone`'s clock; the repeats before the window are counted past.
+     * Repeats a length of seconds apart, or none, are each no earlier than the one before, so once
+     * one is let go as no earlier than the latest held, so is every one after it, and none is
+     * worked out.
      */
     repeats(
         event: Event,
@@ -148,18 +156,25 @@ export class Found {
                 repeat: each,
             });
             // Where every repeat is at the same instant, one before the window is all of them.
-            if (where === 'past' || (where === 'before' && step === 0)) {
+            if (
+                where === 'past' ||
+                (where === 'before' && step === 0) ||
+                (where === 'after' && every.days === 0 && step >= 0)
+            ) {
                 return;
             }
         }
     }
 
     /**
-     * Keeps the firing at `at` where it is in the window, and says where it is: `before` the window,
-     * `in` it, or `past` its end, which every later one is too. It is tried first, so no more than one
-     * past the most are kept.
+     * Holds the firing at `at` where it is in the window and among the earliest found, and says
+     * where it is: `before` the window, `in` it, `past` its end, which every later one is too, or
+     * `after` the latest held once one past the most are held, so that it is let go at once.
      */
-    #keep(at: number | undefined, firing: Omit<Firing, 'at'>): 'before' | 'in' | 'past' {
+    #keep(
+        at: number | undefined,
+        firing: Omit<Firing, 'at'>,
+    ): 'before' | 'in' | 'past' | 'after' {
         if (at === undefined) {
             return 'past';
         }
@@ -170,7 +185,17 @@ export class Found {
         if (nanos < this.#window.from) {
             return 'before';
         }
-        this.fired.push([at, { ...firing, at: new Date(at * 1000) }]);
+        const held = this.#held;
+        if (held.length > MOST_FIRINGS && at >= Number(held.at(-1)?.[0])) {
+            return 'after';
+        }
+        // After every one held at or before it, so that those at one instant stay in the order
+        // they were found in.
+        const place = search(held.length, (each) => Number(held[each]?.[0]) <= at);
+        held.splice(place, 0, [at, { ...firing, at: new Date(at * 1000) }]);
+        if (held.length > MOST_FIRINGS + 1) {
+            held.pop();
+        }
         return 'in';
     }
 }
@@ -207,8 +232,7 @@ export function fired(
     for (const event of events.filter((each) => each.status() !== 'CANCELLED')) {
         absolute(event, found);
     }
-    // The sort is stable: firings at the same instant stay in the order they were found.
-    const all = found.fired.toSorted((a, b) => a[0] - b[0]).map(([, each]) => each);
+    const all = found.fired;
     return {
         fired: all.slice(0, MOST_FIRINGS),
         cutShort: expansion.cutShort || all.length > MOST_FIRINGS || found.spent,

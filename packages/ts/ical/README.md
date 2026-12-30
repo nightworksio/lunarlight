@@ -71,7 +71,7 @@ for (const read of Calendar.read(bytes, new Limits().properties(10_000)).events(
 - `calendar.alarms(window, lookup)` lists the instants the alarms fire at
   within the window, a length's days on the clock of the event's times, for
   each time the event happens and with their repeats, none for a cancelled
-  event, at most 10,000, after at most 1,000,000 instants worked out.
+  event, the earliest 10,000 at most, after at most 1,000,000 instants worked out.
   `calendar.busy(window, lookup)` gives the stretches the events take: not
   a `TRANSPARENT` or `CANCELLED` one, `BUSY-TENTATIVE` apart, cut to the
   window and merged where they overlap or touch, each
