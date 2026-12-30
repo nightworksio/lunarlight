@@ -9,6 +9,11 @@
       "warn": 1
     }
   },
+  "LATE": [
+    "The check gave no answer within {ms} ms.",
+    "What it looks at may wait on a service that does not answer, so what it would have found is not known.",
+    "Find out what it waits on, or give it more time."
+  ],
   "STATUSES": [
     "fail",
     "warn",

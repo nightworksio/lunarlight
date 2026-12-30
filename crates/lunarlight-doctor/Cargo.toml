@@ -43,6 +43,9 @@ testing = []
 # The escapes of a workflow command, the text a step's summary quotes and
 # the summary kept within its size.
 lunarlight-ci = { workspace = true, optional = true }
+# What `Report::run_within` waits by, the port a host's timer is handed
+# through, so that no runtime is named here.
+lunarlight-clock.workspace = true
 # The fingerprint of a finding in SARIF and in a Code Quality report:
 # crypto's digest of its parts, framed as netstrings, as the TypeScript
 # twin takes it from its own crypto.

@@ -28,7 +28,9 @@
 //!   what it means and what to do apart from the fact, or, from a check
 //!   written as sentences, in the one sentence of its fact
 //!   ([`Finding::said`]).
-//! - [`Report`], which runs checks and holds what they found, with its own
+//! - [`Report`], which runs checks and holds what they found, each check
+//!   given a time to answer within where the caller names one, by the
+//!   clock crate's timer port ([`Report::run_within`]), with its own
 //!   status and the exit code a caller's [`ExitCodes`] give it, and an
 //!   application's own JSON object beside them
 //!   ([`Report::set_extension`]), which the JSON report and the SARIF log
