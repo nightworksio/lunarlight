@@ -516,8 +516,8 @@ pub const TABLE: Table<Layer> = Table {
     runs_fakes: &["lunarlight-fuzz"],
     tested_with: &[TESTKIT, CASSETTE],
     optional_only: &[PROBLEM],
-    // Nothing is published before 0.1.0, which the root manifest says for
-    // every crate at once.
+    // Every crate is published from 0.1.0 (SPEC 1.5), but those whose own
+    // manifest says `publish = false`.
     unpublished: false,
     // The placeholders of the other syntaxes catalogs write messages in are
     // the crate's alone, as is what Laravel's translator does with a plain
