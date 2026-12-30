@@ -214,6 +214,14 @@ fn a_key_of_another_kind_than_the_algorithm_takes_is_the_wrong_key() {
 const SEALING: Sealing<'static> = Sealing::new("sessions", b"record 7");
 const PLAIN: &[u8] = b"what the application keeps, longer than one word";
 
+/// The salt and the nonce of the `count`th value a fake seals.
+fn counted(count: u8) -> Vec<u8> {
+    let mut drawn = vec![0; DRAWN];
+    drawn[SEALED_SALT_LENGTH - 1] = count;
+    drawn[DRAWN - 1] = count;
+    drawn
+}
+
 fn seal(crypto: &FakeCrypto, key: &SharedKey) -> Vec<u8> {
     finished(crypto.seal(key, SEALING, PLAIN)).unwrap()
 }
@@ -237,11 +245,9 @@ fn what_is_sealed_opens_again_and_does_not_show_what_it_holds() {
     let crypto = FakeCrypto::new();
     let key = shared(1);
     let sealed = seal(&crypto, &key);
-    assert_eq!(sealed.len(), NONCE_LENGTH + PLAIN.len() + TAG_LENGTH);
-    assert_eq!(
-        sealed.get(..NONCE_LENGTH).unwrap(),
-        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
-    );
+    assert_eq!(DRAWN, SEALED_SALT_LENGTH + NONCE_LENGTH);
+    assert_eq!(sealed.len(), DRAWN + PLAIN.len() + TAG_LENGTH);
+    assert_eq!(sealed.get(..DRAWN).unwrap(), counted(1));
     assert!(
         !sealed
             .windows(8)
@@ -250,15 +256,12 @@ fn what_is_sealed_opens_again_and_does_not_show_what_it_holds() {
     assert_eq!(open(&key, SEALING, &sealed), Ok(PLAIN.to_vec()));
 
     let again = seal(&crypto, &key);
-    assert_eq!(
-        again.get(..NONCE_LENGTH).unwrap(),
-        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]
-    );
-    assert_ne!(again.get(NONCE_LENGTH..), sealed.get(NONCE_LENGTH..));
+    assert_eq!(again.get(..DRAWN).unwrap(), counted(2));
+    assert_ne!(again.get(DRAWN..), sealed.get(DRAWN..));
     assert_eq!(open(&key, SEALING, &again), Ok(PLAIN.to_vec()));
 
     let empty = finished(crypto.seal(&key, SEALING, b"")).unwrap();
-    assert_eq!(empty.len(), NONCE_LENGTH + TAG_LENGTH);
+    assert_eq!(empty.len(), DRAWN + TAG_LENGTH);
     assert_eq!(open(&key, SEALING, &empty), Ok(Vec::new()));
 }
 
@@ -288,14 +291,15 @@ fn a_sealed_value_opens_only_as_it_was_sealed() {
     let other = seal_with(&key, cipher);
     assert_eq!(open(&key, cipher, &other), Ok(PLAIN.to_vec()));
     assert_eq!(open(&key, SEALING, &other), Err(unsealed()));
-    // The mask is the cipher's own too, so the same nonce under another
-    // cipher hides the value another way.
-    assert_ne!(other.get(NONCE_LENGTH..), sealed.get(NONCE_LENGTH..));
+    // The mask is the cipher's own too, so the same salt and nonce under
+    // another cipher hide the value another way.
+    assert_ne!(other.get(DRAWN..), sealed.get(DRAWN..));
 
     for at in [
         0,
-        NONCE_LENGTH - 1,
-        NONCE_LENGTH,
+        SEALED_SALT_LENGTH,
+        DRAWN - 1,
+        DRAWN,
         sealed.len() - TAG_LENGTH,
         sealed.len() - 1,
     ] {
@@ -313,7 +317,7 @@ fn a_sealed_value_opens_only_as_it_was_sealed() {
 fn what_is_too_short_to_be_sealed_does_not_open() {
     let key = shared(1);
     let empty = finished(FakeCrypto::new().seal(&key, SEALING, b"")).unwrap();
-    for length in [0, NONCE_LENGTH - 1, NONCE_LENGTH, empty.len() - 1] {
+    for length in [0, DRAWN - 1, DRAWN, empty.len() - 1] {
         let cut = empty.get(..length).unwrap();
         assert_eq!(open(&key, SEALING, cut), Err(unsealed()), "{length} bytes");
     }
@@ -362,9 +366,9 @@ fn a_call_that_is_told_to_fail_fails_once_and_does_nothing() {
     );
     let sealed = seal(&crypto, &key);
     assert_eq!(
-        sealed.get(..NONCE_LENGTH).unwrap(),
-        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-        "a seal that failed drew no nonce"
+        sealed.get(..DRAWN).unwrap(),
+        counted(1),
+        "a seal that failed drew no salt and no nonce"
     );
 
     crypto.fail_next(told.clone());
@@ -384,7 +388,7 @@ fn a_call_nobody_waits_for_does_nothing() {
     drop(crypto.sign(Algorithm::HmacSha256, SigningKey::from(&key), MESSAGE));
     assert_eq!(finished(crypto.seal(&key, SEALING, PLAIN)), Err(unsealed()));
     drop(crypto.seal(&key, SEALING, PLAIN));
-    assert_eq!(seal(&crypto, &key).get(NONCE_LENGTH - 1), Some(&1));
+    assert_eq!(seal(&crypto, &key).get(DRAWN - 1), Some(&1));
 }
 
 #[test]

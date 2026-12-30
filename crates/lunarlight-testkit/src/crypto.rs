@@ -2,8 +2,8 @@
 
 use lunarlight_crypto::{
     Algorithm, BOX_KEY_LENGTH, BOX_SEAL_BYTES, BoxPrivateKey, BoxPublicKey, BoxSealer, CryptoError,
-    KeyKind, NONCE_LENGTH, PrivateKey, PublicKey, Sealer, Sealing, SharedKey, Signer, SigningKey,
-    TAG_LENGTH, Verifier, VerifyingKey,
+    KeyKind, NONCE_LENGTH, PrivateKey, PublicKey, SEALED_SALT_LENGTH, Sealer, Sealing, SharedKey,
+    Signer, SigningKey, TAG_LENGTH, Verifier, VerifyingKey,
 };
 use lunarlight_secret::Secret;
 
@@ -20,6 +20,9 @@ const RSA_EXPONENT: [u8; 3] = [1, 0, 1];
 
 /// The first byte of an elliptic curve point written with both coordinates.
 const UNCOMPRESSED: u8 = 0x04;
+
+/// The bytes a sealed value starts with: a salt and a nonce.
+const DRAWN: usize = SEALED_SALT_LENGTH.saturating_add(NONCE_LENGTH);
 
 /// A [`Signer`], a [`Verifier`], a [`Sealer`], a [`BoxSealer`], a
 /// [`KeyAgreement`](lunarlight_crypto::KeyAgreement) and a
@@ -43,11 +46,13 @@ const UNCOMPRESSED: u8 = 0x04;
 ///   with, as with a real implementation; such a signature is still
 ///   checked, so a test makes the one it checks with
 ///   [`FakeCrypto::signature_of`].
-/// - A sealed value is a nonce of [`NONCE_LENGTH`] bytes, as many bytes as
-///   the plain value has, and a tag of [`TAG_LENGTH`] bytes, and it opens
-///   only under the same key, for the same purpose, bound to the same data,
-///   with the same cipher and unchanged. The nonce counts up from one, so two values sealed by
-///   one fake differ, and a test knows each.
+/// - A sealed value is a salt of [`SEALED_SALT_LENGTH`] bytes, a nonce of
+///   [`NONCE_LENGTH`] bytes, as many bytes as the plain value has, and a tag
+///   of [`TAG_LENGTH`] bytes, and it opens only under the same key, for the
+///   same purpose, bound to the same data, with the same cipher and
+///   unchanged. The salt and the nonce each end in a number that counts up
+///   from one, the same in both, so two values sealed by one fake differ in
+///   either, and a test knows each.
 /// - A sealed box is [`BOX_SEAL_BYTES`] longer than its value, and opens
 ///   only under the private key whose public half it was sealed for, and
 ///   unchanged. Its first 32 bytes count up from one as the nonce does.
@@ -186,7 +191,8 @@ fn signature(algorithm: Algorithm, identity: &[u8], message: &[u8]) -> Vec<u8> {
         .bytes(signature_length(algorithm))
 }
 
-/// The mask over a value of `length` bytes sealed with `nonce`.
+/// The mask over a value of `length` bytes sealed with `nonce`, its salt
+/// and its nonce.
 fn mask(key: &SharedKey, sealing: Sealing<'_>, nonce: &[u8], length: usize) -> Vec<u8> {
     Mixed::of("mask")
         .part(key.secret().expose())
@@ -196,7 +202,8 @@ fn mask(key: &SharedKey, sealing: Sealing<'_>, nonce: &[u8], length: usize) -> V
         .bytes(length)
 }
 
-/// The tag of the `masked` bytes sealed with `nonce`.
+/// The tag of the `masked` bytes sealed with `nonce`, their salt and their
+/// nonce.
 fn tag(key: &SharedKey, sealing: Sealing<'_>, nonce: &[u8], masked: &[u8]) -> Vec<u8> {
     Mixed::of("tag")
         .part(key.secret().expose())
@@ -317,7 +324,9 @@ impl FakeCrypto {
             state.sealed = state.sealed.wrapping_add(1);
             state.sealed
         };
-        let mut sealed = vec![0; NONCE_LENGTH.saturating_sub(size_of::<u64>())];
+        let mut sealed = vec![0; SEALED_SALT_LENGTH.saturating_sub(size_of::<u64>())];
+        sealed.extend(count.to_be_bytes());
+        sealed.resize(DRAWN.saturating_sub(size_of::<u64>()), 0);
         sealed.extend(count.to_be_bytes());
         let hidden = masked(plain, &mask(key, sealing, &sealed, plain.len()));
         let tag = tag(key, sealing, &sealed, &hidden);
@@ -336,7 +345,7 @@ impl FakeCrypto {
         let unsealed = || CryptoError::Unsealed {
             name: named(key.name()),
         };
-        let (nonce, rest) = sealed.split_at_checked(NONCE_LENGTH).ok_or_else(unsealed)?;
+        let (nonce, rest) = sealed.split_at_checked(DRAWN).ok_or_else(unsealed)?;
         let body = rest.len().checked_sub(TAG_LENGTH).ok_or_else(unsealed)?;
         let (hidden, closing) = rest.split_at_checked(body).ok_or_else(unsealed)?;
         if tag(key, sealing, nonce, hidden) != closing {
