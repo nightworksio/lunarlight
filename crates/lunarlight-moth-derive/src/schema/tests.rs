@@ -76,7 +76,7 @@ fn the_derive_writes_the_impl_a_hand_writes() {
     "#;
     let by_hand = r#"
         #[automatically_derived]
-        impl ::lunarlight_moth_contract::Typed for NewNote {
+        impl ::lunarlight_typed::Typed for NewNote {
             const NAME: &'static str = "NewNote";
             const SCHEMA: &'static str = {
                 const PIECES: &[&str] = &[
@@ -89,7 +89,7 @@ fn the_derive_writes_the_impl_a_hand_writes() {
                 const BYTES: &[u8] = &::lunarlight_moth_contract::Types::join::<{ ::lunarlight_moth_contract::Types::measure(PIECES) }>(PIECES);
                 ::lunarlight_moth_contract::Types::text(BYTES)
             };
-            fn uses(types: &mut ::lunarlight_moth_contract::Types) {
+            fn uses(types: &mut ::lunarlight_typed::Types) {
                 types.add::<crate::Owner>();
                 types.add::<Seen>();
             }
@@ -105,7 +105,7 @@ fn a_struct_that_names_no_type_writes_no_uses_and_one_of_no_required_member_no_l
     let source = "struct r#Loop { r#in: Option<bool>, #[schema(optional)] out: Vec<u8> }";
     let by_hand = r#"
         #[automatically_derived]
-        impl ::lunarlight_moth_contract::Typed for r#Loop {
+        impl ::lunarlight_typed::Typed for r#Loop {
             const NAME: &'static str = "Loop";
             const SCHEMA: &'static str = "{\"type\":\"object\",\"properties\":{\"in\":{\"type\":\"boolean\"},\"out\":{\"type\":\"array\",\"items\":{\"type\":\"integer\",\"format\":\"uint8\",\"minimum\":0,\"maximum\":255}}}}";
         }
@@ -186,7 +186,7 @@ fn a_fault_is_handed_to_the_compiler_as_an_error_and_no_impl() {
     ))));
     assert!(written.contains("compile_error!"), "{written}");
     assert!(written.contains("`Typed`isderivedoverfields"), "{written}");
-    assert!(!written.contains("lunarlight_moth_contract"), "{written}");
+    assert!(!written.contains("lunarlight_typed"), "{written}");
 }
 
 #[test]

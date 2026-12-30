@@ -55,10 +55,11 @@
 //! # A type's schema
 //!
 //! `lunarlight-moth-contract` holds a body to the JSON Schema its type
-//! says, a constant written beside the type:
+//! says through `lunarlight-typed`'s trait, a constant written beside the
+//! type:
 //!
 //! ```
-//! use lunarlight_moth_contract::Typed;
+//! use lunarlight_typed::Typed;
 //!
 //! struct NewNote {
 //!     text: String,
@@ -82,8 +83,8 @@
 //! `#[schema(…)]`, and the schema with no white space:
 //!
 //! ```
-//! use lunarlight_moth_contract::Typed;
 //! use lunarlight_moth_derive::Typed;
+//! use lunarlight_typed::Typed;
 //!
 //! #[derive(Typed)]
 //! struct NewNote {
@@ -127,13 +128,13 @@
 //! wasm32 build compiles it, and it is in no application that runs.
 //!
 //! The `impl` a derive writes names its trait by the crate's own name,
-//! `::lunarlight_sql::Named` and `::lunarlight_moth_contract::Typed`,
-//! so the application names that crate in its manifest under the name it
-//! is published by.
+//! `::lunarlight_sql::Named` and `::lunarlight_typed::Typed`, so the
+//! application names that crate in its manifest under the name it is
+//! published by, whether it is an application of Moth's or not.
 //!
-//! `Typed` is `lunarlight-typed`'s, which the contract hands on. A program
-//! that is no application of Moth's says on each struct which crate it has
-//! the trait from:
+//! A program that has the trait under another path, such as
+//! `lunarlight::typed` through the umbrella, says on each struct which path
+//! that is, written as it is for any path:
 //!
 //! ```
 //! use lunarlight_moth_derive::Typed;
@@ -332,7 +333,7 @@ pub fn named(written: TokenStream) -> TokenStream {
     input::handed(row::derive(written.into())).into()
 }
 
-/// Writes `lunarlight_moth_contract::Typed` for a struct: its name, and
+/// Writes `lunarlight_typed::Typed` for a struct: its name, and
 /// the JSON Schema of an object with a member for each field.
 ///
 /// A field's type says its member's:
@@ -388,11 +389,12 @@ pub fn named(written: TokenStream) -> TokenStream {
 /// `rename` change no member, and are passed over.
 ///
 /// The struct itself carries one word, `crate = "…"`: the path of the crate
-/// it has `Typed` from, where that is not `lunarlight-moth-contract`.
+/// it has `Typed` from, where that is not `lunarlight-typed` under the name
+/// it is published by.
 ///
 /// ```
-/// use lunarlight_moth_contract::{Described, Typed, Types};
 /// use lunarlight_moth_derive::Typed;
+/// use lunarlight_typed::{Described, Typed, Types};
 ///
 /// #[derive(Typed)]
 /// struct Owner {
