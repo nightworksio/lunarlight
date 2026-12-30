@@ -840,9 +840,12 @@ in [L1 names](l1-names.md), the readers of archives in
 - `Limits` bound the file's bytes, counted before they are decoded, its
   rows, one row, the cells of a row and of the whole file, and one cell,
   each held as the file is read, where a character starts; a row's line end
-  counts toward none. A
-  refusal names the limit and the line of its row. A byte that is not text is
-  refused with its byte and line, never replaced.
+  counts toward none. A refusal is `lunarlight_lines::Refusal<Kind>`, as
+  every reader's is: it names the limit, and is at the byte of the file the
+  row starts at and on that row's line, a file of more rows than are read
+  at the first row past them. A byte that is not text is refused at its byte
+  and line, never replaced, and a file of more bytes than are read at the
+  limit.
 - `Writer` writes a row, its cells guarded and quoted, ended with `\r\n`;
   `MARK` is the byte order mark that makes Excel read UTF-8. A cell is
   quoted where it holds a quote, a line end or any of the four delimiters,
@@ -852,8 +855,8 @@ in [L1 names](l1-names.md), the readers of archives in
   one that starts with a tab or a carriage return, or whose first sign
   after spaces, tabs and line ends is `=`, `+`, `-`, `@` or a full-width
   form of one, as OWASP advises, but a plain decimal number (an optional
-  sign, digits, and optionally a `.` and digits, as `-5` and `+5.5`),
-  which a spreadsheet reads as a number. A cell of `'`s before such a cell
+  sign, digits, and optionally one `.` or `,` and digits, as `-5`, `+5.5`
+  and `-12,50`), which a spreadsheet reads as a number. A cell of `'`s before such a cell
   is guarded too, so `unguarded` takes the guard off exactly where it was
   put on and every cell reads back as it was written.
 - `statement` reads its CSV files through it. Vectors under `vectors/csv/`,
