@@ -309,11 +309,27 @@ class Attach(Scratch):
 
 
 # A gh whose release is HELD where HELD/released is there, as made by
-# `release create`; it says how it was called, and for which repository.
-RELEASED = GH.replace('echo "$*" >> "$HELD.called"\n', '''echo "${GH_REPO:-} $*" >> "$HELD.called"
+# `release create`; it says how it was called, and for which repository. An
+# attestation is verified but for the archive UNATTESTED names.
+RELEASED = GH.replace('echo "$*" >> "$HELD.called"\n', """echo "${GH_REPO:-} $*" >> "$HELD.called"
+if [[ "$1" == attestation ]]; then [[ "$3" != *"${UNATTESTED:-none}" ]]; exit; fi
 if [[ "$2" == view && "$#" -eq 3 && ! -e "$HELD/released" ]]; then exit 1; fi
 if [[ "$2" == create ]]; then touch "$HELD/released"; exit 0; fi
-''')
+""")
+# What the ext job's matrix builds, as PIE names each archive by its
+# machine, its C library and whether its PHP is built with threads.
+PLATFORMS = {"ubuntu-latest": "x86_64-linux-glibc", "ubuntu-24.04-arm": "arm64-linux-glibc",
+             "macos-latest": "arm64-darwin-bsdlibc"}
+
+
+def built(tag: str) -> list[str]:
+    ext = dict(re.findall(r"(?m)^  ([a-z-]+):\n((?:    .*\n|\n)*)", RELEASE.split("\njobs:\n", 1)[1]))["ext"]
+    php = json.loads(re.search(r"(?m)^        php: (.+)$", ext).group(1))
+    systems = re.search(r"(?m)^        os: \[(.+)\]$", ext).group(1).split(", ")
+    modes = re.search(r"(?m)^        ts: \[(.+)\]$", ext).group(1).split(", ")
+    left = set(re.findall(r"(?m)^          - os: (\S+)\n            ts: (\S+)$", ext))
+    return sorted(f"php_lunarlight-{tag}_php{version}-{PLATFORMS[system]}{'-zts' if mode == 'zts' else ''}.zip"
+                  for version in php for system in systems for mode in modes if (system, mode) not in left)
 
 
 class Pie(Scratch):
@@ -326,27 +342,60 @@ class Pie(Scratch):
         self.held.mkdir()
         self.zips = self.top / "zips"
         self.zips.mkdir()
-        for name in ("php_lunarlight-v0.1.0_php8.4-x86_64-linux-glibc.zip", "php_lunarlight-v0.1.0_php8.5-arm64-darwin-bsdlibc.zip"):
+        for name in built("v0.1.0"):
             (self.zips / name).write_bytes(name.encode())
 
-    def released(self, directory):
-        return self.ran(SCRIPTS / "pie.sh", directory, TAG="v0.1.0", HELD=str(self.held),
-                        PATH=f"{self.top / 'bin'}{os.pathsep}{os.environ['PATH']}")
+    def pie(self, what, directory, **variables):
+        return self.ran(SCRIPTS / "pie.sh", what, directory, TAG="v0.1.0", HELD=str(self.held),
+                        PATH=f"{self.top / 'bin'}{os.pathsep}{os.environ['PATH']}", **variables)
+
+    def called(self) -> list[str]:
+        return (self.top / "held.called").read_text().splitlines()
+
+    def test_every_archive_the_ext_job_builds_is_verified_as_release_yml_s_at_the_tag(self):
+        self.assertEqual(len(built("v0.1.0")), 10)
+        ran = self.pie("verify", self.zips, GITHUB_REPOSITORY="nightworksio/lunarlight")
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        verified = [line for line in self.called() if " attestation verify " in line]
+        self.assertEqual(len(verified), 10)
+        for line in verified:
+            self.assertIn(" --repo nightworksio/lunarlight --signer-workflow "
+                          "nightworksio/lunarlight/.github/workflows/release.yml --source-ref refs/tags/v0.1.0", line)
+
+    def test_an_archive_without_its_attestation_or_a_set_of_other_files_is_refused(self):
+        unattested = built("v0.1.0")[3]
+        self.assertEqual(self.pie("verify", self.zips, UNATTESTED=unattested).returncode, 1)
+        (self.zips / "php_lunarlight-v0.1.0_php8.6-x86_64-linux-glibc.zip").write_text("another")
+        extra = self.pie("verify", self.zips)
+        self.assertEqual(extra.returncode, 1)
+        self.assertIn("holds other files than the archives a release builds", extra.stderr)
+        for path in self.zips.iterdir():
+            path.unlink()
+        (self.zips / built("v0.1.0")[0]).write_text("one")
+        self.assertEqual(self.pie("verify", self.zips).returncode, 1)
 
     def test_the_extension_s_repository_has_a_release_with_every_archive_once(self):
         for _ in range(2):
-            ran = self.released(self.zips)
+            ran = self.pie("release", self.zips)
             self.assertEqual(ran.returncode, 0, ran.stderr)
-        called = (self.top / "held.called").read_text().splitlines()
+        called = self.called()
         self.assertTrue(all(line.startswith("nightworksio/ext-lunarlight release ") for line in called))
         self.assertEqual(sum(" release create v0.1.0 --verify-tag " in line for line in called), 1)
-        self.assertEqual(sum(" release upload v0.1.0 " in line for line in called), 2)
-        self.assertEqual(sorted(path.name for path in self.held.iterdir() if path.suffix == ".zip"),
-                         sorted(path.name for path in self.zips.iterdir()))
+        self.assertEqual(sum(" release upload v0.1.0 " in line for line in called), 10)
+        self.assertEqual(sorted(path.name for path in self.held.iterdir() if path.suffix == ".zip"), built("v0.1.0"))
 
-    def test_no_archive_is_no_release(self):
-        self.assertEqual(self.released(self.top / "held").returncode, 1)
-        self.assertFalse((self.top / "held.called").exists())
+    def test_a_release_lacking_an_archive_is_not_made(self):
+        (self.zips / built("v0.1.0")[0]).unlink()
+        self.assertNotEqual(self.pie("release", self.zips).returncode, 0)
+        self.assertEqual(self.pie("publish", self.zips).returncode, 2)
+
+    def test_the_archives_come_from_this_run_never_from_a_release(self):
+        jobs = dict(re.findall(r"(?m)^  ([a-z-]+):\n((?:    .*\n|\n)*)", RELEASE.split("\njobs:\n", 1)[1]))
+        self.assertNotIn("release download", RELEASE)
+        self.assertIn("name: ext-${{ matrix.php }}-${{ matrix.os }}-${{ matrix.ts }}", jobs["ext"])
+        self.assertIn("pattern: ext-*", jobs["packagist-publish"])
+        steps = jobs["packagist-publish"]
+        self.assertLess(steps.index("pie.sh verify"), steps.index("pie.sh release"))
 
 
 class Packagist(Scratch):

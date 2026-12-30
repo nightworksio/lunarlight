@@ -138,6 +138,14 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: ${{ steps.built.outputs.archive }}
+      # What packagist-publish attaches to the extension's own repository,
+      # taken from this run rather than from the release, whose files can be
+      # replaced.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ext-${{ matrix.php }}-${{ matrix.os }}-${{ matrix.ts }}
+          path: ${{ steps.built.outputs.archive }}
+          if-no-files-found: error
 
   wasm:
     if: ${{ !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
@@ -343,8 +351,10 @@ jobs:
   # each written as one commit on main and its tag, v<version>, by a deploy
   # key of that repository alone, which the environment packagist holds;
   # Packagist hears of the tag from GitHub. PIE downloads the extension from
-  # the archives on that tag's release of ext-lunarlight, which this
-  # release's ext jobs attached here: they are attached there by
+  # the archives on that tag's release of ext-lunarlight, which are the ext
+  # jobs' artifacts of this run, each held to the attestation release.yml
+  # made of it at this tag and the set held to every archive a release
+  # builds (pie.sh verify). They are attached there by
   # EXT_LUNARLIGHT_RELEASE_TOKEN, a token that may write that repository's
   # releases alone, as a deploy key attaches nothing. Nothing is published
   # before 0.1.0.
@@ -356,6 +366,7 @@ jobs:
     environment: packagist
     permissions:
       contents: read
+      attestations: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -379,12 +390,17 @@ jobs:
           KEY: ${{ secrets.PHP_EXTENSION_DEPLOY_KEY }}
           VERSION: ${{ steps.gate.outputs.version }}
       - if: steps.gate.outputs.publish == 'yes'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ext-*
+          path: ${{ runner.temp }}/pie
+          merge-multiple: true
+      - if: steps.gate.outputs.publish == 'yes'
+        run: .github/scripts/pie.sh verify "${RUNNER_TEMP}/pie"
         env:
           GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
-        run: gh release download "$TAG" --repo "$REPOSITORY" --pattern 'php_lunarlight-*.zip' --dir "${RUNNER_TEMP}/pie"
       - if: steps.gate.outputs.publish == 'yes'
-        run: .github/scripts/pie.sh "${RUNNER_TEMP}/pie"
+        run: .github/scripts/pie.sh release "${RUNNER_TEMP}/pie"
         env:
           GH_TOKEN: ${{ secrets.EXT_LUNARLIGHT_RELEASE_TOKEN }}
 
