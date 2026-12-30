@@ -301,24 +301,24 @@ impl Toml {
         self.changed(|file| file.comment(&path.all(), comment))
     }
 
-    /// Splices the table at `from_path` of `from` in at `path`, as `from`
+    /// Splices the table at `fromPath` of `from` in at `path`, as `from`
     /// writes it, its comments among it. `from` may be this file.
     ///
     /// # Errors
     ///
     /// As `put()`, and a `TomlError` of `no_source` or
-    /// `source_mismatch` where `from_path` names no table of `from`.
-    #[php(sensitive(path, from_path))]
+    /// `source_mismatch` where `fromPath` names no table of `from`.
+    #[php(sensitive(path, fromPath))]
     pub fn splice(
         &self,
         path: Steps<'_>,
         from: &Toml,
-        from_path: Steps<'_>,
+        fromPath: Steps<'_>,
     ) -> Result<(), PhpException> {
         // It is read whole before this file is changed, as it may be this
         // file.
         let from = from.looked(lunarlight_toml::Toml::clone)?;
-        self.changed(|file| file.splice(&path.all(), &from, &from_path.all()))
+        self.changed(|file| file.splice(&path.all(), &from, &fromPath.all()))
     }
 }
 

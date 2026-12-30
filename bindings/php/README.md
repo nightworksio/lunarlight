@@ -195,6 +195,9 @@ registers: each class, in the stub of its own component, what it extends
 and implements, an enum's cases, the names of the public properties, which
 the stubs declare `readonly`, and each method with its parameters.
 
+A method, a property and a parameter are named in camelCase, as PHP names
+them, so a named argument reads `new Ask(serviceConnection: 'c')`.
+
 ## Nothing can be printed
 
 What an object of the extension holds that may be a credential is behind

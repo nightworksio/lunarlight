@@ -149,10 +149,10 @@ impl NewValue {
     pub fn indented(
         &self,
         indent: Option<&Zval>,
-        line_end: Option<LineEnd>,
+        lineEnd: Option<LineEnd>,
     ) -> Result<String, PhpException> {
-        let line_end = line_end.unwrap_or_default().read();
-        Ok(new(&self.0).indented(indented(indent)?, line_end))
+        let lineEnd = lineEnd.unwrap_or_default().read();
+        Ok(new(&self.0).indented(indented(indent)?, lineEnd))
     }
 }
 

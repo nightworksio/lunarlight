@@ -361,24 +361,20 @@ impl PasswordHash {
 
     /// The hash `text` writes, in any of the three forms, held to `limits`,
     /// `PasswordLimits`' defaults where they are left out, with a Qt hash
-    /// read at `qt_iterations`, `QT_ITERATIONS` where it is left out.
+    /// read at `qtIterations`, `QT_ITERATIONS` where it is left out.
     ///
     /// # Errors
     ///
     /// A `PasswordError` of `PasswordReason::Malformed`, `Unsupported`,
     /// `Invalid` or `TooCostly`, asked in that order; a `ValueError` where
-    /// `qt_iterations` is below zero or past 32 bits.
+    /// `qtIterations` is below zero or past 32 bits.
     #[php(sensitive(text))]
     pub fn read(
         text: &str,
         limits: Option<&PasswordLimits>,
-        qt_iterations: Option<i64>,
+        qtIterations: Option<i64>,
     ) -> Result<Self, PhpException> {
-        let iterations = given(
-            qt_iterations,
-            Some(password::QT_ITERATIONS),
-            "qt_iterations",
-        )?;
+        let iterations = given(qtIterations, Some(password::QT_ITERATIONS), "qtIterations")?;
         let limits = limits.map_or_else(password::Limits::new, |limits| limits.0);
         let read = password::PasswordHash::read_within(text, &limits, iterations);
         read.map(|read| Self(Some(read)))

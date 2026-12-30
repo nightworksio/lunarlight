@@ -202,12 +202,12 @@ namespace Lunarlight\Ical {
         }
 
         /**
-         * The same limits, reading at most `line_bytes` bytes of one line once its folds are
+         * The same limits, reading at most `lineBytes` bytes of one line once its folds are
          * joined.
          *
-         * @throws ValueError where `line_bytes` is below 0
+         * @throws ValueError where `lineBytes` is below 0
          */
-        public function lineBytes(int $line_bytes): self
+        public function lineBytes(int $lineBytes): self
         {
         }
 

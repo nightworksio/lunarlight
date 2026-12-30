@@ -146,12 +146,12 @@ impl Coding {
     /// section 4).
     const MOST_PUSH_BYTES: usize = MOST_PUSH_BYTES;
 
-    /// Records of `record_size` bytes, under the key id `key_id`, empty where
+    /// Records of `recordSize` bytes, under the key id `keyId`, empty where
     /// it is left out. Each is asked when a body is coded.
-    pub fn __construct(record_size: i64, key_id: Option<BinarySlice<u8>>) -> Self {
+    pub fn __construct(recordSize: i64, keyId: Option<BinarySlice<u8>>) -> Self {
         Self {
-            record_size,
-            key_id: key_id.map(<&[u8]>::from).unwrap_or_default().to_vec(),
+            record_size: recordSize,
+            key_id: keyId.map(<&[u8]>::from).unwrap_or_default().to_vec(),
         }
     }
 

@@ -32,16 +32,16 @@ pub struct Ask {
 impl Ask {
     /// The token meant for `audience`; read from `variable`, where the job
     /// names one itself, as GitLab CI's `id_tokens` does; made for
-    /// `service_connection`, on Azure Pipelines.
+    /// `serviceConnection`, on Azure Pipelines.
     pub fn __construct(
         audience: Option<String>,
         variable: Option<String>,
-        service_connection: Option<String>,
+        serviceConnection: Option<String>,
     ) -> Self {
         Self {
             audience,
             variable,
-            service_connection,
+            service_connection: serviceConnection,
         }
     }
 

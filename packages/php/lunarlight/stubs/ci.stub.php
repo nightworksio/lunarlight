@@ -174,12 +174,12 @@ namespace Lunarlight\Ci {
 
         /**
          * The token meant for `audience`; read from `variable`, where the job names one itself, as
-         * GitLab CI's `id_tokens` does; made for `service_connection`, on Azure Pipelines.
+         * GitLab CI's `id_tokens` does; made for `serviceConnection`, on Azure Pipelines.
          */
         public function __construct(
             ?string $audience = null,
             ?string $variable = null,
-            ?string $service_connection = null,
+            ?string $serviceConnection = null,
         ) {
         }
     }
@@ -373,7 +373,7 @@ namespace Lunarlight\Ci {
 
         /**
          * A step's summary: `head`, then as many of `sections` as fit within `within` bytes, a step's
-         * own limit where it is left out, in their order, and `left_out` where any is left out, in
+         * own limit where it is left out, in their order, and `leftOut` where any is left out, in
          * which `{limit}`, `{left}` and `{total}` stand for the most bytes, the sections left out and
          * the sections handed.
          *
@@ -381,7 +381,7 @@ namespace Lunarlight\Ci {
          *
          * @throws ValueError where `within` is below 0
          */
-        public static function summary(string $head, array $sections, string $left_out, ?int $within = null): string
+        public static function summary(string $head, array $sections, string $leftOut, ?int $within = null): string
         {
         }
 

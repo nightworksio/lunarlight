@@ -42,35 +42,35 @@ impl Attachment {
     /// The boundary between a message's HTML and the inline parts it shows.
     const RELATED_BOUNDARY: &str = lunarlight_mail::RELATED_BOUNDARY;
 
-    /// `content`, named `filename`, of the media type `media_type`, such as
+    /// `content`, named `filename`, of the media type `mediaType`, such as
     /// `application/pdf`, which is written in lower case.
     ///
     /// # Errors
     ///
     /// A `MailError` of `bad_filename` where `filename` is not the name of
-    /// a file a reader saves, and of `bad_media_type` where `media_type` is
+    /// a file a reader saves, and of `bad_media_type` where `mediaType` is
     /// not a type and a subtype, or is a `multipart` or `message` type.
     #[php(sensitive(content))]
     pub fn __construct(
         filename: &str,
-        media_type: &str,
+        mediaType: &str,
         content: BinarySlice<u8>,
     ) -> Result<Self, PhpException> {
         let content: &[u8] = content.into();
-        let made = lunarlight_mail::Attachment::new(filename, media_type, content.to_vec());
+        let made = lunarlight_mail::Attachment::new(filename, mediaType, content.to_vec());
         made.map(Self).map_err(MailError::thrown)
     }
 
-    /// The same file as an inline part the HTML shows by `content_id`,
+    /// The same file as an inline part the HTML shows by `contentId`,
     /// such as `logo@example.org`, with its angle brackets or without them.
     ///
     /// # Errors
     ///
-    /// A `MailError` of `bad_content_id` where `content_id` is not a
+    /// A `MailError` of `bad_content_id` where `contentId` is not a
     /// dot-atom of ASCII, `@` and a host name, of at most
     /// `MessageId::MOST_MESSAGE_ID` bytes.
-    pub fn inline(&self, content_id: &str) -> Result<Self, PhpException> {
-        let inline = self.0.clone().inline(content_id);
+    pub fn inline(&self, contentId: &str) -> Result<Self, PhpException> {
+        let inline = self.0.clone().inline(contentId);
         inline.map(Self).map_err(MailError::thrown)
     }
 

@@ -287,7 +287,7 @@ impl Limits {
         batch = 512,
         attributes = 128,
         value = 4096,
-        wait_ms = 5000,
+        waitMs = 5000,
         series = 2000,
         bytes = 8_388_608
     ))]
@@ -296,7 +296,7 @@ impl Limits {
         batch: i64,
         attributes: i64,
         value: i64,
-        wait_ms: i64,
+        waitMs: i64,
         series: i64,
         bytes: i64,
     ) -> Result<Self, PhpException> {
@@ -314,7 +314,7 @@ impl Limits {
                 Some(sets),
                 Some(held),
             ],
-        ) = (u64::try_from(wait_ms).ok(), sizes)
+        ) = (u64::try_from(waitMs).ok(), sizes)
         else {
             return Err(unlimited());
         };
@@ -334,7 +334,7 @@ impl Limits {
             batch,
             attributes,
             value,
-            wait_ms,
+            wait_ms: waitMs,
             series,
             bytes,
             engine,

@@ -388,7 +388,7 @@ final class RedactVectorsTest extends VectorsTestCase
             keys: $keys,
             shapes: $rules->has('shapes') ? $shapes : null,
             known: $known,
-            named_known: $rules->any('named_known') === true,
+            namedKnown: $rules->any('named_known') === true,
             references: $rules->has('references') ? self::keys($rules->object('references')) : null,
             handed: $rules->texts('handed'),
         );

@@ -279,7 +279,7 @@ final class TraceAnswersTest extends TestCase
 
     public function testALimitSaysEachOfItsParts(): void
     {
-        $limits = new Limits(records: 9, batch: 8, attributes: 7, value: 6, wait_ms: 5, series: 4, bytes: 3);
+        $limits = new Limits(records: 9, batch: 8, attributes: 7, value: 6, waitMs: 5, series: 4, bytes: 3);
         self::assertSame(
             [9, 8, 7, 6, 5, 4, 3],
             [

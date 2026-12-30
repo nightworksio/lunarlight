@@ -94,6 +94,22 @@ final class StubTest extends TestCase
         }
     }
 
+    /** Each parameter of the extension is named in camelCase, as PHP names one, for a named argument. */
+    public function testEachParameterIsNamedInCamelCase(): void
+    {
+        $snake = [];
+        foreach ((new ReflectionExtension('lunarlight'))->getClassNames() as $class) {
+            foreach ((new ReflectionClass($class))->getMethods() as $method) {
+                foreach ($method->getParameters() as $parameter) {
+                    if (preg_match('/^[a-z][a-zA-Z0-9]*$/', $parameter->getName()) !== 1) {
+                        $snake[] = "{$class}::{$method->getName()}(\${$parameter->getName()})";
+                    }
+                }
+            }
+        }
+        self::assertSame([], $snake);
+    }
+
     /**
      * What the stubs declare that the build carries: each class of a stub of a component or a part
      * it registers, which implements an interface of a component it leaves out, and that interface's

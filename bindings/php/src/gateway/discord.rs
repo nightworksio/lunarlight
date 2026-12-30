@@ -151,21 +151,21 @@ pub struct Resumable(discord::Resumable);
 
 #[php_impl]
 impl Resumable {
-    /// The session `session_id`, whose last sequence number is `sequence`,
+    /// The session `sessionId`, whose last sequence number is `sequence`,
     /// to be resumed at `url`, or at the gateway where it is `null`.
     ///
     /// # Errors
     ///
-    /// A `ValueError` where `sequence` is below 0 or `session_id` is not
+    /// A `ValueError` where `sequence` is below 0 or `sessionId` is not
     /// UTF-8, and a `GatewayError` of `bad_url` where `url` is not a `wss`
     /// URL with a host and no login.
-    #[php(sensitive(session_id))]
+    #[php(sensitive(sessionId))]
     pub fn __construct(
-        session_id: &Secret,
+        sessionId: &Secret,
         sequence: i64,
         url: Option<&str>,
     ) -> Result<Self, PhpException> {
-        let (id, sequence) = (session_id.text()?, count(sequence, "the sequence")?);
+        let (id, sequence) = (sessionId.text()?, count(sequence, "the sequence")?);
         let made = discord::Resumable::new(id, sequence, url);
         made.map(Self)
             .map_err(|refused| GatewayError::thrown(refused, None))

@@ -212,16 +212,16 @@ namespace Lunarlight\Crypto {
 
         /**
          * The hash `text` writes, in any of the three forms, held to `limits`, and a Qt hash read at
-         * `qt_iterations`, {@see self::QT_ITERATIONS} where it is left out.
+         * `qtIterations`, {@see self::QT_ITERATIONS} where it is left out.
          *
          * @throws PasswordError of `malformed`, `unsupported`, `invalid` or `too_costly`, asked in that order
-         * @throws ValueError where `qt_iterations` is below zero or past 32 bits
+         * @throws ValueError where `qtIterations` is below zero or past 32 bits
          */
         public static function read(
             #[SensitiveParameter]
             string $text,
             ?PasswordLimits $limits = null,
-            ?int $qt_iterations = null,
+            ?int $qtIterations = null,
         ): self {
         }
 

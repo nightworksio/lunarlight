@@ -265,7 +265,7 @@ final class CassetteClassesTest extends TestCase
 
     public function testAStrayPassesWhereItIsTheAnswerThatIsTested(): void
     {
-        $replay = new Replay(new Cassette(self::EMPTY), strays_answered: true);
+        $replay = new Replay(new Cassette(self::EMPTY), straysAnswered: true);
         self::assertInstanceOf(
             HttpError::class,
             Printing::thrown(static fn(): mixed => $replay->send(self::signed())),

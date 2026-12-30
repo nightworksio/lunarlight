@@ -105,21 +105,21 @@ impl Jar {
 
     /// A jar told the time by `clock`, a `Lunarlight\Clock\Clock` or a
     /// PSR-20 `ClockInterface`, or PHP's own where it is left out, keeping
-    /// cookies by `scope`, at most `per_key` for one origin and `total` in
-    /// all, and refusing a `Domain` that is one of `public_suffixes` or has
+    /// cookies by `scope`, at most `perKey` for one origin and `total` in
+    /// all, and refusing a `Domain` that is one of `publicSuffixes` or has
     /// one label.
     ///
     /// # Errors
     ///
     /// A `TypeError` where `clock` is no clock or a suffix no text, and a
     /// `ValueError` where a count is below 1.
-    #[php(defaults(scope = Scope::Origin, per_key = 50, total = 3000))]
+    #[php(defaults(scope = Scope::Origin, perKey = 50, total = 3000))]
     pub fn __construct(
         clock: Option<&Zval>,
         scope: Scope,
-        per_key: i64,
+        perKey: i64,
         total: i64,
-        public_suffixes: Option<&ZendHashTable>,
+        publicSuffixes: Option<&ZendHashTable>,
     ) -> Result<Self, PhpException> {
         let clock = clock.filter(|clock| !clock.is_null());
         if clock.is_some() {
@@ -127,14 +127,14 @@ impl Jar {
             // when it is first asked.
             time::told(clock)?;
         }
-        let suffixes = public_suffixes
+        let suffixes = publicSuffixes
             .into_iter()
             .flat_map(ZendHashTable::values)
             .map(text_of)
             .collect::<Result<Vec<_>, PhpException>>()?;
         let jar = jar::Jar::new(Told)
             .scope(scope.read())
-            .limits(at_least_one(per_key)?, at_least_one(total)?)
+            .limits(at_least_one(perKey)?, at_least_one(total)?)
             .public_suffixes(suffixes);
         Ok(Self {
             kept: RefCell::new(Some(Keeping::Own(jar))),

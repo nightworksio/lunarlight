@@ -159,11 +159,11 @@ impl Layout {
     /// `'tab'`, and a `TypeError` for a value that is neither.
     pub fn __construct(
         indent: Option<&Zval>,
-        line_end: Option<LineEnd>,
+        lineEnd: Option<LineEnd>,
     ) -> Result<Self, PhpException> {
         Ok(Self {
             indent: indented(indent)?,
-            line_end: line_end.unwrap_or_default(),
+            line_end: lineEnd.unwrap_or_default(),
         })
     }
 

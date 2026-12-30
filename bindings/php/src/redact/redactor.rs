@@ -146,11 +146,11 @@ impl Redactor {
     ///
     /// A `ValueError` for a longest line below zero, as PHP refuses an
     /// argument out of its range.
-    #[php(defaults(longest_line = 65536))]
-    pub fn stream(&self, longest_line: i64) -> Result<Stream, PhpException> {
-        let longest = usize::try_from(longest_line).map_err(|_| {
+    #[php(defaults(longestLine = 65536))]
+    pub fn stream(&self, longestLine: i64) -> Result<Stream, PhpException> {
+        let longest = usize::try_from(longestLine).map_err(|_| {
             failure::value_error(format!(
-                "a stream reads lines of 0 bytes or more whole, and {longest_line} is fewer"
+                "a stream reads lines of 0 bytes or more whole, and {longestLine} is fewer"
             ))
         })?;
         let report = ZendClassObject::new(Report::default()).into_zval(false)?;

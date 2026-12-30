@@ -84,29 +84,29 @@ namespace Lunarlight\Http {
         }
 
         /**
-         * A session opened by sending `sign_in`, whose answer sets it, over `jar`, which keeps its
-         * cookies from then on; carried in cookies, or in the header `carried_in`, which the answer
-         * that signs in names it in, and ended by an answer of `refused_with`, 401 where it is left
+         * A session opened by sending `signIn`, whose answer sets it, over `jar`, which keeps its
+         * cookies from then on; carried in cookies, or in the header `carriedIn`, which the answer
+         * that signs in names it in, and ended by an answer of `refusedWith`, 401 where it is left
          * out.
          *
-         * @throws ValueError where `jar` keeps another session's cookies or `refused_with` is no status
+         * @throws ValueError where `jar` keeps another session's cookies or `refusedWith` is no status
          */
         public static function signingIn(
             Jar $jar,
-            Request $sign_in,
-            ?string $carried_in = null,
-            ?int $refused_with = null,
+            Request $signIn,
+            ?string $carriedIn = null,
+            ?int $refusedWith = null,
         ): Session {
         }
 
         /**
          * A session handed over in the header `header` of the answer that refuses a request, by the
-         * status `refused_with`, 409 where it is left out, and carried back in that header, over
+         * status `refusedWith`, 409 where it is left out, and carried back in that header, over
          * `jar`.
          *
          * @throws ValueError as `signingIn()`
          */
-        public static function handed(Jar $jar, string $header, ?int $refused_with = null): Session
+        public static function handed(Jar $jar, string $header, ?int $refusedWith = null): Session
         {
         }
 

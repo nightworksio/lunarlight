@@ -101,26 +101,26 @@ pub struct Replay(lunarlight_cassette::Replay);
 impl Replay {
     /// A replay of `cassette` by `matching`. With `repeating`, the last
     /// exchange that matches answers again and none has to be asked for;
-    /// with `in_order`, requests come in the order they were recorded in;
-    /// and with `strays_answered`, a request the cassette holds no answer to
+    /// with `inOrder`, requests come in the order they were recorded in;
+    /// and with `straysAnswered`, a request the cassette holds no answer to
     /// passes at `finish()`.
-    #[php(defaults(repeating = false, in_order = false, strays_answered = false))]
+    #[php(defaults(repeating = false, inOrder = false, straysAnswered = false))]
     pub fn __construct(
         cassette: &Cassette,
         matching: Option<&Matching>,
         repeating: bool,
-        in_order: bool,
-        strays_answered: bool,
+        inOrder: bool,
+        straysAnswered: bool,
     ) -> Self {
         let matching = matching.map(Matching::made).unwrap_or_default();
         let mut replay = lunarlight_cassette::Replay::new(cassette.0.clone()).matching(matching);
         if repeating {
             replay = replay.repeating();
         }
-        if in_order {
+        if inOrder {
             replay = replay.in_order();
         }
-        if strays_answered {
+        if straysAnswered {
             replay = replay.strays_answered();
         }
         Self(replay)

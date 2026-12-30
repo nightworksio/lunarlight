@@ -21,20 +21,23 @@ pub struct BotFramework {
 
 #[php_impl]
 impl BotFramework {
-    /// The bot `app_id`, registered in `cloud`: `public`, Microsoft's public
+    /// The bot `appId`, registered in `cloud`: `public`, Microsoft's public
     /// cloud, where it is left out, or `us_government`, Azure Government.
     ///
     /// # Errors
     ///
     /// A `ValueError` where `cloud` names neither.
-    pub fn __construct(app_id: String, cloud: Option<String>) -> Result<Self, PhpException> {
+    pub fn __construct(appId: String, cloud: Option<String>) -> Result<Self, PhpException> {
         let cloud = match cloud {
             None => openid::BotFramework::Public,
             Some(name) => openid::BotFramework::named(&name).ok_or_else(|| {
                 failure::value_error(format!("no cloud of the Bot Framework is named {name:?}"))
             })?,
         };
-        Ok(Self { app_id, cloud })
+        Ok(Self {
+            app_id: appId,
+            cloud,
+        })
     }
 
     /// The token the activity whose headers are `headers` carries, where

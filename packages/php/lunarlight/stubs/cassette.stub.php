@@ -274,12 +274,12 @@ namespace Lunarlight\Cassette {
         public readonly ?string $recordedAt;
 
         /**
-         * The cassette the text of a file, `text`, holds, where that is no longer than `most_bytes`.
+         * The cassette the text of a file, `text`, holds, where that is no longer than `mostBytes`.
          *
          * @throws ReadError where the text is no cassette
-         * @throws ValueError where `most_bytes` is below 0
+         * @throws ValueError where `mostBytes` is below 0
          */
-        public function __construct(#[SensitiveParameter] string $text, int $most_bytes = 16777216)
+        public function __construct(#[SensitiveParameter] string $text, int $mostBytes = 16777216)
         {
         }
 
@@ -425,16 +425,16 @@ namespace Lunarlight\Cassette {
     {
         /**
          * A replay of `cassette` by `matching`. With `repeating`, the last exchange that matches
-         * answers again and none has to be asked for; with `in_order`, requests come in the order they
-         * were recorded in; and with `strays_answered`, a request the cassette holds no answer to
+         * answers again and none has to be asked for; with `inOrder`, requests come in the order they
+         * were recorded in; and with `straysAnswered`, a request the cassette holds no answer to
          * passes at {@see Replay::finish()}.
          */
         public function __construct(
             Cassette $cassette,
             ?Matching $matching = null,
             bool $repeating = false,
-            bool $in_order = false,
-            bool $strays_answered = false,
+            bool $inOrder = false,
+            bool $straysAnswered = false,
         ) {
         }
 

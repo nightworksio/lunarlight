@@ -254,7 +254,7 @@ namespace Lunarlight\Redact {
             ?array $shapes = null,
             #[SensitiveParameter]
             ?array $known = null,
-            bool $named_known = false,
+            bool $namedKnown = false,
             ?Keys $references = null,
             #[SensitiveParameter]
             ?array $handed = null,
@@ -319,12 +319,12 @@ namespace Lunarlight\Redact {
 
         /**
          * A stream, which answers as {@see text()} does wherever its input is cut, reading lines of up to
-         * `longest_line` bytes whole.
+         * `longestLine` bytes whole.
          *
          * One answer differs. What still has something in it after eight readings goes with its whole
          * line, and beside a known value that spans lines a stream takes out the side it is on alone.
          */
-        public function stream(int $longest_line = 65536): Stream
+        public function stream(int $longestLine = 65536): Stream
         {
         }
 
@@ -483,7 +483,7 @@ namespace Lunarlight\Redact {
         }
 
         /** @return list<string> */
-        public static function spellings(#[SensitiveParameter] string $value, bool $either_case): array
+        public static function spellings(#[SensitiveParameter] string $value, bool $eitherCase): array
         {
         }
     }

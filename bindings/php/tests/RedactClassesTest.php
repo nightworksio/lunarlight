@@ -61,7 +61,7 @@ final class RedactClassesTest extends TestCase
         $text = 'hunter2 swordfish opensesame';
         self::assertSame(
             '[REDACTED:DB] [REDACTED:VAULT] [REDACTED]',
-            new Redactor(new Rules(known: $known, named_known: true))->text($text),
+            new Redactor(new Rules(known: $known, namedKnown: true))->text($text),
         );
         self::assertSame('[REDACTED] [REDACTED] [REDACTED]', new Redactor(new Rules(known: $known))->text($text));
     }

@@ -53,14 +53,14 @@ impl Limits {
         Ok(Self(self.0.bytes(limit(bytes)?)))
     }
 
-    /// The same limits, reading at most `line_bytes` bytes of one line once
+    /// The same limits, reading at most `lineBytes` bytes of one line once
     /// its folds are joined.
     ///
     /// # Errors
     ///
-    /// A `ValueError` where `line_bytes` is below 0.
-    pub fn line_bytes(&self, line_bytes: i64) -> Result<Self, PhpException> {
-        Ok(Self(self.0.line_bytes(limit(line_bytes)?)))
+    /// A `ValueError` where `lineBytes` is below 0.
+    pub fn line_bytes(&self, lineBytes: i64) -> Result<Self, PhpException> {
+        Ok(Self(self.0.line_bytes(limit(lineBytes)?)))
     }
 
     /// The same limits, reading at most `components` components, each

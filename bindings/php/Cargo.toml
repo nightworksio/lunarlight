@@ -486,6 +486,10 @@ zeroize = { workspace = true, optional = true }
 [lints.rust]
 missing_docs = "deny"
 unsafe_op_in_unsafe_fn = "deny"
+# A parameter's name is its name in PHP, which ext-php-rs takes from the Rust
+# one as it is written, so a parameter of more than one word is written in
+# camelCase, as PHP names it.
+non_snake_case = "allow"
 
 [lints.clippy]
 pedantic = { level = "warn", priority = -1 }

@@ -89,14 +89,14 @@ impl Calendar {
         held.map(Self).map_err(IcalError::thrown)
     }
 
-    /// The same calendar holding `free_busy` after the components it holds.
+    /// The same calendar holding `freeBusy` after the components it holds.
     ///
     /// # Errors
     ///
     /// An `IcalError` of `Reason::Year` where a time is outside the years 0
     /// to 9999.
-    pub fn with_free_busy(&self, free_busy: &FreeBusy) -> Result<Self, PhpException> {
-        let held = self.0.clone().with_free_busy(&free_busy.0);
+    pub fn with_free_busy(&self, freeBusy: &FreeBusy) -> Result<Self, PhpException> {
+        let held = self.0.clone().with_free_busy(&freeBusy.0);
         held.map(Self).map_err(IcalError::thrown)
     }
 

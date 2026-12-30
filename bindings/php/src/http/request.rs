@@ -180,7 +180,7 @@ impl Request {
     }
 
     /// The same request, asking only for what changed since `etag` and
-    /// `last_modified`, each where an earlier answer gave it and a header
+    /// `lastModified`, each where an earlier answer gave it and a header
     /// can carry it back.
     ///
     /// # Errors
@@ -189,9 +189,9 @@ impl Request {
     pub fn conditional(
         &self,
         etag: Option<&str>,
-        last_modified: Option<&str>,
+        lastModified: Option<&str>,
     ) -> Result<Self, PhpException> {
-        self.changed(|request| request.conditional(etag, last_modified))
+        self.changed(|request| request.conditional(etag, lastModified))
     }
 
     /// The same request with `body`: a text, sent and shown as it is, or a
@@ -357,17 +357,17 @@ impl Request {
     /// The request as HTTP writes it, each secret redacted, its URL without
     /// its credentials and its body shown by its length.
     ///
-    /// Where `with_body` says so it shows the URL's query, and the body in
+    /// Where `withBody` says so it shows the URL's query, and the body in
     /// full unless it is sealed: for a dry run, which shows what would be
     /// sent, and not for a log.
     ///
     /// # Errors
     ///
     /// As `method`.
-    #[php(defaults(with_body = false))]
-    pub fn shown(&self, with_body: bool) -> Result<String, PhpException> {
+    #[php(defaults(withBody = false))]
+    pub fn shown(&self, withBody: bool) -> Result<String, PhpException> {
         let request = held(self.0.as_ref())?;
-        Ok(if with_body {
+        Ok(if withBody {
             request.with_body().to_string()
         } else {
             request.to_string()

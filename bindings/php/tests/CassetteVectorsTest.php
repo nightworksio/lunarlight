@@ -143,7 +143,7 @@ final class CassetteVectorsTest extends VectorsTestCase
                 $matching->texts('headers'),
             ),
             repeating: $input->any('repeating') === true,
-            in_order: $input->any('in_order') === true,
+            inOrder: $input->any('in_order') === true,
         );
         $answers = array_map(
             static fn(Input $asked): ?array => self::answered($replay, self::request($asked)),

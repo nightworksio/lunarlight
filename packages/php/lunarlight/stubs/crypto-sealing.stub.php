@@ -178,8 +178,8 @@ namespace Lunarlight\Crypto {
         /** The key id the header names. */
         public readonly string $keyId;
 
-        /** Records of `record_size` bytes, under the key id `key_id`. Each is asked when a body is coded. */
-        public function __construct(int $record_size, string $key_id = '')
+        /** Records of `recordSize` bytes, under the key id `keyId`. Each is asked when a body is coded. */
+        public function __construct(int $recordSize, string $keyId = '')
         {
         }
     }

@@ -43,35 +43,35 @@ impl MultipartLimits {
     /// The most bytes of a part's name that are read where none are given.
     const MOST_NAME_BYTES: i64 = 256;
 
-    /// At most `most_bytes` bytes of a body and `most_parts` parts, and of
-    /// one part `most_header_bytes` bytes of headers, `most_part_bytes`
-    /// bytes of content and `most_name_bytes` bytes of its name, each the
+    /// At most `mostBytes` bytes of a body and `mostParts` parts, and of
+    /// one part `mostHeaderBytes` bytes of headers, `mostPartBytes`
+    /// bytes of content and `mostNameBytes` bytes of its name, each the
     /// reader's own where it is left out.
     ///
     /// # Errors
     ///
     /// A `ValueError` where one is below zero.
     pub fn __construct(
-        most_bytes: Option<i64>,
-        most_parts: Option<i64>,
-        most_header_bytes: Option<i64>,
-        most_part_bytes: Option<i64>,
-        most_name_bytes: Option<i64>,
+        mostBytes: Option<i64>,
+        mostParts: Option<i64>,
+        mostHeaderBytes: Option<i64>,
+        mostPartBytes: Option<i64>,
+        mostNameBytes: Option<i64>,
     ) -> Result<Self, PhpException> {
         let mut limits = multipart::Limits::new();
-        if let Some(bytes) = most_bytes {
+        if let Some(bytes) = mostBytes {
             limits = limits.bytes(number::limit(bytes)?);
         }
-        if let Some(parts) = most_parts {
+        if let Some(parts) = mostParts {
             limits = limits.parts(number::limit(parts)?);
         }
-        if let Some(bytes) = most_header_bytes {
+        if let Some(bytes) = mostHeaderBytes {
             limits = limits.header_bytes(number::limit(bytes)?);
         }
-        if let Some(bytes) = most_part_bytes {
+        if let Some(bytes) = mostPartBytes {
             limits = limits.part_bytes(number::limit(bytes)?);
         }
-        if let Some(bytes) = most_name_bytes {
+        if let Some(bytes) = mostNameBytes {
             limits = limits.name_bytes(number::limit(bytes)?);
         }
         Ok(Self(limits))
@@ -129,11 +129,11 @@ impl Boundary {
         multipart::Boundary::new(text).map(|read| Self(Some(read)))
     }
 
-    /// The boundary `content_type` names, a `Content-Type` read as a media
+    /// The boundary `contentType` names, a `Content-Type` read as a media
     /// type: `null` where it is not `multipart/form-data`, cannot be read,
     /// or names no boundary or more than one.
-    pub fn of(content_type: &str) -> Option<Self> {
-        multipart::Boundary::of(content_type).map(|read| Self(Some(read)))
+    pub fn of(contentType: &str) -> Option<Self> {
+        multipart::Boundary::of(contentType).map(|read| Self(Some(read)))
     }
 
     /// The boundary, as it was given.

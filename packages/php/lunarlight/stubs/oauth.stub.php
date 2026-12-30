@@ -423,7 +423,7 @@ namespace Lunarlight\OAuth {
         public function __construct(
             #[SensitiveParameter]
             Secret $subject,
-            string $subject_type,
+            string $subjectType,
         ) {
         }
 
@@ -436,7 +436,7 @@ namespace Lunarlight\OAuth {
         public function actor(
             #[SensitiveParameter]
             Secret $actor,
-            string $actor_type,
+            string $actorType,
         ): self {
         }
     }
@@ -530,7 +530,7 @@ namespace Lunarlight\OAuth {
         public static function authorizationCode(
             #[SensitiveParameter]
             Secret $code,
-            ?string $redirect_uri = null,
+            ?string $redirectUri = null,
             ?Verifier $verifier = null,
         ): self {
         }
@@ -556,7 +556,7 @@ namespace Lunarlight\OAuth {
          * A grant of a type no factory here names, such as a SAML 2.0 bearer's, with its own
          * parameters added by `with()`.
          */
-        public static function extension(string $grant_type): self
+        public static function extension(string $grantType): self
         {
         }
 
@@ -585,7 +585,7 @@ namespace Lunarlight\OAuth {
          * The same grant, asking for a token of `tokenType`, one of `TokenType`'s (RFC 8693,
          * section 2.1).
          */
-        public function requestedTokenType(string $token_type): self
+        public function requestedTokenType(string $tokenType): self
         {
         }
 

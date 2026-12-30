@@ -102,7 +102,7 @@ impl Log {
 
     /// A step's summary: `head`, then as many of `sections` as fit within
     /// `within` bytes, a step's own limit where it is left out, in their
-    /// order, and `left_out` where any is left out, in which `{limit}`,
+    /// order, and `leftOut` where any is left out, in which `{limit}`,
     /// `{left}` and `{total}` stand for the most bytes, the sections left
     /// out and the sections handed.
     ///
@@ -112,14 +112,14 @@ impl Log {
     pub fn summary(
         head: &str,
         sections: Vec<String>,
-        left_out: &str,
+        leftOut: &str,
         within: Option<i64>,
     ) -> Result<String, PhpException> {
         let within = within.map(|within| count::<usize>(within, "a number of bytes"));
         let within = within.transpose()?.unwrap_or(lunarlight_ci::STEP_SUMMARY);
         let summary = lunarlight_ci::Summary::new(head, &sections).within(within);
         Ok(summary.written(|cut| {
-            left_out
+            leftOut
                 .replace("{limit}", &cut.limit.to_string())
                 .replace("{left}", &cut.left.to_string())
                 .replace("{total}", &cut.total.to_string())

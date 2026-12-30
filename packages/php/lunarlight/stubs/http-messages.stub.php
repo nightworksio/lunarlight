@@ -109,10 +109,10 @@ namespace Lunarlight\Http {
         }
 
         /**
-         * The same request, asking only for what changed since `etag` and `last_modified`, each
+         * The same request, asking only for what changed since `etag` and `lastModified`, each
          * where an earlier answer gave it and a header can carry it back.
          */
-        public function conditional(?string $etag = null, ?string $last_modified = null): Request
+        public function conditional(?string $etag = null, ?string $lastModified = null): Request
         {
         }
 
@@ -219,10 +219,10 @@ namespace Lunarlight\Http {
 
         /**
          * The request as HTTP writes it, each secret redacted, its URL without its credentials and
-         * its body shown by its length. Where `with_body` says so it shows the URL's query, and the
+         * its body shown by its length. Where `withBody` says so it shows the URL's query, and the
          * body in full unless it is sealed: for a dry run, and not for a log.
          */
-        public function shown(bool $with_body = false): string
+        public function shown(bool $withBody = false): string
         {
         }
 

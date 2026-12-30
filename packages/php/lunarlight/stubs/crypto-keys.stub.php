@@ -259,8 +259,8 @@ namespace Lunarlight\Crypto {
         {
         }
 
-        /** Whether the key is taken, with an RSA modulus of `fewest_bits` bits or more. */
-        public function takesFrom(int $fewest_bits): bool
+        /** Whether the key is taken, with an RSA modulus of `fewestBits` bits or more. */
+        public function takesFrom(int $fewestBits): bool
         {
         }
 

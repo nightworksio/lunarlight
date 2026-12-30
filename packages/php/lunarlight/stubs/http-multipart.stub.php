@@ -54,18 +54,18 @@ namespace Lunarlight\Http {
         public readonly int $mostNameBytes;
 
         /**
-         * At most `most_bytes` bytes of a body and `most_parts` parts, and of one part
-         * `most_header_bytes` bytes of headers, `most_part_bytes` bytes of content and
-         * `most_name_bytes` bytes of its name, each the reader's own where it is left out.
+         * At most `mostBytes` bytes of a body and `mostParts` parts, and of one part
+         * `mostHeaderBytes` bytes of headers, `mostPartBytes` bytes of content and
+         * `mostNameBytes` bytes of its name, each the reader's own where it is left out.
          *
          * @throws ValueError where one is below zero
          */
         public function __construct(
-            ?int $most_bytes = null,
-            ?int $most_parts = null,
-            ?int $most_header_bytes = null,
-            ?int $most_part_bytes = null,
-            ?int $most_name_bytes = null,
+            ?int $mostBytes = null,
+            ?int $mostParts = null,
+            ?int $mostHeaderBytes = null,
+            ?int $mostPartBytes = null,
+            ?int $mostNameBytes = null,
         ) {
         }
     }
@@ -95,10 +95,10 @@ namespace Lunarlight\Http {
         }
 
         /**
-         * The boundary `content_type` names, a `Content-Type` read as a media type: `null` where it
+         * The boundary `contentType` names, a `Content-Type` read as a media type: `null` where it
          * is not `multipart/form-data`, cannot be read, or names no boundary or more than one.
          */
-        public static function of(string $content_type): ?Boundary
+        public static function of(string $contentType): ?Boundary
         {
         }
     }
