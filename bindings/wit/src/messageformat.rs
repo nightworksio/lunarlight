@@ -32,7 +32,7 @@ impl From<Failed> for Failure {
                 faults,
             }),
             Some(Err(_)) => Refusal::Unanswered,
-            _ => kind(&failure, None, Refusal::Other),
+            None | Some(Ok(_)) => kind(&failure, None, Refusal::Other),
         };
         Self {
             kind,
