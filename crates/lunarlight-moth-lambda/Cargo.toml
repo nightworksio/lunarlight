@@ -62,6 +62,8 @@ tokio = { workspace = true, features = ["rt", "time"] }
 # health routes answered as payload 2.0, and the application every host is
 # held to, which carries a request out once for its `Idempotency-Key`.
 lunarlight-moth = { workspace = true, features = ["compression", "health", "idempotency", "limit", "sse"] }
+# The check the health routes' test asks.
+lunarlight-doctor.workspace = true
 # Doctor's report behind an operator's bearer token, admitted as the
 # application admits any: the token made and checked in HMAC under a key
 # of the test's.

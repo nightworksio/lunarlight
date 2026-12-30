@@ -32,11 +32,11 @@ mod worker {
     use lunarlight_clock::{SystemClock, Timer as _};
     use lunarlight_crypto::SharedKey;
     use lunarlight_crypto_rustcrypto::RustCrypto;
+    use lunarlight_doctor::{Check, Finding};
     use lunarlight_egress::{Outward, Policy, Timed};
     use lunarlight_egress_fetch::{FetchHttp, FetchTimer};
     use lunarlight_http::Listening;
     use lunarlight_json::{New, Node, Step};
-    use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{
         App, EventStream, Events, Fired, Group, Health, Held, Holds, Idempotent, Later, Limits,
         Logger, Param, Parameter, Refusal, Response, RouteError, Text, Upgrade, Upgraded,

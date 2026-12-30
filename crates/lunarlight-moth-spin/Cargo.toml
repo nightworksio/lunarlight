@@ -79,6 +79,8 @@ jiff.workspace = true
 # rate limit and which carries a request out once for its
 # `Idempotency-Key`.
 lunarlight-moth = { workspace = true, features = ["compression", "health", "idempotency", "limit"] }
+# The checks of doctor's report, the example's own among them.
+lunarlight-doctor.workspace = true
 # The files that application serves, kept in a bucket.
 lunarlight-moth-files.workspace = true
 # Doctor's report behind an operator's bearer token, checked in HMAC.

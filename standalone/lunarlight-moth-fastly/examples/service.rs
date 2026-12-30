@@ -26,8 +26,8 @@ mod service {
     use lunarlight_clock::SystemClock;
     use lunarlight_crypto::SharedKey;
     use lunarlight_crypto_rustcrypto::RustCrypto;
+    use lunarlight_doctor::{Check, Finding};
     use lunarlight_json::{New, Node};
-    use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{App, Body, Health, Limits, Param, Parameter};
     use lunarlight_moth_auth::{AppAuth, Bearer};
     use lunarlight_moth_fastly::kv::{Fastly, FastlyKv};

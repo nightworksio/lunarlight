@@ -19,9 +19,9 @@ mod served {
     use lunarlight_clock::SystemClock;
     use lunarlight_crypto::SharedKey;
     use lunarlight_crypto_rustcrypto::RustCrypto;
+    use lunarlight_doctor::{Check, Finding};
     use lunarlight_http::proxy::Forwarding;
     use lunarlight_http::{HostName, Listening};
-    use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{
         App, Body, Fails, Feature, Health, Limits, Line, Peer, RateLimits, TrustedProxies,
     };
