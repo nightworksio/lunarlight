@@ -3,8 +3,10 @@
 //! bound a reader keeps to, each media type it names, and the name of
 //! every kind of fault and every case, the same in every language.
 
+use core::ops::Range;
 use core::time::Duration;
 
+use jiff::Timestamp;
 use lunarlight_testkit::every;
 use lunarlight_testkit::tables::Tables;
 use serde_json::{Value, json};
@@ -77,6 +79,7 @@ fn the_tables_are_the_constants() {
             "CONDITIONAL": conditional(),
             "COOKIE": cookie(),
             "CREDENTIAL_KINDS": credentials,
+            "DATE": date(),
             "WITHHELD": {
                 "ADDRESSES": crate::withheld::ADDRESSES,
                 "ADDRESS_LAST_WORDS": crate::withheld::ADDRESS_LAST_WORDS,
@@ -156,6 +159,24 @@ fn base() -> Value {
     .map(BaseFault::kind);
     let authority = every!(AuthorityError: Host, Port).map(AuthorityError::kind);
     json!({ "AUTHORITY_KINDS": authority, "KINDS": kinds, "LED": base::LED })
+}
+
+/// The names of the days of the week, from Monday, and of the months an
+/// HTTP date is written with, read from what the crate writes, so that a twin
+/// writes a date from them alone. The 1st of January 2001 was a Monday, and
+/// the days 31 apart from the 1st of January 2000 fall one in each month.
+fn date() -> Value {
+    let named = |second: i64, at: Range<usize>| -> String {
+        let date = crate::write_http_date(Timestamp::from_second(second).unwrap()).unwrap();
+        date.get(at).unwrap().to_owned()
+    };
+    let weekdays: Vec<String> = (0..7)
+        .map(|day| named(978_307_200 + day * 86_400, 0..3))
+        .collect();
+    let months: Vec<String> = (0..12)
+        .map(|month| named(946_684_800 + month * 31 * 86_400, 8..11))
+        .collect();
+    json!({ "MONTHS": months, "WEEKDAYS": weekdays })
 }
 
 /// A cookie's bounds, its kinds of fault and how `SameSite` is written.
