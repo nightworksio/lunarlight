@@ -217,6 +217,17 @@ class Errors(unittest.TestCase):
         self.assertEqual(red.errors("2026-12-09T03:00:00.1Z ##[error]Process completed with exit code 2."),
                          ["Process completed with exit code 2."])
 
+    def test_what_the_mutants_ledger_says_of_itself_comes_first(self):
+        named = "".join(f"2026-12-09T03:00:00.1Z ##[error]mutant missed: a:{index}:1: x\n" for index in range(9))
+        held = "kit-ledger: 3 mutants are carried to the next push, and the backlog holds 12 of the 2400 one push's shards test"
+        over = "kit-ledger: the backlog holds more than one push's shards test"
+        log = (f"{named}2026-12-09T03:00:00.1Z ##[error]{held}\n2026-12-09T03:00:00.1Z ##[error]{over}\n"
+               "2026-12-09T03:00:00.1Z ##[error]Process completed with exit code 1.\n")
+        found = red.errors(log)
+        self.assertEqual(found[:3], [held, over, "mutant missed: a:0:1: x"])
+        self.assertEqual(len(found), red.ERRORS_PER_JOB)
+        self.assertEqual(red.errors(named)[:2], ["mutant missed: a:0:1: x", "mutant missed: a:1:1: x"])
+
     def test_only_the_first_few_are_kept(self):
         log = "".join(f"2026-12-09T03:00:00.1Z ##[error]finding {index}\n" for index in range(9))
         self.assertEqual(len(red.errors(log)), red.ERRORS_PER_JOB)

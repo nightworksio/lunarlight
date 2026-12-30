@@ -167,6 +167,12 @@ was carried, stays in the ledger. The push keeps the ledger as the artifact
 `<caller>-mutants-ledger`, and it keeps the tier red, named in the job's
 summary, until a run proves it.
 
+The summary and the tier's first error say how many mutants are carried
+and how many the ledger holds, of what one push's shards test. A ledger
+that holds more than that is an error of its own: no one push can prove
+it, and it grows while pushes bring more than they prove. The `ci-red`
+issue lists that count first.
+
 A mutant on a line a later change touches is made anew from the change. A
 run that mutates elsewhere, as Lunarlight's nightly share of every mutant
 does, keeps what it proved as `<caller>-mutants-ledger-proven`, and the
