@@ -69,6 +69,23 @@ fn a_quoted_local_part_takes_past_ascii_with_smtputf8_alone() {
 }
 
 #[test]
+fn no_local_part_holds_a_character_that_hides_or_reorders_text() {
+    for hidden in [
+        "gpj\u{202e}exe",
+        "a\u{200b}b",
+        "\"a\u{feff}\"",
+        "a\u{a0}b",
+        "\"a\u{85}\"",
+    ] {
+        assert!(
+            !of("idn-email", &format!("{hidden}@example.com")),
+            "{hidden}"
+        );
+    }
+    assert!(of("idn-email", "jos\u{e9}.\u{540d}@example.com"));
+}
+
+#[test]
 fn a_text_is_asked_for_its_format_without_a_schema() {
     assert!(is_date_time("2026-12-15T09:30:00Z"));
     assert!(!is_date_time("2026-12-15"));
