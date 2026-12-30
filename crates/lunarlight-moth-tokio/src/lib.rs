@@ -161,6 +161,9 @@
 //! - [`Queued`], a sink for the application's lines that writes them on a
 //!   thread of its own, and loses those its output does not take in time.
 //!
+//! A job an answer wakes, a [`Wake`](lunarlight_moth::Wake), is left on
+//! it: the process runs the jobs of its schedule alone.
+//!
 //! # A smaller build
 //!
 //! The `host` feature is `Host` with its [`Config`], the store, the egress,
