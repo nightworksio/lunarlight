@@ -204,5 +204,27 @@ pub fn ask_before_closing(window: &Window) -> Result<Listener, JsValue> {
 ///
 /// What the browser threw, as where `address` is another site's.
 pub fn stay(history: &History, address: &str) -> Result<(), JsValue> {
+    push(history, address)
+}
+
+/// Puts `address` in the address bar as a place of its own, which going
+/// back leaves: a page of the application that was gone to without the
+/// browser loading one.
+///
+/// # Errors
+///
+/// What the browser threw, as where `address` is another site's.
+pub fn push(history: &History, address: &str) -> Result<(), JsValue> {
     history.push_state_with_url(&JsValue::NULL, "", Some(address))
+}
+
+/// Puts `address` in the address bar in place of the one that is there, so
+/// that going back passes it by: what a person chose that is no place to go
+/// back to, as a filter or an order, where a link or a reload finds it.
+///
+/// # Errors
+///
+/// What the browser threw, as where `address` is another site's.
+pub fn replace(history: &History, address: &str) -> Result<(), JsValue> {
+    history.replace_state_with_url(&JsValue::NULL, "", Some(address))
 }

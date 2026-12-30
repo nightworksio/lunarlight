@@ -320,8 +320,13 @@ out. What a browser lets a page do differs:
 - `Waited` is where the focus was as content was asked for that takes time.
   Once that has come the page moves the focus to it where it stayed since, or
   is nowhere. A person who went on, as into a field, is not pulled out of it.
+- `settle_drawn` does that once what was just drawn is there: at the
+  browser's next frame, after a framework that draws in a promise or at a
+  frame it asked for first. `Drawn` is that frame, which dropping it cancels.
 - `ask_before_closing` has the browser ask while its listener is held, and
   `stay` puts the page's address back after the browser went from it.
+  `push` puts an address in the address bar as a place to go back to, and
+  `replace` one in place of the one there, which going back passes by.
 - A row not measured is as high as was guessed, so measuring those above the
   view moves what is seen. The caller scrolls by as much as `top` of the
   first row in view changed, as the example page does.

@@ -18,8 +18,8 @@ use std::rc::Rc;
 use js_sys::{Function, Object, Reflect};
 use lunarlight_dom::{
     Listener, NotCopied, Timer, Waited, ask_before_closing, closed, copy, direction, dress, height,
-    listen, mark_of, mark_value, open, platform, press, pressed, say, scroll, select, settle, stay,
-    view,
+    listen, mark_of, mark_value, open, platform, press, pressed, push, replace, say, scroll,
+    select, settle, settle_drawn, stay, view,
 };
 use lunarlight_parts::{
     Attribute, Dialog, Direction, Key, List, Mark, Name, Notices, Plan, Pressed, Role, Uncopied,
@@ -465,6 +465,49 @@ fn a_page_that_was_left_is_put_back() {
     let history: History = of(&window, "history").unchecked_into();
     stay(&history, "/notes/1").unwrap();
     assert_eq!(done(&window), r#"[null,"","/notes/1"]"#);
+}
+
+#[wasm_bindgen_test]
+fn the_address_bar_is_pushed_or_replaced() {
+    let window = window("main", "ltr");
+    let history: History = of(&window, "history").unchecked_into();
+    push(&history, "/notes").unwrap();
+    replace(&history, "/notes?order=new").unwrap();
+    assert_eq!(
+        done(&window),
+        "[null,\"\",\"/notes\"]\nreplace [null,\"\",\"/notes?order=new\"]"
+    );
+}
+
+#[wasm_bindgen_test]
+fn the_focus_moves_once_what_was_drawn_is_there_and_not_from_a_person() {
+    let window = window("body root field title", "ltr");
+    let page = document(&window);
+    let drawn: Function = of(&window, "drawn").unchecked_into();
+    let went = Rc::new(RefCell::new(Vec::new()));
+    let moving = |waited: Waited| {
+        let went = Rc::clone(&went);
+        let settled = move |to: Option<&str>| went.borrow_mut().push(to.map(str::to_owned));
+        settle_drawn(&window, Plan::new("title"), waited, settled).unwrap()
+    };
+    let waiting = moving(Waited::from_here(&page));
+    assert_eq!(done(&window), "frame");
+    drawn.call0(&window).unwrap();
+    assert_eq!(*went.borrow(), [Some("title".to_owned())]);
+    drop(waiting);
+    // A person who went on in the meantime keeps the focus.
+    let waiting = moving(Waited::from_here(&page));
+    assert_eq!(settle(&page, &Plan::new("field")), Some("field"));
+    drawn.call0(&window).unwrap();
+    drop(waiting);
+    // Dropped before the browser draws, it does nothing.
+    drop(moving(Waited::from_here(&page)));
+    drawn.call0(&window).unwrap();
+    assert_eq!(went.borrow().len(), 1);
+    assert_eq!(
+        done(&window),
+        "frame\nfocus title\ncancel 8\nframe\nfocus field\ncancel 8\nframe\ncancel 8"
+    );
 }
 
 #[wasm_bindgen_test]

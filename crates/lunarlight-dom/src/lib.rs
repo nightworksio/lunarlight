@@ -42,10 +42,13 @@
 //! - `open` and `closed` are for a `<dialog>`, and `settle` puts the focus
 //!   where a plan says after any other action. `Waited` tells whether the
 //!   focus is still the page's to move once content has come that it was to
-//!   go to.
+//!   go to. `settle_drawn` moves it once what was just drawn is there, at the
+//!   browser's next frame, and `Drawn` does anything else then.
 //! - `say` has a notice read aloud. `moment` reads an event's time, and
 //!   `Timer` waits for a person to pause.
 //! - `ask_before_closing` and `stay` hold a page whose text is not saved.
+//! - `push` puts an address in the address bar as a place to go back to,
+//!   and `replace` puts one in place of the address that is there.
 //! - `copy` puts a text on the clipboard and answers why where it did not, with
 //!   a field's text selected for the person to copy, which `select` does alone.
 //!
@@ -62,6 +65,8 @@
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod copying;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+mod drawn;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod keys;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod listener;
@@ -75,6 +80,8 @@ mod timer;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use copying::{NotCopied, copy, select};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub use drawn::{Drawn, settle_drawn};
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use keys::{listen, moment, platform, press};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use listener::Listener;
@@ -82,8 +89,8 @@ pub use listener::Listener;
 pub use mark::{mark_of, mark_value};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use page::{
-    Waited, ask_before_closing, closed, direction, dress, height, open, pressed, say, scroll,
-    settle, stay, view,
+    Waited, ask_before_closing, closed, direction, dress, height, open, pressed, push, replace,
+    say, scroll, settle, stay, view,
 };
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use timer::Timer;

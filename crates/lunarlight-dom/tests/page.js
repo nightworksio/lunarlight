@@ -28,8 +28,8 @@
         return Object.assign(new EventTarget(), fields);
     },
     // A window with a document of the elements whose ids are the words of `ids`. One after a `!` is
-    // there and takes no focus. It keeps what was done to it in `done`, and calls what waits for a
-    // time by `later`.
+    // there and takes no focus. It keeps what was done to it in `done`, calls what waits for a time
+    // by `later`, and what waits for it to draw by `drawn`.
     window({ ids, style }) {
         const done = [];
         const waiting = new Map();
@@ -65,7 +65,10 @@
         return Object.assign(new EventTarget(), {
             document,
             done,
-            history: { pushState: (...given) => done.push(JSON.stringify(given)) },
+            history: {
+                pushState: (...given) => done.push(JSON.stringify(given)),
+                replaceState: (...given) => done.push(`replace ${JSON.stringify(given)}`),
+            },
             getComputedStyle: () => ({
                 getPropertyValue: (name) => (name === 'direction' ? style : ''),
             }),
@@ -79,6 +82,16 @@
                 waiting.delete(handle);
             },
             later: () => waiting.get(7)?.(),
+            requestAnimationFrame(then) {
+                done.push('frame');
+                waiting.set(8, then);
+                return 8;
+            },
+            cancelAnimationFrame(handle) {
+                done.push(`cancel ${handle}`);
+                waiting.delete(handle);
+            },
+            drawn: () => waiting.get(8)?.(16),
         });
     },
     // A window whose clipboard throws an error named `throws`, or takes the text where that is
