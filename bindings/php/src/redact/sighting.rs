@@ -3,22 +3,34 @@
 
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use serde::Deserialize;
 
+use crate::number;
 use crate::thrown::made_by_factories;
 
 /// A secret found in a text: the rule that found it and where it starts, as
-/// the bridge answers them. It holds nothing of the secret, so it is shown
+/// the crate answers them. It holds nothing of the secret, so it is shown
 /// wherever the secret cannot be. Only a `Redactor` makes one.
 #[php_class]
 #[php(name = "Lunarlight\\Redact\\Sighting")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-#[derive(Default, Deserialize)]
+#[derive(Default)]
 pub struct Sighting {
     rule: String,
     offset: i64,
     line: i64,
+}
+
+impl Sighting {
+    /// What the crate's `sighting` says.
+    pub(super) fn of(sighting: &lunarlight_redact::Sighting) -> Self {
+        let place = sighting.place();
+        Self {
+            rule: sighting.rule().to_owned(),
+            offset: number::whole(place.offset()),
+            line: number::whole(place.line()),
+        }
+    }
 }
 
 #[php_impl]

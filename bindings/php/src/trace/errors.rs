@@ -6,10 +6,11 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::zend::ce;
-use lunarlight_bridge::Failure;
-use serde_json::Value;
+use lunarlight_said::Says as _;
 
-use crate::explanation::{Explanation, kinded};
+use crate::number;
+#[cfg(feature = "problem")]
+use crate::problem::made::explained_if_made;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::thrown::{Made, thrown_by_factories};
@@ -26,8 +27,10 @@ use crate::thrown::{Made, thrown_by_factories};
 #[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct TraceparentError {
-    kind: &'static str,
-    explanation: Explanation,
+    /// The crate's refusal, which none is where PHP made the exception with
+    /// no constructor, which PHP never does of a final class of an
+    /// extension.
+    refusal: Option<lunarlight_trace::TraceparentError>,
 }
 
 #[php_impl]
@@ -37,19 +40,23 @@ impl TraceparentError {
     /// `zero_parent_id`.
     #[php(getter)]
     pub fn get_reason(&self) -> &'static str {
-        self.kind
+        self.refusal
+            .map_or_else(Default::default, lunarlight_trace::TraceparentError::kind)
     }
 
     /// The same name, which every refusal answers as its kind.
     pub fn kind(&self) -> &'static str {
-        self.kind
+        self.get_reason()
     }
 }
 
 impl TraceparentError {
-    /// The refusal the bridge answered, to be thrown.
-    pub(super) fn thrown(failure: &Failure) -> PhpException {
-        kinded(failure, |kind, explanation| Self { kind, explanation })
+    /// The crate's `refusal`, in its words, to be thrown.
+    pub(super) fn thrown(refusal: lunarlight_trace::TraceparentError) -> PhpException {
+        let refused = Self {
+            refusal: Some(refusal),
+        };
+        Made::of(refused, &refusal).thrown()
     }
 }
 
@@ -59,7 +66,7 @@ impl TraceparentError {
 #[php_impl_interface]
 impl Explain for TraceparentError {
     fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
-        self.explanation.under(code)
+        explained_if_made(self.refusal.as_ref(), code)
     }
 }
 
@@ -75,8 +82,9 @@ impl Explain for TraceparentError {
 #[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct TraceStateError {
-    kind: &'static str,
-    explanation: Explanation,
+    /// The crate's refusal, which none is where PHP made the exception with
+    /// no constructor.
+    refusal: Option<lunarlight_trace::TraceStateError>,
 }
 
 #[php_impl]
@@ -85,19 +93,23 @@ impl TraceStateError {
     /// `repeated` or `too_many`.
     #[php(getter)]
     pub fn get_reason(&self) -> &'static str {
-        self.kind
+        self.refusal
+            .map_or_else(Default::default, lunarlight_trace::TraceStateError::kind)
     }
 
     /// The same name, which every refusal answers as its kind.
     pub fn kind(&self) -> &'static str {
-        self.kind
+        self.get_reason()
     }
 }
 
 impl TraceStateError {
-    /// The refusal the bridge answered, to be thrown.
-    pub(super) fn thrown(failure: &Failure) -> PhpException {
-        kinded(failure, |kind, explanation| Self { kind, explanation })
+    /// The crate's `refusal`, in its words, to be thrown.
+    pub(super) fn thrown(refusal: lunarlight_trace::TraceStateError) -> PhpException {
+        let refused = Self {
+            refusal: Some(refusal),
+        };
+        Made::of(refused, &refusal).thrown()
     }
 }
 
@@ -107,7 +119,7 @@ impl TraceStateError {
 #[php_impl_interface]
 impl Explain for TraceStateError {
     fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
-        self.explanation.under(code)
+        explained_if_made(self.refusal.as_ref(), code)
     }
 }
 
@@ -124,11 +136,9 @@ impl Explain for TraceStateError {
 #[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct ExportError {
-    kind: &'static str,
-    records: i64,
-    may_pass: bool,
-    status: Option<i64>,
-    explanation: Explanation,
+    /// The crate's refusal, which none is where PHP made the exception with
+    /// no constructor.
+    refusal: Option<lunarlight_trace::ExportError>,
 }
 
 #[php_impl]
@@ -137,49 +147,57 @@ impl ExportError {
     /// or `failed`.
     #[php(getter)]
     pub fn get_reason(&self) -> &'static str {
-        self.kind
+        self.refusal
+            .as_ref()
+            .map_or_else(Default::default, lunarlight_trace::ExportError::kind)
     }
 
     /// The same name, which every refusal answers as its kind.
     pub fn kind(&self) -> &'static str {
-        self.kind
+        self.get_reason()
     }
 
     /// How many records were lost.
     #[php(getter)]
     pub fn get_records(&self) -> i64 {
-        self.records
+        let records = self
+            .refusal
+            .as_ref()
+            .map(lunarlight_trace::ExportError::records);
+        number::whole(records.unwrap_or_default())
     }
 
     /// Whether the next request may fare better.
     #[php(getter)]
     pub fn get_may_pass(&self) -> bool {
-        self.may_pass
+        self.refusal
+            .as_ref()
+            .is_some_and(lunarlight_trace::ExportError::may_pass)
     }
 
     /// The status the collector answered with, or nothing where it did not
-    /// answer.
+    /// answer: HTTP's, or gRPC's where it was sent over gRPC.
     #[php(getter)]
     pub fn get_status(&self) -> Option<i64> {
-        self.status
+        match self.refusal.as_ref()? {
+            lunarlight_trace::ExportError::Refused { status, .. } => Some(i64::from(*status)),
+            lunarlight_trace::ExportError::Failed { status, .. } => Some(i64::from(*status)),
+            _ => None,
+        }
     }
 }
 
 impl ExportError {
-    /// The refusal the bridge answered, to be thrown.
-    pub(super) fn thrown(failure: &Failure) -> PhpException {
-        let number = |name: &str| failure.detail.get(name).and_then(Value::as_i64);
-        let passes = failure.detail.get("may_pass").and_then(Value::as_bool);
-        let fields = Self {
-            kind: failure.kind,
-            records: number("records").unwrap_or_default(),
-            may_pass: passes.unwrap_or_default(),
-            status: number("status"),
-            explanation: Explanation::of(failure),
+    /// The crate's `refusal`, in its words, to be thrown.
+    pub(super) fn thrown(refusal: lunarlight_trace::ExportError) -> PhpException {
+        let message = refusal.to_string();
+        let said = refusal.said().into_owned();
+        let refused = Self {
+            refusal: Some(refusal),
         };
         Made {
-            said: failure.said.as_deref().cloned(),
-            ..Made::new(fields, failure.message.clone())
+            said: Some(said),
+            ..Made::new(refused, message)
         }
         .thrown()
     }
@@ -191,6 +209,6 @@ impl ExportError {
 #[php_impl_interface]
 impl Explain for ExportError {
     fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
-        self.explanation.under(code)
+        explained_if_made(self.refusal.as_ref(), code)
     }
 }

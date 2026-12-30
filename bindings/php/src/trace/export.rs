@@ -5,15 +5,13 @@ use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, ZendHashTable, Zval};
-use lunarlight_bridge::secret::Secret as Held;
-use lunarlight_bridge::trace as bridge;
-use serde_json::{Value, json};
+use lunarlight_http::{Headers, HttpError, Response, UnansweredKind};
+use lunarlight_secret::SecretText;
+use lunarlight_trace::Signal;
 
-use super::{called, shown};
-use crate::bridged;
-use crate::failure;
-use crate::lent::Lent;
+use super::{ExportError, shown};
 use crate::secret::Secret;
+use crate::{failure, number};
 
 /// A collector's address for one signal, how what is sent to it is
 /// written, and the headers each request to it carries. The whole address
@@ -25,11 +23,7 @@ use crate::secret::Secret;
 #[php(name = "Lunarlight\\Native\\Trace\\Endpoint")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
 pub struct Endpoint {
-    encoding: &'static str,
-    signal: Option<String>,
-    url: Held,
-    headers: Vec<(String, Held)>,
-    pub(super) engine: bridge::Endpoint,
+    engine: lunarlight_trace::Endpoint,
 }
 
 #[php_impl]
@@ -42,7 +36,7 @@ impl Endpoint {
     /// A `ValueError` where `url` is no address of HTTP or HTTPS, or is bound
     /// to other hosts.
     pub fn json(url: &Secret) -> Result<Self, PhpException> {
-        Self::made("json", held(url), None, Vec::new())
+        Self::made(lunarlight_trace::Endpoint::json(whole(url)?))
     }
 
     /// The collector at `url`, posted to as OTLP in binary protobuf.
@@ -51,7 +45,7 @@ impl Endpoint {
     ///
     /// As `json()`.
     pub fn protobuf(url: &Secret) -> Result<Self, PhpException> {
-        Self::made("protobuf", held(url), None, Vec::new())
+        Self::made(lunarlight_trace::Endpoint::protobuf(whole(url)?))
     }
 
     /// The collector at `origin`, sent `signal`, `traces`, `metrics` or
@@ -60,8 +54,15 @@ impl Endpoint {
     /// # Errors
     ///
     /// As `json()`, and a `ValueError` for a signal there is not.
-    pub fn grpc(origin: &Secret, signal: String) -> Result<Self, PhpException> {
-        Self::made("grpc", held(origin), Some(signal), Vec::new())
+    pub fn grpc(origin: &Secret, signal: &str) -> Result<Self, PhpException> {
+        let origin = whole(origin)?;
+        let signal = Signal::ALL
+            .into_iter()
+            .find(|each| each.name() == signal)
+            .ok_or_else(|| {
+                failure::value_error("the signal is none of traces, metrics and logs")
+            })?;
+        Self::made(lunarlight_trace::Endpoint::grpc(origin, signal))
     }
 
     /// The same, each request carrying the header `name` of `value` beside
@@ -71,21 +72,15 @@ impl Endpoint {
     ///
     /// A `ValueError` for a name that is no header's, and a value bound to
     /// other hosts than the collector's.
-    pub fn with_header(&self, name: String, value: &Secret) -> Result<Self, PhpException> {
-        let mut headers = self.headers.clone();
-        headers.push((name, held(value)));
-        Self::made(
-            self.encoding,
-            self.url.clone(),
-            self.signal.clone(),
-            headers,
-        )
+    pub fn with_header(&self, name: &str, value: &Secret) -> Result<Self, PhpException> {
+        let value = value.text().map_err(|_| not_text())?;
+        Self::made(self.engine.clone().header(name, value))
     }
 
     /// How what is sent to it is written: `json`, `protobuf` or `grpc`.
     #[php(getter)]
     pub fn get_encoding(&self) -> &'static str {
-        self.encoding
+        self.engine.encoding().name()
     }
 
     /// The host its address names, without its port.
@@ -101,44 +96,52 @@ impl Endpoint {
     /// Memory for the array.
     pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         shown(&[
-            ("encoding", self.encoding.to_owned()),
+            ("encoding", self.get_encoding().to_owned()),
             ("host", self.get_host()),
         ])
     }
 }
 
 impl Endpoint {
-    fn made(
-        encoding: &'static str,
-        url: Held,
-        signal: Option<String>,
-        headers: Vec<(String, Held)>,
-    ) -> Result<Self, PhpException> {
-        let mut lent = Lent::default();
-        let place = lent.hand(url.clone());
-        let named: Vec<Value> = headers
-            .iter()
-            .map(|(name, value)| json!([name, lent.hand(value.clone())]))
-            .collect();
-        let mut given =
-            json!({ "encoding": encoding, "url": [{ "secret": place }], "headers": named });
-        if let (Some(signal), Value::Object(fields)) = (&signal, &mut given) {
-            fields.insert("signal".to_owned(), json!(signal));
+    /// The endpoint `engine`, which is refused where its address or a
+    /// header is bound to other hosts than the collector's.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError`, in words that name the secret and the host.
+    fn made(engine: lunarlight_trace::Endpoint) -> Result<Self, PhpException> {
+        if let Some(refusal) = engine.misdirected() {
+            return Err(failure::value_error(refusal.to_string()));
         }
-        let engine = called(bridge::Endpoint::new(&given.to_string(), &lent.all()))?;
-        Ok(Self {
-            encoding,
-            signal,
-            url,
-            headers,
-            engine,
-        })
+        Ok(Self { engine })
+    }
+
+    /// The crate's endpoint.
+    pub(super) const fn engine(&self) -> &lunarlight_trace::Endpoint {
+        &self.engine
+    }
+
+    /// The host its address names.
+    pub(super) fn host(&self) -> &str {
+        self.engine.host()
     }
 }
 
-/// A secret of PHP's, as the bridge holds one, bound to the hosts it is.
-fn held(secret: &Secret) -> Held {
-    Held::from(secret.0.clone())
+/// `secret` as a whole text, under its name, bound to the hosts it is and
+/// expiring when it does.
+///
+/// # Errors
+///
+/// A `ValueError` where its value is not UTF-8.
+fn whole(secret: &Secret) -> Result<SecretText, PhpException> {
+    let text = secret.text().map_err(|_| not_text())?;
+    Ok(SecretText::default().and_secret(text))
+}
+
+/// That a secret an address or a header is written with is not UTF-8, as
+/// no text of HTTP's is.
+fn not_text() -> PhpException {
+    failure::value_error("a secret held in a text is not UTF-8")
 }
 
 /// Records taken from a tracer, a meter or a logger, written as the
@@ -148,8 +151,8 @@ fn held(secret: &Secret) -> Held {
 #[php(name = "Lunarlight\\Native\\Trace\\Export")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
 pub struct Export {
-    pub(super) engine: bridge::Export,
-    request: Value,
+    engine: lunarlight_trace::Export,
+    host: String,
 }
 
 #[php_impl]
@@ -160,7 +163,7 @@ impl Export {
     /// What it sends: `traces`, `metrics` or `logs`.
     #[php(getter)]
     pub fn get_signal(&self) -> &'static str {
-        self.engine.signal()
+        self.engine.signal().name()
     }
 
     /// How many records it sends.
@@ -172,24 +175,24 @@ impl Export {
     /// The host it is sent to.
     #[php(getter)]
     pub fn get_host(&self) -> String {
-        self.engine.host().to_owned()
+        self.host.clone()
     }
 
     /// The method it is sent with.
     #[php(getter)]
-    pub fn get_method(&self) -> String {
-        self.text("method").unwrap_or_default()
+    pub fn get_method(&self) -> &'static str {
+        self.engine.request().method.as_str()
     }
 
     /// The most bytes of the answer that are read, or `null` for no bound.
     #[php(getter)]
     pub fn get_most(&self) -> Option<i64> {
-        self.request.get("most").and_then(Value::as_i64)
+        self.engine.request().most.map(number::whole)
     }
 
     /// The whole address it is sent to, bound to the hosts it was.
     pub fn url(&self) -> Secret {
-        self.secret(self.request.get("url"))
+        held(&self.engine.request().url)
     }
 
     /// Each header, `[$name, $value]`, in order, a value that holds a
@@ -200,14 +203,13 @@ impl Export {
     /// Memory for the arrays.
     pub fn headers(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut list = ZendHashTable::new();
-        let headers = self.request.get("headers").and_then(Value::as_array);
-        let pairs = headers.into_iter().flatten();
-        for (name, value) in pairs.filter_map(|header| Some((header.get(0)?, header.get(1)?))) {
+        for (name, value) in &self.engine.request().headers {
             let mut pair = ZendHashTable::new();
-            pair.push(name.as_str().unwrap_or_default())?;
-            match value.as_str() {
-                Some(plain) => pair.push(plain)?,
-                None => pair.push(object(self.secret(Some(value))))?,
+            pair.push(name.as_str())?;
+            if value.holds_secret() {
+                pair.push(object(held(value)))?;
+            } else {
+                pair.push(value.expose().as_str())?;
             }
             list.push(pair)?;
         }
@@ -216,7 +218,7 @@ impl Export {
 
     /// The body it is sent with.
     pub fn body(&self) -> Binary<u8> {
-        Binary::from(self.engine.body().to_vec())
+        Binary::from(self.engine.request().body.clone())
     }
 
     /// What a dump shows of it: what and how many it sends, and its host.
@@ -234,37 +236,20 @@ impl Export {
 }
 
 impl Export {
-    /// The export `engine`, its request read.
-    ///
-    /// # Errors
-    ///
-    /// An `Error` where its request is not JSON, which the bridge never
-    /// writes.
-    pub(super) fn of(engine: bridge::Export) -> Result<Self, PhpException> {
-        let request = bridged::typed(engine.request())?;
-        Ok(Self { engine, request })
+    /// The export `engine`, sent to `host`.
+    pub(super) fn of(engine: lunarlight_trace::Export, host: &str) -> Self {
+        Self {
+            engine,
+            host: host.to_owned(),
+        }
     }
+}
 
-    fn text(&self, name: &str) -> Option<String> {
-        self.request
-            .get(name)
-            .and_then(Value::as_str)
-            .map(str::to_owned)
-    }
-
-    /// The secret `written` names by its place, `[{ "secret": 0 }]`, as the
-    /// bridge writes each text that holds one, under its name and bound to
-    /// the hosts it was: PHP sends the request, and may be led elsewhere.
-    fn secret(&self, written: Option<&Value>) -> Secret {
-        let place = written
-            .and_then(|pieces| pieces.get(0)?.get("secret")?.as_u64())
-            .and_then(|place| usize::try_from(place).ok());
-        let held = place.and_then(|place| self.engine.secrets().get(place));
-        // The bridge names no place it holds nothing at, and one it did would
-        // be shown as a secret all the same.
-        let nothing = Secret::made(&[], None);
-        held.map_or(nothing, |held| Secret(held.clone().into()))
-    }
+/// `text`, a whole address or a header's value, as a secret of PHP's: under
+/// the name and bound to the hosts of the secrets it holds, as PHP sends
+/// the request, and may be led elsewhere.
+fn held(text: &SecretText) -> Secret {
+    Secret(text.derived(text.expose().as_bytes()))
 }
 
 /// `value` as an object of PHP's.
@@ -282,9 +267,18 @@ pub(super) fn object<T: ext_php_rs::class::RegisteredClass>(value: T) -> Zval {
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Trace\\Answer")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct Answer {
-    written: Value,
-    body: Vec<u8>,
+pub struct Answer(Answered);
+
+/// What a collector answered, as PHP's client tells it.
+enum Answered {
+    /// It answered `status`, with `headers` and `body`.
+    Response {
+        status: i64,
+        headers: Vec<(String, String)>,
+        body: Vec<u8>,
+    },
+    /// It did not answer, the way `kind` names.
+    Unanswered { kind: String },
 }
 
 #[php_impl]
@@ -300,24 +294,61 @@ impl Answer {
         headers: Option<&ZendHashTable>,
         body: Option<Binary<u8>>,
     ) -> Result<Self, PhpException> {
-        let headers: Value = match headers {
-            Some(headers) => bridged::typed(super::headers(headers)?)?,
-            None => json!([]),
-        };
-        Ok(Self {
-            written: json!({ "status": status, "headers": headers }),
+        let headers = headers.map(super::headers).transpose()?;
+        Ok(Self(Answered::Response {
+            status,
+            headers: headers.unwrap_or_default(),
             body: body.map(Vec::from).unwrap_or_default(),
-        })
+        }))
     }
 
     /// The collector did not answer: `unsendable`, `refused`,
     /// `unconnected`, `broken` or `timed_out`.
     pub fn unanswered(kind: &str) -> Self {
-        Self {
-            written: json!({ "unanswered": kind }),
-            body: Vec::new(),
+        Self(Answered::Unanswered {
+            kind: kind.to_owned(),
+        })
+    }
+}
+
+impl Answered {
+    /// What the client answered, as the crate reads it.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` for a status HTTP has none of, or a way of going
+    /// unanswered there is not.
+    fn read(&self) -> Result<Result<Response, HttpError>, PhpException> {
+        match self {
+            Self::Response {
+                status,
+                headers,
+                body,
+            } => {
+                let status = u16::try_from(*status).map_err(|_| {
+                    failure::value_error("a status is a whole number from 0 to 65535")
+                })?;
+                let headers = Headers::received(headers.iter().cloned());
+                Ok(Ok(Response::new(status, headers, body.clone())))
+            }
+            Self::Unanswered { kind } => {
+                let why = UnansweredKind::ALL
+                    .into_iter()
+                    .find(|why| why.name() == kind)
+                    .ok_or_else(|| {
+                        failure::value_error(
+                            "the way a request went unanswered is none of unsendable, refused, unconnected, broken and timed_out",
+                        )
+                    })?;
+                Ok(Err(unanswered(why)))
+            }
         }
     }
+}
+
+/// The error of a request that went unanswered `why`.
+fn unanswered(why: UnansweredKind) -> HttpError {
+    HttpError::new(why, &SecretText::default(), "the host's client answered so")
 }
 
 /// What a tracer, a meter and a logger settle an answer through.
@@ -327,14 +358,12 @@ pub(super) trait Settles {
     ///
     /// # Errors
     ///
-    /// The bridge's failure where they were not taken, boxed: a failure
-    /// is as large as an error returned by value may be.
+    /// The crate's refusal where they were not taken.
     fn settled(
         &self,
         records: usize,
-        answer: &str,
-        body: &[u8],
-    ) -> Result<usize, Box<lunarlight_bridge::Failure>>;
+        answer: &Result<Response, HttpError>,
+    ) -> Result<usize, lunarlight_trace::ExportError>;
 }
 
 /// Settles the answers of `$class` through the engine it holds, as a
@@ -345,10 +374,9 @@ macro_rules! settles_through_engine {
             fn settled(
                 &self,
                 records: usize,
-                answer: &str,
-                body: &[u8],
-            ) -> Result<usize, Box<lunarlight_bridge::Failure>> {
-                self.engine.settle(records, answer, body).map_err(Box::new)
+                answer: &Result<lunarlight_http::Response, lunarlight_http::HttpError>,
+            ) -> Result<usize, lunarlight_trace::ExportError> {
+                self.engine.settle(records, answer)
             }
         }
     };
@@ -362,18 +390,15 @@ pub(super) use settles_through_engine;
 /// # Errors
 ///
 /// An `ExportError` where they were not taken, and a `ValueError` for a
-/// way of going unanswered there is not.
+/// status or a way of going unanswered there is not.
 pub(super) fn settle(
     held: &impl Settles,
     export: &Export,
     answer: &Answer,
 ) -> Result<usize, PhpException> {
-    let settled = held.settled(
-        export.get_records(),
-        &answer.written.to_string(),
-        &answer.body,
-    );
-    called(settled.map_err(|failure| *failure))
+    let answered = answer.0.read()?;
+    held.settled(export.engine.records(), &answered)
+        .map_err(ExportError::thrown)
 }
 
 /// What holds records until they are taken, a batch at a time.
@@ -382,11 +407,7 @@ pub(super) trait Queued: Settles {
     fn waiting(&self) -> usize;
 
     /// The oldest records held, a batch of them.
-    ///
-    /// # Errors
-    ///
-    /// As the `take()` of what holds them.
-    fn taken(&self) -> Result<Option<Export>, PhpException>;
+    fn taken(&self) -> Option<Export>;
 }
 
 /// Sends what `held` holds through `send`, `batch` records at a time,
@@ -398,7 +419,7 @@ pub(super) trait Queued: Settles {
 /// As [`sent`].
 pub(super) fn flush(held: &impl Queued, batch: usize, send: &Zval) -> Result<usize, PhpException> {
     let rounds = held.waiting().div_ceil(batch.max(1));
-    sent(held, rounds, &mut || held.taken(), send)
+    sent(held, rounds, &mut || Ok(held.taken()), send)
 }
 
 /// Sends what `take` takes through `send`, at most `rounds` times, settling
@@ -424,7 +445,7 @@ pub(super) fn sent(
         let Some(taken) = take()? else {
             break;
         };
-        let records = taken.get_records();
+        let records = taken.engine.records();
         let answered = send.try_call(vec![&object(taken)]);
         let Some(answer) = answered
             .as_ref()
@@ -432,16 +453,17 @@ pub(super) fn sent(
             .and_then(Zval::extract::<ClassRef<Answer>>)
         else {
             // What was taken is taken for good: it is counted as failed.
-            let broken = json!({ "unanswered": "broken" }).to_string();
-            let _counted = held.settled(records, &broken, &[]);
+            let _counted = held.settled(records, &Err(unanswered(UnansweredKind::Broken)));
             return Err(if answered.is_ok() {
                 failure::type_error("the sender answered no Answer")
             } else {
                 failure::thrown()
             });
         };
-        let settled = held.settled(records, &answer.written.to_string(), &answer.body);
-        taken_in_all += called(settled.map_err(|failure| *failure))?;
+        let answer = answer.0.read()?;
+        taken_in_all += held
+            .settled(records, &answer)
+            .map_err(ExportError::thrown)?;
     }
     Ok(taken_in_all)
 }

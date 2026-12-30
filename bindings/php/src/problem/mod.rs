@@ -19,6 +19,7 @@ mod code;
     feature = "ical",
     feature = "mail",
     feature = "oauth",
+    feature = "redact",
     feature = "token",
     feature = "toml",
     feature = "webhook",

@@ -7,9 +7,7 @@
 //! reader gives it, as the exception of a crate the extension wraps hands
 //! the crate's. A build without `problem` has nothing to explain with.
 
-#[cfg(feature = "trace")]
-use ext_php_rs::class::RegisteredClass;
-#[cfg(any(feature = "problem", feature = "trace"))]
+#[cfg(feature = "problem")]
 use ext_php_rs::exception::PhpException;
 use lunarlight_bridge::Failure;
 
@@ -17,8 +15,6 @@ use lunarlight_bridge::Failure;
 use crate::failure::unmet;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Problem, explained};
-#[cfg(feature = "trace")]
-use crate::thrown::Made;
 
 /// The engine's own error, for the exception of a failure. It holds none
 /// where PHP made the exception with no constructor, which PHP never does of
@@ -58,21 +54,4 @@ impl Explanation {
             .ok_or(("the engine explained nothing", "the error is no engine's"))
             .map_err(unmet)
     }
-}
-
-#[cfg(feature = "trace")]
-/// The exception `made` makes of the kind of `failure` and what explains
-/// it, saying what `failure` says, in its words and by the message its
-/// engine said it with: a refusal over the bridge that holds its kind and
-/// nothing else.
-pub(crate) fn kinded<T: RegisteredClass>(
-    failure: &Failure,
-    made: impl FnOnce(&'static str, Explanation) -> T,
-) -> PhpException {
-    let fields = made(failure.kind, Explanation::of(failure));
-    Made {
-        said: failure.said.as_deref().cloned(),
-        ..Made::new(fields, failure.message.clone())
-    }
-    .thrown()
 }

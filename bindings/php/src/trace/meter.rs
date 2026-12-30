@@ -4,13 +4,13 @@ use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use lunarlight_bridge::trace as bridge;
-use serde_json::{Value, json};
+use lunarlight_trace::Temporality;
 
 use super::export::{Answer, Endpoint, Export, sent, settle, settles_through_engine};
-use super::{Limits, Scope, attributes, called, counts, described, now};
+use super::{Limits, Scope, attributes, counts, described};
 use crate::failure;
 use crate::redact::Redactor;
+use crate::time::{self, Told};
 
 /// What counts and measures a service's work, each set of attributes
 /// through the redactor.
@@ -18,7 +18,9 @@ use crate::redact::Redactor;
 #[php(name = "Lunarlight\\Native\\Trace\\Meter")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
 pub struct Meter {
-    engine: bridge::Meter,
+    engine: lunarlight_trace::Meter,
+    /// The moment PHP's clock told before the call that reads it.
+    told: Told,
     temporality: String,
 }
 
@@ -48,16 +50,25 @@ impl Meter {
         scope: Option<&Scope>,
         clock: Option<&Zval>,
     ) -> Result<Self, PhpException> {
-        let mut described = described(service, resource, limits, scope)?;
-        described.insert("temporality".to_owned(), json!(temporality));
-        let described = Value::Object(described).to_string();
-        let engine = called(bridge::Meter::new(
-            &described,
-            redactor.bridge(),
-            now(clock)?,
-        ))?;
+        let described = described(resource, limits, scope)?;
+        let at = time::told(clock)?;
+        let counted = Temporality::ALL
+            .into_iter()
+            .find(|each| each.name() == temporality)
+            .ok_or_else(|| {
+                failure::value_error("the temporality is none of delta and cumulative")
+            })?;
+        let mut metering =
+            lunarlight_trace::Metering::new(service, redactor.engine().clone(), counted);
+        for (key, value) in described.resource {
+            metering = metering.resource(&key, value);
+        }
+        let metering = metering.limits(described.limits).scope(described.scope);
+        let told = Told::default();
+        told.set(at);
         Ok(Self {
-            engine,
+            engine: metering.start(told.clone()),
+            told,
             temporality,
         })
     }
@@ -65,18 +76,13 @@ impl Meter {
     /// The bounds of a histogram's buckets where none are given, as
     /// OpenTelemetry has them.
     pub fn default_bounds() -> Vec<f64> {
-        vec![
-            0.0, 5.0, 10.0, 25.0, 50.0, 75.0, 100.0, 250.0, 500.0, 750.0, 1000.0, 2500.0, 5000.0,
-            7500.0, 10000.0,
-        ]
+        lunarlight_trace::DEFAULT_BOUNDS.to_vec()
     }
 
     /// The bounds OpenTelemetry's semantic conventions give a duration in
     /// seconds.
     pub fn seconds_bounds() -> Vec<f64> {
-        vec![
-            0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1.0, 2.5, 5.0, 7.5, 10.0,
-        ]
+        lunarlight_trace::SECONDS_BOUNDS.to_vec()
     }
 
     /// What its points count: `delta` or `cumulative`.
@@ -103,35 +109,34 @@ impl Meter {
     /// left out. Asked for again by the same name, the meter hands out the
     /// same one, with the bounds it was first given.
     ///
-    /// # Errors
-    ///
-    /// None in practice: the bridge reads the bounds written here.
     pub fn histogram(
         &self,
         name: &str,
         description: Option<&str>,
         unit: Option<&str>,
         bounds: Option<Vec<f64>>,
-    ) -> Result<Histogram, PhpException> {
-        let bounds = bounds.map_or(Value::Null, |bounds| {
-            json!(
+    ) -> Histogram {
+        // A bound that is no number, or is infinite, bounds no bucket, as
+        // every language passes it over.
+        let bounds = bounds.map_or_else(
+            || lunarlight_trace::DEFAULT_BOUNDS.to_vec(),
+            |bounds| {
                 bounds
                     .into_iter()
                     .filter(|bound| bound.is_finite())
-                    .collect::<Vec<_>>()
-            )
-        });
+                    .collect()
+            },
+        );
         let engine = self.engine.histogram(
             name,
             description.unwrap_or_default(),
             unit.unwrap_or_default(),
-            &bounds.to_string(),
+            &bounds,
         );
-        let engine = called(engine)?;
-        Ok(Histogram {
+        Histogram {
             engine,
             name: name.to_owned(),
-        })
+        }
     }
 
     /// Every metric as it stands at the time `clock` tells, written as the
@@ -146,11 +151,9 @@ impl Meter {
         endpoint: &Endpoint,
         clock: Option<&Zval>,
     ) -> Result<Option<Export>, PhpException> {
-        let at = now(clock)?;
-        self.engine
-            .take(&endpoint.engine, at)
-            .map(Export::of)
-            .transpose()
+        self.told.set(time::told(clock)?);
+        let taken = self.engine.take(endpoint.engine());
+        Ok(taken.map(|export| Export::of(export, endpoint.host())))
     }
 
     /// Counts what `answer` says came of `export`, and answers how many
@@ -184,7 +187,7 @@ impl Meter {
     ///
     /// Memory for the array.
     pub fn counts(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
-        counts(&self.engine.counts())
+        counts(self.engine.counts())
     }
 
     /// Every metric as Prometheus' text, at the time `clock` tells, counted
@@ -194,7 +197,8 @@ impl Meter {
     ///
     /// A `TypeError` for a clock of another type, and what it throws.
     pub fn prometheus(&self, clock: Option<&Zval>) -> Result<String, PhpException> {
-        Ok(self.engine.prometheus(now(clock)?))
+        self.told.set(time::told(clock)?);
+        Ok(self.engine.prometheus())
     }
 
     /// What a dump shows of it: its temporality, and what came of its
@@ -217,7 +221,7 @@ settles_through_engine!(Meter);
 #[php(name = "Lunarlight\\Native\\Trace\\Counter")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
 pub struct Counter {
-    engine: bridge::Counter,
+    engine: lunarlight_trace::Counter,
     name: String,
 }
 
@@ -238,10 +242,8 @@ impl Counter {
     pub fn add(&self, value: i64, attributes: Option<&ZendHashTable>) -> Result<(), PhpException> {
         let value = u64::try_from(value)
             .map_err(|_| failure::value_error("a counter adds a whole number of zero or more"))?;
-        called(
-            self.engine
-                .add(value, &self::attributes(attributes)?.to_string()),
-        )
+        self.engine.add(value, self::attributes(attributes)?);
+        Ok(())
     }
 }
 
@@ -251,7 +253,7 @@ impl Counter {
 #[php(name = "Lunarlight\\Native\\Trace\\Histogram")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
 pub struct Histogram {
-    engine: bridge::Histogram,
+    engine: lunarlight_trace::Histogram,
     name: String,
 }
 
@@ -274,9 +276,7 @@ impl Histogram {
         value: f64,
         attributes: Option<&ZendHashTable>,
     ) -> Result<(), PhpException> {
-        called(
-            self.engine
-                .record(value, &self::attributes(attributes)?.to_string()),
-        )
+        self.engine.record(value, self::attributes(attributes)?);
+        Ok(())
     }
 }

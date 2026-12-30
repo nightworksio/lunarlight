@@ -58,6 +58,7 @@ lunarlight-port = { path = "../../crates/lunarlight-port" }
 lunarlight-problem = { path = "../../crates/lunarlight-problem" }
 lunarlight-prose = { path = "../../crates/lunarlight-prose" }
 lunarlight-rand = { path = "../../crates/lunarlight-rand" }
+lunarlight-redact = { path = "../../crates/lunarlight-redact" }
 lunarlight-schema = { path = "../../crates/lunarlight-schema" }
 lunarlight-said = { path = "../../crates/lunarlight-said" }
 lunarlight-schedule = { path = "../../crates/lunarlight-schedule" }
@@ -68,6 +69,7 @@ lunarlight-sse = { path = "../../crates/lunarlight-sse" }
 lunarlight-statement = { path = "../../crates/lunarlight-statement" }
 lunarlight-token = { path = "../../crates/lunarlight-token" }
 lunarlight-toml = { path = "../../crates/lunarlight-toml" }
+lunarlight-trace = { path = "../../crates/lunarlight-trace" }
 lunarlight-units = { path = "../../crates/lunarlight-units" }
 lunarlight-webhook = { path = "../../crates/lunarlight-webhook" }
 lunarlight-webpush = { path = "../../crates/lunarlight-webpush" }
@@ -136,7 +138,7 @@ backoff = ["dep:lunarlight-backoff", "dep:jiff", "dep:serde", "dep:serde_json"]
 # Recorded exchanges over the bridge, their requests and answers `http`'s,
 # their shapes and keys `redact`'s, and each secret lent beside them. A body
 # that is no text crosses in base64.
-cassette = ["lunarlight-bridge/cassette", "dep:lunarlight-encoding", "http", "redact"]
+cassette = ["lunarlight-bridge/cassette", "dep:lunarlight-encoding", "dep:serde", "http", "redact"]
 # CBOR read within bounds, in the one canonical form CTAP2 writes.
 cbor = ["dep:lunarlight-cbor"]
 # The run's own ID token, held or asked for with a request of `http`, and
@@ -307,12 +309,14 @@ problem = [
   "lunarlight-merge?/problem",
   "lunarlight-messageformat?/problem",
   "lunarlight-oauth?/problem",
+  "lunarlight-redact?/problem",
   "lunarlight-schedule?/problem",
   "lunarlight-socket?/problem",
   "lunarlight-sse?/problem",
   "lunarlight-statement?/problem",
   "lunarlight-token?/problem",
   "lunarlight-toml?/problem",
+  "lunarlight-trace?/problem",
   "lunarlight-webhook?/problem",
   "lunarlight-webpush?/problem",
   "lunarlight-yaml?/problem",
@@ -325,8 +329,9 @@ prose = ["dep:lunarlight-prose"]
 # zone database jiff bundles, about 230 KB, so every machine reads the same
 # rules whatever its system holds, as the crate's vectors are answered.
 schedule = ["dep:lunarlight-schedule", "dep:jiff", "jiff/tzdb-bundle-always"]
-# What a redactor took out of a text is a `Secret`.
-redact = ["lunarlight-bridge/redact", "dep:serde", "dep:serde_json", "secret"]
+# What a redactor took out of a text is a `Secret`, and values learned are
+# told the time by PHP's clock.
+redact = ["dep:lunarlight-redact", "dep:lunarlight-clock", "dep:serde_json", "secret"]
 # A secret's expiry, read and written as PHP's dates.
 secret = ["dep:lunarlight-secret", "dep:jiff"]
 # Text from elsewhere, written so that a terminal or a log shows what it is.
@@ -347,9 +352,16 @@ token = ["dep:lunarlight-token", "dep:lunarlight-clock", "dep:jiff", "crypto"]
 # A TOML file read within its bounds and edited a value at a time, with
 # every other byte as it was.
 toml = ["dep:lunarlight-toml"]
-# Traces, metrics and logs over the bridge, each text through a redactor
-# of `redact`.
-trace = ["lunarlight-bridge/trace", "redact", "dep:jiff", "dep:serde", "dep:serde_json"]
+# Traces, metrics and logs, each text through a redactor of `redact`, and
+# what a collector answered read as HTTP's values. A span's ids are drawn
+# from PHP's random bytes.
+trace = [
+  "dep:lunarlight-trace",
+  "dep:lunarlight-http",
+  "dep:lunarlight-rand",
+  "lunarlight-redact/trace",
+  "redact",
+]
 # Sizes in bytes, lengths of time and rates, read and written as the crate
 # reads and writes them.
 units = ["dep:lunarlight-units"]
@@ -448,6 +460,7 @@ lunarlight-prose = { workspace = true, optional = true }
 # The source of random bytes the crates draw through, which PHP's
 # randomizer answers.
 lunarlight-rand = { workspace = true, optional = true }
+lunarlight-redact = { workspace = true, optional = true }
 lunarlight-schema = { workspace = true, optional = true }
 # What each exception said, by id and arguments, which `said()` answers:
 # every component that throws one has it.
@@ -460,6 +473,7 @@ lunarlight-sse = { workspace = true, optional = true }
 lunarlight-statement = { workspace = true, optional = true }
 lunarlight-token = { workspace = true, optional = true }
 lunarlight-toml = { workspace = true, optional = true }
+lunarlight-trace = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
 lunarlight-webpush = { workspace = true, optional = true }

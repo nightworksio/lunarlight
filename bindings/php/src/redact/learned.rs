@@ -1,5 +1,5 @@
 //! `Lunarlight\Redact\Learned`: values learned while the process runs, and
-//! removed from then on, over the bridge's `Learned`.
+//! removed from then on, over the crate's `Learned`.
 //!
 //! A redactor does not change, and a secret often becomes known only after
 //! it was built: a token minted at run time, a secret read when it is first
@@ -8,26 +8,29 @@
 //!
 //! It is told the time by the clock it was given, the extension's own or
 //! PSR-20's, which an object of PHP's is and the engine cannot call: the
-//! clock is asked before each call that may let a value go, and the bridge's
-//! `Told` tells the engine that moment. Without a clock it lets nothing go.
+//! clock is asked before each call that may let a value go, and the clock
+//! the engine reads, `Told`, tells it that moment. Without a clock it lets
+//! nothing go.
+
+use std::num::NonZeroUsize;
 
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, ZendHashTable, Zval};
-use jiff::Timestamp;
-use lunarlight_bridge::Failure;
-use lunarlight_bridge::redact as bridge;
-use lunarlight_bridge::secret::Secret as Lent;
-use lunarlight_secret::Segment;
-use serde_json::{Value, json};
+use jiff::SignedDuration;
 
 use super::rules::not_text;
 use super::{Gate, Redactor, Rules, invalid};
-use crate::failure::refused;
+use crate::failure;
 use crate::number::{self, held};
 use crate::secret::{Secret, SecretText};
-use crate::time;
+use crate::time::{self, Told};
+
+/// Why rules that hand a value are refused where no redactor is made of
+/// them alone.
+const HANDS: &str =
+    "values handed are a redactor's alone: hand them to the redactor that shows them";
 
 /// Every value learned while the process runs. A dump shows the fewest
 /// characters it removes a value of, how many values are many and whether
@@ -36,7 +39,7 @@ use crate::time;
 #[php(name = "Lunarlight\\Redact\\Learned")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Learned {
-    engine: bridge::Learned,
+    engine: lunarlight_redact::Learned,
     /// What the redactors it hands out write in place of what they remove.
     marker: String,
     /// The fewest characters of a value it removes, as it was given.
@@ -44,7 +47,7 @@ pub struct Learned {
     /// The clock it is told the time by, where it was given one.
     clock: Option<Zval>,
     /// The moment its clock told last, which the engine reads.
-    told: bridge::Told,
+    told: Told,
 }
 
 #[php_impl]
@@ -68,21 +71,26 @@ impl Learned {
     ///
     /// # Errors
     ///
-    /// A `ValueError` where `shortest` is below 1, or where `rules` hand a
-    /// value, which is a redactor's alone. A shape is checked when it is
-    /// made, so no other rule is refused here; a marker no redactor can
-    /// have is refused when a redactor is asked for, as the engine refuses
-    /// it.
+    /// A `ValueError` where `shortest` is below 1, where `rules` hand a
+    /// value, which is a redactor's alone, or where the key markers are
+    /// drawn with is too short. A shape is checked when it is made, so no
+    /// other rule is refused here; a marker no redactor can have is refused
+    /// when a redactor is asked for, as the engine refuses it.
     pub fn __construct(shortest: i64, rules: Option<&Rules>) -> Result<Self, PhpException> {
+        let least = counted(held(shortest), "the shortest value")?;
         Rules::given(rules, |rules| {
-            let engine = bridge::Learned::new(rules.rules(), held(shortest), &rules.secrets())
-                .map_err(|failure| refused(&failure))?;
+            if rules.hands() {
+                return Err(failure::value_error(HANDS));
+            }
+            let builder = rules
+                .builder()
+                .map_err(|refusal| failure::value_error(refusal.to_string()))?;
             Ok(Self {
-                engine,
+                engine: lunarlight_redact::Learned::new(builder, least),
                 marker: rules.marker().to_owned(),
                 shortest,
                 clock: None,
-                told: bridge::Told::new(),
+                told: Told::default(),
             })
         })
     }
@@ -116,7 +124,7 @@ impl Learned {
         // the first value it would let go.
         time::told(Some(clock))?;
         let mut learned = self_.try_borrow_mut()?;
-        learned.engine = learned.engine.told(&learned.told);
+        learned.engine = learned.engine.clone().timed(learned.told.clone());
         learned.clock = Some(clock.shallow_clone());
         Ok(self_)
     }
@@ -131,10 +139,7 @@ impl Learned {
         seconds: f64,
     ) -> Result<&ZendClassObject<Learned>, PhpException> {
         let mut learned = self_.try_borrow_mut()?;
-        learned.engine = learned
-            .engine
-            .margin(seconds)
-            .map_err(|failure| refused(&failure))?;
+        learned.engine = learned.engine.clone().margin(duration(seconds)?);
         Ok(self_)
     }
 
@@ -149,10 +154,7 @@ impl Learned {
         seconds: f64,
     ) -> Result<&ZendClassObject<Learned>, PhpException> {
         let mut learned = self_.try_borrow_mut()?;
-        learned.engine = learned
-            .engine
-            .retained(seconds)
-            .map_err(|failure| refused(&failure))?;
+        learned.engine = learned.engine.clone().retained(duration(seconds)?);
         Ok(self_)
     }
 
@@ -166,10 +168,8 @@ impl Learned {
         many: i64,
     ) -> Result<&ZendClassObject<Learned>, PhpException> {
         let mut learned = self_.try_borrow_mut()?;
-        learned.engine = learned
-            .engine
-            .crowded_past(held(many))
-            .map_err(|failure| refused(&failure))?;
+        let many = counted(held(many), "how many are many")?;
+        learned.engine = learned.engine.clone().crowded_past(many);
         Ok(self_)
     }
 
@@ -182,7 +182,7 @@ impl Learned {
         self_: &ZendClassObject<Learned>,
     ) -> Result<&ZendClassObject<Learned>, PhpException> {
         let mut learned = self_.try_borrow_mut()?;
-        learned.engine = learned.engine.spelled();
+        learned.engine = learned.engine.clone().spelled();
         Ok(self_)
     }
 
@@ -201,7 +201,8 @@ impl Learned {
     #[php(sensitive(secret))]
     pub fn keep(&self, secret: &Secret) -> Result<(), PhpException> {
         self.tell()?;
-        self.engine.keep(&handed(secret)).map_err(unread)
+        self.engine.keep(&handed(secret)?);
+        Ok(())
     }
 
     /// `secret`, which expires at `expires`, held until it can no longer be
@@ -214,11 +215,10 @@ impl Learned {
     /// and what the clock throws.
     #[php(sensitive(secret))]
     pub fn keep_until(&self, secret: &Secret, expires: &Zval) -> Result<(), PhpException> {
-        let expires = number::millis(time::given(expires)?);
+        let expires = time::given(expires)?;
         self.tell()?;
-        self.engine
-            .keep_until(&handed(secret), expires)
-            .map_err(unread)
+        self.engine.keep_until(&handed(secret)?, expires);
+        Ok(())
     }
 
     /// Every secret `text` carries held until it can no longer be valid: a
@@ -233,34 +233,15 @@ impl Learned {
     /// throws.
     #[php(sensitive(text))]
     pub fn sent(&self, text: &SecretText) -> Result<(), PhpException> {
-        let mut secrets = Vec::new();
-        let pieces: Vec<Value> = text
-            .0
-            .segments()
-            .iter()
-            .map(|segment| match segment {
-                Segment::Plain(plain) => json!({ "plain": plain }),
-                Segment::Secret(secret) => {
-                    let place = secrets.len();
-                    secrets.push(lent(
-                        secret.expose().as_bytes(),
-                        secret.name(),
-                        secret.expires(),
-                    ));
-                    json!({ "secret": place })
-                }
-            })
-            .collect();
         self.tell()?;
-        let secrets: Vec<&Lent> = secrets.iter().collect();
-        let pieces = Value::Array(pieces).to_string();
-        self.engine.sent(&pieces, &secrets).map_err(unread)
+        self.engine.sent(&text.0);
+        Ok(())
     }
 
     /// How many values are many: `MANY_VALUES`, or what `crowdedPast()`
     /// set, for a caller to warn as it nears it.
     pub fn many(&self) -> i64 {
-        i64::try_from(self.engine.many()).unwrap_or(i64::MAX)
+        number::whole(self.engine.many().get())
     }
 
     /// How many values are held, where more are held than are many, told
@@ -271,10 +252,7 @@ impl Learned {
     /// What the clock throws.
     pub fn crowded(&self) -> Result<Option<i64>, PhpException> {
         self.tell()?;
-        Ok(self
-            .engine
-            .crowded()
-            .map(|held| i64::try_from(held).unwrap_or(i64::MAX)))
+        Ok(self.engine.crowded().map(number::whole))
     }
 
     /// A redactor of the rules and every value held now.
@@ -311,25 +289,44 @@ impl Learned {
     /// no date.
     fn tell(&self) -> Result<(), PhpException> {
         if let Some(clock) = &self.clock {
-            self.told.set(number::millis(time::told(Some(clock))?));
+            self.told.set(time::told(Some(clock))?);
         }
         Ok(())
     }
 }
 
-/// A secret of `value`, with its `name` and when it `expires`, as the
-/// bridge's secret, copied only into it.
-fn lent(value: &[u8], name: Option<&str>, expires: Option<Timestamp>) -> Lent {
-    Lent::new(value, name).with_expires_if(expires.map(number::millis))
+/// `secret` as the crate's secret of a text, with its name, its hosts and
+/// its expiry.
+///
+/// # Errors
+///
+/// A `TypeError` where its value is not UTF-8, which is all a value learned
+/// is.
+fn handed(secret: &Secret) -> Result<lunarlight_secret::Secret<String>, PhpException> {
+    secret.text().map_err(|_| not_text("a secret"))
 }
 
-/// `secret` as the bridge's secret.
-fn handed(secret: &Secret) -> Lent {
-    lent(secret.0.expose(), secret.0.name(), secret.0.expires())
+/// `count` as a count above 0.
+///
+/// # Errors
+///
+/// A `ValueError` where it is 0, which says what `what` is.
+fn counted(count: u32, what: &str) -> Result<NonZeroUsize, PhpException> {
+    usize::try_from(count)
+        .ok()
+        .and_then(NonZeroUsize::new)
+        .ok_or_else(|| failure::value_error(format!("{what} is 0")))
 }
 
-/// That a secret's value is not UTF-8, which is all a value learned is: the
-/// one refusal of the bridge's to a value handed.
-fn unread(_: Failure) -> PhpException {
-    not_text("a secret")
+/// `seconds` as a duration, to the nanosecond.
+///
+/// # Errors
+///
+/// A `ValueError` where it is no number, or is longer than a duration can
+/// be. The words are the extension's own: jiff's would carry the words of
+/// every error jiff has into the build.
+fn duration(seconds: f64) -> Result<SignedDuration, PhpException> {
+    SignedDuration::try_from_secs_f64(seconds).map_err(|_| {
+        failure::value_error("the seconds are no duration: not a number, or past what one holds")
+    })
 }

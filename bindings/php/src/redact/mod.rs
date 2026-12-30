@@ -1,18 +1,16 @@
-//! `Lunarlight\Redact\…`: the component, over the bridge's `redact`.
+//! `Lunarlight\Redact\…`: the component, over the crate's own types.
 //!
 //! `Keys`, `Shape`, `Rules`, `Report`, `Redactor`, `Stream`, `Sighting`,
-//! `Gate`, `Alike`, `Difference`, `Learned` and `Spelling` take and give what the crate's
-//! types of the same names do, and `Reference` what its `reference` module
-//! does.
-//! A rule that cannot be made is an `InvalidRule`, of the same kind in every
+//! `Gate`, `Alike`, `Difference`, `Learned` and `Spelling` take and give
+//! what the crate's types of the same names do, and `Reference` what its
+//! `reference` module does. A rule that cannot be made is an `InvalidRule`, of the same kind in every
 //! language, a value of more values than are read a `TooMany`, and a text
 //! the gate finds a secret in a `Leak`; one it finds none in is `Checked`.
 //!
-//! `Keys` and `Shape` hold what the bridge's rules write of them, `Rules`
-//! are written of those, and a redactor is made of them. A value a
-//! redactor knows, and one a gate looks for, is lent to the bridge as a
-//! secret handle beside them, which the rules name by its place: none is
-//! written into their JSON.
+//! `Keys` and `Shape` hold the crate's keys and shape, `Rules` hold them and
+//! each value a redactor knows as the crate's secret, and a redactor is
+//! made of them by the crate's builder: no value is written into JSON on
+//! its way there.
 
 mod alike;
 mod checked;
@@ -36,13 +34,13 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, ZendObject};
 use ext_php_rs::zend::ce;
-use lunarlight_bridge::Failure;
-use lunarlight_bridge::redact as bridge;
-use serde_json::{Map, Value, json};
+use lunarlight_redact::{Checksum as Sum, RuleError};
+#[cfg(feature = "cassette")]
+use serde_json::Map;
+use serde_json::{Value, json};
 
-use crate::bridged;
 use crate::entries::json_serializable;
-use crate::failure::refused;
+use crate::failure;
 use crate::identity::Classes;
 
 pub(crate) use alike::{Alike, Difference};
@@ -82,75 +80,117 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 
 /// The `InvalidRule` for a rule that cannot be made, in the engine's
 /// words.
-fn invalid(failure: Failure) -> PhpException {
-    InvalidRule::thrown(failure)
+fn invalid(error: RuleError) -> PhpException {
+    InvalidRule::thrown(error)
 }
 
-/// The keys whose value is removed whatever it contains, as the pieces of
-/// the bridge's rules, in the order they were put together.
+/// The words of `words`, as the crate's keys take them.
+fn words(words: &[String]) -> Vec<&str> {
+    words.iter().map(String::as_str).collect()
+}
+
+/// The keys whose value is removed whatever it contains, in the order they
+/// were put together: where several hold one key, the first names it in a
+/// report.
 #[php_class]
 #[php(name = "Lunarlight\\Redact\\Keys")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-pub struct Keys(pub(crate) Vec<Value>);
+pub struct Keys {
+    engine: lunarlight_redact::Keys,
+    /// The pieces a cassette's scrub writes of them.
+    #[cfg(feature = "cassette")]
+    pub(crate) written: Vec<Value>,
+}
 
 impl Keys {
-    /// These keys, and the piece `piece`.
-    fn with(&self, piece: Value) -> Self {
-        let mut pieces = self.0.clone();
-        pieces.push(piece);
-        Self(pieces)
+    /// The crate's keys, which a redactor and a scrub are made with.
+    pub(crate) const fn engine(&self) -> &lunarlight_redact::Keys {
+        &self.engine
     }
+}
+
+/// The keys `engine`, `before` and what `piece` adds to them, which a scrub
+/// writes as the pieces of `before` and `piece`.
+#[cfg(feature = "cassette")]
+fn grown(before: &Keys, engine: lunarlight_redact::Keys, piece: &Value) -> Keys {
+    Keys {
+        engine,
+        written: before.written.iter().chain([piece]).cloned().collect(),
+    }
+}
+
+/// The keys `engine`: a build with no scrub writes no piece of them.
+#[cfg(not(feature = "cassette"))]
+const fn grown(_: &Keys, engine: lunarlight_redact::Keys, _: &Value) -> Keys {
+    Keys { engine }
 }
 
 #[php_impl]
 impl Keys {
     /// No keys, for a set of one's own.
     pub fn none() -> Self {
-        Self(Vec::new())
+        Self {
+            engine: lunarlight_redact::Keys::none(),
+            #[cfg(feature = "cassette")]
+            written: Vec::new(),
+        }
     }
 
     /// The keys whose value is a credential.
     pub fn credentials() -> Self {
-        Self::none().with(json!({ "set": "credentials" }))
+        let keys = lunarlight_redact::Keys::credentials();
+        grown(&Self::none(), keys, &json!({ "set": "credentials" }))
     }
 
     /// The keys whose value is private content rather than a credential.
     pub fn private_content() -> Self {
-        Self::none().with(json!({ "set": "private_content" }))
+        let keys = lunarlight_redact::Keys::private_content();
+        grown(&Self::none(), keys, &json!({ "set": "private_content" }))
     }
 
     /// The keys that name a credential in an application's configuration.
     pub fn settings() -> Self {
-        Self::none().with(json!({ "set": "settings" }))
+        let keys = lunarlight_redact::Keys::settings();
+        grown(&Self::none(), keys, &json!({ "set": "settings" }))
     }
 
     /// These keys, and each of `names`.
     pub fn named(&self, names: &[String]) -> Self {
-        self.with(json!({ "named": names }))
+        let keys = self.engine.clone().named(&words(names));
+        grown(self, keys, &json!({ "named": names }))
     }
 
     /// These keys, and every key that has one of `words` anywhere in it.
     pub fn holding(&self, words: &[String]) -> Self {
-        self.with(json!({ "holding": words }))
+        let keys = self.engine.clone().holding(&self::words(words));
+        grown(self, keys, &json!({ "holding": words }))
     }
 
     /// These keys, and every key that ends with one of `endings`.
     pub fn ending(&self, endings: &[String]) -> Self {
-        self.with(json!({ "ending": endings }))
+        let keys = self.engine.clone().ending(&words(endings));
+        grown(self, keys, &json!({ "ending": endings }))
     }
 
     /// These keys and the `others`.
     pub fn and(&self, others: &Keys) -> Self {
-        let mut pieces = self.0.clone();
-        pieces.extend(others.0.iter().cloned());
-        Self(pieces)
+        Self {
+            engine: self.engine.clone().and(others.engine.clone()),
+            #[cfg(feature = "cassette")]
+            written: self
+                .written
+                .iter()
+                .chain(&others.written)
+                .cloned()
+                .collect(),
+        }
     }
 
     /// Whether one of these is `key`: whether that name alone says that what
     /// is under it is to be removed, compared as a redactor of them compares
     /// a key. The value is not asked.
-    pub fn holds(&self, key: &str) -> Result<bool, PhpException> {
-        bridge::holds(&json!(self.0).to_string(), key).map_err(invalid)
+    pub fn holds(&self, key: &str) -> bool {
+        self.engine.holds(key)
     }
 }
 
@@ -159,9 +199,17 @@ impl Keys {
 #[php(name = "Lunarlight\\Redact\\Shape")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Shape {
-    /// The shape as the bridge's rules write it.
-    pub(crate) rule: Value,
-    name: String,
+    engine: lunarlight_redact::Shape,
+    /// The shape as a cassette's scrub writes it.
+    #[cfg(feature = "cassette")]
+    pub(crate) written: Value,
+}
+
+impl Shape {
+    /// The crate's shape, which a redactor and a scrub are made with.
+    pub(crate) const fn engine(&self) -> &lunarlight_redact::Shape {
+        &self.engine
+    }
 }
 
 #[php_impl]
@@ -181,22 +229,34 @@ impl Shape {
         proof: Option<&str>,
         checksum: Option<&str>,
     ) -> Result<Self, PhpException> {
-        let given = [("proof", proof), ("checksum", checksum)];
-        let given = given
-            .into_iter()
-            .filter_map(|(field, value)| Some((field.to_owned(), json!(value?))));
-        let rule = [("name", name), ("pattern", pattern)]
-            .map(|(field, value)| (field.to_owned(), json!(value)));
-        let rule = Value::Object(Map::from_iter(rule.into_iter().chain(given)));
-        // What is written of the shape is texts, which the bridge reads, so
-        // a request it refuses names a checksum there is none of.
-        bridge::check_shape(&rule.to_string()).map_err(|failure| match failure.kind {
-            Failure::REQUEST => refused(&failure),
-            _ => invalid(failure),
-        })?;
+        // A checksum there is none of is refused before the pattern is
+        // read, as every language refuses it.
+        let sum = checksum
+            .map(|named| Sum::named(named).ok_or_else(|| unknown_checksum(named)))
+            .transpose()?;
+        let shape = lunarlight_redact::Shape::new(name, pattern).map_err(invalid)?;
+        let shape = match proof {
+            Some(proof) => shape.proven_by(proof).map_err(invalid)?,
+            None => shape,
+        };
+        let engine = match sum {
+            Some(sum) => shape.checked_by(sum),
+            None => shape,
+        };
+        #[cfg(feature = "cassette")]
+        let written = {
+            let given = [("proof", proof), ("checksum", checksum)];
+            let given = given
+                .into_iter()
+                .filter_map(|(field, value)| Some((field.to_owned(), json!(value?))));
+            let rule = [("name", name), ("pattern", pattern)]
+                .map(|(field, value)| (field.to_owned(), json!(value)));
+            Value::Object(Map::from_iter(rule.into_iter().chain(given)))
+        };
         Ok(Self {
-            rule,
-            name: name.to_owned(),
+            engine,
+            #[cfg(feature = "cassette")]
+            written,
         })
     }
 
@@ -209,11 +269,11 @@ impl Shape {
     /// An `InvalidRule` where `prefix` is empty, holds a space, a control or
     /// a character past ASCII, or is too long to read as a pattern is.
     pub fn segment_after(name: &str, prefix: &str) -> Result<Self, PhpException> {
-        let rule = json!({ "name": name, "after": prefix });
-        bridge::check_shape(&rule.to_string()).map_err(invalid)?;
+        let engine = lunarlight_redact::Shape::segment_after(name, prefix).map_err(invalid)?;
         Ok(Self {
-            rule,
-            name: name.to_owned(),
+            engine,
+            #[cfg(feature = "cassette")]
+            written: json!({ "name": name, "after": prefix }),
         })
     }
 
@@ -221,25 +281,38 @@ impl Shape {
     ///
     /// # Errors
     ///
-    /// An `InvalidRule`, which none of them is.
+    /// An `InvalidRule`, which none of them is: it is thrown rather than
+    /// hidden, because a shape left out in silence is a leak.
     pub fn standard() -> Result<Vec<Self>, PhpException> {
-        let names = bridge::standard().map_err(invalid)?;
-        let names: Vec<String> = bridged::typed(names)?;
-        Ok(names
-            .into_iter()
-            .enumerate()
-            .map(|(standard, name)| Self {
-                rule: json!({ "standard": standard }),
-                name,
-            })
-            .collect())
+        let shapes = lunarlight_redact::Shape::standard().map_err(invalid)?;
+        // A scrub names a shape that ships by its place among them.
+        #[cfg(feature = "cassette")]
+        let made = |(standard, engine): (usize, lunarlight_redact::Shape)| Self {
+            engine,
+            written: json!({ "standard": standard }),
+        };
+        #[cfg(not(feature = "cassette"))]
+        let made = |(_, engine): (usize, lunarlight_redact::Shape)| Self { engine };
+        Ok(shapes.into_iter().enumerate().map(made).collect())
     }
 
     /// What a report calls it.
     #[php(getter)]
     pub fn get_name(&self) -> String {
-        self.name.clone()
+        self.engine.name().to_owned()
     }
+}
+
+/// That there is no checksum `name`, naming the one it most likely meant
+/// where one is near it, in the words every language refuses it in.
+fn unknown_checksum(name: &str) -> PhpException {
+    failure::value_error(match Sum::nearest(name) {
+        Some(meant) => format!(
+            "there is no checksum {name}; the nearest is {}",
+            meant.name()
+        ),
+        None => format!("there is no checksum {name}"),
+    })
 }
 
 /// Which rule fired, and how often.
@@ -301,23 +374,24 @@ impl Report {
     }
 }
 
-/// What the bridge reported fired, each rule with its count.
-type Fired = BTreeMap<String, u64>;
-
 impl Report {
     /// Adds what `fired` counted.
-    fn add(&mut self, fired: &Fired) {
-        for (rule, count) in fired {
-            *self.0.entry(rule.clone()).or_default() += count;
+    fn add(&mut self, fired: &lunarlight_redact::Report) {
+        for (rule, count) in fired.iter() {
+            *self.0.entry(rule.to_owned()).or_default() += count;
         }
     }
 
     /// Adds what `fired` counted beyond what `already` did.
-    fn add_beyond(&mut self, fired: &Fired, already: &Fired) {
-        for (rule, count) in fired {
-            let before = already.get(rule).copied().unwrap_or_default();
+    fn add_beyond(
+        &mut self,
+        fired: &lunarlight_redact::Report,
+        already: &lunarlight_redact::Report,
+    ) {
+        for (rule, count) in fired.iter() {
+            let before = already.count(rule);
             if let Some(beyond) = NonZeroU64::new(count.saturating_sub(before)) {
-                *self.0.entry(rule.clone()).or_default() += beyond.get();
+                *self.0.entry(rule.to_owned()).or_default() += beyond.get();
             }
         }
     }

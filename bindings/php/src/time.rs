@@ -145,3 +145,41 @@ pub(crate) fn date(instant: Timestamp) -> Result<Zval, PhpException> {
         failure::call("DateTimeImmutable::createFromFormat", vec![&"U.u", &at])
     }
 }
+
+/// The clock an engine that cannot call PHP back reads: the moment PHP's
+/// clock told before the call, which every clone of it tells. Each object
+/// that holds one is told its own time, so one never reads another's. Until
+/// it is told, it tells the first instant there is.
+#[cfg(feature = "redact")]
+#[derive(Clone)]
+pub(crate) struct Told(std::sync::Arc<std::sync::Mutex<Timestamp>>);
+
+#[cfg(feature = "redact")]
+impl Default for Told {
+    fn default() -> Self {
+        Self(std::sync::Arc::new(std::sync::Mutex::new(Timestamp::MIN)))
+    }
+}
+
+#[cfg(feature = "redact")]
+impl Told {
+    /// Tells it the time.
+    pub(crate) fn set(&self, now: Timestamp) {
+        // Nothing that holds the lock can panic, so a poisoned lock holds
+        // what it held.
+        *self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = now;
+    }
+}
+
+#[cfg(feature = "redact")]
+impl lunarlight_clock::Clock for Told {
+    fn now(&self) -> Timestamp {
+        *self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}

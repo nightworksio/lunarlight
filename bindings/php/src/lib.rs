@@ -3,12 +3,11 @@
 //! Each component is behind a feature of its own name (SPEC 2.3), and
 //! `Cargo.toml` says beside each feature what it carries.
 //!
-//! The classes of `redact`, `cassette` and `trace` are glue over
-//! `lunarlight-bridge`, the surface of JSON and bytes every binding is a
-//! layer over: each turns PHP's values into what the bridge reads and what
-//! the bridge answers into PHP's, and names no engine. A port only PHP can
-//! answer, an application's client, is asked through the bridge's question
-//! loop, and
+//! The classes of `cassette` are glue over `lunarlight-bridge`, the
+//! surface of JSON and bytes every binding is a layer over: they turn PHP's
+//! values into what the bridge reads and what the bridge answers into
+//! PHP's, and name no engine. A port only PHP can answer, an application's
+//! client, is asked through the bridge's question loop, and
 //! answered by the callable or the object PHP handed over. Every other
 //! component is glue over its crate, which calls what PHP handed over as it
 //! calls its own port.
@@ -55,7 +54,12 @@ mod asked;
 mod at;
 #[cfg(feature = "backoff")]
 mod backoff;
-#[cfg(any(feature = "crypto", feature = "redact", feature = "statement"))]
+#[cfg(any(
+    feature = "cassette",
+    feature = "crypto",
+    feature = "redact",
+    feature = "statement"
+))]
 mod bridged;
 #[cfg(any(
     feature = "cbor",
@@ -138,7 +142,7 @@ mod entries;
     feature = "yaml"
 ))]
 mod enumeration;
-#[cfg(feature = "redact")]
+#[cfg(feature = "cassette")]
 mod explanation;
 #[cfg(any(
     feature = "backoff",
@@ -235,7 +239,7 @@ mod json;
 mod jsonld;
 #[cfg(any(feature = "merge", feature = "redact"))]
 mod keys;
-#[cfg(any(feature = "cassette", feature = "trace"))]
+#[cfg(feature = "cassette")]
 mod lent;
 #[cfg(feature = "locale")]
 mod locale;
