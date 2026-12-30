@@ -129,6 +129,7 @@ backoff = ["dep:lunarlight-backoff", "dep:jiff", "dep:serde", "dep:serde_json"]
 # their shapes and keys `redact`'s, and each secret lent beside them. A body
 # that is no text crosses in base64.
 cassette = ["lunarlight-bridge/cassette", "dep:lunarlight-encoding", "http", "redact"]
+# CBOR read within bounds, in the one canonical form CTAP2 writes.
 cbor = ["dep:lunarlight-cbor"]
 # The run's own ID token, held or asked for with a request of `http`, and
 # JSON on one line of a log, within the limits of `json`.
@@ -189,6 +190,8 @@ csv = ["dep:lunarlight-csv"]
 # A doctor's report over the bridge, what a check saw held as `secret`'s
 # texts and lent beside it.
 doctor = ["lunarlight-bridge/doctor", "dep:serde_json", "secret"]
+# The policy every connection is held to, over `http`'s addresses and
+# `ip`'s ranges.
 egress = ["dep:lunarlight-egress", "http", "ip"]
 # A WebSocket opened through the egress policy, which blocks each call on a
 # runtime of the thread PHP runs on (ADR-0013).
@@ -225,6 +228,7 @@ json = ["dep:lunarlight-json", "units"]
 # path is told by `json`'s steps, and JSON is refused with `json`'s
 # `JsonError`, so a build with jsonld carries json.
 jsonld = ["dep:lunarlight-jsonld", "json"]
+# Language tags, ranges, `Accept-Language` and spellings, over the bridge.
 locale = ["lunarlight-bridge/locale", "dep:serde", "dep:serde_json"]
 # Messages written as RFC 5322 writes them, dated by PHP's dates, an SMTP
 # dialogue that does no I/O, its credentials `secret`'s, and a message
@@ -244,6 +248,8 @@ messageformat = [
   "dep:serde",
   "dep:serde_json",
 ]
+# The known name a misspelt one most likely meant, and a name split into
+# its words and written in a case.
 named = ["dep:lunarlight-named"]
 # A problem under a code an application declares, written as the crate
 # writes its document, and how often to try again over `backoff`'s
@@ -280,6 +286,8 @@ problem = [
   "lunarlight-webpush?/problem",
   "lunarlight-yaml?/problem",
 ]
+# Whether a text is prose or a token, such as a URL, a path, an identifier
+# or a pattern.
 prose = ["dep:lunarlight-prose"]
 # When a cron expression fires and whether quiet hours hold, read on the
 # wall clock of a zone, as PHP's dates. The zones are read from the time
@@ -290,6 +298,7 @@ schedule = ["dep:lunarlight-schedule", "dep:jiff", "jiff/tzdb-bundle-always"]
 redact = ["lunarlight-bridge/redact", "dep:serde", "dep:serde_json", "secret"]
 # A secret's expiry, read and written as PHP's dates.
 secret = ["dep:lunarlight-secret", "dep:jiff"]
+# Text from elsewhere, written so that a terminal or a log shows what it is.
 shown = ["dep:lunarlight-shown"]
 # A WebSocket's values as the crate reads and writes them: its frames,
 # wiped when they are done with, a handshake held as HTTP's values are, and
@@ -298,6 +307,7 @@ socket = ["dep:lunarlight-socket", "dep:zeroize", "http"]
 # Server-Sent Events read, written and resumed as the crate does, within
 # its bounds.
 sse = ["dep:lunarlight-sse"]
+# A bank's export detected and read, and its self-check, over the bridge.
 statement = ["lunarlight-bridge/statement", "dep:serde", "dep:serde_json"]
 # Tokens signed and checked with aws-lc, under keys of `crypto`, drawn from
 # PHP's random bytes and timed by its clock.
@@ -311,6 +321,8 @@ trace = ["lunarlight-bridge/trace", "redact", "dep:jiff", "dep:serde", "dep:serd
 # Sizes in bytes, lengths of time and rates, read and written as the crate
 # reads and writes them.
 units = ["dep:lunarlight-units"]
+# A delivery or a pushed token verified, an ID token checked against the
+# rules a caller states, and either accepted once, over the bridge.
 webhook = [
   # A date of PHP's, read as an instant the bridge reads.
   "dep:jiff",
