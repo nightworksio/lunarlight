@@ -383,7 +383,8 @@ namespace Lunarlight\Backoff {
      * - A failure about the {@see Target} the last counted failure was about is not counted again,
      *   and a trial that fails that way proves nothing: the next request is the trial.
      * - A refusal for a rate limit opens it at once, for as long as the service asked, held to the
-     *   longest pause, or for the next pause where it named no wait.
+     *   longest pause, or for the next pause where it named no wait. A wait it names of no time says
+     *   to ask again at once, and leaves the breaker as it is, handing on the trial it was.
      * - A failure that comes in while it is open, from a request let through before it opened, is
      *   passed over; a late refusal for a rate limit still extends the pause.
      * - A request that was never sent says nothing of the service, and gives back the trial it held.
