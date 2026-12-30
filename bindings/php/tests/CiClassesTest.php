@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use Lunarlight\Ci\Annotation;
 use Lunarlight\Ci\Ask;
 use Lunarlight\Ci\Asking;
 use Lunarlight\Ci\Ci;
 use Lunarlight\Ci\IdToken;
 use Lunarlight\Ci\IdTokenError;
 use Lunarlight\Ci\IdTokenReason;
+use Lunarlight\Ci\Level;
 use Lunarlight\Ci\Log;
+use Lunarlight\Ci\OutputError;
+use Lunarlight\Ci\OutputFault;
 use Lunarlight\Http\BaseFault;
 use Lunarlight\Http\Headers;
 use Lunarlight\Http\HttpError;
@@ -24,6 +28,7 @@ use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use TypeError;
+use ValueError;
 
 /**
  * The extension's ci classes beyond what the vectors ask: each CI told by its variable, a token
@@ -176,5 +181,37 @@ final class CiClassesTest extends TestCase
         self::assertSame('{"note":"\u0023\u0023[error]x"}', Log::inertJson("{\n \"note\": \"##[error]x\"\n}"));
         self::assertNull(Log::inertJson('{'));
         self::assertNull(Log::inertJson('[1, 2, 3]', new Limits()->bytes(4)));
+    }
+
+    /** An output that cannot be written is refused as the crate refuses it, and explained as it explains it. */
+    public function testAnOutputThatCannotBeWrittenIsRefusedAndExplained(): void
+    {
+        $refused = Printing::thrown(static fn(): mixed => Log::output('EOF', 'x', 'EOF'));
+        self::assertInstanceOf(OutputError::class, $refused);
+        self::assertSame(
+            [OutputFault::Delimiter, OutputFault::Delimiter, 'delimiter'],
+            [$refused->reason, $refused->reason(), $refused->kind()],
+        );
+        self::assertSame('the delimiter is empty, holds a line break, or is in the name', $refused->getMessage());
+        $code = Code::declare('CI-2', 500, 'No output', 'Draw a delimiter.', 'https://acme.example/errors');
+        self::assertSame($refused->getMessage(), $refused->explain($code)->detail());
+    }
+
+    /** A place below the first, a limit below nothing and a secret no runner masks are refused. */
+    public function testWhatNoCommandCanSayIsRefused(): void
+    {
+        $annotation = new Annotation(Level::Warning, 'x');
+        foreach ([
+            'a line' => static fn(): mixed => $annotation->line(-1),
+            'a line ' => static fn(): mixed => $annotation->endLine(-1),
+            'a column' => static fn(): mixed => $annotation->column(-1),
+            'a column ' => static fn(): mixed => $annotation->endColumn(-1),
+            'a number of bytes' => static fn(): mixed => Log::summary('', [], '', -1),
+            'UTF-8' => static fn(): mixed => Log::masks(new Secret("\xff")),
+        ] as $what => $refused) {
+            $thrown = Printing::thrown($refused);
+            self::assertInstanceOf(ValueError::class, $thrown, $what);
+            self::assertStringContainsString(trim($what), $thrown->getMessage());
+        }
     }
 }

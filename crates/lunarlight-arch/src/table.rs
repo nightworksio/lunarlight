@@ -529,10 +529,9 @@ pub const TABLE: Table<Layer> = Table {
     // the crate's alone, as is what Laravel's translator does with a plain
     // message: no binding or twin carries them. Nor does any carry the
     // drivers that hold a protocol over a connection port, which are shapes
-    // of a Rust program. What a CI job's variables say of its run, the rest
-    // of what it writes to its log and summary, its workflows and its
-    // results service are `ci`'s alone, beside the ID token and JSON on a
-    // line of a log, which the twins carry. Reading, ordering and stepping
+    // of a Rust program. What a CI job's variables say of its run, the pieces
+    // its log is written of, its workflows and its results service are
+    // `ci`'s alone. Reading, ordering and stepping
     // versions are `version`'s, beside a dependency bot's titles. A tunnel's proxy head, and a
     // request sent through `egress`'s policy to a client, are the crate's:
     // every twin judges a connection its host dials itself.
@@ -543,16 +542,11 @@ pub const TABLE: Table<Layer> = Table {
         "calendar/civil/past-a-double",
         "calendar/days/past-a-double",
         "ci/action",
-        "ci/annotation",
         "ci/continuing",
         "ci/inert",
         "ci/inline",
         "ci/job",
-        "ci/log",
-        "ci/mask",
-        "ci/output",
         "ci/results",
-        "ci/summary",
         "ci/uses",
         "ci/workflow",
         "egress/bound",
@@ -576,7 +570,8 @@ pub const TABLE: Table<Layer> = Table {
     // holds no buffer a caller lends, nor the lenient reader of base64, nor
     // a spelling of base64 or hexadecimal its `crypto` and `http` do not
     // hand on, and its problem takes texts and says no message. No
-    // TypeScript package carries the sealed box, or a router's templates.
+    // TypeScript package carries the sealed box, a router's templates, or
+    // what a CI job writes to its log but JSON on a line of it.
     passed_over: &[
         ("egress/pins", "BRIDGE"),
         ("egress/proxy", "BRIDGE"),
@@ -598,6 +593,11 @@ pub const TABLE: Table<Layer> = Table {
         ("encoding/hex/decode/lower", "PHP"),
         ("encoding/hex/encode/upper", "PHP"),
         ("problem/told", "PHP"),
+        ("ci/annotation", "TS"),
+        ("ci/log", "TS"),
+        ("ci/mask", "TS"),
+        ("ci/output", "TS"),
+        ("ci/summary", "TS"),
         ("crypto/box-open", "TS"),
         ("crypto/box-public", "TS"),
         ("crypto/box-seal", "TS"),

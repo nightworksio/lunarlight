@@ -63,6 +63,9 @@ pub(super) fn started(kind: i32, module_number: i32) -> i32 {
         crate::activitypub::startup,
         #[cfg(feature = "cbor")]
         crate::cbor::startup,
+        // `ci`'s enums are made as `http`'s are.
+        #[cfg(feature = "ci")]
+        crate::ci::startup,
         // `cloudevents`' enums are made as `http`'s are.
         #[cfg(feature = "cloudevents")]
         crate::cloudevents::startup,

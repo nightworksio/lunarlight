@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 namespace Lunarlight\Ci {
+    use InvalidArgumentException;
     use Lunarlight\Http\BaseFault;
     use Lunarlight\Http\HttpError;
     use Lunarlight\Http\Request;
@@ -269,13 +270,118 @@ namespace Lunarlight\Ci {
         }
     }
 
+    /** How loud an annotation is. */
+    enum Level: string
+    {
+        /** Worth knowing, and no fault. */
+        case Notice = 'notice';
+
+        /** A warning. */
+        case Warning = 'warning';
+
+        /** An error. */
+        case Error = 'error';
+    }
+
+    /** Why a step's output cannot be written. */
+    enum OutputFault: string
+    {
+        /**
+         * The name is empty, or holds a line break, `=` or `<`, each of which the runner reads as
+         * the end of a name.
+         */
+        case Name = 'name';
+
+        /** The delimiter is empty, holds a line break, or is in the name. */
+        case Delimiter = 'delimiter';
+
+        /** The delimiter is in the value, which would end it there. */
+        case DelimiterInValue = 'delimiter_in_value';
+    }
+
     /**
-     * What a job writes to its log without a runner reading a command in it. Of static methods
-     * alone.
+     * A step's output that cannot be written: why, in the words every language gives it, and
+     * nothing of its value.
+     */
+    final class OutputError extends InvalidArgumentException implements Explain, Refusal
+    {
+        /** What is wrong. */
+        public readonly OutputFault $reason;
+
+        private function __construct()
+        {
+        }
+
+        /** What is wrong. */
+        public function reason(): OutputFault
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
+        public function kind(): string
+        {
+        }
+
+        /** This refusal, explained as the problem `code`. */
+        public function explain(Code $code): Problem
+        {
+        }
+
+        /**
+         * What it said in no language, by the id of its message in the crate's catalog and its
+         * arguments by name, each private one `null`; or `null` where it said it in words alone.
+         *
+         * @return array{id: string, arguments: array<string, mixed>}|null
+         */
+        public function said(): ?array
+        {
+        }
+    }
+
+    /**
+     * What a job writes to its log without a runner reading a command in it, and the commands it
+     * means. Of static methods alone.
      */
     final class Log
     {
         private function __construct()
+        {
+        }
+
+        /**
+         * The commands that mask `secret` in the log, each a `Secret`: the whole of it, and each of
+         * its lines that holds more than white space, as a runner masks line by line.
+         *
+         * @return list<Secret>
+         *
+         * @throws ValueError where `secret` is no UTF-8, which no runner masks
+         */
+        public static function masks(Secret $secret): array
+        {
+        }
+
+        /**
+         * What a step appends to its output file to set `name` to `value`, with `delimiter` around a
+         * value of several lines.
+         *
+         * @throws OutputError where the name or the delimiter cannot be written, or the delimiter is
+         *     in the value
+         */
+        public static function output(string $name, #[SensitiveParameter] string $value, string $delimiter): string
+        {
+        }
+
+        /**
+         * A step's summary: `head`, then as many of `sections` as fit within `within` bytes, a step's
+         * own limit where it is left out, in their order, and `left_out` where any is left out, in
+         * which `{limit}`, `{left}` and `{total}` stand for the most bytes, the sections left out and
+         * the sections handed.
+         *
+         * @param list<string> $sections
+         *
+         * @throws ValueError where `within` is below 0
+         */
+        public static function summary(string $head, array $sections, string $left_out, ?int $within = null): string
         {
         }
 
@@ -285,6 +391,97 @@ namespace Lunarlight\Ci {
          * `limits`, `Lunarlight\Json\Limits`' own where they are left out.
          */
         public static function inertJson(#[SensitiveParameter] string $text, ?Limits $limits = null): ?string
+        {
+        }
+    }
+
+    /**
+     * One line of a log written to in pieces: each piece as a runner reads no command in it that
+     * the line did not start, the line it leaves open remembered.
+     */
+    final class LogLine
+    {
+        /** A line with nothing written to it. */
+        public function __construct()
+        {
+        }
+
+        /**
+         * `text` as it is written to the line, where `ended` says that a line break is written
+         * after it, which the caller writes.
+         */
+        public function written(#[SensitiveParameter] string $text, bool $ended): string
+        {
+        }
+
+        /** @return array{} what a dump shows: nothing of what the line holds */
+        public function __debugInfo(): array
+        {
+        }
+    }
+
+    /**
+     * The command that annotates a step with a message at a level, with the title and the place in
+     * a file it is given. Each setting answers a new annotation.
+     */
+    final class Annotation
+    {
+        /** `message` at `level`, with no title and in no file. */
+        public function __construct(Level $level, string $message)
+        {
+        }
+
+        /** This annotation, under `title`. */
+        public function title(string $title): self
+        {
+        }
+
+        /** This annotation, of the file at `path`. */
+        public function file(string $path): self
+        {
+        }
+
+        /**
+         * This annotation, from line `line`, the first being 1.
+         *
+         * @throws ValueError where it is below 0
+         */
+        public function line(int $line): self
+        {
+        }
+
+        /**
+         * This annotation, to line `line`.
+         *
+         * @throws ValueError where it is below 0
+         */
+        public function endLine(int $line): self
+        {
+        }
+
+        /**
+         * This annotation, from column `column`, the first being 1.
+         *
+         * @throws ValueError where it is below 0
+         */
+        public function column(int $column): self
+        {
+        }
+
+        /**
+         * This annotation, to column `column`.
+         *
+         * @throws ValueError where it is below 0
+         */
+        public function endColumn(int $column): self
+        {
+        }
+
+        /**
+         * The command, one line without its end. Every text is escaped, so nothing in it ends the
+         * command or starts another.
+         */
+        public function __toString(): string
         {
         }
     }
