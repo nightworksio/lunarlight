@@ -352,7 +352,7 @@ fn checker(
         .depth(lunarlight_schema::Limits::MOST_DEPTH)
         .schemas(usize::MAX)
         .work(u64::try_from(steps).unwrap_or(u64::MAX));
-    lunarlight_schema::Schema::read_all("", &[("", written)], &limits)
+    lunarlight_schema::Schema::read_all("", &[("", written)], limits)
 }
 
 /// A schema refused at `at` for its `keyword`.
