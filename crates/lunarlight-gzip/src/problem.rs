@@ -1,44 +1,29 @@
 //! Bytes that are not read as gzip, explained.
 
-use lunarlight_problem::file::{Held, said};
-use lunarlight_problem::{Code, Explain, Problem};
+use lunarlight_problem::Unread;
+use lunarlight_said::Sentence;
 
-use crate::{Error, Kind, messages};
+use crate::{Kind, messages};
 
-impl Explain for Error {
-    fn explain(&self, code: Code) -> Problem {
-        let (means, todo) = match self.reason() {
-            Kind::TooLarge { .. }
-            | Kind::Ratio { .. }
-            | Kind::TooManyMembers { .. }
-            | Kind::TooManyEmptyBlocks { .. }
-            | Kind::NameTooLong { .. }
-            | Kind::CommentTooLong { .. }
-            | Kind::ExtraTooLong { .. } => (said::larger(Held::Read), said::split()),
-            Kind::Magic
-            | Kind::Method
-            | Kind::Flags
-            | Kind::HeaderChecksum
-            | Kind::BlockType
-            | Kind::StoredLength
-            | Kind::Lengths
-            | Kind::OverSubscribed
-            | Kind::Incomplete
-            | Kind::Symbol
-            | Kind::Distance
-            | Kind::Checksum
-            | Kind::Size
-            | Kind::Truncated => (said::unread(), messages::explained_todo_whole()),
-        };
-        Problem::saying(code, &messages::explained_what(), &means, &todo).detailed(self)
+/// Every refusal that is no limit is of a file that is not whole, or not
+/// gzip: a whole copy is what to ask for.
+impl Unread for Kind {
+    fn what() -> Sentence<'static> {
+        messages::explained_what()
+    }
+
+    fn todo(self) -> Sentence<'static> {
+        messages::explained_todo_whole()
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_problem::Explain as _;
     use lunarlight_said::Says as _;
 
     use super::*;
+    use crate::Error;
 
     const WHOLE: &str = "Ask for a copy of the file that is whole.";
     const LARGER: &str = "The file is larger in one place than this application reads.";
@@ -82,7 +67,7 @@ mod tests {
             .map(|kind| (kind, LARGER, SPLIT))
             .chain(others.into_iter().map(|kind| (kind, UNREAD, WHOLE)));
         for (kind, means, todo) in cases {
-            let error = Error::at(kind, 3);
+            let error = Error::new(kind, 3);
             let problem = error.explain(NO_GZIP);
             assert_eq!(problem.code(), NO_GZIP);
             assert_eq!(problem.what(), "The gzip file cannot be read.");
@@ -94,7 +79,7 @@ mod tests {
             assert_eq!(error.said().id(), "gzip.at_byte");
         }
         assert_eq!(
-            Error::at(Kind::Truncated, 3).said().json(),
+            Error::new(Kind::Truncated, 3).said().json(),
             r#"{"id":"gzip.at_byte","arguments":{"at":3,"fault":{"id":"gzip.kind.truncated","arguments":{}}}}"#
         );
         assert_eq!(WHOLE, "Ask for a copy of the file that is whole.");

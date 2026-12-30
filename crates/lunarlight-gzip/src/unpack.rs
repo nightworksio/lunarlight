@@ -287,7 +287,7 @@ impl Unpacker {
                 Ok(at)
             }
             Err(kind) => {
-                let error = Error::at(kind, self.base.saturating_add(bits.place()));
+                let error = Error::new(kind, self.base.saturating_add(bits.place()));
                 self.refused = Some(error);
                 Err(error)
             }

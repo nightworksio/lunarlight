@@ -93,7 +93,7 @@ assert_eq!(read(&packed, Limits::new())?, b"hello");
 // A bound on what comes out is held before the bytes are made.
 let small = read(&packed, Limits::new().output_bytes(4)).unwrap_err();
 assert_eq!(small.reason(), Kind::TooLarge { most: 4 });
-assert_eq!((small.kind(), small.place()), ("too_large", 15));
+assert_eq!((small.kind(), small.at()), ("too_large", 15));
 
 // What is written is read again, and is the same each time.
 assert_eq!(read(&write(b"hello"), Limits::new())?, b"hello");

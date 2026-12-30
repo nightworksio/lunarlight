@@ -1305,6 +1305,7 @@ dependencies = [
 name = "lunarlight-gzip"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-lines",
  "lunarlight-said",
 ]
 

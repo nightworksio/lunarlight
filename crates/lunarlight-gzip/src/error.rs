@@ -1,5 +1,6 @@
 //! Why bytes are not gzip this reader takes.
 
+use lunarlight_lines::{ByteReason, ByteRefusal};
 use lunarlight_said::Message;
 
 use crate::messages;
@@ -139,52 +140,37 @@ impl Kind {
 
 lunarlight_said::says!(Kind);
 
-/// Why bytes are not gzip this reader takes, and where.
+impl ByteReason for Kind {
+    fn name(self) -> &'static str {
+        Self::name(self)
+    }
+
+    fn is_limit(self) -> bool {
+        matches!(
+            self,
+            Self::TooLarge { .. }
+                | Self::Ratio { .. }
+                | Self::TooManyMembers { .. }
+                | Self::TooManyEmptyBlocks { .. }
+                | Self::NameTooLong { .. }
+                | Self::CommentTooLong { .. }
+                | Self::ExtraTooLong { .. }
+        )
+    }
+
+    fn placed(at: usize, fault: &Self) -> Message<'_> {
+        messages::at_byte(at, fault)
+    }
+}
+
+/// Why bytes are not gzip this reader takes, and where: its [`Kind`] and
+/// the byte [`at`](ByteRefusal::at) it stood at, the place, counted from 0,
+/// of the first byte of the input it had not read every bit of. Where the
+/// input ends early that is the start of the field cut short, or the
+/// input's length where it ends within a run of bits.
 ///
 /// It holds nothing of the bytes, so it may be printed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Error {
-    kind: Kind,
-    at: usize,
-}
-
-impl Error {
-    /// A refusal at the byte `at`.
-    pub(crate) const fn at(kind: Kind, at: usize) -> Self {
-        Self { kind, at }
-    }
-
-    /// What is wrong.
-    #[must_use]
-    pub const fn reason(&self) -> Kind {
-        self.kind
-    }
-
-    /// The name of what is wrong, as [`Kind::name`] gives it.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        self.kind.name()
-    }
-
-    /// Where the reader stood when it refused: the place, counted from 0,
-    /// of the first byte of the input it had not read every bit of. Where
-    /// the input ends early that is the start of the field cut short, or
-    /// the input's length where it ends within a run of bits.
-    #[must_use]
-    pub const fn place(&self) -> usize {
-        self.at
-    }
-}
-
-impl Error {
-    fn message(&self) -> Message<'_> {
-        messages::at_byte(self.at, &self.kind)
-    }
-}
-
-lunarlight_said::says!(Error);
-
-impl std::error::Error for Error {}
+pub type Error = ByteRefusal<Kind>;
 
 #[cfg(test)]
 mod tests {
@@ -194,11 +180,11 @@ mod tests {
     /// an error of it says the same at its place.
     fn told(cases: &[(Kind, &str, &str)]) {
         for (kind, name, message) in cases {
-            let error = Error::at(*kind, 9);
+            let error = Error::new(*kind, 9);
             assert_eq!(kind.name(), *name);
             assert_eq!(kind.to_string(), *message);
             assert_eq!(
-                (error.reason(), error.kind(), error.place()),
+                (error.reason(), error.kind(), error.at()),
                 (*kind, *name, 9)
             );
             assert_eq!(error.to_string(), format!("byte 9: {message}"));
