@@ -1,7 +1,5 @@
 # Answered by the crate alone
 
-The vectors below this directory ask for GitHub Actions' results
-service, which is `lunarlight-ci`'s alone (SPEC.md 2.3): the TypeScript
-package and PHP's extension carry the run's ID token and JSON on one
-line of a log (`id-token/` and `json/`), and pass over every vector
-below this directory.
+What GitHub Actions' results service is asked and answers is
+`lunarlight-ci`'s alone: a tool in Rust uploads to it, and no binding
+or twin carries it, so they pass over every vector below this directory.

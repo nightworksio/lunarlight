@@ -529,12 +529,12 @@ pub const TABLE: Table<Layer> = Table {
     // the crate's alone, as is what Laravel's translator does with a plain
     // message: no binding or twin carries them. Nor does any carry the
     // drivers that hold a protocol over a connection port, which are shapes
-    // of a Rust program. What a CI job's variables say of its run, the pieces
-    // its log is written of, its workflows and its results service are
-    // `ci`'s alone. Reading, ordering and stepping
-    // versions are `version`'s, beside a dependency bot's titles. A tunnel's proxy head, and a
-    // request sent through `egress`'s policy to a client, are the crate's:
-    // every twin judges a connection its host dials itself.
+    // of a Rust program, nor what a CI job's variables, workflow and results
+    // service say, and the pieces of its log a binding writes through
+    // `LogLine`. Reading, ordering and stepping versions are `version`'s,
+    // beside a dependency bot's titles. A tunnel's proxy head, and a request
+    // sent through `egress`'s policy to a client, are the crate's: every
+    // twin judges a connection its host dials itself.
     // The calendar's counts past the years a double counts exactly are the
     // crate's alone too: the TypeScript package refuses them, and the crate
     // counts them in an i64 until it saturates.
