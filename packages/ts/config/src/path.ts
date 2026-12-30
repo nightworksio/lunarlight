@@ -201,6 +201,7 @@ const ABOUT_A_PATH: ReadonlySet<string> = new Set([
     'not_scalar',
     'shared',
     'flow',
+    'long_key',
 ]);
 
 /**

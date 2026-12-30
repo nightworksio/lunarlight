@@ -93,6 +93,9 @@ describe('an error', () => {
         // YAML's lines end at a lone `\r` too, and `\r\n` is one end.
         const flow = refusal(() => set('yaml', 'n: \u00e9\rm: {k: 1}\r\n', ['m', 'y'], '2'));
         expect([flow.kind, flow.line, flow.column, flow.path]).toEqual(['flow', 2, 4, ['m', 'y']]);
+        // A key longer than a YAML reader takes on its line is refused, about the path.
+        const long = refusal(() => set('yaml', 'a: 1\n', ['k'.repeat(1025)], 'x'));
+        expect([long.kind, long.path?.length]).toEqual(['long_key', 1]);
         // The path names the setting at the place first, then what was asked.
         const named = refusal(() => set('dotenv', 'A="open\nB=1\n', ['B'], 'a b'));
         expect(named.path).toEqual(['A']);
