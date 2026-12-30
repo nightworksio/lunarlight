@@ -118,7 +118,7 @@ final class Messages {
     private static List<Object> problems(List<Problem> problems) {
         List<Object> listed = new ArrayList<>();
         for (Problem one : problems) {
-            listed.add(Arrays.asList(one.kind(), one.start(), one.end()));
+            listed.add(Arrays.asList(one.kind(), one.line(), one.start(), one.end()));
         }
         return listed;
     }
