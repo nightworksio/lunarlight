@@ -559,6 +559,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // held, cut and written in each of the three forms, and for the bytes the records held take.
     // Raised for the id and the arguments of what each refusal says.
     trace: 13_700,
+    // Every table of Unicode's the packages read, the crate's own, near 55,000 of it, near 44,000
+    // of that the two IDNA reads, with the readers of a set and of a character's kind, the classes,
+    // a capital's small letter, the rules of a grapheme cluster and the columns of a text.
+    unicode: 59_000,
     // Sizes read and written in whole numbers as `bigint`, each unit and each refusal's words,
     // lengths of time and rates with theirs, near 800 of it, and a number of a unit read in decimal
     // to the nanosecond, its size told by where its first digit stands before it is multiplied a

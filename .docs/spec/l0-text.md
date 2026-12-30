@@ -124,7 +124,7 @@ the tables of Unicode. The rest of the layer is in [L0 base](l0.md).
   `Http\Percent` hand on the spellings the extension carries, and its
   tests answer the vectors of those.
 
-## L0 `lunarlight-unicode` (Rust only)
+## L0 `lunarlight-unicode` (Rust + TS)
 
 - What Unicode says of a character, from one set of tables, for every
   component that asks: `secret` the classes a word is read by, `codegen`
@@ -189,6 +189,16 @@ the tables of Unicode. The rest of the layer is in [L0 base](l0.md).
   another language reads. `tables.json` holds `UNICODE`, and
   `.github/scripts/pins.py` holds the version each file names to the
   script's, and says when a newer Unicode is out.
+- The TypeScript package `@nightworksio/lunarlight-unicode` is its twin:
+  each table once, as an export of its own so a bundle carries those its
+  readers ask alone, with `isAlphabetic`, `isLowercase`, `isNumeric`,
+  `isAlphanumeric`, `isMark`, `isWordCharacter`, `smallLetter`, the
+  clusters (`ends`, `clusters`, `count`, `endOf`, in UTF-16 code units)
+  and `columns`, and the readers of a table's sets, `Runs` and `Kinds`.
+  It answers `vectors/unicode/`, runs `grapheme-break-test.txt`, and
+  holds each copy to its file. Every package that asks what Unicode says
+  of a character asks it there, and none the engine's `\p{…}` or
+  `Intl.Segmenter`.
 - No dependencies. `vectors/unicode/graphemes/` holds where the
   clusters of a text end, in bytes of UTF-8, for an implementation in
   any language, and `columns/` how wide a text is; its other answers are those of the components that read
