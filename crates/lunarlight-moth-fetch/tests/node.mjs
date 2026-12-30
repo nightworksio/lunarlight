@@ -2,8 +2,8 @@
 // one module, serves it in Node through this crate's fetch.js and node.js, and asks it
 // the shared suite of vectors/moth/hosts/ over HTTP; then what this host adds: the ports
 // handed in, the limits it reads, its jobs run by their names, and a job an answer wakes,
-// handed to the `wake` handed in and else run within `waitUntil`. Prints that it
-// conforms, or each answer that was not the one its case expects.
+// handed to the `wake` handed in and else run within `waitUntil`, and the work after
+// it. Prints that it conforms, or each answer that was not the one its case expects.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -112,6 +112,13 @@ try {
     check(`the job it wakes waits within waitUntil: ${waited.length}`, waited.length === 1);
     await Promise.all(waited);
     check("the job it wakes runs at its instant", log.slice(ticked).includes("ticked"));
+    // And the work the application does once that job has run, handed to `waitUntil`
+    // as well, after it.
+    check(`the work after the job it wakes waits within waitUntil: ${waited.length}`, waited.length === 2);
+    await Promise.all(waited);
+    const woke = log.slice(ticked);
+    const afterTick = woke.indexOf("after the tick");
+    check("the work after the job it wakes is done after it", afterTick >= 0 && afterTick > woke.indexOf("ticked"));
 
     // The jobs run each at its instant until they are stopped.
     const stop = every(served);

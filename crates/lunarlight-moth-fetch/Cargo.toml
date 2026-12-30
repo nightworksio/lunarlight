@@ -45,8 +45,6 @@ http.workspace = true
 # The example's application, the one every host is held to, with its rate
 # limit and its `Idempotency-Key`, kept in memory.
 lunarlight-moth = { workspace = true, features = ["compression", "idempotency", "limit"] }
-# The period of the example's job.
-lunarlight-schedule.workspace = true
 lunarlight-store.workspace = true
 lunarlight-testkit.workspace = true
 
