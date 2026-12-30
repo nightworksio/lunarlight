@@ -5,11 +5,6 @@
 
 import * as said from '@nightworksio/lunarlight-said';
 
-/** The limits are how large and how deeply nested a text may be. */
-export function kindJson(): said.Message {
-    return new said.Message('schema.kind.json', 'the text is not JSON within the limits');
-}
-
 /** A keyword is a word of the language schemas are written in. */
 export function kindUntaken(): said.Message {
     return new said.Message('schema.kind.untaken', 'the keyword is not one this reader takes');
@@ -50,19 +45,25 @@ export function kindCycle(): said.Message {
     return new said.Message('schema.kind.cycle', 'the schema reaches itself without reading into the value');
 }
 
-/** The limits are set by the application. */
-export function kindTooLarge(): said.Message {
-    return new said.Message('schema.kind.too_large', 'the schema is larger than the limits take');
+/** The limits are set by the application. The limit is a count of bytes, documents, schemas, instructions of a pattern or digits. */
+export function kindTooLarge(limit: number | bigint): said.Message {
+    return new said.Message('schema.kind.too_large', `the schema or the text is past its limit of ${limit}`, [
+        said.publicly('limit', said.whole(limit)),
+    ]);
 }
 
-/** The check applies schemas within each other. */
-export function kindTooDeep(): said.Message {
-    return new said.Message('schema.kind.too_deep', 'the check nests deeper than the limits take');
+/** The limit is how many arrays and objects a text holds within each other, or how many schemas a check or a model applies within each other. */
+export function kindTooDeep(limit: number | bigint): said.Message {
+    return new said.Message('schema.kind.too_deep', `the schema or the text nests past its limit of ${limit}`, [
+        said.publicly('limit', said.whole(limit)),
+    ]);
 }
 
 /** The work of a check is counted, and the limits hold it. */
-export function kindTooMuch(): said.Message {
-    return new said.Message('schema.kind.too_much', 'the check does more work than the limits take');
+export function kindTooMuch(limit: number | bigint): said.Message {
+    return new said.Message('schema.kind.too_much', `the check does more work than its limit of ${limit}`, [
+        said.publicly('limit', said.whole(limit)),
+    ]);
 }
 
 /** A model of types is what code is written from. */
@@ -89,19 +90,21 @@ export function placeKeyword(what: said.Message, keyword: string, document: stri
     ]);
 }
 
-/** What is one of the messages under `kind`, the first half of this sentence. The document is the name of the schema's; its bytes are counted from 0. */
-export function placeSchemaByte(what: said.Message, document: string, byte: number | bigint): said.Message {
-    return new said.Message('schema.place.schema_byte', `${what.english}, in ${said.quoted(document)} at byte ${byte}`, [
+/** What is one of the messages under `kind`, the first half of this sentence. The document is the name of the schema's; its lines are counted from 1 and its bytes from 0. */
+export function placeSchemaByte(what: said.Message, document: string, line: number | bigint, byte: number | bigint): said.Message {
+    return new said.Message('schema.place.schema_byte', `${what.english}, in ${said.quoted(document)} on line ${line} at byte ${byte}`, [
         said.publicly('what', said.nested(what.said)),
         said.privately('document', said.text(document)),
+        said.publicly('line', said.whole(line)),
         said.publicly('byte', said.whole(byte)),
     ]);
 }
 
-/** What is one of the messages under `kind`, the first half of this sentence. The value is the document that is checked; its bytes are counted from 0. */
-export function placeValueByte(what: said.Message, byte: number | bigint): said.Message {
-    return new said.Message('schema.place.value_byte', `${what.english}, in the value checked at byte ${byte}`, [
+/** What is one of the messages under `kind`, the first half of this sentence. The value is the document that is checked; its lines are counted from 1 and its bytes from 0. */
+export function placeValueByte(what: said.Message, line: number | bigint, byte: number | bigint): said.Message {
+    return new said.Message('schema.place.value_byte', `${what.english}, in the value checked on line ${line} at byte ${byte}`, [
         said.publicly('what', said.nested(what.said)),
+        said.publicly('line', said.whole(line)),
         said.publicly('byte', said.whole(byte)),
     ]);
 }

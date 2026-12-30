@@ -5,7 +5,7 @@ import { inspectedAs } from '@nightworksio/lunarlight-secret';
 import { type Document, JsonError, type Node, Pointer, parse } from '@nightworksio/lunarlight-json';
 
 import { checked, checkedEvery, type Every, type Failure } from './check.ts';
-import { type Kind, SchemaError } from './error.ts';
+import { type Kind, type Past, SchemaError } from './error.ts';
 import { held, Index, type Place, type Text, textOf, uriOf } from './found.ts';
 import { TYPES } from './keyword.ts';
 import { Limits } from './limits.ts';
@@ -214,7 +214,8 @@ export class Schema {
     ): Schema {
         const past = documents[limits.mostDocuments()];
         if (past !== undefined) {
-            throw new SchemaError('too_large', { document: past[0] });
+            const limit = limits.mostDocuments();
+            throw new SchemaError('too_large', { document: past[0] }, { what: 'documents', limit });
         }
         const json = limits.json();
         const texts: Text[] = documents.map(([name, text]) => {
@@ -223,7 +224,7 @@ export class Schema {
                 document = parse(text, json);
             } catch (error) {
                 // Reading a text throws nothing but why it is no JSON.
-                throw new SchemaError('json', { document: name, offset: (error as JsonError).at });
+                throw SchemaError.json(error as JsonError, name, limits);
             }
             return { name, uri: uriOf(name), document };
         });
@@ -315,13 +316,10 @@ export class Schema {
      * @internal An error of `kind` at the schema `id`, about `keyword`, at the keyword's place
      * where it names one.
      */
-    error(kind: Kind, id: number, keyword?: string): SchemaError {
+    error(kind: Kind, id: number, keyword?: string, past?: Past): SchemaError {
         const [document, at] = this.place(id);
-        return new SchemaError(kind, {
-            document,
-            at: (keyword === undefined ? at : at.child(keyword)).toString(),
-            keyword,
-        });
+        const named = keyword === undefined ? at : at.child(keyword);
+        return new SchemaError(kind, { document, at: named.toString(), keyword }, past);
     }
 
     /**
@@ -473,10 +471,10 @@ class Reader {
     }
 
     /** An error of `kind` at the keyword `key`, or at what is named `name` within it. */
-    #error(kind: Kind, key: string, name?: string): SchemaError {
+    #error(kind: Kind, key: string, name?: string, past?: Past): SchemaError {
         const at = this.#pointer.child(key);
         const named = name === undefined ? at : at.child(name);
-        return this.#index.error(kind, this.#document, named, key);
+        return this.#index.error(kind, this.#document, named, key, past);
     }
 
     /** The schema `node` is, which the index found. */
@@ -534,9 +532,12 @@ class Reader {
 
     /** `pattern`, compiled. */
     #regex(key: string, name: string | undefined, pattern: string): Regex {
-        const regex = Regex.compile(pattern, this.#index.limits.mostPattern());
+        const most = this.#index.limits.mostPattern();
+        const regex = Regex.compile(pattern, most);
         if (typeof regex === 'string') {
-            throw this.#error(regex, key, name);
+            const past =
+                regex === 'too_large' ? ({ what: 'pattern', limit: most } as const) : undefined;
+            throw this.#error(regex, key, name, past);
         }
         return regex;
     }
@@ -655,7 +656,10 @@ class Reader {
             throw this.#error('invalid', key);
         }
         if (divisor.precision() > DIVISOR_DIGITS) {
-            throw this.#error('too_large', key);
+            throw this.#error('too_large', key, undefined, {
+                what: 'digits',
+                limit: DIVISOR_DIGITS,
+            });
         }
         return divisor;
     }

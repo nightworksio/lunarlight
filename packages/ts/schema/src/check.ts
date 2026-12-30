@@ -22,6 +22,7 @@ import { type JsonError, Pointer, parse } from '@nightworksio/lunarlight-json';
 import type { Keywords, Schema } from './compile.ts';
 import { SchemaError } from './error.ts';
 import { held } from './found.ts';
+import type { Limits } from './limits.ts';
 import type { Decimal } from './number.ts';
 import type { Regex } from './regex.ts';
 import { characters, equal, type Held, heldOf, type Member, type Said, textCost } from './value.ts';
@@ -160,13 +161,18 @@ interface Found {
     readonly span: readonly [number, number];
 }
 
+/** What a check that applies more schemas within each other than `limits` take is refused for. */
+function tooDeep(limits: Limits): SchemaError {
+    return new SchemaError('too_deep', {}, { what: 'nesting', limit: limits.mostNesting() });
+}
+
 /** The value `text` is, read as JSON within the limits of `schema`. */
 function read(schema: Schema, text: string): Held {
     try {
         return heldOf(parse(text, schema.limits().json()).root());
     } catch (error) {
         // Reading a text throws nothing but why it is no JSON.
-        throw new SchemaError('json', { offset: (error as JsonError).at });
+        throw SchemaError.json(error as JsonError, undefined, schema.limits());
     }
 }
 
@@ -280,7 +286,7 @@ class Run {
     gather(id: number, value: Held, place: Place | undefined, depth: number): void {
         this.#spend(1);
         if (depth > this.#schema.limits().mostNesting()) {
-            throw new SchemaError('too_deep');
+            throw tooDeep(this.#schema.limits());
         }
         const keywords = this.#schema.compiled[id];
         if (keywords === false) {
@@ -510,7 +516,7 @@ class Run {
     #spend(cost: number): void {
         this.#work += cost;
         if (this.#work > this.#schema.limits().mostWork()) {
-            throw new SchemaError('too_much');
+            throw new SchemaError('too_much', {}, { limit: this.#schema.limits().mostWork() });
         }
     }
 
@@ -537,7 +543,7 @@ class Run {
     apply(id: number, value: Held, depth: number): Found | undefined {
         this.#spend(1);
         if (depth > this.#schema.limits().mostNesting()) {
-            throw new SchemaError('too_deep');
+            throw tooDeep(this.#schema.limits());
         }
         const keywords = this.#schema.compiled[id];
         if (keywords === false) {
