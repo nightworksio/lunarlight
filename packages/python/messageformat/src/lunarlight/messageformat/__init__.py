@@ -336,13 +336,55 @@ class Pseudo:
             or within a character, or the text is, or would be written,
             longer than a message that is read.
         """
-        ranges = [[start, end] for start, end in keep]
-        if any(isinstance(place, bool) or not isinstance(place, int) for one in ranges for place in one):
-            raise TypeError("a place is a whole number")
         try:
-            return native.messageformat_pseudo_keeping(text, json.dumps(ranges), self._options)
+            return native.messageformat_pseudo_keeping(text, _ranges(keep), self._options)
         except Failure as failure:
             raise lunarlight_native.error(failure, _PSEUDO_KINDS) from None
+
+    def write_keeping(self, text: str, keep: Iterable[tuple[int, int]], syntax: str = "mf2") -> str:
+        """``text``, a message in ``syntax``, written as :meth:`write` writes
+        it, but for what of its texts is in the ranges to ``keep``, as
+        :meth:`keeping` takes them: that is written as it is, with the
+        escapes of the syntax, and is not lengthened for. A character is in
+        a range by the byte the source writes it at.
+
+        :raises TypeError: where a place is no whole number.
+        :raises Unreadable: with every error, where the message has one.
+        :raises ValueError: for another syntax.
+        :raises PseudoRefused: once the message is read, where a range is
+            out of place, or what would be written is too long.
+        """
+        ranges = _ranges(keep)
+        try:
+            return native.messageformat_pseudo_write_keeping(text, syntax, ranges, self._options)
+        except Failure as failure:
+            raise lunarlight_native.error(failure, _PSEUDO_KINDS, default=_unreadable) from None
+
+    def laravel_keeping(self, text: str, keep: Iterable[tuple[int, int]]) -> str:
+        """``text``, a plain message of Laravel, written as :meth:`laravel`
+        writes it, but for what is in the ranges to ``keep``, as
+        :meth:`keeping` takes them: that is written as it is, and is not
+        lengthened for.
+
+        :raises TypeError: where a place is no whole number.
+        :raises PseudoRefused: where the message is too long, and then where
+            a range is out of place, or it would be written too long.
+        """
+        try:
+            return native.messageformat_pseudo_laravel_keeping(text, _ranges(keep), self._options)
+        except Failure as failure:
+            raise lunarlight_native.error(failure, _PSEUDO_KINDS) from None
+
+
+def _ranges(keep: Iterable[tuple[int, int]]) -> str:
+    """The ranges to keep as the engine reads them.
+
+    :raises TypeError: where a place is no whole number.
+    """
+    ranges = [[start, end] for start, end in keep]
+    if any(isinstance(place, bool) or not isinstance(place, int) for one in ranges for place in one):
+        raise TypeError("a place is a whole number")
+    return json.dumps(ranges)
 
 
 def _pseudo(text: str, syntax: str, options: str) -> str:

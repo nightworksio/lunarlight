@@ -85,16 +85,23 @@ def pseudo(groups: list[dict[str, Any]], syntax: str) -> Any:
     return [answered(group) for group in groups]
 
 
-def pseudo_keeping(groups: list[dict[str, Any]]) -> Any:
+def pseudo_keeping(groups: list[dict[str, Any]], syntax: str | None) -> Any:
     """Each text of each group as its options write it around the ranges
-    under it, or the kind it is refused by."""
+    under it, or why it is not written: a text of no syntax where
+    ``syntax`` is None, and otherwise a message of it or of Laravel."""
 
     def written(options: dict[str, Any], text: str, keep: list[Any]) -> Any:
         try:
             held = Pseudo.preset(options["preset"]) if "preset" in options else Pseudo(**options)
-            return held.keeping(text, keep)
+            if syntax is None:
+                return held.keeping(text, keep)
+            if syntax == "laravel":
+                return held.laravel_keeping(text, keep)
+            return held.write_keeping(text, keep, syntax)
         except PseudoRefused as refused:
             return [refused.kind]
+        except Unreadable as refused:
+            return errors(refused.errors)[0]
 
     def answered(group: dict[str, Any]) -> Any:
         return each(group["messages"], lambda text, keep: written(group["options"], text, keep))
@@ -391,7 +398,11 @@ def answer(given: dict[str, Any], expected: Any) -> Any:
     if asked == "pseudo_laravel":
         return pseudo(held, "laravel")
     if asked == "pseudo_keeping":
-        return pseudo_keeping(held)
+        return pseudo_keeping(held, None)
+    if asked == "pseudo_write_keeping":
+        return pseudo_keeping(held, syntax)
+    if asked == "pseudo_laravel_keeping":
+        return pseudo_keeping(held, "laravel")
     if asked == "check":
         return each(
             held, lambda locale, messages: under_texts(messages, lambda text: findings(read(text).check(locale)))

@@ -64,6 +64,26 @@ def test_a_text_is_written_around_what_it_keeps() -> None:
     assert expanded.keeping("a", []) == "[á~]"
 
 
+def test_a_message_is_written_around_what_it_keeps_in_its_texts() -> None:
+    expanded = Pseudo.preset(EXPANDED)
+    assert expanded.write_keeping("Hi &amp; {name}", [(3, 8)], "mf1") == "[Ĥí~ &amp; {name}]"
+    assert expanded.write_keeping("a \\{x\\} b", [(2, 7)]) == "[á \\{x\\} ƀ~]"
+    assert expanded.write_keeping("a", []) == expanded.write("a")
+    assert expanded.laravel_keeping("Hi %s, :name", [(3, 5)]) == "[Ĥí %s,~~ :name]"
+    assert expanded.laravel_keeping("a", iter([])) == expanded.laravel("a")
+    with pytest.raises(PseudoRefused, match="the ranges to keep"):
+        expanded.write_keeping("ab", [(2, 1)])
+    with pytest.raises(PseudoRefused, match="the ranges to keep"):
+        expanded.laravel_keeping("ab", [(-1, 1)])
+    # A message is read before its ranges are looked at.
+    with pytest.raises(Unreadable):
+        expanded.write_keeping("{", [(-1, 1)], "mf1")
+    with pytest.raises(TypeError, match=r"^a place is a whole number$"):
+        expanded.write_keeping("ab", [(0, 1.0)])  # type: ignore[list-item]
+    with pytest.raises(TypeError, match=r"^a place is a whole number$"):
+        expanded.laravel_keeping("ab", [("0", 1)])  # type: ignore[list-item]
+
+
 @pytest.mark.parametrize("keep", [[(2, 1)], [(0, 3)], [(-1, 1)], [(0, 10**30)], [(0, 1), (0, 1)]])
 def test_a_range_out_of_its_place_is_refused(keep: list[tuple[int, int]]) -> None:
     expanded = Pseudo.preset(EXPANDED)

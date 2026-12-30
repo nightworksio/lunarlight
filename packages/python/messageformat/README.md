@@ -56,6 +56,8 @@ a message that would be written too long, raise `PseudoRefused` with its
 its conditions, each `|` and every `:name` as they are.
 `keeping(text, [(6, 14)])` writes a text in any other syntax around the
 ranges of its bytes to keep, such as the placeholders the caller found.
+`write_keeping` and `laravel_keeping` write a message around those its
+caller found in its texts.
 
 Every answer is the engine's, the answer of the Rust crate, the PHP
 extension and the TypeScript package to the cases of
