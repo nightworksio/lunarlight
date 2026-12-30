@@ -20,8 +20,8 @@ use Throwable;
 
 /**
  * `Address`, `Carried`, `Special`, `Range` and `IpError` of `Lunarlight\Ip\`, for what the vectors
- * do not ask: the crate's bounds and words, an address of bytes and its bytes, what a refusal holds,
- * and that only the extension makes a value, which nothing changes.
+ * do not ask: the crate's bounds and words, an address of bytes and its bytes, what a refusal holds
+ * and says by its message's id, and that only the extension makes a value, which nothing changes.
  */
 final class IpClassesTest extends TestCase
 {
@@ -94,6 +94,7 @@ final class IpClassesTest extends TestCase
             self::assertSame($reason, $error->reason());
             self::assertSame($reason->value, $error->kind());
             self::assertSame($reason->says(), $error->getMessage());
+            self::assertSame(['id' => 'ip.' . $reason->value, 'arguments' => []], $error->said());
             self::assertSame(RuntimeException::class, get_parent_class($error));
 
             return;

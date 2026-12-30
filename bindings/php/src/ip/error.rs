@@ -109,7 +109,7 @@ impl IpError {
     /// needed, as a closure for it would be code no refusal runs.
     pub(crate) fn thrown(error: lunarlight_ip::Error) -> PhpException {
         let unknown = failure::uncased(error.kind());
-        let made = Reason::of(error).map(|reason| Made::new(Self { reason }, error.to_string()));
+        let made = Reason::of(error).map(|reason| Made::of(Self { reason }, &error));
         made.map_or(unknown, Made::thrown)
     }
 }

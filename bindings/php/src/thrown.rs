@@ -149,6 +149,18 @@ impl<T: RegisteredClass> Made<T> {
         }
     }
 
+    /// `fields`, saying what `error` says: a crate's refusal, in its own
+    /// words and by the id of its message.
+    #[cfg(feature = "ip")]
+    pub(crate) fn of(fields: T, error: &impl lunarlight_said::Says) -> Self {
+        Self {
+            fields,
+            message: error.to_string(),
+            said: Some(error.said().into_owned()),
+            previous: None,
+        }
+    }
+
     /// `error` held by the object `hold` makes of it, saying what `error`
     /// says: a crate's refusal, in its own words.
     #[cfg(feature = "http")]
