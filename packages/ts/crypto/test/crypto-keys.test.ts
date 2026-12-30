@@ -2,7 +2,7 @@
 // derives; the rest of its keys and algorithms are in `crypto.test.ts`.
 
 import { type Bytes } from '@nightworksio/lunarlight-shared';
-import { hex } from '@nightworksio/lunarlight-encoding';
+import { base64url, fromBase64url, fromHex, hex } from '@nightworksio/lunarlight-encoding';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
@@ -14,9 +14,6 @@ import {
     PrivateKey,
     PublicKey,
     VapidKey,
-    base64url,
-    fromBase64url,
-    fromHex,
     signatureFromDer,
     signatureToDer,
 } from '../src/index.ts';

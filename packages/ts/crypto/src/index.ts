@@ -46,12 +46,10 @@
  *   that names the hash of a digest of its own maps its names onto these.
  * - The {@link Algorithm} table, with its JWS, HTTP and COSE names, ECDSA over the other curve's
  *   hash and ML-DSA among them, and RSA over SHA-1 and ML-DSA checked and never made
- *   ({@link signs}); the ECDSA signature in its two forms; base64url, standard base64 and hex, each
- *   in its one spelling, hex read in either case, and either base64 read into the caller's buffer
- *   as strictly ({@link fromBase64Into}, {@link fromBase64urlInto}); and `der`, the DER reader, with tag numbers of
- *   more than one byte, and its writers; and `pem`, the armour around DER, written and read for
- *   anything public, a private key's refused there and written from a secret into another by
- *   `armourPrivate`. Every signature is made and checked by
+ *   ({@link signs}); the ECDSA signature in its two forms; and `der`, the DER reader, with tag
+ *   numbers of more than one byte, and its writers; and `pem`, the armour around DER, written and
+ *   read for anything public, a private key's refused there and written from a secret into another
+ *   by `armourPrivate`. Every signature is made and checked by
  *   `@nightworksio/lunarlight-crypto-rustcrypto`, as the Rust adapter is beside the core crate:
  *   this package asks WebCrypto for PBKDF2 alone, for `password`.
  * - `password`, a password's hash as other programs write and read it: Argon2id in the PHC string
@@ -111,19 +109,6 @@ export {
     Subscription,
 } from './agreement.ts';
 export { type Coded, type Coding, readCoded } from './coded.ts';
-// The spellings a key, a signature and a digest are written in, as the Rust crate hands on its
-// own: each is the encoding package's.
-export {
-    base64,
-    base64url,
-    fromBase64,
-    fromBase64Into,
-    fromBase64url,
-    fromBase64urlInto,
-    fromHex,
-    hex,
-} from '@nightworksio/lunarlight-encoding';
-export { isLowerHex } from '@nightworksio/lunarlight-bytes';
 export * as der from './reading.ts';
 export * as password from './password.ts';
 export * as pem from './pem.ts';

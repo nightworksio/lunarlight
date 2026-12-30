@@ -10,7 +10,6 @@ import {
     type Subscription as Keys,
     VAPID_MOST_LIFETIME,
     VapidKey,
-    fromBase64url,
 } from '@nightworksio/lunarlight-crypto';
 import { sealPush, verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import type { HttpRequest } from '@nightworksio/lunarlight-http';
@@ -29,6 +28,7 @@ import {
     Topic,
     WebPushError,
 } from '../src/index.ts';
+import { fromBase64url } from '@nightworksio/lunarlight-encoding';
 
 const ENDPOINT = 'https://push.example.net/push/JzLQ3raZJfFBR0aqvOMsLrt54w4rJUsV';
 /** RFC 8291's section 5: the receiver's key and secret, the message, what was drawn, and the body. */

@@ -26,13 +26,7 @@
 // read.
 
 import { same, utf8 } from '@nightworksio/lunarlight-shared';
-import {
-    type PublicKey,
-    type Verify,
-    der,
-    fromBase64url,
-    x509,
-} from '@nightworksio/lunarlight-crypto';
+import { type PublicKey, type Verify, der, x509 } from '@nightworksio/lunarlight-crypto';
 import { verify as verified } from '@nightworksio/lunarlight-crypto-rustcrypto';
 
 import {
@@ -50,6 +44,7 @@ import { JsonObject } from './object.ts';
 import { root } from './root.ts';
 import { certificate, list, listedOnce, rootsOnce, texts } from './settings.ts';
 import { StatusList } from './status.ts';
+import { fromBase64url } from '@nightworksio/lunarlight-encoding';
 
 /**
  * Google's roots of Android's key attestation, as Google publishes them at

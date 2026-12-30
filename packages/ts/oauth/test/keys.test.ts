@@ -1,5 +1,5 @@
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
-import { type JwkSet, Limits, base64url } from '@nightworksio/lunarlight-crypto';
+import { type JwkSet, Limits } from '@nightworksio/lunarlight-crypto';
 import {
     type HttpRequest,
     type HttpResponse,
@@ -12,6 +12,7 @@ import { describe, expect, test } from 'vitest';
 import { rejected, thrown } from '../../tools/thrown.ts';
 import { Failure, type Keeping, MOST_ANSWER_BYTES, Metadata, ProviderKeys } from '../src/index.ts';
 import { freshness } from '../src/freshness.ts';
+import { base64url } from '@nightworksio/lunarlight-encoding';
 
 const ISSUER = 'https://id.example';
 const KEYS = 'https://id.example/keys';

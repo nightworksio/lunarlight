@@ -1,12 +1,11 @@
 import { utf8 } from '@nightworksio/lunarlight-shared';
-import { hex } from '@nightworksio/lunarlight-encoding';
+import { base64url, hex } from '@nightworksio/lunarlight-encoding';
 import {
     CryptoError,
     Jwk,
     PrivateKey,
     PublicKey,
     SharedKey,
-    base64url,
 } from '@nightworksio/lunarlight-crypto';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test, vi } from 'vitest';

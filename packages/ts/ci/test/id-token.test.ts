@@ -2,7 +2,6 @@
 // request shows, the flow, and how each refusal is said and explained.
 import { inspect } from 'node:util';
 
-import { base64url } from '@nightworksio/lunarlight-crypto';
 import { type BaseFault, Credential, HttpError } from '@nightworksio/lunarlight-http';
 import { codes } from '@nightworksio/lunarlight-problem';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
@@ -20,6 +19,7 @@ import {
     unreachable,
     variable,
 } from '../src/index.ts';
+import { base64url } from '@nightworksio/lunarlight-encoding';
 
 const REQUEST_TOKEN = 'an-invented-request-token';
 

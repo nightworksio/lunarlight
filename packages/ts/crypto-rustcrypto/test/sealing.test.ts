@@ -1,13 +1,6 @@
 import { utf8 } from '@nightworksio/lunarlight-shared';
-import {
-    type Cipher,
-    CryptoError,
-    type Sealing,
-    SealingKey,
-    SharedKey,
-    fromHex,
-    hex,
-} from '@nightworksio/lunarlight-crypto';
+import { type Cipher, CryptoError, type Sealing,
+    SealingKey, SharedKey } from '@nightworksio/lunarlight-crypto';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
@@ -21,6 +14,7 @@ import { open, openUnder, seal, sealUnder } from '../src/index.ts';
 import { tables } from '../../tools/files.ts';
 import { leftovers } from '../../tools/leftovers.ts';
 import { handed, wiped } from './handed.ts';
+import { fromHex, hex } from '@nightworksio/lunarlight-encoding';
 
 function bytes(text: string): Uint8Array<ArrayBuffer> {
     const read = fromHex(text);

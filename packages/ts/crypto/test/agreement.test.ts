@@ -19,10 +19,10 @@ import {
     SALT_LENGTH,
     SharedKey,
     Subscription,
-    fromBase64url,
     nameOf,
     pem,
 } from '../src/index.ts';
+import { fromBase64url } from '@nightworksio/lunarlight-encoding';
 
 /** The browser's key pair and authentication secret of RFC 8291, section 5. */
 const RECEIVER =

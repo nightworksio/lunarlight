@@ -1,6 +1,7 @@
 // An Android key's description read by itself: the origin Android numbers, the lower of its levels,
 // and nothing read of a chain of no certificate. The vectors answer the rest.
-import { fromBase64url, x509 } from '@nightworksio/lunarlight-crypto';
+import { x509 } from '@nightworksio/lunarlight-crypto';
+import { fromBase64url } from '@nightworksio/lunarlight-encoding';
 import { expect, test } from 'vitest';
 
 import { KEY_ORIGINS, unverifiedKeyDescription } from '../src/index.ts';

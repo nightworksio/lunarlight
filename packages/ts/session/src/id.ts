@@ -3,8 +3,7 @@
 
 import { isLowerHex } from '@nightworksio/lunarlight-bytes';
 import { HOST_RANDOM, type Random, sha256, utf8 } from '@nightworksio/lunarlight-shared';
-import { fromHex, hex } from '@nightworksio/lunarlight-encoding';
-import { base64url } from '@nightworksio/lunarlight-crypto';
+import { base64url, fromHex, hex } from '@nightworksio/lunarlight-encoding';
 import { Secret, type SecretTextLike, inspectedAs, same } from '@nightworksio/lunarlight-secret';
 
 import { SessionError } from './error.ts';

@@ -14,7 +14,6 @@ import {
     secondsOf,
     utf8,
 } from '@nightworksio/lunarlight-shared';
-import { base64url } from '@nightworksio/lunarlight-crypto';
 
 import {
     CHALLENGE_LENGTH,
@@ -32,6 +31,7 @@ import { refuse } from './error.ts';
 import { JsonObject } from './object.ts';
 import type { CredentialRecord } from './record.ts';
 import { type Settings, wantsChains } from './settings.ts';
+import { base64url } from '@nightworksio/lunarlight-encoding';
 
 /**
  * What a passkey is registered for: the user's handle, at most {@link MOST_USER_BYTES} random

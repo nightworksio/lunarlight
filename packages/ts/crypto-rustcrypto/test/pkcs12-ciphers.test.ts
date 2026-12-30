@@ -1,8 +1,7 @@
 // What a PKCS#12 bundle's keys are derived with and its older values are encrypted under, held to
 // what OpenSSL answers.
 import { type Bytes, utf8 } from '@nightworksio/lunarlight-shared';
-import { hex } from '@nightworksio/lunarlight-encoding';
-import { fromHex } from '@nightworksio/lunarlight-crypto';
+import { fromHex, hex } from '@nightworksio/lunarlight-encoding';
 import { expect, test } from 'vitest';
 
 import { counting } from '../../tools/counting.ts';

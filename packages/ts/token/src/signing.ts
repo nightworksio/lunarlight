@@ -6,7 +6,6 @@ import {
     JwtClaims,
     PrivateKey,
     SharedKey,
-    base64url,
     jwtHeader,
     sign as signed,
 } from '@nightworksio/lunarlight-crypto';
@@ -19,6 +18,7 @@ import { at, carried, name, purposed, typ } from './format.ts';
 import type { Hash } from './hash.ts';
 import { Token, drawn } from './token.ts';
 import { handed, minted } from './wasm.ts';
+import { base64url } from '@nightworksio/lunarlight-encoding';
 
 /** What a token is minted for. */
 export interface Mint {

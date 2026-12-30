@@ -5,7 +5,7 @@
 // Rust runner has the implementation of the ports work it out.
 
 import { type Bytes, same, utf8 } from '@nightworksio/lunarlight-shared';
-import { base64, fromBase64, hex } from '@nightworksio/lunarlight-encoding';
+import { base64, fromBase64, fromBase64url, fromHex, hex } from '@nightworksio/lunarlight-encoding';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';
@@ -32,7 +32,6 @@ import {
     der,
     digestBy,
     digestHashNamed,
-    fromBase64url,
     fromCose,
     pem,
     readCoded,
@@ -48,7 +47,6 @@ import {
     signatureFromDer,
     signatureToDer,
     x509,
-    fromHex,
 } from '../src/index.ts';
 
 /** What this package answers for `input`, whose `case` says what it asks. */

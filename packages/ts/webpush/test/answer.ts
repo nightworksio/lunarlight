@@ -4,7 +4,7 @@
 // answered as one whose header is `unverified`.
 
 import { utf8 } from '@nightworksio/lunarlight-shared';
-import { base64, fromBase64 } from '@nightworksio/lunarlight-encoding';
+import { base64, fromBase64, fromBase64url } from '@nightworksio/lunarlight-encoding';
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import {
     Compact,
@@ -12,7 +12,6 @@ import {
     type Subscription as Keys,
     VAPID_LIFETIME,
     VapidKey,
-    fromBase64url,
 } from '@nightworksio/lunarlight-crypto';
 import { sealPush, verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import { exposedBody } from '@nightworksio/lunarlight-http';

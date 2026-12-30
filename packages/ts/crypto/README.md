@@ -202,15 +202,10 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
 - `digestBy` is the digest of bytes by a `DigestHash`, `'SHA-1'`,
   `'SHA-256'`, `'SHA-384'` or `'SHA-512'` (`DIGEST_HASHES`), the hash a
   format names a digest of its own by, mapped onto these.
-- `base64` and `fromBase64` write and read standard base64 with its
-  padding, and `hex` and `fromHex` hexadecimal, written in lower case and
-  read in either, beside `base64url` and `fromBase64url`. Each reader
-  refuses what an encoder would not have written, a missing pad, a space,
-  another alphabet, a bit set past the last byte or an odd digit, and
-  answers `undefined`, so a value has one spelling. `fromBase64Into` and
-  `fromBase64urlInto` read as strictly into a `Uint8Array` the caller
-  holds, and answer how many bytes they wrote, or `undefined` where the
-  text is refused or its bytes do not fit.
+- A key, a signature and a digest are written in base64url, standard
+  base64 and hexadecimal as the encoding package writes them, each in one
+  spelling and read back as strictly; a caller imports `base64`,
+  `base64url`, `hex` and their readers from that package.
 - `ed25519Weak` names the Ed25519 points a strict verifier refuses, those
   of small order and those whose coordinate is not reduced, which every
   implementation of the ports refuses before it is asked.

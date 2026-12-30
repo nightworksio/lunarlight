@@ -11,7 +11,7 @@
 import { HOST_RANDOM, type Random, wellFormed } from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import type { Secret } from '@nightworksio/lunarlight-secret';
-import { type PrivateKey, PublicKey, SharedKey, base64url } from '@nightworksio/lunarlight-crypto';
+import { type PrivateKey, PublicKey, SharedKey } from '@nightworksio/lunarlight-crypto';
 import {
     type Holding,
     handoff,
@@ -26,6 +26,7 @@ import { KINDS, type Kind, TokenError } from './error.ts';
 import { at } from './format.ts';
 import { Hash } from './hash.ts';
 import { Token } from './token.ts';
+import { base64url } from '@nightworksio/lunarlight-encoding';
 
 /**
  * The version of this package. A module is used only where it carries the tokens at this version,

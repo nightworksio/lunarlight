@@ -3,7 +3,7 @@
 import { inspect } from 'node:util';
 
 import { utf8 } from '@nightworksio/lunarlight-shared';
-import { CryptoError, KeyError, PublicKey, base64url, x509 } from '@nightworksio/lunarlight-crypto';
+import { CryptoError, KeyError, PublicKey, x509 } from '@nightworksio/lunarlight-crypto';
 import { codes } from '@nightworksio/lunarlight-problem';
 import { describe, expect, test, vi } from 'vitest';
 
@@ -23,6 +23,7 @@ import { coseKey, fromUuid } from '../src/encoding.ts';
 import { isDomain, isOrigin } from '../src/origin.ts';
 import { input, refusal } from './make.ts';
 import { thrown } from './thrown.ts';
+import { base64url } from '@nightworksio/lunarlight-encoding';
 
 const PARTY = { id: 'example.org', name: 'Example', origins: ['https://example.org'] };
 const NOW = new Date(1_800_000_000_000);

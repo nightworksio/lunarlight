@@ -7,7 +7,6 @@
 // of its own.
 
 import { HOST_RANDOM, type Random, secondsOf } from '@nightworksio/lunarlight-shared';
-import { base64url } from '@nightworksio/lunarlight-crypto';
 import { handoff, through, translated } from '@nightworksio/lunarlight-handoff';
 
 import { CHALLENGE_LENGTH } from './bounds.ts';
@@ -16,6 +15,7 @@ import type { Authenticated, Registered } from './check.ts';
 import { KINDS, type Kind, WebAuthnError } from './error.ts';
 import { CredentialRecord } from './record.ts';
 import type { AuthenticationResponse, RegistrationResponse } from './response.ts';
+import { base64url } from '@nightworksio/lunarlight-encoding';
 
 /**
  * The version of this package. A module is used only where it carries the ceremonies at this
