@@ -683,7 +683,7 @@ mod claim {
         async fn walk(
             &self,
             at: Place<'_>,
-            walk: Walk,
+            walk: Walk<'_>,
             after: &Cursor,
         ) -> Result<Option<Walked>, FilesError> {
             self.files.walk(at, walk, after).await

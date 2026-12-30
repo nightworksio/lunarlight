@@ -244,7 +244,10 @@ lunarlight_port::port! {
         /// named as [`EntryKind::Other`](crate::EntryKind::Other), and a
         /// link to a directory is named so and never gone into. A
         /// directory is the way to its files and is not named, and a name
-        /// that no [`Below`] writes is left out, as no call reaches it.
+        /// that no [`Below`] writes is left out, as no call reaches it. A
+        /// directory whose name the walk
+        /// [passes over](crate::Walk::passing_over) is not gone into
+        /// either, and none of its files is named.
         ///
         /// The pages are read one call at a time, and what is written
         /// between two of them is named or not by where its path sorts: a
@@ -275,7 +278,7 @@ lunarlight_port::port! {
         fn walk(
             &self,
             directory: Place<'_>,
-            walk: Walk,
+            walk: Walk<'_>,
             after: &Cursor,
         ) -> impl Future<Output = Result<Option<Walked>, FilesError>> + Send => walk_boxed;
 

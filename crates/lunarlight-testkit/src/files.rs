@@ -398,7 +398,7 @@ impl Tree {
     fn walk(
         &self,
         place: Place<'_>,
-        walk: Walk,
+        walk: Walk<'_>,
         after: &Cursor,
     ) -> Result<Option<Walked>, FilesError> {
         let listing = Listing::resumed(ADAPTER, ROOT, place, walk, after)?;
@@ -699,7 +699,7 @@ impl Files for FakeFiles {
     async fn walk(
         &self,
         directory: Place<'_>,
-        walk: Walk,
+        walk: Walk<'_>,
         after: &Cursor,
     ) -> Result<Option<Walked>, FilesError> {
         let walked = |tree: &mut Tree| tree.walk(directory, walk, after);

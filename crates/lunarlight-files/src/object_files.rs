@@ -577,7 +577,7 @@ impl<O: Objects> Files for ObjectFiles<O> {
     async fn walk(
         &self,
         directory: Place<'_>,
-        walk: Walk,
+        walk: Walk<'_>,
         after: &Cursor,
     ) -> Result<Option<Walked>, FilesError> {
         let store = self.objects.identity();

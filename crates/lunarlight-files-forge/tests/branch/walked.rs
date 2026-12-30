@@ -75,7 +75,7 @@ fn names(walked: &Walked) -> Vec<(&str, EntryKind)> {
 fn all(
     files: &BranchFiles<&Stand>,
     directory: Place<'_>,
-    walk: Walk,
+    walk: Walk<'_>,
 ) -> Result<Vec<(String, EntryKind)>, FilesError> {
     rest(files, directory, walk, Cursor::start())
 }
@@ -85,7 +85,7 @@ fn all(
 fn rest(
     files: &BranchFiles<&Stand>,
     directory: Place<'_>,
-    walk: Walk,
+    walk: Walk<'_>,
     after: Cursor,
 ) -> Result<Vec<(String, EntryKind)>, FilesError> {
     let mut found = Vec::new();

@@ -11,7 +11,7 @@ fn below(path: &str) -> Below {
 const ROOT: &str = "/srv/kept";
 
 /// A page of a listing of the root by `std`, from its start.
-fn fresh(walk: Walk) -> Listing<'static> {
+fn fresh(walk: Walk<'static>) -> Listing<'static> {
     Listing::resumed("std", ROOT, Place::Root, walk, &Cursor::start()).unwrap()
 }
 
@@ -338,6 +338,94 @@ fn a_cut_refuses_a_directory_too_deep_where_its_path_sorts() {
     );
 }
 
+/// The names a walk of a project passes over.
+const PASSED: &[&str] = &["node_modules", ".git"];
+
+#[test]
+fn a_walk_passes_over_the_directories_it_names_and_keeps_its_bounds() {
+    let walk = Walk::deep().within_depth(3).at_most(4).by(5);
+    let passing = walk.passing_over(PASSED);
+    assert_eq!(passing.passed_over(), PASSED);
+    assert_eq!(Walk::deep().passed_over(), &[] as &[&str]);
+    assert_eq!(
+        (
+            passing.is_deep(),
+            passing.depth(),
+            passing.most(),
+            passing.page()
+        ),
+        (true, 3, 4, 5)
+    );
+    assert!(!Walk::shallow().passing_over(PASSED).is_deep());
+}
+
+#[test]
+fn a_cut_names_nothing_in_a_directory_passed_over_and_finds_none_of_it_too_deep() {
+    let entries = || {
+        vec![
+            file("a"),
+            directory("node_modules"),
+            file("node_modules/x"),
+            directory("node_modules/deep/er"),
+            file("node_modules/deep/er/y"),
+            directory("src"),
+            file("src/node_modules"),
+            directory("src/lib"),
+            directory("src/lib/.git"),
+            file("src/lib/.git/HEAD"),
+            file("src/lib/kept"),
+        ]
+    };
+    let walk = Walk::deep().within_depth(3);
+    let passing = fresh(walk.passing_over(PASSED)).cut(entries()).unwrap();
+    // A file of a name passed over is named as any other.
+    assert_eq!(paths(&passing), ["a", "src/lib/kept", "src/node_modules"]);
+    assert_eq!(
+        fresh(walk).cut(entries()),
+        Err(FilesError::too_deep(&below("node_modules/deep/er"), 3))
+    );
+    // The directory listed is gone into whatever its name.
+    let listed = below("node_modules");
+    let inside = Listing::resumed(
+        "std",
+        ROOT,
+        Place::Below(&listed),
+        Walk::deep().passing_over(PASSED),
+        &Cursor::start(),
+    );
+    let inside = inside.unwrap().cut(entries()).unwrap();
+    assert_eq!(paths(&inside), ["node_modules/deep/er/y", "node_modules/x"]);
+}
+
+#[test]
+fn a_cursor_is_taken_only_by_a_walk_that_passes_over_the_same_names() {
+    let walk = Walk::deep().by(1);
+    let entries = || vec![file("a"), file("b")];
+    let first = fresh(walk.passing_over(PASSED)).cut(entries()).unwrap();
+    let next = first.next().unwrap().clone();
+    // The names in another order, or one of them named twice, are the same.
+    for same in [
+        &[".git", "node_modules"][..],
+        &[".git", "node_modules", ".git"],
+    ] {
+        let again = Listing::resumed("std", ROOT, Place::Root, walk.passing_over(same), &next);
+        assert_eq!(again.unwrap().after(), Some("a"), "{same:?}");
+    }
+    for other in [&[][..], &[".git"], &["node_modules", ".git", "vendor"]] {
+        let refused = Listing::resumed("std", ROOT, Place::Root, walk.passing_over(other), &next);
+        assert_eq!(
+            refused.unwrap_err().reason(),
+            FilesErrorKind::BadCursor,
+            "{other:?}"
+        );
+    }
+    // A walk that passes over none writes the cursor of one with no names.
+    let plain = fresh(walk).cut(entries()).unwrap();
+    let none = fresh(walk.passing_over(&[])).cut(entries()).unwrap();
+    assert_eq!(plain.next(), none.next());
+    assert_ne!(plain.next(), Some(&next));
+}
+
 /// A cursor a listing of `state` by `std` reads, deep within two levels.
 fn read(text: &str) -> Result<Option<String>, FilesErrorKind> {
     let state = below("state");
@@ -652,6 +740,15 @@ fn a_descent_names_the_files_in_the_order_of_their_paths() {
     // A directory taken away since it was named holds nothing, and one
     // whose name no path holds is not asked for.
     assert_eq!(tree.listed, [".", "a", "a/d", "empty", "gone"]);
+}
+
+#[test]
+fn a_descent_lists_no_directory_the_walk_passes_over() {
+    let mut tree = tree();
+    let walked = tree.walked(fresh(Walk::deep().passing_over(&["d", "empty"])));
+    let walked = walked.unwrap().unwrap();
+    assert_eq!(paths(&walked), ["a.txt", "a/b", "a/c", "a0", "link"]);
+    assert_eq!(tree.listed, [".", "a", "gone"]);
 }
 
 #[test]

@@ -109,7 +109,7 @@ impl<H: Http> BranchFiles<H> {
     pub(crate) async fn walked(
         &self,
         directory: Place<'_>,
-        walk: Walk,
+        walk: Walk<'_>,
         after: &Cursor,
     ) -> Result<Option<Walked>, FilesError> {
         if let Place::Below(path) = directory {

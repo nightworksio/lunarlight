@@ -205,7 +205,7 @@ impl Files for Flawed {
     async fn walk(
         &self,
         directory: Place<'_>,
-        walk: Walk,
+        walk: Walk<'_>,
         after: &Cursor,
     ) -> Result<Option<Walked>, FilesError> {
         self.0.walk(directory, walk, after).await

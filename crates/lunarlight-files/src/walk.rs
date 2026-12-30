@@ -29,20 +29,25 @@ const DEEP: &str = "d";
 const SHALLOW: &str = "s";
 
 /// How the files below a directory are listed: however deep or of that
-/// directory alone, and within which bounds.
+/// directory alone, within which bounds, and past which directories.
 ///
 /// A listing is a stranger's directory read into memory, so each of its
 /// sizes has a bound, and what passes one is refused rather than cut
 /// short: a listing cut short is one the caller takes for whole.
+///
+/// It borrows the names of the directories it passes over, so it stays a
+/// value that is copied, as every bound is: a walk of `node_modules`,
+/// `vendor` and `.git` names them where they are written once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Walk {
+pub struct Walk<'a> {
     deep: bool,
     depth: usize,
     most: usize,
     page: usize,
+    passed: &'a [&'a str],
 }
 
-impl Walk {
+impl<'a> Walk<'a> {
     /// How many levels below the directory a listing goes, unless
     /// [`within_depth`](Self::within_depth) says otherwise.
     pub const DEPTH: usize = 32;
@@ -64,6 +69,7 @@ impl Walk {
             depth: Self::DEPTH,
             most: Self::MOST,
             page: Self::PAGE,
+            passed: &[],
         }
     }
 
@@ -104,6 +110,38 @@ impl Walk {
     pub const fn by(self, page: usize) -> Self {
         let page = if page == 0 { 1 } else { page };
         Self { page, ..self }
+    }
+
+    /// The same, passing over every directory below the one listed whose
+    /// name is one of `names`: it is not gone into, none of its files is
+    /// named, and it is refused as too deep by no bound, so a walk of a
+    /// project passes over its `node_modules` and its `.git` however much
+    /// they hold. A name is held to a directory's as it is written, byte
+    /// for byte, and a file of that name is named as any other. The
+    /// directory listed is gone into whatever its name.
+    ///
+    /// The names are part of the listing: a cursor is taken only by a
+    /// walk that passes over the same ones, in any order.
+    #[must_use]
+    pub const fn passing_over<'b>(self, names: &'b [&'b str]) -> Walk<'b> {
+        Walk {
+            deep: self.deep,
+            depth: self.depth,
+            most: self.most,
+            page: self.page,
+            passed: names,
+        }
+    }
+
+    /// The names of the directories it passes over, as they were given.
+    #[must_use]
+    pub const fn passed_over(self) -> &'a [&'a str] {
+        self.passed
+    }
+
+    /// Whether it passes over a directory named `name`.
+    fn passes_over(self, name: &str) -> bool {
+        self.passed.iter().any(|passed| *passed == name)
     }
 
     /// Whether it goes below the directories it meets.
@@ -190,11 +228,12 @@ impl Found {
 /// exactly as it was written. The path in it is held to what every path
 /// is held to.
 ///
-/// It ends in a sum of its text, of the directory that is listed and of
+/// It ends in a sum of its text, of the directory that is listed, of
 /// what the implementation names its root by: a bucket, a directory of
-/// the host, a branch. Neither of the two is written in it, so a cursor
-/// is taken only where it was made, and shows nothing of where that is
-/// but a sum a guess can be held against.
+/// the host, a branch, and of the names of the directories the walk
+/// passes over. None of those is written in it, so a cursor is taken
+/// only where it was made, and shows nothing of where that is but a sum
+/// a guess can be held against.
 ///
 /// The sum tells a cursor that was cut, retyped or carried elsewhere from
 /// one that was made here. It is no seal: whoever knows the form and the
@@ -316,7 +355,7 @@ pub struct Listing<'a> {
     adapter: &'static str,
     root: String,
     directory: Place<'a>,
-    walk: Walk,
+    walk: Walk<'a>,
     count: usize,
     after: Option<String>,
     pin: String,
@@ -345,7 +384,7 @@ impl<'a> Listing<'a> {
         adapter: &'static str,
         root: &str,
         directory: Place<'a>,
-        walk: Walk,
+        walk: Walk<'a>,
         after: &Cursor,
     ) -> Result<Self, FilesError> {
         let mut listing = Self {
@@ -395,7 +434,7 @@ impl<'a> Listing<'a> {
 
     /// How it is listed.
     #[must_use]
-    pub const fn walk(&self) -> Walk {
+    pub const fn walk(&self) -> Walk<'a> {
         self.walk
     }
 
@@ -425,6 +464,21 @@ impl<'a> Listing<'a> {
         Some(rest.len()).filter(|level| *level > 0)
     }
 
+    /// Whether `below` lies in a directory the walk passes over, below
+    /// the one listed: one on the way to it, or `below` itself where it
+    /// is a directory, as `directory` says.
+    fn passes(&self, below: &Below, directory: bool) -> bool {
+        let way = if directory {
+            below.segments()
+        } else {
+            below.parents()
+        };
+        let listed = self.directory.segments().len();
+        way.iter()
+            .skip(listed)
+            .any(|step| self.walk.passes_over(step))
+    }
+
     /// Offers the page what stands at `path`, a path from the root, which
     /// is `kind` and no directory. Paths are offered in the order of their
     /// bytes, and answered whether the page takes more: `false` once it is
@@ -433,7 +487,8 @@ impl<'a> Listing<'a> {
     /// A path the pages before named is passed over, and so is one that is
     /// no [`Below`] as it is written, or is not below the directory
     /// listed. One that lies deeper than a listing of the directory alone
-    /// goes is passed over too.
+    /// goes is passed over too, and so is one in a directory the walk
+    /// passes over, however deep.
     ///
     /// # Errors
     ///
@@ -451,6 +506,9 @@ impl<'a> Listing<'a> {
         let Some(level) = self.level(&below) else {
             return Ok(true);
         };
+        if self.passes(&below, false) {
+            return Ok(true);
+        }
         if level > self.walk.depth() {
             if self.walk.is_deep() {
                 return Err(FilesError::too_deep(&below, self.walk.depth()));
@@ -471,8 +529,9 @@ impl<'a> Listing<'a> {
 
     /// The directory at `path`, a path from the root, where a deep listing
     /// goes below it: nothing where every path below it was named by the
-    /// pages before, its path is no [`Below`] as it is written, or it is
-    /// not below the directory listed.
+    /// pages before, its path is no [`Below`] as it is written, it is not
+    /// below the directory listed, or the walk passes over it or one it is
+    /// in.
     ///
     /// # Errors
     ///
@@ -494,6 +553,9 @@ impl<'a> Listing<'a> {
         let Some(level) = self.level(&below) else {
             return Ok(None);
         };
+        if self.passes(&below, true) {
+            return Ok(None);
+        }
         if level >= self.walk.depth() {
             return Err(FilesError::too_deep(&below, self.walk.depth()));
         }
@@ -557,18 +619,26 @@ impl<'a> Listing<'a> {
         Cursor(format!("{text}{PART}{sum:016x}"))
     }
 
-    /// What the sum of a cursor is of: its `text`, the root and the
-    /// directory listed, each parted from the next by a NUL, which neither
-    /// the text nor a path holds. So a cursor carried to another root or
-    /// another directory has another sum than the one it ends in.
+    /// What the sum of a cursor is of: its `text`, the root, the
+    /// directory listed and each name the walk passes over, in the order
+    /// of their bytes and each once, parted from the next by a NUL, which
+    /// neither the text nor a path holds. So a cursor carried to another
+    /// root, another directory or a walk that passes over other names has
+    /// another sum than the one it ends in, and one of a walk that passes
+    /// over none sums what it would were there no names at all.
     fn bound(&self, text: &str) -> Vec<u8> {
         let directory = match self.directory {
             Place::Root => "",
             Place::Below(below) => below.as_str(),
         };
-        [text, self.root.as_str(), directory]
-            .join("\0")
-            .into_bytes()
+        let mut passed = self.walk.passed_over().to_vec();
+        passed.sort_unstable();
+        passed.dedup();
+        let parts: Vec<&str> = [text, self.root.as_str(), directory]
+            .into_iter()
+            .chain(passed)
+            .collect();
+        parts.join("\0").into_bytes()
     }
 
     /// The count, the place and the pin the cursor `text` names, where it

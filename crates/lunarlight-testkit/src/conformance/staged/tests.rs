@@ -68,7 +68,7 @@ impl<S: Sync> Files for Slipped<S> {
     async fn walk(
         &self,
         directory: Place<'_>,
-        walk: Walk,
+        walk: Walk<'_>,
         after: &Cursor,
     ) -> Result<Option<Walked>, FilesError> {
         self.files.walk(directory, walk, after).await

@@ -80,6 +80,10 @@ async fn the_rest_of_the_port_is_done_as_the_directory_does_it() {
     assert_eq!(paths(&first), ["moved/kept.json"]);
     let rest = files.walk(Place::Root, walk, first.next().unwrap()).await;
     assert_eq!(paths(&rest.unwrap().unwrap()), ["state/kept.json"]);
+    // The names it passes over go to the thread that walks.
+    let passing = walk.passing_over(&["moved"]);
+    let passed = files.walk(Place::Root, passing, &Cursor::start()).await;
+    assert_eq!(paths(&passed.unwrap().unwrap()), ["state/kept.json"]);
     let moved = below("moved");
     let inside = files
         .walk(Place::Below(&moved), Walk::shallow(), &Cursor::start())

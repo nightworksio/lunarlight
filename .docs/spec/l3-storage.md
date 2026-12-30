@@ -565,14 +565,20 @@ A value kept for a time over any `Kv`, worked out once however many ask.
   `Walk` bounds it: `Walk::DEPTH` directories deep and `Walk::MOST` files
   over all its pages, refused past them as `TooDeep` and `TooLarge` and
   never cut short, and `Walk::PAGE` files a page.
+- `Walk::passing_over` names directories a walk does not go into, as
+  `node_modules`, `vendor` and `.git`: one of those names below the
+  directory walked is passed over with all it holds, and no bound is
+  held to it. The walk borrows the names, so it stays `Copy`.
 - A cursor is text an implementation made: its kind, how deep the walk
   goes, how many files the pages before named, the path of the last,
   what the implementation pinned the walk to, and a sum.
-- The sum is of that text, of the directory walked and of what the
+- The sum is of that text, of the directory walked, of what the
   implementation names its root by: a bucket's URL, a directory's path,
-  a repository and a branch. Neither is written in the cursor. So one
-  made by another kind of implementation, for another root or another
-  directory, the one above among them, or changed, is `BadCursor`.
+  a repository and a branch, and of the names the walk passes over.
+  None is written in the cursor. So one made by another kind of
+  implementation, for another root or another directory, the one above
+  among them, by a walk that passes over other names, or changed, is
+  `BadCursor`.
 - A cursor holds no secret, and the sum is no seal: whoever knows the
   root writes one, and gains a place in a listing they could ask for
   from its start, or a listing at another pin. A walk whose pin is gone is refused as `Expired`.

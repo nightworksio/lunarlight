@@ -73,7 +73,7 @@ impl Astray {
     }
 
     /// The walk it makes of `walk`, asked to go on after `after`.
-    fn bent(&self, walk: Walk, after: &Cursor) -> Walk {
+    fn bent<'w>(&self, walk: Walk<'w>, after: &Cursor) -> Walk<'w> {
         match self.1 {
             Stray::WalksDeepAlways if !walk.is_deep() => {
                 Walk::deep().at_most(walk.most()).by(walk.page())
@@ -173,7 +173,7 @@ impl Files for Astray {
     async fn walk(
         &self,
         directory: Place<'_>,
-        walk: Walk,
+        walk: Walk<'_>,
         after: &Cursor,
     ) -> Result<Option<Walked>, FilesError> {
         if self.is(Stray::WalksNoRoot) && directory == Place::Root {

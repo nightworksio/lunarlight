@@ -544,7 +544,7 @@ impl<H: Http> Files for BranchFiles<H> {
     async fn walk(
         &self,
         directory: Place<'_>,
-        walk: Walk,
+        walk: Walk<'_>,
         after: &Cursor,
     ) -> Result<Option<Walked>, FilesError> {
         self.walked(directory, walk, after).await

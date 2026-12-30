@@ -187,7 +187,7 @@ impl Files for TokioFiles {
     fn walk(
         &self,
         directory: Place<'_>,
-        walk: Walk,
+        walk: Walk<'_>,
         after: &Cursor,
     ) -> impl Future<Output = Result<Option<Walked>, FilesError>> + Send {
         let files = Arc::clone(&self.directory);
@@ -196,7 +196,18 @@ impl Files for TokioFiles {
             Place::Below(below) => Some(below.clone()),
         };
         let after = after.clone();
-        blocking_at(place, move |place| files.walk_blocking(place, walk, &after))
+        // The walk borrows the names it passes over, and the thread that
+        // does it outlives the borrow: it is handed its own.
+        let passed: Vec<String> = walk
+            .passed_over()
+            .iter()
+            .map(|&name| name.to_owned())
+            .collect();
+        let bounds = walk.passing_over(&[]);
+        blocking_at(place, move |place| {
+            let passed: Vec<&str> = passed.iter().map(String::as_str).collect();
+            files.walk_blocking(place, bounds.passing_over(&passed), &after)
+        })
     }
 
     fn modified(
