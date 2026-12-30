@@ -91,3 +91,14 @@ for (const read of Calendar.read(bytes, new Limits().properties(10_000)).events(
 - Every part is held in a private field, so neither a log of a calendar, a
   component, a property, an event, an alarm or a free/busy answer nor
   `JSON.stringify` shows what a value says.
+
+## The runtime's zones
+
+The rules of a zone are the runtime's own IANA time zone database, read
+through `Intl`, where the Rust crate reads the release `jiff` bundles,
+which `jiff-tzdb` in `Cargo.lock` names. The zones of `vectors/ical/`
+and `vectors/schedule/` were written from tzdata 2026f, as
+`vectors/schedule/README.md` says.
+
+A runtime with an older release can answer otherwise of a zone whose
+rules changed since. `tools/runtime.test.ts` fails on such a runtime.
