@@ -20,7 +20,7 @@ use std::time::Duration;
 pub(crate) const HEAD_START: Duration = Duration::from_millis(250);
 
 /// One attempt to connect, boxed as every port's future is.
-pub(crate) type Attempt<'a, T> = lunarlight_secret::Boxed<'a, io::Result<T>>;
+pub(crate) type Attempt<'a, T> = lunarlight_port::Boxed<'a, io::Result<T>>;
 
 /// What the first of `attempts` to connect connected, or why the last to
 /// fail failed where none connects.
