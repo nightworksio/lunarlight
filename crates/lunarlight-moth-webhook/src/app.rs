@@ -1,34 +1,45 @@
-//! The webhooks an application sends, put beside each request for the
-//! handler that writes one, and sent from a scheduled job.
+//! The webhooks of an application: those it sends, held in its context for
+//! the handler that writes one and sent from a scheduled job, and those it
+//! is sent, each verified before its handler runs.
 
 use std::fmt;
+use std::marker::PhantomData;
 use std::sync::Arc;
 
-use http::request::Parts;
+use http::Method;
 use lunarlight_clock::{Clock, Timer};
 use lunarlight_egress::Resolver;
 use lunarlight_http::Http;
 use lunarlight_moth::{
-    Answered, App, Before, Extract, Hold, Incoming, JobError, Need, Refusal, Wiring,
+    App, Extract, Feature, Handler, Hold, Holds, Incoming, JobError, Need, RouteError, Wiring,
 };
 use lunarlight_rand::Random;
 use lunarlight_schedule::When;
-use lunarlight_store::Sql;
-use lunarlight_webhook_sender::{Subscribers, Webhooks};
+use lunarlight_store::{MigrateError, Sql};
+use lunarlight_webhook_sender::{Ran, RunError, Subscribers, Webhooks};
+
+use crate::inbound::{Verifying, Webhook};
 
 /// The name of the job [`AppWebhooks::run_webhooks`] adds, and of the start
 /// step that makes the tables.
 pub const JOB: &str = "webhooks";
 
-/// What an application gains with this crate: its webhooks, sent.
-pub trait AppWebhooks: Sized {
-    /// The application, sending `webhooks`: their tables are made as it
-    /// starts, what is due is sent from the job [`JOB`] at each instant of
-    /// `when`, and a handler takes them as [`Sending`].
+/// What an application gains with this crate: the webhooks it sends, sent,
+/// and those it is sent, verified.
+pub trait AppWebhooks<C>: Sized {
+    /// The application, sending the webhooks `W` its context holds: their
+    /// tables are made as it starts, what is due is sent from the job
+    /// [`JOB`] at each instant of `when`, and a handler takes them as
+    /// [`Sending`].
     ///
-    /// The time between two is how long a webhook waits at most before its first
-    /// try, and each minute is what every host fires. An application that
-    /// would send one sooner calls
+    /// The context holds them, as it holds every port, so a handler is
+    /// handed them as it is handed any part of it and nothing is put beside
+    /// a request for them. The application keeps the mark that it runs them,
+    /// which is what a route that takes [`Sending`] needs to start.
+    ///
+    /// The time between two is how long a webhook waits at most before its
+    /// first try, and each minute is what every host fires. An application
+    /// that would send one sooner calls
     /// [`run`](lunarlight_webhook_sender::Webhooks::run) itself, after the
     /// request that wrote it.
     ///
@@ -36,46 +47,102 @@ pub trait AppWebhooks: Sized {
     ///
     /// [`JobError::Repeated`] where the application has a job named [`JOB`]
     /// already.
-    fn run_webhooks<N, H, R, S, C, D>(
-        self,
-        webhooks: Arc<Webhooks<N, H, R, S, C, D>>,
-        when: impl Into<When>,
-    ) -> Result<Self, JobError>
+    fn run_webhooks<W>(self, when: impl Into<When>) -> Result<Self, JobError>
     where
-        N: Subscribers + Send + 'static,
-        H: Http + Send + 'static,
-        R: Resolver + Timer + Clock + Send + 'static,
-        S: Sql + Clone + Send + 'static,
-        C: Clock + Clone + Send + 'static,
-        D: Random + Send + 'static;
+        W: Sends,
+        C: Holds<Arc<W>>;
+
+    /// The application, with a `POST` of `template` that `hook` verifies
+    /// as a webhook's delivery before `handler` answers it.
+    ///
+    /// The body is checked as it was received, byte for byte, before any
+    /// extractor reads it, and the handler is then handed it as any other
+    /// is, as `Body`, `Text` or `Json`, with what was proven of it as a
+    /// [`Delivery`](crate::Delivery). A delivery that fails its check, or
+    /// that was verified once before where the hook remembers them, reaches
+    /// no handler: it is answered as [`Unverified`](crate::Unverified), and
+    /// its log line says why.
+    ///
+    /// # Errors
+    ///
+    /// As `App::route` says.
+    fn webhook<H, Args>(
+        self,
+        template: &str,
+        hook: Webhook,
+        handler: H,
+    ) -> Result<Self, RouteError>
+    where
+        H: Handler<C, Args>;
 }
 
-impl<A: Send + Sync + 'static, Holding: Hold> AppWebhooks for App<A, Holding> {
-    fn run_webhooks<N, H, R, S, C, D>(
-        self,
-        webhooks: Arc<Webhooks<N, H, R, S, C, D>>,
-        when: impl Into<When>,
-    ) -> Result<Self, JobError>
+impl<C: Send + Sync + 'static, K: Hold> AppWebhooks<C> for App<C, K> {
+    fn run_webhooks<W>(self, when: impl Into<When>) -> Result<Self, JobError>
     where
-        N: Subscribers + Send + 'static,
-        H: Http + Send + 'static,
-        R: Resolver + Timer + Clock + Send + 'static,
-        S: Sql + Clone + Send + 'static,
-        C: Clock + Clone + Send + 'static,
-        D: Random + Send + 'static,
+        W: Sends,
+        C: Holds<Arc<W>>,
     {
-        let laid = Arc::clone(&webhooks);
-        self.before(Beside(Arc::clone(&webhooks)))
+        let laid = <C as Holds<Arc<W>>>::part(self.context());
+        self.keep(Sent::<W>(PhantomData))
             .starting(JOB, async move { laid.lay_out().await })
-            .schedule(JOB, when, move |_, _| {
-                let webhooks = Arc::clone(&webhooks);
-                async move { webhooks.run().await.map(drop) }
+            .schedule(JOB, when, |context: Arc<C>, _| async move {
+                let webhooks = <C as Holds<Arc<W>>>::part(&context);
+                webhooks.run().await.map(drop)
             })
+    }
+
+    fn webhook<H, Args>(self, template: &str, hook: Webhook, handler: H) -> Result<Self, RouteError>
+    where
+        H: Handler<C, Args>,
+    {
+        let verifying = Verifying::new(hook, handler);
+        self.mounted::<_, Args>(Method::POST, template, Wiring::nothing(), verifying)
     }
 }
 
-/// The webhooks of an application, `W` the type of its
-/// [`Webhooks`], as an argument of the handler that writes one.
+/// The webhooks an application sends, as its start and its job ask them:
+/// [`Webhooks`] over any ports, which an application names once, as an
+/// alias, for [`AppWebhooks::run_webhooks`] and for [`Sending`].
+pub trait Sends: Send + Sync + 'static {
+    /// Makes their tables, answering how many statements that took.
+    fn lay_out(&self) -> impl Future<Output = Result<usize, MigrateError>> + Send;
+
+    /// Sends what is due, and answers what it came to.
+    fn run(&self) -> impl Future<Output = Result<Ran, RunError>> + Send;
+}
+
+impl<N, H, R, S, C, D> Sends for Webhooks<N, H, R, S, C, D>
+where
+    N: Subscribers + Send + 'static,
+    H: Http + Send + 'static,
+    R: Resolver + Timer + Clock + Send + 'static,
+    S: Sql + Clone + Send + 'static,
+    C: Clock + Clone + Send + 'static,
+    D: Random + Send + 'static,
+{
+    fn lay_out(&self) -> impl Future<Output = Result<usize, MigrateError>> + Send {
+        Webhooks::lay_out(self)
+    }
+
+    fn run(&self) -> impl Future<Output = Result<Ran, RunError>> + Send {
+        Webhooks::run(self)
+    }
+}
+
+/// The mark that the application runs the webhooks `W`, which a route that
+/// takes [`Sending`] of them needs to start. The job is the work, and the
+/// core holds a host to it, so the mark leaves a host none.
+struct Sent<W>(PhantomData<fn() -> W>);
+
+impl<W: 'static> Feature for Sent<W> {
+    fn work(&self) -> Option<&'static str> {
+        None
+    }
+}
+
+/// The webhooks of an application, `W` the type of its [`Webhooks`], as an
+/// argument of the handler that writes one: the part of the context that
+/// holds them.
 ///
 /// An application names the type once, as an alias, and its handlers take
 /// `Sending<Alias>`. One that takes them is refused `unwired` as it starts
@@ -85,17 +152,29 @@ impl<A: Send + Sync + 'static, Holding: Hold> AppWebhooks for App<A, Holding> {
 /// ```
 /// use std::sync::Arc;
 ///
-/// use lunarlight_moth::{App, Runs};
+/// use lunarlight_moth::{App, Holds, Runs};
 /// use lunarlight_moth_webhook::Sending;
 ///
 /// /// Stands for the type of the application's webhooks.
 /// struct Hooks;
 ///
+/// /// What the application holds.
+/// struct Shop {
+///     hooks: Arc<Hooks>,
+/// }
+///
+/// impl Holds<Arc<Hooks>> for Shop {
+///     fn part(&self) -> Arc<Hooks> {
+///         Arc::clone(&self.hooks)
+///     }
+/// }
+///
 /// async fn place(Sending(_hooks): Sending<Hooks>) -> &'static str {
 ///     "placed"
 /// }
 ///
-/// let app = App::new(()).post("/orders", place)?;
+/// let shop = Shop { hooks: Arc::new(Hooks) };
+/// let app = App::new(shop).post("/orders", place)?;
 /// let Err(refused) = lunarlight_testkit::answered(app.start(Runs::nothing()))? else {
 ///     return Err("nothing sends what the route writes".into());
 /// };
@@ -118,32 +197,18 @@ impl<W> fmt::Debug for Sending<W> {
     }
 }
 
-impl<W: Send + Sync + 'static> Sending<W> {
-    /// What gives a request the webhooks.
-    fn need() -> Need {
-        Need::middleware::<Beside<W>>("the webhooks it sends", "`AppWebhooks::run_webhooks`")
-    }
-}
-
-impl<A, W: Send + Sync + 'static> Extract<A> for Sending<W> {
-    type Refused = Refusal;
+impl<C: Holds<Arc<W>>, W: Send + Sync + 'static> Extract<C> for Sending<W> {
+    type Refused = std::convert::Infallible;
 
     fn wiring() -> Wiring {
-        Wiring::of(Self::need())
+        Wiring::of(Need::kept::<Sent<W>>(
+            "the webhooks it sends",
+            "`AppWebhooks::run_webhooks`",
+        ))
     }
 
-    fn extract(incoming: &Incoming, _: &Arc<A>) -> Result<Self, Refusal> {
-        incoming.given(Self::need)
-    }
-}
-
-/// The middleware that puts the webhooks beside each request.
-struct Beside<W>(Arc<W>);
-
-impl<W: Send + Sync + 'static> Before for Beside<W> {
-    fn before(&self, request: &mut Parts) -> impl Future<Output = Result<(), Answered>> + Send {
-        request.extensions.insert(Sending(Arc::clone(&self.0)));
-        std::future::ready(Ok(()))
+    fn extract(_: &Incoming, context: &Arc<C>) -> Result<Self, Self::Refused> {
+        Ok(Self(<C as Holds<Arc<W>>>::part(context)))
     }
 }
 

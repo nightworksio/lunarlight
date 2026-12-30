@@ -1,0 +1,19 @@
+# Why a delivery to a webhook was refused, in one sentence for the log and
+# then in three for whoever sent it: what happened, what it means and what to
+# do.
+
+[undone]
+note = "What the request asked for did not happen."
+message = "The request was not acted on."
+
+[refused.unverified]
+note = "A webhook is where another service delivers its events, each signed."
+message = "the request is not a delivery the route's webhook verifies"
+
+[explained.unverified.what]
+note = "A webhook is where another service, the vendor, delivers its events, each signed."
+message = "A webhook delivery was refused."
+
+[explained.unverified.todo]
+note = "A webhook is where another service, the vendor, delivers its events, each signed."
+message = "If the vendor sent it, have whoever runs the application check the webhook's keys and its store of deliveries."

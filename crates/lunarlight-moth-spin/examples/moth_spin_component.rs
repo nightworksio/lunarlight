@@ -26,7 +26,7 @@ mod component {
     use lunarlight_json::{New, Node};
     use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{
-        After, AnswerStream, App, Body, Fired, Health, Limits, Param, Parameter, Pieces,
+        After, AnswerStream, App, Body, Fired, Health, Holds, Limits, Param, Parameter, Pieces,
         StreamBounds, Then,
     };
     use lunarlight_moth_auth::{AppAuth, Bearer};
@@ -56,8 +56,16 @@ mod component {
         sql: HostSql,
         queue: HostQueue,
         kv_queue: Arc<HostKvQueue>,
+        hooks: Arc<Hooks>,
         shown: String,
         left: Arc<OnceLock<String>>,
+    }
+
+    /// The webhooks it sends, which a handler takes as `Sending`.
+    impl Holds<Arc<Hooks>> for Context {
+        fn part(&self) -> Arc<Hooks> {
+            Arc::clone(&self.hooks)
+        }
     }
 
     /// The work a request leaves for after its answer: a mark of the name it
@@ -356,6 +364,7 @@ mod component {
             sql,
             queue,
             kv_queue,
+            hooks,
             shown: format!("{host:?}"),
             left,
         };
@@ -389,7 +398,7 @@ mod component {
             .queue(Consumer::new(marks()?, consumer, SystemRandom))
             .map_err(|_| Unbuilt("the queue's consumer"))?
             .schedule("minutely", every.clone(), minutely)
-            .and_then(|app| app.run_webhooks(hooks, every))
+            .and_then(|app| app.run_webhooks::<Hooks>(every))
             .map_err(|_| Unbuilt("a job"))?
             .get("/hello", hello)
             .and_then(|app| app.get("/long", long))
