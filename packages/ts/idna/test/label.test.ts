@@ -81,3 +81,12 @@ test('an A-label of any length is read, past what one call takes as arguments', 
     // 200 000 characters are more than about 124 000, which V8 takes as one call's arguments.
     expect(aLabel(`xn--${'a'.repeat(200_000)}-`)).toBeUndefined();
 });
+
+test('a name with a label written right to left that breaks the Bidi rule is refused', () => {
+    // A Hebrew letter then a Latin one: a label written right to left holds a character written
+    // left to right, which RFC 5893 refuses; read through tables that hold no runs, every
+    // character would be of no class and the name taken.
+    expect(bidiDomain([points('\u05d0a')])).toBe(false);
+    expect(bidiDomain([points('example'), points('\u05d0\u05d1')])).toBe(true);
+    expect(bidiDomain([points('1abc'), points('\u05d0\u05d1')])).toBe(false);
+});
