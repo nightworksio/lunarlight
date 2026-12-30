@@ -5,7 +5,7 @@ use http::{Method, Request, StatusCode};
 use lunarlight_testkit::{FakeRandom, ScriptedHttp, answered};
 use serde_json::{Value as Json, json};
 
-use lunarlight_trace::TRACEPARENT;
+use lunarlight_http::trace_context::TRACEPARENT;
 
 use super::*;
 use crate::AppOtel;
