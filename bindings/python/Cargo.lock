@@ -700,6 +700,7 @@ dependencies = [
  "lunarlight-said",
  "lunarlight-schedule",
  "lunarlight-secret",
+ "lunarlight-session",
  "lunarlight-socket",
  "lunarlight-statement",
  "lunarlight-trace",
@@ -1084,6 +1085,19 @@ dependencies = [
  "lunarlight-unicode",
  "serde",
  "zeroize",
+]
+
+[[package]]
+name = "lunarlight-session"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-rand",
+ "lunarlight-said",
+ "lunarlight-secret",
 ]
 
 [[package]]

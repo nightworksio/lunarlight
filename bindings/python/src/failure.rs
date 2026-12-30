@@ -28,6 +28,7 @@ pub(crate) use said::told;
     feature = "redact",
     feature = "schedule",
     feature = "secret",
+    feature = "session",
     feature = "statement",
     feature = "webhook"
 ))]
@@ -60,6 +61,7 @@ pub(crate) use raising::answered;
     feature = "redact",
     feature = "schedule",
     feature = "secret",
+    feature = "session",
     feature = "statement",
     feature = "webhook"
 ))]

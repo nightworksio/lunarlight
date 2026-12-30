@@ -49,6 +49,10 @@
 //!   a build may leave out;
 //! - `secret`: the hosts a secret is bound to, which are no secret, read
 //!   from a list as it is written and from the host of a request's URL;
+//! - `session`: a cookie session's id drawn from random bytes the package
+//!   hands, the key it is kept under, where it stands against its limits,
+//!   and the check that a request which changes something came from the
+//!   application's own pages;
 //! - `statement`: detecting and reading a bank's export, and its
 //!   self-check;
 //! - `trace`: a span's context read and carried on, and a tracer, a meter
@@ -172,9 +176,12 @@ mod secret;
     feature = "egress",
     feature = "hls",
     feature = "redact",
+    feature = "session",
     feature = "webhook"
 ))]
 mod secrets;
+#[cfg(feature = "session")]
+mod session;
 #[cfg(feature = "statement")]
 mod statement;
 #[cfg(any(
@@ -231,6 +238,8 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     schedule::register(module)?;
     #[cfg(feature = "secret")]
     secret::register(module)?;
+    #[cfg(feature = "session")]
+    session::register(module)?;
     #[cfg(feature = "statement")]
     statement::register(module)?;
     #[cfg(feature = "trace")]
