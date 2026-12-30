@@ -1,5 +1,7 @@
 //! The numbers of a version, read within what a scheme's readers hold.
 
+use lunarlight_bytes::decimal;
+
 use crate::Error;
 
 /// The most a number of `SemVer`, PEP 440 or a tag may be: what an unsigned
@@ -11,33 +13,20 @@ pub(crate) const UNSIGNED: u64 = u64::MAX;
 pub(crate) const SIGNED: u64 = i64::MAX.unsigned_abs();
 
 /// The value of `digits`, ASCII digits that start at byte `at` of the text,
-/// leading zeros taken as nothing.
+/// leading zeros taken as nothing, as `bytes` reads every number.
 ///
 /// # Errors
 ///
 /// [`Error::TooLarge`] past `most`.
 pub(crate) fn number(digits: &str, at: usize, most: u64) -> Result<u64, Error> {
-    digits
-        .bytes()
-        .try_fold(0_u64, |sum, digit| {
-            sum.checked_mul(10)?
-                .checked_add(u64::from(digit.wrapping_sub(b'0')))
-        })
-        .filter(|value| *value <= most)
-        .ok_or(Error::TooLarge { at })
+    decimal(digits, most).ok_or(Error::TooLarge { at })
 }
 
 /// The number `text` is, where it is ASCII digits and nothing else and no
 /// larger than [`UNSIGNED`]: a number that cannot be read whole is one whose
 /// order is not asserted.
 pub(crate) fn whole(text: &str) -> Option<u64> {
-    let is_whole = !text.is_empty() && digits(text) == text.len();
-    is_whole.then(|| number(text, 0, UNSIGNED).ok()).flatten()
-}
-
-/// How many ASCII digits `text` starts with.
-pub(crate) fn digits(text: &str) -> usize {
-    text.bytes().take_while(u8::is_ascii_digit).count()
+    decimal(text, UNSIGNED)
 }
 
 #[cfg(test)]
@@ -68,13 +57,5 @@ mod tests {
         for text in ["", "a1", "1a", "1.0", "18446744073709551616"] {
             assert_eq!(whole(text), None, "{text}");
         }
-    }
-
-    #[test]
-    fn digits_are_counted_from_the_start() {
-        assert_eq!(digits("123a4"), 3);
-        assert_eq!(digits("a1"), 0);
-        assert_eq!(digits(""), 0);
-        assert_eq!(digits("١٢"), 0);
     }
 }

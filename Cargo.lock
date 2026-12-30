@@ -4879,6 +4879,7 @@ dependencies = [
 name = "lunarlight-version"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-bytes",
  "lunarlight-glob",
  "lunarlight-problem",
  "lunarlight-said",

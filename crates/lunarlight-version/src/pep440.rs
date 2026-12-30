@@ -3,7 +3,9 @@
 use std::cmp::Ordering;
 use std::fmt;
 
-use crate::number::{UNSIGNED, digits, number};
+use lunarlight_bytes::leading_digits;
+
+use crate::number::{UNSIGNED, number};
 use crate::{Error, Limits, Standing, Step};
 
 /// What may stand between the parts of a version, and is read as nothing.
@@ -396,7 +398,7 @@ impl Reader<'_> {
             let start = self.at;
             let end = start.saturating_add(length);
             let segment = self.text.get(start..end).unwrap_or_default();
-            segments.push(if digits(segment) == length {
+            segments.push(if leading_digits(segment) == length {
                 Local::Number(number(segment, self.place(start), UNSIGNED)?)
             } else {
                 Local::Word(segment.to_owned())
@@ -411,7 +413,7 @@ impl Reader<'_> {
 
     /// A number, where digits start here.
     fn number(&mut self) -> Result<Option<u64>, Error> {
-        let length = digits(self.rest());
+        let length = leading_digits(self.rest());
         if length == 0 {
             return Ok(None);
         }
