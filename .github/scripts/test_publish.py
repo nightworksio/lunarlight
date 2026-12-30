@@ -46,6 +46,10 @@ done; } | jq -s '{assets: .}'
 
 # Each secret a job of release.yml is given, by the step that uses it.
 SECRETS = {
+    ("crates-publish", "crates.py publish"): {"CARGO_REGISTRY_TOKEN"},
+    ("npm-publish", "npm.py"): {"NPM_TOKEN"},
+    ("packagist-publish", "mirror.sh"): {"PHP_LIBRARY_DEPLOY_KEY", "PHP_EXTENSION_DEPLOY_KEY"},
+    ("packagist-publish", "pie.sh"): {"EXT_LUNARLIGHT_RELEASE_TOKEN"},
     ("go-publish", "mirror.sh"): {"GO_MODULE_DEPLOY_KEY"},
     ("swift-publish", "mirror.sh"): {"SWIFT_PACKAGE_DEPLOY_KEY"},
     ("maven-publish", "maven_central.py bundle"): {"MAVEN_SIGNING_KEY", "MAVEN_SIGNING_PASSPHRASE"},
@@ -60,7 +64,9 @@ class Workflow(unittest.TestCase):
             for part in re.split(r"(?m)^      - ", body):
                 if given := set(re.findall(r"secrets\.(\w+)", part)):
                     step = re.search(r"run: \.github/scripts/(\S+(?: [a-z]+$)?)", part, re.M).group(1)
-                    found[name, step] = given
+                    # Each step is given one secret, or the two that go together.
+                    self.assertLessEqual(len(given), 2, f"{name}: {step}")
+                    found.setdefault((name, step), set()).update(given)
                     self.assertIn("if: steps.gate.outputs.publish == 'yes'\n", part)
                     self.assertIn(f"    environment: {name.removesuffix('-publish')}\n", body)
         self.assertEqual(found, SECRETS)
@@ -78,8 +84,25 @@ class Workflow(unittest.TestCase):
     def test_the_train_names_registries_there_is_a_job_for(self):
         named = re.search(r"(?m)^      registries: (.+)$", (ROOT / ".github/workflows/train.yml").read_text()).group(1)
         jobs = set(re.findall(r"inputs\.registries\), ' (\w+) '\)", RELEASE))
-        self.assertEqual(jobs, {"pypi", "go", "swift", "maven"})
+        self.assertEqual(jobs, {"crates", "npm", "packagist", "pypi", "go", "swift", "maven"})
         self.assertEqual(named.split(), ["swift", "maven"])
+
+    def test_each_registry_s_job_publishes_only_past_its_gate_and_in_its_environment(self):
+        jobs = dict(re.findall(r"(?m)^  ([a-z-]+):\n((?:    .*\n|\n)*)", RELEASE.split("\njobs:\n", 1)[1]))
+        for registry in ("crates", "npm", "packagist", "go", "swift", "maven"):
+            with self.subTest(registry=registry):
+                body = jobs[f"{registry}-publish"]
+                self.assertIn(f"' {registry} '", body)
+                self.assertIn(f"    environment: {registry}\n", body)
+                self.assertIn(f"run: .github/scripts/publishes.sh {registry}\n", body)
+                steps = re.split(r"(?m)^      - ", body)[1:]
+                gate = next(index for index, step in enumerate(steps) if "id: gate" in step)
+                for step in steps[gate + 1:]:
+                    self.assertIn("if: steps.gate.outputs.publish == 'yes'\n", step)
+        pypi = jobs["pypi"]
+        self.assertIn("environment: pypi-${{ matrix.package }}", pypi)
+        self.assertIn("run: .github/scripts/publishes.sh pypi\n", pypi)
+        self.assertNotIn("Do Not Upload", RELEASE)
 
 
 class Scratch(unittest.TestCase):

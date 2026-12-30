@@ -7,12 +7,15 @@
 # carries an attestation of the run that built it, and the release an SBOM
 # of its dependencies, as GitHub's dependency graph reads them.
 #
-# It builds the Python extension's wheels and source distribution and each
-# Python package, which PyPI takes by trusted publishing once they may be
-# uploaded, from 0.1.0 (the jobs pypi), and the Go module, which its own
-# repository takes from 0.1.0 (the job go-publish). So does the Swift package's
-# (swift-publish), whose engine is attached here, and Maven Central takes the
-# JVM packages (maven-publish).
+# From 0.1.0 it publishes every package to its registry, each by a job of
+# its own: the crates to crates.io (crates-publish), the TypeScript packages
+# to npm (npm-publish), the PHP library and the extension PIE installs to
+# Packagist, through a repository of each (packagist-publish), the Python
+# extension's wheels and each Python package to PyPI (the jobs pypi), the Go
+# module and the Swift package to a repository of each (go-publish,
+# swift-publish), whose engine is attached here, and the JVM packages to
+# Maven Central (maven-publish). A version a registry holds is left as it
+# is, so "Re-run failed jobs" goes on where a job stopped.
 #
 # A check-v<version> tag is lunarlight-check's, which check-release.yml
 # releases: every job here passes over its release, should one be made by
@@ -23,16 +26,18 @@
 # starts this workflow by dispatch, naming the tag: a release the train's
 # own token publishes starts no workflow. A run so started builds and
 # attaches as a published release's does, and publishes to the registries
-# the train names alone; a release published by hand publishes to none. PyPI
-# takes trusted publishing. A key or a token of another registry is a secret
-# of that registry's environment, and is given to the one step that uses it,
+# the train names alone; a release published by hand publishes to none.
+# crates.io, npm and PyPI take trusted publishing, and crates.io and npm a
+# token for a package they do not hold yet. A key or a token is a secret of
+# that registry's environment, and is given to the one step that uses it,
 # never to one that builds.
 #
 # Every night, and when started by hand with no tag, the same is built from
 # main and packed, and nothing is attached (release.sh's DRY_RUN), so a
-# build a release needs is known to work before a release is cut. What Go,
-# SwiftPM and Maven Central would be given is said file by file, by a job that
-# holds no secret.
+# build a release needs is known to work before a release is cut. What
+# crates.io would take is said crate by crate, in order, and what Packagist,
+# Go, SwiftPM and Maven Central would be given file by file, by jobs that
+# hold no secret.
 name: release
 
 on:
@@ -47,7 +52,7 @@ on:
         required: false
         default: ""
       registries:
-        description: The registries published to, of pypi, go, swift and maven, space separated; empty for none
+        description: The registries published to, of crates, npm, packagist, pypi, go, swift and maven, space separated; empty for none
         required: false
         default: ""
       credentials:
@@ -182,6 +187,202 @@ jobs:
           gh api "repos/${REPOSITORY}/dependency-graph/sbom" --jq .sbom > "$sbom"
           gh release upload "$TAG" "$sbom" --clobber --repo "$REPOSITORY"
 
+  # The crates crates.io would take, in the order they are published, with
+  # the dev-dependencies a crate is published without (crates.py plan).
+  crates-plan:
+    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
+    needs: ref
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.sha }}
+          persist-credentials: false
+      - run: .github/scripts/crates.py plan
+
+  # crates.io, each crate once, in that order, each packed with its licences
+  # and built from the package before it is taken (crates.py publish). A
+  # crate crates.io holds is published by trusted publishing; a crate it
+  # does not hold yet needs CARGO_REGISTRY_TOKEN, a secret of the
+  # environment crates that is set for a release that brings one. crates.io
+  # creates five new crates at once and one more each ten minutes, so the
+  # first release stops before the job's limit and is run again until each
+  # is there. Nothing is published before 0.1.0.
+  crates-publish:
+    if: ${{ inputs.tag && contains(format(' {0} ', inputs.registries), ' crates ') && !startsWith(inputs.tag, 'check-v') && !startsWith(github.event.release.tag_name, 'check-v') }}
+    needs: [ref, crates-plan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    environment: crates
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - id: gate
+        run: .github/scripts/publishes.sh crates
+      # Each crate is built as it is packed, all in one target directory.
+      - if: steps.gate.outputs.publish == 'yes'
+        uses: ./.github/actions/free-disk # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+      - if: steps.gate.outputs.publish == 'yes'
+        run: .github/scripts/crates.py publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          DEADLINE: "330"
+
+  # The TypeScript packages as npm takes them, built from the tag and packed
+  # by pnpm, each with its licences (npm.py pack), kept as an artifact.
+  npm-package:
+    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
+    needs: ref
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.sha }}
+          persist-credentials: false
+      # Node and the pinned pnpm, and the packages' dependencies from their
+      # lockfile alone, with no store kept between runs.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: .github/scripts/install-tool.sh pnpm
+      - run: pnpm --dir packages/ts install --frozen-lockfile
+      - run: pnpm --dir packages/ts -r run build
+      - run: .github/scripts/npm.py pack "${RUNNER_TEMP}/npm"
+      - if: env.DRY_RUN != '1'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/npm/*.tgz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-packages
+          path: ${{ runner.temp }}/npm/*.tgz
+          if-no-files-found: error
+
+  # npm, each package once, with the provenance of this run (npm.py
+  # publish). A package npm holds is published by trusted publishing; one it
+  # does not hold yet needs NPM_TOKEN, a secret of the environment npm that
+  # is set for a release that brings one. Nothing is published before 0.1.0.
+  npm-publish:
+    if: ${{ inputs.tag && contains(format(' {0} ', inputs.registries), ' npm ') && !startsWith(inputs.tag, 'check-v') && !startsWith(github.event.release.tag_name, 'check-v') }}
+    needs: [ref, npm-package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - id: gate
+        run: .github/scripts/publishes.sh npm
+      - if: steps.gate.outputs.publish == 'yes'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-packages
+          path: ${{ runner.temp }}/npm
+      # The npm that Node 24 carries, which publishes by trusted publishing.
+      - if: steps.gate.outputs.publish == 'yes'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - if: steps.gate.outputs.publish == 'yes'
+        run: .github/scripts/npm.py publish "${RUNNER_TEMP}/npm"
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  # The PHP library and the extension as Packagist reads them, each with its
+  # composer.json at the root (packagist.sh), said file by file and kept as
+  # an artifact.
+  packagist-package:
+    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
+    needs: ref
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.sha }}
+          persist-credentials: false
+      - run: .github/scripts/packagist.sh "${RUNNER_TEMP}/packagist"
+      - run: |
+          set -euo pipefail
+          for package in lunarlight-php ext-lunarlight; do
+            .github/scripts/mirror.sh "${RUNNER_TEMP}/packagist/${package}" "$package" "$TAG"
+          done
+        env:
+          DRY_RUN: "1"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packagist-packages
+          path: ${{ runner.temp }}/packagist
+          if-no-files-found: error
+
+  # Packagist reads nightworksio/lunarlight from github.com/nightworksio/lunarlight-php
+  # and nightworksio/ext-lunarlight from github.com/nightworksio/ext-lunarlight,
+  # each written as one commit on main and its tag, v<version>, by a deploy
+  # key of that repository alone, which the environment packagist holds;
+  # Packagist hears of the tag from GitHub. PIE downloads the extension from
+  # the archives on that tag's release of ext-lunarlight, which this
+  # release's ext jobs attached here: they are attached there by
+  # EXT_LUNARLIGHT_RELEASE_TOKEN, a token that may write that repository's
+  # releases alone, as a deploy key attaches nothing. Nothing is published
+  # before 0.1.0.
+  packagist-publish:
+    if: ${{ inputs.tag && contains(format(' {0} ', inputs.registries), ' packagist ') && !startsWith(inputs.tag, 'check-v') && !startsWith(github.event.release.tag_name, 'check-v') }}
+    needs: [ref, ext, packagist-package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: packagist
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - id: gate
+        run: .github/scripts/publishes.sh packagist
+      - if: steps.gate.outputs.publish == 'yes'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packagist-packages
+          path: ${{ runner.temp }}/packagist
+      - if: steps.gate.outputs.publish == 'yes'
+        run: .github/scripts/mirror.sh "${RUNNER_TEMP}/packagist/lunarlight-php" lunarlight-php "v${VERSION}"
+        env:
+          KEY: ${{ secrets.PHP_LIBRARY_DEPLOY_KEY }}
+          VERSION: ${{ steps.gate.outputs.version }}
+      - if: steps.gate.outputs.publish == 'yes'
+        run: .github/scripts/mirror.sh "${RUNNER_TEMP}/packagist/ext-lunarlight" ext-lunarlight "v${VERSION}"
+        env:
+          KEY: ${{ secrets.PHP_EXTENSION_DEPLOY_KEY }}
+          VERSION: ${{ steps.gate.outputs.version }}
+      - if: steps.gate.outputs.publish == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: gh release download "$TAG" --repo "$REPOSITORY" --pattern 'php_lunarlight-*.zip' --dir "${RUNNER_TEMP}/pie"
+      - if: steps.gate.outputs.publish == 'yes'
+        run: .github/scripts/pie.sh "${RUNNER_TEMP}/pie"
+        env:
+          GH_TOKEN: ${{ secrets.EXT_LUNARLIGHT_RELEASE_TOKEN }}
+
   # The Python extension's wheels, as python.yml builds them: manylinux and
   # musllinux on x86_64 and aarch64, macOS on arm64 and x86_64 and Windows
   # on x64, each against the stable ABI of Python 3.11, by the maturin
@@ -275,9 +476,7 @@ jobs:
   # environment, and takes no more than three pending at once: a project
   # PyPI does not hold yet fails alone, and is published by running the
   # failed jobs again once its publisher is added. Nothing is uploaded
-  # before 0.1.0, as no crate is published before it: every pyproject.toml
-  # says `Private :: Do Not Upload`, which PyPI refuses to take, and a job
-  # uploads only where its own does not say it.
+  # before 0.1.0 (publishes.sh), and a version PyPI holds is left.
   pypi:
     if: ${{ inputs.tag && contains(format(' {0} ', inputs.registries), ' pypi ') && !startsWith(inputs.tag, 'check-v') && !startsWith(github.event.release.tag_name, 'check-v') }}
     needs: [python-wheels, python-packages]
@@ -298,30 +497,22 @@ jobs:
           ref: ${{ inputs.tag }}
           persist-credentials: false
       - id: gate
-        env:
-          PACKAGE: ${{ matrix.package }}
-        run: |
-          set -euo pipefail
-          if [ "$PACKAGE" = native ]; then manifest=bindings/python/pyproject.toml; else manifest="packages/python/${PACKAGE}/pyproject.toml"; fi
-          if grep -l 'Private :: Do Not Upload' "$manifest"; then
-            echo "upload=" >> "$GITHUB_OUTPUT"
-          else
-            echo "upload=yes" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.gate.outputs.upload == 'yes'
+        run: .github/scripts/publishes.sh pypi
+      - if: steps.gate.outputs.publish == 'yes'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: python-*
           path: dist
           merge-multiple: true
-      - if: steps.gate.outputs.upload == 'yes'
+      - if: steps.gate.outputs.publish == 'yes'
         run: .github/scripts/install-tool.sh uv
       # A distribution's files are named by its project, with the hyphen a
-      # wheel's name cannot hold made an underscore.
-      - if: steps.gate.outputs.upload == 'yes'
+      # wheel's name cannot hold made an underscore. uv asks PyPI which
+      # files it holds, and uploads the others.
+      - if: steps.gate.outputs.publish == 'yes'
         env:
           PACKAGE: ${{ matrix.package }}
-        run: uv publish --trusted-publishing always dist/lunarlight_"${PACKAGE}"-*
+        run: uv publish --trusted-publishing always --check-url https://pypi.org/simple/ dist/lunarlight_"${PACKAGE}"-*
 
   # The Go module as it is published (go.sh module): its packages without
   # their tests, the engine built from the tag, which the tests answer the
