@@ -17,6 +17,7 @@ mod local;
 mod multipart;
 mod range;
 mod session;
+mod trace_context;
 mod values;
 
 /// What it means that nothing of the request left.

@@ -460,6 +460,7 @@ dependencies = [
  "lunarlight-ip",
  "lunarlight-named",
  "lunarlight-port",
+ "lunarlight-rand",
  "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-units",
@@ -495,6 +496,14 @@ version = "0.0.0"
 [[package]]
 name = "lunarlight-port"
 version = "0.0.0"
+
+[[package]]
+name = "lunarlight-rand"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-port",
+ "lunarlight-said",
+]
 
 [[package]]
 name = "lunarlight-said"

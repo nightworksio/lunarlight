@@ -1353,6 +1353,7 @@ dependencies = [
  "lunarlight-ip",
  "lunarlight-named",
  "lunarlight-port",
+ "lunarlight-rand",
  "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-units",

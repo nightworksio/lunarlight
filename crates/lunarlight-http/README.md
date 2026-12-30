@@ -94,6 +94,11 @@ What is here:
   reference as its Appendix B splits one, and each part held to its
   grammar: whether a text is a URI, an IRI, a reference to either or a
   URI Template (`is_uri` and its kin).
+- `trace_context`: where a span stands in its trace,
+  a `SpanContext` read from a request's `traceparent` and `tracestate`
+  and written onto the requests it sends on, as W3C Trace Context has
+  it, for a tracer and for a message that carries a trace without
+  making one.
 - `PathTemplate`, a path such as `/notes/{id}`: checked, matched
   against a path with its parameters named, and filled with values that
   `encode_segment` writes as text, below a base it cannot climb out of.

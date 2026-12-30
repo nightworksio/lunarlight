@@ -203,6 +203,42 @@ pub(crate) const fn explained_name_todo() -> Sentence<'static> {
     Sentence::plain("http.explained.name.todo", "Name it in letters, digits and the few signs its header takes, such as `csp-endpoint`, and in lower case for a report group or a browser's feature.")
 }
 
+/// A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_traceparent_what() -> Sentence<'static> {
+    Sentence::plain("http.explained.traceparent.what", "A traceparent could not be read.")
+}
+
+/// A span is one step of a trace, which follows a request through several services.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_traceparent_means() -> Sentence<'static> {
+    Sentence::plain("http.explained.traceparent.means", "The request is traced as the first span of a trace of its own.")
+}
+
+/// A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_traceparent_todo() -> Sentence<'static> {
+    Sentence::plain("http.explained.traceparent.todo", "Send a traceparent as W3C Trace Context writes one.")
+}
+
+/// A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_tracestate_what() -> Sentence<'static> {
+    Sentence::plain("http.explained.tracestate.what", "A tracestate could not be read.")
+}
+
+/// A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_tracestate_means() -> Sentence<'static> {
+    Sentence::plain("http.explained.tracestate.means", "The trace is carried on without what the services before kept of their own.")
+}
+
+/// A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_tracestate_todo() -> Sentence<'static> {
+    Sentence::plain("http.explained.tracestate.todo", "Send a tracestate as W3C Trace Context writes one.")
+}
+
 /// The service is what a request was sent to. The reason is the program's own words, in English.
 pub(crate) fn unanswered_unsendable<'m>(url: &'m str, reason: &'m str) -> Message<'m> {
     let english = format!("{url} cannot be sent as it is written: {reason}");
@@ -271,4 +307,54 @@ pub(crate) fn answer_status(fault: &dyn Says, status: impl Into<Whole>) -> Messa
     Message::new("http.answer.status", english)
         .public("fault", fault.said())
         .public("status", status)
+}
+
+/// A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it.
+pub(crate) const fn traceparent_malformed() -> Message<'static> {
+    Message::plain("http.traceparent.malformed", "the traceparent is not of the form W3C Trace Context writes")
+}
+
+/// A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it.
+pub(crate) const fn traceparent_forbidden_version() -> Message<'static> {
+    Message::plain("http.traceparent.forbidden_version", "the traceparent is of the version ff, which is none")
+}
+
+/// A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it. The flags are its last field.
+pub(crate) const fn traceparent_trailing() -> Message<'static> {
+    Message::plain("http.traceparent.trailing", "the traceparent of version 00 has more after its flags")
+}
+
+/// A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it.
+pub(crate) const fn traceparent_zero_trace_id() -> Message<'static> {
+    Message::plain("http.traceparent.zero_trace_id", "the traceparent names a trace that is all zero")
+}
+
+/// A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it. The parent is the part of the trace the request was made in.
+pub(crate) const fn traceparent_zero_parent_id() -> Message<'static> {
+    Message::plain("http.traceparent.zero_parent_id", "the traceparent names a parent that is all zero")
+}
+
+/// A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it.
+pub(crate) const fn tracestate_member() -> Message<'static> {
+    Message::plain("http.tracestate.member", "a member of the tracestate has no `=`")
+}
+
+/// A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it.
+pub(crate) const fn tracestate_key() -> Message<'static> {
+    Message::plain("http.tracestate.key", "a key of the tracestate is not of the form W3C Trace Context writes")
+}
+
+/// A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it.
+pub(crate) const fn tracestate_value() -> Message<'static> {
+    Message::plain("http.tracestate.value", "a value of the tracestate is not of the form W3C Trace Context writes")
+}
+
+/// A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it.
+pub(crate) const fn tracestate_repeated() -> Message<'static> {
+    Message::plain("http.tracestate.repeated", "a key of the tracestate is given twice")
+}
+
+/// A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it.
+pub(crate) const fn tracestate_too_many() -> Message<'static> {
+    Message::plain("http.tracestate.too_many", "the tracestate holds more than 32 members")
 }

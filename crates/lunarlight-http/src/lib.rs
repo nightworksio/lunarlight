@@ -92,6 +92,11 @@
 //!   reference as its Appendix B splits one, and each part held to its
 //!   grammar: whether a text is a URI, an IRI, a reference to either or a
 //!   URI Template ([`is_uri`](reference::is_uri) and its kin).
+//! - [`trace_context`](mod@trace_context): where a span stands in its trace,
+//!   a [`SpanContext`] read from a request's `traceparent` and `tracestate`
+//!   and written onto the requests it sends on, as W3C Trace Context has
+//!   it, for a tracer and for a message that carries a trace without
+//!   making one.
 //! - [`PathTemplate`], a path such as `/notes/{id}`: checked, matched
 //!   against a path with its parameters named, and filled with values that
 //!   [`encode_segment`] writes as text, below a base it cannot climb out of.
@@ -293,6 +298,7 @@ mod streamed;
 pub mod structured;
 pub mod target;
 pub mod template;
+pub mod trace_context;
 pub mod withheld;
 
 #[cfg(test)]
@@ -342,6 +348,10 @@ pub use streamed::{
 };
 pub use target::{QueryReading, Target, TargetError, TargetKind};
 pub use template::{FillError, PathTemplate, TemplateError, encode_segment, is_segment_value};
+pub use trace_context::{
+    SpanContext, SpanId, TRACEPARENT, TRACESTATE, TraceId, TraceState, TraceStateError,
+    TraceparentError, read_traceparent,
+};
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
