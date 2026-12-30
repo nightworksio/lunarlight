@@ -26,10 +26,14 @@
 //!
 //! A carrier that is whole, as an umbrella crate is, carries every
 //! component of its workspace, and is held to more: each is re-exported at
-//! the root of its library under its short name, it names nothing that is
-//! not a component, and each feature that reaches across the components
-//! turns that feature on in every one of them that has it. Who may name the
-//! carrier is the layering's question, which [`crate::graph`] answers.
+//! the root of its library under its short name, each feature its crate
+//! makes optional is a part the carrier has, it names nothing that is not
+//! a component, and each feature that reaches across the components turns
+//! that feature on in every one of them that has it. A feature of a
+//! component's crate is a part but for [`NO_PART`] and the features that
+//! reach across, so a build of the carrier leaves out of each component
+//! what a build of the crate alone may leave out. Who may name the carrier
+//! is the layering's question, which [`crate::graph`] answers.
 
 use std::collections::BTreeSet;
 
@@ -63,6 +67,11 @@ pub struct Carriers<L: 'static> {
     /// common type.
     pub across: &'static [&'static str],
 }
+
+/// The features of a component's crate that are no part of it: its
+/// default, which a carrier's own default stands for, and its fakes, which
+/// only a test turns on.
+pub const NO_PART: &[&str] = &["default", "testing"];
 
 /// Every way the carriers of `carriers` differ from what `table` places in
 /// `workspace`, each as a sentence.
@@ -214,6 +223,7 @@ impl Judged<'_> {
         found.extend(self.layer_features(package, &taken));
         found.extend(self.parts(package, &taken, &on));
         if carrier.whole {
+            found.extend(self.every_part(package, &taken));
             found.extend(self.names_only_components(package, row.rank));
             found.extend(self.across(package, &taken));
             found.extend(self.re_exported(package, &taken)?);
@@ -342,6 +352,53 @@ impl Judged<'_> {
                 found.push(format!(
                     "{name} does not turn `{feature}` on by default; everything it carries is in its default"
                 ));
+            }
+        }
+        found
+    }
+
+    /// The features of `component`'s crate that are parts of it: each but
+    /// [`NO_PART`] and those that reach across the components, by name.
+    fn parts_of(&self, component: &str) -> Vec<&str> {
+        self.package(component)
+            .map(|crate_| {
+                crate_
+                    .features
+                    .keys()
+                    .map(String::as_str)
+                    .filter(|feature| !NO_PART.contains(feature) && !self.across.contains(feature))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// A whole carrier has a part for each feature a component's crate
+    /// makes optional, so nothing the crate leaves out is forced on or out
+    /// of reach through the carrier. A part whose name is a component's
+    /// could be told from neither, so the crate's feature is named instead.
+    fn every_part(&self, package: &Package, carried: &[&Fact]) -> Vec<String> {
+        let name = package.name.as_str();
+        let mut found = Vec::new();
+        for component in carried {
+            let short = self.short(component.name);
+            for part in self.parts_of(component.name) {
+                let feature = format!("{short}-{part}");
+                let taken = self
+                    .table
+                    .rows
+                    .iter()
+                    .find(|row| self.short(row.name) == feature);
+                if let Some(row) = taken {
+                    found.push(format!(
+                        "{}'s feature `{part}` would be the part `{feature}` of {name}, which is the name of {}; rename the feature",
+                        component.name, row.name
+                    ));
+                } else if !package.features.contains_key(&feature) {
+                    found.push(format!(
+                        "{name} has no feature `{feature}` for the feature `{part}` of {}; add `{feature} = [\"{short}\", \"{}?/{part}\"]` and turn it on by default",
+                        component.name, component.name
+                    ));
+                }
             }
         }
         found
