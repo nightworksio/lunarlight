@@ -1,7 +1,7 @@
 // A five-field cron expression, or one of the shortcuts that stand for one, and the wall-clock
 // minutes it names.
 
-import { cut, longerThan, lower, trimmed } from '@nightworksio/lunarlight-shared';
+import { cut, longerThan, lower, smallest, trimmed } from '@nightworksio/lunarlight-shared';
 import { daysIn } from '@nightworksio/lunarlight-calendar';
 
 import { LAST_YEAR, type Wall, weekday } from './calendar.ts';
@@ -145,7 +145,7 @@ export class Cron {
             }
             first = this.#first('hour', hour + 1);
         }
-        return first === undefined ? undefined : [first, Math.min(...this.#fields.minute)];
+        return first === undefined ? undefined : [first, smallest(this.#fields.minute)];
     }
 
     /** The least value of `field` from `from` on. */
