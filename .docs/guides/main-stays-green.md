@@ -55,6 +55,16 @@ Each case is caught in one place:
 
 [The kit's page](ci-baseline.md#advisories) says how the two are told apart.
 
+A release waits seven days before a lockfile takes it, so a version pulled
+soon after it was published is one somebody else has already run. A fix of
+an advisory waits for nothing:
+
+| Where the wait is held | How a fix passes it |
+| --- | --- |
+| Dependabot's `cooldown` (`.github/dependabot.yml`) | a security update is never held by one |
+| `package-age.py`, on every change to a lockfile | a young version is taken where it fixes an advisory, and so is one the fix resolves to and cannot do without: no older version is within its range |
+| pnpm's `minimumReleaseAge` (`pnpm-workspace.yaml`) | the fixed version is named in `minimumReleaseAgeExclude`, by its name and version, until it is seven days old |
+
 ## What is found by chance
 
 Fuzzing finds an input by chance, and a link dies on a day of its own. The
