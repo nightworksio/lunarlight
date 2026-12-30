@@ -57,6 +57,12 @@ subprojects {
 // `platform` has no classes: its own build.gradle says what it is.
 configure(subprojects.findAll { it.name != 'platform' }) {
     apply plugin: 'java-library'
+    // Every test run records the lines it runs, which `coverage` reads.
+    apply plugin: 'jacoco'
+
+    jacoco {
+        toolVersion = rootProject.libs.versions.jacoco.get()
+    }
 
     tasks.withType(JavaCompile).configureEach {
         // Java 11, whichever Java the build runs on.
@@ -198,4 +204,112 @@ final class PackageEngine {
             }
         }
     }
+}
+
+// The projects whose code is the packages', which `coverage` and `mutants`
+// hold: every one but `generator`, which writes an engine at build time and
+// ships in none, `platform`, which has no classes, and `vectors`, the tests'
+// runner of the shared vectors.
+def measured = subprojects.findAll { !(it.name in ['generator', 'platform', 'vectors']) }
+
+// The classes javac wrote for `project`, but an engine's module, which is
+// the Rust workspace's code compiled to bytecode, and is measured there.
+def written = { project ->
+    project.sourceSets.main.java.classesDirectory.map { directory ->
+        project.fileTree(directory) {
+            if (project.ext.has('module')) {
+                exclude "io/nightworks/lunarlight/internal/${project.ext.module}*"
+            }
+        }
+    }
+}
+
+apply plugin: 'jacoco'
+
+jacoco {
+    toolVersion = libs.versions.jacoco.get()
+}
+
+// Every line of the packages' own code run by a test: what each project's
+// tests ran, and the vectors' through every package, read at once, as a
+// line of the engine is run by the tests of the packages over it. A project
+// whose tests did not run fails, as JaCoCo cannot read what was not written.
+tasks.register('coverage', JacocoCoverageVerification) {
+    description = 'Fails where a line of the packages is run by no test'
+    group = 'verification'
+    subprojects.findAll { it.name != 'platform' }.each { project ->
+        def test = project.tasks.named('test')
+        dependsOn test
+        executionData.from(test.map { it.extensions.getByType(JacocoTaskExtension).destinationFile })
+    }
+    measured.each { project ->
+        sourceDirectories.from(project.sourceSets.main.java.srcDirs)
+        classDirectories.from(written(project))
+    }
+    violationRules {
+        rule {
+            limit {
+                counter = 'LINE'
+                value = 'COVEREDRATIO'
+                minimum = 1.0
+            }
+        }
+    }
+}
+
+configurations {
+    pitest {
+        canBeConsumed = false
+    }
+}
+
+dependencies {
+    pitest libs.pitest
+    pitest libs.pitest.junit5
+}
+
+// PIT over the classes `-Plunarlight.mutate` names, each a glob of a class's
+// whole name, as jvm.sh names those of its shard: each mutant tested by every
+// test of every project, the vectors' among them, that runs its line, on the
+// oldest Java, with what each project's tests are told. A mutant no test
+// notices fails the run, as one no test reaches does. The engines' modules
+// are left out, as `coverage` leaves them out.
+tasks.register('mutants', JavaExec) {
+    description = 'Fails where a mutant of the classes named is noticed by no test'
+    group = 'verification'
+    def tested = [*measured, project(':vectors')]
+    tested.each { project ->
+        dependsOn project.tasks.named('testClasses')
+    }
+    mainClass = 'org.pitest.mutationtest.commandline.MutationCoverageReport'
+    classpath = configurations.pitest
+    // The root project is no Java project, so a package's toolchains find the Java.
+    javaLauncher = project(':engine').javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(11)
+    }
+    def mutate = providers.gradleProperty('lunarlight.mutate')
+    def report = layout.buildDirectory.dir('mutants')
+    argumentProviders.add({
+        def told = tested.collectMany { project ->
+            def test = project.tasks.named('test').get()
+            def heap = test.maxHeapSize ? ["-Xmx${test.maxHeapSize}"] : []
+            heap + test.systemProperties.collect { key, value -> "-D${key}=${value}" }
+        }.unique()
+        def modules = measured.findAll { it.ext.has('module') }
+            .collect { "io.nightworks.lunarlight.internal.${it.ext.module}*" }
+        [
+            "--reportDir=${report.get().asFile}",
+            "--targetClasses=${mutate.get()}",
+            "--excludedClasses=${modules.join(',')}",
+            '--targetTests=io.nightworks.lunarlight.*',
+            "--classPath=${files(tested.collect { it.sourceSets.test.runtimeClasspath }).files.join(',')}",
+            "--sourceDirs=${measured.collectMany { it.sourceSets.main.java.srcDirs }.join(',')}",
+            "--jvmArgs=${told.join(',')}",
+            '--mutationThreshold=100',
+            '--outputFormats=HTML,CSV',
+            '--timestampedReports=false',
+            '--failWhenNoMutations=false',
+            '--verbosity=VERBOSE_NO_SPINNER',
+        ]
+    } as CommandLineArgumentProvider)
 }
