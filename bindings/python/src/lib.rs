@@ -3,7 +3,8 @@
 //! over.
 //!
 //! Every engine is reached through `lunarlight-bridge`, the surface of JSON
-//! and bytes that every binding is a layer over, and this crate is the glue
+//! and bytes that every binding to a host that cannot call a crate is a
+//! layer over, and this crate is the glue
 //! between it and Python. It is built with `pyo3` against the stable ABI of
 //! Python 3.11 (abi3): one wheel for each platform serves every Python from
 //! 3.11 on.
