@@ -6,11 +6,6 @@
 import * as said from '@nightworksio/lunarlight-said';
 
 /** A calendar file holds a calendar and its events, a property on each line. */
-export function kindTooLarge(): said.Message {
-    return new said.Message('ical.kind.too_large', 'the file is larger than is read');
-}
-
-/** A calendar file holds a calendar and its events, a property on each line. */
 export function kindLineTooLong(): said.Message {
     return new said.Message('ical.kind.line_too_long', 'a line is longer than is read');
 }

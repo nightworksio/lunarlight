@@ -1,8 +1,8 @@
 // Why a calendar is not read or not written, by the name each kind has in every language, and the
 // words the Rust crate says it in.
 
-import { onLine, type Place } from '@nightworksio/lunarlight-lines';
-import { KindedError, type Message, kindsOf, saysOf } from '@nightworksio/lunarlight-said';
+import { type Place, onLine } from '@nightworksio/lunarlight-lines';
+import { KindedError, type Message, kindsOf, refused, saysOf } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -32,7 +32,7 @@ export type Kind =
 
 /** What each kind says, without where or how much, in the order the Rust crate declares them. */
 const SAID: Readonly<Record<Kind, () => Message>> = {
-    too_large: () => messages.kindTooLarge(),
+    too_large: () => refused.fileTooLarge(),
     line_too_long: () => messages.kindLineTooLong(),
     too_many_components: () => messages.kindTooManyComponents(),
     too_many_properties: () => messages.kindTooManyProperties(),

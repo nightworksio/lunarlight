@@ -9,7 +9,6 @@ import * as messages from '../src/messages.ts';
 const within = new Message('acme.within', 'within');
 
 test.each([
-    [messages.kindTooLarge(), 'the file is larger than is read', 'ical.kind.too_large', {}],
     [messages.kindLineTooLong(), 'a line is longer than is read', 'ical.kind.line_too_long', {}],
     [
         messages.kindTooManyComponents(),
