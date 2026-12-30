@@ -29,6 +29,9 @@ lunarlight-locale.workspace = true
 lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
+# What Google's words for a refusal mean, read as every client of Google's
+# reads them.
+lunarlight-vendors.workspace = true
 serde = { workspace = true, features = ["derive", "std"] }
 # The bodies sent and the answers read are JSON.
 serde_json.workspace = true

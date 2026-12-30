@@ -22,6 +22,7 @@
 
 use lunarlight_http::{Refusal, Response};
 use lunarlight_secret::withheld::Quoted;
+use lunarlight_vendors::{Meaning, google};
 use serde_json::Value;
 
 use crate::api::{Limits, Service};
@@ -29,26 +30,20 @@ use crate::error::{Error, Kind};
 use crate::read::json;
 
 /// The kind a word names that Google writes of a refusal, the gRPC
-/// `status` or a `reason`, where it names one.
+/// `status` or a `reason`, where it names one, as `vendors` reads Google's
+/// words for every client of Google's.
 ///
 /// The account has spent what it may, or pays for nothing, which a wait
 /// does not cure; the key or the token was refused; or a rate limit was
-/// reached.
+/// reached. A service overloaded or failed is told by its status, as
+/// `http`'s [`Refusal`] reads it.
 fn word(written: &str) -> Option<Kind> {
-    Some(match written {
-        "BILLING_DISABLED" | "dailyLimitExceeded" | "quotaExceeded" => Kind::Quota,
-        "API_KEY_INVALID"
-        | "keyInvalid"
-        | "UNAUTHENTICATED"
-        | "PERMISSION_DENIED"
-        | "SERVICE_DISABLED"
-        | "ACCESS_TOKEN_EXPIRED" => Kind::Unauthorized,
-        "RATE_LIMIT_EXCEEDED"
-        | "rateLimitExceeded"
-        | "userRateLimitExceeded"
-        | "RESOURCE_EXHAUSTED" => Kind::RateLimited,
-        _ => return None,
-    })
+    match google::meaning(written)? {
+        Meaning::Quota => Some(Kind::Quota),
+        Meaning::Unauthorized => Some(Kind::Unauthorized),
+        Meaning::RateLimited => Some(Kind::RateLimited),
+        _ => None,
+    }
 }
 
 /// What DeepL writes, in lower case, of a language it does not translate:
