@@ -55,15 +55,7 @@ final class CsvVectorsTest extends VectorsTestCase
                 default => throw new RuntimeException('the vector holds its file as text or as hex'),
             };
         } catch (CsvError $refused) {
-            $answer = ['error' => $refused->kind()];
-            if ($refused->fileLine !== null) {
-                $answer['line'] = $refused->fileLine;
-            }
-            if ($refused->at !== null) {
-                $answer['at'] = $refused->at;
-            }
-
-            return $answer;
+            return ['error' => $refused->kind(), 'at' => $refused->at, 'line' => $refused->fileLine];
         }
 
         return ['ok' => [

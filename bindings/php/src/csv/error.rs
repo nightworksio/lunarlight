@@ -45,8 +45,8 @@ pub enum Reason {
     CellTooLong,
 }
 
-/// Why a file was not read: the reason, the line and the byte at fault
-/// where there is one, and the limit passed. It holds nothing of the file.
+/// Why a file was not read: the reason, the byte of the file and its line,
+/// and the limit passed. It holds nothing of the file.
 #[php_class]
 #[php(name = "Lunarlight\\Csv\\CsvError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
@@ -63,7 +63,7 @@ impl Default for CsvError {
     fn default() -> Self {
         Self {
             reason: Reason::default(),
-            refusal: Error::whole(Kind::TooLarge { most: 0 }),
+            refusal: Error::new(Kind::TooLarge { most: 0 }, "", 0),
         }
     }
 }
@@ -76,20 +76,20 @@ impl CsvError {
         self.reason
     }
 
-    /// The line of the file the row at fault starts on, or the byte at
-    /// fault is on, counted from 1; `null` for a refusal of the whole file.
-    /// It is no `$line`, which an exception holds for the line of PHP it
-    /// was made on.
+    /// The line of the file `$at` is on, counted from 1 at `\n`: for a
+    /// row, the line it starts on. It is no `$line`, which an exception
+    /// holds for the line of PHP it was made on.
     #[php(getter)]
-    pub fn get_file_line(&self) -> Option<i64> {
-        self.refusal.line().map(whole)
+    pub fn get_file_line(&self) -> i64 {
+        whole(self.refusal.line())
     }
 
-    /// The byte of the file that is not text, its byte order mark counted:
-    /// for `Reason::NotText` alone.
+    /// The byte of the file it is at, from 0, its byte order mark counted:
+    /// where the row refused starts, the first row past the rows read, the
+    /// byte that is not text, or the limit of a file too large.
     #[php(getter)]
-    pub fn get_at(&self) -> Option<i64> {
-        self.refusal.at().map(whole)
+    pub fn get_at(&self) -> i64 {
+        whole(self.refusal.at())
     }
 
     /// The limit passed, in bytes, rows or cells: for each reason but
