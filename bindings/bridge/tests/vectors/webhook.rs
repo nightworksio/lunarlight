@@ -210,7 +210,12 @@ fn endorsement(given: &Value) -> Value {
 
 fn proven(verified: &Verified) -> Value {
     let proven: Value = serde_json::from_str(&verified.proven()).unwrap();
-    json!({ "proof": proven["proof"], "id": proven["id"] })
+    json!({
+        "proof": proven["proof"],
+        "id": proven["id"],
+        "key": proven["key"],
+        "digest": proven["digest"],
+    })
 }
 
 /// Every vector the build answers: without `webhook-id-token`, none of an
@@ -413,11 +418,13 @@ mod signed {
                 sent["headers"] = written.clone();
                 sent["keys"] = keys;
                 let verified = answer(&sent).unwrap_or_else(|failure| panic!("{case}: {failure}"));
-                assert_eq!(
-                    json!({ "ok": proven(&verified) }),
-                    vector["expect"],
-                    "{case}"
-                );
+                // The keys it is signed again with are this test's own, so
+                // the key that held is not the vector's to say.
+                let mut answered = proven(&verified);
+                answered.as_object_mut().unwrap().remove("key");
+                let mut expected = vector["expect"].clone();
+                expected["ok"].as_object_mut().unwrap().remove("key");
+                assert_eq!(json!({ "ok": answered }), expected, "{case}");
                 *signed.entry(name.clone()).or_default() += 1;
                 let written: Vec<(String, String)> = serde_json::from_value(written).unwrap();
                 let same = written.iter().all(|(name, value)| {

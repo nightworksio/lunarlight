@@ -81,7 +81,7 @@ fn a_scheme_of_ones_own_is_read_as_given() {
     request["headers"] = json!([["x-token", "key"]]);
     assert_eq!(
         verified(&request.to_string(), b"").unwrap().proven(),
-        r#"{"id":null,"proof":"presented","scheme":"x-token","until":null}"#
+        r#"{"digest":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","id":null,"key":null,"proof":"presented","scheme":"x-token","until":null}"#
     );
     // The token presented in a header is lent as a handle as well.
     request["headers"] = json!([["x-token", [{ "secret": 0 }]]]);

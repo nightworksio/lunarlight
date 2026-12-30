@@ -428,10 +428,14 @@ pub struct Verified(lunarlight_webhook::Verified);
 
 impl Verified {
     /// What was proven, as JSON: `{ "scheme", "proof": "signed" |
-    /// "presented", "id", "until" }`, with `scheme` the name of the scheme
-    /// it was checked under, `openid` for a token, which tells a credential
-    /// that signs nothing, and so names no id, from another service's, and
-    /// `until` in RFC 3339, or `null` where nothing signed a time.
+    /// "presented", "id", "until", "key", "digest" }`, with `scheme` the
+    /// name of the scheme it was checked under, `openid` for a token, which
+    /// tells a credential that signs nothing, and so names no id, from
+    /// another service's, `until` in RFC 3339, or `null` where nothing
+    /// signed a time, `key` the id of the key that held, or `null` where it
+    /// has none, and `digest` the SHA-256 of the body it was checked with,
+    /// in lower-case hex, or `null` for a token, which covers no body: a
+    /// reader holds what it reads to it.
     #[must_use]
     pub fn proven(&self) -> String {
         let until = self.0.until().map(|until| until.to_string());
@@ -440,6 +444,8 @@ impl Verified {
             "proof": self.0.proof().name(),
             "id": self.0.id(),
             "until": until,
+            "key": self.0.key(),
+            "digest": self.0.digest(),
         }))
     }
 
