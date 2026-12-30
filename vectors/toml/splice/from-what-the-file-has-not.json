@@ -13,7 +13,7 @@
   },
   "expect": {
     "ok": {
-      "error": "no_path",
+      "error": "no_source",
       "at": 0,
       "line": 1
     }
