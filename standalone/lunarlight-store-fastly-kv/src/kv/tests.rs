@@ -210,8 +210,7 @@ fn nothing_is_written_without_random_bytes() {
     struct Dry;
     impl Random for Dry {
         fn fill(&self, _: &mut [u8]) -> Result<(), RandomError> {
-            let detail = "dry".to_owned();
-            Err(RandomError::Unavailable { detail })
+            Err(RandomError::unavailable("dry"))
         }
     }
     let memory = Memory::default();
