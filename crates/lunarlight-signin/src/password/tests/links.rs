@@ -13,7 +13,7 @@ pub(super) fn forgotten(
     address: &str,
 ) -> Option<String> {
     let sender = Recorded::new();
-    run(passwords.forgot(&ports(book, held), &sender, address)).unwrap();
+    run(passwords.forgot(&ports(book, held), &sender, address, None)).unwrap();
     let sent = sender.last()?;
     assert_eq!(sent.kind(), "reset");
     Some(sent.token().unwrap().expose().to_owned())
@@ -61,7 +61,7 @@ fn a_reset_s_link_sets_one_password_and_signs_nobody_in() {
     registered(&book, &held, ADA, GOOD);
     let sender = Recorded::new();
     assert_eq!(
-        run(passwords().forgot(&ports(&book, &held), &sender, " Ada@Example.test ")),
+        run(passwords().forgot(&ports(&book, &held), &sender, " Ada@Example.test ", None)),
         Ok(())
     );
     let sent = sender.sent();
@@ -113,7 +113,7 @@ fn a_reset_asks_the_store_the_same_whether_its_address_has_an_account_or_not() {
     let asked = |address: &str| {
         let sender = Recorded::new();
         let calls = store_calls(&book, |ports| {
-            let answer = run(passwords().forgot(ports, &sender, address));
+            let answer = run(passwords().forgot(ports, &sender, address, None));
             assert_eq!(answer, Ok(()), "{address}");
         });
         (calls, sender.sent().len())
@@ -133,7 +133,7 @@ fn an_account_asked_for_asks_the_store_the_same_whether_its_address_has_one_or_n
     let asked = |address: &str| {
         let sender = Recorded::new();
         let calls = store_calls(&book, |ports| {
-            let answer = run(passwords().register(ports, &sender, address, &secret(GOOD)));
+            let answer = run(passwords().register(ports, &sender, address, &secret(GOOD), None));
             assert_eq!(answer, Ok(()), "{address}");
         });
         (calls, sender.last().unwrap().kind())
@@ -181,9 +181,9 @@ fn an_address_with_no_account_answers_the_same_where_no_token_is_drawn_or_kept()
     };
     let sender = Recorded::new();
     for address in [ADA, "bo@example.test"] {
-        let undrawn = run(passwords().forgot(&ports(&book, &dry), &sender, address));
+        let undrawn = run(passwords().forgot(&ports(&book, &dry), &sender, address, None));
         assert_eq!(undrawn, Err(SignInRefusal::Unrandom), "{address}");
-        let unkept = run(passwords().forgot(&down, &sender, address));
+        let unkept = run(passwords().forgot(&down, &sender, address, None));
         assert_eq!(unkept, Err(unavailable.clone()), "{address}");
     }
     assert_eq!(sender.sent(), Vec::<Notice>::new());
@@ -200,7 +200,7 @@ fn what_is_kept_for_nobody_opens_nothing() {
         None
     );
     let sender = Recorded::new();
-    run(passwords().register(&ports(&book, &held), &sender, ADA, &secret(GOOD))).unwrap();
+    run(passwords().register(&ports(&book, &held), &sender, ADA, &secret(GOOD), None)).unwrap();
     let kept = |kind: &str| -> Vec<String> {
         let pairs = run(held.kv.list(&["auth".to_owned(), kind.to_owned()])).unwrap();
         let written = pairs.into_iter().map(|pair| String::from_utf8(pair.value));
@@ -273,7 +273,7 @@ fn a_reset_s_link_lasts_an_hour_unless_the_application_says() {
     let brief = passwords().reset_lasts(Duration::from_mins(1));
     let sender = Recorded::new();
     held.later(600);
-    run(brief.forgot(&ports(&book, &held), &sender, ADA)).unwrap();
+    run(brief.forgot(&ports(&book, &held), &sender, ADA, None)).unwrap();
     let sent = sender.last().unwrap();
     let Notice::Reset { token, lasts, .. } = &sent else {
         panic!("{sent:?}");
@@ -602,7 +602,7 @@ fn a_link_the_store_could_not_keep_is_not_sent() {
             clock: &held.clock,
         };
         let asked = match kind {
-            "password-reset" => run(passwords().forgot(&ports, &sender, ADA)),
+            "password-reset" => run(passwords().forgot(&ports, &sender, ADA, None)),
             _ => run(passwords().verification(&ports, &sender, "u0")),
         };
         assert_eq!(asked, unavailable, "{kind}");
@@ -914,9 +914,9 @@ fn a_notice_is_in_the_language_an_account_keeps_and_else_in_the_request_s() {
     let (book, held) = fresh();
     let ports = || ports(&book, &held);
     let register = |outbox: &Outbox| {
-        run(passwords().register(&ports(), outbox, ADA, &secret(GOOD))).unwrap();
+        run(passwords().register(&ports(), outbox, ADA, &secret(GOOD), None)).unwrap();
     };
-    let forgot = |outbox: &Outbox| run(passwords().forgot(&ports(), outbox, ADA)).unwrap();
+    let forgot = |outbox: &Outbox| run(passwords().forgot(&ports(), outbox, ADA, None)).unwrap();
     let again = |outbox: &Outbox| run(passwords().verification(&ports(), outbox, "u0")).unwrap();
     // The account has none as it is made, nor until the application keeps one.
     assert_eq!(told_in(register).as_deref(), Some("fr"));
@@ -937,7 +937,7 @@ fn whoever_has_an_address_is_told_in_their_own_language_that_somebody_asked_for_
     let book = Book::holding(Account::new("u0", ADA).reads(dutch));
     let held = fresh().1;
     let told = told_in(|outbox| {
-        run(passwords().register(&ports(&book, &held), outbox, ADA, &secret(GOOD))).unwrap();
+        run(passwords().register(&ports(&book, &held), outbox, ADA, &secret(GOOD), None)).unwrap();
     });
     assert_eq!(told.as_deref(), Some("nl"));
 }

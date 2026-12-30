@@ -4,8 +4,16 @@
 //! Each is a component's work, wired together here. A password is hashed
 //! and checked by `crypto`'s `password`, at the cost it names unless the
 //! application names another; a guess is held to a limit of `store`'s for
-//! each address; a session is begun by [`Sessions`]; and a link's token is
-//! `token`'s, kept in the store as its SHA-256 alone.
+//! each address and each client; a session is begun by [`Sessions`]; and a
+//! link's token is `token`'s, kept in the store as its SHA-256 alone.
+//!
+//! An address's guesses are counted before its password is checked, so
+//! whoever guesses at one address keeps its holder out for as long as they
+//! guess. Counting the failures alone would cost the hashing of a password
+//! for every throttled try, which is the very work a limit is there to
+//! spare. The way round a lockout aimed at one person is a way in that no
+//! guess at a password touches: a passkey, or a second factor whose code
+//! is counted by its account.
 //!
 //! What an answer says is held to what its asker may know. A sign-in
 //! refused says the same whether no account is kept by the address, the
@@ -97,8 +105,9 @@ impl<A: ?Sized, K: ?Sized, R: ?Sized, C: ?Sized> fmt::Debug for PasswordPorts<'_
 }
 
 /// How passwords are kept and checked: how a hash is made, how long a
-/// password is, how many guesses and mails an address is let, how long a
-/// link lasts, and where in the store its records are.
+/// password is, how many guesses and mails an address is let and how many
+/// tries a client, how long a link lasts, and where in the store its
+/// records are.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Passwords {
     making: Making,
@@ -106,6 +115,7 @@ pub struct Passwords {
     most: usize,
     guesses: Limit,
     mails: Limit,
+    clients: Limit,
     reset: Link,
     verify: Link,
     limits: Vec<String>,
@@ -123,7 +133,9 @@ impl Passwords {
     /// [`FEWEST_PASSWORD_CHARS`] characters to [`MOST_PASSWORD_BYTES`]
     /// bytes, the bounds it names beside its hashing. Each address is let five
     /// guesses at once and one more a minute, and three mails at once and
-    /// one more every ten minutes. A reset's link lasts [`RESET_LASTS`]
+    /// one more every ten minutes; each client ten tries at once and one
+    /// more a minute, guesses and mails together, as a client is let links
+    /// by [`MagicLinks`](crate::MagicLinks). A reset's link lasts [`RESET_LASTS`]
     /// and a verification's [`VERIFY_LASTS`], kept below
     /// [`PREFIX`](crate::PREFIX) in the store.
     #[must_use]
@@ -139,6 +151,10 @@ impl Passwords {
             mails: Limit::new(
                 "password-mail",
                 Rate::every(Duration::from_mins(10)).burst(3),
+            ),
+            clients: Limit::new(
+                "password-client",
+                Rate::every(Duration::from_mins(1)).burst(10),
             ),
             reset: Link::new(kind::RESET, RESET_LASTS),
             verify: Link::new(kind::VERIFY, VERIFY_LASTS),
@@ -187,6 +203,15 @@ impl Passwords {
         self
     }
 
+    /// Each client held to `rate` in what it tries, whichever addresses it
+    /// names: a password guessed at, an account asked for and a reset
+    /// asked for, counted together.
+    #[must_use]
+    pub fn clients(mut self, rate: Rate) -> Self {
+        self.clients = limited::rated(&self.clients, rate);
+        self
+    }
+
     /// A reset's link lasting `lasts`.
     #[must_use]
     pub fn reset_lasts(self, lasts: Duration) -> Self {
@@ -225,7 +250,9 @@ impl Passwords {
         }
     }
 
-    /// An account asked for by `address`, with `password`.
+    /// An account asked for by `address`, with `password`, from the client
+    /// `client` names, its address or the network it is in, where the host
+    /// names one.
     ///
     /// Where no account signs in by the address, one is made, its address
     /// not verified, and [`Notice::Verify`] is put in `outbox` for it.
@@ -244,7 +271,8 @@ impl Passwords {
     ///
     /// [`SignInRefusal::Address`] and [`SignInRefusal::PasswordShort`] or
     /// [`SignInRefusal::PasswordLong`] where either is not one that is
-    /// taken; [`SignInRefusal::Throttled`] past the address's mails;
+    /// taken; [`SignInRefusal::Throttled`] past the address's mails or the
+    /// client's tries;
     /// [`SignInRefusal::Accounts`] and [`SignInRefusal::Store`] where either
     /// did not answer; [`SignInRefusal::Unrandom`] where nothing could be
     /// drawn; and [`SignInRefusal::Setting`] where no hash is made as the
@@ -255,6 +283,7 @@ impl Passwords {
         outbox: &Outbox,
         address: &str,
         password: &Secret<String>,
+        client: Option<&str>,
     ) -> Result<(), SignInRefusal>
     where
         A: Accounts + ?Sized,
@@ -264,7 +293,7 @@ impl Passwords {
     {
         let name = named(address).ok_or(SignInRefusal::Address)?;
         self.fits(password)?;
-        self.held(ports, &self.mails, &by_address(&name)).await?;
+        self.held_with(ports, &self.mails, &name, client).await?;
         let hash = self.made(ports.random, password)?;
         // Asked for either way, and before anything is made: whoever has the
         // address is told in their own language, not in that of who asked.
@@ -283,7 +312,8 @@ impl Passwords {
         Ok(())
     }
 
-    /// The account that signs in by `address` signed in with `password`:
+    /// The account that signs in by `address` signed in with `password`,
+    /// from the client `client` names, as [`prove`](Self::prove) takes it:
     /// a session begun for its subject under a new id, and the session
     /// the request's `headers` carried ended, as [`Sessions::start`]
     /// does.
@@ -304,6 +334,7 @@ impl Passwords {
         headers: &HeaderMap,
         address: &str,
         password: &Secret<String>,
+        client: Option<&str>,
     ) -> Result<Started, SignInRefusal>
     where
         A: Accounts + ?Sized,
@@ -311,24 +342,36 @@ impl Passwords {
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        let proven = self.prove(ports, sessions, address, password).await?;
+        let proven = self
+            .prove(ports, sessions, address, password, client)
+            .await?;
         sessions
             .start(ports.kv, ports.random, ports.clock, headers, &proven)
             .await
     }
 
-    /// Whoever signs in by `address`, where `password` is their password:
-    /// nobody is signed in by it, and no session is begun.
+    /// Whoever signs in by `address`, where `password` is their password,
+    /// tried from the client `client` names, its address or the network it
+    /// is in, where the host names one: nobody is signed in by it, and no
+    /// session is begun.
     ///
     /// The account is read, then the number of its sessions in `sessions`, and
     /// then the account again, whose password is the one that is judged. So a
     /// password reset after that has moved the number on, and ends whatever
     /// session is begun for what is answered here.
     ///
-    /// The password tried is counted against the address before it is
-    /// checked, right or wrong. An address with no account, and an
-    /// account with no password, cost the hashing of a password all the
-    /// same, so the time says no more than the answer.
+    /// The password tried is counted against the address and the client
+    /// before it is checked, right or wrong, so a client that tries one
+    /// password at many addresses is held as one that tries many at one,
+    /// and a client past its limit is counted against no address. A
+    /// request whose host names no client is held to its address alone.
+    /// An address with no account, and an account with no password, cost
+    /// the hashing of a password all the same, so the time says no more
+    /// than the answer.
+    ///
+    /// Whoever guesses at one address keeps its holder out while they
+    /// guess, as the module's documentation says: a passkey, or a second
+    /// factor, is the way in that no guess holds up.
     ///
     /// A password that checks against a hash made another way than
     /// [`hashing`](Self::hashing) says is hashed again and kept. A hash
@@ -337,7 +380,8 @@ impl Passwords {
     /// # Errors
     ///
     /// [`SignInRefusal::Credentials`] where the two sign nobody in;
-    /// [`SignInRefusal::Throttled`] past the address's guesses;
+    /// [`SignInRefusal::Throttled`] past the address's guesses or the
+    /// client's tries;
     /// [`SignInRefusal::Unverified`] as [`verified_only`](Self::verified_only)
     /// says; [`SignInRefusal::Accounts`] and [`SignInRefusal::Store`] where
     /// either did not answer; and [`SignInRefusal::Setting`] where the
@@ -349,6 +393,7 @@ impl Passwords {
         sessions: &Sessions,
         address: &str,
         password: &Secret<String>,
+        client: Option<&str>,
     ) -> Result<Proven, SignInRefusal>
     where
         A: Accounts + ?Sized,
@@ -357,7 +402,7 @@ impl Passwords {
         C: Clock + ?Sized,
     {
         let name = named(address).ok_or(SignInRefusal::Credentials)?;
-        self.held(ports, &self.guesses, &by_address(&name)).await?;
+        self.held_with(ports, &self.guesses, &name, client).await?;
         let found = ports.accounts.find(&name).await.map_err(unkept)?;
         // For an address with no account as much is asked, by the address.
         let subject = found.map_or_else(|| name.clone(), |account| account.subject);
@@ -448,7 +493,8 @@ impl Passwords {
         begun
     }
 
-    /// A reset asked for by `address`: where an account signs in by it,
+    /// A reset asked for by `address`, from the client `client` names, as
+    /// [`register`](Self::register) takes it: where an account signs in by it,
     /// a token is kept and [`Notice::Reset`] is put in `outbox`, to be sent
     /// to the address once this is answered. The answer is the same where
     /// none does, and where the notice could not be sent.
@@ -462,7 +508,8 @@ impl Passwords {
     /// # Errors
     ///
     /// [`SignInRefusal::Address`] where the address is none;
-    /// [`SignInRefusal::Throttled`] past the address's mails;
+    /// [`SignInRefusal::Throttled`] past the address's mails or the
+    /// client's tries;
     /// [`SignInRefusal::Accounts`] and [`SignInRefusal::Store`] where either
     /// did not answer; and [`SignInRefusal::Unrandom`] where no token could
     /// be drawn.
@@ -471,6 +518,7 @@ impl Passwords {
         ports: &PasswordPorts<'_, A, K, R, C>,
         outbox: &Outbox,
         address: &str,
+        client: Option<&str>,
     ) -> Result<(), SignInRefusal>
     where
         A: Accounts + ?Sized,
@@ -479,7 +527,7 @@ impl Passwords {
         C: Clock + ?Sized,
     {
         let name = named(address).ok_or(SignInRefusal::Address)?;
-        self.held(ports, &self.mails, &by_address(&name)).await?;
+        self.held_with(ports, &self.mails, &name, client).await?;
         let found = ports.accounts.find(&name).await.map_err(unkept)?;
         let (subject, mark) = found.as_ref().map_or_else(
             || (NOBODY, NOBODY.to_owned()),
@@ -790,6 +838,32 @@ impl Passwords {
         C: Clock + ?Sized,
     {
         limited::held(ports.kv, ports.clock, &self.limits, &[(limit, subject)]).await
+    }
+
+    /// The address `name` counted once against `limit`, and the client
+    /// `client` names once against the clients' limit, in the store and by
+    /// the clock of `ports`, as [`limited::held`] counts a chain: a client
+    /// past its limit uses up nothing of the address's.
+    async fn held_with<A, K, R, C>(
+        &self,
+        ports: &PasswordPorts<'_, A, K, R, C>,
+        limit: &Limit,
+        name: &str,
+        client: Option<&str>,
+    ) -> Result<(), SignInRefusal>
+    where
+        A: ?Sized,
+        K: Kv + Current + ?Sized,
+        R: ?Sized,
+        C: Clock + ?Sized,
+    {
+        let address = by_address(name);
+        let by_client = client.map(limited::by_client);
+        let mut chain = vec![(limit, address.as_str())];
+        if let Some(client) = &by_client {
+            chain.push((&self.clients, client.as_str()));
+        }
+        limited::held(ports.kv, ports.clock, &self.limits, &chain).await
     }
 
     /// The account `found`, and its kept hash, where `password` is its
