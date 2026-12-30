@@ -42,7 +42,10 @@ what it names and nothing else.
    component's crate but its default, its fakes under `testing` and the
    features that reach across the components (decision 5). A part is in
    the default like everything else, and a layer's feature leaves it to
-   the default. A variant is:
+   the default. The SHA-1 parts of the crypto crates are the exception:
+   SHA-1 is broken for anything that must resist a collision, so a build
+   names them for a format that still asks for it, and the default leaves
+   them out. A variant is:
    - in Rust, `lunarlight = { default-features = false, features = ["redact"] }`;
    - for PHP, `just ext redact,webhook` or `just ext engines`;
    - for JavaScript, `just wasm redact`.
@@ -91,7 +94,8 @@ what it names and nothing else.
    layer's feature; a layer feature that turns on anything else; a
    feature named `<component>-<part>` whose part is no feature of the
    component's crate, that does not turn on the component and that part,
-   or that is not in the default; and a feature of a component's crate
+   or that is not in the default, or is and is a SHA-1 part; and a
+   feature of a component's crate
    that the `lunarlight` crate has no part for. A new component, or a new
    feature of one, cannot be left out of any of them.
 

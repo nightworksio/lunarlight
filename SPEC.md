@@ -507,10 +507,12 @@ feature of that name, and names nothing else. Its features:
   reach across, is a part, `<component>-<part>`, which turns on the
   component and that feature: `webhook-sign` the signer of
   `lunarlight-webhook`, `messageformat-dates` ICU's dates.
-- Every feature is on by default, and the adapters that need a runtime or
-  a C library, `egress-reqwest`, `egress-tokio`, `trace-grpc`,
-  `mcp-tokio`, `store-postgres` and `store-sqlite`, are named off wasm32
-  alone, so the default builds on every target.
+- Every feature is on by default but the SHA-1 parts of the crypto
+  crates, which a build names for a format that still asks for it. The
+  adapters that need a runtime or a C library, `egress-reqwest`,
+  `egress-tokio`, `trace-grpc`, `mcp-tokio`, `store-postgres` and
+  `store-sqlite`, are named off wasm32 alone, so the default builds on
+  every target.
 - `problem` turns on the conversion of every component that is on, and
   `js` the `js` feature of each that has one.
 
