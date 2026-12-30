@@ -18,12 +18,11 @@ problem = ["dep:lunarlight-problem"]
 serde = ["dep:serde"]
 
 [dependencies]
-lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What a refused tag is told of as: a message's id with its arguments.
 lunarlight-said.workspace = true
-# What a word is made of, and a capital's small letter, at the one version
-# of Unicode every component reads a character by.
+# What a word is made of, a capital's small letter and which way a text is
+# read, at the one version of Unicode every component reads a character by.
 lunarlight-unicode.workspace = true
 serde = { workspace = true, optional = true }
 

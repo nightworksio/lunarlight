@@ -36,23 +36,6 @@ fn a_script_that_cannot_be_told_is_read_from_left_to_right() {
 }
 
 #[test]
-fn each_direction_has_its_name() {
-    assert_eq!(Direction::Ltr.name(), "ltr");
-    assert_eq!(Direction::Rtl.name(), "rtl");
-    assert_eq!(Direction::ALL.map(Direction::name), ["ltr", "rtl"]);
-}
-
-#[test]
-fn a_direction_is_found_by_its_name_alone() {
-    for direction in Direction::ALL {
-        assert_eq!(Direction::named(direction.name()), Some(direction));
-    }
-    for other in ["", "auto", "RTL", "right-to-left"] {
-        assert_eq!(Direction::named(other), None, "{other}");
-    }
-}
-
-#[test]
 fn every_script_of_the_line_is_written_from_right_to_left() {
     for script in cldr::RTL_SCRIPTS_FOR_TESTS {
         assert!(cldr::is_rtl(script), "{script}");
