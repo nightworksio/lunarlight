@@ -119,6 +119,14 @@ impl Kv for CurrentKv {
     async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
         self.0.write_together(writes).await
     }
+
+    fn most_key(&self) -> usize {
+        self.0.most_key()
+    }
+
+    fn most_value(&self) -> usize {
+        self.0.most_value()
+    }
 }
 
 /// A [`Sql`] whose reads are [`Current`], of one type whatever database it is:
@@ -159,6 +167,10 @@ impl Current for CurrentSql {}
 impl Sql for CurrentSql {
     fn dialect(&self) -> Dialect {
         self.0.dialect()
+    }
+
+    fn most_bytes(&self) -> usize {
+        self.0.most_bytes()
     }
 
     async fn transaction(&self, statements: Vec<Statement>) -> Result<Vec<Answer>, StoreError> {

@@ -295,6 +295,14 @@ lunarlight_port::port! {
         /// The SQL it speaks.
         fn dialect(&self) -> Dialect => dialect_boxed;
 
+        /// The most bytes one row it keeps holds, its texts and bytes
+        /// together: the database's own number, as its documentation says.
+        /// A database that names none below what a program holds answers
+        /// `usize::MAX`, and refuses in its own words what it cannot keep.
+        fn most_bytes(&self) -> usize => most_bytes_erased {
+            usize::MAX
+        }
+
         /// Runs `statements` in one transaction, all or none, and answers each.
         ///
         /// # Errors

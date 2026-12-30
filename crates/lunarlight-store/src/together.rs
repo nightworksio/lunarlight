@@ -12,7 +12,7 @@ use std::fmt;
 use lunarlight_secret::REDACTED;
 
 use crate::error::StoreError;
-use crate::kv::{Kv, Versionstamp};
+use crate::kv::{Kv, Versionstamp, key_held, value_held};
 
 /// One write of a batch that [`Kv::write_together`] makes with the others
 /// or not at all, held to the versionstamp it expects as
@@ -107,6 +107,23 @@ impl Write {
             return Ok(());
         }
         Err(StoreError::refused("a batch writes each key once"))
+    }
+
+    /// Whether every key of `writes` is at most `most_key` bytes and every
+    /// value it sets at most `most_value`, as [`key_held`] and
+    /// [`value_held`] hold one write, before anything is asked of the store.
+    ///
+    /// # Errors
+    ///
+    /// Refused as they refuse one, where one is longer.
+    pub fn held(writes: &[Self], most_key: usize, most_value: usize) -> Result<(), StoreError> {
+        writes.iter().try_for_each(|write| {
+            key_held(write.key(), most_key)?;
+            match write {
+                Self::Set { value, .. } => value_held(value, most_value),
+                Self::Delete { .. } => Ok(()),
+            }
+        })
     }
 }
 
@@ -240,6 +257,24 @@ mod tests {
         };
         let refused = Write::checked(&[set("a", None), partless], 3).unwrap_err();
         assert_eq!(refused, StoreError::partless());
+    }
+
+    #[test]
+    fn a_batch_is_held_to_the_longest_key_and_the_largest_value_of_its_store() {
+        // Each key is two parts of a byte, and so four bytes, and each value
+        // is one.
+        let both = [set("a", None), delete("b", "1")];
+        assert_eq!(Write::held(&both, 4, 1), Ok(()));
+        assert_eq!(Write::held(&both[1..], 4, 0), Ok(()));
+        for (writes, most_key, most_value, why) in [
+            (&both[..1], 3, 1, "the key is longer than the 3 bytes"),
+            (&both[1..], 3, 1, "the key is longer than the 3 bytes"),
+            (&both[..], 4, 0, "the value is larger than the 0 bytes"),
+        ] {
+            let refused = Write::held(writes, most_key, most_value).unwrap_err();
+            assert_eq!(refused.failed(), FailedKind::Refused);
+            assert!(refused.reason().starts_with(why), "{refused}");
+        }
     }
 
     #[test]

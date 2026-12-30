@@ -26,6 +26,11 @@ What is here:
 - `Kv::page`, the keys under a prefix read a `Page` at a time: at
   most a `PageSize` of them, and a `Cursor` the next page is asked
   with, which crosses to another request as a text.
+- `MOST_KEY_BYTES`, the longest key every store keeps, and
+  `Kv::most_value`, the largest value one keeps, which it says: a key
+  or a value past them is refused before the store is asked, in the one
+  sentence of `key_held` and `value_held`, so a key too long for one
+  store is too long for all of them.
 - `Sql`, a database that runs `Statement`s in one transaction and
   gives an `Answer` to each, its rows with the names of their columns
   as the database reports them, with `DynSql`. Its statements may see

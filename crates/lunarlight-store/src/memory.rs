@@ -7,7 +7,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::current::Current;
 use crate::error::StoreError;
-use crate::kv::{Kv, Pair, Stamped, Versionstamp};
+use crate::kv::{Kv, MOST_KEY_BYTES, Pair, Stamped, Versionstamp, key_held, value_held};
 use crate::page::{Cursor, Page, PageSize};
 use crate::together::{Together, Write};
 
@@ -116,6 +116,7 @@ impl Rows {
     /// any is made.
     fn together(&mut self, writes: Vec<Write>, most: usize) -> Result<Together, StoreError> {
         Write::checked(&writes, usize::MAX)?;
+        Write::held(&writes, MOST_KEY_BYTES, most)?;
         let moved = writes
             .iter()
             .position(|write| self.versionstamp(write.key()) != write.expected());
@@ -224,6 +225,7 @@ impl Current for MemoryKv {}
 /// Every call answers at once, and does nothing until it is waited for.
 impl Kv for MemoryKv {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        key_held(key, MOST_KEY_BYTES)?;
         let held = parted(key).map(|key| self.rows().pairs.get(key).cloned());
         std::future::ready(held).await
     }
@@ -234,12 +236,20 @@ impl Kv for MemoryKv {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
+        key_held(key, MOST_KEY_BYTES)?;
+        value_held(&value, self.most)?;
         let set = parted(key)
             .and_then(|key| self.rows().set_if(key, value, expected.as_ref(), self.most));
         std::future::ready(set).await
     }
 
+    /// No value is larger than all it holds.
+    fn most_value(&self) -> usize {
+        self.most
+    }
+
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        key_held(key, MOST_KEY_BYTES)?;
         let deleted = parted(key).map(|key| self.rows().delete_if(key, &expected));
         std::future::ready(deleted).await
     }
@@ -378,7 +388,45 @@ mod tests {
     fn a_write_that_expects_another_version_is_told_so_though_there_is_no_room() {
         let kv = MemoryKv::holding(ONE + 1);
         set(&kv, "a", "1", None).unwrap();
-        assert_eq!(set(&kv, "a", "12345", None), None);
+        assert_eq!(set(&kv, "a", "123", None), None);
+    }
+
+    #[test]
+    fn a_value_larger_than_all_it_holds_is_refused_before_anything_is_read() {
+        let kv = MemoryKv::holding(3);
+        assert_eq!(kv.most_value(), 3);
+        set(&kv, "a", "1", None).unwrap();
+        // The bound is told before the versionstamp is compared.
+        let refused = now(kv.set_if(&at("a"), b"1234".to_vec(), None)).unwrap_err();
+        assert_eq!(refused.failed(), crate::FailedKind::Refused);
+        assert_eq!(
+            refused.reason(),
+            "the value is larger than the 3 bytes the store keeps"
+        );
+        assert_eq!(MemoryKv::new().most_value(), MemoryKv::MOST);
+    }
+
+    #[test]
+    fn a_key_longer_than_every_store_keeps_is_refused_by_every_call() {
+        let kv = MemoryKv::new();
+        // Each part is counted with a byte that closes it.
+        let most = vec!["k".repeat(510), String::new()];
+        let longer = vec!["k".repeat(511), String::new()];
+        let stamp = now(kv.set_if(&most, b"1".to_vec(), None)).unwrap().unwrap();
+        assert!(now(kv.get(&most)).unwrap().is_some());
+        let refusals = [
+            now(kv.get(&longer)).unwrap_err(),
+            now(kv.set_if(&longer, b"1".to_vec(), None)).unwrap_err(),
+            now(kv.delete_if(&longer, stamp.clone())).unwrap_err(),
+        ];
+        for refused in refusals {
+            assert_eq!(refused.failed(), crate::FailedKind::Refused);
+            assert_eq!(
+                refused.reason(),
+                "the key is longer than the 512 bytes the store keeps, its parts' and one for each part"
+            );
+        }
+        assert!(now(kv.delete_if(&most, stamp)).unwrap());
     }
 
     #[test]

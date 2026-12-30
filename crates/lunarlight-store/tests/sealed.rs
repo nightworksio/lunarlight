@@ -66,6 +66,15 @@ mod sealed {
         assert_eq!(done(kv_conformance().run(&sealed(&kv))), Ok(()));
         assert!(sealed(&kv).one_wins());
         assert!(!sealed(&FakeKv::unproven()).one_wins());
+        // The bounds are the store's beneath, which holds the sealed value.
+        let over = |kv| Sealed::new(kv, FakeCrypto::new(), shared(7), PURPOSE);
+        assert_eq!(over(lunarlight_store::MemoryKv::holding(7)).most_value(), 7);
+        let random = lunarlight_testkit::FakeRandom::seeded(7);
+        let pieced = lunarlight_store::Pieced::new(&kv, random, 16, 4).unwrap();
+        assert_eq!(
+            Sealed::new(&pieced, FakeCrypto::new(), shared(7), PURPOSE).most_key(),
+            pieced.most_key()
+        );
     }
 
     #[test]

@@ -391,3 +391,81 @@ fn a_store_writes_together_through_whatever_holds_it() {
     let again = now(current.write_together(one_made())).unwrap();
     assert_eq!(again, crate::Together::moved(&one_made(), 0).unwrap());
 }
+
+#[test]
+fn a_key_is_as_long_as_its_parts_and_a_byte_for_each() {
+    assert_eq!(key_bytes(&key(&[])), 0);
+    assert_eq!(key_bytes(&key(&["", "ab", "ü"])), 1 + 3 + 3);
+    let part = "p".repeat(511);
+    assert!(key_held(&key(&[&part]), MOST_KEY_BYTES).is_ok());
+    let longer = key_held(&key(&[&part, ""]), MOST_KEY_BYTES).unwrap_err();
+    assert_eq!(longer.failed(), crate::FailedKind::Refused);
+    assert_eq!(
+        longer.reason(),
+        "the key is longer than the 512 bytes the store keeps, its parts' and one for each part"
+    );
+}
+
+#[test]
+fn a_value_is_held_to_the_bytes_a_store_keeps() {
+    assert!(value_held(&[0; 4], 4).is_ok());
+    let larger = value_held(&[0; 5], 4).unwrap_err();
+    assert_eq!(larger.failed(), crate::FailedKind::Refused);
+    assert_eq!(
+        larger.reason(),
+        "the value is larger than the 4 bytes the store keeps"
+    );
+}
+
+#[test]
+fn a_store_that_names_no_bound_keeps_the_portable_key_and_any_value() {
+    let noted = Noted::default();
+    assert_eq!(noted.most_key(), MOST_KEY_BYTES);
+    assert_eq!(noted.most_value(), usize::MAX);
+    let held = crate::MemoryKv::holding(7);
+    let erased: Box<dyn DynKv + Send + '_> = Box::new(&held);
+    assert_eq!(erased.most_key(), MOST_KEY_BYTES);
+    assert_eq!(erased.most_value(), 7);
+    drop(erased);
+    let held = Arc::new(held);
+    assert_eq!(held.most_value(), 7);
+    let forgotten = CurrentKv::new(crate::MemoryKv::holding(7));
+    assert_eq!(
+        (forgotten.most_key(), forgotten.most_value()),
+        (MOST_KEY_BYTES, 7)
+    );
+    let forgotten = CurrentKv::new(Shorter);
+    assert_eq!(forgotten.most_key(), 100);
+}
+
+/// A store that keeps a key of 100 bytes.
+struct Shorter;
+
+impl Current for Shorter {}
+
+impl Kv for Shorter {
+    async fn get(&self, _: &[String]) -> Result<Option<Stamped>, StoreError> {
+        Ok(None)
+    }
+
+    async fn set_if(
+        &self,
+        _: &[String],
+        _: Vec<u8>,
+        _: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        Ok(None)
+    }
+
+    async fn delete_if(&self, _: &[String], _: Versionstamp) -> Result<bool, StoreError> {
+        Ok(false)
+    }
+
+    async fn list(&self, _: &[String]) -> Result<Vec<Pair>, StoreError> {
+        Ok(Vec::new())
+    }
+
+    fn most_key(&self) -> usize {
+        100
+    }
+}
