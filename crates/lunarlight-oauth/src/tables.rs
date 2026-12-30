@@ -20,6 +20,7 @@ use crate::token_form::{IN_AN_ID_TOKEN, OF_AN_ID_TOKEN};
 use crate::{
     AccessTokens, DRAWN_BYTES, Device, Held, Introspector, MOST_CALLBACK_BYTES,
     MOST_CALLBACK_FIELDS, MOST_STATE_CHARS, MOST_VERIFIER_CHARS, Polling, ProviderKeys,
+    ProviderMetadata,
 };
 
 #[test]
@@ -44,6 +45,10 @@ fn the_tables_are_the_constants() {
             "KEYS_MOST": ProviderKeys::MOST.as_secs(),
             "KEYS_MOST_BYTES": Limits::new().most_bytes(),
             "KEYS_MOST_KEYS": Limits::new().most_keys(),
+            "METADATA_BETWEEN": ProviderMetadata::BETWEEN.as_secs(),
+            "METADATA_LAST": ProviderMetadata::LAST.as_secs(),
+            "METADATA_LEAST": ProviderMetadata::LEAST.as_secs(),
+            "METADATA_MOST": ProviderMetadata::MOST.as_secs(),
             "MOST_ANSWER_BYTES": MOST_ANSWER_BYTES,
             "MOST_ANSWER_DEPTH": MOST_DEPTH,
             "MOST_CALLBACK_BYTES": MOST_CALLBACK_BYTES,
