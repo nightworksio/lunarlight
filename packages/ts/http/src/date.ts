@@ -13,13 +13,36 @@ import { days } from '@nightworksio/lunarlight-calendar';
 /** The longest date read: the form a sender writes is 29 bytes, and anything far longer is not a date. */
 const MOST = 64;
 
-/** The names a date may open with, as HTTP spells them. */
-const WEEKDAYS: ReadonlySet<string> = new Set(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+/**
+ * The names of the days of the week, from Monday, as HTTP spells them: the crate's table of them,
+ * `DATE.WEEKDAYS`, which is what its writer writes. A date may open with one.
+ */
+export const WEEKDAY_NAMES: readonly string[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/** The names of the months, as HTTP spells them: the crate's table of them, `DATE.MONTHS`. */
+export const MONTH_NAMES: readonly string[] = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+];
+
+/** The names a date may open with. */
+const WEEKDAYS: ReadonlySet<string> = new Set(WEEKDAY_NAMES);
 
 /** The names a date of mail may open with, in lower case, as they are read in any case. */
-const MAIL_WEEKDAYS: ReadonlySet<string> = new Set([...WEEKDAYS].map((weekday) => lower(weekday)));
+const MAIL_WEEKDAYS: ReadonlySet<string> = new Set(WEEKDAY_NAMES.map((weekday) => lower(weekday)));
 
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+/** The names of the months in lower case, as they are read in any case. */
+const MONTHS = MONTH_NAMES.map((month) => lower(month));
 
 /** The obsolete zones RFC 5322 names, by their offset in hours. */
 const ZONES: Readonly<Record<string, number>> = {
@@ -54,8 +77,30 @@ const FIRST = -62_167_219_200;
  */
 export function writeHttpDate(seconds: number): string | undefined {
     return seconds >= FIRST && seconds < LATEST_TIMESTAMP + 1
-        ? new Date(Math.floor(seconds) * 1000).toUTCString()
+        ? fixdate(Math.floor(seconds))
         : undefined;
+}
+
+/**
+ * The whole second `seconds` since 1970 in the form of an IMF-fixdate, `Sun, 06 Nov 1994 08:49:37
+ * GMT`, with the crate's names of the days and the months. It is written from those names and not
+ * by the host's `toUTCString`, so that what a twin writes rests on the crate's table alone. A year
+ * before the year 0 is written with a `-` before its four digits, as the crate writes a cookie's
+ * `Expires`: no sender writes one, and {@link writeHttpDate} leaves it out.
+ */
+export function fixdate(seconds: number): string {
+    const at = new Date(seconds * 1000);
+    const year = at.getUTCFullYear();
+    const day = String(WEEKDAY_NAMES[(at.getUTCDay() + 6) % 7]);
+    const month = String(MONTH_NAMES[at.getUTCMonth()]);
+    const written = `${year < 0 ? '-' : ''}${String(Math.abs(year)).padStart(4, '0')}`;
+    const time = [at.getUTCHours(), at.getUTCMinutes(), at.getUTCSeconds()].map(twoDigits);
+    return `${day}, ${twoDigits(at.getUTCDate())} ${month} ${written} ${time.join(':')} GMT`;
+}
+
+/** `value`, from 0 to 99, in two digits. */
+function twoDigits(value: number): string {
+    return String(value).padStart(2, '0');
 }
 
 /** The seconds since 1970 that `text` names, or nothing where it is no date. */
