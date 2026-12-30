@@ -5,8 +5,9 @@
 //
 // Then what no vector asks of a build: of the one with webhook-id-token, the
 // names of the vendors, which are the TypeScript package's, and what an ID
-// token it checked says, which is the token's own, and that a store that
-// forgets it is answered; of the one with redact, the engines it names and
+// token openid checked says, which is the token's own, the instant until
+// which it is accepted, and that a store that forgets it as a delivery is
+// answered; of the one with redact, the engines it names and
 // each spelling of a value, which are the TypeScript package's; of the one
 // with webhook-sign, the headers a signed vector expects; and of the one
 // with auth, what the TypeScript packages answer with their own code: a
@@ -50,18 +51,24 @@ async function unvectored() {
   if (named !== expected) failures.push(`the vendors are ${named}, not ${expected}`);
 
   const vector = JSON.parse(
-    readFileSync(join(root, "vectors/webhook/id-token/accepted-with-ed25519.json"), "utf8").replaceAll("<>", ""),
+    readFileSync(join(root, "vectors/openid/check/accepted-with-ed25519.json"), "utf8").replaceAll("<>", ""),
   );
-  const { token, ...rules } = vector.input.id_token;
-  const request = JSON.stringify({ ...rules, token: 0, now: vector.input.now });
+  const { token, ...rules } = vector.input;
+  const request = JSON.stringify({ ...rules, token: 0 });
   const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
-  const checked = glue.checkIdToken(request, [token]);
+  const checked = glue.openidCheck(request, [token]);
   const claim = checked.claim("sub");
   if (claim !== payload.sub) failures.push(`the token's sub is ${JSON.stringify(claim)}, not ${payload.sub}`);
   const said = checked.said();
-  const { issuer, subject, proven } = JSON.parse(said);
-  if (issuer !== payload.iss || subject !== payload.sub || proven?.id !== vector.expect.ok.id) {
-    failures.push(`the token says ${said}`);
+  const { issuer, subject } = JSON.parse(said);
+  if (issuer !== payload.iss || subject !== payload.sub) failures.push(`the token says ${said}`);
+  if (checked.id() !== vector.expect.ok.id) failures.push(`the token is ${checked.id()}`);
+  // Its expiry with the leeway the rules leave at a minute.
+  const until = new Date((payload.exp + 60) * 1000).toISOString().replace(".000Z", "Z");
+  if (checked.until() !== until) failures.push(`the token is accepted until ${checked.until()}, not ${until}`);
+  const proven = JSON.parse(checked.verified().proven());
+  if (proven.scheme !== "openid" || proven.id !== checked.id() || proven.until !== until) {
+    failures.push(`the token taken once proves ${JSON.stringify(proven)}`);
   }
   // A store forgets a delivery with no answer of its own, and the release is done.
   const forgotten = await glue.release(checked.verified(), { release: () => Promise.resolve(undefined) }).then(

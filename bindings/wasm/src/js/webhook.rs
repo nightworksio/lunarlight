@@ -6,6 +6,8 @@ use lunarlight_bridge::{Step, webhook};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 
+#[cfg(feature = "webhook-id-token")]
+use super::openid::IdToken;
 use super::{held, lent, thrown};
 
 /// The names of the vendors in the catalogue, as JSON.
@@ -58,44 +60,12 @@ pub fn verify_token(request: &str, secrets: Vec<String>) -> Result<Verified, JsV
     Ok(Verified(verified.map_err(thrown)?))
 }
 
-/// The ID token `request` presents, as JSON, checked against the rules
-/// it states, the token and each value it is held to the value at its
-/// place in `secrets`. A build with `webhook` alone has none, so a
-/// Worker that verifies vendors' deliveries carries no check of an ID
-/// token.
-///
-/// # Errors
-///
-/// An `Error` of the kind of the refusal, or of kind `request`.
-#[cfg(feature = "webhook-id-token")]
-#[wasm_bindgen(js_name = checkIdToken)]
-pub fn check_id_token(request: &str, secrets: Vec<String>) -> Result<IdToken, JsValue> {
-    let secrets = held(secrets, Vec::new());
-    let token = webhook::check_id_token(request, &lent(&secrets));
-    Ok(IdToken(token.map_err(thrown)?))
-}
-
-/// The ID token `request` presents, as JSON with no keys, held to the
-/// rules it states with no key, the token and each value it is held to
-/// the value at its place in `secrets`: `{ "issuer", "key_id" }`, as
-/// JSON, which says which keys check it. Nothing is proven by it.
-///
-/// # Errors
-///
-/// An `Error` of the kind of the refusal, or of kind `request`.
-#[cfg(feature = "webhook-id-token")]
-#[wasm_bindgen(js_name = screenIdToken)]
-pub fn screen_id_token(request: &str, secrets: Vec<String>) -> Result<String, JsValue> {
-    let secrets = held(secrets, Vec::new());
-    let screened = webhook::screen_id_token(request, &lent(&secrets));
-    screened.map_err(thrown)
-}
-
 /// Checks the token Microsoft's Bot Framework sent with the delivery
 /// `request` describes, as JSON: `{ "headers", "jwks", "cloud",
 /// "app_id", "channel", "now" }`, each secret of a header it names the
 /// value at its place in `secrets`. It is held to the rules of its
-/// cloud for its bot, with the keys of the set endorsed for its channel.
+/// cloud for its bot, with the keys of the set endorsed for its channel,
+/// and answers the ID token openid's `openidCheck` answers.
 ///
 /// # Errors
 ///
@@ -124,37 +94,9 @@ pub fn bot_framework_endorsement(jwks: &str, channel: &str) -> Result<String, Js
     webhook::bot_framework_endorsement(jwks.as_bytes(), channel).map_err(thrown)
 }
 
-/// An ID token that was checked. What it says is asked for, and never
-/// shown.
-#[cfg(feature = "webhook-id-token")]
-#[wasm_bindgen]
-pub struct IdToken(webhook::IdToken);
-
-#[cfg(feature = "webhook-id-token")]
-#[wasm_bindgen]
-impl IdToken {
-    /// `{ "issuer", "subject", "proven" }`, as JSON.
-    #[must_use]
-    pub fn said(&self) -> String {
-        self.0.said()
-    }
-
-    /// Its claim `name` as text, where it carries one a pattern reads.
-    #[must_use]
-    pub fn claim(&self, name: &str) -> Option<String> {
-        self.0.claim(name)
-    }
-
-    /// What was proven, which `once` accepts once.
-    #[must_use]
-    pub fn verified(&self) -> Verified {
-        Verified(self.0.verified())
-    }
-}
-
 /// A delivery that is its vendor's.
 #[wasm_bindgen]
-pub struct Verified(webhook::Verified);
+pub struct Verified(pub(super) webhook::Verified);
 
 #[wasm_bindgen]
 impl Verified {

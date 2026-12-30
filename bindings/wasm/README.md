@@ -15,23 +15,25 @@ carries follows from what each one is:
 | Component | In the module | Why |
 |-----------|---------------|-----|
 | `redact` | yes | An engine: the TS package answers on its own, and the module is the faster way to the same answers. The redactor, the gate, the spellings, the values learned and the matching by shape are all in it. |
-| `webhook` | yes | An engine: the TS package verifies, checks an ID token and signs on WebCrypto, and the module answers the same. |
+| `openid` | yes | An engine: what it accepts is a forged sign-in. The TS package checks an ID token on WebCrypto, and the module answers the same. |
+| `webhook` | yes | An engine: the TS package verifies, checks a bot's token and signs on WebCrypto, and the module answers the same. |
 | `statement` | yes | An engine: the TS package reads every format with its own reader, and the module reads the same, sooner. A Worker that reads bank exports takes one or the other. |
 | `webauthn`, `token`, `session` | yes | Sign-in (ADR-0015): passkey ceremonies, signed tokens, one-time codes and TOTP codes, a session's id, limits and cross-site check. One answer in production: the TS packages hand their work to the module, and can require it. |
 | `messageformat` | no | An engine whose TS package is the engine on its own, in pure TS: the module carries no glue for it. |
 | `locale`, `secret`, `clock`, `shown`, `backoff`, `problem`, `json`, `http`, `crypto`, `oauth`, `mail`, `gateway`, `forge`, `activitypub`, `cassette`, `doctor` | no | Values, formats, and requests that wait on a network, small and fast in TS. Their packages are pure TS: crossing into the module would cost more than the work. |
 | every other component | no | Rust only (ADR-0007). |
 
-So the features are `redact`, `webhook`, `statement`, `webauthn`, `token`
-and `session`, and two parts of `webhook`:
+So the features are `openid`, `redact`, `webhook`, `statement`, `webauthn`,
+`token` and `session`, and two parts of `webhook`:
 
-- `webhook-id-token`, which is `webhook` with the check and the screen of an
-  ID token against the rules a caller states;
+- `webhook-id-token`, which is `webhook` and `openid`, with the check of the
+  token of a bot's activity and an ID token taken once as a delivery is;
 - `webhook-sign`, which is `webhook` with the signer of a delivery and the
   reader of a private key that it needs.
 
 A Worker that verifies vendors' deliveries builds `webhook` and carries
-neither; the TS package then checks an ID token and signs with its own code.
+neither, and no rules of a token; the TS package then checks a bot's token
+and signs with its own code.
 Every engine and both parts of `webhook` are on by default.
 
 `auth` is what a sign-in service carries: `webauthn`, `token`, `session` and
@@ -50,7 +52,7 @@ package's name, in Node and inside workerd.
 | Package | Script | Build | Holds |
 |---------|--------|-------|-------|
 | [`@nightworksio/lunarlight-auth`](auth/README.md) | `auth.sh` | `auth` | `session`, `token`, `webauthn`, `webhook` |
-| [`@nightworksio/lunarlight-web`](web/README.md) | `web.sh` | `webhook-id-token` + `webhook-sign` | `webhook`, and `webpush`, `ip` and `url`, which are pure TypeScript |
+| [`@nightworksio/lunarlight-web`](web/README.md) | `web.sh` | `webhook-id-token` + `webhook-sign` | `webhook`, `openid`, and `webpush`, `ip` and `url`, which are pure TypeScript |
 
 A release carries both. `release.yml` builds each from the release's tag
 at its version, `bundle-pack.sh` packs it, and the run that built it
@@ -76,6 +78,7 @@ nor whoever built it.
 
 | Build | Budget, gzipped |
 |-------|-----------------|
+| `openid` | 245 000 bytes |
 | `redact` | 318 500 bytes |
 | `webhook` | 239 500 bytes |
 | `webhook-id-token` | 295 000 bytes |
@@ -121,7 +124,7 @@ private argument `null`, or `null` where it is said in words alone.
 - `versions()` answers, as JSON, the engines the build carries, each with
   its version: `{ "redact": "0.1.0" }`. A package hands its work only to a
   module that carries its engine at its own version. `webhook-id-token` is
-  named beside `webhook` where the build checks an ID token, and
+  named beside `webhook` where the build checks a bot's token, and
   `webhook-sign` where it signs.
 - `new Redactor(rules, values, names)` takes the rules as JSON: `marker`,
   `named_known`, `keys` (`sets`, `named`, `holding`, `ending`), `shapes`
@@ -174,18 +177,10 @@ private argument `null`, or `null` where it is said in words alone.
   given, and a `Verified` answers what was proven
   with `proven()`: the scheme it was checked under, the proof, the id, and
   until when its signed time is accepted. In a build with `webhook-id-token`,
-  `checkIdToken(request, secrets)` holds an OpenID Connect ID token, and the
-  values it is held to, each the text at its place in `secrets`, to the
-  rules the request states, and its
-  `IdToken` answers `said()` (the issuer, the subject and what was proven), a
-  `claim(name)` a pattern reads, and the `verified()` that `once` takes;
-  nothing it says is shown otherwise. `screenIdToken(request, secrets)` holds the
-  same request with no keys to the rules a token can be held to before its
-  issuer's keys are fetched, and answers, as JSON, its issuer and the key it
-  names, `{ "issuer", "key_id" }`; nothing is proven by it.
   `checkBotFramework(request, secrets)` holds the token Microsoft's Bot Framework
   sends with an activity to the rules of its cloud for a bot, with the keys
-  of the set endorsed for a channel, and answers the same `IdToken`;
+  of the set endorsed for a channel, and answers openid's `IdToken`, whose
+  `verified()` is the delivery `once` takes;
   `botFrameworkEndorsement(jwks, channel)` answers, as JSON, the ids of the
   keys of a set endorsed for a channel and of those published for other
   channels alone, `{ "endorsed", "passed_over" }`.
@@ -199,6 +194,19 @@ private argument `null`, or `null` where it is said in words alone.
   key or the PEM of a private key, the text at its place in `secrets`, as a
   JSON list of `[name, value]`; a refusal to
   sign has the kind of the engine's `Unsigned`.
+- In a build with `openid`, `openidCheck(request, secrets)` holds an OpenID
+  Connect ID token, and the values it is held to, each the text at its
+  place in `secrets`, to the rules the request states. Its `IdToken`
+  answers `said()` (the issuer and the subject), a `claim(name)` a pattern
+  reads, `id()`, which token it is, and `until()`, the last instant it is
+  accepted, which a host that takes a token once keeps it by; in a build
+  with `webhook-id-token`, `verified()` is it as the delivery `once` takes.
+  Nothing it says is shown otherwise. `openidScreen(request, secrets)`
+  holds the same request with no keys to the rules a token can be held to
+  before its issuer's keys are fetched, and answers, as JSON, its issuer
+  and the key it names, `{ "issuer", "key_id" }`; nothing is proven by it.
+  `openidIsAlgorithm(name)` says whether a token may be signed with an
+  algorithm, as JWS names it.
 - `detect(bytes)` names the format of a bank's export, and
   `readStatements(bytes, options)` reads it with its self-check.
 - In a build with `webauthn`, `webauthnBeginRegistration(request, random)`

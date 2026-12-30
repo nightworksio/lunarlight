@@ -17,9 +17,9 @@ cd "$(dirname "$0")/../.."
 # In bytes, gzipped. A budget is raised on purpose, in the change that needs
 # it. Each is the size of the build and 5% more. Most of redact
 # is the regex compiler its callers' patterns need, and Aho-Corasick.
-# webhook-id-token holds the rules of an ID token and their claim patterns
-# beside webhook, and the ECDSA on P-256 and P-384 a token may be signed
-# with; webhook-sign the signer and the reader of a private key. webauthn
+# openid holds the rules of an ID token and their claim patterns, and the
+# ECDSA on P-256 and P-384, the RSA and the Ed25519 a token may be signed
+# with; webhook-id-token is openid beside webhook; webhook-sign the signer and the reader of a private key. webauthn
 # holds ECDSA, RSA, Ed25519 and the SHA-1 of TPM attestations; auth is what a
 # sign-in service carries: webauthn, token, session, webhook-id-token and
 # webhook-sign, so webhook whole.
@@ -27,6 +27,7 @@ cd "$(dirname "$0")/../.."
 # carries (bundle.sh).
 budget() {
   case "$1" in
+    openid) echo 245000 ;;
     redact) echo 318500 ;;
     webhook) echo 239500 ;;
     webhook-id-token) echo 295000 ;;
@@ -54,7 +55,7 @@ fi
 pnpm --dir packages/ts --recursive run build > /dev/null
 
 failed=0
-for features in redact webhook webhook-id-token webhook-sign statement session token webauthn auth webhook-id-token,webhook-sign redact,webhook; do
+for features in openid redact webhook webhook-id-token webhook-sign statement session token webauthn auth webhook-id-token,webhook-sign redact,webhook; do
   built="$(bindings/wasm/build.sh "$features")"
   size="$(gzip -9 -c "${built}/engines_bg.wasm" | wc -c | tr -d ' ')"
   most="$(budget "$features")"
@@ -64,7 +65,8 @@ for features in redact webhook webhook-id-token webhook-sign statement session t
   fi
   # A part of an engine that answers vectors of its own, as webhook-id-token
   # does, is run through with every vector of its engine, which the build
-  # without it passes over the part's cases of. Signing, webhook-sign, is run
+  # without it passes over the part's cases of. openid is run through with
+  # its own vectors, as an engine is. Signing, webhook-sign, is run
   # through by its package's own vectors script, which signs every signed
   # vector again through it. session, token and webauthn are run through by
   # their packages' tests of the module, which read the build from where
