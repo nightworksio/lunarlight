@@ -53,8 +53,10 @@ pub enum Kind {
     /// A header's checksum is not the sum of its bytes.
     Checksum,
     /// A header is not written as tar writes one: a number is none, its
-    /// format is not one of ustar's, GNU's or the first tar's, or a pax
-    /// record is not `<length> <key>=<value>` and a line end.
+    /// format is not one of ustar's, GNU's or the first tar's, a pax
+    /// record is not `<length> <key>=<value>` and a line end, or an entry
+    /// that holds no bytes (a directory, a link, a device or a pipe) says
+    /// a size that is not 0.
     Header,
     /// The archive ends before the two empty blocks that mark its end, in
     /// a header, in what an entry holds, or after a header that says more

@@ -93,11 +93,18 @@ impl<'a> Reader<'a> {
             kind
         };
         // Only a file is followed by what it holds. POSIX gives the size
-        // of anything else another meaning or none, and no bytes.
+        // of anything else another meaning or none, and readers part over
+        // it: GNU tar passes the bytes it says over, and Python reads a
+        // flag `0` named with a `/` as a file that holds them. So one that
+        // says a size is refused, and no two readers find other entries in
+        // one archive.
+        let said_size = said.size.unwrap_or(header.size);
         let size = if kind == EntryKind::File {
-            said.size.unwrap_or(header.size)
-        } else {
+            said_size
+        } else if said_size == 0 {
             0
+        } else {
+            return Err(Kind::Header);
         };
         let path = path::read(&raw, self.limits)?;
         let bytes = self.data(size)?;
