@@ -34,7 +34,9 @@ What is here:
 
 - `Api`, a `Forge`'s API at its public instance or at the base a
   self-hosted one answers at, with the `Token` its requests carry,
-  each forge's own way, and the `Limits` its answers are read within;
+  each forge's own way, or one a `Renewing` client writes on them
+  from a `Tokens` source and asks for again before it ends, a
+  `Fixed` one the simple case; and the `Limits` its answers are read within;
   and `Repository`, one repository on it, named by its path, or on
   GitLab by its number. A `Forge` is `lunarlight_gitconfig`'s, the one
   value every component names a forge by; `public_api` and

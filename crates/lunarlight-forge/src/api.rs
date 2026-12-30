@@ -338,12 +338,7 @@ impl Api {
     /// would not carry it as it is, and a line end in it would end the
     /// header and write another.
     pub fn token(mut self, token: Token) -> Result<Self, Error> {
-        let (job, secret) = match token {
-            Token::Access(secret) => (false, secret),
-            Token::Job(secret) => (true, secret),
-        };
-        let credential = Credential::new(secret).map_err(|_| Error::new(Kind::BadToken))?;
-        self.access = Some(Access { job, credential });
+        self.access = Some(Access::of(token)?);
         Ok(self)
     }
 
@@ -480,9 +475,36 @@ impl Api {
 /// The token an API's requests carry, checked when it was given: whether
 /// it is a job's, which GitLab takes in a header of its own, and the token.
 #[derive(Debug, Clone)]
-struct Access {
+pub(crate) struct Access {
     job: bool,
     credential: Credential,
+}
+
+impl Access {
+    /// `token`, checked as `http`'s [`Credential`] checks one.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadToken`] as [`Api::token`] says.
+    pub(crate) fn of(token: Token) -> Result<Self, Error> {
+        let (job, secret) = match token {
+            Token::Access(secret) => (false, secret),
+            Token::Job(secret) => (true, secret),
+        };
+        let credential = Credential::new(secret).map_err(|_| Error::new(Kind::BadToken))?;
+        Ok(Self { job, credential })
+    }
+
+    /// `request` carrying the token as `forge` takes one, in place of any
+    /// it carried in the same header.
+    pub(crate) fn written(&self, forge: Forge, request: Request) -> Request {
+        let credential = &self.credential;
+        match (self.job, forge) {
+            (true, Forge::GitLab) => request.replacing("JOB-TOKEN", credential.value()),
+            (_, Forge::Forgejo) => request.replacing("Authorization", credential.under("token")),
+            _ => request.replacing("Authorization", credential.under("Bearer")),
+        }
+    }
 }
 
 /// Whether `path`, one a client sends below the base it is written after, is
