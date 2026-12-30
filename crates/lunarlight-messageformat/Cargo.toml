@@ -32,6 +32,8 @@ icu_list = { workspace = true, optional = true }
 icu_locale_core = { workspace = true, optional = true }
 # Names that are written in different ways and are the same name.
 icu_normalizer.workspace = true
+# Where an error is: the byte and its line, as every reader's error says it.
+lunarlight-lines.workspace = true
 lunarlight-locale.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.

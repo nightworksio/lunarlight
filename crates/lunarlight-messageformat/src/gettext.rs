@@ -12,6 +12,7 @@ pub use mapping::{FormFinding, FormMapping};
 
 use std::fmt;
 
+use error::Fault;
 pub(crate) use expression::common;
 use expression::{Node, Operator, Parser};
 
@@ -60,7 +61,7 @@ fn blank(c: char) -> bool {
 ///
 /// let broken = PluralForms::parse("nplurals=2; plural=n != ;").unwrap_err();
 /// assert_eq!(broken.kind(), "syntax_error");
-/// assert_eq!(broken.span(), 24..24);
+/// assert_eq!((broken.place().line(), broken.span()), (1, 24..24));
 /// # Ok::<(), lunarlight_messageformat::PluralFormsError>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -111,7 +112,7 @@ impl PluralForms {
     /// The first thing that is wrong, from the left, with its place in
     /// `value`.
     pub fn parse(value: &str) -> Result<Self, PluralFormsError> {
-        Self::read(value, 0)
+        Self::read(value, 0).map_err(|fault| fault.placed(value))
     }
 
     /// Reads the `Plural-Forms` of a PO file's header: the `msgstr` of the
@@ -126,6 +127,11 @@ impl PluralForms {
     /// What [`parse`](Self::parse) finds wrong with the value, and a second
     /// `Plural-Forms` field, with their places in `header`.
     pub fn from_header(header: &str) -> Result<Option<Self>, PluralFormsError> {
+        Self::header(header).map_err(|fault| fault.placed(header))
+    }
+
+    /// Reads the `Plural-Forms` of `header`, if it has one.
+    fn header(header: &str) -> Result<Option<Self>, Fault> {
         let mut found = None;
         let mut start = 0;
         for line in header.split('\n') {
@@ -140,7 +146,7 @@ impl PluralForms {
                 continue;
             }
             if found.is_some() {
-                return Err(PluralFormsError {
+                return Err(Fault {
                     reason: PluralFormsErrorKind::DuplicateField,
                     span: name_at..plus(name_at, trimmed.len()),
                 });
@@ -152,9 +158,9 @@ impl PluralForms {
     }
 
     /// Reads `value`, which begins at `base` in what the caller gave.
-    fn read(value: &str, base: usize) -> Result<Self, PluralFormsError> {
+    fn read(value: &str, base: usize) -> Result<Self, Fault> {
         if value.len() > Self::MOST_BYTES {
-            return Err(PluralFormsError {
+            return Err(Fault {
                 reason: PluralFormsErrorKind::TooLong,
                 span: base..plus(base, value.len()),
             });
@@ -166,7 +172,7 @@ impl PluralForms {
             start = plus(plus(start, field.len()), 1);
         }
         let end = plus(base, value.len());
-        let missing = |kind| PluralFormsError {
+        let missing = |kind| Fault {
             reason: kind,
             span: end..end,
         };
@@ -296,8 +302,8 @@ struct Fields {
 
 impl Fields {
     /// Reads the field between two `;`, which begins at `base`.
-    fn read(&mut self, field: &str, base: usize) -> Result<(), PluralFormsError> {
-        let error = |kind, start: usize, end: usize| PluralFormsError {
+    fn read(&mut self, field: &str, base: usize) -> Result<(), Fault> {
+        let error = |kind, start: usize, end: usize| Fault {
             reason: kind,
             span: plus(base, start)..plus(base, end),
         };

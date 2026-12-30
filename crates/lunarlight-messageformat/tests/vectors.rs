@@ -17,11 +17,17 @@ mod runner {
     use lunarlight_messageformat::{
         Arguments, Call, Category, Direction, Finding, FormFinding, Formatted, FormattedPart,
         Formatter, FunctionErrorKind, Input, Message, MessageError, MessageFunction, Number,
-        Options, PluralForms, PluralFormsError, PluralRules, Pseudo, PseudoError, PseudoPreset,
-        Resolved, Sample, Selection, Span, Syntax, Value as Given, laravel,
+        Options, Place, PluralForms, PluralFormsError, PluralRules, Pseudo, PseudoError,
+        PseudoPreset, Resolved, Sample, Selection, Span, Syntax, Value as Given, laravel,
     };
     use lunarlight_testkit::vectors::{Vector, described};
     use serde_json::{Map, Value, json};
+
+    /// An error as a vector writes it: its kind, its line, and the bytes it
+    /// is about.
+    fn placed(kind: &str, place: Place, span: Span) -> Value {
+        json!([kind, place.line(), span.start, span.end])
+    }
 
     /// What `answer` gives for each entry of an object, under its name.
     fn each(asked: &Value, answer: impl Fn(&str, &Value) -> Value) -> Value {
@@ -81,7 +87,7 @@ mod runner {
     /// A `Plural-Forms` header as it is written back, or its error.
     fn plural_forms(read: Result<PluralForms, PluralFormsError>) -> Value {
         read.map_or_else(
-            |error| json!([error.kind(), error.span().start, error.span().end]),
+            |error| placed(error.kind(), error.place(), error.span()),
             |forms| json!(forms.to_string()),
         )
     }
@@ -219,7 +225,7 @@ mod runner {
     fn errors(errors: &[MessageError]) -> Value {
         errors
             .iter()
-            .map(|error| json!([error.kind(), error.span().start, error.span().end]))
+            .map(|error| placed(error.kind(), error.place(), error.span()))
             .collect()
     }
 
@@ -275,10 +281,10 @@ mod runner {
     }
 
     /// What a refusal is in a vector: the kind, and for a message that
-    /// cannot be read the place of its first error.
+    /// cannot be read its first error, as [`placed`] writes one.
     fn refusal(refused: &PseudoError) -> Value {
         match refused.errors().first() {
-            Some(first) => json!([first.kind(), first.span().start, first.span().end]),
+            Some(first) => placed(first.kind(), first.place(), first.span()),
             None => json!([refused.kind()]),
         }
     }
@@ -681,7 +687,7 @@ mod runner {
     /// to, its format and its conversion, or why it is refused.
     fn placeholders(found: Result<Vec<Placeholder>, PlaceholderError>) -> Value {
         found.map_or_else(
-            |error| json!({ "error": [error.kind(), error.span().start, error.span().end] }),
+            |error| json!({ "error": placed(error.kind(), error.place(), error.span()) }),
             |found| {
                 let found = found.iter().map(|placeholder: &Placeholder| {
                     let [kind, value] = refers(&placeholder.kind);

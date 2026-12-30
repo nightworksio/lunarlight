@@ -2,6 +2,7 @@
 
 use std::ops::Range;
 
+use crate::place::Starts;
 use crate::{ErrorKind, MessageError, mf1, mf2, valid};
 
 /// The bytes of a message something is about.
@@ -30,7 +31,7 @@ pub enum Syntax {
 /// assert_eq!(message.pattern().len(), 2);
 ///
 /// let errors = Message::parse("Hello {name", Syntax::One).unwrap_err();
-/// assert_eq!(errors[0].span(), 11..11);
+/// assert_eq!((errors[0].place().line(), errors[0].span()), (1, 11..11));
 /// # Ok::<(), Vec<lunarlight_messageformat::MessageError>>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,6 +39,9 @@ pub struct Message {
     syntax: Syntax,
     declarations: Vec<Declaration>,
     pattern: Pattern,
+    /// Where its lines start, for the place of what is wrong when it is
+    /// written.
+    pub(crate) starts: Starts,
 }
 
 impl Message {
@@ -53,23 +57,31 @@ impl Message {
     ///
     /// Everything that is wrong with it, in the order it is written: reading
     /// goes on after an error. What the whole message means is only looked at
-    /// when all of it could be read.
+    /// when all of it could be read. Each error is at its place: its first
+    /// byte, on its line, and the line of a message ends at `\n`, `\r\n` or
+    /// a lone `\r`.
     pub fn parse(text: &str, syntax: Syntax) -> Result<Self, Vec<MessageError>> {
         if text.len() > Self::MOST_BYTES {
-            return Err(vec![MessageError {
-                reason: ErrorKind::TooLong,
-                span: 0..text.len(),
-            }]);
+            // The first byte is on the first line, so the lines of a text
+            // too long to read are not counted.
+            let starts = Starts::default();
+            return Err(vec![MessageError::new(
+                ErrorKind::TooLong,
+                &(0..text.len()),
+                &starts,
+            )]);
         }
+        let starts = Starts::of(text);
         let (declarations, pattern) = match syntax {
-            Syntax::One => (Vec::new(), mf1::parse(text)?),
-            Syntax::Two => mf2::parse(text)?,
+            Syntax::One => (Vec::new(), mf1::parse(text, &starts)?),
+            Syntax::Two => mf2::parse(text, &starts)?,
         };
-        valid::check(&declarations, &pattern)?;
+        valid::check(&declarations, &pattern, &starts)?;
         Ok(Self {
             syntax,
             declarations,
             pattern,
+            starts,
         })
     }
 

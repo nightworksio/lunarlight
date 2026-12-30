@@ -224,6 +224,11 @@ impl Style {
 
 lunarlight_named::named!(Style);
 
+/// `read`, with what refuses it placed in `text`, which it was read from.
+fn placed<T>(text: &str, read: scan::Read<T>) -> Result<T, PlaceholderError> {
+    read.map_err(|refused| PlaceholderError::new(refused.reason, &refused.span, text))
+}
+
 /// The placeholders of an ICU `MessageFormat` message, read by
 /// [`Message::parse`] as [`Syntax::One`](crate::Syntax::One).
 ///
@@ -246,7 +251,7 @@ lunarlight_named::named!(Style);
 /// argument numbered with a `0` before it, which ICU refuses; and one past
 /// [`MOST_PLACEHOLDERS`].
 pub fn icu(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
-    message::icu(text)
+    placed(text, message::icu(text))
 }
 
 /// The placeholders of a Unicode `MessageFormat` 2 message, read by
@@ -274,7 +279,7 @@ pub fn icu(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 /// A message [`Message::parse`] refuses, as
 /// [`Message`](PlaceholderErrorKind::Message) with its first error.
 pub fn mf2(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
-    message::mf2(text)
+    placed(text, message::mf2(text))
 }
 
 /// The placeholders of a Laravel message: `:name`, `:NAME` and `:Name`.
@@ -296,7 +301,7 @@ pub fn mf2(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 /// A message longer than [`MOST_BYTES`], or with more than
 /// [`MOST_PLACEHOLDERS`] placeholders.
 pub fn laravel(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
-    laravel::read(text, &[])
+    placed(text, laravel::read(text, &[]))
 }
 
 /// The placeholders of a Laravel message whose application passes `keys`,
@@ -337,7 +342,7 @@ pub fn laravel(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 ///
 /// As [`laravel`]'s.
 pub fn laravel_with(text: &str, keys: &[&str]) -> Result<Vec<Placeholder>, PlaceholderError> {
-    laravel::read(text, keys)
+    placed(text, laravel::read(text, keys))
 }
 
 /// What is wrong with `translation`'s placeholders as those of a
@@ -446,7 +451,7 @@ pub fn compare_laravel_with(
 /// other delimiters (`{{=<% %>=}}`), after which the rest reads another
 /// way.
 pub fn mustache(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
-    template::mustache(text)
+    placed(text, template::mustache(text))
 }
 
 /// The placeholders of an i18next message: `{{name}}`, `{{- name}}`,
@@ -471,7 +476,7 @@ pub fn mustache(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 /// A placeholder or a nesting that is not closed, and one that names
 /// nothing.
 pub fn i18next(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
-    template::i18next(text, "{{", "}}")
+    placed(text, template::i18next(text, "{{", "}}"))
 }
 
 /// The placeholders of an i18next message whose values are written between
@@ -500,7 +505,7 @@ pub fn i18next_with(
 ) -> Result<Vec<Placeholder>, PlaceholderError> {
     let prefix = if prefix.is_empty() { "{{" } else { prefix };
     let suffix = if suffix.is_empty() { "}}" } else { suffix };
-    template::i18next(text, prefix, suffix)
+    placed(text, template::i18next(text, prefix, suffix))
 }
 
 /// The placeholders of a vue-i18n message: named `{name}`, listed `{0}`,
@@ -527,7 +532,7 @@ pub fn i18next_with(
 /// placeholder or a linked message that names nothing, a character no name
 /// has, and an escape a literal does not have.
 pub fn vue_i18n(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
-    template::vue_i18n(text)
+    placed(text, template::vue_i18n(text))
 }
 
 /// The placeholders of a C `printf` format, as GNU gettext reads a message
@@ -566,7 +571,7 @@ pub fn vue_i18n(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 /// [`MOST_PLACEHOLDERS`], a macro that is none of C's, and a message that
 /// takes some arguments by their place and others in their order.
 pub fn printf(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
-    printf::read(text, printf::Dialect::C)
+    placed(text, printf::read(text, printf::Dialect::C))
 }
 
 /// The placeholders of an Android string resource, as `String.format`
@@ -602,7 +607,7 @@ pub fn printf(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 /// four hexadecimal digits of a character, and a string with more than one
 /// argument that does not place each.
 pub fn android(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
-    android::resource(text)
+    placed(text, android::resource(text))
 }
 
 /// The placeholders of an Android string whose resource is already read:
@@ -633,7 +638,7 @@ pub fn android(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 ///
 /// What [`android`] refuses, but for an escape, of which this text has none.
 pub fn android_text(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
-    android::compiled(text)
+    placed(text, android::compiled(text))
 }
 
 /// The placeholders of an Apple `.strings` or `.stringsdict` message, as
@@ -656,7 +661,7 @@ pub fn android_text(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 /// does not have, and for the sizes of `c` and `s`, which are gettext's;
 /// and a variable that is not closed or names nothing.
 pub fn apple(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
-    printf::read(text, printf::Dialect::Apple)
+    placed(text, printf::read(text, printf::Dialect::Apple))
 }
 
 /// The placeholders of a format for Python's `%` operator: `%s`, `%5.2f`,
@@ -680,7 +685,7 @@ pub fn apple(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 /// character, and a message that takes some arguments by their key and
 /// others in their order, as a star does beside a key.
 pub fn python_percent(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
-    printf::read(text, printf::Dialect::Python)
+    placed(text, printf::read(text, printf::Dialect::Python))
 }
 
 /// The placeholders of a format for Python's `str.format`: `{}`, `{0}`,
@@ -707,7 +712,7 @@ pub fn python_percent(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> 
 /// message that takes some arguments by their place and others in their
 /// order.
 pub fn python_brace(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
-    brace::read(text)
+    placed(text, brace::read(text))
 }
 
 /// What a text whose syntax is not known holds: every span a syntax of

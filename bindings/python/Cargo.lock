@@ -960,6 +960,7 @@ dependencies = [
  "icu_list",
  "icu_locale_core",
  "icu_normalizer",
+ "lunarlight-lines",
  "lunarlight-locale",
  "lunarlight-named",
  "lunarlight-said",

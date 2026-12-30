@@ -1,6 +1,7 @@
 //! Reading MF2.
 
 use crate::name::{in_name, is_bidi, is_space, normal, starts_name};
+use crate::place::Starts;
 use crate::reader::Reader;
 use crate::tree::{
     Attribute, Declaration, Expression, Function, Key, Markup, MarkupKind, Operand, Part, Pattern,
@@ -14,8 +15,11 @@ type Read<T> = Result<T, MessageError>;
 const STATEMENTS: [&str; 4] = [".input", ".local", ".match", "{{"];
 
 /// Reads a message: its declarations, and what it says.
-pub(crate) fn parse(text: &str) -> Result<(Vec<Declaration>, Pattern), Vec<MessageError>> {
-    let mut reader = Reader::new(text);
+pub(crate) fn parse(
+    text: &str,
+    starts: &Starts,
+) -> Result<(Vec<Declaration>, Pattern), Vec<MessageError>> {
+    let mut reader = Reader::new(text, starts);
     let start = text.trim_start_matches(|next| is_space(next) || is_bidi(next));
     let message = if start.starts_with('.') || start.starts_with("{{") {
         reader.complex()
@@ -65,12 +69,12 @@ impl Reader<'_> {
         self.space();
         let value = self.braced()?;
         let Some(Operand::Variable(name)) = value.operand.clone() else {
-            return Err(MessageError {
-                reason: ErrorKind::Syntax {
+            return Err(self.error(
+                ErrorKind::Syntax {
                     expected: Expected::Variable,
                 },
-                span: value.span,
-            });
+                &value.span,
+            ));
         };
         Ok(Declaration {
             name,
@@ -192,12 +196,15 @@ impl Reader<'_> {
                         self.eat("}");
                     }
                 },
-                Some(_) => self.errors.push(MessageError {
-                    reason: ErrorKind::Syntax {
-                        expected: Expected::Escape,
-                    },
-                    span: self.since(start),
-                }),
+                Some(_) => {
+                    let error = self.error(
+                        ErrorKind::Syntax {
+                            expected: Expected::Escape,
+                        },
+                        &self.since(start),
+                    );
+                    self.errors.push(error);
+                }
                 None => {
                     if quoted {
                         self.errors.push(self.expected(Expected::ClosePattern));

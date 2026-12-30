@@ -176,12 +176,6 @@ note = "The functions are those of the application that writes the message."
 message = "the message calls the application's functions over {$most :integer useGrouping=never} times"
 arguments.most = { kind = "whole", shown = "public" }
 
-[at]
-note = "What is one of the messages under `kind`, `placeholder` or `plural_forms`. The byte is where in the text it is, counted from 0."
-message = "{$what} (at byte {$at :integer useGrouping=never})"
-arguments.what = { kind = "message", shown = "public" }
-arguments.at = { kind = "whole", shown = "public" }
-
 # What is wrong with a `Plural-Forms` header, by which a catalog of gettext says how
 # many forms a word of its language has, and which a count takes.
 

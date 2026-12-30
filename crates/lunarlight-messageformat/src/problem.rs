@@ -178,10 +178,7 @@ mod tests {
             ),
         ];
         for (kind, means, todo) in explained {
-            let error = MessageError {
-                reason: kind,
-                span: 7..9,
-            };
+            let error = MessageError::new(kind, &(7..9), &crate::place::Starts::default());
             let problem = error.explain(BAD_MESSAGE);
             assert_eq!(problem.code(), BAD_MESSAGE);
             assert_eq!(problem.what(), "Something is wrong with the message.");
@@ -198,15 +195,12 @@ mod tests {
 
     #[test]
     fn a_header_that_cannot_be_read_says_where() {
-        let error = PluralFormsError {
-            reason: crate::PluralFormsErrorKind::MissingPlural,
-            span: 10..10,
-        };
+        let error = crate::PluralForms::parse("nplurals=2").unwrap_err();
         let problem = error.explain(BAD_MESSAGE);
         assert_eq!(problem.code(), BAD_MESSAGE);
         let what = "The Plural-Forms header of the catalog cannot be read.";
         assert_eq!(problem.what(), what);
-        assert_eq!(problem.detail(), Some("plural is missing (at byte 10)"));
+        assert_eq!(problem.detail(), Some("line 1: plural is missing"));
         let means = "gettext would take another form for some counts than the header means.";
         assert_eq!(problem.means(), means);
         assert_eq!(problem.todo(), "Correct the header there.");
@@ -289,7 +283,7 @@ mod tests {
         assert_eq!(problem.todo(), "Correct the placeholder there.");
         assert_eq!(
             problem.detail(),
-            Some("the placeholder is not closed (at byte 3)")
+            Some("line 1: the placeholder is not closed")
         );
     }
 

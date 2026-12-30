@@ -4,7 +4,8 @@ Layer 2, engines: translated messages, in ICU's `MessageFormat` 1 (MF1) and
 Unicode `MessageFormat` 2 (MF2), through one syntax tree.
 
 - `Message::parse` reads either `Syntax`, and says of everything that
-  is wrong where it is.
+  is wrong where it is: a `Place`, the byte and its line, and the byte
+  after the last it is about.
 - `Message::arguments` is what a message needs, `Message::check` what is
   wrong with it in its language, and `Message::compare` what is wrong with
   it as a translation.

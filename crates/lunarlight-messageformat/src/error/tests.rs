@@ -82,14 +82,37 @@ fn an_error_says_what_is_wrong_and_where() {
             "the function cannot do what its options ask",
         ),
     ];
+    let starts = Starts::of("a\nbc\nd");
     for (name, kind, words) in said {
         assert_eq!(kind.name(), name);
-        let error = MessageError {
-            reason: kind,
-            span: 3..5,
-        };
-        assert_eq!(error.to_string(), format!("{words} (at byte 3)"));
+        let error = MessageError::new(kind, &(3..5), &starts);
+        assert_eq!(error.to_string(), format!("line 2: {words}"));
+        assert_eq!(error.place(), Place::at(3, 2));
+        assert_eq!(error.span(), 3..5);
     }
+}
+
+#[test]
+fn an_error_is_on_the_line_of_its_first_byte() {
+    let text = "{a}\r\n{b}\r{c}\n{";
+    let errors = Message::parse(text, crate::Syntax::One).unwrap_err();
+    let places: Vec<_> = errors
+        .iter()
+        .map(|error| (error.place().line(), error.span()))
+        .collect();
+    assert_eq!(places, [(4, 14..14)]);
+    let message = Message::parse(
+        ".local $a = {1}\n.local $a = {2}\n{{x}}",
+        crate::Syntax::Two,
+    );
+    let errors = message.unwrap_err();
+    assert_eq!(errors[0].kind(), "duplicate_declaration");
+    assert_eq!(errors[0].place().line(), 2);
+    let message = Message::parse("x\n{$a}", crate::Syntax::Two).unwrap();
+    let written =
+        crate::Formatter::new("en".parse().unwrap()).format(&message, &crate::Arguments::new());
+    assert_eq!(written.errors[0].kind(), "unresolved_variable");
+    assert_eq!(written.errors[0].place(), Place::at(2, 2));
 }
 
 #[test]

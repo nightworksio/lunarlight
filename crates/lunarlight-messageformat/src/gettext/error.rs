@@ -1,19 +1,47 @@
 //! What is wrong with a `Plural-Forms` header, and why an expression has no
 //! value for a count.
 
+use lunarlight_lines::Place;
+
 use super::PluralForms;
+use crate::place::HEADER_ENDS;
 use crate::{Span, messages};
 
-/// Something that is wrong with a `Plural-Forms` header, and where it is.
+/// Something that is wrong with a `Plural-Forms` header, and where it is:
+/// the [`Place`] of the first byte it is about, and the byte after the
+/// last.
 ///
 /// The place is in bytes of the text that was read: the value of the field
 /// for [`PluralForms::parse`], and the whole header for
-/// [`PluralForms::from_header`].
+/// [`PluralForms::from_header`]. Its line is counted from 1 at `\n` and
+/// `\r\n`, as gettext splits a header into its fields.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluralFormsError {
     pub(crate) reason: PluralFormsErrorKind,
+    pub(crate) place: Place,
     /// What is missing has the empty place after the last byte.
+    pub(crate) end: usize,
+}
+
+/// What is wrong with a header, and the bytes of the text the caller gave
+/// that it is about, before the line they are on is counted: reading
+/// stops at the first, so its line is counted once, by
+/// [`placed`](Self::placed).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Fault {
+    pub(crate) reason: PluralFormsErrorKind,
     pub(crate) span: Span,
+}
+
+impl Fault {
+    /// The error it is in `text`, which was read.
+    pub(crate) fn placed(self, text: &str) -> PluralFormsError {
+        PluralFormsError {
+            reason: self.reason,
+            place: Place::new(text, HEADER_ENDS, self.span.start),
+            end: self.span.end,
+        }
+    }
 }
 
 /// What is wrong with a `Plural-Forms` header.
@@ -169,16 +197,23 @@ impl PluralFormsError {
         self.reason
     }
 
-    /// The bytes it is about.
+    /// Where it is: its first byte, and the line that byte is on.
     #[must_use]
-    pub fn span(&self) -> Span {
-        self.span.clone()
+    pub const fn place(&self) -> Place {
+        self.place
+    }
+
+    /// The bytes it is about: from its [`place`](Self::place) to the byte
+    /// after the last.
+    #[must_use]
+    pub const fn span(&self) -> Span {
+        self.place.offset()..self.end
     }
 }
 
 impl PluralFormsError {
     fn message(&self) -> lunarlight_said::Message<'_> {
-        messages::at(&self.reason, self.span.start)
+        lunarlight_lines::on_line(self.place.line(), &self.reason)
     }
 }
 

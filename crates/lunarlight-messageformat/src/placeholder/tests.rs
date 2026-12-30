@@ -888,15 +888,13 @@ fn each_syntax_is_found_by_its_name() {
 
 #[test]
 fn every_refusal_says_why_where() {
-    let error = PlaceholderError {
-        reason: PlaceholderErrorKind::Unterminated,
-        span: 3..5,
-    };
-    assert_eq!(
-        error.to_string(),
-        "the placeholder is not closed (at byte 3)"
-    );
+    let error = PlaceholderError::new(PlaceholderErrorKind::Unterminated, &(3..5), "a\r{{c}");
+    assert_eq!(error.to_string(), "line 2: the placeholder is not closed");
     assert_eq!(error.reason(), PlaceholderErrorKind::Unterminated);
+    assert_eq!(error.place(), lunarlight_lines::Place::at(3, 2));
+    assert_eq!(error.span(), 3..5);
+    let refused = Style::PythonBrace.find("a\n\r\n{").unwrap_err();
+    assert_eq!((refused.place().line(), refused.span()), (3, 4..5));
     let kinds = [
         (
             PlaceholderErrorKind::TooLong,

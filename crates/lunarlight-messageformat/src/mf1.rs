@@ -5,6 +5,7 @@
 
 use crate::name::{in_name, normal};
 use crate::number::Number;
+use crate::place::Starts;
 use crate::reader::Reader;
 use crate::tree::{
     Expression, Function, Key, Message, Operand, Part, Pattern, Select, Setting, Span, Text,
@@ -15,8 +16,8 @@ use crate::{ErrorKind, Expected, MessageError};
 type Read<T> = Result<T, MessageError>;
 
 /// Reads what a message says.
-pub(crate) fn parse(text: &str) -> Result<Pattern, Vec<MessageError>> {
-    let mut reader = Reader::new(text);
+pub(crate) fn parse(text: &str, starts: &Starts) -> Result<Pattern, Vec<MessageError>> {
+    let mut reader = Reader::new(text, starts);
     let pattern = reader.message(0, None);
     reader.finish(pattern)
 }
@@ -211,12 +212,12 @@ impl<'t> Reader<'t> {
                 self.need(",", Expected::CommaAndCases)?;
                 self.select(start, &name, &kind, depth).map(Part::Select)
             }
-            "choice" => Err(MessageError {
-                reason: ErrorKind::Syntax {
+            "choice" => Err(self.error(
+                ErrorKind::Syntax {
                     expected: Expected::PluralOrSelect,
                 },
-                span: named..named.saturating_add(kind.len()),
-            }),
+                &(named..named.saturating_add(kind.len())),
+            )),
             _ => {
                 let style = if self.eat(",") { self.style() } else { "" };
                 self.need("}", Expected::CommaOrClose)?;
@@ -304,10 +305,7 @@ impl<'t> Reader<'t> {
             }
         };
         if depth == Message::MOST_DEPTH {
-            return Err(MessageError {
-                reason: ErrorKind::TooDeep,
-                span: self.since(start),
-            });
+            return Err(self.error(ErrorKind::TooDeep, &self.since(start)));
         }
         self.need("{", Expected::Nested)?;
         let pattern = self.message(depth.saturating_add(1), cases.hash.as_ref());
