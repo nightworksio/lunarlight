@@ -5,6 +5,7 @@ import { item, point, width } from './chars.ts';
 import { type ErrorKind, type Expected, MessageError, Mistake } from './error.ts';
 import type { Starts } from './place.ts';
 
+/** A message read a character at a time, and the errors met in it. @internal */
 export class Reader {
     /** Where the next character is, in bytes. */
     at = 0;
