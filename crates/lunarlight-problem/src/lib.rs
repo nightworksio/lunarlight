@@ -41,7 +41,8 @@
 //!   layer implement it here, because that layer is below this crate and
 //!   cannot name it: `SecretError`, `lunarlight_lines::Error`,
 //!   `DecodeError` and a reader's `Refusal`, the last as its kind explains
-//!   itself, always, `lunarlight_glob::Error` with the `glob` feature,
+//!   itself, and a reader's `ByteRefusal`, as its kind says in [`Unread`]
+//!   and whether it is a limit, always, `lunarlight_glob::Error` with the `glob` feature,
 //!   `lunarlight_rand::RandomError` with the `rand` feature,
 //!   `lunarlight_ip::Error` with the `ip` feature,
 //!   `lunarlight_idna::Error` with the `idna` feature,
@@ -112,6 +113,7 @@ mod wire;
 
 pub use code::{Code, Declaration, FAILURE, Severity, exits_with, explained, means_something};
 pub use folded::{Repeated, folded};
+pub use lines::Unread;
 pub use lunarlight_secret::withheld;
 pub use member::{
     MOST_MEMBER_BYTES, MOST_MEMBER_DEPTH, MOST_MEMBER_NAME, MOST_MEMBERS, MemberError,
