@@ -16,6 +16,9 @@ the Rust crates do:
   hold the same, and their order as bytes compare; `byBytes` orders two texts
   by their bytes of UTF-8, which is the order of their code points, without
   encoding either, and `byUnits` by their units of UTF-16, as RFC 8785 does.
+- `digits`, `leadingDigits` and `decimal`: whether a text or its bytes
+  are ASCII digits, how many it starts with, and the number they write
+  within a `bigint` bound, refused past it, as the crate reads them.
 - `sha256`: the SHA-256 of bytes, worked out at once where the platform's
   digest is waited for. `isLowerHex` says whether a text is hexadecimal
   digits in lower case alone, as a digest's name and a trace's ids are

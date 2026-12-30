@@ -25,6 +25,7 @@ export {
     numbered,
     wholeWithin,
 } from './bounds.ts';
+export { decimal, digits, leadingDigits } from './digits.ts';
 export {
     type HostNameFault,
     type HostRules,
