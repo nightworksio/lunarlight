@@ -1,6 +1,6 @@
 {
   "component": "crypto",
-  "case": "x509/chain/root-given-out-of-date-still-signs-a-leaf",
+  "case": "x509/chain/root-given-out-of-date-above-a-leaf",
   "input": {
     "chain": [
       "MIICqjCCAZKgAwIBAgIBDjANBgkqhkiG9w0BAQsFADAbMRkwFwYDVQQDDBBWZWN0b3JzIFJvb3QgUlNBMB4XDTI1MDEwMTAwMDAwMFoXDTQ0MTIyOTAwMDAwMFowFjEUMBIGA1UEAwwLcnNhLmV4YW1wbGUwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQDqL+0JhToZ6r7dWf4tPmJr2wqatbVY7LRhRSrGuj53WpfxPygOUJEV2qkuyJh7vUut4yLOxhIMnOLiYvnDdHlUZt0s1AXnkp2uZoa3FqXRUqtn31EmdL6vR/RwcdtAnRy6rYaLddJMDtYQvjWH16OOjJTgP1wx4/mcU4NrycsCzV4lLN7TdiTkqyX3P3T4NAIqZu3TiZRns0fChD0S1ldGJcAAKfOe3vQlIvtyct2IeQjFkhA+OMoaKYLddsON+782hPSwempz01SR4T6DdiZ64PSjEZFhPQ5RN2f9T1Di4ph6eG3aBqqmO58UTfG4ho9uI9so3wmNIGSWTSR4xdGDAgMBAAEwDQYJKoZIhvcNAQELBQADggEBAEXAhAWS6ddQU1VUsYbtdeBvIJoSff2XZX2qfFXlU9fMwm7o3AeG35QtdI+5M6NZNJQ5ErmPHZfYzsNU9l49o6MFWt/vK9Mjf/9EoclVazzoVNkcG9aOO1etYOiNze2iCpcS2injJii//ctQ5PlSf6CiwsI00ydTDLANNJZCCo+2YHIrv/q11vdwePuWhC2eDzdy/jYss/ANIgJFL3/wfnjtmo7oI8jRsAXdoJONUgog4I2LVWyJvwwKOkx8c7zYe8WQEusjyvDSqIp5OqYWu/LitjGXMimTL/T236BF6/A7rZKajEFZ6jz8jPzpixczssXbisUUTo9ZDI3nkAcLR4Y="
@@ -11,6 +11,6 @@
     "now": 2051222401
   },
   "expect": {
-    "ok": true
+    "error": "root_out_of_date"
   }
 }

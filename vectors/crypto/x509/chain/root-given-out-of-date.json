@@ -1,6 +1,6 @@
 {
   "component": "crypto",
-  "case": "x509/chain/root-given-out-of-date-still-anchors",
+  "case": "x509/chain/root-given-out-of-date",
   "input": {
     "chain": [
       "MIIB6TCCAXCgAwIBAgIBPjAKBggqhkjOPQQDAjBPMQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMSMwIQYDVQQDDBpWZWN0b3JzIEludGVybWVkaWF0ZSBQLTM4NDAeFw0yNTAxMDEwMDAwMDBaFw00NDEyMjkwMDAwMDBaMDQxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEVMBMGA1UEAwwMbGVhZi5leGFtcGxlMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEzk9UGcrmFIRfmPEKCDh6SUFtoTJODyOKZjY94CWXIY/Mb9Os7Z4ZAkMABVNGP9lNEnOjdnL7IvVa5aF4SlTPkKNYMFYwDAYDVR0TAQH/BAIwADAOBgNVHQ8BAf8EBAMCB4AwHQYDVR0lBBYwFAYIKwYBBQUHAwEGCCsGAQUFBwMCMBcGA1UdEQQQMA6CDGxlYWYuZXhhbXBsZTAKBggqhkjOPQQDAgNnADBkAjB6ewbRCoWnvUHkykCv+M6E1ZrBzSYKJVKpr2Xk7JFOLfLWzszbR24zMey5CJWovKgCMFqeLF26SDwKlU00OtGaT2f2JlUgW57gE9WkjZXohan6iYGgzNLUxsriid0DXLU8ww==",
@@ -12,6 +12,6 @@
     "now": 2051222401
   },
   "expect": {
-    "ok": true
+    "error": "root_out_of_date"
   }
 }
