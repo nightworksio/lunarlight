@@ -27,6 +27,18 @@ mod held {
             "a function's errors are an enum",
         ),
         (
+            "openid",
+            "refused",
+            "a failure is a value, which a host builds itself",
+        ),
+        ("openid", "said", "it is `issuer` and `subject`"),
+        ("openid", "timing", "a timing is an enum"),
+        (
+            "openid",
+            "verified",
+            "it is webhook's `id-token-verified`: webhook uses openid, and not the other way",
+        ),
+        (
             "redact",
             "refused",
             "a failure is a value, which a host builds itself",
@@ -71,11 +83,6 @@ mod held {
             "webhook",
             "refused_to_sign",
             "a failure is a value, which a host builds itself",
-        ),
-        (
-            "webhook",
-            "said",
-            "it is `issuer`, `subject` and `verified`",
         ),
         ("webhook", "timing", "a timing is an enum"),
     ];

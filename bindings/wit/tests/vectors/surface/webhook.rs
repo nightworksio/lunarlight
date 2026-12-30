@@ -2,6 +2,7 @@
 
 use serde_json::{Value, json};
 
+use super::openid::IdToken;
 use super::secret::Secret;
 use super::{Failure, Step, Task, failed, ported, typed, written};
 use crate::caller::nightworksio::lunarlight::webhook as wit;
@@ -20,7 +21,7 @@ impl From<wit::Failure> for Failure {
 
 refused!(wit::SigningFailure);
 
-pub struct Verified(wit::Verified);
+pub struct Verified(pub wit::Verified);
 
 impl std::fmt::Debug for Verified {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -59,14 +60,6 @@ impl Verified {
     }
 }
 
-pub struct IdToken(wit::IdToken);
-
-impl IdToken {
-    pub fn verified(&self) -> Verified {
-        Verified(self.0.verified())
-    }
-}
-
 pub fn vendors() -> String {
     written(&wit::vendors().unwrap())
 }
@@ -80,38 +73,6 @@ pub fn verify_token(request: &str, secrets: &[&Secret]) -> Result<Verified, Fail
     let pushed: wit::Pushed<'_> = typed(request, secrets).unwrap();
     wit::check_jwks(pushed.jwks.as_bytes())?;
     Ok(Verified(wit::verify_token(&pushed)?))
-}
-
-/// The rules `request` states, with the profile it may leave out, its token
-/// and the issuer's keys, `null` where it has none.
-fn stated<'a>(
-    request: &str,
-    secrets: &[&'a Secret],
-) -> (
-    &'a crate::caller::nightworksio::lunarlight::secret::Secret,
-    String,
-    wit::Rules<'a>,
-) {
-    let mut given: Value = serde_json::from_str(request).unwrap();
-    if given["profile"].is_null() {
-        given["profile"] = json!("id_token");
-    }
-    for name in given["algorithms"].as_array().into_iter().flatten() {
-        assert!(wit::is_token_algorithm(name.as_str().unwrap()));
-    }
-    let place = usize::try_from(given["token"].as_u64().unwrap()).unwrap();
-    let rules = typed(&given.to_string(), secrets).unwrap();
-    (secrets[place].handle, given["jwks"].to_string(), rules)
-}
-
-pub fn check_id_token(request: &str, secrets: &[&Secret]) -> Result<IdToken, Failure> {
-    let (token, jwks, rules) = stated(request, secrets);
-    Ok(IdToken(wit::check_id_token(token, &jwks, &rules)?))
-}
-
-pub fn screen_id_token(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
-    let (token, _, rules) = stated(request, secrets);
-    Ok(written(&wit::screen_id_token(token, &rules)?))
 }
 
 pub fn check_bot_framework(request: &str, secrets: &[&Secret]) -> Result<IdToken, Failure> {

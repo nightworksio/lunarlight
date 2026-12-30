@@ -5,8 +5,8 @@
 use serde_json::json;
 
 use crate::caller::nightworksio::lunarlight::{
-    carried, cassette, doctor, egress, hls, http, locale, messageformat, problem, redact, said,
-    schedule, secret, statement, trace, webhook,
+    carried, cassette, doctor, egress, hls, http, locale, messageformat, openid, problem, redact,
+    said, schedule, secret, statement, trace, webhook,
 };
 use crate::surface;
 
@@ -492,18 +492,22 @@ fn a_delivery_is_kept_once_and_forgotten() {
     }
 }
 
+/// The vector of a token signed with Ed25519, its seams removed. A vector
+/// writes no credential whole, so a scanner reads none in it.
+fn ed25519() -> serde_json::Value {
+    let vector = include_str!("../../../../vectors/openid/check/accepted-with-ed25519.json");
+    let vector: serde_json::Value = serde_json::from_str(&vector.replace("<>", "")).unwrap();
+    vector["input"].clone()
+}
+
 #[test]
 fn an_id_token_says_who_it_is_of() {
-    // A vector writes no credential whole, so a scanner reads none in it.
-    let vector = include_str!("../../../../vectors/webhook/id-token/accepted-with-ed25519.json");
-    let vector: serde_json::Value = serde_json::from_str(&vector.replace("<>", "")).unwrap();
-    let given = &vector["input"]["id_token"];
+    let given = ed25519();
     let held = secret::Secret::of_text(given["token"].as_str().unwrap(), None);
     let mut rules = given.clone();
     rules["profile"] = json!("id_token");
-    rules["now"] = vector["input"]["now"].clone();
-    let rules: webhook::Rules<'_> = surface::typed(&rules.to_string(), &[]).unwrap();
-    let token = webhook::check_id_token(&held, &given["jwks"].to_string(), &rules).unwrap();
+    let rules: openid::Rules<'_> = surface::typed(&rules.to_string(), &[]).unwrap();
+    let token = openid::check(&held, &given["jwks"].to_string(), &rules).unwrap();
     assert_eq!(
         token.issuer().unwrap(),
         given["issuers"][0].as_str().unwrap()
@@ -514,11 +518,21 @@ fn an_id_token_says_who_it_is_of() {
     );
     assert_eq!(token.claim("repository").as_deref(), Some("org/plugin"));
     assert_eq!(token.claim("nothing"), None);
+    assert_eq!(
+        token.id(),
+        "openid:77ab68480ce6190f65d4e5714515cd6e57822e537f22cf1daaa2927af0380458"
+    );
+    assert_eq!(token.until(), "2027-01-15T08:06:00Z");
+    // Taken once, it is a delivery presented under `openid`.
+    let proven = webhook::id_token_verified(&token).proven().unwrap();
+    assert!(matches!(proven.proof, webhook::Proof::Presented));
+    assert_eq!(proven.id, Some(token.id()));
+    assert_eq!(proven.until, Some(token.until()));
 
     // Keys nested past what JSON is read to are refused, and end no instance.
     for jwks in ["no JSON", "[".repeat(1_000_000).as_str()] {
-        let refused = webhook::check_id_token(&held, jwks, &rules).unwrap_err();
-        assert!(matches!(refused.kind, webhook::Refusal::Request));
+        let refused = openid::check(&held, jwks, &rules).unwrap_err();
+        assert!(matches!(refused.kind, openid::Refusal::Request));
     }
 
     // Of two patterns of one claim neither is passed over.
@@ -527,14 +541,36 @@ fn an_id_token_says_who_it_is_of() {
         let claim = ("repository".to_owned(), pattern.to_owned());
         twice.claims.push(claim);
     }
-    let refused = webhook::check_id_token(&held, &given["jwks"].to_string(), &twice).unwrap_err();
-    assert!(matches!(refused.kind, webhook::Refusal::Request));
+    let refused = openid::check(&held, &given["jwks"].to_string(), &twice).unwrap_err();
+    assert!(matches!(refused.kind, openid::Refusal::Request));
+}
+
+#[test]
+fn a_refusal_names_what_it_is_about_and_which_time() {
+    let given = ed25519();
+    let held = secret::Secret::of_text(given["token"].as_str().unwrap(), None);
+    let mut rules = given.clone();
+    rules["profile"] = json!("id_token");
+    rules["now"] = json!("2027-01-15T08:06:00Z");
+    let late: openid::Rules<'_> = surface::typed(&rules.to_string(), &[]).unwrap();
+    let refused = openid::check(&held, &given["jwks"].to_string(), &late).unwrap_err();
+    assert!(matches!(
+        refused.kind,
+        openid::Refusal::OutsideTolerance(openid::Timing::Expired)
+    ));
+    let told = refused.said.unwrap();
+    assert_eq!(told.messages[0].id, "openid.refused.outside_tolerance");
+    rules["now"] = given["now"].clone();
+    rules["claims"] = json!({ "repository": "other/*" });
+    let claimed: openid::Rules<'_> = surface::typed(&rules.to_string(), &[]).unwrap();
+    let refused = openid::check(&held, &given["jwks"].to_string(), &claimed).unwrap_err();
+    assert!(matches!(refused.kind, openid::Refusal::WrongClaim(claim) if claim == "repository"));
 }
 
 #[test]
 fn the_algorithms_a_token_is_checked_with_are_told() {
-    assert!(webhook::is_token_algorithm("ES256"));
-    assert!(!webhook::is_token_algorithm("HS256"));
+    assert!(openid::is_algorithm("ES256"));
+    assert!(!openid::is_algorithm("HS256"));
 }
 
 #[test]
@@ -545,9 +581,7 @@ fn the_vendors_there_is_a_scheme_for_are_told() {
 
 #[test]
 fn an_issuer_s_keys_are_checked_before_they_are_kept() {
-    let vector = include_str!("../../../../vectors/webhook/id-token/accepted-with-ed25519.json");
-    let vector: serde_json::Value = serde_json::from_str(vector).unwrap();
-    let jwks = vector["input"]["id_token"]["jwks"].to_string();
+    let jwks = ed25519()["jwks"].to_string();
     webhook::check_jwks(jwks.as_bytes()).unwrap();
     webhook::check_jwks(b"no JSON").unwrap_err();
 }

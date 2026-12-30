@@ -1,18 +1,17 @@
-//! A webhook's delivery, verified and signed, and the tokens of a push and
-//! a sign-in.
+//! A webhook's delivery, verified and signed, the tokens of a push and of
+//! a bot's activity, and an ID token taken once as a delivery is.
 
 use lunarlight_bridge::{Failure as Failed, Step, Task, webhook};
-use serde::de::DeserializeOwned;
-use serde_json::Value;
 
 use crate::Component;
-use crate::bindings::exports::nightworksio::lunarlight::secret::SecretBorrow;
+use crate::bindings::exports::nightworksio::lunarlight::openid::{IdToken, IdTokenBorrow};
 use crate::bindings::exports::nightworksio::lunarlight::webhook::{
-    Activity, Delivery, Endorsement, Failure, Guest, GuestIdToken, GuestInsertion, GuestRemoval,
-    GuestVerified, IdToken, Insertion, Once, Proven, Pushed, Refusal, Release, Removal, Rules,
-    Screened, Signing, SigningFailure, Unsigned, Verified,
+    Activity, Delivery, Endorsement, Failure, Guest, GuestInsertion, GuestRemoval, GuestVerified,
+    Insertion, Once, Proven, Pushed, Refusal, Release, Removal, Signing, SigningFailure, Unsigned,
+    Verified,
 };
 use crate::crossing::{Answer, Request, answered, kind, ported, quiet};
+use crate::openid::{Checked, published, token};
 
 impl From<Failed> for Failure {
     fn from(failure: Failed) -> Self {
@@ -132,62 +131,7 @@ impl GuestVerified for Proved {
     }
 }
 
-/// An ID token that was checked.
-pub struct Checked(webhook::IdToken);
-
-/// `token` as a handle.
-fn token(token: webhook::IdToken) -> IdToken {
-    IdToken::new(Checked(token))
-}
-
-impl Checked {
-    /// What the token says under `name`.
-    ///
-    /// # Errors
-    ///
-    /// As [`answered`], where it says no `T` there.
-    fn said<T: DeserializeOwned>(&self, name: &str) -> Result<T, Failed> {
-        Answer::of(&self.0.said())?.field(name)
-    }
-}
-
-impl GuestIdToken for Checked {
-    fn issuer(&self) -> Result<String, Failure> {
-        Ok(self.said("issuer")?)
-    }
-
-    fn subject(&self) -> Result<Option<String>, Failure> {
-        Ok(self.said("subject")?)
-    }
-
-    fn claim(&self, name: String) -> Option<String> {
-        self.0.claim(&name)
-    }
-
-    fn verified(&self) -> Verified {
-        verified(self.0.verified())
-    }
-}
-
-/// A token and the rules it is held to, as the bridge reads them.
-#[derive(serde::Serialize)]
-struct Presented<'a> {
-    #[serde(rename = "token")]
-    lent: SecretBorrow<'a>,
-    #[serde(flatten)]
-    rules: Rules<'a>,
-}
-
-/// The issuer's keys `jwks`, whole: a request is written without what holds
-/// nothing, and which of a key's members do is the engine's to judge. They
-/// come from the network, so they are read no deeper than JSON is.
-fn published(jwks: &str) -> Result<Value, Failed> {
-    serde_json::from_str(jwks)
-        .map_err(|_| Failed::new(Failed::REQUEST, "the issuer's keys are not JSON"))
-}
-
 impl Guest for Component {
-    type IdToken = Checked;
     type Insertion = Inserting;
     type Removal = Removing;
     type Verified = Proved;
@@ -219,40 +163,14 @@ impl Guest for Component {
         Ok(webhook::check_jwks(&jwks)?)
     }
 
-    fn check_id_token(
-        presented: SecretBorrow<'_>,
-        jwks: String,
-        rules: Rules<'_>,
-    ) -> Result<IdToken, Failure> {
-        let request = Request::of(&Presented {
-            lent: presented,
-            rules,
-        })?;
-        let request = request.with("jwks", published(&jwks)?);
-        Ok(token(webhook::check_id_token(
-            &request.text(),
-            &request.secrets(),
-        )?))
-    }
-
-    fn screen_id_token(presented: SecretBorrow<'_>, rules: Rules<'_>) -> Result<Screened, Failure> {
-        let request = Request::of(&Presented {
-            lent: presented,
-            rules,
-        })?;
-        let screened = webhook::screen_id_token(&request.text(), &request.secrets())?;
-        Ok(answered(&screened)?)
-    }
-
-    fn is_token_algorithm(name: String) -> bool {
-        quiet();
-        webhook::is_token_algorithm(&name)
-    }
-
     fn check_bot_framework(activity: Activity<'_>) -> Result<IdToken, Failure> {
         let request = Request::of(&activity)?.with("jwks", published(&activity.jwks)?);
         let checked = webhook::check_bot_framework(&request.text(), &request.secrets())?;
         Ok(token(checked))
+    }
+
+    fn id_token_verified(token: IdTokenBorrow<'_>) -> Verified {
+        verified(token.get::<Checked>().0.verified())
     }
 
     fn bot_framework_endorsement(jwks: Vec<u8>, channel: String) -> Result<Endorsement, Failure> {

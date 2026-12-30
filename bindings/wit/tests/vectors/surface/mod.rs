@@ -22,6 +22,7 @@ pub mod hls;
 pub mod http;
 pub mod locale;
 pub mod messageformat;
+pub mod openid;
 pub mod problem;
 pub mod redact;
 pub mod schedule;

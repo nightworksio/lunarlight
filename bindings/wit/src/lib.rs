@@ -80,6 +80,8 @@ mod locale;
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod messageformat;
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
+mod openid;
+#[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod problem;
 #[cfg(any(test, all(target_os = "wasi", target_env = "p2")))]
 mod quiet;
