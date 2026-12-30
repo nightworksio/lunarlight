@@ -7,13 +7,16 @@ import io.nightworks.lunarlight.secret.Lent;
 import io.nightworks.lunarlight.secret.Secret;
 import java.util.List;
 
-/** The ways a value is written in a text, such as a URL's, a form's or Base64's. */
+/**
+ * The ways a value is written in a text: as it is and as Base64 writes it. A redactor reads a URL's,
+ * a form's and JSON's escapes itself.
+ */
 public final class Spellings {
     private Spellings() {}
 
     /**
-     * {@code value} in the spelling {@code spelling}, such as {@code url}, {@code json} or {@code
-     * base64}.
+     * {@code value} in the spelling {@code spelling}, such as {@code written}, {@code base64} or
+     * {@code base64url}.
      *
      * @throws io.nightworks.lunarlight.LunarlightException where there is none of that name, with
      *     the one it most likely meant
