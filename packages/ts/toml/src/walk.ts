@@ -1,7 +1,7 @@
 // Where a path leads in a TOML file's structure, what a node holds and is called, and which
 // characters go with it when it is taken out, as the Rust crate's document walks it.
 
-import { isWhole } from '@nightworksio/lunarlight-shared';
+import { append, isWhole } from '@nightworksio/lunarlight-shared';
 
 import { unescaped } from './lex.ts';
 import {
@@ -263,13 +263,12 @@ export class Document {
                 if (header !== undefined && held.table !== undefined) {
                     ranges.push([header, held.table.last]);
                 }
-                for (const child of [...(held.table?.keys.values() ?? []), ...held.items]) {
-                    stack.push(child);
-                }
+                append(stack, held.table?.keys.values() ?? []);
+                append(stack, held.items);
             }
         }
         for (const [container, taken] of members) {
-            ranges.push(...this.takenMembers(container, taken));
+            append(ranges, this.takenMembers(container, taken));
         }
         return ranges.sort((one, other) => one[0] - other[0]);
     }

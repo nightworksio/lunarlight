@@ -5,8 +5,10 @@ import {
     byteRanges,
     bytesBefore,
     indentAt,
+    largest,
     lineEnd,
     placed,
+    smallest,
     spliced,
     utf8,
     wellFormed,
@@ -345,7 +347,7 @@ export class Toml {
             // The member in the way: the one at `index`, or the last where the key goes after it.
             // Members are named in the order they are read, so the last up to `index` is the
             // greatest; a key added to a table of none lands first, so a table has one here.
-            throw this.#refusal('mismatch', Math.max(...members.slice(0, index + 1)), steps);
+            throw this.#refusal('mismatch', largest(members.slice(0, index + 1)), steps);
         }
         this.#become(made.#text);
     }
@@ -409,10 +411,7 @@ export class Toml {
     #entryBefore(table: number, at: number, key: string, written: string): string {
         // `at` is in an entry, which starts at the last of those that start at it or before.
         const { members } = this.#document.node(table);
-        const start = members.reduce(
-            (latest, [from]) => (from <= at ? Math.max(latest, from) : latest),
-            -Infinity,
-        );
+        const start = largest(members.map(([from]) => from).filter((from) => from <= at));
         return this.#spliced([start, start], `${key} = ${written}, `);
     }
 
@@ -730,9 +729,7 @@ export class Toml {
                 over = node;
                 // A table a header names, or one only named on the way to another's, has a
                 // section, and the first of them starts first.
-                at = document
-                    .runs(node)
-                    .reduce((first, [start]) => Math.min(first, start), Infinity);
+                at = smallest(document.runs(node).map(([start]) => start));
             } else if (held.shape === 'tables') {
                 item = true;
                 at = document.regionEnd(node);
