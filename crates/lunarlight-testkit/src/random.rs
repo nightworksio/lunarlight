@@ -36,15 +36,15 @@ impl FakeRandom {
 impl Random for FakeRandom {
     fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
         match &mut *self.0.lock() {
-            Source::Chosen(left) if left.len() < bytes.len() => Err(RandomError::Unavailable {
-                detail: format!(
+            Source::Chosen(left) if left.len() < bytes.len() => {
+                Err(RandomError::unavailable(format_args!(
                     "the test has {} {} left, and {} {} asked for",
                     left.len(),
                     if left.len() == 1 { "byte" } else { "bytes" },
                     bytes.len(),
                     if bytes.len() == 1 { "was" } else { "were" }
-                ),
-            }),
+                )))
+            }
             Source::Chosen(left) => {
                 let chosen = left.drain(..bytes.len());
                 for (byte, chosen) in bytes.iter_mut().zip(chosen) {
