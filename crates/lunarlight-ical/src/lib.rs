@@ -103,9 +103,10 @@
 //! A file may hold thousands of rules, so the walks of one expansion, its
 //! zones' among them, also share one bound of times named and one of days
 //! examined and times of day laid out, each `RDATE`, a zone's among them, a
-//! time named and each `EXDATE` a step. A period wholly before the window is
-//! one step whatever its days, so counted rules of decades ago leave the
-//! bound to the walks after them.
+//! time named and each `EXDATE` a step. A year or a month wholly before the
+//! window is one step once one of its shape was examined, its first weekday
+//! and leap years or its number, first weekday and length deciding its days,
+//! so counted rules of decades ago leave the bound to the walks after them.
 //!
 //! An expansion answers at most [`MOST_OCCURRENCES`], the earliest, and holds no
 //! more than one past them at once; once it holds that many, no rule is walked
