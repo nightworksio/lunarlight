@@ -1136,6 +1136,42 @@ enum LunarlightStatus lunarlight_messageformat_pseudo_keeping(const uint8_t *tex
                                                               struct LunarlightBuffer *out,
                                                               struct LunarlightFailure *failure);
 
+// The message the text at `text` writes, in the syntax named at `syntax`,
+// written as `lunarlight_messageformat_pseudo` writes it, but for what of
+// its texts is in the ranges of its bytes the JSON at `keep` writes, as
+// `[[3, 8]]`: that is written as it is, with the escapes of the syntax.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_messageformat_pseudo_write_keeping(const uint8_t *text,
+                                                                    size_t text_len,
+                                                                    const uint8_t *syntax,
+                                                                    size_t syntax_len,
+                                                                    const uint8_t *keep,
+                                                                    size_t keep_len,
+                                                                    const uint8_t *options,
+                                                                    size_t options_len,
+                                                                    struct LunarlightBuffer *out,
+                                                                    struct LunarlightFailure *failure);
+
+// The plain message of Laravel the text at `text` writes, written as
+// `lunarlight_messageformat_pseudo_laravel` writes it, but for what is in
+// the ranges of its bytes the JSON at `keep` writes, as `[[3, 5]]`: that
+// is written as it is.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_messageformat_pseudo_laravel_keeping(const uint8_t *text,
+                                                                      size_t text_len,
+                                                                      const uint8_t *keep,
+                                                                      size_t keep_len,
+                                                                      const uint8_t *options,
+                                                                      size_t options_len,
+                                                                      struct LunarlightBuffer *out,
+                                                                      struct LunarlightFailure *failure);
+
 // The document of the problem the JSON at `problem` writes, and the exit
 // code a process that ends on it exits with: `{ "document", "exit" }`.
 //

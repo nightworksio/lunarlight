@@ -5,7 +5,8 @@
 use lunarlight_bridge::messageformat as bridge;
 use lunarlight_c::messageformat::pseudo::{
     lunarlight_messageformat_pseudo, lunarlight_messageformat_pseudo_keeping,
-    lunarlight_messageformat_pseudo_laravel,
+    lunarlight_messageformat_pseudo_laravel, lunarlight_messageformat_pseudo_laravel_keeping,
+    lunarlight_messageformat_pseudo_write_keeping,
 };
 use lunarlight_c::messageformat::{
     lunarlight_message_arguments, lunarlight_message_compare, lunarlight_message_format,
@@ -17,6 +18,7 @@ use serde_json::{Value, json};
 
 use super::surface::messageformat::{
     Message, PluralForms, PluralRules, pseudo, pseudo_keeping, pseudo_laravel,
+    pseudo_laravel_keeping, pseudo_write_keeping,
 };
 use super::surface::{Out, Step, called};
 use super::{NOT_UTF8, NOWHERE, answered, declined, said};
@@ -360,6 +362,94 @@ fn a_text_is_written_around_what_it_keeps_as_the_bridge_writes_it() {
             // SAFETY: all three are lent for the call.
             unsafe {
                 lunarlight_messageformat_pseudo_keeping(
+                    text.as_ptr(),
+                    text.len(),
+                    keep.as_ptr(),
+                    keep.len(),
+                    options.as_ptr(),
+                    options.len(),
+                    out,
+                    failure,
+                )
+            }
+        });
+        assert_eq!(
+            said(&declined(unread)),
+            ("request", "the text is not UTF-8"),
+            "{place}"
+        );
+    }
+}
+
+#[test]
+fn a_message_is_written_around_what_it_keeps_as_the_bridge_writes_it() {
+    let expanded = r#"{"preset":"expanded"}"#;
+    for (text, syntax, keep, options) in [
+        ("Hi &amp; {name}", "mf1", "[[3,8]]", expanded),
+        ("{", "mf1", "[[2,1]]", expanded),
+        ("a", "mf2", "[[2,1]]", expanded),
+        ("a", "mf2", "no json", expanded),
+        ("a", "laravel", "[]", expanded),
+        ("a", "mf2", "[]", "no json"),
+    ] {
+        assert_eq!(
+            pseudo_write_keeping(text, syntax, keep, options),
+            bridge::pseudo_write_keeping(text, syntax, keep, options),
+            "{text}"
+        );
+    }
+    for (text, keep, options) in [
+        ("Hi %s, :name", "[[3,5]]", expanded),
+        ("a", "[[2,1]]", expanded),
+        ("a", "no json", expanded),
+        ("a", "[]", "no json"),
+    ] {
+        assert_eq!(
+            pseudo_laravel_keeping(text, keep, options),
+            bridge::pseudo_laravel_keeping(text, keep, options),
+            "{text}"
+        );
+    }
+    let written = pseudo_write_keeping("Hi &amp; {$n}", "mf2", "[[3,8]]", expanded);
+    assert_eq!(written.as_deref(), Ok("[Ĥí~ &amp; {$n}]"));
+    let written = pseudo_laravel_keeping("Hi %s", "[[3,5]]", expanded);
+    assert_eq!(written.as_deref(), Ok("[Ĥí~ %s]"));
+    // Each of the texts is read as UTF-8.
+    let lent = [b"a".as_slice(), b"mf2", b"[]", expanded.as_bytes()];
+    for place in 0..lent.len() {
+        let mut given = lent;
+        given[place] = NOT_UTF8;
+        let [text, syntax, keep, options] = given;
+        let unread = answered(|out, failure| {
+            // SAFETY: all four are lent for the call.
+            unsafe {
+                lunarlight_messageformat_pseudo_write_keeping(
+                    text.as_ptr(),
+                    text.len(),
+                    syntax.as_ptr(),
+                    syntax.len(),
+                    keep.as_ptr(),
+                    keep.len(),
+                    options.as_ptr(),
+                    options.len(),
+                    out,
+                    failure,
+                )
+            }
+        });
+        assert_eq!(
+            said(&declined(unread)),
+            ("request", "the text is not UTF-8"),
+            "{place}"
+        );
+        if place == 1 {
+            continue;
+        }
+        let [text, _, keep, options] = given;
+        let unread = answered(|out, failure| {
+            // SAFETY: all three are lent for the call.
+            unsafe {
+                lunarlight_messageformat_pseudo_laravel_keeping(
                     text.as_ptr(),
                     text.len(),
                     keep.as_ptr(),

@@ -2,7 +2,8 @@
 
 use lunarlight_c::messageformat::pseudo::{
     lunarlight_messageformat_pseudo, lunarlight_messageformat_pseudo_keeping,
-    lunarlight_messageformat_pseudo_laravel,
+    lunarlight_messageformat_pseudo_laravel, lunarlight_messageformat_pseudo_laravel_keeping,
+    lunarlight_messageformat_pseudo_write_keeping,
 };
 use lunarlight_c::messageformat::{
     LunarlightMessage, LunarlightPluralForms, LunarlightPluralRules, lunarlight_message_arguments,
@@ -63,6 +64,55 @@ pub fn pseudo_keeping(text: &str, keep: &str, options: &str) -> Result<String, F
         // SAFETY: all three are lent for the call.
         unsafe {
             lunarlight_messageformat_pseudo_keeping(
+                text.as_ptr(),
+                text.len(),
+                keep.as_ptr(),
+                keep.len(),
+                options.as_ptr(),
+                options.len(),
+                out,
+                failure,
+            )
+        }
+    })
+    .map(self::text)
+}
+
+/// A message written as a pseudo-localised one around the ranges the JSON
+/// `keep` writes, as the JSON `options` ask.
+pub fn pseudo_write_keeping(
+    text: &str,
+    syntax: &str,
+    keep: &str,
+    options: &str,
+) -> Result<String, Failure> {
+    called(|out, failure| {
+        // SAFETY: all four are lent for the call.
+        unsafe {
+            lunarlight_messageformat_pseudo_write_keeping(
+                text.as_ptr(),
+                text.len(),
+                syntax.as_ptr(),
+                syntax.len(),
+                keep.as_ptr(),
+                keep.len(),
+                options.as_ptr(),
+                options.len(),
+                out,
+                failure,
+            )
+        }
+    })
+    .map(self::text)
+}
+
+/// A plain message of Laravel written as a pseudo-localised one around the
+/// ranges the JSON `keep` writes, as the JSON `options` ask.
+pub fn pseudo_laravel_keeping(text: &str, keep: &str, options: &str) -> Result<String, Failure> {
+    called(|out, failure| {
+        // SAFETY: all three are lent for the call.
+        unsafe {
+            lunarlight_messageformat_pseudo_laravel_keeping(
                 text.as_ptr(),
                 text.len(),
                 keep.as_ptr(),

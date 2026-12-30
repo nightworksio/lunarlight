@@ -2,7 +2,8 @@
 
 use lunarlight_c::messageformat::pseudo::{
     lunarlight_messageformat_pseudo, lunarlight_messageformat_pseudo_keeping,
-    lunarlight_messageformat_pseudo_laravel,
+    lunarlight_messageformat_pseudo_laravel, lunarlight_messageformat_pseudo_laravel_keeping,
+    lunarlight_messageformat_pseudo_write_keeping,
 };
 use lunarlight_c::messageformat::{
     lunarlight_message_arguments, lunarlight_message_check, lunarlight_message_compare,
@@ -67,6 +68,38 @@ fn every_call_refuses_an_answer_with_nowhere_to_go() {
         // SAFETY: all three are lent for the call.
         unsafe {
             lunarlight_messageformat_pseudo_keeping(
+                b"hi".as_ptr(),
+                2,
+                b"[]".as_ptr(),
+                2,
+                b"{}".as_ptr(),
+                2,
+                None,
+                failure,
+            )
+        }
+    });
+    unplaced(|failure| {
+        // SAFETY: all four are lent for the call.
+        unsafe {
+            lunarlight_messageformat_pseudo_write_keeping(
+                b"hi".as_ptr(),
+                2,
+                b"mf2".as_ptr(),
+                3,
+                b"[]".as_ptr(),
+                2,
+                b"{}".as_ptr(),
+                2,
+                None,
+                failure,
+            )
+        }
+    });
+    unplaced(|failure| {
+        // SAFETY: all three are lent for the call.
+        unsafe {
+            lunarlight_messageformat_pseudo_laravel_keeping(
                 b"hi".as_ptr(),
                 2,
                 b"[]".as_ptr(),
