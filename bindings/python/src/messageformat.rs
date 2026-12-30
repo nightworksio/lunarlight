@@ -20,6 +20,14 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(messageformat_pseudo, module)?)?;
     module.add_function(wrap_pyfunction!(messageformat_pseudo_laravel, module)?)?;
     module.add_function(wrap_pyfunction!(messageformat_pseudo_keeping, module)?)?;
+    module.add_function(wrap_pyfunction!(
+        messageformat_pseudo_write_keeping,
+        module
+    )?)?;
+    module.add_function(wrap_pyfunction!(
+        messageformat_pseudo_laravel_keeping,
+        module
+    )?)?;
     Ok(())
 }
 
@@ -170,4 +178,25 @@ fn messageformat_pseudo_laravel(text: &str, options: &str) -> PyResult<String> {
 #[pyfunction]
 fn messageformat_pseudo_keeping(text: &str, keep: &str, options: &str) -> PyResult<String> {
     guarded(|| bridge::pseudo_keeping(text, keep, options))
+}
+
+/// The message `text` writes, in `syntax`, written as a pseudo-localised
+/// one but for what of its texts is in the ranges the JSON `keep` writes,
+/// as the JSON `options` ask.
+#[pyfunction]
+fn messageformat_pseudo_write_keeping(
+    text: &str,
+    syntax: &str,
+    keep: &str,
+    options: &str,
+) -> PyResult<String> {
+    guarded(|| bridge::pseudo_write_keeping(text, syntax, keep, options))
+}
+
+/// The plain message of Laravel `text` writes, written as a
+/// pseudo-localised one but for what is in the ranges the JSON `keep`
+/// writes, as the JSON `options` ask.
+#[pyfunction]
+fn messageformat_pseudo_laravel_keeping(text: &str, keep: &str, options: &str) -> PyResult<String> {
+    guarded(|| bridge::pseudo_laravel_keeping(text, keep, options))
 }
