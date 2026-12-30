@@ -87,6 +87,7 @@ values = ["cloudevents", "http", "locale", "problem", "schedule", "trace"]
 engines = [
   "hls",
   "messageformat",
+  "openid",
   "redact",
   "session",
   "statement",
@@ -109,6 +110,7 @@ messageformat = ["lunarlight-bridge/messageformat"]
 messageformat-dates = ["messageformat", "lunarlight-bridge/messageformat-dates"]
 messageformat-lists = ["messageformat", "lunarlight-bridge/messageformat-lists"]
 messageformat-numbers = ["messageformat", "lunarlight-bridge/messageformat-numbers"]
+openid = ["lunarlight-bridge/openid"]
 problem = ["lunarlight-bridge/problem"]
 redact = ["lunarlight-bridge/redact"]
 schedule = ["lunarlight-bridge/schedule"]
@@ -128,7 +130,8 @@ trace = ["redact", "lunarlight-bridge/trace"]
 # crosses at all.
 webauthn = ["lunarlight-bridge/webauthn"]
 webhook = ["lunarlight-bridge/webhook"]
-webhook-id-token = ["webhook", "lunarlight-bridge/webhook-id-token"]
+# The Bot Framework's token, and an ID token taken once, over openid.
+webhook-id-token = ["webhook", "openid", "lunarlight-bridge/webhook-id-token"]
 webhook-sign = ["webhook", "lunarlight-bridge/webhook-sign"]
 # A zone by its name, from the time zone database the bridge bundles, about
 # 230 KB: a host that has the database hands a zone's file over, and leaves

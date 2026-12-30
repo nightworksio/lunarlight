@@ -33,6 +33,8 @@ pub(crate) fn versions() -> String {
         "messageformat-lists",
         #[cfg(feature = "messageformat-numbers")]
         "messageformat-numbers",
+        #[cfg(feature = "openid")]
+        "openid",
         #[cfg(feature = "problem")]
         "problem",
         #[cfg(feature = "redact")]

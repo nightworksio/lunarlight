@@ -37,6 +37,9 @@
 //!   the plural rules of a locale, and gettext's `Plural-Forms`; with
 //!   `messageformat-dates`, `messageformat-lists` and
 //!   `messageformat-numbers`, how a locale writes each;
+//! - `openid`: an ID token, or a bearer token, checked against the rules a
+//!   caller states, or held to them with no key, with which token it is and
+//!   until when it is accepted;
 //! - `problem`: a problem's document and its exit code, problems said once,
 //!   whether a code is explained, and what a retry comes to;
 //! - `redact`: a redactor made from rules, its text, a batch of texts, a
@@ -66,9 +69,10 @@
 //!   package hands and finished against the ceremony it began;
 //! - `webhook`: verifying a delivery or a pushed token, accepting either
 //!   once, and releasing one whose handling failed; with `webhook-id-token`,
-//!   checking an ID token against the rules a caller states and naming the
-//!   keys of the Bot Framework's set endorsed for a channel and those passed
-//!   over, and with `webhook-sign`, signing a delivery as its vendor would.
+//!   checking the token of a bot's activity, naming the keys of the Bot
+//!   Framework's set endorsed for a channel and those passed over, and
+//!   taking an ID token once as a delivery, and with `webhook-sign`, signing
+//!   a delivery as its vendor would.
 //!
 //! A secret itself is not carried: it is a value of Python's own, which the
 //! `lunarlight-secret` package holds. Its value crosses only where an
@@ -170,6 +174,8 @@ mod http;
 mod locale;
 #[cfg(feature = "messageformat")]
 mod messageformat;
+#[cfg(feature = "openid")]
+mod openid;
 #[cfg(feature = "problem")]
 mod problem;
 #[cfg(feature = "redact")]
@@ -183,6 +189,7 @@ mod secret;
     feature = "doctor",
     feature = "egress",
     feature = "hls",
+    feature = "openid",
     feature = "redact",
     feature = "session",
     feature = "token",
@@ -243,6 +250,8 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     locale::register(module)?;
     #[cfg(feature = "messageformat")]
     messageformat::register(module)?;
+    #[cfg(feature = "openid")]
+    openid::register(module)?;
     #[cfg(feature = "problem")]
     problem::register(module)?;
     #[cfg(feature = "redact")]
