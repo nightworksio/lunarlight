@@ -78,14 +78,14 @@ fn a_tunnel_is_judged_by_every_rule_a_dial_is() {
     assert_eq!(resolver.asked(), Vec::<String>::new(), "nobody was asked");
     let unresolved = FakeResolver::default().failing("api.out-there", "no answer");
     let failed = judged(Policy::STANDARD, &unresolved, "api.out-there:443").unwrap_err();
-    assert_eq!((failed.kind(), failed.status()), ("unresolved", 502));
+    assert_eq!((failed.kind(), failed.status()), ("unresolved", 403));
     let nowhere = judged(
         Policy::STANDARD,
         &FakeResolver::default(),
         "api.out-there:443",
     );
     let nowhere = nowhere.unwrap_err();
-    assert_eq!((nowhere.kind(), nowhere.status()), ("nowhere", 502));
+    assert_eq!((nowhere.kind(), nowhere.status()), ("nowhere", 403));
 }
 
 #[test]

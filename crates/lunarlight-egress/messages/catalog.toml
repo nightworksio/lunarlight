@@ -1,7 +1,7 @@
 # What the messages beside this file are of. The format is lunarlight-catalog's.
 prefix = "egress"
 # What a problem says to whoever called, in English.
-sentences = ["explained", "login", "pins", "proxy", "tunnel.unresolved", "unkept"]
+sentences = ["explained", "login", "pins", "proxy", "tunnel.refused", "unkept"]
 
 [features]
 explained = ["problem"]

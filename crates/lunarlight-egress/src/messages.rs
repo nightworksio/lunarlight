@@ -308,9 +308,9 @@ pub(crate) const fn tunnel_unlisted_port() -> Message<'static> {
     Message::plain("egress.tunnel.unlisted_port", "no tunnel is opened to that port")
 }
 
-/// A tunnel is a connection a proxy opens for a client that asks with `CONNECT`.
-pub(crate) const fn tunnel_unresolved() -> Sentence<'static> {
-    Sentence::plain("egress.tunnel.unresolved", "the tunnel's host could not be looked up")
+/// A tunnel is a connection a proxy opens for a client that asks with `CONNECT`. It is said alike whatever the host stands for, so the client learns nothing of the network behind the proxy.
+pub(crate) const fn tunnel_refused() -> Sentence<'static> {
+    Sentence::plain("egress.tunnel.refused", "the tunnel may not be opened to that host")
 }
 
 /// A tunnel is a connection a proxy opens for a client that asks with `CONNECT`. The reason is one of the messages under `inward`, about the address.

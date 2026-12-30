@@ -248,9 +248,9 @@ message = "a CONNECT carries no content"
 note = "A tunnel is a connection a proxy opens for a client that asks with `CONNECT`."
 message = "no tunnel is opened to that port"
 
-[tunnel.unresolved]
-note = "A tunnel is a connection a proxy opens for a client that asks with `CONNECT`."
-message = "the tunnel's host could not be looked up"
+[tunnel.refused]
+note = "A tunnel is a connection a proxy opens for a client that asks with `CONNECT`. It is said alike whatever the host stands for, so the client learns nothing of the network behind the proxy."
+message = "the tunnel may not be opened to that host"
 
 [tunnel.inward]
 note = "A tunnel is a connection a proxy opens for a client that asks with `CONNECT`. The reason is one of the messages under `inward`, about the address."
@@ -504,6 +504,10 @@ message = "Send the CONNECT without content, and without a Content-Length or a T
 [explained.tunnel.unlisted_port]
 note = "A tunnel is a connection a proxy opens for a client that asks with `CONNECT`."
 message = "Ask for a port the policy lists, or list the port if it is meant to be reached."
+
+[explained.tunnel.refused]
+note = "A tunnel is a connection a proxy opens for a client that asks with `CONNECT`."
+message = "Ask for a host on the internet that the policy lets a tunnel reach."
 
 [explained.tunnel.misdirected]
 note = "A tunnel is a connection a proxy opens for a client that asks with `CONNECT`. The code is the program's own, which says where a secret may go."
