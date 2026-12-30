@@ -91,7 +91,9 @@ lunarlight-files-forge = { path = "crates/lunarlight-files-forge", version = "0.
 lunarlight-files-r2 = { path = "crates/lunarlight-files-r2", version = "0.0.0" }
 lunarlight-files-s3 = { path = "crates/lunarlight-files-s3", version = "0.0.0" }
 lunarlight-files-std = { path = "crates/lunarlight-files-std", version = "0.0.0" }
-lunarlight-forge = { path = "crates/lunarlight-forge", version = "0.0.0" }
+# Without its default features: a crate names the families of calls it asks
+# of, and builds no other.
+lunarlight-forge = { path = "crates/lunarlight-forge", version = "0.0.0", default-features = false }
 lunarlight-forges = { path = "crates/lunarlight-forges", version = "0.0.0" }
 lunarlight-gateway = { path = "crates/lunarlight-gateway", version = "0.0.0" }
 lunarlight-gitconfig = { path = "crates/lunarlight-gitconfig", version = "0.0.0" }
