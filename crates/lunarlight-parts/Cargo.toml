@@ -15,13 +15,14 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-lunarlight-locale.workspace = true
 # A key, a role or a state found again by its name.
 lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # Whether the name of a value kept in a browser's storage names a
 # credential, by the rule a path's segment is read by.
 lunarlight-secret.workspace = true
+# Which way a text runs, which a list across a page and tabs are walked by.
+lunarlight-unicode.workspace = true
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once, and the tables
