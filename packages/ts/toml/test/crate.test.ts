@@ -237,6 +237,24 @@ describe('half a character in a step, a key or a comment', () => {
         },
     );
 
+    test('names a key the file holds as U+FFFD, which is there already', () => {
+        const file = Toml.read(TEXT);
+        const two = Value.integer(2n);
+        const refused = [
+            thrown(() => {
+                file.insert(['t\uD800'], 'k\uDC00', two);
+            }),
+            thrown(() => {
+                file.insertAt(['t\uD800'], 0, 'k\uDC00', two);
+            }),
+            thrown(() => {
+                file.rename(['a\uD800'], 't\uDC00');
+            }),
+        ];
+        expect(refused.map(({ kind }) => kind)).toEqual(['key_exists', 'key_exists', 'key_exists']);
+        expect(file.text).toBe(TEXT);
+    });
+
     test('is written as U+FFFD where a step names nothing yet', () => {
         const file = Toml.read('');
         file.put(['k\uD800'], Value.text('v\uDC00'));
