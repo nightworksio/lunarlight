@@ -42,5 +42,6 @@ lunarlight-parts
 lunarlight-dom
 lunarlight-leptos
 lunarlight-promql
+lunarlight-contract
 lunarlight-activitypub
 lunarlight-chat

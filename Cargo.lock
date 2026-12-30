@@ -1834,6 +1834,7 @@ dependencies = [
  "lunarlight-codegen",
  "lunarlight-codeowners",
  "lunarlight-config",
+ "lunarlight-contract",
  "lunarlight-crawl",
  "lunarlight-crypto",
  "lunarlight-crypto-native",
@@ -2426,6 +2427,28 @@ dependencies = [
  "php-rs-parser",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-contract"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-client",
+ "lunarlight-codegen",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-problem",
+ "lunarlight-schema",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "lunarlight-typed",
+ "oxc_allocator",
+ "oxc_parser",
+ "oxc_span",
+ "php-rs-parser",
+ "serde",
+ "serde_json",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -3444,8 +3467,7 @@ name = "lunarlight-moth-contract"
 version = "0.0.0"
 dependencies = [
  "http",
- "lunarlight-client",
- "lunarlight-codegen",
+ "lunarlight-contract",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-moth",
@@ -3453,17 +3475,11 @@ dependencies = [
  "lunarlight-problem",
  "lunarlight-said",
  "lunarlight-schema",
- "lunarlight-secret",
  "lunarlight-store",
  "lunarlight-testkit",
  "lunarlight-typed",
- "oxc_allocator",
- "oxc_parser",
- "oxc_span",
- "php-rs-parser",
  "serde",
  "serde_json",
- "syn 3.0.10",
 ]
 
 [[package]]

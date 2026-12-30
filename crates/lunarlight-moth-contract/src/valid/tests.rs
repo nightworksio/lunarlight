@@ -4,6 +4,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::Poll;
 
+use lunarlight_contract::{ERRORS, ERRORS_CUT};
 use lunarlight_json::Limits as JsonLimits;
 use lunarlight_moth::{App, Limits, Runs, Stage, StartError};
 use serde::Deserialize;

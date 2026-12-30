@@ -122,6 +122,7 @@ engines = [
   "client",
   "codeowners",
   "config",
+  "contract",
   "crawl",
   "facts",
   "feed",
@@ -216,6 +217,7 @@ cloudevents = ["dep:lunarlight-cloudevents"]
 codegen = ["dep:lunarlight-codegen"]
 codeowners = ["dep:lunarlight-codeowners"]
 config = ["dep:lunarlight-config"]
+contract = ["dep:lunarlight-contract"]
 crawl = ["dep:lunarlight-crawl"]
 crypto = ["dep:lunarlight-crypto", "lunarlight-crypto/password"]
 csv = ["dep:lunarlight-csv"]
@@ -347,6 +349,7 @@ problem = [
   "lunarlight-codegen?/problem",
   "lunarlight-codeowners?/problem",
   "lunarlight-config?/problem",
+  "lunarlight-contract?/problem",
   "lunarlight-crawl?/problem",
   "lunarlight-crypto?/problem",
   "lunarlight-csv?/problem",
@@ -508,6 +511,7 @@ lunarlight-cloudevents = { workspace = true, optional = true }
 lunarlight-codegen = { workspace = true, optional = true }
 lunarlight-codeowners = { workspace = true, optional = true }
 lunarlight-config = { workspace = true, optional = true }
+lunarlight-contract = { workspace = true, optional = true }
 lunarlight-crawl = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-csv = { workspace = true, optional = true }

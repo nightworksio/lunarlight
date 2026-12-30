@@ -279,6 +279,7 @@ L2 engines   .0 slack · redact · webhook · statement · messageformat · fact
                 promql
              .1 gateway · activitypub · catalog · aws-lambda · mail · llm
                 dom
+                contract
              .2 chat · leptos · llm-workers · llm-spin
 L3 edges     .0 egress · pace · store · files · open · stop-tokio · prompt
              .1 cache · audit · native · mcp-tokio · egress-fetch · egress-wasi · egress-workers
@@ -353,6 +354,7 @@ What stands above another in its own layer, and why:
 - **L2.** `gateway` reads Slack's error codes from `slack`, the one list
   `chat` reads too. `catalog` reads each message, and holds it to its
   language, through `messageformat`. `activitypub` checks a signature through `signature`.
+  `contract`'s tests send a client it writes through `client`.
   `chat` writes a post through `markdown`'s chat profiles, signs a Teams
   bot in through `oauth`, reads what a chat sends in once `webhook` has
   vouched for it, and reads a Discord interaction from `gateway`'s.
@@ -504,14 +506,15 @@ Each layer's components are described in a file of their own:
   write](.docs/spec/l2-text.md), [those of
   sign-in](.docs/spec/l2-signin.md), [those of an app in the
   browser](.docs/spec/l2-app.md), [those of a
-  page](.docs/spec/l2-page.md), and [the one of
-  metrics](.docs/spec/l2-metrics.md): `slack`, `redact`, `webhook`,
+  page](.docs/spec/l2-page.md), [the one of
+  metrics](.docs/spec/l2-metrics.md), and [the one of an API's
+  contract](.docs/spec/l2-contract.md): `slack`, `redact`, `webhook`,
   `statement`, `messageformat`, `catalog`, `facts`, `markdown`, `aws`, `aws-lambda`,
   `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `sigstore`,
   `mail`, `gateway`, `forge`, `config`, `llm`, `llm-workers`, `llm-spin`, `token`,
   `webpush`, `ical`, `webauthn`, `session`, `registry`, `crawl`, `jsonld`,
   `translate`, `mcp`, `browser`, `prose`, `spa`, `client`, `shortcuts`,
-  `parts`, `dom`, `leptos`, `promql`, `activitypub` and `chat`.
+  `parts`, `dom`, `leptos`, `promql`, `contract`, `activitypub` and `chat`.
 - [L3 edges](.docs/spec/l3.md), [those that keep
   data](.docs/spec/l3-storage.md), [those that carry an application's
   work](.docs/spec/l3-work.md), and [sign-in](.docs/spec/l3-signin.md): `egress`, `native`, `trace-grpc`, `stop-tokio`, `mcp-tokio`, `open`, `prompt`, `pace`, `store`, `cache`,

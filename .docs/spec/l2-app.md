@@ -168,7 +168,7 @@ Only it names a writer of brotli, and nothing names it.
   body as `null`. `or::<D>(409)` reads one status more, as an answer: the
   types say so, and it comes back as `Either::Other`. Each further status is
   one more `or`. This is `declines` of
-  [an operation](moth-contract.md), so a client written from a contract and a
+  [an operation](l2-contract.md), so a client written from a contract and a
   question written by hand agree.
 - **A problem is a failure on any status**, told by its media type,
   `application/problem+json`, and read back as a `Problem` within 64 KiB: its

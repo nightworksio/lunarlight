@@ -1,0 +1,82 @@
+{
+  "component": "contract",
+  "case": "read/a-document-of-3-1",
+  "input": {
+    "document": "{\n  \"openapi\": \"3.1.0\",\n  \"info\": {\"title\": \"Library\", \"version\": \"10.9.0\"},\n  \"jsonSchemaDialect\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"webhooks\": {\n    \"scanned\": {\"post\": {\"responses\": {\"200\": {\"description\": \"Read.\"}}}}\n  },\n  \"paths\": {\n    \"/System/Info/Public\": {\n      \"get\": {\n        \"operationId\": \"GetInfo\",\n        \"responses\": {\n          \"200\": {\n            \"description\": \"What the server is.\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"type\": \"object\",\n                  \"properties\": {\"Version\": {\"type\": \"string\"}},\n                  \"required\": [\"Version\"]\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/Items\": {\n      \"get\": {\n        \"operationId\": \"GetItems\",\n        \"security\": [{\"key\": []}],\n        \"parameters\": [\n          {\"name\": \"ids\", \"in\": \"query\", \"explode\": false, \"schema\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}}\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"The items.\",\n            \"content\": {\n              \"application/json\": {\"schema\": {\"$ref\": \"#/components/schemas/Items\"}}\n            }\n          },\n          \"404\": {\n            \"description\": \"No such library.\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"type\": \"object\",\n                  \"properties\": {\"code\": {\"enum\": [\"NO_LIBRARY\"]}}\n                }\n              }\n            }\n          }\n        }\n      },\n      \"post\": {\n        \"operationId\": \"GetItems\",\n        \"security\": [{\"key\": []}, {\"session\": []}],\n        \"requestBody\": {\"$ref\": \"#/components/requestBodies/Query\"},\n        \"responses\": {\n          \"200\": {\n            \"description\": \"The items.\",\n            \"content\": {\n              \"application/json\": {\"schema\": {\"$ref\": \"#/components/schemas/Items\"}}\n            }\n          }\n        }\n      }\n    },\n    \"/Items/{itemId}/Events\": {\n      \"get\": {\n        \"security\": [{\"key\": []}],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"What happens to the item.\",\n            \"content\": {\n              \"text/event-stream\": {\"schema\": {\"$ref\": \"#/components/schemas/Change\"}}\n            }\n          }\n        }\n      }\n    },\n    \"/Items/{itemId}/Images\": {\n      \"get\": {\n        \"operationId\": \"GetImages\",\n        \"security\": [{\"key\": []}],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"The images.\",\n            \"content\": {\n              \"application/json\": {\"schema\": {\"$ref\": \"#/components/schemas/Images\"}}\n            }\n          }\n        }\n      }\n    }\n  },\n  \"components\": {\n    \"requestBodies\": {\n      \"Query\": {\n        \"required\": true,\n        \"content\": {\n          \"application/json\": {\n            \"schema\": {\"$ref\": \"#/components/schemas/Query\"},\n            \"example\": {\"Name\": \"a\"}\n          }\n        }\n      }\n    },\n    \"securitySchemes\": {\n      \"key\": {\"type\": \"apiKey\", \"in\": \"header\", \"name\": \"X-Library-Token\"},\n      \"session\": {\"type\": \"apiKey\", \"in\": \"cookie\", \"name\": \"sid\"}\n    },\n    \"schemas\": {\n      \"Item\": {\n        \"type\": \"object\",\n        \"properties\": {\"Id\": {\"type\": \"string\"}, \"Name\": {\"type\": [\"string\", \"null\"]}},\n        \"required\": [\"Id\"],\n        \"discriminator\": {\"propertyName\": \"Type\"}\n      },\n      \"Items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"Items\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/components/schemas/Item\"}}\n        },\n        \"required\": [\"Items\"]\n      },\n      \"Query\": {\"type\": \"object\", \"properties\": {\"Name\": {\"type\": \"string\"}}},\n      \"Change\": {\n        \"type\": \"object\",\n        \"properties\": {\"Kind\": {\"type\": \"string\"}},\n        \"required\": [\"Kind\"]\n      },\n      \"Image\": {\"$ref\": \"https://images.example/schemas/image.json\"},\n      \"Images\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"Images\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/components/schemas/Image\"}}\n        }\n      }\n    }\n  }\n}\n"
+  },
+  "expect": {
+    "ok": {
+      "operations": [
+        {
+          "name": "GetInfo",
+          "public": true
+        },
+        {
+          "name": "get items",
+          "public": false
+        },
+        {
+          "name": "post items",
+          "public": false
+        },
+        {
+          "name": "get items by item id events",
+          "public": false
+        }
+      ],
+      "types": [
+        "Change",
+        "GetInfoAnswer",
+        "Item",
+        "Items",
+        "Query"
+      ],
+      "carrier": {
+        "header": "x-library-token",
+        "bearer": false
+      },
+      "skipped": [
+        {
+          "at": "/webhooks/scanned/post",
+          "kind": "unheld"
+        },
+        {
+          "at": "/paths/~1Items/get/parameters/0/schema",
+          "kind": "parameter_schema"
+        },
+        {
+          "at": "/paths/~1Items/post/security/1",
+          "kind": "security"
+        },
+        {
+          "at": "/paths/~1Items~1{itemId}~1Images/get",
+          "kind": "operation"
+        },
+        {
+          "at": "/components/requestBodies/Query/content/application~1json/example",
+          "kind": "unheld"
+        },
+        {
+          "at": "/components/securitySchemes/session",
+          "kind": "security"
+        },
+        {
+          "at": "/components/schemas/Item/discriminator",
+          "kind": "keyword"
+        },
+        {
+          "at": "/components/schemas/Image/$ref",
+          "kind": "reference"
+        },
+        {
+          "at": "/components/schemas/Images",
+          "kind": "reference"
+        }
+      ],
+      "refused": {
+        "kind": "reference",
+        "at": "Images"
+      }
+    }
+  }
+}

@@ -1,8 +1,17 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use http::StatusCode;
-use lunarlight_moth::{App, Extract, Incoming, Runs, StartError, Wiring};
+use lunarlight_contract::Keyed;
+use lunarlight_http::Retirement;
+use lunarlight_moth::{
+    App, Extract, Group, IdempotencyRefused, Idempotent, Incoming, RequestId, Runs, StartError,
+    Wiring,
+};
+use lunarlight_store::Once;
 use lunarlight_testkit::answered as came;
+use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock};
+use serde_json::Value;
 
 use super::*;
 use crate::testing::{NewNote, Note};
@@ -37,7 +46,7 @@ fn each_route_described_is_an_operation_of_the_contract_in_its_order() {
     let contract = app.contract().unwrap();
     let names: Vec<&str> = contract.operations().iter().map(Operation::name).collect();
     assert_eq!(names, ["write note", "show note"]);
-    assert_eq!(contract.work(), None);
+    assert_eq!(app.feature::<Kept>().unwrap().work(), None);
     assert_eq!(contract.types().count(), 3);
 }
 
@@ -287,4 +296,136 @@ fn an_application_that_left_a_refusal_unnamed_does_not_start_whatever_was_said_f
         panic!("the path that was open is not told");
     };
     assert_eq!(routes, ["GET /sign-in"]);
+}
+
+/// An application of a route asked with a key, `/payments`, of one asked
+/// with none, `/plain`, and of one that is not described, `GET /payments`.
+fn paying() -> App<()> {
+    let once = Once::new(
+        FakeKv::default(),
+        StoppedClock::default(),
+        FakeRandom::seeded(1),
+        Vec::new(),
+    );
+    // Whom a key is of is nothing a contract says.
+    let caller = |id: Option<RequestId>| id.map(|id| id.to_string());
+    let paying = Group::new("/payments").idempotent(Idempotent::new(once, caller));
+    App::new(())
+        .post("/plain", || async { "plain" })
+        .unwrap()
+        .group(paying, |app| {
+            app.post("", || async { "paid" })?
+                .get("", || async { "all" })
+        })
+        .unwrap()
+}
+
+#[test]
+fn an_application_s_operation_is_asked_with_a_key_as_its_route_is() {
+    let pay = || Operation::post("pay", "/payments");
+    for operation in [pay(), pay().keyed(Keyed::Required)] {
+        let app = paying().describe(operation).unwrap();
+        let said = app.contract().unwrap().operations()[0].asks_a_key();
+        assert_eq!(said, Some(Keyed::Required));
+    }
+    for operation in [
+        Operation::get("list payments", "/payments"),
+        Operation::post("plain", "/plain"),
+    ] {
+        let app = paying().describe(operation).unwrap();
+        let said = app.contract().unwrap().operations()[0].asks_a_key();
+        assert_eq!(said, None);
+    }
+    for (operation, at) in [
+        (pay().keyed(Keyed::Optional), "POST /payments"),
+        (
+            Operation::post("plain", "/plain").keyed(Keyed::Required),
+            "POST /plain",
+        ),
+    ] {
+        let error = paying().describe(operation).err().unwrap();
+        assert_eq!((error.reason(), error.at()), (Kind::IdempotencyKey, at));
+    }
+}
+
+#[test]
+fn the_document_names_each_kind_moth_refuses_a_key_by_on_its_status() {
+    let app = paying()
+        .describe(Operation::post("pay", "/payments"))
+        .unwrap();
+    let document = app.contract().unwrap().openapi("Payments", "1.0.0");
+    let document: Value = serde_json::from_str(&document).unwrap();
+    let named = |status: u16| {
+        let at = format!(
+            "/paths/~1payments/post/responses/{status}/content/application~1problem+json/schema/properties/kind/anyOf/0/enum"
+        );
+        let kinds = document.pointer(&at).and_then(Value::as_array).cloned();
+        kinds.unwrap_or_default()
+    };
+    let wait = Duration::ZERO;
+    let every = [
+        IdempotencyRefused::Missing,
+        IdempotencyRefused::Unread,
+        IdempotencyRefused::Callerless,
+        IdempotencyRefused::Reused,
+        IdempotencyRefused::Busy { wait },
+        IdempotencyRefused::Unsettled,
+        IdempotencyRefused::Unkept,
+        IdempotencyRefused::Unavailable,
+    ];
+    for refused in every {
+        let kind = Value::from(refused.kind());
+        let on = named(refused.status().as_u16());
+        assert!(on.contains(&kind), "{refused:?}");
+    }
+    let statuses = [400, 403, 409, 422, 503];
+    let all = statuses
+        .into_iter()
+        .map(|status| named(status).len())
+        .sum::<usize>();
+    assert_eq!(all, every.len());
+}
+
+/// Deprecated in June 2026, and gone on `sunset`.
+fn going(sunset: Option<&str>) -> Retirement {
+    Retirement::read("2026-06-30T00:00:00Z", sunset).unwrap()
+}
+
+/// Everything a retirement says.
+fn whole() -> Retirement {
+    let going = going(Some("2027-06-30T00:00:00Z"))
+        .followed_by("/v2/notes")
+        .unwrap();
+    going.explained_at("https://notes.example/retired").unwrap()
+}
+
+#[test]
+fn an_application_s_operation_goes_as_its_route_says() {
+    let app = || {
+        App::new(())
+            .get("/kept", || async { "{}" })
+            .unwrap()
+            .group(Group::new("/v1").retired(whole()), |app| {
+                app.get("/notes", || async { "{}" })
+            })
+            .unwrap()
+    };
+    let notes = || Operation::get("list notes", "/v1/notes");
+    for operation in [notes(), notes().retired(whole())] {
+        let app = app().describe(operation).unwrap();
+        let said = app.contract().unwrap().operations()[0].retirement();
+        assert_eq!(said, Some(&whole()));
+    }
+    let kept = || Operation::get("keep", "/kept");
+    let described = app().describe(kept()).unwrap();
+    let said = described.contract().unwrap().operations()[0].retirement();
+    assert_eq!(said, None);
+    for (operation, at) in [
+        (notes().retired(going(None)), "GET /v1/notes"),
+        (kept().retired(whole()), "GET /kept"),
+    ] {
+        let error = app().describe(operation).err().unwrap();
+        assert_eq!(error.reason(), Kind::Retirement);
+        assert_eq!(error.at(), at);
+    }
 }
