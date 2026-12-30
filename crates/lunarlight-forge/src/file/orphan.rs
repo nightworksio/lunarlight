@@ -84,25 +84,22 @@ pub struct Orphaning {
     stage: Stage,
 }
 
-impl Orphaning {
-    /// Whether `response` says GitLab's or Forgejo's repository holds no
-    /// commit.
-    ///
-    /// # Errors
-    ///
-    /// [`Kind::Missing`] where the repository is not there, and as the
-    /// forge refuses, or answers what is not a repository.
-    fn empty(&self, response: &Response) -> Result<bool, Error> {
-        let forge = self.repository.forge();
-        if response.status == status::NOT_FOUND {
-            return Err(Error::new(Kind::Missing));
-        }
-        let body = checked(forge, response)?;
-        Ok(match forge {
-            Forge::GitLab => json::<LabProject>(body)?.empty_repo,
-            Forge::GitHub | Forge::Forgejo => json::<HubRepository>(body)?.empty,
-        })
+/// Whether `response` says GitLab's or Forgejo's repository holds no
+/// commit, as `forge` describes one.
+///
+/// # Errors
+///
+/// [`Kind::Missing`] where the repository is not there, and as the forge
+/// refuses, or answers what is not a repository.
+pub(super) fn empty(forge: Forge, response: &Response) -> Result<bool, Error> {
+    if response.status == status::NOT_FOUND {
+        return Err(Error::new(Kind::Missing));
     }
+    let body = checked(forge, response)?;
+    Ok(match forge {
+        Forge::GitLab => json::<LabProject>(body)?.empty_repo,
+        Forge::GitHub | Forge::Forgejo => json::<HubRepository>(body)?.empty,
+    })
 }
 
 impl Flow for Orphaning {
@@ -140,7 +137,7 @@ impl Flow for Orphaning {
         let stage = std::mem::replace(&mut self.stage, Stage::Read);
         match stage {
             Stage::Read => {
-                if !self.empty(&response)? {
+                if !empty(forge, &response)? {
                     return Err(Error::new(Kind::Unsupported));
                 }
                 self.stage = Stage::Whole;

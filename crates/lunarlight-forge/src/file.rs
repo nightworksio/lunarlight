@@ -42,7 +42,9 @@ use ladder::{Head, Ladder};
 
 pub use founding::Founding;
 pub use graphed::CommittingGraphed;
-pub use known::{CommittingAt, Files, Replacing};
+pub use known::{
+    CommittingAt, Files, MOST_INLINE_TEXT, MOST_TREE_ENTRIES, MOST_TREE_TEXT, Replacing,
+};
 pub use many::{FileRead, ReadingFiles};
 pub use orphan::{Ensured, Ensuring, Orphaning};
 pub use set::{MOST_WRITTEN, Wanted, WriteError, Writing};

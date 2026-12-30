@@ -114,9 +114,26 @@ impl Files {
     }
 }
 
+/// The most bytes of a text written in a tree itself: a longer one is made
+/// a blob of its own, so that no one file makes a request of a tree long.
+pub const MOST_INLINE_TEXT: usize = 1 << 20;
+
+/// The most bytes of text one request of a tree writes in it: the files past
+/// it go in a tree made on that one, request by request, so a tree of any
+/// size is made within what GitHub takes of one request.
+pub const MOST_TREE_TEXT: usize = 4 << 20;
+
+/// The most files one request of a tree names: those past it go in a tree
+/// made on that one, as past [`MOST_TREE_TEXT`].
+pub const MOST_TREE_ENTRIES: usize = 1_000;
+
 /// `content` as a text a tree is written with, where it is one: UTF-8 with
-/// no NUL, which not every reader of JSON keeps.
+/// no NUL, which not every reader of JSON keeps, and no longer than
+/// [`MOST_INLINE_TEXT`].
 fn inline(content: &[u8]) -> Option<&str> {
+    if content.len() > MOST_INLINE_TEXT {
+        return None;
+    }
     std::str::from_utf8(content)
         .ok()
         .filter(|text| !text.contains('\0'))
@@ -127,14 +144,16 @@ fn inline(content: &[u8]) -> Option<&str> {
 pub(super) enum Making {
     /// The blob of the file of this index, which is no text.
     Blob(usize),
-    /// The tree of every file.
-    Tree,
+    /// The tree of every file before this index, on the tree made before it
+    /// where there is one.
+    Tree(usize),
 }
 
 /// The request that makes the blob of the first of `files`, from `at` on,
-/// that is no text, or their tree where none is left, with each blob of
-/// `blobs`: a file that is text is written in the tree itself, so that text
-/// alone is one request whatever the files.
+/// that is no text, or the first part of their tree where none is left, with
+/// each blob of `blobs`: a file that is text is written in the tree itself,
+/// so that text alone is one request, or one for each [`MOST_TREE_TEXT`] of
+/// it.
 pub(super) fn making(
     repository: &Repository,
     files: &Files,
@@ -149,16 +168,41 @@ pub(super) fn making(
     if let Some((at, (_, content))) = next {
         return (Making::Blob(at), blob(repository, content));
     }
-    let entries: Vec<Value> = files
-        .held()
-        .zip(blobs)
-        .map(|((path, content), blob)| match inline(content) {
-            Some(text) => json!({ "path": path, "mode": PLAIN, "type": "blob", "content": text }),
+    let (end, request) = tree(repository, files, blobs, 0, None);
+    (Making::Tree(end), request)
+}
+
+/// The request that makes the tree of `files` from `from` on, as many as one
+/// request takes, on the tree `base` where it names one, with each blob of
+/// `blobs`; and the index of the first file it leaves for the next.
+pub(super) fn tree(
+    repository: &Repository,
+    files: &Files,
+    blobs: &[Option<String>],
+    from: usize,
+    base: Option<&str>,
+) -> (usize, Request) {
+    let mut entries: Vec<Value> = Vec::new();
+    let mut text = 0_usize;
+    let mut end = from;
+    for ((path, content), blob) in files.held().zip(blobs).skip(from) {
+        let written = inline(content);
+        let more = text.saturating_add(written.map_or(0, str::len));
+        if !entries.is_empty() && (more > MOST_TREE_TEXT || entries.len() >= MOST_TREE_ENTRIES) {
+            break;
+        }
+        entries.push(match written {
+            Some(held) => json!({ "path": path, "mode": PLAIN, "type": "blob", "content": held }),
             None => json!({ "path": path, "mode": PLAIN, "type": "blob", "sha": blob }),
-        })
-        .collect();
-    let tree = repository.sealed(Method::Post, "/git/trees", &json!({ "tree": entries }));
-    (Making::Tree, tree)
+        });
+        text = more;
+        end = end.saturating_add(1);
+    }
+    let body = match base {
+        Some(base) => json!({ "base_tree": base, "tree": entries }),
+        None => json!({ "tree": entries }),
+    };
+    (end, repository.sealed(Method::Post, "/git/trees", &body))
 }
 
 /// The flow that writes [`Files`] on a GitHub branch as one commit made on
@@ -205,8 +249,8 @@ enum Stage {
     Read,
     /// The blob of the file of this index is made.
     Blob(usize),
-    /// The tree is made.
-    Tree,
+    /// The tree of the files before this index is made.
+    Tree(usize),
     /// The commit is made.
     Commit,
     /// The branch is moved on to this commit.
@@ -249,7 +293,7 @@ impl Replacing {
         let (next, request) = making(&self.repository, &self.files, &self.blobs, at);
         self.stage = match next {
             Making::Blob(at) => Stage::Blob(at),
-            Making::Tree => Stage::Tree,
+            Making::Tree(end) => Stage::Tree(end),
         };
         request
     }
@@ -300,9 +344,16 @@ impl Flow for Replacing {
                 }
                 self.making(at.saturating_add(1))
             }
-            Stage::Tree => {
+            Stage::Tree(end) => {
+                let made = made()?;
+                if end < self.files.held().count() {
+                    let (end, request) =
+                        tree(&self.repository, &self.files, &self.blobs, end, Some(&made));
+                    self.stage = Stage::Tree(end);
+                    return Ok(Step::Send(request));
+                }
                 let body = json!({
-                    "message": self.files.message, "tree": made()?, "parents": [self.head],
+                    "message": self.files.message, "tree": made, "parents": [self.head],
                 });
                 self.stage = Stage::Commit;
                 self.repository.send(Method::Post, "/git/commits", &body)
@@ -370,9 +421,12 @@ impl Repository {
     /// the branch at: every file the branch held that `files` does not hold
     /// is gone, and each it holds is a plain file.
     ///
-    /// The files that are text go in one request together, and each other is
-    /// a request of its own. As [`commit_at`](Self::commit_at), it compares
-    /// no file and moves the branch from `head` alone, so a write made since
+    /// The files that are text go in one request together, or one for each
+    /// [`MOST_TREE_TEXT`] of them or [`MOST_TREE_ENTRIES`] files, each tree
+    /// made on the one before; each other file, and each text longer than
+    /// [`MOST_INLINE_TEXT`], is a request of its own. As
+    /// [`commit_at`](Self::commit_at), it compares no file and moves the
+    /// branch from `head` alone, so a write made since
     /// is a [`Kind::Conflict`] and not written over. The commit is made where
     /// the tree is the one the head holds too.
     ///
@@ -414,6 +468,17 @@ pub(super) fn checked_files(
     files: &Files,
     head: Option<&str>,
 ) -> Result<(), Error> {
+    checked_known(branch, files, head)?;
+    github_alone(repository.forge())
+}
+
+/// That `files` can be written on `branch` of any forge, from `head` where
+/// the write names one.
+///
+/// # Errors
+///
+/// As [`Repository::commit_at`] says, but on any forge.
+pub(super) fn checked_known(branch: &str, files: &Files, head: Option<&str>) -> Result<(), Error> {
     segment(branch)?;
     if head.is_some_and(|head| !full_sha(head)) {
         return Err(Error::new(Kind::BadName));
@@ -427,7 +492,7 @@ pub(super) fn checked_files(
             return Err(Error::new(Kind::TooMany));
         }
     }
-    github_alone(repository.forge())
+    Ok(())
 }
 
 #[cfg(test)]
