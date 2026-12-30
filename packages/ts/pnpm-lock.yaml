@@ -734,6 +734,9 @@ importers:
       '@nightworksio/lunarlight-schedule':
         specifier: workspace:^
         version: link:../schedule
+      '@nightworksio/lunarlight-units':
+        specifier: workspace:^
+        version: link:../units
 
   ident:
     dependencies:
