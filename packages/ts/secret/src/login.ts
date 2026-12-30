@@ -1,9 +1,9 @@
 // What a name says about the value after it, and where an address carries a credential. Whether a
 // setting's name holds a credential is `isSecret`, by its words.
 
-import { classOf, cut, isWhite, upper } from '@nightworksio/lunarlight-shared';
+import { cut, isWhite, upper } from '@nightworksio/lunarlight-shared';
+import { isAlphabetic, isAlphanumeric, isLowercase } from '@nightworksio/lunarlight-unicode';
 
-import { ALPHABETIC, LOWERCASE, NUMERIC } from './data.ts';
 import { read, writtenAt } from './escaped.ts';
 import { readsAsKey } from './key.ts';
 import { Logins } from './logins.ts';
@@ -37,21 +37,28 @@ export function hidesTheLine(name: string): boolean {
     return SECRET_HEADERS.has(upper(name));
 }
 
-/**
- * The patterns a word is read by, each made the first time it is asked for. A letter, a small
- * letter and a number are Unicode's as the crate's tables have them, in `data.ts`: the engine's
- * `\p{Alphabetic}` answers by the Unicode it was built with, and a word has to be read as the
- * Rust crate reads it in every runtime.
- */
-const READ: { name?: RegExp; small?: RegExp; word?: RegExp } = {};
+/** What a name is built from besides letters and numbers. */
+const JOINERS = '_.-';
 
 /**
  * Whether a run of text is written the way a setting is named: one word, of the characters names
- * are built from. A sentence is not made into a name by containing one.
+ * are built from, letters and numbers of any script and `_`, `.` and `-`. A sentence is not made
+ * into a name by containing one.
+ *
+ * A letter, a small letter and a number are Unicode's as `@nightworksio/lunarlight-unicode` has
+ * them: the engine's `\p{Alphabetic}` answers by the Unicode it was built with, and a word has to
+ * be read as the Rust crate reads it in every runtime.
  */
 export function readsAsName(text: string): boolean {
-    READ.name ??= new RegExp(`^[${classOf(ALPHABETIC)}${classOf(NUMERIC)}_.-]+$`, 'u');
-    return READ.name.test(text);
+    if (text === '') {
+        return false;
+    }
+    for (const character of text) {
+        if (!isAlphanumeric(Number(character.codePointAt(0))) && !JOINERS.includes(character)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 /**
@@ -59,13 +66,13 @@ export function readsAsName(text: string): boolean {
  * separator, it shouts, or it changes case within itself. The marker words are ordinary English,
  * and a clause that ends on one keeps its sentence.
  *
- * A letter after the first is one class, the small letters, each of which is alphabetic too, so
- * that a long word takes no frame of the stack for each of its letters, which would run out. It is
- * never asked of an empty word: what it is asked of has read as a name, or as a secret one, first.
+ * A word of a sentence is a letter and then small letters, each of which is alphabetic too. It is
+ * never asked of an empty word: what it is asked of has read as a name, or as a secret one, first,
+ * and an empty one would name a field.
  */
 export function namesAField(word: string): boolean {
-    READ.word ??= new RegExp(`^[${classOf(ALPHABETIC)}][${classOf(LOWERCASE)}]*$`, 'u');
-    return !READ.word.test(word);
+    const [first, ...rest] = Array.from(word, (character) => Number(character.codePointAt(0)));
+    return first === undefined || !isAlphabetic(first) || !rest.every((code) => isLowercase(code));
 }
 
 /**
@@ -81,8 +88,8 @@ export function readsAsSetting(name: string, value: string): boolean {
 
 /** Whether `name` is, whole, a credential's name and opens with a small letter. */
 function isASmallKeyName(name: string): boolean {
-    READ.small ??= new RegExp(`^[${classOf(LOWERCASE)}]`, 'u');
-    return READ.small.test(name) && isAKeyName(name);
+    const first = name.codePointAt(0);
+    return first !== undefined && isLowercase(first) && isAKeyName(name);
 }
 
 /**
