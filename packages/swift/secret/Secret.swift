@@ -353,11 +353,15 @@ public struct SecretHeader: Sendable, Equatable, Redacting {
 }
 
 /// `text` with the value of each of `secrets` replaced by what `standIn`
-/// answers for it, wherever it stands.
+/// answers for it, wherever it stands. A secret whose value is empty is
+/// passed over.
 ///
-/// The longest is taken out first, counted in bytes of UTF-8, so a secret
-/// that holds another is taken out whole; of two as long, the one named
-/// first. A secret whose value is empty is passed over.
+/// Where values overlap in the text, two secrets or one secret twice, the
+/// run they cover together is taken out whole as one stand-in, so no end of
+/// either is left in clear. It is the stand-in of the longest of them,
+/// counted in bytes of UTF-8, and of two as long the one named first. Values
+/// that only touch are each taken out on their own. The text is read once,
+/// and a stand-in is never read again.
 public func withoutSecrets(
     _ text: String, _ secrets: [Secret], standIn: (Secret) -> String = { $0.description }
 ) -> String {
@@ -366,22 +370,33 @@ public func withoutSecrets(
         .filter { !$0.value.isEmpty }
         .sorted { ($1.value.count, $0.place) < ($0.value.count, $1.place) }
     defer { for place in held.indices { wipe(&held[place].value) } }
-    var left = Array(text.utf8)
-    for one in held {
-        left = replaced(left, one.value, with: Array(standIn(one.secret).utf8))
+    let bytes = Array(text.utf8)
+    var said: [UInt8] = []
+    // The run being taken out: the byte it ends before, and the place in
+    // `held` of the secret it is written as.
+    var open: (end: Int, rank: Int)?
+    for at in bytes.indices {
+        if let run = open, at >= run.end {
+            said.append(contentsOf: standIn(held[run.rank].secret).utf8)
+            open = nil
+        }
+        // Sorted longest first, the first value that starts here reaches
+        // furthest and is the one to name. A value of UTF-8 starts only
+        // where a character does.
+        let found = held.firstIndex { bytes[at...].starts(with: $0.value) }
+        switch (open, found) {
+        case (nil, nil):
+            said.append(bytes[at])
+        case (nil, let rank?):
+            open = (at + held[rank].value.count, rank)
+        case (let run?, let rank?):
+            open = (max(run.end, at + held[rank].value.count), min(run.rank, rank))
+        case (_?, nil):
+            break
+        }
     }
-    return String(decoding: left, as: UTF8.self)
-}
-
-/// `text` with each `wanted` in it, which holds a byte, replaced by `other`.
-func replaced(_ text: [UInt8], _ wanted: [UInt8], with other: [UInt8]) -> [UInt8] {
-    var out: [UInt8] = []
-    var from = 0
-    while let at = find(wanted, in: text, from: from) {
-        out.append(contentsOf: text[from..<at])
-        out.append(contentsOf: other)
-        from = at + wanted.count
+    if let run = open {
+        said.append(contentsOf: standIn(held[run.rank].secret).utf8)
     }
-    out.append(contentsOf: text[from...])
-    return out
+    return String(decoding: said, as: UTF8.self)
 }
