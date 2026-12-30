@@ -17,6 +17,17 @@ pub(crate) use lunarlight_bridge::secret::lent;
 #[cfg(any(feature = "doctor", feature = "redact"))]
 pub(crate) use names::named;
 
+/// The text each of `secrets` holds, in their order, as Python takes it: a
+/// credential the bridge made is handed to the package's own `Secret`, which
+/// holds it from there.
+#[cfg(feature = "redact")]
+pub(crate) fn texts(secrets: &[lunarlight_bridge::secret::Secret]) -> Vec<String> {
+    secrets
+        .iter()
+        .map(|secret| String::from_utf8_lossy(secret.expose()).into_owned())
+        .collect()
+}
+
 /// The secrets a package hands with their names, for the calls that show a
 /// name: `redact` reports a value it finds under its secret's, and a
 /// doctor's report and a cassette write the redaction of one that is named.
