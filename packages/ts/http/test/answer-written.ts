@@ -11,11 +11,14 @@ import {
     text,
 } from '../../tools/vectors.ts';
 import {
+    Base,
     Csp,
     type Directive,
     HostName,
     Nonce,
+    type OpenerPolicy,
     type Referrer,
+    type ResourcePolicy,
     Retirement,
     SecurityHeaders,
     type SecurityPart,
@@ -29,9 +32,15 @@ function source(value: unknown): Source {
     if (typeof value === 'string') {
         return value as Source;
     }
-    const named = fields(value, ['host', 'port', 'under', 'sha256']);
+    const named = fields(value, ['host', 'port', 'under', 'sha256', 'sha384', 'sha512']);
     if (named['sha256'] !== undefined) {
         return { sha256: hexBytes(named['sha256']) };
+    }
+    if (named['sha384'] !== undefined) {
+        return { sha384: hexBytes(named['sha384']) };
+    }
+    if (named['sha512'] !== undefined) {
+        return { sha512: hexBytes(named['sha512']) };
     }
     if (named['under'] !== undefined) {
         return { under: HostName.of(text(named['under'])) };
@@ -53,6 +62,46 @@ function framed(headers: SecurityHeaders, framing: readonly unknown[]): Security
     );
 }
 
+/**
+ * `policy` with the directive `name` of `values`: one of a policy's directives and its sources, or
+ * one that says what a page asks over TLS, its Trusted Types or where it reports, and the names it
+ * holds.
+ */
+function directive(policy: Csp, name: string, values: readonly unknown[]): Csp {
+    switch (name) {
+        case 'upgrade-insecure-requests':
+            return policy.upgradingInsecureRequests();
+        case 'require-trusted-types-for':
+            return policy.requiringTrustedTypes();
+        case 'trusted-types':
+            return policy.trustedTypes(values.map(text));
+        case 'report-to': {
+            const [group] = values;
+            return policy.reportTo(text(group));
+        }
+        default:
+            return policy.set(name as Directive, values.map(source));
+    }
+}
+
+/** `headers` with `feature` used as `allowlist` says: `*`, or nobody, or `self` and hosts. */
+function allowing(headers: SecurityHeaders, feature: string, allowlist: unknown): SecurityHeaders {
+    if (allowlist === '*') {
+        return headers.allowingAnyone(feature);
+    }
+    const [own, ...hosts] = list(allowlist);
+    if (own === undefined) {
+        return headers.allowingNobody(feature);
+    }
+    if (own !== 'self') {
+        throw new TypeError("a feature's own origin is listed first");
+    }
+    return headers.allowingOwnOrigin(
+        feature,
+        hosts.map((host) => HostName.of(text(host))),
+    );
+}
+
 /** The headers a case of `security/write/` writes. */
 function security(value: unknown): unknown {
     const input = fields(value, [
@@ -60,6 +109,10 @@ function security(value: unknown): unknown {
         'hsts',
         'referrer',
         'framing',
+        'opener',
+        'resource',
+        'permissions',
+        'reporting',
         'without',
         'nonce',
         'encrypted',
@@ -67,9 +120,9 @@ function security(value: unknown): unknown {
     let headers = SecurityHeaders.strict();
     if (input['csp'] !== undefined) {
         let policy = Csp.empty();
-        for (const directive of list(input['csp'])) {
-            const [name, sources] = list(directive);
-            policy = policy.set(text(name) as Directive, list(sources).map(source));
+        for (const named of list(input['csp'])) {
+            const [name, values] = list(named);
+            policy = directive(policy, text(name), list(values));
         }
         headers = headers.csp(policy);
     }
@@ -86,6 +139,20 @@ function security(value: unknown): unknown {
     }
     if (input['framing'] !== undefined) {
         headers = framed(headers, list(input['framing']));
+    }
+    if (input['opener'] !== undefined) {
+        headers = headers.opener(text(input['opener']) as OpenerPolicy);
+    }
+    if (input['resource'] !== undefined) {
+        headers = headers.resource(text(input['resource']) as ResourcePolicy);
+    }
+    for (const permission of list(input['permissions'] ?? [])) {
+        const [feature, allowlist] = list(permission);
+        headers = allowing(headers, text(feature), allowlist);
+    }
+    for (const endpoint of list(input['reporting'] ?? [])) {
+        const [group, url] = list(endpoint);
+        headers = headers.reportingTo(text(group), Base.endpoint(text(url)));
     }
     for (const part of list(input['without'] ?? [])) {
         headers = headers.without(text(part) as SecurityPart);

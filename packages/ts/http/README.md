@@ -262,6 +262,16 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   client's connection is over TLS. A `Csp` is written from typed parts, so
   no text ends a directive, and `'nonce'` is the answer's `Nonce`, made of
   16 bytes drawn for that answer alone, which is never kept.
+- A `Csp` may also ask a page's `http://` addresses over TLS, require
+  Trusted Types and name the policies a page may make, and report to a
+  group; a source may be a SHA-256, SHA-384 or SHA-512 digest. Its own
+  `frame-ancestors` stands aside where the headers say who may frame a
+  page.
+- `SecurityHeaders` also write an opener and a resource policy,
+  `Permissions-Policy` (`allowingNobody`, `allowingOwnOrigin`,
+  `allowingAnyone`) and `Reporting-Endpoints` (`reportingTo`), each where
+  the caller says it. A name its grammar does not hold throws a
+  `NameError` of the kind `name`.
 - `quotaPolicies` and `quotaStandings` write `RateLimit-Policy` and
   `RateLimit` by the version of the IETF draft that `RATE_LIMIT_DRAFT`
   names, and are nothing where a limit cannot be written.

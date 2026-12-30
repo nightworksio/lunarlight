@@ -70,7 +70,7 @@ export {
     MOST_CACHE_SECONDS,
 } from './caching.ts';
 export { Conditions, EntityTag, Revision, type Weighed, notModifiedKeeps } from './conditional.ts';
-export { Csp, type Directive, Nonce, type Source } from './csp.ts';
+export { Csp, type Directive, NameError, Nonce, type Source } from './csp.ts';
 export { httpDate, mailDate, writeHttpDate } from './date.ts';
 export { isToken } from './field.ts';
 export {
@@ -221,7 +221,14 @@ export {
     tooLongClause,
 } from './response.ts';
 export { Retirement, RetirementError, type RetirementFault } from './retirement.ts';
-export { HSTS_SECONDS, type Referrer, SecurityHeaders, type SecurityPart } from './security.ts';
+export {
+    HSTS_SECONDS,
+    type OpenerPolicy,
+    type Referrer,
+    type ResourcePolicy,
+    SecurityHeaders,
+    type SecurityPart,
+} from './security.ts';
 export { passes, type Refusal, refusalOf } from './refusal.ts';
 export { type Headers, header, headerValues, retryAfter } from './retry.ts';
 export {
