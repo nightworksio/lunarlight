@@ -74,6 +74,23 @@ export type Joining = 'D' | 'L' | 'R' | 'T' | 'U';
 
 const JOINING: readonly Joining[] = ['D', 'L', 'R', 'T'];
 
+/**
+ * What UTS #46's mapping does to a character (section 5): keeps it, takes it out, writes it as the
+ * characters of `target`, keeps it or writes it as those where it is a deviation, or keeps it where
+ * no label may hold it.
+ */
+export type Status =
+    | { readonly kind: 'valid' | 'ignored' | 'disallowed' }
+    | { readonly kind: 'mapped' | 'deviation'; readonly target: readonly number[] };
+
+/** Each run of characters mapped alike, by its first and last code points, and what it maps to. */
+type Targets = readonly (readonly [number, number, readonly number[]])[];
+
+/** The statuses that are the same for every character, made once. */
+const VALID: Status = { kind: 'valid' };
+const IGNORED: Status = { kind: 'ignored' };
+const DISALLOWED: Status = { kind: 'disallowed' };
+
 /** The tables once they are read, which `Tables.get` reads the first time it is asked. */
 const READ: { tables?: Tables } = {};
 
@@ -85,6 +102,12 @@ export class Tables {
     valid: Runs = Runs.none();
     /** The characters IDNA2003 and IDNA2008 read apart, which nontransitional processing keeps. */
     deviations: Runs = Runs.none();
+    /** The characters UTS #46's mapping takes out. */
+    ignored: Runs = Runs.none();
+    /** What each deviation is written as where the processing is transitional. */
+    #deviated: Targets = [];
+    /** What each character the mapping writes as others is written as. */
+    #mapped: Targets = [];
     /** The combining marks a U-label may hold, which none begins with. */
     marks: Runs = Runs.none();
     readonly bidis: [Bidi, Runs][] = [];
@@ -125,9 +148,16 @@ export class Tables {
             case 'valid':
                 this.valid = Runs.read(words);
                 break;
+            case 'ignored':
+                this.ignored = Runs.read(words);
+                break;
             case 'deviation':
                 // Each is written `first[-last]=target`, and the target is the mapping's.
                 this.deviations = Runs.read(words.map((word) => String(word.split('=')[0])));
+                this.#deviated = targets(words);
+                break;
+            case 'mapped':
+                this.#mapped = targets(words);
                 break;
             case 'bidi':
                 this.bidis.push([BIDI.find((each) => each === first) ?? 'other', Runs.read(rest)]);
@@ -169,6 +199,22 @@ export class Tables {
         }
     }
 
+    /** What UTS #46's mapping does to `code`, in the order the crate asks it. */
+    status(code: number): Status {
+        if (this.valid.has(code)) {
+            return VALID;
+        }
+        const mapped = targetOf(this.#mapped, code);
+        if (mapped !== undefined) {
+            return { kind: 'mapped', target: mapped };
+        }
+        if (this.ignored.has(code)) {
+            return IGNORED;
+        }
+        const deviated = targetOf(this.#deviated, code);
+        return deviated === undefined ? DISALLOWED : { kind: 'deviation', target: deviated };
+    }
+
     /** The Bidi class of `code`. */
     bidi(code: number): Bidi {
         return this.bidis.find(([, runs]) => runs.has(code))?.[0] ?? 'L';
@@ -203,4 +249,43 @@ export class Tables {
     class(code: number): number {
         return this.classes.find(([, runs]) => runs.has(code))?.[0] ?? 0;
     }
+}
+
+/**
+ * The runs `words` write, each `first[-last]=target`, the target's code points parted by `+` and
+ * none where it is empty. A word that is no run is left out, as the crate leaves it out.
+ */
+function targets(words: readonly string[]): Targets {
+    const read: [number, number, readonly number[]][] = [];
+    for (const word of words) {
+        const at = word.indexOf('=');
+        const run = Runs.read([word.slice(0, at)]).runs()[0];
+        if (at >= 0 && run !== undefined) {
+            const codes = word
+                .slice(at + 1)
+                .split('+')
+                .flatMap((part) => {
+                    const code = point(part);
+                    return code === undefined ? [] : [code];
+                });
+            read.push([run[0], run[1], codes]);
+        }
+    }
+    return read;
+}
+
+/** What the run of `runs` that holds `code` maps it to, where one holds it. */
+function targetOf(runs: Targets, code: number): readonly number[] | undefined {
+    let low = 0;
+    let high = runs.length;
+    while (low < high) {
+        const middle = (low + high) >>> 1;
+        if (Number(runs[middle]?.[1]) < code) {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    const run = runs[low];
+    return run !== undefined && run[0] <= code ? run[2] : undefined;
 }

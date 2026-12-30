@@ -9,3 +9,8 @@ file = "src/messages.rs"
 language = "typescript"
 file = "../../packages/ts/secret/src/host-name.ts"
 groups = ["host"]
+
+[[written]]
+language = "typescript"
+file = "../../packages/ts/idna/src/messages.ts"
+groups = ["name"]

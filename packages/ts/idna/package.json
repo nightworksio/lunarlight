@@ -28,6 +28,7 @@
     "vectors": "vitest run --root .. idna/test/vectors.test.ts"
   },
   "dependencies": {
+    "@nightworksio/lunarlight-said": "workspace:^",
     "@nightworksio/lunarlight-shared": "workspace:^"
   }
 }
