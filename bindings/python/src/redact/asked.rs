@@ -6,6 +6,7 @@ use lunarlight_bridge::secret::Secret;
 use pyo3::prelude::*;
 
 use crate::failure::{answered, guarded};
+use crate::secrets::texts;
 
 /// Adds the functions to `module`.
 pub(super) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -53,17 +54,6 @@ fn redact_spellings(
 ) -> PyResult<Vec<String>> {
     let value = Secret::of_text(value, name.as_deref());
     guarded(|| bridge::spellings(&value, either_case)).map(|spelled| texts(&spelled))
-}
-
-/// The text `secret` holds, as Python takes it: a credential the bridge made
-/// is handed to the package's own `Secret`, which holds it from there.
-fn text(secret: &Secret) -> String {
-    String::from_utf8_lossy(secret.expose()).into_owned()
-}
-
-/// The text of each of `secrets`, in their order.
-pub(super) fn texts(secrets: &[Secret]) -> Vec<String> {
-    secrets.iter().map(text).collect()
 }
 
 /// Whether one of `keys`, the keys of rules as JSON, is `name`.

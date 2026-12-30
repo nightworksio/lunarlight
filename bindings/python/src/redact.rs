@@ -14,7 +14,7 @@ use pyo3::types::{PyBytes, PyList};
 
 use crate::clock::read;
 use crate::failure::{answered, guarded};
-use crate::secrets::{held, lent, named};
+use crate::secrets::{held, lent, named, texts};
 
 mod asked;
 
@@ -73,7 +73,7 @@ impl Redactor {
     /// What `text` answers takes out of `text`, as a list of texts: each a
     /// credential, handed as a text of its own, never inside JSON.
     fn taken(&self, text: &str) -> PyResult<Vec<String>> {
-        answered(|| asked::texts(&self.0.taken(text)))
+        answered(|| texts(&self.0.taken(text)))
     }
 
     /// Each secret the rules find in `text`, as a JSON list of
