@@ -14,8 +14,9 @@
 //! other backslash is itself. A value in single quotes is taken as written
 //! apart from `\'`. Either may go on over several lines, up to its closing
 //! quote, and anything after that quote on its line is no part of it. An
-//! unquoted value ends at ` #` and loses the white space before it, and
-//! `$$` stands for one `$` there too.
+//! unquoted value ends at ` #` and loses the white space before it, all
+//! that Unicode counts as white space, and `$$` stands for one `$` there
+//! too.
 
 use super::Value;
 
@@ -85,11 +86,13 @@ pub(super) fn closed(text: &str, at: usize) -> Option<(Value, usize)> {
                 Value {
                     refers: refers(&escaped),
                     text: dollars(&escaped),
+                    inherits: false,
                 }
             } else {
                 Value {
                     text: inside,
                     refers: false,
+                    inherits: false,
                 }
             };
             return Some((value, at.saturating_add(offset)));
@@ -119,21 +122,24 @@ pub(super) fn unquoted(raw: &str) -> Value {
         return Value {
             text: text.to_owned(),
             refers: false,
+            inherits: false,
         };
     }
     let value = bare(text);
     Value {
         text: dollars(value),
         refers: refers(value),
+        inherits: false,
     }
 }
 
 /// The value an unquoted `text` holds, from its first byte: up to ` #`, and
-/// white space at its end gone. What follows is a comment, or white space
-/// before one, which is not the value's.
+/// white space at its end gone, all that Unicode counts as white space, as
+/// Compose trims it. What follows is a comment, or white space before one,
+/// which is not the value's.
 pub(super) fn bare(text: &str) -> &str {
     let value = text.split_once(" #").map_or(text, |(value, _)| value);
-    value.trim_end_matches([' ', '\t', '\r', '\u{B}', '\u{C}'])
+    value.trim_end_matches(char::is_whitespace)
 }
 
 /// The escapes a double-quoted value takes, with `\$` kept as the `$$`

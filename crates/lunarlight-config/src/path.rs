@@ -130,7 +130,12 @@ fn got(
         Format::Dotenv => {
             let key = only(path)?;
             let file = Dotenv::read(text, *limits)?;
-            Ok(file.get(key).map(|value| value.text().to_owned()))
+            // A key alone holds no value in the file: Compose takes it
+            // from its environment.
+            Ok(file
+                .get(key)
+                .filter(|value| !value.inherits())
+                .map(|value| value.text().to_owned()))
         }
         Format::Ini => {
             let (section, key) = section_and_key(path)?;
