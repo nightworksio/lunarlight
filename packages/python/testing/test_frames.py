@@ -189,6 +189,7 @@ CALLS: dict[str, Callable[[], object]] = {
     "secret.Secret.same_as": lambda: HELD.same_as(HELD),
     "secret.Secret.stand_in": lambda: Secret.stand_in("API_TOKEN"),
     "secret.Secret.with_expires": lambda: HELD.with_expires(AT),
+    "secret.Secret.with_name": lambda: HELD.with_name("OTHER_TOKEN"),
     "secret.SecretHeader.__init__": lambda: SecretHeader("authorization", TEXT),
     "secret.SecretHeader.redacted": lambda: SecretHeader("x-note", TEXT).redacted(),
     "secret.SecretHeader.shown": lambda: SecretHeader.shown([SecretHeader("link", TEXT), SecretHeader("cookie", HELD)]),
