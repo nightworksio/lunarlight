@@ -290,8 +290,9 @@ L1 values    .0 problem · directive · vendors
                 csv · ident · gitconfig · re2 · tar · gzip · url · merge
                 settings
              .2 socket · sse · schema · exposition · crypto · wrangler
+                cloudevents
              .3 codegen · trace · crypto-rustcrypto
-             .4 cloudevents · typed · log · crypto-native · crypto-webcrypto
+             .4 typed · log · crypto-native · crypto-webcrypto
 L2 engines   .0 slack · redact · openid · statement · messageformat · facts
                 markdown · aws · feed · signature · oauth · codeowners · hls · ci
                 oci · sigstore · forge · config · token
@@ -369,8 +370,10 @@ What stands above another in its own layer, and why:
   export as a request of `http`'s, writes OTLP's JSON as `json` does and
   Prometheus' text through `exposition`.
   `codegen` writes a client's types from the model `schema` reads.
-  `cloudevents` holds a URI and a moment to `schema`'s formats, and
-  carries a span's context as `trace` writes one. `typed` reads a type's
+  `cloudevents` reads its document through `json`, holds a URI to
+  `http`'s grammar and a moment to `calendar`'s, and carries a span's
+  context as `http`'s trace context, so an event needs neither `schema`
+  nor `trace`. `typed` reads a type's
   schema through `schema`, and its formats by `codegen`'s widths. `log`
   passes each part of a line through `trace`'s scrubber, and quotes a text
   as `json` does. `wrangler` reads a Worker's Wrangler file through `toml`
