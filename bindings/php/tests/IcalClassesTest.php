@@ -304,8 +304,23 @@ final class IcalClassesTest extends TestCase
         self::assertSame('CATEGORIES', $component->find('Categories')?->name);
         self::assertCount(2, $component->findAll('categories'));
         self::assertNull($component->find('SUMMARY'));
-        $read = Calendar::read(new Calendar(self::PRODUCT)->withComponent($component)->write())->component();
+        $written = new Calendar(self::PRODUCT)->withComponent($component)->write();
+        $read = Calendar::read($written)->component();
         self::assertSame([4, 5], [$read->components()[0]->line, $read->components()[0]->properties()[0]->line]);
+        // The bytes of the lines before the one each starts on, each with its end.
+        $before = static fn(int $line): int => array_sum(array_map(
+            static fn(string $each): int => \strlen($each) + 2,
+            \array_slice(explode("\r\n", $written), 0, $line - 1),
+        ));
+        self::assertSame(
+            [$before(4), $before(5), null, null],
+            [
+                $read->components()[0]->at,
+                $read->components()[0]->properties()[0]->at,
+                $component->at,
+                $property->at,
+            ],
+        );
         self::assertSame('1@x', Event::read(self::event(When::date(2026, 7, 1))->toComponent())->uid());
     }
 
@@ -316,8 +331,15 @@ final class IcalClassesTest extends TestCase
         self::assertInstanceOf(IcalError::class, $refused);
         self::assertSame(RuntimeException::class, get_parent_class($refused));
         self::assertSame(
-            [Reason::Syntax, Reason::Syntax, 'syntax', 3, null],
-            [$refused->reason, $refused->reason(), $refused->kind(), $refused->fileLine, $refused->most],
+            [Reason::Syntax, Reason::Syntax, 'syntax', 30, 3, null],
+            [
+                $refused->reason,
+                $refused->reason(),
+                $refused->kind(),
+                $refused->at,
+                $refused->fileLine,
+                $refused->most,
+            ],
         );
         self::assertStringNotContainsString('n0t-a-line', $refused->getMessage());
         self::assertContains('ical.kind.syntax', Said::ids($refused->said()));
@@ -326,7 +348,10 @@ final class IcalClassesTest extends TestCase
         self::assertSame($refused->getMessage(), $refused->explain($code)->detail());
         $large = Printing::thrown(static fn(): mixed => Calendar::readAll($file, new Limits()->bytes(9)));
         self::assertInstanceOf(IcalError::class, $large);
-        self::assertSame([Reason::TooLarge, null, 9], [$large->reason, $large->fileLine, $large->most]);
+        self::assertSame(
+            [Reason::TooLarge, null, null, 9],
+            [$large->reason, $large->at, $large->fileLine, $large->most],
+        );
     }
 
     public function testEachLimitAFileIsRefusedForIsTheOneItPassed(): void
