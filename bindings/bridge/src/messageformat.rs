@@ -5,8 +5,8 @@
 //! written. What the engine answers in a struct is a JSON object with the
 //! names of its fields, and a place is the first byte of the message in
 //! UTF-8 and the one after the last, as in the vectors. An error is
-//! `{ "kind", "start", "end" }`, and a finding `{ "kind", "name", "start",
-//! "end" }`.
+//! `{ "kind", "line", "start", "end" }`, with the line its first byte is on,
+//! from 1, and a finding `{ "kind", "name", "start", "end" }`.
 //!
 //! A message is written with a request:
 //!
@@ -153,10 +153,16 @@ pub fn is_function_error(kind: &str) -> bool {
     self::kind(kind).is_ok()
 }
 
-/// `errors` as JSON objects of their kind and their place.
+/// `errors` as JSON objects of their kind, the line they start on and their
+/// bytes.
 fn errors(errors: &[MessageError]) -> Json {
     let errors = errors.iter().map(|error| {
-        json!({ "kind": error.kind(), "start": error.span().start, "end": error.span().end })
+        json!({
+            "kind": error.kind(),
+            "line": error.place().line(),
+            "start": error.span().start,
+            "end": error.span().end,
+        })
     });
     errors.collect()
 }
@@ -746,6 +752,7 @@ pub struct PluralForms(lunarlight_messageformat::PluralForms);
 fn unreadable(error: &lunarlight_messageformat::PluralFormsError) -> Failure {
     let errors = json!([{
         "kind": error.kind(),
+        "line": error.place().line(),
         "start": error.span().start,
         "end": error.span().end,
     }]);
