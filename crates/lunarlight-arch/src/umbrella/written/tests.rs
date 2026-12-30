@@ -126,7 +126,9 @@ pub use x_tokio as tokio;
 
 #[test]
 fn a_list_of_one_or_none_is_written_on_one_line() {
-    let entries = |all: &[&str]| all.iter().map(|one| (*one).to_owned()).collect::<Vec<_>>();
+    fn entries(all: &[&str]) -> Vec<String> {
+        all.iter().map(|one| (*one).to_owned()).collect()
+    }
     assert_eq!(listed("k", &entries(&[])), "k = []\n");
     assert_eq!(listed("k", &entries(&["a"])), "k = [\"a\"]\n");
     assert_eq!(
