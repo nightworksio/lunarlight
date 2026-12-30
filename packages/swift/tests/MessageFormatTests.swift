@@ -36,7 +36,9 @@ final class MessageFormatTests: XCTestCase {
             }
         case "pseudo": return try pseudo(held) { try $0.written($1, syntax) }
         case "pseudo_laravel": return try pseudo(held) { try $0.written(laravel: $1) }
-        case "pseudo_keeping": return try keeping(held)
+        case "pseudo_keeping": return try keeping(held) { try $0.written($1, keeping: $2) }
+        case "pseudo_write_keeping": return try keeping(held) { try $0.written($1, syntax, keeping: $2) }
+        case "pseudo_laravel_keeping": return try keeping(held) { try $0.written(laravel: $1, keeping: $2) }
         case "format":
             let asked = held.items ?? []
             let wanted = vector.expect["ok"]?.items ?? []
@@ -90,7 +92,9 @@ final class MessageFormatTests: XCTestCase {
             })
     }
 
-    private static func keeping(_ groups: JSON) throws -> JSON {
+    private static func keeping(
+        _ groups: JSON, _ write: (Pseudo, String, [Range<Int>]) throws -> String
+    ) throws -> JSON {
         .list(
             try (groups.items ?? []).map { group in
                 let options = group.at("options")
@@ -103,11 +107,16 @@ final class MessageFormatTests: XCTestCase {
                             }
                             return (start, end)
                         }
-                        // Swift has no range that ends before it starts.
-                        guard places.allSatisfy({ $0.0 <= $0.1 }) else { return [.text("keep_out_of_place")] }
-                        return .text(try made.written(text, keeping: places.map { $0.0..<$0.1 }))
+                        // Swift has no range that ends before it starts: such a
+                        // range is one past the end of any text, so that it is
+                        // refused where the engine looks at the ranges.
+                        let kept = places.map { $0.0 <= $0.1 ? $0.0..<$0.1 : Int.max..<Int.max }
+                        return .text(try write(made, text, kept))
                     } catch let refused as PseudoRefusal {
                         return [.text(refused.kind)]
+                    } catch let refused as UnreadableMessage {
+                        guard let first = refused.problems.first else { throw refused }
+                        return problem(first)
                     }
                 }
             })

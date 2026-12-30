@@ -181,7 +181,7 @@ public struct Pseudo: Sendable, Hashable {
     ///   longer than a message that is read.
     public func written(_ text: String, keeping utf8Ranges: [Range<Int>]) throws -> String {
         let given = Array(text.utf8)
-        let kept = JSON.list(utf8Ranges.map { [.whole($0.lowerBound), .whole($0.upperBound)] }).bytes
+        let kept = Self.ranges(utf8Ranges)
         return try reading {
             try engine.text { frame in
                 lunarlight_messageformat_pseudo_keeping(
@@ -189,5 +189,50 @@ public struct Pseudo: Sendable, Hashable {
                     &frame.failure)
             }
         }
+    }
+
+    /// `text`, a message in `syntax`, written as ``written(_:_:)`` writes it,
+    /// but for what of its texts is in the ranges to keep, the bytes in UTF-8
+    /// the caller found: that is written as it is, with the escapes of the
+    /// syntax, and is not lengthened for. A character is in a range by the
+    /// byte the source writes it at.
+    ///
+    /// - Throws: ``UnreadableMessage`` for one that has something wrong with
+    ///   it, and then ``PseudoRefusal`` for a range out of its place, and for
+    ///   one that would be written longer than one that is read.
+    public func written(_ text: String, _ syntax: Syntax, keeping utf8Ranges: [Range<Int>]) throws -> String {
+        let given = Array(text.utf8)
+        let system = syntax.bytes
+        let kept = Self.ranges(utf8Ranges)
+        return try reading {
+            try engine.text { frame in
+                lunarlight_messageformat_pseudo_write_keeping(
+                    given, given.count, system, system.count, kept, kept.count, options, options.count,
+                    &frame.buffer, &frame.failure)
+            }
+        }
+    }
+
+    /// `text`, a plain message of Laravel, written as ``written(laravel:)``
+    /// writes it, but for what is in the ranges to keep, the bytes in UTF-8
+    /// the caller found: that is written as it is.
+    ///
+    /// - Throws: ``PseudoRefusal`` for one that is too long, and then for a
+    ///   range out of its place, and for one that would be written too long.
+    public func written(laravel text: String, keeping utf8Ranges: [Range<Int>]) throws -> String {
+        let given = Array(text.utf8)
+        let kept = Self.ranges(utf8Ranges)
+        return try reading {
+            try engine.text { frame in
+                lunarlight_messageformat_pseudo_laravel_keeping(
+                    given, given.count, kept, kept.count, options, options.count, &frame.buffer,
+                    &frame.failure)
+            }
+        }
+    }
+
+    /// The ranges to keep as the engine reads them.
+    private static func ranges(_ utf8Ranges: [Range<Int>]) -> [UInt8] {
+        JSON.list(utf8Ranges.map { [.whole($0.lowerBound), .whole($0.upperBound)] }).bytes
     }
 }
