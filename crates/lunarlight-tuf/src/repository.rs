@@ -1,6 +1,6 @@
 //! Where a repository is, and the root it is trusted from.
 
-use lunarlight_http::percent::{Kept, encode};
+use lunarlight_encoding::percent::{Kept, encode};
 use lunarlight_http::{Base, Plain};
 
 use crate::error::{Error, File, Kind};

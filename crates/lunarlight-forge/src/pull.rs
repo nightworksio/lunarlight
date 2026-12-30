@@ -631,7 +631,7 @@ impl Repository {
         let tail = match forge {
             Forge::GitHub => {
                 let owner = self.path().split('/').next().unwrap_or_default();
-                let owner = lunarlight_http::percent::form(owner.as_bytes());
+                let owner = lunarlight_encoding::percent::form(owner.as_bytes());
                 format!(
                     "/pulls?state={state}&head={owner}:{named}&sort=updated&direction=desc&per_page={size}"
                 )

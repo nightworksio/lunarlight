@@ -10,8 +10,8 @@
 use std::fmt;
 
 use aho_corasick::AhoCorasick;
+use lunarlight_encoding::percent;
 use lunarlight_encoding::{decode_base64_lenient, hex_digit};
-use lunarlight_http::percent;
 use lunarlight_secret::Secret;
 use serde::{Serialize, Serializer};
 

@@ -364,7 +364,7 @@ impl List<Issue> {
         match self.forge() {
             Forge::GitHub => self.asking("milestone", &milestone.number().to_string()),
             Forge::GitLab => {
-                let title = lunarlight_http::percent::form(milestone.title().as_bytes());
+                let title = lunarlight_encoding::percent::form(milestone.title().as_bytes());
                 self.asking("milestone", &title)
             }
             Forge::Forgejo => self.asking("milestones", &milestone.id().to_string()),

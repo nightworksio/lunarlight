@@ -22,6 +22,7 @@ problem = ["dep:lunarlight-problem"]
 # The timeout a connection and a request are each held to.
 lunarlight-clock.workspace = true
 # A pin is written in lower-case hexadecimal, and read back only so.
+# And percent-encoding, as every part of a URL is written and read.
 lunarlight-encoding.workspace = true
 lunarlight-http.workspace = true
 # An A-label on a list read through UTS #46, as the clients read it.

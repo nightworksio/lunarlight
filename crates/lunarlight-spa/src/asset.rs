@@ -3,7 +3,7 @@
 
 use std::borrow::Cow;
 
-use lunarlight_http::percent::decode;
+use lunarlight_encoding::percent::decode;
 use lunarlight_http::{MediaType, PathTemplate};
 use serde::{Deserialize, Serialize};
 

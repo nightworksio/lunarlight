@@ -10,9 +10,9 @@
 
 use std::time::Duration;
 
+use lunarlight_encoding::percent::{Kept, encode};
 use lunarlight_http::MediaReading;
 use lunarlight_http::call::MOST_SAID;
-use lunarlight_http::percent::{Kept, encode};
 use lunarlight_http::{Refusal as ServiceRefusal, Response, is_segment_value};
 use lunarlight_json::{Document, Limits, Node, Options, Step, Unit, Value, parse_object};
 use lunarlight_secret::withheld::Quoted;

@@ -9,8 +9,8 @@ mod conformance {
     use std::future::{Future, ready};
     use std::sync::{Arc, Mutex};
 
+    use lunarlight_encoding::percent::{Kept, decode, encode};
     use lunarlight_files_s3::{Bucket, Credentials, S3Files, S3Objects};
-    use lunarlight_http::percent::{Kept, decode, encode};
     use lunarlight_http::range;
     use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
     use lunarlight_secret::Secret;

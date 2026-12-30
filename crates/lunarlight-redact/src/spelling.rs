@@ -8,6 +8,7 @@
 //! one for each alphabet and padding. These are the ones a caller hands to
 //! [`Builder::known`](crate::Builder::known) beside the value.
 
+use lunarlight_encoding::percent::{self, Kept};
 use lunarlight_encoding::{
     encode_base64, encode_base64_unpadded, encode_base64url, encode_base64url_padded,
 };

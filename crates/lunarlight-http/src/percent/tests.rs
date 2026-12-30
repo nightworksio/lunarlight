@@ -1,3 +1,5 @@
+use lunarlight_encoding::percent::{Kept, encode};
+
 use super::*;
 
 #[test]

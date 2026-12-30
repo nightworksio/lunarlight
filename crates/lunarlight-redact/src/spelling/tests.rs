@@ -1,7 +1,7 @@
+use lunarlight_encoding::percent::{self, Kept};
 use lunarlight_encoding::{
     encode_base64, encode_base64_unpadded, encode_base64url, encode_base64url_padded,
 };
-use lunarlight_http::percent::{self, Kept};
 use lunarlight_secret::Secret;
 use lunarlight_testkit::exposed;
 

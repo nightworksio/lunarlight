@@ -23,6 +23,7 @@ lunarlight-clock.workspace = true
 # The SHA-256 and SHA-512 a registry addresses content by.
 lunarlight-crypto.workspace = true
 # A digest is written in lower-case hexadecimal.
+# And percent-encoding, as every part of a URL is written and read.
 lunarlight-encoding.workspace = true
 lunarlight-http.workspace = true
 # A manifest, a tag listing and a token service's answer read through serde,

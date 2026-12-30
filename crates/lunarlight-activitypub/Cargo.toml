@@ -24,6 +24,8 @@ lunarlight-clock.workspace = true
 # The keys an actor publishes, and the ports a delivery is signed and
 # checked through.
 lunarlight-crypto.workspace = true
+# A WebFinger resource, written as a form writes a value.
+lunarlight-encoding.workspace = true
 # A fetch, a delivery and a discovery as requests, and their answers, and
 # a discovery's query written and read as a form.
 lunarlight-http.workspace = true

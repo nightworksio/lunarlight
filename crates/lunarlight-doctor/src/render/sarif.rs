@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use lunarlight_http::percent::{Kept, encode};
+use lunarlight_encoding::percent::{Kept, encode};
 use serde::Serialize;
 use serde_json::value::RawValue;
 

@@ -155,7 +155,7 @@ fn what_shows_no_answer_in_its_response_has_none() {
     });
     let form = format!(
         "payload={}",
-        lunarlight_http::percent::form(pressed.to_string().as_bytes())
+        lunarlight_encoding::percent::form(pressed.to_string().as_bytes())
     );
     let pressed = from_slack::read(crate::SLACK_HOOKS, form.as_bytes()).unwrap();
     assert!(matches!(pressed[0], Interaction::Press(_)));
