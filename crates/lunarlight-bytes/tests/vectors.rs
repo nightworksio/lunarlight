@@ -9,6 +9,12 @@
 //! A case of `lower-hex/` asks `is_lower_hex`: `input` is
 //! `{ "lower_hex" }`, the text asked of, and `expect` is `{ "ok": <bool> }`.
 //!
+//! A case of `decimal/` asks `digits`, `leading_digits` and `decimal`:
+//! `input` is `{ "decimal", "most" }`, the text and the bound as decimal
+//! digits in a string, and `expect` is `{ "ok": { "digits", "leading",
+//! "value" } }`, the value as its digits in a string, or `null`, as an
+//! answer holds no integer a double does not hold exactly.
+//!
 //! Every other case reads a structure. `input` is `{ "hex", "reads" }`: the bytes,
 //! as hex in lower case, and the reads made of them in turn. A read is
 //! one of these:
@@ -33,7 +39,7 @@
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_bytes::{Error, Reader, is_lower_hex};
+    use lunarlight_bytes::{Error, Reader, decimal, digits, is_lower_hex, leading_digits};
     use lunarlight_testkit::vectors::{self, Vector};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -50,6 +56,24 @@ mod runner {
     #[serde(deny_unknown_fields)]
     struct Asked {
         lower_hex: String,
+    }
+
+    /// The input of a case of `decimal/`.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Decimal {
+        decimal: String,
+        most: String,
+    }
+
+    fn read_decimal(input: Json) -> Json {
+        let asked: Decimal = serde_json::from_value(input).unwrap();
+        let most: u64 = asked.most.parse().unwrap();
+        json!({ "ok": {
+            "digits": digits(&asked.decimal),
+            "leading": leading_digits(&asked.decimal),
+            "value": decimal(&asked.decimal, most).map(|value| value.to_string()),
+        } })
     }
 
     #[derive(Deserialize)]
@@ -113,6 +137,8 @@ mod runner {
                 let answered = if vector.case.starts_with("lower-hex/") {
                     let asked: Asked = serde_json::from_value(vector.input).unwrap();
                     json!({ "ok": is_lower_hex(&asked.lower_hex) })
+                } else if vector.case.starts_with("decimal/") {
+                    read_decimal(vector.input)
                 } else {
                     answer(vector.input)
                 };
