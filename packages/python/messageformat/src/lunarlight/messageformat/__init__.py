@@ -101,8 +101,7 @@ class Unreadable(Refusal, ValueError):
     error found in it; its kind is the first's."""
 
     def __init__(self, kind: str, message: str, errors: Sequence[Error]) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
         self.errors = list(errors)
 
 
@@ -111,11 +110,10 @@ class Unevaluable(Refusal, ArithmeticError):
     ``division_by_zero`` or ``too_deep``."""
 
     def __init__(self, kind: str, message: str) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
 
 
-class FunctionError(Exception):
+class FunctionError(Refusal):
     """What an application's function raises where it cannot answer, by one
     of :data:`FUNCTION_ERROR_KINDS`, such as ``bad_operand``: the message is
     written with the error, as it is for a function of the engine's own."""
@@ -123,8 +121,7 @@ class FunctionError(Exception):
     def __init__(self, kind: str) -> None:
         if kind not in FUNCTION_ERROR_KINDS:
             raise ValueError(f"{kind} is no kind of error a function gives")
-        super().__init__(kind)
-        self.kind = kind
+        super().__init__(kind, kind)
 
 
 class PseudoRefused(Refusal, ValueError):
@@ -134,8 +131,7 @@ class PseudoRefused(Refusal, ValueError):
     ``pseudo_too_long`` or ``keep_out_of_place``."""
 
     def __init__(self, kind: str, message: str) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
 
 
 def _errors(written: Sequence[Mapping[str, Any]]) -> list[Error]:

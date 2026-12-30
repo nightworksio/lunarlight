@@ -92,27 +92,30 @@ class RuleError(Refusal, ValueError):
     """Rules that cannot be made: a ``marker`` the redactor cannot have, a
     shape's ``pattern`` that cannot be read, with its ``name`` and the
     ``reason``, ``known`` values too many or too long to look for at once,
-    or a ``marker_key`` too short to draw markers with."""
+    or a ``marker_key`` too short to draw markers with: ``kind`` is
+    ``marker``, ``pattern``, ``known`` or ``marker_key``."""
 
     def __init__(self, kind: str, message: str, *, marker: str = "", name: str = "", reason: str = "") -> None:
-        super().__init__(message)
-        self.kind = kind
-        """``marker``, ``pattern``, ``known`` or ``marker_key``."""
+        super().__init__(kind, message)
         self.marker = marker
         self.name = name
         self.reason = reason
 
 
 class TooMany(Refusal, ValueError):
-    """A value that holds more values than a redactor reads, :data:`MOST_VALUES`."""
+    """A value that holds more values than a redactor reads, :data:`MOST_VALUES`.
+    Its kind is ``too_many``."""
 
-    kind: Final = "too_many"
+    def __init__(self, message: str) -> None:
+        super().__init__("too_many", message)
 
 
 class Leak(Refusal, ValueError):
-    """A text that holds a secret the gate was given. The message names none."""
+    """A text that holds a secret the gate was given. The message names none.
+    Its kind is ``leak``."""
 
-    kind: Final = "leak"
+    def __init__(self, message: str) -> None:
+        super().__init__("leak", message)
 
 
 def _rule(said: Failed) -> RuleError:

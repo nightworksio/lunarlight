@@ -73,8 +73,7 @@ class CloudEventError(Refusal):
     0. It never holds a value."""
 
     def __init__(self, kind: str, message: str, attribute: str | None = None, event: int | None = None) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
         self.attribute = attribute
         self.event = event
 

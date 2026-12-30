@@ -93,10 +93,8 @@ class NotAHost(Refusal, ValueError):
     byte of the entry that is at. Neither it nor its message says the entry,
     which may be a URL that carries a credential."""
 
-    kind: Final = "not_a_host"
-
     def __init__(self, place: int, reason: str, at: int, message: str) -> None:
-        super().__init__(message)
+        super().__init__("not_a_host", message)
         self.place = place
         self.reason = reason
         self.at = at
@@ -118,8 +116,7 @@ class Refused(Refusal):
     """
 
     def __init__(self, kind: str, message: str, misdirected: Misdirected | None = None) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
         self.misdirected = misdirected
 
 

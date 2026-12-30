@@ -60,19 +60,33 @@ def failed(failure: Failure) -> Failed:
 
 
 class Refusal(Exception):
-    """What every exception a package raises for its engine's failure is:
-    it keeps what the engine's error said in no language, for a caller that
-    says it in a language of its own, as :attr:`Failure.said` has it. It is
+    """What every refusal of Lunarlight's packages is, whichever component
+    raised it: its ``kind`` is the name of what is wrong, the one
+    ``snake_case`` name every language shares, so that one handler catches
+    any of them and matches on it. One of the engine's failure keeps what
+    the engine's error said in no language too, for a caller that says it in
+    a language of its own."""
+
+    kind: str
+    """The name of what is wrong, the same in every language."""
+
+    said: dict[str, Any] | None = None
+    """What the engine's error said, as :attr:`Failure.said` has it, or
     ``None`` where the error is said in words alone, or the exception was
     raised by the caller's own code."""
 
-    said: dict[str, Any] | None = None
+    def __init__(self, kind: str, message: str) -> None:
+        super().__init__(message)
+        self.kind = kind
 
 
 class Fault(Refusal, RuntimeError):
     """The library broke off where it panicked: a fault of its own, which no
     input should cause, and which is reported rather than taken down with
-    the process."""
+    the process. Its kind is ``fault``."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__("fault", message)
 
 
 _Shown = TypeVar("_Shown")

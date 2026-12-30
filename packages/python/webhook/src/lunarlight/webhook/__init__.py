@@ -198,18 +198,14 @@ class Refused(Refusal):
     :attr:`what` names the header or the claim it is about, or what the
     store said where a delivery could not be kept, and :attr:`timing` which
     time is not accepted. The message is the engine's, and quotes no key and
-    no signature."""
+    no signature. Its ``kind`` is the reason's name, which every language
+    shares."""
 
     def __init__(self, reason: Reason, message: str, what: str | None = None, timing: Timing | None = None) -> None:
-        super().__init__(message)
+        super().__init__(str(reason), message)
         self.reason = reason
         self.what = what
         self.timing = timing
-
-    @property
-    def kind(self) -> str:
-        """The reason's name, which every language shares."""
-        return str(self.reason)
 
 
 class Unsigned(Refusal):
@@ -219,8 +215,7 @@ class Unsigned(Refusal):
     ``unaddressed`` where the scheme signs an address that was not given."""
 
     def __init__(self, kind: str, message: str) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
 
 
 def _refusal(said: Failed) -> Refused:

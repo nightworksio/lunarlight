@@ -72,8 +72,7 @@ class ReadError(Refusal, ValueError):
     most likely ``meant`` where one is misspelt."""
 
     def __init__(self, kind: str, message: str, meant: str | None = None) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
         self.meant = meant
 
 
@@ -84,8 +83,7 @@ class Refused(Refusal, ValueError):
     written. Neither it nor its message says the credential."""
 
     def __init__(self, kind: str, message: str, places: Sequence[str] = ()) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
         self.places = tuple(places)
 
 
@@ -94,8 +92,7 @@ class TemplateError(Refusal, ValueError):
     ``kind`` and its ``place`` among them, the first being 0."""
 
     def __init__(self, kind: str, message: str, place: int) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
         self.place = place
 
 
@@ -107,8 +104,7 @@ class Unanswered(Refusal):
     def __init__(self, kind: str, message: str | None = None) -> None:
         if kind not in UNANSWERED:
             raise ValueError(f"a request goes unanswered in one of these ways: {', '.join(UNANSWERED)}")
-        super().__init__(f"the request went unanswered: {kind}" if message is None else message)
-        self.kind = kind
+        super().__init__(kind, f"the request went unanswered: {kind}" if message is None else message)
 
 
 class Unused(NamedTuple):
@@ -122,10 +118,11 @@ class Unused(NamedTuple):
 class Strayed(Refusal):
     """A replay that strayed from its cassette: each request that was none it
     holds, in a line without its credentials, ``unmatched``, and each
-    exchange that had to be asked for and was not, ``unused``."""
+    exchange that had to be asked for and was not, ``unused``. Its kind is
+    ``strayed``."""
 
     def __init__(self, message: str, unmatched: Sequence[str], unused: Sequence[Unused]) -> None:
-        super().__init__(message)
+        super().__init__("strayed", message)
         self.unmatched = tuple(unmatched)
         self.unused = tuple(unused)
 
