@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "suite/id/retrieved-nested-refs-resolve-relative-to-their-uri-not-id",
+  "input": {
+    "description": "retrieved nested refs resolve relative to their URI not $id",
+    "schema": "{\"$id\": \"http://localhost:1234/some-id\", \"properties\": {\"name\": {\"$ref\": \"nested/foo-ref-string.json\"}}}",
+    "external": [
+      [
+        "http://localhost:1234/nested/foo-ref-string.json",
+        "{\"type\": \"object\", \"properties\": {\"foo\": {\"$ref\": \"string.json\"}}}"
+      ],
+      [
+        "http://localhost:1234/nested/string.json",
+        "{\"type\": \"string\"}"
+      ]
+    ],
+    "tests": [
+      {
+        "description": "number is invalid",
+        "data": "{\"name\": {\"foo\": 1}}"
+      },
+      {
+        "description": "string is valid",
+        "data": "{\"name\": {\"foo\": \"a\"}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      true
+    ]
+  }
+}

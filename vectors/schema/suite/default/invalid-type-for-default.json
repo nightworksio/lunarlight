@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/default/invalid-type-for-default",
+  "input": {
+    "description": "invalid type for default",
+    "schema": "{\"properties\": {\"foo\": {\"type\": \"integer\", \"default\": []}}}",
+    "tests": [
+      {
+        "description": "valid when property is specified",
+        "data": "{\"foo\": 13}"
+      },
+      {
+        "description": "still valid when the invalid default is used",
+        "data": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true
+    ]
+  }
+}

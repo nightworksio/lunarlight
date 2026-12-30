@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/optional/bignum/maximum-integer-comparison",
+  "input": {
+    "description": "maximum integer comparison",
+    "schema": "{\"maximum\": 18446744073709551615}",
+    "tests": [
+      {
+        "description": "comparison works for high numbers",
+        "data": "18446744073709551600"
+      },
+      {
+        "description": "just above the maximum is invalid",
+        "data": "18446744073709551616"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

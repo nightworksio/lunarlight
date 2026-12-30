@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/const/const-with-true-does-not-match-1",
+  "input": {
+    "description": "const with true does not match 1",
+    "schema": "{\"const\": true}",
+    "tests": [
+      {
+        "description": "true is valid",
+        "data": "true"
+      },
+      {
+        "description": "integer one is invalid",
+        "data": "1"
+      },
+      {
+        "description": "float one is invalid",
+        "data": "1.0"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      false
+    ]
+  }
+}

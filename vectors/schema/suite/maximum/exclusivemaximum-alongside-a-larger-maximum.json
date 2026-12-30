@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/maximum/exclusivemaximum-alongside-a-larger-maximum",
+  "input": {
+    "description": "exclusiveMaximum alongside a larger maximum",
+    "schema": "{\"maximum\": 10, \"exclusiveMaximum\": 5}",
+    "tests": [
+      {
+        "description": "below both is valid",
+        "data": "4"
+      },
+      {
+        "description": "below maximum but not below exclusiveMaximum is invalid",
+        "data": "7"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

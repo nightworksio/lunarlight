@@ -1,0 +1,39 @@
+{
+  "component": "schema",
+  "case": "suite/optional/non-bmp-regex/proper-utf-16-surrogate-pair-handling-patternproperties",
+  "input": {
+    "description": "Proper UTF-16 surrogate pair handling: patternProperties",
+    "schema": "{\"patternProperties\": {\"^\\ud83d\\udc32*$\": {\"type\": \"integer\"}}}",
+    "tests": [
+      {
+        "description": "matches empty",
+        "data": "{\"\": 1}"
+      },
+      {
+        "description": "matches single",
+        "data": "{\"\\ud83d\\udc32\": 1}"
+      },
+      {
+        "description": "matches two",
+        "data": "{\"\\ud83d\\udc32\\ud83d\\udc32\": 1}"
+      },
+      {
+        "description": "doesn't match one",
+        "data": "{\"\\ud83d\\udc32\": \"hello\"}"
+      },
+      {
+        "description": "doesn't match two",
+        "data": "{\"\\ud83d\\udc32\\ud83d\\udc32\": \"hello\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      true,
+      false,
+      false
+    ]
+  }
+}

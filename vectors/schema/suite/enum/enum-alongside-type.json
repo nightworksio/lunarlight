@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/enum/enum-alongside-type",
+  "input": {
+    "description": "enum alongside type",
+    "schema": "{\"type\": \"integer\", \"enum\": [1, 2]}",
+    "tests": [
+      {
+        "description": "a listed integer is valid",
+        "data": "1"
+      },
+      {
+        "description": "an unlisted integer is invalid",
+        "data": "3"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

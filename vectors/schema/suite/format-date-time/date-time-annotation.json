@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/format-date-time/date-time-annotation",
+  "input": {
+    "description": "date-time annotation",
+    "schema": "{\"format\": \"date-time\"}",
+    "tests": [
+      {
+        "description": "invalid date-time string is only an annotation by default",
+        "data": "\"1990-02-31T15:59:60.123-08:00\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

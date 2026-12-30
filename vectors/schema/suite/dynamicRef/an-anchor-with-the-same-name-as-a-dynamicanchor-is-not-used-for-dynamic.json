@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/dynamicRef/an-anchor-with-the-same-name-as-a-dynamicanchor-is-not-used-for-dynamic",
+  "input": {
+    "description": "An $anchor with the same name as a $dynamicAnchor is not used for dynamic scope resolution (2020)",
+    "schema": "{\"$id\": \"https://test.json-schema.org/dynamic-resolution-ignores-anchors/root\", \"$ref\": \"list\", \"$defs\": {\"foo\": {\"$anchor\": \"items\", \"type\": \"string\"}, \"list\": {\"$id\": \"list\", \"type\": \"array\", \"items\": {\"$dynamicRef\": \"#items\"}, \"$defs\": {\"items\": {\"$comment\": \"This is only needed to satisfy the bookending requirement\", \"$dynamicAnchor\": \"items\"}}}}}",
+    "tests": [
+      {
+        "description": "Any array is valid",
+        "data": "[\"foo\", 42]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/$defs/list/items/$dynamicRef",
+    "keyword": "$dynamicRef"
+  }
+}

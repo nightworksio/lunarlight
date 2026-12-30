@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/optional/non-schemas/reference-internals-of-known-non-applicator",
+  "input": {
+    "description": "reference internals of known non-applicator",
+    "schema": "{\"examples\": [{\"type\": \"string\"}], \"$ref\": \"#/examples/0\"}",
+    "tests": [
+      {
+        "description": "match",
+        "data": "\"a string\""
+      },
+      {
+        "description": "mismatch",
+        "data": "42"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unresolved",
+    "at": "/$ref",
+    "keyword": "$ref"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedProperties/unevaluatedproperties-alongside-unevaluateditems",
+  "input": {
+    "description": "unevaluatedProperties alongside unevaluatedItems",
+    "schema": "{\"unevaluatedItems\": false, \"unevaluatedProperties\": false}",
+    "tests": [
+      {
+        "description": "an empty object is valid",
+        "data": "{}"
+      },
+      {
+        "description": "an object with a property is invalid",
+        "data": "{\"foo\": 1}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedItems",
+    "keyword": "unevaluatedItems"
+  }
+}

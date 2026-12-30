@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/optional/bignum/float-comparison-with-high-precision-on-negative-numbers",
+  "input": {
+    "description": "float comparison with high precision on negative numbers",
+    "schema": "{\"exclusiveMinimum\": -972783798187987123879878123.18878137}",
+    "tests": [
+      {
+        "description": "above the exclusive minimum is valid",
+        "data": "-972783798187987123879878123.188781369"
+      },
+      {
+        "description": "comparison works for very negative numbers",
+        "data": "-972783798187987123879878123.188781371"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

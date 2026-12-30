@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/id/ref-with-only-a-query",
+  "input": {
+    "description": "$ref with only a query",
+    "schema": "{\"$id\": \"http://example.com/a.json?x\", \"$ref\": \"?y\", \"$defs\": {\"target\": {\"$id\": \"http://example.com/a.json?y\", \"type\": \"string\"}}}",
+    "tests": [
+      {
+        "description": "a string is valid",
+        "data": "\"foo\""
+      },
+      {
+        "description": "a non-string is invalid",
+        "data": "1"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

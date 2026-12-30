@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedItems/item-is-evaluated-in-an-uncle-schema-to-unevaluateditems-prefixitems",
+  "input": {
+    "description": "item is evaluated in an uncle schema to unevaluatedItems (prefixItems)",
+    "schema": "{\"properties\": {\"foo\": {\"prefixItems\": [{\"type\": \"string\"}], \"unevaluatedItems\": false}}, \"anyOf\": [{\"properties\": {\"foo\": {\"prefixItems\": [true, {\"type\": \"string\"}]}}}]}",
+    "tests": [
+      {
+        "description": "no extra items",
+        "data": "{\"foo\": [\"test\"]}"
+      },
+      {
+        "description": "uncle keyword evaluation is not significant",
+        "data": "{\"foo\": [\"test\", \"test\"]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/properties/foo/unevaluatedItems",
+    "keyword": "unevaluatedItems"
+  }
+}

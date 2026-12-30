@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedItems/unevaluateditems-can-see-annotations-from-if-without-then-and-else",
+  "input": {
+    "description": "unevaluatedItems can see annotations from if without then and else (prefixItems)",
+    "schema": "{\"if\": {\"prefixItems\": [{\"const\": \"a\"}]}, \"unevaluatedItems\": false}",
+    "tests": [
+      {
+        "description": "valid in case if is evaluated",
+        "data": "[\"a\"]"
+      },
+      {
+        "description": "invalid in case if is evaluated",
+        "data": "[\"b\"]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedItems",
+    "keyword": "unevaluatedItems"
+  }
+}

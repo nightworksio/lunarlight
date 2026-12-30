@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/optional/non-schemas/reference-of-a-root-arbitrary-keyword-with-encoded-ref",
+  "input": {
+    "description": "reference of a root arbitrary keyword with encoded ref",
+    "schema": "{\"unknown/keyword\": {\"type\": \"integer\"}, \"properties\": {\"bar\": {\"$ref\": \"#/unknown~1keyword\"}}}",
+    "tests": [
+      {
+        "description": "match",
+        "data": "{\"bar\": 3}"
+      },
+      {
+        "description": "mismatch",
+        "data": "{\"bar\": true}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unknown~1keyword",
+    "keyword": "unknown/keyword"
+  }
+}

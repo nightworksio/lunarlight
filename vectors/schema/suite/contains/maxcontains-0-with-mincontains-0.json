@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/contains/maxcontains-0-with-mincontains-0",
+  "input": {
+    "description": "maxContains = 0 with minContains = 0",
+    "schema": "{\"contains\": {\"const\": 1}, \"minContains\": 0, \"maxContains\": 0}",
+    "tests": [
+      {
+        "description": "empty array",
+        "data": "[]"
+      },
+      {
+        "description": "one matching item",
+        "data": "[1]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

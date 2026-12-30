@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedItems/unevaluateditems-with-null-instance-elements",
+  "input": {
+    "description": "unevaluatedItems with null instance elements",
+    "schema": "{\"unevaluatedItems\": {\"type\": \"null\"}}",
+    "tests": [
+      {
+        "description": "allows null elements",
+        "data": "[null]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedItems",
+    "keyword": "unevaluatedItems"
+  }
+}

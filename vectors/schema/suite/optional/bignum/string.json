@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/optional/bignum/string",
+  "input": {
+    "description": "string",
+    "schema": "{\"type\": \"string\"}",
+    "tests": [
+      {
+        "description": "a bignum is not a string",
+        "data": "98249283749234923498293171823948729348710298301928331"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false
+    ]
+  }
+}

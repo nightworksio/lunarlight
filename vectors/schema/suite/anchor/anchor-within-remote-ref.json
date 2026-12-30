@@ -1,0 +1,30 @@
+{
+  "component": "schema",
+  "case": "suite/anchor/anchor-within-remote-ref",
+  "input": {
+    "description": "anchor within remote ref",
+    "schema": "{\"$ref\": \"http://localhost:1234/locationIndependentIdentifier.json#foo\"}",
+    "external": [
+      [
+        "http://localhost:1234/locationIndependentIdentifier.json",
+        "{\"$defs\": {\"refToInteger\": {\"$ref\": \"#foo\"}, \"A\": {\"$anchor\": \"foo\", \"type\": \"integer\"}}}"
+      ]
+    ],
+    "tests": [
+      {
+        "description": "remote anchor valid",
+        "data": "1"
+      },
+      {
+        "description": "remote anchor invalid",
+        "data": "\"a\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

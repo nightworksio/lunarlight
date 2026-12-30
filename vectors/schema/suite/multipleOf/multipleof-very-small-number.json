@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/multipleOf/multipleof-very-small-number",
+  "input": {
+    "description": "multipleOf very small number",
+    "schema": "{\"multipleOf\": 1e-8}",
+    "tests": [
+      {
+        "description": "4e-8 is multiple of 1e-8",
+        "data": "4e-8"
+      },
+      {
+        "description": "1.5e-8 is not multiple of 1e-8",
+        "data": "1.5e-8"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

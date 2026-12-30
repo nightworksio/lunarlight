@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/ref/relative-pointer-ref-to-object",
+  "input": {
+    "description": "relative pointer ref to object",
+    "schema": "{\"properties\": {\"foo\": {\"type\": \"integer\"}, \"bar\": {\"$ref\": \"#/properties/foo\"}}}",
+    "tests": [
+      {
+        "description": "match",
+        "data": "{\"bar\": 3}"
+      },
+      {
+        "description": "mismatch",
+        "data": "{\"bar\": true}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

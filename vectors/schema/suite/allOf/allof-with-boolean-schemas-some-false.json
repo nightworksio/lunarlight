@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/allOf/allof-with-boolean-schemas-some-false",
+  "input": {
+    "description": "allOf with boolean schemas, some false",
+    "schema": "{\"allOf\": [true, false]}",
+    "tests": [
+      {
+        "description": "any value is invalid",
+        "data": "\"foo\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false
+    ]
+  }
+}

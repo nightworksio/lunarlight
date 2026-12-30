@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/enum/simple-enum-validation",
+  "input": {
+    "description": "simple enum validation",
+    "schema": "{\"enum\": [1, 2, 3]}",
+    "tests": [
+      {
+        "description": "one of the enum is valid",
+        "data": "1"
+      },
+      {
+        "description": "something else is invalid",
+        "data": "4"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

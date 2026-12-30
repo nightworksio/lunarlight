@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedItems/unevaluateditems-with-boolean-schemas",
+  "input": {
+    "description": "unevaluatedItems with boolean schemas",
+    "schema": "{\"allOf\": [true], \"unevaluatedItems\": false}",
+    "tests": [
+      {
+        "description": "with no unevaluated items",
+        "data": "[]"
+      },
+      {
+        "description": "with unevaluated items",
+        "data": "[\"foo\"]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedItems",
+    "keyword": "unevaluatedItems"
+  }
+}

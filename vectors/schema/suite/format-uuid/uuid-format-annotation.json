@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/format-uuid/uuid-format-annotation",
+  "input": {
+    "description": "uuid format annotation",
+    "schema": "{\"format\": \"uuid\"}",
+    "tests": [
+      {
+        "description": "invalid uuid string is only an annotation by default",
+        "data": "\"2eb8aa08-aa98-11ea-b4aa-73b441d1638\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

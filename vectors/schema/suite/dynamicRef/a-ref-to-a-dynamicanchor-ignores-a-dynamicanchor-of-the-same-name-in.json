@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/dynamicRef/a-ref-to-a-dynamicanchor-ignores-a-dynamicanchor-of-the-same-name-in",
+  "input": {
+    "description": "A $ref to a $dynamicAnchor ignores a $dynamicAnchor of the same name in the dynamic scope",
+    "schema": "{\"$id\": \"https://test.json-schema.org/ref-to-dynamic-anchor-is-static/root\", \"$ref\": \"inner#item\", \"$defs\": {\"outer\": {\"$dynamicAnchor\": \"item\", \"type\": \"null\"}, \"inner\": {\"$id\": \"inner\", \"$dynamicAnchor\": \"item\", \"type\": \"string\"}}}",
+    "tests": [
+      {
+        "description": "A string is valid",
+        "data": "\"a string\""
+      },
+      {
+        "description": "Null is invalid",
+        "data": "null"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/$defs/outer/$dynamicAnchor",
+    "keyword": "$dynamicAnchor"
+  }
+}

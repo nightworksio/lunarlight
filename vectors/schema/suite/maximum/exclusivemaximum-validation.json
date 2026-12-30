@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "suite/maximum/exclusivemaximum-validation",
+  "input": {
+    "description": "exclusiveMaximum validation",
+    "schema": "{\"exclusiveMaximum\": 3.0}",
+    "tests": [
+      {
+        "description": "below the exclusiveMaximum is valid",
+        "data": "2.2"
+      },
+      {
+        "description": "boundary point is invalid",
+        "data": "3.0"
+      },
+      {
+        "description": "above the exclusiveMaximum is invalid",
+        "data": "3.5"
+      },
+      {
+        "description": "ignores non-numbers",
+        "data": "\"x\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      false,
+      true
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/id/ref-with-a-network-path-reference",
+  "input": {
+    "description": "$ref with a network-path reference",
+    "schema": "{\"$id\": \"http://example.com/a.json\", \"$ref\": \"//other.example.com/b.json\", \"$defs\": {\"target\": {\"$id\": \"http://other.example.com/b.json\", \"type\": \"string\"}}}",
+    "tests": [
+      {
+        "description": "a string is valid",
+        "data": "\"foo\""
+      },
+      {
+        "description": "a non-string is invalid",
+        "data": "1"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

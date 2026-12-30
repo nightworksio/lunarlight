@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/const/const-with-null",
+  "input": {
+    "description": "const with null",
+    "schema": "{\"const\": null}",
+    "tests": [
+      {
+        "description": "null is valid",
+        "data": "null"
+      },
+      {
+        "description": "not null is invalid",
+        "data": "0"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

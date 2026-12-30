@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "suite/contains/maxcontains-mincontains-2",
+  "input": {
+    "description": "maxContains < minContains",
+    "schema": "{\"contains\": {\"const\": 1}, \"maxContains\": 1, \"minContains\": 3}",
+    "tests": [
+      {
+        "description": "empty data",
+        "data": "[]"
+      },
+      {
+        "description": "invalid minContains",
+        "data": "[1]"
+      },
+      {
+        "description": "invalid maxContains",
+        "data": "[1, 1, 1]"
+      },
+      {
+        "description": "invalid maxContains and minContains",
+        "data": "[1, 1]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      false,
+      false,
+      false
+    ]
+  }
+}

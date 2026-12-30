@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "suite/allOf/allof",
+  "input": {
+    "description": "allOf",
+    "schema": "{\"allOf\": [{\"properties\": {\"bar\": {\"type\": \"integer\"}}, \"required\": [\"bar\"]}, {\"properties\": {\"foo\": {\"type\": \"string\"}}, \"required\": [\"foo\"]}]}",
+    "tests": [
+      {
+        "description": "allOf",
+        "data": "{\"foo\": \"baz\", \"bar\": 2}"
+      },
+      {
+        "description": "mismatch second",
+        "data": "{\"foo\": \"baz\"}"
+      },
+      {
+        "description": "mismatch first",
+        "data": "{\"bar\": 2}"
+      },
+      {
+        "description": "wrong type",
+        "data": "{\"foo\": \"baz\", \"bar\": \"quux\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      false,
+      false
+    ]
+  }
+}

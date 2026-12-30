@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/format-idn-hostname/idn-hostname-format-annotation",
+  "input": {
+    "description": "idn-hostname format annotation",
+    "schema": "{\"format\": \"idn-hostname\"}",
+    "tests": [
+      {
+        "description": "invalid idn-hostname string is only an annotation by default",
+        "data": "\"\\u302e\\uc2e4\\ub840.\\ud14c\\uc2a4\\ud2b8\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

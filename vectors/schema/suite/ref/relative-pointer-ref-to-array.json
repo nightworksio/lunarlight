@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/ref/relative-pointer-ref-to-array",
+  "input": {
+    "description": "relative pointer ref to array",
+    "schema": "{\"prefixItems\": [{\"type\": \"integer\"}, {\"$ref\": \"#/prefixItems/0\"}]}",
+    "tests": [
+      {
+        "description": "match array",
+        "data": "[1, 2]"
+      },
+      {
+        "description": "mismatch array",
+        "data": "[1, \"foo\"]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

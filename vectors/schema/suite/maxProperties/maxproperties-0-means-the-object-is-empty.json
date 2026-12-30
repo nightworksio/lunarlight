@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/maxProperties/maxproperties-0-means-the-object-is-empty",
+  "input": {
+    "description": "maxProperties = 0 means the object is empty",
+    "schema": "{\"maxProperties\": 0}",
+    "tests": [
+      {
+        "description": "no properties is valid",
+        "data": "{}"
+      },
+      {
+        "description": "one property is invalid",
+        "data": "{\"foo\": 1}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

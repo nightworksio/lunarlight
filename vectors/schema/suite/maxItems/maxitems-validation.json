@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "suite/maxItems/maxitems-validation",
+  "input": {
+    "description": "maxItems validation",
+    "schema": "{\"maxItems\": 2}",
+    "tests": [
+      {
+        "description": "shorter is valid",
+        "data": "[1]"
+      },
+      {
+        "description": "exact length is valid",
+        "data": "[1, 2]"
+      },
+      {
+        "description": "too long is invalid",
+        "data": "[1, 2, 3]"
+      },
+      {
+        "description": "ignores non-arrays",
+        "data": "\"foobar\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      false,
+      true
+    ]
+  }
+}

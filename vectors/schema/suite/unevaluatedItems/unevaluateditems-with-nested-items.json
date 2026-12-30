@@ -1,0 +1,27 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedItems/unevaluateditems-with-nested-items",
+  "input": {
+    "description": "unevaluatedItems with nested items",
+    "schema": "{\"unevaluatedItems\": {\"type\": \"boolean\"}, \"anyOf\": [{\"items\": {\"type\": \"string\"}}, true]}",
+    "tests": [
+      {
+        "description": "with only (valid) additional items",
+        "data": "[true, false]"
+      },
+      {
+        "description": "with no additional items",
+        "data": "[\"yes\", \"no\"]"
+      },
+      {
+        "description": "with invalid additional item",
+        "data": "[\"yes\", false]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedItems",
+    "keyword": "unevaluatedItems"
+  }
+}

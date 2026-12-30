@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/optional/ecmascript-regex/ecma-262-regex-escapes-control-codes-with-c-and-upper-letter",
+  "input": {
+    "description": "ECMA 262 regex escapes control codes with \\c and upper letter",
+    "schema": "{\"type\": \"string\", \"pattern\": \"^\\\\cC$\"}",
+    "tests": [
+      {
+        "description": "does not match",
+        "data": "\"\\\\cC\""
+      },
+      {
+        "description": "matches",
+        "data": "\"\\u0003\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      true
+    ]
+  }
+}

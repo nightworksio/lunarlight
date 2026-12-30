@@ -1,0 +1,39 @@
+{
+  "component": "schema",
+  "case": "suite/contains/maxcontains-with-contains",
+  "input": {
+    "description": "maxContains with contains",
+    "schema": "{\"contains\": {\"const\": 1}, \"maxContains\": 1}",
+    "tests": [
+      {
+        "description": "empty data",
+        "data": "[]"
+      },
+      {
+        "description": "all elements match, valid maxContains",
+        "data": "[1]"
+      },
+      {
+        "description": "all elements match, invalid maxContains",
+        "data": "[1, 1]"
+      },
+      {
+        "description": "some elements match, valid maxContains",
+        "data": "[1, 2]"
+      },
+      {
+        "description": "some elements match, invalid maxContains",
+        "data": "[1, 2, 1]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      true,
+      false,
+      true,
+      false
+    ]
+  }
+}

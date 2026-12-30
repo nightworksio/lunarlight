@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/format-iri-reference/iri-reference-format-annotation",
+  "input": {
+    "description": "iri-reference format annotation",
+    "schema": "{\"format\": \"iri-reference\"}",
+    "tests": [
+      {
+        "description": "invalid iri-reference string is only an annotation by default",
+        "data": "\"\\\\\\\\WINDOWS\\\\fil\\u00eb\\u00df\\u00e5r\\u00e9\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

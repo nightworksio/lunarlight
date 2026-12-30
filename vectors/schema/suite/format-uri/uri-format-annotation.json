@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/format-uri/uri-format-annotation",
+  "input": {
+    "description": "uri format annotation",
+    "schema": "{\"format\": \"uri\"}",
+    "tests": [
+      {
+        "description": "invalid uri string is only an annotation by default",
+        "data": "\"//foo.bar/?baz=qux#quux\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

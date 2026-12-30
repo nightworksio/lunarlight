@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/enum/enum-with-true-does-not-match-1",
+  "input": {
+    "description": "enum with true does not match 1",
+    "schema": "{\"enum\": [true]}",
+    "tests": [
+      {
+        "description": "true is valid",
+        "data": "true"
+      },
+      {
+        "description": "integer one is invalid",
+        "data": "1"
+      },
+      {
+        "description": "float one is invalid",
+        "data": "1.0"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      false
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedItems/unevaluateditems-with-ref-prefixitems",
+  "input": {
+    "description": "unevaluatedItems with $ref (prefixItems)",
+    "schema": "{\"$ref\": \"#/$defs/bar\", \"prefixItems\": [{\"type\": \"string\"}], \"unevaluatedItems\": false, \"$defs\": {\"bar\": {\"prefixItems\": [true, {\"type\": \"string\"}]}}}",
+    "tests": [
+      {
+        "description": "with no unevaluated items",
+        "data": "[\"foo\", \"bar\"]"
+      },
+      {
+        "description": "with unevaluated items",
+        "data": "[\"foo\", \"bar\", \"baz\"]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedItems",
+    "keyword": "unevaluatedItems"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/allOf/allof-simple-types",
+  "input": {
+    "description": "allOf simple types",
+    "schema": "{\"allOf\": [{\"maximum\": 30}, {\"minimum\": 20}]}",
+    "tests": [
+      {
+        "description": "valid",
+        "data": "25"
+      },
+      {
+        "description": "mismatch one",
+        "data": "35"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

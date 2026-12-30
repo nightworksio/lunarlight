@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/ref/ref-to-else",
+  "input": {
+    "description": "ref to else",
+    "schema": "{\"allOf\": [{\"$ref\": \"#/else\"}], \"else\": {\"type\": \"integer\"}}",
+    "tests": [
+      {
+        "description": "a non-integer is invalid due to the $ref",
+        "data": "\"foo\""
+      },
+      {
+        "description": "an integer is valid",
+        "data": "12"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      true
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedProperties/unevaluatedproperties-with-dependentschemas",
+  "input": {
+    "description": "unevaluatedProperties with dependentSchemas",
+    "schema": "{\"type\": \"object\", \"properties\": {\"foo\": {\"type\": \"string\"}}, \"dependentSchemas\": {\"foo\": {\"properties\": {\"bar\": {\"const\": \"bar\"}}, \"required\": [\"bar\"]}}, \"unevaluatedProperties\": false}",
+    "tests": [
+      {
+        "description": "with no unevaluated properties",
+        "data": "{\"foo\": \"foo\", \"bar\": \"bar\"}"
+      },
+      {
+        "description": "with unevaluated properties",
+        "data": "{\"bar\": \"bar\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedProperties",
+    "keyword": "unevaluatedProperties"
+  }
+}

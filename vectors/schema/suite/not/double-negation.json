@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/not/double-negation",
+  "input": {
+    "description": "double negation",
+    "schema": "{\"not\": {\"not\": {}}}",
+    "tests": [
+      {
+        "description": "any value is valid",
+        "data": "\"foo\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

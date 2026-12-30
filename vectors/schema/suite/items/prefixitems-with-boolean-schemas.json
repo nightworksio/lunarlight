@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/items/prefixitems-with-boolean-schemas",
+  "input": {
+    "description": "prefixItems with boolean schemas",
+    "schema": "{\"prefixItems\": [true, false]}",
+    "tests": [
+      {
+        "description": "array with one item is valid",
+        "data": "[1]"
+      },
+      {
+        "description": "array with two items is invalid",
+        "data": "[1, \"foo\"]"
+      },
+      {
+        "description": "empty array is valid",
+        "data": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      true
+    ]
+  }
+}

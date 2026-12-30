@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedProperties/unevaluatedproperties-not-affected-by-propertynames",
+  "input": {
+    "description": "unevaluatedProperties not affected by propertyNames",
+    "schema": "{\"propertyNames\": {\"maxLength\": 1}, \"unevaluatedProperties\": {\"type\": \"number\"}}",
+    "tests": [
+      {
+        "description": "allows only number properties",
+        "data": "{\"a\": 1}"
+      },
+      {
+        "description": "string property is invalid",
+        "data": "{\"a\": \"b\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedProperties",
+    "keyword": "unevaluatedProperties"
+  }
+}

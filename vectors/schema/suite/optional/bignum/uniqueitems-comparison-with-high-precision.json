@@ -1,0 +1,49 @@
+{
+  "component": "schema",
+  "case": "suite/optional/bignum/uniqueitems-comparison-with-high-precision",
+  "input": {
+    "description": "uniqueItems comparison with high precision",
+    "schema": "{\"uniqueItems\": true}",
+    "tests": [
+      {
+        "description": "distinct high-precision decimals are unique",
+        "data": "[0.123456789123456789, 0.123456789123456790]"
+      },
+      {
+        "description": "the same high-precision decimal is not unique",
+        "data": "[0.123456789123456789, 0.123456789123456789]"
+      },
+      {
+        "description": "trailing zeroes do not make decimals unique",
+        "data": "[0.123456789123456789, 0.1234567891234567890]"
+      },
+      {
+        "description": "arrays containing distinct decimals are unique",
+        "data": "[[0.123456789123456789], [0.123456789123456790]]"
+      },
+      {
+        "description": "arrays containing the same decimal are not unique",
+        "data": "[[0.123456789123456789], [0.123456789123456789]]"
+      },
+      {
+        "description": "objects containing distinct decimals are unique",
+        "data": "[{\"value\": 0.123456789123456789}, {\"value\": 0.123456789123456790}]"
+      },
+      {
+        "description": "objects containing the same decimal are not unique",
+        "data": "[{\"value\": 0.123456789123456789}, {\"value\": 0.123456789123456789}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      false,
+      true,
+      false,
+      true,
+      false
+    ]
+  }
+}

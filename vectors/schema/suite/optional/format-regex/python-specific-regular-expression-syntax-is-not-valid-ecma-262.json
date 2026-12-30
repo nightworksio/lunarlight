@@ -1,0 +1,30 @@
+{
+  "component": "schema",
+  "case": "suite/optional/format-regex/python-specific-regular-expression-syntax-is-not-valid-ecma-262",
+  "input": {
+    "description": "Python-specific regular expression syntax is not valid ECMA 262",
+    "schema": "{\"format\": \"regex\"}",
+    "formats": true,
+    "tests": [
+      {
+        "description": "Python named group (?P<name>...) is not ECMA 262",
+        "data": "\"(?P<name>x)\""
+      },
+      {
+        "description": "Python named backreference (?P=name) is not ECMA 262",
+        "data": "\"(?P<n>a)(?P=n)\""
+      },
+      {
+        "description": "inline comment group (?#...) is not ECMA 262",
+        "data": "\"(?#comment)a\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      false,
+      false
+    ]
+  }
+}

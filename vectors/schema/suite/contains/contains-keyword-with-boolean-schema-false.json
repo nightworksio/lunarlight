@@ -1,0 +1,49 @@
+{
+  "component": "schema",
+  "case": "suite/contains/contains-keyword-with-boolean-schema-false",
+  "input": {
+    "description": "contains keyword with boolean schema false",
+    "schema": "{\"contains\": false}",
+    "tests": [
+      {
+        "description": "any non-empty array is invalid",
+        "data": "[\"foo\"]"
+      },
+      {
+        "description": "empty array is invalid",
+        "data": "[]"
+      },
+      {
+        "description": "non-arrays are valid - string",
+        "data": "\"contains does not apply to strings\""
+      },
+      {
+        "description": "non-arrays are valid - object",
+        "data": "{}"
+      },
+      {
+        "description": "non-arrays are valid - number",
+        "data": "42"
+      },
+      {
+        "description": "non-arrays are valid - boolean",
+        "data": "false"
+      },
+      {
+        "description": "non-arrays are valid - null",
+        "data": "null"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  }
+}

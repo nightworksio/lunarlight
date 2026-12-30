@@ -1,0 +1,13 @@
+{
+  "component": "schema",
+  "case": "suite/optional/format-regex/ecma-262-lookbehind-is-valid-including-variable-width",
+  "input": {
+    "description": "ECMA 262 lookbehind is valid, including variable width",
+    "schema": "{\"format\": \"regex\"}",
+    "formats": true,
+    "tests": []
+  },
+  "expect": {
+    "ok": []
+  }
+}

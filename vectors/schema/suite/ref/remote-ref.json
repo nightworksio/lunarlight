@@ -1,0 +1,30 @@
+{
+  "component": "schema",
+  "case": "suite/ref/remote-ref",
+  "input": {
+    "description": "remote ref",
+    "schema": "{\"$ref\": \"http://localhost:1234/integer.json\"}",
+    "external": [
+      [
+        "http://localhost:1234/integer.json",
+        "{\"type\": \"integer\"}"
+      ]
+    ],
+    "tests": [
+      {
+        "description": "remote ref valid",
+        "data": "1"
+      },
+      {
+        "description": "remote ref invalid",
+        "data": "\"a\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

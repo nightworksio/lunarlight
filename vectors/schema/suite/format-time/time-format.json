@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/format-time/time-format",
+  "input": {
+    "description": "time format",
+    "schema": "{\"format\": \"time\"}",
+    "tests": [
+      {
+        "description": "invalid time string is only an annotation by default",
+        "data": "\"08:30:06 PST\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

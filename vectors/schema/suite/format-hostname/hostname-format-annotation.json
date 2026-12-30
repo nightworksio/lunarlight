@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/format-hostname/hostname-format-annotation",
+  "input": {
+    "description": "hostname format annotation",
+    "schema": "{\"format\": \"hostname\"}",
+    "tests": [
+      {
+        "description": "invalid hostname string is only an annotation by default",
+        "data": "\"-a-host-name-that-starts-with--\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

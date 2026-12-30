@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/content/validation-of-binary-string-encoding",
+  "input": {
+    "description": "validation of binary string-encoding",
+    "schema": "{\"contentEncoding\": \"base64\"}",
+    "tests": [
+      {
+        "description": "a valid base64 string",
+        "data": "\"eyJmb28iOiAiYmFyIn0K\""
+      },
+      {
+        "description": "an invalid base64 string (% is not a valid character); validates true",
+        "data": "\"eyJmb28iOi%iYmFyIn0K\""
+      },
+      {
+        "description": "ignores non-strings",
+        "data": "100"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      true
+    ]
+  }
+}

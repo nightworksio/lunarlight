@@ -1,0 +1,35 @@
+{
+  "component": "schema",
+  "case": "suite/ref/root-ref-in-remote-ref",
+  "input": {
+    "description": "root ref in remote ref",
+    "schema": "{\"type\": \"object\", \"properties\": {\"name\": {\"$ref\": \"http://localhost:1234/name-defs.json#/$defs/orNull\"}}}",
+    "external": [
+      [
+        "http://localhost:1234/name-defs.json",
+        "{\"$defs\": {\"orNull\": {\"anyOf\": [{\"type\": \"null\"}, {\"$ref\": \"#\"}]}}, \"type\": \"string\"}"
+      ]
+    ],
+    "tests": [
+      {
+        "description": "string is valid",
+        "data": "{\"name\": \"foo\"}"
+      },
+      {
+        "description": "null is valid",
+        "data": "{\"name\": null}"
+      },
+      {
+        "description": "object is invalid",
+        "data": "{\"name\": {\"name\": null}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      false
+    ]
+  }
+}

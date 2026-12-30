@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/format-uri-template/uri-template-format-annotation",
+  "input": {
+    "description": "uri-template format annotation",
+    "schema": "{\"format\": \"uri-template\"}",
+    "tests": [
+      {
+        "description": "invalid uri-template string is only an annotation by default",
+        "data": "\"http://example.com/dictionary/{term:1}/{term\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

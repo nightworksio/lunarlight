@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/id/relative-refs-with-absolute-uris-and-defs",
+  "input": {
+    "description": "relative refs with absolute uris and defs",
+    "schema": "{\"$id\": \"http://example.com/schema-refs-absolute-uris-defs1.json\", \"properties\": {\"foo\": {\"$id\": \"http://example.com/schema-refs-absolute-uris-defs2.json\", \"$defs\": {\"inner\": {\"properties\": {\"bar\": {\"type\": \"string\"}}}}, \"$ref\": \"#/$defs/inner\"}}, \"$ref\": \"schema-refs-absolute-uris-defs2.json\"}",
+    "tests": [
+      {
+        "description": "invalid on inner field",
+        "data": "{\"foo\": {\"bar\": 1}, \"bar\": \"a\"}"
+      },
+      {
+        "description": "invalid on outer field",
+        "data": "{\"foo\": {\"bar\": \"a\"}, \"bar\": 1}"
+      },
+      {
+        "description": "valid on both fields",
+        "data": "{\"foo\": {\"bar\": \"a\"}, \"bar\": \"a\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      false,
+      true
+    ]
+  }
+}

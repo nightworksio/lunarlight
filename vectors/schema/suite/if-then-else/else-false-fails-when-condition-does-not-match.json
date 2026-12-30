@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/if-then-else/else-false-fails-when-condition-does-not-match",
+  "input": {
+    "description": "else: false fails when condition does not match",
+    "schema": "{\"if\": {\"const\": 1}, \"else\": false}",
+    "tests": [
+      {
+        "description": "matches if → else ignored → valid",
+        "data": "1"
+      },
+      {
+        "description": "does not match if → else executes → invalid",
+        "data": "2"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

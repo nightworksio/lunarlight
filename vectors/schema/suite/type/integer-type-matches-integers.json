@@ -1,0 +1,54 @@
+{
+  "component": "schema",
+  "case": "suite/type/integer-type-matches-integers",
+  "input": {
+    "description": "integer type matches integers",
+    "schema": "{\"type\": \"integer\"}",
+    "tests": [
+      {
+        "description": "an integer is an integer",
+        "data": "1"
+      },
+      {
+        "description": "a float is not an integer",
+        "data": "1.1"
+      },
+      {
+        "description": "a string is not an integer",
+        "data": "\"foo\""
+      },
+      {
+        "description": "a string is still not an integer, even if it looks like one",
+        "data": "\"1\""
+      },
+      {
+        "description": "an object is not an integer",
+        "data": "{}"
+      },
+      {
+        "description": "an array is not an integer",
+        "data": "[]"
+      },
+      {
+        "description": "a boolean is not an integer",
+        "data": "true"
+      },
+      {
+        "description": "null is not an integer",
+        "data": "null"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/enum/characters-with-the-same-visual-representation-but-different-number-of",
+  "input": {
+    "description": "characters with the same visual representation, but different number of codepoints",
+    "schema": "{\"enum\": [\"\\u00e4\"]}",
+    "tests": [
+      {
+        "description": "character uses the same codepoint",
+        "data": "\"\\u00e4\""
+      },
+      {
+        "description": "character looks the same but uses combining marks",
+        "data": "\"a\\u0308\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

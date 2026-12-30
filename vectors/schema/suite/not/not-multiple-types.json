@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/not/not-multiple-types",
+  "input": {
+    "description": "not multiple types",
+    "schema": "{\"not\": {\"type\": [\"integer\", \"boolean\"]}}",
+    "tests": [
+      {
+        "description": "valid",
+        "data": "\"foo\""
+      },
+      {
+        "description": "mismatch",
+        "data": "1"
+      },
+      {
+        "description": "other mismatch",
+        "data": "true"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      false
+    ]
+  }
+}

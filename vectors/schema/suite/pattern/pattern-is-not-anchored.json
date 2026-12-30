@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/pattern/pattern-is-not-anchored",
+  "input": {
+    "description": "pattern is not anchored",
+    "schema": "{\"pattern\": \"a+\"}",
+    "tests": [
+      {
+        "description": "matches a substring",
+        "data": "\"xxaayy\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

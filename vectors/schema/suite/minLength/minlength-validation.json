@@ -1,0 +1,39 @@
+{
+  "component": "schema",
+  "case": "suite/minLength/minlength-validation",
+  "input": {
+    "description": "minLength validation",
+    "schema": "{\"minLength\": 2}",
+    "tests": [
+      {
+        "description": "longer is valid",
+        "data": "\"foo\""
+      },
+      {
+        "description": "exact length is valid",
+        "data": "\"fo\""
+      },
+      {
+        "description": "too short is invalid",
+        "data": "\"f\""
+      },
+      {
+        "description": "ignores non-strings",
+        "data": "1"
+      },
+      {
+        "description": "one grapheme is not long enough",
+        "data": "\"\\ud83d\\udca9\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      false,
+      true,
+      false
+    ]
+  }
+}

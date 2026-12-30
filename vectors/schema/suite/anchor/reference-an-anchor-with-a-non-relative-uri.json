@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/anchor/reference-an-anchor-with-a-non-relative-uri",
+  "input": {
+    "description": "Reference an anchor with a non-relative URI",
+    "schema": "{\"$id\": \"https://example.com/schema-with-anchor\", \"allOf\": [{\"$ref\": \"https://example.com/schema-with-anchor#foo\"}], \"$defs\": {\"A\": {\"$anchor\": \"foo\", \"type\": \"integer\"}}}",
+    "tests": [
+      {
+        "description": "match",
+        "data": "1"
+      },
+      {
+        "description": "mismatch",
+        "data": "\"a\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

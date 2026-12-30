@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "suite/propertyNames/propertynames-with-enum",
+  "input": {
+    "description": "propertyNames with enum",
+    "schema": "{\"propertyNames\": {\"enum\": [\"foo\", \"bar\"]}}",
+    "tests": [
+      {
+        "description": "object with property foo is valid",
+        "data": "{\"foo\": 1}"
+      },
+      {
+        "description": "object with property foo and bar is valid",
+        "data": "{\"foo\": 1, \"bar\": 1}"
+      },
+      {
+        "description": "object with any other property is invalid",
+        "data": "{\"baz\": 1}"
+      },
+      {
+        "description": "empty object is valid",
+        "data": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      false,
+      true
+    ]
+  }
+}

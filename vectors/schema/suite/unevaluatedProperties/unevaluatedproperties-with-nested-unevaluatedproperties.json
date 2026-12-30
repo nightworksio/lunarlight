@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedProperties/unevaluatedproperties-with-nested-unevaluatedproperties",
+  "input": {
+    "description": "unevaluatedProperties with nested unevaluatedProperties",
+    "schema": "{\"type\": \"object\", \"properties\": {\"foo\": {\"type\": \"string\"}}, \"allOf\": [{\"unevaluatedProperties\": true}], \"unevaluatedProperties\": {\"type\": \"string\", \"maxLength\": 2}}",
+    "tests": [
+      {
+        "description": "with no nested unevaluated properties",
+        "data": "{\"foo\": \"foo\"}"
+      },
+      {
+        "description": "with nested unevaluated properties",
+        "data": "{\"foo\": \"foo\", \"bar\": \"bar\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/allOf/0/unevaluatedProperties",
+    "keyword": "unevaluatedProperties"
+  }
+}

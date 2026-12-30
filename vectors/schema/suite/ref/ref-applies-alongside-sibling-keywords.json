@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/ref/ref-applies-alongside-sibling-keywords",
+  "input": {
+    "description": "ref applies alongside sibling keywords",
+    "schema": "{\"$defs\": {\"reffed\": {\"type\": \"array\"}}, \"properties\": {\"foo\": {\"$ref\": \"#/$defs/reffed\", \"maxItems\": 2}}}",
+    "tests": [
+      {
+        "description": "ref valid, maxItems valid",
+        "data": "{\"foo\": []}"
+      },
+      {
+        "description": "ref valid, maxItems invalid",
+        "data": "{\"foo\": [1, 2, 3]}"
+      },
+      {
+        "description": "ref invalid",
+        "data": "{\"foo\": \"string\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      false
+    ]
+  }
+}

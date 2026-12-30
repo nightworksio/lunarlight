@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/required/required-with-escaped-characters",
+  "input": {
+    "description": "required with escaped characters",
+    "schema": "{\"required\": [\"foo\\nbar\", \"foo\\\"bar\", \"foo\\\\bar\", \"foo\\rbar\", \"foo\\tbar\", \"foo\\fbar\"]}",
+    "tests": [
+      {
+        "description": "object with all properties present is valid",
+        "data": "{\"foo\\nbar\": 1, \"foo\\\"bar\": 1, \"foo\\\\bar\": 1, \"foo\\rbar\": 1, \"foo\\tbar\": 1, \"foo\\fbar\": 1}"
+      },
+      {
+        "description": "object with some properties missing is invalid",
+        "data": "{\"foo\\nbar\": \"1\", \"foo\\\"bar\": \"1\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

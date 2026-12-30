@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/dynamicRef/a-dynamicref-resolves-to-the-first-dynamicanchor-still-in-scope-that-is",
+  "input": {
+    "description": "A $dynamicRef resolves to the first $dynamicAnchor still in scope that is encountered when the schema is evaluated (2020)",
+    "schema": "{\"$id\": \"https://test.json-schema.org/typical-dynamic-resolution/root\", \"$ref\": \"list\", \"$defs\": {\"foo\": {\"$dynamicAnchor\": \"items\", \"type\": \"string\"}, \"list\": {\"$id\": \"list\", \"type\": \"array\", \"items\": {\"$dynamicRef\": \"#items\"}, \"$defs\": {\"items\": {\"$comment\": \"This is only needed to satisfy the bookending requirement\", \"$dynamicAnchor\": \"items\"}}}}}",
+    "tests": [
+      {
+        "description": "An array of strings is valid",
+        "data": "[\"foo\", \"bar\"]"
+      },
+      {
+        "description": "An array containing non-strings is invalid",
+        "data": "[\"foo\", 42]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/$defs/foo/$dynamicAnchor",
+    "keyword": "$dynamicAnchor"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/id/simple-urn-base-uri-with-json-pointer",
+  "input": {
+    "description": "simple URN base URI with JSON pointer",
+    "schema": "{\"$comment\": \"URIs do not have to have HTTP(s) schemes\", \"$id\": \"urn:uuid:deadbeef-1234-00ff-ff00-4321feebdaed\", \"properties\": {\"foo\": {\"$ref\": \"#/$defs/bar\"}}, \"$defs\": {\"bar\": {\"type\": \"string\"}}}",
+    "tests": [
+      {
+        "description": "a string is valid",
+        "data": "{\"foo\": \"bar\"}"
+      },
+      {
+        "description": "a non-string is invalid",
+        "data": "{\"foo\": 12}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/id/ref-with-a-parent-directory-segment",
+  "input": {
+    "description": "$ref with a parent directory segment",
+    "schema": "{\"$id\": \"http://example.com/a/b/c.json\", \"$ref\": \"../d.json\", \"$defs\": {\"target\": {\"$id\": \"http://example.com/a/d.json\", \"type\": \"string\"}}}",
+    "tests": [
+      {
+        "description": "a string is valid",
+        "data": "\"foo\""
+      },
+      {
+        "description": "a non-string is invalid",
+        "data": "1"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/minLength/minlength-validation-with-a-decimal",
+  "input": {
+    "description": "minLength validation with a decimal",
+    "schema": "{\"minLength\": 2.0}",
+    "tests": [
+      {
+        "description": "longer is valid",
+        "data": "\"foo\""
+      },
+      {
+        "description": "too short is invalid",
+        "data": "\"f\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

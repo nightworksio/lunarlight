@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/ref/nested-refs",
+  "input": {
+    "description": "nested refs",
+    "schema": "{\"$defs\": {\"a\": {\"type\": \"integer\"}, \"b\": {\"$ref\": \"#/$defs/a\"}, \"c\": {\"$ref\": \"#/$defs/b\"}}, \"$ref\": \"#/$defs/c\"}",
+    "tests": [
+      {
+        "description": "nested ref valid",
+        "data": "5"
+      },
+      {
+        "description": "nested ref invalid",
+        "data": "\"a\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

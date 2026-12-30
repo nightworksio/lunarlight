@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedItems/unevaluateditems-with-uniform-items",
+  "input": {
+    "description": "unevaluatedItems with uniform items",
+    "schema": "{\"items\": {\"type\": \"string\"}, \"unevaluatedItems\": false}",
+    "tests": [
+      {
+        "description": "unevaluatedItems doesn't apply",
+        "data": "[\"foo\", \"bar\"]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedItems",
+    "keyword": "unevaluatedItems"
+  }
+}

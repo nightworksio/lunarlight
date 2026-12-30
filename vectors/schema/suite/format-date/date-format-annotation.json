@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/format-date/date-format-annotation",
+  "input": {
+    "description": "date format annotation",
+    "schema": "{\"format\": \"date\"}",
+    "tests": [
+      {
+        "description": "invalid date string is only an annotation by default",
+        "data": "\"06/19/1963\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

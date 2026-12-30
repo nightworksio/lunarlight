@@ -1,0 +1,30 @@
+{
+  "component": "schema",
+  "case": "suite/optional/format-regex/ecma-262-character-classes-and-escapes",
+  "input": {
+    "description": "ECMA 262 character classes and escapes",
+    "schema": "{\"format\": \"regex\"}",
+    "formats": true,
+    "tests": [
+      {
+        "description": "an empty character class is valid ECMA 262",
+        "data": "\"[]\""
+      },
+      {
+        "description": "a negated empty character class is valid ECMA 262",
+        "data": "\"[^]\""
+      },
+      {
+        "description": "a control escape \\cA is valid ECMA 262",
+        "data": "\"\\\\cA\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      true
+    ]
+  }
+}

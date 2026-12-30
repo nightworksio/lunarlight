@@ -1,0 +1,44 @@
+{
+  "component": "schema",
+  "case": "suite/enum/enums-in-properties",
+  "input": {
+    "description": "enums in properties",
+    "schema": "{\"type\": \"object\", \"properties\": {\"foo\": {\"enum\": [\"foo\"]}, \"bar\": {\"enum\": [\"bar\"]}}, \"required\": [\"bar\"]}",
+    "tests": [
+      {
+        "description": "both properties are valid",
+        "data": "{\"foo\": \"foo\", \"bar\": \"bar\"}"
+      },
+      {
+        "description": "wrong foo value",
+        "data": "{\"foo\": \"foot\", \"bar\": \"bar\"}"
+      },
+      {
+        "description": "wrong bar value",
+        "data": "{\"foo\": \"foo\", \"bar\": \"bart\"}"
+      },
+      {
+        "description": "missing optional property is valid",
+        "data": "{\"bar\": \"bar\"}"
+      },
+      {
+        "description": "missing required property is invalid",
+        "data": "{\"foo\": \"foo\"}"
+      },
+      {
+        "description": "missing all properties is invalid",
+        "data": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  }
+}
