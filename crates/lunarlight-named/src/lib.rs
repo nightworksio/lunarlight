@@ -44,6 +44,28 @@
 //! keeps what it had and gains only `named` and `nearest`: nothing has to
 //! bring a trait into scope to call them.
 //!
+//! A set whose values hold nothing is written whole by [`set!`]: each
+//! value with its name beside it, and `ALL`, `name`, `named` and `nearest`
+//! from them, so that a value added is in `ALL` and has a name, and no
+//! test has to find one left out.
+//!
+//! ```
+//! lunarlight_named::set! {
+//!     /// A shape.
+//!     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+//!     pub enum Shape {
+//!         /// A circle.
+//!         Round = "round",
+//!         /// Four sides alike.
+//!         Square = "square",
+//!     }
+//! }
+//!
+//! assert_eq!(Shape::ALL, [Shape::Round, Shape::Square]);
+//! assert_eq!(Shape::Square.name(), "square");
+//! assert_eq!(Shape::named("round"), Some(Shape::Round));
+//! ```
+//!
 //! A name nobody knows is refused best with the name that was meant:
 //! [`nearest`] finds it among any known names, within a [`Budget`] of
 //! edits, and `Set::nearest` among a set's.
@@ -151,8 +173,96 @@ macro_rules! named {
     };
 }
 
+/// Writes a closed set whose values hold nothing: the enum, each value
+/// with its attributes and its docs; `ALL`, every value in the order they
+/// are written; `name`, the name written beside each; and [`named!`]'s
+/// `named` and `nearest`.
+///
+/// ```
+/// lunarlight_named::set! {
+///     /// How a text is cased.
+///     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+///     #[non_exhaustive]
+///     pub enum Case {
+///         /// `snake_case`.
+///         Snake = "snake",
+///         /// `kebab-case`.
+///         Kebab = "kebab",
+///     }
+/// }
+///
+/// assert_eq!(Case::ALL.map(Case::name), ["snake", "kebab"]);
+/// assert_eq!(Case::nearest("snak"), Some(Case::Snake));
+/// ```
+///
+/// A set whose values hold data writes its own `ALL` and `name`, and asks
+/// [`named!`] for the rest.
+#[macro_export]
+macro_rules! set {
+    (
+        $(#[$meta:meta])*
+        $vis:vis enum $set:ident {
+            $(
+                $(#[$value_meta:meta])*
+                $value:ident = $name:literal
+            ),+ $(,)?
+        }
+    ) => {
+        $(#[$meta])*
+        $vis enum $set {
+            $(
+                $(#[$value_meta])*
+                $value,
+            )+
+        }
+
+        impl $set {
+            /// Every value, in the order they are written.
+            $vis const ALL: [Self; [$(::core::stringify!($value)),+].len()] = [$(Self::$value),+];
+
+            /// Its name: the one spelling every language and every vector
+            /// writes, and the one [`Self::named`] reads.
+            #[must_use]
+            $vis const fn name(self) -> &'static str {
+                match self {
+                    $(Self::$value => $name,)+
+                }
+            }
+        }
+
+        $crate::named!($set);
+    };
+}
+
 #[cfg(test)]
 mod tests {
+    crate::set! {
+        /// A set written whole by `set!`.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        enum Light {
+            /// The first.
+            Dim = "dim",
+            /// The second.
+            Bright = "bright",
+            /// The third, its name of two words.
+            VeryBright = "very_bright",
+        }
+    }
+
+    #[test]
+    fn a_set_written_whole_has_every_value_in_order_and_each_name() {
+        assert_eq!(Light::ALL, [Light::Dim, Light::Bright, Light::VeryBright]);
+        assert_eq!(
+            Light::ALL.map(Light::name),
+            ["dim", "bright", "very_bright"]
+        );
+        for light in Light::ALL {
+            assert_eq!(Light::named(light.name()), Some(light));
+        }
+        assert_eq!(Light::named("Dim"), None);
+        assert_eq!(Light::nearest("brite"), Some(Light::Bright));
+    }
+
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     enum Shape {
         Round,

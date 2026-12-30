@@ -46,6 +46,10 @@ assert_eq!(Shape::named("Square"), None);
 keeps what it had and gains only `named` and `nearest`: nothing has to
 bring a trait into scope to call them.
 
+A set whose values hold nothing is written whole by `set!`: each value
+with its name beside it, `Round = "round"`, and `ALL`, `name`, `named`
+and `nearest` from them, so a value added is in `ALL` and has a name.
+
 A name nobody knows is refused best with the name that was meant:
 `nearest` finds it among any known names, within a `Budget` of
 edits, and `Set::nearest` among a set's.
