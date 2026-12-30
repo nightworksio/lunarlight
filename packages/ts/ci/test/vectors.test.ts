@@ -4,10 +4,23 @@ import { failures } from '../../tools/vectors.ts';
 import { answer, places } from './answer.ts';
 import { cases } from './cases.ts';
 
-test('every vector of id-token/ and json/ is answered', async () => {
+test('every vector of the parts this package carries is answered', async () => {
     const all = cases();
     const kinds = new Set(all.map((vector) => vector.path.split('/')[0]));
-    expect(kinds).toEqual(new Set(['id-token', 'json']));
+    expect(kinds).toEqual(
+        new Set([
+            'id-token',
+            'json',
+            'annotation',
+            'mask',
+            'output',
+            'inert',
+            'continuing',
+            'log',
+            'inline',
+            'summary',
+        ]),
+    );
     expect(await failures(all, answer, places)).toEqual([]);
 });
 

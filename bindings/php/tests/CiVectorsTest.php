@@ -29,7 +29,7 @@ use RuntimeException;
  * The vectors of `vectors/ci/` the extension carries, answered by its classes: the run's ID token
  * (`id-token/`), and what a job writes to its log (`json/`, `log/`, `mask/`, `annotation/`,
  * `output/` and `summary/`). What each holds is at the head of `crates/lunarlight-ci/tests/vectors.rs`;
- * the kinds no binding carries are the crate's alone, and each says why in its `CRATE-ONLY.md`.
+ * the kinds the extension passes over each say why where they are, by a marker beside them.
  */
 final class CiVectorsTest extends VectorsTestCase
 {

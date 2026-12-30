@@ -1,5 +1,5 @@
-// What this package answers for a vector of `vectors/ci/id-token/` and `vectors/ci/json/`, here and
-// inside workerd, as the Rust crate's `tests/vectors.rs` describes it.
+// What this package answers for a vector of the parts of `vectors/ci/` it carries (`cases.ts`),
+// here and inside workerd, as the Rust crate's `tests/vectors.rs` describes it.
 
 import { exposedBody, type HttpRequest, type HttpResponse } from '@nightworksio/lunarlight-http';
 import { Limits } from '@nightworksio/lunarlight-json';
@@ -15,7 +15,21 @@ import {
     placesNamed,
     text,
 } from '../../tools/vectors.ts';
-import { type Ask, Asking, idToken, inertJson } from '../src/index.ts';
+import {
+    type Ask,
+    Asking,
+    type Level,
+    LogLine,
+    annotation,
+    continuing,
+    idToken,
+    inert,
+    inertJson,
+    inline,
+    masks,
+    output,
+    summary,
+} from '../src/index.ts';
 
 /**
  * The places a refusal names beside its kind: the most bytes read of an answer too long, and what is
@@ -31,6 +45,10 @@ export function answer(input: Fields): unknown {
     if (kind === 'json') {
         const read = fields(rest, ['text', 'limits']);
         return inertJson(text(read['text']), within(read['limits'])) ?? null;
+    }
+    const log = written(String(kind), rest);
+    if (log !== undefined) {
+        return log;
     }
     if (kind !== 'id-token') {
         throw new TypeError(`no kind of case ${String(kind)}`);
@@ -56,6 +74,86 @@ export function answer(input: Fields): unknown {
             .read(response(fields(read['answer'], ['status', 'headers', 'body', 'most_bytes'])))
             .expose(),
     };
+}
+
+/** What is written to a log, an output or a summary for a case of `kind`, where it is one. */
+function written(kind: string, input: Fields): unknown {
+    switch (kind) {
+        case 'annotation':
+            return annotated(input);
+        case 'mask':
+            return masks(new Secret(text(fields(input, ['secret'])['secret']))).map((mask) =>
+                mask.expose(),
+            );
+        case 'output': {
+            const read = fields(input, ['name', 'value', 'delimiter']);
+            return output(text(read['name']), text(read['value']), text(read['delimiter']));
+        }
+        case 'inert':
+            return inert(text(fields(input, ['text'])['text']));
+        case 'continuing': {
+            const read = fields(input, ['line', 'text']);
+            return continuing(text(read['line']), text(read['text']));
+        }
+        case 'log': {
+            const line = new LogLine();
+            return list(fields(input, ['writes'])['writes']).map((write) => {
+                const [said, ended] = list(write);
+                return line.written(text(said), ended === true);
+            });
+        }
+        case 'inline':
+            return inline(text(fields(input, ['text'])['text']));
+        case 'summary':
+            return summarised(input);
+        default:
+            return undefined;
+    }
+}
+
+/** The annotation an `annotation/` vector describes. */
+function annotated(input: Fields): string {
+    const read = fields(input, [
+        'level',
+        'message',
+        'title',
+        'file',
+        'line',
+        'end_line',
+        'column',
+        'end_column',
+    ]);
+    const counted = (name: string): Readonly<Record<string, number>> =>
+        read[name] === undefined ? {} : { [camel(name)]: number(read[name]) };
+    return annotation(text(read['level']) as Level, text(read['message']), {
+        ...defined('title', optional(read['title'])),
+        ...defined('file', optional(read['file'])),
+        ...counted('line'),
+        ...counted('end_line'),
+        ...counted('column'),
+        ...counted('end_column'),
+    });
+}
+
+/** `name`, written in `snake_case`, in `camelCase`. */
+function camel(name: string): string {
+    return name.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+}
+
+/** The summary a `summary/` vector describes, its line of what was left out filled in. */
+function summarised(input: Fields): string {
+    const read = fields(input, ['head', 'sections', 'within', 'left_out']);
+    const template = text(read['left_out']);
+    return summary(
+        text(read['head']),
+        list(read['sections']).map(text),
+        ({ limit, left, total }) =>
+            template
+                .replaceAll('{limit}', String(limit))
+                .replaceAll('{left}', String(left))
+                .replaceAll('{total}', String(total)),
+        read['within'] === undefined ? undefined : number(read['within']),
+    );
 }
 
 /** `json`'s limits a `json/` vector sets, and its default ones where it sets none. */

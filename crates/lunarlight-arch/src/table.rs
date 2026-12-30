@@ -530,8 +530,7 @@ pub const TABLE: Table<Layer> = Table {
     // message: no binding or twin carries them. Nor does any carry the
     // drivers that hold a protocol over a connection port, which are shapes
     // of a Rust program, nor what a CI job's variables, workflow and results
-    // service say, and the pieces of its log a binding writes through
-    // `LogLine`. Reading, ordering and stepping versions are `version`'s,
+    // service say. Reading, ordering and stepping versions are `version`'s,
     // beside a dependency bot's titles. A tunnel's proxy head, and a request
     // sent through `egress`'s policy to a client, are the crate's: every
     // twin judges a connection its host dials itself.
@@ -542,9 +541,6 @@ pub const TABLE: Table<Layer> = Table {
         "calendar/civil/past-a-double",
         "calendar/days/past-a-double",
         "ci/action",
-        "ci/continuing",
-        "ci/inert",
-        "ci/inline",
         "ci/job",
         "ci/results",
         "ci/uses",
@@ -569,9 +565,9 @@ pub const TABLE: Table<Layer> = Table {
     // extension is asked a dial and a handshake where its own socket opens,
     // holds no buffer a caller lends, nor the lenient reader of base64, nor
     // a spelling of base64 or hexadecimal its `crypto` and `http` do not
-    // hand on, and its problem takes texts and says no message. No
-    // TypeScript package carries the sealed box, a router's templates, or
-    // what a CI job writes to its log but JSON on a line of it.
+    // hand on, its problem takes texts and says no message, and it writes a
+    // job's log through `LogLine`, without the pieces of a line. No
+    // TypeScript package carries the sealed box or a router's templates.
     passed_over: &[
         ("egress/pins", "BRIDGE"),
         ("egress/proxy", "BRIDGE"),
@@ -580,6 +576,9 @@ pub const TABLE: Table<Layer> = Table {
         ("webauthn/app-attest", "BRIDGE"),
         ("webauthn/metadata", "BRIDGE"),
         ("webauthn/models", "BRIDGE"),
+        ("ci/continuing", "PHP"),
+        ("ci/inert", "PHP"),
+        ("ci/inline", "PHP"),
         ("egress/dial", "PHP"),
         ("egress/handshake", "PHP"),
         ("encoding/base64/decode-into", "PHP"),
@@ -593,11 +592,6 @@ pub const TABLE: Table<Layer> = Table {
         ("encoding/hex/decode/lower", "PHP"),
         ("encoding/hex/encode/upper", "PHP"),
         ("problem/told", "PHP"),
-        ("ci/annotation", "TS"),
-        ("ci/log", "TS"),
-        ("ci/mask", "TS"),
-        ("ci/output", "TS"),
-        ("ci/summary", "TS"),
         ("crypto/box-open", "TS"),
         ("crypto/box-public", "TS"),
         ("crypto/box-seal", "TS"),

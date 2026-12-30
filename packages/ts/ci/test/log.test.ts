@@ -1,0 +1,116 @@
+// What the vectors do not show of what a job writes to its log, its outputs and its summary: how a
+// step's output is refused, said and explained, and the examples the package's docs give.
+import { codes } from '@nightworksio/lunarlight-problem';
+import { Secret } from '@nightworksio/lunarlight-secret';
+import { expect, test } from 'vitest';
+
+import {
+    LogLine,
+    OUTPUT_KINDS,
+    OutputError,
+    annotation,
+    continuing,
+    escapeProperty,
+    inert,
+    inline,
+    masks,
+    output,
+    summary,
+} from '../src/index.ts';
+
+test('each refused output is said and explained as the crate says it', () => {
+    const { NO_OUTPUT: code } = codes('https://acme.example/errors', {
+        NO_OUTPUT: { code: 'ACME-2', status: 500, title: 'No output', docs: 'Name it again.' },
+    });
+    const drawn = "Draw a new delimiter at random, one line long, as the runner's toolkit does.";
+    const cases = [
+        [
+            'name',
+            'the name is empty, or holds a line break, `=` or `<`',
+            'Name the output with no line break, `=` or `<` in it.',
+        ],
+        ['delimiter', 'the delimiter is empty, holds a line break, or is in the name', drawn],
+        ['delimiter_in_value', 'the delimiter is in the value', drawn],
+    ] as const;
+    expect(cases.map(([kind]) => kind)).toEqual(OUTPUT_KINDS);
+    for (const [kind, says, todo] of cases) {
+        const error = new OutputError(kind);
+        expect([error.kind, error.name, error.message]).toEqual([kind, 'OutputError', says]);
+        expect(JSON.stringify(error.said)).toBe(`{"id":"ci.output.${kind}","arguments":{}}`);
+        const problem = error.explain(code);
+        expect(problem.code).toBe(code);
+        expect(problem.what).toBe("A step's output could not be written.");
+        expect(problem.means).toBe('Nothing was written, so no later step reads it.');
+        expect(problem.todo).toBe(todo);
+        expect(problem.detail).toBe(says);
+    }
+});
+
+test('an output is refused by the first thing wrong with it', () => {
+    expect(output('built', 'yes', 'ghadelimiter_1')).toBe(
+        'built<<ghadelimiter_1\nyes\nghadelimiter_1\n',
+    );
+    for (const [name, value, delimiter, kind] of [
+        ['a=b', 'x', 'EOF', 'name'],
+        ['a<b', 'x', 'EOF', 'name'],
+        ['a\rb', 'x', '', 'name'],
+        ['a', 'x', 'E\rOF', 'delimiter'],
+        ['EOF1', 'x', 'EOF', 'delimiter'],
+        ['a', 'xEOFx', 'EOF', 'delimiter_in_value'],
+    ] as const) {
+        expect(() => output(name, value, delimiter)).toThrow(expect.objectContaining({ kind }));
+    }
+});
+
+test('what the docs say is what is written', () => {
+    expect(annotation('error', 'it broke', { file: 'a.rs', line: 3 })).toBe(
+        '::error file=a.rs,line=3::it broke',
+    );
+    expect(annotation('notice', 'said')).toBe('::notice::said');
+    expect(annotation('warning', 'a\u001b[2J\tb\u202ec', { title: 't\u001b\u200b' })).toBe(
+        '::warning title=t::a[2J\tbc',
+    );
+    expect(escapeProperty('a,b::c%0A\r\nd')).toBe('a%2Cb%3A%3Ac%250A%0D%0Ad');
+    expect(inert('ok\n  ::error::forged')).toBe('ok\n  \\::error::forged');
+    expect(inert('x ##VsO[task.complete] ##TeamCity[a] ##[b] ##x[')).toBe(
+        'x ##VsO [task.complete] ##TeamCity [a] ## [b] ##x[',
+    );
+    expect(inert('\u001b[1;31m ::x\n\u001b[1x::y\n\u001b[::z')).toBe(
+        '\u001b[1;31m \\::x\n\u001b[1x::y\n\u001b[::z',
+    );
+    expect(inert('\ufeff::a\n\u0085::b\n\u00a0é::c')).toBe('\\::a\n\\::b\n\u00a0é::c');
+    expect(continuing(':', ':error::forged')).toBe('\n:error::forged');
+    expect(continuing('built ', 'in 3s')).toBe('in 3s');
+    const line = new LogLine();
+    expect(line.written(':', false)).toBe(':');
+    expect(line.written(':error::forged', true)).toBe('\n:error::forged');
+    expect(line.written('::x', true)).toBe('\\::x');
+    expect(line.written('a\r', false)).toBe('a\r');
+    expect(line.written('::y', false)).toBe('\\::y');
+    expect(inline('[link](https://evil.example)\n# heading')).toBe(
+        '&#91;link&#93;(https&#58;//evil.example)<br>&#35; heading',
+    );
+    const sections = ['\n### one\n\n- the first\n', '\n### two\n\n- the second\n'];
+    const cut = ({ left, total }: { left: number; total: number }): string =>
+        `\n${left} of ${total} left out.\n`;
+    expect(summary('## checks\n', sections, cut, 50)).toBe(
+        '## checks\n\n### one\n\n- the first\n\n1 of 2 left out.\n',
+    );
+    expect(summary('## checks\n', sections, cut, 5)).toBe('');
+    expect(summary('## checks\n', sections, cut).length).toBe(55);
+});
+
+test('a secret is masked whole and line by line, and white space alone is no mask', () => {
+    const shown = (value: string): string[] =>
+        masks(new Secret(value)).map((mask) => mask.expose());
+    expect(shown('one\r\ntwo\n \nthree\n')).toEqual([
+        '::add-mask::one%0D%0Atwo%0A %0Athree%0A',
+        '::add-mask::one',
+        '::add-mask::two',
+        '::add-mask::three',
+    ]);
+    expect(shown('a%b')).toEqual(['::add-mask::a%25b']);
+    expect(shown('\u3000\u0085')).toEqual([]);
+    expect(shown('\ufeff')).toEqual(['::add-mask::\ufeff']);
+    expect(masks(new Secret('key', 'NAME'))[0]?.name).toBe('NAME');
+});
