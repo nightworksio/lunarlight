@@ -1,5 +1,5 @@
+use lunarlight_http::trace_context::read_traceparent;
 use lunarlight_testkit::FakeScrub;
-use lunarlight_trace::read_traceparent;
 
 use super::*;
 use crate::{Level, LogField, Scribe, Told, field};
