@@ -296,7 +296,7 @@ impl IdToken {
         self.0.id().to_owned()
     }
 
-    /// The last instant it is accepted, its `exp` with the leeway, in RFC
+    /// The instant it stops being accepted, its `exp` with the leeway, in RFC
     /// 3339 as jiff writes it: a host that takes it once keeps its
     /// [`id`](Self::id) until then.
     #[must_use]
