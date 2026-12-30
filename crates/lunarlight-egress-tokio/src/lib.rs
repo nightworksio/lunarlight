@@ -98,8 +98,8 @@ mod wire;
 use lunarlight_egress::{Egress, Policy};
 
 pub use blocking::Blocking;
+pub use lunarlight_native::clients::PerClient;
 pub use lunarlight_native::{BuildError, SystemResolver};
-pub use lunarlight_places::PerClient;
 pub use native::Native;
 pub use tunnels::{TunnelBounds, TunnelEnd, TunnelHow, TunnelNote, TunnelProxy};
 

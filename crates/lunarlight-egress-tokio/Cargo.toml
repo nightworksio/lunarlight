@@ -23,11 +23,10 @@ lunarlight-egress.workspace = true
 lunarlight-encoding.workspace = true
 lunarlight-http.workspace = true
 # The TLS a policy asks for, its proxies, why it cannot be kept, and the
-# system resolver, which every native adapter shares.
+# system resolver, which every native adapter shares; and the places each
+# client of a proxy holds, and whether an accept failed as its own client
+# gave up on it.
 lunarlight-native = { workspace = true, features = ["policy"] }
-# The places each client of a proxy holds, and whether an accept failed as
-# its own client gave up on it.
-lunarlight-places.workspace = true
 # The race of an accept against the word to stop.
 lunarlight-port.workspace = true
 # The keys a WebSocket masks its frames with, from this machine's own

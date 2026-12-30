@@ -17,8 +17,8 @@ use std::time::Duration;
 
 use lunarlight_egress::outward::{Inward, ends_at};
 use lunarlight_egress::{Egress, OPENED, Policy, Refused, Resolver, Timeout, Tunnel, Tunnels};
+use lunarlight_native::clients::{Clients, PerClient, given_up};
 use lunarlight_native::{BuildError, Carrying, SystemResolver};
-use lunarlight_places::{Clients, PerClient, given_up};
 use lunarlight_port::{Raced, first};
 use lunarlight_socket::Dial;
 use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
