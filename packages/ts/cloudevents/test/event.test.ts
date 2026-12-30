@@ -242,7 +242,7 @@ test('an error says which event and which attribute', () => {
         },
     });
     expect(new CloudEventError('json').message).toBe('the document is not JSON');
-    expect(KINDS.map(([kind]) => new CloudEventError(kind).said.id)).toEqual(
-        KINDS.map(([kind]) => `cloudevents.kind.${kind}`),
+    expect(KINDS.map((kind) => new CloudEventError(kind).said.id)).toEqual(
+        KINDS.map((kind) => `cloudevents.kind.${kind}`),
     );
 });

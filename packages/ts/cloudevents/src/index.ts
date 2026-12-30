@@ -30,7 +30,7 @@ export {
     writeBatch,
     writeEvent,
 } from './document.ts';
-export { CloudEventError, KINDS, type Kind } from './error.ts';
+export { CloudEventError, KINDS, type Kind, says } from './error.ts';
 export { CloudEvent, type EventParts, SPEC_VERSION } from './event.ts';
 export { Limits, MOST_BYTES, MOST_DEPTH, MOST_EVENTS, MOST_EXTENSIONS } from './limits.ts';
 export {
