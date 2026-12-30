@@ -7,7 +7,8 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-publish.workspace = true
+# Never published: a release ships the component it builds, not the crate.
+publish = false
 
 # The component carries every engine, as its world exports each, so no
 # feature takes one out. The bridge's vector runners, which `tests/vectors`

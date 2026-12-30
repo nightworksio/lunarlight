@@ -19,8 +19,9 @@ rust-version = "1.98"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/nightworksio/lunarlight"
 authors = ["NightWorksIO"]
-# Nothing is published before 0.1.0 (SPEC 1.5).
-publish = false
+# Every crate is published to crates.io from 0.1.0 (SPEC 1.5), but those
+# whose own manifest says `publish = false`.
+publish = true
 
 # Every dependency, the workspace's own crates included, is declared here and
 # nowhere else: a crate names what it uses with `workspace = true` and adds
@@ -28,181 +29,181 @@ publish = false
 # declaration here that differs from what the graph already carries fails
 # rather than drifts.
 [workspace.dependencies]
-lunarlight-activitypub = { path = "crates/lunarlight-activitypub" }
-lunarlight-aws = { path = "crates/lunarlight-aws" }
-lunarlight-aws-lambda = { path = "crates/lunarlight-aws-lambda" }
-lunarlight-backoff = { path = "crates/lunarlight-backoff" }
+lunarlight-activitypub = { path = "crates/lunarlight-activitypub", version = "0.0.0" }
+lunarlight-aws = { path = "crates/lunarlight-aws", version = "0.0.0" }
+lunarlight-aws-lambda = { path = "crates/lunarlight-aws-lambda", version = "0.0.0" }
+lunarlight-backoff = { path = "crates/lunarlight-backoff", version = "0.0.0" }
 # The surface the bindings to other languages are layers over. Without its
 # default features: a binding turns on the components it carries.
 lunarlight-bridge = { path = "bindings/bridge", default-features = false }
-lunarlight-browser = { path = "crates/lunarlight-browser" }
-lunarlight-bytes = { path = "crates/lunarlight-bytes" }
-lunarlight-cache = { path = "crates/lunarlight-cache" }
-lunarlight-calendar = { path = "crates/lunarlight-calendar" }
-lunarlight-cassette = { path = "crates/lunarlight-cassette" }
-lunarlight-catalog = { path = "crates/lunarlight-catalog" }
-lunarlight-cbor = { path = "crates/lunarlight-cbor" }
-lunarlight-chat = { path = "crates/lunarlight-chat" }
-lunarlight-ci = { path = "crates/lunarlight-ci" }
-lunarlight-claim = { path = "crates/lunarlight-claim" }
-lunarlight-claim-std = { path = "crates/lunarlight-claim-std" }
-lunarlight-client = { path = "crates/lunarlight-client" }
-lunarlight-clock = { path = "crates/lunarlight-clock" }
-lunarlight-cloudevents = { path = "crates/lunarlight-cloudevents" }
-lunarlight-codegen = { path = "crates/lunarlight-codegen" }
-lunarlight-codeowners = { path = "crates/lunarlight-codeowners" }
-lunarlight-config = { path = "crates/lunarlight-config" }
-lunarlight-crawl = { path = "crates/lunarlight-crawl" }
-lunarlight-crypto = { path = "crates/lunarlight-crypto" }
-lunarlight-crypto-native = { path = "crates/lunarlight-crypto-native", default-features = false }
-lunarlight-crypto-rustcrypto = { path = "crates/lunarlight-crypto-rustcrypto", default-features = false }
-lunarlight-crypto-webcrypto = { path = "crates/lunarlight-crypto-webcrypto" }
-lunarlight-csv = { path = "crates/lunarlight-csv" }
+lunarlight-browser = { path = "crates/lunarlight-browser", version = "0.0.0" }
+lunarlight-bytes = { path = "crates/lunarlight-bytes", version = "0.0.0" }
+lunarlight-cache = { path = "crates/lunarlight-cache", version = "0.0.0" }
+lunarlight-calendar = { path = "crates/lunarlight-calendar", version = "0.0.0" }
+lunarlight-cassette = { path = "crates/lunarlight-cassette", version = "0.0.0" }
+lunarlight-catalog = { path = "crates/lunarlight-catalog", version = "0.0.0" }
+lunarlight-cbor = { path = "crates/lunarlight-cbor", version = "0.0.0" }
+lunarlight-chat = { path = "crates/lunarlight-chat", version = "0.0.0" }
+lunarlight-ci = { path = "crates/lunarlight-ci", version = "0.0.0" }
+lunarlight-claim = { path = "crates/lunarlight-claim", version = "0.0.0" }
+lunarlight-claim-std = { path = "crates/lunarlight-claim-std", version = "0.0.0" }
+lunarlight-client = { path = "crates/lunarlight-client", version = "0.0.0" }
+lunarlight-clock = { path = "crates/lunarlight-clock", version = "0.0.0" }
+lunarlight-cloudevents = { path = "crates/lunarlight-cloudevents", version = "0.0.0" }
+lunarlight-codegen = { path = "crates/lunarlight-codegen", version = "0.0.0" }
+lunarlight-codeowners = { path = "crates/lunarlight-codeowners", version = "0.0.0" }
+lunarlight-config = { path = "crates/lunarlight-config", version = "0.0.0" }
+lunarlight-crawl = { path = "crates/lunarlight-crawl", version = "0.0.0" }
+lunarlight-crypto = { path = "crates/lunarlight-crypto", version = "0.0.0" }
+lunarlight-crypto-native = { path = "crates/lunarlight-crypto-native", version = "0.0.0", default-features = false }
+lunarlight-crypto-rustcrypto = { path = "crates/lunarlight-crypto-rustcrypto", version = "0.0.0", default-features = false }
+lunarlight-crypto-webcrypto = { path = "crates/lunarlight-crypto-webcrypto", version = "0.0.0" }
+lunarlight-csv = { path = "crates/lunarlight-csv", version = "0.0.0" }
 # Without its default features: a crate that writes the renderers for a CI
 # names `ci`, and one that runs checks alone, as Moth's readiness does,
 # builds none of them.
-lunarlight-daemon = { path = "crates/lunarlight-daemon" }
-lunarlight-daemon-std = { path = "crates/lunarlight-daemon-std" }
-lunarlight-directive = { path = "crates/lunarlight-directive" }
-lunarlight-dom = { path = "crates/lunarlight-dom" }
-lunarlight-doctor = { path = "crates/lunarlight-doctor", default-features = false }
-lunarlight-egress = { path = "crates/lunarlight-egress" }
-lunarlight-egress-fetch = { path = "crates/lunarlight-egress-fetch" }
-lunarlight-egress-reqwest = { path = "crates/lunarlight-egress-reqwest" }
-lunarlight-egress-tokio = { path = "crates/lunarlight-egress-tokio" }
-lunarlight-egress-wasi = { path = "crates/lunarlight-egress-wasi" }
-lunarlight-egress-workers = { path = "crates/lunarlight-egress-workers" }
-lunarlight-encoding = { path = "crates/lunarlight-encoding" }
-lunarlight-exposition = { path = "crates/lunarlight-exposition" }
-lunarlight-facts = { path = "crates/lunarlight-facts" }
-lunarlight-feed = { path = "crates/lunarlight-feed" }
-lunarlight-files = { path = "crates/lunarlight-files" }
-lunarlight-files-forge = { path = "crates/lunarlight-files-forge" }
-lunarlight-files-r2 = { path = "crates/lunarlight-files-r2" }
-lunarlight-files-s3 = { path = "crates/lunarlight-files-s3" }
-lunarlight-files-std = { path = "crates/lunarlight-files-std" }
-lunarlight-forge = { path = "crates/lunarlight-forge" }
-lunarlight-gateway = { path = "crates/lunarlight-gateway" }
-lunarlight-gitconfig = { path = "crates/lunarlight-gitconfig" }
-lunarlight-gzip = { path = "crates/lunarlight-gzip" }
-lunarlight-glob = { path = "crates/lunarlight-glob" }
-lunarlight-hls = { path = "crates/lunarlight-hls" }
-lunarlight-http = { path = "crates/lunarlight-http" }
-lunarlight-ical = { path = "crates/lunarlight-ical" }
-lunarlight-ident = { path = "crates/lunarlight-ident" }
-lunarlight-idna = { path = "crates/lunarlight-idna" }
-lunarlight-ip = { path = "crates/lunarlight-ip" }
-lunarlight-json = { path = "crates/lunarlight-json" }
-lunarlight-jsonld = { path = "crates/lunarlight-jsonld" }
-lunarlight-leptos = { path = "crates/lunarlight-leptos" }
-lunarlight-lines = { path = "crates/lunarlight-lines" }
-lunarlight-llm = { path = "crates/lunarlight-llm" }
-lunarlight-llm-spin = { path = "crates/lunarlight-llm-spin" }
-lunarlight-llm-workers = { path = "crates/lunarlight-llm-workers" }
-lunarlight-locale = { path = "crates/lunarlight-locale" }
-lunarlight-lock = { path = "crates/lunarlight-lock" }
-lunarlight-mail = { path = "crates/lunarlight-mail" }
-lunarlight-mailer = { path = "crates/lunarlight-mailer" }
-lunarlight-markdown = { path = "crates/lunarlight-markdown" }
-lunarlight-mcp = { path = "crates/lunarlight-mcp" }
-lunarlight-mcp-tokio = { path = "crates/lunarlight-mcp-tokio" }
-lunarlight-merge = { path = "crates/lunarlight-merge" }
-lunarlight-messageformat = { path = "crates/lunarlight-messageformat" }
+lunarlight-daemon = { path = "crates/lunarlight-daemon", version = "0.0.0" }
+lunarlight-daemon-std = { path = "crates/lunarlight-daemon-std", version = "0.0.0" }
+lunarlight-directive = { path = "crates/lunarlight-directive", version = "0.0.0" }
+lunarlight-dom = { path = "crates/lunarlight-dom", version = "0.0.0" }
+lunarlight-doctor = { path = "crates/lunarlight-doctor", version = "0.0.0", default-features = false }
+lunarlight-egress = { path = "crates/lunarlight-egress", version = "0.0.0" }
+lunarlight-egress-fetch = { path = "crates/lunarlight-egress-fetch", version = "0.0.0" }
+lunarlight-egress-reqwest = { path = "crates/lunarlight-egress-reqwest", version = "0.0.0" }
+lunarlight-egress-tokio = { path = "crates/lunarlight-egress-tokio", version = "0.0.0" }
+lunarlight-egress-wasi = { path = "crates/lunarlight-egress-wasi", version = "0.0.0" }
+lunarlight-egress-workers = { path = "crates/lunarlight-egress-workers", version = "0.0.0" }
+lunarlight-encoding = { path = "crates/lunarlight-encoding", version = "0.0.0" }
+lunarlight-exposition = { path = "crates/lunarlight-exposition", version = "0.0.0" }
+lunarlight-facts = { path = "crates/lunarlight-facts", version = "0.0.0" }
+lunarlight-feed = { path = "crates/lunarlight-feed", version = "0.0.0" }
+lunarlight-files = { path = "crates/lunarlight-files", version = "0.0.0" }
+lunarlight-files-forge = { path = "crates/lunarlight-files-forge", version = "0.0.0" }
+lunarlight-files-r2 = { path = "crates/lunarlight-files-r2", version = "0.0.0" }
+lunarlight-files-s3 = { path = "crates/lunarlight-files-s3", version = "0.0.0" }
+lunarlight-files-std = { path = "crates/lunarlight-files-std", version = "0.0.0" }
+lunarlight-forge = { path = "crates/lunarlight-forge", version = "0.0.0" }
+lunarlight-gateway = { path = "crates/lunarlight-gateway", version = "0.0.0" }
+lunarlight-gitconfig = { path = "crates/lunarlight-gitconfig", version = "0.0.0" }
+lunarlight-gzip = { path = "crates/lunarlight-gzip", version = "0.0.0" }
+lunarlight-glob = { path = "crates/lunarlight-glob", version = "0.0.0" }
+lunarlight-hls = { path = "crates/lunarlight-hls", version = "0.0.0" }
+lunarlight-http = { path = "crates/lunarlight-http", version = "0.0.0" }
+lunarlight-ical = { path = "crates/lunarlight-ical", version = "0.0.0" }
+lunarlight-ident = { path = "crates/lunarlight-ident", version = "0.0.0" }
+lunarlight-idna = { path = "crates/lunarlight-idna", version = "0.0.0" }
+lunarlight-ip = { path = "crates/lunarlight-ip", version = "0.0.0" }
+lunarlight-json = { path = "crates/lunarlight-json", version = "0.0.0" }
+lunarlight-jsonld = { path = "crates/lunarlight-jsonld", version = "0.0.0" }
+lunarlight-leptos = { path = "crates/lunarlight-leptos", version = "0.0.0" }
+lunarlight-lines = { path = "crates/lunarlight-lines", version = "0.0.0" }
+lunarlight-llm = { path = "crates/lunarlight-llm", version = "0.0.0" }
+lunarlight-llm-spin = { path = "crates/lunarlight-llm-spin", version = "0.0.0" }
+lunarlight-llm-workers = { path = "crates/lunarlight-llm-workers", version = "0.0.0" }
+lunarlight-locale = { path = "crates/lunarlight-locale", version = "0.0.0" }
+lunarlight-lock = { path = "crates/lunarlight-lock", version = "0.0.0" }
+lunarlight-mail = { path = "crates/lunarlight-mail", version = "0.0.0" }
+lunarlight-mailer = { path = "crates/lunarlight-mailer", version = "0.0.0" }
+lunarlight-markdown = { path = "crates/lunarlight-markdown", version = "0.0.0" }
+lunarlight-mcp = { path = "crates/lunarlight-mcp", version = "0.0.0" }
+lunarlight-mcp-tokio = { path = "crates/lunarlight-mcp-tokio", version = "0.0.0" }
+lunarlight-merge = { path = "crates/lunarlight-merge", version = "0.0.0" }
+lunarlight-messageformat = { path = "crates/lunarlight-messageformat", version = "0.0.0" }
 # Moth's core. Without its default features: a feature crate needs the
 # application alone, and an application turns on the parts it takes.
-lunarlight-moth = { path = "crates/lunarlight-moth", default-features = false }
-lunarlight-moth-auth = { path = "crates/lunarlight-moth-auth" }
-lunarlight-moth-contract = { path = "crates/lunarlight-moth-contract" }
-lunarlight-moth-fetch = { path = "crates/lunarlight-moth-fetch" }
-lunarlight-moth-fetch-handler = { path = "crates/lunarlight-moth-fetch-handler" }
-lunarlight-moth-files = { path = "crates/lunarlight-moth-files" }
-lunarlight-moth-mcp = { path = "crates/lunarlight-moth-mcp" }
-lunarlight-moth-locale = { path = "crates/lunarlight-moth-locale" }
-lunarlight-moth-otel = { path = "crates/lunarlight-moth-otel" }
+lunarlight-moth = { path = "crates/lunarlight-moth", version = "0.0.0", default-features = false }
+lunarlight-moth-auth = { path = "crates/lunarlight-moth-auth", version = "0.0.0" }
+lunarlight-moth-contract = { path = "crates/lunarlight-moth-contract", version = "0.0.0" }
+lunarlight-moth-fetch = { path = "crates/lunarlight-moth-fetch", version = "0.0.0" }
+lunarlight-moth-fetch-handler = { path = "crates/lunarlight-moth-fetch-handler", version = "0.0.0" }
+lunarlight-moth-files = { path = "crates/lunarlight-moth-files", version = "0.0.0" }
+lunarlight-moth-mcp = { path = "crates/lunarlight-moth-mcp", version = "0.0.0" }
+lunarlight-moth-locale = { path = "crates/lunarlight-moth-locale", version = "0.0.0" }
+lunarlight-moth-otel = { path = "crates/lunarlight-moth-otel", version = "0.0.0" }
 # Moth's queues and its SQL. Without their default features, as the core is:
 # a crate that names one turns on what it takes.
-lunarlight-moth-queue = { path = "crates/lunarlight-moth-queue", default-features = false }
-lunarlight-moth-sql = { path = "crates/lunarlight-moth-sql", default-features = false }
-lunarlight-moth-spa = { path = "crates/lunarlight-moth-spa" }
+lunarlight-moth-queue = { path = "crates/lunarlight-moth-queue", version = "0.0.0", default-features = false }
+lunarlight-moth-sql = { path = "crates/lunarlight-moth-sql", version = "0.0.0", default-features = false }
+lunarlight-moth-spa = { path = "crates/lunarlight-moth-spa", version = "0.0.0" }
 # What every host of `wasi:http` components does alike, which
 # `lunarlight-moth-wasi` and `lunarlight-moth-spin` stand on.
-lunarlight-moth-wasi-http = { path = "crates/lunarlight-moth-wasi-http" }
+lunarlight-moth-wasi-http = { path = "crates/lunarlight-moth-wasi-http", version = "0.0.0" }
 # Moth on any host of `wasi:http` components, with nothing of a platform's
 # own.
-lunarlight-moth-wasi = { path = "crates/lunarlight-moth-wasi" }
-lunarlight-moth-webhook = { path = "crates/lunarlight-moth-webhook" }
-lunarlight-moth-workflow = { path = "crates/lunarlight-moth-workflow" }
-lunarlight-named = { path = "crates/lunarlight-named" }
-lunarlight-native = { path = "crates/lunarlight-native" }
-lunarlight-oauth = { path = "crates/lunarlight-oauth" }
-lunarlight-oci = { path = "crates/lunarlight-oci" }
-lunarlight-open = { path = "crates/lunarlight-open" }
-lunarlight-pace = { path = "crates/lunarlight-pace" }
-lunarlight-parts = { path = "crates/lunarlight-parts" }
-lunarlight-places = { path = "crates/lunarlight-places" }
-lunarlight-port = { path = "crates/lunarlight-port" }
-lunarlight-problem = { path = "crates/lunarlight-problem" }
-lunarlight-promql = { path = "crates/lunarlight-promql" }
-lunarlight-prose = { path = "crates/lunarlight-prose" }
-lunarlight-queue = { path = "crates/lunarlight-queue" }
-lunarlight-rand = { path = "crates/lunarlight-rand" }
-lunarlight-re2 = { path = "crates/lunarlight-re2" }
-lunarlight-redact = { path = "crates/lunarlight-redact" }
-lunarlight-registry = { path = "crates/lunarlight-registry" }
-lunarlight-said = { path = "crates/lunarlight-said" }
-lunarlight-schedule = { path = "crates/lunarlight-schedule" }
-lunarlight-schema = { path = "crates/lunarlight-schema" }
-lunarlight-secret = { path = "crates/lunarlight-secret" }
-lunarlight-session = { path = "crates/lunarlight-session" }
-lunarlight-settings = { path = "crates/lunarlight-settings" }
-lunarlight-shortcuts = { path = "crates/lunarlight-shortcuts" }
-lunarlight-shown = { path = "crates/lunarlight-shown" }
-lunarlight-signature = { path = "crates/lunarlight-signature" }
-lunarlight-sigstore = { path = "crates/lunarlight-sigstore" }
-lunarlight-signin = { path = "crates/lunarlight-signin", default-features = false }
-lunarlight-signin-mailer = { path = "crates/lunarlight-signin-mailer" }
-lunarlight-slack = { path = "crates/lunarlight-slack" }
-lunarlight-socket = { path = "crates/lunarlight-socket" }
-lunarlight-spa = { path = "crates/lunarlight-spa" }
-lunarlight-sql = { path = "crates/lunarlight-sql" }
-lunarlight-sse = { path = "crates/lunarlight-sse" }
-lunarlight-statement = { path = "crates/lunarlight-statement" }
-lunarlight-stop-tokio = { path = "crates/lunarlight-stop-tokio" }
-lunarlight-store = { path = "crates/lunarlight-store" }
-lunarlight-store-d1 = { path = "crates/lunarlight-store-d1" }
-lunarlight-store-deno-kv = { path = "crates/lunarlight-store-deno-kv" }
-lunarlight-store-durable-object = { path = "crates/lunarlight-store-durable-object" }
-lunarlight-store-dynamodb = { path = "crates/lunarlight-store-dynamodb" }
-lunarlight-store-forge = { path = "crates/lunarlight-store-forge" }
-lunarlight-store-js = { path = "crates/lunarlight-store-js" }
-lunarlight-store-postgres = { path = "crates/lunarlight-store-postgres" }
-lunarlight-store-postgres-dialect = { path = "crates/lunarlight-store-postgres-dialect" }
-lunarlight-store-spin = { path = "crates/lunarlight-store-spin" }
-lunarlight-store-sqlite = { path = "crates/lunarlight-store-sqlite" }
-lunarlight-store-sqlite-dialect = { path = "crates/lunarlight-store-sqlite-dialect" }
+lunarlight-moth-wasi = { path = "crates/lunarlight-moth-wasi", version = "0.0.0" }
+lunarlight-moth-webhook = { path = "crates/lunarlight-moth-webhook", version = "0.0.0" }
+lunarlight-moth-workflow = { path = "crates/lunarlight-moth-workflow", version = "0.0.0" }
+lunarlight-named = { path = "crates/lunarlight-named", version = "0.0.0" }
+lunarlight-native = { path = "crates/lunarlight-native", version = "0.0.0" }
+lunarlight-oauth = { path = "crates/lunarlight-oauth", version = "0.0.0" }
+lunarlight-oci = { path = "crates/lunarlight-oci", version = "0.0.0" }
+lunarlight-open = { path = "crates/lunarlight-open", version = "0.0.0" }
+lunarlight-pace = { path = "crates/lunarlight-pace", version = "0.0.0" }
+lunarlight-parts = { path = "crates/lunarlight-parts", version = "0.0.0" }
+lunarlight-places = { path = "crates/lunarlight-places", version = "0.0.0" }
+lunarlight-port = { path = "crates/lunarlight-port", version = "0.0.0" }
+lunarlight-problem = { path = "crates/lunarlight-problem", version = "0.0.0" }
+lunarlight-promql = { path = "crates/lunarlight-promql", version = "0.0.0" }
+lunarlight-prose = { path = "crates/lunarlight-prose", version = "0.0.0" }
+lunarlight-queue = { path = "crates/lunarlight-queue", version = "0.0.0" }
+lunarlight-rand = { path = "crates/lunarlight-rand", version = "0.0.0" }
+lunarlight-re2 = { path = "crates/lunarlight-re2", version = "0.0.0" }
+lunarlight-redact = { path = "crates/lunarlight-redact", version = "0.0.0" }
+lunarlight-registry = { path = "crates/lunarlight-registry", version = "0.0.0" }
+lunarlight-said = { path = "crates/lunarlight-said", version = "0.0.0" }
+lunarlight-schedule = { path = "crates/lunarlight-schedule", version = "0.0.0" }
+lunarlight-schema = { path = "crates/lunarlight-schema", version = "0.0.0" }
+lunarlight-secret = { path = "crates/lunarlight-secret", version = "0.0.0" }
+lunarlight-session = { path = "crates/lunarlight-session", version = "0.0.0" }
+lunarlight-settings = { path = "crates/lunarlight-settings", version = "0.0.0" }
+lunarlight-shortcuts = { path = "crates/lunarlight-shortcuts", version = "0.0.0" }
+lunarlight-shown = { path = "crates/lunarlight-shown", version = "0.0.0" }
+lunarlight-signature = { path = "crates/lunarlight-signature", version = "0.0.0" }
+lunarlight-sigstore = { path = "crates/lunarlight-sigstore", version = "0.0.0" }
+lunarlight-signin = { path = "crates/lunarlight-signin", version = "0.0.0", default-features = false }
+lunarlight-signin-mailer = { path = "crates/lunarlight-signin-mailer", version = "0.0.0" }
+lunarlight-slack = { path = "crates/lunarlight-slack", version = "0.0.0" }
+lunarlight-socket = { path = "crates/lunarlight-socket", version = "0.0.0" }
+lunarlight-spa = { path = "crates/lunarlight-spa", version = "0.0.0" }
+lunarlight-sql = { path = "crates/lunarlight-sql", version = "0.0.0" }
+lunarlight-sse = { path = "crates/lunarlight-sse", version = "0.0.0" }
+lunarlight-statement = { path = "crates/lunarlight-statement", version = "0.0.0" }
+lunarlight-stop-tokio = { path = "crates/lunarlight-stop-tokio", version = "0.0.0" }
+lunarlight-store = { path = "crates/lunarlight-store", version = "0.0.0" }
+lunarlight-store-d1 = { path = "crates/lunarlight-store-d1", version = "0.0.0" }
+lunarlight-store-deno-kv = { path = "crates/lunarlight-store-deno-kv", version = "0.0.0" }
+lunarlight-store-durable-object = { path = "crates/lunarlight-store-durable-object", version = "0.0.0" }
+lunarlight-store-dynamodb = { path = "crates/lunarlight-store-dynamodb", version = "0.0.0" }
+lunarlight-store-forge = { path = "crates/lunarlight-store-forge", version = "0.0.0" }
+lunarlight-store-js = { path = "crates/lunarlight-store-js", version = "0.0.0" }
+lunarlight-store-postgres = { path = "crates/lunarlight-store-postgres", version = "0.0.0" }
+lunarlight-store-postgres-dialect = { path = "crates/lunarlight-store-postgres-dialect", version = "0.0.0" }
+lunarlight-store-spin = { path = "crates/lunarlight-store-spin", version = "0.0.0" }
+lunarlight-store-sqlite = { path = "crates/lunarlight-store-sqlite", version = "0.0.0" }
+lunarlight-store-sqlite-dialect = { path = "crates/lunarlight-store-sqlite-dialect", version = "0.0.0" }
 # With the fakes of stores alone. A component that tests with another fake adds
 # its feature.
-lunarlight-tar = { path = "crates/lunarlight-tar" }
+lunarlight-tar = { path = "crates/lunarlight-tar", version = "0.0.0" }
 lunarlight-testkit = { path = "crates/lunarlight-testkit", default-features = false, features = ["store"] }
-lunarlight-textmark = { path = "crates/lunarlight-textmark" }
-lunarlight-token = { path = "crates/lunarlight-token" }
-lunarlight-toml = { path = "crates/lunarlight-toml" }
-lunarlight-trace = { path = "crates/lunarlight-trace" }
-lunarlight-trace-grpc = { path = "crates/lunarlight-trace-grpc" }
-lunarlight-translate = { path = "crates/lunarlight-translate" }
-lunarlight-tuf = { path = "crates/lunarlight-tuf" }
-lunarlight-typed = { path = "crates/lunarlight-typed" }
-lunarlight-unicode = { path = "crates/lunarlight-unicode" }
-lunarlight-units = { path = "crates/lunarlight-units" }
-lunarlight-url = { path = "crates/lunarlight-url" }
-lunarlight-version = { path = "crates/lunarlight-version" }
-lunarlight-webhook = { path = "crates/lunarlight-webhook" }
-lunarlight-webhook-sender = { path = "crates/lunarlight-webhook-sender" }
-lunarlight-webauthn = { path = "crates/lunarlight-webauthn" }
-lunarlight-webpush = { path = "crates/lunarlight-webpush" }
-lunarlight-workflow = { path = "crates/lunarlight-workflow" }
-lunarlight-xml = { path = "crates/lunarlight-xml" }
-lunarlight-yaml = { path = "crates/lunarlight-yaml" }
+lunarlight-textmark = { path = "crates/lunarlight-textmark", version = "0.0.0" }
+lunarlight-token = { path = "crates/lunarlight-token", version = "0.0.0" }
+lunarlight-toml = { path = "crates/lunarlight-toml", version = "0.0.0" }
+lunarlight-trace = { path = "crates/lunarlight-trace", version = "0.0.0" }
+lunarlight-trace-grpc = { path = "crates/lunarlight-trace-grpc", version = "0.0.0" }
+lunarlight-translate = { path = "crates/lunarlight-translate", version = "0.0.0" }
+lunarlight-tuf = { path = "crates/lunarlight-tuf", version = "0.0.0" }
+lunarlight-typed = { path = "crates/lunarlight-typed", version = "0.0.0" }
+lunarlight-unicode = { path = "crates/lunarlight-unicode", version = "0.0.0" }
+lunarlight-units = { path = "crates/lunarlight-units", version = "0.0.0" }
+lunarlight-url = { path = "crates/lunarlight-url", version = "0.0.0" }
+lunarlight-version = { path = "crates/lunarlight-version", version = "0.0.0" }
+lunarlight-webhook = { path = "crates/lunarlight-webhook", version = "0.0.0" }
+lunarlight-webhook-sender = { path = "crates/lunarlight-webhook-sender", version = "0.0.0" }
+lunarlight-webauthn = { path = "crates/lunarlight-webauthn", version = "0.0.0" }
+lunarlight-webpush = { path = "crates/lunarlight-webpush", version = "0.0.0" }
+lunarlight-workflow = { path = "crates/lunarlight-workflow", version = "0.0.0" }
+lunarlight-xml = { path = "crates/lunarlight-xml", version = "0.0.0" }
+lunarlight-yaml = { path = "crates/lunarlight-yaml", version = "0.0.0" }
 
 # The instant `Clock` answers with. On the major version the projects that
 # take these components hold: a `Timestamp` of another major version is

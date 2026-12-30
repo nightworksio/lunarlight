@@ -7,7 +7,9 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-publish.workspace = true
+# Never published: a release ships the library and lunarlight.h it builds,
+# not the crate.
+publish = false
 
 [lib]
 # A library for Rust and for the tests alone: a native library, a static

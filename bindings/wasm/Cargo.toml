@@ -7,7 +7,9 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-publish.workspace = true
+# Never published: a release ships the module and its glue it builds, not
+# the crate.
+publish = false
 
 [lib]
 # The module itself, and a library for the tests of what it answers.

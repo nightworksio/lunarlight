@@ -7,7 +7,9 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-publish.workspace = true
+# Never published: the rules of this repository's own workspace, which it
+# reads from the checkout, and which no project takes as a dependency.
+publish = false
 
 [dependencies]
 cargo_metadata.workspace = true

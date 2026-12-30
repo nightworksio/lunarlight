@@ -7,7 +7,9 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-publish.workspace = true
+# Never published: the bindings are built from this repository, and a
+# release ships what they build, not their crates.
+publish = false
 
 # One feature per component, one per layer that turns on the components of
 # that layer it carries (SPEC 2.3, ADR-0011), and one per part of a

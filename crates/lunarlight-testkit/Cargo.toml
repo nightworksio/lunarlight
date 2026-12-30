@@ -7,7 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-publish.workspace = true
+# Never published: every crate takes it as a dev-dependency alone, by its
+# path, which cargo drops from what it publishes, and its conformance suites
+# read fixtures of crypto's from outside its directory, which a package
+# cannot hold.
+publish = false
 
 # One for each component whose ports are faked here. All of them are on, so the
 # checks of this crate check every fake. A project turns them off and names the
