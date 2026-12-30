@@ -1,60 +1,31 @@
 // A report for a CI: the Markdown of a step's summary, a SARIF log and GitLab's Code Quality
 // report. What a report says is the same as in its text and its JSON: only who reads it differs.
-import { byteLength, trimmed } from '@nightworksio/lunarlight-shared';
+import { inline, summary } from '@nightworksio/lunarlight-ci';
+import { trimmed } from '@nightworksio/lunarlight-shared';
 import { Parts } from '@nightworksio/lunarlight-crypto';
 import { percentEncode } from '@nightworksio/lunarlight-http';
-import { shownLines } from '@nightworksio/lunarlight-shown';
 
 import type { Status } from './finding.ts';
 import type { Checked, Report } from './report.ts';
 import { message, placed } from './render.ts';
 
-/** The most bytes one step's summary may hold on GitHub Actions. */
-export const STEP_SUMMARY = 1_048_576;
-
-/** Each character Markdown or HTML would read as syntax. */
-const SYNTAX = /[&<>!#$*:@[\\\]_`|~]/g;
-
-/** The characters of {@link SYNTAX} HTML names; every other is shown by its number. */
-const NAMED: ReadonlyMap<string, string> = new Map([
-    ['&', '&amp;'],
-    ['<', '&lt;'],
-    ['>', '&gt;'],
-]);
-
-/**
- * `text` as Markdown that shows it and does nothing else: its lines joined by `<br>`, each as
- * {@link shownLines} writes it, with every character Markdown or HTML would read as syntax written
- * as its reference, and the dot of `www.` too, which GitHub makes a link of.
- */
-export function inert(text: string): string {
-    return shownLines(text)
-        .split('\n')
-        .map((line) =>
-            line
-                .replace(SYNTAX, (one) => NAMED.get(one) ?? `&#${Number(one.codePointAt(0))};`)
-                .replace(/(?<=www)\./gi, '&#46;'),
-        )
-        .join('<br>');
-}
-
 /** The section of one check of the summary: its status and title, then what it found. */
 function section({ id, title, finding }: Checked): string {
-    let section = `\n### ${finding.status}: ${inert(title)}\n\n- id: <code>${inert(id)}</code>\n- what: ${inert(finding.what)}\n`;
+    let section = `\n### ${finding.status}: ${inline(title)}\n\n- id: <code>${inline(id)}</code>\n- what: ${inline(finding.what)}\n`;
     if (finding.means !== undefined) {
-        section += `- means: ${inert(finding.means)}\n`;
+        section += `- means: ${inline(finding.means)}\n`;
     }
     if (finding.todo !== undefined) {
-        section += `- todo: ${inert(finding.todo)}\n`;
+        section += `- todo: ${inline(finding.todo)}\n`;
     }
     if (finding.location !== undefined) {
-        section += `- at: <code>${inert(finding.location.toString())}</code>\n`;
+        section += `- at: <code>${inline(finding.location.toString())}</code>\n`;
     }
     if (finding.evidence.length > 0) {
         section += '- evidence:\n';
     }
     for (const evidence of finding.evidence) {
-        section += `  - <code>${inert(evidence.name)}</code>: ${inert(evidence.printed())}\n`;
+        section += `  - <code>${inline(evidence.name)}</code>: ${inline(evidence.printed())}\n`;
     }
     return section;
 }
@@ -64,32 +35,22 @@ const ORDER: readonly Status[] = ['fail', 'warn', 'skip', 'ok'];
 
 /**
  * A report as GitHub Flavored Markdown, for the summary of a CI step, never longer than `within`
- * bytes: as many sections as fit, and a last line that says how many were left out; nothing where
- * not even the head fits.
+ * bytes, as `summary` of `@nightworksio/lunarlight-ci` keeps one: as many sections as fit, and a
+ * last line that says how many were left out; nothing where not even the head fits. Its text is
+ * quoted as `inline` writes it, so that it shows what it is and does nothing else.
  */
 export function markdown(report: Report, within: number): string {
-    const head = `## ${inert(report.name)}: ${report.status}\n\n${report.count('fail')} failed, ${report.count('warn')} warned, ${report.count('ok')} ok, ${report.count('skip')} skipped\n`;
+    const head = `## ${inline(report.name)}: ${report.status}\n\n${report.count('fail')} failed, ${report.count('warn')} warned, ${report.count('ok')} ok, ${report.count('skip')} skipped\n`;
     const sections = ORDER.flatMap((status) =>
         report.checks.filter(({ finding }) => finding.status === status).map(section),
     );
-    // How many bytes the head and the first `kept` sections are, for each `kept` from none.
-    let size = byteLength(head);
-    const sizes = [size];
-    for (const one of sections) {
-        size += byteLength(one);
-        sizes.push(size);
-    }
-    for (const [kept, upTo] of [...sizes.entries()].reverse()) {
-        const left = sections.length - kept;
-        const omitted =
-            left === 0
-                ? ''
-                : `\nLeft out to fit in ${within} bytes: ${left} of ${sections.length} checks.\n`;
-        if (upTo + byteLength(omitted) <= within) {
-            return head + sections.slice(0, kept).join('') + omitted;
-        }
-    }
-    return '';
+    return summary(
+        head,
+        sections,
+        ({ limit, left, total }) =>
+            `\nLeft out to fit in ${limit} bytes: ${left} of ${total} checks.\n`,
+        within,
+    );
 }
 
 /** What the parts of a fingerprint are framed under. */

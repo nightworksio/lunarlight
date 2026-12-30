@@ -1,9 +1,10 @@
+import { STEP_SUMMARY } from '@nightworksio/lunarlight-ci';
 import { utf8 } from '@nightworksio/lunarlight-shared';
 import { parseObject } from '@nightworksio/lunarlight-json';
 
 import { type Annotated, annotated, annotations } from './annotated.ts';
 import { Finding, type Status, worst } from './finding.ts';
-import { STEP_SUMMARY, codeQuality, markdown, sarif, unplacedChecks } from './ci.ts';
+import { codeQuality, markdown, sarif, unplacedChecks } from './ci.ts';
 import { github, text } from './render.ts';
 
 /**

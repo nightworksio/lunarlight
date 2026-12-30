@@ -1,5 +1,5 @@
 export { type Annotated, type AnnotationLevel, type Placed } from './annotated.ts';
-export { STEP_SUMMARY } from './ci.ts';
+export { STEP_SUMMARY } from '@nightworksio/lunarlight-ci';
 export { Evidence, Finding, Location, type Status, STATUSES, worst } from './finding.ts';
 export {
     type Check,
