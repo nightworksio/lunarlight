@@ -257,7 +257,9 @@ where
         .get("/long", long)?
         .get("/own", own)?
         .get("/greeting", greeting)?
-        .get("/panicking", || async { panicking(black_box(false)) })?
+        .get("/panicking", || async {
+            panicking::panicking(black_box(false))
+        })?
         .get("/limited", counted)?
         .get("/noted", noted)?
         .fallback(elsewhere)?
@@ -549,13 +551,6 @@ async fn receipt(Body(body): Body) -> Response {
     receipt
 }
 
-/// Panics unless `holds`, which is what the suite asks of it, saying a
-/// password that neither the answer nor the log may show.
-fn panicking(holds: bool) -> &'static str {
-    assert!(holds, "the suite asks for a panic, password=hunter2");
-    "calm"
-}
-
 async fn counted() -> &'static str {
     "counted"
 }
@@ -592,6 +587,8 @@ async fn desk() -> &'static str {
 async fn member(path: Path) -> String {
     path.get("name").unwrap_or_default().to_owned()
 }
+
+mod panicking;
 
 #[cfg(test)]
 mod tests;

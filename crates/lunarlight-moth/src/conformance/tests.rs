@@ -81,7 +81,7 @@ fn a_host_that_names_no_client_is_told_apart_and_its_requests_go_unlimited() {
 
 #[test]
 fn what_the_suite_asks_to_panic_answers_where_nothing_is_wrong() {
-    assert_eq!(panicking(true), "calm");
+    assert_eq!(panicking::panicking(true), "calm");
 }
 
 #[test]
