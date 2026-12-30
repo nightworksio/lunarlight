@@ -1,8 +1,15 @@
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
+use lunarlight_lines::Place;
+
 use super::*;
 use crate::{Calendar, Limits};
+
+/// A place on line `line`, its byte made up.
+fn on(line: usize) -> Place {
+    Place::at(line.saturating_mul(10), line)
+}
 
 fn at(text: &str) -> Timestamp {
     text.parse().unwrap()
@@ -130,7 +137,7 @@ fn a_trigger_that_cannot_be_read_is_refused_on_its_line() {
             "ACTION".to_owned(),
             Vec::new(),
             "AUDIO".to_owned(),
-            1,
+            on(1),
         ));
         let (name, rest) = trigger.split_once(':').unwrap();
         let mut parts = name.split(';');
@@ -145,7 +152,7 @@ fn a_trigger_that_cannot_be_read_is_refused_on_its_line() {
             "TRIGGER".to_owned(),
             params,
             rest.to_owned(),
-            2,
+            on(2),
         ));
         let error = Alarm::read(&component).unwrap_err();
         assert_eq!(
@@ -158,13 +165,14 @@ fn a_trigger_that_cannot_be_read_is_refused_on_its_line() {
 
 #[test]
 fn an_alarm_must_say_what_it_does_and_when_once_each() {
-    let begun = Component::begun(ALARM.to_owned(), 7);
+    let begun = Component::begun(ALARM.to_owned(), on(7));
     let error = Alarm::read(&begun).unwrap_err();
     assert_eq!((error.kind(), error.line()), ("value", Some(7)));
     assert_eq!(read(&["TRIGGER:-PT5M"]), Err(("value", None)));
     assert_eq!(read(&["ACTION:AUDIO"]), Err(("value", None)));
     let twice = |name: &str, value: &str| {
-        let property = |line| Property::read(name.to_owned(), Vec::new(), value.to_owned(), line);
+        let property =
+            |line| Property::read(name.to_owned(), Vec::new(), value.to_owned(), on(line));
         let component = Component::new(ALARM)
             .with_property(property(1))
             .with_property(property(2));
@@ -197,19 +205,19 @@ fn a_repeat_is_a_count_and_a_length_forward_given_together() {
                 "ACTION".to_owned(),
                 Vec::new(),
                 "A".to_owned(),
-                1,
+                on(1),
             ))
             .with_property(Property::read(
                 "TRIGGER".to_owned(),
                 Vec::new(),
                 "PT0S".to_owned(),
-                2,
+                on(2),
             ))
             .with_property(Property::read(
                 name.to_owned(),
                 Vec::new(),
                 value.to_owned(),
-                3,
+                on(3),
             ));
         let error = Alarm::read(&component).unwrap_err();
         (error.kind(), error.line())

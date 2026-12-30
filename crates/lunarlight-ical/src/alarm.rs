@@ -256,7 +256,7 @@ impl Alarm {
         let mut every = None;
         let mut alarm = Self::new(Action::Display, Trigger::At(Timestamp::UNIX_EPOCH));
         for property in component.properties() {
-            let refused = || Error::at(Kind::Value, property.line());
+            let refused = || Error::at(Kind::Value, property.place());
             let once = |slot: bool| if slot { Err(refused()) } else { Ok(()) };
             match property.name() {
                 "ACTION" => {
@@ -283,15 +283,15 @@ impl Alarm {
                 _ => alarm.extra.push(property.clone()),
             }
         }
-        let missing = || Error::at(Kind::Value, component.line());
-        let line_of = |name: &str| component.find(name).and_then(Property::line);
+        let missing = || Error::at(Kind::Value, component.place());
+        let place_of = |name: &str| component.find(name).and_then(Property::place);
         alarm.action = action.ok_or_else(missing)?;
         alarm.trigger = trigger.ok_or_else(missing)?;
         alarm.repeat = match (repeat, every) {
             (Some(count), Some(every)) => Some((count, every)),
             (None, None) => None,
-            (Some(_), None) => return Err(Error::at(Kind::Value, line_of("REPEAT"))),
-            (None, Some(_)) => return Err(Error::at(Kind::Value, line_of("DURATION"))),
+            (Some(_), None) => return Err(Error::at(Kind::Value, place_of("REPEAT"))),
+            (None, Some(_)) => return Err(Error::at(Kind::Value, place_of("DURATION"))),
         };
         alarm.components = component.components().to_vec();
         alarm.line = component.line();

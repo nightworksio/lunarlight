@@ -44,12 +44,21 @@ fn a_parameter_has_its_values_in_order_and_its_first_is_its_value() {
 }
 
 #[test]
-fn what_is_made_has_no_line() {
+fn what_is_made_has_no_place() {
     assert_eq!(Property::raw("A", "b").line(), None);
+    assert_eq!(Property::raw("A", "b").place(), None);
     assert_eq!(Component::new("A").line(), None);
-    let read = Property::read("A".to_owned(), Vec::new(), "b".to_owned(), 3);
-    assert_eq!(read.line(), Some(3));
-    assert_eq!(Component::begun("A".to_owned(), 4).line(), Some(4));
+    assert_eq!(Component::new("A").place(), None);
+    let read = Property::read("A".to_owned(), Vec::new(), "b".to_owned(), Place::at(20, 3));
+    assert_eq!(
+        (read.line(), read.place()),
+        (Some(3), Some(Place::at(20, 3)))
+    );
+    let begun = Component::begun("A".to_owned(), Place::at(30, 4));
+    assert_eq!(
+        (begun.line(), begun.place()),
+        (Some(4), Some(Place::at(30, 4)))
+    );
 }
 
 #[test]

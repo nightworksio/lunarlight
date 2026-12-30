@@ -110,7 +110,7 @@ impl FreeBusy {
         };
         let mut periods = Vec::new();
         for property in component.properties() {
-            let refused = || Error::at(Kind::Value, property.line());
+            let refused = || Error::at(Kind::Value, property.place());
             match property.name() {
                 "DTSTART" | "DTEND" => {
                     let slot = if property.name() == "DTSTART" {

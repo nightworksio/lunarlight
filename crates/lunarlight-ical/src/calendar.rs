@@ -50,7 +50,7 @@ impl Calendar {
             (Some(calendar), None) => Ok(calendar),
             (_, second) => Err(Error::at(
                 Kind::Several,
-                second.and_then(|second| second.component.line()),
+                second.and_then(|second| second.component.place()),
             )),
         }
     }

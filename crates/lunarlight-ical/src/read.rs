@@ -15,6 +15,8 @@
 //! file is read, so a file past one is refused before the rest of it is
 //! held.
 
+use lunarlight_lines::Place;
+
 use crate::error::{Error, Kind};
 use crate::limits::Limits;
 use crate::line::{Joined, joined};
@@ -53,7 +55,7 @@ pub(crate) fn components(bytes: &[u8], limits: Limits) -> Result<Vec<Component>,
     };
     joined(bytes, limits.most_line_bytes(), |line| tree.line(line))?;
     if let Some(open) = tree.open.last() {
-        return Err(Error::at(Kind::Unclosed, open.line()));
+        return Err(Error::at(Kind::Unclosed, open.place()));
     }
     if tree.done.is_empty() {
         return Err(Error::whole(Kind::Empty));
@@ -76,15 +78,15 @@ struct Tree {
 impl Tree {
     /// Reads one content line into the tree.
     fn line(&mut self, joined: Joined) -> Result<(), Error> {
-        let number = joined.line;
-        let text = String::from_utf8(joined.bytes).map_err(|_| Error::on(Kind::NotText, number))?;
-        let property = self.property(&text, number)?;
+        let place = joined.place;
+        let text = String::from_utf8(joined.bytes).map_err(|_| Error::on(Kind::NotText, place))?;
+        let property = self.property(&text, place)?;
         match property.name() {
-            "BEGIN" => self.begin(property.value(), number),
-            "END" => self.end(property.value(), number),
+            "BEGIN" => self.begin(property.value(), place),
+            "END" => self.end(property.value(), place),
             _ => {
                 let Some(open) = self.open.last_mut() else {
-                    return Err(Error::on(Kind::Outside, number));
+                    return Err(Error::on(Kind::Outside, place));
                 };
                 self.properties = self.properties.saturating_add(1);
                 if self.properties > self.limits.most_properties() {
@@ -92,7 +94,7 @@ impl Tree {
                         Kind::TooManyProperties {
                             most: self.limits.most_properties(),
                         },
-                        number,
+                        place,
                     ));
                 }
                 open.push_property(property);
@@ -102,17 +104,17 @@ impl Tree {
     }
 
     /// Begins the component `value` names.
-    fn begin(&mut self, value: &str, number: usize) -> Result<(), Error> {
-        let name = component_name(value, number)?;
+    fn begin(&mut self, value: &str, place: Place) -> Result<(), Error> {
+        let name = component_name(value, place)?;
         if self.open.is_empty() && name != CALENDAR {
-            return Err(Error::on(Kind::NotCalendar, number));
+            return Err(Error::on(Kind::NotCalendar, place));
         }
         if self.open.len() >= self.limits.most_depth() {
             return Err(Error::on(
                 Kind::TooDeep {
                     most: self.limits.most_depth(),
                 },
-                number,
+                place,
             ));
         }
         self.components = self.components.saturating_add(1);
@@ -121,18 +123,18 @@ impl Tree {
                 Kind::TooManyComponents {
                     most: self.limits.most_components(),
                 },
-                number,
+                place,
             ));
         }
-        self.open.push(Component::begun(name, number));
+        self.open.push(Component::begun(name, place));
         Ok(())
     }
 
     /// Ends the component `value` names, which is the last begun.
-    fn end(&mut self, value: &str, number: usize) -> Result<(), Error> {
-        let name = component_name(value, number)?;
+    fn end(&mut self, value: &str, place: Place) -> Result<(), Error> {
+        let name = component_name(value, place)?;
         let Some(ended) = self.open.pop().filter(|open| open.name() == name) else {
-            return Err(Error::on(Kind::Mismatched, number));
+            return Err(Error::on(Kind::Mismatched, place));
         };
         match self.open.last_mut() {
             Some(parent) => parent.push_component(ended),
@@ -142,8 +144,8 @@ impl Tree {
     }
 
     /// The property `text` writes, its parameter values counted.
-    fn property(&mut self, text: &str, number: usize) -> Result<Property, Error> {
-        let syntax = || Error::on(Kind::Syntax, number);
+    fn property(&mut self, text: &str, place: Place) -> Result<Property, Error> {
+        let syntax = || Error::on(Kind::Syntax, place);
         let mut reader = Reader { text, at: 0 };
         let name = reader.name().ok_or_else(syntax)?;
         let mut params = Vec::new();
@@ -161,7 +163,7 @@ impl Tree {
                         Kind::TooManyParams {
                             most: self.limits.most_params(),
                         },
-                        number,
+                        place,
                     ));
                 }
                 if !reader.eat(b',') {
@@ -181,7 +183,7 @@ impl Tree {
             name.to_ascii_uppercase(),
             params,
             value.to_owned(),
-            number,
+            place,
         ))
     }
 }
@@ -189,12 +191,12 @@ impl Tree {
 /// The name of the component a `BEGIN` or an `END` names, in upper case.
 /// Blanks around it are passed over, as a writer that leaves one after it
 /// means nothing by it.
-fn component_name(value: &str, number: usize) -> Result<String, Error> {
+fn component_name(value: &str, place: Place) -> Result<String, Error> {
     let name = value.trim_matches([' ', '\t']);
     if is_name(name) {
         Ok(name.to_ascii_uppercase())
     } else {
-        Err(Error::on(Kind::Syntax, number))
+        Err(Error::on(Kind::Syntax, place))
     }
 }
 
