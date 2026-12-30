@@ -235,3 +235,39 @@ fn a_whole_number_of_32_bits_or_fewer_is_held_as_it_is() {
     assert_eq!(Value::from(-7_i32), Value::Int(-7));
     assert_eq!(Value::from(u32::MAX), Value::Int(4_294_967_295));
 }
+
+#[test]
+fn what_an_error_said_is_told_by_its_fields() {
+    use lunarlight_said::{Said, Whole};
+
+    let said = Said::new("acme.name.too_long")
+        .public("most", Whole::from(8_u8))
+        .public("names", lunarlight_said::List::of(&["ada"][..]))
+        .private("name", "s3cret");
+    let told: Vec<(String, Value)> = said
+        .fields()
+        .into_iter()
+        .map(|(key, field)| (key, Value::from(field)))
+        .collect();
+    assert_eq!(
+        told,
+        [
+            (
+                "message.id".to_owned(),
+                Value::Text("acme.name.too_long".to_owned())
+            ),
+            ("message.arguments.most".to_owned(), Value::Int(8)),
+            (
+                "message.arguments.names".to_owned(),
+                Value::List(List::Text(vec!["ada".to_owned()]))
+            ),
+        ]
+    );
+    assert_eq!(
+        set(
+            "message.id",
+            lunarlight_said::Field::Text("acme.id".to_owned())
+        ),
+        Value::Text("acme.id".to_owned())
+    );
+}

@@ -6,6 +6,7 @@ use std::borrow::Cow;
 use std::fmt;
 use std::sync::Arc;
 
+use lunarlight_said::Field;
 use serde_json::{Map, Number, Value as Json};
 
 use crate::queue::{ATTRIBUTE_BYTES, ITEM_BYTES, RECORD_BYTES};
@@ -239,6 +240,20 @@ impl fmt::Debug for Value {
             Self::Double(_) => "Double",
             Self::List(_) => "List",
         })
+    }
+}
+
+/// A field of what an error said, as `lunarlight_said::Said::fields`
+/// answers it, so that a span and a log record carry the id and the public
+/// arguments of an error beside its words: a text, a whole number, or a
+/// list of texts.
+impl From<Field> for Value {
+    fn from(field: Field) -> Self {
+        match field {
+            Field::Text(text) => Self::Text(text),
+            Field::Whole(number) => Self::Int(number),
+            Field::Texts(texts) => Self::List(List::Text(texts)),
+        }
     }
 }
 

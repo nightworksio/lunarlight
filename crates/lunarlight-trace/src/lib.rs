@@ -85,6 +85,9 @@
 //!   of an object, so that a credential's key takes its value whole, and a
 //!   name and the words of a status as text. It is kept as a
 //!   [`SpanRecord`], each of whose [`Attribute`]s has passed through one.
+//!   What an error said is told by attributes too: each field
+//!   `lunarlight_said::Said::fields` answers, its id and its public
+//!   arguments, is a [`Value`], for a span and a log record alike.
 //! - [`Tracer::take`]: what is held, written as the request that sends it
 //!   to the [`Endpoint`], OTLP over HTTP; [`Tracer::settle`], what its
 //!   answer says came of it, in [`Counts`]; and [`Tracer::flush`], both
