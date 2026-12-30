@@ -4,6 +4,10 @@
     "manual"
   ],
   "AGAIN": " ",
+  "AREAS": [
+    "local",
+    "session"
+  ],
   "AXES": [
     "vertical",
     "horizontal"
@@ -54,6 +58,9 @@
   "LEVELS": 20,
   "MOST_DRAWN": 500,
   "MOST_HEIGHT": 16777216,
+  "MOST_KEPT": 1048576,
+  "MOST_NAME": 128,
+  "MOST_PREFIX": 64,
   "MOST_ROWS": 1048576,
   "ROLES": [
     [
@@ -97,6 +104,16 @@
     "refused",
     "gesture",
     "unfocused",
+    "failed"
+  ],
+  "UNKEPT": [
+    "prefix",
+    "name",
+    "secret",
+    "long",
+    "missing",
+    "full",
+    "refused",
     "failed"
   ],
   "URGENCIES": [

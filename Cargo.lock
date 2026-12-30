@@ -3909,6 +3909,7 @@ dependencies = [
  "lunarlight-locale",
  "lunarlight-named",
  "lunarlight-problem",
+ "lunarlight-secret",
  "lunarlight-testkit",
  "serde",
  "serde_json",

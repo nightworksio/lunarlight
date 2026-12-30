@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-parts"
-description = "The accessible behaviour of the parts of a page, without a look: a long list walked by keys, a dialog, tabs, a notice, a field, an answer asked for while a person types, and text that is not saved"
+description = "The accessible behaviour of the parts of a page, without a look: a long list walked by keys, a dialog, tabs, a notice, a field, an answer asked for while a person types, text that is not saved, and values a page keeps"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -19,6 +19,9 @@ lunarlight-locale.workspace = true
 # A key, a role or a state found again by its name.
 lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# Whether the name of a value kept in a browser's storage names a
+# credential, by the rule a path's segment is read by.
+lunarlight-secret.workspace = true
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once, and the tables

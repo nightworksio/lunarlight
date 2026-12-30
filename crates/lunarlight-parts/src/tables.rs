@@ -8,8 +8,9 @@ use serde_json::json;
 use crate::heights::LEVELS;
 use crate::notice::AGAIN;
 use crate::{
-    Activation, Axis, ByHand, Direction, Edge, Focus, Key, Kind, MOST_DRAWN, MOST_HEIGHT,
-    MOST_ROWS, Role, State, Step, Uncopied, Urgency, Way,
+    Activation, Area, Axis, ByHand, Direction, Edge, Focus, Key, Kind, MOST_DRAWN, MOST_HEIGHT,
+    MOST_KEPT, MOST_NAME, MOST_PREFIX, MOST_ROWS, Role, State, Step, Uncopied, Unkept, Urgency,
+    Way,
 };
 
 #[test]
@@ -39,6 +40,10 @@ fn the_tables_are_the_constants() {
     let activations = every!(Activation: Automatic, Manual);
     let by_hand = every!(ByHand: Field, Contents, Nothing);
     let uncopied = every!(Uncopied: Missing, Refused, Gesture, Unfocused, Failed);
+    let areas = every!(Area: Local, Session);
+    let unkept = every!(Unkept: Prefix, Name, Secret, Long, Missing, Full, Refused, Failed);
+    assert_eq!(areas, Area::ALL);
+    assert_eq!(unkept, Unkept::ALL);
     assert_eq!(by_hand, ByHand::ALL);
     assert_eq!(uncopied, Uncopied::ALL);
     assert_eq!(keys, Key::ALL);
@@ -56,6 +61,7 @@ fn the_tables_are_the_constants() {
         .check(&json!({
             "ACTIVATIONS": activations.map(Activation::name),
             "AGAIN": AGAIN.to_string(),
+            "AREAS": areas.map(Area::name),
             "AXES": axes.map(Axis::name),
             "BY_HAND": by_hand.map(ByHand::name),
             "DIRECTIONS": directions.map(Direction::name),
@@ -66,11 +72,15 @@ fn the_tables_are_the_constants() {
             "LEVELS": LEVELS,
             "MOST_DRAWN": MOST_DRAWN,
             "MOST_HEIGHT": MOST_HEIGHT,
+            "MOST_KEPT": MOST_KEPT,
+            "MOST_NAME": MOST_NAME,
+            "MOST_PREFIX": MOST_PREFIX,
             "MOST_ROWS": MOST_ROWS,
             "ROLES": roles.map(|role| (role.name(), role.list(), role.row())),
             "STATES": states.map(State::name),
             "STEPS": steps.map(Step::name),
             "UNCOPIED": uncopied.map(Uncopied::name),
+            "UNKEPT": unkept.map(Unkept::name),
             "URGENCIES": urgencies.map(Urgency::name),
             "WAYS": ways.map(Way::name),
         }))

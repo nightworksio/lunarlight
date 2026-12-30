@@ -65,6 +65,14 @@
 //!   why each was not copied.
 //! - `by-hand/…`: `input` holds `elements`, each `{ "tag", "type" }`. `expect`
 //!   is `{ "ok": [ … ] }`, how each is selected.
+//! - `shelf/…`: `input` holds `prefix` and `steps`: `key`, a name, answered
+//!   with its key; `keep`, `{ "name", "value", "times" }`, a value of `value`
+//!   written `times` over, answered with the key it is kept under; and
+//!   `name_of`, a key, answered with its name or `null`. A refusal is `{
+//!   "unkept": "<why>" }`, and a prefix that is refused is the answer of the
+//!   whole case.
+//! - `thrown/…`: `input` holds `thrown`, the names of what a browser threw.
+//!   `expect` is `{ "ok": [ … ] }`, why each value was not kept.
 //!
 //! An error is its kind, `empty`, `twice` or `many`, and `twice` names `at`
 //! beside it.
@@ -75,8 +83,8 @@
 
 use lunarlight_parts::{
     Activation, Asking, Attribute, Axis, ByHand, Changed, Copying, Dialog, Direction, Does, Error,
-    Field, Focus, Key, Leave, Leaving, List, Mark, Move, Name, Notices, Plan, Pressed, Role, State,
-    Step, Tabs, Turn, Urgency, View, Walked, Way, Writing, id,
+    Field, Focus, Key, Leave, Leaving, List, Mark, Move, Name, Notices, Plan, Pressed, Role, Shelf,
+    State, Step, Tabs, Turn, Unkept, Urgency, View, Walked, Way, Writing, id,
 };
 use lunarlight_testkit::vectors::Vector;
 use serde::Deserialize;
@@ -696,6 +704,61 @@ fn by_hand(input: &Elements) -> Value {
     input.elements.iter().map(way).collect()
 }
 
+/// A value of a case of `shelf/`, written `times` over.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Kept {
+    name: String,
+    value: String,
+    times: usize,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ShelfStep {
+    Key(String),
+    Keep(Kept),
+    NameOf(String),
+}
+
+/// What a case of `shelf/` hands over.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Shelved {
+    prefix: String,
+    steps: Vec<ShelfStep>,
+}
+
+/// A key, or why there is none, as a vector writes it.
+fn kept(key: Result<String, Unkept>) -> Value {
+    key.map_or_else(|why| json!({ "unkept": why.name() }), Value::from)
+}
+
+fn shelf(input: Shelved) -> Value {
+    let shelf = match Shelf::new(&input.prefix) {
+        Ok(shelf) => shelf,
+        Err(why) => return kept(Err(why)),
+    };
+    let answer = |step: ShelfStep| match step {
+        ShelfStep::Key(name) => kept(shelf.key(&name)),
+        ShelfStep::Keep(one) => kept(shelf.keep(&one.name, &one.value.repeat(one.times))),
+        ShelfStep::NameOf(key) => json!(shelf.name_of(&key)),
+    };
+    input.steps.into_iter().map(answer).collect()
+}
+
+/// What a case of `thrown/` hands over.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Thrown {
+    thrown: Vec<String>,
+}
+
+fn thrown(input: &Thrown) -> Value {
+    let why = |name: &String| Unkept::thrown(name).name();
+    input.thrown.iter().map(why).collect()
+}
+
 /// `input` as the kind of case `T`.
 fn read<T: DeserializeOwned>(input: Value) -> T {
     serde_json::from_value(input).expect("an input of its kind")
@@ -719,6 +782,8 @@ fn answer(case: &str, input: Value) -> Result<Value, Error> {
         "asking" => asking(read(input)),
         "copying" => copying(read(input)),
         "by-hand" => by_hand(&read(input)),
+        "shelf" => shelf(read(input)),
+        "thrown" => thrown(&read(input)),
         _ => {
             assert_eq!(kind, "leaving", "{case} is of no kind this runner knows");
             leaving(read(input))

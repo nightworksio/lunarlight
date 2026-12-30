@@ -23,6 +23,8 @@ once:
 - `Leaving`: one guard over every way out of a page that is not saved.
 - `Copying`: why a text is not on the clipboard, and `ByHand`, how it is
   selected instead.
+- `Shelf`: the values a page keeps in a browser's storage, each within
+  its bounds, and never one whose name names a credential.
 
 ```rust
 use lunarlight_parts::{Key, List, Role, View, Walked};

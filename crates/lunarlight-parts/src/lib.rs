@@ -21,6 +21,8 @@
 //! - [`Leaving`]: one guard over every way out of a page that is not saved.
 //! - [`Copying`]: why a text is not on the clipboard, and [`ByHand`], how it is
 //!   selected instead.
+//! - [`Shelf`]: the values a page keeps in a browser's storage, each within
+//!   its bounds, and never one whose name names a credential.
 //!
 //! ```
 //! use lunarlight_parts::{Key, List, Role, View, Walked};
@@ -93,6 +95,7 @@ mod dialog;
 mod error;
 mod field;
 mod heights;
+mod keeping;
 mod leaving;
 mod list;
 mod notice;
@@ -117,6 +120,7 @@ pub use copying::{ByHand, Copying, Uncopied};
 pub use dialog::{Dialog, Name};
 pub use error::{Error, Kind};
 pub use field::Field;
+pub use keeping::{Area, MOST_KEPT, MOST_NAME, MOST_PREFIX, Shelf, Unkept};
 pub use leaving::{Leave, Leaving, Way};
 pub use list::{
     Changed, Drawn, Focus, List, MOST_DRAWN, MOST_HEIGHT, MOST_ROWS, Mark, Move, Role, View, Walked,
