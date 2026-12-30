@@ -207,7 +207,8 @@ export interface Engine {
  * - Lines that each end as a line of a key's body does, as many as an end with no beginning above it
  *   runs back over: 128. One that does not ends them, and so does one whose word has more before it:
  *   the end of a word begins a body once what is before it is removed, and nothing above it is of
- *   that body then.
+ *   that body then. A line longer than 512 bytes, which no key writes, is the last of them: what is
+ *   after a marker that a reading writes in it may be of a body, and nothing above it is.
  * - The lines an end that is itself held may run back over, 128 more at most. Where still more wait,
  *   each for the end on the next line, the first are answered as they stand, but for what the ends
  *   that are held take of them in the first reading.

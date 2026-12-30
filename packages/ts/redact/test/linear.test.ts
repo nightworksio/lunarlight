@@ -45,7 +45,7 @@ vi.mock(import('../src/scan.ts'), async (original): Promise<typeof scanning> => 
 const { Redactor, shapes } = await import('../src/index.ts');
 const { Compiled } = await import('../src/shape.ts');
 const { parts } = await import('./rust.ts');
-const { chunks, known, utf8 } = await import('./texts.ts');
+const { chunks, known, together, utf8 } = await import('./texts.ts');
 
 function looks(read: () => unknown): number {
     looked.bytes = 0;
@@ -87,6 +87,21 @@ test('the lines of a body are read back once for each line', () => {
         return looks(() => [...pieces.map((piece) => stream.push(piece)), stream.finish()]);
     };
     expect(work(4_000)).toBeLessThan((work(2_000) * 5) / 2);
+});
+
+test('a body of many lines is looked through once however it arrives', () => {
+    // Each line held is looked through for an end and for the line above it once, and not again for
+    // each line that arrives after it.
+    const redactor = new Redactor();
+    const text = `${'QUJD'.repeat(16)}\n`.repeat(10_000);
+    const lines = text.split(/(?<=\n)/u).map(utf8);
+    let pieces: Uint8Array[] = [];
+    const work = looks(() => {
+        const stream = redactor.stream();
+        pieces = [...lines.map((line) => stream.push(line)), stream.finish()];
+    });
+    expect(together(pieces)).toBe(redactor.text(text));
+    expect(work).toBeLessThan(6 * text.length);
 });
 
 test('a line too long to be read is forgotten as it arrives, and not searched again for each piece', async () => {

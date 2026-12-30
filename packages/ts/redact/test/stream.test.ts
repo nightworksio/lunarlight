@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest';
 
 import { LONGEST_EDGE, RUN } from '../src/block.ts';
+import { LONGEST_BODY_LINE } from '../src/body.ts';
 import { Redactor, shapes } from '../src/index.ts';
 import { READINGS, Rules } from '../src/rules.ts';
 import { Spared } from '../src/spared.ts';
@@ -166,6 +167,14 @@ test('a stream holds back the lines of a body an end could run back over, and no
         rules.heldBack(utf8(text), text.length, open && { open });
     expect(held(`a b\n${full}\n${full}\nQUI=\n`)).toBe(4);
     expect(held(`a b\n${full}\n`)).toBe(4);
+    // No key writes a line longer than one of a body, so none above such a line is held.
+    const long = 'QUJD'.repeat(LONGEST_BODY_LINE / 4 + 1);
+    const most = 'QUJD'.repeat(LONGEST_BODY_LINE / 4);
+    expect(held(`${full}\n${long}\n${full}\n`)).toBe(65);
+    expect(held(`${full}\n${most}\n${full}\n`)).toBe(0);
+    // An end in such a line runs back over the lines above it all the same.
+    const ending = joined(`-----END PRIV<>ATE KEY----- ${long}`);
+    expect(held(`a b\n${full}\n${ending}\n`)).toBe(4);
     expect(held('a b\nQUI=\n')).toBe(9);
     expect(held(`a b\nQUI=\n${full}\n`)).toBe(9);
     expect(held(`a b\n${full}\nQUI=\n${full}\n`)).toBe(74);
@@ -210,6 +219,21 @@ test('a stream holds back the lines of a body an end could run back over, and no
     expect(held(`${full}\n${full}\n`, undefined)).toBe(0);
     const none = new Rules('[X]', [], [], [], false, unspared);
     expect(none.heldBack(utf8(`${full}\n`), 65, undefined)).toBe(65);
+});
+
+test('of a body of lines longer than any a key has, a stream holds one line at a time', () => {
+    const redactor = new Redactor();
+    const line = `${'QUJD'.repeat(LONGEST_BODY_LINE / 4 + 1)}\n`;
+    const stream = redactor.stream();
+    expect(stream.push(utf8(line))).toHaveLength(0);
+    for (let turn = 0; turn < RUN; turn++) {
+        expect(together([stream.push(utf8(line))])).toBe(line);
+    }
+    expect(together([stream.finish()])).toBe(line);
+    const text = line.repeat(3) + joined('-----END PRIV<>ATE KEY-----\n');
+    expect(streamed(redactor.stream(), text.split(/(?<=\n)/u).map(utf8))).toEqual(
+        whole(redactor, text),
+    );
 });
 
 test('an end runs back over what is let go of, and over none of it past a marker', () => {
