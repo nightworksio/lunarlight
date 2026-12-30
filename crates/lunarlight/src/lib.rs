@@ -40,8 +40,8 @@
 //!
 //! # Everything by default, a variant on request
 //!
-//! Every component, every part and every adapter is on by default. A variant
-//! names the ones it wants:
+//! Every component, every part and every adapter is on by default, but for
+//! the SHA-1 parts (below). A variant names the ones it wants:
 //!
 //! ```sh
 //! cargo add lunarlight --no-default-features --features redact,webhook
@@ -56,6 +56,11 @@
 //! by default, so a variant that names `webhook` alone carries no signer.
 //! The three features that reach across the components (below) are no
 //! parts.
+//!
+//! The one exception is SHA-1, which is broken for anything that must
+//! resist a collision: `crypto-native-sha1`, `crypto-rustcrypto-sha1` and
+//! `crypto-webcrypto-sha1` are parts a build turns on by name, for a format
+//! that still names it, and the default leaves them out.
 //!
 //! A feature per layer turns on that layer's components: `base`, `values`,
 //! `engines`, `edges` and `proof`. The layers below come in only as those
