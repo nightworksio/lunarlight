@@ -1,7 +1,5 @@
 # Answered by the crate alone
 
-The vectors below this directory ask for a text written into a summary's
-Markdown, which is `lunarlight-ci`'s alone (SPEC.md 2.3): the TypeScript
-package and PHP's extension carry the run's ID token and JSON on one
-line of a log (`id-token/` and `json/`), and pass over every vector
-below this directory.
+A text written as Markdown that shows it is `lunarlight-ci`'s alone: a
+binding writes a summary of its own sections, and no binding or twin
+carries it, so they pass over every vector below this directory.
