@@ -254,7 +254,7 @@ fn a_project_takes_each_crate_of_ours_at_the_version_of_this_one() {
             .collect();
         assert!(ours.len() >= 5, "{host:?}");
         for line in ours {
-            assert!(line.ends_with(&version), "{host:?} {line}");
+            assert!(line.contains(&version), "{host:?} {line}");
         }
     }
 }

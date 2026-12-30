@@ -10,6 +10,7 @@ lunarlight-contract = "{{version}}"
 lunarlight-moth = "{{version}}"
 lunarlight-moth-contract = "{{version}}"
 lunarlight-moth-fastly = "{{version}}"
+lunarlight-rand = { version = "{{version}}", features = ["system"] }
 lunarlight-store = "{{version}}"
 lunarlight-typed = "{{version}}"
 serde = { version = "1", features = ["derive"] }

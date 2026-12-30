@@ -19,11 +19,13 @@
 //! application, and nothing a program can call.
 //!
 //! ```ignore
+//! use lunarlight_clock::SystemClock;
 //! use lunarlight_egress::{Egress, NoResolver, Outward, Policy};
 //! use lunarlight_moth::App;
 //! use lunarlight_moth_fastly::egress::FastlyHttp;
 //! use lunarlight_moth_fastly::kv::{Fastly, FastlyKv};
-//! use lunarlight_moth_fastly::{SystemClock, SystemRandom, egress, serve};
+//! use lunarlight_moth_fastly::{egress, serve};
+//! use lunarlight_rand::SystemRandom;
 //!
 //! /// What the application's handlers use, as this host gives it.
 //! struct Context {
@@ -71,7 +73,9 @@
 //!   port in a bucket of S3's, or of a service that speaks its API, such as
 //!   Fastly's Object Storage, sent through a client of `egress`: Compute
 //!   has no store of files a service keeps.
-//! - **The time**, [`SystemClock`], and **random bytes**, [`SystemRandom`],
+//! - **The time**, `lunarlight-clock`'s
+//!   [`SystemClock`](lunarlight_clock::SystemClock), and **random bytes**,
+//!   `lunarlight-rand`'s [`SystemRandom`](lunarlight_rand::SystemRandom),
 //!   which `serve` also draws each request's id from.
 //! - **Its settings**: `Stores`, Fastly's Config Store and Secret Store read
 //!   as one through `lunarlight_settings`' `Reader`, each setting a secret. One
@@ -203,8 +207,6 @@ pub use crate::fastly::serve;
 pub use crate::service::Service;
 #[cfg(any(test, all(target_arch = "wasm32", target_os = "wasi")))]
 pub use crate::settings::{Stores, Unopened};
-pub use lunarlight_clock::SystemClock;
 pub use lunarlight_egress_fastly as egress;
 pub use lunarlight_files_s3 as files;
-pub use lunarlight_rand::SystemRandom;
 pub use lunarlight_store_fastly_kv as kv;
