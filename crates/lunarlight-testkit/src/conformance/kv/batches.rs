@@ -6,8 +6,12 @@
 //! batch or none, names the write whose key moved, and lets one of
 //! several batches that expect the same through.
 
-use lunarlight_store::{FailedKind, Kv, Stamped, StoreError, Together, Versionstamp, Write};
+use lunarlight_store::{
+    FailedKind, Kv, Stamped, StoreError, Together, Versionstamp, Write, key_bytes, key_held,
+    value_held,
+};
 
+use super::bounds::{MOST_TRIED_VALUE, refused_as};
 use super::{Failure, RACERS, VALUE, cleared, ensure, made, replaced, under, value};
 use crate::conformance::together as joined;
 
@@ -215,6 +219,47 @@ pub(super) async fn a_batch_of_more_writes_than_the_store_makes_together_is_refu
         kv.list(&root).await?.is_empty(),
         "a batch of more writes than the store makes together kept a write",
     )
+}
+
+/// A batch is no way round the bounds of one write: a write past them is
+/// refused as it would be alone, and no other write of its batch is made.
+pub(super) async fn a_batch_is_held_to_the_most_bytes_of_a_key_and_of_a_value<K: Kv>(
+    kv: &K,
+) -> Result<(), Failure> {
+    let root = cleared(kv, "batch-held").await?;
+    if kv.together() < 2 {
+        return Ok(());
+    }
+    let (kept, other) = (under(&root, &["a"]), under(&root, &["b"]));
+    let (most_key, most_value) = (kv.most_key(), kv.most_value());
+    // A part that fills the key to one byte past, the byte that closes it
+    // among them.
+    let fill = most_key.saturating_sub(key_bytes(&root));
+    let longer = under(&root, &["k".repeat(fill).as_str()]);
+    let deleted = Write::Delete {
+        key: longer.clone(),
+        expected: made(kv, &other, b"b").await?,
+    };
+    let mut past = vec![
+        (making(&longer, b"b"), key_held(&longer, most_key)),
+        (deleted, key_held(&longer, most_key)),
+    ];
+    if most_value <= MOST_TRIED_VALUE {
+        let larger = vec![0xa5; most_value.saturating_add(1)];
+        past.push((making(&other, &larger), value_held(&larger, most_value)));
+    }
+    for (write, bound) in past {
+        let answered = kv.write_together(vec![making(&kept, b"a"), write]).await;
+        ensure(
+            refused_as(answered, bound.err().as_ref()),
+            "a batch of a key or a value past its bound was written, or refused in other words",
+        )?;
+        ensure(
+            kv.get(&kept).await?.is_none(),
+            "a batch of a key or a value past its bound kept a write",
+        )?;
+    }
+    Ok(())
 }
 
 pub(super) async fn of_batches_that_expect_the_same_one_is_written<K: Kv>(

@@ -103,6 +103,11 @@ impl Kv for FakeKv {
     async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
         self.answering().await?.write_together(writes).await
     }
+
+    /// The store in memory's, which is all it holds.
+    fn most_value(&self) -> usize {
+        self.kv.most_value()
+    }
 }
 
 #[cfg(test)]
@@ -119,6 +124,13 @@ mod tests {
         assert_eq!(set(), Err(away));
         assert!(finished(kv.get(&key)).unwrap().is_none());
         assert!(set().unwrap().is_some());
+    }
+
+    #[test]
+    fn it_keeps_the_portable_key_and_a_value_as_large_as_all_it_holds() {
+        let kv = FakeKv::default();
+        assert_eq!(kv.most_key(), lunarlight_store::MOST_KEY_BYTES);
+        assert_eq!(kv.most_value(), MemoryKv::MOST);
     }
 
     #[test]
