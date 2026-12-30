@@ -109,6 +109,7 @@ impl<T: RegisteredClass> Made<T> {
         feature = "json",
         feature = "jsonld",
         feature = "merge",
+        feature = "messageformat",
         feature = "schedule",
         feature = "secret",
         feature = "sse",

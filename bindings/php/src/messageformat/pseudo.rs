@@ -1,23 +1,23 @@
-//! A message written as a pseudo-localised one, over the bridge's
-//! `messageformat::pseudo`.
+//! A message written as a pseudo-localised one, as the crate's `Pseudo`
+//! writes it.
 //!
-//! The options are read where a `Pseudo` is made, by writing the empty
-//! message with them, so every `Pseudo` holds options a message is
-//! written with.
+//! The options are read where a `Pseudo` is made, so every `Pseudo` holds
+//! options a message is written with.
 //!
 //! Options past their bounds, and a message that would be written too
 //! long, are a `PseudoRefused`, an `InvalidArgumentException` of its kind.
 //! A message that cannot be read is the `Unreadable` it is where it is
 //! parsed.
 
+use std::ops::Range;
+
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use lunarlight_bridge::messageformat as bridge;
-use serde_json::{Value as Json, json};
+use lunarlight_messageformat::{PseudoError, PseudoPreset};
 
-use super::MF2;
-use crate::failure::type_error;
+use super::{MF2, syntax};
+use crate::failure::{type_error, value_error};
 
 mod refused;
 pub use refused::PseudoRefused;
@@ -28,10 +28,7 @@ use refused::thrown;
 #[php_class]
 #[php(name = "Lunarlight\\MessageFormat\\Pseudo")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-pub struct Pseudo {
-    /// The options, as the bridge reads them.
-    options: String,
-}
+pub struct Pseudo(lunarlight_messageformat::Pseudo);
 
 #[php_impl]
 impl Pseudo {
@@ -54,8 +51,13 @@ impl Pseudo {
         open: &str,
         close: &str,
     ) -> Result<Self, PhpException> {
-        let options = json!({ "accents": accents, "share": share, "open": open, "close": close });
-        Self::read(options.to_string())
+        // A share that is no whole number the crate holds is past its
+        // bound.
+        let share = u16::try_from(share).or(Err(PseudoError::ShareOutOfBounds));
+        share
+            .and_then(|share| lunarlight_messageformat::Pseudo::new(accents, share, open, close))
+            .map(Self)
+            .map_err(thrown)
     }
 
     /// The options the preset `name` names: `accented`, `bracketed` or
@@ -65,7 +67,9 @@ impl Pseudo {
     ///
     /// A `ValueError` where there is no such preset.
     pub fn preset(name: &str) -> Result<Self, PhpException> {
-        Self::read(json!({ "preset": name }).to_string())
+        PseudoPreset::named(name)
+            .map(|preset| Self(lunarlight_messageformat::Pseudo::preset(preset)))
+            .ok_or_else(|| value_error(format!("{name} is no preset")))
     }
 
     /// `text`, a message in `syntax`, written as a pseudo-localised message
@@ -79,7 +83,7 @@ impl Pseudo {
     #[php(defaults(syntax = MF2))]
     #[php(sensitive(text))]
     pub fn write(&self, text: &str, syntax: &str) -> Result<String, PhpException> {
-        bridge::pseudo(text, syntax, &self.options).map_err(|failure| thrown(&failure))
+        self.0.write(text, self::syntax(syntax)?).map_err(thrown)
     }
 
     /// `text`, a plain message of Laravel, written as a pseudo-localised
@@ -92,7 +96,7 @@ impl Pseudo {
     /// than a message that is read.
     #[php(sensitive(text))]
     pub fn laravel(&self, text: &str) -> Result<String, PhpException> {
-        bridge::pseudo_laravel(text, &self.options).map_err(|failure| thrown(&failure))
+        self.0.laravel(text).map_err(thrown)
     }
 
     /// `text`, in a syntax of the caller's own, written as a
@@ -108,8 +112,7 @@ impl Pseudo {
     /// message that is read.
     #[php(sensitive(text))]
     pub fn keeping(&self, text: &str, keep: &ZendHashTable) -> Result<String, PhpException> {
-        let keep = ranges(keep)?.to_string();
-        bridge::pseudo_keeping(text, &keep, &self.options).map_err(|failure| thrown(&failure))
+        self.0.keeping(text, &ranges(keep)?).map_err(thrown)
     }
 
     /// `text`, a message in `syntax`, written as `write` writes it, but for
@@ -131,9 +134,10 @@ impl Pseudo {
         keep: &ZendHashTable,
         syntax: &str,
     ) -> Result<String, PhpException> {
-        let keep = ranges(keep)?.to_string();
-        bridge::pseudo_write_keeping(text, syntax, &keep, &self.options)
-            .map_err(|failure| thrown(&failure))
+        let keep = ranges(keep)?;
+        self.0
+            .write_keeping(text, self::syntax(syntax)?, &keep)
+            .map_err(thrown)
     }
 
     /// `text`, a plain message of Laravel, written as `laravel` writes it,
@@ -151,32 +155,32 @@ impl Pseudo {
         text: &str,
         keep: &ZendHashTable,
     ) -> Result<String, PhpException> {
-        let keep = ranges(keep)?.to_string();
-        bridge::pseudo_laravel_keeping(text, &keep, &self.options)
-            .map_err(|failure| thrown(&failure))
+        self.0.laravel_keeping(text, &ranges(keep)?).map_err(thrown)
     }
 }
 
-/// The ranges `list` holds, as the bridge reads them.
-fn ranges(list: &ZendHashTable) -> Result<Json, PhpException> {
+/// The ranges `list` holds. A place below zero is written as one past the
+/// end of any text, so it is `keep_out_of_place` where the crate looks at
+/// the ranges.
+///
+/// # Errors
+///
+/// A `TypeError` where `list` is no list of pairs of `int`.
+fn ranges(list: &ZendHashTable) -> Result<Vec<Range<usize>>, PhpException> {
     let range = |range: &Zval| {
         let range = range.array().filter(|range| range.len() == 2)?;
         let place = |at| range.get_index(at).and_then(Zval::long);
-        Some(json!([place(0)?, place(1)?]))
+        Some((place(0)?, place(1)?))
     };
     let ranges = list
         .has_numerical_keys()
-        .then(|| list.values().map(range).collect::<Option<_>>());
-    ranges
+        .then(|| list.values().map(range).collect::<Option<Vec<_>>>());
+    let ranges = ranges
         .flatten()
-        .ok_or_else(|| type_error("a list of pairs of whole numbers was expected"))
-}
-
-impl Pseudo {
-    /// The options `options` writes, held once the bridge has written the
-    /// empty message with them.
-    fn read(options: String) -> Result<Self, PhpException> {
-        bridge::pseudo("", MF2, &options).map_err(|failure| thrown(&failure))?;
-        Ok(Self { options })
-    }
+        .ok_or_else(|| type_error("a list of pairs of whole numbers was expected"))?;
+    let place = |place: i64| usize::try_from(place).unwrap_or(usize::MAX);
+    Ok(ranges
+        .into_iter()
+        .map(|(start, end)| place(start)..place(end))
+        .collect())
 }

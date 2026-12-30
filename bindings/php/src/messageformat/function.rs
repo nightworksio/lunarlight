@@ -4,12 +4,14 @@
 //!
 //! A function is a `MessageFunction`, whose `format` resolves a value and
 //! whose `select` is asked of a value it said it selects by, or a callable,
-//! which only formats. Each is given what the bridge asks it, in PHP: an
-//! input is `['value' => …, 'options' => […]]`, the value a `Number` where
-//! it is a number, and each option an input itself. What it answers is read
-//! back into what the bridge takes, and a `FunctionError` it throws is the
-//! error it fails by. Anything else it throws stays thrown, and is thrown
-//! from `format`.
+//! which only formats. Each is given what the crate calls it with, in PHP:
+//! an input is `['value' => …, 'options' => […]]`, the value a `Number`
+//! where it is a number, and each option an input itself. What it answers
+//! is read back into what the crate takes, and a `FunctionError` it throws
+//! is the error it fails by. Anything else it throws stays thrown, and is
+//! thrown from `format`: no function is asked anything more once one has.
+
+use std::cell::RefCell;
 
 use ext_php_rs::args::Arg;
 use ext_php_rs::builders::{ClassBuilder, FunctionBuilder};
@@ -18,12 +20,14 @@ use ext_php_rs::flags::{ClassFlags, DataType, MethodFlags};
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendCallable, ZendClassObject, ZendHashTable, ZendObject, Zval};
 use ext_php_rs::zend::{ExecuteData, ExecutorGlobals, ce};
-use lunarlight_bridge::messageformat as bridge;
-use serde_json::{Map, Value as Json, json};
+use lunarlight_locale::Tag;
+use lunarlight_messageformat::{
+    Call, Direction, FunctionErrorKind, Input, MessageFunction, Options, Resolved, Selection,
+};
 
 use crate::failure::{type_error, value_error};
 use crate::thrown::{self, Made};
-use crate::{bridged, failure, interface};
+use crate::{failure, interface};
 
 /// The name of the interface a function that selects implements.
 const MESSAGE_FUNCTION: &str = "Lunarlight\\MessageFormat\\MessageFunction";
@@ -127,14 +131,14 @@ extern "C" fn construct(call: &mut ExecuteData, _: &mut Zval) {
             .and_then(Zval::str);
         let made = given
             .ok_or_else(|| type_error("the kind of a function's error is a string"))
-            .and_then(self::kind)
-            .map(|kind| {
-                Made::new(
+            .and_then(|given| {
+                self::kind(given)?;
+                Ok(Made::new(
                     FunctionError {
-                        kind: kind.to_owned(),
+                        kind: given.to_owned(),
                     },
-                    kind,
-                )
+                    given,
+                ))
             });
         thrown::construct(call, made);
     });
@@ -145,14 +149,11 @@ extern "C" fn construct(call: &mut ExecuteData, _: &mut Zval) {
 /// # Errors
 ///
 /// A `ValueError` where it is none.
-fn kind(name: &str) -> Result<&str, PhpException> {
-    if bridge::is_function_error(name) {
-        Ok(name)
-    } else {
-        Err(value_error(format!(
-            "{name} is no kind of error a function gives"
-        )))
-    }
+fn kind(name: &str) -> Result<FunctionErrorKind, PhpException> {
+    FunctionErrorKind::ALL
+        .into_iter()
+        .find(|kind| kind.name() == name)
+        .ok_or_else(|| value_error(format!("{name} is no kind of error a function gives")))
 }
 
 /// `function`, a function of an application's own, to be kept.
@@ -176,48 +177,119 @@ fn selector(function: &Zval) -> Option<&ZendObject> {
         .filter(|object| object.instance_of(interface))
 }
 
-/// The answer to `question`, a call of `function`, as the bridge reads it.
-///
-/// # Errors
-///
-/// Whatever the function throws that is no `FunctionError`, and a
-/// `TypeError` or a `ValueError` where what it answers is none of what it
-/// may answer.
-pub(super) fn answer(function: &Zval, question: &Json) -> Result<String, PhpException> {
-    let field = |name: &str| question.get(name).unwrap_or(&Json::Null);
-    let answer = if field("call") == "select" {
-        let object = selector(function)
-            .ok_or_else(|| type_error("a function that selects is a MessageFunction"))?;
-        let (value, keys) = (input(field("value"))?, bridged::php(field("keys"))?);
-        let locale = field("locale").as_str().unwrap_or_default();
-        match called(object.try_call_method("select", vec![&value, &keys, &locale]))? {
-            Ok(selected) => Ok(selection(&selected)?),
-            Err(kind) => Err(kind),
+/// What the functions of one message were asked: what the first that
+/// failed threw, after which none is asked anything more.
+#[derive(Default)]
+pub(super) struct Asked(RefCell<Option<PhpException>>);
+
+impl Asked {
+    /// What `ask` answers, or the kind of error the function failed by;
+    /// where one threw, or threw before, what the crate is answered in its
+    /// place, and what is thrown from `format` once it returns.
+    fn ask<T>(
+        &self,
+        ask: impl FnOnce() -> Result<Result<T, FunctionErrorKind>, PhpException>,
+    ) -> Result<T, FunctionErrorKind> {
+        // What no answer would be, which the message is written with before
+        // what was thrown is thrown in its place.
+        let standing = Err(FunctionErrorKind::UnsupportedOperation);
+        if self.0.borrow().is_some() {
+            return standing;
         }
-    } else {
-        let mut call = ZendHashTable::new();
-        call.insert("locale", bridged::php(field("locale"))?)?;
-        let operand = field("operand");
-        let operand = if operand.is_null() {
-            Zval::null()
-        } else {
-            input(operand)?
+        ask().unwrap_or_else(|thrown| {
+            *self.0.borrow_mut() = Some(thrown);
+            standing
+        })
+    }
+
+    /// What a function threw, where one did.
+    ///
+    /// # Errors
+    ///
+    /// That.
+    pub(super) fn thrown(&self) -> Result<(), PhpException> {
+        self.0.borrow_mut().take().map_or(Ok(()), Err)
+    }
+}
+
+/// One of the application's functions, by its name, which the crate calls
+/// as one of its own.
+pub(super) struct Hosted<'a> {
+    name: &'a str,
+    function: &'a Zval,
+    asked: &'a Asked,
+}
+
+impl<'a> Hosted<'a> {
+    /// `function`, named `name`, whose failures `asked` keeps.
+    pub(super) fn new(name: &'a str, function: &'a Zval, asked: &'a Asked) -> Self {
+        Self {
+            name,
+            function,
+            asked,
+        }
+    }
+
+    /// Its name.
+    pub(super) const fn name(&self) -> &'a str {
+        self.name
+    }
+
+    /// What the function resolves `call` to.
+    fn resolve(&self, call: &Call) -> Result<Result<Resolved, FunctionErrorKind>, PhpException> {
+        let mut asked = ZendHashTable::new();
+        asked.insert("locale", call.locale.as_str())?;
+        let operand = match call.operand {
+            Some(operand) => input(operand)?,
+            None => Zval::null(),
         };
-        call.insert("operand", operand)?;
-        call.insert("options", inputs(field("options"))?)?;
-        call.insert("variable", bridged::php(field("variable"))?)?;
-        let answered = match selector(function) {
-            Some(object) => object.try_call_method("format", vec![&call]),
-            None => ZendCallable::new(function).and_then(|callable| callable.try_call(vec![&call])),
+        asked.insert("operand", operand)?;
+        asked.insert("options", inputs(&call.options)?)?;
+        let variable: Vec<&str> = call.variable.iter().map(String::as_str).collect();
+        asked.insert("variable", variable)?;
+        let answered = match selector(self.function) {
+            Some(object) => object.try_call_method("format", vec![&asked]),
+            None => ZendCallable::new(self.function)
+                .and_then(|callable| callable.try_call(vec![&asked])),
         };
         match called(answered)? {
-            Ok(resolved) => Ok(self::resolved(&resolved)?),
-            Err(kind) => Err(kind),
+            Ok(resolved) => Ok(Ok(self::resolved(&resolved)?)),
+            Err(kind) => Ok(Err(kind)),
         }
-    };
-    Ok(answer
-        .map_or_else(|kind| json!({ "error": kind }), |ok| json!({ "ok": ok }))
-        .to_string())
+    }
+
+    /// The keys among `keys` that `value` matches in `locale`, as the
+    /// function chooses them.
+    fn choose(
+        &self,
+        value: &Input,
+        keys: &[String],
+        locale: &Tag,
+    ) -> Result<Result<Selection, FunctionErrorKind>, PhpException> {
+        let object = selector(self.function)
+            .ok_or_else(|| type_error("a function that selects is a MessageFunction"))?;
+        let (value, keys) = (input(value)?, keys.to_vec());
+        let locale = locale.as_str();
+        match called(object.try_call_method("select", vec![&value, &keys, &locale]))? {
+            Ok(selected) => Ok(Ok(selection(&selected)?)),
+            Err(kind) => Ok(Err(kind)),
+        }
+    }
+}
+
+impl MessageFunction for Hosted<'_> {
+    fn format(&self, call: &Call) -> Result<Resolved, FunctionErrorKind> {
+        self.asked.ask(|| self.resolve(call))
+    }
+
+    fn select(
+        &self,
+        value: &Input,
+        keys: &[String],
+        locale: &Tag,
+    ) -> Result<Selection, FunctionErrorKind> {
+        self.asked.ask(|| self.choose(value, keys, locale))
+    }
 }
 
 /// What a call answered, or the kind of the `FunctionError` it threw, which
@@ -226,7 +298,9 @@ pub(super) fn answer(function: &Zval, question: &Json) -> Result<String, PhpExce
 /// # Errors
 ///
 /// Where it threw anything else, which stays thrown.
-fn called(answered: ext_php_rs::error::Result<Zval>) -> Result<Result<Zval, String>, PhpException> {
+fn called(
+    answered: ext_php_rs::error::Result<Zval>,
+) -> Result<Result<Zval, FunctionErrorKind>, PhpException> {
     let refused = ExecutorGlobals::get()
         .exception()
         .and_then(ZendClassObject::<FunctionError>::from_zend_obj)
@@ -236,9 +310,10 @@ fn called(answered: ext_php_rs::error::Result<Zval>) -> Result<Result<Zval, Stri
                 .ok()
                 .map(|refused| refused.kind.clone())
         });
-    if let Some(kind) = refused {
+    if let Some(refused) = refused {
         drop(ExecutorGlobals::take_exception());
-        return Ok(Err(kind));
+        // A `FunctionError` is made of a kind there is, so it is found.
+        return kind(&refused).map(Err);
     }
     // What else the function threw is pending, and the engine throws it as
     // it is once the call returns, in place of anything thrown here. A
@@ -247,27 +322,26 @@ fn called(answered: ext_php_rs::error::Result<Zval>) -> Result<Result<Zval, Stri
     answered.map(Ok).map_err(|_| failure::thrown())
 }
 
-/// An input the bridge handed out, in PHP: `['value' => …, 'options' =>
+/// An input the crate handed out, in PHP: `['value' => …, 'options' =>
 /// […]]`, its value a `Number` where it is a number.
-fn input(input: &Json) -> Result<Zval, PhpException> {
+fn input(input: &Input) -> Result<Zval, PhpException> {
     let mut written = ZendHashTable::new();
-    written.insert("value", super::written(&input["value"])?)?;
-    written.insert("options", inputs(&input["options"])?)?;
+    written.insert("value", super::written(&input.value)?)?;
+    written.insert("options", inputs(&input.options)?)?;
     written.into_zval(false).map_err(PhpException::from)
 }
 
-/// Options the bridge handed out, by name, each an input in PHP.
-fn inputs(options: &Json) -> Result<Zval, PhpException> {
+/// Options the crate handed out, by name, each an input in PHP.
+fn inputs(options: &Options) -> Result<Zval, PhpException> {
     let mut written = ZendHashTable::new();
-    for (name, option) in options.as_object().into_iter().flatten() {
+    for (name, option) in options {
         written.insert(name.as_str(), input(option)?)?;
     }
     written.into_zval(false).map_err(PhpException::from)
 }
 
-/// Refuses a field of `answer` that is none of `known`, as the bridge
-/// refuses one, so that a field written wrong is not taken for one left
-/// out.
+/// Refuses a field of `answer` that is none of `known`, so that a field
+/// written wrong is not taken for one left out.
 fn only(answer: &ZendHashTable, known: &[&str], of: &str) -> Result<(), PhpException> {
     let mut names = answer.iter().map(|(name, _)| name.to_string());
     match names.find(|name| !known.contains(&name.as_str())) {
@@ -276,51 +350,53 @@ fn only(answer: &ZendHashTable, known: &[&str], of: &str) -> Result<(), PhpExcep
     }
 }
 
-/// What a function resolved to, from what it answered, as the bridge reads
-/// it: text alone, or `value` and `text` at least. It is read in one order,
-/// the names of its fields, `value`, `options`, `text`, `direction`,
-/// `selects`, `errors`, then whether the value is one a message takes, so
-/// the first thing wrong with it is the one refused, whichever call it is.
-/// A `direction` that is null is none, and any other field that is null is
-/// refused, as one of another type is.
-fn resolved(answer: &Zval) -> Result<Json, PhpException> {
+/// What a function resolved to, from what it answered: text alone, or
+/// `value` and `text` at least. It is read in one order, the names of its
+/// fields, `value`, `options`, `text`, `direction`, `selects`, `errors`,
+/// then whether the value is one a message takes, so the first thing wrong
+/// with it is the one refused, whichever call it is. A `direction` that is
+/// null is none, and any other field that is null is refused, as one of
+/// another type is.
+fn resolved(answer: &Zval) -> Result<Resolved, PhpException> {
     if let Some(text) = answer.str() {
-        return Ok(json!(text));
+        return Ok(Resolved::from(text.to_owned()));
     }
     let answer = answer.array().ok_or_else(|| type_error(UNANSWERED))?;
     only(answer, &RESOLVED, "what a function resolved to")?;
     let value = answer.get("value").filter(|value| !value.is_null());
     let value = value.ok_or_else(|| type_error("a function resolves to a value"))?;
-    let mut resolved = Map::new();
-    if let Some(options) = answer.get("options") {
-        resolved.insert("options".to_owned(), self::options(options)?);
-    }
+    let options = answer.get("options").map(self::options).transpose()?;
     let text = answer.get("text").ok_or_else(|| type_error(UNWRITTEN))?;
-    resolved.insert("text".to_owned(), self::text(text)?);
-    if let Some(direction) = answer.get("direction").filter(|value| !value.is_null()) {
-        resolved.insert("direction".to_owned(), self::direction(direction)?);
-    }
-    if let Some(selects) = answer.get("selects") {
-        let selects = selects
+    let text = self::text(text)?;
+    let direction = answer.get("direction").filter(|value| !value.is_null());
+    let direction = direction.map(self::direction).transpose()?;
+    let selects = answer.get("selects").map(|selects| {
+        selects
             .bool()
-            .ok_or_else(|| type_error("whether a value selects is true or false"))?;
-        resolved.insert("selects".to_owned(), json!(selects));
-    }
+            .ok_or_else(|| type_error("whether a value selects is true or false"))
+    });
+    let selects = selects.transpose()?.unwrap_or_default();
+    let mut errors = Vec::new();
     if let Some(kinds) = answer.get("errors") {
-        let kinds = keys(kinds)?;
-        for name in &kinds {
-            kind(name)?;
+        for name in &keys(kinds)? {
+            errors.push(kind(name)?);
         }
-        resolved.insert("errors".to_owned(), json!(kinds));
     }
-    resolved.insert("value".to_owned(), super::given(value)?);
-    Ok(Json::Object(resolved))
+    Ok(Resolved {
+        value: super::given(value)?,
+        options: options.unwrap_or_default(),
+        text,
+        direction,
+        selects,
+        errors,
+    })
 }
 
 /// The direction of a resolved value: `ltr` or `rtl`.
-fn direction(direction: &Zval) -> Result<Json, PhpException> {
+fn direction(direction: &Zval) -> Result<Direction, PhpException> {
     match direction.str() {
-        Some(direction @ ("ltr" | "rtl")) => Ok(json!(direction)),
+        Some("ltr") => Ok(Direction::Ltr),
+        Some("rtl") => Ok(Direction::Rtl),
         Some(other) => Err(value_error(format!(
             "{other} is no direction; it is ltr or rtl"
         ))),
@@ -330,43 +406,43 @@ fn direction(direction: &Zval) -> Result<Json, PhpException> {
 
 /// How a resolved value is written: its text, or `['error' => …]`, the
 /// kind of the error that stops it.
-fn text(text: &Zval) -> Result<Json, PhpException> {
+fn text(text: &Zval) -> Result<Result<String, FunctionErrorKind>, PhpException> {
     if let Some(text) = text.str() {
-        return Ok(json!(text));
+        return Ok(Ok(text.to_owned()));
     }
     let stopped = text.array().filter(|stopped| stopped.len() == 1);
     let error = stopped
         .and_then(|stopped| stopped.get("error"))
         .and_then(Zval::str);
     let error = error.ok_or_else(|| type_error(UNWRITTEN))?;
-    Ok(json!({ "error": kind(error)? }))
+    Ok(Err(kind(error)?))
 }
 
-/// The options of a resolved value, by name, each an input as the bridge
-/// reads one.
-fn options(options: &Zval) -> Result<Json, PhpException> {
+/// The options of a resolved value, by name, each an input: its options
+/// read before its value.
+fn options(options: &Zval) -> Result<Options, PhpException> {
     let options = options
         .array()
         .ok_or_else(|| type_error("the options are an array of values"))?;
-    let mut read = Map::new();
+    let mut read = Options::new();
     for (name, option) in options {
         let option = option.array().ok_or_else(|| type_error(NO_OPTION))?;
         only(option, &OPTION, "an option")?;
         let value = option.get("value").filter(|value| !value.is_null());
         let value = value.ok_or_else(|| type_error(NO_OPTION))?;
-        let mut input = Map::new();
-        if let Some(options) = option.get("options") {
-            input.insert("options".to_owned(), self::options(options)?);
-        }
-        input.insert("value".to_owned(), super::given(value)?);
-        read.insert(name.to_string(), Json::Object(input));
+        let options = option.get("options").map(self::options).transpose()?;
+        let input = Input {
+            value: super::given(value)?,
+            options: options.unwrap_or_default(),
+        };
+        read.insert(name.to_string(), input);
     }
-    Ok(Json::Object(read))
+    Ok(read)
 }
 
-/// What a selector answered, as the bridge reads it: the keys it matches,
-/// best first, and those it finds bad, neither of them null.
-fn selection(answer: &Zval) -> Result<Json, PhpException> {
+/// What a selector answered: the keys it matches, best first, and those it
+/// finds bad, neither of them null.
+fn selection(answer: &Zval) -> Result<Selection, PhpException> {
     // `select` is declared to answer an array, so PHP refuses anything
     // else before it gets here; an array without its matches is refused
     // in the same words.
@@ -376,7 +452,7 @@ fn selection(answer: &Zval) -> Result<Json, PhpException> {
     let matches = answer.get("matches").ok_or_else(unselected)?;
     let matches = keys(matches)?;
     let bad = answer.get("bad").map(keys).transpose()?.unwrap_or_default();
-    Ok(json!({ "matches": matches, "bad": bad }))
+    Ok(Selection { matches, bad })
 }
 
 /// The strings of `list`, a list of keys or of kinds.

@@ -1,18 +1,18 @@
 //! `Lunarlight\MessageFormat\Unreadable`: a message, or a `Plural-Forms`
 //! header, that cannot be read, with every error of it.
 
+use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::Zval;
-use lunarlight_bridge::Failure;
-use serde_json::Value as Json;
+use ext_php_rs::types::{ZendHashTable, Zval};
+use lunarlight_messageformat::{MessageError, PluralFormsError, PseudoError};
+use lunarlight_said::Says as _;
 
-use crate::bridged;
 use crate::entries::invalid_argument_exception;
-use crate::explanation::Explanation;
-use crate::failure::refused;
 #[cfg(feature = "problem")]
-use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
+use crate::failure::unmet;
+#[cfg(feature = "problem")]
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
 use crate::thrown::{Made, thrown_by_factories};
 
 /// A message that cannot be read. Its message names the first error, and
@@ -28,9 +28,21 @@ use crate::thrown::{Made, thrown_by_factories};
 #[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct Unreadable {
-    kind: &'static str,
-    errors: Json,
-    explanation: Explanation,
+    /// Each error's kind, and its place.
+    errors: Vec<(&'static str, usize, usize)>,
+    /// The crate's error the refusal is explained with, where there is one.
+    refusal: Option<Refusal>,
+}
+
+/// The crate's error a message or a header could not be read for.
+enum Refusal {
+    /// The first error of a message.
+    Message(MessageError),
+    /// The one error of a header: reading stops at it.
+    Forms(PluralFormsError),
+    /// A message that is not written as a pseudo-localised one, as it
+    /// cannot be read.
+    Pseudo(PseudoError),
 }
 
 #[php_impl]
@@ -44,41 +56,102 @@ impl Unreadable {
     /// None in practice: memory for the arrays.
     #[php(getter)]
     pub fn get_errors(&self) -> Result<Zval, PhpException> {
-        bridged::php(&self.errors)
+        let mut errors = ZendHashTable::new();
+        for (kind, start, end) in &self.errors {
+            errors.push(super::place(kind, *start, *end)?)?;
+        }
+        errors.into_zval(false).map_err(PhpException::from)
     }
 
     /// The kind of the first error, in `snake_case`: the name it has in
     /// every language, which every refusal answers.
     pub fn kind(&self) -> &'static str {
-        self.kind
+        self.errors
+            .first()
+            .map(|(kind, ..)| *kind)
+            .unwrap_or_default()
     }
 }
 
 /// The refusal turns into the problem its reader sees, under the code the
-/// caller gives it, as the engine explains it.
+/// caller gives it, as the crate explains it.
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for Unreadable {
     fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
-        self.explanation.under(code)
+        let explained = self.refusal.as_ref().map(|refusal| match refusal {
+            Refusal::Message(error) => explained(error, code),
+            Refusal::Forms(error) => explained(error, code),
+            Refusal::Pseudo(error) => explained(error, code),
+        });
+        // A message with no error to name was refused for none, and PHP
+        // makes no `Unreadable` with no constructor of a final class.
+        explained
+            .ok_or(("the engine explained nothing", "the error is no engine's"))
+            .map_err(unmet)
     }
 }
 
-/// The `Unreadable` of `failure`, with the errors under `errors` in its
-/// detail, or the `ValueError` of one that names no error: a syntax there
-/// is not.
-pub(super) fn unreadable(failure: &Failure) -> PhpException {
-    let Some(errors) = failure.detail.get("errors") else {
-        return refused(failure);
-    };
-    let fields = Unreadable {
-        kind: failure.kind,
-        errors: errors.clone(),
-        explanation: Explanation::of(failure),
-    };
-    Made {
-        said: failure.said.as_deref().cloned(),
-        ..Made::new(fields, failure.message.clone())
+/// Each of `errors`, by its kind and its place.
+fn placed(errors: &[MessageError]) -> Vec<(&'static str, usize, usize)> {
+    let placed = errors.iter().map(|error| {
+        let span = error.span();
+        (error.kind(), span.start, span.end)
+    });
+    placed.collect()
+}
+
+impl Unreadable {
+    /// The `Unreadable` of a message that has `errors`, which names the
+    /// first, to be thrown.
+    pub(super) fn message(errors: Vec<MessageError>) -> PhpException {
+        let placed = placed(&errors);
+        let first = errors.into_iter().next();
+        let message = first.as_ref().map(ToString::to_string).unwrap_or_default();
+        let said = first.as_ref().map(|first| first.said().into_owned());
+        let fields = Self {
+            errors: placed,
+            refusal: first.map(Refusal::Message),
+        };
+        Made {
+            said,
+            ..Made::new(fields, message)
+        }
+        .thrown()
     }
-    .thrown()
+
+    /// The `Unreadable` of a header that cannot be read, with its one
+    /// error, to be thrown.
+    pub(super) fn forms(error: PluralFormsError) -> PhpException {
+        let span = error.span();
+        let errors = vec![(error.kind(), span.start, span.end)];
+        let message = error.to_string();
+        let said = error.said().into_owned();
+        let fields = Self {
+            errors,
+            refusal: Some(Refusal::Forms(error)),
+        };
+        Made {
+            said: Some(said),
+            ..Made::new(fields, message)
+        }
+        .thrown()
+    }
+
+    /// The `Unreadable` of a message that is not written as a
+    /// pseudo-localised one as it cannot be read, with every error, to be
+    /// thrown.
+    pub(super) fn pseudo(error: PseudoError) -> PhpException {
+        let message = error.to_string();
+        let said = error.said().into_owned();
+        let fields = Self {
+            errors: placed(error.errors()),
+            refusal: Some(Refusal::Pseudo(error)),
+        };
+        Made {
+            said: Some(said),
+            ..Made::new(fields, message)
+        }
+        .thrown()
+    }
 }

@@ -1,5 +1,5 @@
 //! `Lunarlight\MessageFormat\…`: reading, checking and writing translated
-//! messages, over the bridge's `messageformat`.
+//! messages, over the crate.
 //!
 //! The classes follow the engine's own API, in the shape the extension gives
 //! every component: a `Message` is read once and then asked about, a `Formatter`
@@ -9,8 +9,8 @@
 //!
 //! An application's own functions are given by their names, each a
 //! `MessageFunction` or a callable (`function`). A number is a `Number`, so
-//! that `1.0` stays `1.0` on its way through PHP. The engine asks each call
-//! through the bridge's question loop, and the function answers it; what a
+//! that `1.0` stays `1.0` on its way through PHP. The crate calls each
+//! function as it calls one of its own, and the function answers it; what a
 //! function throws that is no `FunctionError`, or answers that is none of
 //! what it may answer, is thrown from `format`, and no function is asked
 //! anything more.
@@ -36,17 +36,15 @@ use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, ZendHashTable, Zval};
-use lunarlight_bridge::Step;
-use lunarlight_bridge::messageformat as bridge;
-use serde_json::{Map, Value as Json, json};
+use lunarlight_locale::Tag;
+use lunarlight_messageformat::{Arguments, Finding, FormattedPart, MessageError, Syntax, Value};
 
-use crate::failure::{refused, value_error};
+use crate::failure::{self, value_error};
 use crate::identity::Classes;
-use crate::{bridged, failure};
+use crate::number::whole;
 
 pub(crate) use function::startup;
 pub(crate) use unreadable::Unreadable;
-use unreadable::unreadable;
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -69,21 +67,38 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 /// The syntax a message is read in unless another is named.
 const MF2: &str = "mf2";
 
-/// What a message the bridge does not write is refused with.
-const UNWRITTEN: &str = "the message cannot be written";
+/// The syntax named `name`: `mf1` or `mf2`.
+///
+/// # Errors
+///
+/// A `ValueError` for another, in the words every language refuses it in.
+fn syntax(name: &str) -> Result<Syntax, PhpException> {
+    match name {
+        "mf1" => Ok(Syntax::One),
+        "mf2" => Ok(Syntax::Two),
+        other => Err(value_error(format!(
+            "{other} is no syntax; it is mf1 or mf2"
+        ))),
+    }
+}
 
-/// Why: a function was asked for by a name none was given by.
-const UNASKED: &str = "a function was asked for by a name none was given by";
-
-/// Why: the bridge refused a request the extension wrote.
-const REFUSED: &str = "the bridge refused the request it was handed";
+/// The locale `text` writes.
+///
+/// # Errors
+///
+/// A `ValueError` where it is no language tag, in the words of the crate's
+/// `TagError`.
+fn locale(text: &str) -> Result<Tag, PhpException> {
+    text.parse()
+        .map_err(|refused: lunarlight_locale::TagError| value_error(refused.to_string()))
+}
 
 /// A number as MF2 writes it, without the rounding of a float.
 #[php_class]
 #[php(name = "Lunarlight\\MessageFormat\\Number")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[derive(Clone)]
-pub struct Number(String);
+pub struct Number(lunarlight_messageformat::Number);
 
 #[php_impl]
 impl Number {
@@ -94,7 +109,7 @@ impl Number {
     /// A `ValueError` where `text` is no number, or not one this small.
     #[php(sensitive(text))]
     pub fn __construct(text: &str) -> Result<Self, PhpException> {
-        bridge::number(text)
+        text.parse()
             .map(Self)
             .map_err(|_| value_error(format!("{text} is not a number")))
     }
@@ -109,83 +124,104 @@ impl Number {
         Self::__construct(text)
     }
 
-    /// The number, as it is written.
+    /// The number, as it is written: `1e3` is `1000`, and `1.0` stays
+    /// `1.0`.
     pub fn __to_string(&self) -> String {
-        self.0.clone()
+        self.0.to_string()
     }
 }
 
-/// The text of the number `number`, a float, as the engine reads a float:
-/// the shortest number that is it. Infinity is no number here.
-fn float(number: f64) -> Result<String, PhpException> {
-    bridge::number(&number.to_string())
-        .map_err(|_| value_error(format!("{number} is not a number a message is given")))
+/// The number `number` writes, an integer or a float, as the crate reads
+/// its text: a float as the shortest number that is it. Infinity is no
+/// number here.
+fn number(
+    number: impl std::fmt::Display,
+) -> Result<lunarlight_messageformat::Number, PhpException> {
+    let text = number.to_string();
+    text.parse()
+        .map_err(|_| value_error(format!("{text} is not a number a message is given")))
 }
 
-/// A value as a message is given it.
-enum Given {
-    /// A number, as MF2 writes it.
-    Number(String),
-    Text(String),
-    List(Vec<String>),
-}
-
-impl Given {
-    /// `value` as a message is given it: an `int`, a `float` or a `Number`
-    /// is a number, a string is text, and a list of strings is a list.
-    fn of(value: &Zval) -> Result<Self, PhpException> {
-        if let Some(number) = value.long() {
-            return Ok(Self::Number(number.to_string()));
-        }
-        if let Some(number) = value.double() {
-            return float(number).map(Self::Number);
-        }
-        if let Some(text) = value.str() {
-            return Ok(Self::Text(text.to_owned()));
-        }
-        if let Some(number) = value.extract::<ClassRef<Number>>() {
-            return Ok(Self::Number(number.0.clone()));
-        }
-        if let Some(list) = value.array() {
-            return texts(list).map(Self::List);
-        }
-        Err(failure::type_error(
-            "a value of a message is an int, a float, a string, a Number or a list of strings",
-        ))
+/// `value` as a message is given it: an `int`, a `float` or a `Number` is a
+/// number, a string is text, and a list of strings is a list.
+///
+/// # Errors
+///
+/// A `TypeError` where it is none of those, and a `ValueError` for a float
+/// that is no number.
+fn given(value: &Zval) -> Result<Value, PhpException> {
+    if let Some(whole) = value.long() {
+        return number(whole).map(Value::Number);
     }
-
-    /// The value as the bridge reads one.
-    fn json(self) -> Json {
-        match self {
-            Self::Number(number) => json!({ "number": number }),
-            Self::Text(text) => json!(text),
-            Self::List(texts) => json!(texts),
-        }
+    if let Some(float) = value.double() {
+        return number(float).map(Value::Number);
     }
+    if let Some(text) = value.str() {
+        return Ok(Value::Text(text.to_owned()));
+    }
+    if let Some(number) = value.extract::<ClassRef<Number>>() {
+        return Ok(Value::Number(number.0.clone()));
+    }
+    if let Some(list) = value.array() {
+        return texts(list).map(Value::List);
+    }
+    Err(failure::type_error(
+        "a value of a message is an int, a float, a string, a Number or a list of strings",
+    ))
 }
 
-/// `value` as the bridge reads a value a message is given.
-fn given(value: &Zval) -> Result<Json, PhpException> {
-    Given::of(value).map(Given::json)
-}
-
-/// A value the bridge handed out, in PHP: a number, which it hands out as
-/// `{ "number" }`, is a `Number`, and text and a list are as JSON reads
-/// them.
-fn written(value: &Json) -> Result<Zval, PhpException> {
-    match value.get("number").and_then(Json::as_str) {
-        Some(number) => ZendClassObject::new(Number(number.to_owned()))
+/// A value the crate handed out, in PHP: a number is a `Number`, text a
+/// string, and a list a list of strings.
+fn written(value: &Value) -> Result<Zval, PhpException> {
+    match value {
+        Value::Number(number) => ZendClassObject::new(Number(number.clone()))
             .into_zval(false)
             .map_err(PhpException::from),
-        None => bridged::php(value),
+        Value::Text(text) => text.as_str().into_zval(false).map_err(PhpException::from),
+        Value::List(texts) => texts.clone().into_zval(false).map_err(PhpException::from),
     }
+}
+
+/// `errors` as PHP's arrays of their kind and their place.
+fn errors(errors: &[MessageError]) -> Result<ZBox<ZendHashTable>, PhpException> {
+    let mut list = ZendHashTable::new();
+    for error in errors {
+        let span = error.span();
+        list.push(place(error.kind(), span.start, span.end)?)?;
+    }
+    Ok(list)
+}
+
+/// `['kind' => …, 'start' => …, 'end' => …]`.
+fn place(kind: &str, start: usize, end: usize) -> Result<ZBox<ZendHashTable>, PhpException> {
+    let mut place = ZendHashTable::new();
+    place.insert("kind", kind)?;
+    place.insert("start", whole(start))?;
+    place.insert("end", whole(end))?;
+    Ok(place)
+}
+
+/// `findings` as PHP's arrays of their kind, the name they are about, their
+/// place, and the name it most likely meant, or `null`.
+fn findings(findings: &[Finding]) -> Result<Zval, PhpException> {
+    let mut list = ZendHashTable::new();
+    for finding in findings {
+        let mut found = ZendHashTable::new();
+        found.insert("kind", finding.kind.name())?;
+        found.insert("name", finding.name.as_str())?;
+        found.insert("start", whole(finding.span.start))?;
+        found.insert("end", whole(finding.span.end))?;
+        found.insert("meant", finding.meant)?;
+        list.push(found)?;
+    }
+    list.into_zval(false).map_err(PhpException::from)
 }
 
 /// A message that was read, and has nothing wrong with it.
 #[php_class]
 #[php(name = "Lunarlight\\MessageFormat\\Message")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-pub struct Message(bridge::Message);
+pub struct Message(lunarlight_messageformat::Message);
 
 #[php_impl]
 impl Message {
@@ -204,9 +240,9 @@ impl Message {
     #[php(defaults(syntax = MF2))]
     #[php(sensitive(text))]
     pub fn parse(text: &str, syntax: &str) -> Result<Self, PhpException> {
-        bridge::Message::parse(text, syntax)
+        lunarlight_messageformat::Message::parse(text, self::syntax(syntax)?)
             .map(Self)
-            .map_err(|failure| unreadable(&failure))
+            .map_err(Unreadable::message)
     }
 
     /// Its arguments, by name: `['kinds' => […], 'start' => …, 'end' => …]`,
@@ -216,7 +252,16 @@ impl Message {
     ///
     /// None in practice: memory for the arrays.
     pub fn arguments(&self) -> Result<Zval, PhpException> {
-        bridged::answer(&self.0.arguments())
+        let mut arguments = ZendHashTable::new();
+        for argument in self.0.arguments() {
+            let kinds: Vec<&str> = argument.kinds.iter().map(|kind| kind.name()).collect();
+            let mut place = ZendHashTable::new();
+            place.insert("kinds", kinds)?;
+            place.insert("start", whole(argument.span.start))?;
+            place.insert("end", whole(argument.span.end))?;
+            arguments.insert(argument.name.as_str(), place)?;
+        }
+        arguments.into_zval(false).map_err(PhpException::from)
     }
 
     /// What someone should look at in it, written for `locale`.
@@ -225,7 +270,7 @@ impl Message {
     ///
     /// A `ValueError` where `locale` is no language tag.
     pub fn check(&self, locale: &str) -> Result<Zval, PhpException> {
-        bridged::answer(&self.0.check(locale).map_err(|failure| refused(&failure))?)
+        findings(&self.0.check(&self::locale(locale)?))
     }
 
     /// What someone should look at in it, as a translation of `source`.
@@ -234,7 +279,7 @@ impl Message {
     ///
     /// None in practice: memory for the arrays.
     pub fn compare(&self, source: &Message) -> Result<Zval, PhpException> {
-        bridged::answer(&self.0.compare(&source.0))
+        findings(&self.0.compare(&source.0))
     }
 }
 
@@ -243,7 +288,7 @@ impl Message {
 #[php(name = "Lunarlight\\MessageFormat\\Formatter")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Formatter {
-    locale: String,
+    locale: Tag,
     isolate: Option<bool>,
     functions: BTreeMap<String, Zval>,
 }
@@ -276,11 +321,9 @@ impl Formatter {
         for (name, function) in functions.into_iter().flat_map(ZendHashTable::iter) {
             named.insert(name.to_string(), function::of(function)?);
         }
-        // The locale is read here, as every message is written for it: the
-        // tag of the plural rules is the tag a message is written for.
-        bridge::PluralRules::cardinal(locale).map_err(|failure| refused(&failure))?;
+        // The locale is read here, as every message is written for it.
         Ok(Self {
-            locale: locale.to_owned(),
+            locale: self::locale(locale)?,
             isolate,
             functions: named,
         })
@@ -298,53 +341,30 @@ impl Formatter {
         message: &Message,
         arguments: Option<&ZendHashTable>,
     ) -> Result<Formatted, PhpException> {
-        let mut given = Map::new();
+        let mut given = Arguments::new();
         for (name, value) in arguments.into_iter().flat_map(ZendHashTable::iter) {
-            given.insert(name.to_string(), self::given(value)?);
+            given = given.with(&name.to_string(), self::given(value)?);
         }
-        let mut request = json!({
-            "locale": self.locale,
-            "arguments": given,
-            "functions": self.functions.keys().collect::<Vec<_>>(),
-        });
-        if let (Some(isolate), Json::Object(fields)) = (self.isolate, &mut request) {
-            fields.insert("isolate".to_owned(), json!(isolate));
+        let asked = function::Asked::default();
+        let hosted: Vec<function::Hosted<'_>> = self
+            .functions
+            .iter()
+            .map(|(name, function)| function::Hosted::new(name, function, &asked))
+            .collect();
+        let mut engine = lunarlight_messageformat::Formatter::new(self.locale.clone());
+        for function in &hosted {
+            engine = engine.with(function.name(), function);
         }
-        let mut step = message.0.format(&request.to_string());
-        loop {
-            match step {
-                // A request the extension wrote, of a locale it read and of
-                // values it checked, is one the bridge writes.
-                Step::Done(done) => {
-                    let answer = done.ok().ok_or((UNWRITTEN, REFUSED));
-                    let answer = answer.map_err(failure::unmet)?;
-                    return Formatted::read(&answer);
-                }
-                Step::Asks(task) => {
-                    let answer = self.answer(task.question())?;
-                    step = task.answer(&answer);
-                }
-            }
+        if let Some(isolate) = self.isolate {
+            engine = engine.isolating(isolate);
         }
-    }
-}
-
-impl Formatter {
-    /// The answer to `question`, a call of one of the application's
-    /// functions, as the function gives it.
-    ///
-    /// # Errors
-    ///
-    /// Whatever the function throws that is no `FunctionError`, and a
-    /// `TypeError` or a `ValueError` where what it answers is none of what a
-    /// function answers.
-    fn answer(&self, question: &str) -> Result<String, PhpException> {
-        let question = bridged::read(question)?;
-        let name = question.get("name").and_then(Json::as_str).unwrap_or("");
-        // The bridge asks only of the names the request lists.
-        let function = self.functions.get(name).ok_or((UNWRITTEN, UNASKED));
-        let function = function.map_err(failure::unmet)?;
-        function::answer(function, &question)
+        let formatted = engine.format(&message.0, &given);
+        asked.thrown()?;
+        Ok(Formatted {
+            text: formatted.to_string(),
+            parts: formatted.parts,
+            errors: formatted.errors,
+        })
     }
 }
 
@@ -368,22 +388,8 @@ fn texts(list: &ZendHashTable) -> Result<Vec<String>, PhpException> {
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Formatted {
     text: String,
-    parts: Json,
-    errors: Json,
-}
-
-impl Formatted {
-    /// What the bridge answered, `{ "text", "parts", "errors" }`.
-    fn read(answer: &str) -> Result<Self, PhpException> {
-        let mut answer = bridged::read(answer)?;
-        let mut take = |name: &str| answer.get_mut(name).map(Json::take).unwrap_or_default();
-        let (text, parts, errors) = (take("text"), take("parts"), take("errors"));
-        Ok(Self {
-            text: text.as_str().unwrap_or_default().to_owned(),
-            parts,
-            errors,
-        })
-    }
+    parts: Vec<FormattedPart>,
+    errors: Vec<MessageError>,
 }
 
 #[php_impl]
@@ -401,7 +407,11 @@ impl Formatted {
     ///
     /// None in practice: memory for the arrays.
     pub fn parts(&self) -> Result<Zval, PhpException> {
-        bridged::php(&self.parts)
+        let mut parts = ZendHashTable::new();
+        for part in &self.parts {
+            parts.push(self::part(part)?)?;
+        }
+        parts.into_zval(false).map_err(PhpException::from)
     }
 
     /// What was wrong: `['kind' => …, 'line' => …, 'start' => …, 'end' =>
@@ -411,8 +421,61 @@ impl Formatted {
     ///
     /// None in practice: memory for the arrays.
     pub fn errors(&self) -> Result<Zval, PhpException> {
-        bridged::php(&self.errors)
+        errors(&self.errors)?
+            .into_zval(false)
+            .map_err(PhpException::from)
     }
+}
+
+/// `part` in PHP: text as itself, and every other part an array of what it
+/// is, then its `direction` or its `options`, then its `id`, where it has
+/// them.
+fn part(part: &FormattedPart) -> Result<Zval, PhpException> {
+    let mut written = ZendHashTable::new();
+    let id = match part {
+        FormattedPart::Text(text) => {
+            return text.as_str().into_zval(false).map_err(PhpException::from);
+        }
+        FormattedPart::Isolate(mark) => {
+            written.insert("isolate", mark.to_string())?;
+            None
+        }
+        FormattedPart::Fallback(source) => {
+            written.insert("fallback", source.as_str())?;
+            None
+        }
+        FormattedPart::Value {
+            text,
+            id,
+            direction,
+        } => {
+            written.insert("value", text.as_str())?;
+            if let Some(direction) = direction {
+                written.insert("direction", direction.name())?;
+            }
+            id.as_deref()
+        }
+        FormattedPart::Markup {
+            kind,
+            name,
+            id,
+            options,
+        } => {
+            written.insert(kind.name(), name.as_str())?;
+            if !options.is_empty() {
+                let mut held = ZendHashTable::new();
+                for (option, value) in options {
+                    held.insert(option.as_str(), value.as_str())?;
+                }
+                written.insert("options", held)?;
+            }
+            id.as_deref()
+        }
+    };
+    if let Some(id) = id {
+        written.insert("id", id)?;
+    }
+    written.into_zval(false).map_err(PhpException::from)
 }
 
 /// The categories of plural rules, in the order CLDR writes them.
@@ -422,7 +485,7 @@ const CATEGORIES: [&str; 6] = ["zero", "one", "two", "few", "many", "other"];
 #[php_class]
 #[php(name = "Lunarlight\\MessageFormat\\PluralRules")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-pub struct PluralRules(bridge::PluralRules);
+pub struct PluralRules(lunarlight_messageformat::PluralRules);
 
 #[php_impl]
 impl PluralRules {
@@ -432,9 +495,10 @@ impl PluralRules {
     ///
     /// A `ValueError` where `locale` is no language tag.
     pub fn cardinal(locale: &str) -> Result<Self, PhpException> {
-        bridge::PluralRules::cardinal(locale)
-            .map(Self)
-            .map_err(|failure| refused(&failure))
+        let locale = self::locale(locale)?;
+        Ok(Self(lunarlight_messageformat::PluralRules::cardinal(
+            &locale,
+        )))
     }
 
     /// The rules by which `locale` orders.
@@ -443,9 +507,10 @@ impl PluralRules {
     ///
     /// A `ValueError` where `locale` is no language tag.
     pub fn ordinal(locale: &str) -> Result<Self, PhpException> {
-        bridge::PluralRules::ordinal(locale)
-            .map(Self)
-            .map_err(|failure| refused(&failure))
+        let locale = self::locale(locale)?;
+        Ok(Self(lunarlight_messageformat::PluralRules::ordinal(
+            &locale,
+        )))
     }
 
     /// The category of `number`, such as `one` or `other`. A string is read
@@ -456,13 +521,14 @@ impl PluralRules {
     /// A `ValueError` where `number` is none.
     #[php(sensitive(number))]
     pub fn category(&self, number: &Zval) -> Result<&'static str, PhpException> {
-        let text = match Given::of(number)? {
-            Given::Number(text) | Given::Text(text) => text,
-            Given::List(_) => return Err(failure::type_error("a number was expected")),
+        let number = match given(number)? {
+            Value::Number(number) => number,
+            Value::Text(text) => text
+                .parse()
+                .map_err(|_| value_error(format!("{text} is not a number")))?,
+            Value::List(_) => return Err(failure::type_error("a number was expected")),
         };
-        self.0
-            .category(&text)
-            .map_err(|_| value_error(format!("{text} is not a number")))
+        Ok(self.0.category(&number).name())
     }
 
     /// Its categories, each with the rule that chooses it, by name, in the
@@ -472,11 +538,15 @@ impl PluralRules {
     ///
     /// None in practice: memory for the array.
     pub fn categories(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
-        let rules = bridged::read(&self.0.categories())?;
+        let rules: BTreeMap<&str, &str> = self
+            .0
+            .categories()
+            .map(|(category, rule)| (category.name(), rule))
+            .collect();
         let mut categories = ZendHashTable::new();
         for category in CATEGORIES {
-            if let Some(rule) = rules.get(category).and_then(Json::as_str) {
-                categories.insert(category, rule)?;
+            if let Some(rule) = rules.get(category) {
+                categories.insert(category, *rule)?;
             }
         }
         Ok(categories)
@@ -488,13 +558,17 @@ impl PluralRules {
     ///
     /// # Errors
     ///
-    /// None in practice: the bridge answers the samples it writes.
+    /// None in practice: memory for the array.
     pub fn samples(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
-        let samples = bridged::read(&self.0.samples())?;
+        let mut samples: BTreeMap<&str, lunarlight_messageformat::Samples> = self
+            .0
+            .samples()
+            .map(|(category, samples)| (category.name(), samples))
+            .collect();
         let mut ordered = ZendHashTable::new();
         for category in CATEGORIES {
-            if let Some(samples) = samples.get(category) {
-                ordered.insert(category, samples::Samples::read(samples)?)?;
+            if let Some(samples) = samples.remove(category) {
+                ordered.insert(category, samples::Samples::of(&samples)?)?;
             }
         }
         Ok(ordered)
