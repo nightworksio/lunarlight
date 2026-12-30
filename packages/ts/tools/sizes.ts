@@ -433,8 +433,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // A message with its arguments, the JSON it leaves as, and how English writes a number, a length
     // of time, a size and a list; a text in quotes and a count with its unit are `shared`'.
     // Raised for what was said with each text in it held, and with no value. Raised for a length
-    // of time in its largest whole unit, and a phrase, the application's own words.
-    said: 1_850,
+    // of time in its largest whole unit, and a phrase, the application's own words. Raised for the
+    // error every component's error extends, and the lists of kinds and their sentences it is made
+    // with.
+    said: 2_050,
     // Cron and quiet hours, a wall clock as seconds, and each zone read through `Intl`, which
     // answers offsets alone, so the instant a skipped time jumps to is searched for, and a wall
     // clock checked to be a time the calendar has; a date's days from 1970 and a leap year are
