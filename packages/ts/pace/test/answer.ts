@@ -17,6 +17,7 @@ import {
     Allowance,
     type Answer,
     Budget,
+    Currency,
     Hint,
     Jitter,
     Pace,
@@ -24,7 +25,6 @@ import {
     type Reserved,
     Retry,
     Retrying,
-    Unit,
     outcome,
 } from '../src/index.ts';
 import { answer as answerOf, request } from './scripted.ts';
@@ -217,7 +217,7 @@ async function send(rest: Fields): Promise<unknown> {
 /** What an allowance holds after each step of a case. */
 function allowed(rest: Fields): unknown {
     const read = fields(rest, ['most', 'steps']);
-    const allowance = new Allowance(Unit.TOKENS, number(read['most']));
+    const allowance = new Allowance(Currency.TOKENS, number(read['most']));
     const reserved: (Reserved | undefined)[] = [];
     const taken = (place: unknown) => {
         const made = reserved[number(place)];

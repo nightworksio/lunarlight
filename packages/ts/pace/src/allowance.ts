@@ -24,15 +24,15 @@ function sum(one: number, other: number): number {
  * sends or by the request counts in that, and a refusal names it, so whoever reads it knows which
  * limit was met.
  */
-export class Unit {
+export class Currency {
     /** Requests sent. */
-    static readonly REQUESTS: Unit = new Unit('request', 'requests');
+    static readonly REQUESTS: Currency = new Currency('request', 'requests');
     /** Bytes sent or read. */
-    static readonly BYTES: Unit = new Unit('byte', 'bytes');
+    static readonly BYTES: Currency = new Currency('byte', 'bytes');
     /** The tokens a language model counts. */
-    static readonly TOKENS: Unit = new Unit('token', 'tokens');
+    static readonly TOKENS: Currency = new Currency('token', 'tokens');
     /** Characters, counted as a {@link Measure} the caller chooses counts them. */
-    static readonly CHARACTERS: Unit = new Unit('character', 'characters');
+    static readonly CHARACTERS: Currency = new Currency('character', 'characters');
 
     /** Its name where there is one of it. */
     readonly one: string;
@@ -52,7 +52,7 @@ export class Unit {
 }
 
 /**
- * What a run may spend in all, in a {@link Unit} the caller names, and what it has spent.
+ * What a run may spend in all, in a {@link Currency} the caller names, and what it has spent.
  *
  * A run that pays for what it asks reserves what a piece of work will cost before it starts it, at
  * an estimate, and settles the reservation to what the work came to once the service has counted
@@ -69,14 +69,14 @@ export class Unit {
  */
 export class Allowance {
     /** What it counts. */
-    readonly unit: Unit;
+    readonly unit: Currency;
     /** The most it pays for. */
     readonly most: number;
     #spent = 0;
     #held = 0;
 
     /** An allowance of `most` of `unit`, of which nothing is spent. */
-    constructor(unit: Unit, most: number) {
+    constructor(unit: Currency, most: number) {
         this.unit = unit;
         this.most = counted(most, 'an allowance');
     }
@@ -189,7 +189,7 @@ export class Overdrawn extends Error implements Explain, Says {
     /** The kind's name, the same in every language. */
     readonly kind = 'overdrawn';
     /** What the allowance counts. */
-    readonly unit: Unit;
+    readonly unit: Currency;
     /** The most the allowance pays for. */
     readonly most: number;
     /** What was asked of it. */
@@ -199,7 +199,7 @@ export class Overdrawn extends Error implements Explain, Says {
     readonly #sentence: Sentence;
 
     /** @internal */
-    constructor(unit: Unit, most: number, asked: number, left: number) {
+    constructor(unit: Currency, most: number, asked: number, left: number) {
         const message = messages.allowanceOverdrawn(
             most,
             unit.of(most),

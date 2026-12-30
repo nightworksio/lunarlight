@@ -12,10 +12,11 @@
  * breaker, takes a place, waits its turn and counts against the budget; a request waiting to be sent
  * again holds no place, and one the breaker refuses takes none and spends nothing.
  *
- * - {@link Allowance}, what a run may spend in a {@link Unit} the caller names, tokens, characters,
- *   requests or bytes, reserved at an estimate before a piece of work starts and settled to what it
- *   came to, with {@link Overdrawn} for a piece of work it cannot pay for. A text is counted in the
- *   `Measure` its limit counts in, which the lines package's `measured` counts.
+ * - {@link Allowance}, what a run may spend in a {@link Currency} the caller names, tokens,
+ *   characters, requests or bytes, reserved at an estimate before a piece of work starts and
+ *   settled to what it came to, with {@link Overdrawn} for a piece of work it cannot pay for. A
+ *   text is counted in the `Measure` its limit counts in, which the lines package's `measured`
+ *   counts.
  * - {@link Retry}, how many attempts in all and after how long a request is sent again, {@link Hint},
  *   where a service names in its answer's body how long to wait or that it refused for its rate
  *   limit, and `Jitter`, how far a wait the sender chose is moved at random. A {@link Decision} is
@@ -29,7 +30,7 @@
  * themselves as the problem package's `Problem`. Every wait is in milliseconds.
  */
 
-export { Allowance, Overdrawn, Reserved, Unit } from './allowance.ts';
+export { Allowance, Currency, Overdrawn, Reserved } from './allowance.ts';
 export { AtOnce } from './at-once.ts';
 export { Breaking, Tripped, type TrippedKind, outcome } from './breaking.ts';
 export { Budget, Spent, type SpentKind } from './budget.ts';
