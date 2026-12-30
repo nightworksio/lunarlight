@@ -26,6 +26,7 @@ go get github.com/nightworksio/lunarlight-go
 | [`egress`](egress/README.md) | Where a connection may be made, judged by a policy before it is made. |
 | [`trace`](trace/README.md) | Traces, metrics and logs as OpenTelemetry carries them, each text through a redactor. |
 | [`http`](http/README.md) | Byte ranges: a `Range` written and read, and a `Content-Range` answered and held to what was asked. |
+| [`schedule`](schedule/README.md) | When a cron expression or an interval fires, and whether a quiet window holds, on a zone's wall clock. |
 | [`hls`](hls/README.md) | HLS playlists read within limits and written again with their addresses replaced. |
 | [`session`](session/README.md) | A cookie session's id drawn and keyed, its standing against its limits, and the cross-site check. |
 | [`token`](token/README.md) | Short signed tokens, random tokens and their hashes, one-time codes and TOTP. |

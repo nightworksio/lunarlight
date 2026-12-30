@@ -36,8 +36,11 @@ engine="${module}/internal/native/lunarlight.wasm"
 # module carries the engine whole.
 carried=cassette,cloudevents,doctor,egress,hls,http,locale
 carried+=,messageformat,messageformat-dates,messageformat-lists,messageformat-numbers
-carried+=,problem,redact,secret,session,statement,token,trace
+carried+=,problem,redact,schedule,secret,session,statement,token,trace
 carried+=,webauthn,webhook,webhook-id-token,webhook-sign
+# A zone by its name, from the time zone database the engine carries, so a
+# program reads every zone's rules as every other language does.
+carried+=,zones
 # No component: the redactor's patterns searched by a lazy DFA, some three
 # times faster for 106 KB of the module, as nobody waits for its bytes here.
 carried+=,fast-patterns
