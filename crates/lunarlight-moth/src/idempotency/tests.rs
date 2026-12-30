@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use http::request::Parts;
 use http::{Method, Request};
 use lunarlight_http::Nonce;
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom};
+use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock};
 
 use super::*;
 use crate::testing::{answered, kind, unwired};
@@ -18,7 +18,7 @@ const WORKING: Duration = Duration::from_mins(1);
 #[derive(Clone, Default)]
 struct Bench {
     kv: Arc<FakeKv>,
-    clock: Arc<FakeClock>,
+    clock: Arc<StoppedClock>,
     done: Arc<AtomicUsize>,
 }
 
@@ -316,7 +316,7 @@ impl<C> Extract<C> for Prefixed {
 fn a_caller_is_given_what_its_route_keeps_for_it() {
     let once = Once::new(
         FakeKv::default(),
-        FakeClock::default(),
+        StoppedClock::default(),
         FakeRandom::seeded(1),
         Vec::new(),
     );

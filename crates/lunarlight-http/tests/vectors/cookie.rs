@@ -3,7 +3,7 @@
 
 use lunarlight_http::{CookieError, Jar, SameSite, Scope, SetCookie, cookie_header, cookies};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
@@ -71,7 +71,7 @@ pub(crate) fn answer(case: &str, input: &Input) -> Json {
 
 /// The answer to a case of `cookie/jar/`: what each step came to.
 pub(crate) fn jar(input: &Input) -> Json {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let scope = match input.scope.as_deref() {
         None | Some("origin") => Scope::Origin,
         Some("host") => Scope::Host,

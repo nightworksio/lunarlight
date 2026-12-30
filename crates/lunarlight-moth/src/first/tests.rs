@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use http::request::Builder;
 use http::{HeaderMap, Method, StatusCode};
-use lunarlight_testkit::{FakeTimer, answered};
+use lunarlight_testkit::{StoppedTimer, answered};
 
 use super::*;
 use crate::answer::Response;
@@ -172,7 +172,7 @@ fn a_stranger_s_body_that_goes_by_in_pieces_is_never_asked_for() {
     let app = app(&Counted::default());
     for path in ["/pieces", "/echo"] {
         let request = Request::post(path).body(Unasked).unwrap();
-        let answer = answered(app.answer_pieces(request, FakeTimer::default(), None)).unwrap();
+        let answer = answered(app.answer_pieces(request, StoppedTimer::default(), None)).unwrap();
         assert_eq!(answer.status(), StatusCode::UNAUTHORIZED, "{path}");
     }
 }
@@ -244,13 +244,13 @@ fn an_open_path_is_open_as_it_is_written_and_no_other_way() {
 #[test]
 fn a_stranger_past_a_rate_limit_costs_the_store_nothing() {
     use lunarlight_store::{Limit, Limiter, Rate};
-    use lunarlight_testkit::{FakeClock, FakeKv};
+    use lunarlight_testkit::{FakeKv, StoppedClock};
 
     use crate::{Fails, RateLimits};
 
     let limiter = Limiter::new(
         FakeKv::default(),
-        FakeClock::default(),
+        StoppedClock::default(),
         vec!["limits".to_owned()],
     );
     let one = Limit::new("all", Rate::every(Duration::from_secs(60)).burst(1));

@@ -8,7 +8,7 @@ use jiff::Timestamp;
 use lunarlight_clock::{Clock, Timer};
 use lunarlight_egress::{Resolver, Unresolved};
 
-use crate::FakeTimer;
+use crate::StoppedTimer;
 use crate::awaited::awaited;
 use crate::held::Held;
 use crate::when::When;
@@ -29,7 +29,7 @@ type Looked = Result<Vec<IpAddr>, Unresolved>;
 struct Names {
     answers: BTreeMap<String, VecDeque<(Looked, When)>>,
     asked: Vec<String>,
-    timer: Option<FakeTimer>,
+    timer: Option<StoppedTimer>,
 }
 
 impl FakeResolver {
@@ -58,7 +58,7 @@ impl FakeResolver {
         host: &str,
         addresses: impl IntoIterator<Item = A>,
         after: Duration,
-        timer: &FakeTimer,
+        timer: &StoppedTimer,
     ) -> Self {
         let addresses = addresses.into_iter().map(Into::into).collect();
         self.answering_when(host, Ok(addresses), When::After(after, timer.clone()))
@@ -89,7 +89,7 @@ impl FakeResolver {
 
     /// The resolver, waiting on `timer` where it is asked to wait.
     #[must_use]
-    pub fn timing(self, timer: &FakeTimer) -> Self {
+    pub fn timing(self, timer: &StoppedTimer) -> Self {
         self.0.lock().timer = Some(timer.clone());
         self
     }
@@ -146,7 +146,7 @@ mod tests {
 
     use super::*;
     use crate::testing::finished;
-    use crate::{FakeClock, poll_once};
+    use crate::{StoppedClock, poll_once};
 
     #[test]
     fn a_name_stands_for_what_it_was_given_and_any_other_for_nothing() {
@@ -173,8 +173,8 @@ mod tests {
 
     #[test]
     fn it_waits_on_the_timer_it_was_given_or_never() {
-        let clock = FakeClock::default();
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::default();
+        let timer = StoppedTimer::new(&clock);
         let resolver = FakeResolver::default().timing(&timer);
         let mut wait = pin!(resolver.sleep(Duration::from_secs(5)));
         assert_eq!(poll_once(wait.as_mut()), Poll::Pending);
@@ -189,9 +189,9 @@ mod tests {
 
     #[test]
     fn it_reads_its_timer_s_clock_or_one_that_stands_still() {
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         clock.advance(Duration::from_secs(7));
-        let resolver = FakeResolver::default().timing(&FakeTimer::new(&clock));
+        let resolver = FakeResolver::default().timing(&StoppedTimer::new(&clock));
         assert_eq!(resolver.now(), clock.now());
         assert_ne!(clock.now(), Timestamp::UNIX_EPOCH);
         assert_eq!(FakeResolver::default().now(), Timestamp::UNIX_EPOCH);
@@ -199,8 +199,8 @@ mod tests {
 
     #[test]
     fn a_name_can_stand_for_something_late_or_never() {
-        let clock = FakeClock::default();
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::default();
+        let timer = StoppedTimer::new(&clock);
         let resolver = FakeResolver::default()
             .late(
                 "api.example",

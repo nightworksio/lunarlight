@@ -262,7 +262,7 @@ mod limits {
     use std::time::Duration;
 
     use lunarlight_store::{Limit, Limiter, Rate};
-    use lunarlight_testkit::{FakeClock, FakeKv};
+    use lunarlight_testkit::{FakeKv, StoppedClock};
 
     use super::*;
     use crate::{Fails, RateLimits};
@@ -272,7 +272,7 @@ mod limits {
         let ran = Arc::new(AtomicUsize::new(0));
         let limiter = Limiter::new(
             Arc::new(FakeKv::default()),
-            FakeClock::default(),
+            StoppedClock::default(),
             vec!["limits".to_owned()],
         );
         let once = Limit::new("sockets", Rate::every(Duration::from_secs(60)).burst(1));

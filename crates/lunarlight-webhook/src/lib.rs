@@ -16,7 +16,7 @@
 //! use lunarlight_http::Headers;
 //! use lunarlight_secret::Secret;
 //! use lunarlight_testkit::vectors::hex;
-//! use lunarlight_testkit::{FakeClock, answered};
+//! use lunarlight_testkit::{StoppedClock, answered};
 //! use lunarlight_webhook::{Key, Keys, ProofKind, Refused, vendors, verify};
 //! use sha2::Sha256;
 //!
@@ -32,7 +32,7 @@
 //! // The keys that are active now, the host's verifier, and its clock.
 //! let keys: Keys = [Key::new(Secret::new(SIGNING))].into_iter().collect();
 //! let verifier = RustCrypto::verifying();
-//! let clock = FakeClock::at(Timestamp::from_second(1_800_000_060)?);
+//! let clock = StoppedClock::at(Timestamp::from_second(1_800_000_060)?);
 //!
 //! let verified = answered(verify(&verifier, &vendors::STRIPE, &headers, body, &keys, &clock))??;
 //! assert_eq!(verified.scheme(), "stripe");

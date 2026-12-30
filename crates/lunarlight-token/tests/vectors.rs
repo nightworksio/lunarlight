@@ -19,7 +19,7 @@ mod runner {
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::{self, Vector};
-    use lunarlight_testkit::{FakeClock, FakeRandom, answered};
+    use lunarlight_testkit::{FakeRandom, StoppedClock, answered};
     use lunarlight_token::{
         Codes, Error, Expect, Hash, KeptCode, Keys, Mint, Signing, Token, Totp,
     };
@@ -96,7 +96,7 @@ mod runner {
             asked = asked.audience(text(audience));
         }
         let random = FakeRandom::of(unhex(&input["nonce"]));
-        let clock = FakeClock::at(time(&input["now"]));
+        let clock = StoppedClock::at(time(&input["now"]));
         let minted = answered(signing.mint(&crypto(), &random, &clock, &asked)).unwrap()?;
         Ok(json!({
             "token": minted.token().expose(),
@@ -118,7 +118,7 @@ mod runner {
         if let Some(audience) = input.get("audience") {
             expect = expect.audience(text(audience));
         }
-        let clock = FakeClock::at(time(&input["now"]));
+        let clock = StoppedClock::at(time(&input["now"]));
         let token = text(&input["token"]);
         let mut claims = answered(keys.read(&crypto(), &clock, token, &expect)).unwrap()?;
         if let Some(written) = input.get("written") {
@@ -217,7 +217,7 @@ mod runner {
             let uri = totp.uri(text(&input["issuer"]), text(&input["account"]))?;
             return Ok(json!({ "ok": uri.expose() }));
         }
-        let clock = FakeClock::at(time(&input["now"]));
+        let clock = StoppedClock::at(time(&input["now"]));
         let after = match input.get("after") {
             None => None,
             Some(after) => match step(after) {

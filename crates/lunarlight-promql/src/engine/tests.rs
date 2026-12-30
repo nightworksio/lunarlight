@@ -1,5 +1,5 @@
 use lunarlight_clock::Timestamp;
-use lunarlight_testkit::{FakeClock, answered};
+use lunarlight_testkit::{StoppedClock, answered};
 
 use super::*;
 use crate::labels::Labels;
@@ -24,7 +24,7 @@ fn labels_that_are_made_for_an_answer_are_paid_for() {
     keep("one", &"y".repeat(150), 1, 1.0);
     keep("stays", "z", 0, 1.0);
     keep("stays", "z", 1, 1.0);
-    let clock = FakeClock::at(NOW);
+    let clock = StoppedClock::at(NOW);
     let engine = Engine::new(store, clock).lookback(Duration::from_millis(1));
     let asked = |text: &str, end, samples| {
         let settings = Settings {
@@ -69,7 +69,7 @@ fn a_query_is_answered_within_what_it_said_it_cost_and_no_less() {
     for at in 0..2 {
         store.record(&labels, at, 1.0).unwrap();
     }
-    let engine = Engine::new(store, FakeClock::at(NOW));
+    let engine = Engine::new(store, StoppedClock::at(NOW));
     let query = query(
         "label_replace(sum_over_time(a{job=~\"x|y\"}[2ms]), \"z\", \"$1\", \"job\", \"(.)\")",
     );
@@ -136,7 +136,7 @@ fn a_series_has_no_value_at_a_step_without_a_sample() {
     for at in [0, 2] {
         store.record(&labels, at, 1.0).unwrap();
     }
-    let engine = Engine::new(store, FakeClock::at(NOW)).lookback(Duration::from_millis(1));
+    let engine = Engine::new(store, StoppedClock::at(NOW)).lookback(Duration::from_millis(1));
     for text in ["count_values(\"v\", a)", "histogram_quantile(0.5, a)"] {
         let answer = answered(engine.range(&query(text), 0, 2, 1)).unwrap();
         let Value::Matrix(matrix) = answer.unwrap().value else {
@@ -152,7 +152,7 @@ fn what_no_step_changes_is_worked_out_once() {
     let store = Memory::new(MemoryLimits::new());
     let labels = Labels::new([("__name__", "a")]);
     store.record(&labels, 0, 1.0).unwrap();
-    let engine = Engine::new(store, FakeClock::at(NOW));
+    let engine = Engine::new(store, StoppedClock::at(NOW));
     let cost = |text: &str| {
         let answer = answered(engine.range(&query(text), 0, 9, 1)).unwrap();
         answer.unwrap().cost.samples
@@ -172,7 +172,7 @@ fn an_answer_has_no_more_series_than_it_may() {
     }
     let kinds = |most| {
         let limits = Limits::new().series(most);
-        let engine = Engine::new(&store, FakeClock::at(NOW)).limits(limits);
+        let engine = Engine::new(&store, StoppedClock::at(NOW)).limits(limits);
         // Each selector finds one.
         let query = query("a or b");
         let instant = answered(engine.instant(&query, 0)).unwrap();
@@ -191,7 +191,7 @@ fn a_comparison_that_answers_a_number_has_no_name_to_group_by() {
         let labels = Labels::new([("__name__", name), ("job", job)]);
         store.record(&labels, 0, 1.0).unwrap();
     }
-    let engine = Engine::new(store, FakeClock::at(NOW));
+    let engine = Engine::new(store, StoppedClock::at(NOW));
     let query = query("count by (__name__) ({job=~\".+\"} == bool {job=~\".+\"})");
     let answer = answered(engine.instant(&query, 0)).unwrap().unwrap();
     let Value::Vector(vector) = answer.value else {
@@ -209,7 +209,7 @@ fn a_number_to_keep_that_no_machine_counts_is_refused() {
     store
         .record(&labels, 1, -9_223_372_036_854_775_808.0)
         .unwrap();
-    let engine = Engine::new(store, FakeClock::at(NOW)).lookback(Duration::from_millis(1));
+    let engine = Engine::new(store, StoppedClock::at(NOW)).lookback(Duration::from_millis(1));
     let query = query("topk(scalar(kept), kept)");
     let answer = answered(engine.range(&query, 0, 1, 1)).unwrap();
     assert_eq!(answer.unwrap_err().reason(), Kind::Parameter);
@@ -221,7 +221,7 @@ fn an_engine_is_shared_between_threads_with_what_it_waits_for() {
         held
     }
     let store = Memory::new(MemoryLimits::new());
-    let engine = sendable(Engine::new(store, FakeClock::at(NOW)));
+    let engine = sendable(Engine::new(store, StoppedClock::at(NOW)));
     let asked = query("1");
     let instant = answered(sendable(engine.instant(&asked, 5)))
         .unwrap()

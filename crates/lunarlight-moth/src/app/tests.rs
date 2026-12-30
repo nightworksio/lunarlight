@@ -349,7 +349,7 @@ fn each_request_is_logged_with_its_id_through_the_redactor() {
 #[test]
 fn an_application_with_a_clock_times_its_lines_and_its_requests() {
     let (lines, sink) = kept();
-    let clock = lunarlight_testkit::FakeClock::at("2026-12-14T09:00:00Z".parse().unwrap());
+    let clock = lunarlight_testkit::StoppedClock::at("2026-12-14T09:00:00Z".parse().unwrap());
     let app = app()
         .clock(clock)
         .log(move |line: &Line| sink.write(line))

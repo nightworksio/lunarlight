@@ -12,8 +12,8 @@ use crate::{FakeBacklog, FakeKv};
 const MINUTE: Duration = Duration::from_secs(60);
 
 /// The queue over `kv`, held to the suite.
-fn over<K: Kv + Current>(kv: K) -> Timed<KvQueue<K, FakeClock>> {
-    let clock = FakeClock::default();
+fn over<K: Kv + Current>(kv: K) -> Timed<KvQueue<K, StoppedClock>> {
+    let clock = StoppedClock::default();
     let queue = KvQueue::new(kv, clock.clone(), MINUTE).unwrap();
     Timed::new(queue.batch(2), &clock)
 }
@@ -28,7 +28,7 @@ fn a_queue_over_a_store_passes_whatever_turns_its_consumers_take() {
 
 #[test]
 fn the_fake_passes() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let fake = FakeBacklog::new(&clock, MINUTE).unwrap();
     assert_eq!(
         finished(queue_conformance().run(&Timed::new(fake, &clock))),
@@ -326,7 +326,7 @@ const SLIPS: [(Slip, &str, &str); 20] = [
 #[test]
 fn a_queue_that_slips_up_is_told_what_it_did() {
     for (slip, case, told) in SLIPS {
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let fake = FakeBacklog::new(&clock, MINUTE).unwrap();
         let said = AtomicBool::new(false);
         let queue = Timed::new(Slipping { fake, slip, said }, &clock);

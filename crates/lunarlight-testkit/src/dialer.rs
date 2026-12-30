@@ -8,7 +8,7 @@ use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_secret::SecretText;
 use lunarlight_socket::{Dial, Dialer, DynStream, Stream};
 
-use crate::FakeTimer;
+use crate::StoppedTimer;
 use crate::awaited::awaited;
 use crate::held::Held;
 use crate::script::Strayed;
@@ -117,13 +117,13 @@ impl ScriptedStream {
     /// The stream, whose other side next sends `bytes` once `timer`'s clock
     /// has run `at` since it began. The wait is one of the timer's.
     #[must_use]
-    pub fn answers_at(self, bytes: impl Into<Vec<u8>>, at: Duration, timer: &FakeTimer) -> Self {
+    pub fn answers_at(self, bytes: impl Into<Vec<u8>>, at: Duration, timer: &StoppedTimer) -> Self {
         self.then(Step::Answer(bytes.into(), Arrival::At(at, timer.clone())))
     }
 
     /// The stream, whose other side next says nothing, ever: a read waits
     /// until its caller gives up, which is what a caller's deadline is
-    /// tested against on a [`FakeTimer`].
+    /// tested against on a [`StoppedTimer`].
     #[must_use]
     pub fn silent(self) -> Self {
         self.then(Step::Answer(Vec::new(), Arrival::Never))

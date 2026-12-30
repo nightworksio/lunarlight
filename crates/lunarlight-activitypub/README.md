@@ -59,11 +59,11 @@ what can be seen of it costs no fetch:
 use jiff::Timestamp;
 use lunarlight_activitypub::{Delivery, Inbox};
 use lunarlight_http::Headers;
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 
 let headers = Headers::received([("Host", "social.example")]);
 let delivery = Delivery { method: "POST", path: "/inbox", headers: &headers, body: b"{}" };
-let clock = FakeClock::at(Timestamp::UNIX_EPOCH);
+let clock = StoppedClock::at(Timestamp::UNIX_EPOCH);
 let refused = Inbox::new("social.example").check(delivery, &clock).unwrap_err();
 assert_eq!(refused.kind(), "unsigned");
 // A delivery that is signed as the inbox demands names its key: send

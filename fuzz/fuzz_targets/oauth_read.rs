@@ -36,7 +36,7 @@ use lunarlight_oauth::{
     AccessTokens, BearerChallenge, Client, Device, Introspector, Metadata, Polling,
     ProtectedResource, ProviderKeys, Reason, Refused, Revocation, Token, TokenForm,
 };
-use lunarlight_testkit::{FakeClock, answered};
+use lunarlight_testkit::{StoppedClock, answered};
 
 /// The statuses the first byte picks from.
 const STATUSES: [u16; 6] = [200, 201, 400, 401, 429, 503];
@@ -137,7 +137,7 @@ fn keys(data: &[u8]) {
     let metadata = Response::new(200, Headers::new(), METADATA);
     let metadata = Metadata::read(&metadata, ISSUER).expect("the metadata is written as it is");
     let keys = ProviderKeys::new(&metadata).expect("it names where the keys are");
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
 
     let ask = |id, algorithm| {
         answered(keys.key(&provider, &clock, id, algorithm)).expect("the provider answers at once")
@@ -224,7 +224,7 @@ fn guarding(response: &Response) {
         }
     }
 
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let issuer = Provider {
         answer: response.clone(),
         asked: AtomicUsize::new(0),

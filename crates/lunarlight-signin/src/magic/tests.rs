@@ -5,7 +5,7 @@ use jiff::Timestamp;
 use lunarlight_crypto::{Algorithm, CryptoError, PrivateKey, PublicKey, SigningKey, VerifyingKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_store::{FailedKind, StoreError};
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled};
+use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered as polled};
 use lunarlight_token::Hash;
 
 use super::*;
@@ -139,7 +139,7 @@ fn over<'p, K: ?Sized, S>(
     kv: &'p K,
     crypto: &'p S,
     held: &'p Ports,
-) -> LinkPorts<'p, Listed, K, S, FakeRandom, FakeClock> {
+) -> LinkPorts<'p, Listed, K, S, FakeRandom, StoppedClock> {
     LinkPorts {
         addresses: who,
         kv,
@@ -643,7 +643,7 @@ fn a_token_that_cannot_be_signed_is_refused_as_what_was_missing() {
     // No random bytes: nothing guessable is made in their place.
     let dry = Ports {
         kv: Arc::default(),
-        clock: FakeClock::at(Timestamp::from_second(NOW).unwrap()),
+        clock: StoppedClock::at(Timestamp::from_second(NOW).unwrap()),
         random: FakeRandom::of(Vec::new()),
     };
     for address in [ADA, EVE] {

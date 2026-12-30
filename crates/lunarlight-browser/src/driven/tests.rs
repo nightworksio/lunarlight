@@ -5,7 +5,7 @@ use std::time::Duration;
 use lunarlight_encoding::encode_base64;
 use lunarlight_http::UnansweredKind;
 use lunarlight_socket::WebSocket;
-use lunarlight_testkit::{FakeClock, FakeTimer};
+use lunarlight_testkit::{StoppedClock, StoppedTimer};
 use serde_json::{Value as Json, json};
 
 use super::*;
@@ -45,7 +45,7 @@ struct Browser {
     instead: Option<(&'static str, Result<Received, UnansweredKind>)>,
     /// The clock of a browser that is never silent: with nothing to answer,
     /// it gives a sign of life each ten seconds.
-    talks: Option<FakeClock>,
+    talks: Option<StoppedClock>,
 }
 
 impl Browser {
@@ -150,7 +150,7 @@ fn run(browser: &Browser, urls: &[&str]) -> (Vec<String>, i64, Option<Unanswered
 /// The same, of `plan`.
 fn run_by(browser: &Browser, plan: Plan) -> (Vec<String>, i64, Option<UnansweredKind>) {
     let clock = browser.talks.clone().unwrap_or_default();
-    let timer = FakeTimer::new(&clock);
+    let timer = StoppedTimer::new(&clock);
     let many = plan.urls().len() > 1;
     let shots = Shots::new(plan, Protocol::Bidi);
     let mut driven = Driven::new(shots, ENDPOINT, browser, &clock, &timer);
@@ -235,7 +235,7 @@ fn a_page_that_never_loads_fails_when_its_time_comes_and_the_run_goes_on() {
 #[test]
 fn a_browser_that_never_stops_talking_does_not_hold_a_page_s_time_off() {
     let browser = Browser {
-        talks: Some(FakeClock::default()),
+        talks: Some(StoppedClock::default()),
         ..Browser::default()
     };
     let (events, ended, lost) = run(&browser, &["https://slow.example/"]);

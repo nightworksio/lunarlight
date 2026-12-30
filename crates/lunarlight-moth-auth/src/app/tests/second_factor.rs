@@ -8,7 +8,7 @@ use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_moth::{Response, Text};
 use lunarlight_secret::Secret;
 use lunarlight_signin::{FactorPorts, Notice, SecondFactor};
-use lunarlight_testkit::{FakeClock, FakeContacts, FakeKv, FakeNotices, FakeRandom};
+use lunarlight_testkit::{FakeContacts, FakeKv, FakeNotices, FakeRandom, StoppedClock};
 use lunarlight_token::Totp;
 
 use super::*;
@@ -19,7 +19,7 @@ const ADA: &str = "account-7";
 
 /// What a second factor's work is handed here.
 type Handed<'d> =
-    FactorPorts<'d, FakeContacts, FakeKv, RustCrypto<FakeRandom>, FakeRandom, FakeClock>;
+    FactorPorts<'d, FakeContacts, FakeKv, RustCrypto<FakeRandom>, FakeRandom, StoppedClock>;
 
 /// What the application's context holds of its sign-in.
 struct Desk {

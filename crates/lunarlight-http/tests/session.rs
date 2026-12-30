@@ -6,7 +6,7 @@ use lunarlight_http::{
     UnansweredKind,
 };
 use lunarlight_secret::{Secret, SecretText};
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 use lunarlight_testkit::exchange::{Each, driven, header, response};
 
 /// Why the listing below fails: the session, or nothing answering.
@@ -84,8 +84,8 @@ fn line(what: &str, cookie: Option<&str>, header: Option<&str>) -> Seen {
     )
 }
 
-fn jar() -> Jar<FakeClock> {
-    Jar::new(FakeClock::default())
+fn jar() -> Jar<StoppedClock> {
+    Jar::new(StoppedClock::default())
 }
 
 #[test]

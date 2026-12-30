@@ -18,7 +18,7 @@ use lunarlight::client::{Ask, CSRF_HEADER, Client, ClientError, Kind, Newest};
 use lunarlight::http::{Base, Credential, Headers, Http, Method, Plain, Response};
 use lunarlight::parts::{Asking, Does, Leave, Leaving, State, Way};
 use lunarlight::secret::Secret;
-use lunarlight_testkit::{Counted, FakeTimer, ScriptedHttp, answered, poll_with};
+use lunarlight_testkit::{Counted, ScriptedHttp, StoppedTimer, answered, poll_with};
 
 const NOTE: &str = "https://notes.example/api/notes/7";
 
@@ -187,7 +187,7 @@ fn a_text_outlives_the_session_it_was_written_in() {
 
 #[test]
 fn what_is_typed_while_a_save_is_out_is_not_saved_by_it() {
-    let timer = FakeTimer::default();
+    let timer = StoppedTimer::default();
     let saved = Response::new(204, Headers::new(), "");
     let http =
         ScriptedHttp::default().late(Method::Put, NOTE, saved, Duration::from_secs(1), &timer);

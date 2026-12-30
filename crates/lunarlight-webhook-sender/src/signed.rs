@@ -65,7 +65,7 @@ pub(crate) async fn signed<'k>(
 mod tests {
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_http::Headers;
-    use lunarlight_testkit::{FakeClock, FakeRandom, answered};
+    use lunarlight_testkit::{FakeRandom, StoppedClock, answered};
     use lunarlight_webhook::{Keys, Refused, verify};
 
     use super::*;
@@ -78,13 +78,13 @@ mod tests {
 
     fn headers(keys: &[Secret<String>], id: &str) -> Result<Vec<(String, String)>, Unsigned> {
         let id = MessageId::new(id).unwrap();
-        answered(signed(keys.iter(), &id, BODY, &FakeClock::default())).unwrap()
+        answered(signed(keys.iter(), &id, BODY, &StoppedClock::default())).unwrap()
     }
 
     /// What a receiver that holds `key` alone makes of `headers`.
     fn taken(headers: &[(String, String)], key: &Secret<String>) -> Result<(), Refused> {
         let received = Headers::received(headers.iter().cloned());
-        let (verifier, clock) = (RustCrypto::verifying(), FakeClock::default());
+        let (verifier, clock) = (RustCrypto::verifying(), StoppedClock::default());
         let keys = Keys::from(key.clone());
         let body = BODY.as_bytes();
         answered(verify(

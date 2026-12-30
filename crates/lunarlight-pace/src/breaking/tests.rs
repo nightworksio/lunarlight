@@ -3,7 +3,7 @@ use std::time::Duration;
 use lunarlight_backoff::Backoff;
 use lunarlight_http::{DynHttp, Headers, Method};
 use lunarlight_said::Says as _;
-use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp, sendable};
+use lunarlight_testkit::{FakeRandom, ScriptedHttp, StoppedClock, sendable};
 
 use super::*;
 use crate::Retry;
@@ -38,7 +38,7 @@ fn sent(breaking: &impl Http) -> Result<u16, (UnansweredKind, String)> {
 #[test]
 fn a_request_no_client_sends_is_refused_before_the_breaker_is_read() {
     let http = answering(&[503, 500]);
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let held = Held::default();
     let breaking = Breaking::new(&http, &clock, &held, TRIP);
     let unwritten = get().identified("bot\n1");
@@ -57,7 +57,7 @@ fn a_request_no_client_sends_is_refused_before_the_breaker_is_read() {
 #[test]
 fn it_opens_after_the_trip_s_failures_and_refuses_without_asking() {
     let http = answering(&[503, 500]);
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let held = Held::default();
     let breaking = Breaking::new(&http, &clock, &held, TRIP);
     assert_eq!(sent(&breaking), Ok(503));
@@ -73,7 +73,7 @@ fn it_opens_after_the_trip_s_failures_and_refuses_without_asking() {
 #[test]
 fn a_trial_closes_it_and_one_at_a_time_is_let_through() {
     let http = answering(&[503, 503, 200, 200]);
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let held = Held::default();
     let breaking = Breaking::new(&http, &clock, &held, TRIP);
     sent(&breaking).unwrap();
@@ -101,7 +101,7 @@ fn a_trial_given_up_as_it_goes_says_nothing_and_the_next_is_the_trial() {
         NOTES,
         status(200),
     );
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let held = Held::default();
     let breaking = Breaking::new(&http, &clock, &held, TRIP);
     sent(&breaking).unwrap();
@@ -126,7 +126,7 @@ fn a_breaker_open_past_the_latest_timestamp_is_open_until_its_last_millisecond()
         trial: Duration::from_secs(1),
     };
     let http = answering(&[503]);
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let breaking = Breaking::new(&http, &clock, Held::default(), endless);
     assert_eq!(sent(&breaking), Ok(503));
     let tripped = now(breaking.admit()).unwrap_err();
@@ -250,7 +250,7 @@ fn a_breaker_that_reads_no_reset_pauses_for_its_own_wait() {
     let http = ScriptedHttp::default()
         .answering(Method::Get, NOTES, reset())
         .answering(Method::Get, NOTES, reset());
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let (read, unread) = (Held::default(), Held::default());
     assert_eq!(sent(&Breaking::new(&http, &clock, &read, TRIP)), Ok(429));
     let blind = Breaking::new(&http, &clock, &unread, TRIP).reset(false);
@@ -270,7 +270,7 @@ fn a_rate_limit_opens_it_at_once_for_the_wait_named() {
         NOTES,
         answered(429, &[("retry-after", "25")]),
     );
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let held = Held::default();
     let breaking = Breaking::new(&http, &clock, &held, TRIP);
     assert_eq!(sent(&breaking), Ok(429));
@@ -285,7 +285,7 @@ fn a_rate_limit_opens_it_at_once_for_the_wait_named() {
 #[test]
 fn a_failure_is_counted_against_its_target() {
     let http = answering(&[503, 503, 503]);
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let held = Held::default();
     let site = |request: &Request| {
         let url = request.url.expose();
@@ -327,7 +327,7 @@ fn a_jittered_pause_is_moved_by_a_draw_from_the_source() {
         ..TRIP
     };
     let http = answering(&[503, 503]);
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let held = Held::default();
     let breaking =
         Breaking::new(&http, &clock, &held, trip).drawing(FakeRandom::of([0, 0, 0x80, 0]));
@@ -354,7 +354,7 @@ fn a_jittered_pause_is_moved_by_a_draw_from_the_source() {
 #[test]
 fn a_refused_request_says_nothing_of_the_service() {
     let http = ScriptedHttp::default().failing(Method::Get, NOTES, UnansweredKind::Refused);
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let held = Held::default();
     let breaking = Breaking::new(&http, &clock, &held, TRIP);
     assert_eq!(sent(&breaking).unwrap_err().0, UnansweredKind::Refused);
@@ -388,7 +388,7 @@ fn inside_retrying_a_refused_request_is_not_sent_again() {
 #[test]
 fn it_is_an_http_of_any_kind_and_shows_no_closure() {
     let http = answering(&[200]);
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let boxed: Box<dyn DynKept> = Box::new(Held::default());
     let breaking = Breaking::new(&http, &clock, boxed, TRIP)
         .targeted(|_| None)

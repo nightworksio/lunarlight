@@ -11,7 +11,7 @@ use lunarlight_queue::{
 use lunarlight_rand::Undrawn;
 
 use super::{Failure, ensure, together};
-use crate::FakeClock;
+use crate::StoppedClock;
 
 /// A queue held to its suite: the queue, which claims a message for
 /// [`HELD_FOR`](Self::HELD_FOR) and two at a time, and the clock it reads,
@@ -30,19 +30,19 @@ pub trait TimedBacklog {
     fn queue(&self) -> &Self::Queue;
 
     /// The clock it reads.
-    fn clock(&self) -> &FakeClock;
+    fn clock(&self) -> &StoppedClock;
 }
 
 /// A queue and a clone of the clock it was made with.
 #[derive(Debug)]
 pub struct Timed<Q> {
     queue: Q,
-    clock: FakeClock,
+    clock: StoppedClock,
 }
 
 impl<Q: Backlog + Sender> Timed<Q> {
     /// `queue`, which reads `clock`.
-    pub fn new(queue: Q, clock: &FakeClock) -> Self {
+    pub fn new(queue: Q, clock: &StoppedClock) -> Self {
         Self {
             queue,
             clock: clock.clone(),
@@ -57,7 +57,7 @@ impl<Q: Backlog + Sender> TimedBacklog for Timed<Q> {
         &self.queue
     }
 
-    fn clock(&self) -> &FakeClock {
+    fn clock(&self) -> &StoppedClock {
         &self.clock
     }
 }

@@ -73,9 +73,9 @@
 //!
 //! use lunarlight_claim::{Claim, Taken, Unasked};
 //! use lunarlight_files::Below;
-//! use lunarlight_testkit::{FakeFiles, FakeTimer};
+//! use lunarlight_testkit::{FakeFiles, StoppedTimer};
 //!
-//! let timer = FakeTimer::default();
+//! let timer = StoppedTimer::default();
 //! # timer.ran(async {
 //! let files = FakeFiles::new();
 //! let directory = Below::new("locks/import")?;

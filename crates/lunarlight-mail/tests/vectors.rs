@@ -154,7 +154,7 @@ mod runner {
     use lunarlight_secret::Secret;
     use lunarlight_socket::Dial;
     use lunarlight_testkit::vectors::Vector;
-    use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedDialer, ScriptedStream};
+    use lunarlight_testkit::{ScriptedDialer, ScriptedStream, StoppedClock, StoppedTimer};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -582,7 +582,7 @@ mod runner {
     }
 
     /// The other side of a connection, as `lines` script it, on `timer`.
-    fn script(lines: Vec<Line>, timer: &FakeTimer) -> ScriptedStream {
+    fn script(lines: Vec<Line>, timer: &StoppedTimer) -> ScriptedStream {
         lines
             .into_iter()
             .fold(ScriptedStream::default(), |stream, line| match line {
@@ -632,8 +632,8 @@ mod runner {
         let errand = (input.envelope, input.message);
         let opening = opening(&input.opening);
         let dialogue = session(&input.hello, opening, errand, input.auth, input.cleartext)?;
-        let clock = FakeClock::default();
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::default();
+        let timer = StoppedTimer::new(&clock);
         let dial = match opening {
             Opening::Tls => Dial::tls(&input.host, input.port),
             _ => Dial::plain(&input.host, input.port),

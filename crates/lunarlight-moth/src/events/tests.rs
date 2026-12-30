@@ -5,7 +5,7 @@ use std::time::Duration;
 use http::header::{CACHE_CONTROL, CONTENT_TYPE};
 use http::{Request, StatusCode};
 use lunarlight_port::poll_once;
-use lunarlight_testkit::{Counted, FakeTimer, poll_with};
+use lunarlight_testkit::{Counted, StoppedTimer, poll_with};
 
 use super::*;
 use crate::testing::{answered, kind, unwired};
@@ -46,7 +46,7 @@ fn streaming(kept: &Arc<Mutex<Vec<Publisher>>>) -> App<(), Held> {
 
 /// What `writing` writes next, as text, each wait the timer is asked for
 /// passed.
-fn next(timer: &FakeTimer, writing: &mut Writing) -> Option<String> {
+fn next(timer: &StoppedTimer, writing: &mut Writing) -> Option<String> {
     let piece = timer.ran(writing.piece()).unwrap();
     piece.map(|bytes| String::from_utf8(bytes).unwrap())
 }
@@ -67,7 +67,7 @@ fn a_stream_is_answered_200_as_text_event_stream_kept_by_no_cache() {
 #[test]
 fn each_event_published_is_written_in_order_and_the_stream_ends_once_its_publishers_go() {
     let kept: Arc<Mutex<Vec<Publisher>>> = Arc::default();
-    let timer = FakeTimer::default();
+    let timer = StoppedTimer::default();
     let mut writing = events(answered(&streaming(&kept), asked(&[]))).writing(timer.clone());
     let publisher = kept.lock().unwrap().pop().unwrap();
     let other = publisher.clone();
@@ -91,7 +91,7 @@ fn each_event_published_is_written_in_order_and_the_stream_ends_once_its_publish
 #[test]
 fn a_quiet_stream_is_kept_open_by_a_comment_each_heartbeat() {
     let kept: Arc<Mutex<Vec<Publisher>>> = Arc::default();
-    let timer = FakeTimer::default();
+    let timer = StoppedTimer::default();
     let events = events(answered(&streaming(&kept), asked(&[])));
     let mut writing = events
         .heartbeat(Duration::from_secs(5))
@@ -122,7 +122,7 @@ fn a_heartbeat_is_a_second_apart_at_least_and_fifteen_unless_it_is_set() {
 #[test]
 fn a_stream_that_asks_for_a_retry_writes_it_first() {
     let kept: Arc<Mutex<Vec<Publisher>>> = Arc::default();
-    let timer = FakeTimer::default();
+    let timer = StoppedTimer::default();
     let events = events(answered(&streaming(&kept), asked(&[])));
     let mut writing = events
         .retry(Duration::from_millis(2500))
@@ -147,7 +147,7 @@ fn events_of(kept: &Arc<Mutex<Vec<Publisher>>>) -> Events {
 #[test]
 fn a_stream_keeps_no_more_than_its_capacity_and_holds_its_publisher_back() {
     let kept: Arc<Mutex<Vec<Publisher>>> = Arc::default();
-    let timer = FakeTimer::default();
+    let timer = StoppedTimer::default();
     let mut writing = events_of(&kept).writing(timer.clone());
     let publisher = kept.lock().unwrap().pop().unwrap();
     publisher.try_send(&Frame::message("1")).unwrap();
@@ -256,7 +256,7 @@ fn an_event_longer_than_a_stream_takes_is_refused() {
 
 #[test]
 fn a_stream_produced_by_its_handler_writes_what_it_produced_and_ends() {
-    let timer = FakeTimer::default();
+    let timer = StoppedTimer::default();
     let app = App::new(())
         .events("/events", |stream: EventStream| async move {
             stream.produced(1, |publisher| async move {
@@ -278,7 +278,7 @@ fn a_stream_produced_by_its_handler_writes_what_it_produced_and_ends() {
 
 #[test]
 fn another_publisher_of_a_stream_holds_it_open_until_it_is_dropped_too() {
-    let timer = FakeTimer::default();
+    let timer = StoppedTimer::default();
     let app = App::new(())
         .events("/events", |stream: EventStream| async move {
             stream.produced(1, |publisher| async move {
@@ -357,7 +357,7 @@ fn nothing_a_stream_carries_is_shown() {
     let shown = format!("{events:?}");
     assert!(!shown.contains("tok-4f9a"));
     assert!(shown.contains("waiting: 1"));
-    let writing = events.writing(FakeTimer::default());
+    let writing = events.writing(StoppedTimer::default());
     assert_eq!(
         format!("{writing:?}"),
         "Writing { events: Events { waiting: 1, heartbeat: 15s, produced: false, .. }, .. }"

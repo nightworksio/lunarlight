@@ -6,7 +6,7 @@ use lunarlight_crypto::CryptoError;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_encoding::{encode_base64url, encode_hex};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, answered};
+use lunarlight_testkit::{StoppedClock, answered};
 use serde_json::json;
 
 use super::*;
@@ -29,8 +29,8 @@ impl Verifier for Refusing {
     }
 }
 
-fn at() -> FakeClock {
-    FakeClock::at(Timestamp::from_second(1_800_000_000).unwrap())
+fn at() -> StoppedClock {
+    StoppedClock::at(Timestamp::from_second(1_800_000_000).unwrap())
 }
 
 fn refused(scheme: &Scheme<'_>, headers: &[(&str, &str)], keys: &Keys) -> Option<Refused> {

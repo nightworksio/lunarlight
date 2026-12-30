@@ -40,7 +40,7 @@ use lunarlight_gateway::discord::{Dispatch, Effect, Identify, Session, Settings}
 use lunarlight_gateway::slack::{self, Envelope, Link};
 use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, FakeRandom, answered};
+use lunarlight_testkit::{FakeRandom, StoppedClock, answered};
 use lunarlight_webhook::openid::{BotFramework, FEWEST_RSA_BITS, IdToken};
 use lunarlight_webhook::{
     Key, Keys, Outgoing, Scheme, SendingKey, Verified, sign, vendors, verify,
@@ -96,7 +96,7 @@ fn signed(scheme: &Scheme<'_>, key: SendingKey<'_>, verifying: &Key, now: Timest
         &headers,
         body,
         &keys,
-        &FakeClock::at(now),
+        &StoppedClock::at(now),
     ))
     .expect("a delivery the target signed is verified")
 }
@@ -117,7 +117,7 @@ fn vouchers() -> &'static Vouchers {
             &presented,
             b"{}",
             &keys,
-            &FakeClock::at(now),
+            &StoppedClock::at(now),
         ))
         .expect("the homeserver's token is presented");
         let vector: Value =
@@ -144,7 +144,7 @@ fn vouchers() -> &'static Vouchers {
             &headers,
             app,
             &set,
-            &FakeClock::at(at),
+            &StoppedClock::at(at),
         ))
         .expect("the vector's token is the Bot Framework's");
         Vouchers {

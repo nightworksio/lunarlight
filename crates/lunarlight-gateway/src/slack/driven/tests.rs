@@ -2,7 +2,8 @@ use lunarlight_http::{Headers, Method, Response, UnansweredKind};
 use lunarlight_secret::Secret;
 use lunarlight_socket::Received;
 use lunarlight_testkit::{
-    FakeClock, FakeRandom, FakeTimer, ScriptedHttp, ScriptedWebSocket, ScriptedWebSockets, sendable,
+    FakeRandom, ScriptedHttp, ScriptedWebSocket, ScriptedWebSockets, StoppedClock, StoppedTimer,
+    sendable,
 };
 
 use super::*;
@@ -33,8 +34,13 @@ fn opening(http: ScriptedHttp, url: &str) -> ScriptedHttp {
     http.answering(Method::Post, OPEN, answer(url))
 }
 
-type Under<'a> =
-    Driven<FakeRandom, &'a ScriptedWebSockets, &'a ScriptedHttp, &'a FakeClock, &'a FakeTimer>;
+type Under<'a> = Driven<
+    FakeRandom,
+    &'a ScriptedWebSockets,
+    &'a ScriptedHttp,
+    &'a StoppedClock,
+    &'a StoppedTimer,
+>;
 
 /// The session, asking through `http` and carried over `sockets` on
 /// `held`'s time.

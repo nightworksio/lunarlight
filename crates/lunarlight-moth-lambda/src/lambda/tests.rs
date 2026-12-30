@@ -147,11 +147,11 @@ fn incoming_uri(payload: &RequestPayload) -> Option<String> {
 fn a_client_past_its_limit_is_refused_by_the_address_lambda_names() {
     use lunarlight_moth::{Fails, RateLimits};
     use lunarlight_store::{Limit, Limiter, Rate};
-    use lunarlight_testkit::{FakeClock, FakeKv};
+    use lunarlight_testkit::{FakeKv, StoppedClock};
 
     let limiter = Limiter::new(
         FakeKv::default(),
-        FakeClock::default(),
+        StoppedClock::default(),
         vec!["limits".to_owned()],
     );
     let per_client = Limit::new("per-client", Rate::every(Duration::from_secs(60)).burst(1));

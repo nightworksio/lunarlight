@@ -1,22 +1,22 @@
 use http::Request;
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
+use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 
 use super::*;
 use crate::TestHost;
 
 /// Its rate limit's store and its receipts', in memory.
 fn stores() -> (
-    Limiter<FakeKv, FakeClock>,
-    Once<FakeKv, FakeClock, FakeRandom>,
+    Limiter<FakeKv, StoppedClock>,
+    Once<FakeKv, StoppedClock, FakeRandom>,
 ) {
     let limiter = Limiter::new(
         FakeKv::default(),
-        FakeClock::default(),
+        StoppedClock::default(),
         vec!["limits".to_owned()],
     );
     let once = Once::new(
         FakeKv::default(),
-        FakeClock::default(),
+        StoppedClock::default(),
         FakeRandom::seeded(1),
         vec!["receipts".to_owned()],
     );

@@ -339,16 +339,16 @@ impl From<NoVisibility> for Unkept {
 /// use std::time::Duration;
 ///
 /// use lunarlight_queue::KvQueue;
-/// use lunarlight_testkit::{FakeClock, FakeKv};
+/// use lunarlight_testkit::{StoppedClock, FakeKv};
 ///
 /// let minute = Duration::from_secs(60);
-/// assert!(KvQueue::new(FakeKv::default(), FakeClock::default(), minute).is_ok());
+/// assert!(KvQueue::new(FakeKv::default(), StoppedClock::default(), minute).is_ok());
 ///
 /// // A store whose host does not promise a single winner is refused, unless the
 /// // program says that its handlers may do one message's work twice at once.
-/// let unproven = KvQueue::new(FakeKv::unproven(), FakeClock::default(), minute);
+/// let unproven = KvQueue::new(FakeKv::unproven(), StoppedClock::default(), minute);
 /// assert_eq!(unproven.err().map(|refused| refused.kind()), Some("unproven"));
-/// let shared = KvQueue::shared(FakeKv::unproven(), FakeClock::default(), minute)?;
+/// let shared = KvQueue::shared(FakeKv::unproven(), StoppedClock::default(), minute)?;
 /// assert!(!shared.is_one_consumer_s());
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
@@ -360,10 +360,10 @@ impl From<NoVisibility> for Unkept {
 /// use std::time::Duration;
 ///
 /// use lunarlight_queue::KvQueue;
-/// use lunarlight_testkit::{FakeClock, LaggingKv};
+/// use lunarlight_testkit::{StoppedClock, LaggingKv};
 ///
 /// let minute = Duration::from_secs(60);
-/// let queue = KvQueue::new(LaggingKv::new(1), FakeClock::default(), minute);
+/// let queue = KvQueue::new(LaggingKv::new(1), StoppedClock::default(), minute);
 /// ```
 pub struct KvQueue<K, C> {
     kv: K,

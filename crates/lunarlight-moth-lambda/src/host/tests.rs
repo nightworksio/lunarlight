@@ -4,7 +4,7 @@ use lunarlight_files::{Below, Files as _};
 use lunarlight_http::{Headers, Method, Response};
 use lunarlight_rand::Undrawn;
 use lunarlight_store::Kv as _;
-use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 
 use super::*;
 use crate::testing::{answer, clock};
@@ -30,7 +30,7 @@ fn vars(more: &[(&str, &str)]) -> BTreeMap<String, String> {
 fn hosted(
     vars: &BTreeMap<String, String>,
     http: &Arc<ScriptedHttp>,
-) -> Result<Host<Arc<ScriptedHttp>, FakeClock, Undrawn>, Unset> {
+) -> Result<Host<Arc<ScriptedHttp>, StoppedClock, Undrawn>, Unset> {
     let vars = |name: &str| vars.get(name).cloned();
     Host::from_vars(vars, Arc::clone(http), clock(), Undrawn)
 }

@@ -8,7 +8,7 @@ use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_secret::SecretText;
 use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket, WebSockets};
 
-use crate::FakeTimer;
+use crate::StoppedTimer;
 use crate::awaited::awaited;
 use crate::held::Held;
 use crate::script::Strayed;
@@ -93,7 +93,7 @@ impl ScriptedWebSocket {
     /// The socket, whose next receive is answered with `received` once
     /// `timer`'s clock has run `at` since it began.
     #[must_use]
-    pub fn receives_at(self, received: Received, at: Duration, timer: &FakeTimer) -> Self {
+    pub fn receives_at(self, received: Received, at: Duration, timer: &StoppedTimer) -> Self {
         self.then(Step::Receive(received, Arrival::At(at, timer.clone())))
     }
 

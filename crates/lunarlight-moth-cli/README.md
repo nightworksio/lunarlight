@@ -21,7 +21,7 @@ use std::task::Poll;
 
 use lunarlight_moth::App;
 use lunarlight_moth_cli::{Cli, clap};
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 
 async fn hello() -> &'static str {
     "hello"
@@ -31,7 +31,7 @@ let app = App::new(()).get("/hello", hello)?;
 let greet = clap::Command::new("greet")
     .about("Greets someone")
     .arg(clap::Arg::new("who").required(true));
-let cli = Cli::new("notes", app, FakeClock::default()).command(greet, |_, matches| async move {
+let cli = Cli::new("notes", app, StoppedClock::default()).command(greet, |_, matches| async move {
     let who = matches.try_get_one::<String>("who")?.cloned().unwrap_or_default();
     Ok::<_, clap::parser::MatchesError>(format!("hello, {who}"))
 })?;

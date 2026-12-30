@@ -157,7 +157,7 @@ fn what_it_is_asked_with_is_its_callers() {
     assert!(!format!("{registry:?}").contains("hunter2"));
     let timed = registry
         .clone()
-        .clock(lunarlight_testkit::FakeClock::default());
+        .clock(lunarlight_testkit::StoppedClock::default());
     assert!(format!("{timed:?}").contains("clock: Some(Clock)"));
     let read = registry.read_within();
     assert_eq!(read.most_manifest(), MOST_MANIFEST);

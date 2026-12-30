@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use http::header::CONTENT_LENGTH;
 use http::{Request, StatusCode};
-use lunarlight_testkit::{FakeTimer, answered};
+use lunarlight_testkit::{StoppedTimer, answered};
 
 use super::*;
 use crate::app::streaming::tests::measured;
@@ -94,7 +94,7 @@ fn hand(
         unread,
         asked: Arc::clone(&asked),
     };
-    let answering = app.answer_from(head, body, FakeTimer::default(), admits);
+    let answering = app.answer_from(head, body, StoppedTimer::default(), admits);
     let handed = answered(answering).unwrap();
     let asked = asked.lock().unwrap().clone();
     (handed, asked)

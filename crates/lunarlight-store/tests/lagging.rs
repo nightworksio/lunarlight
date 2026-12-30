@@ -9,7 +9,7 @@ mod lagging {
     use std::time::Duration;
 
     use lunarlight_store::{Begun, Done, Kv, Lease, Limit, Limiter, Once, Rate, StoreError, Taken};
-    use lunarlight_testkit::{FakeClock, FakeRandom, LaggingKv, answered};
+    use lunarlight_testkit::{FakeRandom, LaggingKv, StoppedClock, answered};
 
     /// How many reads are late: one, some, and more than anything tries again.
     const LATE: [usize; 3] = [1, 2, 100];
@@ -34,7 +34,7 @@ mod lagging {
     #[test]
     fn one_runner_holds_a_lease() {
         for (late, kv) in stores() {
-            let clock = FakeClock::default();
+            let clock = StoppedClock::default();
             let lease = Lease::new(&kv, &clock, at("lease"), MINUTE).unwrap();
             let Taken::Held(held) = done(lease.take("runner-1")).unwrap() else {
                 panic!("nobody held it");
@@ -51,7 +51,7 @@ mod lagging {
     #[test]
     fn a_lease_that_lapsed_is_taken_over_by_one() {
         for (late, kv) in stores() {
-            let clock = FakeClock::default();
+            let clock = StoppedClock::default();
             let lease = Lease::new(&kv, &clock, at("lease"), MINUTE).unwrap();
             assert!(matches!(
                 done(lease.take("runner-1")).unwrap(),
@@ -74,7 +74,7 @@ mod lagging {
     fn a_limit_lets_no_more_through() {
         let once = Limit::new("once", Rate::every(MINUTE).burst(1));
         for (late, kv) in stores() {
-            let clock = FakeClock::default();
+            let clock = StoppedClock::default();
             let limiter = Limiter::new(&kv, &clock, at("limits"));
             let chain = [(&once, "192.0.2.7")];
             assert!(done(limiter.admit(&chain, 1)).unwrap().admitted());
@@ -88,7 +88,7 @@ mod lagging {
     #[test]
     fn work_asked_for_twice_is_done_once() {
         for (late, kv) in stores() {
-            let clock = FakeClock::default();
+            let clock = StoppedClock::default();
             let once = Once::new(&kv, &clock, FakeRandom::seeded(1), at("once"));
             let ask = || done(once.begin("account-7", "a", &[b"5 EUR"]));
             let Ok(Begun::First(claim)) = ask() else {
@@ -107,7 +107,7 @@ mod lagging {
     #[test]
     fn work_whose_runner_stopped_is_not_done_again() {
         for (late, kv) in stores() {
-            let clock = FakeClock::default();
+            let clock = StoppedClock::default();
             let once = Once::new(&kv, &clock, FakeRandom::seeded(1), at("once"));
             let ask = || done(once.begin("account-7", "a", &[b"5 EUR"]));
             assert!(matches!(ask(), Ok(Begun::First(_))), "{late}");

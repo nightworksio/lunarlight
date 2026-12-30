@@ -31,14 +31,14 @@ use lunarlight_store::{Current, Kv};
 /// use lunarlight_moth::{App, TestHost};
 /// use lunarlight_moth_auth::{AppAuth, Session, TestSession};
 /// use lunarlight_signin::Sessions;
-/// use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
+/// use lunarlight_testkit::{StoppedClock, FakeKv, FakeRandom, answered};
 /// use std::sync::Arc;
 ///
 /// async fn me(session: Session) -> String {
 ///     session.subject().to_owned()
 /// }
 ///
-/// let (kv, clock) = (Arc::new(FakeKv::default()), FakeClock::default());
+/// let (kv, clock) = (Arc::new(FakeKv::default()), StoppedClock::default());
 /// let app = App::new(())
 ///     .sessions(Sessions::new(), Arc::clone(&kv), clock.clone())
 ///     .get("/me", me)?;

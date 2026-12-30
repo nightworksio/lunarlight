@@ -4,7 +4,7 @@ use jiff::Timestamp;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_testkit::exchange::header;
-use lunarlight_testkit::{FakeClock, FakeRandom, answered};
+use lunarlight_testkit::{FakeRandom, StoppedClock, answered};
 
 use super::*;
 use crate::testing::{ed25519, rsa};
@@ -21,7 +21,7 @@ fn signed(request: Request, key_id: &str, key: &PrivateKey) -> Result<Request, E
         key_id,
         &RustCrypto::new(FakeRandom::seeded(7)),
         key,
-        &FakeClock::at(now()),
+        &StoppedClock::at(now()),
     ))
     .unwrap()
 }

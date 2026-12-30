@@ -14,7 +14,7 @@ mod lease {
         FailedKind, Kv, Lapsed, Lease, Leases, NoLifetime, Pair, Stamped, StoreError, Taken,
         Versionstamp,
     };
-    use lunarlight_testkit::{FakeClock, FakeKv, answered};
+    use lunarlight_testkit::{FakeKv, StoppedClock, answered};
 
     const MINUTE: Duration = Duration::from_secs(60);
 
@@ -30,7 +30,7 @@ mod lease {
         vec!["locks".to_owned(), "sweep".to_owned()]
     }
 
-    fn lease<'a>(kv: &'a FakeKv, clock: &'a FakeClock) -> Lease<&'a FakeKv, &'a FakeClock> {
+    fn lease<'a>(kv: &'a FakeKv, clock: &'a StoppedClock) -> Lease<&'a FakeKv, &'a StoppedClock> {
         Lease::new(kv, clock, key(), 10 * MINUTE).unwrap()
     }
 
@@ -43,7 +43,7 @@ mod lease {
 
     #[test]
     fn one_runner_holds_the_lease_until_its_time() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let lease = lease(&kv, &clock);
         let first = held(done(lease.take("runner-1")).unwrap());
         assert_eq!(first.holder(), "runner-1");
@@ -64,7 +64,7 @@ mod lease {
 
     #[test]
     fn a_lease_past_its_time_is_taken_over_and_its_old_holder_loses_it() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let lease = lease(&kv, &clock);
         let stale = held(done(lease.take("runner-1")).unwrap());
         clock.advance(10 * MINUTE);
@@ -85,7 +85,7 @@ mod lease {
 
     #[test]
     fn a_holder_renews_its_lease_and_asking_again_renews_it_too() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let lease = lease(&kv, &clock);
         let first = held(done(lease.take("runner-1")).unwrap());
         clock.advance(8 * MINUTE);
@@ -109,7 +109,7 @@ mod lease {
 
     #[test]
     fn a_lease_past_its_time_that_nobody_took_is_renewed() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let lease = lease(&kv, &clock);
         let first = held(done(lease.take("runner-1")).unwrap());
         clock.advance(30 * MINUTE);
@@ -120,7 +120,7 @@ mod lease {
 
     #[test]
     fn each_lapse_is_counted_until_the_lease_is_released() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let lease = lease(&kv, &clock);
         held(done(lease.take("runner-1")).unwrap());
         clock.advance(10 * MINUTE);
@@ -145,7 +145,7 @@ mod lease {
 
     #[test]
     fn a_count_of_lapses_stays_at_the_most_it_can_count() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let most = format!("lunarlight-lease 1\n{}\n{}\nrunner-1", start(), u32::MAX);
         done(kv.set_if(&key(), most.into_bytes(), None))
             .unwrap()
@@ -161,7 +161,7 @@ mod lease {
         vec!["jobs".to_owned(), name.to_owned()]
     }
 
-    fn leases<'a>(kv: &'a FakeKv, clock: &'a FakeClock) -> Leases<&'a FakeKv, &'a FakeClock> {
+    fn leases<'a>(kv: &'a FakeKv, clock: &'a StoppedClock) -> Leases<&'a FakeKv, &'a StoppedClock> {
         Leases::new(kv, clock, vec!["jobs".to_owned()], 10 * MINUTE).unwrap()
     }
 
@@ -179,7 +179,7 @@ mod lease {
 
     #[test]
     fn the_leases_of_a_kind_of_work_are_kept_under_its_prefix() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let leases = leases(&kv, &clock);
         let lease = leases.lease("invoice-41");
         assert_eq!(lease.lifetime(), 10 * MINUTE);
@@ -208,7 +208,7 @@ mod lease {
 
     #[test]
     fn the_work_whose_lease_lapsed_is_found_and_taken_up() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let leases = leases(&kv, &clock);
         assert_eq!(done(leases.lapsed()).unwrap(), [] as [Lapsed; 0]);
         held(done(leases.lease("a").take("runner-1")).unwrap());
@@ -254,7 +254,7 @@ mod lease {
 
     #[test]
     fn a_released_lease_is_taken_at_once_and_released_once() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let lease = lease(&kv, &clock);
         let first = held(done(lease.take("runner-1")).unwrap());
         assert!(done(lease.release(first.clone())).unwrap());
@@ -267,7 +267,7 @@ mod lease {
 
     #[test]
     fn a_key_that_holds_no_lease_is_never_taken_over() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         done(kv.set_if(&key(), b"a record of its own".to_vec(), None))
             .unwrap()
             .unwrap();
@@ -322,7 +322,7 @@ mod lease {
 
     #[test]
     fn of_runners_that_ask_at_once_one_holds_the_lease() {
-        let clock = FakeClock::at(start());
+        let clock = StoppedClock::at(start());
         let raced = Raced {
             kv: FakeKv::default(),
             raced: Mutex::new(false),
@@ -352,7 +352,7 @@ mod lease {
 
     #[test]
     fn a_store_that_fails_fails_the_lease() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let lease = lease(&kv, &clock);
         kv.fail_next(StoreError::unavailable("gone"));
         let failed = done(lease.take("runner-1")).unwrap_err();
@@ -366,7 +366,7 @@ mod lease {
 
     #[test]
     fn a_lease_holds_for_some_time_and_not_past_the_clock_s_end() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         assert_eq!(
             Lease::new(&kv, &clock, key(), Duration::ZERO).unwrap_err(),
             NoLifetime

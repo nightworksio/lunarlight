@@ -14,7 +14,7 @@ mod once {
         Begun, Claim, Done, FailedKind, Kv, Once, PageSize, Pair, Stamped, StoreError, Swept,
         Versionstamp,
     };
-    use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
+    use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 
     const MINUTE: Duration = Duration::from_mins(1);
     const DAY: Duration = Duration::from_hours(24);
@@ -32,12 +32,12 @@ mod once {
         vec!["once".to_owned()]
     }
 
-    fn once<K: Kv>(kv: K, clock: &FakeClock) -> Once<K, &FakeClock, FakeRandom> {
+    fn once<K: Kv>(kv: K, clock: &StoppedClock) -> Once<K, &StoppedClock, FakeRandom> {
         Once::new(kv, clock, FakeRandom::seeded(1), prefix())
     }
 
     /// What asking for the payment of `account-7` by the key `a` comes to.
-    fn asked<K: Kv>(once: &Once<K, &FakeClock, FakeRandom>) -> Begun {
+    fn asked<K: Kv>(once: &Once<K, &StoppedClock, FakeRandom>) -> Begun {
         done(once.begin("account-7", "a", PAY)).unwrap()
     }
 
@@ -55,7 +55,7 @@ mod once {
 
     #[test]
     fn whoever_asks_again_is_given_the_answer_until_the_key_ends() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let once = once(&kv, &clock);
         let claim = claimed(asked(&once));
         clock.advance(MINUTE / 2);
@@ -73,7 +73,7 @@ mod once {
 
     #[test]
     fn a_key_is_its_caller_s_and_names_one_request() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let once = once(&kv, &clock);
         let claim = claimed(asked(&once));
         // While it is under way, and once it was answered.
@@ -100,7 +100,7 @@ mod once {
 
     #[test]
     fn work_whose_end_nobody_said_is_never_done_again_while_its_key_is_kept() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let once = once(&kv, &clock).working(2 * MINUTE).keeping(10 * MINUTE);
         let claim = claimed(asked(&once));
         clock.advance(2 * MINUTE);
@@ -114,7 +114,7 @@ mod once {
 
     #[test]
     fn what_became_of_the_work_is_what_whoever_asks_again_is_told() {
-        let clock = FakeClock::at(start());
+        let clock = StoppedClock::at(start());
         for (said, told) in [
             (Done::Unkept, Begun::Unkept),
             (Done::Unsettled, Begun::Unsettled),
@@ -149,7 +149,7 @@ mod once {
 
     #[test]
     fn a_key_is_kept_no_shorter_than_its_work_is_thought_to_take() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let once = once(&kv, &clock).keeping(Duration::ZERO);
         let first = claimed(asked(&once));
         clock.advance(Duration::from_secs(59));
@@ -166,7 +166,7 @@ mod once {
 
     #[test]
     fn a_key_that_would_end_past_the_last_instant_is_refused() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         for once in [
             once(&kv, &clock).keeping(Duration::MAX),
             once(&kv, &clock).working(Duration::MAX),
@@ -179,7 +179,7 @@ mod once {
 
     #[test]
     fn nothing_of_a_caller_a_key_or_a_request_is_kept_or_shown() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let once = once(&kv, &clock);
         let claim = claimed(asked(&once));
         let shown = format!("{once:?} {claim:?}");
@@ -235,7 +235,7 @@ mod once {
 
     #[test]
     fn a_value_that_is_none_of_its_own_is_never_taken_over() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let once = once(&kv, &clock);
         claimed(asked(&once));
         let all = kept(&kv);
@@ -262,7 +262,7 @@ mod once {
 
     #[test]
     fn a_source_or_a_store_that_fails_has_the_work_not_done() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let drawn = Once::new(&kv, &clock, FakeRandom::of(vec![1; 15]), prefix());
         let refused = done(drawn.begin("account-7", "a", PAY)).unwrap_err();
         assert_eq!(refused.failed(), FailedKind::Unavailable);
@@ -337,7 +337,7 @@ mod once {
 
     #[test]
     fn a_write_that_was_not_answered_is_known_for_its_own() {
-        let clock = FakeClock::at(start());
+        let clock = StoppedClock::at(start());
         for writes in [
             vec![Write::Unanswered],
             vec![Write::Failed, Write::Lost],
@@ -354,7 +354,7 @@ mod once {
 
     #[test]
     fn a_key_that_every_try_failed_at_is_the_store_s_failure() {
-        let clock = FakeClock::at(start());
+        let clock = StoppedClock::at(start());
         for (write, says) in [
             (Write::Failed, "down"),
             (
@@ -407,7 +407,7 @@ mod once {
 
     #[test]
     fn a_key_another_took_away_is_none_a_sweep_removed() {
-        let clock = FakeClock::at(start());
+        let clock = StoppedClock::at(start());
         let once = once(Emptied(FakeKv::default()), &clock);
         claimed(asked(&once));
         clock.advance(DAY);
@@ -417,7 +417,7 @@ mod once {
 
     #[test]
     fn a_sweep_takes_away_what_ended_a_page_at_a_time() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let once = once(&kv, &clock);
         for key in ["a", "b", "c"] {
             claimed(done(once.begin("account-7", key, PAY)).unwrap());

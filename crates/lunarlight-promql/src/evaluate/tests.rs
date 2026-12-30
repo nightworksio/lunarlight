@@ -1,5 +1,5 @@
 use lunarlight_clock::Timestamp;
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 
 use super::*;
 use crate::ast::{Operator, Set};
@@ -61,7 +61,7 @@ fn samples_between_two_moments_leave_out_the_first() {
 
 #[test]
 fn a_range_is_no_value_and_a_value_is_no_range() {
-    let clock = FakeClock::at(Timestamp::UNIX_EPOCH);
+    let clock = StoppedClock::at(Timestamp::UNIX_EPOCH);
     let mut evaluator = Evaluator {
         frame: Frame {
             start: 0,

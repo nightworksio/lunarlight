@@ -62,7 +62,11 @@ fn start_of(shared: &Shared, of: &str) -> String {
 
 /// The tests' workflow of one step, the charge, whose work logs its try's
 /// key, moves the clock past the lease, and does what `meanwhile` does.
-fn slow(log: &Log, clock: &FakeClock, meanwhile: impl Fn() + Send + Sync + 'static) -> Workflows {
+fn slow(
+    log: &Log,
+    clock: &StoppedClock,
+    meanwhile: impl Fn() + Send + Sync + 'static,
+) -> Workflows {
     let (log, clock, meanwhile) = (Arc::clone(log), clock.clone(), Arc::new(meanwhile));
     let body = move |steps: Steps, _: String| {
         let (log, clock, meanwhile) = (Arc::clone(&log), clock.clone(), Arc::clone(&meanwhile));

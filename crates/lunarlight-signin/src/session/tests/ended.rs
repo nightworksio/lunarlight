@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use jiff::Timestamp;
 use lunarlight_crypto_rustcrypto::RustCrypto;
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 use lunarlight_token::{Keys, Mint, Signing};
 
 use super::*;
@@ -319,7 +319,7 @@ fn the_second_sessions_were_ended_at_never_moves_back() {
     let sessions = Sessions::new();
     ports.later(10);
     ended_all(&ports, &sessions, "account-7").unwrap();
-    let slow = FakeClock::at(Timestamp::from_second(NOW - 100).unwrap());
+    let slow = StoppedClock::at(Timestamp::from_second(NOW - 100).unwrap());
     run(sessions.end_all(&ports.kv, &slow, "account-7")).unwrap();
     assert_eq!(
         epoch_kept(&ports, "account-7"),

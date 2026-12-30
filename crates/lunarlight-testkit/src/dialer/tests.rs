@@ -6,7 +6,7 @@ use lunarlight_secret::Secret;
 
 use super::*;
 use crate::testing::finished;
-use crate::{FakeClock, poll_once};
+use crate::{StoppedClock, poll_once};
 
 fn submission() -> Dial {
     Dial::plain("mail.example", 587).unwrap()
@@ -174,8 +174,8 @@ fn tls_is_refused_while_bytes_wait_unread_and_once_it_is_on() {
 
 #[test]
 fn a_late_answer_lost_to_a_deadline_is_read_by_the_next_read() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let tls = Dial::tls("mail.example", 465).unwrap();
     let dialer = ScriptedDialer::default().opening(
         &tls,

@@ -3,7 +3,7 @@
 
 use lunarlight_http::{Headers, Jar, Method, Request, Response, Session, SessionError};
 use lunarlight_secret::SecretText;
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 use lunarlight_testkit::exchange::{self, Each};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -44,7 +44,7 @@ pub(crate) fn answer(input: &Input) -> Json {
         .session
         .as_ref()
         .expect("the vector names its session");
-    let jar = Jar::new(FakeClock::default());
+    let jar = Jar::new(StoppedClock::default());
     let header = setup.header.as_deref();
     let mut session = match setup.opening.as_str() {
         "sign_in" => {

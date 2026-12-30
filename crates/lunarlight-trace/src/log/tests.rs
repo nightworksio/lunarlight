@@ -1,6 +1,6 @@
 use lunarlight_http::{Headers, Method};
 use lunarlight_secret::REDACTED;
-use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 use serde_json::json;
 
 use super::*;
@@ -9,8 +9,8 @@ use crate::testing::{COLLECTOR, Rules, at};
 
 /// A logger of the service `notes`, sent to [`COLLECTOR`], on a clock at
 /// [`at`]`(0)`, and the clock.
-fn logger(limits: Limits) -> (Logger, FakeClock) {
-    let clock = FakeClock::at(at(0));
+fn logger(limits: Limits) -> (Logger, StoppedClock) {
+    let clock = StoppedClock::at(at(0));
     let logging = Logging::new("notes", Endpoint::json(COLLECTOR), Rules::shipped())
         .resource("deployment.environment", "test")
         .limits(limits);
@@ -157,7 +157,7 @@ fn a_logger_and_its_logging_show_no_credential() {
     let shown = format!("{logging:?}");
     assert!(shown.starts_with(r#"Logging { service: "notes", endpoint: Endpoint { encoding: Json, host: "collector.example", .. }"#));
     assert!(!shown.contains("hunter2"));
-    let logger = logging.start(FakeClock::at(at(0)));
+    let logger = logging.start(StoppedClock::at(at(0)));
     logger.emit(Severity::Debug, "a", [("k", "v")], None);
     assert!(format!("{logger:?}").contains("pending: 1"));
 }

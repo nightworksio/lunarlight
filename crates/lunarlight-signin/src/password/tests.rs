@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use lunarlight_rand::Random;
 use lunarlight_store::{Current, FailedKind, Pair, Stamped, StoreError, Versionstamp};
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled};
+use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered as polled};
 
 use super::*;
 use crate::account::{DynAccounts, Unkept};
@@ -265,7 +265,7 @@ impl Accounts for Beside<'_> {
 fn ports<'p, A>(
     book: &'p A,
     held: &'p Ports,
-) -> PasswordPorts<'p, A, FakeKv, FakeRandom, FakeClock> {
+) -> PasswordPorts<'p, A, FakeKv, FakeRandom, StoppedClock> {
     PasswordPorts {
         accounts: book,
         kv: &held.kv,

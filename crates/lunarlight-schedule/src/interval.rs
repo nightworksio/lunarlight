@@ -93,7 +93,7 @@ impl Interval {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_testkit::FakeClock;
+    use lunarlight_testkit::StoppedClock;
 
     use super::*;
 
@@ -123,7 +123,7 @@ mod tests {
             Some(half)
         );
         assert_eq!(quarter.next_after(half), Some(at("2026-01-01T00:45:00Z")));
-        let clock = FakeClock::at(half);
+        let clock = StoppedClock::at(half);
         assert_eq!(quarter.next(&clock), Some(at("2026-01-01T00:45:00Z")));
     }
 

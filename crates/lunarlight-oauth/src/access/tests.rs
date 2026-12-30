@@ -2,7 +2,7 @@ use lunarlight_crypto::Jwk;
 use lunarlight_crypto::jws::{sign, signing_input};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::{Headers, Method, Response, UnansweredKind};
-use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp, answered, sendable};
+use lunarlight_testkit::{FakeRandom, ScriptedHttp, StoppedClock, answered, sendable};
 
 use super::*;
 use crate::discovery::Metadata;
@@ -63,7 +63,7 @@ fn check(
     second: i64,
     token: &str,
 ) -> Result<AccessToken, Refused> {
-    let clock = FakeClock::at(Timestamp::from_second(second).unwrap());
+    let clock = StoppedClock::at(Timestamp::from_second(second).unwrap());
     let verifier = RustCrypto::verifying();
     answered(sendable(api.check(http, &clock, &verifier, token))).unwrap()
 }

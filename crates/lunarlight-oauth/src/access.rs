@@ -36,14 +36,14 @@ use crate::token_form::TokenForm;
 /// use lunarlight_crypto_rustcrypto::RustCrypto;
 /// use lunarlight_http::{Headers, Response};
 /// use lunarlight_oauth::{AccessTokens, Metadata, ProviderKeys, Refused};
-/// use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+/// use lunarlight_testkit::{StoppedClock, ScriptedHttp, answered};
 ///
 /// let document = r#"{"issuer":"https://id.example","jwks_uri":"https://id.example/keys"}"#;
 /// let document = Response::new(200, Headers::new(), document);
 /// let keys = ProviderKeys::new(&Metadata::read(&document, "https://id.example")?)?;
 ///
 /// let api = AccessTokens::new(keys, "https://api.example", &[Algorithm::EcdsaP256Sha256]);
-/// let (http, clock) = (ScriptedHttp::default(), FakeClock::default());
+/// let (http, clock) = (ScriptedHttp::default(), StoppedClock::default());
 /// let refused = answered(api.check(&http, &clock, &RustCrypto::verifying(), "made up"));
 /// assert_eq!(refused.expect("the fakes answer at once"), Err(Refused::Malformed));
 /// // Its issuer was asked for no key.

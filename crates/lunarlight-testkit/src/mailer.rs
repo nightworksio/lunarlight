@@ -53,11 +53,11 @@ mod tests {
 
     use super::*;
     use crate::testing::finished;
-    use crate::{FakeClock, FakeRandom};
+    use crate::{FakeRandom, StoppedClock};
 
-    fn mailer() -> Mailer<FakeTransport, FakeClock, FakeRandom> {
+    fn mailer() -> Mailer<FakeTransport, StoppedClock, FakeRandom> {
         let from = Mailbox::parse("hello@notes.example").unwrap();
-        let (clock, random) = (FakeClock::default(), FakeRandom::seeded(7));
+        let (clock, random) = (StoppedClock::default(), FakeRandom::seeded(7));
         let transport = FakeTransport::default();
         Mailer::new(from, "notes.example", transport, clock, random).unwrap()
     }
@@ -67,7 +67,7 @@ mod tests {
     }
 
     /// The subject of every message `mailer`'s transport took.
-    fn subjects(mailer: &Mailer<FakeTransport, FakeClock, FakeRandom>) -> Vec<String> {
+    fn subjects(mailer: &Mailer<FakeTransport, StoppedClock, FakeRandom>) -> Vec<String> {
         let sent = mailer.transport().sent();
         sent.iter()
             .filter_map(|outgoing| {

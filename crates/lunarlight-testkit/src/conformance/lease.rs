@@ -7,7 +7,7 @@ use lunarlight_store::{Held, Kv, Lease, Leases, Taken};
 
 use super::kv::cleared;
 use super::{Failure, ensure, together};
-use crate::FakeClock;
+use crate::StoppedClock;
 
 crate::suite! {
     /// What a [`Lease`] does over every [`Kv`]: one runner holds it at a
@@ -56,9 +56,9 @@ const START: Timestamp = Timestamp::UNIX_EPOCH;
 /// The lease of the case `name`, on its own clock, with nothing at its key.
 async fn leased<'a, K: Kv>(
     kv: &'a K,
-    clock: &'a FakeClock,
+    clock: &'a StoppedClock,
     name: &str,
-) -> Result<Lease<&'a K, &'a FakeClock>, Failure> {
+) -> Result<Lease<&'a K, &'a StoppedClock>, Failure> {
     let key = cleared(kv, name).await?;
     Ok(Lease::new(kv, clock, key, LIFETIME)?)
 }
@@ -71,7 +71,7 @@ fn held(taken: Taken, what: &str) -> Result<Held, Failure> {
 }
 
 async fn one_runner_holds_a_lease_at_a_time<K: Kv>(kv: &K) -> Result<(), Failure> {
-    let clock = FakeClock::at(START);
+    let clock = StoppedClock::at(START);
     let lease = leased(kv, &clock, "lease-held").await?;
     held(lease.take("runner-1").await?, NOBODY)?;
     clock.advance(ALMOST);
@@ -82,7 +82,7 @@ async fn one_runner_holds_a_lease_at_a_time<K: Kv>(kv: &K) -> Result<(), Failure
 }
 
 async fn a_holder_renews_and_releases_its_lease<K: Kv>(kv: &K) -> Result<(), Failure> {
-    let clock = FakeClock::at(START);
+    let clock = StoppedClock::at(START);
     let lease = leased(kv, &clock, "lease-renewed").await?;
     let first = held(lease.take("runner-1").await?, NOBODY)?;
     clock.advance(WORK);
@@ -105,7 +105,7 @@ async fn a_holder_renews_and_releases_its_lease<K: Kv>(kv: &K) -> Result<(), Fai
 }
 
 async fn a_lease_past_its_time_is_taken_over<K: Kv>(kv: &K) -> Result<(), Failure> {
-    let clock = FakeClock::at(START);
+    let clock = StoppedClock::at(START);
     let lease = leased(kv, &clock, "lease-taken-over").await?;
     let stale = held(lease.take("runner-1").await?, NOBODY)?;
     clock.advance(LIFETIME);
@@ -139,7 +139,7 @@ fn holders(takes: Vec<Result<Taken, lunarlight_store::StoreError>>) -> Result<us
 }
 
 async fn of_runners_that_ask_at_once_one_holds_the_lease<K: Kv>(kv: &K) -> Result<(), Failure> {
-    let clock = FakeClock::at(START);
+    let clock = StoppedClock::at(START);
     let lease = leased(kv, &clock, "lease-raced").await?;
     let names: Vec<String> = (0..RUNNERS)
         .map(|runner| format!("runner-{runner}"))
@@ -154,7 +154,7 @@ async fn of_runners_that_ask_at_once_one_holds_the_lease<K: Kv>(kv: &K) -> Resul
 async fn of_runners_that_take_over_at_once_one_holds_the_lease<K: Kv>(
     kv: &K,
 ) -> Result<(), Failure> {
-    let clock = FakeClock::at(START);
+    let clock = StoppedClock::at(START);
     let lease = leased(kv, &clock, "lease-raced-over").await?;
     held(lease.take("runner-old").await?, NOBODY)?;
     clock.advance(LIFETIME);
@@ -169,7 +169,7 @@ async fn of_runners_that_take_over_at_once_one_holds_the_lease<K: Kv>(
 }
 
 async fn a_lease_taken_up_after_it_lapsed_counts_each_lapse<K: Kv>(kv: &K) -> Result<(), Failure> {
-    let clock = FakeClock::at(START);
+    let clock = StoppedClock::at(START);
     let lease = leased(kv, &clock, "lease-lapses").await?;
     let first = held(lease.take("runner-1").await?, NOBODY)?;
     ensure(first.lapses() == 0, "a lease nobody held counts a lapse")?;
@@ -200,7 +200,7 @@ async fn a_lease_taken_up_after_it_lapsed_counts_each_lapse<K: Kv>(kv: &K) -> Re
 }
 
 async fn the_work_whose_lease_lapsed_is_found_and_taken_up<K: Kv>(kv: &K) -> Result<(), Failure> {
-    let clock = FakeClock::at(START);
+    let clock = StoppedClock::at(START);
     let prefix = cleared(kv, "lease-work").await?;
     let leases = Leases::new(kv, &clock, prefix, LIFETIME)?;
     held(leases.lease("stopped").take("runner-1").await?, NOBODY)?;

@@ -12,7 +12,7 @@
 //! use std::time::Duration;
 //!
 //! use lunarlight_cache::{Cache, Everyone, How, Kind, Lifetimes, Subject};
-//! use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, FakeTimer};
+//! use lunarlight_testkit::{StoppedClock, FakeKv, FakeRandom, StoppedTimer};
 //!
 //! // What is kept is declared once: its name, whom it is for, its type and
 //! // how long it is good for.
@@ -21,8 +21,8 @@
 //! const PROFILE: Kind<Subject, String> =
 //!     Kind::new("profile", Lifetimes::new(Duration::from_mins(1)));
 //!
-//! # let clock = FakeClock::default();
-//! # let timer = FakeTimer::new(&clock);
+//! # let clock = StoppedClock::default();
+//! # let timer = StoppedTimer::new(&clock);
 //! # timer.ran(async {
 //! let cache = Cache::new(
 //!     FakeKv::default(),

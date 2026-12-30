@@ -171,7 +171,7 @@ impl Incoming {
     ///     Answer, Answering, App, Fails, Handler, Incoming, RateLimits, Wiring,
     /// };
     /// use lunarlight_store::{Limit, Limiter, Rate};
-    /// use lunarlight_testkit::{FakeClock, FakeKv, answered};
+    /// use lunarlight_testkit::{StoppedClock, FakeKv, answered};
     ///
     /// /// Answers how many lines a request holds, each counted.
     /// struct Lines;
@@ -193,7 +193,7 @@ impl Incoming {
     ///     }
     /// }
     ///
-    /// let limiter = Limiter::new(FakeKv::default(), FakeClock::default(), Vec::new());
+    /// let limiter = Limiter::new(FakeKv::default(), StoppedClock::default(), Vec::new());
     /// let each = Limit::new("each", Rate::every(Duration::from_secs(1)).burst(3));
     /// let limits = RateLimits::new(limiter).limit(each, Fails::Closed, |_| Some(String::new()));
     /// let app = App::new(()).rate_limits(limits).post::<_, ()>("/lines", Lines)?;

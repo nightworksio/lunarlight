@@ -13,14 +13,14 @@ use lunarlight_schedule::Schedule;
 use lunarlight_secret::Secret;
 use lunarlight_store_sqlite::Sqlite;
 use lunarlight_testkit::schedule::utc;
-use lunarlight_testkit::{FakeClock, FakeResolver, FakeSubscribers, ScriptedHttp};
+use lunarlight_testkit::{FakeResolver, FakeSubscribers, ScriptedHttp, StoppedClock};
 use lunarlight_webhook_sender::{RecordState, Subscriber, SubscriberId};
 
 use super::*;
 
 /// The webhooks of the application the tests start.
 type Hooks =
-    Webhooks<FakeSubscribers, Arc<ScriptedHttp>, FakeResolver, Arc<Sqlite>, FakeClock, Undrawn>;
+    Webhooks<FakeSubscribers, Arc<ScriptedHttp>, FakeResolver, Arc<Sqlite>, StoppedClock, Undrawn>;
 
 const HOOK: &str = "https://billing.out-there/hooks";
 
@@ -47,7 +47,7 @@ fn hooks(sql: &Arc<Sqlite>, http: &Arc<ScriptedHttp>) -> Arc<Hooks> {
     let subscribers = FakeSubscribers::default().with(billing(), subscriber);
     let resolver = FakeResolver::default().with("billing.out-there", [[192, 88, 99, 10]]);
     let client = Egress::new(Arc::clone(http), resolver, Policy::STANDARD);
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     Arc::new(Webhooks::new(subscribers, client, Arc::clone(sql), clock, Undrawn).unwrap())
 }
 

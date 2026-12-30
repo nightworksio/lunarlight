@@ -7,7 +7,7 @@ use lunarlight_http::{Headers, Method, Response};
 use lunarlight_secret::Secret;
 use lunarlight_socket::Received;
 use lunarlight_testkit::{
-    FakeClock, FakeRandom, FakeTimer, ScriptedHttp, ScriptedWebSocket, ScriptedWebSockets,
+    FakeRandom, ScriptedHttp, ScriptedWebSocket, ScriptedWebSockets, StoppedClock, StoppedTimer,
 };
 
 use super::*;
@@ -23,9 +23,9 @@ fn text(frame: &str) -> Received {
 
 fn discord_over<'a>(
     sockets: &'a ScriptedWebSockets,
-    clock: &'a FakeClock,
-    timer: &'a FakeTimer,
-) -> discord::Driven<FakeRandom, &'a ScriptedWebSockets, &'a FakeClock, &'a FakeTimer> {
+    clock: &'a StoppedClock,
+    timer: &'a StoppedTimer,
+) -> discord::Driven<FakeRandom, &'a ScriptedWebSockets, &'a StoppedClock, &'a StoppedTimer> {
     let identify = Identify::new(1 << 9).properties("linux", "my-bot", "my-bot");
     let token = Secret::new("bot-token".to_owned());
     let session = Session::new(token, identify, Settings::new(), FakeRandom::of([]));
@@ -45,8 +45,8 @@ impl discord::Handler for Bot {
 
 #[test]
 fn a_discord_session_the_bot_stops_is_kept_on_discords_side() {
-    let (clock, sockets) = (FakeClock::default(), ScriptedWebSockets::default());
-    let timer = FakeTimer::new(&clock);
+    let (clock, sockets) = (StoppedClock::default(), ScriptedWebSockets::default());
+    let timer = StoppedTimer::new(&clock);
     let socket = ScriptedWebSocket::default()
         .receives(text(HELLO))
         .expects(IDENTIFY)
@@ -63,8 +63,8 @@ fn a_discord_session_the_bot_stops_is_kept_on_discords_side() {
 
 #[test]
 fn a_discord_session_the_process_stops_while_it_waits_loses_nothing() {
-    let (clock, sockets) = (FakeClock::default(), ScriptedWebSockets::default());
-    let timer = FakeTimer::new(&clock);
+    let (clock, sockets) = (StoppedClock::default(), ScriptedWebSockets::default());
+    let timer = StoppedTimer::new(&clock);
     let socket = ScriptedWebSocket::default()
         .receives(text(HELLO))
         .expects(IDENTIFY)
@@ -80,8 +80,8 @@ fn a_discord_session_the_process_stops_while_it_waits_loses_nothing() {
 
 #[test]
 fn a_discord_session_that_stops_is_told_and_nothing_is_kept() {
-    let (clock, sockets) = (FakeClock::default(), ScriptedWebSockets::default());
-    let timer = FakeTimer::new(&clock);
+    let (clock, sockets) = (StoppedClock::default(), ScriptedWebSockets::default());
+    let timer = StoppedTimer::new(&clock);
     let socket = ScriptedWebSocket::default()
         .receives(text(HELLO))
         .expects(IDENTIFY)
@@ -115,10 +115,15 @@ impl slack::Handler for App {
 fn slack_over<'a>(
     sockets: &'a ScriptedWebSockets,
     http: &'a ScriptedHttp,
-    clock: &'a FakeClock,
-    timer: &'a FakeTimer,
-) -> slack::Driven<FakeRandom, &'a ScriptedWebSockets, &'a ScriptedHttp, &'a FakeClock, &'a FakeTimer>
-{
+    clock: &'a StoppedClock,
+    timer: &'a StoppedTimer,
+) -> slack::Driven<
+    FakeRandom,
+    &'a ScriptedWebSockets,
+    &'a ScriptedHttp,
+    &'a StoppedClock,
+    &'a StoppedTimer,
+> {
     let token = Secret::new("app-level-token".to_owned());
     let session = slack::Session::new(token, slack::Settings::new(), FakeRandom::of([]));
     slack::Driven::new(session.unwrap(), sockets, http, clock, timer)
@@ -126,8 +131,8 @@ fn slack_over<'a>(
 
 #[test]
 fn a_slack_session_is_ended_once_the_app_or_the_process_stops_it() {
-    let (clock, http) = (FakeClock::default(), opening());
-    let timer = FakeTimer::new(&clock);
+    let (clock, http) = (StoppedClock::default(), opening());
+    let timer = StoppedTimer::new(&clock);
     let socket = ScriptedWebSocket::default()
         .receives(text(HELLO_SLACK))
         .receives(text(ENVELOPE))
@@ -154,8 +159,8 @@ fn a_slack_session_is_ended_once_the_app_or_the_process_stops_it() {
 
 #[test]
 fn a_slack_session_slack_will_not_have_is_told() {
-    let (clock, sockets) = (FakeClock::default(), ScriptedWebSockets::default());
-    let timer = FakeTimer::new(&clock);
+    let (clock, sockets) = (StoppedClock::default(), ScriptedWebSockets::default());
+    let timer = StoppedTimer::new(&clock);
     let body = r#"{"ok": false, "error": "invalid_auth"}"#;
     let refused = Response::new(200, Headers::new(), body);
     let http = ScriptedHttp::default().answering(Method::Post, OPEN, refused);

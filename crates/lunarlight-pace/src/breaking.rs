@@ -79,14 +79,14 @@ pub(crate) const TRIES: usize = 8;
 /// use lunarlight_backoff::{Backoff, Trip};
 /// use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
 /// use lunarlight_pace::{Breaking, Held};
-/// use lunarlight_testkit::{FakeClock, ScriptedHttp};
+/// use lunarlight_testkit::{StoppedClock, ScriptedHttp};
 ///
-/// # lunarlight_testkit::FakeTimer::default().ran(async {
+/// # lunarlight_testkit::StoppedTimer::default().ran(async {
 /// let notes = "https://api.example/notes";
 /// let http = ScriptedHttp::default()
 ///     .answering(Method::Get, notes, Response::new(503, Headers::new(), ""))
 ///     .answering(Method::Get, notes, Response::new(503, Headers::new(), ""));
-/// let clock = FakeClock::default();
+/// let clock = StoppedClock::default();
 /// let trip = Trip { failures: 2, ..Trip::STANDARD };
 /// let breaking = Breaking::new(&http, &clock, Held::default(), trip);
 ///

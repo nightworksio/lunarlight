@@ -26,7 +26,7 @@ use crate::gate::Gate;
 /// use lunarlight_pace::AtOnce;
 /// use lunarlight_testkit::ScriptedHttp;
 ///
-/// # lunarlight_testkit::FakeTimer::default().ran(async {
+/// # lunarlight_testkit::StoppedTimer::default().ran(async {
 /// let notes = "https://api.example/notes";
 /// let http = ScriptedHttp::default()
 ///     .answering(Method::Get, notes, Response::new(200, Headers::new(), "[]"));

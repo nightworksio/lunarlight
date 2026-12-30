@@ -1,13 +1,13 @@
 use lunarlight_secret::REDACTED;
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 
 use super::*;
 use crate::testing::{Rules, at};
 
 /// A meter whose points count as `temporality` says, on a clock at
 /// [`at`]`(0)`, and the clock.
-fn meter(temporality: Temporality) -> (Meter, FakeClock) {
-    let clock = FakeClock::at(at(0));
+fn meter(temporality: Temporality) -> (Meter, StoppedClock) {
+    let clock = StoppedClock::at(at(0));
     let meter = Metering::new("notes", Rules::shipped(), temporality).start(clock.clone());
     (meter, clock)
 }
@@ -212,7 +212,7 @@ fn a_delta_histogram_counts_what_came_since_it_was_last_read() {
 
 #[test]
 fn a_set_past_the_most_a_metric_keeps_is_counted_as_overflowed() {
-    let clock = FakeClock::at(at(0));
+    let clock = StoppedClock::at(at(0));
     let meter = Metering::new("notes", Rules::shipped(), Temporality::Cumulative)
         .limits(Limits::new().series(3))
         .start(clock);
@@ -456,7 +456,7 @@ fn what_a_collector_refuses_or_a_cut_send_loses_is_counted_as_failed() {
 fn a_histogram_past_its_most_sets_counts_a_new_one_as_overflowed() {
     let meter = Metering::new("notes", Rules::shipped(), Temporality::Cumulative)
         .limits(Limits::new().series(2))
-        .start(FakeClock::at(at(0)));
+        .start(StoppedClock::at(at(0)));
     let took = meter.histogram("took", "", "s", &[1.0]);
     for path in ["/a", "/b", "/a"] {
         took.record(0.5, [("path", path)]);

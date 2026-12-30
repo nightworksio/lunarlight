@@ -155,7 +155,7 @@ mod runner {
     use lunarlight_secret::{Bound, Secret, SecretText};
     use lunarlight_socket::{Dial, Handshake};
     use lunarlight_testkit::vectors::{Vector, error_on_line};
-    use lunarlight_testkit::{FakeClock, FakeResolver, FakeTimer, answered};
+    use lunarlight_testkit::{FakeResolver, StoppedClock, StoppedTimer, answered};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -317,7 +317,7 @@ mod runner {
     /// A client that gives each answer in turn once its time has passed, and
     /// counts the requests it was handed.
     struct Slow {
-        timer: FakeTimer,
+        timer: StoppedTimer,
         answers: Mutex<VecDeque<Late>>,
         sent: AtomicUsize,
     }
@@ -557,7 +557,7 @@ mod runner {
 
     /// The resolver `names` describe, each name `lookup` milliseconds in the
     /// looking up on `timer`.
-    fn slow(names: BTreeMap<String, Answer>, lookup: u64, timer: &FakeTimer) -> FakeResolver {
+    fn slow(names: BTreeMap<String, Answer>, lookup: u64, timer: &StoppedTimer) -> FakeResolver {
         let lookup = Duration::from_millis(lookup);
         names.into_iter().fold(
             FakeResolver::default().timing(timer),
@@ -570,7 +570,7 @@ mod runner {
 
     fn deadline(given: Json) -> Json {
         let given: Timed = serde_json::from_value(given).unwrap();
-        let timer = FakeTimer::new(&FakeClock::default());
+        let timer = StoppedTimer::new(&StoppedClock::default());
         let within = given.deadline.map(Duration::from_millis);
         let policy = Policy {
             redirects: given.redirects,
@@ -598,8 +598,8 @@ mod runner {
 
     fn request(given: Json) -> Json {
         let given: Sent = serde_json::from_value(given).unwrap();
-        let clock = FakeClock::default();
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::default();
+        let timer = StoppedTimer::new(&clock);
         let resolver = slow(given.names, given.lookup, &timer);
         let kept = Kept::default();
         let egress = Egress::new(&kept, resolver, policy(given.policy));
@@ -626,7 +626,7 @@ mod runner {
             .into_iter()
             .find(|scope| scope.name() == given.scope)
             .unwrap_or_else(|| panic!("no jar keeps cookies by {:?}", given.scope));
-        let jar = Jar::new(FakeClock::default())
+        let jar = Jar::new(StoppedClock::default())
             .scope(scope)
             .public_suffixes(given.suffixes);
         let site = Site {

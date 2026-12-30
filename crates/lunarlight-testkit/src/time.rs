@@ -16,7 +16,7 @@ use crate::held::Held;
 /// A [`Clock`] that stands still until it is told otherwise. Its clones tell the
 /// same time.
 #[derive(Debug, Clone, Default)]
-pub struct FakeClock(Arc<Held<Time>>);
+pub struct StoppedClock(Arc<Held<Time>>);
 
 /// The time of day, and apart from it how much time has passed: a host sets its
 /// clock, and no wait is shorter for it.
@@ -29,7 +29,7 @@ struct Time {
     waiting: BTreeMap<(Duration, usize), Waker>,
 }
 
-impl FakeClock {
+impl StoppedClock {
     /// A clock at `now`. The default is at the Unix epoch.
     #[must_use]
     pub fn at(now: Timestamp) -> Self {
@@ -44,7 +44,7 @@ impl FakeClock {
         self.0.lock().now = now;
     }
 
-    /// Lets `by` pass. Each [`FakeTimer`] of this clock wakes who has waited long
+    /// Lets `by` pass. Each [`StoppedTimer`] of this clock wakes who has waited long
     /// enough: the shortest wait first, and of two that end together the one that
     /// was asked for first.
     pub fn advance(&self, by: Duration) {
@@ -72,24 +72,24 @@ impl FakeClock {
     }
 }
 
-impl Clock for FakeClock {
+impl Clock for StoppedClock {
     fn now(&self) -> Timestamp {
         self.0.lock().now
     }
 }
 
-/// A [`Timer`] whose waits are over when its [`FakeClock`] was advanced by as
+/// A [`Timer`] whose waits are over when its [`StoppedClock`] was advanced by as
 /// much.
 ///
 /// ```
 /// use std::time::Duration;
 ///
 /// use lunarlight_clock::{Clock, Timer};
-/// use lunarlight_testkit::{FakeClock, FakeTimer};
+/// use lunarlight_testkit::{StoppedClock, StoppedTimer};
 ///
-/// # lunarlight_testkit::FakeTimer::default().ran(async {
-/// let clock = FakeClock::default();
-/// let timer = FakeTimer::new(&clock);
+/// # lunarlight_testkit::StoppedTimer::default().ran(async {
+/// let clock = StoppedClock::default();
+/// let timer = StoppedTimer::new(&clock);
 /// // A test that only wants the waits to be over lets them be.
 /// timer.run(timer.sleep(Duration::from_secs(60))).await;
 /// assert_eq!(clock.now().as_second(), 60);
@@ -97,19 +97,19 @@ impl Clock for FakeClock {
 /// # }).unwrap();
 /// ```
 #[derive(Debug, Clone, Default)]
-pub struct FakeTimer(FakeClock);
+pub struct StoppedTimer(StoppedClock);
 
-impl FakeTimer {
+impl StoppedTimer {
     /// A timer that waits for `clock`.
     #[must_use]
-    pub fn new(clock: &FakeClock) -> Self {
+    pub fn new(clock: &StoppedClock) -> Self {
         Self(clock.clone())
     }
 
     /// The clock it waits for, which a resolver answering on this timer
     /// tells the time by. Only the resolver asks, so it is built with it.
     #[cfg(feature = "egress")]
-    pub(crate) const fn clock(&self) -> &FakeClock {
+    pub(crate) const fn clock(&self) -> &StoppedClock {
         &self.0
     }
 
@@ -148,7 +148,7 @@ impl FakeTimer {
     }
 }
 
-impl FakeTimer {
+impl StoppedTimer {
     /// What `work` answers, run here on the test's own thread: whenever all
     /// of it waits, as much time passes as the next wait needs and no more,
     /// as [`run`](Self::run) lets it.
@@ -194,7 +194,7 @@ impl Wake for Woken {
     }
 }
 
-impl FakeTimer {
+impl StoppedTimer {
     /// Waits until the clock has run `at` since it began, at once where it
     /// has. A wait given up on and asked again waits only what is left, as
     /// what arrives at a time does.
@@ -207,7 +207,7 @@ impl FakeTimer {
     }
 }
 
-impl Timer for FakeTimer {
+impl Timer for StoppedTimer {
     fn sleep(&self, duration: Duration) -> impl Future<Output = ()> + Send {
         let mut time = self.0.0.lock();
         time.waits.push(duration);
@@ -220,7 +220,7 @@ impl Timer for FakeTimer {
 
 /// A wait, with its place among those that wait.
 struct Wait {
-    clock: FakeClock,
+    clock: StoppedClock,
     key: (Duration, usize),
 }
 

@@ -64,7 +64,7 @@ mod runner {
     use lunarlight_secret::Secret;
     use lunarlight_testkit::exchange::response;
     use lunarlight_testkit::vectors::{Vector, unhex};
-    use lunarlight_testkit::{FakeClock, FakeRandom, answered};
+    use lunarlight_testkit::{FakeRandom, StoppedClock, answered};
     use lunarlight_webpush::{
         Answer, Endpoint, Error, Message, Sender, Subscription, Topic, Urgency,
     };
@@ -145,7 +145,7 @@ mod runner {
         let mut sender = Sender::new(
             RustCrypto::new(FakeRandom::seeded(8291)),
             RustCrypto::new(FakeRandom::of(unhex(text(&input["drawn"])).unwrap())),
-            FakeClock::at(now),
+            StoppedClock::at(now),
             key.clone(),
             subject,
         );

@@ -24,13 +24,13 @@ told by the notice's kind to what `Notifier::telling` names.
 use lunarlight_mailer::{Mailbox, Mailer};
 use lunarlight_signin::Outbox;
 use lunarlight_signin_mailer::Notifier;
-use lunarlight_testkit::{FakeClock, FakeRandom, FakeTransport};
+use lunarlight_testkit::{StoppedClock, FakeRandom, FakeTransport};
 
 let mailer = Mailer::new(
     Mailbox::parse("Notes <hello@notes.example>")?,
     "notes.example",
     FakeTransport::default(),
-    FakeClock::default(),
+    StoppedClock::default(),
     FakeRandom::seeded(7),
 )?;
 

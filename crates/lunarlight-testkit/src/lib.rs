@@ -9,7 +9,7 @@
 //!
 //! What is here:
 //!
-//! - A fake of every port of the layers below. [`FakeClock`], [`FakeTimer`],
+//! - A fake of every port of the layers below. [`StoppedClock`], [`StoppedTimer`],
 //!   [`FakeRandom`], [`FakeSecrets`], [`FakeResolver`], [`FakeSeen`],
 //!   [`FakeKv`], [`FakeBucket`], [`FakeFiles`], [`FakeObjects`] and
 //!   [`FakeKept`] do what their port says, in memory, and [`FakeKept`] can
@@ -45,7 +45,7 @@
 //!   `finish` says where the two differed. [`ScriptedDatabase`] and [`ScriptedServer`] answer each
 //!   statement as a test's script says, and keep each call they were
 //!   asked. [`ScriptedHttp`] and [`FakeResolver`] can also answer late, on a
-//!   [`FakeTimer`], or never, and [`ScriptedHttp`] can be a host that is never
+//!   [`StoppedTimer`], or never, and [`ScriptedHttp`] can be a host that is never
 //!   reached: what a caller's deadline is tested against. [`ScriptedHttp`]
 //!   refuses a request that no client sends, as every adapter refuses it.
 //!   [`ScriptedDialer`] and [`ScriptedWebSockets`] make connections that
@@ -352,7 +352,7 @@ pub use sql::ScriptedSql;
 pub use subscribers::FakeSubscribers;
 pub use texts::every_text;
 #[cfg(feature = "clock")]
-pub use time::{FakeClock, FakeTimer};
+pub use time::{StoppedClock, StoppedTimer};
 #[cfg(feature = "forge")]
 pub use tokens::FakeTokens;
 #[cfg(feature = "socket")]

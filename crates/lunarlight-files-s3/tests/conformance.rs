@@ -15,7 +15,7 @@ mod conformance {
     use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
     use lunarlight_secret::Secret;
     use lunarlight_testkit::conformance::{files_conformance, opened_conformance};
-    use lunarlight_testkit::{FakeClock, answered};
+    use lunarlight_testkit::{StoppedClock, answered};
 
     /// Where the stand-in's bucket is.
     const BUCKET: &str = "http://127.0.0.1:9000/notes/";
@@ -185,7 +185,7 @@ mod conformance {
             endpoint: Some("http://127.0.0.1:9000".to_owned()),
         };
         let keys = Credentials::new(Secret::new("AKIDEXAMPLE"), Secret::new("key"));
-        let clock = FakeClock::at("2026-12-14T12:00:00Z".parse().unwrap());
+        let clock = StoppedClock::at("2026-12-14T12:00:00Z".parse().unwrap());
         let objects = S3Objects::new(&bucket, keys, Arc::new(Stand::default()), clock).unwrap();
         let files = S3Files::new(objects);
         for _ in 0..2 {

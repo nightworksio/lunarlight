@@ -2,7 +2,7 @@ use http::header::{LOCATION, SET_COOKIE};
 use http::{HeaderMap, StatusCode};
 use lunarlight_moth::App;
 use lunarlight_signin::Provider;
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom};
+use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock};
 
 use super::*;
 use crate::testing::{bearing, body, get, getting};
@@ -21,7 +21,7 @@ fn a_redirect_answers_see_other_and_sets_the_sign_in_s_cookie() {
         async move {
             let (kv, clock, random) = (
                 FakeKv::default(),
-                FakeClock::default(),
+                StoppedClock::default(),
                 FakeRandom::seeded(1),
             );
             let begun = provider.begin(&kv, &random, &clock, None).await?;

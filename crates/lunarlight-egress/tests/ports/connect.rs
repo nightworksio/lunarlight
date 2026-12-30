@@ -12,8 +12,8 @@ use lunarlight_socket::{
     Dial, Dialer as _, Handshake, Received, Stream as _, WebSocket as _, WebSockets as _,
 };
 use lunarlight_testkit::{
-    FakeClock, FakeResolver, FakeTimer, ScriptedDialer, ScriptedStream, ScriptedWebSocket,
-    ScriptedWebSockets, answered, poll_once,
+    FakeResolver, ScriptedDialer, ScriptedStream, ScriptedWebSocket, ScriptedWebSockets,
+    StoppedClock, StoppedTimer, answered, poll_once,
 };
 
 use crate::shared::{OUT_V4, OUT_V6, at, ip};
@@ -432,8 +432,8 @@ fn a_dial_to_the_hosts_own_address_is_refused_and_never_made() {
 
 /// A resolver on `clock` where the host stands for an address once `after`
 /// has passed, timing each connection there.
-fn late(clock: &FakeClock, after: u64) -> (FakeResolver, FakeTimer) {
-    let timer = FakeTimer::new(clock);
+fn late(clock: &StoppedClock, after: u64) -> (FakeResolver, StoppedTimer) {
+    let timer = StoppedTimer::new(clock);
     let resolver = FakeResolver::default()
         .late(MAIL, [ip(OUT_V4)], Duration::from_secs(after), &timer)
         .timing(&timer);
@@ -442,7 +442,7 @@ fn late(clock: &FakeClock, after: u64) -> (FakeResolver, FakeTimer) {
 
 #[test]
 fn a_dial_is_held_to_one_connect_over_the_lookup_and_the_opening() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let (resolver, timer) = late(&clock, 6);
     let dialer = ScriptedDialer::default().silent(&plain());
     let egress = Egress::new(&dialer, &resolver, Policy::STANDARD);
@@ -470,7 +470,7 @@ fn a_dial_is_held_to_one_connect_over_the_lookup_and_the_opening() {
 #[test]
 fn a_handshake_is_held_to_one_connect_and_one_done_as_it_passes_is_taken() {
     let url = "wss://api.out-there/";
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let (resolver, _timer) = late(&clock, 7);
     let sockets = ScriptedWebSockets::default().silent(url);
     let egress = Egress::new(&sockets, &resolver, Policy::STANDARD);
@@ -487,7 +487,7 @@ fn a_handshake_is_held_to_one_connect_and_one_done_as_it_passes_is_taken() {
     assert_eq!(passed.url(), url);
 
     // Looked up as the time passes, and opened at once: it is taken.
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let (resolver, _timer) = late(&clock, 10);
     let sockets = ScriptedWebSockets::default().opening(url, ScriptedWebSocket::default());
     let egress = Egress::new(&sockets, &resolver, Policy::STANDARD);

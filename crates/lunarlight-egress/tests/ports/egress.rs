@@ -7,7 +7,9 @@ use std::time::Duration;
 use lunarlight_egress::{Egress, Hosts, NoResolver, Outward, Pin, Policy, Unkept};
 use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
 use lunarlight_secret::{Secret, SecretText};
-use lunarlight_testkit::{FakeClock, FakeResolver, FakeTimer, ScriptedHttp, answered, poll_once};
+use lunarlight_testkit::{
+    FakeResolver, ScriptedHttp, StoppedClock, StoppedTimer, answered, poll_once,
+};
 
 use crate::shared::{OUT_V4, OUT_V6, answering, at, get, ip, moved, ok};
 
@@ -720,8 +722,8 @@ const OUT_THERE: &str = "https://api.out-there/x";
 
 /// A resolver on `clock` that times what it is asked to, and where
 /// `api.out-there` stands for an address once `after` seconds have passed.
-fn looked_up_after(clock: &FakeClock, after: u64) -> FakeResolver {
-    let timer = FakeTimer::new(clock);
+fn looked_up_after(clock: &StoppedClock, after: u64) -> FakeResolver {
+    let timer = StoppedTimer::new(clock);
     FakeResolver::default()
         .late(
             "api.out-there",
@@ -734,7 +736,7 @@ fn looked_up_after(clock: &FakeClock, after: u64) -> FakeResolver {
 
 #[test]
 fn a_request_s_connection_is_left_what_its_lookup_did_not_take() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let resolver = looked_up_after(&clock, 6);
     let http = answering([(OUT_THERE, ok())]);
     let egress = Egress::new(&http, &resolver, Policy::STANDARD);
@@ -755,14 +757,14 @@ fn a_request_s_connection_is_left_what_its_lookup_did_not_take() {
 
 #[test]
 fn a_lookup_that_takes_the_whole_connect_sends_nothing() {
-    let late = |clock: &FakeClock| looked_up_after(clock, 10);
-    let silent = |clock: &FakeClock| {
+    let late = |clock: &StoppedClock| looked_up_after(clock, 10);
+    let silent = |clock: &StoppedClock| {
         FakeResolver::default()
             .silent("api.out-there")
-            .timing(&FakeTimer::new(clock))
+            .timing(&StoppedTimer::new(clock))
     };
-    for resolver in [late as fn(&FakeClock) -> FakeResolver, silent] {
-        let clock = FakeClock::default();
+    for resolver in [late as fn(&StoppedClock) -> FakeResolver, silent] {
+        let clock = StoppedClock::default();
         let resolver = resolver(&clock);
         let http = ScriptedHttp::default();
         let egress = Egress::new(&http, &resolver, Policy::STANDARD);
@@ -786,7 +788,7 @@ fn a_lookup_that_takes_the_whole_connect_sends_nothing() {
 fn sent_over<H: Http>(
     egress: &Egress<H, &FakeResolver>,
     request: Request,
-    clock: &FakeClock,
+    clock: &StoppedClock,
     waits: &[u64],
 ) -> Result<Response, lunarlight_http::HttpError> {
     let mut sending = pin!(egress.send(request));
@@ -804,7 +806,7 @@ fn sent_over<H: Http>(
 fn a_caller_s_connect_holds_where_it_is_shorter_than_what_is_left() {
     // Asked for 3 s, and 4 s left: 3. Asked for 5 s, and 4 s left: 4.
     for (asked, given) in [(3, 3), (5, 4)] {
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let resolver = looked_up_after(&clock, 6);
         let http = answering([(OUT_THERE, ok())]);
         let egress = Egress::new(&http, &resolver, Policy::STANDARD);
@@ -840,8 +842,8 @@ fn each_hop_is_given_the_callers_time_and_not_what_the_hop_before_left() {
     // Without a time of the caller's, each hop has the policy's whole
     // connect less its own lookup; with one, the caller's where shorter.
     for (asked, given) in [(None, [4, 9]), (Some(5), [4, 5])] {
-        let clock = FakeClock::default();
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::default();
+        let timer = StoppedTimer::new(&clock);
         let resolver = looked_up_after(&clock, 6).late(
             "cdn.out-there",
             [ip(OUT_V6)],

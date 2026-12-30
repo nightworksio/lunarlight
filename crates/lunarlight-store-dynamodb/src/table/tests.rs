@@ -1,7 +1,7 @@
 use lunarlight_http::{Headers, Response, UnansweredKind};
 use lunarlight_secret::Secret;
 use lunarlight_store::FailedKind;
-use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp, key};
+use lunarlight_testkit::{FakeRandom, ScriptedHttp, StoppedClock, key};
 
 use super::*;
 
@@ -38,14 +38,14 @@ fn scripted(answers: &[(u16, Value)]) -> ScriptedHttp {
 
 /// The store whose requests are answered with `answers`, in order, which
 /// draws the versionstamps of eight writes.
-fn store(answers: &[(u16, Value)]) -> DynamoDb<ScriptedHttp, FakeClock, FakeRandom> {
+fn store(answers: &[(u16, Value)]) -> DynamoDb<ScriptedHttp, StoppedClock, FakeRandom> {
     let http = scripted(answers);
     let random = FakeRandom::of(vec![0xab; 128]);
     DynamoDb::one_region_or_mrsc(
         table(None),
         credentials(),
         http,
-        FakeClock::default(),
+        StoppedClock::default(),
         random,
     )
     .unwrap()
@@ -454,7 +454,7 @@ async fn an_error_is_told_by_its_side() {
     ];
     for (unanswered, failed) in unanswered {
         let http = ScriptedHttp::default().failing(Method::Post, URL, unanswered);
-        let (clock, random) = (FakeClock::default(), FakeRandom::of([]));
+        let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
         let kv =
             DynamoDb::one_region_or_mrsc(table(None), credentials(), http, clock, random).unwrap();
         assert_eq!(kv.get(&a).await.unwrap_err().failed(), failed);
@@ -468,7 +468,7 @@ async fn an_error_is_told_by_its_side() {
 
 fn opened(table: Table) -> Result<String, StoreError> {
     let http = ScriptedHttp::default();
-    let (clock, random) = (FakeClock::default(), FakeRandom::of([]));
+    let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
     let kv = DynamoDb::one_region_or_mrsc(table, credentials(), http, clock, random)?;
     assert_eq!(kv.http.finish(), Ok(()), "opening sends nothing");
     Ok(kv.url)
@@ -593,8 +593,8 @@ fn nothing_prints_the_credentials() {
 fn nonced(
     nonce: &str,
     answers: &[(u16, Value)],
-) -> Result<DynamoDb<ScriptedHttp, FakeClock, Undrawn>, StoreError> {
-    let (http, clock) = (scripted(answers), FakeClock::default());
+) -> Result<DynamoDb<ScriptedHttp, StoppedClock, Undrawn>, StoreError> {
+    let (http, clock) = (scripted(answers), StoppedClock::default());
     DynamoDb::one_region_or_mrsc(table(None), credentials(), http, clock, Undrawn)?
         .with_nonce(nonce)
 }

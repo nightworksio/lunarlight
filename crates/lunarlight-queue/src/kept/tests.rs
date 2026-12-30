@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use lunarlight_store::{FailedKind, Page};
 use lunarlight_testkit::conformance::together;
-use lunarlight_testkit::{FakeClock, FakeKv, FalselyCurrent, LaggingKv, a_turn};
+use lunarlight_testkit::{FakeKv, FalselyCurrent, LaggingKv, StoppedClock, a_turn};
 
 use super::*;
 use crate::testing::{event, id, mail, mail_queue, note, now};
@@ -11,20 +11,20 @@ use crate::testing::{event, id, mail, mail_queue, note, now};
 const HELD_FOR: Duration = Duration::from_secs(60);
 
 /// A queue over `kv` on `clock`, which claims `most` at a time.
-fn queue<'a>(kv: &'a FakeKv, clock: &FakeClock, most: u32) -> KvQueue<&'a FakeKv, FakeClock> {
+fn queue<'a>(kv: &'a FakeKv, clock: &StoppedClock, most: u32) -> KvQueue<&'a FakeKv, StoppedClock> {
     let queue = KvQueue::new(kv, clock.clone(), HELD_FOR).unwrap();
     queue.batch(most)
 }
 
 /// Sends the notes `ids` to the tests' queue.
-fn sent<K: Kv>(queue: &KvQueue<K, FakeClock>, ids: &[&str]) {
+fn sent<K: Kv>(queue: &KvQueue<K, StoppedClock>, ids: &[&str]) {
     for one in ids {
         now(mail_queue().send(queue, id(one), &note(one))).unwrap();
     }
 }
 
 /// The ids a claim hands over.
-fn claimed<K: Kv>(queue: &KvQueue<K, FakeClock>) -> Vec<String> {
+fn claimed<K: Kv>(queue: &KvQueue<K, StoppedClock>) -> Vec<String> {
     let claimed = now(queue.claim(&mail())).unwrap();
     let ids = claimed
         .iter()
@@ -150,7 +150,7 @@ fn an_instant_is_written_in_digits_whose_order_is_that_of_time() {
 
 #[test]
 fn an_entry_is_read_from_its_key_alone() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let queue = queue(&kv, &clock, 2);
     let under = queue.of(DUE, &mail());
     let entry = due("a", -5, 7, 9);
@@ -191,7 +191,7 @@ fn an_entry_is_read_from_its_key_alone() {
 
 #[test]
 fn a_value_that_is_no_message_stops_no_claim_and_is_set_aside_until_let_go_of() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let queue = queue(&kv, &clock, 2);
     // Another program's value under the id `z`, with an entry that leads to it,
     // and a key in the index that is no entry.
@@ -248,7 +248,7 @@ fn a_value_that_is_no_message_stops_no_claim_and_is_set_aside_until_let_go_of() 
 
 #[test]
 fn a_key_among_the_messages_or_their_marks_that_is_no_message_s_is_passed_over() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let queue = queue(&kv, &clock, 2);
     let mut deeper = queue.key(HELD, &mail(), &id("a"));
     deeper.push("b".to_owned());
@@ -277,7 +277,7 @@ fn a_key_among_the_messages_or_their_marks_that_is_no_message_s_is_passed_over()
 
 #[test]
 fn a_queue_is_made_only_where_a_claim_lasts_and_one_consumer_wins() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let short = Duration::from_micros(999);
     let none = KvQueue::new(FakeKv::default(), clock.clone(), short).unwrap_err();
     assert_eq!((none, none.kind()), (Unkept::NoVisibility, "no_visibility"));
@@ -304,7 +304,7 @@ fn a_queue_is_made_only_where_a_claim_lasts_and_one_consumer_wins() {
 
 #[test]
 fn a_queue_in_memory_says_that_it_does_not_last() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let queue = KvQueue::in_memory(clock, HELD_FOR).unwrap();
     assert!(!queue.lasts());
     sent(&queue, &["a"]);
@@ -313,12 +313,12 @@ fn a_queue_in_memory_says_that_it_does_not_last() {
         format!("{queue:?}"),
         "KvQueue { visibility: 60000, remembered: 3600000, batch: 10, lasts: false, .. }"
     );
-    assert!(KvQueue::in_memory(FakeClock::default(), Duration::ZERO).is_err());
+    assert!(KvQueue::in_memory(StoppedClock::default(), Duration::ZERO).is_err());
 }
 
 #[test]
 fn one_done_leaves_its_mark_alone_until_it_is_forgotten() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let queue = queue(&kv, &clock, 2).under(vec!["notes".to_owned()]);
     sent(&queue, &["a"]);
     // Its entry: due at the epoch, sent then, and of the claim it was sent with.
@@ -338,7 +338,7 @@ fn one_done_leaves_its_mark_alone_until_it_is_forgotten() {
 
 /// Leaves the message `one` as a consumer that stopped once it had written that
 /// its work was done does.
-fn stopped(kv: &FakeKv, queue: &KvQueue<&FakeKv, FakeClock>, one: &str) {
+fn stopped(kv: &FakeKv, queue: &KvQueue<&FakeKv, StoppedClock>, one: &str) {
     let key = queue.key(HELD, &mail(), &id(one));
     let held = now(kv.get(&key)).unwrap().unwrap();
     let mut row = Row::read(&held.value).unwrap();
@@ -350,7 +350,7 @@ fn stopped(kv: &FakeKv, queue: &KvQueue<&FakeKv, FakeClock>, one: &str) {
 
 #[test]
 fn one_done_whose_consumer_stopped_is_tidied_by_the_next_claim() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let queue = queue(&kv, &clock, 2);
     sent(&queue, &["a"]);
     stopped(&kv, &queue, "a");
@@ -364,7 +364,7 @@ fn one_done_whose_consumer_stopped_is_tidied_by_the_next_claim() {
 
 #[test]
 fn one_sent_again_beside_its_mark_is_let_go_of_by_whoever_claims_it() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let queue = queue(&kv, &clock, 2);
     sent(&queue, &["a"]);
     // Its sender stopped before it looked for the mark.
@@ -387,7 +387,10 @@ fn caught_up(kv: &FalselyCurrent, key: &[String], late: usize) {
 #[test]
 fn over_a_store_that_lags_work_that_was_done_is_handed_over_again() {
     for (late, settled, again) in [(0, true, 0), (2, false, 1)] {
-        let (kv, clock) = (FalselyCurrent(LaggingKv::new(late)), FakeClock::default());
+        let (kv, clock) = (
+            FalselyCurrent(LaggingKv::new(late)),
+            StoppedClock::default(),
+        );
         let queue = KvQueue::new(&kv, clock.clone(), HELD_FOR).unwrap();
         let held = queue.key(HELD, &mail(), &id("a"));
         let sent_one = queue.entry(&mail(), &due("a", 0, 0, 0));
@@ -411,7 +414,10 @@ fn over_a_store_that_lags_work_that_was_done_is_handed_over_again() {
 #[test]
 fn over_a_store_that_lags_an_id_sent_twice_is_done_twice() {
     for (late, again) in [(0, 0), (2, 1)] {
-        let (kv, clock) = (FalselyCurrent(LaggingKv::new(late)), FakeClock::default());
+        let (kv, clock) = (
+            FalselyCurrent(LaggingKv::new(late)),
+            StoppedClock::default(),
+        );
         let queue = KvQueue::new(&kv, clock, HELD_FOR).unwrap();
         let held = queue.key(HELD, &mail(), &id("a"));
         let sent_one = queue.entry(&mail(), &due("a", 0, 0, 0));
@@ -438,7 +444,7 @@ fn over_a_store_that_lags_an_id_sent_twice_is_done_twice() {
 /// at a key that has the part `breaks`, and each reading of the keys under it.
 struct Failing<'a> {
     kv: &'a FakeKv,
-    clock: FakeClock,
+    clock: StoppedClock,
     step: Duration,
     breaks: &'static str,
 }
@@ -484,10 +490,10 @@ impl Kv for Failing<'_> {
 /// A queue over `kv` on `clock` whose store is slow and fails as told.
 fn failing<'a>(
     kv: &'a FakeKv,
-    clock: &FakeClock,
+    clock: &StoppedClock,
     step: Duration,
     breaks: &'static str,
-) -> KvQueue<Failing<'a>, FakeClock> {
+) -> KvQueue<Failing<'a>, StoppedClock> {
     let store = Failing {
         kv,
         clock: clock.clone(),
@@ -499,7 +505,7 @@ fn failing<'a>(
 
 #[test]
 fn a_message_is_held_for_its_whole_while_however_long_the_queue_took_to_read() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let quick = queue(&kv, &clock, 2);
     sent(&quick, &["a", "b"]);
     // Each read takes twenty seconds: the two messages, the place among them
@@ -520,7 +526,7 @@ fn a_message_is_held_for_its_whole_while_however_long_the_queue_took_to_read() {
 
 #[test]
 fn those_claimed_before_the_store_failed_are_handed_over() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     sent(&queue(&kv, &clock, 2), &["a", "b"]);
     let failing = failing(&kv, &clock, Duration::ZERO, "b");
     assert_eq!(claimed(&failing), ["a"]);
@@ -530,7 +536,7 @@ fn those_claimed_before_the_store_failed_are_handed_over() {
 
 #[test]
 fn a_verdict_that_could_not_be_tidied_after_is_written_all_the_same() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let queue = failing(&kv, &clock, Duration::ZERO, DONE);
     sent(&queue, &["a"]);
     let delivery = now(queue.claim(&mail())).unwrap().remove(0);
@@ -546,7 +552,7 @@ fn a_verdict_that_could_not_be_tidied_after_is_written_all_the_same() {
 
 #[test]
 fn a_queue_longer_than_a_page_hands_over_the_first_due_of_it() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let queue = queue(&kv, &clock, 3);
     let ids: Vec<String> = (0..=PAGE).map(|n| format!("n{n:03}")).collect();
     for one in ids.iter().rev() {
@@ -558,7 +564,7 @@ fn a_queue_longer_than_a_page_hands_over_the_first_due_of_it() {
 }
 
 /// Has the notes `ids` sent and their work done.
-fn done<K: Kv>(queue: &KvQueue<K, FakeClock>, ids: &[&str]) {
+fn done<K: Kv>(queue: &KvQueue<K, StoppedClock>, ids: &[&str]) {
     sent(queue, ids);
     for delivery in now(queue.claim(&mail())).unwrap() {
         let settled = now(queue.settle(&mail(), &delivery.claim(), &Verdict::Done));
@@ -575,7 +581,7 @@ fn marks(kv: &FakeKv) -> usize {
 
 #[test]
 fn a_queue_that_runs_for_long_keeps_no_more_marks_than_its_bound() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let mut most = 0;
     // Two messages are done each second, so twenty in the while it remembers.
     for second in 0..300 {
@@ -592,7 +598,7 @@ fn a_queue_that_runs_for_long_keeps_no_more_marks_than_its_bound() {
 
 #[test]
 fn what_is_done_is_remembered_for_its_while_and_let_go_of_after() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let queue = queue(&kv, &clock, 2).remembering(HELD_FOR);
     done(&queue, &["a"]);
     clock.advance(HELD_FOR);
@@ -618,7 +624,7 @@ fn what_is_done_is_remembered_for_its_while_and_let_go_of_after() {
 
 #[test]
 fn a_store_remembers_for_a_day_and_the_memory_for_an_hour() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let kept = KvQueue::new(FakeKv::default(), clock.clone(), HELD_FOR).unwrap();
     assert_eq!(kept.remembered, 86_400_000);
     let memory = KvQueue::in_memory(clock, HELD_FOR).unwrap();
@@ -629,7 +635,7 @@ fn a_store_remembers_for_a_day_and_the_memory_for_an_hour() {
 fn a_place_that_cannot_be_read_from_is_let_go_of() {
     let other = Cursor::after(&["other".to_owned()], &["other", "a"].map(str::to_owned));
     for place in ["no cursor".to_owned(), other.unwrap().expose()] {
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let queue = queue(&kv, &clock, 2).remembering(HELD_FOR);
         done(&queue, &["a"]);
         clock.advance(HELD_FOR * 2);
@@ -649,7 +655,7 @@ fn a_place_that_cannot_be_read_from_is_let_go_of() {
 
 #[test]
 fn those_set_aside_are_listed_by_their_instants_and_then_by_their_ids() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let queue = queue(&kv, &clock, 5);
     let moment = Duration::from_millis(1);
     let set_aside = |ids: &[&str]| {
@@ -731,8 +737,8 @@ impl Kv for Overtaken<'_> {
 }
 
 /// Six marks, `a` to `f`, older than a minute.
-fn aged() -> (FakeKv, FakeClock) {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+fn aged() -> (FakeKv, StoppedClock) {
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let queue = queue(&kv, &clock, 2);
     for ids in [["a", "b"], ["c", "d"], ["e", "f"]] {
         done(&queue, &ids);
@@ -759,7 +765,7 @@ fn a_consumer_that_was_overtaken_looks_at_the_marks_after_those() {
 
 #[test]
 fn a_verdict_is_not_written_where_another_consumer_wrote_the_message_first() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let store = Overtaken {
         kv: &kv,
         part: HELD,
@@ -786,7 +792,7 @@ fn marks_are_let_go_of_where_the_place_cannot_be_written() {
 
 #[test]
 fn one_done_longer_ago_than_is_remembered_leaves_no_mark() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let queue = queue(&kv, &clock, 2).remembering(HELD_FOR);
     let key = queue.key(HELD, &mail(), &id("a"));
     for (ago, left) in [(HELD_FOR, 1), (HELD_FOR + Duration::from_millis(1), 0)] {
@@ -805,7 +811,7 @@ fn one_done_longer_ago_than_is_remembered_leaves_no_mark() {
 
 #[test]
 fn a_batch_of_more_than_a_page_looks_at_more_marks_than_a_page() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let ids: Vec<String> = (0..150).map(|n| format!("n{n:03}")).collect();
     let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
     let queue = queue(&kv, &clock, 150).remembering(HELD_FOR);
@@ -818,7 +824,7 @@ fn a_batch_of_more_than_a_page_looks_at_more_marks_than_a_page() {
 
 #[test]
 fn a_sending_that_fails_has_sent_those_before_it() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let queue = KvQueue::new(MemoryKv::holding(1_000), clock, HELD_FOR).unwrap();
     let (mail_queue, long) = (mail_queue(), "x".repeat(1_000));
     let messages = [("a", "a"), ("b", long.as_str())];
@@ -830,7 +836,7 @@ fn a_sending_that_fails_has_sent_those_before_it() {
 
 #[test]
 fn a_message_is_kept_as_the_event_it_was_sent_as() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let queue = queue(&kv, &clock, 2);
     sent(&queue, &["a"]);
     let delivery = now(queue.claim(&mail())).unwrap().remove(0);
@@ -839,7 +845,7 @@ fn a_message_is_kept_as_the_event_it_was_sent_as() {
 
 #[test]
 fn an_entry_that_leads_to_no_message_waiting_under_it_is_let_go_of() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let queue = queue(&kv, &clock, 5);
     sent(&queue, &["a", "b"]);
     // Left behind: of a claim of `a` before its last, and of a message that is
@@ -862,7 +868,7 @@ fn an_entry_that_leads_to_no_message_waiting_under_it_is_let_go_of() {
 
 #[test]
 fn a_message_whose_writer_stopped_before_its_entry_is_found_as_its_queue_is_looked_over() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let queue = queue(&kv, &clock, 2);
     sent(&queue, &["a", "b"]);
     // The sender of `a` stopped once it was written, and the consumer of `b`
@@ -893,7 +899,7 @@ fn ids_and_tries(claimed: &[Delivery]) -> Vec<(&str, u32)> {
 
 #[test]
 fn each_claim_looks_over_the_messages_after_those_the_last_one_looked_over() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let queue = queue(&kv, &clock, 1);
     let hour = Duration::from_hours(1);
     let late = ["a", "b", "c"].map(|one| {
@@ -996,7 +1002,7 @@ impl Kv for Counting<'_> {
 #[test]
 fn a_claim_asks_as_much_of_its_store_however_many_messages_wait_or_are_set_aside() {
     let asked = |held: usize| {
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let quick = queue(&kv, &clock, 2);
         let aside = row(State::Aside(0, Aside::new(AsideKind::Spent, "spent")));
         for n in 0..held {
@@ -1022,7 +1028,7 @@ fn a_claim_asks_as_much_of_its_store_however_many_messages_wait_or_are_set_aside
 
 #[test]
 fn a_claim_lets_go_of_no_more_than_twice_a_batch_of_entries_left_behind() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let queue = queue(&kv, &clock, 2);
     for n in 0..5 {
         let gone = due(&format!("gone{n}"), -1, 0, 0);
@@ -1039,7 +1045,7 @@ fn a_claim_lets_go_of_no_more_than_twice_a_batch_of_entries_left_behind() {
 fn a_store_that_answers_pages_with_no_key_is_asked_for_no_more_than_a_claim_looks_at() {
     let kv = FakeKv::default();
     let store = Counting::new(&kv, true);
-    let queue = KvQueue::new(&store, FakeClock::default(), HELD_FOR).unwrap();
+    let queue = KvQueue::new(&store, StoppedClock::default(), HELD_FOR).unwrap();
     assert_eq!(claimed(&queue.batch(2)), Vec::<String>::new());
     assert_eq!(store.pages.load(Ordering::Relaxed), 4);
 }
@@ -1089,7 +1095,7 @@ impl Kv for Turns<'_> {
 
 #[tokio::test]
 async fn consumers_that_claim_at_once_hand_each_message_over_once_and_keep_one_entry_of_each() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let store = Turns(&kv);
     let queue = KvQueue::new(&store, clock, HELD_FOR).unwrap().batch(2);
     for one in ["a", "b", "c"] {
@@ -1120,7 +1126,7 @@ async fn consumers_that_claim_at_once_hand_each_message_over_once_and_keep_one_e
 
 #[test]
 fn a_verdict_moves_its_message_s_entry_to_where_it_is_due_or_lets_go_of_it() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let queue = queue(&kv, &clock, 5);
     sent(&queue, &["a", "b", "c", "d"]);
     let verdicts = [

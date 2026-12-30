@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use http::HeaderValue;
 use http::header::CONTENT_LENGTH;
-use lunarlight_testkit::{FakeClock, FakeTimer};
+use lunarlight_testkit::{StoppedClock, StoppedTimer};
 
 use super::*;
 use crate::Limits;
@@ -38,7 +38,7 @@ impl BodySource for Host {
 /// asked for a piece.
 struct Bench {
     body: BodyStream,
-    clock: FakeClock,
+    clock: StoppedClock,
     asked: Arc<AtomicUsize>,
 }
 
@@ -46,14 +46,14 @@ impl Bench {
     /// A body of `pieces`, held to `most` bytes, whose request says it is
     /// `announced` long.
     fn of(pieces: &[Handed], most: u64, announced: Option<&'static str>) -> Self {
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let asked = Arc::new(AtomicUsize::new(0));
         let source = Host {
             pieces: pieces.iter().copied().collect(),
             asked: Arc::clone(&asked),
         };
         let bounds = StreamBounds::new(most, WITHIN);
-        let arriving = Arriving::new(source, bounds, FakeTimer::new(&clock));
+        let arriving = Arriving::new(source, bounds, StoppedTimer::new(&clock));
         let headers = announced
             .map(|length| (CONTENT_LENGTH, HeaderValue::from_static(length)))
             .into_iter()

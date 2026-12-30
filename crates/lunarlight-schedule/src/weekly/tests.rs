@@ -1,7 +1,7 @@
 use jiff::Timestamp;
 use jiff::civil::Weekday;
 use jiff::tz::TimeZone;
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 
 use super::{Days, MOST_BYTES, Part, Weekly};
 use crate::error::Error;
@@ -323,8 +323,8 @@ fn a_window_of_no_part_holds_nothing() {
 #[test]
 fn whether_it_holds_now_is_read_from_the_clock() {
     let window = weekly("Sat-Sun", "UTC");
-    assert!(window.holds_now(&FakeClock::at(utc("2026-01-17T12:00:00Z"))));
-    assert!(!window.holds_now(&FakeClock::at(utc("2026-01-16T12:00:00Z"))));
+    assert!(window.holds_now(&StoppedClock::at(utc("2026-01-17T12:00:00Z"))));
+    assert!(!window.holds_now(&StoppedClock::at(utc("2026-01-16T12:00:00Z"))));
 }
 
 /// On 29 March 2026, a Sunday, Amsterdam's clocks go from 02:00 to 03:00.

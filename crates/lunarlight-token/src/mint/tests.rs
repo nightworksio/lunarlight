@@ -1,5 +1,5 @@
 use lunarlight_crypto::CryptoError;
-use lunarlight_testkit::{FakeClock, FakeCrypto, FakeRandom, answered};
+use lunarlight_testkit::{FakeCrypto, FakeRandom, StoppedClock, answered};
 
 use super::*;
 use crate::testing::{
@@ -68,7 +68,7 @@ fn a_token_says_who_made_it_about_what_and_for_whom() {
 
 #[test]
 fn a_token_is_issued_at_the_whole_second_the_clock_reads() {
-    let clock = FakeClock::at(Timestamp::new(NOW, 999_999_999).unwrap());
+    let clock = StoppedClock::at(Timestamp::new(NOW, 999_999_999).unwrap());
     let minted = answered(hmac().mint(
         &crypto(),
         &FakeRandom::of(NONCE),
@@ -137,7 +137,7 @@ fn no_token_is_written_at_a_time_its_form_has_no_room_for() {
             answered(hmac().mint(
                 &crypto(),
                 &FakeRandom::of(NONCE),
-                &FakeClock::at(Timestamp::from_second(second).unwrap()),
+                &StoppedClock::at(Timestamp::from_second(second).unwrap()),
                 &Mint::new("invite", Duration::from_secs(lasts)),
             ))
             .unwrap(),
@@ -147,7 +147,7 @@ fn no_token_is_written_at_a_time_its_form_has_no_room_for() {
     assert_eq!(at(0, 1), "made");
     assert_eq!(at(MOST_SECOND - 1, 1), "made");
     assert_eq!(at(MOST_SECOND, 1), "bad_time");
-    let before = FakeClock::at(Timestamp::new(-1, 500_000_000).unwrap());
+    let before = StoppedClock::at(Timestamp::new(-1, 500_000_000).unwrap());
     let made = answered(hmac().mint(
         &crypto(),
         &FakeRandom::of(NONCE),

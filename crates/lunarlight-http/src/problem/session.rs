@@ -30,7 +30,7 @@ impl Explain for SessionError {
 #[cfg(test)]
 mod tests {
     use lunarlight_secret::SecretText;
-    use lunarlight_testkit::FakeClock;
+    use lunarlight_testkit::StoppedClock;
 
     use super::*;
     use crate::flow::{Flow, Step};
@@ -63,7 +63,7 @@ mod tests {
     fn a_session_not_opened_says_whose_it_is_to_mend() {
         let sign_in = Request::new(Method::Post, SecretText::plain("https://api.example/login"));
         let refusing = |status: u16| {
-            let session = Session::signing_in(Jar::new(FakeClock::default()), sign_in.clone());
+            let session = Session::signing_in(Jar::new(StoppedClock::default()), sign_in.clone());
             let mut flow = session.signed(One);
             flow.start();
             flow.answer(Response::new(status, Headers::default(), ""))

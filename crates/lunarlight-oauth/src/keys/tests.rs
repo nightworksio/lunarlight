@@ -2,7 +2,7 @@ use std::pin::pin;
 use std::task::Poll;
 
 use lunarlight_http::{Headers, Response, UnansweredKind};
-use lunarlight_testkit::{FakeClock, ScriptedHttp, answered, poll_once, sendable};
+use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered, poll_once, sendable};
 
 use super::*;
 
@@ -60,7 +60,7 @@ fn answering(answers: impl IntoIterator<Item = Response>) -> ScriptedHttp {
 fn asked(
     keys: &ProviderKeys,
     http: &ScriptedHttp,
-    clock: &FakeClock,
+    clock: &StoppedClock,
     id: &str,
 ) -> Result<Vec<String>, Reason> {
     found(keys, http, clock, (Some(id), Algorithm::Ed25519))
@@ -69,7 +69,7 @@ fn asked(
 fn found(
     keys: &ProviderKeys,
     http: &ScriptedHttp,
-    clock: &FakeClock,
+    clock: &StoppedClock,
     (id, algorithm): (Option<&str>, Algorithm),
 ) -> Result<Vec<String>, Reason> {
     answered(sendable(keys.key(http, clock, id, algorithm)))
@@ -96,7 +96,7 @@ fn seconds(seconds: u64) -> Duration {
 
 #[test]
 fn a_set_is_kept_as_long_as_its_answer_says() {
-    let (keys, clock) = (provider(), FakeClock::default());
+    let (keys, clock) = (provider(), StoppedClock::default());
     let http = answering([holding("one"), holding("one")]);
     assert_eq!(asked(&keys, &http, &clock, "one"), Ok(alone("one")));
     clock.advance(seconds(599));
@@ -118,7 +118,7 @@ fn what_an_answer_says_is_held_within_a_least_and_a_most() {
         // The most holds where the least is longer.
         (provider().most(seconds(60)), 0, 60),
     ] {
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let body = set(&[ed25519("one", "")]);
         let http = answering([lasting(said, &body), lasting(said, &body)]);
         assert_eq!(asked(&keys, &http, &clock, "one"), Ok(alone("one")));
@@ -134,7 +134,7 @@ fn what_an_answer_says_is_held_within_a_least_and_a_most() {
 
 #[test]
 fn a_key_that_is_not_held_is_asked_for_once_more_and_no_sooner_than_the_least_time() {
-    let (keys, clock) = (provider(), FakeClock::default());
+    let (keys, clock) = (provider(), StoppedClock::default());
     let http = answering([holding("one"), holding("two"), holding("two")]);
     assert_eq!(asked(&keys, &http, &clock, "one"), Ok(alone("one")));
     clock.advance(seconds(29));
@@ -159,7 +159,7 @@ fn a_key_that_is_not_held_is_asked_for_once_more_and_no_sooner_than_the_least_ti
 
 #[test]
 fn the_least_time_between_two_requests_is_the_callers_to_say() {
-    let (keys, clock) = (provider().between(seconds(5)), FakeClock::default());
+    let (keys, clock) = (provider().between(seconds(5)), StoppedClock::default());
     let http = answering([holding("one"), holding("two")]);
     asked(&keys, &http, &clock, "one").unwrap();
     clock.advance(seconds(5));
@@ -170,7 +170,7 @@ fn the_least_time_between_two_requests_is_the_callers_to_say() {
 #[test]
 fn a_kept_set_is_used_while_no_other_is_had_and_never_past_its_last() {
     let keys = provider().last(seconds(1000));
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let http = answering([holding("one")])
         .failing(Method::Get, KEYS, UnansweredKind::TimedOut)
         .answering(Method::Get, KEYS, Response::new(500, Headers::new(), ""))
@@ -204,7 +204,7 @@ fn a_kept_set_is_used_while_no_other_is_had_and_never_past_its_last() {
 
 #[test]
 fn a_set_past_its_last_is_fetched_again_though_its_answer_said_longer() {
-    let (keys, clock) = (provider().last(seconds(60)), FakeClock::default());
+    let (keys, clock) = (provider().last(seconds(60)), StoppedClock::default());
     let http = answering([holding("one"), holding("one")]);
     asked(&keys, &http, &clock, "one").unwrap();
     clock.advance(seconds(60));
@@ -214,7 +214,7 @@ fn a_set_past_its_last_is_fetched_again_though_its_answer_said_longer() {
 
 #[test]
 fn a_provider_that_failed_is_left_alone_for_the_least_time() {
-    let (keys, clock) = (provider(), FakeClock::default());
+    let (keys, clock) = (provider(), StoppedClock::default());
     let http = ScriptedHttp::default()
         .failing(Method::Get, KEYS, UnansweredKind::Unconnected)
         .answering(Method::Get, KEYS, holding("one"));
@@ -231,7 +231,7 @@ fn a_provider_that_failed_is_left_alone_for_the_least_time() {
 #[test]
 fn a_clock_set_back_does_not_keep_a_set_longer() {
     let start = Timestamp::from_second(1_800_000_000).unwrap();
-    let (keys, clock) = (provider(), FakeClock::at(start));
+    let (keys, clock) = (provider(), StoppedClock::at(start));
     let http = answering([holding("one"), holding("one")]);
     asked(&keys, &http, &clock, "one").unwrap();
     clock.set(Timestamp::from_second(1_700_000_000).unwrap());
@@ -243,7 +243,7 @@ fn a_clock_set_back_does_not_keep_a_set_longer() {
 #[test]
 fn only_a_key_that_fits_the_algorithm_is_given() {
     let keys = provider();
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let body = set(&[
         p256("shared-id"),
         ed25519("shared-id", ""),
@@ -284,7 +284,7 @@ fn only_a_key_that_fits_the_algorithm_is_given() {
 
 #[test]
 fn a_token_that_names_no_key_is_checked_by_the_only_one() {
-    let (keys, clock) = (provider(), FakeClock::default());
+    let (keys, clock) = (provider(), StoppedClock::default());
     let http = answering([holding("one")]);
     let of = |algorithm| found(&keys, &http, &clock, (None, algorithm));
     assert_eq!(of(Algorithm::Ed25519), Ok(alone("one")));
@@ -294,7 +294,7 @@ fn a_token_that_names_no_key_is_checked_by_the_only_one() {
 
 #[test]
 fn an_algorithm_of_a_shared_secret_has_the_provider_asked_nothing() {
-    let (keys, clock) = (provider(), FakeClock::default());
+    let (keys, clock) = (provider(), StoppedClock::default());
     let http = ScriptedHttp::default();
     let refused = found(&keys, &http, &clock, (Some("one"), Algorithm::HmacSha256));
     assert_eq!(refused, Err(Reason::UnfitKey));
@@ -303,7 +303,7 @@ fn an_algorithm_of_a_shared_secret_has_the_provider_asked_nothing() {
 
 #[test]
 fn who_comes_while_the_provider_is_asked_waits_and_asks_nothing() {
-    let (keys, clock) = (provider(), FakeClock::default());
+    let (keys, clock) = (provider(), StoppedClock::default());
     let slow = ScriptedHttp::default().silent(Method::Get, KEYS);
     let http = answering([holding("one")]);
     let mut first = Box::pin(keys.key(&slow, &clock, Some("one"), Algorithm::Ed25519));
@@ -331,7 +331,7 @@ fn who_comes_while_the_provider_is_asked_waits_and_asks_nothing() {
 
 #[test]
 fn a_key_that_is_held_is_given_while_the_provider_is_asked() {
-    let (keys, clock) = (provider(), FakeClock::default());
+    let (keys, clock) = (provider(), StoppedClock::default());
     let http = answering([holding("one")]);
     asked(&keys, &http, &clock, "one").unwrap();
     clock.advance(seconds(30));
@@ -351,7 +351,7 @@ fn a_key_that_is_held_is_given_while_the_provider_is_asked() {
 #[test]
 fn an_answer_is_read_within_its_bounds() {
     let two = set(&[ed25519("one", ""), ed25519("two", "")]);
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let of = |limits, body: &str| {
         let keys = provider().limits(limits);
         let http = answering([lasting(600, body)]);
@@ -385,7 +385,7 @@ fn a_status_that_is_no_success_is_its_own_reason() {
     ] {
         let body = set(&[ed25519("one", "")]);
         let http = answering([Response::new(status, Headers::new(), body)]);
-        let refused = asked(&provider(), &http, &FakeClock::default(), "one");
+        let refused = asked(&provider(), &http, &StoppedClock::default(), "one");
         assert_eq!(refused, Err(reason), "{status}");
         http.finish().unwrap();
     }
@@ -393,7 +393,7 @@ fn a_status_that_is_no_success_is_its_own_reason() {
 
 #[test]
 fn the_request_is_held_to_the_host_its_metadata_names() {
-    let (keys, clock) = (provider(), FakeClock::default());
+    let (keys, clock) = (provider(), StoppedClock::default());
     let http = answering([holding("one")]);
     asked(&keys, &http, &clock, "one").unwrap();
     let sent = http.sent();
@@ -436,7 +436,7 @@ fn a_provider_on_this_machine_is_asked_over_http() {
     for uri in ["http://localhost:8080/keys", "http://[::1]:8080/keys"] {
         let keys = ProviderKeys::new(&metadata(uri)).unwrap();
         let http = ScriptedHttp::default().answering(Method::Get, uri, holding("one"));
-        let given = asked(&keys, &http, &FakeClock::default(), "one");
+        let given = asked(&keys, &http, &StoppedClock::default(), "one");
         assert_eq!(given, Ok(alone("one")), "{uri}");
         http.finish().unwrap();
     }
@@ -444,7 +444,7 @@ fn a_provider_on_this_machine_is_asked_over_http() {
 
 #[test]
 fn a_tokens_key_is_the_one_its_header_names() {
-    let (keys, clock) = (provider(), FakeClock::default());
+    let (keys, clock) = (provider(), StoppedClock::default());
     let http = answering([holding("one")]);
     let of = |header: &str| {
         let header = lunarlight_crypto::encode_base64url(header.as_bytes());

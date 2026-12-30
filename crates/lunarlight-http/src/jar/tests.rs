@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 
 use super::*;
 use crate::headers::Headers;
@@ -9,8 +9,8 @@ const LOGIN: &str = "http://127.0.0.1:8080/api/v2/auth/login";
 const QUEUE: &str = "http://127.0.0.1:8080/api/v2/torrents/info";
 const OTHER: &str = "http://127.0.0.1:9696/api/v1/indexer";
 
-fn clock() -> FakeClock {
-    FakeClock::at(Timestamp::from_second(1_700_000_000).unwrap())
+fn clock() -> StoppedClock {
+    StoppedClock::at(Timestamp::from_second(1_700_000_000).unwrap())
 }
 
 fn cookie(text: &str) -> SetCookie {
@@ -315,7 +315,7 @@ fn an_expiry_past_400_days_is_held_to_400_days() {
     assert_eq!(jar.len(), 1);
     clock.advance(Duration::from_secs(1));
     assert_eq!(jar.len(), 0);
-    let edge = FakeClock::at(Timestamp::MAX);
+    let edge = StoppedClock::at(Timestamp::MAX);
     assert_eq!(
         expiry(&cookie("a=1; Max-Age=5"), edge.now()),
         Some(Timestamp::MAX)

@@ -423,7 +423,7 @@ mod tests {
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_http::Headers;
     use lunarlight_secret::Secret;
-    use lunarlight_testkit::{FakeClock, answered};
+    use lunarlight_testkit::{StoppedClock, answered};
 
     use super::*;
     use crate::{Keys, Refused, Verified};
@@ -436,7 +436,7 @@ mod tests {
         now: Timestamp,
     ) -> Result<Verified, Refused> {
         let verifier = RustCrypto::verifying();
-        let clock = FakeClock::at(now);
+        let clock = StoppedClock::at(now);
         answered(crate::verify(
             &verifier, scheme, headers, body, keys, &clock,
         ))

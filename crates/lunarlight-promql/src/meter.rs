@@ -137,13 +137,13 @@ impl<'c> Meter<'c> {
 mod tests {
     use std::time::Duration;
 
-    use lunarlight_testkit::FakeClock;
+    use lunarlight_testkit::StoppedClock;
 
     use super::*;
 
     #[test]
     fn a_meter_gives_no_more_than_there_is() {
-        let clock = FakeClock::at(Timestamp::UNIX_EPOCH);
+        let clock = StoppedClock::at(Timestamp::UNIX_EPOCH);
         let limits = Limits::new().samples(10).reads(3);
         let mut meter = Meter::new(&clock, limits);
         assert_eq!(meter.grid(2, 3), Ok(()));
@@ -168,7 +168,7 @@ mod tests {
 
     #[test]
     fn work_is_taken_from_what_everybody_shares() {
-        let clock = FakeClock::at(Timestamp::UNIX_EPOCH);
+        let clock = StoppedClock::at(Timestamp::UNIX_EPOCH);
         let meter = Meter::new(&clock, Limits::new().work(5));
         let store = meter.shared();
         assert!(store.takes(3));
@@ -181,7 +181,7 @@ mod tests {
 
     #[test]
     fn a_meter_runs_until_its_time_is_over() {
-        let clock = FakeClock::at(Timestamp::UNIX_EPOCH);
+        let clock = StoppedClock::at(Timestamp::UNIX_EPOCH);
         let meter = Meter::new(&clock, Limits::new().time(Duration::from_secs(2)));
         clock.advance(Duration::from_secs(2));
         assert_eq!(meter.time(), Ok(()));

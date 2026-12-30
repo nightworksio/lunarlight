@@ -115,7 +115,7 @@ mod tests {
     use lunarlight_secret::Secret;
 
     use super::*;
-    use crate::{FakeClock, FakeRandom, FakeTimer, ScriptedWebSockets};
+    use crate::{FakeRandom, ScriptedWebSockets, StoppedClock, StoppedTimer};
 
     /// A dispatch Discord sends past the ready, at the place 2.
     const CREATED: &str = r#"{"op":0,"s":2,"t":"MESSAGE_CREATE","d":{"content":"hi"}}"#;
@@ -123,8 +123,8 @@ mod tests {
     /// What `bot` makes of a session over `sockets`, and the names of the
     /// dispatches it was handed, or how each other event was.
     fn served(bot: &FakeDiscordBot, sockets: &ScriptedWebSockets) -> Vec<String> {
-        let clock = FakeClock::default();
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::default();
+        let timer = StoppedTimer::new(&clock);
         let identify = Identify::new(1 << 9).properties("linux", "my-bot", "my-bot");
         let token = Secret::new("bot-token".to_owned());
         let session = Session::new(token, identify, Settings::new(), FakeRandom::of([]));

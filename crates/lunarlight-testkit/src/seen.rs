@@ -8,7 +8,7 @@ use lunarlight_webhook::{Seen, SeenError};
 
 use crate::awaited::awaited;
 use crate::held::Held;
-use crate::time::FakeClock;
+use crate::time::StoppedClock;
 
 /// A [`Seen`] in memory, which forgets a delivery once its clock is past the time
 /// it was to be remembered until, or once it is released.
@@ -17,7 +17,7 @@ use crate::time::FakeClock;
 /// key refuses to write again.
 #[derive(Debug, Default)]
 pub struct FakeSeen {
-    clock: FakeClock,
+    clock: StoppedClock,
     held: Held<Deliveries>,
 }
 
@@ -30,7 +30,7 @@ struct Deliveries {
 impl FakeSeen {
     /// A store that has seen nothing, at the time of `clock`.
     #[must_use]
-    pub fn new(clock: &FakeClock) -> Self {
+    pub fn new(clock: &StoppedClock) -> Self {
         Self {
             clock: clock.clone(),
             held: Held::default(),
@@ -85,7 +85,7 @@ mod tests {
 
     #[test]
     fn a_delivery_is_new_once_for_as_long_as_it_is_remembered() {
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let seen = FakeSeen::new(&clock);
         let insert = |id: &str, seconds: i64| {
             let until = Timestamp::from_second(seconds).unwrap();

@@ -11,7 +11,7 @@ mod breaking {
     use lunarlight_pace::{
         AdmissionKind, Backoff, Breaker, Breaking, KeptError, Outcome, Trip, Tripped,
     };
-    use lunarlight_testkit::{FakeClock, FakeKept, ScriptedHttp, answered};
+    use lunarlight_testkit::{FakeKept, ScriptedHttp, StoppedClock, answered};
 
     const NOTES: &str = "https://api.example/notes";
 
@@ -54,7 +54,7 @@ mod breaking {
     #[test]
     fn a_store_that_cannot_be_read_refuses_every_request() {
         let http = ScriptedHttp::default();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let kept = FakeKept::default();
         kept.fail_reads(KeptError::new(
             "postgres://keeper:hunter2@db.example/breakers is down",
@@ -80,7 +80,7 @@ mod breaking {
     #[test]
     fn a_trial_whose_hold_is_lost_to_another_is_asked_again() {
         let http = ScriptedHttp::default();
-        let clock = FakeClock::at(Timestamp::UNIX_EPOCH + Duration::from_secs(60));
+        let clock = StoppedClock::at(Timestamp::UNIX_EPOCH + Duration::from_secs(60));
         let kept = FakeKept::new(half_open());
         // Another closes the breaker before this trial's hold lands: read
         // again, the request goes as one through a closed breaker, which
@@ -98,7 +98,7 @@ mod breaking {
     #[test]
     fn a_store_that_loses_every_change_refuses_the_request() {
         let http = ScriptedHttp::default();
-        let clock = FakeClock::at(Timestamp::UNIX_EPOCH + Duration::from_secs(60));
+        let clock = StoppedClock::at(Timestamp::UNIX_EPOCH + Duration::from_secs(60));
         let kept = FakeKept::new(half_open());
         kept.lose(usize::MAX, half_open());
         let breaking = Breaking::new(&http, &clock, &kept, TRIP);
@@ -116,7 +116,7 @@ mod breaking {
     #[test]
     fn a_store_that_fails_after_the_request_went_leaves_the_answer() {
         let http = answering(&[503, 503, 200]);
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let kept = FakeKept::default();
         kept.fail_writes(KeptError::new("the store is read-only"));
         let breaking = Breaking::new(&http, &clock, &kept, TRIP);

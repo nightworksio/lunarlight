@@ -7,7 +7,7 @@ use lunarlight_http::{Headers, Method, Response, UnansweredKind};
 use lunarlight_secret::Secret;
 use lunarlight_socket::Received;
 use lunarlight_testkit::{
-    FakeClock, FakeRandom, FakeTimer, ScriptedHttp, ScriptedWebSocket, ScriptedWebSockets,
+    FakeRandom, ScriptedHttp, ScriptedWebSocket, ScriptedWebSockets, StoppedClock, StoppedTimer,
 };
 
 use super::{Acknowledged, Driven, Envelope, Error, Flow, Handler, Link, Lost, Session};
@@ -25,8 +25,13 @@ fn text(frame: &str) -> Received {
     Received::Text(frame.to_owned())
 }
 
-type Under<'a> =
-    Driven<FakeRandom, &'a ScriptedWebSockets, &'a ScriptedHttp, &'a FakeClock, &'a FakeTimer>;
+type Under<'a> = Driven<
+    FakeRandom,
+    &'a ScriptedWebSockets,
+    &'a ScriptedHttp,
+    &'a StoppedClock,
+    &'a StoppedTimer,
+>;
 
 fn carried<'a>(
     held: &'a Held,

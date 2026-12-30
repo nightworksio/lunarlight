@@ -104,11 +104,11 @@ pub trait AppQueues: Sized {
     /// use lunarlight_moth_queue::AppQueues;
     /// use lunarlight_queue::{Letters, QueueName, SqlQueue};
     /// use lunarlight_store::Dialect;
-    /// use lunarlight_testkit::{FakeClock, ScriptedSql};
+    /// use lunarlight_testkit::{StoppedClock, ScriptedSql};
     ///
     /// let mail = QueueName::new("mail")?;
     /// let sql = Arc::new(ScriptedSql::new(Dialect::Postgres));
-    /// let table = SqlQueue::new(sql, FakeClock::default(), Duration::from_mins(1))?;
+    /// let table = SqlQueue::new(sql, StoppedClock::default(), Duration::from_mins(1))?;
     /// let letters = Letters::new().queue(Arc::new(table), [mail]);
     /// let app = App::new(()).keep_letters(letters);
     /// assert!(app.letters().is_some());

@@ -94,15 +94,15 @@ use std::time::Duration;
 
 use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
 use lunarlight_pace::{Budget, Pace, Rate, Spent};
-use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
+use lunarlight_testkit::{StoppedClock, StoppedTimer, ScriptedHttp};
 
 let notes = "https://api.example/notes";
 let answer = || Response::new(200, Headers::new(), "[]");
 let http = ScriptedHttp::default()
     .answering(Method::Get, notes, answer())
     .answering(Method::Get, notes, answer());
-let clock = FakeClock::default();
-let timer = FakeTimer::new(&clock);
+let clock = StoppedClock::default();
+let timer = StoppedTimer::new(&clock);
 // One request a second, and two in all.
 let rate = Rate::every(Duration::from_secs(1));
 let pace = Pace::new(&http, &clock, &timer, rate, Budget::UNLIMITED.requests(2));

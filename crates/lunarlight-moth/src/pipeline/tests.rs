@@ -1,7 +1,7 @@
 use http::header::{ALLOW, WWW_AUTHENTICATE};
 use http::{HeaderName, Request};
 
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 use lunarlight_trace::Value;
 
 use super::*;
@@ -156,7 +156,7 @@ fn the_answer_carries_the_request_s_id_and_is_logged_with_it() {
 /// Each line a pipeline writes of `answer` to a `method` of `/notes/7`
 /// that `route` answered and that began at `began`.
 fn logged(
-    clock: Option<&FakeClock>,
+    clock: Option<&StoppedClock>,
     answer: impl Answer,
     method: &[u8],
     route: Option<&str>,
@@ -213,8 +213,8 @@ fn a_request_s_line_says_its_method_its_route_and_its_status_as_http_s_conventio
 
 #[test]
 fn a_request_s_line_says_how_long_it_took_where_the_application_has_a_clock() {
-    let clock = FakeClock::at("2026-12-14T09:00:01.5Z".parse().unwrap());
-    let took = |clock: Option<&FakeClock>, began: Option<&str>| {
+    let clock = StoppedClock::at("2026-12-14T09:00:01.5Z".parse().unwrap());
+    let took = |clock: Option<&StoppedClock>, began: Option<&str>| {
         let lines = logged(clock, "made", b"GET", None, began);
         let line = lines.first().unwrap();
         line.field("moth.request.duration").cloned()

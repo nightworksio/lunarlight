@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use lunarlight_store::{Answer, Dialect, Value};
-use lunarlight_testkit::{FakeClock, ScriptedSql};
+use lunarlight_testkit::{ScriptedSql, StoppedClock};
 
 use super::*;
 use crate::table::SqlQueue;
@@ -65,8 +65,8 @@ fn each_table_is_a_shelf_of_its_own_and_is_asked_through_it() {
         "DELETE FROM lunarlight_outbox WHERE queue = ?1 AND id = ?2 AND aside IS NOT NULL",
     ]);
     let minute = Duration::from_mins(1);
-    let table = SqlQueue::new(Arc::clone(&of_queue), FakeClock::default(), minute).unwrap();
-    let outbox = Outbox::new(Arc::clone(&of_outbox), FakeClock::default(), minute).unwrap();
+    let table = SqlQueue::new(Arc::clone(&of_queue), StoppedClock::default(), minute).unwrap();
+    let outbox = Outbox::new(Arc::clone(&of_outbox), StoppedClock::default(), minute).unwrap();
     let letters = Letters::new()
         .queue(Arc::new(table), [mail()])
         .outbox(Arc::new(outbox), Vec::new());
@@ -97,7 +97,7 @@ fn a_table_given_twice_is_the_one_given_last() {
     let sql = Arc::new(ScriptedSql::new(Dialect::Sqlite));
     let minute = Duration::from_mins(1);
     let table = || {
-        let table = SqlQueue::new(Arc::clone(&sql), FakeClock::default(), minute);
+        let table = SqlQueue::new(Arc::clone(&sql), StoppedClock::default(), minute);
         Arc::new(table.unwrap())
     };
     let pages = QueueName::new("pages").unwrap();

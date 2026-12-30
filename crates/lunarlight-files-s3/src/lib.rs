@@ -19,7 +19,7 @@
 //! use lunarlight_files_s3::{Bucket, Credentials, S3Files, S3Objects};
 //! # use lunarlight_secret::Secret;
 //! # let http = lunarlight_testkit::ScriptedHttp::default();
-//! # let clock = lunarlight_testkit::FakeClock::at("2026-12-14T12:00:00Z".parse().unwrap());
+//! # let clock = lunarlight_testkit::StoppedClock::at("2026-12-14T12:00:00Z".parse().unwrap());
 //!
 //! let bucket = Bucket {
 //!     name: "notes".to_owned(),

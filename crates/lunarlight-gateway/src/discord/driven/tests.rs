@@ -2,7 +2,7 @@ use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_secret::Secret;
 use lunarlight_socket::Received;
 use lunarlight_testkit::{
-    FakeClock, FakeRandom, FakeTimer, ScriptedWebSocket, ScriptedWebSockets, sendable,
+    FakeRandom, ScriptedWebSocket, ScriptedWebSockets, StoppedClock, StoppedTimer, sendable,
 };
 
 use super::*;
@@ -35,7 +35,7 @@ fn session() -> Session<FakeRandom> {
 fn carried<'a>(
     held: &'a Held,
     sockets: &'a ScriptedWebSockets,
-) -> Driven<FakeRandom, &'a ScriptedWebSockets, &'a FakeClock, &'a FakeTimer> {
+) -> Driven<FakeRandom, &'a ScriptedWebSockets, &'a StoppedClock, &'a StoppedTimer> {
     Driven::new(session(), sockets, &held.clock, &held.timer)
 }
 

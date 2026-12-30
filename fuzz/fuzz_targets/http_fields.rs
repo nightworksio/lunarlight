@@ -45,7 +45,7 @@ use lunarlight_http::{
     MediaType, PathTemplate, PercentKind, Plain, SameSite, Scope, SetCookie, TemplateError, cookie,
     cookie_header, cookies, encode_segment, is_token, link, media, template,
 };
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 
 /// How many readers the first byte picks among.
 const READERS: u8 = 11;
@@ -217,7 +217,7 @@ fn jar(text: &str, choice: u8) {
     } else {
         Scope::Host
     };
-    let jar = Jar::new(FakeClock::default()).scope(scope);
+    let jar = Jar::new(StoppedClock::default()).scope(scope);
     assert_eq!(jar.kept_by(), scope);
     match jar.set(url, &read) {
         Err(refused) => {

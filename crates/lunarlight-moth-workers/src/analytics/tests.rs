@@ -1,5 +1,5 @@
 use lunarlight_redact::Redactor;
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 use lunarlight_trace::{
     Counted, Data, HistogramPoint, Limits, Metering, Number, NumberPoint, SECONDS_BOUNDS,
     Temporality, Value,
@@ -11,7 +11,7 @@ use super::*;
 /// a clock that stands still.
 fn meter(temporality: Temporality) -> lunarlight_trace::Meter {
     let redactor = Redactor::builder().build().unwrap();
-    Metering::new("notes", redactor, temporality).start(FakeClock::default())
+    Metering::new("notes", redactor, temporality).start(StoppedClock::default())
 }
 
 /// The metric `name` of the delta points `data` makes.
@@ -220,7 +220,7 @@ fn attributes_past_the_bytes_a_data_point_holds_are_refused() {
         let limits = Limits::new().value(8_000);
         Metering::new("notes", redactor, Temporality::Delta)
             .limits(limits)
-            .start(FakeClock::default())
+            .start(StoppedClock::default())
     };
     let counter = meter.counter("m", "", "");
     let long = "x".repeat(8_000);

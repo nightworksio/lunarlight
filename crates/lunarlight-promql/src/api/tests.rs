@@ -1,5 +1,5 @@
 use lunarlight_clock::Timestamp;
-use lunarlight_testkit::{FakeClock, answered};
+use lunarlight_testkit::{StoppedClock, answered};
 
 use super::*;
 use crate::limits::Limits;
@@ -10,7 +10,7 @@ fn a_reply_says_what_it_cost_where_it_was_worked_out() {
     let store = Memory::new(MemoryLimits::new());
     let up = Labels::new([("__name__", "up"), ("job", "a")]);
     store.record(&up, 0, 1.0).unwrap();
-    let api = Api::new(Engine::new(store, FakeClock::at(Timestamp::UNIX_EPOCH)));
+    let api = Api::new(Engine::new(store, StoppedClock::at(Timestamp::UNIX_EPOCH)));
     let cost = |path, query| {
         let endpoint = Endpoint::at(path).unwrap();
         let reply = answered(api.answer(&endpoint, query, b"")).unwrap();
@@ -38,7 +38,7 @@ fn what_several_matches_find_is_bounded_together() {
     }
     let status = |most, matched| {
         let limits = Limits::new().series(most);
-        let clock = FakeClock::at(Timestamp::UNIX_EPOCH);
+        let clock = StoppedClock::at(Timestamp::UNIX_EPOCH);
         let api = Api::new(Engine::new(&store, clock).limits(limits));
         let reply = answered(api.answer(&Endpoint::Series, matched, b"")).unwrap();
         let full = reply.body.contains("more series than the 1");

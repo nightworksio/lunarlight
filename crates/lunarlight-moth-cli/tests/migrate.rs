@@ -23,7 +23,7 @@ mod migrate {
     use lunarlight_sql::{Ddl, Migrations, Migrator};
     use lunarlight_store::{Leases, Sql as _, SqlKv, Statement, Taken};
     use lunarlight_store_sqlite::Sqlite;
-    use lunarlight_testkit::{FakeClock, FakeTimer, answered};
+    use lunarlight_testkit::{StoppedClock, StoppedTimer, answered};
 
     use super::support::{LEASES, laid_out, list, runner, sqlite};
 
@@ -48,7 +48,7 @@ mod migrate {
 
     /// The program `notes` of `app`.
     fn program(app: App<()>) -> Cli<()> {
-        Cli::new("notes", app, FakeClock::default())
+        Cli::new("notes", app, StoppedClock::default())
     }
 
     /// The program `notes` over `sqlite`, whose application lays the
@@ -354,7 +354,7 @@ mod migrate {
     #[tokio::test]
     async fn a_run_that_takes_over_a_lease_let_lapse_says_so_before_what_it_ran() {
         let sqlite = sqlite();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let leases = || {
             let kv = SqlKv::new(Arc::clone(&sqlite), LEASES);
             let prefix = vec!["migrations".to_owned()];
@@ -372,7 +372,7 @@ mod migrate {
         let runner = Migrator::new(
             Arc::clone(&sqlite),
             leases(),
-            FakeTimer::new(&clock),
+            StoppedTimer::new(&clock),
             "web-1",
         );
         let app = laid_out(&sqlite).migrate(runner, app_list()).unwrap();

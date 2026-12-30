@@ -112,8 +112,8 @@ mod runner {
     };
     use lunarlight_signature::multibase;
     use lunarlight_signature::proof;
-    use lunarlight_testkit::FakeClock;
     use lunarlight_testkit::FakeRandom;
+    use lunarlight_testkit::StoppedClock;
     use lunarlight_testkit::vectors::{Vector, hex, unhex};
     use serde_json::{Value, json};
 
@@ -304,7 +304,7 @@ mod runner {
             demands.skew = wanted.get("skew").map_or(demands.skew, seconds);
             demands.longest = wanted.get("longest").map_or(demands.longest, seconds);
             shown
-                .meets(&demands, request, &FakeClock::at(stamp(&input["now"])))
+                .meets(&demands, request, &StoppedClock::at(stamp(&input["now"])))
                 .map_err(|why| why.kind())?;
         }
         let string = shown.signing_string(request).map_err(|why| why.kind())?;
@@ -457,7 +457,7 @@ mod runner {
                 .map_or(demands.created, |flag| flag.as_bool().unwrap());
             demands.skew = wanted.get("skew").map_or(demands.skew, seconds);
             shown
-                .meets(&demands, &FakeClock::at(time(&input["now"])))
+                .meets(&demands, &StoppedClock::at(time(&input["now"])))
                 .map_err(|why| why.kind())?;
         }
         Ok(json!({

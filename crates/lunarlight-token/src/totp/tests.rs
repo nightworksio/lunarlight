@@ -1,5 +1,5 @@
 use jiff::Timestamp;
-use lunarlight_testkit::{FakeClock, FakeRandom};
+use lunarlight_testkit::{FakeRandom, StoppedClock};
 
 use super::*;
 
@@ -15,8 +15,8 @@ fn rfc() -> Totp {
         .unwrap()
 }
 
-fn at(second: i64) -> FakeClock {
-    FakeClock::at(Timestamp::from_second(second).unwrap())
+fn at(second: i64) -> StoppedClock {
+    StoppedClock::at(Timestamp::from_second(second).unwrap())
 }
 
 #[test]
@@ -208,7 +208,7 @@ fn nothing_prints_the_secret() {
 
 impl Totp {
     /// What [`Totp::check`] answers of a step taken that is a step.
-    fn check_ok(&self, clock: &FakeClock, presented: &str, after: Option<u64>) -> Option<u64> {
+    fn check_ok(&self, clock: &StoppedClock, presented: &str, after: Option<u64>) -> Option<u64> {
         self.check(clock, presented, after).unwrap()
     }
 }

@@ -101,10 +101,10 @@ const AWAY: Backoff = Backoff::new(Duration::from_secs(5), Duration::from_mins(1
 ///
 /// use lunarlight_queue::{NoVisibility, Outbox};
 /// use lunarlight_store::Dialect;
-/// use lunarlight_testkit::{FakeClock, ScriptedSql};
+/// use lunarlight_testkit::{StoppedClock, ScriptedSql};
 ///
 /// let sql = ScriptedSql::new(Dialect::Sqlite);
-/// let outbox = Outbox::new(&sql, FakeClock::default(), Duration::from_mins(5))?;
+/// let outbox = Outbox::new(&sql, StoppedClock::default(), Duration::from_mins(5))?;
 /// assert!(format!("{outbox:?}").starts_with("Outbox"));
 /// # Ok::<(), NoVisibility>(())
 /// ```

@@ -51,7 +51,7 @@ impl<H, R> Egress<H, R> {
     /// ```
     /// use lunarlight_egress::{Egress, Policy};
     /// use lunarlight_http::{Headers, Http, Jar, Method, Request, Response};
-    /// use lunarlight_testkit::{FakeClock, FakeResolver, ScriptedHttp, answered};
+    /// use lunarlight_testkit::{StoppedClock, FakeResolver, ScriptedHttp, answered};
     ///
     /// let url = "https://shop.out-there/cart";
     /// let set = Headers::received([("Set-Cookie", "basket=7; Secure")]);
@@ -60,7 +60,7 @@ impl<H, R> Egress<H, R> {
     ///     .answering(Method::Get, url, Response::new(200, Headers::new(), ""));
     /// let names = FakeResolver::default().with("shop.out-there", [[192, 88, 99, 10]]);
     /// let client = Egress::new(&http, names, Policy::STANDARD)
-    ///     .keeping(Jar::new(FakeClock::default()));
+    ///     .keeping(Jar::new(StoppedClock::default()));
     ///
     /// for _ in 0..2 {
     ///     answered(client.send(Request::new(Method::Get, url.into())))??;

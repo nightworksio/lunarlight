@@ -170,13 +170,13 @@ fn a_request_is_held_to_the_rate_limits_first() {
     use std::time::Duration;
 
     use lunarlight_store::{Limit, Limiter, Rate};
-    use lunarlight_testkit::{FakeClock, FakeKv};
+    use lunarlight_testkit::{FakeKv, StoppedClock};
 
     use crate::{Fails, RateLimits};
 
     let limiter = Limiter::new(
         FakeKv::default(),
-        FakeClock::default(),
+        StoppedClock::default(),
         vec!["limits".to_owned()],
     );
     let one = Limit::new("all", Rate::every(Duration::from_secs(60)).burst(1));

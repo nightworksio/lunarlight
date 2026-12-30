@@ -34,7 +34,7 @@ use lunarlight_crypto::{
 };
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, FakeRandom, answered};
+use lunarlight_testkit::{FakeRandom, StoppedClock, answered};
 use lunarlight_webhook::ProofKind;
 use lunarlight_webhook::openid::{ALGORITHMS, Rules};
 use serde_json::{Map, Value, json};
@@ -353,7 +353,7 @@ fn signed(head: &Value, claims: &Map<String, Value>) -> String {
 fuzz_target!(|token: Token| {
     let at = Timestamp::from_second(token.now).unwrap_or(Timestamp::UNIX_EPOCH);
     let now = at.as_second();
-    let clock = FakeClock::at(at);
+    let clock = StoppedClock::at(at);
     let claims = token.claims(now);
     let compact = signed(&token.head(), &claims);
     let rules = token.asked.rules();
