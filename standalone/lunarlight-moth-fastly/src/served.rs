@@ -76,7 +76,7 @@ impl<C: Send + Sync + 'static> Answered<C> {
     /// sends it: a tracer counts the spans of a send it cut as failed.
     pub(crate) fn worked(&self) -> Option<Line> {
         let stalled = run(self.app.afterwards(Then::Stops)?).err()?;
-        let line = said(format_args!("the work after the answer was cut: {stalled}"));
+        let line = said(format_args!("the work after an answer was cut: {stalled}"));
         Some(self.app.host_line(Level::Error, &line))
     }
 

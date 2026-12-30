@@ -344,7 +344,7 @@ fn work_after_an_answer_that_waits_is_cut_and_said() {
     let answered = respond(built, SystemRandom, received(&Method::GET, url, &[], NONE)).unwrap();
     assert_eq!(
         answered.worked().unwrap().to_string(),
-        "error lunarlight-moth-fastly: the work after the answer was cut: it waited for something that nothing here wakes"
+        "error lunarlight-moth-fastly: the work after an answer was cut: it waited for something that nothing here wakes"
     );
     assert!(!done.load(Ordering::SeqCst));
 }
