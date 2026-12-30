@@ -429,9 +429,11 @@ impl Body for Sent {
                     .poll_piece(context)
                     .map(|piece| piece.map(|bytes| Ok(Frame::data(Bytes::from(bytes)))))
             }
-            Self::Written { writing, .. } => writing
-                .poll_piece(context)
-                .map(|piece| piece.map(|piece| piece.map(|bytes| Frame::data(Bytes::from(bytes))))),
+            // A piece that shares its bytes is sent from where they are
+            // kept, and copied by nothing here.
+            Self::Written { writing, .. } => writing.poll_piece(context).map(|piece| {
+                piece.map(|piece| piece.map(|piece| Frame::data(Bytes::from_owner(piece))))
+            }),
         }
     }
 

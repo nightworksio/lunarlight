@@ -27,6 +27,7 @@ use crate::messages;
 #[cfg(feature = "compression")]
 use crate::packed::left_plain;
 use crate::refusal::{Refusal, whole_seconds};
+use crate::stream::write::Streamed;
 use crate::wiring::Wiring;
 
 /// The headers of an answer that are left out of what is kept of it: the
@@ -313,7 +314,12 @@ impl Idempotent {
             let (idempotent, handler) = (Arc::clone(&idempotent), Arc::clone(&handler));
             let context = Arc::clone(context);
             Answering::new(async move {
-                let run = |incoming: Incoming| handler(incoming, &context);
+                // An answer given again is kept whole, so none is written
+                // piece by piece.
+                let run = |mut incoming: Incoming| {
+                    incoming.extensions_mut().remove::<Streamed>();
+                    handler(incoming, &context)
+                };
                 idempotent.answered(incoming, run).await
             })
         })

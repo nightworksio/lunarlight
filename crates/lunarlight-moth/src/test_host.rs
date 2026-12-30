@@ -182,7 +182,7 @@ impl<C: Send + Sync + 'static, K: Hold> TestHost<C, K> {
                 let mut writing = pieces.writing(Unending);
                 while let Some(piece) = writing.piece().await {
                     match piece {
-                        Ok(piece) => answer.body_mut().extend(piece),
+                        Ok(piece) => answer.body_mut().extend_from_slice(&piece),
                         Err(fault) => {
                             answer.extensions_mut().insert(fault);
                         }

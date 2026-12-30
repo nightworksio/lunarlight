@@ -9,7 +9,7 @@ use http::{Method, Request};
 use lunarlight_crypto::SharedKey;
 use lunarlight_files::{Files, FilesErrorKind, Lifetime, ObjectFiles, Opened, Upload, Version};
 use lunarlight_moth::{
-    BodySource, Connection, Limits, Line, Response, Runs, StreamBounds, TestHost, Unread,
+    BodySource, Connection, Limits, Line, Piece, Response, Runs, StreamBounds, TestHost, Unread,
 };
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeFiles, FakeObjects, StoppedClock, StoppedTimer, answered, poll_once};
@@ -350,10 +350,10 @@ fn a_file_changed_as_it_is_sent_breaks_its_answer_off() {
     };
     let mut writing = pieces.writing(StoppedTimer::default());
     let mut next = || answered(writing.piece()).unwrap();
-    assert_eq!(next(), Some(Ok(b"ab".to_vec())));
+    assert_eq!(next(), Some(Ok(Piece::from(b"ab".to_vec()))));
     objects.hold("a.txt", *b"ABCDEF");
     // One piece was read before the file was changed, and is the old one's.
-    assert_eq!(next(), Some(Ok(b"cd".to_vec())));
+    assert_eq!(next(), Some(Ok(Piece::from(b"cd".to_vec()))));
     assert_eq!(next(), Some(Err(BodyFault::Broken)));
     assert_eq!(next(), None);
     let said = lines.lock().unwrap().concat();

@@ -249,6 +249,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             if runs.is_packing() {
                 self.pipeline.take_out(Stage::Compression);
             }
+            self.pipeline.streams = runs.is_streaming();
             start::run(steps).await?;
             Ok(self)
         }

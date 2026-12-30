@@ -1,6 +1,7 @@
 //! A body that is read, or answered with, piece by piece, held to bounds of
 //! size and time: what the two directions share.
 
+pub(crate) mod piece;
 pub(crate) mod read;
 pub(crate) mod write;
 

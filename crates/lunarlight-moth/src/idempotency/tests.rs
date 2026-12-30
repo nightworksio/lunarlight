@@ -723,3 +723,29 @@ fn a_route_held_to_its_keys_neither_reads_nor_writes_piece_by_piece() {
         ]
     );
 }
+
+#[test]
+fn a_route_held_to_its_keys_is_handed_no_means_to_stream() {
+    let bench = Bench::default();
+    let work = |answer: Option<crate::AnswerStream>| async move {
+        if answer.is_some() {
+            "streamed"
+        } else {
+            "whole"
+        }
+    };
+    let app = App::new(())
+        .random(FakeRandom::seeded(2))
+        .admitting(Accounts)
+        .group(Group::new("/work").idempotent(bench.idempotent()), |app| {
+            app.post("", work)
+        })
+        .unwrap()
+        .post("/free", work)
+        .unwrap();
+    let started = lunarlight_testkit::answered(app.start(crate::Runs::nothing().streams()));
+    let app = started.unwrap().unwrap();
+    assert_eq!(answered(&app, payment()).body(), b"whole");
+    let free = sending(Method::POST, "/free", &[], "");
+    assert_eq!(answered(&app, free).body(), b"streamed");
+}
