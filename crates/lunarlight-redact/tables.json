@@ -364,13 +364,13 @@
     ],
     [
       "github",
-      "gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}",
+      "gh(?:o_|p_|r_|s_|u_)[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}",
       null,
       null
     ],
     [
       "gitlab",
-      "gl(?:agent|cbt|dt|ft|imt|oas|pat|ptt|rt|soat)-[A-Za-z0-9._-]{20,}",
+      "gl(?:agent-|cbt-|dt-|ft-|imt-|oas-|p(?:at-|tt-)|rt-|soat-)[A-Za-z0-9._-]{20,}",
       null,
       null
     ],
@@ -382,13 +382,13 @@
     ],
     [
       "google",
-      "ya29\\.[A-Za-z0-9._-]{10,}|GOCSPX-[A-Za-z0-9_-]{10,}|AIza[A-Za-z0-9_-]{30,}",
+      "AIza[A-Za-z0-9_-]{30,}|GOCSPX-[A-Za-z0-9_-]{10,}|ya29\\.[A-Za-z0-9._-]{10,}",
       null,
       null
     ],
     [
       "slack",
-      "xox[abcdeoprs]-[A-Za-z0-9-]{10,}|xapp-[0-9]-[A-Za-z0-9-]{8,}",
+      "xapp-[0-9]-[A-Za-z0-9-]{8,}|xox(?:a-|b-|c-|d-|e-|o-|p-|r-|s-)[A-Za-z0-9-]{10,}",
       null,
       null
     ],
@@ -400,20 +400,20 @@
     ],
     [
       "matrix",
-      "(?:^|\\\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9_-])((?:syt|mat|mct|mcr)_[A-Za-z0-9_]{20,})",
+      "(?:^|\\\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9_-])((?:m(?:at_|c(?:r_|t_))|syt_)[A-Za-z0-9_]{20,})",
       "[0-9][A-Za-z]|[A-Za-z][0-9]|[a-z][A-Z].*[a-z][A-Z]",
       null
     ],
     [
       "stripe",
-      "(?:[rs]k_(?:live|test)|whsec)_[A-Za-z0-9+/=]{10,}",
+      "(?:rk_(?:live_|test_)|sk_(?:live_|test_)|whsec_)[A-Za-z0-9+/=]{10,}",
       "[0-9][A-Za-z]|[A-Za-z][0-9]|[a-z][A-Z].*[a-z][A-Z]",
       null
     ],
     [
       "aws",
       "A(?:KIA|SIA)[A-Z0-9]{16,}",
-      "^A(?:KIA|SIA)[A-Z]*[0-9]",
+      "[0-9]",
       null
     ],
     [
@@ -424,13 +424,13 @@
     ],
     [
       "openai",
-      "(?:^|\\\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9_-])(sk-(?:(?:proj|admin|svcacct)-[A-Za-z0-9_-]{20,}|[A-Za-z0-9]{32,}))",
+      "(?:^|\\\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9_-])(sk-[A-Za-z0-9]{32,}|sk-(?:admin-|proj-|svcacct-)[A-Za-z0-9_-]{20,})",
       "[0-9][A-Za-z]|[A-Za-z][0-9]|[a-z][A-Z].*[a-z][A-Z]",
       null
     ],
     [
       "linear",
-      "lin_(?:api|oauth)_[A-Za-z0-9]{40,}",
+      "lin_(?:api_|oauth_)[A-Za-z0-9]{40,}",
       null,
       null
     ],
@@ -442,7 +442,7 @@
     ],
     [
       "shopify",
-      "shp(?:at|ca|pa|rt|ss)_[A-Za-z0-9]{32,}",
+      "shp(?:at_|ca_|pa_|rt_|ss_)[A-Za-z0-9]{32,}",
       null,
       null
     ],
@@ -454,13 +454,13 @@
     ],
     [
       "cloudflare",
-      "cf(?:k|ut|at)_[A-Za-z0-9_-]{40,}|cfoat_[A-Za-z0-9._-]{20,}",
+      "cf(?:at_|k_|ut_)[A-Za-z0-9_-]{40,}|cfoat_[A-Za-z0-9._-]{20,}",
       null,
       null
     ],
     [
       "digitalocean",
-      "do[opr]_v1_[A-Za-z0-9]{64,}",
+      "do(?:o_v1_|p_v1_|r_v1_)[A-Za-z0-9]{64,}",
       null,
       null
     ],
