@@ -34,5 +34,6 @@
     "MOST_BYTES": 253,
     "MOST_LABEL_BYTES": 63
   },
+  "MOST_LABEL_CHARACTERS": 4096,
   "UNICODE": "17.0.0"
 }
