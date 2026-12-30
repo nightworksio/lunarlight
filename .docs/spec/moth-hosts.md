@@ -210,6 +210,30 @@ job whose instant is further off than that is cut with no word. One that
 must run then is set where the platform keeps it: a Durable Object's alarm, or
 a job of the schedule.
 
+## Work a handler leaves
+
+A handler that takes a `Leave` holds a place, and leaves a piece of work in
+it to be done once its answer is written. `App::later` bounds how many
+pieces may be left and not yet done. A request past the bound is answered
+`503`, of the kind `busy`, with a `Retry-After`. The shared suite asks it of
+every host, through `conformance::later`.
+
+Each piece is started among the work after the answer, `App::afterwards`, and
+cut at its deadline by the timer the host handed the request over with, as
+`App::answer_from` takes one. Its last argument is told `Undone::Late` where
+the deadline cut it, and `Undone::Stopped` where its host stopped first.
+
+| Host | It starts | A stop |
+|---|---|---|
+| A native process | as soon as it is left, through `App::left` and `App::leftover` | after the grace and the last work after the answers, each piece is named in the notes and told, within five seconds |
+| Fetch, Cloudflare Workers | within `waitUntil`, after the answer | none is told: the deadline, below the thirty seconds a Worker is let run, ends it |
+| Any host of `wasi:http`, Spin, Fastly Compute | after the answer is sent | where the work waited for what nothing wakes, each piece is named in a line and told, before the instance ends |
+| AWS Lambda | after the answer, before the next invocation | none: the function waits for each piece |
+
+A request a host hands over by `App::answer`, as a test may, carries no
+timer, and a handler that takes a `Leave` is refused as unwired. An
+application with such a route that was handed no `Later` does not start.
+
 ## A host of an application's own
 
 The kit has a host for the seven platforms above and no other. On another

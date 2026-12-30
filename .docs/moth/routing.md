@@ -650,6 +650,35 @@ let worker = Worker::new(app).cron("0 3 * * *", "nightly")?;
 That trigger fires that job alone, and the one of every minute passes it over.
 On Lambda, a rule or a schedule of the job's name in EventBridge fires it.
 
+## Work after the answer
+
+A handler that answers at once and works after takes a `Leave`. It holds a
+place before it acts, and leaves the work in it once it has:
+
+<!-- from: crates/lunarlight-moth/src/later.rs -->
+
+```rust
+    let place = leave.place()?;
+    place.leave(
+        "announce delivery 7",
+        async { /* the announcement */ },
+        |undone| async move { eprintln!("delivery 7 is to be sent again: {undone}") },
+    );
+```
+
+`App::later` bounds how many pieces may be left and not yet done. A request
+that finds no place is answered `503` as `busy`, with a `Retry-After`, so its
+sender tries again rather than being taken and dropped.
+
+Each piece starts once its answer is written, and is cut at its deadline,
+25 seconds unless `Later::deadline` says otherwise. The last argument is
+told why where the work is left undone: it ran for its deadline, or its host
+stopped first. A host that stops names each such piece in its log, by the
+name the handler gave it, through `App::undone`.
+
+[What each host does](../spec/moth-hosts.md#work-a-handler-leaves) is in the
+specification.
+
 ## Health
 
 `App::liveness` says the process answers. `App::readiness` asks the

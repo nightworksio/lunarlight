@@ -213,6 +213,11 @@ Once the answer is sent, await `app.afterwards(Then::Stops)`, where it answers
 some work. Hand it to `waitUntil` where your runtime has one, or the mail and the
 spans kept for then are lost.
 
+The work a handler leaves through a `Leave` is among it, cut at its deadline by
+the timer you handed the request over with. Where your host stops before that
+work is done, call `app.undone()`: write each of its `names()` into your log, and
+run its `telling()`, so that each piece gives back what it took.
+
 ## Who the client is
 
 A request does not say where it came from. Hand over the address the runtime
