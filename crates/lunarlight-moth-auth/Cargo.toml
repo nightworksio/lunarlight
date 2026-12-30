@@ -29,10 +29,6 @@ problem = ["dep:lunarlight-problem", "lunarlight-moth/problem", "lunarlight-sign
 # as every part of an application is; one that sweeps from elsewhere leaves
 # out the schedule.
 schedule = ["dep:lunarlight-schedule", "lunarlight-moth/schedule"]
-# A session begun for a test, which a request of the core's test host is
-# made with, for a crate whose tests act as whoever is signed in. Off by
-# default, as no build that ships takes it; it brings in no crate.
-testing = []
 
 [dependencies]
 # The request an admission reads and puts what it found beside, and the
@@ -53,8 +49,6 @@ lunarlight-oauth = { workspace = true, optional = true }
 # The future the work after an answer is boxed as.
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
-# The random bytes a test's session is drawn from.
-lunarlight-rand.workspace = true
 # What a refused access token is told of as, a message's id and its English,
 # and the catalog of what several crates say alike.
 lunarlight-said.workspace = true
@@ -81,6 +75,9 @@ lunarlight-crypto-rustcrypto = { workspace = true, features = ["seal"] }
 lunarlight-moth = { workspace = true, features = ["health"] }
 # The client a provider knows the application of a test as.
 lunarlight-oauth.workspace = true
+# A source of random bytes that draws none, which the examples' verifier
+# of tokens is made with.
+lunarlight-rand.workspace = true
 # The key the tests' tokens are signed with.
 lunarlight-secret.workspace = true
 # The accounts the guide of sign-in shows, in a table of SQLite in memory,

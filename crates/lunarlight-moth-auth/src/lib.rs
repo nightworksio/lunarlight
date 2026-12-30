@@ -45,11 +45,8 @@
 //! - [`AccessRefused`], why an access token does not let a request past,
 //!   answered with the challenge that names the scopes the route needs and
 //!   where the API says who issues its tokens.
-//! - With the `testing` feature, which is off by default, `TestSession`: a
-//!   session begun for a test in the store the application admits sessions
-//!   from, and the actor a request of the core's `TestHost` is made as, so
-//!   that a test acts as whoever is signed in through the application's own
-//!   admission and guards.
+//! - A session begun for a test, through the application's own admission
+//!   and guards, is `lunarlight-moth-testkit`'s `TestSession`.
 //!
 //! Each argument stands for the engine's type of its name, and is read and
 //! handed to the engine as that is: a trait of the core's is written for a
@@ -121,8 +118,6 @@ mod refused;
 #[cfg(any(feature = "access-key", feature = "oauth"))]
 mod scopes;
 mod session;
-#[cfg(any(test, feature = "testing"))]
-mod test_session;
 
 #[cfg(feature = "oauth")]
 pub use access::{AccessRefused, AccessToken, ApiAccess};
@@ -142,8 +137,6 @@ pub use refused::AuthRefusal;
 #[cfg(any(feature = "access-key", feature = "oauth"))]
 pub use scopes::Scopes;
 pub use session::{MaybeSession, Session};
-#[cfg(feature = "testing")]
-pub use test_session::TestSession;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
