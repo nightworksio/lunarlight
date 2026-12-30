@@ -43,6 +43,14 @@ export interface Shape {
 export const SLASH: string = String.raw`(?:/|\\/|%2[Ff])`;
 
 /**
+ * What stands before a token whose first characters may end a word: the start, an escape, `\n`,
+ * `\r`, `\t`, JSON's `\u0022` or a percent-encoded byte, or a character a token is not written
+ * with. The escapes are asked for first, as their last characters are a token's own, and it is the
+ * rule the secret package asks before a JWT, but for the name a JWT may have glued in front.
+ */
+const BEFORE = String.raw`(?:^|\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9_-])`;
+
+/**
  * A segment of a URL's path, as RFC 3986's `pchar` writes one, but for the `'`, `(`, `)`, `,`, `;`
  * and `&` that end a URL in a sentence, a line of code or a query more often than they are in a
  * secret, and for `%2F`, which is a {@link SLASH}. A `%` with two other digits is part of it, so a
@@ -201,7 +209,7 @@ export const shapes: readonly Shape[] = [
     // dotted name by its proof.
     {
         name: 'discord_bot',
-        pattern: String.raw`(?:^|[^A-Za-z0-9_-]|\\[nrt]|%[0-9A-Fa-f]{2})([MNO][A-Za-z0-9_-]{23,25}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,})`,
+        pattern: String.raw`${BEFORE}([MNO][A-Za-z0-9_-]{23,25}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,})`,
         proof: RANDOM,
     },
     // Matrix's access tokens: Synapse's `syt_`, and the Matrix Authentication Service's `mat_`,
@@ -209,7 +217,7 @@ export const shapes: readonly Shape[] = [
     // so what is before it is asked for, and a name of words is told from a token by its proof.
     {
         name: 'matrix',
-        pattern: String.raw`(?:^|[^A-Za-z0-9_-]|\\[nrt]|%[0-9A-Fa-f]{2})((?:syt|mat|mct|mcr)_[A-Za-z0-9_]{20,})`,
+        pattern: String.raw`${BEFORE}((?:syt|mat|mct|mcr)_[A-Za-z0-9_]{20,})`,
         proof: RANDOM,
     },
     {
@@ -235,7 +243,7 @@ export const shapes: readonly Shape[] = [
     // proof.
     {
         name: 'openai',
-        pattern: String.raw`(?:^|[^A-Za-z0-9_-]|\\[nrt]|%[0-9A-Fa-f]{2})(sk-(?:(?:proj|admin|svcacct)-[A-Za-z0-9_-]{20,}|[A-Za-z0-9]{32,}))`,
+        pattern: String.raw`${BEFORE}(sk-(?:(?:proj|admin|svcacct)-[A-Za-z0-9_-]{20,}|[A-Za-z0-9]{32,}))`,
         proof: RANDOM,
     },
     // Linear's personal API keys, `lin_api_`, and its OAuth access tokens, `lin_oauth_`, each followed
@@ -271,10 +279,11 @@ export const shapes: readonly Shape[] = [
     { name: 'pypi', pattern: 'pypi-AgEI[A-Za-z0-9_-]{61,}' },
     // An IBAN, electronically or in groups of four, as ISO 13616 writes one, and what is glued to its
     // end, so that its checksum can tell whether it goes on past its length. What is before it is
-    // asked for as before a JWT: a code inside a longer one is none.
+    // asked for as before a JWT, but that a `-` or a `_` may stand there: a code inside a longer
+    // one is none.
     {
         name: 'iban',
-        pattern: String.raw`(?:^|[^A-Za-z0-9]|\\[nrt]|%[0-9A-Fa-f]{2})([A-Z]{2}[0-9]{2}(?:[A-Za-z0-9]{11,30}|(?: [A-Za-z0-9]{4}){2,7}(?: [A-Za-z0-9]{1,4})?)[A-Za-z0-9]*)`,
+        pattern: String.raw`(?:^|\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9])([A-Z]{2}[0-9]{2}(?:[A-Za-z0-9]{11,30}|(?: [A-Za-z0-9]{4}){2,7}(?: [A-Za-z0-9]{1,4})?)[A-Za-z0-9]*)`,
         checksum: 'iban',
     },
     // A Dutch citizen service number: a number on its own, which the checksum holds to nine digits. A
@@ -283,7 +292,7 @@ export const shapes: readonly Shape[] = [
     // is asked for first, as `%20` is followed by digits.
     {
         name: 'bsn',
-        pattern: String.raw`(?:^|%[0-9A-Fa-f]{2}|\\[nrt]|[^A-Za-z0-9.,_-])([0-9][A-Za-z0-9]*(?:[.,][A-Za-z0-9]+)*)`,
+        pattern: String.raw`(?:^|%[0-9A-Fa-f]{2}|\\(?:[nrt]|u[0-9A-Fa-f]{4})|[^A-Za-z0-9.,_-])([0-9][A-Za-z0-9]*(?:[.,][A-Za-z0-9]+)*)`,
         checksum: 'bsn',
     },
 ];
