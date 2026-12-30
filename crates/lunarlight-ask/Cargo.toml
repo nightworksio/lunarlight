@@ -44,7 +44,9 @@ lunarlight-egress.workspace = true
 lunarlight-egress-reqwest.workspace = true
 # A file that is no text is answered in base64.
 lunarlight-encoding.workspace = true
-lunarlight-forge.workspace = true
+# A forge's issues, pull requests, commits, releases, tags, checks and files
+# are the core's; two references compared are the CI family's.
+lunarlight-forge = { workspace = true, features = ["ci"] }
 lunarlight-http.workspace = true
 lunarlight-json.workspace = true
 # The question or the option a misspelt one meant.
