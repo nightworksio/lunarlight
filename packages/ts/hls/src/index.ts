@@ -34,7 +34,7 @@
  * its line, and quotes nothing.
  */
 
-export { KINDS, type Kind, PlaylistError } from './error.ts';
+export { KINDS, type Kind, PlaylistError, says } from './error.ts';
 export { Limits, MOST_BYTES, MOST_EXPANDED, MOST_LINES } from './limits.ts';
 export { Options } from './options.ts';
 export {
