@@ -287,7 +287,7 @@ fn classified(provider: Provider, status: u16, code: Option<&str>) -> Kind {
             ),
         ) => Some(Kind::AuthFailed),
         (Provider::Ses, Some(code)) if throttled(code) => Some(Kind::RateLimited),
-        (Provider::Gmail, Some(code)) => google::meaning(code).and_then(gmail),
+        (Provider::Gmail, Some(code)) => google::meaning(code).map(gmail),
         (Provider::Graph, Some("ErrorMessageSizeExceeded")) => Some(Kind::TooLarge),
         (Provider::Resend, Some("concurrent_idempotent_requests")) => Some(Kind::Transient),
         (Provider::Resend, Some("validation_error")) if status == 403 => Some(Kind::Refused),
@@ -305,14 +305,14 @@ fn classified(provider: Provider, status: u16, code: Option<&str>) -> Kind {
 }
 
 /// The kind a refusal of Gmail's is where Google's word for it means
-/// `meaning`. A quota spent is refused, as no wait of moments cures it.
-const fn gmail(meaning: Meaning) -> Option<Kind> {
+/// `meaning`. A quota spent is refused, as no wait of moments cures it; a
+/// service overloaded or failed, and whatever else a word means, is down.
+const fn gmail(meaning: Meaning) -> Kind {
     match meaning {
-        Meaning::Quota => Some(Kind::Refused),
-        Meaning::Unauthorized => Some(Kind::AuthFailed),
-        Meaning::RateLimited => Some(Kind::RateLimited),
-        Meaning::Overloaded | Meaning::Failed => Some(Kind::ProviderDown),
-        _ => None,
+        Meaning::Quota => Kind::Refused,
+        Meaning::Unauthorized => Kind::AuthFailed,
+        Meaning::RateLimited => Kind::RateLimited,
+        _ => Kind::ProviderDown,
     }
 }
 
