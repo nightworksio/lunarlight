@@ -1,5 +1,6 @@
 lunarlight-slack
 lunarlight-redact
+lunarlight-openid
 lunarlight-webhook
 lunarlight-statement
 lunarlight-messageformat
