@@ -32,10 +32,10 @@ reads it with `_expose_secret()`. Every Lunarlight package that takes a key
 takes it as a `Secret`.
 
 `without_secrets(text, secrets, stand_in)` takes the values of secrets out
-of a text that was never held in pieces, the longest first. `redaction(name)`
-is what a secret of that name shows, and `REDACTED_PREFIX`, `[REDACTED`, what
-every redaction opens with, for a redactor of your own that writes or finds
-one.
+of a text that was never held in pieces; values that overlap go as one run,
+named by the longest. `redaction(name)` is what a secret of that name shows,
+and `REDACTED_PREFIX`, `[REDACTED`, what every redaction opens with, for a
+redactor of your own that writes or finds one.
 
 A secret issued for a time, such as a token minted for an hour, carries when
 it stops being good, which is no secret:

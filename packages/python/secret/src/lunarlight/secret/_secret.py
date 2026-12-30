@@ -468,14 +468,37 @@ class HoldsSecret(_Redacted):
 
 def without_secrets(text: str, secrets: Iterable[Secret], stand_in: Callable[[Secret], str]) -> str:
     """``text`` with the value of each of ``secrets`` replaced by what
-    ``stand_in`` answers for it, wherever it stands.
+    ``stand_in`` answers for it, wherever it stands. A secret whose value is
+    empty is passed over.
 
-    The longest is taken out first, counted in bytes of UTF-8, so a secret
-    that holds another is taken out whole; of two as long, the one handed
-    over first. A secret whose value is empty is passed over.
+    Where values overlap in the text, two secrets or one secret twice, the
+    run they cover together is taken out whole as one stand-in, so no end of
+    either is left in clear. It is the stand-in of the longest of them,
+    counted in bytes of UTF-8, and of two as long the one handed over first.
+    Values that only touch are each taken out on their own. The text is read
+    once, and a stand-in is never read again.
     """
     held = [secret for secret in secrets if secret.expose() != ""]
     held.sort(key=lambda secret: len(secret.expose().encode()), reverse=True)
-    for secret in held:
-        text = stand_in(secret).join(text.split(secret.expose()))
-    return text
+    said: list[str] = []
+    # The run being taken out: the place it ends before, or None where there
+    # is none, and the place in ``held`` of the secret it is written as.
+    end: int | None = None
+    rank = 0
+    for at, character in enumerate(text):
+        if end is not None and at >= end:
+            said.append(stand_in(held[rank]))
+            end = None
+        # Sorted longest first, the first value that starts here reaches
+        # furthest and is the one to name.
+        found = next((place for place, secret in enumerate(held) if text.startswith(secret.expose(), at)), None)
+        if found is None:
+            if end is None:
+                said.append(character)
+        elif end is None:
+            end, rank = at + len(held[found].expose()), found
+        else:
+            end, rank = max(end, at + len(held[found].expose())), min(rank, found)
+    if end is not None:
+        said.append(stand_in(held[rank]))
+    return "".join(said)

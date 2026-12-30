@@ -305,6 +305,28 @@ def test_secrets_are_taken_out_of_a_text_the_longest_first() -> None:
     assert redaction(None) == REDACTED
 
 
+def test_overlapping_secrets_are_taken_out_as_one_run() -> None:
+    asked: list[Secret] = []
+
+    def stand_in(secret: Secret) -> str:
+        asked.append(secret)
+        return "#"
+
+    assert without_secrets("<abc>", [Secret("ab"), Secret("bc")], stand_in) == "<#>"
+    assert len(asked) == 1
+    assert without_secrets("aaa", [Secret("aa")], lambda _: "#") == "#"
+    first, middle, short = Secret("abc", "FIRST"), Secret("cde", "MIDDLE"), Secret("ef", "SHORT")
+    assert without_secrets("abcdefg", [short, middle, first], Secret.redacted) == "[REDACTED:MIDDLE]g"
+    held, long = Secret("cd", "HELD"), Secret("abcdef", "LONG")
+    assert without_secrets("abcdef!", [held, long], Secret.redacted) == "[REDACTED:LONG]!"
+    accented, plain = Secret("é1", "ACCENTED"), Secret("1x", "PLAIN")
+    assert without_secrets("é1x!", [plain, accented], Secret.redacted) == "[REDACTED:ACCENTED]!"
+    one, other = Secret("ab", "ONE"), Secret("cd", "OTHER")
+    assert without_secrets("abcd", [one, other], Secret.redacted) == "[REDACTED:ONE][REDACTED:OTHER]"
+    assert without_secrets("abcdef E", [long, Secret("E")], Secret.redacted) == "[REDACTED:LONG] [REDACTED]"
+    assert without_secrets("abx", [Secret("ab"), Secret("#x")], lambda _: "#") == "#x"
+
+
 def test_a_stand_in_holds_a_value_that_is_no_credential_and_shows_its_name() -> None:
     stand_in = Secret.stand_in("FORGE_TOKEN")
     assert stand_in.same_as(Secret.named("FORGE_TOKEN", STAND_IN))
