@@ -197,6 +197,6 @@ test("the constants are the crate's own, each time in whole seconds", () => {
     });
 });
 
-test("the forges are gitconfig's, which every component names a forge by", () => {
-    expect(tables('gitconfig')).toEqual({ FORGES });
+test("the forges are the forges crate's, which every component names a forge by", () => {
+    expect(tables('forges')).toEqual({ FORGES });
 });
