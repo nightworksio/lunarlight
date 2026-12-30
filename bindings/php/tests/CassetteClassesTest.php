@@ -138,6 +138,21 @@ final class CassetteClassesTest extends TestCase
         self::assertSame('{"pin":"[REDACTED]","password":"open"}', $keyed->request->body->held());
     }
 
+    public function testAHeaderNamedForACredentialIsWithheldUnlessTheScrubShowsIt(): void
+    {
+        $signed = new Request(Method::Post, 'https://api.example/')
+            ->header('x-hub-signature', 'sha1=0123456789abcdef0');
+        $scrubs = [
+            [new Scrub(), '[REDACTED]'],
+            [new Scrub()->showing('X-Hub-Signature'), 'sha1=0123456789abcdef0'],
+        ];
+        foreach ($scrubs as [$scrub, $kept]) {
+            $recorder = new Recorder(static fn(): Response => self::fine(), $scrub);
+            $recorder->send($signed);
+            self::assertSame([['x-hub-signature', $kept]], $recorder->cassette()->exchanges()[0]->request->headers());
+        }
+    }
+
     public function testABodyThatIsNoTextASealedOneAndOneThatWasNotKept(): void
     {
         $answers = [new Response(200, body: "\xff\x00"), new Response(200, body: null, most: 4), self::fine()];

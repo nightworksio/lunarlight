@@ -357,6 +357,14 @@ namespace Lunarlight\Cassette {
         }
 
         /**
+         * The same scrub, keeping the value of the header `name` as it is, though its name says it
+         * carries a credential: a webhook's signature a replay checks.
+         */
+        public function showing(string $name): self
+        {
+        }
+
+        /**
          * The same scrub, leaving out a body longer than `bytes`.
          *
          * @throws ValueError where `bytes` is below 0

@@ -30,6 +30,7 @@ pub struct Scrub {
     /// renumbered to.
     renumbering: Option<(usize, usize, u64)>,
     keeping: Vec<String>,
+    showing: Vec<String>,
     at_most: Option<usize>,
 }
 
@@ -99,6 +100,15 @@ impl Scrub {
         scrub
     }
 
+    /// The same scrub, keeping the value of the header `name` as it is,
+    /// though its name says it carries a credential: a webhook's signature
+    /// a replay checks.
+    pub fn showing(&self, name: String) -> Self {
+        let mut scrub = self.clone();
+        scrub.showing.push(name);
+        scrub
+    }
+
     /// The same scrub, leaving out a body longer than `bytes`.
     ///
     /// # Errors
@@ -112,7 +122,8 @@ impl Scrub {
     }
 
     /// What a dump shows of it: how many secrets it knows and replaces, the
-    /// headers it keeps and the longest body it keeps, where it was told.
+    /// headers it keeps and shows, and the longest body it keeps, where it
+    /// was told.
     ///
     /// # Errors
     ///
@@ -122,6 +133,7 @@ impl Scrub {
         shown.insert("knowing", whole(self.knowing.len()))?;
         shown.insert("replacing", whole(self.replacing.len()))?;
         shown.insert("keeping", self.keeping.clone())?;
+        shown.insert("showing", self.showing.clone())?;
         shown.insert("at_most", self.at_most.map(whole))?;
         Ok(shown)
     }
@@ -157,6 +169,9 @@ impl Scrub {
         }
         for name in &scrub.keeping {
             made = made.keeping(name);
+        }
+        for name in &scrub.showing {
+            made = made.showing(name);
         }
         if let Some(bytes) = scrub.at_most {
             made = made.at_most(bytes);
