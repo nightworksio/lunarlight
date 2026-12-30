@@ -292,6 +292,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/messageformat/samples.rs", 150),
     ("bindings/php/src/messageformat/unreadable.rs", 150),
     ("bindings/php/src/module.rs", 200),
+    ("bindings/php/src/module/started.rs", 150),
     ("bindings/php/src/named.rs", 200),
     ("bindings/php/src/named/casing.rs", 200),
     ("bindings/php/src/number.rs", 150),
