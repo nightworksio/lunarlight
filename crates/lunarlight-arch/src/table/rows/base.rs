@@ -57,6 +57,10 @@ pub(super) const BASE: &[Component] = &[
     // it, through one declarative macro, and a name split into its words
     // and written in a case. It names nothing.
     core("lunarlight-named", Layer::Base),
+    // A double cut to a whole number and a whole number's nearest double,
+    // exactly and without a cast, which `exposition` and `promql` count
+    // moments and lengths of time by. It names nothing.
+    core("lunarlight-number", Layer::Base),
     // The forges a repository is kept on, one value every component names a
     // forge by, found by its name through `named`, a rank below it.
     at(1, core("lunarlight-forges", Layer::Base)),
