@@ -3,10 +3,10 @@
 
 use std::fmt;
 
-use http::{HeaderName, HeaderValue, Request};
+use http::{HeaderName, HeaderValue};
 use lunarlight_clock::SystemClock;
 use lunarlight_moth::{
-    App, Connection, Level, Line, Pieces, PolledTimer, Response, Runs, Then, Unread, host_line, run,
+    App, Level, Line, Pieces, PolledTimer, Response, Runs, Then, host_line, run,
 };
 use lunarlight_moth_queue::{AppQueues as _, Consumers};
 use lunarlight_queue::Queues;
@@ -161,27 +161,19 @@ where
         Err(_) => return Err(Unanswered::shipped(Unserved::StartWaiting)),
     };
     app.note_panics(|line| line.write_to(std::io::stderr()));
-    let (head, mut body) = match received.request() {
+    let (head, body) = match received.request() {
         Ok(request) => request.into_parts(),
         Err(unserved) => return Err(Unanswered::of(&app, unserved)),
     };
-    let mut line = None;
-    let answering = if app.reads_pieces(&head) {
-        let request = Request::from_parts(head, body::Asked(body));
-        run(app.answer_pieces(request, PolledTimer(SystemClock), None))
-    } else if let Ok(body) = body::read(body.as_mut(), &head.headers, app.most_body()) {
-        run(app.answer(Request::from_parts(head, body)))
-    } else {
-        let broke = said("the request's body broke off before it was read");
-        line = Some(app.host_line(Level::Error, &broke));
-        run(app.answer_unread(Request::from_parts(head, ()), Unread::Broken))
-    };
-    match answering {
-        Ok(mut response) => {
-            let pieces = match Connection::taken(&mut response) {
-                Some(Connection::Body(pieces)) => Some(pieces),
-                _ => None,
-            };
+    let body = body::Given(body);
+    match run(app.answer_from(head, body, PolledTimer(SystemClock), None)) {
+        Ok(handed) => {
+            let line = handed.unread.map(|_| {
+                let broke = said("the request's body broke off before it was read");
+                app.host_line(Level::Error, &broke)
+            });
+            let response = handed.response;
+            let pieces = Pieces::held_by(&response);
             let queue = queue.zip(app.take_queues());
             Ok(Answered {
                 response,

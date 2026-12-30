@@ -1,10 +1,16 @@
-use http::HeaderValue;
 use http::header::CONTENT_LENGTH;
+use http::{HeaderMap, HeaderValue};
 use lunarlight_moth::{AnswerStream, App, Connection};
 use lunarlight_port::poll_once;
 
 use super::*;
 use crate::testing::{Broken, yielded};
+
+/// The body of a request with `headers` read from `body`, of which the
+/// application reads `most` bytes, where it has a limit.
+fn read(body: &mut dyn Read, headers: &HeaderMap, most: Option<usize>) -> io::Result<Vec<u8>> {
+    super::read(body, Taken::new(most, headers))
+}
 
 /// Headers that announce a body of `length`, as it is written.
 fn announcing(length: &'static str) -> HeaderMap {
@@ -193,6 +199,15 @@ fn a_body_is_read_a_part_at_a_time_as_it_is_asked_for() {
     let mut interrupted = Asked(Box::new(interrupted));
     assert_eq!(next(&mut interrupted), Some(Ok(b"abc".to_vec())));
     assert_eq!(next(&mut interrupted), None);
+}
+
+#[test]
+fn a_body_given_whole_is_read_as_far_as_the_application_reads_one() {
+    let given = Given(Box::new(&b"abcdefgh"[..]));
+    let read = poll_once(given.whole(Taken::new(Some(4), &HeaderMap::new())));
+    assert_eq!(read, Poll::Ready(Ok(b"abcde".to_vec())));
+    let given = Given(Box::new(std::io::repeat(7).take(3)));
+    assert_eq!(next(&mut given.pieces()), Some(Ok(vec![7; 3])));
 }
 
 /// The body a handler writes, which `ends` it or lets it break off.

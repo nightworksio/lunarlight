@@ -4,8 +4,8 @@
 use std::io::{self, ErrorKind, Read, Write};
 use std::task::{Context, Poll};
 
-use http::HeaderMap;
 use lunarlight_clock::SystemClock;
+use lunarlight_moth::handover::HostBody;
 use lunarlight_moth::{BodySource, Pieces, PolledTimer, Taken, Unread, run};
 
 use crate::received::Waiting;
@@ -13,10 +13,27 @@ use crate::received::Waiting;
 /// The most of a body read at once, onto the stack, before it is kept.
 const PART: usize = 8192;
 
-/// The body of a request with `headers`, read from `body` as far as the
-/// application reads one, as `lunarlight_moth::Taken` reads it: all of it
-/// where `most` is `None`, none where its `Content-Length` announces more
-/// than `most` bytes, and otherwise at most one byte past `most`.
+/// A request's body as Compute holds it, not read yet.
+pub(crate) struct Given(pub(crate) Waiting);
+
+impl HostBody for Given {
+    type Pieces = Asked;
+
+    fn whole(mut self, taken: Taken) -> impl Future<Output = Result<Vec<u8>, Unread>> + Send {
+        // A read waits in the host, so the body is read here, and what is
+        // handed back is ready when it is first polled.
+        std::future::ready(read(self.0.as_mut(), taken).map_err(|_| Unread::Broken))
+    }
+
+    fn pieces(self) -> Asked {
+        Asked(self.0)
+    }
+}
+
+/// The body read from `body` into `taken`, as far as the application reads
+/// one: all of it where the application has no limit, none where its
+/// `Content-Length` announces more than the limit, and otherwise at most one
+/// byte past the limit.
 ///
 /// The application refuses a body longer than its limit, or one announced
 /// so, as `413` before it routes the request, so a byte past the limit is
@@ -26,13 +43,8 @@ const PART: usize = 8192;
 ///
 /// # Errors
 ///
-/// Where `body` broke off before its end, or before the byte past `most`.
-pub(crate) fn read(
-    body: &mut dyn Read,
-    headers: &HeaderMap,
-    most: Option<usize>,
-) -> io::Result<Vec<u8>> {
-    let mut taken = Taken::new(most, headers);
+/// Where `body` broke off before its end, or before the byte past the limit.
+fn read(body: &mut dyn Read, mut taken: Taken) -> io::Result<Vec<u8>> {
     let mut part = [0_u8; PART];
     while let Some(wanted) = taken.wanted() {
         // A read is held to what is wanted, so no byte past it is asked of
