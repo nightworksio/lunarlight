@@ -48,6 +48,30 @@ try {
   check(`a TRACE: ${trace.status}`, trace.status === 400 && asked.length === 0);
   const after = await sent(port, "GET /after HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
   check(`a request after a TRACE: ${after.status} ${after.body}`, after.status === 200 && after.body.includes("http://localhost/after"));
+
+  // A target of the origin form is a path of the authority `Host` names, however it
+  // begins, and never another authority.
+  const twice = await sent(port, "GET //evil.example/x HTTP/1.1\r\nHost: localhost:8080\r\nConnection: close\r\n\r\n");
+  const reached = asked.at(-1) && new URL(asked.at(-1).url);
+  check(
+    `a target that begins with //: ${twice.status} ${reached}`,
+    twice.status === 200 && reached.host === "localhost:8080" && reached.pathname === "//evil.example/x",
+  );
+  // A `Host` that is more than a host and a port is refused.
+  for (const host of ["user:secret@localhost", "localhost/x", "localhost:8080:1", "local host"]) {
+    const before = asked.length;
+    const login = await sent(port, `GET /x HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n\r\n`);
+    check(`a Host of ${host}: ${login.status}`, login.status === 400 && asked.length === before);
+  }
+  // A target of the absolute form is its own URL where it is one of HTTP's, and is
+  // refused otherwise, as one with a login is.
+  const absolute = await sent(port, "GET http://other.example/y HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+  check(`a target of the absolute form: ${absolute.status}`, absolute.status === 200 && asked.at(-1).url === "http://other.example/y");
+  for (const target of ["ftp://other.example/y", "http://user:secret@other.example/y", "*"]) {
+    const before = asked.length;
+    const other = await sent(port, `GET ${target} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n`);
+    check(`a target ${target}: ${other.status}`, other.status === 400 && asked.length === before);
+  }
 } finally {
   server.close();
   server.closeAllConnections();

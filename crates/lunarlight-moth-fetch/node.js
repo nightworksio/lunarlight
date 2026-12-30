@@ -10,15 +10,27 @@
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
 
-// The URL a request for `target` was sent to: at the authority its `Host` names,
-// or at `localhost` where it names none a URL holds, which the application then
-// reads its `Host` for itself.
+// A `Host` that names a host alone, and a port where it names one: a name, an
+// IPv4 address or a bracketed IPv6 one, and no login, path or anything else.
+const HOST = /^(?:\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]+)(?::[0-9]{1,5})?$/;
+
+// The URL a request for `target` was sent to, or none where it names none.
+//
+// A target of the origin form, one that starts with `/`, is a path of the
+// authority `host` names, or `localhost` where the request names none: it is
+// joined to that, so that `//elsewhere/x` is a path and never another
+// authority. A target of the absolute form is its own URL, where it is one of
+// HTTP's with no login. Each other is none.
 const where = (target, host) => {
-  try {
-    return new URL(target, `http://${host ?? "localhost"}`);
-  } catch {
-    return new URL(target, "http://localhost");
+  if (target.startsWith("/")) {
+    const authority = host ?? "localhost";
+    if (!HOST.test(authority)) return undefined;
+    // The authority holds none of what ends one, so the target begins the path.
+    return URL.parse(`http://${authority}${target}`) ?? undefined;
   }
+  const url = URL.parse(target);
+  const http = url?.protocol === "http:" || url?.protocol === "https:";
+  return http && url.username === "" && url.password === "" ? url : undefined;
 };
 
 // The `Request` of Fetch `incoming` is. Its body is read as the application reads
@@ -29,6 +41,7 @@ const requested = (incoming) => {
     headers.append(incoming.rawHeaders[at], incoming.rawHeaders[at + 1]);
   }
   const url = where(incoming.url ?? "/", incoming.headers.host);
+  if (url === undefined) throw new TypeError("the request names no URL");
   const method = incoming.method ?? "GET";
   const bodied = method !== "GET" && method !== "HEAD";
   return new Request(url, {
@@ -40,7 +53,8 @@ const requested = (incoming) => {
 };
 
 // Answers a request that is no `Request` of Fetch, as one of a method Fetch
-// forbids, `TRACE` or `CONNECT`, or of a target or a `Host` no URL is made of:
+// forbids, `TRACE` or `CONNECT`, or of a target or a `Host` no URL is made of,
+// as `where` says:
 // `400`, and the connection closed, as what follows its head is not read.
 const refused = (outgoing) => {
   outgoing.writeHead(400, { connection: "close", "content-length": "0" });
