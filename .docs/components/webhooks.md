@@ -10,6 +10,7 @@ that travels with a message is made over.
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
 | [`webhook`](#webhook) | verifying a vendor's delivery, and signing one as a vendor would | yes | yes | yes |
+| [`openid`](#openid) | an OpenID Connect ID token held to the rules you state | yes | yes | yes |
 | [`cloudevents`](#cloudevents) | an event as CloudEvents 1.0 writes one, in JSON and over HTTP | yes | yes | yes |
 | [`signature`](#signature) | HTTP message signatures, digests and Data Integrity proofs | yes | | |
 
@@ -112,8 +113,8 @@ What is here:
 - `Seen`, the port `Verified::once` refuses a replay through, and
   `Verified::release` for a delivery whose handling failed.
 - `openid`, for vendors that send a signed token; with the `id-token`
-  feature, any OpenID Connect ID token held to your rules, and the Bot
-  Framework's.
+  feature, the Bot Framework's, held to [`openid`](#openid)'s rules, and
+  `Verified::from` an ID token, so `once` takes each once.
 - With the `sign` feature, `sign`: a delivery signed as its vendor signs
   one.
 
@@ -129,6 +130,42 @@ See the [crate README](../../crates/lunarlight-webhook/README.md),
 
 A Moth application verifies a delivery before its handler with
 `app.webhook` of `lunarlight-moth-webhook`: [webhooks](../moth/webhooks.md#webhooks-that-come-in).
+
+## `openid`
+
+An ID token is believed only once its signature holds under a key of
+the issuer's, and then its claims in the order OpenID Connect sets: the
+issuer, the audience, the times, the nonce and the hashes of what came
+with it. A refusal names a claim, never quotes one.
+
+<!-- from: crates/lunarlight-openid/src/lib.rs -->
+
+```rust
+use lunarlight_openid::Rules;
+use lunarlight_secret::Secret;
+
+let rules = Rules::new("https://accounts.example", "my-client")
+    .nonce(Secret::new("n-0S6_WzA2Mj".to_owned()))
+    .claim("hd", "example.org");
+```
+
+What is here:
+
+- `Rules`, checked by `Rules::check` against the issuer's keys, which
+  you fetch and keep; `Rules::screen` holds a token to what it can
+  without a key, before you fetch one.
+- `IdToken`, what was proven: its issuer, subject and claims, its `id`,
+  and `until`, when it stops being accepted.
+- `Rules::jwt` for a bearer token of RFC 7519 held the same way.
+
+Limits and errors: a token within `MOST_TOKEN_BYTES` (16 KiB), its RSA
+key at least `FEWEST_RSA_BITS` (2041) bits, its times within `LEEWAY`
+(60 s) unless you state another. Each `Refused` is a kind:
+`malformed`, `wrong_signature`, `outside_tolerance`, `unknown_key`,
+`wrong_nonce` and the rest.
+
+See the [crate README](../../crates/lunarlight-openid/README.md),
+[the spec](../spec/l2.md) and [`vectors/openid`](../../vectors/openid).
 
 ## `cloudevents`
 

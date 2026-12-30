@@ -51,6 +51,15 @@ It needs the release branch's ruleset, a GitHub App with `TRAIN_APP_ID` and
 
 ---
 
+## P2 — Engines
+
+- [ ] **P2.8 `openid`** (agent: `lunarlight-webhook`). The rules an OpenID
+      Connect ID token is held to, a component of its own at rank 0 of the
+      engines that `webhook`'s Bot Framework, `signin` and `chat` read it
+      through, with its vectors, a fuzz target and every twin.
+
+---
+
 ## P4 — Bindings (agent: `lunarlight-bindings`)
 
 - [ ] **P4.0 PHP is the extension alone.** (agent: `lunarlight-bindings`

@@ -277,7 +277,7 @@ nothing prints one.
   answer, or one taken to another browser, is `no_flow`. Its state is
   held to the one kept, and its issuer to the provider's where the
   application names it (RFC 9207); its code is exchanged with the
-  verifier; and an `OpenID` provider's ID token is checked by `webhook`'s
+  verifier; and an `OpenID` provider's ID token is checked by `openid`'s
   rules, held to the nonce kept and to the access token and the code its
   hashes name. A sign-in at an `OpenID` provider asks for the scope
   `openid` beside the application's.

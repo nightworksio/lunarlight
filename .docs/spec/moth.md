@@ -246,7 +246,7 @@ on for each part below):
   requests](moth-requests.md#an-answer-that-is-packed) say.
 - **Auth.** Bearer tokens checked by `token`; sign-in by a password
   hashed by `crypto`, by a link whose token `token` signs, by OAuth and
-  OpenID Connect through `oauth` and `webhook`'s ID tokens, and by
+  OpenID Connect through `oauth` and `openid`, and by
   passkeys through `webauthn`; sessions in a cookie of `http`'s, with a
   CSRF check on every request that changes something; and policies of
   who may do what.

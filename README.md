@@ -44,7 +44,7 @@ shared test vectors.
 | Area | Components | Page |
 |---|---|---|
 | Secrets | `secret` · `withheld` · `settings` · `redact` · `shown` | [secrets](.docs/components/secrets.md) |
-| Webhooks and events | `webhook` · `cloudevents` · `signature` | [webhooks](.docs/components/webhooks.md) |
+| Webhooks and events | `webhook` · `openid` · `cloudevents` · `signature` | [webhooks](.docs/components/webhooks.md) |
 | Crypto | `crypto` · `token` · `webauthn` · `session` · `webpush` · `sigstore` · `tuf` | [crypto](.docs/components/crypto.md) |
 | HTTP | `http` · `url` · `ip` · `idna` · `places` · `sse` · `socket` | [http](.docs/components/http.md) |
 | Outbound | `egress` · `pace` | [egress](.docs/components/egress.md) |
