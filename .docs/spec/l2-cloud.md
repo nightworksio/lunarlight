@@ -138,7 +138,7 @@ registries images and packages are published to; the others are in
   and answers Secrets Manager's, Lambda's, STS's and the container
   endpoints' documentation give, and cases written here for the rest. `store-dynamodb` signs with it, and
   `files-s3` reaches a bucket through `s3`.
-- `aws-lambda`, an adapter of `aws`: a function run under Lambda's runtime
+- `aws-lambda`, a backend of `aws`: a function run under Lambda's runtime
   API (`2018-06-01`), the conversation a custom runtime has with Lambda
   over HTTP on its own machine. Every request of it, and how each answer is
   read, is a value that does no I/O, sent through any `Http` the program

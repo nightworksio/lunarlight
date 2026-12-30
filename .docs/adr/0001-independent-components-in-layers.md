@@ -41,8 +41,8 @@ not bring the others with it.
    |-------|------------|
    | L0 base | `port`, `backoff`, `named`, `number`, `bytes`, `calendar`, `unicode`, `encoding`, `lock`, `said`; then `withheld`, `clock`, `lines`, `units`, `idna`, `forges`, `glob`, `ip`, `cbor`, `textmark`; then `secret`, `rand`, `shown`, `places` |
    | L1 values | `problem`, `directive`, `vendors`; then `http`, `locale`, `xml`, `json`, `yaml`, `toml`, `version`, `schedule`, `csv`, `ident`, `gitconfig`, `re2`, `tar`, `gzip`, `url`, `merge`, `settings`; then `socket`, `sse`, `schema`, `exposition`, `crypto`, over `json`, and `wrangler`, over `toml` and `json`; then `codegen`, `trace`, and `crypto`'s adapter `crypto-rustcrypto`; then `cloudevents`, `typed`, `log`, and the adapters `crypto-native` and `crypto-webcrypto` |
-   | L2 engines | `slack`, `redact`, `openid`, `statement`, `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `sigstore`, `forge`, `config`, `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`, `crawl`, `jsonld`, `translate`, `mcp`, `browser`, `prose`, `spa`, `client`, `shortcuts`, `parts`, `promql`; then `webhook`, over `openid`, `gateway`, `activitypub`, `catalog`, `contract`, `mail` and `llm`, over `aws`, and the adapters `aws-lambda` and `dom`; then `chat`, and the adapters `llm-workers` and `llm-spin` over `llm` and `leptos` over `dom` |
-   | L3 edges | `egress`, `pace`, `store`, `files`, `open`, which opens a page in the person's browser, `prompt`, questions asked at a terminal, and `stop-tokio`, the signals a process stops by; then `mcp-tokio`, a server of `mcp`'s on a program's own streams, over `stop-tokio`, `cache` and `audit`, over `store`, `native`, what the native adapters share, `store-postgres-dialect` and `store-sqlite-dialect`, what the backends over one database share, `workflow`, `mailer`, `signin`, `tuf`, `claim`, a lock between processes over `files`, and `daemon`, a program a machine keeps running, and the adapters that use none of the three; then the adapters that use one of them, `store-js`, the glue of the JavaScript backends, among them, `trace-grpc` and `signin-mailer`; then the backends that use `store-js`, and `queue`, `sql` and `ledger`; then `webhook-sender`, over `queue` |
+   | L2 engines | `slack`, `redact`, `openid`, `statement`, `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `sigstore`, `forge`, `config`, `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`, `crawl`, `jsonld`, `translate`, `mcp`, `browser`, `prose`, `spa`, `client`, `shortcuts`, `parts`, `promql`; then `webhook`, over `openid`, `gateway`, `activitypub`, `catalog`, `contract`, `mail` and `llm`, over `aws`, `aws-lambda`, the backend of `aws`, and the adapter `dom`; then `chat`, and the adapters `llm-workers` and `llm-spin` over `llm` and `leptos` over `dom` |
+   | L3 edges | `egress`, `pace`, `store`, `files`, `open`, which opens a page in the person's browser, `prompt`, questions asked at a terminal, and `stop-tokio`, the signals a process stops by; then `mcp-tokio`, a server of `mcp`'s on a program's own streams, over `stop-tokio`, `cache` and `audit`, over `store`, `native`, what the native adapters share, `store-postgres-dialect` and `store-sqlite-dialect`, the backends that hold what the stores over one database share, the backends `store-dynamodb`, `store-forge`, `files-s3` and `files-forge`, `workflow`, `mailer`, `signin`, `tuf`, `claim`, a lock between processes over `files`, and `daemon`, a program a machine keeps running, and the adapters that use none of the three; then the adapters that use one of them, `store-js`, the glue of the JavaScript backends, among them, `trace-grpc` and `signin-mailer`; then the backends that use `store-js`, and `queue`, `sql` and `ledger`; then `webhook-sender`, over `queue` |
    | L4 proof | `testkit`, `cassette`, `doctor` |
 
    A rank is no choice. A component that names none of its own layer is
@@ -77,16 +77,20 @@ not bring the others with it.
 
    An adapter names the component it adapts, so it stands a rank above
    it. The adapter exists to keep a runtime, or a library that does not
-   build everywhere, out of that component. No core crate names an adapter
-   but as a dev-dependency, unless its row in the table lists it.
+   build everywhere, out of that component. A backend carries out a
+   component's port over other ports and reaches neither, and stands a
+   rank above that component too. No core crate names an adapter or a
+   backend but as a dev-dependency, unless its row in the table lists it:
+   whoever calls the core crate chooses what carries out its port.
 
 4. **`problem` is always optional, and `testkit` is for tests alone.** A
    dependency on `problem` sits behind a feature that is off by default. A
    dependency on `testkit` is a dev-dependency and nothing else. It is on
    crates.io, so a port written elsewhere runs the suites ours are held to.
 
-5. **No runtime in a core crate.** Every component that is not an
-   adapter builds for `wasm32-unknown-unknown` and `wasm32-wasip2`, and
+5. **No runtime in a core crate.** Every component that is not a runtime
+   adapter, the backends among them, builds for `wasm32-unknown-unknown`
+   and `wasm32-wasip2`, and
    reaches none of thirteen crates through its normal dependencies: the
    async runtimes and what they are built from (`tokio`, `async-std`,
    `smol`, `actix-rt`, `glommio`, `async-executor`,
@@ -110,9 +114,9 @@ not bring the others with it.
 
    A row may keep a list of its own, which holds its crate whatever its
    role and stands in place of its layer's: every crate of Moth keeps one,
-   and so do the adapters `aws-lambda` and `egress-fastly`.
-   Any other adapter, a binding, a harness and the tooling reach outside by
-   their purpose, and are held to no list.
+   and so does the adapter `egress-fastly`. A backend keeps to its layer's
+   list, as a core crate does. Any other adapter, a binding, a harness and
+   the tooling reach outside by their purpose, and are held to no list.
 
 7. **The rules are a test, not a convention.** `lunarlight-arch` reads
    `cargo metadata` and fails on any edge decisions 2 to 6 refuse, and on

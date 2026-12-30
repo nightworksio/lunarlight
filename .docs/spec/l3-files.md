@@ -210,8 +210,8 @@ keep data are in [L3 storage](l3-storage.md).
   `UnpackError` is `gzip`, `archive`, `other`, `name`, `no_text`, `taken` or
   `files`, each with nothing at its place but a `files` of `Unflushed`, which
   is all there.
-- `files-s3` is `Objects` over a bucket of S3's, or of any service that
-  speaks its API, R2's among them, through any `Http`, each request one of
+- `files-s3`, a backend of `files`, is `Objects` over a bucket of S3's, or
+  of any service that speaks its API, R2's among them, through any `Http`, each request one of
   `aws`'s `s3` signed under S3's rules, so `S3Files` keeps the port in a
   bucket on any host that sends requests. A bucket is reached in its
   region's partition or at an endpoint the caller or the variables the AWS
@@ -261,8 +261,9 @@ keep data are in [L3 storage](l3-storage.md).
   a range of the object with a tag: S3 by an `If-Match`, held to the answer's
   own `ETag` as well, and R2 by `onlyIf`. Both are asked for 1 MiB at once.
 - `files-forge` implements neither: a branch takes a file, and gives it, whole.
-- `files-forge` is `Files` over one branch of a repository on GitHub,
-  GitLab or Forgejo, through `forge`'s flows and any `Http`. Every call
+- `files-forge`, a backend of `files`, is `Files` over one branch of a
+  repository on GitHub, GitLab or Forgejo, through `forge`'s flows and any
+  `Http`. Every call
   reads the branch's head and then everything else at that commit.
 - A call that writes is one commit, which the forge takes only where the
   branch holds what the call read; it reads again up to `MOST_TRIES` times.

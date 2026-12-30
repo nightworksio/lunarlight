@@ -7,8 +7,8 @@
 
 `lunarlight-arch` holds the rules of AGENTS.md as tests
 ([ADR-0001](0001-independent-components-in-layers.md)). Each rule needs
-facts: which layer a crate is in and at which rank, whether it is an
-adapter, which sibling it may name, whether it may hold `unsafe`, which
+facts: which layer a crate is in and at which rank, whether it is a
+backend or an adapter, which sibling it may name, whether it may hold `unsafe`, which
 runtimes no core crate may reach.
 
 Any workspace of independent crates in layers needs the same rules, with
