@@ -197,8 +197,8 @@ pub use lunarlight_port::Boxed;
 pub use memory::MemoryKv;
 pub use migrate::{MigrateError, Migration, migrate};
 #[cfg(feature = "once")]
-pub use once::{Begun, Claim, Done, Once, Swept};
-pub use page::{Cursor, NoPage, Page, PageSize};
+pub use once::{Begun, Claim, Done, Once};
+pub use page::{Cursor, NoPage, Page, PageSize, Swept};
 #[cfg(feature = "pieces")]
 pub use pieced::{NoRoom, Pieced};
 pub use records::{Attempts, Change, Listed, Record, RecordError, Records, Unfit};

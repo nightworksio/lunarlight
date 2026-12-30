@@ -46,7 +46,7 @@ use lunarlight_secret::REDACTED;
 
 use crate::error::StoreError;
 use crate::kv::{Kv, Versionstamp};
-use crate::page::{Cursor, PageSize};
+use crate::page::{Cursor, PageSize, Swept};
 
 /// The first line of every value kept here, which tells one from anything
 /// else kept at its key, and its version from a later one.
@@ -208,16 +208,6 @@ impl fmt::Debug for Done {
             Self::Undone => f.write_str("Undone"),
         }
     }
-}
-
-/// What a page of [`Once::sweep`] came to.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Swept {
-    /// How many keys past their end it took away.
-    pub removed: usize,
-    /// What the next page is asked with, or `None` where every key was
-    /// seen.
-    pub next: Option<Cursor>,
 }
 
 /// What is kept at a key: which attempt wrote it, the digest of what was

@@ -273,5 +273,16 @@ impl Page {
     }
 }
 
+/// What a sweep of one page of keys came to, as each kind of key that ends
+/// is swept: those of `Once`, and the ids a remote server took.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Swept {
+    /// How many keys past their end it took away.
+    pub removed: usize,
+    /// What the next page is asked with, or `None` where every key was
+    /// seen.
+    pub next: Option<Cursor>,
+}
+
 #[cfg(test)]
 mod tests;
