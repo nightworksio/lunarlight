@@ -28,7 +28,7 @@
  */
 
 export { MOST_DECIMAL_BYTES, readDecimalDuration } from './decimal.ts';
-export { KINDS, type Reason, UnitsError, meantSays } from './error.ts';
+export { KINDS, type Kind, UnitsError, meantSays, says } from './error.ts';
 export { type Iso8601Part, iso8601Parts, writeIso8601 } from './iso8601.ts';
 export { floatSeconds, wholeMilliseconds, wholeSeconds, writeSeconds } from './nanoseconds.ts';
 export { type Bare, MOST_BYTES, MOST_FRACTION_DIGITS, MOST_TEXT_BYTES, read } from './read.ts';
@@ -39,11 +39,12 @@ export {
     TIME_KINDS,
     TIME_UNITS,
     TimeError,
-    type TimeReason,
+    type TimeKind,
     type TimeUnit,
     millisecondsOf,
     readDuration,
     readTimeUnit,
+    timeSays,
     writeDuration,
 } from './time.ts';
 export { MOST_PLACES, Places, Written, write } from './write.ts';

@@ -16,12 +16,13 @@ import {
     readDecimalDuration,
     readDuration,
     readTimeUnit,
+    timeSays,
     writeDuration,
 } from '../src/index.ts';
 
 test("the bound, the units and each kind's words are the Rust crate's", () => {
     expect(tables('units')['TIME']).toEqual({
-        KINDS: TIME_KINDS,
+        KINDS: TIME_KINDS.map((kind) => [kind, timeSays(kind)]),
         MOST_DECIMAL_BYTES,
         MOST_MILLISECONDS,
         UNITS: TIME_UNITS.map((unit) => [unit, millisecondsOf(unit)]),
