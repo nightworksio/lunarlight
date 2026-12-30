@@ -4185,6 +4185,7 @@ name = "lunarlight-schedule"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-bytes",
  "lunarlight-clock",
  "lunarlight-problem",
  "lunarlight-said",

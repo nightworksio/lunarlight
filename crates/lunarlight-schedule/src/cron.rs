@@ -14,6 +14,7 @@
 use std::str::FromStr;
 
 use jiff::civil::{Date, DateTime};
+use lunarlight_bytes::{decimal, digits};
 
 use crate::error::{Error, Field};
 
@@ -352,17 +353,16 @@ fn refuse_words(part: &str, field: Field) -> Result<(), Error> {
     }
 }
 
-/// The number `digits` writes: ASCII digits alone, at least one. A number
+/// The number `written` writes: ASCII digits alone, at least one. A number
 /// too large for any field is read as the most a `u32` holds, which is
 /// outside every field's bounds.
-fn number(digits: &str, field: Field) -> Result<u32, Error> {
-    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+fn number(written: &str, field: Field) -> Result<u32, Error> {
+    if !digits(written) {
         return Err(Error::Value { field });
     }
-    Ok(digits.bytes().fold(0_u32, |sum, digit| {
-        sum.saturating_mul(10)
-            .saturating_add(u32::from(digit.saturating_sub(b'0')))
-    }))
+    Ok(decimal(written, u32::MAX.into())
+        .and_then(|number| u32::try_from(number).ok())
+        .unwrap_or(u32::MAX))
 }
 
 #[cfg(test)]

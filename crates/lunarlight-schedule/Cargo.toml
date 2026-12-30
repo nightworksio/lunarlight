@@ -18,6 +18,8 @@ problem = ["dep:lunarlight-problem"]
 # Wall clocks, instants and the rules of a zone, which the caller makes from
 # the database it has. No database is named here.
 jiff.workspace = true
+# Digits read as a number within a bound, as every component reads one.
+lunarlight-bytes.workspace = true
 # The now a next time is found after.
 lunarlight-clock.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
