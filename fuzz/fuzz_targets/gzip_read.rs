@@ -103,7 +103,7 @@ fn held(input: &[u8], limits: Limits, cuts: &[u16]) {
         Err(error) => {
             assert_ne!(error.kind(), "");
             assert_ne!(error.to_string(), "");
-            assert!(error.place() <= input.len(), "{error}");
+            assert!(error.at() <= input.len(), "{error}");
         }
     }
 }
