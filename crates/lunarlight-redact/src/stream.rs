@@ -51,9 +51,9 @@ pub(crate) const LONGEST: usize = 64 * 1024;
 ///   with no beginning above it runs back over: 128. One that does not ends
 ///   them, and so does one whose word has more before it: the end of a word
 ///   begins a body once what is before it is removed, and nothing above it is
-///   of that body then. A line longer than 512 bytes, which no key writes,
-///   is the last of them: what is after a marker that a reading writes in it
-///   may be of a body, and nothing above it is.
+///   of that body then. No more than 64 KiB of them are held: of a line of
+///   a body above that, the word is let go of as the marker, since an end
+///   may still run back over it.
 /// - The lines an end that is itself held may run back over, 128 more at most.
 ///   Where still more wait, each for the end on the next line, the first are
 ///   answered as they stand, but for what the ends that are held take of them
@@ -105,6 +105,10 @@ pub struct Stream {
     /// the lines of a body are read back once for each line and not for each
     /// piece.
     hold: Option<(usize, usize)>,
+    /// The words of the lines of a body that are let go of while an end may
+    /// still run back over them, as too many bytes of them would be held:
+    /// the marker is written in their place.
+    stand_in: Vec<Range<usize>>,
     /// What the last line each reading after the first read left to the
     /// next, in turn.
     again: Vec<Carried>,
@@ -164,6 +168,7 @@ impl Stream {
             broken: 0,
             carried: Carried::default(),
             hold: None,
+            stand_in: Vec::new(),
             again: afresh(),
             looked: Looked::default(),
             long: Long::default(),
@@ -226,9 +231,14 @@ impl Stream {
             _ => {
                 // A line too long to read is not read for a key either.
                 let carried = (!self.overlong).then_some(&self.carried);
-                let to = self
-                    .rules
-                    .held_back(&self.held, until, carried, &mut self.looked);
+                self.stand_in.clear();
+                let to = self.rules.held_back(
+                    &self.held,
+                    until,
+                    carried,
+                    &mut self.looked,
+                    &mut self.stand_in,
+                );
                 self.hold = Some((until, to));
                 to
             }
@@ -323,6 +333,7 @@ impl Stream {
         spans.extend(
             unread
                 .into_iter()
+                .chain(std::mem::take(&mut self.stand_in))
                 .filter(|line| before.contains(&line.start))
                 .map(|line| Span::new(line, OVERLONG)),
         );

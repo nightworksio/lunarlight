@@ -4,7 +4,7 @@ use super::*;
 use crate::block::{LONGEST_EDGE, RUN};
 use crate::keys::Keys;
 use crate::redactor::Redactor;
-use crate::rules::LONGEST_BODY_LINE;
+use crate::rules::body::MOST_HELD_BYTES;
 use crate::shape::Shape;
 use crate::testing::{joined, known, looks, named};
 
@@ -778,20 +778,32 @@ fn a_body_of_many_lines_is_looked_through_once_however_it_arrives() {
     assert!(work < once * 12, "{once} {work}");
 }
 
-/// Of a body whose lines are longer than any a key has, a stream holds one
-/// line at a time, however many there are.
+/// A stream holds no more than [`MOST_HELD_BYTES`] of a body of long lines,
+/// and shows none of it: of a line it lets go of before the end arrives, the
+/// marker stands in for the word.
 #[test]
-fn a_body_of_lines_too_long_for_a_key_is_not_held() {
+fn a_stream_holds_a_body_of_long_lines_to_a_bound_and_shows_none_of_it() {
     let redactor = Redactor::builder().build().unwrap();
-    let line = format!("{}\n", "QUJD".repeat(LONGEST_BODY_LINE / 4 + 1));
+    let line = format!("{}\n", "QUJD".repeat(500));
+    let end = joined("-----END PRIV<>ATE KEY-----\n");
     let mut stream = redactor.stream();
-    assert_eq!(stream.push(line.as_bytes()), b"");
-    for _ in 0..RUN {
-        assert_eq!(stream.push(line.as_bytes()), line.as_bytes());
-        assert_eq!(stream.held.len(), line.len());
+    let mut out = Vec::new();
+    for _ in 0..40 {
+        out.extend(stream.push(line.as_bytes()));
+        assert!(stream.held.len() <= MOST_HELD_BYTES + line.len());
     }
-    assert_eq!(stream.finish(), line.as_bytes());
-    let text = line.repeat(3) + &joined("-----END PRIV<>ATE KEY-----\n");
+    let early = 40 - MOST_HELD_BYTES / line.len();
+    assert_eq!(String::from_utf8_lossy(&out), "[REDACTED]\n".repeat(early));
+    out.extend(stream.push(end.as_bytes()));
+    out.extend(stream.finish());
+    assert_eq!(
+        String::from_utf8_lossy(&out),
+        "[REDACTED]\n".repeat(early + 1)
+    );
+    assert_eq!(stream.report().count("overlong"), 8);
+    assert_eq!(stream.report().count("shape:private_key"), 1);
+    // Where the lines fit, the stream answers as the whole text does.
+    let text = line.repeat(30) + &end;
     let pieces = text.as_bytes().split_inclusive(|byte| *byte == b'\n');
     assert_eq!(streamed(redactor.stream(), pieces), whole(&redactor, &text));
 }

@@ -17,12 +17,11 @@ use crate::shape::Shape;
 use crate::spared::{self, Spared};
 use crate::taken::{Mark, Places, Shown};
 
-mod body;
+pub(crate) mod body;
 mod decoded;
 pub(crate) mod marked;
 
 use body::Above;
-pub(crate) use body::LONGEST_BODY_LINE;
 use decoded::{LONGEST_ESCAPE, MOST_PER_BYTE, quiet};
 use marked::{Marked, apart, begins_within, shown, stands_alone};
 

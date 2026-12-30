@@ -185,7 +185,6 @@
     "svn"
   ],
   "LONGEST": 65536,
-  "LONGEST_BODY_LINE": 512,
   "LONGEST_EDGE": 56,
   "LONGEST_NAME": 64,
   "LONGEST_SHOWN_NAME": 64,
@@ -194,6 +193,7 @@
   "MARGIN_SECONDS": 600,
   "MOST_BELOW": 64,
   "MOST_BYTES": 64,
+  "MOST_HELD_BYTES": 65536,
   "MOST_LAYERS": 3,
   "MOST_WORD_BYTES": 15,
   "NAME": "private_key",
