@@ -42,7 +42,7 @@ thread_local! {
 
 /// What a rule may start at, stop at or look past. Every one of them, and every
 /// two of them together, is what a line is made of to slow a rule down.
-pub(crate) const PARTS: [&str; 67] = [
+pub(crate) const PARTS: [&str; 69] = [
     "password",
     "api_key",
     "dek",
@@ -106,6 +106,8 @@ pub(crate) const PARTS: [&str; 67] = [
     "/",
     "\\/",
     "%2F",
+    "%3D",
+    "\\u003d",
     "hooks.sl<>ack.com/services/",
     "disc<>ord.com/api/webhooks/1/",
     "/bot1:",

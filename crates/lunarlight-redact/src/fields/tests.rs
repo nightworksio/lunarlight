@@ -9,6 +9,7 @@ fn found(line: &str) -> Vec<&str> {
         "authorization",
         "proxy_authorization",
         "dek",
+        "pwd",
     ]);
     Fields::new()
         .unwrap()
@@ -128,6 +129,43 @@ fn a_value_is_found_however_it_is_written() {
         ("git -u admin:Xk3pQ9vL", vec!["admin:Xk3pQ9vL"]),
         // A tag that is empty starts no value.
         ("<password>Xk3pQ9vL2mZ7wR4t", vec!["Xk3pQ9vL2mZ7wR4t"]),
+        // Joined, outside a query, where a quote and `;` are part of a setting.
+        ("password=p@ss;word\"it's x", vec!["p@ss;word\"it's"]),
+        ("password=a;b;token=c", vec!["a;b", "c"]),
+        ("password=a; x", vec!["a"]),
+        ("password=a;", vec!["a"]),
+        (r#"{"m":"password=a;b","x":1}"#, vec!["a;b"]),
+        ("echo 'api_key=a b' x", vec!["a b"]),
+        // Under a key spelled as no word is, words up to the next setting.
+        (
+            "api_key=correct horse battery",
+            vec!["correct horse battery"],
+        ),
+        ("api_key=a b token=c", vec!["a b", "c"]),
+        ("api_key=a b&token=c", vec!["a b", "c"]),
+        ("api_key=a b \t", vec!["a b"]),
+        (r"api_key=a\b c", vec![r"a\b c"]),
+        ("api_key=a b=", vec!["a b="]),
+        ("?x=1&api_key=a b", vec!["a"]),
+        ("?api_key=a b", vec!["a"]),
+        ("api_key=a =b", vec!["a =b"]),
+        ("api_key=a b==", vec!["a b=="]),
+        ("api_key=a b= c", vec!["a b= c"]),
+        ("--api_key=a b", vec!["a"]),
+        // Behind an `=` written escaped.
+        ("r=%2Fcb%3Ftoken%3Dabc%26x%3D1", vec!["abc"]),
+        (r"\u0026token\u003Dabc\u0026x", vec!["abc"]),
+        ("token%3da%3Db c", vec!["a%3Db"]),
+        ("token%3Da%2", vec!["a%2"]),
+        ("pwd%3Dabc", vec!["abc"]),
+        // After a flag named for a key, the word, and a login of a command that has one.
+        ("tool --password abcdef", vec!["abcdef"]),
+        ("Use --password abc --host x", vec!["abc"]),
+        ("The --password a1b2c3 is set", vec!["a1b2c3"]),
+        ("tool --token,abc", vec!["abc"]),
+        ("tool --password = abc", vec!["abc"]),
+        ("wget --user me:hunter2 x", vec!["me:hunter2"]),
+        ("curl -u me:hunter2", vec!["me:hunter2"]),
     ] {
         assert_eq!(found(line), values, "{line}");
     }
@@ -169,6 +207,19 @@ fn what_is_no_value_is_left() {
         "mysql --password\"abc\" x",
         "<password/>Xk3pQ9vL2mZ7wR4t",
         r#"{"token":true,"password":false,"api_key":null}"#,
+        "token%3D",
+        "token%3D x",
+        "x%3Dabc",
+        "token%3",
+        r"token\u003",
+        "Use --password later",
+        "The --password option",
+        "tool --password or --token",
+        "tool --token id=a,b=c",
+        "wget -U agent:x y",
+        "rsync -u a:b c:d",
+        "wget -Uagent:x y",
+        "pwd%3D/srv/app",
     ] {
         assert_eq!(found(line), Vec::<&str>::new(), "{line}");
     }
@@ -223,4 +274,18 @@ fn what_is_longer_than_a_look_is_a_value() {
         assert_eq!(values(&dollar), longer, "{length}");
         assert_eq!(values(&word), longer, "{length}");
     }
+}
+
+#[test]
+fn a_value_below_its_key_takes_so_many_lines_and_no_more() {
+    let mut below = Some(Below {
+        key: 0,
+        indent: 0,
+        taken: 0,
+    });
+    for _ in 0..MOST_BELOW {
+        below = below.and_then(Below::took);
+        assert!(below.is_some());
+    }
+    assert_eq!(below.and_then(Below::took), None);
 }

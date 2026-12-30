@@ -2,13 +2,21 @@
 
 use std::ops::Range;
 
-use super::{Fields, Found, SHORTEST_PASSWORD, is_one_of, is_word, position};
+use super::{Fields, Found, SHORTEST_PASSWORD, is_one_of, is_word, position, starts_setting};
 use crate::keys::Keys;
 use crate::scan::{self, is_space};
 use crate::spared;
 
 /// Flags that take a user and a password, `name:password`.
 pub(crate) const LOGINS: &[&str] = &["-u", "-U", "--user", "--proxy-user"];
+
+/// Commands that a long flag of [`LOGINS`] gives a user and a password,
+/// `name:password`, whatever the password reads as. A flag of one letter is
+/// curl's alone: `rsync -u` and `git push -u` update, `wget -U` names an agent
+/// and `ftp -u` uploads.
+pub(crate) const LOGIN_COMMANDS: &[&str] = &[
+    "curl", "wget", "http", "https", "httpie", "ftp", "lftp", "rsync", "git", "svn",
+];
 
 /// Commands whose `-p` has the password right after it, with no space.
 pub(crate) const DATABASES: &[&str] = &[
@@ -26,12 +34,21 @@ pub(crate) const BETWEEN: &[&str] = &[
     "or", "and", "with", "without", "before", "after", "not", "plus", "to", "from",
 ];
 
-/// Which commands a line has in it that a flag means something to.
+/// Words that say a line is about its flags, and not a command that uses
+/// them: `Use --password to set one`, `The --password flag is required`.
+/// There a word after a flag is a value only where it reads as random or is
+/// before another flag.
+pub(crate) const PROSE: &[&str] = &["the", "use", "flag", "flags", "option", "options"];
+
+/// Which commands a line has in it that a flag means something to, and
+/// whether it reads as prose.
 #[derive(Debug, Clone, Copy)]
 struct Commands {
     curl: bool,
+    logins: bool,
     database: bool,
     sshpass: bool,
+    prose: bool,
 }
 
 /// The flags of one line.
@@ -75,9 +92,10 @@ impl<'l> Flags<'l> {
         let flag = from.get(..end)?;
         // A key is compared without its dashes.
         if let Some((key, name)) = position(flag, 0, self.keys) {
+            let (line, references) = (self.line, self.references);
             let named = |value: &Range<usize>| {
-                let value = self.line.get(value.clone()).unwrap_or_default();
-                spared::named(self.references, name, value)
+                let value = line.get(value.clone()).unwrap_or_default();
+                spared::named(references, name, value)
             };
             return self
                 .named(at.saturating_add(end))
@@ -86,9 +104,9 @@ impl<'l> Flags<'l> {
         }
         let attached = flag.get(..2)?;
         let value = if is_one_of(LOGINS, flag) {
-            self.login(at.saturating_add(end))
+            self.login(at.saturating_add(end), end == 2)
         } else if is_one_of(LOGINS, attached) {
-            self.login(at.saturating_add(2))
+            self.login(at.saturating_add(2), true)
         } else if attached == b"-p" {
             self.password(at.saturating_add(2), flag == b"-p")
         } else {
@@ -98,25 +116,41 @@ impl<'l> Flags<'l> {
         Some(Found::new(key, value))
     }
 
-    /// The value after a flag that is named for a key and ends at `end`.
-    fn named(&self, end: usize) -> Option<Range<usize>> {
+    /// The value after a flag that is named for a key and ends at `end`: the
+    /// word after it, unless it is one that is between two flags in a
+    /// sentence. It is a value whatever it reads as where a space or a comma
+    /// is before it, and it is neither an operator (`= x`, `:=`) nor a setting
+    /// of its own (`id=npmrc,src=.npmrc`), and the line does not read as
+    /// prose. Elsewhere it is one where it reads as random, or is before a
+    /// flag.
+    fn named(&mut self, end: usize) -> Option<Range<usize>> {
         let (start, quoted) = self.argument(end).filter(|(start, _)| *start > end)?;
         if let Some(quoted) = quoted {
             return Some(quoted);
         }
-        let rest = self.line.get(start..)?;
+        let line = self.line;
+        let rest = line.get(start..)?;
         let word = self.word(start)?;
-        let text = self.line.get(word.clone())?;
+        let text = line.get(word.clone())?;
         let next = rest.get(text.len()..)?;
         let flag = next
             .get(scan::run(next, is_space)..)
             .is_some_and(|next| next.starts_with(b"-"));
         let told = self.fields.is_random(text);
-        (told || (flag && !is_one_of(BETWEEN, text))).then_some(word)
+        let spaced = line
+            .get(end..start)?
+            .iter()
+            .any(|byte| is_space(*byte) || *byte == b',');
+        let plain = spaced
+            && !text.first().is_some_and(|byte| b":=>".contains(byte))
+            && !starts_setting(rest)
+            && !self.commands().prose;
+        (told || (!is_one_of(BETWEEN, text) && (flag || plain))).then_some(word)
     }
 
-    /// The `name:password` after a flag that ends at `end`.
-    fn login(&mut self, end: usize) -> Option<Range<usize>> {
+    /// The `name:password` after a flag that ends at `end`, and is `short`, of
+    /// one letter, or a long one.
+    fn login(&mut self, end: usize, short: bool) -> Option<Range<usize>> {
         let (start, quoted) = self.argument(end)?;
         let value = quoted.or_else(|| self.word(start))?;
         let text = self.line.get(value.clone())?;
@@ -124,7 +158,13 @@ impl<'l> Flags<'l> {
         let password = text.get(colon.saturating_add(1)..)?;
         self.fields.real(password, 0..password.len())?;
         let told = password.len() >= SHORTEST_PASSWORD && self.fields.is_random(password);
-        (told || self.commands().curl).then_some(value)
+        let commands = self.commands();
+        let given = if short {
+            commands.curl
+        } else {
+            commands.logins
+        };
+        (told || given).then_some(value)
     }
 
     /// The password after a `-p` that ends at `end`, and is a flag `alone` or has
@@ -180,8 +220,10 @@ impl<'l> Flags<'l> {
             };
             Commands {
                 curl: has(&["curl"]),
+                logins: has(LOGIN_COMMANDS),
                 database: has(DATABASES),
                 sshpass: has(&["sshpass"]),
+                prose: has(PROSE),
             }
         })
     }
