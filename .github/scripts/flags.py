@@ -6,8 +6,8 @@ python3 .github/scripts/flags.py   (the scripts job runs it)
 A flag one of them refuses, or two it refuses together, fails every shard
 of a run only once the run has built for many minutes, so each flag set is
 asked here first. cargo-mutants is run on each set as a workflow passes it
-to mutants.sh, and as standalone.sh passes it in each workspace under
-standalone/, with `--list` and a diff that touches nothing: it reads its
+to mutants.sh, as standalone.sh passes it in each workspace under
+standalone/, and as vectors-waived.sh passes it for a crate, with `--list` and a diff that touches nothing: it reads its
 options and its configuration, and tests no mutant. A shard's command is
 asked too as kit-mutants.sh hands it its names, and has to list those
 names and no other.
@@ -46,6 +46,15 @@ def mutant_sets(root: pathlib.Path) -> list[tuple[str, list[str]]]:
                     raise ValueError(f"{path}: {line.strip()} names a value flags.py does not know")
                 found.append((str(path.relative_to(root)), shlex.split(text)))
     return found
+
+
+def waived_mutants(root: pathlib.Path) -> list[str]:
+    """The arguments vectors-waived.sh passes cargo mutants beside a crate's
+    package, diff and output."""
+    called = re.search(r"^flags=\((.*)\)$", (root / ".github/scripts/vectors-waived.sh").read_text(), re.M)
+    if called is None:
+        raise ValueError("vectors-waived.sh sets no `flags=(...)` for cargo mutants")
+    return shlex.split(called.group(1))
 
 
 def standalone_mutants(root: pathlib.Path) -> list[str]:
@@ -146,6 +155,13 @@ def main() -> int:
         if listed.returncode != 0 or sorted(listed.stdout.splitlines()) != sorted(handed(every)):
             problems.append(f"cargo-mutants lists {listed.stdout.splitlines()} where a shard is handed "
                             f"{handed(every)}: {listed.stderr.strip()}")
+        # A crate passed by its waiver, tested against its vectors alone.
+        argv = waived_mutants(ROOT)
+        said = ask_mutants(["cargo", "mutants", "--package", "lunarlight-clock", "--in-diff", str(empty), "--output",
+                            temp, *argv, "--list"], ROOT, dict(os.environ))
+        print(f"flags: cargo mutants {' '.join(argv)} (vectors-waived.sh): {said or 'taken'}")
+        if said:
+            problems.append(f"cargo-mutants refuses vectors-waived.sh's {' '.join(argv)}: {said}")
         argv = standalone_mutants(ROOT)
         names = standalone(ROOT)
         if not names:

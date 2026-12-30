@@ -537,7 +537,8 @@ component that has vectors, changes that component's vectors in the same
 commit or in another of the same push.
 
 CI's `vectors-touched` step fails a push to `main` that changes a
-component's `src/` and not its vectors. It is held against the merge base
+component's `src/` and not its vectors: its crate's, or its TypeScript
+package's own `packages/ts/<component>/src/`. It is held against the merge base
 with the newest commit on `main` where its job passed, so what one push
 leaves red is asked again of the next, and `just vectors-touched` runs the
 same before a push.
@@ -550,3 +551,8 @@ or a rename inside the crate, says so with a line
 `Vectors: unchanged (<component>[, <component>...]), <why>` in one of the
 commit messages of the push. It waives the components it names and no
 other; a line of another form waives nothing, and the step reports it.
+
+A waiver is its author's word, so the vectors tier tests it. Each crate
+that passed by its waiver alone has its mutants of the change run against
+its vectors runner alone (`vectors-waived.sh`). Each that survives is a
+line no vector reads, and is named in the job's summary.
