@@ -11,7 +11,7 @@ import * as keys from '../src/keys.ts';
 import { Learned } from '../src/learned.ts';
 import { LONGEST_SHOWN_NAME, SHOWN_NAME_SIGNS } from '../src/named.ts';
 import * as reference from '../src/reference.ts';
-import { READINGS } from '../src/rules.ts';
+import { READINGS, SHORTEST_MARKER } from '../src/rules.ts';
 import { LOOK } from '../src/scan.ts';
 import * as spared from '../src/spared.ts';
 import { ESCAPED, RANDOM, SEGMENT, SLASH, shapes } from '../src/shape.ts';
@@ -86,6 +86,7 @@ test.each([
     ['DRAWN', DRAWN],
     ['DRAWN_BYTES', DRAWN_BYTES],
     ['SHORTEST_MARKER_KEY', SHORTEST_MARKER_KEY],
+    ['SHORTEST_MARKER', SHORTEST_MARKER],
     ['LONGEST_EDGE', block.LONGEST_EDGE],
     ['MARGIN_SECONDS', Learned.MARGIN],
     ['RETAINED_SECONDS', Learned.RETAINED],

@@ -66,6 +66,12 @@ export const READINGS = 8;
  */
 const MOST_HELD = 2 * RUN;
 
+/**
+ * The fewest bytes a marker has. A shorter one is a sign text is full of, `*` or `-`, which a known
+ * value holds more often than not, and a reader searching a log for it finds everywhere.
+ */
+export const SHORTEST_MARKER = 3;
+
 const isSpace = anyOf(' \t');
 const isWord = noneOf(' \t');
 
@@ -173,7 +179,7 @@ export class Rules {
         if (!standsAlone(marker) || others.some((other) => beginsWithin(this.#marker, other))) {
             throw new RuleError(
                 'marker',
-                `${debugQuoted(marker)} cannot stand in place of a credential; use one line of text that does not end the way it or another marker begins, such as [REDACTED]`,
+                `${debugQuoted(marker)} cannot stand in place of a credential; use one line of text, ${SHORTEST_MARKER} bytes or more, that does not end the way it or another marker begins, such as [REDACTED]`,
             );
         }
         const values = set.map(({ value }) => utf8(value));
@@ -356,8 +362,12 @@ export class Rules {
     ): Span[] {
         const { known, markers } = this.#exactly(text);
         // A marker of one's own may share text with a named one. Where two walls do, they are one.
+        // A known value that holds a marker whole goes with it, or a secret with the marker in it
+        // would be shown; one that holds a part of one is a value the wall cuts.
         const apart = together(markers);
-        const spans = known.filter(({ start, end }) => start < until && !meets(apart, start, end));
+        const spans = known.filter(
+            ({ start, end }) => start < until && holdsWhole(apart, start, end),
+        );
         const walls = apart.filter(([start]) => start < until);
         if (this.byLine) {
             let from = 0;
@@ -875,11 +885,15 @@ interface Quoted {
 }
 
 /**
- * Has `last`, the last mark of `found`, stand for `span` as well. A marker that was there shares no
- * text with what a rule took, so what a mark goes on with was taken as the mark was.
+ * Has `last`, the last mark of `found`, stand for `span` as well. A known value that holds a marker
+ * from its first byte is what the mark is written and counted for.
  */
 function goesOn(found: Marked, last: Mark, span: Span, shown: (order: number) => Shown): void {
     last.end = found.covered;
+    if (span.order !== MARKER && !last.taken) {
+        last.order = span.order;
+        last.taken = true;
+    }
     found.joined ||= span.joins === true;
     if (!found.joined) {
         last.shown = shownWith(last.shown, shown(span.order));
@@ -954,6 +968,19 @@ function wholeLines(text: Uint8Array, spans: readonly Span[]): Span[] {
     return whole;
 }
 
+/**
+ * Whether `start` to `end` holds whole each of `markers`, which are in order and apart, that it
+ * shares text with, and is none of them. It is written as one marker with those it holds, in which
+ * no reading after finds it again; one that is a marker itself would be found by every reading.
+ */
+function holdsWhole(markers: readonly Range[], start: number, end: number): boolean {
+    const first = firstOf(markers, ([, last]) => last > start);
+    return markers
+        .slice(first)
+        .filter(([from]) => from < end)
+        .every(([from, to]) => start <= from && to <= end && !(start === from && end === to));
+}
+
 /** Whether one of `ranges`, which are in order and apart, shares text with `start` to `end`. */
 export function meets(ranges: readonly Range[], start: number, end: number): boolean {
     const next = ranges[firstOf(ranges, ([, last]) => last > start)];
@@ -961,9 +988,10 @@ export function meets(ranges: readonly Range[], start: number, end: number): boo
 }
 
 /**
- * Whether `marker` can be told from what is around it: one line, not blank, and not ending the way it
- * begins. `***` beside an asterisk could be found in two places, and a second pass would read another
- * text than the first wrote.
+ * Whether `marker` can be told from what is around it: one line of at least
+ * {@link SHORTEST_MARKER} bytes, not blank, and not ending the way it begins. `***` beside an
+ * asterisk could be found in two places, and a second pass would read another text than the first
+ * wrote.
  *
  * It is text, with no half of a pair of surrogates, as it is in every language: a marker is what a
  * reader searches a log for.
@@ -971,6 +999,7 @@ export function meets(ranges: readonly Range[], start: number, end: number): boo
 function standsAlone(marker: string): boolean {
     const bytes = utf8(marker);
     return (
+        bytes.length >= SHORTEST_MARKER &&
         !/\p{Surrogate}/u.test(marker) &&
         !isBlank(marker) &&
         !/[\n\r]/.test(marker) &&
