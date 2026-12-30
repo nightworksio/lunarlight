@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "local/admits/origin/none-and-the-same-site",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "localhost:8080"
+      ],
+      [
+        "Sec-Fetch-Site",
+        "same-site"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": true
+  }
+}
