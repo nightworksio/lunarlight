@@ -11,20 +11,20 @@ import * as messages from './messages.ts';
 /** How loud an annotation is, as GitHub Actions names its commands. */
 export type Level = 'notice' | 'warning' | 'error';
 
-/** Where an annotation is, and what titles it: each left out where it has none. */
+/** Where an annotation is, and what titles it: each left out, or undefined, where it has none. */
 export interface Placed {
     /** What titles the annotation. */
-    readonly title?: string;
+    readonly title?: string | undefined;
     /** The file it is about, written from the repository's root. */
-    readonly file?: string;
+    readonly file?: string | undefined;
     /** The line it starts on, counted from one. */
-    readonly line?: number;
+    readonly line?: number | undefined;
     /** The line it ends on. */
-    readonly endLine?: number;
+    readonly endLine?: number | undefined;
     /** The column it starts at, counted from one. */
-    readonly column?: number;
+    readonly column?: number | undefined;
     /** The column it ends at. */
-    readonly endColumn?: number;
+    readonly endColumn?: number | undefined;
 }
 
 /**
