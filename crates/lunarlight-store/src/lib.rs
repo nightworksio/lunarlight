@@ -206,10 +206,6 @@ pub use kv::{
 pub use lease::{Held, Lapsed, Lease, Leases, NoLifetime, Taken};
 #[cfg(feature = "limit")]
 pub use limit::{Counted, Limit, Limiter, Mode, Starts, Tally, Verdict, Window};
-/// The rate a [`Limit`] holds each subject to, as a caller names it from
-/// the crate it configures; it is `lunarlight-backoff`'s, as the bucket is.
-#[cfg(feature = "limit")]
-pub use lunarlight_backoff::Rate;
 pub use memory::MemoryKv;
 pub use migrate::{MigrateError, Migration, migrate};
 #[cfg(feature = "once")]
@@ -226,6 +222,13 @@ pub use seal::Sealed;
 pub use sql::{Answer, Answers, Dialect, DynSql, EXACT_INTEGER, Sql, Statement, Value};
 pub use sql_kv::SqlKv;
 pub use together::{Together, Write};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+/// The rate a [`Limit`] holds each subject to, as a caller names it from
+/// the crate it configures; it is `lunarlight-backoff`'s, as the bucket is.
+#[cfg(feature = "limit")]
+pub use lunarlight_backoff::Rate;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
