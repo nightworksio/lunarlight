@@ -318,7 +318,10 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   placeholders. Its store is made by `one_region_or_mrsc` alone: every host
   reaches the table in one region, or it is a global table with multi-Region
   strong consistency. A global table whose regions lag checks a write in each
-  region alone, so two writers come first and it is no `Kv`.
+  region alone, so two writers come first and it is no `Kv`. A table over
+  plain HTTP in a private network is reached by `DynamoDb::in_private_network`
+  alone, and each request is signed with what `aws`'s `Provide` answers as
+  it is sent.
   One given the process's nonce
   (`DynamoDb::with_nonce`) draws nothing: each versionstamp is the nonce,
   a `-` and how many had been made from it in the process before, which
@@ -780,7 +783,10 @@ under one prefix, at the instant the host's clock reads.
   `aws`'s `s3` signed under S3's rules, so `S3Files` keeps the port in a
   bucket on any host that sends requests. A bucket is reached in its
   region's partition or at an endpoint the caller or the variables the AWS
-  SDKs read name. Its `put_absent` is a `PUT` with `If-None-Match: *`,
+  SDKs read name; one over plain HTTP in a private network is reached by
+  `S3Objects::in_private_network` alone. Each request is signed with what
+  `aws`'s `Provide` answers as it is sent, so a bucket is kept as its
+  keys rotate. Its `put_absent` is a `PUT` with `If-None-Match: *`,
   never sent again where it went unanswered, and
   `S3Objects::without_conditional_put` refuses it, with nothing sent, for
   a service that does not know the header. Its `list` is `ListObjectsV2`,
