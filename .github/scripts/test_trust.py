@@ -1,0 +1,107 @@
+"""trust.py, which sets the trusted publisher of each crate and package a
+release publishes, over a crates.io and an npm made here: python3 -m
+unittest discover .github/scripts"""
+import http.server
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+
+HERE = pathlib.Path(__file__).resolve().parent
+OURS = {"repository_owner": "nightworksio", "repository_name": "lunarlight", "workflow_filename": "release.yml",
+        "environment": "crates"}
+METADATA = {"workspace_members": ["a", "b"], "packages": [
+    {"id": name, "name": name, "version": "0.1.0", "publish": None, "manifest_path": f"crates/{name}/Cargo.toml",
+     "dependencies": []} for name in ("a", "b")]}
+CARGO = "#!/usr/bin/env python3\nimport os\nprint(open(os.environ['METADATA']).read())\n"
+# An npm whose `trust list` answers by TRUSTED, and that says how it was called.
+NPM = """#!/usr/bin/env python3
+import json, os, sys
+arguments = sys.argv[1:]
+with open(os.environ["CALLS"], "a") as calls:
+    calls.write(" ".join(arguments) + "\\n")
+if arguments[:2] == ["trust", "list"]:
+    print(json.dumps(json.loads(os.environ["TRUSTED"]).get(arguments[2], [])))
+"""
+
+
+class Trust(unittest.TestCase):
+    def setUp(self):
+        self.top = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        (self.top / "bin").mkdir()
+        for tool, text in (("cargo", CARGO), ("npm", NPM)):
+            (self.top / "bin" / tool).write_text(text)
+            (self.top / "bin" / tool).chmod(0o755)
+        (self.top / "metadata.json").write_text(json.dumps(METADATA))
+        self.calls = self.top / "calls"
+
+    def trusted(self, command: str, **variables: str) -> subprocess.CompletedProcess:
+        environment = {**os.environ, "PATH": f"{self.top / 'bin'}{os.pathsep}{os.environ['PATH']}",
+                       "CARGO": str(self.top / "bin/cargo"), "METADATA": str(self.top / "metadata.json"),
+                       "CALLS": str(self.calls), **variables}
+        return subprocess.run([sys.executable, str(HERE / "trust.py"), command], env=environment,
+                              capture_output=True, text=True, check=False)
+
+    def test_each_crate_without_this_publisher_is_given_it(self):
+        asked = []
+
+        class Registry(http.server.BaseHTTPRequestHandler):
+            def answer(self, body: dict):
+                text = json.dumps(body).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(text)))
+                self.end_headers()
+                self.wfile.write(text)
+
+            def do_GET(self):
+                asked.append(("GET", self.path, self.headers["Authorization"]))
+                held = [OURS | {"crate": "a"}] if self.path.endswith("crate=a") else [OURS | {"environment": None}]
+                self.answer({"github_configs": held})
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                asked.append(("POST", self.path, body))
+                self.answer({"github_config": body["github_config"]})
+
+            def log_message(self, *_):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Registry)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        ran = self.trusted("crates", CRATES_IO=f"http://127.0.0.1:{server.server_port}", CRATES_IO_TOKEN="a-token")
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertIn("a is published by release.yml already", ran.stdout)
+        endpoint = "/api/v1/trusted_publishing/github_configs"
+        self.assertEqual(asked, [
+            ("GET", f"{endpoint}?crate=a", "a-token"),
+            ("GET", f"{endpoint}?crate=b", "a-token"),
+            ("POST", endpoint, {"github_config": OURS | {"crate": "b"}}),
+        ])
+        self.assertNotIn("a-token", ran.stdout + ran.stderr)
+        self.assertEqual(self.trusted("crates").returncode, 1)
+
+    def test_each_package_without_a_publisher_is_given_this_one_and_one_with_another_is_named(self):
+        root = HERE.parents[1]
+        names = [json.loads(path.read_text())["name"] for path in sorted(root.glob("packages/ts/*/package.json"))]
+        trusted = {names[0]: [{"file": "release.yml", "environment": "npm"}],
+                   names[1]: [{"file": "publish.yml", "environment": None}]}
+        ran = self.trusted("npm", TRUSTED=json.dumps(trusted))
+        self.assertEqual(ran.returncode, 1)
+        self.assertIn(f"{names[1]} has another trusted publisher", ran.stderr)
+        made = [line for line in self.calls.read_text().splitlines() if line.startswith("trust github")]
+        self.assertEqual(len(made), len(names) - 2)
+        self.assertEqual(made[0], f"trust github {names[2]} --repo nightworksio/lunarlight --file release.yml "
+                                  "--env npm --allow-publish --yes")
+
+    def test_a_command_it_does_not_know_is_refused(self):
+        self.assertEqual(self.trusted("pypi").returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

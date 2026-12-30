@@ -186,8 +186,11 @@ def registry() -> str:
     return os.environ.get("CRATES_IO", "https://crates.io").rstrip("/")
 
 
-def asked(url: str, method: str, body: dict | None = None, token: str = "") -> dict:
-    headers = {**AGENT, "Content-Type": "application/json"}
+def asked(url: str, method: str, body: dict | None = None, token: str = "",
+          headers: dict[str, str] | None = None) -> dict:
+    """crates.io's JSON answer to a request; a token crates.io handed for a
+    run is sent as a bearer's, and `headers` beside it."""
+    headers = {**AGENT, "Content-Type": "application/json", **(headers or {})}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     data = json.dumps(body).encode() if body is not None else None
