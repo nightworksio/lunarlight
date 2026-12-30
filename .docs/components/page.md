@@ -130,6 +130,16 @@ const field = element(done, 'INPUT', 'a link');
 expect(await copy(to, 'a link', field)).toEqual({ copied: true });
 ```
 
+A `Shelf` keeps an application's values in a browser's storage, each under
+its prefix and a name, and refuses a name that names a credential:
+
+<!-- from: packages/ts/parts/test/keep.test.ts -->
+
+```ts
+expect(keep(held, editor, 'api-token', 'x')).toEqual({ unkept: 'secret' });
+expect(kept(held, editor, 'password')).toEqual({ unkept: 'secret' });
+```
+
 A list holds 1,048,576 rows, and is refused where two have one key. It has no
 look: a page is styled by the attributes the parts name. See the
 [crate README](../../crates/lunarlight-parts/README.md),
@@ -144,6 +154,10 @@ its attributes, `settle` puts the focus where a plan says, and `open` and
 `Waited` tells whether the focus is still where it was once content has come
 that it was to go to. `copy` puts a text on the clipboard, or selects a field
 and says why not.
+
+`storage`, `keep`, `kept`, `forget` and `names` hold a `Shelf`'s values in
+the browser's storage. `moment_in` and `language_in` write a moment and a
+language's name in the reader's words, by the browser's own `Intl`.
 
 `mark_value` and `mark_of` are where a person was in a list, as an object the
 browser keeps. A `Listener` and a `Timer` end with the value that holds them.

@@ -308,6 +308,36 @@ out. What a browser lets a page do differs:
   that anything was copied. Where it would still help, on a page with no
   clipboard, the selected field and the person's own keys do the same.
 
+### Keeping a value
+
+- A `Shelf` is one application's values in a browser's storage, each kept
+  under its prefix and a name, `editor:draft`, so another part of the
+  origin neither reads nor clears them. `Area` is `local` or `session`.
+- A prefix and a name are ASCII letters, digits, `-`, `_`, `.` and `/`, at
+  most 64 and 128 characters. A value is at most 1,048,576 UTF-16 code
+  units, a fifth of what a browser holds for an origin.
+- Nothing that names a credential is kept. A prefix or a name is refused
+  where one of its words, whole, names one, as `secret`'s `names_a_key`
+  reads a path's segment: `api-token` and `keys` are, `keyboard` is not.
+  Storage is read by every script of the origin, so a token belongs in a
+  cookie the page cannot read.
+- `name_of` reads a key back into its name, and answers none for another
+  shelf's or for a name it would refuse, as one an older page wrote.
+- `Unkept` says why a value is not kept or read:
+
+| Reason | When |
+|---|---|
+| `prefix`, `name` | written otherwise than above |
+| `secret` | it names a credential |
+| `long` | the value is past its bound |
+| `missing` | the page has no such storage |
+| `full` | the browser threw `QuotaExceededError`, or an older Firefox its own name for it |
+| `refused` | the browser threw `SecurityError`: a person's setting, or a frame of another site |
+| `failed` | anything else was thrown |
+
+- `dom`'s `storage`, `keep`, `kept`, `forget` and `names`, and the
+  TypeScript package's over a `Storage` it is handed, do it in a page.
+
 ### The page
 
 - `dom`, the adapter `shortcuts` has too, does what is answered. `dress`
@@ -327,6 +357,14 @@ out. What a browser lets a page do differs:
   `stay` puts the page's address back after the browser went from it.
   `push` puts an address in the address bar as a place to go back to, and
   `replace` one in place of the one there, which going back passes by.
+- `moment_in` and `language_in` ask the browser's own `Intl`, which carries
+  CLDR for every language it is set to, so a page carries no second copy.
+  `languages` is the person's, in their order. A language the browser does
+  not read is passed over, since one would have it refuse them all.
+- A moment is written in the person's own time zone, by `Length`, the
+  `dateStyle` and `timeStyle` of `Intl`. A language is named with no
+  fallback: where the browser knows no name, the answer is none and never
+  the tag.
 - A row not measured is as high as was guessed, so measuring those above the
   view moves what is seen. The caller scrolls by as much as `top` of the
   first row in view changed, as the example page does.
