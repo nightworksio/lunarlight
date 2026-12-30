@@ -133,7 +133,12 @@ impl Selection {
 }
 
 /// What a store knows of a metric.
+///
+/// Open to what Prometheus may come to tell of a metric, so a store outside
+/// this crate builds one through [`Metadata::new`] and the fields stay its
+/// to read.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Metadata {
     /// The metric's name.
     pub metric: String,

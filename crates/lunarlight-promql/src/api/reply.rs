@@ -17,7 +17,11 @@ use crate::samples::{Metadata, Sample};
 const PLAIN: Range<i32> = -6..21;
 
 /// The answer to a request.
+///
+/// Open to fields to come, as [`Answer`] is: a caller reads one and never
+/// builds or matches it whole.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Reply {
     /// The status, as HTTP numbers them.
     pub status: u16,

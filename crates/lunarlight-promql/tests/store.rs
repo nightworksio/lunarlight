@@ -204,12 +204,7 @@ mod stores {
     #[test]
     fn of_each_metric_as_much_is_told_as_the_request_says_and_none_is_no_limit() {
         // Two targets that say something else of one metric.
-        let said = |help: &str| Metadata {
-            metric: "up".to_owned(),
-            metric_type: MetricType::Gauge,
-            help: help.to_owned(),
-            unit: String::new(),
-        };
+        let said = |help: &str| Metadata::new("up", MetricType::Gauge).with_help(help);
         let store = FakeSamples::default()
             .with_metadata(said("one"))
             .with_metadata(said("two"));
