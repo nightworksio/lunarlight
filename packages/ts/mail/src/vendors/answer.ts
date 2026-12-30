@@ -117,7 +117,7 @@ export function refusal(
         jsonBodyOf(response);
     } catch (error) {
         // A refusal is never JSON a call reads, so its body is quoted as the excerpt.
-        said = (error as CallError).said;
+        said = (error as CallError).answered;
     }
     const wait =
         kind === 'rate_limited' || kind === 'provider_down' || kind === 'transient'

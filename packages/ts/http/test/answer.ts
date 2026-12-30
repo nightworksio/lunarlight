@@ -538,7 +538,7 @@ function call(input: Fields, path: string): unknown {
             return {
                 kind: refused.kind,
                 status: refused.status,
-                said: refused.said ?? null,
+                said: refused.answered ?? null,
                 most_bytes: refused.mostBytes ?? null,
             };
         }

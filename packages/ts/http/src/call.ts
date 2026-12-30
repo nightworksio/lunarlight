@@ -40,8 +40,11 @@ export class CallError extends Error {
     readonly kind: CallKind;
     /** The status the answer came with. */
     readonly status: number;
-    /** What a refusal's body says, withheld and cut short; nothing for another kind or a body not read. */
-    readonly said: string | undefined;
+    /**
+     * What a refusal's body answered, withheld and cut short; nothing for another kind or a body not
+     * read. It is `answered` in every client, as `said` is what an error says.
+     */
+    readonly answered: string | undefined;
     /**
      * The most bytes of the body that were read, as the answer's `mostBytes` names them, for
      * `too_long`: the limit that held, which may be less than the request asked for. Nothing for
@@ -56,8 +59,8 @@ export class CallError extends Error {
         body?: Uint8Array | string | null,
         mostBytes?: number,
     ) {
-        const said = body === undefined || body === null ? undefined : excerptOf(body);
-        const detail = said === undefined ? '' : `: ${said}`;
+        const answered = body === undefined || body === null ? undefined : excerptOf(body);
+        const detail = answered === undefined ? '' : `: ${answered}`;
         const most = kind === 'too_long' ? mostBytes : undefined;
         super(
             kind === 'status'
@@ -66,7 +69,7 @@ export class CallError extends Error {
         );
         this.kind = kind;
         this.status = status;
-        this.said = said;
+        this.answered = answered;
         this.mostBytes = most;
     }
 }

@@ -85,7 +85,7 @@ export class IdTokenError extends KindedError<IdTokenKind> implements Explain {
         this.ci = ci;
         this.fault = cause instanceof BaseError ? cause.kind : undefined;
         this.status = call?.status;
-        this.answered = call?.said;
+        this.answered = call?.answered;
         this.mostBytes = call?.mostBytes;
     }
 
@@ -180,7 +180,7 @@ function answeredWith(what: Message, call: CallError | undefined): Message {
         return what;
     }
     const status = messages.partStatus(what, call.status);
-    return call.said === undefined || call.said === ''
+    return call.answered === undefined || call.answered === ''
         ? status
-        : messages.partSaid(status, call.said);
+        : messages.partSaid(status, call.answered);
 }
