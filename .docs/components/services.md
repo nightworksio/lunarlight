@@ -205,6 +205,10 @@ assert_eq!(values["TOKEN"].expose(), "t");
 assert_eq!(format!("{:?}", values["TOKEN"]), "[REDACTED:TOKEN]");
 ```
 
+The credentials a request is signed with come from a `Provide`: the keys
+the variables hold, the endpoint of an ECS task or an EKS pod, or STS for
+the token of a web identity, held in a `Kept` until they near their expiry.
+
 `aws-lambda` runs a function under Lambda's runtime API with any `Http`;
 Moth's Lambda host is built on it. See the
 [crate README](../../crates/lunarlight-aws/README.md), the

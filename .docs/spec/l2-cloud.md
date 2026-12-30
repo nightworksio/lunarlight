@@ -37,13 +37,29 @@ registries images and packages are published to; the others are in
   id.
 - `Credentials`, every part a `Secret`, read by the names the AWS SDKs read
   them by.
+- `Provide`, a port that answers the credentials to sign with, each
+  `Dated` with the instant they expire at where they do, asked before each
+  signature. Long-lived `Credentials` are a provider of themselves.
+  `Kept` holds what a provider answered until `MARGIN`, five minutes,
+  before it expires, and answers it on past a failed ask until it does.
+- The providers read the keys the variables hold (`Environment`), ask the
+  endpoint of an ECS task or an EKS pod (`Container`), or ask STS's
+  `AssumeRoleWithWebIdentity` with the token of a web identity
+  (`WebIdentity`), each through any `Http`. `Configured` is the one the
+  variables name, chosen as the SDKs choose.
+- A container's endpoint is held to its address, and is asked over plain
+  HTTP of that address or this machine alone, as its token travels in the
+  clear. Each request is made and each answer read by a pure function,
+  and the body an answer came in is wiped once it is read.
 - A region is written as AWS writes one, a label of a host name in lower
   case from a letter (`is_region`), since it stands in a host and is
   compared as written in a signature's scope; a signer, a preview and a
   region's endpoint refuse another name (`bad_name`), and a caller checks
   a setting with it when it reads one.
 - `Endpoint`: a service's URL in its region's partition, or at a URL the
-  caller names. `configured` reads the variables the SDKs read for one.
+  caller names. `configured` reads the variables the SDKs read for one,
+  and `configured_region` the region, `AWS_REGION` and then
+  `AWS_DEFAULT_REGION`, an empty one naming none.
 - `secrets`: Secrets Manager's `GetSecretValue` as a request value, a
   `POST` of its JSON API that may be sent again, signed as any other; and
   its answer read within `MOST_ANSWER_BYTES` into a `SecretValue`, whose
@@ -111,10 +127,10 @@ registries images and packages are published to; the others are in
   event that is no HTTP request of payload 2.0, such as a scheduled one,
   is told apart by its kind, `not_http`.
 - Nothing reads a clock, the environment or the network: the caller hands
-  over the time, the variables and the client.
+  over the time, the variables, the secrets and the client.
 - Vectors: the test suite AWS publishes for the signature, the requests
-  and answers Secrets Manager's and Lambda's documentation give, and cases
-  written here for the rest. `store-dynamodb` signs with it, and
+  and answers Secrets Manager's, Lambda's, STS's and the container
+  endpoints' documentation give, and cases written here for the rest. `store-dynamodb` signs with it, and
   `files-s3` reaches a bucket through `s3`.
 - `aws-lambda`, an adapter of `aws`: a function run under Lambda's runtime
   API (`2018-06-01`), the conversation a custom runtime has with Lambda
