@@ -1,4 +1,4 @@
-//! Layer 3, edges, adapter: the key-value port kept in a branch on GitHub,
+//! Layer 3, edges, backend: the key-value port kept in a branch on GitHub,
 //! GitLab or Forgejo.
 //!
 //! [`BranchKv`] is a [`Kv`](lunarlight_store::Kv) whose every value is a file
@@ -121,12 +121,20 @@
 //! cursor, a lease, the state of a scheduled job. Every write is a request or
 //! two and a commit, a forge limits how often a token may ask, and a branch
 //! that every write runs CI on runs it for each.
+//!
+//! With the `problem` feature, which is off by default, [`NoBranch`]
+//! explains itself as a `lunarlight_problem::Problem`.
 
 #![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
 
 mod error;
 mod key;
 mod no_branch;
+#[cfg(feature = "problem")]
+mod problem;
 mod remembered;
 mod store;
 mod stored;
