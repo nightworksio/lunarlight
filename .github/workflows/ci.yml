@@ -772,10 +772,9 @@ jobs:
   # the c job builds it, whose cache it reads, and written where the module
   # embeds it; then gofmt, go vet, staticcheck, the tests under the race
   # detector, which answer the vectors of every component the module has a
-  # package of, show that nothing prints a secret and use the engine from
-  # several goroutines at once, and a build for every GOOS and GOARCH with
-  # cgo off (go.sh), on the Go packages/go/go.mod pins. `just go` runs the
-  # same.
+  # package of, show that nothing prints a secret, use the engine from
+  # several goroutines at once and run every statement (go.sh coverage), and
+  # a build for every GOOS and GOARCH with cgo off, on the Go go.mod pins.
   go:
     needs: reach
     if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'go') }}
@@ -796,7 +795,7 @@ jobs:
           go-version-file: packages/go/go.mod
           cache: false
       - run: .github/scripts/install-tool.sh staticcheck
-      - run: .github/scripts/go.sh
+      - run: .github/scripts/go.sh wasm fmt vet staticcheck coverage cross
 
   # Each crate by itself, once without its features, once for each one and
   # once with all, on the host, and each core crate on both wasm32 targets
