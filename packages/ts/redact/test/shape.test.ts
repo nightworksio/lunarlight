@@ -3,7 +3,15 @@ import { expect, test } from 'vitest';
 
 import { thrown } from '../../tools/thrown.ts';
 import { RuleError } from '../src/error.ts';
-import { Compiled, type Shape, segmentAfter, shapes } from '../src/shape.ts';
+import {
+    Compiled,
+    RANDOM,
+    type Shape,
+    keys,
+    keysAfterAWord,
+    segmentAfter,
+    shapes,
+} from '../src/shape.ts';
 import { utf8 } from './texts.ts';
 
 /** What `shape` finds in `line`, as texts. */
@@ -319,4 +327,13 @@ test.each(['', '/a b/', '/a\tb/', '/é/', '/a\n'])(
 
 test('a prefix too long to read is refused as a pattern is', () => {
     expect(() => new Compiled(segmentAfter('ours', '/a'.repeat(1000)))).toThrow(RuleError);
+});
+
+test('a vendor’s keys are a shape where the secret package’s table holds them', () => {
+    expect(keys('nobody')).toEqual([]);
+    expect(keysAfterAWord('nobody', RANDOM)).toEqual([]);
+    const [openai] = keysAfterAWord('openai', RANDOM);
+    const [keysOfOpenai] = keys('openai', RANDOM);
+    expect(openai?.pattern.endsWith(`(${String(keysOfOpenai?.pattern)})`)).toBe(true);
+    expect(standard('openai')).toEqual(openai);
 });

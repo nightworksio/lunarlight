@@ -1,6 +1,6 @@
 // Text that only a credential is written as.
 
-import { JWT } from '@nightworksio/lunarlight-secret';
+import { ESCAPED as PREFIX_SIGNS, JWT, keyPattern } from '@nightworksio/lunarlight-secret';
 
 import { PRIVATE_KEY } from './block.ts';
 import { type Checksum, kept } from './checksum.ts';
@@ -60,15 +60,35 @@ export const SEGMENT = '(?:[A-Za-z0-9._~!$*+=:@-]|%(?:[013-9A-Fa-f][0-9A-Fa-f]|2
 
 /**
  * The characters of a prefix that a pattern reads as signs, written with a `\` before them so that
- * it reads each as itself. Every other character of a prefix means itself to every engine.
+ * it reads each as itself, as the secret package writes the prefixes of keys. Every other character
+ * of a prefix means itself to every engine.
  */
-export const ESCAPED: string = String.raw`\.+*?()|[]{}^$`;
+export const ESCAPED: string = PREFIX_SIGNS;
 
 /**
  * What a random value has and a word does not: a digit beside a letter, or capitals inside it
  * more than once. Once is how a product is spelled.
  */
 export const RANDOM = '[0-9][A-Za-z]|[A-Za-z][0-9]|[a-z][A-Z].*[a-z][A-Z]';
+
+/**
+ * The shape `name` of the keys of the vendor it is named for, as the secret package's table of the
+ * prefixes vendors' keys open with writes them: each prefix, and what follows it. A vendor is added
+ * there, once, for a path and a text. None where the table holds no key of the vendor, and a test
+ * asks a row of each.
+ */
+export function keys(name: string, proof?: string): Shape[] {
+    const pattern = keyPattern(name);
+    return pattern === undefined ? [] : [{ name, pattern, proof }];
+}
+
+/**
+ * The same, as the group that is taken, after what {@link BEFORE} asks before a token, where a
+ * prefix of the vendor's may end a word.
+ */
+export function keysAfterAWord(name: string, proof: string): Shape[] {
+    return keys(name, proof).map((shape) => ({ ...shape, pattern: `${BEFORE}(${shape.pattern})` }));
+}
 
 /**
  * The shapes that ship, for a list that adds to them or leaves some out.
@@ -177,32 +197,20 @@ export const shapes: readonly Shape[] = [
     // A JWT, by the one rule every reader of one holds to, which the secret package keeps and says
     // the reasons for.
     { name: 'jwt', pattern: JWT },
-    {
-        name: 'github',
-        pattern: 'gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}',
-    },
+    ...keys('github'),
     // GitLab's tokens, by the prefixes its documentation of them names: of an agent, a CI/CD job
     // (the `CI_JOB_TOKEN` a pipeline carries), a deploy token, a feed, an incoming mail, an OAuth
     // application's secret, a personal or project access token, a pipeline trigger, a runner and a
     // service account.
-    {
-        name: 'gitlab',
-        pattern: 'gl(?:agent|cbt|dt|ft|imt|oas|pat|ptt|rt|soat)-[A-Za-z0-9._-]{20,}',
-    },
+    ...keys('gitlab'),
     // Atlassian's API tokens, `ATATT`, a digit and some 180 characters, and Bitbucket's app
     // passwords, `ATBB` and 32 or more.
-    { name: 'atlassian', pattern: 'ATATT[0-9][A-Za-z0-9_=-]{40,}|ATBB[A-Za-z0-9]{24,}' },
-    {
-        name: 'google',
-        pattern: String.raw`ya29\.[A-Za-z0-9._-]{10,}|GOCSPX-[A-Za-z0-9_-]{10,}|AIza[A-Za-z0-9_-]{30,}`,
-    },
+    ...keys('atlassian'),
+    ...keys('google'),
     // Slack's tokens, `xoxc-` and `xoxd-` of a browser's session among them, and `xapp-` for an
     // app's, whose first piece is a version: without it, `xapp-` and a word are the name of a
     // component.
-    {
-        name: 'slack',
-        pattern: 'xox[abcdeoprs]-[A-Za-z0-9-]{10,}|xapp-[0-9]-[A-Za-z0-9-]{8,}',
-    },
+    ...keys('slack'),
     // A Discord bot's token: the bot's id in Base64, which opens with `M`, `N` or `O` as the id's
     // first digit is written, a `.`, six characters of a time and a `.`, and the secret. It opens
     // as words do, so what is before it is asked for as before an OpenAI key, and it is told from a
@@ -215,68 +223,50 @@ export const shapes: readonly Shape[] = [
     // Matrix's access tokens: Synapse's `syt_`, and the Matrix Authentication Service's `mat_`,
     // `mct_` and `mcr_` for an access, a compatibility and a refresh token. `mat_` ends `format_`,
     // so what is before it is asked for, and a name of words is told from a token by its proof.
-    {
-        name: 'matrix',
-        pattern: String.raw`${BEFORE}((?:syt|mat|mct|mcr)_[A-Za-z0-9_]{20,})`,
-        proof: RANDOM,
-    },
-    {
-        name: 'stripe',
-        pattern: '(?:[rs]k_(?:live|test)|whsec)_[A-Za-z0-9+/=]{10,}',
-        proof: RANDOM,
-    },
-    {
-        name: 'aws',
-        pattern: 'A(?:KIA|SIA)[A-Z0-9]{16,}',
-        proof: '^A(?:KIA|SIA)[A-Z]*[0-9]',
-    },
+    ...keysAfterAWord('matrix', RANDOM),
+    ...keys('stripe', RANDOM),
+    // AWS's access keys, of capitals and digits: a name in capitals holds no digit.
+    ...keys('aws', '[0-9]'),
     // Anthropic's keys: `sk-ant-`, the kind and version of the key (`api03`, `admin01`, `oat01`),
     // and the key. Its documentation writes those three, at
     // https://platform.claude.com/docs/en/manage-claude/admin-api-keys and the pages of API keys and
     // OAuth; the pattern takes any kind, so a new one is taken too.
-    { name: 'anthropic', pattern: 'sk-ant-[a-z]{2,8}[0-9]{2}-[A-Za-z0-9_-]{20,}' },
+    ...keys('anthropic'),
     // OpenAI's keys: `sk-proj-` for a project, `sk-admin-` for the Admin API and `sk-svcacct-` for a
     // service account, as its API reference at https://developers.openai.com/api/reference writes the
     // first two, and `sk-` and letters and digits for a user's key of the older kind, which other
     // services issue in the same form. `sk-` ends `task-`, `desk-` and `risk-`, so what is before it
     // is asked for, and a name of words such as `sk-admin-panel-component` is told from a key by its
     // proof.
-    {
-        name: 'openai',
-        pattern: String.raw`${BEFORE}(sk-(?:(?:proj|admin|svcacct)-[A-Za-z0-9_-]{20,}|[A-Za-z0-9]{32,}))`,
-        proof: RANDOM,
-    },
+    ...keysAfterAWord('openai', RANDOM),
     // Linear's personal API keys, `lin_api_`, and its OAuth access tokens, `lin_oauth_`, each followed
     // by forty letters and digits or more: the two kinds Linear has GitHub's secret scanning look for.
-    { name: 'linear', pattern: 'lin_(?:api|oauth)_[A-Za-z0-9]{40,}' },
+    ...keys('linear'),
     // npm's access tokens: `npm_` and 36 letters and digits, of which the last six are a CRC32 of the
     // rest in Base62, as GitHub's changelog of 2021-09-23 says.
-    { name: 'npm', pattern: 'npm_[A-Za-z0-9]{36,}' },
+    ...keys('npm'),
     // Shopify's tokens: `shpat_` for an access token, `shppa_` for a delegated one and `shprt_` for a
     // refresh token, as https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens
     // writes them, and `shpca_` and `shpss_` for a custom app's token and an app's shared secret; each
     // with 32 characters.
-    { name: 'shopify', pattern: 'shp(?:at|ca|pa|rt|ss)_[A-Za-z0-9]{32,}' },
+    ...keys('shopify'),
     // SendGrid's API keys: `SG.`, the key's id, `.` and its secret, 22 and 43 characters long. Twilio's
     // documentation of them says a key may be longer than its 69 characters, so the parts are as long
     // as they come.
-    { name: 'sendgrid', pattern: String.raw`SG\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{40,}` },
+    ...keys('sendgrid'),
     // Cloudflare's keys and tokens: `cfk_` for a global API key, `cfut_` for a user's token and `cfat_`
     // for an account's, each forty characters and a checksum, and `cfoat_` for the OAuth token
     // Wrangler is given, as https://developers.cloudflare.com/fundamentals/api/get-started/token-formats/
     // writes them. Those made before the prefixes are forty characters with nothing to tell them by.
-    {
-        name: 'cloudflare',
-        pattern: 'cf(?:k|ut|at)_[A-Za-z0-9_-]{40,}|cfoat_[A-Za-z0-9._-]{20,}',
-    },
+    ...keys('cloudflare'),
     // DigitalOcean's tokens: `doo_v1_` of an OAuth application, `dop_v1_` of a person and `dor_v1_`
     // that refreshes one, each with 64 digits.
-    { name: 'digitalocean', pattern: 'do[opr]_v1_[A-Za-z0-9]{64,}' },
+    ...keys('digitalocean'),
     // Hugging Face's tokens: `hf_` and 34 letters. `hf_transfer` is a package of theirs.
-    { name: 'huggingface', pattern: 'hf_[A-Za-z0-9]{34,}' },
+    ...keys('huggingface'),
     // PyPI's tokens: `pypi-` and a macaroon in base64url, whose first bytes, `AgEI`, are those of its
     // version and of the length of the index's name.
-    { name: 'pypi', pattern: 'pypi-AgEI[A-Za-z0-9_-]{61,}' },
+    ...keys('pypi'),
     // An IBAN, electronically or in groups of four, as ISO 13616 writes one, and what is glued to its
     // end, so that its checksum can tell whether it goes on past its length. What is before it is
     // asked for as before a JWT, but that a `-` or a `_` may stand there: a code inside a longer
