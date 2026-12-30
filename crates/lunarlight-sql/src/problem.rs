@@ -251,9 +251,7 @@ mod tests {
         });
         assert_eq!(twice.means(), UNSEEDED);
         assert_eq!(unknown.what(), twice.what());
-        let unavailable = lunarlight_rand::RandomError::Unavailable {
-            detail: "no source".to_owned(),
-        };
+        let unavailable = lunarlight_rand::RandomError::unavailable("no source");
         let random = assert_explained(&SeedError::Random(unavailable));
         assert_eq!(random.means(), UNSEEDED);
         assert_ne!(random.what(), twice.what());
