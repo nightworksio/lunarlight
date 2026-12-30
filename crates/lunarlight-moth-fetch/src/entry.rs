@@ -13,7 +13,7 @@ use std::time::SystemTime;
 use js_sys::{Array, Object, Reflect};
 use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_egress_fetch::FetchTimer;
-use lunarlight_moth::{Hold, Log as _, StartError, Then, Wake, note_panics};
+use lunarlight_moth::{Hold, Log as _, StartError, Then, Wake, next_look, note_panics};
 use lunarlight_moth_fetch_handler::{
     Answered, Answering, Build, Carried, Console, Gate, Given, Over, Ports, Unserved, Voice,
     answered, head_of, instant, millis, respond, span_millis, told, woke,
@@ -266,6 +266,10 @@ fn woken(host: &Rc<Host>, given: &Given, wake: Wake, over: Over<FetchTimer, Port
 /// due, as `setInterval` runs a job of a period and a Worker's `scheduled`
 /// one of a cron trigger.
 ///
+/// A job of a moment is a look: its moment is asked of the application, and
+/// it runs for that moment where the moment has come by now, and not at all
+/// otherwise, whatever `due` says.
+///
 /// # Errors
 ///
 /// An error saying the application did not start, that `due` is no instant,
@@ -287,7 +291,15 @@ where
     let host = host_of(build, ports).await?;
     let due = at_or_now(&due)?;
     let app = host.app.as_ref();
-    let ran = app.fire(job, due).await;
+    let ran = if app.moments().iter().any(|moment| moment == job) {
+        let now = at_or_now(&JsValue::UNDEFINED)?;
+        match app.moment(job).await.filter(|moment| *moment <= now) {
+            Some(moment) => app.fire(job, moment).await,
+            None => Ok(()),
+        }
+    } else {
+        app.fire(job, due).await
+    };
     afterwards(app, &Given::new(given));
     ran.map_err(|failed| VOICE.thrown(&failed))
 }
@@ -321,6 +333,10 @@ where
 /// names none: `{ name, at }`, `at` in milliseconds since the epoch, or
 /// `undefined` where none is due.
 ///
+/// A job of a moment is due at the next look at it, as
+/// [`next_look`] says, so a timer that waits for the next job looks at its
+/// moment at least once a minute, and `run` fires it once its moment came.
+///
 /// # Errors
 ///
 /// An error saying the application did not start, or that `after` is no
@@ -337,8 +353,24 @@ where
     F: Build<Ports, Fetch<C, K>, M>,
 {
     let host = host_of(build, ports).await?;
-    let after = at_or_now(&after)?;
-    let Some((name, at)) = host.app.next_due(after) else {
+    let now = at_or_now(&JsValue::UNDEFINED)?;
+    // A first look, which follows no run, fires a moment that came before
+    // it at once.
+    let ran = if after.is_undefined() {
+        None
+    } else {
+        Some(at_or_now(&after)?)
+    };
+    let after = ran.unwrap_or(now);
+    let app = host.app.as_ref();
+    let mut next = app.next_due(after);
+    for name in app.moments() {
+        let at = next_look(app.moment(&name).await, ran, now);
+        if next.as_ref().is_none_or(|(_, first)| at < *first) {
+            next = Some((name, at));
+        }
+    }
+    let Some((name, at)) = next else {
         return Ok(JsValue::UNDEFINED);
     };
     Ok(object(&[("name", name.into()), ("at", millis(at).into())]))

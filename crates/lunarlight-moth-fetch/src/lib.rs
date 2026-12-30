@@ -223,6 +223,11 @@
 //! `setTimeout`; Deno and Node keep it running, and a Worker's `scheduled`
 //! calls `run` itself.
 //!
+//! A job of a moment, `App::schedule_at`, is looked at: `next()` names it
+//! at its moment, or a minute from now where that is sooner, and `run` fires
+//! it where its moment has come and does nothing otherwise. So `every()`
+//! runs it within a minute of a moment the application names meanwhile.
+//!
 //! A run that fails throws, naming the job; the application logged the
 //! failure as it happened.
 //!
