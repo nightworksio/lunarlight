@@ -27,7 +27,8 @@ ADR-0001's lists, runtimes, and decisions about an application's shape.
 
 1. **Moth is a framework above the kit, in this repository.** Its crates
    are `moth`, a feature crate per part an application may leave out, a
-   host crate per host, and `moth-cli`, the tool that drives an
+   host crate per host, a shared host crate below the hosts of one runtime
+   where they do alike, and `moth-cli`, the tool that drives an
    application, beside the hosts, each published as a component is, as
    `lunarlight-` and its name: `lunarlight-moth`, `lunarlight-moth-sql`,
    `lunarlight-moth-tokio`. No crate of the kit names one of them, and
@@ -132,6 +133,6 @@ ADR-0001's lists, runtimes, and decisions about an application's shape.
   (P9.93), the inbound rate limit (P9.96) and the store's lease (P9.97).
 - An application names an engine's crate beside the feature crate that
   joins it, as `lunarlight-queue` beside `lunarlight-moth-queue`.
-- SPEC 2.2's diagram has Moth's four lines, and `lunarlight-arch`'s table
+- SPEC 2.2's diagram has Moth's five lines, and `lunarlight-arch`'s table
   its rows, its outside-crate lists and its hosts' targets.
 - CI runs the conformance suite against five hosts.

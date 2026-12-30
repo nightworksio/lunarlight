@@ -1,0 +1,38 @@
+[package]
+name = "lunarlight-moth-wasi-http"
+description = "What every host of wasi:http components does alike: a request answered by Moth, its answer sent, and the work after it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The application, its pipeline and the work it does once it has answered.
+lunarlight-moth.workspace = true
+# What the host writes of itself, through the same rules as the
+# application's lines.
+lunarlight-redact.workspace = true
+
+# What only a component reaches: the incoming handler of `wasi:http`, the
+# host's clock to wait for a client by, and its randomness.
+[target.'cfg(all(target_os = "wasi", target_env = "p2"))'.dependencies]
+http.workspace = true
+lunarlight-clock.workspace = true
+lunarlight-rand = { workspace = true, features = ["system"] }
+wasip2.workspace = true
+
+[dev-dependencies]
+# The headers a request's body is announced in, which the tests of how
+# much of it is asked for set.
+http.workspace = true
+# The work after an answer the tests leave, as a crate below the hosts
+# leaves it.
+lunarlight-port.workspace = true
+# A secret a line quotes, which the tests hold no line to show.
+lunarlight-secret.workspace = true
+
+[lints]
+workspace = true

@@ -9,7 +9,8 @@ fn the_layers_are_ordered_as_spec_2_2_orders_them() {
     assert!(Layer::Edges < Layer::Proof);
     assert!(Layer::Proof < Layer::Moth);
     assert!(Layer::Moth < Layer::MothFeatures);
-    assert!(Layer::MothFeatures < Layer::MothHosts);
+    assert!(Layer::MothFeatures < Layer::MothShared);
+    assert!(Layer::MothShared < Layer::MothHosts);
     assert!(Layer::MothHosts < Layer::MothDerive);
     assert!(Layer::MothDerive < Layer::Umbrella);
     assert!(Layer::Umbrella < Layer::Bindings);
@@ -215,6 +216,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "lunarlight-stop-tokio",
             "lunarlight-mcp-tokio",
             "lunarlight-open",
+            "lunarlight-moth-wasi-http",
             "lunarlight-moth-tokio",
             "lunarlight-moth-workers",
             "lunarlight-moth-spin",
@@ -637,9 +639,9 @@ fn moth() -> impl Iterator<Item = &'static Component> {
 
 /// ADR-0012: Moth is the framework, its core and its feature crates are core
 /// crates, which the wasm32 builds compile and the rule about runtimes
-/// holds, and its hosts are host crates, which may reach a runtime. Its
-/// derives are procedural macros, built for the machine that compiles, so
-/// no core crate either.
+/// holds, and its hosts and the crates the hosts of one runtime share are
+/// host crates, which may reach a runtime. Its derives are procedural
+/// macros, built for the machine that compiles, so no core crate either.
 #[test]
 fn moth_s_core_and_features_are_core_crates_and_its_hosts_are_hosts() {
     assert_eq!(TABLE.framework, FRAMEWORK);
@@ -648,6 +650,7 @@ fn moth_s_core_and_features_are_core_crates_and_its_hosts_are_hosts() {
         [
             Layer::Moth,
             Layer::MothFeatures,
+            Layer::MothShared,
             Layer::MothHosts,
             Layer::MothDerive
         ]
@@ -669,6 +672,7 @@ fn moth_s_core_and_features_are_core_crates_and_its_hosts_are_hosts() {
             ("lunarlight-moth-spa", Layer::MothFeatures, Role::Core),
             ("lunarlight-moth-locale", Layer::MothFeatures, Role::Core),
             ("lunarlight-moth-mcp", Layer::MothFeatures, Role::Core),
+            ("lunarlight-moth-wasi-http", Layer::MothShared, Role::Host),
             ("lunarlight-moth-tokio", Layer::MothHosts, Role::Host),
             ("lunarlight-moth-workers", Layer::MothHosts, Role::Host),
             ("lunarlight-moth-spin", Layer::MothHosts, Role::Host),
@@ -735,6 +739,7 @@ fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
             ("lunarlight-moth-spa", &["http"][..]),
             ("lunarlight-moth-locale", &["http"][..]),
             ("lunarlight-moth-mcp", &["http", "serde"][..]),
+            ("lunarlight-moth-wasi-http", &["http", "wasip2"][..]),
             (
                 "lunarlight-moth-tokio",
                 &["http", "hyper", "hyper-util", "tokio", "tokio-rustls"][..]
@@ -778,14 +783,16 @@ fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
     assert_eq!(kept, ["lunarlight-aws-lambda", "lunarlight-egress-fastly"]);
 }
 
-/// A host of Moth is built in CI for the target it runs on, which the table
-/// says for each host and for nothing else: `moth-cli`, on the hosts' line,
-/// is a core crate, which the wasm32 builds compile.
+/// A host of Moth, and a crate the hosts of one runtime share, is built in
+/// CI for the target it runs on, which the table says for each of them and
+/// for nothing else: `moth-cli`, on the hosts' line, is a core crate, which
+/// the wasm32 builds compile.
 #[test]
 fn every_host_of_moth_names_the_target_it_runs_on() {
+    let hosted = [Layer::MothShared, Layer::MothHosts];
     let hosts: Vec<&str> = COMPONENTS
         .iter()
-        .filter(|row| row.layer == Layer::MothHosts && row.role == Role::Host)
+        .filter(|row| hosted.contains(&row.layer) && row.role == Role::Host)
         .map(|row| row.name)
         .collect();
     let targeted: Vec<&str> = TARGETS.iter().map(|(name, _)| *name).collect();

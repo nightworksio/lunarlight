@@ -122,6 +122,9 @@ lunarlight-moth-otel = { path = "crates/lunarlight-moth-otel" }
 lunarlight-moth-queue = { path = "crates/lunarlight-moth-queue", default-features = false }
 lunarlight-moth-sql = { path = "crates/lunarlight-moth-sql", default-features = false }
 lunarlight-moth-spa = { path = "crates/lunarlight-moth-spa" }
+# What every host of `wasi:http` components does alike, which
+# `lunarlight-moth-wasi` and `lunarlight-moth-spin` stand on.
+lunarlight-moth-wasi-http = { path = "crates/lunarlight-moth-wasi-http" }
 lunarlight-moth-webhook = { path = "crates/lunarlight-moth-webhook" }
 lunarlight-moth-workflow = { path = "crates/lunarlight-moth-workflow" }
 lunarlight-named = { path = "crates/lunarlight-named" }

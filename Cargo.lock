@@ -3613,6 +3613,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-moth-wasi-http"
+version = "0.0.0"
+dependencies = [
+ "http",
+ "lunarlight-clock",
+ "lunarlight-moth",
+ "lunarlight-port",
+ "lunarlight-rand",
+ "lunarlight-redact",
+ "lunarlight-secret",
+ "wasip2 2.0.2+wasi-0.2.12",
+]
+
+[[package]]
 name = "lunarlight-moth-webhook"
 version = "0.0.0"
 dependencies = [

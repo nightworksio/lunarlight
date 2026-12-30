@@ -287,6 +287,7 @@ moth core    moth
 moth features .0 moth-sql · moth-queue · moth-workflow · moth-webhook
                  moth-auth · moth-otel · moth-contract · moth-files · moth-spa
                  moth-locale · moth-mcp
+moth shared  moth-wasi-http
 moth hosts   moth-tokio · moth-workers · moth-spin · moth-fastly · moth-lambda
              moth-cli
 moth derive  moth-derive
@@ -642,7 +643,8 @@ config, runs natively, on Cloudflare Workers, on Spin, on Fastly Compute
 and on AWS Lambda. It is optional, and written in Rust only.
 
 Its core and its feature crates keep the kit's rules, building for both
-wasm32 targets with no runtime; only its host crates name one. Its crates
+wasm32 targets with no runtime; only its host crates, and the crates the
+hosts of one runtime share, name one. Its crates
 turn the `problem` feature on by default, since an application answers
 each error as a problem, and keep it optional (2.1 principle 5).
 
@@ -650,11 +652,17 @@ Each of its crates names in its row of the architecture table the outside crates
 it may use, and no crate of the kit, binding, harness or tool names a
 crate of Moth.
 
-Its core, its feature crates, its host crates and its derives are the
-four `moth` lines of 2.2's diagram, above the five layers and beside the
-umbrella. Each names the components and adapters of the five, a feature
-crate names `moth` too and a host the feature crates whose ports it
-gives, and none names the umbrella, a binding, a harness or a tool.
+Its core, its feature crates, the crates its hosts share, its host
+crates and its derives are the five `moth` lines of 2.2's diagram, above
+the five layers and beside the umbrella. Each names the components and
+adapters of the five, a feature crate names `moth` too and a host the
+feature crates whose ports it gives, and none names the umbrella, a
+binding, a harness or a tool.
+
+A crate the hosts of one runtime share, `moth-wasi-http` for `wasi:http`,
+stands below them on a line of its own, so that each host names it and no
+host names another. It reaches the runtime's bindings as its hosts do, so
+it is a host crate, built for their target, and names no host.
 
 `moth-cli`, a tool that drives an application, stands on the hosts' line
 to name the feature crates whose commands it runs, `moth-sql`'s migrations

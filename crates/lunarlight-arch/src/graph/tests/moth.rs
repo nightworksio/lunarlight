@@ -61,8 +61,9 @@ fn no_crate_of_the_kit_names_a_crate_of_moth() {
 
 /// SPEC 2.4: Moth names the kit's components, its hosts the kit's adapters
 /// for their host, and none of them the umbrella, a binding, a harness or
-/// a tool; a feature crate names no other but one its row lists, and a
-/// host no other host.
+/// a tool; a feature crate names no other but one its row lists, a host
+/// no other host, and a crate the hosts of one runtime share names no host
+/// and is named by no feature crate.
 #[test]
 fn moth_names_the_components_and_nothing_above_them() {
     let named = with_each(&[
@@ -74,6 +75,8 @@ fn moth_names_the_components_and_nothing_above_them() {
         ("lunarlight-moth-tokio", "lunarlight-egress-tokio"),
         ("lunarlight-moth-tokio", "lunarlight-store-postgres"),
         ("lunarlight-moth-workers", "lunarlight-store-d1"),
+        ("lunarlight-moth-wasi-http", "lunarlight-moth-sql"),
+        ("lunarlight-moth-spin", "lunarlight-moth-wasi-http"),
     ]);
     assert_eq!(violations(&TABLE, &named), []);
     for above in [
@@ -99,6 +102,8 @@ fn moth_names_the_components_and_nothing_above_them() {
         ("lunarlight-moth-sql", "lunarlight-moth-tokio"),
         ("lunarlight-moth-tokio", "lunarlight-moth-workers"),
         ("lunarlight-moth", "lunarlight-moth-sql"),
+        ("lunarlight-moth-wasi-http", "lunarlight-moth-spin"),
+        ("lunarlight-moth-queue", "lunarlight-moth-wasi-http"),
     ]);
     assert_eq!(
         violations(&TABLE, &beside),
@@ -106,6 +111,8 @@ fn moth_names_the_components_and_nothing_above_them() {
             upward("lunarlight-moth", "lunarlight-moth-sql"),
             sideways("lunarlight-moth-sql", "lunarlight-moth-queue"),
             upward("lunarlight-moth-sql", "lunarlight-moth-tokio"),
+            upward("lunarlight-moth-queue", "lunarlight-moth-wasi-http"),
+            upward("lunarlight-moth-wasi-http", "lunarlight-moth-spin"),
             sideways("lunarlight-moth-tokio", "lunarlight-moth-workers"),
         ]
     );
@@ -184,6 +191,7 @@ fn a_crate_of_moth_names_only_the_outside_crates_its_row_lists() {
         ("lunarlight-moth", "serde"),
         ("lunarlight-moth", "serde_json"),
         ("lunarlight-moth-cli", "clap"),
+        ("lunarlight-moth-wasi-http", "wasip2"),
         ("lunarlight-moth-tokio", "http"),
         ("lunarlight-moth-tokio", "hyper"),
         ("lunarlight-moth-tokio", "tokio"),

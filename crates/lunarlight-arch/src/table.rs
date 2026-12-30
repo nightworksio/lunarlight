@@ -82,13 +82,20 @@ pub enum Layer {
     /// Moth's feature crates, each a part an application may leave out:
     /// `moth-sql`, `moth-queue`, `moth-workflow`, `moth-webhook`,
     /// `moth-auth`, `moth-otel`, `moth-contract`, `moth-files`, `moth-spa`,
-    /// `moth-locale`, `moth-mcp`.
-    /// Each names `moth` and the components, and none names another.
+    /// `moth-locale`, `moth-mcp`. Each names `moth` and the components, and
+    /// none names another.
     MothFeatures,
+    /// What the hosts of one runtime share, below them so that each stands
+    /// on it and none names another: `moth-wasi-http`, what every host of
+    /// `wasi:http` does alike. Each is a host crate, as it reaches the
+    /// runtime's bindings as its hosts do, and names `moth`, the feature
+    /// crates and the components. It names no host, and none names another.
+    MothShared,
     /// Moth's host crates, the only crates of Moth that name a runtime:
     /// `moth-tokio`, `moth-workers`, `moth-spin`, `moth-fastly`,
     /// `moth-lambda`. Each names `moth`, the feature crates whose ports it
-    /// gives, and the kit's adapters for its host, and none names another.
+    /// gives, the shared crate of its runtime where there is one, and the
+    /// kit's adapters for its host, and none names another.
     /// Beside them stands `moth-cli`, a tool that drives an application,
     /// which names the feature crates whose commands it runs and is a core
     /// crate, reaching no runtime.
@@ -179,15 +186,18 @@ pub const COMPONENTS: &[Component] = rows::ROWS;
 pub const FRAMEWORK: &[Layer] = &[
     Layer::Moth,
     Layer::MothFeatures,
+    Layer::MothShared,
     Layer::MothHosts,
     Layer::MothDerive,
 ];
 
 /// The target each of Moth's hosts runs on, by its crate, which the CI job
-/// of the hosts builds it for: `host` is the machine's own. A host reaches
-/// its runtime, so it is no core crate and no wasm32 build of those builds
-/// it; each is built here for the one place it runs.
+/// of the hosts builds it for: `host` is the machine's own, and a crate the
+/// hosts of one runtime share is built for theirs. A host reaches its
+/// runtime, so it is no core crate and no wasm32 build of those builds it;
+/// each is built here for the one place it runs.
 pub const TARGETS: &[(&str, &str)] = &[
+    ("lunarlight-moth-wasi-http", "wasm32-wasip2"),
     ("lunarlight-moth-tokio", "host"),
     ("lunarlight-moth-workers", "wasm32-unknown-unknown"),
     ("lunarlight-moth-spin", "wasm32-wasip2"),
@@ -597,6 +607,11 @@ pub const SPEC: Spec<Layer> = Spec {
         Part {
             layer: Layer::MothFeatures,
             label: "moth features",
+            files: &[],
+        },
+        Part {
+            layer: Layer::MothShared,
+            label: "moth shared",
             files: &[],
         },
         Part {

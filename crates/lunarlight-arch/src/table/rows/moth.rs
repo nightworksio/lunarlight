@@ -72,6 +72,15 @@ pub(super) const MOTH: &[Component] = &[
         outside: Some(&["http", "serde"]),
         ..core("lunarlight-moth-mcp", Layer::MothFeatures)
     },
+    // What every host of `wasi:http` does alike, below each of them so that
+    // none names another: the incoming handler through `wasip2`, on
+    // `wasm32-wasip2` alone, and a request and its answer in the `http`
+    // crate's types. It reaches the runtime's bindings as its hosts do, so
+    // it is a host crate, built for their target.
+    Component {
+        outside: Some(&["http", "wasip2"]),
+        ..Row::new("lunarlight-moth-wasi-http", Layer::MothShared, Role::Host)
+    },
     // Its hosts, the one kind of crate of Moth that names a runtime: each
     // turns its own request into an `http` crate `Request` and back, over
     // its host's own library. A native process is served by `hyper` over

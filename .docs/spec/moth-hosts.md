@@ -160,6 +160,12 @@ runtime an application serves itself, through the core's `handover`, which
 `moth-workers`, `moth-spin` and `moth-lambda` are written over too. `hyper` and
 Fastly hand over the `http` crate's own types, and need none of it.
 
+On a runtime of `wasi:http`, the shared host crate `moth-wasi-http` does what
+every host of components does alike: a request of the incoming handler
+answered by the application, its answer sent and finished, and then the work
+after it, before the handler returns. A host there is that crate and what its
+platform gives beside it, so no host names another.
+
 - `Received` is a request as plain values: a method, a whole URL or the parts of
   one, and headers as bytes or as Fetch's texts. A request with no `Host` gains
   one of the authority it was sent to, without a login. What is no request is
