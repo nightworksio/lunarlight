@@ -480,15 +480,16 @@ namespace Lunarlight\Crypto {
 
     /**
      * How a chain is checked: to which roots, at what moment, under which algorithms, whether the
-     * key's own certificate is held to its dates, and against which revocation lists. The roots are
-     * trust anchors the caller chose, held to no dates. A chain's signatures are checked with
-     * aws-lc, as a native process checks them.
+     * key's own certificate and the root are held to their dates, and against which revocation
+     * lists. The roots are trust anchors the caller chose, held to their dates unless the caller
+     * sets them aside. A chain's signatures are checked with aws-lc, as a native process checks them.
      */
     final class Check
     {
         /**
          * A check to `roots` at `now`, or at this moment where it is left out, under
-         * {@see Check::accepted()}, with every certificate held to its dates.
+         * {@see Check::accepted()}, with every certificate held to its dates, the root that ends the
+         * chain too.
          *
          * @param list<Certificate> $roots
          *
@@ -522,6 +523,11 @@ namespace Lunarlight\Crypto {
 
         /** The same check, with the dates of the key's own certificate set aside. */
         public function ignoringTheKeysDates(): self
+        {
+        }
+
+        /** The same check, with the dates of the roots set aside, for a caller that holds them to its own. */
+        public function ignoringTheRootsDates(): self
         {
         }
 
@@ -799,6 +805,9 @@ namespace Lunarlight\Crypto {
 
         /** The last certificate is signed by none of the roots. */
         case NoRoot = 'no_root';
+
+        /** The root that signed the last certificate does not hold at the moment of checking. */
+        case RootOutOfDate = 'root_out_of_date';
 
         /** The name constraints of an authority cannot be read. */
         case UnreadableConstraints = 'unreadable_constraints';
