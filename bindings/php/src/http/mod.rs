@@ -465,3 +465,18 @@ pub(crate) fn status_of(given: i64) -> Result<u16, PhpException> {
         .filter(|status| (100..=999).contains(status))
         .ok_or_else(|| failure::value_error("a status is three digits, from 100"))
 }
+
+#[cfg(feature = "ci")]
+/// A number a service answered a component's request with, its status or
+/// its code, as PHP's integer, where it answered one. Each component's
+/// refusal says it as the crate's number, the same way for every service.
+pub(crate) fn answered_number(answered: Option<impl Into<i64>>) -> Option<i64> {
+    answered.map(Into::into)
+}
+
+#[cfg(feature = "ci")]
+/// What a service said of its refusal, with anything that reads as a
+/// credential withheld, where it said anything.
+pub(crate) fn answered_said(said: Option<&lunarlight_secret::withheld::Quoted>) -> Option<String> {
+    said.map(|said| said.as_str().to_owned())
+}

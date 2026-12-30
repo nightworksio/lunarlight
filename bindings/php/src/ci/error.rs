@@ -3,12 +3,11 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use lunarlight_ci::IdTokenError as Refusal;
-use lunarlight_secret::withheld::Quoted;
 
 use super::Ci;
 use crate::entries::runtime_exception;
 use crate::failure;
-use crate::http::{BaseFault, HttpError, Kind};
+use crate::http::{BaseFault, HttpError, Kind, answered_number, answered_said};
 use crate::number::whole;
 #[cfg(feature = "problem")]
 use crate::problem::made::explained_if_made;
@@ -97,7 +96,7 @@ impl IdTokenError {
     /// The status the CI answered with, where it refused.
     #[php(getter)]
     pub fn get_status(&self) -> Option<i64> {
-        self.refusal.as_ref()?.status().map(i64::from)
+        answered_number(self.refusal.as_ref()?.status())
     }
 
     /// The most bytes of an answer too long that were read.
@@ -115,8 +114,7 @@ impl IdTokenError {
     /// What the CI said of its refusal, with anything that reads as a
     /// credential withheld.
     pub fn answered(&self) -> Option<String> {
-        let said = self.refusal.as_ref()?.said();
-        said.map(Quoted::as_str).map(str::to_owned)
+        answered_said(self.refusal.as_ref()?.said())
     }
 
     /// What is wrong.
