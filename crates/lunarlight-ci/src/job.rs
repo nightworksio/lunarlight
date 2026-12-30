@@ -73,6 +73,16 @@ impl Variables<'_> {
         })
     }
 
+    /// Each variable set to something, by its name and value, in the order
+    /// of the names: for a caller that looks through them all, as one
+    /// that withholds the value of each whose name says it is a secret.
+    pub fn each(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.0
+            .iter()
+            .map(|(name, value)| (&**name, &**value))
+            .filter(|(_, value)| !value.is_empty())
+    }
+
     /// Whether the variable `name` is set to `true`, which is how each CI
     /// says that it runs the job.
     #[must_use]
