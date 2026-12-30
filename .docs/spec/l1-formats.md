@@ -953,6 +953,9 @@ in [L1 names](l1-names.md), the readers of archives in
   `[`, `&&`, `--` and `~~` in one are characters, and `\Q…\E`, an octal
   escape and a `{` that opens no repetition as the characters they are.
   Flags set alone between an item and its repetition come after both.
+  Every group is written as a plain `(`, since Go takes names Rust
+  refuses (one that starts with a digit, one name given twice); `written`
+  answers the text with Go's name of each group, for `$name`.
 - What Go refuses is refused, in Go's words: `a**`, `x{1001}`, `(x{40}){40}`,
   `\<` and the flags `x`, `u` and `R`, all of which Rust reads. A Unicode
   class, `\pL`, is refused too, since its tables are not carried.
