@@ -23,22 +23,25 @@ crate-type = ["cdylib", "rlib"]
 # coverage floor read every line. A variant is `just wasm redact`.
 [features]
 default = ["engines", "webhook-id-token", "webhook-sign"]
-engines = ["redact", "session", "statement", "token", "webauthn", "webhook"]
+engines = ["openid", "redact", "session", "statement", "token", "webauthn", "webhook"]
 # Sign-in, whole, as one module answers it (ADR-0015): passkeys, tokens and
 # one-time codes, sessions and the cross-site check, the signing of a
 # request beside the check of its signature, and the check of an ID token,
 # which a sign-in service is the likeliest caller of.
 auth = ["session", "token", "webauthn", "webhook-id-token", "webhook-sign"]
+# The check of an ID token, or of a bearer token, against the rules a caller
+# states, and its screen with no key.
+openid = ["lunarlight-bridge/openid"]
 redact = ["lunarlight-bridge/redact"]
 session = ["lunarlight-bridge/session"]
 statement = ["lunarlight-bridge/statement"]
 token = ["lunarlight-bridge/token"]
 webauthn = ["lunarlight-bridge/webauthn"]
 webhook = ["lunarlight-bridge/webhook"]
-# The check of an ID token, or of a bearer token, against the rules a caller
-# states. A Worker that verifies vendors' deliveries alone leaves it out, and
-# the package checks a token with its own code.
-webhook-id-token = ["webhook", "lunarlight-bridge/webhook-id-token"]
+# The check of the token of a bot's activity, and an ID token taken once as a
+# delivery is, over openid. A Worker that verifies vendors' deliveries alone
+# leaves it out, and the package checks such a token with its own code.
+webhook-id-token = ["webhook", "openid", "lunarlight-bridge/webhook-id-token"]
 # The sending side of webhook, so a sender signs with the engine as a
 # receiver verifies with it. A Worker that only verifies leaves it out, and
 # carries no signer and no reader of private keys.

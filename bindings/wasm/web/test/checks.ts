@@ -5,8 +5,20 @@
 
 import * as web from '@nightworksio/lunarlight-web';
 
-const { bytes, clock, crypto, http, ip, requireModule, secret, signing, url, webhook, webpush } =
-    web;
+const {
+    bytes,
+    clock,
+    crypto,
+    http,
+    ip,
+    openid,
+    requireModule,
+    secret,
+    signing,
+    url,
+    webhook,
+    webpush,
+} = web;
 
 /** A moment every check that reads a clock is stopped at. */
 const AT = new Date(Date.UTC(2026, 0, 2, 3, 4, 5));
@@ -48,7 +60,7 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
         const names = namesOf(web);
         holds(
             names ===
-                'ENGINES ModuleRequired bytes clock crypto http ip requireExports requireModule secret signing url webhook webpush whyNot',
+                'ENGINES ModuleRequired bytes clock crypto http ip openid requireExports requireModule secret signing url webhook webpush whyNot',
             `it exports ${names}`,
         );
         holds(
@@ -63,10 +75,14 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
         holds(webpush.Message.wake(60).payload() === undefined, 'a wake carries a payload');
     },
 
-    async 'the module is required of webhook, whole'() {
+    async 'the module is required of webhook, whole, and of openid'() {
         await requireModule();
         await requireModule();
-        holds(web.whyNot() === undefined, `webhook has no module: ${JSON.stringify(web.whyNot())}`);
+        holds(
+            web.whyNot() === undefined,
+            `an engine has no module: ${JSON.stringify(web.whyNot())}`,
+        );
+        holds(openid.whyNot() === undefined, 'openid answers with its own code');
     },
 
     async "a vendor's delivery is verified by its row of the catalogue"() {
@@ -77,7 +93,9 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
         for (const vendor of ['stripe', 'github', 'slack'] as const) {
             holds(webhook.vendors.includes(vendor), `the catalogue does not name ${vendor}`);
         }
-        const key = { secret: new secret.Secret('whsec_c2VjcmV0IG9mIGEgdGVzdA==', 'STRIPE_KEY') };
+        const key = {
+            secret: new secret.Secret('whsec_c2VjcmV0IG9mIGEgdGVzdA==', 'STRIPE_KEY'),
+        };
         const body = bytes.utf8('{"id":"evt_1"}');
         const headers = await webhook.sign('stripe', key, { body, at: AT });
         const verified = await webhook.verify('stripe', {
@@ -89,7 +107,12 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
         holds(verified.proof === 'signed', `the delivery is ${verified.proof}`);
         const late = new clock.StoppedClock(new Date(AT.getTime() + 3_600_000));
         const refused = await webhook
-            .verify('stripe', { headers: [...headers], body, keys: [key], clock: late })
+            .verify('stripe', {
+                headers: [...headers],
+                body,
+                keys: [key],
+                clock: late,
+            })
             .then(() => undefined)
             .catch((error: unknown) => (error instanceof webhook.Refused ? error.kind : undefined));
         holds(refused === 'outside_tolerance', `a delivery an hour old is ${String(refused)}`);
@@ -174,7 +197,10 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
         const to = webpush.Subscription.fromJson(
             JSON.stringify({
                 endpoint: 'https://push.example.net/send/abc123',
-                keys: { p256dh: POINT, auth: crypto.base64url(new Uint8Array(16).fill(7)) },
+                keys: {
+                    p256dh: POINT,
+                    auth: crypto.base64url(new Uint8Array(16).fill(7)),
+                },
             }),
         );
         const payload = bytes.utf8('{"title":"hello"}');
@@ -218,7 +244,11 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
             crypto.fromBase64url(third) ?? new Uint8Array(),
         );
         holds(held, "the token does not hold under the key's public half");
-        const answer = webpush.Answer.read({ status: 410, headers: [], body: null });
+        const answer = webpush.Answer.read({
+            status: 410,
+            headers: [],
+            body: null,
+        });
         holds(answer.isGone(), 'a 410 is not gone');
     },
 };

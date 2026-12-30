@@ -7,11 +7,13 @@
 //! - `redact`: a redactor made from rules, its text, value and stream, and
 //!   the values learned while the process runs, the gate, the spellings of a
 //!   value and the matching by shape beside it;
+//! - `openid`: checking an ID token, or a bearer token, against the rules a
+//!   caller states, or screening it with no key;
 //! - `webhook`: verifying a delivery or a pushed token, and accepting either
 //!   once;
-//! - `webhook-id-token`: `webhook`, and checking an ID token against the
-//!   rules a caller states, or screening it with no key, which a Worker that
-//!   verifies vendors' deliveries leaves out;
+//! - `webhook-id-token`: `webhook` and `openid`, checking the token of a
+//!   bot's activity and taking an ID token once as a delivery, which a
+//!   Worker that verifies vendors' deliveries leaves out;
 //! - `webhook-sign`: `webhook`, and signing a delivery as its vendor would,
 //!   which a Worker that only verifies leaves out;
 //! - `statement`: detecting and reading a bank's export, and its self-check;
@@ -45,7 +47,7 @@
 //! does, and keeps its own code for any other. A part of an engine that is
 //! a feature of its own, as `webhook-sign` is, is named beside it, so the
 //! package signs with its own code where the module carries no signer, and
-//! checks an ID token with its own where it carries no `webhook-id-token`.
+//! checks a bot's token with its own where it carries no `webhook-id-token`.
 //!
 //! The engines answer the shared vectors through this module, by
 //! `vectors.sh`. Off `wasm32-unknown-unknown` the module has no glue, and
@@ -65,6 +67,8 @@ mod js;
 #[must_use]
 pub fn versions() -> String {
     lunarlight_bridge::versions_of(&[
+        #[cfg(feature = "openid")]
+        "openid",
         #[cfg(feature = "redact")]
         "redact",
         #[cfg(feature = "session")]
@@ -93,6 +97,7 @@ mod tests {
         assert_eq!(
             versions,
             serde_json::json!({
+                "openid": version,
                 "redact": version,
                 "session": version,
                 "statement": version,

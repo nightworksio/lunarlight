@@ -10,8 +10,9 @@
 #          carries webhook whole.
 #   web    what the web sends an application and what it pushes back:
 #          webhook whole, so the module built with `webhook-id-token` and
-#          `webhook-sign`, and webpush, ip and url, which are pure
-#          TypeScript and have no engine in the module.
+#          `webhook-sign`, openid, which `webhook-id-token` carries, and
+#          webpush, ip and url, which are pure TypeScript and have no
+#          engine in the module.
 #
 # With a version, the package is that version: release.sh builds it so
 # from the release's tag, in CI, and attaches it. Without one it is the

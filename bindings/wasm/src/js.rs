@@ -10,6 +10,7 @@ use js_sys::Array;
 use js_sys::{Error, JSON, Object, Reflect};
 use lunarlight_bridge::Failure;
 #[cfg(any(
+    feature = "openid",
     feature = "redact",
     feature = "session",
     feature = "token",
@@ -67,6 +68,7 @@ fn thrown(
 /// which wipe each when dropped: a JavaScript host holds no handle of the
 /// module's, so a value crosses as a text, never written into the JSON.
 #[cfg(any(
+    feature = "openid",
     feature = "redact",
     feature = "session",
     feature = "token",
@@ -117,6 +119,9 @@ fn named(value: String, name: Option<String>) -> Secret {
         None => Secret::of_text(value, None),
     }
 }
+
+#[cfg(feature = "openid")]
+mod openid;
 
 #[cfg(feature = "redact")]
 mod redact;
