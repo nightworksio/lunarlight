@@ -145,8 +145,9 @@ pub(super) const ENGINES: &[Component] = &[
     // through `named`, in the base layer, and nothing else.
     core("lunarlight-shortcuts", Layer::Engines),
     // The behaviour of a page's parts: a list, a dialog, tabs, a notice, a
-    // field. Its closed sets are found by their names through `named`, the
-    // way a text runs is `locale`'s, and it names nothing else.
+    // field, a value kept. Its closed sets are found by their names through
+    // `named`, the way a text runs is `locale`'s, whether a name names a
+    // credential is `secret`'s, and it names nothing else.
     core("lunarlight-parts", Layer::Engines),
     // The page of a browser, read and told through `web-sys`: an adapter
     // that names no framework, so that one of any framework is written over
