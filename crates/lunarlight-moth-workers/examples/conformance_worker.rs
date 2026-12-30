@@ -11,6 +11,11 @@
 //! Its build is `async`, and waits a turn before it answers, as one that asks
 //! a provider for its metadata first waits for the answer: so the test serves
 //! a Worker whose build waited, through every event the suite sends.
+//!
+//! Where `serve!` is written, a module of each crate it reaches the runtime
+//! through stands empty in that crate's name, so a path to one that is not
+//! the macro's own reaches nothing and the example does not build: so it is
+//! proved to serve from a crate that names none of them as a dependency.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
@@ -24,6 +29,13 @@ mod worker {
     use lunarlight_rand::SystemRandom;
     use lunarlight_store::{Limiter, Once, SqlKv};
     use lunarlight_testkit::a_turn;
+
+    // Each empty, in the name of a crate `serve!` reaches the runtime
+    // through, as the example's documentation says.
+    mod wasm_bindgen {}
+    mod wasm_bindgen_futures {}
+    mod js_sys {}
+    mod web_sys {}
 
     async fn build(env: &Env) -> Result<Worker<()>, Box<dyn Error>> {
         a_turn().await;
