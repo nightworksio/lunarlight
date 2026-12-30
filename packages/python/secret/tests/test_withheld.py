@@ -46,9 +46,10 @@ def test_a_word_that_runs_past_what_is_read_is_withheld_where_the_excerpt_reache
 
 @pytest.mark.parametrize("space", [" ", "\u3000"])
 def test_a_text_whose_read_ends_in_white_space_keeps_its_last_word(space: str) -> None:
-    read = f"refused https://ana:{'x' * 990}@host.example{space}"
+    read = f"refused https://ana:{'x' * 986}@host.example and{space}"
     assert len(read) == 1024
-    assert excerpt(f"{read}tail", 256) == f"refused https://{REDACTED}@host.example{space}"
+    # A line with a credential in it is written again without the space at its end.
+    assert excerpt(f"{read}tail", 256) == f"refused https://{REDACTED}@host.example and"
 
 
 def test_a_text_read_whole_keeps_its_last_word() -> None:
