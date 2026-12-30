@@ -147,7 +147,10 @@ The others are in [L2 engines](l2.md),
   self-attestation, no roots and no status list, a chain that reaches
   none refused, an
   Android key only where the phone's secure hardware keeps it (`keystore`
-  `software` takes one in software too), no frame of another origin, a
+  `software` takes one in software too), no frame of another origin (one
+  in a frame is taken on the pages `top_origins` names, where the browser
+  names the page in `topOrigin`; `unnamed_top` `allowed` takes one whose
+  browser names none), a
   counter that must go up where one counts (`unchecked` takes it and says
   so), synced passkeys taken (`refused` takes only one bound to a device),
   and five minutes.
@@ -200,14 +203,19 @@ The others are in [L2 engines](l2.md),
   the SHA-1 of its certificate's key (RFC 5280, section 4.2.1.2, method 1).
   A model not listed is refused as `model`, and so is what only the passkey
   vouches for, an AAGUID beside a `fido-u2f` statement among it, whose
-  signature covers none; one reported as a status refused as `model_status`;
+  signature covers none; one with a status refused in force as `model_status`;
   and any as `models_expired` once the day the next metadata was due is over.
 - The statuses refused are `REVOKED`, whatever the relying party says, and
   by default `USER_VERIFICATION_BYPASS`, `ATTESTATION_KEY_COMPROMISE`,
-  `USER_KEY_REMOTE_COMPROMISE` and `USER_KEY_PHYSICAL_COMPROMISE`. A report
-  stands whatever was reported after it, and for the whole model where it
-  names one batch: an attestation does not say whether an update was
-  installed.
+  `USER_KEY_REMOTE_COMPROMISE` and `USER_KEY_PHYSICAL_COMPROMISE`. A model
+  is judged by the reports in force at the moment it is asked of, each
+  from the day it took effect (`effectiveDate`, kept as `effective`; one
+  of no day is in force while it is listed). A compromise is cleared by a
+  FIDO certification of a later day in force then; `REVOKED` and a
+  compromise of no day are cleared by nothing, and `UPDATE_AVAILABLE`
+  alone clears nothing, since an attestation does not say whether an
+  update was installed. A report
+  stands for the whole model where it names one batch.
 - A certificate a model lists is an anchor wherever it stands in a chain,
   the attestation's own among them, compared byte for byte, as the FIDO
   Metadata Statement has it; one that says it is no authority vouches for
