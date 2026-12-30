@@ -1,4 +1,4 @@
-# lunarlight-check
+# .
 
 The quality baseline a project that builds on Lunarlight runs in its CI,
 as one command: `lunarlight-check <tier>`, each tier the one of the
@@ -177,8 +177,9 @@ Every header that carries a credential, as `lunarlight-http` knows
 them, holds it masked. A place names the file, the variable, the
 exchange and the header, and never a value.
 
-A variable named that holds nothing is a warning, as a job of a fork
-that is not handed the secret cannot look for it. A file that is no
+A variable named that holds nothing, or a value too long to look for,
+is a warning, as a job of a fork that is not handed the secret cannot
+look for it. A file that is no
 cassette fails. Each directory is a check of its own, and it needs git
 alone.
 

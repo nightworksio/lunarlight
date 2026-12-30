@@ -137,7 +137,7 @@ fn a_variable_that_holds_nothing_warns_and_an_empty_directory_is_skipped() {
     );
     assert_eq!(answer.code, 0, "{}", answer.out);
     for said in [
-        "API_TOKEN, OTHER_TOKEN holds no value",
+        "API_TOKEN, OTHER_TOKEN holds no secret that can be looked for",
         "git knows no .cassette or .json file below fixtures/none",
         "no cassette of the 1 below tests/cassettes holds a secret",
     ] {
@@ -160,17 +160,39 @@ fn a_directory_git_cannot_list_fails() {
 }
 
 #[test]
-fn a_cassette_longer_than_one_is_read_fails_unread() {
+fn a_cassette_as_long_as_one_is_read_is_read_and_one_byte_longer_fails_unread() {
     let project = Project::new("cassettes-long");
-    let long = " ".repeat(16 << 20);
-    project.write("tests/cassettes/long.cassette", &format!("{{{long}}}"));
+    let most = 16 << 20;
+    let held = cassette("Accept: */*", "[]");
+    let padded = |length: usize| format!("{held}{}", " ".repeat(length - held.len()));
+    project.write("tests/cassettes/long.cassette", &padded(most));
+    let answer = project.run(&["cassettes", "--", "tests/cassettes"], &[]);
+    assert_eq!(answer.code, 0, "{}", answer.out);
+    project.write("tests/cassettes/long.cassette", &padded(most + 1));
     let answer = project.run(&["cassettes", "--", "tests/cassettes"], &[]);
     assert_eq!(answer.code, 1, "{}", answer.out);
-    assert!(
-        answer.out.contains(
-            "tests/cassettes/long.cassette: is longer than the 16777216 bytes a cassette holds"
-        ),
-        "{}",
-        answer.out
-    );
+    for said in [
+        "1 place in a cassette holds a secret, or cannot be read",
+        "tests/cassettes/long.cassette: is longer than the 16777216 bytes a cassette holds",
+    ] {
+        assert!(answer.out.contains(said), "{said}: {}", answer.out);
+    }
+}
+
+#[test]
+fn a_cassette_that_is_no_text_or_cannot_be_opened_fails_unread() {
+    let project = Project::new("cassettes-unread");
+    let directory = project.root.join("tests/cassettes");
+    std::fs::create_dir_all(&directory).unwrap();
+    std::fs::write(directory.join("bytes.cassette"), [0xff, 0xfe, 0x00]).unwrap();
+    std::os::unix::fs::symlink(directory.join("gone"), directory.join("gone.cassette")).unwrap();
+    let answer = project.run(&["cassettes", "--", "tests/cassettes"], &[]);
+    assert_eq!(answer.code, 1, "{}", answer.out);
+    for said in [
+        "2 places in the cassettes hold a secret, or cannot be read",
+        "tests/cassettes/bytes.cassette: is no text of UTF-8",
+        "tests/cassettes/gone.cassette: cannot be read: ",
+    ] {
+        assert!(answer.out.contains(said), "{said}: {}", answer.out);
+    }
 }

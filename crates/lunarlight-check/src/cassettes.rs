@@ -33,7 +33,7 @@ pub struct Cassettes {
     /// The variables of the job whose values no cassette may hold, by their
     /// names. A value is never kept here: it is read from the job as the
     /// tier runs.
-    pub secret_from: Vec<String>,
+    pub variables: Vec<String>,
     /// The directories of the cassettes, relative to the directory checked.
     /// Every `.cassette` and `.json` file git knows below one is a cassette.
     pub directories: Vec<String>,
@@ -47,37 +47,31 @@ struct Sought<'v> {
 
 /// The cassettes tier over the project `tools` run in, with the secrets of
 /// the job `variables` describe: each directory is a check of its own, and
-/// a variable it names that holds nothing is a warning, as no cassette is
-/// read for it.
+/// a variable it names that holds nothing, or a value too long to look
+/// for, is a warning, as no cassette is read for it.
 #[must_use]
 pub fn cassettes(tools: &Tools, variables: &Variables, cassettes: &Cassettes) -> Report {
     let mut report = Report::new("lunarlight-check cassettes");
     let mut sought = Vec::new();
-    let mut unset = Vec::new();
-    for variable in &cassettes.secret_from {
-        match variables
-            .get(variable)
-            .filter(|value| !value.trim().is_empty())
-        {
-            None => unset.push(variable.as_str()),
-            Some(value) => match Gate::new(&[Secret::new(value.to_owned())]) {
-                Ok(gate) => sought.push(Sought { variable, gate }),
-                Err(error) => {
-                    let finding = Finding::fail(
-                        format!("the value of {variable} cannot be looked for"),
-                        error.to_string(),
-                        "name a variable that holds one secret",
-                    );
-                    report.push("cassettes", variable.as_str(), finding);
-                }
-            },
+    let mut unread = Vec::new();
+    for variable in &cassettes.variables {
+        let value = variables.get(variable).map(str::trim);
+        let value = value.filter(|value| !value.is_empty());
+        // One value is looked for by each gate, so a value too long for
+        // one is told apart from the others, and by its name alone.
+        match value.map(|value| Gate::new(&[Secret::new(value)])) {
+            Some(Ok(gate)) => sought.push(Sought { variable, gate }),
+            _ => unread.push(variable.as_str()),
         }
     }
-    if !unset.is_empty() {
+    if !unread.is_empty() {
         let finding = Finding::warn(
-            format!("{} holds no value", unset.join(", ")),
-            "no cassette is read for its secret: a job that is not handed the secret, as one \
-             of a fork, cannot prove the cassettes hold none",
+            format!(
+                "{} holds no secret that can be looked for",
+                unread.join(", ")
+            ),
+            "no cassette is read for it: a job that is not handed the secret, as one of a \
+             fork, cannot prove the cassettes hold none",
             "hand the job the secret under that name",
         );
         report.push("cassettes", "The secrets", finding);
