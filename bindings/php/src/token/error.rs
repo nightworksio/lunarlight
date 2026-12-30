@@ -4,6 +4,7 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
+use lunarlight_said::Says as _;
 use lunarlight_token::Error;
 
 use crate::crypto::Failure;
@@ -173,11 +174,11 @@ impl TokenError {
         let unknown = failure::uncased(refusal.kind());
         let made = Reason::try_from(refusal.kind()).ok().map(|reason| Made {
             message: refusal.to_string(),
+            said: Some(refusal.said().into_owned()),
             fields: Self {
                 reason,
                 refusal: Some(refusal),
             },
-            said: None,
             previous,
         });
         made.map_or(unknown, Made::thrown)

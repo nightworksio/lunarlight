@@ -15,6 +15,7 @@ use Lunarlight\Problem;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Handed;
 use Lunarlight\Tests\Support\Printing;
+use Lunarlight\Tests\Support\Said;
 use Lunarlight\Tests\Support\Tables;
 use Lunarlight\Token\Codes;
 use Lunarlight\Token\Expect;
@@ -237,6 +238,9 @@ final class TokenClassesTest extends TestCase
         );
         $drawn = $reason === Reason::Unrandom ? 'no bytes are left to draw' : null;
         self::assertSame($drawn, $refused->getPrevious()?->getMessage());
+        $ids = Said::ids($refused->said());
+        $named = array_filter($ids, static fn(string $id): bool => str_ends_with($id, '.' . $reason->value));
+        self::assertNotSame([], $named, implode(', ', $ids));
         $code = Problem\Code::declare('TOK-1', 400, 'No token', 'Ask for another.', 'https://acme.example/errors');
         self::assertStringContainsString($refused->getMessage(), (string) $refused->explain($code)->detail());
     }
