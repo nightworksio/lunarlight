@@ -191,6 +191,17 @@ class Secret(_Redacted):
         the value would be, so it is never a part of the secret itself."""
         return self._name
 
+    def with_name(self, name: str) -> Secret:
+        """The same secret under the name ``name``: its value, when it
+        expires and the hosts it is bound to are kept, and it is shown by
+        the new name."""
+        if not isinstance(name, str):
+            raise TypeError("a secret's name is a str")
+        held = Secret(self._value(), name)
+        object.__setattr__(held, "_expires", self._expires)
+        object.__setattr__(held, "_bound", self._bound)
+        return held
+
     def with_expires(self, at: datetime) -> Secret:
         """The same secret, good until ``at`` and not from then on: a
         credential issued for a time, such as a token minted for an hour.
