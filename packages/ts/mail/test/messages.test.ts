@@ -200,12 +200,6 @@ test.each([
         {},
     ],
     [
-        messages.kindUnanswered(),
-        'the connection to the SMTP server could not be made or broke off, or the server said nothing in time',
-        'mail.kind.unanswered',
-        {},
-    ],
-    [
         messages.duringGreeting(within),
         'within in its greeting',
         'mail.during.greeting',
@@ -276,21 +270,6 @@ test.each([
         'within: it is 2 bytes, and may be 3',
         'mail.more.sizes',
         { fault: { id: 'acme.within', arguments: {} }, bytes: 2, most: 3 },
-    ],
-    [
-        messages.moreWritten(within),
-        'within, after the whole message was written, so it may have been delivered',
-        'mail.more.written',
-        { fault: { id: 'acme.within', arguments: {} } },
-    ],
-    [
-        messages.moreConnection(within, within),
-        'within: within',
-        'mail.more.connection',
-        {
-            fault: { id: 'acme.within', arguments: {} },
-            connection: { id: 'acme.within', arguments: {} },
-        },
     ],
     [
         messages.vendorsOf('p1', within),

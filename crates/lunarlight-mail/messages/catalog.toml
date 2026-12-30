@@ -16,3 +16,6 @@ file = "src/messages.rs"
 language = "typescript"
 file = "../../packages/ts/mail/src/messages.ts"
 groups = ["during", "kind", "more", "vendors"]
+# A connection that failed, or a mail that was written whole before it did, is `deliver`'s, which
+# the crate alone carries.
+without = ["kind.unanswered", "more.written", "more.connection"]
