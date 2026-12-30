@@ -1,3 +1,5 @@
+import { ESCAPED } from './escaped.ts';
+
 /**
  * Bytes in memory of their own, which is what WebCrypto takes: never memory another thread can
  * change.
@@ -379,10 +381,43 @@ export function sameAscii(one: string, other: string): boolean {
     return lower(one) === lower(other);
 }
 
-// A character that Rust's `{:?}` writes as an escape, as `debugQuoted` says.
-const ESCAPED = /["\\\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Grapheme_Extend}]|(?! )\p{Zs}/gu;
 // Half a character, which a string of Rust cannot hold.
 const HALF = /\p{Cs}/gu;
+
+/**
+ * The runs of the characters Rust's `{:?}` writes as their escape, each its first and last code
+ * point, read of `ESCAPED` the first time a text is quoted.
+ */
+const QUOTED: { escaped?: readonly (readonly [number, number])[] } = {};
+
+/**
+ * Whether `{:?}` writes `code` as its escape, by the table `escaped.txt` of the crate
+ * `lunarlight-unicode`, at its version of Unicode. The engine's own `\p{…}` answers by the
+ * Unicode it was built with, and a message has to say the same in every runtime.
+ */
+function escaped(code: number): boolean {
+    QUOTED.escaped ??=
+        ESCAPED.split('\n')[1]
+            ?.split(' ')
+            .slice(1)
+            .map((run): readonly [number, number] => {
+                const [first, last] = run.split('-').map((point) => Number.parseInt(point, 16));
+                return [Number(first), Number(last ?? first)];
+            }) ?? [];
+    const runs = QUOTED.escaped;
+    // The first run that does not end before `code`, which holds it where it begins at or before.
+    let low = 0;
+    let high = runs.length;
+    while (low < high) {
+        const middle = (low + high) >>> 1;
+        if (Number(runs[middle]?.[1]) < code) {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    return Number(runs[low]?.[0]) <= code;
+}
 
 /**
  * `text` quoted as the Rust engines quote a text in a message, which is as Rust's `{:?}` writes a
@@ -393,11 +428,15 @@ const HALF = /\p{Cs}/gu;
  * such as `\u{1}`. A message of a package says what it refuses in the words every language says it
  * in.
  *
+ * Which characters those are is the table `escaped.txt` of the crate `lunarlight-unicode`, at
+ * Unicode 17.0.0, the crate's version. A crate writes `{:?}` by the Unicode of the toolchain it is
+ * built with, so a character a later Unicode assigns is escaped until both know it.
+ *
  * It is not `shown` of `@nightworksio/lunarlight-shown`, which writes a value for a log or a
  * terminal as Rust's `escape_default` does, unquoted and by other rules.
  */
 export function debugQuoted(text: string): string {
-    return `"${text.replace(HALF, '\ufffd').replace(ESCAPED, escape)}"`;
+    return `"${Array.from(text.replace(HALF, '\ufffd'), escape).join('')}"`;
 }
 
 function escape(character: string): string {
@@ -414,7 +453,9 @@ function escape(character: string): string {
             return String.raw`\r`;
         case '\0':
             return String.raw`\0`;
-        default:
-            return String.raw`\u{${Number(character.codePointAt(0)).toString(16)}}`;
+        default: {
+            const code = Number(character.codePointAt(0));
+            return escaped(code) ? String.raw`\u{${code.toString(16)}}` : character;
+        }
     }
 }
