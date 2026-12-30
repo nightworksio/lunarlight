@@ -19,11 +19,16 @@
 //!
 //! - [`read`] reads a playlist of either kind into a [`Playlist`]: its
 //!   [`Tag`]s with their [`Attribute`]s, its [`Address`]es, each line it
-//!   skipped with the [`Skip`] that says why, and its [`Variables`].
+//!   skipped with the [`Skip`] that says why, and its [`Variables`]. A
+//!   playlist no line makes one kind or the other, such as `#EXTM3U` alone,
+//!   is [`PlaylistKind::Either`], and the caller decides.
 //! - Tags are matched in the exact case RFC 8216 §4.1 gives them. A line
 //!   that would be a known tag in another case is a comment, and is
 //!   reported as [`Skip::TagCase`], so a caller can refuse a playlist a
-//!   lenient player might read otherwise.
+//!   lenient player might read otherwise. A line with spaces before its
+//!   `#` is neither a tag nor an address, and is reported as
+//!   [`Skip::Indented`], since a player that trims its lines reads a tag
+//!   there.
 //! - An attribute list is split at the commas outside its quoted strings
 //!   and held to the grammar of §4.2. A [`Value`] is kept as written and
 //!   read as the type the caller asks for: a quoted or enumerated string,

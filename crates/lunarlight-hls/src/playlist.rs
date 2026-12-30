@@ -8,26 +8,32 @@ use crate::options::Limits;
 use crate::value::Value;
 use crate::variables::Variables;
 
-/// Which of the two kinds of playlist it is (RFC 8216 §4.1).
+/// Which of the two kinds of playlist it is (RFC 8216 §4.1), or that no
+/// line says which.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum PlaylistKind {
     /// A media playlist: segments, and the tags that describe them.
     Media,
     /// A multivariant playlist, which RFC 8216 calls a master playlist: the
-    /// variants and renditions a player chooses among. A playlist with
-    /// neither kind's tags is an empty one of these, as §4.1 of the second
-    /// edition says.
+    /// variants and renditions a player chooses among.
     Multivariant,
+    /// A playlist with no line that only one kind may have: its header and
+    /// the tags both kinds may have, such as `EXT-X-VERSION` and
+    /// `EXT-X-DEFINE`. It is an empty playlist of either kind, and naming
+    /// one would tell a caller what no line says, so a caller that needs a
+    /// kind decides. It may import variables, as a media playlist may.
+    Either,
 }
 
 impl PlaylistKind {
-    /// `media` or `multivariant`.
+    /// `media`, `multivariant` or `either`.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
             Self::Media => "media",
             Self::Multivariant => "multivariant",
+            Self::Either => "either",
         }
     }
 }
@@ -332,11 +338,17 @@ pub enum Skip {
     /// The line is the address of an `EXT-X-STREAM-INF` that was skipped,
     /// which a client ignores with it.
     SkippedVariant,
+    /// The line opens with spaces and then `#`. RFC 8216 allows no space
+    /// before a tag, and an address opens with no `#`, so it is neither. A
+    /// player that trims its lines reads it as a tag or a comment, and may
+    /// fetch an address in it that is not among [`Playlist::addresses`].
+    Indented,
 }
 
 impl Skip {
     /// The reason's name, in `snake_case`: `blank`, `comment`, `tag_case`,
-    /// `unknown_tag`, `required_attribute` or `skipped_variant`.
+    /// `unknown_tag`, `required_attribute`, `skipped_variant` or
+    /// `indented`.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -346,6 +358,7 @@ impl Skip {
             Self::UnknownTag => "unknown_tag",
             Self::RequiredAttribute => "required_attribute",
             Self::SkippedVariant => "skipped_variant",
+            Self::Indented => "indented",
         }
     }
 }
