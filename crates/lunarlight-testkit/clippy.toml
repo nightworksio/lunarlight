@@ -16,19 +16,14 @@
 # Its tests make the directories they refresh in, under the target directory.
 # Clippy reads the nearest clippy.toml and no other, so every other ban is
 # repeated here and still holds, in the tests as well.
+# What follows is written by `lunarlight-arch clippy --write` from the workspace's clippy.toml and this crate's row.
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 # Names that are written in prose as their owners write them.
-doc-valid-idents = ["CloudEvents", "DeepL", "LibreTranslate", "MathML", "NightWorks", "PayPal", "WebCrypto", ".."]
+doc-valid-idents = ["CloudEvents", "DeepL", "DynamoDB", "LibreTranslate", "MathML", "NightWorks", "PayPal", "WebCrypto", ".."]
 
-# A component is handed what it reads: the time through `Clock`, a secret
-# through `Secrets`, the network through `Http`. That is what lets every core
-# crate build for wasm32, where none of these exist to be reached for. A crate
-# whose purpose is one of these (the environment-backed `Secrets`, a runtime
-# adapter, the architecture tooling) carries a clippy.toml of its own without
-# the bans, and its module doc says what it reaches.
 disallowed-methods = [
   { path = "std::env::args", reason = "argv belongs to the application" },
   { path = "std::env::args_os", reason = "argv belongs to the application" },

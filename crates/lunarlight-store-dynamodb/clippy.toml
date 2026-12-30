@@ -1,5 +1,6 @@
 # It reads a clock, a source of random bytes and a client it is handed. Only its
 # test reaches anything itself, which is a server on loopback.
+# What follows is written by `lunarlight-arch clippy --write` from the workspace's clippy.toml and this crate's row.
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
