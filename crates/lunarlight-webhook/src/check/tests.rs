@@ -156,3 +156,34 @@ fn a_delivery_names_the_scheme_it_was_checked_under() {
     assert_eq!(gitlab.scheme(), "gitlab_token");
     assert_ne!(matrix, gitlab);
 }
+
+#[test]
+fn a_delivery_names_the_body_it_was_checked_with_and_the_key_that_held() {
+    let keys: Keys = [
+        Key::new(Secret::new("another app's token")).with_id("app-a"),
+        Key::new(Secret::new("hs-token")).with_id("app-b"),
+    ]
+    .into_iter()
+    .collect();
+    let headers = Headers::received([("authorization", "Bearer hs-token")]);
+    let crypto = RustCrypto::verifying();
+    let checked = |keys: &Keys| {
+        let scheme = &vendors::MATRIX_APPSERVICE;
+        answered(verify(&crypto, scheme, &headers, b"{}", keys, &at()))
+            .unwrap()
+            .unwrap()
+    };
+    let verified = checked(&keys);
+    assert_eq!(verified.key(), Some("app-b"));
+    // The SHA-256 of `{}`.
+    let digest = "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a";
+    assert_eq!(verified.digest(), Some(digest));
+    assert!(verified.vouches_for(b"{}"));
+    for other in [&b"{} "[..], b"", b"{\"a\":1}"] {
+        assert!(!verified.vouches_for(other), "{other:?}");
+    }
+    // A key the caller gave no id names none.
+    let unnamed = checked(&Keys::from(Secret::new("hs-token")));
+    assert_eq!(unnamed.key(), None);
+    assert_eq!(unnamed.digest(), Some(digest));
+}

@@ -157,6 +157,9 @@ fn a_token_its_issuer_signed_is_taken_with_what_it_says() {
         verified.until,
         Some(Timestamp::from_second(NOW + 300 + 60).unwrap())
     );
+    // A token covers no body, and is checked with a key set.
+    assert_eq!((verified.digest(), verified.key()), (None, None));
+    assert!(!verified.vouches_for(b""));
 }
 
 #[test]
