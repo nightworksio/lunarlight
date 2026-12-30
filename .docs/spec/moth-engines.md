@@ -10,13 +10,13 @@ Moth, and a feature crate joins it to an application
 | Component | Place | What it holds | The feature crate, and what it adds |
 |---|---|---|---|
 | `pace` | L3, rank 0 | `Failure`, why a piece of work was not done, and the rule that says whether and when it is tried again | none: `queue`, `workflow` and `mailer` answer with it |
-| `queue` | L3, rank 3 | messages, consumers, tries, dead letters, the marks of work done and the queue in a table | `moth-queue`: `AppQueues`, an application's consumers |
-| `sql` | L3, rank 3 | typed statements, rows, pages, cursors, factories and the runner of migrations | `moth-sql`: `AppSql`, migrations run as an application starts, and `AppRemoteSql`, the database answered to the application's other hosts |
+| `queue` | L3, rank 1 | messages, consumers, tries, dead letters, the marks of work done and the queue in a table | `moth-queue`: `AppQueues`, an application's consumers |
+| `sql` | L3, rank 1 | typed statements, rows, pages, cursors, factories and the runner of migrations | `moth-sql`: `AppSql`, migrations run as an application starts, and `AppRemoteSql`, the database answered to the application's other hosts |
 | `workflow` | L3, rank 1 | steps, their journal, the port of instances and the engine over a store | `moth-workflow`: `AppWorkflows`, an application's workflows and their job |
 | `mailer` | L3, rank 1 | the mailer, its transports, its errors and the wording of a notice | none: an application holds a `Mailer` in its context |
 | `signin` | L3, rank 1 | sessions, bearer tokens, access keys and their scopes, sign-in by a password, a link, a provider or a passkey, a second factor, the check of a request's origin, policies and every refusal | `moth-auth`: `AppAuth`, which admits a request's session, token and access key, and sends its outbox once it was answered, and the arguments of a handler |
 | `signin-mailer` | L3, rank 2 | `Notifier`, which sends the notices of `signin` through a mailer | none: an application makes its `Outbox` over it |
-| `webhook-sender` | L3, rank 4 | the webhooks an application sends: their signing, their tries, the rule that switches a subscriber off, and their records | `moth-webhook`: `AppWebhooks`, the job that sends the webhooks the context holds, `Sending`, which a handler takes, and `app.webhook`, a route whose deliveries `webhook` verifies |
+| `webhook-sender` | L3, rank 2 | the webhooks an application sends: their signing, their tries, the rule that switches a subscriber off, and their records | `moth-webhook`: `AppWebhooks`, the job that sends the webhooks the context holds, `Sending`, which a handler takes, and `app.webhook`, a route whose deliveries `webhook` verifies |
 | `spa` | L2, rank 0 | a built single-page app: its files, its page, the policy made of it and what each request is answered | `moth-spa`: `AppSpa`, a route for each file and path |
 | `contract` | L2, rank 1 | an API's operations and types, its OpenAPI document written and read, the diff against the one released, and its clients in four languages | `moth-contract`: `AppContract`, which holds each operation to a route of the application, `Valid`, and the `Rules` of a body |
 | `catalog` | L2, rank 1 | the messages of an application and of the crates it is built with, and what puts one into a language | `moth-locale`: `Languages`, which finds the language of a request, and `Language`, which a handler takes |
@@ -27,10 +27,12 @@ three answer from what they hold, and are engines. None is a runtime's, and each
 builds for both wasm32 targets.
 
 A rank is what a crate's dependencies give it (SPEC 2.2), its tests'
-among them. `queue` and `sql` are tested over SQLite in memory,
-`store-sqlite`, which stands at rank 2. `workflow`, `mailer` and
-`signin` name `pace`, `store` or both, at rank 0, and `signin-mailer`
-names those last two. `webhook-sender` keeps its deliveries through `queue`.
+among them, but for the adapters its tests run over. `queue`, `sql`,
+`workflow`, `mailer` and `signin` name `pace`, `store` or both, at rank 0,
+and `signin-mailer` names those last two. `webhook-sender` keeps its
+deliveries through `queue`. `queue`, `sql` and `webhook-sender` are tested
+over SQLite in memory, `store-sqlite`, which their ranks are not counted
+from.
 
 `contract`'s tests send a client it writes through `client`, an engine at
 rank 0.
