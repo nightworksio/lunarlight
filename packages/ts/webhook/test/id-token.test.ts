@@ -131,6 +131,8 @@ test('a token its issuer signed is taken with what it says', async () => {
         proof: 'presented',
         id: `openid:${digest}`,
         until: new Date((NOW + 360) * 1000),
+        key: null,
+        digest: null,
     });
     expect(await kind(signed({}, { alg: 'RS256', kid: 'rsa' }, 'rsa'))).toBe('ok');
 });

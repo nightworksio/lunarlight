@@ -60,8 +60,8 @@ export async function answer(input: Fields): Promise<unknown> {
               : input['openid'] === undefined
                 ? delivered(input)
                 : pushed(input);
-    const { proof, id } = await answered;
-    return { proof, id };
+    const { proof, id, key, digest } = await answered;
+    return { proof, id, key, digest };
 }
 
 /** The headers that sign the delivery a vector of `sign/` describes. */

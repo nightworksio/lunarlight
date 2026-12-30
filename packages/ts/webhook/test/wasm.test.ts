@@ -49,7 +49,7 @@ interface Asked {
 
 /** A module that records what it is asked, and answers `proven`, or throws `failure`. */
 function fake(
-    proven: object = { proof: 'signed', id: 'acme:1', until: null },
+    proven: object = { proof: 'signed', id: 'acme:1', until: null, key: null, digest: 'ab' },
     failure?: unknown,
     subject: string | null = 's',
     keyId: string | null = 'k',
@@ -158,6 +158,8 @@ test('a delivery is handed over as the module reads it', async () => {
         proof: 'signed',
         id: 'acme:1',
         until: '2026-01-01T00:05:00Z',
+        key: 'k',
+        digest: 'ab',
     });
     expect(await useWasm(Promise.resolve(module))).toBe(true);
     const headers = new Headers({ 'X-Sig': 'z' });
@@ -171,6 +173,8 @@ test('a delivery is handed over as the module reads it', async () => {
         proof: 'signed',
         id: 'acme:1',
         until: new Date('2026-01-01T00:05:00Z'),
+        key: 'k',
+        digest: 'ab',
     });
     await verify(
         { kind: 'body', header: 'h', prefix: 'p', hash: 'sha1', encoding: 'hex', more: 1 } as never,
@@ -270,7 +274,13 @@ test('what is not a delivery is refused as without the module', async () => {
 });
 
 test('a token is handed over with its keys and its issuers', async () => {
-    const { module, asked } = fake({ proof: 'presented', id: null, until: null });
+    const { module, asked } = fake({
+        proof: 'presented',
+        id: null,
+        until: null,
+        key: null,
+        digest: null,
+    });
     await useWasm(module);
     const token = {
         headers: [['authorization', 'Bearer t']] as [string, string][],
@@ -283,6 +293,8 @@ test('a token is handed over with its keys and its issuers', async () => {
         proof: 'presented',
         id: null,
         until: null,
+        key: null,
+        digest: null,
     });
     await verifyToken({ ...token, jwks: undefined });
     expect(asked.map(({ request }) => request)).toEqual([
@@ -307,7 +319,13 @@ test('a token is handed over with its keys and its issuers', async () => {
 });
 
 test('an ID token is handed over with its keys and its rules, and read back', async () => {
-    const proven = { proof: 'presented', id: 'openid:ab', until: '2026-01-01T00:06:00Z' };
+    const proven = {
+        proof: 'presented',
+        id: 'openid:ab',
+        until: '2026-01-01T00:06:00Z',
+        key: null,
+        digest: null,
+    };
     const { module, asked } = fake(proven);
     await useWasm(module);
     const check = {
@@ -486,7 +504,13 @@ test('an ID token is screened by the module with its rules and no keys', async (
 });
 
 test('a token that names no one is read back with no subject', async () => {
-    const proven = { proof: 'presented', id: 'openid:ab', until: '2026-01-01T00:06:00Z' };
+    const proven = {
+        proof: 'presented',
+        id: 'openid:ab',
+        until: '2026-01-01T00:06:00Z',
+        key: null,
+        digest: null,
+    };
     const { module } = fake(proven, undefined, null);
     await useWasm(module);
     const check = {
@@ -583,7 +607,14 @@ test('once hands the module its own delivery, and accepts any other itself', asy
         '9999-12-30T22:00:00.999Z',
     ]);
     // A delivery the module did not verify, such as one written out by hand, is the package's own.
-    const own: Verified = { scheme: 'acme', proof: 'signed', id: 'acme:2', until: null };
+    const own: Verified = {
+        scheme: 'acme',
+        proof: 'signed',
+        id: 'acme:2',
+        until: null,
+        key: null,
+        digest: null,
+    };
     const before = asked.length;
     expect(await once(own, { insert: () => Promise.resolve(true) }, NOW)).toBe(own);
     expect(asked).toHaveLength(before);
@@ -623,7 +654,14 @@ test('release hands the module its own delivery, and releases any other itself',
     const again = await verify('stripe', delivery);
     await expect(release(again, seen)).rejects.toThrow(new TypeError('the answer is not one'));
     // A delivery the module did not verify, such as one written out by hand, is the package's own.
-    const own: Verified = { scheme: 'acme', proof: 'signed', id: 'acme:2', until: null };
+    const own: Verified = {
+        scheme: 'acme',
+        proof: 'signed',
+        id: 'acme:2',
+        until: null,
+        key: null,
+        digest: null,
+    };
     const before = asked.length;
     await release(own, seen);
     await release({ ...own, id: null }, seen);
@@ -634,7 +672,14 @@ test('release hands the module its own delivery, and releases any other itself',
 });
 
 test('a delivery is remembered until a time, through a module or not', async () => {
-    const verified: Verified = { scheme: 'acme', proof: 'signed', id: 'acme:1', until: null };
+    const verified: Verified = {
+        scheme: 'acme',
+        proof: 'signed',
+        id: 'acme:1',
+        until: null,
+        key: null,
+        digest: null,
+    };
     const seen = { insert: () => Promise.resolve(true) };
     const none = 'a delivery is remembered until a time, and this is none';
     await expect(once(verified, seen, new Date(Number.NaN))).rejects.toThrow(new TypeError(none));
@@ -755,7 +800,13 @@ test('a module that verifies and does not check ID tokens is used for the one, a
 });
 
 test('a Bot Framework delivery is handed over with its keys, its cloud and its bot, and read back', async () => {
-    const proven = { proof: 'presented', id: 'openid:cd', until: '2026-01-01T00:10:00Z' };
+    const proven = {
+        proof: 'presented',
+        id: 'openid:cd',
+        until: '2026-01-01T00:10:00Z',
+        key: null,
+        digest: null,
+    };
     const { module, asked } = fake(proven);
     await useWasm(module);
     const delivery = {

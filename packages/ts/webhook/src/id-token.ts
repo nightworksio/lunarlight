@@ -315,6 +315,8 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
             proof: 'presented',
             id: `${SCHEME}:${hex(sha256(input))}`,
             until: new Date(at),
+            key: null,
+            digest: null,
         },
     );
 }
