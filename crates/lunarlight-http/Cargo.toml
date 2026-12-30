@@ -24,6 +24,8 @@ problem = ["dep:lunarlight-problem"]
 http = { workspace = true, optional = true }
 # The instant a response's `Date` names. A retry's wait is measured from it.
 jiff.workspace = true
+# Digits read as a number within a bound, as every component reads one.
+lunarlight-bytes.workspace = true
 # The time a cookie jar lets a cookie go by.
 lunarlight-clock.workspace = true
 # The byte sequences of a structured field and the pair of `Basic`

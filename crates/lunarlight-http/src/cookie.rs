@@ -9,6 +9,7 @@
 use std::fmt;
 
 use jiff::Timestamp;
+use lunarlight_bytes::{decimal, digits};
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::date::http_date;
@@ -451,22 +452,21 @@ fn reads_back(domain: &str) -> bool {
 /// RFC 6265bis, section 5.6.2): digits, with an optional `-` before them;
 /// 0 for none or less, and at most [`MOST_MAX_AGE`].
 fn seconds(value: &str) -> Option<u32> {
-    let (negative, digits) = match value.strip_prefix('-') {
-        Some(digits) => (true, digits),
+    let (negative, written) = match value.strip_prefix('-') {
+        Some(written) => (true, written),
         None => (false, value),
     };
-    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+    if !digits(written) {
         return None;
     }
     if negative {
         return Some(0);
     }
-    Some(digits.bytes().fold(0_u32, |count, digit| {
-        count
-            .saturating_mul(10)
-            .saturating_add(u32::from(digit.saturating_sub(b'0')))
-            .min(MOST_MAX_AGE)
-    }))
+    Some(
+        decimal(written, MOST_MAX_AGE.into())
+            .and_then(|count| u32::try_from(count).ok())
+            .unwrap_or(MOST_MAX_AGE),
+    )
 }
 
 /// What a cookie or a `Cookie` header could not be written with.
