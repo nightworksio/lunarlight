@@ -2,11 +2,12 @@
 
 use std::future::Future;
 
-use js_sys::{Array, Error, Function, Object, Reflect, Uint8Array};
+use js_sys::{Array, Error, Function, Object, Promise, Reflect, Uint8Array};
 use lunarlight_egress::{Egress, Policy, Timed, Timeout, Unkept, as_judged, timer_millis};
 use lunarlight_http::{Capped, Headers, Http, HttpError, Request, Response, UnansweredKind};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
+use wasm_bindgen_futures::JsFuture;
 
 use crate::limits::{unsendable, without_url};
 use crate::timer::FetchTimer;
@@ -83,14 +84,20 @@ extern "C" {
     fn value(this: &Part) -> Option<Uint8Array>;
 }
 
-/// [`Http`] over the `fetch` of the Worker this runs in.
+/// [`Http`] over the `fetch` of the host this runs in, or over one it was
+/// handed.
 ///
-/// It is made by [`client`] alone, behind the policy: `fetch` goes wherever a
-/// URL leads, and there is nothing on a request it could be held to.
+/// It is made by [`client`] and [`client_through`] alone, behind the policy:
+/// `fetch` goes wherever a URL leads, and there is nothing on a request it
+/// could be held to.
 #[derive(Debug, Clone)]
 pub struct FetchHttp {
     idle: Timeout,
     total: Option<Timeout>,
+    /// The `fetch` it sends through where it was handed one, and the host's
+    /// own otherwise. The host runs one thread, which the function is never
+    /// sent from.
+    through: Option<SendWrapper<Function>>,
 }
 
 /// A client that sends what `policy` allows, as far as `fetch` can keep it.
@@ -106,6 +113,30 @@ pub fn client(policy: Policy) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, Un
     let http = FetchHttp {
         idle: policy.idle,
         total: policy.total,
+        through: None,
+    };
+    Egress::hosted_on(http, FetchTimer, policy)
+}
+
+/// The same client, sending through `fetch`: a function that takes a
+/// `Request` and answers a `Response`, or a promise of one, as the host's
+/// own `fetch` does. A host that hands its ports in, rather than have them
+/// found by name, hands this one in so; a test hands in one of its own.
+///
+/// `fetch` is held to the policy as the host's is: it is handed only what
+/// the policy let through, and the URL it is handed is judged again.
+///
+/// # Errors
+///
+/// When the policy asks what `fetch` cannot keep, as [`Unkept`] says.
+pub fn client_through(
+    policy: Policy,
+    fetch: Function,
+) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, Unkept> {
+    let http = FetchHttp {
+        idle: policy.idle,
+        total: policy.total,
+        through: Some(SendWrapper::new(fetch)),
     };
     Egress::hosted_on(http, FetchTimer, policy)
 }
@@ -116,24 +147,32 @@ impl Http for FetchHttp {
     /// JavaScript values in it are not.
     fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
         let (idle, total) = (self.idle, self.total);
-        SendWrapper::new(async move { sent(&request, idle, total).await })
+        let through = self.through.as_deref().cloned();
+        SendWrapper::new(async move { sent(&request, idle, total, through.as_ref()).await })
     }
 }
 
 /// What `request` is answered with, where `fetch` can send it, within
 /// `total` where there is one, and with nothing coming back for no more than
-/// `idle`.
+/// `idle`; sent through `through` where it is handed one, and through the
+/// host's own `fetch` otherwise.
 pub(crate) async fn sent(
     request: &Request,
     idle: Timeout,
     total: Option<Timeout>,
+    through: Option<&Function>,
 ) -> Result<Response, HttpError> {
     if let Some(refused) = unsendable(request) {
         return Err(refused);
     }
-    exchange(request, timer_millis(idle), total.map(timer_millis))
-        .await
-        .map_err(|(unanswered, why)| HttpError::new(unanswered, &request.url, why))
+    exchange(
+        request,
+        timer_millis(idle),
+        total.map(timer_millis),
+        through,
+    )
+    .await
+    .map_err(|(unanswered, why)| HttpError::new(unanswered, &request.url, why))
 }
 
 /// The timers a request is given up on by, which abort it through one
@@ -206,11 +245,12 @@ impl Drop for Timers {
 
 /// What `request`, which may be sent, is answered with, within `total`
 /// milliseconds where there is a total, and with nothing coming back for no
-/// more than `idle`.
+/// more than `idle`, through `through` where there is one.
 async fn exchange(
     request: &Request,
     idle: i32,
     total: Option<i32>,
+    through: Option<&Function>,
 ) -> Result<Response, (UnansweredKind, String)> {
     let unsent = |_| {
         let why = "its URL or one of its headers cannot be sent";
@@ -227,7 +267,7 @@ async fn exchange(
     // reads as leading elsewhere than the policy judged is not sent.
     as_judged(&request.url.expose(), asked.url())
         .map_err(|why| (UnansweredKind::Refused, why.to_owned()))?;
-    let answer = answered(&asked, request, &mut timers).await;
+    let answer = answered(&asked, request, &mut timers, through).await;
     timers.ended = true;
     answer.map_err(|thrown| {
         let said = thrown
@@ -275,8 +315,18 @@ async fn answered(
     asked: &Asked,
     request: &Request,
     timers: &mut Timers,
+    through: Option<&Function>,
 ) -> Result<Response, JsValue> {
-    let answered = fetch(asked).await?;
+    let answered = match through {
+        // What a function answers is read as a promise of it, so a `fetch`
+        // that answers at once is taken as one that answers later; and as a
+        // `Response`, as the host's own is, whatever it was made by.
+        Some(fetch) => {
+            let answer = Promise::resolve(&fetch.call1(&JsValue::UNDEFINED, asked)?);
+            JsFuture::from(answer).await?.unchecked_into::<Answered>()
+        }
+        None => fetch(asked).await?,
+    };
     timers.heard();
     let headers = Array::from(&answered.headers());
     let mut response = Response::new(

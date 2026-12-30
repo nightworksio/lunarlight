@@ -12,6 +12,11 @@ has `fetch`: anywhere else this crate is empty.
 A policy's deadline over a request and every redirect it follows is kept,
 on the host's `setTimeout`, and what is under way as it passes is aborted.
 
+`client_through` is the same client over a `fetch` it is handed: for a
+host whose ports are handed in from JavaScript rather than found by name,
+and for a test that hands in its own. What the policy refuses never
+reaches it.
+
 ## What cannot be kept here
 
 A Worker has no socket, only `fetch`, and `fetch` looks names up, trusts

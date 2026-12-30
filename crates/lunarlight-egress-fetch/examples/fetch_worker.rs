@@ -5,7 +5,7 @@
 mod worker {
     use js_sys::{Array, Function, Object, Promise, Reflect, global};
     use lunarlight_egress::{Outward, Policy, Timeout};
-    use lunarlight_egress_fetch::{page, page_origin};
+    use lunarlight_egress_fetch::{client_through, page, page_origin};
     use lunarlight_http::{Http, Method, Request, UnansweredKind};
     use lunarlight_secret::SecretText;
     use lunarlight_testkit::hosted::{CONFORMS, HeaderBytes, Timers, egress_conformance, said};
@@ -189,6 +189,46 @@ mod worker {
         wrong
     }
 
+    /// What a client handed its own `fetch` did otherwise than it does: it
+    /// sends what the policy lets through by that `fetch` and by no other,
+    /// and hands it nothing the policy refuses.
+    async fn through(service: &str) -> Vec<String> {
+        let mut wrong = Vec::new();
+        let host = Reflect::get(&global(), &"fetch".into()).unwrap_or(JsValue::UNDEFINED);
+        let Ok(host) = host.dyn_into::<Function>() else {
+            return vec!["the host has no fetch to hand over".to_owned()];
+        };
+        let counted = std::rc::Rc::new(std::cell::Cell::new(0_u32));
+        let counting = std::rc::Rc::clone(&counted);
+        let fetch = Closure::<dyn FnMut(JsValue) -> JsValue>::new(move |asked: JsValue| {
+            counting.set(counting.get().saturating_add(1));
+            host.call1(&JsValue::UNDEFINED, &asked)
+                .unwrap_or_else(|thrown| thrown)
+        });
+        let handed: Function = fetch.as_ref().clone().unchecked_into();
+        let policy = Policy::STANDARD.outward(Outward::InternalAllowed);
+        let Ok(client) = client_through(policy, handed) else {
+            return vec!["no client is made through a fetch it is handed".to_owned()];
+        };
+        let said = SecretText::plain(format!("{service}/said"));
+        let answer = client.send(Request::new(Method::Get, said)).await;
+        if answer.map(|answer| answer.status).ok() != Some(200) {
+            wrong.push("a request through the fetch it is handed is not answered".to_owned());
+        }
+        if counted.get() != 1 {
+            wrong.push(format!(
+                "the fetch it is handed sent {} requests, not 1",
+                counted.get()
+            ));
+        }
+        let refused = SecretText::plain("ftp://notes.example/".to_owned());
+        let _refused = client.send(Request::new(Method::Get, refused)).await;
+        if counted.get() != 1 {
+            wrong.push("a request the policy refuses reached the fetch it is handed".to_owned());
+        }
+        wrong
+    }
+
     /// Runs the suite against `service`, with `timers` counting the timers
     /// the Worker set that wait, and answers what failed.
     #[wasm_bindgen]
@@ -200,6 +240,7 @@ mod worker {
         let mut failures = timed(&service, &timers).await;
         failures.extend(aborted(&service).await.err());
         failures.extend(paged(&service).await);
+        failures.extend(through(&service).await);
         if suite != CONFORMS {
             failures.insert(0, suite);
         }

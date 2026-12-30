@@ -65,7 +65,7 @@ impl Http for PageHttp {
             if let Some(refused) = unpaged(&request, origin.as_deref(), online == Some(false)) {
                 return Err(refused);
             }
-            let response = sent(&request, idle, Some(total)).await?;
+            let response = sent(&request, idle, Some(total), None).await?;
             // A page is not shown where a redirect leads, nor its status: it
             // is told of one by a status there is none of.
             if response.status == 0 {
