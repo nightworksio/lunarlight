@@ -2,7 +2,7 @@
 // is an answer. A client's account of a failure quotes the URL it failed on, so the URL and the
 // account are kept with every credential in them withheld, as they are made.
 
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message } from '@nightworksio/lunarlight-said';
 import {
     type Misdirected,
     REDACTED,
@@ -71,12 +71,10 @@ export function connected(unanswered: Unanswered): boolean {
 }
 
 /** Nothing answered a request: how far it got, the URL tried and the client's words, withheld. */
-export class HttpError extends Error implements Says {
+export class HttpError extends KindedError<Unanswered> {
     override readonly name = 'HttpError';
-    /** What it says, in no language. */
-    readonly said: Said;
     /** How far the request got, which is the error's kind in every language. */
-    readonly kind: Unanswered;
+    declare readonly kind: Unanswered;
     /** The URL that was tried, without its credentials. */
     readonly url: string;
     /** The client's own account of why, without any credential it quoted. */
@@ -107,10 +105,7 @@ export class HttpError extends Error implements Says {
         const held = typeof url === 'string' ? SecretText.of(url) : url;
         const shown = held.withoutCredentials();
         const said = withheldText(withoutSecrets(reason, held.secrets(), () => REDACTED));
-        const message = SAID[unanswered](shown, said);
-        super(message.english);
-        this.said = message.said;
-        this.kind = unanswered;
+        super(unanswered, SAID[unanswered](shown, said));
         this.url = shown;
         this.reason = said;
         this.attempts = attempts;

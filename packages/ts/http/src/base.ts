@@ -19,7 +19,7 @@
 // given no origin and is below no base: what is judged here is where the request goes.
 
 import { lower, trimmed, trimmedEnd } from '@nightworksio/lunarlight-shared';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message } from '@nightworksio/lunarlight-said';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import * as messages from './messages.ts';
@@ -85,19 +85,12 @@ const OWN_PORTS: ReadonlyMap<string, number> = new Map([
  * Why a text is no base. It holds the fault and never the text: a text that is no base may hold a
  * login, and a login is a credential.
  */
-export class BaseError extends Error implements Says {
+export class BaseError extends KindedError<BaseFault> {
     override readonly name = 'BaseError';
-    /** What it says, in no language. */
-    readonly said: Said;
-    /** The fault's name, the same in every language. */
-    readonly kind: BaseFault;
 
     /** @internal */
     constructor(kind: BaseFault) {
-        const message = SAID[kind]();
-        super(message.english);
-        this.said = message.said;
-        this.kind = kind;
+        super(kind, SAID[kind]());
     }
 }
 
