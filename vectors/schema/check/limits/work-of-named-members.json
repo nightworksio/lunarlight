@@ -14,6 +14,7 @@
     "value": "{\"a\": 1}"
   },
   "expect": {
-    "error": "too_much"
+    "error": "too_much",
+    "limit": 3
   }
 }

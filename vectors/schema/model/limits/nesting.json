@@ -14,6 +14,8 @@
   },
   "expect": {
     "error": "too_deep",
-    "at": "/properties/a"
+    "at": "/properties/a",
+    "what": "nesting",
+    "limit": 1
   }
 }

@@ -14,7 +14,9 @@
     ]
   },
   "expect": {
-    "error": "json",
-    "document": "b"
+    "error": "unexpected",
+    "document": "b",
+    "line": 1,
+    "offset": 1
   }
 }
