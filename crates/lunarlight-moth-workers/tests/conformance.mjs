@@ -2,8 +2,8 @@
 // a Worker, with this crate's worker.js as its main module, runs it inside workerd,
 // and asks it the shared suite of vectors/moth/hosts/ over HTTP, then for a body
 // without end, whose source is to hear that it is let go of, and for a job its answer
-// wakes, which is to run at its instant; prints that it conforms,
-// or each answer that was not the one its case expects.
+// wakes, which is to run at its instant and the work after it then; prints that it
+// conforms, or each answer that was not the one its case expects.
 //
 // Miniflare is found in the directory LUNARLIGHT_MINIFLARE names, as tests/workerd.mjs
 // finds it.
@@ -119,6 +119,12 @@ try {
     for (let tried = 0; tried < 50 && !log.slice(ticked).includes("ticked"); tried++) await sleep(100);
     if (!log.slice(ticked).includes("ticked")) failures.push("the job an answer woke did not run");
     else if (Date.now() < at) failures.push("the job an answer woke ran before its instant");
+    // And the work the application does once that job has run is done after it, within
+    // the same `waitUntil`.
+    const afterTick = () => log.slice(ticked).indexOf("after the tick");
+    for (let tried = 0; tried < 50 && afterTick() < 0; tried++) await sleep(100);
+    if (afterTick() < 0) failures.push("the work after the job an answer woke was not done");
+    else if (afterTick() < log.slice(ticked).indexOf("ticked")) failures.push("the work after the job an answer woke was done before it");
     said(failures);
   } finally {
     await worker.dispose();
