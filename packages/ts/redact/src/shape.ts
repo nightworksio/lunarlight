@@ -130,11 +130,21 @@ export const shapes: readonly Shape[] = [
         pattern: String.raw`hooks\.slack(?:-gov)?\.com${SLASH}(?:services|workflows|triggers)${SLASH}(?:[A-Za-z0-9]+${SLASH}){1,3}([A-Za-z0-9]{20,})`,
     },
     // Discord's webhooks, `discord.com/api/webhooks/` and the webhook's id, with or without a
-    // version of the API, end in its token, and so does the URL an interaction is answered at, with
-    // the application's id and the interaction's token. The id is left.
+    // version of the API, end in its token, and so does the URL an interaction is followed up at,
+    // with the application's id and the interaction's token. The URL an interaction is answered at,
+    // `interactions/`, the interaction's id and its token, is written so too, with `/callback`
+    // after it. The id is left.
     {
         name: 'discord_webhook',
-        pattern: String.raw`discord(?:app)?\.com${SLASH}api${SLASH}(?:v[0-9]+${SLASH})?webhooks${SLASH}[0-9]+${SLASH}([A-Za-z0-9._-]{20,})`,
+        pattern: String.raw`discord(?:app)?\.com${SLASH}api${SLASH}(?:v[0-9]+${SLASH})?(?:webhooks|interactions)${SLASH}[0-9]+${SLASH}([A-Za-z0-9._-]{20,})`,
+    },
+    // Microsoft Teams' incoming webhooks, on a tenant's host of `webhook.office.com`: `webhookb2/`,
+    // the group's and the tenant's ids with an `@` between them, `IncomingWebhook/`, and then the
+    // webhook's own id, its owner's and, in those made later, a signature. What follows
+    // `IncomingWebhook/` goes; the group and the tenant are left.
+    {
+        name: 'teams_webhook',
+        pattern: String.raw`\.webhook\.office\.com${SLASH}webhookb2${SLASH}[0-9A-Fa-f-]{36}(?:@|%40)[0-9A-Fa-f-]{36}${SLASH}IncomingWebhook${SLASH}([0-9A-Fa-f]{32}${SLASH}[0-9A-Fa-f-]{36}(?:${SLASH}[A-Za-z0-9_-]{20,})?)`,
     },
     // Telegram's Bot API is asked at `/bot` and the bot's token, the bot's id, `:` and thirty-five
     // characters, on Telegram's host and on a Bot API server a caller runs, so the token is taken by
@@ -163,16 +173,44 @@ export const shapes: readonly Shape[] = [
         name: 'github',
         pattern: 'gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}',
     },
-    { name: 'gitlab', pattern: 'glpat-[A-Za-z0-9._-]{20,}' },
+    // GitLab's tokens, by the prefixes its documentation of them names: of an agent, a CI/CD job
+    // (the `CI_JOB_TOKEN` a pipeline carries), a deploy token, a feed, an incoming mail, an OAuth
+    // application's secret, a personal or project access token, a pipeline trigger, a runner and a
+    // service account.
+    {
+        name: 'gitlab',
+        pattern: 'gl(?:agent|cbt|dt|ft|imt|oas|pat|ptt|rt|soat)-[A-Za-z0-9._-]{20,}',
+    },
+    // Atlassian's API tokens, `ATATT`, a digit and some 180 characters, and Bitbucket's app
+    // passwords, `ATBB` and 32 or more.
+    { name: 'atlassian', pattern: 'ATATT[0-9][A-Za-z0-9_=-]{40,}|ATBB[A-Za-z0-9]{24,}' },
     {
         name: 'google',
         pattern: String.raw`ya29\.[A-Za-z0-9._-]{10,}|GOCSPX-[A-Za-z0-9_-]{10,}|AIza[A-Za-z0-9_-]{30,}`,
     },
-    // Slack's tokens, and `xapp-` for an app's, whose first piece is a version: without it, `xapp-`
-    // and a word are the name of a component.
+    // Slack's tokens, `xoxc-` and `xoxd-` of a browser's session among them, and `xapp-` for an
+    // app's, whose first piece is a version: without it, `xapp-` and a word are the name of a
+    // component.
     {
         name: 'slack',
-        pattern: 'xox[abeoprs]-[A-Za-z0-9-]{10,}|xapp-[0-9]-[A-Za-z0-9-]{8,}',
+        pattern: 'xox[abcdeoprs]-[A-Za-z0-9-]{10,}|xapp-[0-9]-[A-Za-z0-9-]{8,}',
+    },
+    // A Discord bot's token: the bot's id in Base64, which opens with `M`, `N` or `O` as the id's
+    // first digit is written, a `.`, six characters of a time and a `.`, and the secret. It opens
+    // as words do, so what is before it is asked for as before an OpenAI key, and it is told from a
+    // dotted name by its proof.
+    {
+        name: 'discord_bot',
+        pattern: String.raw`(?:^|[^A-Za-z0-9_-]|\\[nrt]|%[0-9A-Fa-f]{2})([MNO][A-Za-z0-9_-]{23,25}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,})`,
+        proof: RANDOM,
+    },
+    // Matrix's access tokens: Synapse's `syt_`, and the Matrix Authentication Service's `mat_`,
+    // `mct_` and `mcr_` for an access, a compatibility and a refresh token. `mat_` ends `format_`,
+    // so what is before it is asked for, and a name of words is told from a token by its proof.
+    {
+        name: 'matrix',
+        pattern: String.raw`(?:^|[^A-Za-z0-9_-]|\\[nrt]|%[0-9A-Fa-f]{2})((?:syt|mat|mct|mcr)_[A-Za-z0-9_]{20,})`,
+        proof: RANDOM,
     },
     {
         name: 'stripe',
