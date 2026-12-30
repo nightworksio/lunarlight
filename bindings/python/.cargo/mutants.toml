@@ -1,0 +1,8 @@
+# cargo-mutants, for the extension's mutants: python.yml's `native /
+# mutants` tier over each change, and whole.yml's nightly share of every
+# one. A mutant is the library built again and the packages' tests run with
+# it (tests/suite.rs), and one no test notices fails the run, as one whose
+# tests time out does. The default build is mutated, the one a wheel
+# carries and the suite loads.
+#
+# Every skip is written here with its reason beside it; there is none.

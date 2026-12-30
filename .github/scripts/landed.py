@@ -66,7 +66,7 @@ JOBS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
         (r"php-ext [0-9.]+ (macos|zts)", ("php-platforms",)),
     ],
     "python.yml": [
-        (r"python|python-features", ("python",)),
+        (r"python|python-features|native / (coverage|mutants|mutants shard .+)", ("python",)),
         (r"wheel .+", ("wheels",)),
     ],
 }

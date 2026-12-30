@@ -55,9 +55,11 @@ publish.workspace = true
 
 [lib]
 # What Python loads, which maturin names `lunarlight_native/_native` with
-# the suffix of the stable ABI.
+# the suffix of the stable ABI. The `rlib` is for `tests/suite.rs` alone:
+# cargo builds a library before the tests of its crate only where they could
+# link it, which a `cdylib` alone is not, and the one build writes both.
 name = "lunarlight_python"
-crate-type = ["cdylib"]
+crate-type = ["cdylib", "rlib"]
 
 # One feature per component, one per layer that turns on the components of
 # that layer it carries (SPEC 2.3, ADR-0011), and one per part of a
