@@ -113,7 +113,7 @@ test('a success that names no message id resend writes is refused', () => {
         '{"message_id":"<a@example.org>","message_id":"<b@example.org>"}',
     ]) {
         const error = refusal(api, json(200, body));
-        expect([error.kind, error.answered.status, error.answered.code]).toEqual([
+        expect([error.kind, error.answer.status, error.answer.code]).toEqual([
             'bad_answer',
             200,
             undefined,
@@ -138,14 +138,14 @@ test('a refusal of the message id is read as a refusal of a message is', () => {
         api,
         json(404, '{"statusCode":404,"name":"not_found","message":"Email not found"}'),
     );
-    expect([notFound.kind, notFound.answered.status, notFound.answered.code]).toEqual([
+    expect([notFound.kind, notFound.answer.status, notFound.answer.code]).toEqual([
         'refused',
         404,
         'not_found',
     ]);
-    expect(notFound.answered.said).toBeDefined();
+    expect(notFound.answer.answered).toBeDefined();
     const restricted = refusal(api, json(401, '{"name":"restricted_api_key"}'));
-    expect([restricted.kind, restricted.answered.code]).toEqual([
+    expect([restricted.kind, restricted.answer.code]).toEqual([
         'auth_failed',
         'restricted_api_key',
     ]);
@@ -153,7 +153,7 @@ test('a refusal of the message id is read as a refusal of a message is', () => {
         api,
         json(429, '{"name":"rate_limit_exceeded"}', [['Retry-After', '2']]),
     );
-    expect([limited.kind, limited.answered.retryAfter]).toEqual(['rate_limited', 2_000_000_000n]);
+    expect([limited.kind, limited.answer.retryAfter]).toEqual(['rate_limited', 2_000_000_000n]);
 });
 
 test('a refusal of a message to send is not one read back', () => {

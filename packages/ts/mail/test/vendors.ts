@@ -241,7 +241,7 @@ export function places(error: unknown): Readonly<Record<string, unknown>> {
     if (!(error instanceof VendorError)) {
         return headerPlaces(error);
     }
-    const { status, code, retryAfter, sizes } = error.answered;
+    const { status, code, retryAfter, sizes } = error.answer;
     return {
         ...(status === undefined ? {} : { status }),
         ...(code === undefined ? {} : { code }),

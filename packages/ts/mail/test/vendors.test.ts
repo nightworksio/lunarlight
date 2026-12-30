@@ -73,12 +73,12 @@ test('an error says its provider, its status, its code, its wait and its sizes, 
         status: 429,
         code: 'TooManyRequestsException',
         retryAfter: 1_500_000_000n,
-        said: 'Email address is not verified',
+        answered: 'Email address is not verified',
     });
     expect(limited.message).toBe(
         'Amazon SES: the provider refused for its rate limit or its quota (429 TooManyRequestsException), and asked to wait 1.5 s',
     );
-    expect([limited.transient, limited.provider, limited.answered.said]).toEqual([
+    expect([limited.transient, limited.provider, limited.answer.answered]).toEqual([
         true,
         'ses',
         'Email address is not verified',
@@ -254,7 +254,7 @@ test('a request over its bound is refused by its length before anything is encod
     for (const api of [Api.postmark(key()), Api.resend(key())]) {
         const length = utf8(String(api.request(written).body)).length;
         expect(api.most(length).request(written).method).toBe('POST');
-        expect(refused(() => api.most(length - 1).request(written)).answered.sizes).toEqual([
+        expect(refused(() => api.most(length - 1).request(written)).answer.sizes).toEqual([
             length,
             length - 1,
         ]);
@@ -266,7 +266,7 @@ test('a request over its bound is refused by its length before anything is encod
         Api.gmailMe(key()),
         ses(),
     ]) {
-        expect(refused(() => api.most(mime - 1).request(written)).answered.sizes).toEqual([
+        expect(refused(() => api.most(mime - 1).request(written)).answer.sizes).toEqual([
             mime,
             mime - 1,
         ]);
@@ -416,19 +416,19 @@ test('a refusal is named by its status where its code names nothing', () => {
     ].map(([status]) => (answered('resend', Number(status), null) as VendorError).kind);
     expect(kinds).toEqual(['transient', 'refused', 'provider_down']);
     const limited = answered('mailgun', 420, null, [['Retry-After', '60']]) as VendorError;
-    expect([limited.kind, limited.answered.retryAfter, limited.answered.said]).toEqual([
+    expect([limited.kind, limited.answer.retryAfter, limited.answer.answered]).toEqual([
         'rate_limited',
         60_000_000_000n,
         undefined,
     ]);
     const long = answered('resend', 422, `{"name":"${'c'.repeat(MOST_CODE + 1)}"}`) as VendorError;
-    expect(long.answered.code).toBeUndefined();
+    expect(long.answer.code).toBeUndefined();
     const named = answered('resend', 422, '{"name":"toString"}') as VendorError;
-    expect([named.kind, named.answered.code]).toEqual(['refused', 'toString']);
+    expect([named.kind, named.answer.code]).toEqual(['refused', 'toString']);
     const unnamed = answered('ses', 500, '') as VendorError;
-    expect([unnamed.kind, unnamed.answered.code]).toEqual(['provider_down', undefined]);
+    expect([unnamed.kind, unnamed.answer.code]).toEqual(['provider_down', undefined]);
     const flat = answered('graph', 400, '{"error":"ErrorInvalidRecipients"}') as VendorError;
-    expect([flat.kind, flat.answered.code]).toEqual(['refused', undefined]);
+    expect([flat.kind, flat.answer.code]).toEqual(['refused', undefined]);
 });
 
 test('tracking is asked for each way where the provider takes it', () => {
@@ -458,8 +458,8 @@ test('what a provider said is kept as an excerpt with its credentials withheld',
         401,
         '{"name":"validation_error","message":"API key is invalid: api_key=re_123456789abcdefghijklmnopqrstu"}',
     ) as VendorError;
-    expect(error.answered.said).toContain('API key is invalid');
-    expect(error.answered.said).not.toContain('re_123456789abcdefghijklmnopqrstu');
+    expect(error.answer.answered).toContain('API key is invalid');
+    expect(error.answer.answered).not.toContain('re_123456789abcdefghijklmnopqrstu');
     expect(error.message).not.toContain('API key');
 });
 
@@ -470,7 +470,7 @@ test('gmail names its refusal by the reason of its first error alone', () => {
         403,
         '{"error":{"errors":[{"reason":"rateLimitExceeded"},{"reason":"domainPolicy"}],"code":403}}',
     );
-    expect([first.kind, first.answered.code]).toEqual(['rate_limited', 'rateLimitExceeded']);
+    expect([first.kind, first.answer.code]).toEqual(['rate_limited', 'rateLimitExceeded']);
     for (const body of [
         '{"error":{"errors":[]}}',
         '{"error":{"errors":{"reason":"rateLimitExceeded"}}}',
@@ -481,7 +481,7 @@ test('gmail names its refusal by the reason of its first error alone', () => {
         '{"errors":[{"reason":"rateLimitExceeded"}]}',
     ]) {
         const error = reasoned(403, body);
-        expect([error.kind, error.answered.code], body).toEqual(['auth_failed', undefined]);
+        expect([error.kind, error.answer.code], body).toEqual(['auth_failed', undefined]);
     }
     const graph = answered(
         'graph',
@@ -550,7 +550,7 @@ test('a validation error of Resend is a refusal at 403 alone, and at another pro
 
 test('a code is a word, of at most its bound, and a number of Postmark is digits alone', () => {
     const code = (provider: Provider, body: string): string | undefined =>
-        (answered(provider, 400, body) as VendorError).answered.code;
+        (answered(provider, 400, body) as VendorError).answer.code;
     expect(code('resend', `{"name":"${'c'.repeat(MOST_CODE)}"}`)).toBe('c'.repeat(MOST_CODE));
     expect(code('resend', '{"name":"a-b"}')).toBeUndefined();
     expect(code('resend', '{"name":"a b"}')).toBeUndefined();
@@ -565,7 +565,7 @@ test('an answer is read up to its bound, and past it not at all', () => {
         return `${start}${' '.repeat(length - start.length - 2)}"}`;
     };
     const code = (length: number): string | undefined =>
-        (answered('resend', 400, body(length)) as VendorError).answered.code;
+        (answered('resend', 400, body(length)) as VendorError).answer.code;
     expect(code(MOST_ANSWER_BYTES)).toBe('limited');
     expect(code(MOST_ANSWER_BYTES + 1)).toBeUndefined();
 });
@@ -573,7 +573,7 @@ test('an answer is read up to its bound, and past it not at all', () => {
 test('the wait a provider asks for is kept where trying again helps, and nowhere else', () => {
     const wait = [['Retry-After', '60']] as const;
     const retry = (status: number): bigint | undefined =>
-        (answered('resend', status, null, wait) as VendorError).answered.retryAfter;
+        (answered('resend', status, null, wait) as VendorError).answer.retryAfter;
     expect([408, 429, 503].map(retry)).toEqual([60_000_000_000n, 60_000_000_000n, 60_000_000_000n]);
     expect([400, 401, 413].map(retry)).toEqual([undefined, undefined, undefined]);
 });

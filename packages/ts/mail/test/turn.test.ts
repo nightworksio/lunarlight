@@ -111,7 +111,7 @@ test('a refusal of the provider’s own asks the next', () => {
         expect(asked).toEqual(['postmark', 'resend']);
         expect(outcome.sent?.provider).toBe('resend');
         expect(kinds(outcome)).toEqual([['postmark', kind]]);
-        expect(outcome.refusals[0]?.answered.status).toBe(status);
+        expect(outcome.refusals[0]?.answer.status).toBe(status);
     }
 });
 
@@ -160,7 +160,7 @@ test('a request that never left asks the next', () => {
         expect(outcome.sent?.provider).toBe('resend');
         expect(outcome.refusals[0]?.unanswered).toBe(how);
         // The refusal keeps the client's account, of the request it was for.
-        const by = outcome.refusals[0]?.answered.unansweredBy;
+        const by = outcome.refusals[0]?.answer.unansweredBy;
         const told = silent(how, 'https://api.postmarkapp.com/email');
         expect(by).toBeInstanceOf(HttpError);
         expect([by?.kind, by?.url, by?.reason]).toEqual([how, told.url, told.reason]);
@@ -242,7 +242,7 @@ test('a request that went unanswered says how far it got', () => {
         const error = new VendorError('unanswered', 'gmail', { unansweredBy: by });
         expect(error.message).toBe(`Gmail: the request got no answer (${how})`);
         expect(error.unanswered).toBe(how);
-        expect(error.answered.unansweredBy).toBe(by);
+        expect(error.answer.unansweredBy).toBe(by);
         expect(error.cause).toBeUndefined();
         expect(error.transient, how).toBe(!['unsendable', 'refused'].includes(how));
         expect(error.perhapsTaken, how).toBe(['broken', 'timed_out'].includes(how));
