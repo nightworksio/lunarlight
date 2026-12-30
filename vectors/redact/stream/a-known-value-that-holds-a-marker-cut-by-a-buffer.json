@@ -1,0 +1,28 @@
+{
+  "component": "redact",
+  "case": "stream/a-known-value-that-holds-a-marker-cut-by-a-buffer",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "pa[REDACTED]ss"
+        }
+      ],
+      "shapes": [],
+      "keys": {}
+    },
+    "pieces": [
+      "a pa[RED",
+      "ACTED]s",
+      "s b [REDACTED]"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "a [REDACTED] b [REDACTED]",
+      "report": {
+        "known": 1
+      }
+    }
+  }
+}

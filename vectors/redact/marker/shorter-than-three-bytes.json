@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "marker/shorter-than-three-bytes",
+  "input": {
+    "rules": {
+      "marker": "ab"
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "marker"
+  }
+}

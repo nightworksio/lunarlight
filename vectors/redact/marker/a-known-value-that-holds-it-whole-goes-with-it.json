@@ -1,0 +1,32 @@
+{
+  "component": "redact",
+  "case": "marker/a-known-value-that-holds-it-whole-goes-with-it",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "pa[REDACTED]ss"
+        },
+        {
+          "value": "[REDACTED]x"
+        },
+        {
+          "value": "a[REDACTED"
+        },
+        {
+          "value": "[REDACTED]"
+        }
+      ],
+      "marker": "[REDACTED]"
+    },
+    "text": "pa[REDACTED]ss [REDACTED]x [REDACTED] a[REDACTED] y"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED] [REDACTED] [REDACTED] a[REDACTED] y",
+      "report": {
+        "known": 2
+      }
+    }
+  }
+}

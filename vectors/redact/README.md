@@ -21,7 +21,7 @@ its keys. What is left out is what the component ships.
 
 | Key | What it holds |
 |-----|---------------|
-| `marker` | What is written in place of a credential. Refused as `marker` where it is not one line, is blank, or ends the way it or another marker that is written begins. |
+| `marker` | What is written in place of a credential. Refused as `marker` where it is not one line, is blank, is shorter than `SHORTEST_MARKER` bytes, or ends the way it or another marker that is written begins. |
 | `keys` | An object. `sets` lists sets that ship: `credentials`, `private_content`, `settings`. `named`, `holding` and `ending` list entries of its own, which match a whole key, a part of one, and its end. They are looked for in text as well as in a `value`. |
 | `shapes` | A list of `name`, `pattern` and, for some, `proof` and `checksum`, which is `iban` or `bsn`; or of `name` and `after`, a prefix, for the segment of a URL's path that follows it. An empty list is no shapes. |
 | `known` | A list of `value` and, for some, `name`. |
@@ -53,7 +53,9 @@ value among them has the one name that is shown; what a key or a shape takes
 with them does not change that. A line left after the last reading is the
 marker, and so is a line too long to be read. A named marker already in the
 text is a wall, as the marker is, and where a marker of one's own shares text
-with one, the two are one wall.
+with one, the two are one wall. A known value that holds each wall it shares
+text with whole, and is none of them, is removed with them, as one marker; one
+that holds a part of a wall is left.
 
 A private key that goes on past its line is named by the known values that
 start on that line alone. What is in the lines after it changes nothing: a
