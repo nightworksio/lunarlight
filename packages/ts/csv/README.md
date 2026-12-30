@@ -39,11 +39,14 @@ unguarded("'=1+1"); // '=1+1'
   which the first row has the most cells, the first of them on a tie and `,`
   where none cuts it.
 - `Limits` bound the file's bytes, counted before they are decoded, its rows,
-  one row and one cell, each in bytes of UTF-8 as in Rust. A file past one, a
-  quote that never closes and a byte that is not text are a `CsvError` whose
-  `kind` is `too_large`, `too_many_rows`, `row_too_long`, `cell_too_long`,
-  `unclosed` or `not_text`, with the `line` of its row and, for a byte, its
-  place `at`.
+  one row, the cells of a row and of the file, and one cell, each in bytes of
+  UTF-8 as in Rust. A file past one, a quote that never closes and a byte
+  that is not text are a `CsvError`, a `lines` `Refusal` as every reader's
+  is, whose `kind` is `too_large`, `too_many_rows`, `row_too_long`,
+  `too_many_cells`, `too_many_file_cells`, `cell_too_long`, `unclosed` or
+  `not_text`. Its `at` is the byte of the file, and `line` the line that byte
+  is on: where a row starts, the first row past the rows read, the byte that
+  is not text, or the limit of a file too large.
 - `Writer` quotes a cell that holds a quote, a line end or any of the four
   delimiters, so it reads back whole whichever a reader finds, and ends a row
   with `\r\n`. `MARK` is the byte order mark that makes Excel read UTF-8.

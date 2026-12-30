@@ -41,8 +41,8 @@ export function answer(input: Fields): unknown {
 }
 
 /**
- * What a refusal names beside its kind: the line its row starts on or its byte is on, and the byte
- * that is not text, each only where the refusal has one.
+ * What a refusal names beside its kind: the byte of the file it is at, its byte order mark counted,
+ * and the line that byte is on.
  */
 export const places: Places = placesNamed('line', 'at');
 
