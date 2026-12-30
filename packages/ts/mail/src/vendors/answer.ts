@@ -127,7 +127,7 @@ export function refusal(
         status: response.status,
         ...(code === undefined ? {} : { code }),
         ...(wait === undefined ? {} : { retryAfter: wait }),
-        ...(said === undefined ? {} : { said }),
+        ...(said === undefined ? {} : { answered: said }),
         ...(readBack ? { readBack } : {}),
     });
 }

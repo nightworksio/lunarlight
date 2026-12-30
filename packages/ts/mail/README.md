@@ -96,7 +96,8 @@ const sent = api.read(await send(request));
   throws a `VendorError` whose `kind` tells a rejected recipient, a rate
   limit with the wait asked for, a message too large, a credential
   refused, a provider that is down and any other refusal apart, with the
-  provider's own code and an excerpt of what it said, withheld.
+  provider's own code and an excerpt of what it said, withheld, in its
+  `answer`: what it `answered` is named so in every client.
 - Resend writes each message's `Message-ID` itself:
   `messageIdRequest(sent.id)` asks it for that field, and
   `readMessageId(answer)` reads it as a `MessageId`, or `undefined` where

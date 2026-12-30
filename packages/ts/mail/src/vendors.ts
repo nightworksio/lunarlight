@@ -70,10 +70,10 @@ export {
 } from './vendors/api.ts';
 export { type Next, Outcome, type TurnOptions, Waiting, inTurn } from './vendors/turn.ts';
 export {
-    type Answered,
     PROVIDERS,
     type Provider,
     VENDOR_KINDS,
+    type ServiceAnswer,
     VendorError,
     type VendorKind,
 } from './vendors/error.ts';
