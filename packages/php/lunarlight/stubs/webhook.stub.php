@@ -318,6 +318,12 @@ namespace Lunarlight\Webhook {
 
         public readonly ?DateTimeImmutable $until;
 
+        /** The id of the key that held, or null where it has none. */
+        public readonly ?string $key;
+
+        /** The SHA-256 of the body it was checked with, in lower-case hex, or null for a token. */
+        public readonly ?string $digest;
+
         /** @throws Refused */
         public function once(Seen $seen, DateTimeInterface $until): self
         {
