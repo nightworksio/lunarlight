@@ -58,9 +58,11 @@ looks, so a sign after them counts too.
 
 Such a cell is written with a `'` before it, as OWASP advises, and the
 spreadsheet shows it as text. A plain decimal number, an optional sign,
-digits, and optionally a `.` and digits, is a number to a spreadsheet and
-runs nothing, so `-5` and `+5.5` are written as they are and a column of
-amounts still adds up; `-5e3`, `- 5` and `-5+1` are guarded.
+digits, and optionally one decimal sign, a `.` or a `,`, and digits, is a
+number to a spreadsheet and runs nothing, so `-5`, `+5.5` and `-12,50`
+are written as they are and a column of amounts still adds up, in a
+locale of either decimal sign; `-5e3`, `- 5`, `-5+1` and `-1,000.50` are
+guarded.
 
 The guard is one a reader can take off again: a cell that starts with
 `'`s before a formula is guarded too, so `unguarded` takes one `'` off

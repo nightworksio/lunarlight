@@ -17,15 +17,20 @@ const SKIPPED: [char; 4] = [' ', '\t', '\r', '\n'];
 /// it as text, and runs nothing in it.
 const GUARD: char = '\'';
 
+/// The decimal signs of a plain number: the point, and the comma of the
+/// locales whose spreadsheets a file cut at `;` is written for.
+const DECIMAL_SIGNS: [char; 2] = ['.', ','];
+
 /// Whether `cell` is a plain decimal number and nothing else: an optional
-/// `+` or `-`, digits, and optionally a `.` and digits, with no exponent
-/// and no space. A spreadsheet reads it as a number and runs nothing, and
-/// guarded it would be text, so a column of amounts would no longer add
-/// up.
+/// `+` or `-`, digits, and optionally one decimal sign, a `.` or a `,`, and
+/// digits, with no exponent and no space. A spreadsheet reads it as a
+/// number, or where its decimal sign is the other one as text, and runs
+/// nothing either way; guarded it would be text in every locale, so a
+/// column of amounts would no longer add up.
 fn number(cell: &str) -> bool {
     let unsigned = cell.strip_prefix(['+', '-']).unwrap_or(cell);
     let (whole, fraction) = unsigned
-        .split_once('.')
+        .split_once(DECIMAL_SIGNS)
         .map_or((unsigned, None), |(whole, fraction)| {
             (whole, Some(fraction))
         });
@@ -58,10 +63,10 @@ fn guards(cell: &str) -> bool {
 /// A cell is guarded where it starts with a tab or a carriage return, or
 /// where its first sign after spaces, tabs and line ends is one of
 /// [`SIGNS`], unless it is a plain decimal number: an optional sign,
-/// digits, and optionally a `.` and digits, as `-5` and `+5.5` are, which a
-/// spreadsheet reads as a number and runs nothing. A cell that starts with
-/// `'`s before such a cell is guarded too, so [`unguarded`] gives back
-/// every cell this was handed.
+/// digits, and optionally one `.` or `,` and digits, as `-5`, `+5.5` and
+/// `-12,50` are, which a spreadsheet reads as a number and runs nothing. A
+/// cell that starts with `'`s before such a cell is guarded too, so
+/// [`unguarded`] gives back every cell this was handed.
 ///
 /// ```
 /// use lunarlight_csv::guarded;
@@ -70,6 +75,8 @@ fn guards(cell: &str) -> bool {
 /// assert_eq!(guarded("  @SUM(A1)"), "'  @SUM(A1)");
 /// assert_eq!(guarded("'=1"), "''=1");
 /// assert_eq!(guarded("-5.50"), "-5.50");
+/// assert_eq!(guarded("-12,50"), "-12,50");
+/// assert_eq!(guarded("-1,000.50"), "'-1,000.50");
 /// assert_eq!(guarded("-5e3"), "'-5e3");
 /// assert_eq!(guarded("Café"), "Café");
 /// assert_eq!(guarded("'tis"), "'tis");
@@ -127,7 +134,15 @@ mod tests {
 
     #[test]
     fn a_plain_decimal_number_is_written_as_it_is() {
-        for cell in ["-5", "+5.5", "-0", "+00.10", "-123456789.987654321"] {
+        for cell in [
+            "-5",
+            "+5.5",
+            "-0",
+            "+00.10",
+            "-123456789.987654321",
+            "-12,50",
+            "+0,5",
+        ] {
             assert!(
                 matches!(guarded(cell), Cow::Borrowed(same) if same == cell),
                 "{cell}"
@@ -136,7 +151,23 @@ mod tests {
         }
         // Anything more is a formula a spreadsheet may run.
         for cell in [
-            "-5e3", "- 5", "-5+1", "-.5", "-5.", "-5.5.5", " -5", "-5 ", "+-5", "-٥", "-5\n",
+            "-5e3",
+            "- 5",
+            "-5+1",
+            "-.5",
+            "-5.",
+            "-5.5.5",
+            " -5",
+            "-5 ",
+            "+-5",
+            "-٥",
+            "-5\n",
+            "-1,2,3",
+            "-1,000.50",
+            "-1.000,50",
+            "-,5",
+            "-5,",
+            "-5;5",
         ] {
             assert_eq!(guarded(cell), format!("'{cell}"), "{cell:?}");
         }
