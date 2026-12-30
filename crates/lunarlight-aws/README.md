@@ -22,11 +22,20 @@ What is here:
   it is no request, so no client sends it.
 - `Credentials`, every part a secret, read by the names the AWS SDKs
   read them by.
+- `provide`: where credentials come from, asked again before each
+  signature, as `Provide` answers them, each `Dated` with the time it
+  expires at. `Kept` holds what a provider answered until a margin
+  before then. The providers read the keys the variables hold, ask a
+  container's endpoint as ECS and EKS serve one, or ask STS for the
+  credentials of a role with a token of a web identity, each through
+  any `Http`, and `Configured` is the one the
+  variables name, chosen as the SDKs choose.
 - `Endpoint`, a service's URL in its region's partition or at a URL
   the caller names, and `configured`, which reads the variables the
-  SDKs read for one. A given URL is `https://`, or plain HTTP to this
-  machine alone; `Endpoint::private` reaches a host of a private network
-  over plain HTTP, as the caller's own choice.
+  SDKs read for one, and `configured_region`, which reads the region
+  as they do. A given URL is `https://`, or plain HTTP to this machine
+  alone; `Endpoint::private` reaches a host of a private network over
+  plain HTTP, as the caller's own choice.
 - `is_region`, whether a setting names a region as AWS writes one,
   which a signer and a region's endpoint take alone.
 - `Error`, why a request cannot be signed or a service reached.
@@ -60,7 +69,7 @@ What is here:
   the payload a function answers with, each `Set-Cookie` in `cookies`.
 
 Nothing here reads a clock, the environment or the network: the caller
-hands over the time, the variables and the client. A secret is read as
+hands over the time, the variables, the secrets and the client. A secret is read as
 this, signed with the role's credentials and sent through any client:
 
 ```rust
