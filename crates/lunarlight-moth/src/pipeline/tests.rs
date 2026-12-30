@@ -153,16 +153,15 @@ fn the_answer_carries_the_request_s_id_and_is_logged_with_it() {
     assert_eq!(line.to_string(), "info r-7 POST /notes/{id} answered 200");
 }
 
-/// The attributes of each line `pipeline`, writing to `lines`, writes of
-/// `answer` to a `method` of `/notes/7` that `route` answered and that began
-/// at `began`.
-fn attributes(
+/// Each line a pipeline writes of `answer` to a `method` of `/notes/7`
+/// that `route` answered and that began at `began`.
+fn logged(
     clock: Option<&FakeClock>,
     answer: impl Answer,
     method: &[u8],
     route: Option<&str>,
     began: Option<&str>,
-) -> Vec<Vec<(&'static str, Value)>> {
+) -> Vec<Line> {
     let (lines, sink) = kept();
     let mut logs = Logs::new().to(sink);
     if let Some(clock) = clock {
@@ -180,12 +179,13 @@ fn attributes(
     };
     let _response = pipeline.finish(answer.answer(), &said);
     let lines = lines.lock().unwrap();
-    lines.iter().map(Line::attributes).collect()
+    lines.clone()
 }
 
 #[test]
 fn a_request_s_line_says_its_method_its_route_and_its_status_as_http_s_conventions_do() {
-    let told = attributes(None, "made", b"POST", Some("/notes/{id}"), None);
+    let lines = logged(None, "made", b"POST", Some("/notes/{id}"), None);
+    let told: Vec<_> = lines.iter().map(Line::attributes).collect();
     assert_eq!(
         told,
         [[
@@ -195,7 +195,8 @@ fn a_request_s_line_says_its_method_its_route_and_its_status_as_http_s_conventio
         ]]
     );
     // A method of a client's own is told as one, and a path is not told.
-    let told = attributes(None, Refusal::Unwritten, b"BREW", None, None);
+    let lines = logged(None, Refusal::Unwritten, b"BREW", None, None);
+    let told: Vec<_> = lines.iter().map(Line::attributes).collect();
     assert_eq!(
         told,
         [
@@ -214,12 +215,9 @@ fn a_request_s_line_says_its_method_its_route_and_its_status_as_http_s_conventio
 fn a_request_s_line_says_how_long_it_took_where_the_application_has_a_clock() {
     let clock = FakeClock::at("2026-12-14T09:00:01.5Z".parse().unwrap());
     let took = |clock: Option<&FakeClock>, began: Option<&str>| {
-        let told = attributes(clock, "made", b"GET", None, began);
-        let line = told.first().unwrap();
-        let took = line
-            .iter()
-            .find(|(name, _)| *name == "moth.request.duration");
-        took.map(|(_, value)| value.clone())
+        let lines = logged(clock, "made", b"GET", None, began);
+        let line = lines.first().unwrap();
+        line.field("moth.request.duration").cloned()
     };
     let clock = Some(&clock);
     let began = Some("2026-12-14T09:00:00Z");

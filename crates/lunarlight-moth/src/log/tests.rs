@@ -1,5 +1,6 @@
 use lunarlight_secret::{REDACTED, Secret};
 use lunarlight_testkit::FakeClock;
+use lunarlight_trace::Value;
 
 use super::*;
 
@@ -88,7 +89,7 @@ fn a_line_with_no_redactor_to_pass_through_is_withheld() {
         .info("a secret");
     let lines = lines.lock().unwrap();
     let line = lines.first().unwrap();
-    assert_eq!(line.text(), WITHHELD);
+    assert_eq!(line.text(), Line::withheld(None).text());
     assert_eq!(line.level(), Level::Error);
     assert_eq!(line.id(), None);
     assert_eq!(line.trace(), None);
@@ -107,7 +108,7 @@ fn a_host_s_line_passes_through_the_redactor_with_no_request_s_id() {
     assert_eq!(line.to_string(), "warning the poll failed: [REDACTED]");
     let withheld = host_line(None, Level::Info, "the poll failed: hunter2");
     assert_eq!(withheld.level(), Level::Error);
-    assert_eq!(withheld.text(), WITHHELD);
+    assert_eq!(withheld.text(), Line::withheld(None).text());
     let logs = Logs::new().through(redactor);
     assert_eq!(logs.host_line(Level::Info, "hunter2").text(), "[REDACTED]");
 }

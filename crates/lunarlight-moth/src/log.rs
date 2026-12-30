@@ -1,177 +1,31 @@
 //! Every line a request logs, through `redact` before it is written: its
 //! text, its typed fields, and the trace it belongs to.
+//!
+//! A line, its fields and the forms it is written in are `lunarlight-log`'s,
+//! which any program writes its lines with; Moth's own fields and the
+//! line's notes are under its namespace, `moth`.
 
 use std::fmt;
-use std::io::Write;
 use std::sync::Arc;
 
 use lunarlight_clock::{Clock, Timestamp};
+use lunarlight_log::{Scribe, Told};
 use lunarlight_redact::Redactor;
-use lunarlight_trace::{Severity, SpanContext, Value};
+use lunarlight_trace::SpanContext;
 
 use crate::ids::RequestId;
 
-mod field;
-mod form;
+pub use lunarlight_log::{
+    Level, Line, Log, LogField, LogForm, LogLines, MOST_LOG_FIELDS, MOST_LOG_TEXT, exception, field,
+};
 
-use field::Kept;
-pub use field::{LogField, MOST_LOG_FIELDS, MOST_LOG_TEXT, exception, field};
-pub use form::{LogForm, LogLines};
+/// The namespace Moth writes its own fields under, and a line's notes of
+/// what was left out of it: no field an application hands a line may be
+/// named in it.
+const NAMESPACE: &str = "moth";
 
-/// What is written in place of a line where no redactor could be built:
-/// a line that did not pass through one is not written at all.
-const WITHHELD: &str = "a line was withheld, as no redactor could be built to write it through";
-
-/// How much a line matters.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[non_exhaustive]
-pub enum Level {
-    /// What helps follow a request, and nothing more.
-    Debug,
-    /// What happened: each request and its answer.
-    Info,
-    /// What may need looking into.
-    Warning,
-    /// What failed: an answer of a fault of the application's.
-    Error,
-}
-
-impl Level {
-    /// The level's name, in lower case.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Debug => "debug",
-            Self::Info => "info",
-            Self::Warning => "warning",
-            Self::Error => "error",
-        }
-    }
-
-    /// The severity OpenTelemetry has for it, which a collector and a line
-    /// of JSON are told.
-    #[must_use]
-    pub const fn severity(self) -> Severity {
-        match self {
-            Self::Debug => Severity::Debug,
-            Self::Info => Severity::Info,
-            Self::Warning => Severity::Warn,
-            Self::Error => Severity::Error,
-        }
-    }
-}
-
-impl fmt::Display for Level {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.name())
-    }
-}
-
-/// One line a request logged: its text, its id and each of its fields passed
-/// through the application's redactor, and the trace it belongs to, as
-/// OpenTelemetry's model of a log record has them.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Line {
-    level: Level,
-    time: Option<Timestamp>,
-    id: Option<String>,
-    trace: Option<SpanContext>,
-    text: String,
-    fields: Vec<LogField>,
-}
-
-impl Line {
-    /// How much it matters.
-    #[must_use]
-    pub const fn level(&self) -> Level {
-        self.level
-    }
-
-    /// When it was written, where the application has a clock.
-    #[must_use]
-    pub const fn time(&self) -> Option<Timestamp> {
-        self.time
-    }
-
-    /// The id of the request that logged it, where the request has one.
-    #[must_use]
-    pub fn id(&self) -> Option<&str> {
-        self.id.as_deref()
-    }
-
-    /// The span it was written in, where a watch of the application's traces
-    /// the request or the job.
-    #[must_use]
-    pub const fn trace(&self) -> Option<&SpanContext> {
-        self.trace.as_ref()
-    }
-
-    /// What it says.
-    #[must_use]
-    pub fn text(&self) -> &str {
-        &self.text
-    }
-
-    /// Writes it to `out` as a line of its own: a process's standard error,
-    /// say, which whatever runs it collects. One that cannot be written is
-    /// lost, as there is nowhere else to say so.
-    pub fn write_to(&self, mut out: impl Write) {
-        writeln!(out, "{self}").ok();
-    }
-
-    /// What it says beside its text, each name once, and last what was left
-    /// out of it: `moth.log.refused`, the names no field may have,
-    /// `moth.log.dropped`, how many fields were past [`MOST_LOG_FIELDS`],
-    /// and `moth.log.cut`, what was longer than [`MOST_LOG_TEXT`].
-    #[must_use]
-    pub fn fields(&self) -> &[LogField] {
-        &self.fields
-    }
-
-    /// The value of its field `name`, where it has one.
-    #[must_use]
-    pub fn field(&self, name: &str) -> Option<&Value> {
-        let mut fields = self.fields.iter();
-        fields
-            .find(|field| field.name() == name)
-            .map(LogField::value)
-    }
-
-    /// Each name and value a sink for a machine writes: its request's id as
-    /// `moth.request.id`, where it has one, and its fields.
-    #[must_use]
-    pub fn attributes(&self) -> Vec<(&'static str, Value)> {
-        let id = self.id.as_deref();
-        let fields = self.fields.iter();
-        id.map(|id| ("moth.request.id", Value::from(id)))
-            .into_iter()
-            .chain(fields.map(|field| (field.name(), field.value().clone())))
-            .collect()
-    }
-}
-
-/// Where an application's lines are written: a host's console, a file, a
-/// collector.
-///
-/// A line reaches it after the redactor has read it, so a sink writes what
-/// it is given.
-///
-/// A sink never waits: it is called while a request is answered, and a sink
-/// that waited for a slow reader or a collector that is down would hold up
-/// every request that logs. One that sends lines elsewhere keeps them in a
-/// queue of a bounded length, loses the lines that come while the queue is
-/// full, and says how many it lost.
-pub trait Log: Send + Sync {
-    /// Writes `line`.
-    fn write(&self, line: &Line);
-}
-
-/// A function of a line is a sink, as a test's or a host's console is.
-impl<F: Fn(&Line) + Send + Sync> Log for F {
-    fn write(&self, line: &Line) {
-        self(line);
-    }
-}
+/// The name a line's request's id is written under for a machine.
+const REQUEST_ID: &str = "moth.request.id";
 
 /// Where a request's lines go, and what they pass through first.
 #[derive(Clone)]
@@ -281,30 +135,21 @@ impl<'s> Said<'s> {
 /// line was withheld, in its place.
 fn redacted(redactor: Option<&Redactor>, time: Option<Timestamp>, said: &Said<'_>) -> Line {
     let Some(redactor) = redactor else {
-        return Line {
-            level: Level::Error,
-            time,
-            id: None,
-            trace: None,
-            text: WITHHELD.to_owned(),
-            fields: Vec::new(),
-        };
+        return Line::withheld(time);
     };
-    let mut kept = Kept::default();
-    for field in said.own {
-        kept.keep_own(redactor, field);
+    let mut told = Told::new(said.level, said.text)
+        .own(said.own)
+        .with(said.fields);
+    if let Some(time) = time {
+        told = told.at(time);
     }
-    for field in said.fields {
-        kept.keep(redactor, field);
+    if let Some(id) = said.id {
+        told = told.of(REQUEST_ID, id.as_str());
     }
-    Line {
-        level: said.level,
-        time,
-        id: said.id.map(|id| redactor.text(id.as_str()).into_owned()),
-        trace: said.trace.cloned(),
-        text: kept.text(redactor, said.text),
-        fields: kept.fields(),
+    if let Some(trace) = said.trace {
+        told = told.traced(trace);
     }
+    Scribe::new(redactor, NAMESPACE).line(&told)
 }
 
 /// A line of a host's own, `text` at `level`, passed through `redactor`;

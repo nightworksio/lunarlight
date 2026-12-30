@@ -96,6 +96,10 @@ lunarlight-http = { workspace = true, features = ["http"] }
 # and each member named once, before serde reads it, a struct from an
 # object alone.
 lunarlight-json = { workspace = true, features = ["serde"] }
+# A line of the log, its fields and the forms it is written in: each part of
+# a line passed through the redactor, held to its bounds, and written as
+# words or as JSON lines.
+lunarlight-log.workspace = true
 # The future a handler's answer is boxed as, which every port's twin
 # answers.
 lunarlight-port.workspace = true
@@ -114,8 +118,7 @@ lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 # The characters an audit entry refuses besides the control characters:
 # the ones that show as nothing, such as a bidi override, and the line and
-# paragraph separators, so that a field reads as one line, in its order; and
-# which a line of the log written for a person shows as their escapes.
+# paragraph separators, so that a field reads as one line, in its order.
 lunarlight-shown.workspace = true
 # The port a WebSocket's work is handed its socket through.
 lunarlight-socket = { workspace = true, optional = true }
@@ -125,8 +128,8 @@ lunarlight-sse = { workspace = true, optional = true }
 # The token buckets of the rate limits, the idempotency keys and the audit
 # log, kept in a store every instance of the application shares.
 lunarlight-store = { workspace = true, optional = true, features = ["limit"] }
-# The kinds of value a field of a line has, the severity a collector is
-# told, and the span a line belongs to.
+# The span a watch follows a request or a job in, which each line it logs
+# belongs to.
 lunarlight-trace.workspace = true
 # When a job fires, on a wall clock of a zone.
 lunarlight-schedule = { workspace = true, optional = true }

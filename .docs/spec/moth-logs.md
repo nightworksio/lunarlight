@@ -9,6 +9,10 @@ A line follows OpenTelemetry's
 a text, a severity, a time, attributes, and the trace and the span it was
 written in. Its text is for a person, and a machine reads the rest.
 
+A line, its fields, its bounds and the forms it is written in are those
+of [`lunarlight-log`](l1.md#l1-lunarlight-log-rust-only), which any
+program writes its lines with. Moth's namespace there is `moth`.
+
 ## A line
 
 - **Its text and its level.** `logger.info("sent")` writes one, at
