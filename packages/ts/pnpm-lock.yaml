@@ -1311,6 +1311,8 @@ importers:
         specifier: workspace:^
         version: link:../secret
 
+  unicode: {}
+
   units:
     dependencies:
       '@nightworksio/lunarlight-bytes':
