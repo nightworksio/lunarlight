@@ -537,6 +537,11 @@ test.each([
         'secret',
         'signingKeys',
         'refreshTokens',
+        'jwt',
+        'pin',
+        'codeVerifier',
+        'sessionId',
+        'hmacKey',
     ].map((name) => [name, true] as const),
     ...[
         'key',
@@ -547,6 +552,9 @@ test.each([
         'keyApi',
         'secretName',
         'issuedTokenType',
+        'spinner',
+        'pinnedTo',
+        'sessionIdName',
     ].map((name) => [name, false] as const),
     ['secretNameToken', true] as const,
 ])('whether %s is named for a credential: %s', (name, credential) => {
