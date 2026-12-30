@@ -11,6 +11,8 @@ const delivery = (id: string | null, until: Date | null = null): Verified => ({
     proof: 'signed',
     id,
     until,
+    key: null,
+    digest: null,
 });
 
 function noted(): Seen & { readonly kept: Map<string, Date> } {

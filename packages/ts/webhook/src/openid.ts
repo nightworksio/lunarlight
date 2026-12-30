@@ -77,7 +77,7 @@ export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
     }
     await signed(token, keys, algorithm, HEADER);
     believe(claims, delivery);
-    return { scheme: SCHEME, proof: 'presented', id: null, until: null };
+    return { scheme: SCHEME, proof: 'presented', id: null, until: null, key: null, digest: null };
 }
 
 /**

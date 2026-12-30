@@ -612,16 +612,20 @@ function told(clock: Clock): string {
 
 /** What `handle` proves of a delivery checked under `scheme`, kept beside it for `once`. */
 function kept(scheme: string, handle: Handle): Verified {
-    const { proof, id, until } = JSON.parse(handle.proven()) as {
+    const { proof, id, until, key, digest } = JSON.parse(handle.proven()) as {
         readonly proof: Verified['proof'];
         readonly id: string | null;
         readonly until: string | null;
+        readonly key: string | null;
+        readonly digest: string | null;
     };
     const verified: Verified = {
         scheme,
         proof,
         id,
         until: until === null ? null : new Date(until),
+        key,
+        digest,
     };
     handles.set(verified, handle);
     return verified;

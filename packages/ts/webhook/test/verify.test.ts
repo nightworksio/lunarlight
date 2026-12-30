@@ -57,6 +57,9 @@ test('a delivery is read from the headers a runtime has', async () => {
         proof: 'signed',
         id: expect.stringMatching(/^X-Sig:[0-9a-f]{64}$/) as string,
         until: null,
+        key: null,
+        // The SHA-256 of the body.
+        digest: '037c9214eef74cc3887f3a4f085b4e17d76280dafd273b0ee160c09c4ba1cfd4',
     });
     const once = headers.entries();
     await expect(verify(github, await delivery({ headers: once }))).resolves.toBeDefined();
@@ -66,6 +69,14 @@ test('a part of a larger buffer is the body', async () => {
     const buffer = Buffer.concat([Buffer.from('ab'), body, Buffer.from('cd')]);
     const part = buffer.subarray(2, 2 + body.length);
     await expect(verify(github, await delivery({ body: part }))).resolves.toBeDefined();
+});
+
+test('a delivery names the key that held, by the id it was given', async () => {
+    const keys = [
+        { secret: Secret.of('another app'), id: 'app-a' },
+        { secret: Secret.of('hunter2'), id: 'app-b' },
+    ];
+    expect(await verify(github, await delivery({ keys }))).toMatchObject({ key: 'app-b' });
 });
 
 test('a body that was parsed is no body, also where an empty one was signed', async () => {
@@ -83,6 +94,8 @@ test('a body that is not text is not JSON', async () => {
         proof: 'presented',
         id: null,
         until: null,
+        key: null,
+        digest: '16b8d5d0cff3337fbc845309d70e4451403150c6e451fa72c27b12e95ed0eb4f',
     });
     for (const json of [
         '\xef\xbb\xbf{"google_key":"hunter2"}',
