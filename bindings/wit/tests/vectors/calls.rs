@@ -553,7 +553,7 @@ fn a_refusal_names_what_it_is_about_and_which_time() {
     let held = secret::Secret::of_text(given["token"].as_str().unwrap(), None);
     let mut rules = given.clone();
     rules["profile"] = json!("id_token");
-    rules["now"] = json!("2027-01-15T08:06:00Z");
+    rules["now"] = json!("2027-01-15T08:06:01Z");
     let late: openid::Rules<'_> = surface::typed(&rules.to_string(), &[]).unwrap();
     let refused = openid::check(&held, &given["jwks"].to_string(), &late).unwrap_err();
     assert!(matches!(
