@@ -20,11 +20,16 @@ Moth, and a feature crate joins it to an application
 | `spa` | L2, rank 0 | a built single-page app: its files, its page, the policy made of it and what each request is answered | `moth-spa`: `AppSpa`, a route for each file and path |
 | `contract` | L2, rank 1 | an API's operations and types, its OpenAPI document written and read, the diff against the one released, and its clients in four languages | `moth-contract`: `AppContract`, which holds each operation to a route of the application, `Valid`, and the `Rules` of a body |
 | `catalog` | L2, rank 1 | the messages of an application and of the crates it is built with, and what puts one into a language | `moth-locale`: `Languages`, which finds the language of a request, and `Language`, which a handler takes |
+| `mcp` | L2, rank 0 | a Model Context Protocol server as a state machine: the revision two sides settle on, what may be asked before a session starts, tools, resources and prompts, and `About`, what a tool is listed as | `moth-mcp`: `Mcp`, an application's tools at a route, each an `async fn` that takes what a handler takes |
+| `trace` | L1, rank 3 | spans, metrics and logs as OpenTelemetry carries them, each attribute through a redactor, Trace Context, and their export over OTLP | `moth-otel`: `Trace` and `Traced`, a span for each request and job, and a measure of how long each request took |
+| `typed` | L1, rank 4 | `Typed`, a type with its JSON Schema beside it, and `Types`, the types something names | `moth-contract`: each route's types read as a contract, written as an `OpenAPI` document and as clients; `moth-derive` writes a `Typed` impl |
+| `files` | L3, rank 0 | the files port, where a path never climbs out and a write is whole or not at all, and `GrantedLinks`, a link that grants what may be done to one file | `moth-files`: `AppFiles` and `Served`, a directory an application serves by its grants |
 
-Each but `spa`, `contract` and `catalog` is an edge: it reads a clock, draws random bytes and reaches a
-store, a database or a server, each through a port it is handed. Those
-three answer from what they hold, and are engines. None is a runtime's, and each
-builds for both wasm32 targets.
+`spa`, `contract`, `catalog` and `mcp` answer from what they hold, and are
+engines; `trace` and `typed` are values, below them. Each of the rest is
+an edge: it reads a clock, draws random bytes or reaches a store, a
+database, a server or a directory, each through a port it is handed. None
+is a runtime's, and each builds for both wasm32 targets.
 
 A rank is what a crate's dependencies give it (SPEC 2.2), its tests'
 among them, but for the adapters its tests run over. `queue`, `sql`,
@@ -48,10 +53,16 @@ rank 0.
 - **The feature crate** for what names `App`, `Hold`, a start step, a job
   of an application, an extractor, an answer or a route.
 
-A feature crate re-exports nothing of its engine, which `lunarlight-arch`
-holds: an application names `lunarlight-queue` for a `Consumer` and
-`lunarlight-moth-queue` for `app.queue(consumer)`. An engine re-exports
-what its own caller writes beside it, as `queue` does `Failure`.
+A crate of Moth re-exports nothing of a component, which
+`lunarlight-arch` holds: an application names `lunarlight-queue` for a
+`Consumer` and `lunarlight-moth-queue` for `app.queue(consumer)`.
+
+A host is the one exception: it may hand on an adapter it is built on,
+as `moth-fastly` hands on `store-fastly-kv` as `kv`, so that an
+application on that host names one crate for its backends.
+
+An engine hands on of a crate below it only what its own signatures
+name, as `queue` does `Failure`, listed once in its `lib.rs`.
 
 An engine keeps its `problem` feature off, as every component does. The
 feature crate that joins it has the feature on, and turns on the
