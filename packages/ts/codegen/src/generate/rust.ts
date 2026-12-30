@@ -9,7 +9,7 @@
 // rustdoc runs no example in it as a test, and links nothing in it. Where its Markdown is kept
 // instead, it is handed over with no block of code in it.
 
-import { byBytes } from '@nightworksio/lunarlight-shared';
+import { append, byBytes } from '@nightworksio/lunarlight-shared';
 
 import { literal } from '../literal.ts';
 import { unreserved } from '../reserved.ts';
@@ -499,7 +499,10 @@ function held(body: Body, into: Item[]): void {
             }
             break;
         case 'tagged':
-            into.push(...body.variants.map((choice) => choice.item));
+            append(
+                into,
+                body.variants.map((choice) => choice.item),
+            );
             break;
         case 'untagged':
             for (const option of body.options) {

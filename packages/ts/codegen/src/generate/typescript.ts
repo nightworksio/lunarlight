@@ -5,7 +5,7 @@
 // refuses to read (TS2456), so it is written as `unknown`, as PHP writes `mixed` where it cannot
 // say one.
 
-import { byBytes } from '@nightworksio/lunarlight-shared';
+import { append, byBytes } from '@nightworksio/lunarlight-shared';
 import type { Constant } from '@nightworksio/lunarlight-schema';
 
 import { literal } from '../literal.ts';
@@ -174,7 +174,7 @@ function namesItself(item: Item): boolean {
         }
         if (!seen.has(at)) {
             seen.add(at);
-            next.push(...bareNames(at));
+            append(next, bareNames(at));
         }
     }
     return false;
