@@ -22,9 +22,9 @@ fn means(most: u64) -> AnswerStream {
 /// The next bytes of `writing`, as text.
 fn next(writing: &mut PiecesWriting) -> Poll<Option<Result<String, BodyFault>>> {
     let mut context = Context::from_waker(Waker::noop());
-    writing
-        .poll_piece(&mut context)
-        .map(|piece| piece.map(|piece| piece.map(|piece| String::from_utf8(piece).unwrap())))
+    writing.poll_piece(&mut context).map(|piece| {
+        piece.map(|piece| piece.map(|piece| String::from_utf8(piece.into_vec()).unwrap()))
+    })
 }
 
 /// The piece `text`, as a host sends it.
@@ -247,6 +247,9 @@ fn an_answer_says_what_it_is() {
     assert_eq!(head.headers()[CONTENT_ENCODING], "gzip");
     assert!(Pieces::held_by(&head).is_some());
     assert!(Pieces::held_by(&head).is_none(), "it is taken once");
+    let (_writer, pieces) = means(9).channel(1);
+    let part = response(pieces.status(StatusCode::PARTIAL_CONTENT));
+    assert_eq!(part.status(), StatusCode::PARTIAL_CONTENT);
 }
 
 #[test]
@@ -291,4 +294,63 @@ fn an_answer_and_its_writer_show_how_much_and_none_of_it() {
         format!("{:?}", writing(pieces)),
         format!("PiecesWriting {{ pieces: {shown}, .. }}")
     );
+}
+
+#[test]
+fn a_whole_answer_is_its_one_piece_shared_and_said_long() {
+    let bytes: Arc<[u8]> = Arc::from(&b"abcdef"[..]);
+    let pieces = means(9).whole(Piece::shared(Arc::clone(&bytes), 1..4));
+    let head_of = |pieces: Pieces| {
+        let mut writing = writing(pieces);
+        let first = next(&mut writing);
+        (first, next(&mut writing))
+    };
+    assert_eq!(head_of(pieces), (piece("bcd"), ENDED));
+    let head = response(means(9).whole(Piece::from(&b"abc"[..])));
+    assert_eq!(head.headers()[CONTENT_LENGTH], "3");
+    let empty = means(9).whole(Piece::from(Vec::new()));
+    assert_eq!(head_of(empty), (ENDED, ENDED));
+    let longer = means(2).whole(Piece::shared(bytes, 0..3));
+    let broken = Poll::Ready(Some(Err(BodyFault::Broken)));
+    assert_eq!(head_of(longer).0, broken);
+}
+
+#[test]
+fn a_shared_piece_is_written_as_a_piece_of_its_own_is() {
+    let (mut writer, pieces) = means(4).channel(2);
+    let mut writing = writing(pieces);
+    let shared = |text: &'static str| Piece::from(text.as_bytes());
+    let sending = |writer: &mut PieceWriter, piece: Piece| {
+        poll_with(
+            std::pin::pin!(writer.send_piece(piece)).as_mut(),
+            Waker::noop(),
+        )
+    };
+    assert_eq!(sending(&mut writer, shared("ab")), Poll::Ready(Ok(())));
+    assert_eq!(next(&mut writing), piece("ab"));
+    let over = Poll::Ready(Err(BodyFault::TooLarge { most: 4 }));
+    assert_eq!(sending(&mut writer, shared("cde")), over);
+}
+
+#[test]
+fn a_handler_is_handed_the_means_to_stream_where_its_host_streams() {
+    let app = || {
+        let file = |answer: Option<AnswerStream>| async move {
+            match answer {
+                Some(answer) => answer.whole(Piece::from(&b"streamed"[..])).answer(),
+                None => "whole".answer(),
+            }
+        };
+        App::new(()).get("/file", file).unwrap()
+    };
+    let host = answered(TestHost::start(app())).unwrap().unwrap();
+    let streamed = host.get("/file").answer().unwrap();
+    streamed.status(200).unwrap().text("streamed").unwrap();
+    let whole = answered(app().start(crate::Runs::nothing()))
+        .unwrap()
+        .unwrap();
+    let request = http::Request::get("/file").body(Vec::new()).unwrap();
+    let answer = answered(whole.answer(request)).unwrap();
+    assert_eq!(answer.body(), b"whole");
+    assert!(Pieces::held_by(&answer).is_none());
 }

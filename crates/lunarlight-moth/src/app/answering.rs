@@ -25,6 +25,7 @@ use crate::pipeline::Said;
 use crate::refusal::Refusal;
 use crate::router::Found;
 use crate::stream::read::{Arriving, BodyStream, Slot};
+use crate::stream::write::Streamed;
 use crate::unread::Unread;
 use crate::watch::{self, Ended};
 
@@ -308,6 +309,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             }
             if let Some(admits) = admits {
                 admits(&parts)?;
+            }
+            if self.pipeline.streams {
+                parts.extensions.insert(Streamed);
             }
             let logger = logger.clone();
             let incoming = Incoming::new(parts, body, template.clone(), values, logger, limits);

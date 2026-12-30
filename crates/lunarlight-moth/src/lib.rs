@@ -729,6 +729,7 @@ pub use refusal::Refusal;
 pub use router::RouteError;
 pub use run::{Stalled, run};
 pub use start::StartError;
+pub use stream::piece::Piece;
 pub use stream::read::{BodySource, BodyStream};
 pub use stream::write::{AnswerStream, PieceWriter, Pieces, PiecesWriting};
 pub use stream::{BodyFault, PolledTimer, StreamBounds};

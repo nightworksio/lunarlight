@@ -116,7 +116,10 @@ where
     while let Some(piece) = writing.piece().await {
         let Ok(piece) = piece else { return false };
         let late = poll_fn(|context| writing.poll_late(context));
-        if !matches!(first(client.write(piece), late).await, Raced::One(true)) {
+        if !matches!(
+            first(client.write(piece.into_vec()), late).await,
+            Raced::One(true)
+        ) {
             return false;
         }
     }

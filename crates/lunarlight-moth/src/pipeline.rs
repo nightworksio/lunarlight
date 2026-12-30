@@ -283,6 +283,9 @@ pub(crate) struct Pipeline {
     /// What is told of each request and each job, in the order the
     /// application took them.
     pub(crate) watches: Vec<Box<dyn Watch>>,
+    /// Whether its host sends an answer as it is written, as the host it
+    /// started on said.
+    pub(crate) streams: bool,
 }
 
 impl Pipeline {
@@ -308,6 +311,7 @@ impl Pipeline {
             wire: Box::new(Rfc9457),
             readers: None,
             watches: Vec::new(),
+            streams: false,
         }
     }
 

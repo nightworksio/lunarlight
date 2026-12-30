@@ -1,5 +1,6 @@
 //! An answer's body as its handler writes it: a piece at a time.
 
+use std::convert::Infallible;
 use std::fmt;
 use std::future::{Future, poll_fn};
 use std::sync::Arc;
@@ -12,6 +13,7 @@ use lunarlight_clock::Timer;
 use lunarlight_http::media;
 use lunarlight_port::Boxed;
 
+use super::piece::Piece;
 use super::{BodyFault, StreamBounds, counted};
 use crate::answer::{Answer, Answered, Response, empty};
 use crate::extract::Extract;
@@ -96,6 +98,32 @@ impl<C> Extract<C> for AnswerStream {
     }
 }
 
+/// The means to answer piece by piece where the request's host sends an
+/// answer as it is written, and none where it sends one whole, as AWS Lambda
+/// does, or where the answer is kept whole to be given again: for a handler
+/// that answers either way, as one that serves a file from memory does.
+///
+/// It needs nothing, so an application that takes it starts on any host.
+impl<C> Extract<C> for Option<AnswerStream> {
+    type Refused = Infallible;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
+
+    fn extract(incoming: &Incoming, context: &Arc<C>) -> Result<Self, Infallible> {
+        let streamed = incoming.extensions().get::<Streamed>().is_some();
+        Ok(streamed
+            .then(|| AnswerStream::extract(incoming, context).ok())
+            .flatten())
+    }
+}
+
+/// What the pipeline puts beside a request whose host sends its answer as
+/// it is written.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Streamed;
+
 impl AnswerStream {
     /// The most bytes of it, as the application's
     /// [`Limits::writing`](crate::Limits::writing) say.
@@ -124,6 +152,7 @@ impl AnswerStream {
             whole,
             bounds: self.bounds,
             logger: Box::new(self.logger),
+            status: StatusCode::OK,
             headers: HeaderMap::from_iter([(
                 CONTENT_TYPE,
                 HeaderValue::from_static(media::OCTET_STREAM),
@@ -159,6 +188,25 @@ impl AnswerStream {
         self.made(capacity, Some(length), produce)
     }
 
+    /// The answer whose body is `piece`, there already: a file an
+    /// application keeps in memory, which it answers from where it is kept,
+    /// and copies for no request.
+    ///
+    /// Its head says how long it is, and it is held to
+    /// [`most`](Self::most) as any other: a piece longer breaks off.
+    #[must_use]
+    pub fn whole(self, piece: Piece) -> Pieces {
+        let length = counted(&piece);
+        self.sized(1, length, |mut writer| async move {
+            // An empty body is ended at once: no host is sent a piece of
+            // nothing.
+            if !piece.is_empty() {
+                writer.send_piece(piece).await?;
+            }
+            writer.end()
+        })
+    }
+
     /// The answer `produce` writes, of `length` bytes where one is said.
     fn made<F, Fut>(self, capacity: usize, length: Option<u64>, produce: F) -> Pieces
     where
@@ -185,7 +233,7 @@ impl AnswerStream {
 /// It is ended by [`end`](Self::end), and by nothing else: dropped before,
 /// the answer breaks off, so that no part of a body is taken for the whole.
 pub struct PieceWriter {
-    pipe: Writer<Vec<u8>>,
+    pipe: Writer<Piece>,
     /// Whether it was ended.
     whole: Arc<AtomicBool>,
     written: u64,
@@ -218,7 +266,20 @@ impl PieceWriter {
         &mut self,
         piece: impl Into<Vec<u8>>,
     ) -> impl Future<Output = Result<(), BodyFault>> + Send + '_ {
-        let mut waiting = Some(piece.into());
+        self.send_piece(Piece::from(piece.into()))
+    }
+
+    /// Writes `piece` as [`send`](Self::send) does: for bytes it shares with
+    /// others, which are sent as they are and copied by nothing here.
+    ///
+    /// # Errors
+    ///
+    /// As [`send`](Self::send).
+    pub fn send_piece(
+        &mut self,
+        piece: Piece,
+    ) -> impl Future<Output = Result<(), BodyFault>> + Send + '_ {
+        let mut waiting = Some(piece);
         poll_fn(move |context| {
             let Some(piece) = waiting.take() else {
                 return Poll::Ready(Ok(()));
@@ -274,20 +335,21 @@ impl PieceWriter {
 }
 
 /// An answer whose body is written piece by piece, which an [`AnswerStream`]
-/// makes: `200`, as `application/octet-stream` unless [`media`](Self::media)
-/// says what it is.
+/// makes: `200` unless [`status`](Self::status) says otherwise, as
+/// `application/octet-stream` unless [`media`](Self::media) says what it is.
 ///
 /// It is sent as it is written, and so packed by nobody here: a handler that
 /// wants it packed writes the bytes of `lunarlight-gzip`'s `Packer` and says
 /// so in a `Content-Encoding`.
 pub struct Pieces {
-    pipe: Reader<Vec<u8>>,
+    pipe: Reader<Piece>,
     /// What writes it, run beside it.
     producer: Option<Boxed<'static, ()>>,
     /// Whether its writer ended it.
     whole: Arc<AtomicBool>,
     bounds: StreamBounds,
     logger: Box<Logger>,
+    status: StatusCode,
     headers: HeaderMap,
 }
 
@@ -302,6 +364,13 @@ impl fmt::Debug for Pieces {
 }
 
 impl Pieces {
+    /// The same answer, of `status`: a `206` of a part of a file, say.
+    #[must_use]
+    pub const fn status(mut self, status: StatusCode) -> Self {
+        self.status = status;
+        self
+    }
+
     /// The same answer, said to be `media`.
     #[must_use]
     pub fn media(self, media: HeaderValue) -> Self {
@@ -332,7 +401,7 @@ impl Pieces {
 impl Pieces {
     /// The response whose body it is.
     pub(crate) fn response(mut self) -> Response {
-        let mut response = empty(StatusCode::OK);
+        let mut response = empty(self.status);
         *response.headers_mut() = std::mem::take(&mut self.headers);
         held::hold(&mut response, Connection::Body(self));
         response
@@ -369,7 +438,7 @@ impl PiecesWriting {
     pub fn poll_piece(
         &mut self,
         context: &mut Context<'_>,
-    ) -> Poll<Option<Result<Vec<u8>, BodyFault>>> {
+    ) -> Poll<Option<Result<Piece, BodyFault>>> {
         if self.ended {
             return Poll::Ready(None);
         }
@@ -419,9 +488,7 @@ impl PiecesWriting {
     }
 
     /// The next bytes to send, as [`poll_piece`](Self::poll_piece) says.
-    pub fn piece(
-        &mut self,
-    ) -> impl Future<Output = Option<Result<Vec<u8>, BodyFault>>> + Send + '_ {
+    pub fn piece(&mut self) -> impl Future<Output = Option<Result<Piece, BodyFault>>> + Send + '_ {
         poll_fn(move |context| self.poll_piece(context))
     }
 }
