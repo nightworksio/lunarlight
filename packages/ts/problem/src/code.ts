@@ -56,6 +56,11 @@ export interface Declaration {
     /** What it means and what to do about it, for a reader with no context. Markdown. */
     readonly docs: string;
     /**
+     * The id of its docs in the project's catalog of messages, for whoever publishes the error index
+     * in another language. Nothing where the docs are told in English alone.
+     */
+    readonly docsId?: string | undefined;
+    /**
      * What a problem with it means for its reader, in a sentence, whatever happened in particular.
      * Nothing where its docs alone say it.
      */
@@ -170,6 +175,8 @@ export interface Declared {
     /** The id of its title in the project's catalog of messages. */
     readonly titleId?: string;
     readonly docs: string;
+    /** The id of its docs in the project's catalog of messages. */
+    readonly docsId?: string;
     /** What a problem with it means for its reader, whatever happened in particular. */
     readonly means?: string;
     /** How much a problem with this code matters: `error` where it is left out. */
@@ -222,6 +229,7 @@ export function codes<const T extends Readonly<Record<string, Declared>>>(
             title,
             titleId,
             docs,
+            docsId,
             means,
             severity,
             exit,
@@ -233,6 +241,7 @@ export function codes<const T extends Readonly<Record<string, Declared>>>(
             title,
             titleId,
             docs,
+            docsId,
             means,
             index,
             severity,

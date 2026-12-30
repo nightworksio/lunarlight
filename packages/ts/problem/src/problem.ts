@@ -595,8 +595,19 @@ export class Repeated {
 export function folded(problems: Iterable<Problem>): Repeated[] {
     const kept = new Map<string, { readonly problem: Problem; times: number }>();
     for (const problem of problems) {
-        const { code, status, severity, exit, title, titleId, docs, means, index, retired } =
-            problem.code.declaration;
+        const {
+            code,
+            status,
+            severity,
+            exit,
+            title,
+            titleId,
+            docs,
+            docsId,
+            means,
+            index,
+            retired,
+        } = problem.code.declaration;
         const key = JSON.stringify([
             code,
             status,
@@ -605,6 +616,7 @@ export function folded(problems: Iterable<Problem>): Repeated[] {
             title,
             titleId,
             docs,
+            docsId,
             means,
             index,
             retired,

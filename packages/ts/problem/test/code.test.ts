@@ -29,6 +29,7 @@ test('a code shows as it is spelled and carries what is published about it', () 
         severity: 'error',
         exit: 1,
         titleId: undefined,
+        docsId: undefined,
         means: undefined,
         retired: undefined,
     });
@@ -47,6 +48,23 @@ test('a code is an error that exits with 1 unless it says otherwise', () => {
         declaration: { value: { code: 'A', status: 400, title: 't', docs: 'd', index: 'i' } },
     }) as Code;
     expect([loose.severity, loose.exit]).toEqual(['error', 1]);
+});
+
+test('a code names the ids its title and its docs have in the catalog', () => {
+    const { TOLD } = codes('https://acme.example/errors', {
+        TOLD: {
+            code: 'ACME-5',
+            status: 409,
+            title: 'Shipped',
+            titleId: 'acme.shipped.title',
+            docs: 'Return it.',
+            docsId: 'acme.shipped.docs',
+        },
+    });
+    const { titleId, docsId } = TOLD.declaration;
+    expect([titleId, docsId]).toEqual(['acme.shipped.title', 'acme.shipped.docs']);
+    const untold = acme.ACME_E0001.declaration;
+    expect([untold.titleId, untold.docsId]).toEqual([undefined, undefined]);
 });
 
 test('an exit code is from 1 to 125, which a shell reads as nothing else', () => {
