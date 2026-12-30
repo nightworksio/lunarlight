@@ -386,6 +386,15 @@ pub fn pseudo_laravel_keeping(text: &str, keep: &str, asked: &str) -> Result<Str
     }
 }
 
+/// A refusal of a message that can be read is of its own kind, not of an
+/// unreadable message with no error.
+#[test]
+fn a_refusal_with_no_error_of_the_message_is_of_its_own_kind() {
+    let accented = wit::PseudoOptions::Preset(wit::Preset::Accented);
+    let refused = wit::pseudo_keeping("Hi", &[(5, 9)], &accented).unwrap_err();
+    assert!(matches!(refused.kind, wit::Refusal::KeepOutOfPlace));
+}
+
 #[test]
 fn a_number_is_written_as_the_engine_writes_it() {
     assert_eq!(wit::number("1e3").unwrap(), "1000");
