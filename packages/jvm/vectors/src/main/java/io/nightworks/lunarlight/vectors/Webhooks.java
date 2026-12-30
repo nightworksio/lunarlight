@@ -1,16 +1,16 @@
 package io.nightworks.lunarlight.vectors;
 
-import io.nightworks.lunarlight.LunarlightException;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Word;
+import io.nightworks.lunarlight.openid.IdToken;
+import io.nightworks.lunarlight.openid.Jwks;
 import io.nightworks.lunarlight.secret.Secret;
 import io.nightworks.lunarlight.vectors.Vectors.Case;
+import io.nightworks.lunarlight.webhook.BotFramework;
 import io.nightworks.lunarlight.webhook.Delivery;
 import io.nightworks.lunarlight.webhook.Headers;
-import io.nightworks.lunarlight.webhook.IdToken;
-import io.nightworks.lunarlight.webhook.IdTokenRules;
-import io.nightworks.lunarlight.webhook.Jwks;
 import io.nightworks.lunarlight.webhook.Key;
+import io.nightworks.lunarlight.webhook.PushedToken;
 import io.nightworks.lunarlight.webhook.Scheme;
 import io.nightworks.lunarlight.webhook.Seen;
 import io.nightworks.lunarlight.webhook.Signing;
@@ -21,11 +21,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -38,20 +36,15 @@ final class Webhooks {
 
     static int all(Vectors vectors) {
         return vectors.answer(
-                "webhook", "", one -> Vectors.told(Webhooks::timed, () -> answer(one)));
-    }
-
-    /** Which time is not accepted, where a refusal is about one. */
-    private static Map<String, @Nullable Object> timed(LunarlightException refusal) {
-        String timing = refusal.text("timing");
-        return timing == null ? new LinkedHashMap<>() : Vectors.field("timing", timing);
+                "webhook", "", one -> Vectors.told(Tokens::timed, () -> answer(one)));
     }
 
     private static Object answer(Case one) {
         Map<String, @Nullable Object> given = one.input;
         if (given.containsKey("endorsement")) {
             Map<String, @Nullable Object> asked = Json.object(given.get("endorsement"));
-            Jwks.Endorsement sorted = jwks(asked).endorsement(text(asked, "channel"));
+            BotFramework.Endorsement sorted =
+                    BotFramework.endorsement(jwks(asked), text(asked, "channel"));
             Map<String, @Nullable Object> shown = Vectors.field("endorsed", sorted.endorsed());
             shown.put("passed_over", sorted.passedOver());
             return shown;
@@ -100,7 +93,7 @@ final class Webhooks {
     }
 
     private static Clock clock(Case one) {
-        return Clock.fixed(moment(one.input.get("now")), ZoneOffset.UTC);
+        return Tokens.clock(one.input.get("now"));
     }
 
     private static Jwks jwks(Map<String, @Nullable Object> given) {
@@ -146,7 +139,7 @@ final class Webhooks {
         Map<String, @Nullable Object> given = one.input;
         if (given.containsKey("openid")) {
             Map<String, @Nullable Object> held = Json.object(given.get("openid"));
-            return IdToken.pushed(
+            return PushedToken.verify(
                     headers(one),
                     jwks(held),
                     text(held, "audience"),
@@ -155,28 +148,24 @@ final class Webhooks {
         }
         if (given.containsKey("id_token")) {
             Map<String, @Nullable Object> held = Json.object(given.get("id_token"));
-            Secret token = Secret.of(text(held, "token"));
-            if (Vectors.holds(held.get("screen"))) {
-                IdToken.screen(token, rules(held), clock(one));
-            }
-            try (IdToken checked = IdToken.check(token, jwks(held), rules(held), clock(one))) {
-                return checked.verified();
+            try (IdToken checked = Tokens.checked(held, clock(one))) {
+                return Verified.of(checked);
             }
         }
         if (given.containsKey("bot_framework")) {
             Map<String, @Nullable Object> held = Json.object(given.get("bot_framework"));
             String cloud = Vectors.textOrNone(held.get("cloud"));
             try (IdToken checked =
-                    IdToken.botFramework(
+                    BotFramework.check(
                             headers(one),
                             jwks(held),
                             text(held, "app_id"),
                             text(held, "channel"),
                             cloud == null
-                                    ? IdToken.Cloud.PUBLIC
-                                    : IdToken.Cloud.valueOf(cloud.toUpperCase(Locale.ROOT)),
+                                    ? BotFramework.Cloud.PUBLIC
+                                    : BotFramework.Cloud.valueOf(cloud.toUpperCase(Locale.ROOT)),
                             clock(one))) {
-                return checked.verified();
+                return Verified.of(checked);
             }
         }
         Delivery delivery =
@@ -203,52 +192,6 @@ final class Webhooks {
         BigInteger whole = new BigDecimal(String.valueOf(written)).toBigInteger();
         BigInteger bound = BigInteger.valueOf(most);
         return whole.min(bound).max(bound.negate()).longValue();
-    }
-
-    private static IdTokenRules rules(Map<String, @Nullable Object> given) {
-        IdTokenRules rules =
-                IdTokenRules.of(
-                        Json.texts(given.get("issuers")), Json.texts(given.get("audiences")));
-        for (Map.Entry<String, @Nullable Object> rule : given.entrySet()) {
-            Object value = rule.getValue();
-            if (value != null) {
-                rules = with(rules, rule.getKey(), value);
-            }
-        }
-        return rules;
-    }
-
-    private static IdTokenRules with(IdTokenRules rules, String name, Object value) {
-        switch (name) {
-            case "profile":
-                return Json.text(value).equals("jwt") ? rules.bearer() : rules;
-            case "party":
-                return rules.party(Json.text(value));
-            case "nonce":
-                return rules.nonce(Secret.of(Json.text(value)));
-            case "access_token":
-                return rules.accessToken(Secret.of(Json.text(value)));
-            case "code":
-                return rules.code(Secret.of(Json.text(value)));
-            case "require_hashes":
-                return rules.requireHashes(Json.flag(value));
-            case "algorithms":
-                return rules.algorithms(Json.texts(value));
-            case "leeway":
-                return rules.leeway(Duration.ofSeconds(Json.whole(value)));
-            case "max_age":
-                return rules.maxAge(Duration.ofSeconds(Json.whole(value)));
-            case "lifetime":
-                return rules.lifetime(Duration.ofSeconds(Json.whole(value)));
-            case "fewest_rsa_bits":
-                return rules.fewestRsaBits(Json.whole(value));
-            case "claims":
-                Map<String, String> claims = new LinkedHashMap<>();
-                Json.object(value).forEach((claim, held) -> claims.put(claim, Json.text(held)));
-                return rules.claims(claims);
-            default:
-                return rules;
-        }
     }
 
     private static Signing signing(Map<String, @Nullable Object> given) {

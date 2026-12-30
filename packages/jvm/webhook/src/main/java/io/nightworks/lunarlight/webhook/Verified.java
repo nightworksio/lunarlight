@@ -6,6 +6,7 @@ import io.nightworks.lunarlight.internal.Frame;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.internal.Json;
+import io.nightworks.lunarlight.openid.IdToken;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.function.Function;
@@ -31,6 +32,22 @@ public final class Verified implements AutoCloseable {
         until = read.orNone(UNTIL_NAME, Json::instant);
         key = read.textOrNone("key");
         digest = read.textOrNone("digest");
+    }
+
+    /**
+     * What {@code token} proved, which {@link #once} accepts once: a delivery under the scheme
+     * {@code openid}, {@link Proof#PRESENTED}, whose id is the token's and whose signed time is
+     * accepted until the token is. It names no key and no digest, as a token covers no body. A
+     * token is presented again and again until it expires, so a caller that takes each once
+     * refuses it a second time.
+     */
+    public static Verified of(IdToken token) {
+        Given.here(token, "token");
+        return PackageEngine.ENGINE.run(
+                frame ->
+                        made(
+                                frame,
+                                frame.call("lunarlight_id_token_verified").handle(token.held())));
     }
 
     /** What {@code call} verified. */
