@@ -18,8 +18,8 @@ use ext_php_rs::flags::MethodFlags;
     feature = "crypto",
     feature = "locale",
     feature = "named",
-    feature = "statement",
-    feature = "webhook"
+    feature = "openid",
+    feature = "statement"
 ))]
 use ext_php_rs::{args::Arg, convert::FromZval};
 #[cfg(any(
@@ -30,8 +30,8 @@ use ext_php_rs::{args::Arg, convert::FromZval};
     feature = "ip",
     feature = "locale",
     feature = "named",
-    feature = "units",
-    feature = "webhook"
+    feature = "openid",
+    feature = "units"
 ))]
 use ext_php_rs::{convert::FromZendObject, zend::ExecuteData};
 #[cfg(any(
@@ -42,9 +42,9 @@ use ext_php_rs::{convert::FromZendObject, zend::ExecuteData};
     feature = "ip",
     feature = "locale",
     feature = "named",
+    feature = "openid",
     feature = "statement",
-    feature = "units",
-    feature = "webhook"
+    feature = "units"
 ))]
 use ext_php_rs::{convert::IntoZval, exception::PhpException, types::Zval};
 
@@ -56,11 +56,11 @@ use ext_php_rs::{convert::IntoZval, exception::PhpException, types::Zval};
     feature = "ical",
     feature = "ident",
     feature = "ip",
+    feature = "openid",
     feature = "schedule",
     feature = "secret",
     feature = "toml",
     feature = "units",
-    feature = "webhook",
     feature = "yaml"
 ))]
 /// Registers the enum `T`, with its cases and `methods`, each of a case.
@@ -132,8 +132,8 @@ pub(crate) fn register_with<T: RegisteredEnum + RegisteredClass>(
     feature = "ip",
     feature = "locale",
     feature = "named",
-    feature = "units",
-    feature = "webhook"
+    feature = "openid",
+    feature = "units"
 ))]
 /// The case a method was called on.
 ///
@@ -169,8 +169,8 @@ pub(crate) fn text() -> Arg<'static> {
     feature = "crypto",
     feature = "locale",
     feature = "named",
-    feature = "statement",
-    feature = "webhook"
+    feature = "openid",
+    feature = "statement"
 ))]
 /// What `argument`, the parameter `name`, was given, as `T`.
 ///
@@ -187,7 +187,7 @@ pub(crate) fn given<'a, T: FromZval<'a>>(
         .ok_or_else(|| invalid(name))
 }
 
-#[cfg(any(feature = "codegen", feature = "locale", feature = "webhook"))]
+#[cfg(any(feature = "codegen", feature = "locale", feature = "openid"))]
 /// What `argument`, the parameter `name`, was given, as `T`, or nothing
 /// where it was left out or given `null`.
 ///
@@ -211,8 +211,8 @@ pub(crate) fn maybe<'a, T: FromZval<'a>>(
     feature = "crypto",
     feature = "locale",
     feature = "named",
-    feature = "statement",
-    feature = "webhook"
+    feature = "openid",
+    feature = "statement"
 ))]
 /// The `TypeError` ext-php-rs throws for an argument of another type.
 pub(crate) fn invalid(name: &str) -> PhpException {
@@ -231,9 +231,9 @@ pub(crate) fn invalid(name: &str) -> PhpException {
     feature = "ip",
     feature = "locale",
     feature = "named",
+    feature = "openid",
     feature = "statement",
-    feature = "units",
-    feature = "webhook"
+    feature = "units"
 ))]
 /// Hands PHP what a method answered: its value, or the exception it threw.
 pub(crate) fn answer<T: IntoZval>(answered: &mut Zval, answer: Result<T, PhpException>) {

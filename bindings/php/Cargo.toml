@@ -54,6 +54,7 @@ lunarlight-merge = { path = "../../crates/lunarlight-merge" }
 lunarlight-messageformat = { path = "../../crates/lunarlight-messageformat" }
 lunarlight-named = { path = "../../crates/lunarlight-named" }
 lunarlight-oauth = { path = "../../crates/lunarlight-oauth" }
+lunarlight-openid = { path = "../../crates/lunarlight-openid" }
 lunarlight-port = { path = "../../crates/lunarlight-port" }
 lunarlight-problem = { path = "../../crates/lunarlight-problem" }
 lunarlight-prose = { path = "../../crates/lunarlight-prose" }
@@ -123,7 +124,7 @@ doctest = false
 default = ["base", "crypto-rustcrypto", "edges", "egress-tokio", "engines", "proof", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
 values = ["cloudevents", "codegen", "crypto", "csv", "http", "ident", "json", "locale", "merge", "problem", "schedule", "socket", "sse", "toml", "trace", "yaml"]
-engines = ["activitypub", "ci", "codeowners", "config", "crawl", "gateway", "ical", "jsonld", "mail", "messageformat", "oauth", "prose", "redact", "statement", "token", "webhook", "webpush"]
+engines = ["activitypub", "ci", "codeowners", "config", "crawl", "gateway", "ical", "jsonld", "mail", "messageformat", "oauth", "openid", "prose", "redact", "statement", "token", "webhook", "webpush"]
 edges = ["egress"]
 proof = ["cassette", "doctor"]
 # ActivityPub's documents read within bounds, an inbox's checks of a
@@ -279,6 +280,26 @@ oauth = [
   "http",
   "secret",
 ]
+# An ID token, or a bearer token, held to the rules a caller states.
+openid = [
+  "dep:lunarlight-openid",
+  # A date of PHP's, read as the instant the crate's clock tells.
+  "dep:jiff",
+  "dep:lunarlight-clock",
+  # An issuer's keys, read as a JWK set, and the algorithms the rules name.
+  "dep:lunarlight-crypto",
+  # What every signature is checked with, `webhook`'s too: the crate takes
+  # the port, and the extension hands it the pure implementation, which
+  # answers at once, so each future is polled once.
+  "dep:lunarlight-crypto-rustcrypto",
+  "lunarlight-crypto-rustcrypto/ecdsa",
+  "lunarlight-crypto-rustcrypto/ed25519",
+  "lunarlight-crypto-rustcrypto/rsa",
+  "dep:lunarlight-port",
+  # What a token, and what was issued with it, are held as, which nothing
+  # shows, handed to the crate as its own.
+  "dep:lunarlight-secret",
+]
 # A problem under a code an application declares, written as the crate
 # writes its document, and how often to try again over `backoff`'s
 # `Backoff`. A component's error its crate explains is explained in PHP
@@ -309,6 +330,7 @@ problem = [
   "lunarlight-merge?/problem",
   "lunarlight-messageformat?/problem",
   "lunarlight-oauth?/problem",
+  "lunarlight-openid?/problem",
   "lunarlight-redact?/problem",
   "lunarlight-schedule?/problem",
   "lunarlight-socket?/problem",
@@ -365,32 +387,24 @@ trace = [
 # Sizes in bytes, lengths of time and rates, read and written as the crate
 # reads and writes them.
 units = ["dep:lunarlight-units"]
-# A delivery or a pushed token verified, an ID token checked against the
-# rules a caller states, and either accepted once, over the bridge.
+# A delivery or a pushed token verified, and accepted once, as an ID token
+# `openid` checked is.
 webhook = [
   "dep:lunarlight-webhook",
-  # The check of an ID token, carried wherever the extension carries
-  # webhook: an extension is installed once, and its size costs no request.
+  # The token the Bot Framework sends, and an ID token taken once as a
+  # delivery is, carried wherever the extension carries webhook: an
+  # extension is installed once, and its size costs no request. Both are
+  # `openid`'s `IdToken`.
   "lunarlight-webhook/id-token",
+  "openid",
   # A date of PHP's, read as the instant the crate's clock tells.
   "dep:jiff",
-  "dep:lunarlight-clock",
-  # An issuer's keys, read as a JWK set, and the algorithms an ID token's
-  # rules name.
+  # An issuer's keys, read as a JWK set.
   "dep:lunarlight-crypto",
-  # What every signature is checked with: the crate takes the port, and the
-  # extension hands it the pure implementation, which answers at once, so
-  # each future is polled once.
-  "dep:lunarlight-crypto-rustcrypto",
-  "lunarlight-crypto-rustcrypto/ecdsa",
-  "lunarlight-crypto-rustcrypto/ed25519",
-  "lunarlight-crypto-rustcrypto/rsa",
-  "dep:lunarlight-port",
   # A delivery's headers, as a message arrived with them.
   "dep:lunarlight-http",
-  # What holds a key, a URL, an email address, an issuer's keys, and what
-  # was issued with a token, which nothing shows, handed to the crate as
-  # its own.
+  # What holds a key, a URL, an email address and an issuer's keys, which
+  # nothing shows, handed to the crate as its own.
   "dep:lunarlight-secret",
   # The ids of an issuer's keys, which a dump shows.
   "dep:serde_json",
@@ -451,6 +465,7 @@ lunarlight-merge = { workspace = true, optional = true }
 lunarlight-messageformat = { workspace = true, optional = true }
 lunarlight-named = { workspace = true, optional = true }
 lunarlight-oauth = { workspace = true, optional = true }
+lunarlight-openid = { workspace = true, optional = true }
 # What polls a port's future once: the native backend answers a token's
 # check at once, and PHP waits for nothing.
 lunarlight-port = { workspace = true, optional = true }

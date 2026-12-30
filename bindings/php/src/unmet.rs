@@ -64,14 +64,14 @@ fn shared() -> Vec<PhpException> {
             feature = "locale",
             feature = "messageformat",
             feature = "named",
+            feature = "openid",
             feature = "redact",
             feature = "schedule",
             feature = "secret",
             feature = "statement",
             feature = "toml",
             feature = "trace",
-            feature = "units",
-            feature = "webhook"
+            feature = "units"
         ))]
         crate::failure::unmet(("a test", "it was asked")),
         #[cfg(any(feature = "locale", feature = "statement"))]
@@ -90,12 +90,12 @@ fn shared() -> Vec<PhpException> {
             feature = "json",
             feature = "locale",
             feature = "merge",
+            feature = "openid",
             feature = "schedule",
             feature = "secret",
             feature = "sse",
             feature = "toml",
             feature = "units",
-            feature = "webhook",
             feature = "yaml"
         ))]
         crate::failure::uncased("a kind"),
@@ -106,17 +106,17 @@ fn shared() -> Vec<PhpException> {
             feature = "glob",
             feature = "ical",
             feature = "messageformat",
+            feature = "openid",
             feature = "redact",
             feature = "schedule",
-            feature = "secret",
-            feature = "webhook"
+            feature = "secret"
         ))]
         crate::failure::thrown(),
         #[cfg(any(
             feature = "locale",
             feature = "messageformat",
-            feature = "redact",
-            feature = "webhook"
+            feature = "openid",
+            feature = "redact"
         ))]
         crate::thrown::no_object(),
         #[cfg(any(

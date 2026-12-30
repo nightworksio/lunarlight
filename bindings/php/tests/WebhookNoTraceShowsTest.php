@@ -6,7 +6,6 @@ namespace Lunarlight\Native\Tests;
 
 use Closure;
 use Lunarlight\Tests\Support\Refusing;
-use Lunarlight\Webhook\IdTokenRules;
 use Lunarlight\Webhook\Jwks;
 use Lunarlight\Webhook\PrivateKey;
 use Lunarlight\Webhook\Reason;
@@ -44,9 +43,6 @@ final class WebhookNoTraceShowsTest extends TestCase
                 static fn(): mixed => throw new Refused(Reason::Unkept, previous: new RuntimeException(self::SECRET)),
             ],
             'a key that is no PEM' => [static fn(): mixed => new PrivateKey(self::SECRET)],
-            'a token that is no token' => [
-                static fn(): mixed => self::rules(['https://issuer.example.test'], ['audience'])->screen(self::SECRET),
-            ],
         ];
     }
 
@@ -55,16 +51,5 @@ final class WebhookNoTraceShowsTest extends TestCase
     public function testNoTraceShowsWhatItWasHanded(Closure $refused): void
     {
         Refusing::showsNothing($refused, self::SECRET, self::SHOWN);
-    }
-
-    /**
-     * The rules of a token of `issuers` for `audiences`, signed by RSA, which ask nothing else.
-     *
-     * @param list<string> $issuers
-     * @param list<string> $audiences
-     */
-    private static function rules(array $issuers, array $audiences): IdTokenRules
-    {
-        return new IdTokenRules($issuers, $audiences, null, null, ['RS256'], [], []);
     }
 }

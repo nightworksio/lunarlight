@@ -66,6 +66,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::jsonld::register(module);
     #[cfg(feature = "named")]
     let module = crate::named::register(module);
+    #[cfg(feature = "openid")]
+    let module = crate::openid::register(module);
     #[cfg(feature = "shown")]
     let module = crate::shown::register(module);
     #[cfg(feature = "socket")]

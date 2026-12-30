@@ -11,10 +11,10 @@ use crate::{failure, php};
     feature = "activitypub",
     feature = "backoff",
     feature = "http",
+    feature = "openid",
     feature = "redact",
     feature = "schedule",
     feature = "token",
-    feature = "webhook",
     feature = "webpush"
 ))]
 /// The instant `clock` tells, a `Lunarlight\Clock\Clock` or a PSR-20
@@ -118,9 +118,9 @@ pub(crate) fn given(at: &Zval) -> Result<Timestamp, PhpException> {
     feature = "clock",
     feature = "http",
     feature = "ical",
+    feature = "openid",
     feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
+    feature = "secret"
 ))]
 /// `instant` as a `DateTimeImmutable` in UTC, as
 /// `DateTimeImmutable::createFromTimestamp` makes one.

@@ -10,7 +10,8 @@ use jiff::Timestamp;
 use lunarlight_webhook::{Refused as Engine, SeenError};
 
 use super::refused::unkept;
-use super::{Proof, Seen, at_once, refusal};
+use super::{Proof, Seen, refusal};
+use crate::openid::{IdToken, at_once};
 use crate::{failure, time};
 
 /// A delivery that is its vendor's.
@@ -28,6 +29,12 @@ impl Verified {
 
 #[php_impl]
 impl Verified {
+    /// The delivery `token` is, `Presented` under `openid` with its id and
+    /// `until`, which `once` takes once as it takes any other.
+    pub fn of_token(token: &IdToken) -> Self {
+        Self::new(lunarlight_webhook::Verified::from(&token.0))
+    }
+
     /// The name of the scheme it was checked under: a vendor's of the
     /// catalogue, the header of a scheme made here, or `openid` for a token.
     ///
