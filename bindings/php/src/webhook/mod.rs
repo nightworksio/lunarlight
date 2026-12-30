@@ -1,19 +1,19 @@
 //! `Lunarlight\Webhook\…`: the component, over its crate.
 //!
-//! A key, a key to sign with, an ID token and what it is held to, the URL a
-//! delivery was sent to, the address a pushed token is issued to and an
-//! issuer's keys are each held as `secret`'s secret, which nothing prints,
-//! and handed to the crate as one: no credential is written into JSON or
-//! copied into a text of its own on the way.
+//! A key, a key to sign with, the URL a delivery was sent to, the address a
+//! pushed token is issued to and an issuer's keys are each held as
+//! `secret`'s secret, which nothing prints, and handed to the crate as one:
+//! no credential is written into JSON or copied into a text of its own on
+//! the way.
 //!
 //! `Key`, `Sent`, `Scheme`, `Verifier`, `Verified`, `OpenId`, `Jwks`,
-//! `IdTokenRules`, `IdToken`, `BotFramework`, `Endorsement`, and in a
-//! build with `webhook-sign` `PrivateKey` and `Signer`, are its classes.
-//! A `Scheme` takes the tolerance of its signed time and a bound on the
-//! signatures a delivery carries from its caller, as the crate's does.
-//! `IdTokenRules` takes a token's profile and its floor of RSA bits beside,
-//! and screens a token with no key into a `Screened`. `BotFramework` checks
-//! the token the Bot Framework sends with an activity into an `IdToken`.
+//! `BotFramework`, `Endorsement`, and in a build with `webhook-sign`
+//! `PrivateKey` and `Signer`, are its classes. A `Scheme` takes the
+//! tolerance of its signed time and a bound on the signatures a delivery
+//! carries from its caller, as the crate's does. `BotFramework` checks the
+//! token the Bot Framework sends with an activity into `openid`'s
+//! `IdToken`, and `Verified::ofToken` makes an ID token `openid` checked
+//! into a delivery that was presented, which is taken once as any other is.
 //! Where a class takes one of the enums, `Vendor`, `Hash` or `Encoding`, it
 //! takes the case or its value; `Verified::$proof` is a `Proof`, and
 //! `Verified::$scheme` names the scheme it was checked under, as the engine
@@ -29,7 +29,6 @@
 mod bot_framework;
 mod endorsement;
 mod enums;
-mod id_token;
 mod refused;
 mod scheme;
 mod seen;
@@ -48,15 +47,14 @@ use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use jiff::Timestamp;
 use lunarlight_crypto::JwkSet;
-use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 use lunarlight_webhook::openid;
 use serde_json::Value;
 
 use crate::identity::Classes;
+use crate::openid::{At, at_once, dumped, verifier};
 use crate::{failure, php, time};
 
 pub(crate) use bot_framework::BotFramework;
@@ -64,7 +62,6 @@ pub(crate) use endorsement::Endorsement;
 #[cfg(feature = "webhook-sign")]
 pub(crate) use enums::UnsignedReason;
 pub(crate) use enums::{Encoding, Hash, Proof, Reason, Timing, Vendor};
-pub(crate) use id_token::{IdToken, IdTokenRules, Screened};
 pub(crate) use refused::Refused;
 pub(crate) use scheme::Scheme;
 use scheme::{Bounds, Made, bounded_of};
@@ -72,73 +69,6 @@ pub(crate) use seen::Seen;
 #[cfg(feature = "webhook-sign")]
 pub(crate) use unsigned::Unsigned;
 pub(crate) use verified::Verified;
-
-/// What every signature is checked with: the pure implementation of the
-/// ports, taking an RSA key from the size every implementation of the
-/// engine takes one.
-fn verifier() -> RustCrypto<()> {
-    RustCrypto::verifying().taking_rsa_from(openid::FEWEST_RSA_BITS)
-}
-
-/// The moment the caller's clock, or PHP's, told just before the call, as
-/// the crate reads the time. A PHP value is not `Sync`, so the crate cannot
-/// hold the caller's clock, and it is asked once, before the crate is.
-#[derive(Debug, Clone, Copy)]
-struct At(Timestamp);
-
-impl lunarlight_clock::Clock for At {
-    fn now(&self) -> Timestamp {
-        self.0
-    }
-}
-
-/// What `future`, one of the crate's, answers when it is polled once, its
-/// refusal thrown as `refused` makes it. The crate is handed ports that
-/// answer at once, so a future that waits would wait for ever: it is an
-/// `Error` no call makes.
-///
-/// # Errors
-///
-/// What `refused` makes of the refusal, and that `Error`.
-fn at_once<T, E>(
-    future: impl Future<Output = Result<T, E>>,
-    refused: impl FnOnce(E) -> PhpException,
-) -> Result<T, PhpException> {
-    let mut answered = None;
-    if let std::task::Poll::Ready(answer) = lunarlight_port::poll_once(future) {
-        answered = Some(answer.map_err(refused));
-    }
-    answered
-        .ok_or((
-            "the engine waited for an answer",
-            "its ports answer at once",
-        ))
-        .map_err(failure::unmet)?
-}
-
-/// What a dump shows in place of a credential: the redaction a secret with
-/// no name shows.
-const REDACTED: &str = lunarlight_secret::REDACTED;
-
-/// What a dump shows of a class that holds credentials: each of `shown`,
-/// none of which is one, and in place of each of `held` its redaction.
-///
-/// # Errors
-///
-/// Memory for the array.
-fn dumped(
-    shown: &[(&str, Option<&str>)],
-    held: &[&str],
-) -> Result<ZBox<ZendHashTable>, PhpException> {
-    let mut dump = ZendHashTable::new();
-    for (name, value) in shown {
-        dump.insert(*name, *value)?;
-    }
-    for name in held {
-        dump.insert(*name, REDACTED)?;
-    }
-    Ok(dump)
-}
 
 /// The classes of the component, and of signing where the build carries it.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -154,9 +84,6 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .identity_class::<Verified>()
         .identity_class::<OpenId>()
         .identity_class::<Jwks>()
-        .identity_class::<IdTokenRules>()
-        .identity_class::<Screened>()
-        .identity_class::<IdToken>()
         .identity_class::<BotFramework>()
         .identity_class::<Endorsement>();
     #[cfg(feature = "webhook-sign")]

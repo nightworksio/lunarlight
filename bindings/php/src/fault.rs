@@ -165,12 +165,12 @@ fn ours() -> bool {
     feature = "merge",
     feature = "messageformat",
     feature = "named",
+    feature = "openid",
     feature = "problem",
     feature = "redact",
     feature = "secret",
     feature = "sse",
-    feature = "units",
-    feature = "webhook"
+    feature = "units"
 ))]
 /// Runs `work`, the body of a handler the extension writes itself, and
 /// throws the fault where it panicked: an `Error` that says

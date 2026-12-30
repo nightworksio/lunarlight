@@ -15,19 +15,19 @@
     feature = "backoff",
     feature = "clock",
     feature = "ical",
+    feature = "openid",
     feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
+    feature = "secret"
 ))]
 use ext_php_rs::convert::IntoZval;
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
     feature = "ical",
+    feature = "openid",
     feature = "redact",
     feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
+    feature = "secret"
 ))]
 use ext_php_rs::convert::IntoZvalDyn;
 use ext_php_rs::exception::PhpException;
@@ -35,29 +35,29 @@ use ext_php_rs::exception::PhpException;
     feature = "backoff",
     feature = "clock",
     feature = "ical",
+    feature = "openid",
     feature = "redact",
     feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
+    feature = "secret"
 ))]
 use ext_php_rs::types::ZendCallable;
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
     feature = "ical",
+    feature = "openid",
     feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
+    feature = "secret"
 ))]
 use ext_php_rs::types::ZendObject;
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
     feature = "ical",
+    feature = "openid",
     feature = "redact",
     feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
+    feature = "secret"
 ))]
 use ext_php_rs::types::Zval;
 use ext_php_rs::zend::ce;
@@ -65,9 +65,9 @@ use ext_php_rs::zend::ce;
     feature = "backoff",
     feature = "clock",
     feature = "ical",
+    feature = "openid",
     feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
+    feature = "secret"
 ))]
 use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
 
@@ -75,10 +75,10 @@ use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
     feature = "backoff",
     feature = "clock",
     feature = "ical",
+    feature = "openid",
     feature = "redact",
     feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
+    feature = "secret"
 ))]
 /// What `method`, a static method written as `Class::method`, answers for
 /// `arguments`.
@@ -97,9 +97,9 @@ pub(crate) fn call(method: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zva
     feature = "backoff",
     feature = "clock",
     feature = "ical",
+    feature = "openid",
     feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
+    feature = "secret"
 ))]
 /// `new class(...arguments)`.
 ///
@@ -133,10 +133,10 @@ pub(crate) fn throw(object: Zval) -> PhpException {
     feature = "glob",
     feature = "ical",
     feature = "messageformat",
+    feature = "openid",
     feature = "redact",
     feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
+    feature = "secret"
 ))]
 /// What a call left pending. The engine throws it as it is, so this one,
 /// which is thrown only where nothing is, says that something failed
@@ -164,6 +164,7 @@ pub(crate) fn thrown() -> PhpException {
     feature = "merge",
     feature = "messageformat",
     feature = "named",
+    feature = "openid",
     feature = "problem",
     feature = "redact",
     feature = "schedule",
@@ -172,7 +173,6 @@ pub(crate) fn thrown() -> PhpException {
     feature = "statement",
     feature = "toml",
     feature = "units",
-    feature = "webhook",
     feature = "yaml"
 ))]
 /// That the extension could not do `what`, and why: an `Error`, as PHP
@@ -200,14 +200,14 @@ pub(crate) fn failed(what: &str, why: impl std::fmt::Display) -> PhpException {
     feature = "locale",
     feature = "messageformat",
     feature = "named",
+    feature = "openid",
     feature = "redact",
     feature = "schedule",
     feature = "secret",
     feature = "statement",
     feature = "toml",
     feature = "trace",
-    feature = "units",
-    feature = "webhook"
+    feature = "units"
 ))]
 /// `failed(what, why)`, of the two held as one, so a call passes it to
 /// `ok_or_else` or `map_err` by its name: the error of what no well-made
@@ -240,12 +240,12 @@ pub(crate) fn no_case((what, name): (&str, &str)) -> PhpException {
     feature = "json",
     feature = "locale",
     feature = "merge",
+    feature = "openid",
     feature = "schedule",
     feature = "secret",
     feature = "sse",
     feature = "toml",
     feature = "units",
-    feature = "webhook",
     feature = "yaml"
 ))]
 /// That the crate refused for a reason PHP has no case for yet, named by
@@ -274,10 +274,10 @@ pub(crate) fn cased<T: TryFrom<&'static str>>(name: &'static str) -> Result<T, P
     feature = "backoff",
     feature = "clock",
     feature = "ical",
+    feature = "openid",
     feature = "redact",
     feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
+    feature = "secret"
 ))]
 /// Why a class or a function of PHP's own is not there where the extension
 /// needs it, which no PHP the extension builds against lacks.
@@ -297,12 +297,12 @@ const MISSING: &str = "PHP has no such class or function";
     feature = "merge",
     feature = "messageformat",
     feature = "named",
+    feature = "openid",
     feature = "problem",
     feature = "redact",
     feature = "schedule",
     feature = "secret",
     feature = "toml",
-    feature = "webhook",
     feature = "yaml"
 ))]
 /// That `value` is not what a parameter takes, as PHP says it of a type.
@@ -343,6 +343,7 @@ pub(crate) fn randomizer(
     feature = "merge",
     feature = "messageformat",
     feature = "named",
+    feature = "openid",
     feature = "problem",
     feature = "redact",
     feature = "schedule",
@@ -352,7 +353,6 @@ pub(crate) fn randomizer(
     feature = "statement",
     feature = "toml",
     feature = "units",
-    feature = "webhook",
     feature = "yaml"
 ))]
 /// That a value is of the type a parameter takes and not one it allows, as

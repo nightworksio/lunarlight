@@ -77,6 +77,8 @@ const COMPONENTS: &[&str] = &[
     "MERGE",
     #[cfg(feature = "messageformat")]
     "MESSAGEFORMAT",
+    #[cfg(feature = "openid")]
+    "OPENID",
     #[cfg(feature = "problem")]
     "PROBLEM",
     #[cfg(feature = "prose")]

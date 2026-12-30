@@ -10,8 +10,8 @@ use Lunarlight\Tests\Support\Remembered;
 use Lunarlight\Tests\Support\Stopped;
 use Lunarlight\Tests\Support\Vector;
 use Lunarlight\Tests\Support\VectorsTestCase;
+use Lunarlight\OpenId\Refused as TokenRefused;
 use Lunarlight\Webhook\BotFramework;
-use Lunarlight\Webhook\IdTokenRules;
 use Lunarlight\Webhook\Jwks;
 use Lunarlight\Webhook\Key;
 use Lunarlight\Webhook\OpenId;
@@ -26,9 +26,9 @@ use RuntimeException;
 
 /**
  * Every vector under `vectors/webhook/`, answered by the extension's classes as the crate's own
- * runner answers it, the ID tokens of `id-token/` among them: the package's own code passes those
- * over, and the cases whose answer names which time is not accepted, a critical header or an unfit
- * key, which the extension alone tells apart. A vector of `sign/` is signed by the extension's
+ * runner answers it. An ID token of `id-token/` is checked by `openid`'s `Rules`, made a delivery
+ * by `Verified::ofToken` and taken once against the ids its input has seen; a token `openid`
+ * refuses answers its refusal. A vector of `sign/` is signed by the extension's
  * `Signer`, and answers its headers or the reason it is not signed. A vector of an `endorsement`
  * answers the keys of the Bot Framework's set `BotFramework::endorsement` sorts, endorsed for the
  * channel or passed over. A delivery's `tolerance` and `most_signatures` are given to its
@@ -37,9 +37,6 @@ use RuntimeException;
 final class WebhookVectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'webhook';
-
-    /** Every algorithm a token is signed with, where a vector names none. */
-    private const array ALGORITHMS = ['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'EdDSA'];
 
     protected function answer(Input $input): array
     {
@@ -75,7 +72,7 @@ final class WebhookVectorsTest extends VectorsTestCase
             if ($input->has('seen')) {
                 $verified = $verified->once(new Remembered(...$input->texts('seen')), $now);
             }
-        } catch (Refused $refused) {
+        } catch (Refused|TokenRefused $refused) {
             $timing = $refused->timing === null ? [] : ['timing' => $refused->timing->value];
 
             return ['error' => $refused->reason->value, ...$timing];
@@ -204,53 +201,24 @@ final class WebhookVectorsTest extends VectorsTestCase
         $channel = $given->text('channel');
         $keys = Jwks::read(Vector::json($given->any('jwks')));
 
-        return $bot->verify($headers, $keys, $channel, $clock)->verified;
+        return Verified::ofToken($bot->verify($headers, $keys, $channel, $clock));
     }
 
     /**
-     * The ID token an input presents, held to the rules it states: screened first with no key
-     * where the input says `screen`, and refused by the screen where it would be.
+     * The ID token an input presents, held to the rules it states by `openid`, as its own vectors
+     * are: screened first with no key where the input says `screen`, and refused by the screen where
+     * it would be. What it says is the delivery `Verified::ofToken` makes of it.
      */
     private static function idToken(Input $given, Stopped $clock): Verified
     {
-        $within = [];
-        foreach (['leeway' => 'leeway', 'max_age' => 'maxAge', 'lifetime' => 'lifetime'] as $name => $as) {
-            $within[$as] = $given->has($name) ? $given->number($name) : null;
-        }
-        $within['fewestRsaBits'] = $given->has('fewest_rsa_bits') ? $given->number('fewest_rsa_bits') : null;
-        $within['profile'] = $given->maybe('profile');
-        $claims = [];
-        foreach ((array) ($given->any('claims') ?? []) as $name => $pattern) {
-            self::assertIsString($pattern);
-            $claims[(string) $name] = $pattern;
-        }
-        $rules = new IdTokenRules(
-            $given->texts('issuers'),
-            $given->texts('audiences'),
-            $given->maybe('party'),
-            $given->maybe('nonce'),
-            $given->has('algorithms') ? $given->texts('algorithms') : self::ALGORITHMS,
-            $within,
-            $claims,
-        );
-        $accessToken = $given->maybe('access_token');
-        if ($accessToken !== null) {
-            $rules = $rules->withAccessToken($accessToken);
-        }
-        $code = $given->maybe('code');
-        if ($code !== null) {
-            $rules = $rules->withCode($code);
-        }
-        if ($given->any('require_hashes') === true) {
-            $rules = $rules->withRequiredHashes();
-        }
+        $rules = OpenIdVectorsTest::rules($given);
         $token = $given->text('token');
         // Read before the screen, which may refuse the token before any key is asked for.
         $jwks = Vector::json($given->any('jwks'));
         if ($given->any('screen') === true) {
             $rules->screen($token, $clock);
         }
-        // Keys that cannot be read are refused as the engine refuses them, as `unusable_key`.
-        return $rules->check($token, Jwks::read($jwks), $clock)->verified;
+
+        return Verified::ofToken($rules->check($token, $jwks, $clock));
     }
 }

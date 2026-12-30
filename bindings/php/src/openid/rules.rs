@@ -1,5 +1,5 @@
-//! An ID token of `OpenID` Connect, checked against the rules of the party that
-//! asked for it.
+//! What an ID token of `OpenID` Connect is held to by the party that asked
+//! for it, and a token screened with no key.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -9,11 +9,11 @@ use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use lunarlight_crypto::Algorithm;
+use lunarlight_crypto::{Algorithm, JwkSet};
+use lunarlight_openid::ALGORITHMS;
 use lunarlight_secret::Secret;
-use lunarlight_webhook::openid::{ALGORITHMS, Rules};
 
-use super::{At, Jwks, Verified, at_once, dumped, refusal, verifier};
+use super::{At, IdToken, at_once, dumped, refusal, verifier};
 use crate::{failure, time};
 
 /// What a token is called where it is refused as malformed.
@@ -21,27 +21,27 @@ const WHAT: &str = "id_token";
 
 /// What an ID token is held to, as the crate's rules hold it.
 #[php_class]
-#[php(name = "Lunarlight\\Webhook\\IdTokenRules")]
+#[php(name = "Lunarlight\\OpenId\\Rules")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[derive(Clone)]
-pub struct IdTokenRules {
+pub struct Rules {
     /// Every rule, and what was issued with the token, each held as a
     /// secret.
-    rules: Rules,
+    rules: lunarlight_openid::Rules,
     /// Which of the nonce, the access token and the code the rules hold,
     /// which a dump names.
     issued: [bool; 3],
 }
 
-/// Where each of what was issued with a token is in `IdTokenRules::issued`,
+/// Where each of what was issued with a token is in `Rules::issued`,
 /// by the name a dump shows it under.
 const ISSUED: [&str; 3] = ["nonce", "accessToken", "code"];
 
 #[php_impl]
-impl IdTokenRules {
-    /// The rules, as every language's `IdTokenRules` holds them: a token of one
-    /// of `issuers`, for `audiences`, signed with one of `algorithms`, and
-    /// each of `claims` a pattern by the name of the claim it holds. `within`
+impl Rules {
+    /// The rules, as every language's `Rules` holds them: a token of one of
+    /// `issuers`, for `audiences`, signed with one of `algorithms`, and each
+    /// of `claims` a pattern by the name of the claim it holds. `within`
     /// holds what else it is held within, each where there is one: the
     /// durations, in seconds, `leeway`, `maxAge` and `lifetime`;
     /// `fewestRsaBits`, which raises the fewest bits an RSA key is taken
@@ -109,12 +109,12 @@ impl IdTokenRules {
             held.insert(name.to_string(), pattern.to_owned());
         }
         let mut rules = if jwt {
-            Rules::jwt(issuer, audience)
+            lunarlight_openid::Rules::jwt(issuer, audience)
         } else {
-            Rules::new(issuer, audience)
+            lunarlight_openid::Rules::new(issuer, audience)
         };
-        rules = issuers.fold(rules, Rules::with_issuer);
-        rules = audiences.fold(rules, Rules::with_audience);
+        rules = issuers.fold(rules, lunarlight_openid::Rules::with_issuer);
+        rules = audiences.fold(rules, lunarlight_openid::Rules::with_audience);
         if let Some(party) = party {
             rules = rules.party(party);
         }
@@ -177,27 +177,34 @@ impl IdTokenRules {
         }
     }
 
-    /// What `token` says, where it is signed by one of `keys` and keeps to the
-    /// rules at the time `clock`, a `Lunarlight\Clock\Clock` or a PSR-20
+    /// What `token` says, where it is signed by one of the keys of `jwks`,
+    /// the issuer's set as it publishes it, and keeps to the rules at the
+    /// time `clock`, a `Lunarlight\Clock\Clock` or a PSR-20
     /// `ClockInterface`, tells: PHP's own, where it is left out. The clock is
     /// asked once, before the token is read.
     ///
+    /// The set is read as `crypto` reads one: a member it cannot read is
+    /// passed over, and the others are found.
+    ///
     /// # Errors
     ///
-    /// A `Refused`, of why the token is refused; a `TypeError` where `clock` is
-    /// neither or its `now()` answers no date; and what its `now()` throws, as
-    /// it is.
-    #[php(sensitive(token))]
+    /// A `Refused`, of why the token is refused, `unusable_key` where the
+    /// set is not a JSON object with a list of `keys`; a `TypeError` where
+    /// `clock` is neither or its `now()` answers no date; and what its
+    /// `now()` throws, as it is.
+    #[php(sensitive(token, jwks))]
     pub fn check(
         &self,
         token: BinarySlice<u8>,
-        keys: &Jwks,
+        jwks: BinarySlice<u8>,
         clock: Option<&Zval>,
     ) -> Result<IdToken, PhpException> {
         let at = At(time::told(clock)?);
         let token = text(token)?;
+        let keys = JwkSet::read(jwks.into())
+            .map_err(|_| refusal(lunarlight_openid::Refused::UnusableKey))?;
         let crypto = verifier();
-        let checked = self.rules.check(&crypto, token, &keys.keys, &at);
+        let checked = self.rules.check(&crypto, token, &keys, &at);
         at_once(checked, refusal).map(IdToken)
     }
 
@@ -267,7 +274,7 @@ const JWT: &str = "jwt";
 fn text(token: BinarySlice<'_, u8>) -> Result<&str, PhpException> {
     let token: &[u8] = token.into();
     std::str::from_utf8(token).map_err(|_| {
-        refusal(lunarlight_webhook::Refused::Malformed {
+        refusal(lunarlight_openid::Refused::Malformed {
             what: WHAT.to_owned(),
         })
     })
@@ -276,7 +283,7 @@ fn text(token: BinarySlice<'_, u8>) -> Result<&str, PhpException> {
 /// A token that passed the screen: which keys check it. Nothing is proven
 /// by it.
 #[php_class]
-#[php(name = "Lunarlight\\Webhook\\Screened")]
+#[php(name = "Lunarlight\\OpenId\\Screened")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Screened {
     issuer: String,
@@ -323,47 +330,4 @@ fn whole(within: &ZendHashTable, name: &str, said: [&str; 2]) -> Result<Option<u
     u64::try_from(count)
         .map(Some)
         .map_err(|_| failure::value_error(below_zero))
-}
-
-/// What a checked ID token says. Nothing shows who it is about.
-#[php_class]
-#[php(name = "Lunarlight\\Webhook\\IdToken")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-pub struct IdToken(pub(super) lunarlight_webhook::openid::IdToken);
-
-#[php_impl]
-impl IdToken {
-    /// Who issued it.
-    #[php(getter)]
-    pub fn get_issuer(&self) -> String {
-        self.0.issuer().to_owned()
-    }
-
-    /// That it was presented, which token it is, and until when it holds.
-    #[php(getter)]
-    pub fn get_verified(&self) -> Verified {
-        Verified::new(self.0.verified().clone())
-    }
-
-    /// Who it is about, at its issuer: empty for a bearer token that names
-    /// no one.
-    pub fn subject(&self) -> String {
-        self.0.subject().unwrap_or_default().to_owned()
-    }
-
-    /// The claim `name` as text: a text as it is, and a number or a boolean
-    /// as JSON writes it. Nothing where it is left out or is anything else.
-    pub fn claim(&self, name: &str) -> Option<String> {
-        self.0.claim(name)
-    }
-
-    /// What a dump shows of it: who issued it, and the redaction of whom it
-    /// is about and of its claims.
-    ///
-    /// # Errors
-    ///
-    /// Memory for the array.
-    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
-        dumped(&[("issuer", Some(self.0.issuer()))], &["subject", "claims"])
-    }
 }

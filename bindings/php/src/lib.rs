@@ -60,12 +60,12 @@ mod backoff;
     feature = "ip",
     feature = "locale",
     feature = "named",
+    feature = "openid",
     feature = "schedule",
     feature = "secret",
     feature = "statement",
     feature = "toml",
     feature = "units",
-    feature = "webhook",
     feature = "yaml"
 ))]
 mod cases;
@@ -111,13 +111,13 @@ mod egress;
     feature = "locale",
     feature = "merge",
     feature = "messageformat",
+    feature = "openid",
     feature = "schedule",
     feature = "secret",
     feature = "sse",
     feature = "statement",
     feature = "toml",
     feature = "units",
-    feature = "webhook",
     feature = "yaml"
 ))]
 mod entries;
@@ -150,6 +150,7 @@ mod enumeration;
     feature = "merge",
     feature = "messageformat",
     feature = "named",
+    feature = "openid",
     feature = "schedule",
     feature = "secret",
     feature = "shown",
@@ -157,7 +158,6 @@ mod enumeration;
     feature = "statement",
     feature = "toml",
     feature = "units",
-    feature = "webhook",
     feature = "yaml"
 ))]
 mod failure;
@@ -202,6 +202,7 @@ mod ident;
     feature = "messageformat",
     feature = "named",
     feature = "oauth",
+    feature = "openid",
     feature = "problem",
     feature = "prose",
     feature = "redact",
@@ -215,7 +216,6 @@ mod ident;
     feature = "toml",
     feature = "trace",
     feature = "units",
-    feature = "webhook",
     feature = "webpush",
     feature = "yaml"
 ))]
@@ -244,14 +244,16 @@ mod named;
 mod number;
 #[cfg(feature = "oauth")]
 mod oauth;
+#[cfg(feature = "openid")]
+mod openid;
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
     feature = "ical",
     feature = "named",
+    feature = "openid",
     feature = "schedule",
     feature = "secret",
-    feature = "webhook",
     feature = "webpush"
 ))]
 mod php;
@@ -300,13 +302,13 @@ mod steps;
     feature = "locale",
     feature = "merge",
     feature = "messageformat",
+    feature = "openid",
     feature = "schedule",
     feature = "secret",
     feature = "sse",
     feature = "statement",
     feature = "toml",
     feature = "units",
-    feature = "webhook",
     feature = "yaml"
 ))]
 mod thrown;
@@ -314,9 +316,9 @@ mod thrown;
     feature = "backoff",
     feature = "clock",
     feature = "ical",
+    feature = "openid",
     feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
+    feature = "secret"
 ))]
 mod time;
 #[cfg(feature = "token")]

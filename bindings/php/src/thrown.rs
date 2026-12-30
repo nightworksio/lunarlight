@@ -137,9 +137,9 @@ pub(crate) use unmade::never_made;
             feature = "ical",
             feature = "mail",
             feature = "oauth",
+            feature = "openid",
             feature = "token",
             feature = "toml",
-            feature = "webhook",
             feature = "webpush"
         )
     )
@@ -151,15 +151,15 @@ pub(crate) use saying::saying;
 #[cfg(any(
     feature = "locale",
     feature = "messageformat",
-    feature = "redact",
-    feature = "webhook"
+    feature = "openid",
+    feature = "redact"
 ))]
 mod constructed;
 #[cfg(any(
     feature = "locale",
     feature = "messageformat",
-    feature = "redact",
-    feature = "webhook"
+    feature = "openid",
+    feature = "redact"
 ))]
 pub(crate) use constructed::construct;
 #[cfg(all(
@@ -167,8 +167,8 @@ pub(crate) use constructed::construct;
     any(
         feature = "locale",
         feature = "messageformat",
-        feature = "redact",
-        feature = "webhook"
+        feature = "openid",
+        feature = "redact"
     )
 ))]
 pub(crate) use constructed::no_object;
@@ -213,6 +213,7 @@ impl<T: RegisteredClass> Made<T> {
     feature = "locale",
     feature = "merge",
     feature = "messageformat",
+    feature = "openid",
     feature = "redact",
     feature = "schedule",
     feature = "secret",
@@ -220,7 +221,6 @@ impl<T: RegisteredClass> Made<T> {
     feature = "statement",
     feature = "toml",
     feature = "units",
-    feature = "webhook",
     feature = "yaml"
 ))]
 impl<T: RegisteredClass> Made<T> {
@@ -249,7 +249,7 @@ impl<T: RegisteredClass> Made<T> {
     }
 }
 
-#[cfg(feature = "webhook")]
+#[cfg(feature = "openid")]
 /// The throwable `value` holds, as the one before an exception.
 ///
 /// # Errors

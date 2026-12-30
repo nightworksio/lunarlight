@@ -5,12 +5,8 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
-use Lunarlight\Tests\Support\Files;
 use Lunarlight\Tests\Support\Printing;
-use Lunarlight\Tests\Support\Stopped;
-use Lunarlight\Tests\Support\Vector;
 use Lunarlight\Webhook\BotFramework;
-use Lunarlight\Webhook\IdTokenRules;
 use Lunarlight\Webhook\Jwks;
 use Lunarlight\Webhook\Key;
 use Lunarlight\Webhook\OpenId;
@@ -30,8 +26,7 @@ use RuntimeException;
  * Nothing a class of `Lunarlight\Webhook\` holds can be printed (AGENTS.md rule 3), as each other
  * component's test holds its own: each made holding a credential wherever it can hold one, printed
  * every way PHP prints an object and refused by `serialize`. A key, how a delivery was sent, a
- * verifier, a signer and what an ID token is held to show the redaction of what they hold; an ID
- * token shows its issuer and nothing of whom it is about. The credentials here are made up, and
+ * verifier and a signer show the redaction of what they hold. The credentials here are made up, and
  * spelled in two halves so that no scanner reads them as real ones.
  */
 final class WebhookPrintsNothingTest extends TestCase
@@ -49,7 +44,8 @@ final class WebhookPrintsNothingTest extends TestCase
      */
     public static function made(): array
     {
-        $token = self::idToken();
+        // An issuer's set as it publishes it, the openid vectors'.
+        $jwks = OpenIdPrintsNothingTest::idToken()['jwks'];
 
         return [
             Refused::class => [
@@ -79,23 +75,7 @@ final class WebhookPrintsNothingTest extends TestCase
                 ),
                 self::SHOWN,
             ],
-            Jwks::class => [static fn(): object => Jwks::read($token['jwks']), self::SHOWN],
-            IdTokenRules::class => [
-                static fn(): object => new IdTokenRules(
-                    ['https://issuer.example.test'],
-                    ['audience'],
-                    null,
-                    self::SECRET,
-                    ['RS256'],
-                    [],
-                    ['sub' => self::SECRET],
-                )->withAccessToken(self::SECRET)->withCode(self::SECRET)->withRequiredHashes(),
-                self::SHOWN,
-            ],
-            'Lunarlight\\Webhook\\Screened' => [
-                static fn(): object => $token['rules']->screen($token['token'], $token['clock']),
-                $token['subject'],
-            ],
+            Jwks::class => [static fn(): object => Jwks::read($jwks), self::SHOWN],
             // A bot's app id is the audience each of its tokens names, which a dump shows as a key's id.
             BotFramework::class => [
                 static fn(): object => new BotFramework('00000000-0000-0000-0000-000000000001'),
@@ -103,13 +83,8 @@ final class WebhookPrintsNothingTest extends TestCase
             ],
             // The ids of the keys a set publishes, which every caller may read.
             'Lunarlight\\Webhook\\Endorsement' => [
-                static fn(): object => BotFramework::endorsement(Jwks::read($token['jwks']), 'msteams'),
+                static fn(): object => BotFramework::endorsement(Jwks::read($jwks), 'msteams'),
                 self::SHOWN,
-            ],
-            'Lunarlight\\Webhook\\IdToken' => [
-                static fn(): object => $token['rules']
-                    ->check($token['token'], Jwks::read($token['jwks']), $token['clock']),
-                $token['subject'],
             ],
             PrivateKey::class => [static fn(): object => new PrivateKey(self::pem(), 'k1'), self::keyShown()],
             Signer::class => [static fn(): object => new Signer('stripe', self::SECRET), self::SHOWN],
@@ -121,37 +96,6 @@ final class WebhookPrintsNothingTest extends TestCase
     public function testNoPrintingShowsWhatItHolds(?Closure $made, string $held): void
     {
         Printing::showsNothing((string) $this->dataName(), $made, $held);
-    }
-
-    /**
-     * A token of the webhook vectors' that the rules accept, with its keys, its time and who it is
-     * about, which only a method of what is made of it says.
-     *
-     * @return array{rules: IdTokenRules, token: string, jwks: string, clock: Stopped, subject: string}
-     */
-    private static function idToken(): array
-    {
-        $input = Vector::read(Files::repository('vectors/webhook/id-token/accepted.json'))->input;
-        $token = $input->object('id_token');
-
-        return [
-            'rules' => self::rules($token->texts('issuers'), $token->texts('audiences')),
-            'token' => $token->text('token'),
-            'jwks' => Vector::json($token->any('jwks')),
-            'clock' => Stopped::at($input->text('now')),
-            'subject' => 'repo:org/plugin:ref:refs/heads/main',
-        ];
-    }
-
-    /**
-     * The rules of a token of `issuers` for `audiences`, signed by RSA, which ask nothing else.
-     *
-     * @param list<string> $issuers
-     * @param list<string> $audiences
-     */
-    private static function rules(array $issuers, array $audiences): IdTokenRules
-    {
-        return new IdTokenRules($issuers, $audiences, null, null, ['RS256'], [], []);
     }
 
     /**

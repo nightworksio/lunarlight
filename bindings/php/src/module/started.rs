@@ -38,6 +38,7 @@ pub(super) fn started(kind: i32, module_number: i32) -> i32 {
         feature = "messageformat",
         feature = "named",
         feature = "oauth",
+        feature = "openid",
         feature = "problem",
         feature = "prose",
         feature = "redact",
@@ -51,7 +52,6 @@ pub(super) fn started(kind: i32, module_number: i32) -> i32 {
         feature = "toml",
         feature = "trace",
         feature = "units",
-        feature = "webhook",
         feature = "webpush",
         feature = "yaml"
     ))]
@@ -114,6 +114,9 @@ pub(super) fn started(kind: i32, module_number: i32) -> i32 {
         // `Vendors\Cloud` a case named `Public`, a word of PHP's.
         #[cfg(feature = "oauth")]
         crate::oauth::startup,
+        // `openid`'s `Timing` and `Reason` have methods of their cases.
+        #[cfg(feature = "openid")]
+        crate::openid::startup,
         #[cfg(feature = "schedule")]
         crate::cases::plain::<crate::schedule::Reason>,
         #[cfg(feature = "secret")]

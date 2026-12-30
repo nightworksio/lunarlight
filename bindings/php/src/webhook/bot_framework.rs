@@ -6,7 +6,8 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_webhook::openid;
 
-use super::{At, Endorsement, IdToken, Jwks, at_once, received, refusal, verifier};
+use super::{Endorsement, Jwks, received, refusal};
+use crate::openid::{At, IdToken, at_once, verifier};
 use crate::{failure, time};
 
 /// A bot of the Bot Framework, by its app id, registered in one of its
@@ -50,10 +51,11 @@ impl BotFramework {
     /// activity names too, as its `serviceUrl`, and the caller holds the one
     /// to the other.
     ///
-    /// The proof is `Presented`. Its id is written as every ID token's is,
-    /// but it is no delivery's id: the Bot Connector sends one token with
-    /// every activity while it lasts, about an hour, so `once` would refuse
-    /// every activity after the first. One the Connector sends again is told
+    /// It is `openid`'s `IdToken`, and `Verified::ofToken` makes it a
+    /// delivery that was presented. Its id is written as every ID token's
+    /// is, but it is no delivery's id: the Bot Connector sends one token
+    /// with every activity while it lasts, about an hour, so `once` would
+    /// refuse every activity after the first. One the Connector sends again is told
     /// by the activity's own `id`. That refuses no replay: nothing signs the
     /// body, so whoever has seen the token writes any `id` they like for as
     /// long as it lasts.

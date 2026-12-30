@@ -12,7 +12,8 @@ use lunarlight_secret::Secret;
 use lunarlight_webhook::{Outgoing, SendingKey};
 
 use super::scheme::{Made, scheme_of};
-use super::{Key, Sent, Unsigned, UnsignedReason, at_once, dumped};
+use super::{Key, Sent, Unsigned, UnsignedReason};
+use crate::openid::{at_once, dumped};
 use crate::{failure, time};
 
 /// A private key, as the PEM of its PKCS#8, with the id the signature

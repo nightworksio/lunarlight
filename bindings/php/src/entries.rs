@@ -23,13 +23,13 @@ use ext_php_rs::zend::ClassEntry;
     feature = "jsonld",
     feature = "merge",
     feature = "messageformat",
+    feature = "openid",
     feature = "redact",
     feature = "schedule",
     feature = "secret",
     feature = "sse",
     feature = "toml",
     feature = "units",
-    feature = "webhook",
     feature = "yaml"
 ))]
 /// SPL's `RuntimeException`, for a refusal of what happened at run time.
@@ -124,12 +124,12 @@ unsafe extern "C" {
         feature = "jsonld",
         feature = "merge",
         feature = "messageformat",
+        feature = "openid",
         feature = "redact",
         feature = "schedule",
         feature = "secret",
         feature = "sse",
         feature = "units",
-        feature = "webhook",
         feature = "yaml"
     ))]
     static spl_ce_RuntimeException: *mut ClassEntry;

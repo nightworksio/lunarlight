@@ -19,10 +19,10 @@ mod code;
     feature = "ical",
     feature = "mail",
     feature = "oauth",
+    feature = "openid",
     feature = "redact",
     feature = "token",
     feature = "toml",
-    feature = "webhook",
     feature = "webpush"
 ))]
 pub(crate) mod made;
@@ -94,11 +94,11 @@ const _: fn(&(dyn Explain + 'static), &Code) -> Result<Problem, PhpException> =
     feature = "locale",
     feature = "merge",
     feature = "messageformat",
+    feature = "openid",
     feature = "redact",
     feature = "schedule",
     feature = "sse",
     feature = "statement",
-    feature = "webhook",
     feature = "yaml"
 ))]
 /// `error` explained as its crate explains it, under `code`: what the

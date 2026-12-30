@@ -272,11 +272,11 @@ impl Problem {
     feature = "locale",
     feature = "merge",
     feature = "messageformat",
+    feature = "openid",
     feature = "redact",
     feature = "schedule",
     feature = "sse",
     feature = "statement",
-    feature = "webhook",
     feature = "yaml"
 ))]
 impl Problem {

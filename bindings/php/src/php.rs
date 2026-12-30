@@ -23,10 +23,10 @@ use ext_php_rs::convert::IntoZval;
     feature = "clock",
     feature = "http",
     feature = "ical",
+    feature = "openid",
     feature = "redact",
     feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
+    feature = "secret"
 ))]
 use ext_php_rs::exception::PhpException;
 #[cfg(any(
@@ -35,10 +35,10 @@ use ext_php_rs::exception::PhpException;
     feature = "http",
     feature = "ical",
     feature = "named",
+    feature = "openid",
     feature = "redact",
     feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
+    feature = "secret"
 ))]
 use ext_php_rs::types::Zval;
 
@@ -46,10 +46,10 @@ use ext_php_rs::types::Zval;
     feature = "backoff",
     feature = "clock",
     feature = "ical",
+    feature = "openid",
     feature = "redact",
     feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
+    feature = "secret"
 ))]
 use crate::failure;
 
@@ -58,10 +58,10 @@ use crate::failure;
     feature = "clock",
     feature = "ical",
     feature = "named",
+    feature = "openid",
     feature = "redact",
     feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
+    feature = "secret"
 ))]
 /// The bytes of `value`, which is a string: PHP's strings are bytes, and
 /// need not be UTF-8.
@@ -73,10 +73,10 @@ pub(crate) fn bytes(value: &Zval) -> Option<&[u8]> {
     feature = "backoff",
     feature = "clock",
     feature = "ical",
+    feature = "openid",
     feature = "redact",
     feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
+    feature = "secret"
 ))]
 /// `value` as PHP's `(string)` writes it, by PHP's own conversion, so that
 /// what it accepts and what it refuses are PHP's.
