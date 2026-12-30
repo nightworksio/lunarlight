@@ -35,7 +35,7 @@ import {
 import { hex } from '@nightworksio/lunarlight-encoding';
 import { keptAsAscii } from '@nightworksio/lunarlight-idna';
 import { Address } from '@nightworksio/lunarlight-ip';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message, type Said } from '@nightworksio/lunarlight-said';
 
 import * as hostName from './host-name.ts';
 import * as messages from './messages.ts';
@@ -209,10 +209,10 @@ function addressOf(text: string): Address | undefined {
  * and not what the entry says: an entry that is not a host may be a whole URL, and a URL may carry
  * a credential.
  */
-export class BoundError extends Error implements Says {
+export class BoundError extends KindedError<'not_a_host'> {
     override readonly name = 'BoundError';
     /** The kind of the error, the name it has in every language. It has one; `reason` says what is wrong. */
-    readonly kind = 'not_a_host';
+    declare readonly kind: 'not_a_host';
     /** Where the entry stands in the list, the first being 1. */
     readonly place: number;
     /** What is wrong with the entry. */
@@ -222,14 +222,10 @@ export class BoundError extends Error implements Says {
      * name, the byte the host name's check names; otherwise 0, where the host begins.
      */
     readonly at: number;
-    /** What it says in no language. */
-    readonly said: Said;
 
     /** @internal */
     constructor(place: number, reason: HostFault, at: number) {
-        const message = messages.boundNotAHost(place, says(reason), at);
-        super(message.english);
-        this.said = message.said;
+        super('not_a_host', messages.boundNotAHost(place, says(reason), at));
         this.place = place;
         this.reason = reason;
         this.at = at;
