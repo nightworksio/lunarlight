@@ -22,7 +22,7 @@ lunarlight-crypto.workspace = true
 # A file's content, which every forge reads and writes as base64.
 lunarlight-encoding.workspace = true
 # The forge asked, as every component names a forge.
-lunarlight-gitconfig.workspace = true
+lunarlight-forges.workspace = true
 # The times a forge writes when an issue, a pull request, a commit or a
 # release was made, changed and closed.
 jiff.workspace = true

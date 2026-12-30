@@ -38,7 +38,7 @@ What is here:
   from a `Tokens` source and asks for again before it ends, a
   `Fixed` one the simple case; and the `Limits` its answers are read within;
   and `Repository`, one repository on it, named by its path, or on
-  GitLab by its number. A `Forge` is `lunarlight_gitconfig`'s, the one
+  GitLab by its number. A `Forge` is `lunarlight_forges`'s, the one
   value every component names a forge by; `public_api` and
   `page_of` say where each forge's public API is and how many items a
   page of it asks for, `api_at` where an instance's API is below the
