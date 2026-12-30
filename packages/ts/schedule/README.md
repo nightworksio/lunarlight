@@ -82,3 +82,14 @@ past three. A wall clock that is no time the calendar has is refused with a
 1970 and back, its leap years and the days of a month are
 `@nightworksio/lunarlight-calendar`'s, and `wallOf` reads an instant on a
 zone's wall clock.
+
+## The runtime's zones
+
+The rules of a zone are the runtime's own IANA time zone database, read
+through `Intl`, where the Rust crate reads the release `jiff` bundles,
+which `jiff-tzdb` in `Cargo.lock` names. The zones of
+`vectors/schedule/` were written from tzdata 2026f, as
+`vectors/schedule/README.md` says.
+
+A runtime with an older release can answer otherwise of a zone whose
+rules changed since. `tools/runtime.test.ts` fails on such a runtime.
