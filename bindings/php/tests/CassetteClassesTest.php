@@ -260,6 +260,7 @@ final class CassetteClassesTest extends TestCase
             self::TOKEN,
             $refused->getMessage() . $strayed->getMessage() . $strayed->unmatched[0],
         );
+        self::assertSame(['id' => 'cassette.strayed.differs', 'arguments' => ['lines' => null]], $strayed->said());
     }
 
     public function testAStrayPassesWhereItIsTheAnswerThatIsTested(): void
@@ -293,6 +294,7 @@ final class CassetteClassesTest extends TestCase
         self::assertInstanceOf(Refused::class, $refused);
         self::assertSame('leak', $refused->kind);
         self::assertSame(['exchange 0, in the URL'], $refused->places);
+        self::assertSame(['id' => 'cassette.refused.leak', 'arguments' => ['places' => null]], $refused->said());
         self::assertStringNotContainsString(self::TOKEN, $refused->getMessage() . implode('', $refused->places));
         $recorder = new Recorder(self::fine(...), new Scrub()->knowing(new Secret(self::TOKEN)));
         $recorder->send(new Request(Method::Get, 'https://files.example/' . bin2hex(self::TOKEN)));
@@ -313,6 +315,9 @@ final class CassetteClassesTest extends TestCase
         $refused = Printing::thrown($cassette->written(...));
         self::assertInstanceOf(ReadError::class, $refused);
         self::assertSame('too_long', $refused->kind);
+        $said = $refused->said();
+        self::assertSame('cassette.read.too_long', $said['id'] ?? null);
+        self::assertIsInt($said['arguments']['limit'] ?? null);
     }
 
     /** @return array<string, array{class-string, string, Closure(): mixed}> */

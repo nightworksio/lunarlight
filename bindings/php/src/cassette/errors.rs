@@ -56,7 +56,11 @@ impl ReadError {
             meant,
             explanation: Explanation::of(failure),
         };
-        Made::new(fields, failure.message.clone()).thrown()
+        Made {
+            said: failure.said.as_deref().cloned(),
+            ..Made::new(fields, failure.message.clone())
+        }
+        .thrown()
     }
 }
 
@@ -113,7 +117,11 @@ impl Refused {
             places: told(failure, "places"),
             explanation: Explanation::of(failure),
         };
-        Made::new(fields, failure.message.clone()).thrown()
+        Made {
+            said: failure.said.as_deref().cloned(),
+            ..Made::new(fields, failure.message.clone())
+        }
+        .thrown()
     }
 }
 
@@ -192,7 +200,11 @@ impl Strayed {
             unused: told(failure, "unused"),
             explanation: Explanation::of(failure),
         };
-        Made::new(strayed, failure.message.clone()).thrown()
+        Made {
+            said: failure.said.as_deref().cloned(),
+            ..Made::new(strayed, failure.message.clone())
+        }
+        .thrown()
     }
 }
 
