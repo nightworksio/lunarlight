@@ -53,9 +53,10 @@ what it names and nothing else.
 
 4. **An adapter is a feature like a component, and the default carries
    every one.** It is compiled where its host can be: `egress-reqwest`,
-   `store-postgres` and `store-sqlite` reach a runtime or a C library that
-   no wasm32 target has, so the crate names them off wasm32 alone, and the
-   default builds on every target. The adapters of Workers and of Spin
+   `egress-tokio`, `trace-grpc`, `mcp-tokio`, `store-postgres` and
+   `store-sqlite` reach a runtime or a C library that no wasm32 target
+   has, so the crate names them off wasm32 alone, and the default builds
+   on every target. The adapters of Workers and of Spin
    build everywhere already, and are empty off their host. A layer's
    feature takes the layer's core crates and backends, and none of its
    runtime adapters, so that `engines` or `edges` builds for both wasm32
@@ -136,6 +137,12 @@ with `just wasm`.
 as its crate: its row in the table, its feature and re-export in the
 `lunarlight` crate, and its layer's feature there. A binding that carries
 it adds it to its default and its layer's feature.
+
+**What the `lunarlight` crate leaves out.** It carries every component of
+the root workspace but `testkit`, which is never shipped, and none of the
+host crates `native`, `stop-tokio` and `open`. A host crate reaches its
+host for itself and carries out no component's port: the adapters that
+need one name it, and a program that wants one takes it alone.
 
 **`lunarlight-egress-fastly` and `lunarlight-store-fastly-kv` are not in the
 `lunarlight` crate.** Each is a workspace of its own
