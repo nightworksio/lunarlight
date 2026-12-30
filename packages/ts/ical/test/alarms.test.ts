@@ -534,7 +534,7 @@ test('the instants worked out for alarms are bounded, in the window or not', () 
     expect([last.cutShort, lastTried]).toEqual([true, MOST_FIRINGS_TRIED + 2]);
 });
 
-test('once one past the most firings are found, no more is worked out', () => {
+test('once one past the most firings are held, a repeat no earlier ends its alarm', () => {
     // Its every repeat is at the same instant in the window, as many as a REPEAT may name.
     const once = window('2026-12-24T00:00:00Z', '2026-12-25T00:00:00Z');
     const events = alarmed(
@@ -551,9 +551,60 @@ test('once one past the most firings are found, no more is worked out', () => {
             found.repeats(event, undefined, [index, alarm], first, UTC);
         }
     }
+    // Each repeat up to one past the most is held, and the next, at the latest of them, is let go
+    // and ends the repeats.
     expect([found.fired.length, found.tried, found.spent]).toEqual([
         MOST_FIRINGS + 1,
-        MOST_FIRINGS + 1,
+        MOST_FIRINGS + 2,
         false,
     ]);
+});
+
+test('the earliest firings are answered whenever they are found', () => {
+    // Four thousand times of three alarms each are found first, and twelve thousand firings in all;
+    // an alarm ten days before a later event, and one at a moment, fire before every one of them,
+    // and are answered.
+    const thrice = Array.from({ length: 3 }, () => [
+        'BEGIN:VALARM',
+        'ACTION:AUDIO',
+        'TRIGGER:PT0S',
+        'END:VALARM',
+    ]).flat();
+    const alarms = calendar(
+        'BEGIN:VEVENT',
+        'UID:a',
+        'DTSTART:20261224T000000Z',
+        'RRULE:FREQ=MINUTELY;COUNT=4000',
+        ...thrice,
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'UID:b',
+        'DTSTART:20270101T000000Z',
+        'BEGIN:VALARM',
+        'ACTION:AUDIO',
+        'TRIGGER:-P10D',
+        'END:VALARM',
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'UID:c',
+        'BEGIN:VALARM',
+        'ACTION:AUDIO',
+        'TRIGGER;VALUE=DATE-TIME:20261223T000000Z',
+        'END:VALARM',
+        'END:VEVENT',
+    ).alarms(window('2026-12-20T00:00:00Z', '2027-01-10T00:00:00Z'), () => undefined);
+    expect([alarms.fired.length, alarms.cutShort]).toEqual([MOST_FIRINGS, true]);
+    expect(
+        alarms.fired
+            .slice(0, 3)
+            .map((firing) => [firing.at.toISOString(), firing.event.uid(), firing.index]),
+    ).toEqual([
+        ['2026-12-22T00:00:00.000Z', 'b', 0],
+        ['2026-12-23T00:00:00.000Z', 'c', 0],
+        ['2026-12-24T00:00:00.000Z', 'a', 0],
+    ]);
+    // The 9,998 earliest of the minutes' firings: 3,332 minutes of three, and two of the 3,333rd,
+    // those of its first two alarms.
+    const last = alarms.fired.at(-1);
+    expect([last?.at.toISOString(), last?.index]).toEqual(['2026-12-26T07:32:00.000Z', 1]);
 });
