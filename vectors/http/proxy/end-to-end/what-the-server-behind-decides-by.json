@@ -1,0 +1,112 @@
+{
+  "component": "http",
+  "case": "proxy/end-to-end/what-the-server-behind-decides-by",
+  "input": {
+    "headers": [
+      [
+        "Connection",
+        "close, authorization, content-encoding, content-length, content-type, cookie, forwarded"
+      ],
+      [
+        "connection",
+        "HOST, X-FORWARDED-FOR, X-FORWARDED-HOST, X-FORWARDED-PROTO, X-REAL-IP, X-Hop"
+      ],
+      [
+        "Authorization",
+        "Bearer t"
+      ],
+      [
+        "Content-Encoding",
+        "gzip"
+      ],
+      [
+        "Content-Length",
+        "2"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Cookie",
+        "a=b"
+      ],
+      [
+        "Forwarded",
+        "for=192.0.2.7"
+      ],
+      [
+        "Host",
+        "a.example"
+      ],
+      [
+        "X-Forwarded-For",
+        "192.0.2.7"
+      ],
+      [
+        "X-Forwarded-Host",
+        "a.example"
+      ],
+      [
+        "X-Forwarded-Proto",
+        "https"
+      ],
+      [
+        "X-Real-IP",
+        "192.0.2.7"
+      ],
+      [
+        "X-Hop",
+        "1"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "Authorization",
+        "Bearer t"
+      ],
+      [
+        "Content-Encoding",
+        "gzip"
+      ],
+      [
+        "Content-Length",
+        "2"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Cookie",
+        "a=b"
+      ],
+      [
+        "Forwarded",
+        "for=192.0.2.7"
+      ],
+      [
+        "Host",
+        "a.example"
+      ],
+      [
+        "X-Forwarded-For",
+        "192.0.2.7"
+      ],
+      [
+        "X-Forwarded-Host",
+        "a.example"
+      ],
+      [
+        "X-Forwarded-Proto",
+        "https"
+      ],
+      [
+        "X-Real-IP",
+        "192.0.2.7"
+      ]
+    ]
+  }
+}
