@@ -112,7 +112,7 @@ final class EgressVectorsTest extends VectorsTestCase
 
     /**
      * That no dump of `shown` holds `held`, where there is something held, nor the message of a
-     * refusal: what a refusal's trace holds is the test's own, which NoTraceShowsTest reads.
+     * refusal: what a refusal's trace holds is the test's own, which a `NoTraceShowsTest` reads.
      */
     private static function unshown(?string $held, object ...$shown): void
     {

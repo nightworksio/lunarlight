@@ -217,9 +217,9 @@ which may show it:
 - the trace of a call it is handed to.
 
 `serialize` refuses it. A class the extension adds fails the test until it
-has its row. `tests/NoTraceShowsTest.php` reads the message and the trace
-of each refusal a credential is handed in, none of which may show it
-either.
+has its row. Each component's `tests/<Component>NoTraceShowsTest.php`
+reads the message and the trace of each refusal a credential is handed in,
+none of which may show it either.
 
 A panic, which no code of the extension or of an engine makes on purpose,
 is a fault, the bridge's `Failure::FAULT`. PHP is thrown an `Error` whose

@@ -122,8 +122,8 @@ use RuntimeException;
  * the trace of a call it is handed to, none of which may show it, and refused by `serialize`. A
  * plain value it shows as a read-only property; only what holds a credential is behind a
  * method. CryptoPrintsNothingTest holds crypto's classes so, RedactPrintsNothingTest redact's,
- * WebhookPrintsNothingTest webhook's, HttpPrintsNothingTest http's, and NoTraceShowsTest each
- * refusal.
+ * WebhookPrintsNothingTest webhook's, HttpPrintsNothingTest http's, and each component's
+ * NoTraceShowsTest each refusal.
  * The credentials here are made up, and spelled in two halves so that no scanner reads them as
  * real ones.
  */

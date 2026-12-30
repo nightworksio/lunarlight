@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Tests\Support;
+
+use Closure;
+use PHPUnit\Framework\Assert;
+use Throwable;
+
+/**
+ * How the tests that no trace shows a credential read a refusal (AGENTS.md rule 3): its message,
+ * its trace, and the arguments of the extension's frames in it. Each component's
+ * `<Component>NoTraceShowsTest` hands its refusals here, as each `<Component>PrintsNothingTest`
+ * hands what it makes to {@see Printing}.
+ */
+final class Refusing
+{
+    /**
+     * That what `refused` throws, and each exception before it, shows nothing of `shown`, the part
+     * of `secret` no refusal may show: in its message, its trace, or the arguments of a frame of
+     * the extension's. An exception whose message is `secret` is the one the caller handed as the
+     * one before, which is the caller's own.
+     *
+     * @param Closure(): mixed $refused
+     */
+    public static function showsNothing(Closure $refused, string $secret, string $shown): void
+    {
+        $previous = ini_set('zend.exception_ignore_args', '0');
+        try {
+            $refused();
+            Assert::fail('it was not refused');
+        } catch (Throwable $thrown) {
+            for ($exception = $thrown; $exception !== null; $exception = $exception->getPrevious()) {
+                if ($exception->getMessage() === $secret) {
+                    // The exception the caller handed as the one before, which is the caller's own.
+                    continue;
+                }
+                Assert::assertStringNotContainsString($shown, $exception->getMessage());
+                Assert::assertStringNotContainsString($shown, $exception->getTraceAsString());
+                foreach ($exception->getTrace() as $frame) {
+                    if (str_starts_with($frame['class'] ?? '', 'Lunarlight\\')) {
+                        Assert::assertStringNotContainsString($shown, print_r($frame['args'] ?? [], true));
+                    }
+                }
+            }
+        } finally {
+            ini_set('zend.exception_ignore_args', (string) $previous);
+        }
+    }
+}
