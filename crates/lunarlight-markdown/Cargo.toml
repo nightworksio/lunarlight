@@ -28,10 +28,6 @@ problem = ["dep:lunarlight-problem", "lunarlight-yaml?/problem"]
 # in an XML reader. Reading HTML needs nothing `parse` brings, so a build
 # that reads HTML alone takes it without the default features.
 html = ["dep:lunarlight-xml", "lunarlight-xml/html"]
-# `chat::inert`, the oracle that judges whether a message a profile wrote
-# could mention anyone or lead anywhere it does not show, for a caller's
-# tests and fuzz targets. Off by default, as no build that ships takes it.
-testing = ["parse"]
 
 [dependencies]
 # The line an error is on, and the lines front matter is fenced by.
@@ -54,7 +50,9 @@ lunarlight-yaml = { workspace = true, optional = true }
 markdown = { workspace = true, optional = true }
 
 [dev-dependencies]
-# Every vector answered, and every wrong answer named at once.
+# Every vector answered, and every wrong answer named at once; and the
+# oracle of whether a message a profile wrote is inert, with the hostile
+# texts it is judged over, which needs no feature of testkit's.
 lunarlight-testkit = { workspace = true, features = ["vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true

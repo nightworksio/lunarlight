@@ -382,7 +382,7 @@ fn a_held_profile_writes_inert_messages() {
             assert_eq!(profile.held_to(&own), Ok(()));
             let message = profile.convert(EVERY_MARK).unwrap();
             assert_eq!(
-                super::super::inert::check(&message, &own),
+                super::super::judged::check(&message, &own),
                 Ok(()),
                 "{own:?} {mark} {bullet}"
             );
@@ -404,7 +404,7 @@ fn a_mark_that_is_not_held_could_mention_or_link() {
         assert!(profile.held_to(&own).is_err(), "{profile:?}");
         let message = profile.convert(EVERY_MARK).unwrap();
         assert!(
-            super::super::inert::check(&message, &own).is_err(),
+            super::super::judged::check(&message, &own).is_err(),
             "{profile:?}"
         );
     }
@@ -428,7 +428,7 @@ fn a_heading_of_hashes_holds_where_the_other_writes_them_as_deep() {
             for markdown in ["###### tag", "# @everyone", "## #general", "#"] {
                 let message = profile.convert(markdown).unwrap();
                 assert_eq!(
-                    super::super::inert::check(&message, &own),
+                    super::super::judged::check(&message, &own),
                     Ok(()),
                     "{own:?} {most} {markdown}"
                 );
@@ -441,7 +441,7 @@ fn a_heading_of_hashes_holds_where_the_other_writes_them_as_deep() {
         .heading(Heading::Hashes(1))
         .convert("# tag")
         .unwrap();
-    assert!(super::super::inert::check(&message, &plain()).is_err());
+    assert!(super::super::judged::check(&message, &plain()).is_err());
     // A bare heading, and one wrapped in a mark held, hold where the
     // other writes hashes.
     assert_eq!(
