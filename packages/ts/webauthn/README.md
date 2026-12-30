@@ -117,16 +117,24 @@ whatever app holds it, is enough.
 ## Certain models only
 
 `Models` holds an attestation to the roots of the model it names, and
-refuses a model FIDO reported revoked or compromised. `MetadataService`
-reads them from the FIDO Metadata Service:
+refuses a model FIDO reported revoked, or compromised and not certified
+again since: each report is in force from the day it took effect.
+`MetadataService` reads them from the FIDO Metadata Service:
 
 ```ts
-import { MetadataService, Models, RelyingParty } from '@nightworksio/lunarlight-webauthn';
+import {
+    MetadataService,
+    type Model,
+    Models,
+    RelyingParty,
+} from '@nightworksio/lunarlight-webauthn';
 
 // Once a day at the most: nothing where there is none newer than the one held.
+const now = new Date();
 const held = Models.fromJson(kept);
-const newer = await MetadataService.fido().fetch(send, held.number, new Date());
-const models = (newer ?? held).only((model) => model.statuses.includes('FIDO_CERTIFIED_L2'));
+const newer = await MetadataService.fido().fetch(send, held.number, now);
+const certified = (model: Model) => model.statusesAt(now).includes('FIDO_CERTIFIED_L2');
+const models = (newer ?? held).only(certified);
 const strict = RelyingParty.of({ ...settings, formats: ['packed', 'tpm'], models });
 ```
 

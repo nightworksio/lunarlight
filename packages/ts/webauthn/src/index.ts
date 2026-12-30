@@ -24,9 +24,10 @@
  *   read: Google does not issue it, and it is refused as a format not read here.
  * - {@link Models}, the authenticator models a relying party takes: each {@link Model} with its own
  *   roots, found by the AAGUID the authenticator names, so that an attestation is held to the model
- *   it names and not to any root, and with each {@link ModelStatus} it was reported as, so that one
- *   revoked or compromised is refused. {@link MetadataService} reads them from the FIDO Metadata
- *   Service, version 3, with this package's own code whatever module is in use.
+ *   it names and not to any root, and with each {@link Report} of a {@link ModelStatus} and the day
+ *   it took effect, so that one revoked, or compromised and not certified again since, is refused.
+ *   {@link MetadataService} reads them from the FIDO Metadata Service, version 3, with this
+ *   package's own code whatever module is in use.
  * - {@link RelyingParty.beginRegistration} and {@link RelyingParty.beginAuthentication} draw a
  *   challenge and write the options a browser's `parseCreationOptionsFromJSON()` and
  *   `parseRequestOptionsFromJSON()` read, with the {@link Ceremony} the caller keeps until the
@@ -118,6 +119,7 @@ export {
     type ModelStatus,
     Models,
     REFUSED_STATUSES,
+    type Report,
 } from './models.ts';
 export { RelyingParty } from './party.ts';
 export { type Attestation, CredentialRecord } from './record.ts';
