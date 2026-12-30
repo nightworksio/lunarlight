@@ -2,6 +2,8 @@ package io.nightworks.lunarlight.vectors;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.nightworks.lunarlight.Unanswered;
 import io.nightworks.lunarlight.cloudevents.Message;
@@ -14,6 +16,7 @@ import io.nightworks.lunarlight.hls.Playlist;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Word;
 import io.nightworks.lunarlight.messageformat.FunctionException;
+import io.nightworks.lunarlight.openid.IdToken;
 import io.nightworks.lunarlight.redact.Redactor;
 import io.nightworks.lunarlight.schedule.Interval;
 import io.nightworks.lunarlight.trace.Encoding;
@@ -108,5 +111,16 @@ class TablesTest {
         assertEquals(tables("doctor").get("STEP_SUMMARY"), (long) Report.STEP_SUMMARY);
         assertEquals(tables("cloudevents").get("EVENT_JSON"), Message.EVENT_JSON);
         assertEquals(tables("cloudevents").get("BATCH_JSON"), Message.BATCH_JSON);
+    }
+
+    @Test
+    void aTokenIsCheckedWithTheAlgorithmsOfItsCrate() throws IOException {
+        List<String> algorithms = Json.texts(tables("openid").get("ALGORITHMS"));
+        assertFalse(algorithms.isEmpty());
+        for (String name : algorithms) {
+            assertTrue(IdToken.isAlgorithm(name), name);
+        }
+        assertFalse(IdToken.isAlgorithm("HS256"));
+        assertFalse(IdToken.isAlgorithm("none"));
     }
 }

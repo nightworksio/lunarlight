@@ -17,13 +17,14 @@ builds for no processor in particular.
 | `lunarlight-http` | Byte ranges: a `Range` written and read, a server's answer to one, and what came back held to what was asked. |
 | `lunarlight-locale` | Language tags, and which of those there are fits what is asked for. |
 | `lunarlight-messageformat` | Messages of ICU and MessageFormat 2, plural rules, and gettext's plural forms. |
+| `lunarlight-openid` | OpenID Connect ID tokens checked against the rules you state. |
 | `lunarlight-problem` | Problems of a declared code as RFC 9457 writes them, and how long to wait before a retry. |
 | `lunarlight-redact` | Credentials taken out of texts, values and streams. |
 | `lunarlight-schedule` | When a cron expression or an interval fires, and whether a quiet window holds, on the wall clock of a zone. |
 | `lunarlight-secret` | A credential that nothing prints, a text or a header that carries one, and where it may go. |
 | `lunarlight-statement` | Bank statements of CAMT, MT940, CODA, PayPal and CSV in one shape. |
 | `lunarlight-trace` | Spans, metrics and log records, written for an OpenTelemetry collector. |
-| `lunarlight-webhook` | Deliveries of webhooks verified and signed, and ID tokens checked. |
+| `lunarlight-webhook` | Deliveries of webhooks verified and signed, and the tokens of a push and of the Bot Framework checked. |
 
 Their group is `io.nightworks.lunarlight`. Take every package at one version,
 since they share an engine: a package handed an engine of another version

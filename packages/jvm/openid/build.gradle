@@ -1,0 +1,7 @@
+description = 'OpenID Connect ID tokens, checked against the rules a caller states.'
+
+dependencies {
+    api project(':engine')
+    api project(':secret')
+    implementation project(':engine-full')
+}

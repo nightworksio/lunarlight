@@ -26,6 +26,7 @@ public final class Device {
         COMPONENTS.put("cloudevents", Events::all);
         COMPONENTS.put("egress", Outside::all);
         COMPONENTS.put("redact", Redactions::all);
+        COMPONENTS.put("openid", Tokens::all);
         COMPONENTS.put("webhook", Webhooks::all);
         COMPONENTS.put("messageformat", Messages::all);
         COMPONENTS.put("cassette", Recordings::all);

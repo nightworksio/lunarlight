@@ -46,7 +46,7 @@ final class Vectors {
      */
     private static final String PASSED_OVER = "PASSED-OVER-BY-BRIDGE.md";
 
-    private static final List<String> SEAMED = Arrays.asList("redact", "webhook");
+    private static final List<String> SEAMED = Arrays.asList("openid", "redact", "webhook");
 
     private final File root;
     private final Predicate<String> asked;
