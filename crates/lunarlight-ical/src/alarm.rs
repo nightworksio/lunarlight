@@ -19,7 +19,8 @@ use crate::zone::Zone;
 /// The name of an alarm's component.
 pub(crate) const ALARM: &str = "VALARM";
 
-/// The most firings one answer lists; past them it is cut short.
+/// The most firings one answer lists, the earliest; past them it is cut
+/// short.
 pub const MOST_FIRINGS: usize = 10_000;
 
 /// The most instants one answer works out for its alarms, in the window or
@@ -482,9 +483,11 @@ impl Alarms {
 
     /// Whether a bound of work stopped it: the expansion of the events was
     /// cut short, more than [`MOST_FIRINGS`] were found, or
-    /// [`MOST_FIRINGS_TRIED`] instants were worked out. They are looked for
-    /// time by time, in the order the times start, so those answered are
-    /// the first found. What is answered is right, but there may be more.
+    /// [`MOST_FIRINGS_TRIED`] instants were worked out. Those answered are
+    /// the earliest found, as an expansion's occurrences are, so a caller
+    /// that pages through windows from the last firing answered misses
+    /// none; an alarm set at a moment is looked at as one set from a time
+    /// is. What is answered is right, but there may be more.
     #[must_use]
     pub const fn cut_short(&self) -> bool {
         self.cut_short
@@ -525,10 +528,15 @@ fn shifted(zone: &Zone, base: Timestamp, length: Duration, times: i64) -> Option
     Timestamp::from_second(moved.as_second().checked_add(seconds)?).ok()
 }
 
-/// The firings found so far, at most one past [`MOST_FIRINGS`].
+/// The earliest firings found so far, at most one past [`MOST_FIRINGS`].
 struct Found<'a> {
     window: &'a Window,
-    fired: Vec<Firing>,
+    /// The firings held, by the instant each fires at and then the order it
+    /// was found in, which is the order of those at one instant: the latest
+    /// is let go once one past the most answered are held.
+    kept: BTreeMap<(Timestamp, u64), Firing>,
+    /// How many firings in the window were found, held or not.
+    counted: u64,
     /// How many instants were worked out.
     tried: usize,
     /// Whether [`MOST_FIRINGS_TRIED`] were, after which none is.
@@ -536,20 +544,31 @@ struct Found<'a> {
 }
 
 impl Found<'_> {
-    /// Whether one past the most have been found, after which none is
-    /// looked for.
-    fn full(&self) -> bool {
-        self.fired.len() > MOST_FIRINGS
+    /// The instant the latest firing held fires at, once one past the most
+    /// answered are held: one found at it or later is let go at once.
+    fn latest_held(&self) -> Option<Timestamp> {
+        if self.kept.len() > MOST_FIRINGS {
+            self.kept.last_key_value().map(|((at, _), _)| *at)
+        } else {
+            None
+        }
     }
 
-    /// Counts one more instant to work out and says whether to: not once
-    /// one past the most have been found, nor past the most that are worked
-    /// out, which cuts the answer short. One asked for past them is counted
-    /// too, so that the count says where the asking stopped.
-    fn tries(&mut self) -> bool {
-        if self.full() {
-            return false;
+    /// Holds `firing` where it is among the earliest found: the latest held
+    /// is let go for it once one past the most answered are held.
+    fn keep(&mut self, firing: Firing) {
+        self.kept.insert((firing.at, self.counted), firing);
+        self.counted = self.counted.saturating_add(1);
+        if self.kept.len() > MOST_FIRINGS.saturating_add(1) {
+            self.kept.pop_last();
         }
+    }
+
+    /// Counts one more instant to work out and says whether to: not past
+    /// the most that are worked out, which cuts the answer short. One asked
+    /// for past them is counted too, so that the count says where the
+    /// asking stopped.
+    fn tries(&mut self) -> bool {
         self.tried = self.tried.saturating_add(1);
         if self.tried > MOST_FIRINGS_TRIED {
             self.spent = true;
@@ -561,6 +580,9 @@ impl Found<'_> {
     /// Each time `alarm`, the `index`th of `event`, fires within the
     /// window, from `first` on and every repeat after it, read on `zone`'s
     /// clock; the repeats before the window are counted past, not walked.
+    /// Repeats a length of seconds apart, or none, are each no earlier than
+    /// the one before, so once one is let go as no earlier than the latest
+    /// held, so is every one after it, and none is worked out.
     fn repeats(
         &mut self,
         (event, occurrence): (&Arc<Event>, Option<&Occurrence>),
@@ -600,7 +622,13 @@ impl Found<'_> {
                 return;
             }
             if at >= self.window.from() {
-                self.fired.push(Firing {
+                if every.days() == 0
+                    && step >= 0
+                    && self.latest_held().is_some_and(|latest| at >= latest)
+                {
+                    return;
+                }
+                self.keep(Firing {
                     event: Arc::clone(event),
                     occurrence: occurrence.cloned(),
                     index,
@@ -709,7 +737,8 @@ pub(crate) fn fired(
     let expansion = expand(calendar, &widened, lookup)?;
     let mut found = Found {
         window,
-        fired: Vec::new(),
+        kept: BTreeMap::new(),
+        counted: 0,
         tried: 0,
         spent: false,
     };
@@ -728,8 +757,7 @@ pub(crate) fn fired(
     for event in events.iter().filter(|event| !cancelled(event)) {
         found.absolute(event, shared.of(event), &utc);
     }
-    let mut fired = found.fired;
-    fired.sort_by_key(Firing::at);
+    let mut fired: Vec<Firing> = found.kept.into_values().collect();
     let cut_short = expansion.cut_short() || fired.len() > MOST_FIRINGS || found.spent;
     fired.truncate(MOST_FIRINGS);
     Ok(Alarms {

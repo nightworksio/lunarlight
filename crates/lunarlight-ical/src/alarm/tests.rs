@@ -516,7 +516,7 @@ fn an_alarm_beyond_the_instants_there_are_does_not_fire() {
 }
 
 #[test]
-fn past_the_most_firings_the_first_are_answered_and_it_says_so() {
+fn past_the_most_firings_the_earliest_are_answered_and_it_says_so() {
     let calendar = alarmed(
         "DTSTART:20261224T090000Z",
         &[
@@ -535,9 +535,10 @@ fn past_the_most_firings_the_first_are_answered_and_it_says_so() {
     assert_eq!(alarms.fired().len(), MOST_FIRINGS);
     assert!(alarms.cut_short());
     assert_eq!(alarms.fired().last().unwrap().repeat(), 9_999);
-    // One past the most found, no more is worked out: the alarm of the one
-    // time, and each repeat up to one past the most.
-    assert_eq!(alarms.tried, MOST_FIRINGS + 2);
+    // One past the most held, a repeat at the latest of them is let go, and
+    // no later one is worked out: the alarm of the one time, each repeat
+    // up to one past the most, and the one let go.
+    assert_eq!(alarms.tried, MOST_FIRINGS + 3);
     let exactly = alarmed(
         "DTSTART:20261224T090000Z",
         &[
@@ -556,6 +557,73 @@ fn past_the_most_firings_the_first_are_answered_and_it_says_so() {
     assert_eq!(alarms.fired().len(), MOST_FIRINGS);
     assert!(!alarms.cut_short());
     assert_eq!(Alarms::default().fired(), []);
+}
+
+#[test]
+fn the_earliest_firings_are_answered_whenever_they_are_found() {
+    // Four thousand times of three alarms each are found first, and twelve
+    // thousand firings in all; an alarm ten days before a later event, and
+    // one at a moment, fire before every one of them, and are answered.
+    let mut lines = vec![
+        "BEGIN:VEVENT",
+        "UID:a",
+        "DTSTART:20261224T000000Z",
+        "RRULE:FREQ=MINUTELY;COUNT=4000",
+    ];
+    for _ in 0..3 {
+        lines.extend(["BEGIN:VALARM", "ACTION:AUDIO", "TRIGGER:PT0S", "END:VALARM"]);
+    }
+    lines.extend([
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:b",
+        "DTSTART:20270101T000000Z",
+        "BEGIN:VALARM",
+        "ACTION:AUDIO",
+        "TRIGGER:-P10D",
+        "END:VALARM",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:c",
+        "BEGIN:VALARM",
+        "ACTION:AUDIO",
+        "TRIGGER;VALUE=DATE-TIME:20261223T000000Z",
+        "END:VALARM",
+        "END:VEVENT",
+    ]);
+    let alarms = calendar(&lines)
+        .alarms(
+            &Window::new(at("2026-12-20T00:00:00Z"), at("2027-01-10T00:00:00Z")),
+            |_| None,
+        )
+        .unwrap();
+    let fired = alarms.fired();
+    assert_eq!(fired.len(), MOST_FIRINGS);
+    assert!(alarms.cut_short());
+    let first: Vec<(String, Option<&str>, usize)> = fired
+        .iter()
+        .take(3)
+        .map(|firing| {
+            (
+                firing.at().to_string(),
+                firing.event().uid(),
+                firing.index(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        first,
+        [
+            ("2026-12-22T00:00:00Z".to_owned(), Some("b"), 0),
+            ("2026-12-23T00:00:00Z".to_owned(), Some("c"), 0),
+            ("2026-12-24T00:00:00Z".to_owned(), Some("a"), 0)
+        ]
+    );
+    // The 9,998 earliest of the minutes' firings: 3,332 minutes of three,
+    // and two of the 3,333rd, those of its first two alarms.
+    let last = fired.last().unwrap();
+    assert_eq!(last.at(), at("2026-12-26T07:32:00Z"));
+    assert_eq!(last.index(), 1);
 }
 
 #[test]
