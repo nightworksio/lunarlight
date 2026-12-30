@@ -20,8 +20,8 @@ use crate::{failure, number};
 /// collector's is refused as it is made, in words that name the secret and
 /// the host: an export goes to whoever sends it with all it carries.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Trace\\Endpoint")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Trace\\Endpoint")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Endpoint {
     engine: lunarlight_trace::Endpoint,
 }
@@ -148,8 +148,8 @@ fn not_text() -> PhpException {
 /// request that sends them. It shows what and how many it sends, and its
 /// host; its address and each header that holds a secret are a `Secret`.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Trace\\Export")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Trace\\Export")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Export {
     engine: lunarlight_trace::Export,
     host: String,
@@ -168,8 +168,8 @@ impl Export {
 
     /// How many records it sends.
     #[php(getter)]
-    pub fn get_records(&self) -> usize {
-        self.engine.records()
+    pub fn get_records(&self) -> i64 {
+        number::whole(self.engine.records())
     }
 
     /// The host it is sent to.
@@ -265,8 +265,8 @@ pub(super) fn object<T: ext_php_rs::class::RegisteredClass>(value: T) -> Zval {
 /// What a collector answered a request with, or the way it went
 /// unanswered.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Trace\\Answer")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Trace\\Answer")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Answer(Answered);
 
 /// What a collector answered, as PHP's client tells it.

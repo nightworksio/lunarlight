@@ -16,9 +16,9 @@ use ReflectionExtension;
  * extends, the interfaces it implements, an enum's cases by their values, the names of its public
  * properties, and each method's name, whether it is static, and its parameters by name, in order,
  * whether each may be left out, and whether each is a `SensitiveParameter`, which no trace shows.
- * A file declares the classes of its own component alone, under `Lunarlight\<Component>\` or
- * `Lunarlight\Native\<Component>\`. A component too large for one file has a file for each of its
- * parts, `<component>-<part>.stub.php`, so the name before the dash is the component's.
+ * A file declares the classes of its own component alone, under `Lunarlight\<Component>\`. A
+ * component too large for one file has a file for each of its parts, `<component>-<part>.stub.php`,
+ * so the name before the dash is the component's.
  *
  * A build may leave a component out, or a part of one that a feature of its own adds, and registers
  * `LUNARLIGHT_<COMPONENT>_VERSION` for each it carries. So the stubs of what the build carries are
@@ -31,7 +31,7 @@ final class StubTest extends TestCase
     private const string STUBS = '/packages/php/lunarlight/stubs';
 
     /** A class of the extension, its component's name in the first group, as its stub is named. */
-    private const string COMPONENT = '/^Lunarlight\\\\(?:Native\\\\)?(\\w+)\\\\/';
+    private const string COMPONENT = '/^Lunarlight\\\\(\\w+)\\\\/';
 
     /** The stubs of a part that a feature of its own adds, by the name the build registers it under. */
     private const array PARTS = [
@@ -149,7 +149,7 @@ final class StubTest extends TestCase
     /** The component a class of the extension is of, by its namespace, as its stub is named. */
     private function component(string $class): string
     {
-        self::assertSame(1, preg_match('/^Lunarlight\\\\(?:Native\\\\)?(\w+)\\\\/', $class, $match), $class);
+        self::assertSame(1, preg_match('/^Lunarlight\\\\(\w+)\\\\/', $class, $match), $class);
 
         return strtolower($match[1]);
     }

@@ -15,8 +15,8 @@ use crate::time::{self, Told};
 /// What counts and measures a service's work, each set of attributes
 /// through the redactor.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Trace\\Meter")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Trace\\Meter")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Meter {
     engine: lunarlight_trace::Meter,
     /// The moment PHP's clock told before the call that reads it.
@@ -218,8 +218,8 @@ settles_through_engine!(Meter);
 
 /// A sum that only ever grows, told by its attributes.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Trace\\Counter")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Trace\\Counter")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Counter {
     engine: lunarlight_trace::Counter,
     name: String,
@@ -250,8 +250,8 @@ impl Counter {
 /// What is measured of each piece of work, in buckets, told by its
 /// attributes.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Trace\\Histogram")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Trace\\Histogram")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Histogram {
     engine: lunarlight_trace::Histogram,
     name: String,

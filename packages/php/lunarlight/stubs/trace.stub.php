@@ -1,14 +1,14 @@
 <?php
 
 // The classes ext-lunarlight registers for `trace`, as PHP declares them, for an analysis and for
-// an editor: its classes under `Lunarlight\Native\Trace\`. A plain value is a `readonly` property,
+// an editor: its classes under `Lunarlight\Trace\`. A plain value is a `readonly` property,
 // which the extension serves by a getter; what may hold a credential is behind a method. It is
 // never loaded: the extension defines these classes. The extension's `tests/StubTest.php` holds
 // each class, property and method here to the extension's own.
 
 declare(strict_types=1);
 
-namespace Lunarlight\Native\Trace {
+namespace Lunarlight\Trace {
     use Exception;
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
