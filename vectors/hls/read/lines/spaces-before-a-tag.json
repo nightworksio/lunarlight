@@ -1,0 +1,52 @@
+{
+  "component": "hls",
+  "case": "read/lines/spaces-before-a-tag",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-TARGETDURATION:6\n #EXT-X-KEY:METHOD=AES-128,URI=\"https://elsewhere.example/k\"\n#EXTINF:6,\n1.ts\n",
+    "address": "https://door.example:8443/library/1/main.m3u8"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": null,
+          "line": 5,
+          "reference": "1.ts",
+          "resolved": "https://door.example:8443/library/1/1.ts",
+          "role": "segment",
+          "tag": null,
+          "written": "1.ts"
+        }
+      ],
+      "kind": "media",
+      "skipped": [
+        {
+          "line": 3,
+          "reason": "indented"
+        }
+      ],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [],
+          "line": 2,
+          "name": "EXT-X-TARGETDURATION",
+          "value": "6"
+        },
+        {
+          "attributes": [],
+          "line": 4,
+          "name": "EXTINF",
+          "value": "6,"
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

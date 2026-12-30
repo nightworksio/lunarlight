@@ -1,13 +1,13 @@
 {
   "component": "hls",
-  "case": "read/kinds/empty-is-multivariant",
+  "case": "read/kinds/empty-is-either",
   "input": {
     "playlist": "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-INDEPENDENT-SEGMENTS\n"
   },
   "expect": {
     "ok": {
       "addresses": [],
-      "kind": "multivariant",
+      "kind": "either",
       "skipped": [],
       "tags": [
         {
