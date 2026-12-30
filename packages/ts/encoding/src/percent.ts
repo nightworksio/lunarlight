@@ -72,7 +72,9 @@ export function percentEncode(
         const character = String.fromCodePoint(byte);
         if (byte === PERCENT) {
             if (escapes && unescaped(written, at) !== undefined) {
-                encoded += String.fromCodePoint(...written.subarray(at, at + 3));
+                for (const escaped of written.subarray(at, at + 3)) {
+                    encoded += String.fromCodePoint(escaped);
+                }
                 at += 2;
                 continue;
             }
