@@ -4794,6 +4794,7 @@ name = "lunarlight-typed"
 version = "0.0.0"
 dependencies = [
  "lunarlight-codegen",
+ "lunarlight-encoding",
  "lunarlight-json",
  "lunarlight-named",
  "lunarlight-problem",

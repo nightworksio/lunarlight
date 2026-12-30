@@ -218,3 +218,34 @@ fn a_document_is_refused_for_what_keeps_it_from_being_one() {
         );
     }
 }
+
+#[test]
+fn a_name_is_written_into_a_reference_as_a_token_of_a_pointer() {
+    assert_eq!(Types::reference("Owner"), "#/$defs/Owner");
+    assert_eq!(Types::reference("a/b~c"), "#/$defs/a~1b~0c");
+    // `~1` is read as `/` and `~01` as `~1`, so the order of the two is
+    // the one RFC 6901 gives.
+    assert_eq!(Types::reference("~1"), "#/$defs/~01");
+    // What a fragment cannot hold is percent-encoded, a `%` among it, as
+    // the reader decodes the fragment before it reads the pointer.
+    assert_eq!(Types::reference("a b%\"é"), "#/$defs/a%20b%25%22%C3%A9");
+    assert_eq!(Types::reference("a:b@c?"), "#/$defs/a:b@c?");
+}
+
+#[test]
+fn a_type_whose_name_holds_a_slash_names_itself_and_is_found() {
+    let mut types = Types::default();
+    types.insert("a/b~c", r##"{"items": {"$ref": "#"}}"##);
+    assert_eq!(
+        held(&types),
+        [("a/b~c", r##"{"items":{"$ref":"#/$defs/a~1b~0c"}}"##)]
+    );
+    // The reference resolves to the type, so the document is a schema.
+    let tree = r##"{"type":"object","properties":{"under":{"$ref":"#/$defs/a~1b"}}}"##;
+    assert_eq!(
+        Described::new("a/b", tree).document().unwrap(),
+        format!(
+            r##"{{"type":"object","properties":{{"under":{{"$ref":"#/$defs/a~1b"}}}},"$defs":{{"a/b":{tree}}}}}"##
+        )
+    );
+}
