@@ -102,6 +102,9 @@ interface cassette {
 
   variant refusal {
     request,
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
     not-json, too-long, version,
     /// The name it most likely meant, where one of the format is misspelt.
     invalid(option<string>),

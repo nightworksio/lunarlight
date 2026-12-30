@@ -8,6 +8,9 @@ interface token {
 
   variant refusal {
     request,
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
     malformed, unknown-key, wrong-algorithm, bad-signature, wrong-purpose,
     wrong-issuer, wrong-audience, not-yet-valid, expired, already-used,
     bad-key-id, weak-key, wrong-key, bad-purpose, bad-lasts, bad-subject,

@@ -9,14 +9,15 @@ use crate::bindings::exports::nightworksio::lunarlight::hls::{
     Failure, Guest, Playlist, Reading, Refusal, TypedValue,
 };
 use crate::bindings::exports::nightworksio::lunarlight::secret::Text;
-use crate::crossing::{Answer, Request, answered, kind, number, quiet};
+use crate::crossing::{Answer, Request, answered, kind, quiet};
 
 impl From<Failed> for Failure {
     fn from(failure: Failed) -> Self {
+        // Every case a playlist is refused for holds where it is, which
+        // holds nothing where the detail says nothing.
+        let place = failure.detail.clone().into();
         Self {
-            kind: kind(&failure, None, Refusal::Other),
-            line: number(&failure, "line"),
-            at: number(&failure, "at"),
+            kind: kind(&failure, Some(place), Refusal::Other),
             said: crate::said::of(&failure),
             message: failure.message,
         }

@@ -33,6 +33,9 @@ interface doctor {
 
   variant refusal {
     request,
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
     /// A kind this version has no case for, by its name.
     other(string),
   }

@@ -112,6 +112,9 @@ interface statement {
   variant refusal {
     /// The options name a year or a limit no reader takes.
     request,
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
     too-large, line-too-long, too-many-lines, field-too-long, too-many-cells,
     too-many-file-cells, too-many-entries, too-deep, unreadable, not-text,
     dtd, entity, not-this-format, malformed, bad-total, bad-amount,

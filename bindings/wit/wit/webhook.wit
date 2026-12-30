@@ -108,6 +108,9 @@ interface webhook {
 
   variant refusal {
     request,
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
     /// Each of these names the header or the claim it is about.
     missing(string), repeated(string), malformed(string),
     wrong-signature,
@@ -195,6 +198,9 @@ interface webhook {
 
   variant unsigned {
     request,
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
     presented, wrong-key, unusable-key, unaddressed, no-id, no-key-id, time,
     encoding, label, unwritable,
     /// A kind this version has no case for, by its name.

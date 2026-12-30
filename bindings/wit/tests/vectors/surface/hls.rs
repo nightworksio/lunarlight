@@ -10,8 +10,8 @@ use crate::caller::nightworksio::lunarlight::secret::Text;
 
 impl From<wit::Failure> for Failure {
     fn from(failure: wit::Failure) -> Self {
-        let detail = json!({ "line": failure.line, "at": failure.at });
-        failed(&failure.kind, failure.message, |_| detail)
+        // A case holds where it is, as the bridge's detail says it.
+        failed(&failure.kind, failure.message, |place| place)
     }
 }
 

@@ -2,16 +2,12 @@
 
 use serde_json::{Value, json};
 
-use super::{Failure, failed, written};
+use super::{Failure, failed, named, written};
 use crate::caller::nightworksio::lunarlight::http as wit;
 
 impl From<wit::Failure> for Failure {
     fn from(failure: wit::Failure) -> Self {
-        failed(
-            &failure.kind,
-            failure.message,
-            |_| json!({ "at": failure.at }),
-        )
+        failed(&failure.kind, failure.message, named("at"))
     }
 }
 

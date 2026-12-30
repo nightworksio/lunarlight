@@ -8,10 +8,17 @@ interface messageformat {
   /// and on the line `line` from 1, the line `start` is on.
   record fault { kind: string, line: u32, start: u32, end: u32 }
 
+  /// A message that cannot be read: the name of the kind it is refused for,
+  /// its first error's, and every error.
+  record unreadable { kind: string, faults: list<fault> }
+
   variant refusal {
     request,
-    /// The message cannot be read, by the name of its first error.
-    unreadable(string),
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
+    /// The message cannot be read.
+    unreadable(unreadable),
     share-out-of-bounds, bracket-too-long, bracket-character, pseudo-too-long,
     keep-out-of-place,
     not-a-number, not-a-count, division-by-zero, too-deep,
@@ -19,14 +26,7 @@ interface messageformat {
     other(string),
   }
 
-  record failure {
-    kind: refusal,
-    message: string,
-    /// Every error of a message that cannot be read.
-    faults: list<fault>,
-    /// What its engine's error said in no language.
-    said: option<said>,
-  }
+  record failure { kind: refusal, message: string, said: option<said> }
 
   enum argument-kind { text, number, date-time }
 

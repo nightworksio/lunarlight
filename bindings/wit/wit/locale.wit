@@ -50,6 +50,9 @@ interface locale {
 
   variant refusal {
     request,
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
     too-long, not-utf8,
     /// Each of these is of a part of the tag.
     malformed(string), repeated(string), unregistered(string),

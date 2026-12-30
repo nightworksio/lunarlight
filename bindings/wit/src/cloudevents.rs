@@ -6,14 +6,15 @@ use crate::Component;
 use crate::bindings::exports::nightworksio::lunarlight::cloudevents::{
     Arrived, Event, Failure, Guest, Limits, Mode, Refusal, Sent,
 };
-use crate::crossing::{Request, answered, kind, number, text};
+use crate::crossing::{Request, answered, kind};
 
 impl From<Failed> for Failure {
     fn from(failure: Failed) -> Self {
+        // Every case an event is refused for holds what it is about, which
+        // holds nothing where the detail says nothing.
+        let about = failure.detail.clone().into();
         Self {
-            kind: kind(&failure, None, Refusal::Other),
-            attribute: text(&failure, "attribute"),
-            event: number(&failure, "event"),
+            kind: kind(&failure, Some(about), Refusal::Other),
             said: crate::said::of(&failure),
             message: failure.message,
         }
