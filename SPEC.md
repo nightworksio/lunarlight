@@ -217,10 +217,11 @@ HTTP fixtures, and `doctor` reports.
    and the architecture test refuses a public error or answer that names
    the wait `wait`, `after`, `delay`, `again`, `backoff` or `pause`, or
    answers what was said as a text.
-6. **Code quality.** `unsafe` is forbidden, with two
-   exceptions: `bindings/php` (ext-php-rs FFI) and `bindings/c` (the C ABI),
-   where `unsafe` is confined to those crates and each block carries a
-   `// SAFETY:` line. No
+6. **Code quality.** `unsafe` is forbidden, with three
+   exceptions: `bindings/php` (ext-php-rs FFI), `bindings/c` (the C ABI)
+   and `bindings/wit/component` (the export of the WIT world, which
+   wit-bindgen's code holds), where `unsafe` is confined to those crates
+   and each block carries a `// SAFETY:` line. No
    `unwrap`/`expect`/`panic`/`todo` in non-test code. No `#[allow]` in `src/`,
    and no `#[expect]`, which is the same suppression. Test code is what
    follows `#[cfg(test)]`, spelled exactly so, on an item. Every core

@@ -115,6 +115,10 @@ is built, what it holds and what a package over it adds.
   language that speaks WIT, Spin, wasmCloud and wasmtime among them. Its
   world is the package `nightworksio:lunarlight`, an interface for each
   component, and it imports nothing of the kit's.
+- `lunarlight-wit-component` is that component, built: the crate a host
+  runs, which exports the world `lunarlight-wit` implements. The code that
+  exports it holds `unsafe`, so it is a crate of its own, a rank above the
+  glue, with a lint table that keeps every other lint of the workspace's.
 - What crosses is typed: a record, a variant for the kinds of a failure,
   and a resource where a value has a life. A `secret` is a resource nothing
   prints, lent as a borrow and read with `expose` alone. A text that is
