@@ -2264,6 +2264,7 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-markdown",
  "lunarlight-oauth",
+ "lunarlight-openid",
  "lunarlight-problem",
  "lunarlight-secret",
  "lunarlight-slack",

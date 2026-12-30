@@ -41,6 +41,8 @@ lunarlight-markdown.workspace = true
 # A Teams bot's sign-in, the client credentials grant at the Microsoft
 # cloud its Bot Framework cloud signs in at.
 lunarlight-oauth = { workspace = true, features = ["vendors"] }
+# The Teams bot's token, as the Bot Framework's rules answer it.
+lunarlight-openid.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 # What each of Slack's error codes means, from the one list the gateway

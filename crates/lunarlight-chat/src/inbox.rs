@@ -20,8 +20,9 @@ use lunarlight_gateway::discord::Dispatch;
 use lunarlight_http::Headers;
 use lunarlight_http::base::origin_of;
 use lunarlight_json::{Document, Limits, New, Options, parse_object};
+use lunarlight_openid::IdToken;
 use lunarlight_secret::Secret;
-use lunarlight_webhook::openid::{BotFramework, IdToken, SERVICE_URL};
+use lunarlight_webhook::openid::{BotFramework, SERVICE_URL};
 use lunarlight_webhook::{Refused, Scheme, Verified, vendors};
 
 use crate::bot::Cloud;
