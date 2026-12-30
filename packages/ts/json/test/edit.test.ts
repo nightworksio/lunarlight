@@ -322,6 +322,11 @@ describe('an edit', () => {
         expect(kind(() => document.insert([], 'b', nested))).toBe('too_large');
     });
 
+    test('a value of more items than one call takes as arguments is measured', () => {
+        const many = NewValue.array(Array.from({ length: 200_000 }, () => NewValue.number('1')));
+        expect(() => parse('{"a": 1}').set(['a'], many)).not.toThrow(RangeError);
+    });
+
     test('that would pass the limits is refused', () => {
         const text = '{"a": [1]}';
         const document = parse(text, new Limits(11, 2));
