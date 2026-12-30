@@ -92,3 +92,20 @@ describe('a Yaml file', () => {
         expect(file.get([])?.kind).toBe('mapping');
     });
 });
+
+describe('half a character', () => {
+    test('in a step or a text is the U+FFFD the text’s UTF-8 holds in its place', () => {
+        const file = Yaml.read('"k\uFFFD": 1\nl\uFFFD:\n  - a\n  - b\n');
+        expect(file.get(['k\uD800'])?.value()).toBe(1n);
+        file.set(['k\uDC00'], 'x\uD800');
+        expect(file.text).toBe('"k\uFFFD": x\uFFFD\nl\uFFFD:\n  - a\n  - b\n');
+        file.put(['n\uD800'], 'v\uDC00');
+        expect(file.text).toBe('"k\uFFFD": x\uFFFD\nl\uFFFD:\n  - a\n  - b\nn\uFFFD: v\uFFFD\n');
+        file.push(['l\uD800'], 'c\uD800');
+        file.insertAt(['l\uDC00'], 0, 'd\uDC00');
+        file.removeAt(['l\uD800'], 1);
+        expect(file.text).toBe(
+            '"k\uFFFD": x\uFFFD\nl\uFFFD:\n  - d\uFFFD\n  - b\n  - c\uFFFD\nn\uFFFD: v\uFFFD\n',
+        );
+    });
+});
