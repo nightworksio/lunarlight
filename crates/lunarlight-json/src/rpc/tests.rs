@@ -481,6 +481,6 @@ fn what_an_envelope_read_says_shows_by_its_kind_and_length_alone() {
     assert!(!shown.contains("hunter2"), "{shown}");
     assert!(shown.contains("code: Some(-32000)"), "{shown}");
     assert!(shown.contains("message_bytes: Some(7)"), "{shown}");
-    assert!(shown.contains("Number { bytes: 1 }"), "{shown}");
+    assert!(shown.contains("Number { bytes: 1, .. }"), "{shown}");
     assert_eq!(format!("{:?}", Id::Null), "Null");
 }

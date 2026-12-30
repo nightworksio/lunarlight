@@ -138,10 +138,7 @@ impl fmt::Debug for Id<'_> {
     /// read is another system's words, and a string may be a credential.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Number(number) => f
-                .debug_struct("Number")
-                .field("bytes", &number.written().len())
-                .finish(),
+            Self::Number(number) => fmt::Debug::fmt(number, f),
             Self::String(text) => f
                 .debug_struct("String")
                 .field("bytes", &text.len())
