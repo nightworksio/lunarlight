@@ -5,7 +5,7 @@
 use std::num::NonZeroU32;
 use std::time::Duration;
 
-use lunarlight_places::PerClient;
+use lunarlight_native::clients::PerClient;
 
 /// How many connections a process serves at a time, unless it is told: half
 /// of the 1,024 files a process may usually have open, which leaves the

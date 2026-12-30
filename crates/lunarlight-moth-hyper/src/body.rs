@@ -22,7 +22,7 @@ use lunarlight_moth::{
     App, BodyFault, BodySource, Connection, Hold, PiecesWriting, Refusal, Taken, Unread, Unserved,
     Wake, Writing,
 };
-use lunarlight_places::Seat;
+use lunarlight_native::clients::Seat;
 use lunarlight_port::{Boxed, Raced, first};
 use lunarlight_secret::SecretText;
 use tokio::sync::watch;

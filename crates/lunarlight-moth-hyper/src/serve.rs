@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use lunarlight_clock::SystemClock;
 use lunarlight_moth::{App, Hold, Level, Then};
-use lunarlight_places::given_up;
+use lunarlight_native::clients::given_up;
 use lunarlight_port::{Raced, first};
 use lunarlight_stop_tokio::signalled;
 use tokio::net::TcpListener;

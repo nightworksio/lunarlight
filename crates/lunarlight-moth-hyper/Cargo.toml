@@ -19,13 +19,7 @@ host = ["dep:lunarlight-egress-tokio", "dep:lunarlight-store"]
 # TLS the process ends itself, for one clients reach with no proxy in front.
 # Off by default, so that a process behind a proxy, which ends it there,
 # builds nothing of it.
-tls = [
-  "dep:lunarlight-encoding",
-  "dep:lunarlight-native",
-  "dep:tokio-rustls",
-  "lunarlight-native/tls",
-  "tokio/fs",
-]
+tls = ["dep:lunarlight-encoding", "dep:tokio-rustls", "lunarlight-native/tls", "tokio/fs"]
 # What the tests of a host built over this crate share with its own: the
 # lines a host says, kept, and the errands of the tests' queues.
 testing = ["dep:lunarlight-json"]
@@ -57,11 +51,12 @@ lunarlight-json = { workspace = true, optional = true }
 lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }
 # The consumers an application keeps, which a server reads and says it runs.
 lunarlight-moth-queue.workspace = true
-# The TLS a server speaks, over the provider every native adapter has.
-lunarlight-native = { workspace = true, optional = true }
 # The places each client holds, how often a line is due, and whether an
-# accept failed as its own client gave up on it.
-lunarlight-places.workspace = true
+# accept failed as its own client gave up on it; and, with the `tls`
+# feature, the TLS a server speaks, over the provider every native adapter
+# has. Without its default features, so that a process behind a proxy
+# builds no TLS.
+lunarlight-native.workspace = true
 # Two futures raced: a stop against a wait, an accept or the grace.
 lunarlight-port.workspace = true
 # The queues of the application, a backlog that is polled for their

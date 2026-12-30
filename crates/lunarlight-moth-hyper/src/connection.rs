@@ -20,7 +20,7 @@ use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use hyper_util::server::conn::auto;
 use lunarlight_moth::{App, Encrypted, Hold, Level, Peer, Unserved};
-use lunarlight_places::Seat;
+use lunarlight_native::clients::Seat;
 use lunarlight_port::{Raced, first};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::watch;

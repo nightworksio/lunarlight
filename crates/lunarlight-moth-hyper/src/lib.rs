@@ -85,9 +85,9 @@ pub use ahead::Ahead;
 pub use connections::{Connections, Full, GRACE, Protocols, Terms};
 pub use doors::{At, Beside, Door, Opening};
 pub use error::HostError;
+pub use lunarlight_native::clients::PerClient;
 #[cfg(feature = "tls")]
 pub use lunarlight_native::{Clients, Identity, PIN, Roots, TlsError};
-pub use lunarlight_places::PerClient;
 pub use notes::{Notes, Sink};
 pub use queued::Queued;
 pub use redirecting::ToTls;
