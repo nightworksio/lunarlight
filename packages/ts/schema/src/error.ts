@@ -2,7 +2,7 @@
 // crate says it.
 
 import type { JsonError, Reason as JsonReason } from '@nightworksio/lunarlight-json';
-import { Message, type Said, type Says } from '@nightworksio/lunarlight-said';
+import { KindedError, Message, type Said, kindsOf } from '@nightworksio/lunarlight-said';
 
 import type { Limits } from './limits.ts';
 import * as messages from './messages.ts';
@@ -60,7 +60,7 @@ const SAID: Readonly<Record<Own, (limit: number) => Message>> = {
 };
 
 /** Every kind of this package's own, in the order the Rust crate declares them. */
-export const KINDS: readonly Own[] = Object.keys(SAID) as Own[];
+export const KINDS: readonly Own[] = kindsOf(SAID);
 
 /** What `kind` says, without where: `limit` is what was passed, for a kind that is a limit. */
 export function says(kind: Own, limit = 0): string {
@@ -123,10 +123,8 @@ function faultOf(error: JsonError): Message {
  * within it. Of a text the json package refuses, the value checked among them, an error names the
  * line and the byte it is at and nothing else, as a value may hold a credential.
  */
-export class SchemaError extends Error implements Says {
+export class SchemaError extends KindedError<Kind> {
     override readonly name = 'SchemaError';
-    /** The kind's name, the same in every language, and what a vector expects. */
-    readonly kind: Kind;
     /** The name of the document it is in, or nothing where it is about the value checked. */
     readonly document: string | undefined;
     /**
@@ -150,14 +148,12 @@ export class SchemaError extends Error implements Says {
      * What it says in no language. The document's name, the keyword and the place are private in
      * it, since a stranger may have written the schema.
      */
-    readonly said: Said;
+    declare readonly said: Said;
 
     /** @internal `past` is the limit passed, `fault` what the json package said is wrong. */
     constructor(kind: Kind, place: Place = {}, past?: Past, fault?: Message) {
         const message = wrong(fault ?? SAID[kind as Own](past?.limit ?? 0), place);
-        super(message.english);
-        this.said = message.said;
-        this.kind = kind;
+        super(kind, message);
         this.document = place.document;
         this.at = place.at ?? '';
         this.keyword = place.keyword;
