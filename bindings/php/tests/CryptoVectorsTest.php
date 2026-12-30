@@ -121,14 +121,14 @@ final class CryptoVectorsTest extends VectorsTestCase
         return array_any($kinds, static fn(string $kind): bool => str_starts_with($case, $kind));
     }
 
-    /** The value of `seal/`, sealed with the nonce it says is drawn. */
+    /** The value of `seal/`, sealed with the salt and the nonce it says are drawn. */
     private static function sealed(Input $input): string
     {
         [$key, $sealing] = self::sealing($input);
         $plain = Decoded::base64($input->text('plain'));
-        $nonce = self::drawn($input->text('nonce'));
+        $drawn = self::drawn($input->text('drawn'));
 
-        return $key->seal($sealing, $plain, $nonce);
+        return $key->seal($sealing, $plain, $drawn);
     }
 
     /** What the value of `open/` holds, in base64. */

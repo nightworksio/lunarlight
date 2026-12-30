@@ -84,14 +84,26 @@ final class CryptoSealingTest extends TestCase
         $chacha = $sealing->withCipher(Cipher::ChaCha20Poly1305);
         $sealed = $key->seal($sealing, 'the token');
         $other = $key->seal($chacha, 'the token');
+        $lengths = Tables::of('crypto')['SEALED'];
+        self::assertIsArray($lengths);
+        self::assertSame(['nonce_length' => 12, 'salt_length' => 16, 'tag_length' => 16], $lengths);
+        $around = $lengths['salt_length'] + $lengths['nonce_length'] + $lengths['tag_length'];
 
         self::assertSame(
-            ['app/token/1', 'record-7', Cipher::Aes256Gcm, Cipher::ChaCha20Poly1305, 12 + 9 + 16],
+            [
+                'app/token/1',
+                'record-7',
+                Cipher::Aes256Gcm,
+                Cipher::ChaCha20Poly1305,
+                $around + \strlen('the token'),
+            ],
             [$sealing->purpose, $sealing->bound, $sealing->cipher, $chacha->cipher, \strlen($sealed)],
         );
         self::assertSame('the token', $key->open($sealing, $sealed)->expose());
         self::assertSame('the token', $key->open($chacha, $other)->expose());
-        self::assertNotSame($sealed, $key->seal($sealing, 'the token'), 'each nonce is drawn');
+        $again = $key->seal($sealing, 'the token');
+        self::assertNotSame(substr($sealed, 0, 16), substr($again, 0, 16), 'each salt is drawn');
+        self::assertNotSame(substr($sealed, 16, 12), substr($again, 16, 12), 'each nonce is drawn');
         self::assertSame(['app/token/1', "app/token/1\0ChaCha20-Poly1305"], [$sealing->info(), $chacha->info()]);
         self::assertSame(['', Cipher::Aes256Gcm], [new Sealing('p')->bound, new Sealing('p')->cipher]);
         self::assertSame(

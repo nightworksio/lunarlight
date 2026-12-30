@@ -92,11 +92,12 @@ impl SharedKey {
         lunarlight_crypto::hmac_holds(&self.0, hash.read(), message.into(), tag.into())
     }
 
-    /// `plain` sealed under the key as `sealing` says: a nonce drawn for
-    /// it from `random`, a `Random\Randomizer`, PHP's own where it is left
-    /// out, then the ciphertext and the tag, under the key HKDF-SHA256
-    /// derives for the sealing's purpose and cipher, bound to its data. A
-    /// value kept so carries its own nonce, and opens with `open()` in
+    /// `plain` sealed under the key as `sealing` says: a salt and a nonce
+    /// drawn for it from `random`, a `Random\Randomizer`, PHP's own where it
+    /// is left out, then the ciphertext and the tag, under the key
+    /// HKDF-SHA256 derives with that salt for the sealing's purpose and
+    /// cipher, bound to its data. A value kept so carries its own salt and
+    /// nonce, is sealed under a key of its own, and opens with `open()` in
     /// every language.
     ///
     /// # Errors

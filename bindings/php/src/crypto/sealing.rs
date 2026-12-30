@@ -13,8 +13,8 @@ use crate::thrown::made_by_factories;
 /// The cipher a value is sealed with, by the name its standard gives it,
 /// which `Cipher::tryFrom()` finds in that case alone. Either takes a
 /// 32-byte key, a 12-byte nonce and a 16-byte tag, so a value sealed with
-/// either is laid out the same, and a value opens with the one it was
-/// sealed with alone.
+/// either is laid out the same, after the 16-byte salt its own key is
+/// derived with, and a value opens with the one it was sealed with alone.
 #[php_enum]
 #[php(name = "Lunarlight\\Crypto\\Cipher")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
