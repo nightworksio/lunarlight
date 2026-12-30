@@ -450,7 +450,12 @@ final class MailVectorsTest extends VectorsTestCase
             $turn = new Vendors\InTurn($apis, self::made($letter), self::extras($beside));
             $next = ($once ? $turn->atMostOnce() : $turn)->first();
             $asked = [];
-            while ($next instanceof Vendors\Waiting) {
+            // A loop on `instanceof Waiting` leaves the analysis unsure of the type after it: the break
+            // on an outcome is where it knows the turn is over.
+            while (true) {
+                if ($next instanceof Vendors\Outcome) {
+                    break;
+                }
                 $url = $next->request()->url();
                 $asked[] = $url->expose();
                 $came = array_shift($answers) ?? throw new RuntimeException('an answer for each request');

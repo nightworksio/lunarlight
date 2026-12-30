@@ -89,17 +89,15 @@ final class MailClassesTest extends TestCase
         $api = new ReflectionClass(Vendors\Api::class)->getConstants();
         $named = array_diff(array_keys($vendors), ['KINDS']);
         self::assertSame(self::keyed($vendors, array_flip($named)), self::keyed($api, array_flip($named)));
+        $bases = [
+            'POSTMARK_API' => 'https://api.postmarkapp.com', 'RESEND_API' => 'https://api.resend.com',
+            'MAILGUN_API' => 'https://api.mailgun.net', 'MAILGUN_EU_API' => 'https://api.eu.mailgun.net',
+            'MAILGUN_AU_API' => 'https://api.au.mailgun.net', 'GRAPH_API' => 'https://graph.microsoft.com',
+            'GMAIL_API' => 'https://gmail.googleapis.com', 'SES_ENDPOINT' => 'email', 'SES_SERVICE' => 'ses',
+        ];
         self::assertSame(
-            [
-                'https://api.postmarkapp.com', 'https://api.resend.com', 'https://api.mailgun.net',
-                'https://api.eu.mailgun.net', 'https://api.au.mailgun.net', 'https://graph.microsoft.com',
-                'https://gmail.googleapis.com', 'email', 'ses',
-            ],
-            [
-                Vendors\Api::POSTMARK_API, Vendors\Api::RESEND_API, Vendors\Api::MAILGUN_API,
-                Vendors\Api::MAILGUN_EU_API, Vendors\Api::MAILGUN_AU_API, Vendors\Api::GRAPH_API,
-                Vendors\Api::GMAIL_API, Vendors\Api::SES_ENDPOINT, Vendors\Api::SES_SERVICE,
-            ],
+            array_values($bases),
+            array_map(static fn(string $name): mixed => $api[$name] ?? null, array_keys($bases)),
         );
         self::assertCount(\count($named) + 9, $api);
     }
@@ -272,7 +270,7 @@ final class MailClassesTest extends TestCase
             [Next::Quit, null, 235, '2.7.0'],
             [$over->next, $over->line(), $over->reply?->code, $over->reply?->enhanced],
         );
-        self::assertSame("QUIT\r\n", Dialogue::QUIT);
+        self::assertSame("QUIT\r\n", new ReflectionClass(Dialogue::class)->getConstant('QUIT'));
     }
 
     public function testADialogueBeginsTlsWhereItIsAskedAndSaysWhyItEnded(): void
@@ -469,7 +467,9 @@ final class MailClassesTest extends TestCase
         self::assertSame([$reason, $reason, $kind], [$refused->reason, $refused->reason(), $refused->kind()]);
         $kinds = Tables::of('mail')['KINDS'];
         self::assertIsArray($kinds);
-        self::assertStringContainsString((string) $kinds[$kind], $refused->getMessage());
+        $said = $kinds[$kind] ?? null;
+        self::assertIsString($said);
+        self::assertStringContainsString($said, $refused->getMessage());
         $code = Code::declare('ACME-1', 422, 'Not sent', 'Fix the message.', 'https://acme.example/errors');
         self::assertSame($refused->getMessage(), $refused->explain($code)->detail());
     }
@@ -529,7 +529,9 @@ final class MailClassesTest extends TestCase
         $vendors = Tables::of('mail')['VENDORS'];
         self::assertIsArray($vendors);
         self::assertIsArray($vendors['KINDS']);
-        self::assertStringContainsString((string) $vendors['KINDS'][$kind], $refused->getMessage());
+        $said = $vendors['KINDS'][$kind] ?? null;
+        self::assertIsString($said);
+        self::assertStringContainsString($said, $refused->getMessage());
         $code = Code::declare('ACME-2', 502, 'Not sent', 'Try another provider.', 'https://acme.example/errors');
         self::assertSame($refused->getMessage(), $refused->explain($code)->detail());
     }
