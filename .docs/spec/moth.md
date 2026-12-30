@@ -884,8 +884,8 @@ by the client holds nobody, and a key kept by the client is refused.
 
 Moth is held to the kit's whole bar (SPEC 4): every line covered, no
 mutant surviving and none passed over, the architecture tests, nothing
-that can print a secret, and no `unwrap`, `panic!` or `#[allow]` outside
-tests.
+that can print a secret, and no `unwrap`, `panic!`, `assert!` or
+`#[allow]` outside tests.
 
 ## Versions
 

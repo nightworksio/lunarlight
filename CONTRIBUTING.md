@@ -138,7 +138,7 @@ to notice:
 | No runtime in a core crate | `lunarlight-arch`, and the wasm32 builds |
 | Nothing can print a secret | `lunarlight-arch`, over every derive in `src/` |
 | Same answer in every language | `just vectors`, the vector format and schema tests, and the `vectors-touched` step on a pull request and on a push to `main` |
-| No `unsafe`, no `unwrap`, no `#[allow]` | the workspace lints, and `lunarlight-arch` over every `src/` |
+| No `unsafe`, no `unwrap`, `panic!` or `assert!` outside tests, no `#[allow]` | the workspace lints, and `lunarlight-arch` over every `src/` |
 
 More rules of the workspace's shape are held the same way, over every
 Cargo workspace the table lists as well as the root's:
