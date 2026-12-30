@@ -1,11 +1,11 @@
 import { inspect } from 'node:util';
 
 import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { ATEXT } from '@nightworksio/lunarlight-ident';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
-import { ATEXT } from '../src/characters.ts';
 import * as mail from '../src/index.ts';
 import {
     Address,
