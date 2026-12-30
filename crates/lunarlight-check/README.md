@@ -1,4 +1,4 @@
-# .
+# lunarlight-check
 
 The quality baseline a project that builds on Lunarlight runs in its CI,
 as one command: `lunarlight-check <tier>`, each tier the one of the
@@ -255,7 +255,10 @@ ask for, and a Renovate preset that pins every action by its commit, in
 `.forgejo/workflows/` too, and raises the command's version in a wrapper
 with each `check-v` release.
 
-They are no package: a project takes a file from the commit of
+From 0.1.0 each `check-v` release carries them as an npm package and a
+Composer package, `lunarlight-check-presets`, each with its SHA-256
+and an attestation of the run that packed it. A project installs one
+from the release's address, or takes a file from the commit of
 Lunarlight it pins, as the presets' README shows.
 
 ## What it found
