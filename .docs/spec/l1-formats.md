@@ -702,9 +702,9 @@ in [L1 names](l1-names.md), the readers of archives in
   keep. It is read by its accessor alone: an `Unmet` shows and prints its
   failure and the pointer's length, never its text.
 - What an `Error` says is a message of the crate's catalog, and `said()` its
-  id with its arguments: what is wrong a message of its own, a byte a number,
-  and the document's name, the keyword and the place private, since a stranger
-  may have written the schema.
+  id with its arguments: what is wrong a message of its own, a line, a
+  byte and a limit numbers, and the document's name, the keyword and the
+  place private, since a stranger may have written the schema.
 - Everything is bounded by `Limits`: each document's bytes (1 MiB) and
   depth (128), the documents (256) and schemas (10,000), each pattern's
   instructions (2,000), how deep a check applies schemas within each other
@@ -717,6 +717,12 @@ in [L1 names](l1-names.md), the readers of archives in
   characters are counted once, as the value is read. Reading a model is
   held to the same work: a schema reached in place in many ways is read
   once, and each type it writes again is spent by its size.
+- A limit passed is `too_large`, `too_deep` or `too_much`, with the
+  `Bound` it is (`bytes`, `depth`, `documents`, `schemas`, `pattern`,
+  `digits` or `nesting`; the work names none) and what it is set to, and
+  `is_bound` tells it from a fault. A text the JSON reader refuses keeps
+  the reader's own kind, its line and its byte; the reader's bytes and
+  depth are this crate's bounds.
 - `model` reads the schema into types: every `$defs` member is a named
   type, and so is every named document that says more than its `$defs`,
   by its file's name without its extension; a type is a struct, a
