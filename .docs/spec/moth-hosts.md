@@ -883,7 +883,8 @@ Lambda's runtime API as values over any client.
   batch item failure; one set
   aside is sent to its queue's dead-letter queue, its name with
   `-dead-letters` after it, and then deleted. In a FIFO batch every
-  message after the first failure is named as failed too, unhandled. The
+  later message of a failed message's group is named as failed too,
+  unhandled, and those of other groups go on. The
   event source mapping lists `ReportBatchItemFailures`.
 - **Scheduled jobs.** A job is fired by the EventBridge rule of its name,
   after a prefix, for the instant the rule's event says it fired at. A
