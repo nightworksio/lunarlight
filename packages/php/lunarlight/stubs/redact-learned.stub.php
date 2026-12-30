@@ -107,6 +107,12 @@ namespace Lunarlight\Redact {
          * its own as well. A secret that carries when it expires is held as
          * {@see Learned::keepUntil()} holds it.
          *
+         * Every line of at least the shortest length is held, whatever it reads as. A secret that is
+         * a whole document, such as a service account's JSON, makes each of its lines a known value,
+         * among them lines such as `"type": "service_account",` that are no secret, and those are
+         * removed from every text from then on. A caller that keeps such a document keeps the values
+         * in it, the private key among them, rather than the document.
+         *
          * @throws TypeError where its value is not UTF-8
          */
         public function keep(#[SensitiveParameter] Secret $secret): void
