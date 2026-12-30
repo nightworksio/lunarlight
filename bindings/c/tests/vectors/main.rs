@@ -50,6 +50,8 @@ mod schedule;
 #[cfg(test)]
 #[path = "../../../bridge/tests/vectors/secret.rs"]
 mod secret;
+#[path = "../../../bridge/tests/vectors/session.rs"]
+mod session;
 #[cfg(test)]
 #[path = "../../../bridge/tests/vectors/statement.rs"]
 mod statement;

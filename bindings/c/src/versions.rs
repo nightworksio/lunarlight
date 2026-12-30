@@ -39,6 +39,8 @@ pub fn versions() -> String {
         "schedule",
         #[cfg(feature = "secret")]
         "secret",
+        #[cfg(feature = "session")]
+        "session",
         #[cfg(feature = "statement")]
         "statement",
         #[cfg(feature = "trace")]

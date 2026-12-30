@@ -34,6 +34,8 @@ pub mod redact;
 pub mod schedule;
 #[cfg(feature = "secret")]
 pub mod secret;
+#[cfg(feature = "session")]
+pub mod session;
 #[cfg(feature = "statement")]
 pub mod statement;
 #[cfg(any(

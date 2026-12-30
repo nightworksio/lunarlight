@@ -49,6 +49,9 @@ mod schedule;
 #[cfg(feature = "secret")]
 mod secret;
 #[cfg(test)]
+#[cfg(feature = "session")]
+mod session;
+#[cfg(test)]
 #[cfg(feature = "statement")]
 mod statement;
 #[cfg(test)]
@@ -124,6 +127,7 @@ const NOT_UTF8: &[u8] = b"\xff\xfe";
     feature = "http",
     feature = "problem",
     feature = "schedule",
+    feature = "session",
     feature = "trace"
 ))]
 const UNREAD: (&str, &str) = ("request", "the text is not UTF-8");
