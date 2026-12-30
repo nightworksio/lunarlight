@@ -30,7 +30,9 @@
 //!   them: with [`Glob::is_literal`], how narrow a glob is.
 //! - [`Glob::could_match`] says whether some path that begins as a text
 //!   does could match, so that a walk passes over a directory that leads to
-//!   none.
+//!   none. The crate reads no directory itself: it does no I/O, so it runs
+//!   wherever its caller does, and a walker asks `could_match` of each
+//!   directory before it enters it.
 //! - [`Glob::captures`] says what each wildcard took of a path it matches,
 //!   each taking as little as the rest of the glob lets it, the first
 //!   first, and [`Glob::captures_with`] holds each named slot, such as the
