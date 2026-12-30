@@ -1,0 +1,24 @@
+{
+  "component": "redact",
+  "case": "marker/a-named-known-value-that-holds-it-is-named",
+  "input": {
+    "rules": {
+      "named_known": true,
+      "known": [
+        {
+          "name": "DB",
+          "value": "pa[REDACTED]ss"
+        }
+      ]
+    },
+    "text": "user pa[REDACTED]ss [REDACTED]"
+  },
+  "expect": {
+    "ok": {
+      "text": "user [REDACTED:DB] [REDACTED]",
+      "report": {
+        "known:DB": 1
+      }
+    }
+  }
+}
