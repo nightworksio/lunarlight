@@ -9,9 +9,9 @@ use ext_php_rs::prelude::*;
 use lunarlight_units::time;
 
 use super::{TimeError, whole};
-use crate::enumeration;
 use crate::number::count;
 use crate::thrown::made_by_factories;
+use crate::{enumeration, failure};
 
 /// A unit of time, with one length and one symbol, its value. A month and
 /// a year have no one length, so neither is a unit.
@@ -125,10 +125,12 @@ impl Duration {
     ///
     /// # Errors
     ///
-    /// A `ValueError` where it is below zero.
+    /// A `ValueError` where it is below zero or past `MOST_MILLISECONDS`,
+    /// which `read()` refuses and no language writes.
     pub fn write(milliseconds: i64) -> Result<String, PhpException> {
         let length = count(milliseconds, "a length of time in milliseconds")?;
-        Ok(time::write(core::time::Duration::from_millis(length)))
+        let past = || failure::value_error(format!("{milliseconds} is no length this writes"));
+        time::write(core::time::Duration::from_millis(length)).ok_or_else(past)
     }
 
     /// The nanoseconds `number` counts in `unit`, read exactly as it is
