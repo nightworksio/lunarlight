@@ -630,16 +630,24 @@ fn heading_said(rest: &str) -> (&str, Option<String>) {
 
 /// Every way the heading at line `number` of `file` says otherwise than
 /// the tree of `crates`, the crates it names: an adapter or a backend named
-/// without what it carries out, and languages, `said`, that are not a
-/// crate's.
+/// without what it carries out, where that is on the same part, and
+/// languages, `said`, that are not a crate's. An adapter of a crate of a
+/// lower layer has a heading of its own on its layer's part.
 fn heading_crates(
+    known: &Known,
     (file, number): (&str, usize),
     crates: &[&Crate],
     said: Option<&str>,
 ) -> Vec<String> {
     let mut found = Vec::new();
     for placed in crates {
-        if let Some(of) = placed.role.of()
+        let beside = |of: &str| {
+            known
+                .crates
+                .iter()
+                .any(|other| other.name == of && other.part == placed.part)
+        };
+        if let Some(of) = placed.role.of().filter(|of| beside(of))
             && !crates.iter().any(|other| other.name == of)
         {
             found.push(format!(
@@ -721,7 +729,12 @@ fn headings(known: &Known, part: usize, sources: &[(&str, &str)]) -> Vec<String>
                 "{file}:{number}: the heading names no crate of {label}"
             ));
         }
-        found.extend(heading_crates((file, number), &crates, said.as_deref()));
+        found.extend(heading_crates(
+            known,
+            (file, number),
+            &crates,
+            said.as_deref(),
+        ));
     }
     // A backend and an adapter are described beside the crate whose port
     // they carry out, so only a core crate is owed a heading.

@@ -219,10 +219,8 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
     assert_eq!(
         hosts,
         [
-            "lunarlight-trace-grpc",
             "lunarlight-native",
             "lunarlight-stop-tokio",
-            "lunarlight-mcp-tokio",
             "lunarlight-open",
             "lunarlight-prompt",
             "lunarlight-moth-wasi-http",
@@ -252,7 +250,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "lunarlight-bundle",
             "lunarlight-ask",
         ],
-        "every other crate that is not core adapts a component, is the native client `trace` sends gRPC through, is what the native adapters share, waits for the signals a process stops by, serves `mcp` on a program's streams, opens a page in the person's browser, is one of Moth's hosts, or is Moth's derives"
+        "every other crate that is not core adapts a component or is its backend, is what the native adapters share, waits for the signals a process stops by, opens a page in the person's browser, is one of Moth's hosts, or is Moth's derives"
     );
     let by_hand: Vec<&str> = COMPONENTS
         .iter()
@@ -446,24 +444,45 @@ fn the_backends_carry_out_a_core_crate_s_port_and_reach_no_runtime() {
     }
 }
 
+/// An adapter may carry out a component of a lower layer, as `trace-grpc`
+/// carries out `trace`'s sending and `mcp-tokio` serves `mcp`; a backend
+/// and a sibling are of their row's own layer.
 #[test]
-fn every_sibling_and_adapted_component_is_a_row_of_the_same_layer() {
+fn every_sibling_and_adapted_component_is_a_row_of_the_same_layer_or_one_below() {
     // What the tooling lists is what its own tests hold the workspace with, of
     // whichever layer.
     let of_a_layer = COMPONENTS
         .iter()
         .filter(|component| component.role != Role::Tooling);
+    let mut across = Vec::new();
     for component in of_a_layer {
         for name in component
             .siblings
             .iter()
             .copied()
-            .chain(component.role.of())
+            .chain(match component.role {
+                Role::Backend { of } => Some(of),
+                Role::Core | Role::Adapter { .. } | Role::Host | Role::Tooling => None,
+            })
         {
             let other = super::component(name).expect("a named crate is in the table");
             assert_eq!(other.layer, component.layer, "{name} is not a sibling");
         }
+        if let Role::Adapter { of } = component.role {
+            let other = super::component(of).expect("an adapted crate is in the table");
+            assert!(other.layer <= component.layer, "{of} is above its adapter");
+            if other.layer < component.layer {
+                across.push((component.name, of));
+            }
+        }
     }
+    assert_eq!(
+        across,
+        [
+            ("lunarlight-trace-grpc", "lunarlight-trace"),
+            ("lunarlight-mcp-tokio", "lunarlight-mcp"),
+        ]
+    );
 }
 
 /// SPEC 2.2, exception 2: the one crate of its own layer a row lists is

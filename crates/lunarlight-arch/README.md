@@ -177,7 +177,11 @@ What each field of a row and of the table means is written on it, in
   reaches no runtime, so every rule of a core crate holds it: runtimes, its
   layer's outside crates, arithmetic, the conversion of its errors, and the
   wasm32 builds `core` lists. An adapter, `Role::Adapter`, reaches a
-  runtime or a host's library, and is held to none of these.
+  runtime or a host's library, and is held to none of these. It may adapt
+  a crate of a lower layer; `tables` then writes it as a component of its
+  own layer, and `spec` asks for a heading of its own.
+- A host crate, `Role::Host`, reaches its host for itself and carries out
+  no port: no carrier carries it.
 - `manifests` holds a crate's own `clippy.toml` against the one at the
   workspace's root, which must exist.
 - `vectors` and `runners` assume Lunarlight's layout of shared vectors,
