@@ -149,10 +149,7 @@ fn every_reason_reads_as_the_end_of_a_sentence() {
         assert_eq!(Error::from(reason).to_string(), says);
     }
     assert_eq!(
-        Error::from(lunarlight_rand::RandomError::Unavailable {
-            detail: "no source".into()
-        })
-        .reason(),
+        Error::from(lunarlight_rand::RandomError::unavailable("no source")).reason(),
         Reason::Unrandom
     );
 }
