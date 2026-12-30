@@ -134,9 +134,9 @@ state = "reviewed"
 source = "0b4b9d8304b7392b"
 
 [kind.top_origin]
-message = "de pagina waarin het frame liep, is niet een van de ingestelde top-origins"
-state = "reviewed"
-source = "a857825281d85798"
+message = "de browser noemt de pagina waarin het frame liep niet, of die is niet een van de ingestelde top-origins"
+state = "draft"
+source = "666400c6179f7154"
 
 [kind.attestation_object]
 message = "het attestatieobject is geen CBOR-map met alleen fmt, attStmt en authData"

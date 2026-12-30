@@ -229,6 +229,40 @@ impl Unrooted {
     }
 }
 
+/// Whether a ceremony run in a frame of another origin is taken where the
+/// browser does not name the page the frame is in.
+///
+/// A browser names it in the client data's `topOrigin`, which is checked
+/// against the relying party's top origins. One that does not write
+/// `topOrigin`, as browsers before Web Authentication level 3 do not,
+/// says only that the ceremony ran in a frame, and a ceremony from it may
+/// have been framed by any page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum UnnamedTop {
+    /// It is refused, as [`Kind::TopOrigin`].
+    #[default]
+    Refused,
+    /// It is taken, for a relying party that takes a framed ceremony from
+    /// such a browser and accepts that the page it was framed in is not
+    /// known.
+    Allowed,
+}
+
+impl UnnamedTop {
+    /// Every rule.
+    pub const ALL: [Self; 2] = [Self::Refused, Self::Allowed];
+
+    /// Its name in a configuration.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Refused => "refused",
+            Self::Allowed => "allowed",
+        }
+    }
+}
+
 /// Where an Android key may be kept for its attestation to be taken.
 ///
 /// A key the phone's secure hardware keeps cannot be copied out of it; a
@@ -264,6 +298,7 @@ lunarlight_named::named!(Counter);
 lunarlight_named::named!(Backup);
 lunarlight_named::named!(Format);
 lunarlight_named::named!(Unrooted);
+lunarlight_named::named!(UnnamedTop);
 lunarlight_named::named!(Keystore);
 
 /// A relying party: its id, the origins its pages and apps are at, and
@@ -278,6 +313,7 @@ pub struct RelyingParty {
     pub(crate) name: String,
     pub(crate) origins: Vec<String>,
     pub(crate) top_origins: Vec<String>,
+    pub(crate) unnamed_top: UnnamedTop,
     pub(crate) user_verification: Requirement,
     pub(crate) discoverable: Requirement,
     pub(crate) algorithms: Vec<i64>,
@@ -308,7 +344,7 @@ impl RelyingParty {
     /// refused, an Android key only where its secure hardware keeps it, a
     /// counter that must go up where one counts, synced passkeys taken, and
     /// a challenge that stands for [`LIFETIME`] seconds. It has no origin
-    /// yet.
+    /// yet, and takes a ceremony in a frame of another origin from no page.
     pub fn builder(id: &str, name: &str) -> Builder {
         Builder {
             party: Self {
@@ -316,6 +352,7 @@ impl RelyingParty {
                 name: name.to_owned(),
                 origins: Vec::new(),
                 top_origins: Vec::new(),
+                unnamed_top: UnnamedTop::default(),
                 user_verification: Requirement::Required,
                 discoverable: Requirement::Preferred,
                 algorithms: ALGORITHMS.to_vec(),
@@ -334,7 +371,8 @@ impl RelyingParty {
 
     /// The relying party a configuration's JSON describes: an object with
     /// `id`, `name` and `origins`, and, each where the default is not
-    /// wanted, `top_origins`, `user_verification`, `discoverable`,
+    /// wanted, `top_origins`, `unnamed_top`, `user_verification`,
+    /// `discoverable`,
     /// `algorithms` (COSE numbers), `formats`, `roots` (an object of each
     /// format's roots, a list of certificates in DER, each in base64 with
     /// its padding), `status_list` (Google's status list, the object it
@@ -430,11 +468,12 @@ impl RelyingParty {
 }
 
 /// The members of a configuration, in the order they are read in.
-const MEMBERS: [&str; 16] = [
+const MEMBERS: [&str; 17] = [
     "id",
     "name",
     "origins",
     "top_origins",
+    "unnamed_top",
     "user_verification",
     "discoverable",
     "algorithms",
@@ -456,6 +495,9 @@ fn configured(builder: Builder, name: &str, value: &Value) -> Result<Builder, Er
         "id" | "name" => builder,
         "origins" => texts(value)?.into_iter().fold(builder, Builder::origin),
         "top_origins" => texts(value)?.into_iter().fold(builder, Builder::top_origin),
+        "unnamed_top" => {
+            builder.unnamed_top(UnnamedTop::named(word()?).ok_or(Kind::Configuration)?)
+        }
         "user_verification" => {
             builder.user_verification(Requirement::named(word()?).ok_or(Kind::Configuration)?)
         }
@@ -565,9 +607,19 @@ impl Builder {
 
     /// The same relying party, taking a ceremony run in a frame of another
     /// origin, on a page at `origin`. With none, which is the default, a
-    /// ceremony in such a frame is refused.
+    /// ceremony in such a frame is refused. The browser names the page, and
+    /// one that does not is refused unless [`Builder::unnamed_top`] says
+    /// otherwise.
     pub fn top_origin(mut self, origin: &str) -> Self {
         self.party.top_origins.push(origin.to_owned());
+        self
+    }
+
+    /// The same relying party, treating a ceremony in a frame of another
+    /// origin whose browser does not name the page it is on as
+    /// `unnamed_top` says.
+    pub const fn unnamed_top(mut self, unnamed_top: UnnamedTop) -> Self {
+        self.party.unnamed_top = unnamed_top;
         self
     }
 

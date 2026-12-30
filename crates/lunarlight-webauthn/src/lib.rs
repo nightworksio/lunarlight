@@ -29,7 +29,8 @@
 //!   [`RelyingParty::from_json`], and refused then where it could not hold.
 //!   Its defaults are the safe ones: the user verified
 //!   (a [`Requirement`]), only `none` and `packed` self-attestation until
-//!   roots are given, a ceremony in a frame of another origin refused, a
+//!   roots are given, a ceremony in a frame of another origin refused
+//!   unless the browser names a top origin given ([`UnnamedTop`]), a
 //!   signature counter that must go up where one counts ([`Counter`]), and
 //!   synced passkeys taken ([`Backup`]), with the [`ALGORITHMS`] and a
 //!   challenge that stands for [`LIFETIME`] seconds.
@@ -270,7 +271,8 @@ pub use models::{
 };
 pub use party::{
     ALGORITHMS, Backup, Builder, Counter, FEWEST_LIFETIME, Format, Keystore, LIFETIME,
-    MOST_CONFIGURATION_BYTES, MOST_LIFETIME, MOST_NAME_BYTES, RelyingParty, Requirement, Unrooted,
+    MOST_CONFIGURATION_BYTES, MOST_LIFETIME, MOST_NAME_BYTES, RelyingParty, Requirement,
+    UnnamedTop, Unrooted,
 };
 pub use record::{
     Attestation, CredentialRecord, MOST_ID_BYTES, MOST_RECORD_BYTES, MOST_TRANSPORT_CHARS,

@@ -122,14 +122,21 @@ pub(crate) fn party(more: &str) -> RelyingParty {
     RelyingParty::from_json(configuration(more).as_bytes()).unwrap()
 }
 
-/// The configuration of the examples' relying party, with `more` members.
+/// The configuration of the examples' relying party, with `more` members,
+/// whose origins are `more`'s where it names any: a member named twice is
+/// refused.
 pub(crate) fn configuration(more: &str) -> String {
+    let origins = if more.contains(r#""origins":"#) {
+        ""
+    } else {
+        r#","origins":["https://example.org"]"#
+    };
     let more = if more.is_empty() {
         String::new()
     } else {
         format!(",{more}")
     };
-    format!(r#"{{"id":"example.org","name":"Example","origins":["https://example.org"]{more}}}"#)
+    format!(r#"{{"id":"example.org","name":"Example"{origins}{more}}}"#)
 }
 
 /// The future's answer, which a verifier of `RustCrypto`'s gives at once.

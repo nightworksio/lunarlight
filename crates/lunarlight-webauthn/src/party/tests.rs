@@ -55,8 +55,6 @@ fn every_setting_is_read_from_a_configuration() {
         .as_bytes(),
     )
     .unwrap();
-    // A member written twice is read as its last, as JSON is in every
-    // language.
     assert_eq!(party.origins(), ["http://localhost:3000"]);
     assert_eq!(party.top_origins, ["https://example.com"]);
     assert_eq!(party.user_verification, Requirement::Discouraged);
@@ -117,6 +115,9 @@ fn a_configuration_that_could_not_hold_is_refused_when_it_is_built() {
     for json in [
         "[]",
         "{",
+        // A member written twice is read as its first by some readers and as
+        // its last by others, so it is read as neither.
+        r#"{"id":"example.org","name":"Example","origins":["https://example.org"],"origins":["http://localhost:3000"]}"#,
         r#"{"name":"Example","origins":["https://example.org"]}"#,
         r#"{"id":"example.org","origins":["https://example.org"]}"#,
         r#"{"id":1,"name":"Example","origins":["https://example.org"]}"#,
@@ -127,6 +128,10 @@ fn a_configuration_that_could_not_hold_is_refused_when_it_is_built() {
             "{json}"
         );
     }
+}
+
+#[test]
+fn a_configuration_is_read_to_its_most_bytes_and_a_party_by_its_names() {
     let long = format!(
         r#"{{"id":"example.org","name":"{}","origins":["https://example.org"]}}"#,
         "n".repeat(MOST_CONFIGURATION_BYTES)
@@ -217,6 +222,14 @@ fn each_setting_is_named_as_the_options_and_a_configuration_name_it() {
         assert_eq!(Unrooted::named(name), Some(rule));
     }
     for (rule, name) in [
+        (UnnamedTop::Refused, "refused"),
+        (UnnamedTop::Allowed, "allowed"),
+    ] {
+        assert_eq!(rule.name(), name);
+        assert_eq!(UnnamedTop::named(name), Some(rule));
+    }
+    assert_eq!(UnnamedTop::ALL, [UnnamedTop::Refused, UnnamedTop::Allowed]);
+    for (rule, name) in [
         (Keystore::Hardware, "hardware"),
         (Keystore::Software, "software"),
     ] {
@@ -242,6 +255,7 @@ fn a_format_s_roots_are_its_own_and_are_given_once() {
     assert_eq!(party.roots(Format::Packed), []);
     assert_eq!(party.roots(Format::Apple), []);
     assert_eq!(party.unrooted, Unrooted::Refused);
+    assert_eq!(party.unnamed_top, UnnamedTop::Refused);
     assert_eq!(party.keystore, Keystore::Hardware);
     let built = |builder: Builder| builder.build().map(|_| ()).map_err(|error| error.kind());
     let base = || RelyingParty::builder("example.org", "Example").origin("https://example.org");
