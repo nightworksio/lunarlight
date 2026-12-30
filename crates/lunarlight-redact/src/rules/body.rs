@@ -13,19 +13,19 @@ use crate::shape::Shape;
 /// runs back over, and as many again above an end that stands among them.
 const MOST_HELD: usize = 2 * RUN;
 
-/// The longest line, in bytes, that an end runs back over: eight times what
-/// PEM writes on one, which leaves room for what a log writes before it. A
-/// longer line is no key's, and holding up to [`MOST_HELD`] of them for an
-/// end still to come would hold megabytes for every stream.
-pub(crate) const LONGEST_BODY_LINE: usize = 512;
+/// The most bytes of the lines of a body a stream holds for an end still to
+/// come: [`MOST_HELD`] lines, each four times as long as PEM writes one,
+/// which leaves room for what a log writes before it. It bounds what is held
+/// and never what is shown: a line of a body above that is let go of with
+/// the marker in place of its word, as an end may still run back over it.
+pub(crate) const MOST_HELD_BYTES: usize = 65_536;
 
 /// What a line above an end still to come is to the body the end may run
-/// back over: where it begins, how long it is, and its last word where the
-/// line can be one of a body.
+/// back over: where it begins, and its last word where the line can be one
+/// of a body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Above {
     start: usize,
-    length: usize,
     word: Option<Word>,
 }
 
@@ -49,6 +49,8 @@ struct Word {
     /// it: a marker may be written between quotes, and the one after it is
     /// of the word then.
     length: usize,
+    /// Where it begins in its line.
+    at: usize,
     /// Whether a word stands right before it, with no space between.
     top: bool,
     /// Whether the end of a key stands before it.
@@ -79,7 +81,7 @@ impl Rules {
         };
         let before = count(text.get(..end.start).unwrap_or_default());
         let body = |above: Range<usize>| {
-            let read = !within(unread, above.start) && above.len() <= LONGEST_BODY_LINE;
+            let read = !within(unread, above.start);
             let above = given.get(above).unwrap_or_default();
             read.then(|| self.key_lines.body(above, before)).flatten()
         };
@@ -109,18 +111,19 @@ impl Rules {
     /// than [`MOST_HELD`] lines are held: [`spans`](Self::spans) reads the ends
     /// in what is held with what is let go of before them.
     ///
-    /// A line longer than [`LONGEST_BODY_LINE`] is held where it would be,
-    /// and none above it but those an end in it runs back over: no end below
-    /// runs back over it as it stands, and where a reading writes a marker in
-    /// it, what is after the marker is the most of it an end reaches. What
-    /// each line is to a body is `looked` up, so a line is read for it once
-    /// however long it is held.
+    /// No more than [`MOST_HELD_BYTES`] of them are held either. Of a line
+    /// that would be held past that, and of each above it that an end may
+    /// still run back over, the word is put in `stand_in`, for the marker to
+    /// be written in its place: what bounds what is held does not decide what
+    /// is shown. What each line is to a body is `looked` up, so a line is
+    /// read for it once however long it is held.
     pub(crate) fn held_back(
         &self,
         text: &[u8],
         until: usize,
         carried: Option<&Carried>,
         looked: &mut Looked,
+        stand_in: &mut Vec<Range<usize>>,
     ) -> usize {
         if !self.shapes.iter().any(Shape::is_block) {
             return until;
@@ -131,6 +134,9 @@ impl Rules {
         // How many lines more the ends below may run back over, and whether
         // the next is the nearest to one of them, which alone may be short.
         let (mut left, mut nearest) = (RUN, true);
+        // The words of the lines walked over above the last one held, which
+        // stand in for themselves once one is too many bytes to hold.
+        let (mut above, mut over) = (Vec::new(), false);
         for _ in 0..MOST_HELD {
             if left == 0 {
                 break;
@@ -143,8 +149,14 @@ impl Rules {
             if word.keeps || !(full || nearest) {
                 break;
             }
-            if full {
+            let start = line.start.saturating_add(word.at);
+            above.push(
+                start..start.saturating_add(word.length.saturating_sub(usize::from(word.top))),
+            );
+            over |= full && until.saturating_sub(line.start) > MOST_HELD_BYTES;
+            if full && !over {
                 to = line.start;
+                above.clear();
             }
             left = match (word.ends, word.top) {
                 (true, _) => RUN,
@@ -153,9 +165,9 @@ impl Rules {
             };
             nearest = word.ends;
             next = line.start;
-            if line.length > LONGEST_BODY_LINE && !word.ends {
-                break;
-            }
+        }
+        if over {
+            stand_in.extend(above.into_iter().rev());
         }
         to
     }
@@ -198,7 +210,7 @@ impl Rules {
     /// is to a body.
     fn above(&self, text: &[u8], floor: usize, next: usize) -> Option<Above> {
         let line = previous(text, floor, next)?;
-        let (start, length) = (line.start, line.len());
+        let start = line.start;
         let line = text.get(line).unwrap_or_default();
         let word = body_end(line).map(|word| {
             let ahead = line.get(..word.start).unwrap_or_default();
@@ -206,6 +218,7 @@ impl Rules {
             let ends = self.key_lines.first_end(ahead).is_some();
             Word {
                 length: word.len().saturating_add(usize::from(top)),
+                at: word.start,
                 top,
                 ends,
                 // The lines after a key that begins in a line are its own.
@@ -214,11 +227,7 @@ impl Rules {
                 keeps: top && !ends && self.key_lines.found(line).1.is_some(),
             }
         });
-        Some(Above {
-            start,
-            length,
-            word,
-        })
+        Some(Above { start, word })
     }
 
     /// The private keys that begin before `until` and end in a line from

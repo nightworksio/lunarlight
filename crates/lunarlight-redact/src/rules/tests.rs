@@ -1,3 +1,4 @@
+use super::body::MOST_HELD_BYTES;
 use super::*;
 use crate::Redactor;
 use crate::block::RUN;
@@ -294,26 +295,24 @@ fn an_end_with_no_beginning_runs_back_over_the_body_above_it() {
 }
 
 #[test]
-fn an_end_runs_back_over_no_line_longer_than_one_of_a_body() {
+fn an_end_runs_back_over_a_line_of_a_body_however_long_it_is() {
     let standard = rules(&[], Shape::standard().unwrap());
     let full = "QUJD".repeat(16);
     let end = joined("-----END PRIV<>ATE KEY-----");
-    let long = "QUJD".repeat(LONGEST_BODY_LINE / 4 + 1);
-    let most = "QUJD".repeat(LONGEST_BODY_LINE / 4);
-    let text = format!("{long}\n{full}\n{end}");
-    assert_eq!(redacted(&standard, &text).0, format!("{long}\n[X]"));
-    assert_eq!(
-        redacted(&standard, &format!("{most}\n{full}\n{end}")).0,
-        "[X]"
-    );
+    for long in ["QUJD".repeat(129), "QUJD".repeat(1_000)] {
+        let text = format!("{full}\n{long}\n{full}\n{end}");
+        assert_eq!(redacted(&standard, &text).0, "[X]");
+    }
 }
 
 #[test]
 fn a_stream_holds_back_the_lines_of_a_body_an_end_could_run_back_over() {
     let standard = rules(&[], Shape::standard().unwrap());
     let full = "QUJD".repeat(16);
-    let held =
-        |text: &str| standard.held_back(text.as_bytes(), text.len(), None, &mut Looked::default());
+    let held = |text: &str| {
+        let looked = &mut Looked::default();
+        standard.held_back(text.as_bytes(), text.len(), None, looked, &mut Vec::new())
+    };
     assert_eq!(held(&format!("a b\n{full}\n{full}\nQUI=\n")), 4);
     assert_eq!(held(&format!("a b\n{full}\n")), 4);
     assert_eq!(held("a b\nQUI=\n"), 9);
@@ -321,15 +320,29 @@ fn a_stream_holds_back_the_lines_of_a_body_an_end_could_run_back_over() {
     assert_eq!(held(&format!("a b\n{full}\nQUI=\n{full}\n")), 74);
     assert_eq!(held(&format!("1 w {full}\n")), 0);
     assert_eq!(held(&format!("{full}\n").repeat(RUN + 1)), full.len() + 1);
-    // A line longer than any of a body is held where it would be, and
-    // nothing above it.
-    let long = "QUJD".repeat(LONGEST_BODY_LINE / 4 + 1);
-    let most = "QUJD".repeat(LONGEST_BODY_LINE / 4);
-    assert_eq!(held(&format!("{full}\n{long}\n{full}\n")), 65);
-    assert_eq!(held(&format!("{full}\n{most}\n{full}\n")), 0);
-    // An end in such a line runs back over the lines above it all the same.
+    // A long line of a body is held as a short one is, and so are the lines
+    // an end in it runs back over.
+    let long = "QUJD".repeat(129);
+    assert_eq!(held(&format!("{full}\n{long}\n{full}\n")), 0);
     let ending = joined(&format!("-----END PRIV<>ATE KEY----- {long}"));
     assert_eq!(held(&format!("a b\n{full}\n{ending}\n")), 4);
+    // No more bytes of them than MOST_HELD_BYTES are held, and of each line
+    // above those, the word stands in for itself.
+    let wide = format!("{}\n", "QUJD".repeat(500));
+    let text = wide.repeat(40);
+    let mut stand_in = Vec::new();
+    let to = standard.held_back(
+        text.as_bytes(),
+        text.len(),
+        None,
+        &mut Looked::default(),
+        &mut stand_in,
+    );
+    let lines = MOST_HELD_BYTES / wide.len();
+    assert_eq!(to, (40 - lines) * wide.len());
+    let words = (0..40 - lines).map(|line| line * wide.len()..line * wide.len() + 2000);
+    assert_eq!(stand_in, words.collect::<Vec<_>>());
+    assert_eq!(held(&wide.repeat(lines)), 0);
     // The end of a word may be of a body, once what is before it is taken,
     // and then nothing above it is. A quote written around what was taken is
     // of the word too.
@@ -371,7 +384,8 @@ fn a_stream_holds_back_the_lines_of_a_body_an_end_could_run_back_over() {
             text.as_bytes(),
             text.len(),
             Some(&open),
-            &mut Looked::default()
+            &mut Looked::default(),
+            &mut Vec::new()
         ),
         130
     );
@@ -390,12 +404,19 @@ fn a_stream_holds_back_the_lines_of_a_body_an_end_could_run_back_over() {
             text.len(),
             Some(&open),
             &mut Looked::default(),
+            &mut Vec::new(),
         );
         assert_eq!(held, to, "{text}");
     }
     let text = format!("{full}\n{full}\n");
     assert_eq!(
-        standard.held_back(text.as_bytes(), 130, Some(&open), &mut Looked::default()),
+        standard.held_back(
+            text.as_bytes(),
+            130,
+            Some(&open),
+            &mut Looked::default(),
+            &mut Vec::new()
+        ),
         130
     );
     assert_eq!(
@@ -403,7 +424,8 @@ fn a_stream_holds_back_the_lines_of_a_body_an_end_could_run_back_over() {
             text.as_bytes(),
             130,
             Some(&Carried::default()),
-            &mut Looked::default()
+            &mut Looked::default(),
+            &mut Vec::new()
         ),
         0
     );
@@ -413,7 +435,8 @@ fn a_stream_holds_back_the_lines_of_a_body_an_end_could_run_back_over() {
             format!("{full}\n").as_bytes(),
             65,
             None,
-            &mut Looked::default()
+            &mut Looked::default(),
+            &mut Vec::new()
         ),
         65
     );
