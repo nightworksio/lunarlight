@@ -19,7 +19,7 @@
  * - {@link Inbox}: a delivery, checked before and after its key is fetched, signed by RFC 9421 or
  *   by the draft it came of; {@link message}, RFC 9421's signatures, read and written.
  * - {@link outbox}: an activity delivered as a signed request, and the inbox's answer read.
- * - {@link fetch}, {@link answered}: a document fetched by its id.
+ * - {@link fetching}, {@link answered}: a document fetched by its id.
  * - {@link webfinger} and {@link nodeinfo}: an account asked about, and a server described.
  * - {@link media}: the media types and names documents are served and written with.
  */
@@ -28,7 +28,7 @@ export { Activity, ActivityObject } from './activity.ts';
 export { ACTOR_TYPES, Actor, ActorKey, Claimed, type Found, Owned, key } from './actor.ts';
 export { BOUNDS, type Bounds, Presented } from './cavage.ts';
 export { ActivityPubError, type Reason } from './error.ts';
-export { answered, fetch } from './fetch.ts';
+export { answered, fetching } from './fetch.ts';
 export { Ids, documentOf } from './id.ts';
 export { COVERED, type Delivery, Inbox, MOST_DIGEST, Signed, Verified } from './inbox.ts';
 export { type KeyKind, PublicKey, type Signing, signing, signingJwk } from './keys.ts';

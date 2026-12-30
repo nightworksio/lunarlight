@@ -19,7 +19,7 @@ import {
     PublicKey,
     type Rules,
     documentOf,
-    fetch,
+    fetching,
     key,
     media,
     nodeinfo,
@@ -351,7 +351,7 @@ async function delivered(sort: string, input: Fields): Promise<unknown> {
                     rules.ids,
                     text(given['agent']),
                 )
-              : fetch(text(given['id']), rules, text(given['agent']));
+              : fetching(text(given['id']), rules, text(given['agent']));
     const signing = await signingJwk(Secret.of(JSON.stringify(given['key'])));
     // A case signed by RFC 9421 says `message`; the rest are signed by the draft.
     const signed = await (given['message'] === true ? outbox.signMessage : outbox.sign)(
