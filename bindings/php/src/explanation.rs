@@ -7,9 +7,9 @@
 //! reader gives it, as the exception of a crate the extension wraps hands
 //! the crate's. A build without `problem` has nothing to explain with.
 
-#[cfg(any(feature = "statement", feature = "trace"))]
+#[cfg(feature = "trace")]
 use ext_php_rs::class::RegisteredClass;
-#[cfg(any(feature = "problem", feature = "statement", feature = "trace"))]
+#[cfg(any(feature = "problem", feature = "trace"))]
 use ext_php_rs::exception::PhpException;
 use lunarlight_bridge::Failure;
 
@@ -17,7 +17,7 @@ use lunarlight_bridge::Failure;
 use crate::failure::unmet;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Problem, explained};
-#[cfg(any(feature = "statement", feature = "trace"))]
+#[cfg(feature = "trace")]
 use crate::thrown::Made;
 
 /// The engine's own error, for the exception of a failure. It holds none
@@ -60,7 +60,7 @@ impl Explanation {
     }
 }
 
-#[cfg(any(feature = "statement", feature = "trace"))]
+#[cfg(feature = "trace")]
 /// The exception `made` makes of the kind of `failure` and what explains
 /// it, saying what `failure` says, in its words and by the message its
 /// engine said it with: a refusal over the bridge that holds its kind and

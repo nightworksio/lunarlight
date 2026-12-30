@@ -1,5 +1,5 @@
 //! `Lunarlight\Statement\…`: reading the statement files a bank exports,
-//! over the bridge's `statement`.
+//! as the crate reads them.
 //!
 //! The classes are the API every language has:
 //!
@@ -25,18 +25,16 @@ use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use lunarlight_bridge::Failure;
-use lunarlight_bridge::statement as bridge;
-use serde_json::{Map, Value, json};
+use lunarlight_statement::{Limits, Options as Read};
+use serde_json::{Value, json};
 
 use crate::bridged;
 use crate::entries::unexpected_value_exception;
-use crate::explanation::{Explanation, kinded};
-use crate::failure::refused;
+use crate::failure::{unmet, value_error};
 use crate::identity::Classes;
 #[cfg(feature = "problem")]
-use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
-use crate::thrown::thrown_by_factories;
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
+use crate::thrown::{Made, thrown_by_factories};
 
 pub(crate) use format::{Format, startup};
 
@@ -56,9 +54,11 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Options {
     year: i64,
+    /// What the crate's reader is handed.
+    read: Read,
     /// Every limit, by name, each a whole number: the reader's own where
-    /// the caller left it out.
-    limits: Map<String, Value>,
+    /// the caller left it out, in the order the reader names them.
+    limits: Vec<(&'static str, i64)>,
 }
 
 /// The reader's own limits, by name: what a limit a caller leaves out is.
@@ -92,23 +92,28 @@ impl Options {
     /// the crate's words, which every language refuses them in.
     #[php(sensitive(limits))]
     pub fn __construct(year: i64, limits: Option<&ZendHashTable>) -> Result<Self, PhpException> {
-        let check = |options: &Value| {
-            bridge::check_options(&options.to_string()).map_err(|failure| refused(&failure))
-        };
-        check(&json!({ "year": year }))?;
-        let mut given: Map<String, Value> = LIMITS
-            .iter()
-            .map(|(name, limit)| ((*name).to_owned(), json!(limit)))
-            .collect();
-        // Each limit is checked alone, in the order it is given, so the
-        // first that is refused is the one named.
+        let refused = |refusal: &dyn std::fmt::Display| value_error(refusal.to_string());
+        // The year is looked at first, and then each limit alone, its value
+        // before its name, in the order it is given, so the first that is
+        // refused is the one named, as every language names it.
+        let mut read = Read::in_given_year(Some(year)).map_err(|refusal| refused(&refusal))?;
+        let mut given = LIMITS.to_vec();
         for (name, value) in limits.into_iter().flat_map(ZendHashTable::iter) {
-            let (name, limit) = (name.to_string(), json!(value.long()));
-            check(&json!({ "year": year, "limits": { name.as_str(): limit } }))?;
-            given.insert(name, limit);
+            let (name, whole) = (name.to_string(), value.long());
+            let limit = Limits::limit(whole).map_err(|refusal| refused(&refusal))?;
+            read.limits
+                .set(&name, limit)
+                .map_err(|refusal| refused(&refusal))?;
+            // A limit the crate set is one of its eight names, and a whole
+            // number, so both are found.
+            let kept = given.iter_mut().find(|(known, _)| *known == name);
+            if let (Some((_, kept)), Some(whole)) = (kept, whole) {
+                *kept = whole;
+            }
         }
         Ok(Self {
             year,
+            read,
             limits: given,
         })
     }
@@ -123,7 +128,11 @@ impl Options {
     /// rest.
     #[php(getter)]
     pub fn get_limits(&self) -> Result<Zval, PhpException> {
-        bridged::php(&Value::Object(self.limits.clone()))
+        let limits = self
+            .limits
+            .iter()
+            .map(|(name, limit)| ((*name).to_owned(), json!(limit)));
+        bridged::php(&Value::Object(limits.collect()))
     }
 }
 
@@ -147,24 +156,15 @@ impl Reader {
         options: &Options,
         format: Option<Format>,
     ) -> Result<Vec<Statement>, PhpException> {
-        let mut request = json!({ "year": options.year, "limits": options.limits });
-        if let (Some(format), Value::Object(fields)) = (format, &mut request) {
-            fields.insert("format".to_owned(), json!(<&str>::from(format)));
-        }
-        let read = bridge::read_statements(bytes.into(), &request.to_string())
-            .map_err(|failure| Unreadable::thrown(&failure))?;
-        let mut read = bridged::read(&read)?;
-        let mut take = |name: &str| {
-            read.get_mut(name)
-                .and_then(Value::as_array_mut)
-                .map(std::mem::take)
-                .unwrap_or_default()
+        let bytes: &[u8] = bytes.into();
+        let read = match format {
+            Some(format) => format.read()?.read(bytes, &options.read),
+            None => lunarlight_statement::read(bytes, &options.read).map(|(_, read)| read),
         };
-        let (statements, checks) = (take("statements"), take("checks"));
-        Ok(statements
+        let read = read.map_err(Unreadable::thrown)?;
+        Ok(read
             .into_iter()
-            .zip(checks)
-            .map(|(statement, check)| Statement { statement, check })
+            .map(|statement| Statement { statement })
             .collect())
     }
 }
@@ -174,10 +174,8 @@ impl Reader {
 #[php(name = "Lunarlight\\Statement\\Statement")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Statement {
-    /// The statement as the model writes it in every language.
-    statement: Value,
-    /// Its self-check, as the bridge wrote it beside it.
-    check: Value,
+    /// The statement as the crate read it.
+    statement: lunarlight_statement::Statement,
 }
 
 #[php_impl]
@@ -190,13 +188,18 @@ impl Statement {
     /// An `Error` where the statement cannot be given to PHP, which is
     /// never answered as `null`.
     pub fn to_array(&self) -> Result<Zval, PhpException> {
-        bridged::php(&self.statement)
+        bridged::php(&written(&self.statement)?)
     }
 
     /// The statement as JSON, as every language writes it. Unlike
     /// `toArray()`, it tells an empty object from an empty list.
-    pub fn to_json(&self) -> String {
-        self.statement.to_string()
+    ///
+    /// # Errors
+    ///
+    /// An `Error` where the statement cannot be written, which the model
+    /// always can be.
+    pub fn to_json(&self) -> Result<String, PhpException> {
+        Ok(written(&self.statement)?.to_string())
     }
 
     /// Checks that the opening balance plus every entry is the closing
@@ -213,22 +216,53 @@ impl Statement {
     ///
     /// An `Error` where the verdict cannot be given to PHP.
     pub fn check(&self) -> Result<Zval, PhpException> {
-        bridged::php(&self.check)
+        let verdict = match self.statement.check() {
+            Ok(verdict) => written(&verdict)?,
+            Err(unbalanced) => json!({ "unbalanced": written(&unbalanced)? }),
+        };
+        bridged::php(&verdict)
     }
+}
+
+/// `value` as the model writes it in every language.
+///
+/// # Errors
+///
+/// An `Error` where it cannot be written, which the model's values always
+/// can be.
+fn written(value: &impl serde::Serialize) -> Result<Value, PhpException> {
+    serde_json::to_value(value)
+        .ok()
+        .ok_or((
+            "a statement cannot be written",
+            "the model is written as JSON",
+        ))
+        .map_err(unmet)
 }
 
 /// A file that cannot be read, with its `kind`, such as `malformed`. It says
 /// where, and never what. Only the extension makes one.
 #[php_class]
-#[cfg_attr(feature = "problem", php(implements(crate::problem::PhpInterfaceRefusal)))]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Statement\\Unreadable")]
 #[php(extends(ce = unexpected_value_exception, stub = "\\UnexpectedValueException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = thrown_by_factories)]
-#[derive(Default)]
 pub struct Unreadable {
-    kind: &'static str,
-    explanation: Explanation,
+    error: lunarlight_statement::Error,
+}
+
+/// A file that is no text, which PHP never makes of a final class of an
+/// extension with no constructor.
+impl Default for Unreadable {
+    fn default() -> Self {
+        Self {
+            error: lunarlight_statement::Error::NotText,
+        }
+    }
 }
 
 #[php_impl]
@@ -236,29 +270,33 @@ impl Unreadable {
     /// The name of the refusal in every language, such as `malformed`.
     #[php(getter)]
     pub fn get_reason(&self) -> &'static str {
-        self.kind
+        self.error.kind()
     }
 
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, which every refusal answers.
     pub fn kind(&self) -> &'static str {
-        self.kind
+        self.error.kind()
     }
 }
 
 impl Unreadable {
-    /// The `Unreadable` of a file the bridge could not read, in its words.
-    fn thrown(failure: &Failure) -> PhpException {
-        kinded(failure, |kind, explanation| Self { kind, explanation })
+    /// The `Unreadable` of a file the crate could not read, in its words and
+    /// by the id of its message.
+    fn thrown(error: lunarlight_statement::Error) -> PhpException {
+        let fields = Self {
+            error: error.clone(),
+        };
+        Made::of(fields, &error).thrown()
     }
 }
 
 /// The refusal turns into the problem its reader sees, under the code the
-/// caller gives it, as the engine explains it.
+/// caller gives it, as the crate explains it.
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for Unreadable {
     fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
-        self.explanation.under(code)
+        Ok(explained(&self.error, code))
     }
 }

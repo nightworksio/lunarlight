@@ -63,6 +63,7 @@ lunarlight-secret = { path = "../../crates/lunarlight-secret" }
 lunarlight-shown = { path = "../../crates/lunarlight-shown" }
 lunarlight-socket = { path = "../../crates/lunarlight-socket" }
 lunarlight-sse = { path = "../../crates/lunarlight-sse" }
+lunarlight-statement = { path = "../../crates/lunarlight-statement" }
 lunarlight-token = { path = "../../crates/lunarlight-token" }
 lunarlight-toml = { path = "../../crates/lunarlight-toml" }
 lunarlight-units = { path = "../../crates/lunarlight-units" }
@@ -302,6 +303,7 @@ problem = [
   "lunarlight-schedule?/problem",
   "lunarlight-socket?/problem",
   "lunarlight-sse?/problem",
+  "lunarlight-statement?/problem",
   "lunarlight-token?/problem",
   "lunarlight-toml?/problem",
   "lunarlight-webpush?/problem",
@@ -328,8 +330,9 @@ socket = ["dep:lunarlight-socket", "dep:zeroize", "http"]
 # Server-Sent Events read, written and resumed as the crate does, within
 # its bounds.
 sse = ["dep:lunarlight-sse"]
-# A bank's export detected and read, and its self-check, over the bridge.
-statement = ["lunarlight-bridge/statement", "dep:serde", "dep:serde_json"]
+# A bank's export read as the crate reads it, within its bounds; a
+# statement and its check are written as the model is in every language.
+statement = ["dep:lunarlight-statement", "dep:serde", "dep:serde_json"]
 # Tokens signed and checked with aws-lc, under keys of `crypto`, drawn from
 # PHP's random bytes and timed by its clock.
 token = ["dep:lunarlight-token", "dep:lunarlight-clock", "dep:jiff", "crypto"]
@@ -429,6 +432,7 @@ lunarlight-secret = { workspace = true, optional = true }
 lunarlight-shown = { workspace = true, optional = true }
 lunarlight-socket = { workspace = true, optional = true }
 lunarlight-sse = { workspace = true, optional = true }
+lunarlight-statement = { workspace = true, optional = true }
 lunarlight-token = { workspace = true, optional = true }
 lunarlight-toml = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }
