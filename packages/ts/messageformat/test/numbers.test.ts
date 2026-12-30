@@ -19,13 +19,13 @@ test('each increment is one there is', () => {
             formatted(`{1234.5678 :number roundingIncrement=${increment}}`),
         ),
     ).toEqual([
-        ['1234.56', []],
-        ['1234.6', []],
-        ['1234.5', []],
-        ['1235', []],
-        ['1234', []],
-        ['1235', []],
-        ['1235', []],
+        ['1,234.56', []],
+        ['1,234.6', []],
+        ['1,234.5', []],
+        ['1,235', []],
+        ['1,234', []],
+        ['1,235', []],
+        ['1,235', []],
     ]);
 });
 
@@ -33,8 +33,13 @@ test('each way of grouping is one there is', () => {
     const groupings = ['auto', 'always', 'min2', 'never'];
     expect(
         groupings.map((grouping) => formatted(`{1234 :number useGrouping=${grouping}}`)),
-    ).toEqual(groupings.map(() => ['1234', []]));
-    expect(formatted('{1234 :number useGrouping=bad}')).toEqual(['1234', ['bad_option']]);
+    ).toEqual([
+        ['1,234', []],
+        ['1,234', []],
+        ['1234', []],
+        ['1234', []],
+    ]);
+    expect(formatted('{1234 :number useGrouping=bad}')).toEqual(['1,234', ['bad_option']]);
 });
 
 test('an option that cannot be read is not given on', () => {

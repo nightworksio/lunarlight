@@ -75,10 +75,17 @@ new Formatter('en').format(message, { name: 'Ana', count: 3 }).toString();
   `Pseudo.preset('expanded').writeKeeping('Hi &amp; {name}', [[3, 8]], 'mf1')`
   is `[Ĥí~ &amp; {name}]`.
 
-A number, a list and a date are written as no locale's data says:
-`Formatter.localizes()` is `false`. A number has plain digits, a list has
-commas between its items, and a date cannot be written
-(`unsupported_operation`).
+A number and a list are written as the locale writes them, from the
+data of ICU4X that the Rust crate writes them with: `1,234.5` in
+`en`, `1.234,5` in `nl`, `a, b en c`. `Formatter.localizes()` is
+`true`.
+
+A date is written by the runtime's `Intl.DateTimeFormat`. Its release
+of CLDR is its own, so a date can be written otherwise than the crate
+writes it. V8 writes a space where CLDR has a narrow one, as before
+`PM`. A locale the runtime has no dates for is written in English,
+where the crate writes CLDR's root.
+
 Text is put in NFC by the runtime's own `String.prototype.normalize`.
 
 What is wrong with a message is a `MessageError`, and a message or a header
@@ -92,7 +99,8 @@ answer of a function that is not one and a syntax there is not are a
 
 The data is `crates/lunarlight-messageformat/data/locales.txt`, built into the
 package, and a test holds the copy to it. It is CLDR's, which Unicode releases
-under the Unicode License v3.
+under the Unicode License v3: plural rules, percentages, and how each locale
+writes a number and a list.
 
 ## Lunarlight
 

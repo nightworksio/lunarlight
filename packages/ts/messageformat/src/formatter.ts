@@ -68,9 +68,9 @@ export class Formatted {
  * There is always an answer: what could not be written has its source in the place of it, in
  * braces, and what was wrong is in its errors.
  *
- * A number is written with plain digits, a list with commas between its items, and a date cannot
- * be written (`unsupported_operation`): how a locale writes them is the data of ICU, which is not
- * in this package. {@link Formatter.localizes} says so.
+ * A number and a list are written as the locale writes them, from the data of ICU4X that the Rust
+ * crate writes them with, and a date by the runtime's `Intl.DateTimeFormat`, whose release of CLDR
+ * can write one otherwise. {@link Formatter.localizes} says so.
  */
 export class Formatter {
     /** How many bytes of values are written before the rest are left out. A short message can use a long value very often. */
@@ -100,12 +100,11 @@ export class Formatter {
     }
 
     /**
-     * Whether a number, a list and a date are written as the locale writes them, which needs the
-     * data of ICU. They are not: a number has plain digits, a list has commas, and a date cannot be
-     * written.
+     * Whether a number, a list and a date are written as the locale writes them, as the Rust crate
+     * writes them with its features `numbers`, `lists` and `dates`. They are.
      */
     static localizes(): boolean {
-        return false;
+        return true;
     }
 
     /**

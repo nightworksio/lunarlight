@@ -149,11 +149,6 @@ export interface Chosen {
     readonly bad: readonly string[] | undefined;
 }
 
-/** A list, as it is written where nothing says how: with commas, as no locale's data is here. */
-export function listed(items: readonly string[]): string {
-    return items.join(', ');
-}
-
 /** The text of a value that can be read as one: text itself, or a number as MF2 writes it. */
 export function textOf(taken: Taken | undefined): string | undefined {
     const value = taken?.value;
