@@ -45,7 +45,8 @@
 //!   `h`, `d`, `w` and `ms` in that order where two are equally near.
 //! - `duration/write/…`: `input` is `{ "milliseconds" }`. `expect` is
 //!   `{ "ok": { "written": <text> } }`, the length in the largest unit that
-//!   holds it whole, `0s` for none.
+//!   holds it whole, `0s` for none, or `{ "ok": null }` for more than
+//!   2⁵³ − 1 milliseconds, which no language writes.
 //! - `duration/decimal/…`: `input` is `{ "text", "unit" }`, a number as
 //!   JSON writes one, zeros before its digits allowed, and the symbol of
 //!   the unit it counts. `expect` is `{ "ok": <nanoseconds> }`, the length
@@ -155,7 +156,9 @@ mod runner {
 
     fn length_written(input: Json) -> Json {
         let Length { milliseconds } = serde_json::from_value(input).unwrap();
-        json!({ "ok": { "written": time::write(Duration::from_millis(milliseconds)) } })
+        // A length past the most is written by no language: `null`.
+        let written = time::write(Duration::from_millis(milliseconds));
+        json!({ "ok": written.map(|written| json!({ "written": written })) })
     }
 
     #[derive(Deserialize)]
