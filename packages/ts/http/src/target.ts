@@ -3,8 +3,9 @@
 // it read the same one.
 
 import { longerThan, lossy, RefusedAt, utf8 } from '@nightworksio/lunarlight-shared';
+import { UNRESERVED, percentDecode } from '@nightworksio/lunarlight-encoding';
 
-import { PercentError, UNRESERVED, percentDecode, percentDecodeText } from './percent.ts';
+import { PercentError, percentDecodeText } from './percent.ts';
 
 /** Which rule of the normal form a target breaks, by its name in every language. */
 export type TargetKind =

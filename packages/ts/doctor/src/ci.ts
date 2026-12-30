@@ -3,7 +3,7 @@
 import { inline, summary } from '@nightworksio/lunarlight-ci';
 import { trimmed } from '@nightworksio/lunarlight-shared';
 import { Parts } from '@nightworksio/lunarlight-crypto';
-import { percentEncode } from '@nightworksio/lunarlight-http';
+import { percentEncode } from '@nightworksio/lunarlight-encoding';
 import type { Message } from '@nightworksio/lunarlight-said';
 
 import type { Status } from './finding.ts';

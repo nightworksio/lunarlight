@@ -2,8 +2,9 @@
 // with, and a change of one file or several written as one commit, each file compared with what it
 // expects.
 
+import { longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
+import { base64, percentEncode } from '@nightworksio/lunarlight-encoding';
 import { longerThan, utf8 } from '@nightworksio/lunarlight-shared';
-import { base64 } from '@nightworksio/lunarlight-encoding';
 import type { Node } from '@nightworksio/lunarlight-json';
 import {
     type Flow,
@@ -12,7 +13,6 @@ import {
     type Send,
     type Step,
     isSegmentValue,
-    percentEncode,
     run,
 } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';

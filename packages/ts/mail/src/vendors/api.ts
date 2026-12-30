@@ -2,7 +2,7 @@
 // `vendors` module writes it.
 
 import { byteLength, holdsControl, lower, trimmedEnd, utf8 } from '@nightworksio/lunarlight-shared';
-import { base64 } from '@nightworksio/lunarlight-encoding';
+import { base64, percentEncode } from '@nightworksio/lunarlight-encoding';
 import {
     Authorization,
     Base,
@@ -14,7 +14,6 @@ import {
     httpRequest,
     idempotent,
     isSegmentValue,
-    percentEncode,
 } from '@nightworksio/lunarlight-http';
 import { NewValue } from '@nightworksio/lunarlight-json';
 import { inspectedAs, Secret, SecretText } from '@nightworksio/lunarlight-secret';

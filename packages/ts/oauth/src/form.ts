@@ -4,7 +4,7 @@
 // and a token request's with RFC 3986's unreserved characters where its caller asks. A server
 // decodes either alike, and one spelling for every language lets a vector hold the body itself.
 
-import { percentEncode, percentForm } from '@nightworksio/lunarlight-http';
+import { percentEncode, percentForm } from '@nightworksio/lunarlight-encoding';
 import { type Carried, Secret } from '@nightworksio/lunarlight-secret';
 
 import { Failure } from './failure.ts';
