@@ -24,6 +24,7 @@ import {
     SitemapError,
     WRITE_KINDS,
     WriteError,
+    says,
 } from '../src/index.ts';
 
 /** The sitemap `text` is, read within the default limits. */
@@ -60,7 +61,7 @@ function unwritten(sitemap: Sitemap): WriteError {
 test('the tables are the Rust crate’s', () => {
     expect(tables('crawl')).toEqual({
         IMAGE_NAMESPACE,
-        KINDS,
+        KINDS: KINDS.map((kind) => [kind, says(kind)]),
         MOST_BYTES,
         MOST_CRAWL_DELAY_SECONDS,
         MOST_DEPTH,

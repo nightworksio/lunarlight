@@ -19,10 +19,13 @@ const SAID: Readonly<Record<Kind, () => Message>> = {
     too_many: () => messages.kindTooMany(),
 };
 
-/** Every kind, in the order the Rust crate declares them, with what it says. */
-export const KINDS: readonly (readonly [Kind, string])[] = Object.entries(SAID).map(
-    ([name, message]) => [name as Kind, message().english] as const,
-);
+/** Every kind, in the order the Rust crate declares them. */
+export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
+
+/** What `kind` says, without where or how much. */
+export function says(kind: Kind): string {
+    return SAID[kind]().english;
+}
 
 /**
  * Why a sitemap was refused, and where: `line 3: the document is no sitemap or sitemap index`, a
