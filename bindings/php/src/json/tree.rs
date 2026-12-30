@@ -408,8 +408,9 @@ impl Node {
     /// in a body, read as the crate's `Node::duration` reads it: exactly as
     /// it is written in decimal, a part of a nanosecond taken as a whole
     /// one. They are a decimal text, as more than PHP's integer holds may
-    /// be asked for, or `null` for any other value, a number below nothing,
-    /// or one past 2⁶⁴ seconds.
+    /// be asked for, or `null` for any other value, a number of more than
+    /// `Duration::MOST_DECIMAL_BYTES`, one below nothing, or one past 2⁶⁴
+    /// seconds.
     pub fn nanoseconds(&self, unit: TimeUnit) -> Option<String> {
         let number = self.tree.number(self.at)?;
         lunarlight_units::time::decimal(number, unit.read())
