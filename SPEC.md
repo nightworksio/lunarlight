@@ -271,14 +271,15 @@ L1 values    .0 problem · directive · vendors
              .2 socket · sse · schema · exposition · crypto · wrangler
              .3 codegen · trace · crypto-rustcrypto
              .4 cloudevents · typed · log · crypto-native · crypto-webcrypto
-L2 engines   .0 slack · redact · webhook · statement · messageformat · facts
+L2 engines   .0 slack · redact · openid · statement · messageformat · facts
                 markdown · aws · feed · signature · oauth · codeowners · hls · ci
                 oci · sigstore · forge · config · token
                 webpush · ical · webauthn · session · registry · crawl
                 jsonld · translate · mcp · browser · prose · spa · client
                 shortcuts · parts
                 promql
-             .1 gateway · activitypub · catalog · aws-lambda · mail · llm
+             .1 webhook · gateway · activitypub · catalog · aws-lambda · mail
+                llm
                 dom
                 contract
              .2 chat · leptos · llm-workers · llm-spin
@@ -352,13 +353,16 @@ What stands above another in its own layer, and why:
   passes each part of a line through `trace`'s scrubber, and quotes a text
   as `json` does. `wrangler` reads a Worker's Wrangler file through `toml`
   and `json`.
-- **L2.** `gateway` reads Slack's error codes from `slack`, the one list
-  `chat` reads too. `catalog` reads each message, and holds it to its
+- **L2.** `webhook` checks the token Microsoft's Bot Framework sends under
+  `openid`'s rules, behind its `id-token` feature. `gateway` reads Slack's
+  error codes from `slack`, the one list `chat` reads too. `catalog` reads
+  each message, and holds it to its
   language, through `messageformat`. `activitypub` checks a signature through `signature`.
   `contract`'s tests send a client it writes through `client`.
   `chat` writes a post through `markdown`'s chat profiles, signs a Teams
   bot in through `oauth`, reads what a chat sends in once `webhook` has
-  vouched for it, and reads a Discord interaction from `gateway`'s.
+  vouched for it, a Teams bot's token as `openid`'s, and reads a Discord
+  interaction from `gateway`'s.
 - **L2, over `aws`.** `mail` names a refusal of Amazon SES's, and `llm` one
   of Bedrock's, by the error `aws`'s protocol reads, under its one alphabet
   and bound.
@@ -510,7 +514,7 @@ Each layer's components are described in a file of their own:
   browser](.docs/spec/l2-app.md), [those of a
   page](.docs/spec/l2-page.md), [the one of
   metrics](.docs/spec/l2-metrics.md), and [the one of an API's
-  contract](.docs/spec/l2-contract.md): `slack`, `redact`, `webhook`,
+  contract](.docs/spec/l2-contract.md): `slack`, `redact`, `openid`, `webhook`,
   `statement`, `messageformat`, `catalog`, `facts`, `markdown`, `aws`, `aws-lambda`,
   `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `sigstore`,
   `mail`, `gateway`, `forge`, `config`, `llm`, `llm-workers`, `llm-spin`, `token`,
@@ -563,7 +567,8 @@ there, so no credential is written into the JSON either way.
 | Component | TypeScript | PHP (`ext-lunarlight`) | wasm module | C ABI | Python | Go | Swift | JVM | Why |
 |-----------|------------|-------------------------|-------------|-------|--------|----|-------|-----|-----|
 | `redact` | package | yes | yes | yes | yes | package | package | package | An engine: what it misses is a leaked credential, so one implementation answers wherever it loads. |
-| `webhook` | package | yes, with `webhook-sign` | yes, with `auth`, or with `webhook-id-token` and `webhook-sign` | yes, with `webhook-id-token` and `webhook-sign` | yes, with `webhook-id-token` and `webhook-sign` | package | package | package | An engine: what it accepts is a forged delivery. Signing is a part of its own, `webhook-sign`, so a build that only verifies carries no signer. In the module the check of an ID token is one too, `webhook-id-token`, so a Worker that verifies vendors' deliveries carries no rules of a token; the extension carries the check with `webhook`. |
+| `openid` | package | yes | yes, with `openid` | yes, with `openid` | yes, with `openid` | package | package | package | An engine: what it accepts is a forged sign-in. In the module it is a part of its own, `openid`, so a Worker that verifies vendors' deliveries carries no rules of a token. |
+| `webhook` | package | yes, with `webhook-sign` | yes, with `auth`, or with `webhook-id-token` and `webhook-sign` | yes, with `webhook-id-token` and `webhook-sign` | yes, with `webhook-id-token` and `webhook-sign` | package | package | package | An engine: what it accepts is a forged delivery. Signing is a part of its own, `webhook-sign`, so a build that only verifies carries no signer. In the module the check of the Bot Framework's token, and an ID token taken once as a delivery, is one too, `webhook-id-token`, over `openid`; the extension carries both with `webhook`. |
 | `statement` | package | yes | yes | yes | yes | package | package | package | An engine: every reader of every bank's dialect, written once. |
 | `messageformat` | package | yes | no | yes | yes | package | package | package | An engine: two syntaxes, one validator and CLDR's plural rules. In TypeScript the package is the engine on its own, and the module carries no glue for it. The `placeholder` module is Rust alone, so its vectors (`placeholder/`) are the crate's only. |
 | `locale` | package | yes | no | yes | yes | package | package | package | The registry's and CLDR's data, read one way. In TypeScript it is small and fast on its own, and crossing into the module would cost more than the work. |
