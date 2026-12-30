@@ -1,4 +1,4 @@
-//! Layer 3, edges, runtime adapter: what the backends over SQLite read
+//! Layer 3, edges, backend: what the backends over SQLite read
 //! alike.
 //!
 //! It is written once for all of them: those that call the C library, which
