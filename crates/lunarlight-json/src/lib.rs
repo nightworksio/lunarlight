@@ -164,14 +164,17 @@ pub use error::{Error, Kind};
 pub use frame::{Refusal, Refused, parse_frame};
 #[cfg(feature = "serde")]
 pub use held::canonical;
-/// The unit a number of time counts, which [`Node::duration`] takes: `units`'
-/// own, so that a caller names a second as every crate that reads one does.
-pub use lunarlight_units::time::Unit;
 pub use new::{New, Number};
 pub use options::{Indent, Limits, LineEnd, MOST_INDENT, Options};
 pub use parse::{parse, parse_object, parse_unique};
 pub use pointer::{Pointer, PointerError, PointerKind};
 pub use session::{COMPACTS_PAST, Session};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+/// The unit a number of time counts, which [`Node::duration`] takes: `units`'
+/// own, so that a caller names a second as every crate that reads one does.
+pub use lunarlight_units::time::Unit;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
