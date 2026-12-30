@@ -91,7 +91,9 @@ What is here:
 - `reference`: a reference `resolve`d against a
   base exactly as RFC 3986 §5.2 resolves it, with nothing normalised,
   and any text `split` into the five parts of a URI
-  reference as its Appendix B splits one.
+  reference as its Appendix B splits one, and each part held to its
+  grammar: whether a text is a URI, an IRI, a reference to either or a
+  URI Template (`is_uri` and its kin).
 - `PathTemplate`, a path such as `/notes/{id}`: checked, matched
   against a path with its parameters named, and filled with values that
   `encode_segment` writes as text, below a base it cannot climb out of.
