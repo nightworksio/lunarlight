@@ -19,6 +19,7 @@ use Lunarlight\Tests\Support\Tables;
 use Lunarlight\Token\Codes;
 use Lunarlight\Token\Expect;
 use Lunarlight\Token\Hash;
+use Lunarlight\Token\KeptCode;
 use Lunarlight\Token\Keys;
 use Lunarlight\Token\Mint;
 use Lunarlight\Token\Reason;
@@ -112,6 +113,15 @@ final class TokenClassesTest extends TestCase
             new Expect('invite')->purpose, new Expect('invite')->leeway, new Expect('invite')->issuer,
             new Expect('invite')->audience,
         ]);
+        $expect = new Expect('invite', issuer: 'acme', audience: 'shop');
+        self::assertSame(['acme', 'shop'], [$expect->issuer, $expect->audience]);
+    }
+
+    public function testAKeptCodeIsTheSameAsAnotherOnlyWhereItsDigitsAre(): void
+    {
+        $kept = KeptCode::read('hmac-sha256:' . str_repeat('a', 64));
+        self::assertTrue($kept->equals(KeptCode::read('hmac-sha256:' . str_repeat('a', 64))));
+        self::assertFalse($kept->equals(KeptCode::read('hmac-sha256:' . str_repeat('b', 64))));
     }
 
     public function testATokenOfNoClaimIsFoundByItsHash(): void

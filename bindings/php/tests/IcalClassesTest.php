@@ -176,6 +176,7 @@ final class IcalClassesTest extends TestCase
                 $rule->weeks(), $rule->months(), $rule->positions(),
             ],
         );
+        self::assertSame([1, -2], new Rule('FREQ=MONTHLY;BYDAY=MO,TU;BYSETPOS=1,-2')->positions());
         self::assertSame([10, [20]], [
             new Rule('FREQ=DAILY;COUNT=10')->count,
             new Rule('FREQ=YEARLY;BYWEEKNO=20')->weeks(),
@@ -199,6 +200,8 @@ final class IcalClassesTest extends TestCase
     {
         $length = Duration::parse('-P1DT2H');
         self::assertSame([true, 1, 7200], [$length?->negative, $length?->days, $length?->seconds]);
+        $ahead = Duration::parse('P3D');
+        self::assertSame([false, 3, 0], [$ahead?->negative, $ahead?->days, $ahead?->seconds]);
         self::assertNull(Duration::parse('P'));
     }
 
@@ -346,9 +349,18 @@ final class IcalClassesTest extends TestCase
         $event = self::event(When::date(2026, 7, 1))->withPeriod($period)->withRdate($day);
         [$during, $at] = $event->rdates();
         self::assertSame([2, 9], [$during->period?->start->day, $during->period?->start->hour]);
+        self::assertSame([null, 3600], [$during->period?->end, $during->period?->duration?->seconds]);
+        $ending = Period::ending(When::date(2026, 7, 2), When::date(2026, 7, 4));
+        self::assertSame([4, null], [$ending->end?->day, $ending->duration]);
         self::assertNull($at->period);
         self::assertSame(3, $at->start->day);
         self::assertNull($day->zone());
+    }
+
+    public function testATimeAnEventDoesNotHappenAtIsReadBack(): void
+    {
+        $event = self::event(When::date(2026, 7, 1))->withExdate(When::date(2026, 7, 8));
+        self::assertSame([8], array_map(static fn(When $at): int => $at->day, $event->exdates()));
     }
 
     /** @return array<string, array{Closure(): mixed, string}> */
