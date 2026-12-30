@@ -1,0 +1,13 @@
+{
+  "component": "csv",
+  "case": "guard/number/a-decimal-comma",
+  "input": {
+    "cell": "-12,50"
+  },
+  "expect": {
+    "ok": {
+      "guarded": "-12,50",
+      "unguarded": "-12,50"
+    }
+  }
+}

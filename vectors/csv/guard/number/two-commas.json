@@ -1,0 +1,13 @@
+{
+  "component": "csv",
+  "case": "guard/number/two-commas",
+  "input": {
+    "cell": "-1,2,3"
+  },
+  "expect": {
+    "ok": {
+      "guarded": "'-1,2,3",
+      "unguarded": "-1,2,3"
+    }
+  }
+}
