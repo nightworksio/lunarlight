@@ -57,6 +57,17 @@ test.each([
     ['digitalocean', `dor_v1_${body(64)}`],
     ['huggingface', `hf_${body(34)}`],
     ['pypi', `pypi-AgEI${body(61)}`],
+    ['gitlab', `glcbt-${body(20)}`],
+    ['gitlab', `glrt-${body(20)}`],
+    ['gitlab', `glsoat-${body(20)}`],
+    ['gitlab', `glagent-${body(50)}`],
+    ['atlassian', `ATATT3x${body(180)}`],
+    ['atlassian', `ATBB${body(32)}`],
+    ['slack', `xoxc-${body(40)}`],
+    ['slack', `xoxd-${body(40)}`],
+    ['discord_bot', `M${body(23)}.${body(6)}.${body(38)}`],
+    ['matrix', `syt_${body(30)}`],
+    ['matrix', `mat_${body(36)}`],
 ])('a key of %s is taken by its prefix and its length', (name, key) => {
     const shape = standard(name);
     for (const line of [
@@ -97,6 +108,13 @@ test.each([
     ['huggingface', `hf_${body(33)}`],
     ['pypi', 'a pypi-server and its pypi-AgEI'],
     ['pypi', `pypi-AgEI${body(60)}`],
+    ['gitlab', `glrt-${body(19)}`],
+    ['gitlab', `glxyz-${body(20)}`],
+    ['atlassian', `ATBB${body(23)}`],
+    ['discord_bot', `xM${body(23)}.${body(6)}.${body(27)}`],
+    ['discord_bot', `M${'a'.repeat(23)}.abcdef.${'a'.repeat(27)}`],
+    ['matrix', 'a format_specification_for_numbers_and_dates'],
+    ['matrix', 'mat_transform_matrix_values_here'],
 ])('what only starts like a key of %s is left: %s', (name, line) => {
     expect(found(standard(name), line)).toEqual([]);
 });
@@ -192,6 +210,11 @@ test.each([
         secret,
     ],
     [
+        'discord_webhook',
+        `https://discord.com/api/v10/interactions/123456789012345678/${secret}/callback`,
+        secret,
+    ],
+    [
         'telegram_bot',
         `https://${telegram}.org/bot123456789:${secret}${body(3)}/getMe`,
         `123456789:${secret}${body(3)}`,
@@ -210,6 +233,31 @@ test.each([
         expect(found(shape, line), line).toEqual([encoded]);
     }
 });
+
+test.each(['', `/V2${secret}${body(14)}`])(
+    'a Teams webhook loses what follows IncomingWebhook: %s',
+    (tail) => {
+        const id = '8c1f3a2e-4b5d-4e6f-9a0b-1c2d3e4f5a6b';
+        const taken = `${'0123456789abcdef'.repeat(2)}/${id}${tail}`;
+        const url = `https://contoso.webhook.office.com/webhookb2/${id}@${id}/IncomingWebhook/${taken}`;
+        for (const line of writtenWays(url)) {
+            const slash = line.includes('%2F')
+                ? '%2F'
+                : line.includes(String.raw`\/`)
+                  ? String.raw`\/`
+                  : '/';
+            expect(found(standard('teams_webhook'), line), line).toEqual([
+                taken.replaceAll('/', slash),
+            ]);
+        }
+        expect(
+            found(
+                standard('teams_webhook'),
+                'https://contoso.webhook.office.com/webhookb2/{group}@{tenant}',
+            ),
+        ).toEqual([]);
+    },
+);
 
 test.each([
     ['slack_webhook', `https://${slack}.com/services/T000/B000/XXXX`],
