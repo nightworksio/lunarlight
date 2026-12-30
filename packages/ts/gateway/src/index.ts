@@ -32,7 +32,7 @@
  */
 
 export * as discord from './discord.ts';
-export { type Context, GatewayError, KINDS, type Kind } from './error.ts';
+export { type Context, GatewayError, KINDS, type Kind, says } from './error.ts';
 export { BYTES, DEPTH, Limits } from './frame.ts';
 export type { Lost } from './lost.ts';
 export type { HttpRequest, HttpResponse, Unanswered } from '@nightworksio/lunarlight-http';

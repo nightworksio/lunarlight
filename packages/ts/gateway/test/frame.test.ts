@@ -2,7 +2,7 @@ import { Credential } from '@nightworksio/lunarlight-http';
 import { describe, expect, test } from 'vitest';
 
 import { hostNames, queryOf, under, withQuery, wss } from '../src/address.ts';
-import { GatewayError, KINDS } from '../src/error.ts';
+import { GatewayError, KINDS, says } from '../src/error.ts';
 import { Limits, boolOf, count, member, optional, parse, raw, read, textOf } from '../src/frame.ts';
 import { instant, later, millis } from '../src/time.ts';
 
@@ -199,6 +199,9 @@ describe('an error', () => {
             reserved: 'the session sends that itself',
             limited: "sending more now would pass the platform's rate limit",
         });
+        for (const kind of KINDS) {
+            expect(says(kind)).toBe(new GatewayError(kind).message);
+        }
         const error = new GatewayError('refused', {
             offset: 7,
             closeCode: 4004,
