@@ -1,6 +1,6 @@
-// What a formatter does that the vectors do not ask: the functions it has no data for, the marks
-// that isolate a value, what the application's functions are given and may answer, and the
-// findings of a check and a comparison in their order.
+// What a formatter does that the vectors do not ask: the marks that isolate a value, what the
+// application's functions are given and may answer, and the findings of a check and a comparison
+// in their order.
 import { expect, test } from 'vitest';
 
 import {
@@ -23,15 +23,6 @@ function kinds(formatter: Formatter, message: string, values = {}): string[] {
         .errors()
         .map(({ kind }) => kind);
 }
-
-test('a date and a time are not written, for the data they need is not here', () => {
-    const formatter = new Formatter('en');
-    expect(
-        ['{$a :date}', '{$a :time}', '{$a :datetime}'].map((message) =>
-            kinds(formatter, message, { a: '2026-01-01' }),
-        ),
-    ).toEqual([['unsupported_operation'], ['unsupported_operation'], ['unsupported_operation']]);
-});
 
 test('a value read from left to right is isolated in a message that is not, or that says so', () => {
     const functions: Functions = { 'x:y': () => ({ value: 'v', text: 'v', direction: 'ltr' }) };

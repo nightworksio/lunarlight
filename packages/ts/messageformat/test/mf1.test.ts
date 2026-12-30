@@ -89,7 +89,8 @@ test('each type and style is the function of MF2 that formats it', () => {
             .errors()
             .map(({ kind }) => kind),
     );
-    expect(errors).toEqual([['unsupported_operation'], ['unsupported_operation']]);
+    // A number is no date.
+    expect(errors).toEqual([['bad_operand'], ['bad_operand']]);
 });
 
 test('another style is an option of ICU’s function, braces and quotes in it included', () => {

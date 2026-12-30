@@ -137,11 +137,18 @@ test('MF1 styles are what they ask', () => {
             i: ['number'],
         },
     );
+    const formatter = new Formatter('nl', { isolate: false });
+    const styles = ['{d, date, short}', '{d, date, full}', '{d, time}', '{d, time, short}'];
+    expect(
+        styles.map((style) =>
+            formatter.format(Message.parse(style, 'mf1'), { d: '2026-01-02T15:04:06' }).toString(),
+        ),
+    ).toEqual(['02-01-2026', 'vrijdag 2 januari 2026', '15:04:06', '15:04']);
     const formatted = new Formatter('en').format(Message.parse('{d, date}', 'mf1'), { d: 0 });
     expect(formatted.errors().map(({ kind, start, end }) => [kind, start, end])).toEqual([
-        ['unsupported_operation', 0, 9],
+        ['bad_operand', 0, 9],
     ]);
-    expect(Formatter.localizes()).toBe(false);
+    expect(Formatter.localizes()).toBe(true);
 });
 
 test('MF1 text is quoted by apostrophes', () => {

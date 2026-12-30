@@ -17,9 +17,10 @@ import {
     type MessageFunction,
     type Resolved,
     type Taken,
-    listed,
     textOf,
 } from './function.ts';
+import { dated } from './dates.ts';
+import { listText } from './localize.ts';
 import { numeric, plain } from './numeric.ts';
 import { isCategory } from './plural.ts';
 import type { Annotation, Expression, Markup, Pattern, Setting, Tree, Variant } from './tree.ts';
@@ -90,19 +91,22 @@ function builtin(
             return numeric(name, call);
         case 'icu:list':
             return list(call);
-        // How a locale writes a date is data that is not here.
         case 'date':
         case 'time':
         case 'datetime':
-            return 'unsupported_operation';
+            return dated(name, call);
         default:
             return others(name, call);
     }
 }
 
+/** `:icu:list`: a list as the locale writes one of its `style`, `and`, `or` or `unit`. */
 function list(call: Called): Resolved | FunctionErrorKind {
     const value = call.operand?.value;
-    return Array.isArray(value) ? { value, text: listed(value) } : 'bad_operand';
+    if (!Array.isArray(value)) {
+        return 'bad_operand';
+    }
+    return { value, text: listText(call.locale, value, textOf(call.options.get('style'))) };
 }
 
 function string(call: Called): Resolved | FunctionErrorKind {
@@ -446,7 +450,7 @@ export class Writing {
         if (value instanceof Decimal) {
             return plain(value, this.#locale);
         }
-        return { value, text: listed(value) };
+        return { value, text: listText(this.#locale, value) };
     }
 
     /** Makes of `resolved` what a function makes of it. */

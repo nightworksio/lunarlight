@@ -28,7 +28,8 @@ for (const [line] of LOCALES.matchAll(/[^\n]+/g)) {
     LINES.set(kind, lines);
 }
 
-function lines(kind: string): readonly [string, string][] {
+/** Every line of this `kind`: the first field after the kind, and the rest of the line. */
+export function lines(kind: string): readonly [string, string][] {
     return LINES.get(kind) ?? [];
 }
 

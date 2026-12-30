@@ -5,6 +5,7 @@ import type { Tag } from '@nightworksio/lunarlight-locale';
 import { Decimal, type Mode, type SignDisplay } from './decimal.ts';
 import type { FunctionErrorKind } from './error.ts';
 import { type Called, type Resolved, type Taken, textOf } from './function.ts';
+import { numberText } from './localize.ts';
 import { Plural, find } from './plural.ts';
 
 /** How many digits after the decimal point are written when a message does not say, as in ICU and in JavaScript. */
@@ -86,16 +87,21 @@ const SIGNS: ReadonlyMap<string, SignDisplay> = new Map<string, SignDisplay>([
     ['never', 'never'],
 ]);
 
-const GROUPINGS: ReadonlyMap<string, true> = new Map([
-    ['auto', true],
-    ['always', true],
-    ['never', true],
-    ['min2', true],
+/**
+ * The fewest digits before the first separator of groups each way of grouping asks for, beside
+ * those of the locale: always is auto, as ICU4X has it for a number that is no amount of money,
+ * and never asks for more than any number has.
+ */
+const GROUPINGS: ReadonlyMap<string, number> = new Map([
+    ['auto', 1],
+    ['always', 1],
+    ['min2', 2],
+    ['never', Infinity],
 ]);
 
 /** The options a function is asked for with, and what is wrong with them. */
-class Asked {
-    readonly options = new Map<string, Taken>();
+export class Asked {
+    readonly options: Map<string, Taken> = new Map<string, Taken>();
     readonly errors: FunctionErrorKind[] = [];
 
     /**
@@ -138,7 +144,7 @@ export function plain(number: Decimal, locale: Tag): Resolved {
     const asked = new Asked();
     const written = number.copy();
     round(asked, written, FRACTION);
-    return { value: number, text: write(asked, written), direction: locale.direction() };
+    return { value: number, text: write(asked, written, locale), direction: locale.direction() };
 }
 
 /** `:number`, `:integer`, `:offset` and `:percent`: what the number resolves to, or the kind of error. */
@@ -170,7 +176,7 @@ export function numeric(name: string, call: Called): Resolved | FunctionErrorKin
     }
     round(asked, written, name === 'integer' || name === 'percent' ? 0 : FRACTION);
     const chooses = keys(asked, written, call.locale);
-    let text = write(asked, written);
+    let text = write(asked, written, call.locale);
     if (name === 'percent') {
         text = (find('percent', call.locale) ?? '0%').split('0').join(text);
     }
@@ -291,13 +297,12 @@ function keys(asked: Asked, number: Decimal, locale: Tag): string[] {
     return keys;
 }
 
-function write(asked: Asked, number: Decimal): string {
+/** A number as the locale writes it, with the digits, the sign and the groups asked for. */
+function write(asked: Asked, number: Decimal, locale: Tag): string {
     number.padStart(asked.digits('minimumIntegerDigits') ?? 1);
     number.signDisplay(asked.pick('signDisplay', SIGNS)?.[0] ?? 'auto');
-    // How the digits are grouped is the locale's, whose data is not here: a number has plain
-    // digits, whatever is asked.
-    asked.pick('useGrouping', GROUPINGS);
-    return number.toString();
+    const fewest = asked.pick('useGrouping', GROUPINGS)?.[0] ?? 1;
+    return numberText(locale, number.toString(), fewest);
 }
 
 /** The number an `:offset` makes of `number`, or the kind of error. */
