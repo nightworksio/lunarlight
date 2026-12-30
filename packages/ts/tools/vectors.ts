@@ -65,7 +65,7 @@ export function placesNamed(...names: readonly string[]): Places {
  * keep a secret scanner from reading it, as `vectors/README.md` names them. In every other
  * component a `<>` is what it is.
  */
-const SEAMED: ReadonlySet<unknown> = new Set(['forge', 'oauth', 'redact', 'webhook']);
+const SEAMED: ReadonlySet<unknown> = new Set(['forge', 'oauth', 'openid', 'redact', 'webhook']);
 
 /** The vector `text` is, without its seams where its component has them. */
 export function vector(path: string, text: string): Vector {

@@ -1,0 +1,45 @@
+{
+  "name": "@nightworksio/lunarlight-openid",
+  "description": "An OpenID Connect ID token, or a bearer token, held to the rules a caller states",
+  "version": "0.0.0",
+  "license": "MIT OR Apache-2.0",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/openid"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./token": {
+      "types": "./dist/token.d.ts",
+      "default": "./dist/token.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+    "NOTICE.md"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. openid/test/vectors.test.ts && ../../../bindings/wasm/build.sh openid > /dev/null && vitest run --root .. --config vitest.wasm.config.js openid/"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-bytes": "workspace:^",
+    "@nightworksio/lunarlight-clock": "workspace:^",
+    "@nightworksio/lunarlight-crypto": "workspace:^",
+    "@nightworksio/lunarlight-crypto-rustcrypto": "workspace:^",
+    "@nightworksio/lunarlight-encoding": "workspace:^",
+    "@nightworksio/lunarlight-handoff": "workspace:^",
+    "@nightworksio/lunarlight-json": "workspace:^",
+    "@nightworksio/lunarlight-said": "workspace:^",
+    "@nightworksio/lunarlight-secret": "workspace:^"
+  }
+}

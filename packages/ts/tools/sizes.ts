@@ -405,6 +405,16 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // near 2,500 for what GitLab says of a token, which brings the readers of an answer and of a
     // refusal, which `oauth` holds too, and for the endpoints of a device and a revocation.
     'oauth/vendors': 6_200,
+    // The check of an ID token with its nine algorithms, the hashes of what was issued with it and
+    // the patterns of its claims, its screen with no key, what it hands the wasm module, and the
+    // words of each refusal; a token and its keys are read by `crypto`, and signatures checked by
+    // `crypto-rustcrypto`. What a token is read through is `openid/token`.
+    openid: 6_200,
+    // How a token is read, which `webhook` reads its own through: a key set, a token within its
+    // bound, its signature, its times and its claims, JSON in which no object names a key twice,
+    // the instants the Rust crate's clock names, and the `IdToken` of a token a module checked,
+    // which brings the token and what hands the module its work.
+    'openid/token': 4_600,
     // A pace of a rate and a budget, a cap on requests at once, an allowance in the caller's units,
     // a retry that reads the waits an answer names, its body's through `json`, and a breaker kept
     // through a store; the bucket, the backoff and the breaker are `backoff`'s. Raised for a request
