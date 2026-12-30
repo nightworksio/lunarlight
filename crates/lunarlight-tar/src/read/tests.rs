@@ -180,8 +180,7 @@ fn a_link_a_device_and_a_pipe_are_told_as_what_they_are_and_hold_nothing() {
         (b'6', EntryKind::Fifo),
     ];
     for (flag, kind) in kinds {
-        // A size such a header gives is of nothing that follows it.
-        let whole = archive(&[header(USTAR, b"it", flag, 9), entry(b"after", b'0', b"a")]);
+        let whole = archive(&[header(USTAR, b"it", flag, 0), entry(b"after", b'0', b"a")]);
         let none = Limits::new().entry_bytes(1).total_bytes(1);
         let entries = read(&whole, none).unwrap();
         assert_eq!(
@@ -192,13 +191,32 @@ fn a_link_a_device_and_a_pipe_are_told_as_what_they_are_and_hold_nothing() {
             ]
         );
         assert_eq!(entries[0].size(), 0);
+        // A size such a header says is refused, whether the header or a pax
+        // record says it: readers part over what follows it.
+        let sized = archive(&[header(USTAR, b"it", flag, 9), entry(b"after", b'0', b"a")]);
+        assert_eq!(refused(&sized, none), (Kind::Header, 1), "{kind:?}");
+        let recorded = archive(&[
+            pax(&[record("size", "1")]),
+            header(USTAR, b"it", flag, 0),
+            entry(b"after", b'0', b"a"),
+        ]);
+        assert_eq!(
+            refused(&recorded, Limits::new()),
+            (Kind::Header, 2),
+            "{kind:?}"
+        );
     }
 }
 
 #[test]
 fn a_file_named_with_a_slash_at_its_end_is_a_directory_and_nothing_else_is() {
-    // The first tar's directory, with a size that is of nothing.
-    let whole = archive(&[header(FIRST, b"old/", 0, 9), entry(b"old/file", 0, b"f")]);
+    // The first tar's directory. One that says a size is refused, as a
+    // file of that name is a file holding it to another reader.
+    let sized = archive(&[header(FIRST, b"old/", 0, 9), entry(b"old/file", 0, b"f")]);
+    assert_eq!(refused(&sized, Limits::new()), (Kind::Header, 1));
+    let sized = archive(&[header(USTAR, b"d/", b'0', 1), entry(b"x", b'0', b"x")]);
+    assert_eq!(refused(&sized, Limits::new()), (Kind::Header, 1));
+    let whole = archive(&[header(FIRST, b"old/", 0, 0), entry(b"old/file", 0, b"f")]);
     let entries = read(&whole, Limits::new()).unwrap();
     assert_eq!(
         shown(&entries),

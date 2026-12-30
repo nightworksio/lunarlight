@@ -34,7 +34,9 @@ So an archive is read here whole, before anything is done with it:
 - A link, a device and a pipe are told as what they are, and nothing
   is read through one: no link is followed and none is made here, and
   a link's target is not read at all. What to do with one is the
-  caller's.
+  caller's. One that says a size, as a directory named with a `/` may,
+  is refused: GNU tar passes the bytes it says over and Python reads
+  some as a file's, so each reader would find other entries.
 - A header's checksum is held, and an archive ends at its two empty
   blocks: one cut short, in a header, in a file or between two
   entries, is refused as that and not read as the smaller archive it
