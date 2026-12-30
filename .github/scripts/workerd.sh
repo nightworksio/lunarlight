@@ -26,10 +26,11 @@ fi
 LUNARLIGHT_MINIFLARE="$(.github/scripts/miniflare.sh)"
 export LUNARLIGHT_MINIFLARE
 
-# The mutants of WebCrypto's glue are tested in Node, and it is run in a
-# Worker too.
+# The mutants of WebCrypto's glue, and of the bindings of R2, D1 and a
+# Durable Object, are tested in Node, and each is run in a Worker too.
 crates="$(python3 .github/scripts/mutants-wasm.py tested workerd)"
-packages=(-p lunarlight-crypto-webcrypto)
+packages=(-p lunarlight-crypto-webcrypto -p lunarlight-files-r2 -p lunarlight-store-d1)
+packages+=(-p lunarlight-store-durable-object)
 while IFS= read -r crate; do
   packages+=(-p "$crate")
 done <<<"$crates"

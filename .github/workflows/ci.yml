@@ -632,6 +632,12 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      # The D1 and the Durable Object's storage that their glue's tests in
+      # Node run over are made of Node's own SQLite, which Node 24 has.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - run: .github/scripts/wasm.sh
       - run: .github/scripts/hosted.sh node --install
