@@ -171,11 +171,18 @@ impl<'t> Reader<'t, '_> {
     /// One line, as its content `span` holds it.
     fn line(&mut self, line: usize, span: Range<usize>) -> Result<(), Error> {
         let content = self.text.get(span.clone()).unwrap_or_default();
-        if content.bytes().all(|byte| byte == b' ') {
+        let trimmed = content.trim_start_matches(' ');
+        if trimmed.is_empty() {
             self.skip(line, span, Skip::Blank);
             Ok(())
         } else if content.starts_with('#') {
             self.hashed(line, span, content)
+        } else if trimmed.starts_with('#') {
+            // Neither a tag nor an address: a player that trims the line
+            // reads a tag or a comment where one that does not reads an
+            // address, so it is skipped with a reason a caller can refuse.
+            self.skip(line, span, Skip::Indented);
+            Ok(())
         } else {
             self.address_line(line, span, content)
         }
@@ -473,10 +480,10 @@ impl<'t> Reader<'t, '_> {
         if let (Some(at), Some(_)) = (self.import, self.multivariant) {
             return Err(self.error(Kind::BadDefine, at));
         }
-        let kind = if self.media.is_some() {
-            PlaylistKind::Media
-        } else {
-            PlaylistKind::Multivariant
+        let kind = match (self.media, self.multivariant) {
+            (Some(_), _) => PlaylistKind::Media,
+            (None, Some(_)) => PlaylistKind::Multivariant,
+            (None, None) => PlaylistKind::Either,
         };
         Ok(Playlist {
             text: self.text,

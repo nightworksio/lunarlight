@@ -110,7 +110,8 @@
   "MOST_DIGITS": 20,
   "PLAYLIST_KINDS": [
     "media",
-    "multivariant"
+    "multivariant",
+    "either"
   ],
   "REQUIRED": {
     "REQ-VIDEO-LAYOUT": [
@@ -129,7 +130,8 @@
     "tag_case",
     "unknown_tag",
     "required_attribute",
-    "skipped_variant"
+    "skipped_variant",
+    "indented"
   ],
   "TAGS": [
     [

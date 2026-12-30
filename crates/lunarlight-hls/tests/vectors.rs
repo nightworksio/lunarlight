@@ -12,7 +12,8 @@
 //!   `[name, value]`; and `limits`, `{ "bytes", "lines", "expanded" }`,
 //!   without which the defaults hold (16 MiB, 262,144 lines, 16 MiB).
 //!   `expect` is `{ "ok": { "kind", "version", "tags", "addresses",
-//!   "skipped", "variables" } }`: `kind` is `media` or `multivariant`;
+//!   "skipped", "variables" } }`: `kind` is `media`, `multivariant` or
+//!   `either`;
 //!   `version` is `EXT-X-VERSION`'s or `null`; each tag is `{ "line",
 //!   "name", "value", "attributes" }`, `value` all after the first `:` as
 //!   written or `null`, and `attributes` a list of `[name, value]`, each

@@ -210,8 +210,45 @@ fn a_playlist_is_of_one_kind() {
         ("mixed_kinds", 3)
     );
     let empty = playlist("#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-INDEPENDENT-SEGMENTS");
-    assert_eq!(empty.kind(), PlaylistKind::Multivariant);
+    assert_eq!(empty.kind(), PlaylistKind::Either);
     assert_eq!(empty.version(), Some(7));
+    assert_eq!(playlist("#EXTM3U\n").kind(), PlaylistKind::Either);
+    assert_eq!(
+        playlist("#EXTM3U\n#EXT-X-TARGETDURATION:1\n").kind(),
+        PlaylistKind::Media
+    );
+    assert_eq!(
+        playlist("#EXTM3U\n#EXT-X-SESSION-DATA:DATA-ID=\"a\",VALUE=\"b\"\n").kind(),
+        PlaylistKind::Multivariant
+    );
+    // A skipped tag says nothing of the kind.
+    let skipped = playlist("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,REQ-X=1\nv.m3u8\n");
+    assert_eq!(skipped.kind(), PlaylistKind::Either);
+}
+
+/// A line with spaces before its `#` is a tag or a comment to a player that
+/// trims it and an address to one that does not, so it is neither here.
+#[test]
+fn a_line_with_spaces_before_its_hash_is_skipped_for_them() {
+    let read = playlist(
+        "#EXTM3U\n #EXT-X-KEY:METHOD=AES-128,URI=\"https://elsewhere.example/k\"\n  # a comment\n#EXTINF:1,\ns.ts\n",
+    );
+    assert_eq!(reasons(&read), [(2, Skip::Indented), (3, Skip::Indented)]);
+    assert_eq!(
+        resolved(&read),
+        [Some("https://door.home:8443/library/1/s.ts")]
+    );
+    assert_eq!(read.tags().len(), 2);
+    // It is no address of the variant before it, whose address comes after.
+    let variant = playlist("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n #v.m3u8\nv.m3u8\n");
+    assert_eq!(reasons(&variant), [(3, Skip::Indented)]);
+    assert_eq!(variant.addresses()[0].line(), 4);
+    assert_eq!(variant.kind(), PlaylistKind::Multivariant);
+    // Nor does it make a playlist a media one, as an address would.
+    assert_eq!(playlist("#EXTM3U\n #s.ts\n").kind(), PlaylistKind::Either);
+    // A `#` inside an address is the address's.
+    let inside = playlist("#EXTM3U\n#EXTINF:1,\n s.ts#t=1\n");
+    assert_eq!(inside.addresses()[0].reference(), "s.ts#t=1");
 }
 
 #[test]
@@ -373,8 +410,18 @@ fn an_import_reads_the_multivariant_playlist_s_variables() {
     assert_eq!(error.kind(), "unimported_variable");
     let multivariant =
         "#EXTM3U\n#EXT-X-DEFINE:IMPORT=\"token\"\n#EXT-X-STREAM-INF:BANDWIDTH=1\nv.m3u8";
-    let error = super::read(multivariant.as_bytes(), &options().imported(imported)).unwrap_err();
+    let error = super::read(
+        multivariant.as_bytes(),
+        &options().imported(imported.clone()),
+    )
+    .unwrap_err();
     assert_eq!((error.kind(), error.line()), ("bad_define", 2));
+    // A playlist no line makes multivariant may import, and is of neither
+    // kind.
+    let header = "#EXTM3U\n#EXT-X-DEFINE:IMPORT=\"token\"\n";
+    let read = super::read(header.as_bytes(), &options().imported(imported)).unwrap();
+    assert_eq!(read.kind(), PlaylistKind::Either);
+    assert_eq!(read.variables().get("token"), Some("t1"));
 }
 
 #[test]
@@ -488,6 +535,7 @@ fn a_playlist_never_shows_what_it_says() {
 fn the_names_of_kinds_roles_and_reasons_are_the_vectors_words() {
     assert_eq!(PlaylistKind::Media.name(), "media");
     assert_eq!(PlaylistKind::Multivariant.name(), "multivariant");
+    assert_eq!(PlaylistKind::Either.name(), "either");
     assert_eq!(Role::Segment.name(), "segment");
     assert_eq!(Role::Variant.name(), "variant");
     assert_eq!(Role::Attribute.name(), "attribute");
@@ -498,6 +546,7 @@ fn the_names_of_kinds_roles_and_reasons_are_the_vectors_words() {
         (Skip::UnknownTag, "unknown_tag"),
         (Skip::RequiredAttribute, "required_attribute"),
         (Skip::SkippedVariant, "skipped_variant"),
+        (Skip::Indented, "indented"),
     ];
     for (skip, name) in names {
         assert_eq!(skip.name(), name);

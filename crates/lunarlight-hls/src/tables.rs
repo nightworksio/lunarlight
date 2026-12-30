@@ -91,9 +91,11 @@ fn the_tables_are_the_constants() {
         UnknownTag,
         RequiredAttribute,
         SkippedVariant,
+        Indented,
     )
     .map(Skip::name);
-    let kinds_of_playlist = every!(PlaylistKind: Media, Multivariant).map(PlaylistKind::name);
+    let kinds_of_playlist =
+        every!(PlaylistKind: Media, Multivariant, Either).map(PlaylistKind::name);
     let roles = every!(Role: Segment, Variant, Attribute).map(Role::name);
     let limits = Limits::new();
     Tables::new(env!("CARGO_MANIFEST_DIR"))
