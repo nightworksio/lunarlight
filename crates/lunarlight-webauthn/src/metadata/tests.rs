@@ -240,6 +240,36 @@ fn metadata_and_the_models_it_lists_are_read_within_their_bounds() {
 }
 
 #[test]
+fn each_report_keeps_the_day_it_took_effect_where_it_is_written_as_one() {
+    let reports = r#"[
+        {"status":"FIDO_CERTIFIED_L1","effectiveDate":"2026-03-01"},
+        {"status":"USER_VERIFICATION_BYPASS","effectiveDate":"2026-01-01"},
+        {"status":"UPDATE_AVAILABLE","effectiveDate":"2026-1-5"},
+        {"status":"REVOKED"},
+        {"status":"FIDO_CERTIFIED_L9","effectiveDate":"2026-01-01"},
+        {"status":"REVOKED","effectiveDate":7}
+    ]"#;
+    let payload = format!(
+        r#"{{"no":1,"nextUpdate":"2027-01-01","entries":[{{"aaguid":"30313233-3435-3637-3839-616263646566","statusReports":{reports}}}]}}"#
+    );
+    let models = read(&serde_json::from_str(&payload).unwrap()).unwrap();
+    let kept: Vec<(ModelStatus, Option<&str>)> = models.models()[0]
+        .reports()
+        .iter()
+        .map(|report| (report.status(), report.effective()))
+        .collect();
+    assert_eq!(
+        kept,
+        [
+            (ModelStatus::UpdateAvailable, None),
+            (ModelStatus::Revoked, None),
+            (ModelStatus::UserVerificationBypass, Some("2026-01-01")),
+            (ModelStatus::FidoCertifiedL1, Some("2026-03-01")),
+        ]
+    );
+}
+
+#[test]
 fn a_verifier_that_checks_no_signature_takes_no_metadata() {
     let case = case("of-one-model");
     let refusing = lunarlight_testkit::FakeCrypto::new();

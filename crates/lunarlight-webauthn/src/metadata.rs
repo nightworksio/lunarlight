@@ -26,7 +26,13 @@
 //!    and not for the other. A model with neither an AAGUID nor a key's
 //!    identifier, as one of FIDO's older UAF protocol is, is passed over,
 //!    and so is a status not read here, as section 3.1.4 asks, and a root
-//!    that is no certificate read here, to which no chain then leads.
+//!    that is no certificate read here, to which no chain then leads. Each
+//!    report keeps the day it took effect (`effectiveDate`), which the
+//!    model is judged by as [`Models`] says; one whose day is not written as
+//!    ISO 8601 writes one is kept as one of no day, in force for as long as
+//!    it is listed.
+//!
+//! The service's root is held to its dates, as every root of a chain is.
 //! 6. Its number is no lower than that of the metadata held, and the day
 //!    its next issue is due is not over. Section 3.2 leaves the second to
 //!    the relying party. Here it is refused, since whoever keeps the next
@@ -50,7 +56,8 @@ use serde_json::{Map, Value};
 use crate::encoding::from_uuid;
 use crate::error::{Error, Kind};
 use crate::models::{
-    MOST_MODEL_ROOTS, MOST_MODELS, Model, ModelStatus, Models, day, key_identifiers, once_each,
+    MOST_MODEL_ROOTS, MOST_MODELS, Model, ModelStatus, Models, Report, day, in_order,
+    key_identifiers,
 };
 use crate::party::{MOST_NAME_BYTES, listed_once, root};
 
@@ -365,9 +372,16 @@ fn model<'a>(entry: &'a Value, certificates: &mut Certificates<'a>) -> Option<Mo
         None => Vec::new(),
         Some(written) => key_identifiers(written)?,
     };
-    let mut reported = Vec::new();
+    let mut reports = Vec::new();
     for report in entry.get("statusReports")?.as_array()? {
-        reported.extend(ModelStatus::named(report.get("status")?.as_str()?));
+        let Some(status) = ModelStatus::named(report.get("status")?.as_str()?) else {
+            continue;
+        };
+        let effective = report.get("effectiveDate").and_then(Value::as_str);
+        reports.push(Report {
+            status,
+            effective: effective.and_then(day),
+        });
     }
     let mut roots = Vec::new();
     let mut description = None;
@@ -392,7 +406,7 @@ fn model<'a>(entry: &'a Value, certificates: &mut Certificates<'a>) -> Option<Mo
         aaguid,
         keys,
         roots,
-        statuses: once_each(|status| reported.contains(&status)),
+        reports: in_order(reports),
         description,
     })
 }
