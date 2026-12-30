@@ -113,9 +113,15 @@ namespace Lunarlight\OAuth {
 
         /**
          * The error code a refusal named, such as `invalid_grant`, where it named one OAuth's way:
-         * a short word of lower-case letters and `_`.
+         * a short word of lower-case letters and `_`. It is `Exception`'s own property, which PHP
+         * lets no class declare again with a type or as `readonly`, so its type and that it is only
+         * read are said here.
+         *
+         * @var ?string
+         *
+         * @readonly
          */
-        public readonly ?string $code;
+        public $code;
 
         /**
          * The first number of the `error_codes` some services add to a refusal, where there is one.

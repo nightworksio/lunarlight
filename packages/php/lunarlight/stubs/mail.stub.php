@@ -188,8 +188,16 @@ namespace Lunarlight\Mail {
         /** Where in the dialogue it went wrong, where it was in one. */
         public readonly ?Stage $stage;
 
-        /** The server's three-digit code, where its reply is the reason. */
-        public readonly ?int $code;
+        /**
+         * The server's three-digit code, where its reply is the reason. It is `Exception`'s own
+         * property, which PHP lets no class declare again with a type or as `readonly`, so its type
+         * and that it is only read are said here.
+         *
+         * @var ?int
+         *
+         * @readonly
+         */
+        public $code;
 
         /** The server's enhanced status code (RFC 3463), such as `5.7.8`, where its reply gave one. */
         public readonly ?string $enhanced;

@@ -146,9 +146,14 @@ namespace Lunarlight\Mail\Vendors {
         /**
          * The provider's own name for the refusal, such as Postmark's `406`, Resend's
          * `validation_error` or Amazon SES's `MessageRejected`, where it named one of ASCII letters,
-         * digits and `_`.
+         * digits and `_`. It is `Exception`'s own property, which PHP lets no class declare again
+         * with a type or as `readonly`, so its type and that it is only read are said here.
+         *
+         * @var ?string
+         *
+         * @readonly
          */
-        public readonly ?string $code;
+        public $code;
 
         /** How many milliseconds the provider asked to be left alone, by its `Retry-After`, where it asked. */
         public readonly ?int $retryAfter;
