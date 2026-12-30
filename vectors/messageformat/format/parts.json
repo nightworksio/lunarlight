@@ -24,7 +24,7 @@
   "expect": {
     "ok": [
       {
-        "errors": [["unresolved_variable", 57, 67]],
+        "errors": [["unresolved_variable", 1, 57, 67]],
         "parts": [
           {"id": "1", "open": "b", "options": {"class": "x"}},
           {"direction": "ltr", "id": "n", "value": "1"},
@@ -42,7 +42,7 @@
         ]
       },
       {
-        "errors": [["bad_option", 0, 23], ["unresolved_variable", 4, 12], ["bad_option", 4, 12]],
+        "errors": [["bad_option", 1, 0, 23], ["unresolved_variable", 1, 4, 12], ["bad_option", 1, 4, 12]],
         "parts": [
           {"open": "b"},
           "x"

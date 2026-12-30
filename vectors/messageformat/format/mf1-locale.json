@@ -197,9 +197,9 @@
       {"errors": [], "text": "a, b, and c"},
       {"errors": [], "text": "a, b, or c"},
       {"errors": [], "text": "a, b, c"},
-      {"errors": [["bad_operand", 0, 9]], "text": "{$x}"},
-      {"errors": [["bad_operand", 0, 11]], "text": "{$x}"},
-      {"errors": [["bad_operand", 0, 12], ["bad_selector", 0, 12]], "text": "a"}
+      {"errors": [["bad_operand", 1, 0, 9]], "text": "{$x}"},
+      {"errors": [["bad_operand", 1, 0, 11]], "text": "{$x}"},
+      {"errors": [["bad_operand", 1, 0, 12], ["bad_selector", 1, 0, 12]], "text": "a"}
     ]
   }
 }
