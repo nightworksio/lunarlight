@@ -38,6 +38,12 @@
             "lines": [
               7,
               7
+            ],
+            "rules": [
+              [
+                "x",
+                7
+              ]
             ]
           },
           "form": "ignore_next_line",
@@ -49,7 +55,10 @@
           "comment": 3,
           "covers": {
             "ends": [
-              0
+              [
+                0,
+                null
+              ]
             ]
           },
           "form": "enable"
