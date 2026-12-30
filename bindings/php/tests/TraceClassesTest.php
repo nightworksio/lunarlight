@@ -292,7 +292,7 @@ final class TraceClassesTest extends TestCase
 
     public function testALimitOfNoneIsTakenAndOneBelowNoneOrNoRecordsHeldIsRefused(): void
     {
-        $none = new Limits(attributes: 0, value: 0, wait_ms: 0, series: 0, bytes: 0);
+        $none = new Limits(attributes: 0, value: 0, waitMs: 0, series: 0, bytes: 0);
         self::assertSame(
             [0, 0, 0, 0, 0],
             [$none->attributes, $none->value, $none->waitMs, $none->series, $none->bytes],
@@ -303,7 +303,7 @@ final class TraceClassesTest extends TestCase
             static fn(): Limits => new Limits(records: -1),
             static fn(): Limits => new Limits(attributes: -1),
             static fn(): Limits => new Limits(value: -1),
-            static fn(): Limits => new Limits(wait_ms: -1),
+            static fn(): Limits => new Limits(waitMs: -1),
             static fn(): Limits => new Limits(series: -1),
             static fn(): Limits => new Limits(bytes: -1),
         ];

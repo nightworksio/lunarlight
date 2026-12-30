@@ -127,7 +127,7 @@ impl Outbox {
             .map_err(ActivityPubError::thrown)
     }
 
-    /// `request` signed by `key`, whose id is `key_id`, dated the second
+    /// `request` signed by `key`, whose id is `keyId`, dated the second
     /// `clock` tells, or PHP's own clock: with its `Date`, with the `Digest`
     /// of its body where it has one, and with its `Signature` over its
     /// target, its host, its date, and its digest and its `Content-Type`
@@ -140,7 +140,7 @@ impl Outbox {
     ///
     /// An `ActivityPubError` of `Reason::BadId` where the request's URL
     /// names no host, of `Reason::Algorithm` where the key is of a kind no
-    /// delivery is signed with, and of `Reason::Signature` where `key_id`
+    /// delivery is signed with, and of `Reason::Signature` where `keyId`
     /// cannot be written in the header or the key cannot sign; an `Error`
     /// where the request or the key was not made by the extension, which
     /// PHP never makes of a final class of it; a `TypeError` for a clock of
@@ -148,7 +148,7 @@ impl Outbox {
     #[php(sensitive(key))]
     pub fn sign(
         request: &Request,
-        key_id: &str,
+        keyId: &str,
         key: &PrivateKey,
         clock: Option<&Zval>,
     ) -> Result<Request, PhpException> {
@@ -162,7 +162,7 @@ impl Outbox {
                 let signer = AwsLc::new(drawn);
                 // A refusal is `Some`, and a future that waits is `None`.
                 let pending = async {
-                    let made = outbox::sign(request, key_id, &signer, key, &clock).await;
+                    let made = outbox::sign(request, keyId, &signer, key, &clock).await;
                     made.map_err(Some)
                 };
                 at_once(pending, None)

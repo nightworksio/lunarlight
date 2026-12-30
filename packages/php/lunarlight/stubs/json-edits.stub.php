@@ -86,12 +86,12 @@ namespace Lunarlight\Json {
         }
 
         /**
-         * It laid out over lines, each level indented by `indent` and each line ended by `line_end`.
+         * It laid out over lines, each level indented by `indent` and each line ended by `lineEnd`.
          *
          * @throws JsonError of {@see Reason::TooWide} for more than {@see Layout::MOST_INDENT} spaces
          * @throws ValueError for an indent below 0 or a text other than `'tab'`
          */
-        public function indented(int|string|null $indent = 2, ?LineEnd $line_end = LineEnd::Lf): string
+        public function indented(int|string|null $indent = 2, ?LineEnd $lineEnd = LineEnd::Lf): string
         {
         }
     }

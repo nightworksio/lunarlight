@@ -112,16 +112,16 @@ impl ProviderMetadata {
     /// The fewest seconds between two fetches of the metadata.
     const BETWEEN: u64 = lunarlight_oauth::ProviderMetadata::BETWEEN.as_secs();
 
-    /// The metadata of `issuer`, published where `well_known` says, at
+    /// The metadata of `issuer`, published where `wellKnown` says, at
     /// `/.well-known/openid-configuration` where it is left out.
     ///
     /// # Errors
     ///
     /// An `OAuthError` of `bad_url` where `issuer` is not one a credential
     /// may be sent to, or has a query or a fragment.
-    pub fn __construct(issuer: &str, well_known: Option<WellKnown>) -> Result<Self, PhpException> {
+    pub fn __construct(issuer: &str, wellKnown: Option<WellKnown>) -> Result<Self, PhpException> {
         Self::of(Recipe {
-            well_known: well_known.unwrap_or_default(),
+            well_known: wellKnown.unwrap_or_default(),
             issuer: issuer.to_owned(),
             least: None,
             most: None,

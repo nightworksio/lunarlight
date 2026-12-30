@@ -42,10 +42,10 @@ namespace Lunarlight\Http {
         public readonly ?string $lastModified;
 
         /**
-         * `etag` and `last_modified`, each where an earlier answer gave it, as the caller kept them,
+         * `etag` and `lastModified`, each where an earlier answer gave it, as the caller kept them,
          * and where a request can carry it back; none where both are left out.
          */
-        public function __construct(?string $etag = null, ?string $last_modified = null)
+        public function __construct(?string $etag = null, ?string $lastModified = null)
         {
         }
 
@@ -189,22 +189,22 @@ namespace Lunarlight\Http {
 
         /**
          * The read of a listing ordered by time, newest first, after the poll that left `before`,
-         * reading at most `most_pages`, one where it is none.
+         * reading at most `mostPages`, one where it is none.
          *
-         * @throws ValueError where `most_pages` is below zero
+         * @throws ValueError where `mostPages` is below zero
          */
-        public function __construct(Cursor $before, int $most_pages)
+        public function __construct(Cursor $before, int $mostPages)
         {
         }
 
         /**
-         * The read of a listing in whatever order it is listed: every page up to `most_pages`,
+         * The read of a listing in whatever order it is listed: every page up to `mostPages`,
          * whatever a page holds. Its first page is asked for whatever it holds, or, where the read
          * is `conditional`, only where it changed since the poll before.
          *
-         * @throws ValueError where `most_pages` is below zero
+         * @throws ValueError where `mostPages` is below zero
          */
-        public static function whole(Cursor $before, int $most_pages, bool $conditional = false): ReadBack
+        public static function whole(Cursor $before, int $mostPages, bool $conditional = false): ReadBack
         {
         }
 

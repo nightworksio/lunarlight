@@ -240,15 +240,15 @@ impl Cassette {
     const MOST_BYTES: i64 = 16 << 20;
 
     /// The cassette the text of a file, `text`, holds, where that is no
-    /// longer than `most_bytes`.
+    /// longer than `mostBytes`.
     ///
     /// # Errors
     ///
     /// A `ReadError` where the text is no cassette, and a `ValueError`
-    /// where `most_bytes` is below 0.
-    #[php(sensitive(text), defaults(most_bytes = 16 << 20))]
-    pub fn __construct(text: &str, most_bytes: i64) -> Result<Self, PhpException> {
-        let bytes: usize = count(most_bytes, "the bytes of a cassette")?;
+    /// where `mostBytes` is below 0.
+    #[php(sensitive(text), defaults(mostBytes = 16 << 20))]
+    pub fn __construct(text: &str, mostBytes: i64) -> Result<Self, PhpException> {
+        let bytes: usize = count(mostBytes, "the bytes of a cassette")?;
         lunarlight_cassette::Cassette::from_json(text, Limits::new().bytes(bytes))
             .map(Self)
             .map_err(ReadError::thrown)

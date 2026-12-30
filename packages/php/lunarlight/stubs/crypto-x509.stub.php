@@ -626,12 +626,12 @@ namespace Lunarlight\Crypto {
         }
 
         /**
-         * The same certificate, holding from the second `not_before` to the second `not_after`, both
+         * The same certificate, holding from the second `notBefore` to the second `notAfter`, both
          * included, in seconds since the Unix epoch.
          *
          * @throws MadeError of `dates`
          */
-        public function holding(int $not_before, int $not_after): self
+        public function holding(int $notBefore, int $notAfter): self
         {
         }
 

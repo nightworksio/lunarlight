@@ -54,15 +54,15 @@ impl Prose {
     #[php(sensitive(text))]
     pub fn kind(
         text: BinarySlice<u8>,
-        least_letters: Option<i64>,
-        least_words: Option<i64>,
-        least_letter_share: Option<f64>,
+        leastLetters: Option<i64>,
+        leastWords: Option<i64>,
+        leastLetterShare: Option<f64>,
     ) -> String {
         let defaults = Thresholds::new();
         let thresholds = Thresholds {
-            least_letters: least_letters.map_or(defaults.least_letters, held),
-            least_words: least_words.map_or(defaults.least_words, held),
-            least_letter_share: least_letter_share.unwrap_or(defaults.least_letter_share),
+            least_letters: leastLetters.map_or(defaults.least_letters, held),
+            least_words: leastWords.map_or(defaults.least_words, held),
+            least_letter_share: leastLetterShare.unwrap_or(defaults.least_letter_share),
         };
         read(text.into(), &thresholds).name().to_owned()
     }

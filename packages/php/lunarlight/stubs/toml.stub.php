@@ -547,10 +547,10 @@ namespace Lunarlight\Toml {
         }
 
         /**
-         * Splices the table at `from_path` of `from` in at `path`. `from` may be this file.
+         * Splices the table at `fromPath` of `from` in at `path`. `from` may be this file.
          *
          * @param list<string> $path
-         * @param list<string> $from_path
+         * @param list<string> $fromPath
          * @throws TomlError as `put()`, and `no_source` or `source_mismatch` where `$from_path`
          *                   names no table of `$from`
          */
@@ -559,7 +559,7 @@ namespace Lunarlight\Toml {
             array $path,
             Toml $from,
             #[SensitiveParameter]
-            array $from_path,
+            array $fromPath,
         ): void {
         }
     }

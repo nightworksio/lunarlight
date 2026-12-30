@@ -98,8 +98,8 @@ impl Exchange {
     ///
     /// A `ValueError` where the token is not UTF-8.
     #[php(sensitive(subject))]
-    pub fn __construct(subject: &Secret, subject_type: &str) -> Result<Self, PhpException> {
-        let made = lunarlight_oauth::Exchange::new(subject.text()?, subject_type);
+    pub fn __construct(subject: &Secret, subjectType: &str) -> Result<Self, PhpException> {
+        let made = lunarlight_oauth::Exchange::new(subject.text()?, subjectType);
         Ok(Self(made))
     }
 
@@ -110,8 +110,8 @@ impl Exchange {
     ///
     /// A `ValueError` where the token is not UTF-8.
     #[php(sensitive(actor))]
-    pub fn actor(&self, actor: &Secret, actor_type: &str) -> Result<Self, PhpException> {
-        Ok(Self(self.0.clone().actor(actor.text()?, actor_type)))
+    pub fn actor(&self, actor: &Secret, actorType: &str) -> Result<Self, PhpException> {
+        Ok(Self(self.0.clone().actor(actor.text()?, actorType)))
     }
 }
 
@@ -189,12 +189,12 @@ impl Grant {
     #[php(sensitive(code))]
     pub fn authorization_code(
         code: &Secret,
-        redirect_uri: Option<&str>,
+        redirectUri: Option<&str>,
         verifier: Option<&Verifier>,
     ) -> Result<Self, PhpException> {
         let made = lunarlight_oauth::Grant::authorization_code(
             code.text()?,
-            redirect_uri,
+            redirectUri,
             verifier.map(|verifier| &verifier.0),
         );
         Ok(Self(made))
@@ -219,8 +219,8 @@ impl Grant {
 
     /// A grant of a type no factory here names, such as a SAML 2.0
     /// bearer's, with its own parameters added by `with()`.
-    pub fn extension(grant_type: &str) -> Self {
-        Self(lunarlight_oauth::Grant::extension(grant_type))
+    pub fn extension(grantType: &str) -> Self {
+        Self(lunarlight_oauth::Grant::extension(grantType))
     }
 
     /// The same grant, asking for a token for the resource `uri`; a token
@@ -242,8 +242,8 @@ impl Grant {
 
     /// The same grant, asking for a token of `tokenType`, one of
     /// `TokenType`'s (RFC 8693, section 2.1).
-    pub fn requested_token_type(&self, token_type: &str) -> Self {
-        Self(self.0.clone().requested_token_type(token_type))
+    pub fn requested_token_type(&self, tokenType: &str) -> Self {
+        Self(self.0.clone().requested_token_type(tokenType))
     }
 
     /// The same grant, with the parameter `name` set to `value`: one a

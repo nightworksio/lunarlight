@@ -195,15 +195,15 @@ impl PublicKey {
     }
 
     /// Whether the key is taken as `takes()` says, with an RSA modulus of
-    /// `fewest_bits` bits or more in place of `PublicKey::FEWEST_RSA_BITS`:
+    /// `fewestBits` bits or more in place of `PublicKey::FEWEST_RSA_BITS`:
     /// a rule about key sizes is the caller's, one that has promised to
     /// take what another verifier takes. A count below zero is none.
     ///
     /// # Errors
     ///
     /// As `kind()`.
-    pub fn takes_from(&self, fewest_bits: i64) -> Result<bool, PhpException> {
-        let fewest = usize::try_from(fewest_bits).unwrap_or(0);
+    pub fn takes_from(&self, fewestBits: i64) -> Result<bool, PhpException> {
+        let fewest = usize::try_from(fewestBits).unwrap_or(0);
         Ok(self.key()?.takes_from(fewest))
     }
 

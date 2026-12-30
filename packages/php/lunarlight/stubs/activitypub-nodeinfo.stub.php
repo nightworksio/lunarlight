@@ -125,17 +125,17 @@ namespace Lunarlight\ActivityPub\NodeInfo {
         public readonly ?int $localPosts;
 
         /**
-         * The usage of `users`, of `active_half_year` active in the last six months and
-         * `active_month` in the last month, and of `local_posts` made on the server, each where the
+         * The usage of `users`, of `activeHalfYear` active in the last six months and
+         * `activeMonth` in the last month, and of `localPosts` made on the server, each where the
          * server says.
          *
          * @throws ValueError where a count is below zero
          */
         public function __construct(
             ?int $users = null,
-            ?int $active_half_year = null,
-            ?int $active_month = null,
-            ?int $local_posts = null,
+            ?int $activeHalfYear = null,
+            ?int $activeMonth = null,
+            ?int $localPosts = null,
         ) {
         }
     }
@@ -176,9 +176,9 @@ namespace Lunarlight\ActivityPub\NodeInfo {
             string $version,
             Software $software,
             array $protocols,
-            ?bool $open_registrations = null,
+            ?bool $openRegistrations = null,
             ?Usage $usage = null,
-            ?string $node_name = null,
+            ?string $nodeName = null,
         ) {
         }
 

@@ -841,12 +841,12 @@ namespace Lunarlight\Config {
         }
 
         /**
-         * `desired` with every region `on_disk` holds intact carried into it.
+         * `desired` with every region `onDisk` holds intact carried into it.
          *
          * @throws ConfigError for a file past the limits, and a body with a line that starts as a
          *                     mark
          */
-        public function carried(#[SensitiveParameter] string $on_disk, #[SensitiveParameter] string $desired): string
+        public function carried(#[SensitiveParameter] string $onDisk, #[SensitiveParameter] string $desired): string
         {
         }
     }

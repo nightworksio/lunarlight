@@ -133,16 +133,16 @@ impl SelfSigned {
         Self::made(self.asked()?.with_common_name(name))
     }
 
-    /// The same certificate, holding from the second `not_before` to the
-    /// second `not_after`, both included, each in seconds since the Unix
+    /// The same certificate, holding from the second `notBefore` to the
+    /// second `notAfter`, both included, each in seconds since the Unix
     /// epoch.
     ///
     /// # Errors
     ///
     /// A `MadeError` of `MadeReason::Dates` where either is outside
     /// `FIRST_SECOND` to `LAST_SECOND`, or the first is after the last.
-    pub fn holding(&self, not_before: i64, not_after: i64) -> Result<Self, PhpException> {
-        Self::made(self.asked()?.holding(not_before, not_after))
+    pub fn holding(&self, notBefore: i64, notAfter: i64) -> Result<Self, PhpException> {
+        Self::made(self.asked()?.holding(notBefore, notAfter))
     }
 
     /// The same certificate, its key for `purposes`, a list of `Purpose`,

@@ -92,7 +92,7 @@ final class CiClassesTest extends TestCase
 
     public function testATokenIsReadFromTheVariableTheJobNames(): void
     {
-        $ask = new Ask(variable: 'SIGSTORE_ID_TOKEN', service_connection: 'c');
+        $ask = new Ask(variable: 'SIGSTORE_ID_TOKEN', serviceConnection: 'c');
         self::assertSame([null, 'SIGSTORE_ID_TOKEN', 'c'], [$ask->audience, $ask->variable, $ask->serviceConnection]);
         self::assertSame('sigstore', new Ask(audience: 'sigstore')->audience);
         $token = IdToken::find(['GITLAB_CI' => 'true', 'SIGSTORE_ID_TOKEN' => self::TOKEN], $ask);

@@ -206,7 +206,7 @@ namespace Lunarlight\Trace {
             int $batch = 512,
             int $attributes = 128,
             int $value = 4096,
-            int $wait_ms = 5000,
+            int $waitMs = 5000,
             int $series = 2000,
             int $bytes = 8388608,
         ) {

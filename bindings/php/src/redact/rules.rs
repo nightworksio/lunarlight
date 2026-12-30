@@ -58,7 +58,7 @@ impl Rules {
     /// A rule the engine cannot make is refused where a redactor is made of
     /// them, as an `InvalidRule`.
     #[php(
-        defaults(marker = MARKER, named_known = false),
+        defaults(marker = MARKER, namedKnown = false),
         sensitive(known, handed)
     )]
     pub fn __construct(
@@ -66,11 +66,11 @@ impl Rules {
         keys: Option<&Keys>,
         shapes: Option<&ZendHashTable>,
         known: Option<&ZendHashTable>,
-        named_known: bool,
+        namedKnown: bool,
         references: Option<&Keys>,
         handed: Option<&ZendHashTable>,
     ) -> Result<Self, PhpException> {
-        let mut writing = Written::new(marker, named_known);
+        let mut writing = Written::new(marker, namedKnown);
         writing.keys = keys.map(|keys| keys.engine().clone());
         if let Some(shapes) = shapes {
             writing.shapes = Some(shapes.values().map(shape).collect::<Result<_, _>>()?);

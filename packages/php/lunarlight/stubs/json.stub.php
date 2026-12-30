@@ -274,12 +274,12 @@ namespace Lunarlight\Json {
 
         /**
          * Each level indented by `indent`, a number of spaces or `'tab'`, and each line ended by
-         * `line_end`.
+         * `lineEnd`.
          *
          * @throws JsonError of {@see Reason::TooWide} for more than {@see Layout::MOST_INDENT} spaces
          * @throws ValueError for a number below 0 or a text other than `'tab'`
          */
-        public function __construct(int|string|null $indent = 2, ?LineEnd $line_end = LineEnd::Lf)
+        public function __construct(int|string|null $indent = 2, ?LineEnd $lineEnd = LineEnd::Lf)
         {
         }
     }

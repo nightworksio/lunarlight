@@ -64,29 +64,29 @@ impl Session {
     /// told otherwise.
     const HANDED: i64 = 409;
 
-    /// A session opened by sending `sign_in`, whose answer sets it, over
+    /// A session opened by sending `signIn`, whose answer sets it, over
     /// `jar`, which keeps its cookies from then on; carried in cookies, or
-    /// in the header `carried_in`, which the answer that signs in names it
-    /// in, and ended by an answer of `refused_with`, 401 where it is left
+    /// in the header `carriedIn`, which the answer that signs in names it
+    /// in, and ended by an answer of `refusedWith`, 401 where it is left
     /// out.
     ///
     /// # Errors
     ///
     /// A `ValueError` where `jar` keeps another session's cookies or
-    /// `refused_with` is no status, and an `Error` where PHP made `jar` or
-    /// `sign_in` with no constructor, which it never does.
+    /// `refusedWith` is no status, and an `Error` where PHP made `jar` or
+    /// `signIn` with no constructor, which it never does.
     pub fn signing_in(
         jar: &Jar,
-        sign_in: &Request,
-        carried_in: Option<&str>,
-        refused_with: Option<i64>,
+        signIn: &Request,
+        carriedIn: Option<&str>,
+        refusedWith: Option<i64>,
     ) -> Result<Self, PhpException> {
-        let sign_in = held(sign_in.0.as_ref())?.clone();
-        let refused = refused_with.map(status_of).transpose()?;
+        let signIn = held(signIn.0.as_ref())?.clone();
+        let refused = refusedWith.map(status_of).transpose()?;
         let refused = refused.unwrap_or(lunarlight_http::session::SIGNED_OUT);
         let (session, clock) = jar.opened(|jar: Kept<Told>| {
-            let session = lunarlight_http::Session::signing_in(jar, sign_in);
-            let session = match carried_in {
+            let session = lunarlight_http::Session::signing_in(jar, signIn);
+            let session = match carriedIn {
                 Some(header) => session.carried_in(header),
                 None => session,
             };
@@ -96,24 +96,20 @@ impl Session {
             session,
             clock,
             opening: "sign_in",
-            carried: carried_in.map(str::to_owned),
+            carried: carriedIn.map(str::to_owned),
             refused,
         })))
     }
 
     /// A session handed over in the header `header` of the answer that
-    /// refuses a request, by the status `refused_with`, 409 where it is left
+    /// refuses a request, by the status `refusedWith`, 409 where it is left
     /// out, and carried back in that header, over `jar`.
     ///
     /// # Errors
     ///
     /// As `signingIn()`.
-    pub fn handed(
-        jar: &Jar,
-        header: &str,
-        refused_with: Option<i64>,
-    ) -> Result<Self, PhpException> {
-        let refused = refused_with.map(status_of).transpose()?;
+    pub fn handed(jar: &Jar, header: &str, refusedWith: Option<i64>) -> Result<Self, PhpException> {
+        let refused = refusedWith.map(status_of).transpose()?;
         let refused = refused.unwrap_or(lunarlight_http::session::HANDED);
         let (session, clock) = jar.opened(|jar: Kept<Told>| {
             lunarlight_http::Session::handed(jar, header).refused_with(refused)

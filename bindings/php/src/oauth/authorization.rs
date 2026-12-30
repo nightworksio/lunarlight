@@ -183,12 +183,12 @@ impl Authorization {
     /// The most parameters a browser comes back with that are read.
     const MOST_CALLBACK_FIELDS: usize = lunarlight_oauth::MOST_CALLBACK_FIELDS;
 
-    /// A request for a code for the client `client_id`, sending `state` and
+    /// A request for a code for the client `clientId`, sending `state` and
     /// the challenge of `verifier`. Each is what keeps the code to the
     /// browser that asked for it, so neither is left out.
-    pub fn __construct(client_id: &str, state: &State, verifier: &Verifier) -> Self {
+    pub fn __construct(clientId: &str, state: &State, verifier: &Verifier) -> Self {
         Self(lunarlight_oauth::Authorization::new(
-            client_id,
+            clientId,
             &state.0,
             &verifier.0,
         ))

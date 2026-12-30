@@ -39,16 +39,16 @@ namespace Lunarlight\Prose {
          * that order, or `prose` where it fits none and meets the thresholds, or `other`.
          *
          * A threshold left out is the class's constant. A text is prose where it has
-         * `least_letters` letters, of any script, `least_words` words that hold a letter, and
-         * `least_letter_share` of its characters, from 0 to 1 and white space left out, are
+         * `leastLetters` letters, of any script, `leastWords` words that hold a letter, and
+         * `leastLetterShare` of its characters, from 0 to 1 and white space left out, are
          * letters. A count below zero asks for none, as zero does.
          */
         public static function kind(
             #[SensitiveParameter]
             string $text,
-            ?int $least_letters = null,
-            ?int $least_words = null,
-            ?float $least_letter_share = null,
+            ?int $leastLetters = null,
+            ?int $leastWords = null,
+            ?float $leastLetterShare = null,
         ): string {
         }
 

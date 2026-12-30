@@ -139,14 +139,14 @@ impl SetCookie {
         Ok(Self(Some(self.cookie()?.clone().http_only())))
     }
 
-    /// The same cookie, sent from another site as `same_site` says.
+    /// The same cookie, sent from another site as `sameSite` says.
     ///
     /// # Errors
     ///
     /// As `expires()`.
-    pub fn same_site(&self, same_site: SameSite) -> Result<Self, PhpException> {
+    pub fn same_site(&self, sameSite: SameSite) -> Result<Self, PhpException> {
         Ok(Self(Some(
-            self.cookie()?.clone().same_site(same_site.read()),
+            self.cookie()?.clone().same_site(sameSite.read()),
         )))
     }
 

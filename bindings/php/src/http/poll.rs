@@ -43,11 +43,11 @@ pub struct Validators(poll::Validators);
 
 #[php_impl]
 impl Validators {
-    /// `etag` and `last_modified`, each where an earlier answer gave it, as
+    /// `etag` and `lastModified`, each where an earlier answer gave it, as
     /// the caller kept them, and where a request can carry it back; none
     /// where both are left out.
-    pub fn __construct(etag: Option<&str>, last_modified: Option<&str>) -> Self {
-        Self(poll::Validators::given(etag, last_modified))
+    pub fn __construct(etag: Option<&str>, lastModified: Option<&str>) -> Self {
+        Self(poll::Validators::given(etag, lastModified))
     }
 
     /// The validators `response` carries, each where a request can carry
@@ -278,19 +278,19 @@ pub struct ReadBack(Option<poll::ReadBack>);
 #[php_impl]
 impl ReadBack {
     /// The read of a listing ordered by time, newest first, after the poll
-    /// that left `before`, reading at most `most_pages`, one where it is
+    /// that left `before`, reading at most `mostPages`, one where it is
     /// none.
     ///
     /// # Errors
     ///
-    /// A `ValueError` where `most_pages` is below zero.
-    pub fn __construct(before: &Cursor, most_pages: i64) -> Result<Self, PhpException> {
-        let most = number::limit(most_pages)?;
+    /// A `ValueError` where `mostPages` is below zero.
+    pub fn __construct(before: &Cursor, mostPages: i64) -> Result<Self, PhpException> {
+        let most = number::limit(mostPages)?;
         Ok(Self(Some(poll::ReadBack::new(before.0.clone(), most))))
     }
 
     /// The read of a listing in whatever order it is listed: every page up
-    /// to `most_pages`, whatever a page holds. Its first page is asked for
+    /// to `mostPages`, whatever a page holds. Its first page is asked for
     /// whatever it holds, or, where the read is `conditional`, only where it
     /// changed since the poll before.
     ///
@@ -298,12 +298,8 @@ impl ReadBack {
     ///
     /// As the constructor.
     #[php(defaults(conditional = false))]
-    pub fn whole(
-        before: &Cursor,
-        most_pages: i64,
-        conditional: bool,
-    ) -> Result<Self, PhpException> {
-        let read = poll::ReadBack::whole(before.0.clone(), number::limit(most_pages)?);
+    pub fn whole(before: &Cursor, mostPages: i64, conditional: bool) -> Result<Self, PhpException> {
+        let read = poll::ReadBack::whole(before.0.clone(), number::limit(mostPages)?);
         Ok(Self(Some(if conditional {
             read.conditional()
         } else {

@@ -29,12 +29,12 @@ impl Spelling {
     }
 
     /// `value` in every spelling, each text once, and with each also in
-    /// lower case and in upper case where `either_case`. A blank value has
+    /// lower case and in upper case where `eitherCase`. A blank value has
     /// none.
     #[php(sensitive(value))]
-    pub fn spellings(value: &str, either_case: bool) -> Vec<String> {
+    pub fn spellings(value: &str, eitherCase: bool) -> Vec<String> {
         let value: Secret<String> = Secret::new(value);
-        let spelled = if either_case {
+        let spelled = if eitherCase {
             lunarlight_redact::spellings_in_either_case(&value)
         } else {
             lunarlight_redact::spellings(&value)

@@ -200,13 +200,13 @@ impl Media {
     /// Everyone, as an activity addresses them.
     const PUBLIC: &str = media::PUBLIC;
 
-    /// Whether a document answered with the `Content-Type` `content_type`
+    /// Whether a document answered with the `Content-Type` `contentType`
     /// is an `ActivityPub` document: `application/activity+json` with any
     /// parameters, or `application/ld+json` with a `profile` that names the
     /// Activity Streams context among its URIs, read as `reading` says. A
     /// field that is none is no document.
     #[php(defaults(reading = MediaReading::Strict))]
-    pub fn is_activity_json(content_type: Option<&str>, reading: MediaReading) -> bool {
-        media::is_activity_json(content_type, reading.read())
+    pub fn is_activity_json(contentType: Option<&str>, reading: MediaReading) -> bool {
+        media::is_activity_json(contentType, reading.read())
     }
 }

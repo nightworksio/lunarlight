@@ -226,11 +226,11 @@ namespace Lunarlight\Ical {
         }
 
         /**
-         * The same calendar holding `free_busy` after the components it holds.
+         * The same calendar holding `freeBusy` after the components it holds.
          *
          * @throws IcalError of {@see Reason::Year} where a time is outside the years 0 to 9999
          */
-        public function withFreeBusy(FreeBusy $free_busy): self
+        public function withFreeBusy(FreeBusy $freeBusy): self
         {
         }
 

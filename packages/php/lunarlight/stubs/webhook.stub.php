@@ -500,7 +500,7 @@ namespace Lunarlight\Webhook {
         public readonly string $cloud;
 
         /** @throws ValueError where `$cloud` is neither `public` nor `us_government` */
-        public function __construct(string $app_id, ?string $cloud = null)
+        public function __construct(string $appId, ?string $cloud = null)
         {
         }
 

@@ -346,13 +346,13 @@ namespace Lunarlight\OAuth {
         public readonly string $url;
 
         /**
-         * The metadata of `issuer`, published where `well_known` says, at
+         * The metadata of `issuer`, published where `wellKnown` says, at
          * `/.well-known/openid-configuration` where it is left out.
          *
          * @throws OAuthError of `bad_url` where `issuer` is not one a credential may be sent to, or
          *                    has a query or a fragment
          */
-        public function __construct(string $issuer, ?WellKnown $well_known = null)
+        public function __construct(string $issuer, ?WellKnown $wellKnown = null)
         {
         }
 

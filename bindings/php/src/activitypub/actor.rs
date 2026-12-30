@@ -196,7 +196,7 @@ impl Owned {
         never_made()
     }
 
-    /// The key `key`, whose id is `key_id`, held by `actor`, as the caller
+    /// The key `key`, whose id is `keyId`, held by `actor`, as the caller
     /// kept it from an earlier delivery and vouches for it: no document is
     /// read. A delivery that does not hold under it is checked with the key
     /// fetched again before it is refused, as the actor may have changed
@@ -209,13 +209,13 @@ impl Owned {
     /// the key's origin; an `Error` where the key was not made by the
     /// extension, which PHP never makes of a final class of it.
     pub fn kept(
-        key_id: &str,
+        keyId: &str,
         actor: &str,
         key: &PublicKey,
         rules: Option<&Rules>,
     ) -> Result<Self, PhpException> {
         let rules = Rules::or_own(rules);
-        let kept = lunarlight_activitypub::Owned::kept(key_id, actor, key.key()?.clone(), &rules);
+        let kept = lunarlight_activitypub::Owned::kept(keyId, actor, key.key()?.clone(), &rules);
         kept.map(Self).map_err(ActivityPubError::thrown)
     }
 
@@ -316,7 +316,7 @@ pub struct Key;
 
 #[php_impl]
 impl Key {
-    /// What `body`, the document `key_id` names, read within `rules`, says
+    /// What `body`, the document `keyId` names, read within `rules`, says
     /// of that key: an `Owned` where the document is the actor's that holds
     /// it, and a `Claimed` where it is the key's own and names its owner,
     /// whose document must list it.
@@ -328,11 +328,11 @@ impl Key {
     /// lists no such key, or the key is no public key that is read.
     pub fn read(
         body: BinarySlice<u8>,
-        key_id: &str,
+        keyId: &str,
         rules: Option<&Rules>,
     ) -> Result<Zval, PhpException> {
         let rules = Rules::or_own(rules);
-        let found = lunarlight_activitypub::key(body.into(), key_id, &rules);
+        let found = lunarlight_activitypub::key(body.into(), keyId, &rules);
         let found = match found.map_err(ActivityPubError::thrown)? {
             Found::Held(owned) => Owned(owned).into_zval(false),
             Found::Claimed(claimed) => Claimed(claimed).into_zval(false),

@@ -27,21 +27,21 @@ pub struct FormLimits(form::Limits);
 
 #[php_impl]
 impl FormLimits {
-    /// At most `most_bytes` bytes and `most_fields` fields, each the
+    /// At most `mostBytes` bytes and `mostFields` fields, each the
     /// reader's own where it is left out: a mebibyte and a thousand.
     ///
     /// # Errors
     ///
     /// A `ValueError` where either is below zero.
     pub fn __construct(
-        most_bytes: Option<i64>,
-        most_fields: Option<i64>,
+        mostBytes: Option<i64>,
+        mostFields: Option<i64>,
     ) -> Result<Self, PhpException> {
         let mut limits = form::Limits::new();
-        if let Some(bytes) = most_bytes {
+        if let Some(bytes) = mostBytes {
             limits = limits.bytes(number::limit(bytes)?);
         }
-        if let Some(fields) = most_fields {
+        if let Some(fields) = mostFields {
             limits = limits.fields(number::limit(fields)?);
         }
         Ok(Self(limits))
