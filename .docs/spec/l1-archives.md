@@ -25,8 +25,10 @@ written form are in [L1 formats](l1-formats.md).
   `C:x` without its `.`, is refused as `absolute`. An entry that is made
   for writing is held to the same reading, so what is written is read.
 - An `EntryKind` is `file`, `directory`, `hard_link`, `symbolic_link`,
-  `character_device`, `block_device` or `fifo`. Only a file holds bytes.
-  No link is followed or made, and a link's target is not read.
+  `character_device`, `block_device` or `fifo`. Only a file holds bytes,
+  and any other entry whose header or pax record says a size that is not
+  0 is refused as `header`, since readers part over those bytes. No link
+  is followed or made, and a link's target is not read.
 - A header's checksum is the sum of its bytes as unsigned numbers. An
   archive ends at two empty blocks; one that ends before them, or with a
   pax header or a long name no entry follows, is refused as `truncated`.
