@@ -49,6 +49,9 @@ binding carries the components it chooses:
   `messageformat-dates`, `messageformat-lists` and
   `messageformat-numbers`, how a locale writes each, which a binding may
   leave out;
+- `openid`: an `OpenID` Connect ID token, or a bearer token, checked
+  against the rules a caller states, or screened against them with no
+  key, and what a token that was checked says;
 - `problem`: a problem's document and exit code, problems said once
   with how often they came, whether a code's declaration explains it,
   and how long a retry waits;
@@ -65,10 +68,13 @@ binding carries the components it chooses:
   its file; with `zones`, a zone by its name, from a time zone database
   a build may leave out;
 - `secret`: a secret's value held as a handle, the one way a secret
-  crosses into the bridge: an operation's JSON names each it is handed
-  by its place, so no credential crosses as text, whether it is a key,
-  a token, a value a redactor knows or a header that carries one; and
-  the hosts a secret is bound to, which are no secret, read as text;
+  crosses the bridge either way: an operation's JSON names each it is
+  handed by its place, and each credential it makes, a token or a code
+  minted, a session's id or a value a redactor takes out or spells, is
+  answered as one beside its JSON, so no credential crosses as text,
+  whether it is a key, a token, a value a redactor knows or a header
+  that carries one; and the hosts a secret is bound to, which are no
+  secret, read as text;
 - `session`: a session's id drawn from random bytes the host hands, its
   key, where it stands against its idle and absolute limits, and the
   check that a request which changes something came from the
@@ -86,9 +92,10 @@ binding carries the components it chooses:
   against the ceremony it began;
 - `webhook`: verifying a delivery or a pushed token, and accepting either
   once;
-- `webhook-id-token`: `webhook`, and checking an ID token against the
-  rules a caller states, which a binding that verifies vendors'
-  deliveries leaves out;
+- `webhook-id-token`: `webhook` and `openid`, the token Microsoft's Bot
+  Framework sends with an activity checked under `openid`'s rules, and
+  an ID token taken once as a delivery is, which a binding that verifies
+  vendors' deliveries leaves out;
 - `webhook-sign`: `webhook`, and signing a delivery as its vendor would,
   which a binding that only verifies leaves out.
 

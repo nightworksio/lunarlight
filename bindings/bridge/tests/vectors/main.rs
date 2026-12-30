@@ -28,6 +28,7 @@
         feature = "http",
         feature = "locale",
         feature = "messageformat",
+        feature = "openid",
         feature = "problem",
         feature = "redact",
         feature = "secret",
@@ -60,6 +61,8 @@ mod http;
 mod locale;
 #[cfg(test)]
 mod messageformat;
+#[cfg(test)]
+mod openid;
 #[cfg(test)]
 mod problem;
 #[cfg(test)]
