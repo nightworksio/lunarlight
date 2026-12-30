@@ -16,6 +16,7 @@ use crate::cors::add;
 use crate::held::Hold;
 use crate::hosted::Runs;
 use crate::incoming::Incoming;
+use crate::later::Leave;
 use crate::nonce::Source;
 use crate::reader::Readers;
 use crate::start::StartError;
@@ -589,8 +590,8 @@ pub(crate) fn keeping<C: 'static>(kept: Vec<Put>, handler: Erased<C>) -> Erased<
 impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// Whether each of its routes is given what its handler takes: by the
     /// route itself, which was asked as it was added, by an admission,
-    /// middleware or readers the application took, before it or after, or by
-    /// the host
+    /// middleware, readers or a [`Later`](crate::Later) the application took,
+    /// before it or after, or by the host
     /// that runs `runs`, which gives it a source of random bytes and says
     /// whether it streams. What is taken before a route is looked for is
     /// given by an admission or that source alone, as nothing else has run.
@@ -606,7 +607,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             .then(|| [TypeId::of::<BodyStream>(), TypeId::of::<AnswerStream>()]);
         let first: Vec<TypeId> = self.admissions.kinds().chain(source).collect();
         let readers = self.pipeline.readers.as_ref().map(|(kind, _)| *kind);
-        let later = self.middleware.kinds().chain(readers);
+        let leaves = self.later.is_some().then(TypeId::of::<Leave>);
+        let later = self.middleware.kinds().chain(readers).chain(leaves);
         let given: Vec<TypeId> = first
             .iter()
             .copied()

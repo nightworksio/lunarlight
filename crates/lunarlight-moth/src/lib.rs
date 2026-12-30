@@ -198,6 +198,10 @@
 //!   answered, which its host asks for with [`App::afterwards`] where it
 //!   can do work that answers no one, [`Then`] saying whether it goes on
 //!   once that is done: what a watch kept, sent on.
+//! - [`App::later`]: the work a handler leaves through a [`Leave`] to be
+//!   done once its answer is written, held to a [`Later`]'s bound, a
+//!   request past it answered `503` as [`Busy`]; each piece cut at its
+//!   deadline, and named by [`App::undone`] where its host stops first.
 //! - [`App::liveness`], [`App::readiness`] and [`App::doctor`]: whether
 //!   the application is up, whether it is ready, as the checks of a
 //!   [`Health`] say, and `lunarlight-doctor`'s report of every check, past
@@ -636,6 +640,7 @@ mod incoming;
 mod jobs;
 mod json;
 mod keyed;
+mod later;
 #[cfg(feature = "limit")]
 mod limit;
 mod log;
@@ -716,6 +721,7 @@ pub use incoming::Incoming;
 pub use jobs::{Fired, JobError, LOOK_EVERY, next_look};
 pub use json::Json;
 pub use keyed::Keyed;
+pub use later::{Busy, Later, Leave, Place, Undone, Unfinished};
 #[cfg(feature = "limit")]
 pub use limit::{Fails, RateLimits};
 pub use log::{

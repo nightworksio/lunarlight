@@ -11,7 +11,7 @@ use http::request::Parts;
 use http::{Method, Request, StatusCode};
 use lunarlight_clock::Clock;
 use lunarlight_http::{Listening, PathTemplate};
-use lunarlight_port::Boxed;
+use lunarlight_port::{Boxed, all};
 #[cfg(feature = "problem")]
 use lunarlight_problem::{Code, Explain};
 use lunarlight_rand::Random;
@@ -33,6 +33,7 @@ use crate::ids::{RequestId, RequestIds};
 use crate::incoming::Incoming;
 #[cfg(feature = "schedule")]
 use crate::jobs::Job;
+use crate::later::{Later, Leftovers, Unfinished};
 #[cfg(feature = "limit")]
 use crate::limit::RateLimits;
 use crate::log::{Level, Line, Log};
@@ -127,6 +128,8 @@ pub struct App<C, K: Hold = Unheld> {
     jobs: Vec<Job<C>>,
     /// What it does once it has answered, in the order it was handed it.
     afters: Afters,
+    /// The work its handlers leave, where it was handed a [`Later`].
+    pub(crate) later: Option<Arc<Leftovers>>,
     /// Whether it holds a connection: a type alone, which a host's `serve`
     /// is held to.
     holding: PhantomData<fn() -> K>,
@@ -158,6 +161,7 @@ impl<C: Send + Sync + 'static> App<C> {
             #[cfg(feature = "schedule")]
             jobs: Vec::new(),
             afters: Afters::default(),
+            later: None,
             holding: PhantomData,
         }
     }
@@ -185,6 +189,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             #[cfg(feature = "schedule")]
             jobs: self.jobs,
             afters: self.afters,
+            later: self.later,
             holding: PhantomData,
         }
     }
@@ -353,16 +358,85 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// Whether it does any work once it has answered, which its host is to
     /// ask for.
     pub(crate) fn has_afters(&self) -> bool {
-        !self.afters.is_empty()
+        !self.afters.is_empty() || self.later.is_some()
     }
 
     /// The work it does now that it has answered, each [`After`]'s beside
     /// the others, or `None` where none has any: what its host runs where it
     /// can do work that answers no one, `then` saying whether the host goes
     /// on once it is done.
+    ///
+    /// The work its handlers left through a [`Leave`](crate::Leave), each
+    /// piece not yet started, is started among it, as
+    /// [`leftover`](Self::leftover) starts it.
     #[must_use]
     pub fn afterwards(&self, then: Then) -> Option<Boxed<'static, ()>> {
-        self.afters.work(then)
+        let works: Vec<Boxed<'static, ()>> = self
+            .leftover()
+            .into_iter()
+            .chain(self.afters.work(then))
+            .collect();
+        match works.len() {
+            0 | 1 => works.into_iter().next(),
+            _ => Some(Box::pin(all(works))),
+        }
+    }
+
+    /// The application, keeping the work its handlers leave once their
+    /// answers are written as `later` bounds it: how many pieces may be left
+    /// and not yet done, and how long each may run.
+    ///
+    /// A handler takes a [`Leave`](crate::Leave) to hold a place and leave
+    /// work in it, and its host starts the work among the work after its
+    /// answers, as [`afterwards`](Self::afterwards) says; one that cannot
+    /// work once an answer is written does not start the application.
+    #[must_use]
+    pub fn later(mut self, later: Later) -> Self {
+        self.later = Some(Arc::new(Leftovers::new(later)));
+        self
+    }
+
+    /// The work its handlers left that no host started yet, started now,
+    /// each piece beside the others and each cut at its deadline, or `None`
+    /// where there is none.
+    ///
+    /// [`afterwards`](Self::afterwards) starts it too. A host that asks for
+    /// that work at a pace of its own, a native process each second, starts
+    /// this as soon as [`left`](Self::left) says there is some, so that the
+    /// work after an answer gathers as it did and the work a handler left
+    /// does not wait.
+    #[must_use]
+    pub fn leftover(&self) -> Option<Boxed<'static, ()>> {
+        self.later.as_ref().and_then(Leftovers::started)
+    }
+
+    /// Done once a handler left work that no host started yet: at once
+    /// where some waits, and never where the application was handed no
+    /// [`Later`].
+    #[must_use]
+    pub fn left(&self) -> Boxed<'static, ()> {
+        match &self.later {
+            Some(later) => later.left(),
+            None => Box::pin(std::future::pending()),
+        }
+    }
+
+    /// What a stop leaves undone of the work its handlers left: each piece
+    /// not yet done, by its name, in the order it was left, and the work
+    /// that tells each it is [`Undone::Stopped`](crate::Undone::Stopped).
+    /// A host that stops calls it once it can wait for the work no longer,
+    /// writes each name into its log, and runs the telling.
+    ///
+    /// A piece that had not started never starts, and one that runs is told
+    /// as it runs, so whatever gives the work back, a delivery let go of for
+    /// its sender to send again, is done before the host is gone. Each is
+    /// named and told once. A host whose platform gives it no stop, one that
+    /// ends its work by a time of its own, leaves the deadline to bound it.
+    pub fn undone(&self) -> Unfinished {
+        match &self.later {
+            Some(later) => later.undone(),
+            None => Unfinished::none(),
+        }
     }
 
     /// A line of its host's own, `text` at `level`, through the redactor

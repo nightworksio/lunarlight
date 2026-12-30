@@ -71,6 +71,10 @@
 //!   after the answer it ran beside writes `after the tick`: before it ran
 //!   there is no work after an answer, so a host that does the work after a
 //!   job an answer woke is told apart from one that leaves it.
+//! - Where [`later`] added them, as every host's test does: `POST /later`,
+//!   `left`, which leaves a piece of work to be done once it is answered;
+//!   and `POST /later/twice`, which asks for two places where [`PLACES`]
+//!   holds one, and is answered `503` as `busy`, with a `Retry-After`.
 //! - `GET /panicking`, which panics, on a host whose process unwinds.
 //! - `GET /staff`, `desk`, and `GET /staff/{name}`, the `name` the path
 //!   names: the routes of a group, behind its guard, which hides them,
@@ -100,6 +104,7 @@
 //! read the answer's `x-request-id`.
 
 use std::hint::black_box;
+use std::num::NonZeroUsize;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -114,9 +119,9 @@ use lunarlight_store::{Kv, Limit, Limiter, Once, Rate};
 
 use crate::{
     Admission, Answer, AnswerStream, Answered, App, Before, Body, BodyFault, BodyStream, Cors,
-    Extract, Fails, File, FileAsked, Group, Idempotent, Incoming, Limits, Need, Packed, Path, Peer,
-    Pieces, Query, RateLimits, Refusal, Response, RouteError, StreamBounds, TrustedProxies, Wiring,
-    before_fn,
+    Extract, Fails, File, FileAsked, Group, Idempotent, Incoming, Later, Leave, Limits, Need,
+    Packed, Path, Peer, Pieces, Query, RateLimits, Refusal, Response, RouteError, StreamBounds,
+    TrustedProxies, Wiring, before_fn,
 };
 
 /// The path of the script that asks a host the shared suite, in the checkout
@@ -148,6 +153,10 @@ pub const READ_WITHIN: Duration = Duration::from_secs(60);
 
 /// How many requests to `GET /limited` one client may send a minute.
 pub const BURST: u32 = 2;
+
+/// How many pieces of work its handlers may leave and not yet have done,
+/// where [`later`] added them.
+pub const PLACES: NonZeroUsize = NonZeroUsize::MIN;
 
 /// The port it listens at, which a `Host` with no port names.
 const PORT: u16 = 80;
@@ -264,6 +273,34 @@ pub fn streaming(app: App<()>) -> Result<App<()>, RouteError> {
         .get("/numbers", numbers)?
         .get("/sized", sized)?
         .get("/large", large)
+}
+
+/// `app`, its handlers' work after their answers held to [`PLACES`], with
+/// the route that leaves a piece of it and the one that finds no place.
+/// Every host does the work after an answer, so every host's test adds
+/// them, and none writes a copy of its own.
+///
+/// # Errors
+///
+/// [`RouteError`] where one cannot be added, which none of them is.
+pub fn later(app: App<()>) -> Result<App<()>, RouteError> {
+    app.later(Later::new(PLACES))
+        .post("/later", left)?
+        .post("/later/twice", twice)
+}
+
+/// Leaves a piece of work, which is done at once.
+async fn left(leave: Leave) -> Result<&'static str, Refusal> {
+    leave.place()?.leave("conformance", async {}, |_| async {});
+    Ok("left")
+}
+
+/// Asks for two places at once, which its bound has not.
+async fn twice(leave: Leave) -> Result<&'static str, Refusal> {
+    let first = leave.place()?;
+    let second = leave.place()?;
+    drop((first, second));
+    Ok("two places")
 }
 
 /// How many bytes its body has, none of them kept.

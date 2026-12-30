@@ -2,15 +2,17 @@
 //! runtime holds it.
 
 use std::future::Future;
+use std::sync::Arc;
 
 use http::Request;
 use http::request::Parts;
-use lunarlight_clock::Timer;
+use lunarlight_clock::{DynTimer, Timer};
 
 use super::App;
 use super::answering::{Admits, Arrived};
 use crate::handover::{Handed, HostBody};
 use crate::held::Hold;
+use crate::later::Leave;
 use crate::stream::read::Arriving;
 
 /// How the body of a request handed over is read: by its handler, as it asks,
@@ -40,9 +42,14 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     ///
     /// `admits` reaches the request whichever way its body is read. One whose
     /// body was not read reaches no route, so nothing asks it there.
+    ///
+    /// `timer` is the request's own: beside its body, it cuts the work its
+    /// handler leaves through a [`Leave`] at its deadline, as
+    /// [`App::later`] says, so a host hands every request one that wakes
+    /// what waits for it.
     pub fn answer_from<'a, B, T>(
         &'a self,
-        head: Parts,
+        mut head: Parts,
         body: B,
         timer: T,
         admits: Option<Admits<'a>>,
@@ -51,6 +58,13 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         B: HostBody + 'a,
         T: Timer + Send + 'static,
     {
+        let timer = Arc::new(timer);
+        if let Some(left) = &self.later {
+            let shared: Arc<T> = Arc::clone(&timer);
+            let cutting: Arc<dyn DynTimer + Send> = shared;
+            head.extensions
+                .insert(Leave::new(Arc::clone(left), cutting));
+        }
         let reading = if self.reads_pieces(&head) {
             Reading::Pieces(Arriving::new(body.pieces(), self.most_read(), timer))
         } else {
