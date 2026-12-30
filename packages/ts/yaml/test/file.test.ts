@@ -88,6 +88,7 @@ describe('a Yaml file', () => {
         expect(found(['a', '2'])).toBeUndefined();
         expect(found(['a', '0', 'b'])).toBeUndefined();
         expect(found(['d'])).toBeUndefined();
+        expect(found(['d', 'e'])).toBeUndefined();
         expect(file.get([])?.kind).toBe('mapping');
     });
 });
