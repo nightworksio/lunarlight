@@ -99,6 +99,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   machine's wall clock once a minute at least, so that a clock set right
   or a machine that slept moves a job by no more than that. Two runs of
   one job never overlap, and a run is handed the instant it was due at.
+  A job of `App::schedule_at` is looked at once it starts, once it ran
+  and once a minute, and runs at the moment the application names, so
+  one named sooner meanwhile runs within a minute of it.
 - **It streams a body** its handler reads, or writes, piece by piece, as
   `hyper` has it. A connection past its life is kept until that body
   ended, and no longer than the time `Limits::reading` or

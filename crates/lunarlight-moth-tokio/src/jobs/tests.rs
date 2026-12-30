@@ -397,3 +397,64 @@ async fn each_job_is_a_task_that_ends_as_the_process_stops() {
     }
     assert_eq!(said(&kept), Vec::<String>::new());
 }
+
+#[tokio::test]
+async fn a_job_of_a_moment_runs_at_it_and_again_a_minute_later_where_a_run_left_it() {
+    let clock = FakeClock::at(at("2026-01-01T00:00:30Z"));
+    let timer = FakeTimer::new(&clock);
+    let (stop, told) = watch::channel(false);
+    let runs: Runs = Arc::new(Mutex::new(Vec::new()));
+    let (noted, seen) = (Arc::clone(&runs), clock.clone());
+    let moment = SystemTime::try_from(at("2026-01-01T00:00:40Z")).unwrap();
+    let app = App::new(()).schedule_at(
+        "post",
+        move |_| async move { Ok::<_, io::Error>(Some(moment)) },
+        move |_, fired: Fired| {
+            let run = {
+                let mut runs = noted.lock().unwrap();
+                runs.push((seen.now(), Timestamp::try_from(fired.due()).unwrap()));
+                runs.len()
+            };
+            if run >= 2 {
+                stop.send_replace(true);
+            }
+            async { Ok::<(), io::Error>(()) }
+        },
+    );
+    let app = Arc::new(app.unwrap());
+    let (notes, _) = redacted();
+    let looking = looked(&app, "post", &clock, &timer, stopped(told), &notes);
+    timer.run(looking).await;
+    let due = at("2026-01-01T00:00:40Z");
+    assert_eq!(
+        *runs.lock().unwrap(),
+        [(due, due), (at("2026-01-01T00:01:40Z"), due)]
+    );
+}
+
+#[tokio::test]
+async fn a_job_of_a_moment_that_names_none_is_looked_at_once_a_minute() {
+    let clock = FakeClock::at(at("2026-01-01T00:00:00Z"));
+    let timer = FakeTimer::new(&clock);
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let (noted, seen) = (Arc::clone(&asked), clock.clone());
+    let app = App::new(()).schedule_at(
+        "post",
+        move |_| {
+            noted.lock().unwrap().push(seen.now());
+            async { Ok::<Option<SystemTime>, io::Error>(None) }
+        },
+        |_, _| async { Ok::<(), io::Error>(()) },
+    );
+    let app = Arc::new(app.unwrap());
+    let (notes, kept) = redacted();
+    // Stopped two minutes and a half in.
+    let stop = timer.sleep(Duration::from_secs(150));
+    timer
+        .run(looked(&app, "post", &clock, &timer, stop, &notes))
+        .await;
+    let asked = asked.lock().unwrap();
+    assert!(asked.contains(&at("2026-01-01T00:01:00Z")), "{asked:?}");
+    assert!(asked.contains(&at("2026-01-01T00:02:00Z")), "{asked:?}");
+    assert!(said(&kept).is_empty());
+}

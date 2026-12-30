@@ -1,13 +1,14 @@
 //! An application's scheduled jobs, each fired by a timer at the instants
-//! its schedule or its interval names.
+//! its schedule or its interval names, or at the moment the application
+//! names each time it is looked at.
 
 use std::future::Future;
 use std::pin::pin;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use lunarlight_clock::{Clock, SystemClock, Timer};
-use lunarlight_moth::{App, Hold, Level};
+use lunarlight_moth::{App, Hold, Level, next_look};
 use lunarlight_port::{Raced, first};
 use lunarlight_schedule::When;
 use tokio::sync::watch;
@@ -28,8 +29,8 @@ use crate::timer::TokioTimer;
 const LONGEST_WAIT: Duration = Duration::from_secs(60);
 
 /// A task for each of `app`'s scheduled jobs, which fires it as [`run`]
-/// says, by the machine's clock and tokio's timer, until `told` says the
-/// process stops.
+/// says, and for each of its jobs of a moment, as [`looked`] says, by the
+/// machine's clock and tokio's timer, until `told` says the process stops.
 pub(crate) fn spawned<C: Send + Sync + 'static, H: Hold>(
     app: &Arc<App<C, H>>,
     told: &watch::Receiver<bool>,
@@ -44,6 +45,13 @@ pub(crate) fn spawned<C: Send + Sync + 'static, H: Hold>(
         let (app, stop, notes) = (Arc::clone(app), stopped(told.clone()), notes.clone());
         tasks.spawn(async move {
             run(&app, &name, &when, &SystemClock, &TokioTimer, stop, &notes).await;
+        });
+    }
+    let moments: Vec<String> = app.moments().map(str::to_owned).collect();
+    for name in moments {
+        let (app, stop, notes) = (Arc::clone(app), stopped(told.clone()), notes.clone());
+        tasks.spawn(async move {
+            looked(&app, &name, &SystemClock, &TokioTimer, stop, &notes).await;
         });
     }
     tasks
@@ -111,6 +119,69 @@ pub(crate) async fn run<C, H, K, T>(
         Level::Warning,
         &format!("the job `{name}` has no instant left to run at"),
     );
+}
+
+/// Fires `app`'s job of a moment `name` each time a look finds the moment the
+/// application names has come, by `clock` and waiting on `timer`, until
+/// `stop` is done.
+///
+/// It looks once it starts, once a run ended, and at least once a minute,
+/// and waits until the moment named where that comes first, as
+/// [`next_look`] says: so a moment named sooner meanwhile is run within a
+/// minute of it, and a moment a run left where it was runs again a minute
+/// later, not over and over. A run is not cut by `stop`, and two runs never
+/// overlap. A run that panics is noted here, and the job is looked at again.
+pub(crate) async fn looked<C, H, K, T>(
+    app: &Arc<App<C, H>>,
+    name: &str,
+    clock: &K,
+    timer: &T,
+    stop: impl Future<Output = ()>,
+    notes: &Notes,
+) where
+    C: Send + Sync + 'static,
+    H: Hold,
+    K: Clock,
+    T: Timer,
+{
+    let mut stop = pin!(stop);
+    let mut ran = None;
+    loop {
+        let look = next_look(app.moment(name).await, ran, read(clock));
+        let waited = first(stop.as_mut(), until(millisecond(look), clock, timer)).await;
+        if let Raced::One(()) = waited {
+            return;
+        }
+        let looked_at = read(clock);
+        let moment = app.moment(name).await;
+        let Some(due) = moment.filter(|moment| *moment <= looked_at) else {
+            continue;
+        };
+        let (fired, named) = (Arc::clone(app), name.to_owned());
+        if isolated(async move { fired.fire(&named, due).await })
+            .await
+            .is_none()
+        {
+            notes.write(
+                Level::Error,
+                &format!("the job `{name}` stopped with a panic"),
+            );
+        }
+        ran = Some(due);
+    }
+}
+
+/// What `clock` reads, as the application is handed an instant; the epoch
+/// where the machine's clock cannot hold it.
+fn read<K: Clock>(clock: &K) -> SystemTime {
+    SystemTime::try_from(clock.now()).unwrap_or(UNIX_EPOCH)
+}
+
+/// The millisecond since the epoch `at` is, that of the epoch where it is
+/// before it, and the last there is where it is past that.
+fn millisecond(at: SystemTime) -> i64 {
+    let since = at.duration_since(UNIX_EPOCH).unwrap_or_default();
+    i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
 }
 
 /// Done once `clock` reads the millisecond `due` or later, the clock read
