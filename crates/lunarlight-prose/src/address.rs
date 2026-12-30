@@ -1,5 +1,6 @@
 //! A URL and an email address.
 
+use lunarlight_ident::email::{Characters, dot_atom};
 use lunarlight_url::Url;
 
 use crate::written::spaced;
@@ -64,9 +65,6 @@ const LOCAL: usize = 64;
 const DOMAIN: usize = 253;
 const LABEL: usize = 63;
 
-/// The marks RFC 5322 takes in an atom beside letters and digits.
-const ATEXT: &[u8] = b"!#$%&'*+/=?^_`{|}~-";
-
 /// Whether `text` is an email address as most are written: RFC 5322's
 /// `addr-spec` with a dot-atom before the `@` and a domain name after it.
 ///
@@ -81,16 +79,10 @@ pub(crate) fn is_email(text: &str) -> bool {
     is_local(local) && is_domain(domain)
 }
 
-/// Whether `local` is a dot-atom: atoms of letters, digits and marks, with
-/// one dot between each two.
+/// Whether `local` is a dot-atom of ASCII, as every component reads one:
+/// atoms of letters, digits and marks, with one dot between each two.
 fn is_local(local: &str) -> bool {
-    local.len() <= LOCAL
-        && local.split('.').all(|atom| {
-            !atom.is_empty()
-                && atom
-                    .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || ATEXT.contains(&byte))
-        })
+    local.len() <= LOCAL && dot_atom(local, Characters::Ascii)
 }
 
 /// Whether `domain` is a name of two labels or more whose last holds a

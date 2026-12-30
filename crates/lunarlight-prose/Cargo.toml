@@ -10,6 +10,9 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
+# The grammar of an email address's local part, which every component reads
+# an address by.
+lunarlight-ident.workspace = true
 # The words of a name, by which a camel or Pascal case identifier is told
 # from one word.
 lunarlight-named.workspace = true
