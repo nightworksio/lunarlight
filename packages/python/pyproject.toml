@@ -4,7 +4,7 @@
 # `uv run pytest` runs every package's tests.
 
 [tool.uv.workspace]
-members = ["secret", "redact", "statement", "locale", "messageformat", "webhook", "trace", "cloudevents", "doctor", "egress", "cassette", "problem"]
+members = ["secret", "redact", "statement", "locale", "messageformat", "webhook", "trace", "cloudevents", "doctor", "egress", "cassette", "problem", "http"]
 
 [tool.uv.sources]
 lunarlight-native = { path = "../../bindings/python" }
@@ -20,6 +20,7 @@ lunarlight-doctor = { workspace = true }
 lunarlight-egress = { workspace = true }
 lunarlight-cassette = { workspace = true }
 lunarlight-problem = { workspace = true }
+lunarlight-http = { workspace = true }
 
 [dependency-groups]
 test = ["pytest==9.2.0"]
@@ -31,7 +32,7 @@ default-groups = ["test", "lint"]
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config"]
 pythonpath = ["testing"]
-testpaths = ["secret/tests", "redact/tests", "statement/tests", "locale/tests", "messageformat/tests", "webhook/tests", "trace/tests", "cloudevents/tests", "doctor/tests", "egress/tests", "cassette/tests", "problem/tests", "testing"]
+testpaths = ["secret/tests", "redact/tests", "statement/tests", "locale/tests", "messageformat/tests", "webhook/tests", "trace/tests", "cloudevents/tests", "doctor/tests", "egress/tests", "cassette/tests", "problem/tests", "http/tests", "testing"]
 xfail_strict = true
 
 [tool.mypy]
