@@ -10,6 +10,7 @@ import XCTest
 @testable import LunarlightHTTP
 @testable import LunarlightLocale
 @testable import LunarlightMessageFormat
+@testable import LunarlightOpenID
 @testable import LunarlightProblem
 @testable import LunarlightRedact
 @testable import LunarlightSchedule
@@ -232,15 +233,21 @@ final class AnswerTests: XCTestCase {
         try holds(proven + #""key":"1","digest":"00"}"#, Mild(nullable: ["id", "until", "key", "digest"])) {
             _ = try Verified.Proven($0)
         }
-        try holds(#"{"issuer":"https://a.example","key_id":"1"}"#, Mild(nullable: ["key_id"])) {
-            _ = try IDTokenRules.Screened(read: $0)
-        }
         try holds(#"{"endorsed":["1"],"passed_over":["2"]}"#, Mild(nullable: ["endorsed[]"])) {
             _ = try Bot.Endorsement(read: $0)
         }
         try holds(#"[["a","b"]]"#) { _ = try $0.needed(\.asHeaders) }
         try holds(#"{"what":"exp","timing":"expired"}"#, Mild(omissible: ["what", "timing"])) {
             _ = try WebhookRefusal(EngineError(kind: "outside_tolerance", message: "", detail: $0))
+        }
+    }
+
+    func testAnAnswerOfAnIDTokenIsReadWholeOrNotAtAll() throws {
+        try holds(#"{"issuer":"https://a.example","key_id":"1"}"#, Mild(nullable: ["key_id"])) {
+            _ = try IDTokenRules.Screened(read: $0)
+        }
+        try holds(#"{"what":"exp","timing":"expired"}"#, Mild(omissible: ["what", "timing"])) {
+            _ = try OpenIDRefusal(EngineError(kind: "outside_tolerance", message: "", detail: $0))
         }
     }
 

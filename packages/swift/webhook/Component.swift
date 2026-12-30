@@ -1,6 +1,6 @@
-// `LunarlightWebhook`: a webhook's delivery verified and accepted once, an
-// OpenID Connect ID token checked, and a delivery signed as its vendor
-// would, over the engine of the Rust crate lunarlight-webhook.
+// `LunarlightWebhook`: a webhook's delivery verified and accepted once, the
+// tokens of a push and of the Bot Framework checked, and a delivery signed as
+// its vendor would, over the engine of the Rust crate lunarlight-webhook.
 //
 // Every check reads the time through the clock it is handed, which it asks
 // once, before the engine is asked: a test or a queue judges a delivery at
