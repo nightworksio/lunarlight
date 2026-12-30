@@ -484,8 +484,8 @@ namespace Lunarlight\Secret {
         }
 
         /**
-         * `text` with each of `secrets` in it replaced by what `marker` answers for it, the
-         * longest value first.
+         * `text` with each of `secrets` in it replaced by what `marker` answers for it. Values
+         * that overlap are one run with one stand-in, that of the longest.
          *
          * @param list<Secret> $secrets
          * @param callable(Secret): string $marker

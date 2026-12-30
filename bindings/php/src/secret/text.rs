@@ -183,10 +183,11 @@ impl SecretText {
     }
 
     /// `text` with each of `secrets` in it replaced by what `marker`
-    /// answers for it: the longest value, counted in UTF-8 bytes, first, of
-    /// two as long the first in the list, and an empty one passed over. For
-    /// a text that was never held in pieces, such as another system's words
-    /// that quote what it was sent.
+    /// answers for it, an empty one passed over. Values that overlap are
+    /// one run with one stand-in, that of the longest, counted in UTF-8
+    /// bytes, of two as long the first in the list. For a text that was
+    /// never held in pieces, such as another system's words that quote what
+    /// it was sent.
     ///
     /// # Errors
     ///
