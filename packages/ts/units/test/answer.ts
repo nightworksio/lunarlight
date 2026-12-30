@@ -2,7 +2,8 @@
 // of `crates/lunarlight-units/tests/vectors.rs`. The kind of a case is its directory, the first
 // two below `duration/` and `rate/`, which `cases.ts` hands over as `kind`; a count of bytes is a
 // decimal text, a length of time a number of milliseconds, and one read in decimal a decimal text
-// of nanoseconds.
+// of nanoseconds. A length past the most is written by no language, which `writeDuration` says by
+// a `RangeError` and a vector by `null`.
 
 import { type Fields, fields, number, optional, text } from '../../tools/vectors.ts';
 import {
@@ -29,6 +30,18 @@ export function places(error: unknown): Readonly<Record<string, unknown>> {
 
 const SYSTEMS: readonly unknown[] = ['decimal', 'binary'];
 const BARES: readonly unknown[] = ['refused', ...SYSTEMS];
+
+/** `milliseconds` written, or `null` where it is a length no language writes. */
+function written(milliseconds: number): { written: string } | null {
+    try {
+        return { written: writeDuration(milliseconds) };
+    } catch (error) {
+        if (error instanceof RangeError) {
+            return null;
+        }
+        throw error;
+    }
+}
 
 /** What this package answers for `input`, by its kind. */
 export function answer(input: Fields): unknown {
@@ -57,9 +70,7 @@ export function answer(input: Fields): unknown {
             return readDecimalDuration(text(written), readTimeUnit(text(unit)))?.toString() ?? null;
         }
         case 'duration/write':
-            return {
-                written: writeDuration(number(fields(rest, ['milliseconds'])['milliseconds'])),
-            };
+            return written(number(fields(rest, ['milliseconds'])['milliseconds']));
         case 'rate/read': {
             const rate = Rate.read(text(fields(rest, ['text'])['text']));
             return { count: rate.count, per: rate.per, written: rate.toString() };
