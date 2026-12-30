@@ -49,9 +49,9 @@ expect(await verify(github, await delivery({ headers }))).toEqual({
 
 ## The package, or the module
 
-`redact`, `webhook` and `statement` are engines the WebAssembly module
-`@nightworksio/lunarlight-wasm` carries too. Each package answers with
-its own TypeScript, and with `useWasm` hands its work to the module
+`redact`, `webhook`, `openid` and `statement` are engines the WebAssembly
+module `@nightworksio/lunarlight-wasm` carries too. Each package answers
+with its own TypeScript, and with `useWasm` hands its work to the module
 where one is loaded that carries its component at the package's version.
 Both give the same answers; the module is faster, the package smaller.
 
@@ -65,8 +65,8 @@ and sized.
 
 - Secrets and crypto: `secret`, `redact`, `shown`, `crypto`, `token`,
   `webauthn`, `session`, `webpush`.
-- Webhooks and HTTP: `webhook`, `cloudevents`, `http`, `url`, `ip`, `sse`,
-  `socket`, `oauth`.
+- Webhooks and HTTP: `webhook`, `openid`, `cloudevents`, `http`, `url`,
+  `ip`, `sse`, `socket`, `oauth`.
 - Formats: `json`, `yaml`, `toml`, `csv`, `cbor`, `schema`, `codegen`,
   `config`, `units`, `bytes`.
 - Text: `locale`, `textmark`, `messageformat`, `prose`, `lines`, `merge`, `glob`, `named`.

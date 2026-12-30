@@ -63,10 +63,11 @@ RATE = {
     "csv": 22, "doctor": 22, "forge": 20, "forge-admin": 10, "forge-ci": 8, "forge-contents": 8,
     "forge-events": 7, "forge-graphql": 7, "forge-pulls": 7, "gateway": 10, "glob": 23, "handoff": 23,
     "hls": 23, "http": 25, "ical": 30, "ident": 40, "ip": 46, "json": 28, "jsonld": 20, "lines": 20,
-    "locale": 18, "mail": 16, "messageformat": 21, "named": 13, "oauth": 13, "pace": 30, "problem": 30,
-    "redact": 51, "schedule": 20, "schema": 18, "secret": 16, "shown": 13, "sse": 13, "statement": 13,
-    "textmark": 12, "token": 13, "tools": 13, "trace": 29, "units": 15, "url": 12, "version": 12, "webauthn": 22, "webhook": 22,
-    "webpush": 23, "xml": 20, "yaml": 28,
+    "locale": 18, "mail": 16, "messageformat": 21, "named": 13, "oauth": 13, "openid": 22, "pace": 30,
+    "problem": 30, "redact": 51, "schedule": 20, "schema": 18, "secret": 16, "shown": 13, "sse": 13,
+    "statement": 13, "textmark": 12, "token": 13, "tools": 13, "trace": 29, "units": 15, "url": 12,
+    "version": 12, "webauthn": 22, "webhook": 22, "webpush": 23, "xml": 20,
+    "yaml": 28,
 }
 # The rate of a package `rates` has not measured, a new one: more than three
 # in four of those measured, so a new package is no shard's surprise.

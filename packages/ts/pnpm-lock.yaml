@@ -951,6 +951,36 @@ importers:
         specifier: workspace:^
         version: link:../units
 
+  openid:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-clock':
+        specifier: workspace:^
+        version: link:../clock
+      '@nightworksio/lunarlight-crypto':
+        specifier: workspace:^
+        version: link:../crypto
+      '@nightworksio/lunarlight-crypto-rustcrypto':
+        specifier: workspace:^
+        version: link:../crypto-rustcrypto
+      '@nightworksio/lunarlight-encoding':
+        specifier: workspace:^
+        version: link:../encoding
+      '@nightworksio/lunarlight-handoff':
+        specifier: workspace:^
+        version: link:../handoff
+      '@nightworksio/lunarlight-json':
+        specifier: workspace:^
+        version: link:../json
+      '@nightworksio/lunarlight-said':
+        specifier: workspace:^
+        version: link:../said
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
+
   pace:
     dependencies:
       '@nightworksio/lunarlight-backoff':

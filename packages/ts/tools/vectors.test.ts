@@ -33,7 +33,7 @@ class Kind extends Error {
 }
 
 test('a vector is read without its seams, of a component whose vectors have them', () => {
-    for (const component of ['forge', 'oauth', 'redact', 'webhook']) {
+    for (const component of ['forge', 'oauth', 'openid', 'redact', 'webhook']) {
         expect(written({ 'a<>b': 'c<><>d' }, { ok: '<>' }, {}, component)).toEqual({
             path: 'a/case.json',
             input: { ab: 'cd' },
