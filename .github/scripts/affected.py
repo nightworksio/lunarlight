@@ -68,9 +68,10 @@ CRATES = {
     # The client the suite is run over is an example of the adapter's.
     "tuf": {"lunarlight-egress-reqwest", "lunarlight-tuf"},
     "codegen-layout": {"lunarlight-codegen"},
-    # Beside those it is listed for, a crate whose mutants Node tests has a
-    # Worker of its own.
-    "workerd": {"lunarlight-crypto-webcrypto"} | hosted("workerd"),
+    # Beside those it is listed for, the crates whose mutants Node tests
+    # that have a Worker of their own.
+    "workerd": {"lunarlight-crypto-webcrypto", "lunarlight-files-r2", "lunarlight-store-d1",
+                "lunarlight-store-durable-object"} | hosted("workerd"),
     "auth": {"lunarlight-wasm"},
     "c": {"lunarlight-c"},
     "go": {"lunarlight-c"},

@@ -410,10 +410,12 @@ deno-kv *ARGS:
     LUNARLIGHT_TEST_APP="${TMPDIR:-/tmp}/lunarlight-app" cargo nextest run --locked -p lunarlight-bundle --run-ignored only
     LUNARLIGHT_TEST_APP="${TMPDIR:-/tmp}/lunarlight-app" cargo nextest run --locked -p lunarlight-moth-spa --run-ignored only
 
-# It needs node and the wasm-bindgen of the version in Cargo.lock, which
-# `just node --install` installs.
+# It needs node 22.13 or later, whose SQLite the fakes of D1 and a Durable
+# Object are made of, and the wasm-bindgen of the version in Cargo.lock,
+# which `just node --install` installs.
 
-# The glue whose tests run in Node: a page's DOM and WebCrypto.
+# The glue whose tests run in Node: a page's DOM, WebCrypto, and the bindings
+# of R2, D1 and a Durable Object over fakes of them.
 node *ARGS:
     .github/scripts/hosted.sh node {{ARGS}}
 

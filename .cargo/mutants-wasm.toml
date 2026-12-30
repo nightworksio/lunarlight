@@ -109,10 +109,12 @@ files = [
     "crates/lunarlight-egress-workers/src/workers.rs",
 ]
 
-# The files port in an R2 bucket, through its binding.
+# The files port in an R2 bucket, through its binding. Its suites run in
+# Node over a bucket kept in memory, and inside workerd over R2 too
+# (workerd.sh).
 [[crate]]
 package = "lunarlight-files-r2"
-tests = "workerd"
+tests = "node"
 files = [
     "crates/lunarlight-files-r2/src/binding.rs",
 ]
@@ -214,10 +216,11 @@ files = [
     "crates/lunarlight-moth-workers/src/workflows.rs",
 ]
 
-# SQL in D1, through its binding.
+# SQL in D1, through its binding. Its suites run in Node over a D1 made of
+# Node's own SQLite, and inside workerd over D1 too (workerd.sh).
 [[crate]]
 package = "lunarlight-store-d1"
-tests = "workerd"
+tests = "node"
 files = [
     "crates/lunarlight-store-d1/src/binding.rs",
 ]
@@ -230,10 +233,12 @@ files = [
     "crates/lunarlight-store-deno-kv/src/binding.rs",
 ]
 
-# A Durable Object's storage and the crossing into it.
+# A Durable Object's storage and the crossing into it. Its suites run in
+# Node over storage made of Node's own SQLite, and inside workerd over an
+# object too (workerd.sh).
 [[crate]]
 package = "lunarlight-store-durable-object"
-tests = "workerd"
+tests = "node"
 files = [
     "crates/lunarlight-store-durable-object/src/crossing.rs",
     "crates/lunarlight-store-durable-object/src/reached.rs",
@@ -241,11 +246,11 @@ files = [
 ]
 
 # A member of a JavaScript value and what the runtime threw, which the
-# stores of D1 and of a Durable Object read through, so their suites inside
-# workerd test it.
+# stores of D1 and of a Durable Object read through, so their suites in
+# Node test it.
 [[crate]]
 package = "lunarlight-store-js"
-tests = "workerd"
+tests = "node"
 test-packages = ["lunarlight-store-d1", "lunarlight-store-durable-object"]
 files = [
     "crates/lunarlight-store-js/src/value.rs",
