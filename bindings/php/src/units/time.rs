@@ -3,7 +3,6 @@
 
 use core::num::NonZeroU32;
 
-use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use lunarlight_units::time;
@@ -114,8 +113,8 @@ impl Duration {
     ///
     /// A `TimeError` that says why the text is no length of time.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> Result<i64, PhpException> {
-        let length = time::read(&String::from_utf8_lossy(text.into()));
+    pub fn read(text: &str) -> Result<i64, PhpException> {
+        let length = time::read(text);
         whole(length.map_err(TimeError::thrown)?.as_millis())
     }
 
@@ -141,8 +140,8 @@ impl Duration {
     /// for, or `null` for a text of more than `MOST_DECIMAL_BYTES`, one
     /// that is no such number, one below nothing, or one past 2⁶⁴ seconds.
     #[php(sensitive(number))]
-    pub fn decimal(number: BinarySlice<u8>, unit: TimeUnit) -> Option<String> {
-        let length = time::decimal(&String::from_utf8_lossy(number.into()), unit.read());
+    pub fn decimal(number: &str, unit: TimeUnit) -> Option<String> {
+        let length = time::decimal(number, unit.read());
         length.map(|length| length.as_nanos().to_string())
     }
 }
@@ -173,10 +172,8 @@ impl Rate {
     ///
     /// A `TimeError` that says why the text is no rate.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> Result<Self, PhpException> {
-        time::Rate::read(&String::from_utf8_lossy(text.into()))
-            .map(Self)
-            .map_err(TimeError::thrown)
+    pub fn read(text: &str) -> Result<Self, PhpException> {
+        time::Rate::read(text).map(Self).map_err(TimeError::thrown)
     }
 
     /// How many, at least one.

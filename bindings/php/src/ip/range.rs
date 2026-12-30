@@ -2,7 +2,6 @@
 
 use std::net::{IpAddr, Ipv4Addr};
 
-use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
@@ -54,8 +53,8 @@ impl Range {
     /// is none, its prefix is none of its address, or a bit past the prefix
     /// is set.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> Result<Self, PhpException> {
-        lunarlight_ip::Range::read(&String::from_utf8_lossy(text.into()))
+    pub fn read(text: &str) -> Result<Self, PhpException> {
+        lunarlight_ip::Range::read(text)
             .map(Self)
             .map_err(IpError::thrown)
     }

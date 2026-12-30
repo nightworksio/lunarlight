@@ -1,5 +1,13 @@
 //! What PHP's strings are to the engines, and back; its integers are
 //! `number`'s.
+//!
+//! A string is taken one of two ways, by what the engine does with it. A
+//! text an engine parses, an address, a size, a length of time or an
+//! identifier, is a `&str`, and one that is no UTF-8 is a `TypeError`
+//! before the engine reads it, as no such text is any of them. A text an
+//! engine carries, redacts, scans or writes into something else is its
+//! bytes, as PHP's strings are, read as UTF-8 with U+FFFD for each piece
+//! that is none where the engine reads text.
 
 #[cfg(any(feature = "secret", feature = "webpush"))]
 use std::borrow::Cow;

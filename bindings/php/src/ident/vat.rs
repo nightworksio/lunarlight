@@ -1,11 +1,9 @@
 //! `Lunarlight\Ident\Vat` and the `Country` whose number it is.
 
-use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
 use super::IdentError;
-use super::codes::text;
 use crate::failure;
 use crate::thrown::made_by_factories;
 
@@ -183,8 +181,8 @@ impl Vat {
     /// is no number of that country by its length, its form, the parts it
     /// gives out or its check.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> Result<Self, PhpException> {
-        let vat = lunarlight_ident::Vat::read(&self::text(text)).map_err(IdentError::thrown)?;
+    pub fn read(text: &str) -> Result<Self, PhpException> {
+        let vat = lunarlight_ident::Vat::read(text).map_err(IdentError::thrown)?;
         Self::of(&vat)
     }
 
@@ -196,9 +194,9 @@ impl Vat {
     ///
     /// An `IdentError` where it is no number of `country`.
     #[php(sensitive(text))]
-    pub fn read_in(country: Country, text: BinarySlice<u8>) -> Result<Self, PhpException> {
-        let vat = lunarlight_ident::Vat::read_in(country.read()?, &self::text(text))
-            .map_err(IdentError::thrown)?;
+    pub fn read_in(country: Country, text: &str) -> Result<Self, PhpException> {
+        let vat =
+            lunarlight_ident::Vat::read_in(country.read()?, text).map_err(IdentError::thrown)?;
         Self::of(&vat)
     }
 

@@ -1,7 +1,6 @@
 //! `Lunarlight\Units\Size`, `Places` and `Written`: sizes in bytes, and
 //! the `System`, `Unit` and `Bare` they are read and written by.
 
-use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use lunarlight_units as units;
@@ -226,9 +225,9 @@ impl Size {
     ///
     /// A `UnitsError` that says why the text is no size.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>, bare: Option<Bare>) -> Result<i64, PhpException> {
+    pub fn read(text: &str, bare: Option<Bare>) -> Result<i64, PhpException> {
         let bare = bare.map_or(units::Bare::Refused, Bare::read);
-        let bytes = units::read(&String::from_utf8_lossy(text.into()), bare);
+        let bytes = units::read(text, bare);
         whole(bytes.map_err(UnitsError::thrown)?)
     }
 }

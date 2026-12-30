@@ -83,10 +83,8 @@ impl Address {
     /// An `IpError` where it is empty, longer than `MOST_BYTES` (refused
     /// before it is read), an IPv6 address with a zone, or no address.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> Result<Self, PhpException> {
-        lunarlight_ip::read(&String::from_utf8_lossy(text.into()))
-            .map(Self)
-            .map_err(IpError::thrown)
+    pub fn read(text: &str) -> Result<Self, PhpException> {
+        lunarlight_ip::read(text).map(Self).map_err(IpError::thrown)
     }
 
     /// The address of these 4 or 16 bytes, in the order a network sends

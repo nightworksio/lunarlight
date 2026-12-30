@@ -1,12 +1,10 @@
 //! `Lunarlight\Ident\Phone`, in ITU-T E.164's international form, and the
 //! `Dialling` of the country one is written in.
 
-use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
 use super::IdentError;
-use super::codes::text;
 use crate::failure;
 use crate::thrown::made_by_factories;
 
@@ -169,8 +167,8 @@ impl Phone {
     /// international form, starts its digits with a zero, or has fewer or
     /// more digits than a number has.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> Result<Self, PhpException> {
-        let phone = lunarlight_ident::Phone::read(&self::text(text)).map_err(IdentError::thrown)?;
+    pub fn read(text: &str) -> Result<Self, PhpException> {
+        let phone = lunarlight_ident::Phone::read(text).map_err(IdentError::thrown)?;
         Ok(Self::of(&phone))
     }
 
@@ -185,9 +183,9 @@ impl Phone {
     /// where the crate reads no plan of `plan`, which it reads of every one
     /// the extension made.
     #[php(sensitive(text))]
-    pub fn read_in(text: BinarySlice<u8>, plan: &Dialling) -> Result<Self, PhpException> {
-        let phone = lunarlight_ident::Phone::read_in(&self::text(text), &plan.plan()?)
-            .map_err(IdentError::thrown)?;
+    pub fn read_in(text: &str, plan: &Dialling) -> Result<Self, PhpException> {
+        let phone =
+            lunarlight_ident::Phone::read_in(text, &plan.plan()?).map_err(IdentError::thrown)?;
         Ok(Self::of(&phone))
     }
 
