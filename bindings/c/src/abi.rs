@@ -319,6 +319,7 @@ fn missing(what: &str) -> Failure {
     feature = "schedule",
     feature = "secret",
     feature = "statement",
+    feature = "webauthn",
     feature = "webhook"
 ))]
 fn counted<T>(len: usize) -> Result<(), Failure> {
@@ -355,6 +356,7 @@ fn counted<T>(len: usize) -> Result<(), Failure> {
     feature = "schedule",
     feature = "secret",
     feature = "statement",
+    feature = "webauthn",
     feature = "webhook"
 ))]
 pub(crate) unsafe fn bytes<'a>(ptr: *const u8, len: usize) -> Result<&'a [u8], Failure> {
@@ -391,6 +393,7 @@ pub(crate) unsafe fn bytes<'a>(ptr: *const u8, len: usize) -> Result<&'a [u8], F
     feature = "schedule",
     feature = "secret",
     feature = "statement",
+    feature = "webauthn",
     feature = "webhook"
 ))]
 pub(crate) unsafe fn text<'a>(ptr: *const u8, len: usize) -> Result<&'a str, Failure> {

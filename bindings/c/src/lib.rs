@@ -63,6 +63,10 @@
 //!   tracer, a meter and a logger that keep what they are told, each text
 //!   through a redactor, until the host sends it to its collector as OTLP,
 //!   with a meter's metrics written as Prometheus' text beside;
+//! - `webauthn`: a passkey's registration and authentication, each begun
+//!   with a challenge drawn from random bytes the host hands and finished
+//!   against the ceremony it began, and a configuration, a credential
+//!   record and a ceremony read;
 //! - `webhook`: verifying a delivery or a pushed token, and accepting either
 //!   once; with `webhook-id-token`, checking an ID token against the rules a
 //!   caller states, and with `webhook-sign`, signing a delivery as its vendor
@@ -70,9 +74,10 @@
 //!
 //! A library carries every component, or those `LUNARLIGHT_C_FEATURES` names
 //! to `.github/scripts/c.sh`. Go's module leaves out `hls`, `http`,
-//! `schedule` and `zones`, as it has no package of them: whoever adds one
-//! names its feature in `carried` in `.github/scripts/go.sh`. With
-//! `fast-patterns`, a module for WebAssembly redacts some three times faster.
+//! `schedule`, `session`, `token`, `webauthn` and `zones`, as it has no
+//! package of them: whoever adds one names its feature in `carried` in
+//! `.github/scripts/go.sh`. With `fast-patterns`, a module for WebAssembly
+//! redacts some three times faster.
 //!
 //! # Calls
 //!
@@ -266,6 +271,8 @@ pub mod token;
 #[cfg(feature = "trace")]
 pub mod trace;
 mod versions;
+#[cfg(feature = "webauthn")]
+pub mod webauthn;
 #[cfg(feature = "webhook")]
 pub mod webhook;
 

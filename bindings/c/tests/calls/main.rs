@@ -69,6 +69,9 @@ mod token;
 #[cfg(feature = "trace")]
 mod trace;
 #[cfg(test)]
+#[cfg(feature = "webauthn")]
+mod webauthn;
+#[cfg(test)]
 #[cfg(feature = "webhook")]
 mod webhook;
 
@@ -132,7 +135,8 @@ const NOT_UTF8: &[u8] = b"\xff\xfe";
     feature = "schedule",
     feature = "session",
     feature = "token",
-    feature = "trace"
+    feature = "trace",
+    feature = "webauthn"
 ))]
 const UNREAD: (&str, &str) = ("request", "the text is not UTF-8");
 

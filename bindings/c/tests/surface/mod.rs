@@ -49,6 +49,8 @@ pub mod task;
 pub mod token;
 #[cfg(feature = "trace")]
 pub mod trace;
+#[cfg(feature = "webauthn")]
+pub mod webauthn;
 #[cfg(feature = "webhook")]
 pub mod webhook;
 

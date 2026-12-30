@@ -62,5 +62,8 @@ mod token;
 #[path = "../../../bridge/tests/vectors/trace.rs"]
 mod trace;
 #[cfg(test)]
+#[path = "../../../bridge/tests/vectors/webauthn.rs"]
+mod webauthn;
+#[cfg(test)]
 #[path = "../../../bridge/tests/vectors/webhook.rs"]
 mod webhook;
