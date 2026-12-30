@@ -39,7 +39,8 @@ pub(crate) struct Verified(pub(crate) bridge::Verified);
 
 #[pymethods]
 impl Verified {
-    /// What was proven, as JSON: `{ "scheme", "proof", "id", "until" }`.
+    /// What was proven, as JSON: `{ "scheme", "proof", "id", "until", "key",
+    /// "digest" }`, as the bridge writes it.
     fn proven(&self) -> PyResult<String> {
         answered(|| self.0.proven())
     }
