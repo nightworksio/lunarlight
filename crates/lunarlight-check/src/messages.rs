@@ -68,10 +68,9 @@ pub fn messages(tools: &Tools, messages: &Messages) -> Report {
 /// package.
 fn project(tools: &Tools) -> PathBuf {
     let top = tools.run("git", &["rev-parse", "--show-toplevel"]);
-    let top = top.filter(Ran::passed);
-    let top = top.map_or_else(
+    let top = top.as_ref().and_then(Ran::answer).map_or_else(
         || tools.directory().to_path_buf(),
-        |ran| PathBuf::from(ran.stdout().trim_end_matches(['\r', '\n'])),
+        |answer| PathBuf::from(answer.trim_end_matches(['\r', '\n'])),
     );
     top.canonicalize().unwrap_or(top)
 }
@@ -106,18 +105,15 @@ fn catalogs(
     let Some(ran) = tools.run("git", &words) else {
         return Err(Box::new(missing("git", "The catalogs")));
     };
-    if !ran.passed() {
+    let Some(listed) = ran.answer() else {
         let unlisted = Finding::fail(
             "git cannot list the project's catalogs",
             "no message is checked",
             "run the check in a git repository",
         );
         return Err(Box::new(failed(unlisted, &ran)));
-    }
-    let files = ran
-        .stdout()
-        .split('\0')
-        .filter_map(|file| file.rsplit_once('/'));
+    };
+    let files = listed.split('\0').filter_map(|file| file.rsplit_once('/'));
     for (directory, name) in files {
         let known: &mut Vec<String> = catalogs.entry(directory.to_owned()).or_default();
         known.push(name.to_owned());
@@ -251,8 +247,8 @@ fn as_it_was(since: &str, error: String) -> Box<Finding> {
 fn asked(tools: &Tools, words: &[&str]) -> Result<String, Box<Finding>> {
     let ran = tools.run("git", words);
     let ran = ran.ok_or_else(|| Box::new(missing("git", "The catalogs")))?;
-    if ran.passed() {
-        return Ok(ran.stdout().to_owned());
+    if let Some(answer) = ran.answer() {
+        return Ok(answer.to_owned());
     }
     let unanswered = Finding::fail(
         "git cannot read the catalog as it was",

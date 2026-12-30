@@ -213,16 +213,15 @@ fn files(tools: &Tools, directory: &str) -> Result<Vec<String>, Box<Finding>> {
     let Some(ran) = tools.run("git", &words) else {
         return Err(Box::new(missing("git", "The cassettes")));
     };
-    if !ran.passed() {
+    let Some(listed) = ran.answer() else {
         let unlisted = Finding::fail(
             "git cannot list the project's cassettes",
             "no cassette is looked through",
             "run the check in a git repository",
         );
         return Err(Box::new(failed(unlisted, &ran)));
-    }
-    let mut files: Vec<String> = ran
-        .stdout()
+    };
+    let mut files: Vec<String> = listed
         .split('\0')
         .filter(|file| !file.is_empty())
         .map(str::to_owned)

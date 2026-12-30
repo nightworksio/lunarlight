@@ -274,7 +274,15 @@ What a tier found is one `lunarlight-doctor` report:
 
 What a tool wrote is shown as its last `MOST_OUTPUT` characters, 8,192,
 from the start of a line, with every credential in it withheld by
-`lunarlight-redact`'s rules.
+`lunarlight-redact`'s rules. The value of each of the job's variables
+whose name says it holds a credential, such as `API_TOKEN`, is withheld
+too, where it is eight characters or longer, in each way a text writes
+it.
+
+A tool's streams are read as it writes them, and only their ends are
+kept, with the first `MOST_ANSWER` bytes, 16 MiB, of what it answers on
+its standard output, for the check that reads it: a test that writes
+without end holds no more than that in memory.
 
 The lines on the standard output start no command of a CI's log, by
 `lunarlight_ci::inert`: no line starts a workflow command of GitHub

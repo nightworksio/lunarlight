@@ -227,3 +227,53 @@ fn what_a_command_wrote_starts_no_command_of_any_ci_s_log_anywhere_in_a_line() {
         assert!(!answer.out.contains(forged), "{forged}: {}", answer.out);
     }
 }
+
+/// A failing test that prints the job's own secret, which no shape tells
+/// from a word, and writes more than is kept: no report holds the secret,
+/// and what is shown is the end.
+#[test]
+fn the_value_of_a_secret_the_job_holds_reaches_no_report() {
+    let project = Project::new("test-job-secret");
+    let secret = "plain-words-of-the-service";
+    project.tool(
+        "telling",
+        &format!(
+            "head -c 300000 /dev/zero | tr '\\0' 'x'\n\
+             echo\n\
+             echo 'connecting with {secret}'\n\
+             echo 'short abc'\n\
+             echo 'the reason it failed' >&2\n\
+             exit 1"
+        ),
+    );
+    let summary = project.root.join(".tmp").join("summary.md");
+    let answer = project.run(
+        &["test", "--sarif", "check.sarif", "--", "telling"],
+        &[
+            ("SERVICE_TOKEN", secret),
+            ("DEPLOY_KEY", "abc"),
+            ("GITHUB_ACTIONS", "true"),
+            ("GITHUB_STEP_SUMMARY", &summary.display().to_string()),
+        ],
+    );
+    assert_eq!(answer.code, 1, "{}", answer.out);
+    for kept in [
+        "connecting with [REDACTED]",
+        "short abc",
+        "the reason it failed",
+    ] {
+        assert!(answer.out.contains(kept), "{kept}: {}", answer.out);
+    }
+    let reports = [
+        answer.out.clone(),
+        std::fs::read_to_string(&summary).unwrap(),
+        project.read("check.sarif"),
+    ];
+    for report in reports {
+        assert!(!report.contains(secret), "{report}");
+        assert!(
+            !report.contains(&"x".repeat(9000)),
+            "the start is not shown"
+        );
+    }
+}
