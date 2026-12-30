@@ -27,6 +27,7 @@ go get github.com/nightworksio/lunarlight-go
 | [`trace`](trace/README.md) | Traces, metrics and logs as OpenTelemetry carries them, each text through a redactor. |
 | [`http`](http/README.md) | Byte ranges: a `Range` written and read, and a `Content-Range` answered and held to what was asked. |
 | [`session`](session/README.md) | A cookie session's id drawn and keyed, its standing against its limits, and the cross-site check. |
+| [`webauthn`](webauthn/README.md) | Passkeys on the server: a registration and a sign-in begun and checked against their ceremony. |
 
 Every answer is the engine's: the answer of the Rust crates, the PHP
 extension and the TypeScript packages to the vectors they share, which

@@ -37,7 +37,7 @@ engine="${module}/internal/native/lunarlight.wasm"
 carried=cassette,cloudevents,doctor,egress,http,locale
 carried+=,messageformat,messageformat-dates,messageformat-lists,messageformat-numbers
 carried+=,problem,redact,secret,session,statement,trace
-carried+=,webhook,webhook-id-token,webhook-sign
+carried+=,webauthn,webhook,webhook-id-token,webhook-sign
 # No component: the redactor's patterns searched by a lazy DFA, some three
 # times faster for 106 KB of the module, as nobody waits for its bytes here.
 carried+=,fast-patterns
