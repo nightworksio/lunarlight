@@ -53,6 +53,9 @@ mod answer;
 mod key;
 mod table;
 
+pub use table::{DynamoDb, MOST_NONCE, Table};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
 pub use lunarlight_aws::Credentials;
 pub use lunarlight_rand::Undrawn;
-pub use table::{DynamoDb, MOST_NONCE, Table};
