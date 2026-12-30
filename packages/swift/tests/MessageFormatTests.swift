@@ -51,7 +51,10 @@ final class MessageFormatTests: XCTestCase {
     // MARK: Messages
 
     private static func problem(_ problem: MessageProblem) -> JSON {
-        [.text(problem.kind), .whole(problem.utf8Range.lowerBound), .whole(problem.utf8Range.upperBound)]
+        [
+            .text(problem.kind), .whole(problem.line), .whole(problem.utf8Range.lowerBound),
+            .whole(problem.utf8Range.upperBound),
+        ]
     }
 
     private static func findings(_ findings: [Message.Finding]) -> JSON {
