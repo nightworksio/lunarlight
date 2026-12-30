@@ -205,6 +205,10 @@ does once it has answered, `lunarlight_moth::App::afterwards`, is handed
 to `given.waitUntil`: the event's `ctx.waitUntil` on a Worker, and
 elsewhere one that waits for nothing and writes what the work threw.
 
+The work a handler leaves through a `Leave` is among it, cut at its
+deadline, which is below the thirty seconds a Worker is let run once it
+answered. A Worker is told of no stop, so the deadline is what ends it.
+
 ## A job an answer wakes
 
 A handler that leaves a job to be run later puts a

@@ -48,6 +48,7 @@ mod module {
         let token = ports.secret("TOKEN")?;
         let length = token.expose().len().to_string();
         let app = conformance::reading_within(limiter, once, Duration::from_secs(5))?;
+        let app = conformance::later(app)?;
         let app = conformance::streaming(app)?
             .get("/region", move || {
                 let region = region.clone();
