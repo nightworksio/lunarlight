@@ -228,10 +228,10 @@ final class AnswerTests: XCTestCase {
     }
 
     func testAnAnswerOfAWebhookIsReadWholeOrNotAtAll() throws {
-        try holds(
-            #"{"scheme":"stripe","proof":"signed","id":"stripe:1","until":"2026-12-27T00:00:00Z"}"#,
-            Mild(nullable: ["id", "until"])
-        ) { _ = try Verified.Proven($0) }
+        let proven = #"{"scheme":"stripe","proof":"signed","id":"stripe:1","until":"2026-12-27T00:00:00Z","#
+        try holds(proven + #""key":"1","digest":"00"}"#, Mild(nullable: ["id", "until", "key", "digest"])) {
+            _ = try Verified.Proven($0)
+        }
         try holds(#"{"issuer":"https://a.example","key_id":"1"}"#, Mild(nullable: ["key_id"])) {
             _ = try IDTokenRules.Screened(read: $0)
         }

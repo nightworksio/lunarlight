@@ -119,6 +119,14 @@ public struct Verified: Sendable, CustomStringConvertible {
     public let id: String?
     /// Until when its signed time is accepted, where something signed a time.
     public let until: Date?
+    /// The id of the key that held, where it has one. An application that
+    /// takes one service's deliveries for several of its accounts tells them
+    /// apart by it.
+    public let key: String?
+    /// The SHA-256 of the body it was checked with, in lower-case hex, and
+    /// none for a token, which covers no body. A reader holds the bytes it
+    /// reads to it, so that what it reads is what was checked.
+    public let digest: String?
 
     /// The delivery `call` answers, with what proved it.
     init(_ call: (Frame) throws -> LunarlightStatus) throws {
@@ -133,21 +141,28 @@ public struct Verified: Sendable, CustomStringConvertible {
         self.proof = proven.proof
         self.id = proven.id
         self.until = proven.until
+        self.key = proven.key
+        self.digest = proven.digest
     }
 
     /// What the engine says was proven. Its id and its time are null where
-    /// nothing signed says them.
+    /// nothing signed says them, its key where the key has no id, and its
+    /// digest for a token.
     struct Proven {
         let scheme: String
         let proof: Proof
         let id: String?
         let until: Date?
+        let key: String?
+        let digest: String?
 
         init(_ read: JSON) throws {
             self.scheme = try read.needed("scheme", \.asText)
             self.proof = try read.needed("proof") { $0.asOne(of: Proof.self) }
             self.id = try read.nullable("id", \.asText)
             self.until = try read.nullable("until", \.asInstant)
+            self.key = try read.nullable("key", \.asText)
+            self.digest = try read.nullable("digest", \.asText)
         }
     }
 
