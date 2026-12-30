@@ -1,5 +1,6 @@
-//! A reference resolved against a base, as RFC 3986 §5.2 resolves one, and
-//! any text split into the five parts of a URI reference.
+//! A reference resolved against a base, as RFC 3986 §5.2 resolves one, any
+//! text split into the five parts of a URI reference, and whether a text is
+//! a reference, an IRI or a URI Template at all.
 //!
 //! Where a format says that a relative reference is resolved as RFC 3986
 //! resolves it, as HLS does for every address in a playlist, a reader that
@@ -14,6 +15,10 @@
 //! normalised does so on the parts.
 
 use std::fmt;
+
+mod grammar;
+
+pub use grammar::{is_iri, is_iri_reference, is_uri, is_uri_reference, is_uri_template};
 
 /// A reference split into the five parts of RFC 3986 Appendix B. A part
 /// that is `None` is absent, which differs from present and empty: `a?` has

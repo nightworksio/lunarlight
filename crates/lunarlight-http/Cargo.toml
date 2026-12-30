@@ -42,8 +42,8 @@ lunarlight-encoding.workspace = true
 # The grammar a host's name is held to, read once for every component, and
 # a public suffix in Unicode written as the A-label a host is written in.
 lunarlight-idna.workspace = true
-# The addresses a proxy names a client by, and the ranges of the proxies a
-# caller trusts.
+# The addresses a proxy names a client by, the ranges of the proxies a
+# caller trusts, and the IPv6 address of a URI's host.
 lunarlight-ip.workspace = true
 # A kind found again by its name.
 lunarlight-named.workspace = true
