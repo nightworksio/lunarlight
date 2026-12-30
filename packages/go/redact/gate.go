@@ -160,8 +160,8 @@ func (a *Alike) DifferenceJSON(held, taken []byte) ([]string, error) {
 	return *pointers, nil
 }
 
-// Spelled is value in the spelling named spelling: url, form, json, base64
-// and the others the engine knows. It refuses a spelling there is not,
+// Spelled is value in the spelling named spelling: written, base64 and the
+// other Base64 alphabets the engine knows. It refuses a spelling there is not,
 // naming the one it most likely meant.
 func Spelled(value, spelling string) (string, error) {
 	text, err := native.Run(component, func(f *native.Frame) (string, error) {
