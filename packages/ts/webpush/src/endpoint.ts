@@ -6,6 +6,7 @@ import type { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { MOST_ENDPOINT_BYTES } from './bounds.ts';
 import { WebPushError } from './error.ts';
+import { type PushService, serviceAt } from './service.ts';
 
 const HTTPS = 'https://';
 
@@ -20,9 +21,11 @@ const SHOWN = "a push endpoint's path";
  *
  * It is a URL from a stranger that the application posts to on its own, so it is read within
  * {@link MOST_ENDPOINT_BYTES} and taken only over `https`, with a host and no login or fragment, as
- * `@nightworksio/lunarlight-http` reads an endpoint. Which push services a caller trusts is the
- * caller's to say, by the {@link Endpoint.host}. Its JSON is its origin alone: the rest is a
- * capability to push to one person's browser.
+ * `@nightworksio/lunarlight-http` reads an endpoint. {@link Endpoint.service} says which of the
+ * push services browsers subscribe through it is at, if any, and `Subscription.known` refuses
+ * one at none of them, so that a stranger cannot have the application post to a host of their
+ * choosing. Its JSON is its origin alone: the rest is a capability to push to one person's
+ * browser.
  */
 export class Endpoint {
     readonly #base: Base;
@@ -65,6 +68,16 @@ export class Endpoint {
         // after them.
         const colon = authority.indexOf(':', authority.indexOf(']') + 1);
         return colon === -1 ? authority : authority.slice(0, colon);
+    }
+
+    /**
+     * The push service it is at, by its host, at the port of `https`: one of `PUSH_SERVICES`, or
+     * none.
+     */
+    service(): PushService | undefined {
+        const host = this.host();
+        // A service's endpoint names no port of its own.
+        return this.origin() === HTTPS + host ? serviceAt(host) : undefined;
     }
 
     /** The endpoint as it was given, for the client that posts to it. */

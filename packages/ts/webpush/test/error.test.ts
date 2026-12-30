@@ -8,6 +8,7 @@ import { KINDS, WebPushError, says } from '../src/index.ts';
 test('each kind has its name and says what is wrong', () => {
     const cases = [
         ['endpoint', '2048 bytes'],
+        ['service', 'push service'],
         ['subscription', '4096 bytes'],
         ['keys', 'p256dh or auth'],
         ['topic', '1 to 32'],
@@ -66,6 +67,7 @@ test('each refusal says what happened and what to do', () => {
     });
     const todo = {
         endpoint: 'subscribe again',
+        service: "Apple's push service",
         subscription: 'toJSON()',
         keys: 'p256dh and auth',
         topic: '1 to 32',

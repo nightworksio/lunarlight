@@ -20,6 +20,7 @@ import {
     URGENCIES,
     WebPushError,
 } from '../src/index.ts';
+import { serviceAt } from '../src/service.ts';
 
 const ENDPOINT = 'https://push.example.net/push/JzLQ3raZJfFBR0aqvOMsLrt54w4rJUsV';
 const P256DH =
@@ -325,4 +326,40 @@ test('each status a push service answers is read, and a rate limit and a failure
         'unauthorized',
         'other',
     ]);
+});
+
+test('an endpoint says which push service it is at, and a known subscription is at one', () => {
+    const cases: [string, string | undefined][] = [
+        ['https://fcm.googleapis.com/fcm/send/a', 'fcm'],
+        ['https://updates.push.services.mozilla.com/wpush/v2/a', 'mozilla'],
+        ['https://wns2-par02p.notify.windows.com/w/?token=a', 'windows'],
+        ['https://a.b.notify.windows.com/w/?token=a', 'windows'],
+        ['https://web.push.apple.com/a', 'apple'],
+        ['https://FCM.googleapis.com:443/fcm/send/a', 'fcm'],
+        // A port of its own is no service's, nor is the name a `*.` stands under.
+        ['https://fcm.googleapis.com:8443/fcm/send/a', undefined],
+        ['https://notify.windows.com/w/?token=a', undefined],
+        ['https://evilnotify.windows.com/w/?token=a', undefined],
+        ['https://evil.fcm.googleapis.com/fcm/send/a', undefined],
+        ['https://fcm.googleapis.com.evil.example/fcm/send/a', undefined],
+        [ENDPOINT, undefined],
+        ['https://[::1]:8443/push', undefined],
+    ];
+    for (const [text, service] of cases) {
+        expect(Endpoint.of(text).service(), text).toBe(service);
+        const at = Subscription.fromBase64url(text, P256DH, Secret.named('auth', AUTH));
+        expect(refusal(() => at.known()), text).toBe(service === undefined ? 'service' : 'read');
+    }
+    const known = Subscription.fromBase64url(
+        'https://web.push.apple.com/a',
+        P256DH,
+        Secret.named('auth', AUTH),
+    );
+    expect(known.known()).toBe(known);
+});
+
+test('a name a `*.` stands under is none of its own, even written with its dot', () => {
+    expect(serviceAt('.notify.windows.com')).toBeUndefined();
+    expect(serviceAt('notify.windows.com')).toBeUndefined();
+    expect(serviceAt('a.notify.windows.com')).toBe('windows');
 });

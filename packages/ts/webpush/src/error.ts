@@ -21,6 +21,7 @@ import * as messages from './messages.ts';
 /** What went wrong, by the name it has in every language. */
 export type Kind =
     | 'endpoint'
+    | 'service'
     | 'subscription'
     | 'keys'
     | 'topic'
@@ -33,6 +34,7 @@ export type Kind =
 /** What each kind means, as the crate's catalog says it. */
 const SAID: Readonly<Record<Kind, () => Message>> = {
     endpoint: () => messages.kindEndpoint(MOST_ENDPOINT_BYTES),
+    service: messages.kindService,
     subscription: () => messages.kindSubscription(MOST_SUBSCRIPTION_BYTES),
     keys: messages.kindKeys,
     topic: () => messages.kindTopic(MOST_TOPIC_CHARS),
@@ -49,6 +51,7 @@ export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
 /** What happened and what to do, for each kind. */
 const EXPLAINED: Readonly<Record<Kind, () => readonly [Sentence, Sentence]>> = {
     endpoint: () => [messages.explainedEndpointWhat(), messages.explainedEndpointTodo()],
+    service: () => [messages.explainedServiceWhat(), messages.explainedServiceTodo()],
     subscription: () => [
         messages.explainedSubscriptionWhat(),
         messages.explainedSubscriptionTodo(),

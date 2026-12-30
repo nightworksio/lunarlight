@@ -78,6 +78,20 @@ export class Subscription {
         }
         return Subscription.fromBase64url(endpoint, p256dh, Secret.named(AUTH, auth));
     }
+
+    /**
+     * The same subscription, where its endpoint is at one of the push services browsers subscribe
+     * through, as {@link Endpoint.service} says. An endpoint comes from a stranger, and the
+     * application posts to it for as long as the subscription lives, so one at any other host is
+     * refused before it is stored. It throws a {@link WebPushError} of `service` where the endpoint
+     * is at no push service that is known.
+     */
+    known(): Subscription {
+        if (this.endpoint.service() === undefined) {
+            throw new WebPushError('service');
+        }
+        return this;
+    }
 }
 
 /** The member `name` of `value` where it is an object that has one of its own. */

@@ -40,7 +40,7 @@ export async function answer(input: Fields): Promise<unknown> {
         case 'topic':
             return Topic.of(text(fields(rest, ['topic'])['topic'])).text();
         case 'subscription':
-            return subscription(fields(rest, ['json', 'endpoint', 'p256dh', 'auth']));
+            return subscription(fields(rest, ['json', 'endpoint', 'p256dh', 'auth', 'known']));
         case 'request':
             return request(rest);
         case 'answer':
@@ -52,7 +52,7 @@ export async function answer(input: Fields): Promise<unknown> {
 
 function endpoint(input: Fields): unknown {
     const read = Endpoint.of(text(input['endpoint']));
-    return { origin: read.origin(), host: read.host() };
+    return { origin: read.origin(), host: read.host(), service: read.service() ?? null };
 }
 
 function subscription(input: Fields): unknown {
@@ -65,7 +65,8 @@ function subscription(input: Fields): unknown {
                   Secret.named('auth', text(input['auth'])),
               )
             : Subscription.fromJson(json);
-    return { endpoint: read.endpoint.expose(), p256dh: read.keys.public.base64url() };
+    const held = input['known'] === true ? read.known() : read;
+    return { endpoint: held.endpoint.expose(), p256dh: held.keys.public.base64url() };
 }
 
 async function request(input: Fields): Promise<unknown> {

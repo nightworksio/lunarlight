@@ -8,7 +8,8 @@
  *   `TTL`, `Urgency`, a {@link Topic} where one is asked (RFC 8030), and the VAPID `Authorization`
  *   of RFC 8292 for the endpoint's origin, counted from the caller's clock. Nothing is sent.
  * - An {@link Endpoint} is a URL from a stranger, read within {@link MOST_ENDPOINT_BYTES} and over
- *   `https` only; which push services a caller trusts it checks by the endpoint's `host`.
+ *   `https` only; {@link Endpoint.service} says which of {@link PUSH_SERVICES}, the push services
+ *   browsers subscribe through, it is at, and {@link Subscription.known} refuses one at none.
  * - {@link Answer.read} names the push service's answer: `created`, `gone`, `too_large`,
  *   `rate_limited`, `unauthorized` or `other`, with its `Retry-After`.
  * - Each refusal is a {@link WebPushError} whose kind is the same in every language.
@@ -26,4 +27,5 @@ export { Endpoint } from './endpoint.ts';
 export { KINDS, type Kind, WebPushError, says } from './error.ts';
 export { Message, Topic, URGENCIES, type Urgency } from './message.ts';
 export { type Options, type Seal, Sender } from './send.ts';
+export { PUSH_SERVICES, type PushService } from './service.ts';
 export { Subscription } from './subscription.ts';
