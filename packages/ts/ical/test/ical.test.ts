@@ -73,7 +73,7 @@ test('the bounds and each kind are the crate tables', () => {
         MOST_VALUES_OF_A_PROPERTY,
         MOST_ZONE_NAME_BYTES,
     });
-    expect(KINDS).toEqual(kinds);
+    expect(KINDS.map((kind) => [kind, says(kind)])).toEqual(kinds);
     expect(says('name')).toBe('a name is not letters, digits and -');
 });
 

@@ -1,4 +1,4 @@
-// Why a calendar is not read or not written, by the name each reason has in every language, and the
+// Why a calendar is not read or not written, by the name each kind has in every language, and the
 // words the Rust crate says it in.
 
 import { onLine, type Place } from '@nightworksio/lunarlight-lines';
@@ -7,7 +7,7 @@ import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import * as messages from './messages.ts';
 
 /** Why a calendar is not read or not written. */
-export type Reason =
+export type Kind =
     | 'too_large'
     | 'line_too_long'
     | 'too_many_components'
@@ -30,8 +30,8 @@ export type Reason =
     | 'control'
     | 'recurrence';
 
-/** What each reason says, without where or how much, in the order the Rust crate declares them. */
-const SAID: Readonly<Record<Reason, () => Message>> = {
+/** What each kind says, without where or how much, in the order the Rust crate declares them. */
+const SAID: Readonly<Record<Kind, () => Message>> = {
     too_large: () => messages.kindTooLarge(),
     line_too_long: () => messages.kindLineTooLong(),
     too_many_components: () => messages.kindTooManyComponents(),
@@ -55,18 +55,16 @@ const SAID: Readonly<Record<Reason, () => Message>> = {
     recurrence: () => messages.kindRecurrence(),
 };
 
-/** Every reason, in the order the Rust crate declares them, with what it says. */
-export const KINDS: readonly (readonly [Reason, string])[] = Object.entries(SAID).map(
-    ([name, message]) => [name as Reason, message().english] as const,
-);
+/** Every kind, in the order the Rust crate declares them. */
+export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
 
-/** What `reason` says, without where or how much. */
-export function says(reason: Reason): string {
-    return SAID[reason]().english;
+/** What `kind` says, without where or how much. */
+export function says(kind: Kind): string {
+    return SAID[kind]().english;
 }
 
 /** The message that says how many of what is read, where a limit counts no bytes. */
-const COUNTED: Readonly<Partial<Record<Reason, (what: Message, most: number) => Message>>> = {
+const COUNTED: Readonly<Partial<Record<Kind, (what: Message, most: number) => Message>>> = {
     too_many_components: messages.partComponents,
     too_many_properties: messages.partProperties,
     too_many_params: messages.partValues,
@@ -74,7 +72,7 @@ const COUNTED: Readonly<Partial<Record<Reason, (what: Message, most: number) => 
 };
 
 /** `what`, and `, which is 1 level`: the limit `kind` names, where the file passed one. */
-function within(what: Message, kind: Reason, most: number | undefined): Message {
+function within(what: Message, kind: Kind, most: number | undefined): Message {
     return most === undefined ? what : (COUNTED[kind] ?? messages.partBytes)(what, most);
 }
 
@@ -84,8 +82,8 @@ function within(what: Message, kind: Reason, most: number | undefined): Message 
  */
 export class IcalError extends Error implements Says {
     override readonly name = 'IcalError';
-    /** The reason's name, the same in every language. */
-    readonly kind: Reason;
+    /** The kind's name, the same in every language. */
+    readonly kind: Kind;
     /**
      * Where it is: the first byte of the content line that is refused, counted from the start of
      * the file, a byte order mark among them, and the line that content line starts on, before its
@@ -98,13 +96,13 @@ export class IcalError extends Error implements Says {
     readonly at: number | undefined;
     /** The line of its {@link place}, counted from one. */
     readonly line: number | undefined;
-    /** The limit the file passed, for a reason that is one. */
+    /** The limit the file passed, for a kind that is one. */
     readonly most: number | undefined;
     /** What it says, in no language. */
     readonly said: Said;
 
     /** @internal */
-    constructor(kind: Reason, place?: Place, most?: number) {
+    constructor(kind: Kind, place?: Place, most?: number) {
         const fault = within(SAID[kind](), kind, most);
         const message = place === undefined ? fault : onLine(place.line, fault);
         super(message.english);
