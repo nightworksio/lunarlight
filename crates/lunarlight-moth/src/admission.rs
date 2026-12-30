@@ -238,6 +238,15 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         self.admissions.put(admission);
         self
     }
+
+    /// Whether it admits requests through an admission of the type `A`
+    /// already: for a feature crate that refuses a second one, which
+    /// [`admitting`](Self::admitting) would put in place of the first.
+    #[must_use]
+    pub fn admits<A: Admission + 'static>(&self) -> bool {
+        let kind = TypeId::of::<A>();
+        self.admissions.kinds().any(|held| held == kind)
+    }
 }
 
 #[cfg(test)]
