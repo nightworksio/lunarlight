@@ -31,6 +31,7 @@
     "@nightworksio/lunarlight-named": "workspace:^",
     "@nightworksio/lunarlight-schema": "workspace:^",
     "@nightworksio/lunarlight-shared": "workspace:^",
-    "@nightworksio/lunarlight-shown": "workspace:^"
+    "@nightworksio/lunarlight-shown": "workspace:^",
+    "@nightworksio/lunarlight-unicode": "workspace:^"
   }
 }

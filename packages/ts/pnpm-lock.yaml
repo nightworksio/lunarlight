@@ -433,6 +433,9 @@ importers:
       '@nightworksio/lunarlight-shown':
         specifier: workspace:^
         version: link:../shown
+      '@nightworksio/lunarlight-unicode':
+        specifier: workspace:^
+        version: link:../unicode
 
   config:
     dependencies:
