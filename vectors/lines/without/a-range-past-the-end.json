@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "without/a-range-past-the-end",
+  "input": {
+    "text": "ab",
+    "ends": "all",
+    "ranges": [[1, 3]]
+  },
+  "expect": {
+    "error": "past_end"
+  }
+}

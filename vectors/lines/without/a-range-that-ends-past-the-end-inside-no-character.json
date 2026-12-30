@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "without/a-range-that-ends-past-the-end-inside-no-character",
+  "input": {
+    "text": "aé",
+    "ends": "all",
+    "ranges": [[1, 4]]
+  },
+  "expect": {
+    "error": "past_end"
+  }
+}
