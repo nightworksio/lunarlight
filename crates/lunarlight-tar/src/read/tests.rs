@@ -24,7 +24,7 @@ fn paths(archive: &[u8], limits: Limits) -> Result<Vec<String>, Error> {
 /// Why `archive` is refused within `limits`, and at which header.
 fn refused(archive: &[u8], limits: Limits) -> (Kind, usize) {
     let error = read(archive, limits).unwrap_err();
-    (error.reason(), error.header())
+    (error.reason(), error.at())
 }
 
 /// A pax header of `records`.

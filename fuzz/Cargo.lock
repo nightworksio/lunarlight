@@ -1748,6 +1748,7 @@ name = "lunarlight-tar"
 version = "0.0.0"
 dependencies = [
  "lunarlight-glob",
+ "lunarlight-lines",
  "lunarlight-said",
 ]
 

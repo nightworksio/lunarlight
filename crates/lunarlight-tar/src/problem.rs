@@ -1,35 +1,36 @@
 //! An archive that cannot be read, explained.
 
-use lunarlight_problem::file::{Held, said};
-use lunarlight_problem::{Code, Explain, Problem};
+use lunarlight_problem::Unread;
+use lunarlight_said::Sentence;
 
-use crate::{Error, Kind, messages};
+use crate::{Kind, messages};
 
-impl Explain for Error {
-    fn explain(&self, code: Code) -> Problem {
-        let (means, todo) = match self.reason() {
-            Kind::TooManyEntries { .. }
-            | Kind::EntryTooLarge { .. }
-            | Kind::TooLarge { .. }
-            | Kind::PathTooLong { .. }
-            | Kind::TooDeep { .. } => (said::larger(Held::Read), said::split()),
-            Kind::Absolute | Kind::Parent | Kind::Backslash | Kind::Nul => {
-                (said::unread(), messages::explained_todo_distrust())
+/// A path that climbs out is not to be unpacked by other means, a type that
+/// is not read is to be packed again, and anything else is an archive that
+/// is not whole.
+impl Unread for Kind {
+    fn what() -> Sentence<'static> {
+        messages::explained_what()
+    }
+
+    fn todo(self) -> Sentence<'static> {
+        match self {
+            Self::Absolute | Self::Parent | Self::Backslash | Self::Nul => {
+                messages::explained_todo_distrust()
             }
-            Kind::Unsupported => (said::unread(), messages::explained_todo_repack()),
-            Kind::EmptyPath | Kind::NotText | Kind::Checksum | Kind::Header | Kind::Truncated => {
-                (said::unread(), messages::explained_todo_whole())
-            }
-        };
-        Problem::saying(code, &messages::explained_what(), &means, &todo).detailed(self)
+            Self::Unsupported => messages::explained_todo_repack(),
+            _ => messages::explained_todo_whole(),
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_problem::Explain as _;
     use lunarlight_said::Says as _;
 
     use super::*;
+    use crate::Error;
 
     const WHOLE: &str = "Ask for a copy of the archive that is whole.";
     const DISTRUST: &str = "Do not unpack it by other means: it names a file outside the directory it is unpacked into.";
@@ -64,7 +65,7 @@ mod tests {
             (Kind::Truncated, UNREAD, WHOLE),
         ];
         for (kind, means, todo) in cases {
-            let error = Error::at(kind, 3);
+            let error = Error::new(kind, 3);
             let problem = error.explain(NO_ARCHIVE);
             assert_eq!(problem.code(), NO_ARCHIVE);
             assert_eq!(problem.what(), "The tar archive cannot be read.");
@@ -76,7 +77,7 @@ mod tests {
             assert_eq!(error.said().id(), "tar.at_header");
         }
         assert_eq!(
-            Error::at(Kind::Truncated, 3).said().json(),
+            Error::new(Kind::Truncated, 3).said().json(),
             r#"{"id":"tar.at_header","arguments":{"header":3,"fault":{"id":"tar.kind.truncated","arguments":{}}}}"#
         );
         assert_eq!(WHOLE, "Ask for a copy of the archive that is whole.");

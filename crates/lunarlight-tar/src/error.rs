@@ -1,5 +1,6 @@
 //! Why bytes are not a tar archive this reader takes.
 
+use lunarlight_lines::{ByteReason, ByteRefusal};
 use lunarlight_said::Message;
 
 use crate::messages;
@@ -116,53 +117,36 @@ impl Kind {
 
 lunarlight_said::says!(Kind);
 
-/// Why bytes are not a tar archive this reader takes, and at which header.
+impl ByteReason for Kind {
+    fn name(self) -> &'static str {
+        Self::name(self)
+    }
+
+    fn is_limit(self) -> bool {
+        matches!(
+            self,
+            Self::TooManyEntries { .. }
+                | Self::EntryTooLarge { .. }
+                | Self::TooLarge { .. }
+                | Self::PathTooLong { .. }
+                | Self::TooDeep { .. }
+        )
+    }
+
+    fn placed(at: usize, fault: &Self) -> Message<'_> {
+        messages::at_header(at, fault)
+    }
+}
+
+/// Why bytes are not a tar archive this reader takes, and at which header:
+/// its [`Kind`] and the header [`at`](ByteRefusal::at), counted from 1 and
+/// counting every header, those that say more of the entry after them too.
+/// For an archive that ends early it is the last header read, which is 0
+/// where none was.
 ///
 /// It holds nothing of the archive: a path in one is a stranger's text,
 /// and an error is the thing most often printed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Error {
-    kind: Kind,
-    header: usize,
-}
-
-impl Error {
-    /// A refusal at the header numbered `header`.
-    pub(crate) const fn at(kind: Kind, header: usize) -> Self {
-        Self { kind, header }
-    }
-
-    /// What is wrong.
-    #[must_use]
-    pub const fn reason(&self) -> Kind {
-        self.kind
-    }
-
-    /// The name of what is wrong, as [`Kind::name`] gives it.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        self.kind.name()
-    }
-
-    /// The header it was found at, counted from 1 and counting every
-    /// header, those that say more of the entry after them too. For an
-    /// archive that ends early it is the last header read, which is 0
-    /// where none was.
-    #[must_use]
-    pub const fn header(&self) -> usize {
-        self.header
-    }
-}
-
-impl Error {
-    fn message(&self) -> Message<'_> {
-        messages::at_header(self.header, &self.kind)
-    }
-}
-
-lunarlight_said::says!(Error);
-
-impl std::error::Error for Error {}
+pub type Error = ByteRefusal<Kind>;
 
 #[cfg(test)]
 mod tests {
@@ -228,10 +212,10 @@ mod tests {
             ),
         ];
         for (at, (kind, name, message)) in cases.into_iter().enumerate() {
-            let error = Error::at(kind, at);
+            let error = Error::new(kind, at);
             assert_eq!(error.kind(), name);
             assert_eq!(error.reason(), kind);
-            assert_eq!(error.header(), at);
+            assert_eq!(error.at(), at);
             assert_eq!(error.to_string(), format!("header {at}: {message}"));
         }
     }

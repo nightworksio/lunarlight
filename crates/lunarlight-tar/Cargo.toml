@@ -17,6 +17,9 @@ problem = ["dep:lunarlight-problem"]
 [dependencies]
 # The rule that keeps a path below the directory it is read from.
 lunarlight-glob.workspace = true
+# The shape of the error, which every reader of bytes that are no text
+# shares.
+lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
