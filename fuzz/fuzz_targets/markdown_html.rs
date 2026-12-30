@@ -20,6 +20,13 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let limits = Limits::default();
+    // Plain text holds no control a terminal acts on: of C0 and C1, a tab
+    // and a line feed alone.
+    let quiet = |text: &str| {
+        !text
+            .chars()
+            .any(|character| character.is_control() && !matches!(character, '\t' | '\n'))
+    };
     let within = |error: &Error| {
         assert!(
             matches!(error.reason(), Kind::TooLarge { .. } | Kind::TooDeep { .. }),
@@ -27,12 +34,12 @@ fuzz_target!(|data: &[u8]| {
         );
     };
     let flattened = html::text_flattened(text, limits.most_depth());
-    assert!(!flattened.contains(['\r', '\0']), "{flattened:?}");
+    assert!(quiet(&flattened), "{flattened:?}");
     let shallow = html::text_flattened(text, 2);
-    assert!(!shallow.contains(['\r', '\0']), "{shallow:?}");
+    assert!(quiet(&shallow), "{shallow:?}");
     match html::text(text, limits) {
         Ok(shown) => {
-            assert!(!shown.contains(['\r', '\0']), "{shown:?}");
+            assert!(quiet(&shown), "{shown:?}");
             assert_eq!(flattened, shown);
         }
         Err(error) => {
