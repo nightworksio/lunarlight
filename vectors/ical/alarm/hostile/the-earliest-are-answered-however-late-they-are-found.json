@@ -1,0 +1,35 @@
+{
+  "component": "ical",
+  "case": "alarm/hostile/the-earliest-are-answered-however-late-they-are-found",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTAMP:20260101T000000Z\r\nSUMMARY:a\r\nDTSTART:20261224T000000Z\r\nRRULE:FREQ=MINUTELY;COUNT=4000\r\nBEGIN:VALARM\r\nACTION:AUDIO\r\nTRIGGER:PT0S\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:AUDIO\r\nTRIGGER:PT0S\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:AUDIO\r\nTRIGGER:PT0S\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:b\r\nDTSTAMP:20260101T000000Z\r\nSUMMARY:b\r\nDTSTART:20270101T000000Z\r\nBEGIN:VALARM\r\nACTION:AUDIO\r\nTRIGGER:-P10D\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:c\r\nDTSTAMP:20260101T000000Z\r\nSUMMARY:c\r\nBEGIN:VALARM\r\nACTION:AUDIO\r\nTRIGGER;VALUE=DATE-TIME:20261223T000000Z\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [],
+    "from": "2026-12-20T00:00:00Z",
+    "until": "2027-01-10T00:00:00Z",
+    "tally": true
+  },
+  "expect": {
+    "ok": {
+      "count": 10000,
+      "first": {
+        "at": "2026-12-22T00:00:00Z",
+        "alarm": 0,
+        "repeat": 0,
+        "start": {
+          "utc": "2027-01-01T00:00:00Z"
+        },
+        "summary": "b"
+      },
+      "last": {
+        "at": "2026-12-26T07:32:00Z",
+        "alarm": 1,
+        "repeat": 0,
+        "start": {
+          "utc": "2026-12-26T07:32:00Z"
+        },
+        "summary": "a"
+      },
+      "cut_short": true
+    }
+  }
+}
