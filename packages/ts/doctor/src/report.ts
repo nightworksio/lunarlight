@@ -19,6 +19,15 @@ export interface Check {
     run(): Promise<Finding>;
 }
 
+/**
+ * What looks for an application's secrets in a text before a report keeps it: the `Gate` of
+ * `@nightworksio/lunarlight-redact` is one, and this package needs nothing else of it.
+ */
+export interface SecretGate {
+    /** Answers where `text` holds none of the secrets it looks for, and throws where it holds one. */
+    check(text: string): unknown;
+}
+
 /** One line of a report: a check, named, and what it found. */
 export interface Checked {
     /** What names the check. A check that looks at several things answers once for each. */
@@ -101,7 +110,10 @@ export class Report {
      * and with each key once, since a reader that meets a key twice may take either value. A byte
      * order mark before it is passed over, as that reader passes over one, and is not written.
      *
-     * Nothing in it is redacted, so an application writes no credential into it.
+     * Nothing in it is redacted, so an application writes no credential into it. The JSON report
+     * and the SARIF log write it, and a SARIF log is uploaded to code scanning, so an application
+     * that writes what it was configured with there keeps it with
+     * {@link Report.setExtensionChecked}, which refuses an object that holds one of its secrets.
      *
      * @throws {JsonError} where the text is not one JSON object, has a key twice in an object, or
      *   is larger or deeper than the default limits. The report is then as it was.
@@ -109,6 +121,21 @@ export class Report {
     setExtension(object: string): void {
         parseObject(utf8(object));
         this.#extension = compacted(object.startsWith('\uFEFF') ? object.slice(1) : object);
+    }
+
+    /**
+     * Keeps `object` as {@link Report.setExtension} does, once `gate` finds none of the secrets it
+     * holds in it, however it is written there: as it is, escaped as JSON escapes it,
+     * percent-encoded, in Base64 or in hexadecimal. The object is published with the JSON report
+     * and the SARIF log, so an object that would publish a credential is never kept.
+     *
+     * @throws what `gate` throws where it finds a secret in the text, such as the redact package's
+     *   `Leak`, which says nothing of which or where; and what {@link Report.setExtension} throws.
+     *   The report is then as it was.
+     */
+    setExtensionChecked(gate: SecretGate, object: string): void {
+        gate.check(object);
+        this.setExtension(object);
     }
 
     /** The application's own object, as the reports write it, where it keeps one. */

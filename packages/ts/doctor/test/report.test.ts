@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
 
+import { Gate, Leak } from '@nightworksio/lunarlight-redact';
+
 import {
     type Check,
     FAILURES,
@@ -7,6 +9,7 @@ import {
     GRADED,
     Location,
     Report,
+    Secret,
     VERSION,
     type Status,
 } from '../src/index.ts';
@@ -167,4 +170,27 @@ test("a check's text that reads as the stand-in of the object is written as it i
     };
     expect(log.runs[0]?.tool.driver.name).toBe('null');
     expect(log.runs[0]?.properties).toEqual({ extension: { a: null } });
+});
+
+test("an application's object the gate finds a secret in is refused, and the report kept", () => {
+    const gate = new Gate([new Secret('hunter2-hunter2')]);
+    const report = new Report('doctor');
+    report.setExtensionChecked(gate, '{ "zone": "eu" }');
+    expect(report.extension).toBe('{"zone":"eu"}');
+    for (const text of [
+        '{"password":"hunter2-hunter2"}',
+        '{"url":"https://a:hunter2%2Dhunter2@b"}',
+        '{"key":"aHVudGVyMi1odW50ZXIy"}',
+    ]) {
+        expect(() => {
+            report.setExtensionChecked(gate, text);
+        }).toThrow(Leak);
+        expect(report.extension).toBe('{"zone":"eu"}');
+    }
+    expect(() => {
+        report.setExtensionChecked(gate, '[]');
+    }).toThrow(expect.objectContaining({ kind: 'not_an_object' }));
+    expect(report.extension).toBe('{"zone":"eu"}');
+    report.setExtensionChecked(new Gate([]), '{}');
+    expect(report.extension).toBe('{}');
 });
