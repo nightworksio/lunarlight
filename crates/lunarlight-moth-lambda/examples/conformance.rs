@@ -45,7 +45,7 @@ fn main() -> ExitCode {
             SystemRandom,
             receipts,
         );
-        let app = conformance::application(limiter, once)?;
+        let app = conformance::later(conformance::application(limiter, once)?)?;
         Ok::<_, Box<dyn Error>>(Lambda::new(app)?)
     });
     writeln!(std::io::stderr(), "{ended}").ok();

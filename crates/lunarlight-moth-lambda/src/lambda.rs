@@ -16,6 +16,7 @@ use lunarlight_secret::SecretText;
 
 use crate::deliveries::{Deliveries, Delivering};
 use crate::event::{self, Event, Scheduled};
+use crate::handed::{Waited, Whole};
 
 /// The most bytes of a rule's name, as `EventBridge` takes one.
 pub const MOST_RULE_BYTES: usize = 64;
@@ -240,8 +241,9 @@ impl<C: Send + Sync + 'static> Lambda<C> {
 pub(crate) type Shared<C> = (Served<Answering<C>, Events<C>>, Arc<App<C>>);
 
 /// An application as what answers each HTTP request Lambda hands over:
-/// the request turned into an `http` crate `Request` for
-/// [`App::answer`](lunarlight_moth::App::answer), and its response back.
+/// the request turned into an `http` crate `Request`, handed over with
+/// [`App::answer_from`](lunarlight_moth::App::answer_from) on the function's
+/// timer, and its response back.
 pub struct Answering<C> {
     app: Arc<App<C>>,
 }
@@ -263,7 +265,11 @@ impl<C: Send + Sync + 'static> Serve for Answering<C> {
     /// request it cannot hand over (`Unserved::Unread`).
     async fn serve(&self, request: RequestPayload, _: Context) -> Response {
         match incoming(&request) {
-            Some(incoming) => Response::from(self.app.answer(incoming).await),
+            Some(incoming) => {
+                let (head, body) = incoming.into_parts();
+                let handed = self.app.answer_from(head, Whole(body), Waited, None);
+                Response::from(handed.await.response)
+            }
             None => Response::from(Unserved::Unread.response()),
         }
     }

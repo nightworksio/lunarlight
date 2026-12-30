@@ -50,8 +50,9 @@ lunarlight-store.workspace = true
 # The store, in a `DynamoDB` table.
 lunarlight-store-dynamodb.workspace = true
 # The one thread the function runs on, which drives the requests of
-# `egress-reqwest`'s clients.
-tokio = { workspace = true, features = ["rt"] }
+# `egress-reqwest`'s clients, and its timer, which cuts the work a handler
+# left at its deadline.
+tokio = { workspace = true, features = ["rt", "time"] }
 
 [dev-dependencies]
 # The rate limits of the guards' test, held to the address Lambda names,

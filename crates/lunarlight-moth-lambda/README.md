@@ -130,6 +130,11 @@ through, and one for the application, held to the policy it gives.
 Everything else is the kit's and runs without one, so each part is
 tested by stepping the runtime through answers a test scripted.
 
+The work a handler leaves through a `Leave` runs once its answer is
+written, before the next invocation is asked for, cut at its deadline
+by tokio's timer. The function waits for each piece, so no stop leaves
+one undone.
+
 A handler that panics is answered `500` by the application, and the
 process goes on to its next invocation. What the panic said is written
 to the function's log through the application's redactor, unless it is
