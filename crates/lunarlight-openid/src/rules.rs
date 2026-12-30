@@ -673,7 +673,8 @@ impl IdToken {
         &self.id
     }
 
-    /// The last instant it is accepted: its `exp` with the leeway.
+    /// The instant it stops being accepted: its `exp` with the leeway, from
+    /// which a check refuses it as expired.
     #[must_use]
     pub const fn until(&self) -> Timestamp {
         self.until
