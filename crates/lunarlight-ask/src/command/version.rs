@@ -66,12 +66,12 @@ pub(super) fn answer(
             };
             let bumps = bumps.ok_or_else(|| missing("move of a dependency in the message"))?;
             Ok(json!({
-                "group": bumps.group,
-                "declared": bumps.declared,
+                "group": bumps.group(),
+                "declared": bumps.declared(),
                 "complete": bumps.complete(),
-                "left_out": bumps.left_out,
+                "left_out": bumps.left_out(),
                 "updates": bumps
-                    .updates
+                    .updates()
                     .iter()
                     .map(|update| moved(update, scheme))
                     .collect::<Vec<_>>(),
@@ -96,19 +96,19 @@ fn read(scheme: Scheme, text: &str) -> Result<Version, Problem> {
 /// `update`, its step read in `scheme` where one is named, and else as
 /// plain numbers, or as the bot says it where a version is not told.
 fn moved(update: &Update, scheme: Option<Scheme>) -> Value {
-    let bump = &update.bump;
+    let bump = update.bump();
     let step = match scheme {
         Some(scheme) => bump.step(scheme, &Limits::new()),
         None => bump.size(),
     };
     json!({
-        "package": bump.package,
-        "from": bump.from,
-        "to": bump.to,
+        "package": bump.package(),
+        "from": bump.from(),
+        "to": bump.to(),
         "step": step.or_else(|| update.semver_step()).map(Step::name),
-        "group": update.group,
-        "dependency_type": update.dependency_type,
-        "update_type": update.update_type,
-        "evidence": update.evidence.name(),
+        "group": update.group(),
+        "dependency_type": update.dependency_type(),
+        "update_type": update.update_type(),
+        "evidence": update.evidence().name(),
     })
 }
