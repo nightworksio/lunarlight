@@ -209,7 +209,8 @@ export interface Engine {
  *   runs back over: 128. One that does not ends them, and so does one whose word has more before it:
  *   the end of a word begins a body once what is before it is removed, and nothing above it is of
  *   that body then. No more than 64 KiB of them are held: of a line of a body above that, the word
- *   is let go of as the marker, since an end may still run back over it.
+ *   is let go of as the marker, since an end may still run back over it. The marker stands for what
+ *   the readings leave of it, as a later one may find a key that begins in it.
  * - The lines an end that is itself held may run back over, 128 more at most. Where still more wait,
  *   each for the end on the next line, the first are answered as they stand, but for what the ends
  *   that are held take of them in the first reading.
