@@ -70,6 +70,18 @@ class SetVersion(unittest.TestCase):
             "--working-dir=packages/php/a",
         ])
 
+    def test_each_crate_of_ours_a_path_names_is_asked_for_at_the_version(self):
+        manifest = ('[workspace.package]\nversion = "0.0.0"\n[workspace.dependencies]\n'
+                    'lunarlight-a = { path = "crates/a", version = "0.0.0" }\n'
+                    'lunarlight-b = { path = "crates/b", version = "0.0.0", default-features = false }\n'
+                    'lunarlight-testkit = { path = "crates/testkit" }\nserde = { version = "1.0.0" }\n'
+                    '[a]\nb = { path = "c", version = "0.0.0" }\n')
+        (self.root / "Cargo.toml").write_text(manifest)
+        run = self.set("0.1.0")
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertEqual((self.root / "Cargo.toml").read_text(),
+                         manifest.replace('version = "0.0.0"', 'version = "0.1.0"', 3))
+
     def test_a_line_that_does_not_hold_the_version_as_often_as_listed_writes_nothing(self):
         run = self.set("0.1.0", LISTING + "packages/python/a/pyproject.toml\t2\t0.0.0\n")
         self.assertEqual(run.returncode, 1)
