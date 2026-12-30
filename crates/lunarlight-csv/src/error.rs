@@ -1,17 +1,16 @@
 //! Why a file is not read.
 
-use std::fmt;
-
-use lunarlight_lines::{DecodeError, on_line};
+use lunarlight_lines::{Ends, Reason, Refusal};
 use lunarlight_said::Message;
 
 use crate::messages;
 
 /// What is wrong with a file.
 ///
-/// None holds a part of the file: a cell may be anything its author wrote,
-/// a credential included, and an error is the thing most often printed.
-/// [`Error::line`] says where to look instead.
+/// None holds a part of the file, as no [`Reason`] does: a cell may be
+/// anything its author wrote, a credential included, and an error is the
+/// thing most often printed. [`Refusal::at`] and [`Refusal::line`] say
+/// where to look instead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Kind {
@@ -74,8 +73,8 @@ impl Kind {
 
 impl Kind {
     /// What is wrong, without where or how much: `a row is longer than is
-    /// read`.
-    const fn message(self) -> Message<'static> {
+    /// read`, as the twins' tables hold it.
+    pub(crate) const fn what(self) -> Message<'static> {
         match self {
             Self::TooLarge { .. } => messages::kind_too_large(),
             Self::NotText => messages::kind_not_text(),
@@ -88,9 +87,10 @@ impl Kind {
         }
     }
 
-    /// `what`, and the limit the file passed for a kind that is one: `, which
-    /// is 2 rows`.
-    fn within(self, what: Message<'static>) -> Message<'static> {
+    /// What is wrong, and the limit the file passed for a kind that is
+    /// one: `a row is longer than is read, which is 4096 bytes`.
+    fn message(self) -> Message<'static> {
+        let what = self.what();
         match self {
             Self::NotText | Self::Unclosed => what,
             Self::TooManyRows { most } => messages::part_rows(&what, most).into_owned(),
@@ -106,203 +106,124 @@ impl Kind {
 
 lunarlight_said::says!(Kind);
 
-/// Why a file was refused, and where.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Error {
-    kind: Kind,
-    line: Option<usize>,
-    at: Option<usize>,
-}
+/// A row ends at `\n`, with the `\r` before it outside quotes, so a line
+/// of a refusal is counted at `\n` alone: a lone `\r` is a character of
+/// its cell.
+impl Reason for Kind {
+    const ENDS: Ends = Ends::Newline;
 
-impl Error {
-    /// The error of `kind`, about the whole file. The reader makes its own;
-    /// a caller makes one to hold a refusal it was told of, or to test
-    /// what it does with one.
-    #[must_use]
-    pub const fn whole(kind: Kind) -> Self {
-        Self {
-            kind,
-            line: None,
-            at: None,
-        }
-    }
-
-    /// The error of `kind`, in the row that starts on `line`, made as
-    /// [`whole`](Self::whole) is.
-    #[must_use]
-    pub const fn on(kind: Kind, line: usize) -> Self {
-        Self {
-            kind,
-            line: Some(line),
-            at: None,
-        }
-    }
-
-    /// The file is not text, or more of it than is read, as the decoding
-    /// says.
-    pub(crate) fn decoded(error: DecodeError, most: usize) -> Self {
-        match error.place() {
-            Some(place) => Self {
-                kind: Kind::NotText,
-                line: Some(place.line()),
-                at: Some(place.offset()),
-            },
-            None => Self::whole(Kind::TooLarge { most }),
-        }
-    }
-
-    /// What is wrong.
-    #[must_use]
-    pub const fn reason(&self) -> Kind {
-        self.kind
-    }
-
-    /// What is wrong, in `snake_case`: the [`name`](Kind::name) of the
-    /// [`reason`](Self::reason), the same in every language.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        self.kind.name()
-    }
-
-    /// The line it is on, counted from one at `\n`: the line a row that
-    /// passes a limit or never closes its quote starts on, or the line of a
-    /// byte that is not text. `None` for what is about the whole file.
-    #[must_use]
-    pub const fn line(&self) -> Option<usize> {
-        self.line
-    }
-
-    /// The byte of the file that is not text, its byte order mark counted.
-    /// `None` for every other kind.
-    #[must_use]
-    pub const fn at(&self) -> Option<usize> {
-        self.at
+    fn name(self) -> &'static str {
+        Self::name(self)
     }
 }
 
-impl Error {
-    /// `line 3: a row is longer than is read, which is 4096 bytes`.
-    fn message(&self) -> Message<'static> {
-        let mut what = self.kind.message();
-        if let Some(at) = self.at {
-            what = messages::part_at(&what, at).into_owned();
-        }
-        let what = self.kind.within(what);
-        match self.line {
-            Some(line) => on_line(line, &what).into_owned(),
-            None => what,
-        }
-    }
-}
-
-lunarlight_said::says!(Error);
-
-/// The kind, the line and the byte, each a field of its own, as a log reads
-/// them.
-impl fmt::Debug for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Error")
-            .field("kind", &self.kind)
-            .field("line", &self.line)
-            .field("at", &self.at)
-            .finish()
-    }
-}
-
-impl std::error::Error for Error {}
+/// Why a file was refused, and where: `line 3: a row is longer than is
+/// read, which is 4096 bytes`.
+///
+/// [`at`](Refusal::at) is a byte of the file, its byte order mark counted:
+/// the byte that is not text, where a row is refused the byte the row
+/// starts at, and for a file of more bytes than are read the limit. The
+/// line is the one that byte is on, counted at `\n`: for a row, the line
+/// it starts on. The bytes of a file are counted as they were sent, so a
+/// row of UTF-16 starts at the byte of UTF-16 it was read from, and the
+/// line of a file refused for its size is counted in its bytes before the
+/// limit, a `\n` byte a line end.
+pub type Error = Refusal<Kind>;
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_lines::Decoding;
+    use lunarlight_lines::Place;
+    use lunarlight_said::Says;
 
     use super::*;
 
     #[test]
     fn each_refusal_says_what_where_and_how_much_without_the_file() {
-        let not_text = Decoding::new(64).decode(b"a\n\xFF").unwrap_err();
-        let too_large = Decoding::new(1).decode(b"ab").unwrap_err();
         let cases = [
             (
-                Error::decoded(too_large, 1),
+                Kind::TooLarge { most: 1 },
                 "too_large",
                 "the file is larger than is read, which is 1 byte",
             ),
             (
-                Error::whole(Kind::TooLarge { most: 2 }),
+                Kind::TooLarge { most: 2 },
                 "too_large",
                 "the file is larger than is read, which is 2 bytes",
             ),
             (
-                Error::decoded(not_text, 64),
+                Kind::NotText,
                 "not_text",
-                "line 2: a byte is not text in an encoding that is read, at byte 2",
+                "a byte is not text in an encoding that is read",
             ),
             (
-                Error::on(Kind::Unclosed, 3),
+                Kind::Unclosed,
                 "unclosed",
-                "line 3: a quoted cell has no closing quote",
+                "a quoted cell has no closing quote",
             ),
             (
-                Error::whole(Kind::TooManyRows { most: 2 }),
+                Kind::TooManyRows { most: 2 },
                 "too_many_rows",
                 "the file has more rows than are read, which is 2 rows",
             ),
             (
-                Error::whole(Kind::TooManyRows { most: 1 }),
+                Kind::TooManyRows { most: 1 },
                 "too_many_rows",
                 "the file has more rows than are read, which is 1 row",
             ),
             (
-                Error::on(Kind::RowTooLong { most: 4 }, 2),
+                Kind::RowTooLong { most: 4 },
                 "row_too_long",
-                "line 2: a row is longer than is read, which is 4 bytes",
+                "a row is longer than is read, which is 4 bytes",
             ),
             (
-                Error::on(Kind::TooManyCells { most: 3 }, 4),
+                Kind::TooManyCells { most: 3 },
                 "too_many_cells",
-                "line 4: a row has more cells than are read, which is 3 cells",
+                "a row has more cells than are read, which is 3 cells",
             ),
             (
-                Error::on(Kind::TooManyCells { most: 1 }, 4),
+                Kind::TooManyCells { most: 1 },
                 "too_many_cells",
-                "line 4: a row has more cells than are read, which is 1 cell",
+                "a row has more cells than are read, which is 1 cell",
             ),
             (
-                Error::whole(Kind::TooManyFileCells { most: 7 }),
+                Kind::TooManyFileCells { most: 7 },
                 "too_many_file_cells",
                 "the file has more cells than are read, which is 7 cells",
             ),
             (
-                Error::on(Kind::CellTooLong { most: 5 }, 1),
+                Kind::CellTooLong { most: 5 },
                 "cell_too_long",
-                "line 1: a cell is longer than is read, which is 5 bytes",
+                "a cell is longer than is read, which is 5 bytes",
             ),
         ];
-        for (error, kind, message) in cases {
-            assert_eq!(error.kind(), kind);
-            assert_eq!(error.reason().name(), kind);
-            assert_eq!(error.to_string(), message);
-            let id = format!("csv.kind.{kind}");
-            assert_eq!(lunarlight_said::Says::said(&error.reason()).id(), id);
+        for (kind, name, message) in cases {
+            let error = Error::on(kind, Place::at(9, 3));
+            assert_eq!(error.kind(), name);
+            assert_eq!(Reason::name(kind), name);
+            assert_eq!(kind.to_string(), message);
+            assert_eq!(error.to_string(), format!("line 3: {message}"));
+            assert_eq!((error.at(), error.line()), (9, 3));
+            assert_eq!(kind.what().said().id(), format!("csv.kind.{name}"));
+            assert!(message.starts_with(&kind.what().to_string()));
             let boxed: Box<dyn std::error::Error> = Box::new(error);
-            assert_eq!(boxed.to_string(), message);
+            assert_eq!(boxed.to_string(), format!("line 3: {message}"));
         }
         assert_eq!(
-            lunarlight_said::Says::said(&Error::on(Kind::TooManyCells { most: 3 }, 4)).json(),
+            Error::on(Kind::TooManyCells { most: 3 }, Place::at(5, 4))
+                .said()
+                .json(),
             r#"{"id":"lines.on_line","arguments":{"line":4,"fault":{"id":"csv.part.cells","arguments":{"what":{"id":"csv.kind.too_many_cells","arguments":{}},"most":3}}}}"#
         );
-        let placed = Error::decoded(Decoding::new(64).decode(b"\xFF").unwrap_err(), 64);
-        assert_eq!((placed.line(), placed.at()), (Some(1), Some(0)));
         assert_eq!(
-            format!("{placed:?}"),
-            "Error { kind: NotText, line: Some(1), at: Some(0) }"
+            format!("{:?}", Error::on(Kind::NotText, Place::at(0, 1))),
+            "Error { kind: NotText, at: 0, line: 1 }"
         );
-        assert_eq!(
-            (
-                Error::whole(Kind::NotText).line(),
-                Error::whole(Kind::NotText).at()
-            ),
-            (None, None)
-        );
+    }
+
+    #[test]
+    fn a_line_is_counted_at_a_line_feed_alone() {
+        // A lone `\r` is a character of its cell, and `\r\n` one line end.
+        assert_eq!(Error::new(Kind::Unclosed, "a\rb\r\nc", 6).line(), 2);
+        assert_eq!(Error::new(Kind::Unclosed, "a\rb", 2).line(), 1);
     }
 }

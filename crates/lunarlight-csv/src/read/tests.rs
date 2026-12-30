@@ -8,6 +8,11 @@ fn cells(text: &str) -> Vec<Vec<String>> {
     table.into_rows().into_iter().map(Row::into_cells).collect()
 }
 
+/// The refusal of `kind` at the byte `at`, on the line `line`.
+const fn placed(kind: Kind, at: usize, line: usize) -> Error {
+    Error::on(kind, Place::at(at, line))
+}
+
 fn refusal(text: &str, limits: Limits) -> Error {
     Reading::new()
         .delimiter(Delimiter::Comma)
@@ -98,10 +103,10 @@ fn the_delimiter_is_the_one_that_cuts_the_first_row_into_the_most_cells() {
     );
     assert_eq!(
         short.text("a;b;c;d\n").map(|table| table.delimiter()),
-        Err(Error::on(Kind::RowTooLong { most: 4 }, 1))
+        Err(placed(Kind::RowTooLong { most: 4 }, 0, 1))
     );
     let unclosed = Reading::new().text("\"a;b");
-    assert_eq!(unclosed, Err(Error::on(Kind::Unclosed, 1)));
+    assert_eq!(unclosed, Err(placed(Kind::Unclosed, 0, 1)));
 }
 
 #[test]
@@ -139,10 +144,10 @@ fn the_text_of_bytes_is_what_a_reading_reads_them_as() {
     let refused = Reading::new().decode(b"a\n\xE9").unwrap_err();
     assert_eq!(
         (refused.kind(), refused.line(), refused.at()),
-        ("not_text", Some(2), Some(2))
+        ("not_text", 2, 2)
     );
     let large = Reading::new().limits(Limits::new().bytes(1)).decode(b"ab");
-    assert_eq!(large, Err(Error::whole(Kind::TooLarge { most: 1 })));
+    assert_eq!(large, Err(placed(Kind::TooLarge { most: 1 }, 1, 1)));
 }
 
 #[test]
@@ -150,15 +155,12 @@ fn bytes_that_are_not_text_are_refused_where_they_are_unless_windows_1252_is_rea
     let refused = Reading::new().read(b"a,b\nCaf\xE9").unwrap_err();
     assert_eq!(
         (refused.kind(), refused.line(), refused.at()),
-        ("not_text", Some(2), Some(7))
+        ("not_text", 2, 7)
     );
     let lone = Reading::new()
         .read(b"\xFF\xFEa\x00\n\x00\x00\xD8")
         .unwrap_err();
-    assert_eq!(
-        (lone.kind(), lone.line(), lone.at()),
-        ("not_text", Some(2), Some(6))
-    );
+    assert_eq!((lone.kind(), lone.line(), lone.at()), ("not_text", 2, 6));
     let old = Reading::new()
         .windows_1252()
         .read(b"a,b\nCaf\xE9,\x80")
@@ -176,13 +178,22 @@ fn the_bound_on_the_file_counts_its_bytes_before_they_are_decoded() {
     );
     assert_eq!(
         reading.read(b"\x80\x80\x80"),
-        Err(Error::whole(Kind::TooLarge { most: 2 }))
+        Err(placed(Kind::TooLarge { most: 2 }, 2, 1))
+    );
+    // The limit is on the line a line end before it ends.
+    assert_eq!(
+        reading.read(b"\n\n\x80"),
+        Err(placed(Kind::TooLarge { most: 2 }, 2, 3))
     );
     // A text is held to it by its own bytes.
     assert_eq!(reading.text("ab").map(|table| table.rows().len()), Ok(1));
     assert_eq!(
         reading.text("€"),
-        Err(Error::whole(Kind::TooLarge { most: 2 }))
+        Err(placed(Kind::TooLarge { most: 2 }, 2, 1))
+    );
+    assert_eq!(
+        reading.text("\na\n"),
+        Err(placed(Kind::TooLarge { most: 2 }, 2, 2))
     );
     // A mark on text already read is left out too.
     let marked = Reading::new().text("\u{FEFF}a").unwrap();
@@ -196,7 +207,7 @@ fn the_bound_on_the_file_counts_its_bytes_before_they_are_decoded() {
 fn a_quote_that_never_closes_is_unclosed_on_the_line_its_row_starts() {
     assert_eq!(
         refusal("a\nb,\"c\nd\n", Limits::new()),
-        Error::on(Kind::Unclosed, 2)
+        placed(Kind::Unclosed, 2, 2)
     );
 }
 
@@ -212,12 +223,18 @@ fn the_limits_are_held() {
     let two = Limits::new().rows(2);
     assert_eq!(rows("a\nb\n", two), Ok(2));
     assert_eq!(rows("a\nb", two), Ok(2));
-    let many = Error::whole(Kind::TooManyRows { most: 2 });
+    // The first row past the limit is named, where it starts.
+    let many = placed(Kind::TooManyRows { most: 2 }, 4, 3);
     assert_eq!(refusal("a\nb\nc\n", two), many);
     assert_eq!(refusal("a\nb\nc", two), many);
+    assert_eq!(refusal("a\nb\nc\nd", two), many);
+    assert_eq!(
+        refusal("a", Limits::new().rows(0)),
+        placed(Kind::TooManyRows { most: 0 }, 0, 1)
+    );
     let line = Limits::new().row_bytes(4);
     assert_eq!(rows("abc\nab,c", line), Ok(2));
-    let long = Error::on(Kind::RowTooLong { most: 4 }, 2);
+    let long = placed(Kind::RowTooLong { most: 4 }, 4, 2);
     assert_eq!(refusal("abc\nab,cd", line), long);
     assert_eq!(refusal("abc\n\"b\nc\"", line), long);
     // A doubled quote counts as the one it says, and a row's line end
@@ -226,13 +243,13 @@ fn the_limits_are_held() {
     assert_eq!(rows("abcd\r\n", line), Ok(1));
     assert_eq!(
         refusal("abcde\r\n", line),
-        Error::on(Kind::RowTooLong { most: 4 }, 1)
+        placed(Kind::RowTooLong { most: 4 }, 0, 1)
     );
     let field = Limits::new().cell_bytes(2);
     assert_eq!(rows("ab,cd", field), Ok(1));
     assert_eq!(
         refusal("ab\nab,cde", field),
-        Error::on(Kind::CellTooLong { most: 2 }, 2)
+        placed(Kind::CellTooLong { most: 2 }, 3, 2)
     );
 }
 
@@ -279,16 +296,16 @@ fn a_row_of_more_cells_than_are_read_is_refused_on_its_line() {
     );
     assert_eq!(
         three.text("a\nb,c,d,e"),
-        Err(Error::on(Kind::TooManyCells { most: 3 }, 2))
+        Err(placed(Kind::TooManyCells { most: 3 }, 2, 2))
     );
     assert_eq!(
         three.text("a,b,c,\nd"),
-        Err(Error::on(Kind::TooManyCells { most: 3 }, 1))
+        Err(placed(Kind::TooManyCells { most: 3 }, 0, 1))
     );
     // A delimiter alone makes a cell: a row of commas is many cells.
     assert_eq!(
         three.text(",,,"),
-        Err(Error::on(Kind::TooManyCells { most: 3 }, 1))
+        Err(placed(Kind::TooManyCells { most: 3 }, 0, 1))
     );
     // A row of as many bytes as cells is refused for its bytes first.
     let both = Reading::new()
@@ -296,12 +313,12 @@ fn a_row_of_more_cells_than_are_read_is_refused_on_its_line() {
         .limits(Limits::new().cells(3).row_bytes(3));
     assert_eq!(
         both.text("a,b,c"),
-        Err(Error::on(Kind::RowTooLong { most: 3 }, 1))
+        Err(placed(Kind::RowTooLong { most: 3 }, 0, 1))
     );
 }
 
 #[test]
-fn a_file_of_more_cells_than_are_read_is_refused_whole() {
+fn a_file_of_more_cells_than_are_read_is_refused_at_the_row_that_passes() {
     let five = Reading::new()
         .delimiter(Delimiter::Comma)
         .limits(Limits::new().file_cells(5));
@@ -309,16 +326,53 @@ fn a_file_of_more_cells_than_are_read_is_refused_whole() {
         five.text("a,b\nc,d\ne").map(|table| table.rows().len()),
         Ok(3)
     );
-    let whole = Err(Error::whole(Kind::TooManyFileCells { most: 5 }));
-    assert_eq!(five.text("a,b\nc,d\ne,f"), whole);
-    assert_eq!(five.text("a,b\nc,d\n\n,"), whole);
+    let most = Kind::TooManyFileCells { most: 5 };
+    assert_eq!(five.text("a,b\nc,d\ne,f"), Err(placed(most, 8, 3)));
+    assert_eq!(five.text("a,b\nc,d\n\n,"), Err(placed(most, 9, 4)));
     // A row past its own cells is named first, on its line.
     let both = Reading::new()
         .delimiter(Delimiter::Comma)
         .limits(Limits::new().cells(2).file_cells(2));
     assert_eq!(
         both.text("a,b,c"),
-        Err(Error::on(Kind::TooManyCells { most: 2 }, 1))
+        Err(placed(Kind::TooManyCells { most: 2 }, 0, 1))
+    );
+}
+
+#[test]
+fn a_row_is_refused_at_the_byte_of_the_file_it_starts_at() {
+    let one = |reading: Reading| {
+        reading
+            .delimiter(Delimiter::Comma)
+            .limits(Limits::new().cells(1))
+    };
+    let refused = placed(Kind::TooManyCells { most: 1 }, 5, 2);
+    // A byte order mark is a byte of the file, read or handed over as text.
+    assert_eq!(
+        one(Reading::new()).read(b"\xEF\xBB\xBFa\nb,c"),
+        Err(refused)
+    );
+    assert_eq!(one(Reading::new()).text("\u{FEFF}a\nb,c"), Err(refused));
+    // UTF-16 counts the bytes it was sent in, and Windows-1252 one byte for
+    // each character.
+    let utf16 = b"\xFF\xFEa\x00\n\x00b\x00,\x00c\x00";
+    assert_eq!(
+        one(Reading::new()).read(utf16),
+        Err(placed(Kind::TooManyCells { most: 1 }, 6, 2))
+    );
+    assert_eq!(
+        one(Reading::new().windows_1252()).read(b"\xE9\nb,c"),
+        Err(placed(Kind::TooManyCells { most: 1 }, 2, 2))
+    );
+    // A doubled quote is two bytes of the file, and a row that starts on a
+    // line it does not end on is refused where it starts.
+    assert_eq!(
+        one(Reading::new()).text("\"a\"\"b\"\nc,d"),
+        Err(placed(Kind::TooManyCells { most: 1 }, 7, 2))
+    );
+    assert_eq!(
+        one(Reading::new()).text("a\n\"b\nc\",d"),
+        Err(placed(Kind::TooManyCells { most: 1 }, 2, 2))
     );
 }
 

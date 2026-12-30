@@ -64,7 +64,7 @@ pub(crate) fn rows(text: &str, delimiter: Delimiter, limits: &Limits) -> Result<
 /// `error` as the kind of this crate it is: a line, the lines and a field
 /// are what `csv` calls a row, the rows and a cell.
 fn refused(error: lunarlight_csv::Error) -> Error {
-    let line = error.line().unwrap_or_default();
+    let line = error.line();
     match error.reason() {
         Kind::Unclosed => Error::Malformed { line },
         Kind::RowTooLong { most } => Error::LineTooLong { line, limit: most },

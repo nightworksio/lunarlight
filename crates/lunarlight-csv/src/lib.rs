@@ -43,8 +43,12 @@
 //! cuts the first row at all.
 //!
 //! Each limit is held as the file is read, so a file of one endless row is
-//! refused before anything is built from it. A refusal says which limit, and
-//! the line of the row it was met in.
+//! refused before anything is built from it. A refusal is
+//! `lunarlight_lines::Refusal`, as every reader's is: it says which limit,
+//! and where, the byte of the file the row it was met in starts at and the
+//! line that row starts on. A file of more rows than are read is refused
+//! at the first row past the limit; a byte that is not text where it is;
+//! and a file of more bytes than are read at the limit.
 //!
 //! # Writing, and the formula guard
 //!

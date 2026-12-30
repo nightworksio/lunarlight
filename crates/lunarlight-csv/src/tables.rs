@@ -19,7 +19,7 @@ fn the_tables_are_the_constants() {
         Kind::TooManyFileCells { most: 0 },
         Kind::CellTooLong { most: 0 },
     ]
-    .map(|kind| json!([kind.name(), kind.to_string()]));
+    .map(|kind| json!([kind.name(), kind.what().to_string()]));
     let limits = Limits::new();
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
