@@ -392,6 +392,43 @@ fn a_tool_with_no_build_for_the_system_or_of_another_version_is_refused() {
     failed(&stage, &ended, "tools", "is not `wasm-opt` 135");
 }
 
+/// One on the PATH says what its version is, and is not held to the pin's
+/// digest: a build held to the pins downloads each tool, though the one on
+/// the PATH says it is of the pin's version.
+#[test]
+fn a_build_held_to_the_pins_takes_each_tool_only_as_downloaded() {
+    let stage = Stage::new("bundle-only-downloaded");
+    stage.pinned(&Digest::of("archive").hex());
+    let with = ["--pins", "pins.json", "--tools", "kept"];
+    let (code, _, wrong) = stage.build(&with);
+    assert_eq!((code, wrong.as_str()), (Some(0), ""));
+    assert!(!stage.holds("bin/curl.asked"), "the PATH's are taken");
+    let (code, _, wrong) = stage.build(&[&with[..], &["--only-downloaded"]].concat());
+    assert_eq!((code, wrong.as_str()), (Some(0), ""));
+    let asked = String::from_utf8(stage.read("bin/curl.asked")).unwrap();
+    let fetched: Vec<_> = asked
+        .lines()
+        .filter_map(|line| line.rsplit(' ').next())
+        .collect();
+    assert_eq!(
+        fetched,
+        [
+            "https://a.example/wasm-bindgen.tar.gz",
+            "https://a.example/wasm-opt.tar.gz"
+        ]
+    );
+
+    let pins = String::from_utf8(stage.read("pins.json")).unwrap();
+    let elsewhere = pins
+        .replace("linux-", "plan9-")
+        .replace("darwin-", "plan9-");
+    stage.0.write("elsewhere.json", elsewhere).unwrap();
+    let (code, _, wrong) = stage.build(&["--pins", "elsewhere.json", "--only-downloaded"]);
+    let why = "lunarlight-bundle: tools: `wasm-bindgen` 0.2.130 is taken only as downloaded, and its pin has no build for ";
+    assert_eq!(code, Some(1), "{wrong}");
+    assert!(wrong.starts_with(why), "{wrong}");
+}
+
 #[test]
 fn each_step_that_fails_is_named_with_what_to_do() {
     let stage = Stage::new("bundle-fails");

@@ -29,6 +29,8 @@ usage: lunarlight-bundle --package <crate> --page <file> --out <directory> [opti
   --directory <directory> the workspace the crate is in (this one)
   --pins <file>           other pins of wasm-bindgen and wasm-opt, as JSON
   --tools <directory>     where a tool that is downloaded is kept
+  --only-downloaded       take each tool only as downloaded and held to its
+                          pin's SHA-256, never one on the PATH
 ";
 
 /// What a build is asked for.
@@ -63,6 +65,10 @@ pub struct Options {
     pub pins: Option<PathBuf>,
     /// Where a tool that is downloaded is kept.
     pub tools: Option<PathBuf>,
+    /// Whether each tool is taken only as downloaded and held to its pin's
+    /// SHA-256, and never from the PATH, where it is taken on what it says
+    /// its version is.
+    pub only_downloaded: bool,
 }
 
 impl Options {
@@ -84,6 +90,13 @@ impl Options {
             let name = name.as_str();
             if matches!(name, "--help" | "-h") {
                 return Ok(None);
+            }
+            if name == "--only-downloaded" {
+                if options.only_downloaded {
+                    return Err(failed(format!("`{name}` is said twice")));
+                }
+                options.only_downloaded = true;
+                continue;
             }
             let value = arguments.next();
             let value = value.ok_or_else(|| failed(format!("`{name}` lacks its value")))?;
@@ -226,6 +239,7 @@ mod tests {
             "p.json",
             "--tools",
             "t",
+            "--only-downloaded",
         ]);
         let options = options.unwrap().unwrap();
         assert_eq!(
@@ -253,6 +267,7 @@ mod tests {
             (options.pins, options.tools),
             (Some("p.json".into()), Some("t".into()))
         );
+        assert!(options.only_downloaded);
     }
 
     #[test]
@@ -263,6 +278,10 @@ mod tests {
             (&["--budget", "1k"][..], "`1k` is no number of bytes"),
             (&["--file", "a", "--file", "b/a"][..], "`/a` is said twice"),
             (&["--colour", "a"][..], "`--colour` is no option"),
+            (
+                &["--only-downloaded", "--only-downloaded"][..],
+                "`--only-downloaded` is said twice",
+            ),
         ] {
             assert_eq!(beside(more), Err(why.to_owned()));
         }
@@ -281,5 +300,6 @@ mod tests {
             assert_eq!(read(&[help]), Ok(None));
         }
         assert!(USAGE.contains("--budget"));
+        assert!(USAGE.contains("--only-downloaded"));
     }
 }
