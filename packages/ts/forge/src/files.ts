@@ -41,16 +41,12 @@ export const MOST_CHANGED = 100;
 /**
  * GitHub's media type of a blob's bytes as they are, which it answers where its JSON answer holds
  * none of them.
- *
- * @internal
  */
 export const GITHUB_RAW = 'application/vnd.github.raw+json';
 
 /**
  * What GitLab names the default branch by, where a read must name a reference and the caller names
  * none.
- *
- * @internal
  */
 export const HEAD = 'HEAD';
 
@@ -88,7 +84,7 @@ export class File {
     readonly #content: Uint8Array;
     readonly #etag: string | undefined;
 
-    /** @internal */
+    /** Made by forge and the packages of its families, of what a forge answered. */
     constructor(path: string, sha: string, revision: Revision, content: Uint8Array, etag?: string) {
         this.#path = path;
         this.#sha = sha;
@@ -148,8 +144,6 @@ type Word = 'create' | 'update' | 'delete';
 
 /**
  * One file a change writes: what is done to it, its path, its content and the revision it expects.
- *
- * @internal
  */
 export interface Changed {
     readonly word: Word;
@@ -206,11 +200,7 @@ export class Change {
         return this.#signed.committer;
     }
 
-    /**
-     * Whom its commit names.
-     *
-     * @internal
-     */
+    /** Whom its commit names. */
     signed(): Signed {
         return this.#signed;
     }
@@ -245,11 +235,7 @@ export class Change {
         return this.#files.length === 0;
     }
 
-    /**
-     * Each file it writes.
-     *
-     * @internal
-     */
+    /** Each file it writes. */
     files(): readonly Changed[] {
         return this.#files;
     }
@@ -276,7 +262,7 @@ export class Change {
 export class Committed {
     readonly #commit: string;
 
-    /** @internal */
+    /** Made by forge and the packages of its families, of what a forge answered. */
     constructor(commit: string) {
         this.#commit = commit;
     }
@@ -302,8 +288,6 @@ export function bytesOf(content: Uint8Array | string): Uint8Array {
  *   than is read; `bad_path` where a path is not a file's; `empty` where the message is blank or
  *   the change writes no file; and `too_many` where it writes more than {@link MOST_CHANGED} files
  *   or one twice
- *
- * @internal
  */
 export function checkedChange(branch: string, change: Change): Change {
     segment(branch);
@@ -332,8 +316,6 @@ export function checkedChange(branch: string, change: Change): Change {
  *
  * @throws {ForgeError} `bad_path` where it is empty, longer than {@link MOST_FILE_PATH}, starts or
  *   ends with `/`, or holds an empty, `.` or `..` name, or a NUL
- *
- * @internal
  */
 export function checkedPath(path: string): string {
     const named = path.split('/').every((name) => isSegmentValue(name) && !name.includes('\0'));
@@ -343,11 +325,7 @@ export function checkedPath(path: string): string {
     return path;
 }
 
-/**
- * `path` as the path of a URL, each of its names one segment.
- *
- * @internal
- */
+/** `path` as the path of a URL, each of its names one segment. */
 export function pathSegments(path: string): string {
     return path
         .split('/')
@@ -536,8 +514,6 @@ export class Committing implements Flow<Committed> {
 /**
  * The head a change is written on: its commit, the parent of the one made, and its tree, the base
  * of the one made.
- *
- * @internal
  */
 export interface Head {
     readonly commit: string;
@@ -567,8 +543,6 @@ type Rung = 'blob' | 'tree' | 'commit' | 'identified' | 'compared' | 'unsaid' | 
  * API alone, or a proxy pass no other. The read of the repository's node id, which the move names it
  * by, tells: where it is refused, the reference is moved through the Git data API, which refuses a
  * branch that moved on and not one that was set back.
- *
- * @internal
  */
 export class Ladder {
     readonly #repository: Repository;
@@ -745,8 +719,6 @@ export class Ladder {
 /**
  * The request that moves `branch` on to `commit` through the Git data API: only from a commit
  * `commit` follows on from, unless `force` says to move it wherever it is.
- *
- * @internal
  */
 export function movedReference(
     repository: Repository,
@@ -768,11 +740,7 @@ function shaOf(body: string): string {
     return text(members(root(body)), 'sha');
 }
 
-/**
- * The commit `forge` answered it made.
- *
- * @internal
- */
+/** The commit `forge` answered it made. */
 export function committed(forge: Forge, body: string): Committed {
     if (forge === 'gitlab') {
         return new Committed(text(members(root(body)), 'id'));
@@ -785,8 +753,6 @@ export function committed(forge: Forge, body: string): Committed {
  * The one request that writes `change` on `branch`, where the forge takes it whole: GitLab's, a
  * change of several files Forgejo's, and one of a single file GitHub's and Forgejo's. GitHub writes
  * several through its Git data API, and is never asked this of them.
- *
- * @internal
  */
 export function whole(repository: Repository, branch: string, change: Change): HttpRequest {
     const message = change.message();
@@ -862,8 +828,6 @@ function blobRequest(repository: Repository, content: Uint8Array): HttpRequest {
 /**
  * A request sending `body` as JSON with `method` to `tail` below `repository`, sealed: shown by its
  * length alone where bodies are shown, since it holds what a file or a secret holds.
- *
- * @internal
  */
 export function sealed(
     repository: Repository,

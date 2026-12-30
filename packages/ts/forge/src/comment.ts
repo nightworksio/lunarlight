@@ -28,11 +28,7 @@ export class Comment {
         this.#of = fields;
     }
 
-    /**
-     * The comment that holds `fields`.
-     *
-     * @internal
-     */
+    /** The comment that holds `fields`. */
     static of(fields: CommentFields): Comment {
         return new Comment(fields);
     }
@@ -62,11 +58,7 @@ export class Comment {
         return [comments, nodes.length, forge === 'forgejo' ? 'last' : 'paged'];
     }
 
-    /**
-     * The comment `node` describes, as `forge` writes one.
-     *
-     * @internal
-     */
+    /** The comment `node` describes, as `forge` writes one. */
     static read(forge: Forge, node: Node): Comment {
         const gitlab = forge === 'gitlab';
         const found = members(node);

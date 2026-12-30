@@ -50,8 +50,6 @@ export class Issue {
      * The issue `node` describes as `forge` writes one, as a poll weighs it, and nothing for the
      * issue where it is a pull request: GitHub and Forgejo list pull requests among issues, and
      * answer one asked for as an issue.
-     *
-     * @internal
      */
     static weigh(forge: Forge, node: Node): Weighed<Issue> {
         if (forge === 'gitlab') {
@@ -115,11 +113,7 @@ export class Issue {
         return [stamp, issue];
     }
 
-    /**
-     * The issue `fields` describe, as a webhook names one.
-     *
-     * @internal
-     */
+    /** The issue `fields` describe, as a webhook names one. */
     static of(fields: IssueFields): Issue {
         return new Issue(fields);
     }
@@ -127,8 +121,6 @@ export class Issue {
     /**
      * Each item one page of `forge`'s issues lists, pull requests among them, as a poll weighs it,
      * with the issue where it is one.
-     *
-     * @internal
      */
     static weighed(forge: Forge, body: string): readonly Weighed<Issue>[] {
         return weighed(forge, body, (on, node) => Issue.weigh(on, node));

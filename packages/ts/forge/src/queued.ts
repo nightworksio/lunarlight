@@ -100,11 +100,7 @@ export class QueueEntry {
         return new QueueEntry(fields);
     }
 
-    /**
-     * The merge request on GitLab's merge train `node` describes, as its REST API writes one.
-     *
-     * @internal
-     */
+    /** The merge request on GitLab's merge train `node` describes, as its REST API writes one. */
     static car(node: Node): QueueEntry {
         return car(node);
     }

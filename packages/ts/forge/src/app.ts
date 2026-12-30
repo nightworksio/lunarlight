@@ -196,7 +196,7 @@ export class Installation {
     readonly #permissions: readonly (readonly [string, string])[];
     readonly #suspended: Moment | undefined;
 
-    /** @internal */
+    /** Made by forge and the packages of its families, of what a forge answered. */
     constructor(found: Members) {
         this.#id = number(found, 'id');
         this.#app = maybeNumber(found, 'app_id');

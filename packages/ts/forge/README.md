@@ -37,6 +37,9 @@ functions over this package's `Repository`, `Owner` or `Api`:
 Each reads as this package does, through its `./family/…` entries, each of
 which a family imports for what it needs, and which are theirs and no
 application's.
+What a family makes or calls of this package's own classes, such as a
+`ForgeError` or a `Listing`, is public too. Everything marked internal is
+left out of the published declarations.
 
 ```ts
 import { Api, NewIssue, type Send, Token } from '@nightworksio/lunarlight-forge';

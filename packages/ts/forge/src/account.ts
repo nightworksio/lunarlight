@@ -15,8 +15,6 @@ export type Page<T> = readonly [readonly T[], number];
  * One item a page lists, as a poll weighs it, and the item, where it is one the listing asks for:
  * GitHub lists its pull requests among its issues, and a page of them alone still says whether a
  * poll reads on.
- *
- * @internal
  */
 export type Weighed<T> = readonly [Stamped, T | undefined];
 
@@ -47,8 +45,6 @@ export class Account {
     /**
      * The account `node` describes, as `forge` names one: GitHub's and Forgejo's `login` and
      * `type`, GitLab's `username`.
-     *
-     * @internal
      */
     static read(forge: Forge, node: Node): Account {
         if (forge === 'gitlab') {
@@ -65,11 +61,7 @@ export class Account {
         return new Account(login, maybeNumber(found, 'id'), bot);
     }
 
-    /**
-     * The account `node` describes, where it describes one and is not `null`.
-     *
-     * @internal
-     */
+    /** The account `node` describes, where it describes one and is not `null`. */
     static maybe(forge: Forge, node: Node | undefined): Account | undefined {
         return node === undefined ? undefined : Account.read(forge, node);
     }
@@ -146,7 +138,7 @@ export class Person {
     readonly #email: string;
     readonly #at: Moment | undefined;
 
-    /** @internal */
+    /** Made by forge and the packages of its families, of what a forge answered. */
     constructor(name: string, email: string, when: Moment | undefined) {
         this.#name = name;
         this.#email = email;
@@ -169,11 +161,7 @@ export class Person {
     }
 }
 
-/**
- * Each of the items of a page, weighed by `weigh`.
- *
- * @internal
- */
+/** Each of the items of a page, weighed by `weigh`. */
 export function weighed<T>(
     forge: Forge,
     body: string,
@@ -186,8 +174,6 @@ export function weighed<T>(
  * An issue or a pull request as a poll weighs it: by its number, and when it last changed, else
  * when it was opened, each as the forge writes it, so one whose time cannot be read is weighed by
  * its number alone.
- *
- * @internal
  */
 export function changed(number: number, created: string, updated: string | undefined): Stamped {
     return Stamped.written(String(number), updated ?? created);
@@ -196,8 +182,6 @@ export function changed(number: number, created: string, updated: string | undef
 /**
  * An item a poll weighs by its id and `at`, when it last changed, else when it was made, where the
  * forge says, so one with no such time is weighed by its id alone.
- *
- * @internal
  */
 export function changedAt(id: number, at: Moment | undefined): Stamped {
     return new Stamped(String(id), at?.epochNanoseconds);

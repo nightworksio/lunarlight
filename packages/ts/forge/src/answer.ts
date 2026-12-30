@@ -141,8 +141,6 @@ export function limitedInBody(response: HttpResponse, text: string): ForgeError 
  * `error`, as GitLab names an OAuth refusal; a message that is not a text, such as GitLab's fields
  * and what is wrong with each, written as its JSON. At most {@link MOST_SAID} characters of it are
  * kept, withheld before they are cut.
- *
- * @internal
  */
 export function saidIn(response: HttpResponse): string | undefined {
     if (response.body === null) {
@@ -170,8 +168,6 @@ function wordsOf(value: Node): string {
 /**
  * At most {@link MOST_SAID} characters of `text`, withheld before they are cut, where it says
  * anything.
- *
- * @internal
  */
 export function kept(text: string): string | undefined {
     const cut = excerpt(text, MOST_SAID);

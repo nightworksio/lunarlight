@@ -174,7 +174,6 @@ export class Entry {
      * none, at `reference`, a branch, a tag or a commit: however deep where `deep` says, and of that
      * directory alone where not.
      *
-     * @internal
      * @throws {ForgeError} `bad_name` where `reference` is empty, `.` or `..`, or longer than is
      *   read, and `bad_path` where `path` is not a path
      */

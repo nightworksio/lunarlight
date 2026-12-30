@@ -125,29 +125,17 @@ export class Deployment {
         this.#of = fields;
     }
 
-    /**
-     * The deployment that holds `fields`.
-     *
-     * @internal
-     */
+    /** The deployment that holds `fields`. */
     static of(fields: DeploymentFields): Deployment {
         return new Deployment(fields);
     }
 
-    /**
-     * The state `forge` names `said`.
-     *
-     * @internal
-     */
+    /** The state `forge` names `said`. */
     static stateOf(forge: Forge, said: string): DeploymentState {
         return stateNamed(forge, said);
     }
 
-    /**
-     * The deployment `node` describes, as `forge` writes one.
-     *
-     * @internal
-     */
+    /** The deployment `node` describes, as `forge` writes one. */
     static read(forge: Forge, node: Node): Deployment {
         return new Deployment(forge === 'gitlab' ? labDeployment(node) : hubDeployment(node));
     }
@@ -317,11 +305,7 @@ export class DeploymentStatus {
         this.#of = fields;
     }
 
-    /**
-     * The status `node` describes, as GitHub writes one.
-     *
-     * @internal
-     */
+    /** The status `node` describes, as GitHub writes one. */
     static read(forge: Forge, node: Node): DeploymentStatus {
         const found = members(node);
         const read = {

@@ -259,7 +259,7 @@ export class ForgeError extends Error implements Explain {
     readonly crypto: unknown;
 
     /**
-     * @internal `context.answered` is withheld already: an excerpt the withholder cut, as the Rust
+     * `context.answered` is withheld already: an excerpt the withholder cut, as the Rust
      * crate's error takes a `Quoted`, which only withholding makes.
      */
     constructor(kind: Kind, context: Context = {}) {

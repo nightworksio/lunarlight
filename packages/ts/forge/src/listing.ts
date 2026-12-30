@@ -45,7 +45,7 @@ export class Listed<T> {
     readonly #whole: boolean;
     readonly #total: number | undefined;
 
-    /** @internal */
+    /** Made by forge and the packages of its families, of what a listing read. */
     constructor(items: readonly T[], whole: boolean, total?: number) {
         this.#items = items;
         this.#whole = whole;
@@ -89,8 +89,6 @@ export class Listed<T> {
  * pages says, so that the page at which its pages have listed that many is the last, and the next
  * is found as any listing's is until then, and no page past the last is asked for only to list
  * nothing.
- *
- * @internal
  */
 export type End = 'paged' | 'last' | 'cut' | number;
 
@@ -125,8 +123,6 @@ export type Weigher<T> = (forge: Forge, body: string) => readonly Weighed<T>[];
 /**
  * One page of a GraphQL connection: every item it lists, each as a poll weighs it, and the cursor
  * the next page begins after, where the connection says there is a next page.
- *
- * @internal
  */
 export interface Graphed<T> {
     readonly weighed: readonly Weighed<T>[];
@@ -141,8 +137,6 @@ export interface Graphed<T> {
  * A connection of a GraphQL API: each page asked by `query` with `variables` and the cursor the
  * page before ended at as their `after`, and read by `read`, which finds nothing where the forge
  * has no such listing, or shows none to the token; `polled` where a poll reads it back.
- *
- * @internal
  */
 export interface Graph<T> {
     readonly query: string;
@@ -166,8 +160,6 @@ export interface Graph<T> {
  * every poll and with no validators, as one whose items are not listed by when each last changed
  * is, as GitHub's packages are; and `untimed` says its items are weighed by their ids alone, as
  * tags are by their names, so a read of them whole remembers every id it may list.
- *
- * @internal
  */
 export interface Polling<T> {
     readonly weigh: Weigher<T>;
@@ -181,8 +173,6 @@ export interface Polling<T> {
  * One page as a listing reads it: the items it lists that are asked for, every item weighed where
  * a poll reads it, how many it lists in all, and where the listing stands after it, which for a
  * GraphQL connection is the cursor the next page begins after.
- *
- * @internal
  */
 export interface Read<T> {
     readonly items: readonly T[];
@@ -245,8 +235,6 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      * listing stands after it, or which is the GraphQL connection `first` answers; `polling` says
      * how a poll reads it back, where one can; and `absent` is the status, beside `404`, the forge
      * answers a first page with where what it lists is not there.
-     *
-     * @internal
      */
     constructor(
         api: Api,
@@ -267,8 +255,6 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      * The listing of `first` that a poll can read back, each page weighed by `weigh`: its items
      * those weighed with one, and all it weighs listed. `since` and `byChange` are as
      * {@link Polling} says.
-     *
-     * @internal
      */
     static weighing<T>(
         api: Api,
@@ -287,8 +273,6 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     /**
      * The listing of the connection of `api`'s GraphQL API that `graph` asks for, which a poll can
      * read back.
-     *
-     * @internal
      */
     static graphed<T>(api: Api, graph: Graph<T>): Listing<T> {
         return new Listing(api, endpoint(api), graph);
@@ -457,8 +441,6 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      * The same listing, its GraphQL query asked with `value` as its variable `name`, where the query
      * names that variable: a listing whose query does not, or that is no GraphQL connection, is the
      * same listing.
-     *
-     * @internal
      */
     varied(name: string, value: Sent): Listing<T> {
         const read = this.#read;
@@ -469,22 +451,14 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         return new Listing(this.#api, this.#first, { ...read, variables }, this.#polling);
     }
 
-    /**
-     * The same listing, of which the forge lists at most `most` items, however many there are.
-     *
-     * @internal
-     */
+    /** The same listing, of which the forge lists at most `most` items, however many there are. */
     endingAt(most: number): Listing<T> {
         const listing = this.#with(this.#first);
         listing.#endsAt = most;
         return listing;
     }
 
-    /**
-     * The same listing, its first page asking for `name=value` too.
-     *
-     * @internal
-     */
+    /** The same listing, its first page asking for `name=value` too. */
     asking(name: string, value: string): Listing<T> {
         return this.#with(`${this.#first}&${name}=${value}`);
     }
@@ -492,8 +466,6 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     /**
      * The same listing, its first page asking for `name=value` in place of what it asked `name` for,
      * which is never the first it asks, how many a page lists.
-     *
-     * @internal
      */
     askingAnew(name: string, value: string): Listing<T> {
         const kept = this.#first.split('&').filter((pair) => !pair.startsWith(`${name}=`));
@@ -538,11 +510,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         return run(this, send);
     }
 
-    /**
-     * The forge it lists from.
-     *
-     * @internal
-     */
+    /** The forge it lists from. */
     forge(): Forge {
         return this.#api.forge();
     }
@@ -714,8 +682,6 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     /**
      * Whether the listing is of a GraphQL connection, which is asked by the cursor each page ends at
      * and has no numbered pages.
-     *
-     * @internal
      */
     ofGraph(): boolean {
         return typeof this.#read !== 'function';

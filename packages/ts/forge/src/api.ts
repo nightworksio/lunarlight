@@ -387,8 +387,6 @@ export class Api {
      * the forge led to is held as it was given, its signed query a secret; one written here is
      * plain. It is made through http's `httpRequest`, so an agent that cannot be written as one
      * header, which would end the header and add another, is a `HeaderError`.
-     *
-     * @internal
      */
     request(
         method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
@@ -493,7 +491,7 @@ export class NewIssue {
 
 /** A pull request to open. */
 export class NewPull {
-    /** @internal */
+    /** What is asked for, as the pull requests' family sends it. */
     readonly asked: {
         readonly title: string;
         readonly head: string;

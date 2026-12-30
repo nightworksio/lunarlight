@@ -140,11 +140,7 @@ export class Alert {
         return new Alert(fields);
     }
 
-    /**
-     * The alert `tool` raised, as GitHub's webhook describes it in `node`.
-     *
-     * @internal
-     */
+    /** The alert `tool` raised, as GitHub's webhook describes it in `node`. */
     static hooked(tool: AlertTool, node: Node): Alert {
         return hubAlert(tool, node, true);
     }
@@ -369,7 +365,6 @@ export function alertWeighed(alert: Alert): Weighed<Alert> {
  * weigher of each page, which `Listing.weighing` lists them by, with {@link GITHUB_BY_CHANGE}. A
  * secret scanning alert's secret is asked to be left out of the answer, as `hide_secret` asks.
  *
- * @internal
  * @throws {ForgeError} `unsupported` for every tool, as GitHub lists one at a time, or a tool
  *   GitHub has not
  */
@@ -394,8 +389,6 @@ export function githubAlertsAt(
 /**
  * What a poll asks GitHub's alerts by: when each last changed, newest first, as GitHub lists them
  * by when each was raised unless it is asked so.
- *
- * @internal
  */
 export const GITHUB_BY_CHANGE = 'sort=updated&direction=desc';
 

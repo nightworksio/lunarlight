@@ -98,8 +98,6 @@ export function infoAt(path: string, said: Said = {}): RepositoryInfo {
  * Each custom property GitHub's `custom_properties` sets, with its values, by name: one text, or
  * several for a property of several choices; one GitHub leaves unset, `null`, is left out. Nothing
  * where GitHub names none of them at all.
- *
- * @internal
  */
 export function propertiesOf(found: Members): Properties | undefined {
     const node = maybe(found, 'custom_properties');
@@ -126,8 +124,6 @@ export function propertiesOf(found: Members): Properties | undefined {
 /**
  * The repository `node` is, as GitHub, Forgejo and Gitea describe one beside something else, read as
  * `forge` writes it.
- *
- * @internal
  */
 export function hubInfo(forge: Forge, node: Node): RepositoryInfo {
     const found = members(node);
@@ -171,8 +167,6 @@ const LEVELS: ReadonlyMap<number, Visibility> = new Map([
 /**
  * The project `node` is, as GitLab describes one in a delivery. A level GitLab adds is read as
  * private, so it is never read as more open than it is.
- *
- * @internal
  */
 export function labInfo(node: Node): RepositoryInfo {
     const found = members(node);

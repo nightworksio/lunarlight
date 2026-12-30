@@ -88,7 +88,7 @@ export class Commit {
         return new Commit({ sha, message, author, committer, login, parents, url, verified });
     }
 
-    /** @internal */
+    /** Made by forge and the packages of its families, of what a forge answered. */
     static of(fields: CommitFields): Commit {
         return new Commit(fields);
     }
