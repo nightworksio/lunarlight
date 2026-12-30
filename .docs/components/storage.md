@@ -93,6 +93,25 @@ names no store, so keep it with the one that answered it. It is a place
 and no permission: a text that was altered is refused, or is another
 place under the same prefix.
 
+Every store keeps a key of `MOST_KEY_BYTES`, 512: its parts' bytes and
+one for each part. A value is held to the store's own `most_value`. A
+key or a value past them is refused before the store is asked, in one
+sentence on every backend, so a key too long for one store is found on
+any.
+
+| Store | The largest value |
+|---|---|
+| `MemoryKv` | all it holds, 64 MiB unless told otherwise |
+| `SqlKv` | a row of its database, less the rest of the row: about 2 MB on D1 and in a Durable Object |
+| `store-deno-kv` | 64 KiB |
+| `store-dynamodb` | 407,552 bytes: an item's 400 KB less 2 KB for its key |
+| `store-forge` | what an answer within the API's limits holds at the longest path |
+| `store-spin` | none of its own |
+
+`Pieced` keeps a key 28 bytes shorter than the store beneath, for the
+parts each piece's key adds, and a value of its pieces. `Sealed` keeps
+what the store beneath keeps, the seal's bytes counted in the value.
+
 A rate limit is kept in any `Kv`, as a token bucket or a window:
 
 <!-- from: crates/lunarlight-store/src/limit.rs -->
