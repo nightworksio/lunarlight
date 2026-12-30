@@ -1,5 +1,6 @@
 import { inspect } from 'node:util';
 
+import { Place } from '@nightworksio/lunarlight-lines';
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
@@ -447,9 +448,13 @@ test('a refusal says its line, its reason and its limit', () => {
         expect(new IcalError(kind, undefined, 1).message).toBe(`${says(kind)}, which is 1 ${one}`);
     }
     // A reason that is no limit says no limit, and one about the whole file no line.
-    expect(new IcalError('syntax', 3).message).toBe(`line 3: ${says('syntax')}`);
-    expect(new IcalError('empty').message).toBe(says('empty'));
-    expect(JSON.parse(JSON.stringify(new IcalError('too_deep', 3, 6).said))).toEqual({
+    const placed = new IcalError('syntax', new Place(40, 3));
+    expect(placed.message).toBe(`line 3: ${says('syntax')}`);
+    expect([placed.place, placed.at, placed.line]).toEqual([new Place(40, 3), 40, 3]);
+    const whole = new IcalError('empty');
+    expect(whole.message).toBe(says('empty'));
+    expect([whole.place, whole.at, whole.line]).toEqual([undefined, undefined, undefined]);
+    expect(JSON.parse(JSON.stringify(new IcalError('too_deep', new Place(9, 3), 6).said))).toEqual({
         id: 'lines.on_line',
         arguments: {
             line: 3,
@@ -459,6 +464,37 @@ test('a refusal says its line, its reason and its limit', () => {
             },
         },
     });
+});
+
+test('a refusal is at the first byte of its content line, as is what was read', () => {
+    const place = (file: string): readonly [number, number] | undefined => {
+        try {
+            Calendar.readAll(file);
+        } catch (error) {
+            if (error instanceof IcalError) {
+                const at = error.place;
+                return at === undefined ? undefined : [at.offset, at.line];
+            }
+            throw error;
+        }
+        throw new Error('nothing was refused');
+    };
+    // A byte order mark is counted, and a fold is of the line before it.
+    expect(place('\uFEFFBEGIN:VCALENDAR\r\nX:1\r\n x\r\nY\r\nEND:VCALENDAR')).toEqual([29, 4]);
+    // Whatever ends a line, and a component left open is at its `BEGIN`.
+    expect(place('BEGIN:VCALENDAR\nX:1\rBEGIN:VEVENT\r\n')).toEqual([20, 3]);
+    expect(place('')).toBeUndefined();
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', ' x', 'BEGIN:VEVENT', 'SUMMARY:a'];
+    const [calendar] = Calendar.readAll([...lines, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'));
+    const component = calendar?.component();
+    const event = component?.components()[0];
+    expect([component?.place(), event?.place(), event?.find('SUMMARY')?.place()]).toEqual([
+        new Place(0, 1),
+        new Place(34, 4),
+        new Place(48, 5),
+    ]);
+    expect(Property.raw('A', 'b').place()).toBeUndefined();
+    expect(new Component('A').place()).toBeUndefined();
 });
 
 test('one calendar is read, more are refused where the second begins, and text is bytes of UTF-8', () => {

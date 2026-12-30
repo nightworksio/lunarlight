@@ -53,7 +53,7 @@ test('an input this runner does not know is refused', () => {
     ).toThrow('x is no length');
 });
 
-test('a refusal names its line, and only where it is on one', () => {
+test('a refusal names its byte and its line, and only where it is anywhere', () => {
     expect(places(new Error('other'))).toEqual({});
-    expect(places({ line: 3 })).toEqual({ line: 3 });
+    expect(places({ at: 40, line: 3 })).toEqual({ at: 40, line: 3 });
 });

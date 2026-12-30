@@ -17,7 +17,7 @@ export const FREE_BUSY = 'VFREEBUSY';
 function onlyMoment(property: Property, held: Date | undefined): Date {
     const moment = momentOf(property);
     if (moment === undefined || held !== undefined) {
-        throw new IcalError('value', property.line());
+        throw new IcalError('value', property.place());
     }
     return moment;
 }
@@ -32,7 +32,7 @@ function periodsOf(property: Property): BusyPeriod[] {
         .map((value) => {
             const period = periodOf(kind, value);
             if (period === undefined) {
-                throw new IcalError('value', property.line());
+                throw new IcalError('value', property.place());
             }
             return period;
         });

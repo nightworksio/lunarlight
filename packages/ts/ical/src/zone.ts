@@ -373,7 +373,7 @@ export class Zones {
             }
         }
         if (transitions.length === 0) {
-            throw new IcalError('value', component.line());
+            throw new IcalError('value', component.place());
         }
         transitions.sort((a, b) => a.at - b.at || a.from - b.from || a.to - b.to);
         // The first has none before it, and is kept.
@@ -390,7 +390,7 @@ export class Zones {
      */
     #observed(observance: Component, budget: Budget, transitions: Transition[]): void {
         const refused = (property?: Property): never => {
-            throw new IcalError('value', property?.line() ?? observance.line());
+            throw new IcalError('value', property?.place() ?? observance.place());
         };
         const start = observance.find('DTSTART') ?? refused();
         const fromProperty = observance.find('TZOFFSETFROM') ?? refused();

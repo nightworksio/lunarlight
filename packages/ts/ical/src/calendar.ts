@@ -46,7 +46,7 @@ export class Calendar {
     static read(file: Uint8Array | string, limits: Limits = new Limits()): Calendar {
         const [first, second] = Calendar.readAll(file, limits);
         if (second !== undefined || first === undefined) {
-            throw new IcalError('several', second?.component().line());
+            throw new IcalError('several', second?.component().place());
         }
         return first;
     }
@@ -196,7 +196,7 @@ export class Calendar {
                 this.#component.name(),
                 this.#component.properties(),
                 [...held.slice(0, before), ...zones, ...held.slice(before)],
-                this.#component.line(),
+                this.#component.place(),
             ),
         );
     }

@@ -7,6 +7,7 @@
 // neither a log of one nor `JSON.stringify` shows what a value says.
 
 import { sameAscii, upper } from '@nightworksio/lunarlight-bytes';
+import type { Place } from '@nightworksio/lunarlight-lines';
 
 import { escaped, unescaped, unescapedList } from './text.ts';
 
@@ -42,14 +43,14 @@ export class Property {
     readonly #name: string;
     readonly #params: readonly Param[];
     readonly #value: string;
-    readonly #line: number | undefined;
+    readonly #place: Place | undefined;
 
     /** @internal */
-    constructor(name: string, params: readonly Param[], value: string, line?: number) {
+    constructor(name: string, params: readonly Param[], value: string, place?: Place) {
         this.#name = name;
         this.#params = params;
         this.#value = value;
-        this.#line = line;
+        this.#place = place;
     }
 
     /**
@@ -84,7 +85,7 @@ export class Property {
             this.#name,
             [...this.#params, new Param(upper(name), [...values])],
             this.#value,
-            this.#line,
+            this.#place,
         );
     }
 
@@ -118,9 +119,17 @@ export class Property {
         return unescapedList(this.#value);
     }
 
+    /**
+     * Where it was read from: the first byte of its content line, and the line that starts on;
+     * nothing for one that was made rather than read.
+     */
+    place(): Place | undefined {
+        return this.#place;
+    }
+
     /** The line it was read from, counted from one; nothing for one that was made rather than read. */
     line(): number | undefined {
-        return this.#line;
+        return this.#place?.line;
     }
 }
 
@@ -129,19 +138,19 @@ export class Component {
     readonly #name: string;
     readonly #properties: readonly Property[];
     readonly #components: readonly Component[];
-    readonly #line: number | undefined;
+    readonly #place: Place | undefined;
 
     /** An empty component named `name`, such as `VEVENT`; the rest is for a reader. */
     constructor(
         name: string,
         properties: readonly Property[] = [],
         components: readonly Component[] = [],
-        line?: number,
+        place?: Place,
     ) {
         this.#name = upper(name);
         this.#properties = properties;
         this.#components = components;
-        this.#line = line;
+        this.#place = place;
     }
 
     /** The same component with `property` after its properties. */
@@ -150,7 +159,7 @@ export class Component {
             this.#name,
             [...this.#properties, property],
             this.#components,
-            this.#line,
+            this.#place,
         );
     }
 
@@ -160,7 +169,7 @@ export class Component {
             this.#name,
             this.#properties,
             [...this.#components, component],
-            this.#line,
+            this.#place,
         );
     }
 
@@ -189,8 +198,16 @@ export class Component {
         return this.#components;
     }
 
+    /**
+     * Where its `BEGIN` was read from: the first byte of that content line, and the line it starts
+     * on; nothing for one that was made rather than read.
+     */
+    place(): Place | undefined {
+        return this.#place;
+    }
+
     /** The line its `BEGIN` was read from, counted from one; nothing for one that was made rather than read. */
     line(): number | undefined {
-        return this.#line;
+        return this.#place?.line;
     }
 }
