@@ -75,4 +75,7 @@ pub use crate::fastly::Fastly;
 pub use items::{Item, Items, Write};
 pub use kv::FastlyKv;
 pub use layout::{Layout, Names, Stamps};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
 pub use lunarlight_rand::Undrawn;
