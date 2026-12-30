@@ -248,6 +248,16 @@ message = "Stuur de structuur in haar geheel, zoals die is geschreven; bytes die
 state = "reviewed"
 source = "c0fb6513d747cafc"
 
+[bytes.detail.short]
+message = "er zijn minder bytes over dan een lezing noemt"
+state = "draft"
+source = "45861acc5dd57382"
+
+[bytes.detail.trailing]
+message = "er zijn bytes over na het einde van de structuur"
+state = "draft"
+source = "ccca1b89b51853f9"
+
 [cbor.what]
 message = "De CBOR kon niet worden gelezen."
 state = "reviewed"
@@ -287,6 +297,21 @@ source = "a9da6a1c81fb051d"
 message = "Geef de time-out meer dan geen tijd, en niet meer dan het detail zegt als dat een maximum noemt."
 state = "reviewed"
 source = "8ca25cfaf6d61610"
+
+[clock.detail.untimed]
+message = "een time-out is meer dan geen tijd"
+state = "draft"
+source = "817471dff40f37c0"
+
+[clock.detail.millis]
+message = "een time-out is meer dan geen tijd en ten hoogste {$most :integer useGrouping=never} ms"
+state = "draft"
+source = "21c7a8330a69dc67"
+
+[clock.detail.lasting]
+message = "een time-out is meer dan geen tijd en ten hoogste {$most}"
+state = "draft"
+source = "bc5d2f70cff657d5"
 
 [glob.what]
 message = "Een glob of een pad kon niet worden gebruikt."
@@ -412,6 +437,11 @@ source = "ccd87292f6cf7d06"
 message = "Probeer het opnieuw als ander werk klaar is, of geef het slot ruimte voor meer sleutels dan het detail noemt."
 state = "reviewed"
 source = "30848174ab62745a"
+
+[lock.detail]
+message = "er worden niet meer sleutels tegelijk vastgehouden of afgewacht dan {$most :integer useGrouping=never}"
+state = "draft"
+source = "3e99d32cfd84d7af"
 
 [rand.what]
 message = "Deze host gaf geen willekeurige bytes."
