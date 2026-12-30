@@ -1,5 +1,5 @@
-// A five-field cron expression, or one of the four shortcuts that stand for one, and the
-// wall-clock minutes it names.
+// A five-field cron expression, or one of the shortcuts that stand for one, and the wall-clock
+// minutes it names.
 
 import { cut, longerThan, lower, trimmed } from '@nightworksio/lunarlight-bytes';
 import { daysIn } from '@nightworksio/lunarlight-calendar';
@@ -7,22 +7,30 @@ import { daysIn } from '@nightworksio/lunarlight-calendar';
 import { LAST_YEAR, type Wall, weekday } from './calendar.ts';
 import { BOUNDS, type Field, MOST_BYTES, ScheduleError } from './error.ts';
 
-/** The shortcuts an expression may be, each with the expression it stands for. */
+/**
+ * The shortcuts an expression may be, each with the expression it stands for: the ones every cron
+ * that reads shortcuts reads alike. `@reboot` is not among them, because it names no time.
+ */
 export const SHORTCUTS: Readonly<Record<string, string>> = {
     '@hourly': '0 * * * *',
     '@daily': '0 0 * * *',
+    '@midnight': '0 0 * * *',
     '@weekly': '0 0 * * 0',
     '@monthly': '0 0 1 * *',
+    '@yearly': '0 0 1 1 *',
+    '@annually': '0 0 1 1 *',
 };
 
 /**
  * A schedule, as the minutes, hours, days of the month, months and days of the week it fires in,
  * read as the Rust crate `lunarlight-schedule` reads it.
  *
- * Each field takes numbers, `*`, ranges `a-b`, steps `/n` after `*`, a range or a number, and lists
- * joined by `,`; Sunday is both `0` and `7`. Where both the day of the month and the day of the
+ * Each field takes numbers, `*`, ranges `a-b`, steps `/n` after `*` or a range, and lists joined by
+ * `,`; Sunday is both `0` and `7`. Where both the day of the month and the day of the
  * week are narrowed, either is enough, and a field that starts with `*` is not narrowed, as Vixie
- * cron reads it. Anything a dialect adds on top is refused with its reason.
+ * cron reads it. Anything a dialect adds on top is refused with its reason, and so is a step after a
+ * single number, such as `5/15`, which crons read as the one number, as up to the field's end, or
+ * not at all.
  */
 export class Cron {
     readonly #fields: Readonly<Record<Field, ReadonlySet<number>>>;
@@ -181,7 +189,10 @@ function fieldValues(word: string, field: Field): Set<number> {
     return held;
 }
 
-/** The values one part of a field names: a number, a range or `*`, each with a step or without. */
+/**
+ * The values one part of a field names: a number, or a range or `*`, each with a step or without. A
+ * step after a single number is refused, as crons read it three ways.
+ */
 function partValues(part: string, field: Field, low: number, high: number): number[] {
     refuseWords(part, field);
     const [range, stepped] = cut(part, '/') ?? [part];
@@ -201,7 +212,10 @@ function partValues(part: string, field: Field, low: number, high: number): numb
         [first, last] = [number(ends[0], field), number(ends[1], field)];
     } else {
         first = number(range, field);
-        last = step === undefined ? first : high;
+        if (step !== undefined) {
+            throw new ScheduleError('step', field);
+        }
+        last = first;
     }
     if (first < low || first > high || last < low || last > high) {
         throw new ScheduleError('out_of_bounds', field);

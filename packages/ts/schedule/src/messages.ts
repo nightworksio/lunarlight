@@ -50,7 +50,7 @@ export function kindFields(found: number | bigint): said.Message {
 
 /** A cron expression says when something runs, in five fields apart by spaces. A shortcut is a word that stands for one, and what starts with `@` stays as it is. */
 export function kindShortcut(): said.Message {
-    return new said.Message('schedule.kind.shortcut', 'the shortcut is none of @hourly, @daily, @weekly and @monthly');
+    return new said.Message('schedule.kind.shortcut', 'the shortcut is none of @hourly, @daily, @midnight, @weekly, @monthly, @yearly and @annually');
 }
 
 /** A cron expression says when something runs, in five fields apart by spaces. The field is one of the messages under `field`. */
@@ -92,7 +92,7 @@ export function kindBackwards(field: said.Message): said.Message {
 
 /** A cron expression says when something runs, in five fields apart by spaces. The field is one of the messages under `field`. A step says that only one in so many counts. */
 export function kindStep(field: said.Message, high: number | bigint): said.Message {
-    return new said.Message('schedule.kind.step', `${field.english} holds a step that is not 1 to ${high}`, [
+    return new said.Message('schedule.kind.step', `${field.english} holds a step that is not 1 to ${high}, or one after a single number`, [
         said.publicly('field', said.nested(field.said)),
         said.publicly('high', said.whole(high)),
     ]);

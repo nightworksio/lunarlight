@@ -40,16 +40,16 @@ schedules and windows alike:
   skipped minutes a schedule names.
 - A time the clocks repeat happens the first time it is reached.
 
-The dialect is five fields of numbers, `*`, ranges, steps after `*`, a range
-or a number, and lists, with Sunday as `0` and `7`, or one of `@hourly`,
-`@daily`, `@weekly` and `@monthly`, in at most 1024 bytes of UTF-8. Where
-both days are narrowed either is enough, and a field that starts with `*` is
-not narrowed.
+The dialect is five fields of numbers, `*`, ranges, steps after `*` or a
+range, and lists, with Sunday as `0` and `7`, or one of `@hourly`, `@daily`,
+`@midnight`, `@weekly`, `@monthly`, `@yearly` and `@annually`, in at most
+1024 bytes of UTF-8. Where both days are narrowed either is enough, and a
+field that starts with `*` is not narrowed.
 
-Names, `L`, `W`, `#`, `?`, other shortcuts, a sixth field and an expression
-that names only days its months never have are each refused with their own
-kind. A zone `Intl` does not know is refused with the `RangeError` `Intl`
-throws.
+Names, `L`, `W`, `#`, `?`, a step after a single number, other shortcuts, a
+sixth field and an expression that names only days its months never have are
+each refused with their own kind. A zone `Intl` does not know is refused
+with the `RangeError` `Intl` throws.
 
 An `Interval` is an instant every so many minutes, for what cron cannot say:
 `new Interval(90)` names each that is a whole number of ninety minutes after

@@ -8,7 +8,7 @@
  * they repeat happens the first time it is reached. A zone is its name in the IANA time zone
  * database, read through `Intl`.
  *
- * - {@link Cron}, a five-field expression or one of four shortcuts, within {@link MOST_BYTES}.
+ * - {@link Cron}, a five-field expression or one of {@link SHORTCUTS}, within {@link MOST_BYTES}.
  * - {@link Schedule}, a `Cron` in a zone: the next instant it fires at, and every one after.
  * - {@link Interval}, an instant every so many minutes, up to {@link MOST_MINUTES}, counted from
  *   1970, so that every process names the same ones.
