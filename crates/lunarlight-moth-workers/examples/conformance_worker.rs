@@ -7,6 +7,10 @@
 //! It reads a body within five seconds rather than the minute the shared
 //! application gives one, so that the test of a body that trickles in past
 //! that time ends soon.
+//!
+//! Its build is `async`, and waits a turn before it answers, as one that asks
+//! a provider for its metadata first waits for the answer: so the test serves
+//! a Worker whose build waited, through every event the suite sends.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
@@ -19,8 +23,10 @@ mod worker {
     use lunarlight_moth_workers::{Console, Env, SystemClock, Worker, serve};
     use lunarlight_rand::SystemRandom;
     use lunarlight_store::{Limiter, Once, SqlKv};
+    use lunarlight_testkit::a_turn;
 
-    fn build(env: &Env) -> Result<Worker<()>, Box<dyn Error>> {
+    async fn build(env: &Env) -> Result<Worker<()>, Box<dyn Error>> {
+        a_turn().await;
         let kv = Arc::new(SqlKv::new(Arc::new(env.d1("DB")?), "kept"));
         let laid = Arc::clone(&kv);
         let limits = vec!["limits".to_owned()];

@@ -57,6 +57,26 @@ wrote: `snippets/` holds the JavaScript a crate writes inline, which
 `app.js` imports, as the `worker` crate does for its own start. The
 Worker's configuration names `worker.js` as its main module.
 
+## A build that waits
+
+A build may have to ask before the application can be built, as one
+that signs in through OpenID Connect reads its provider's metadata
+first. Such a build is an `async fn`, and `serve!` takes it as it takes
+one that answers at once:
+
+```rust
+async fn build(env: &Env) -> Result<Worker<Context>, Box<dyn Error>> {
+    let provider = discovered(env).await?;
+    let app = App::new(Context { provider }).log(Console).get("/", home)?;
+    Ok(Worker::new(app))
+}
+
+serve!(build);
+```
+
+The events that arrive while it waits wait with it, as they wait for a
+start.
+
 ## One application for each isolate
 
 An isolate takes one event after another, and several at once while

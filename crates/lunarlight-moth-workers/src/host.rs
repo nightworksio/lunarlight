@@ -3,6 +3,7 @@
 
 use std::fmt;
 use std::future::Future;
+use std::marker::PhantomData;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -11,7 +12,7 @@ use std::time::Duration;
 use http::request::Parts;
 use lunarlight_clock::{Clock, SystemClock};
 use lunarlight_moth::{App, Hold, JobError, Log as _, StartError, Unheld, note_panics};
-use lunarlight_moth_fetch_handler::{Console, Gate};
+use lunarlight_moth_fetch_handler::{Build, Console, Gate};
 use lunarlight_moth_queue::AppQueues as _;
 use lunarlight_queue::{Backlog, Once};
 use lunarlight_rand::SystemRandom;
@@ -31,7 +32,7 @@ use crate::settle::Marked;
 /// Object.
 ///
 /// The function a Worker's crate hands `serve!` builds one, with the
-/// Worker's `Env`.
+/// Worker's `Env`, at once or once it has asked what it needs.
 pub struct Worker<C, K: Hold = Unheld> {
     app: App<C, K>,
     every: Duration,
@@ -239,24 +240,60 @@ pub(crate) struct Host {
     pub(crate) alarm: Option<Box<dyn Alarm>>,
 }
 
+/// Why the application an isolate serves is not started.
+pub(crate) enum Unstarted {
+    /// The function `serve!` was handed answered an error.
+    Unbuilt,
+    /// A start step failed.
+    Failed(StartError),
+}
+
 /// A start under way, its context's type forgotten.
-type Starting = Pin<Box<dyn Future<Output = Result<Host, StartError>>>>;
+type Starting<'a> = Pin<Box<dyn Future<Output = Result<Host, Unstarted>> + 'a>>;
 
-/// What builds the application with a Worker's `Env` and starts it: no
-/// start where it could not be built.
-pub(crate) type Build = dyn Fn(&Env) -> Option<Starting>;
+/// What builds the application with a Worker's `Env` and starts it, its
+/// context's type forgotten.
+pub(crate) trait Starts {
+    /// The application built with `env` and started.
+    fn starting<'a>(&'a self, env: &'a Env) -> Starting<'a>;
+}
 
-/// `build`, its context's type forgotten.
-pub(crate) fn erased<C, K, E, F>(build: F) -> Rc<Build>
+/// A build of `Worker<C, K>`, of the kind `M`, as [`Starts`].
+struct Erased<B, C, K, M> {
+    build: B,
+    kind: PhantomData<fn() -> (C, K, M)>,
+}
+
+impl<B, C, K, M> Starts for Erased<B, C, K, M>
 where
+    B: Build<Env, Worker<C, K>, M>,
     C: Send + Sync + 'static,
     K: Hold,
-    F: Fn(&Env) -> Result<Worker<C, K>, E> + 'static,
+    M: 'static,
 {
-    Rc::new(move |env: &Env| {
-        let worker = build(env).ok()?;
-        let starting: Starting = Box::pin(worker.start());
-        Some(starting)
+    fn starting<'a>(&'a self, env: &'a Env) -> Starting<'a> {
+        Box::pin(async move {
+            let worker = self
+                .build
+                .build(env)
+                .await
+                .map_err(|_| Unstarted::Unbuilt)?;
+            worker.start().await.map_err(Unstarted::Failed)
+        })
+    }
+}
+
+/// `build`, its context's type forgotten.
+pub(crate) fn erased<B, C, K, M>(build: B) -> Rc<dyn Starts>
+where
+    B: Build<Env, Worker<C, K>, M>,
+    C: Send + Sync + 'static,
+    K: Hold,
+    M: 'static,
+{
+    Rc::new(Erased {
+        build,
+        kind: PhantomData,
     })
 }
 
@@ -280,18 +317,18 @@ thread_local! {
 /// A build's error is not written: its words may quote whatever a binding
 /// answered. A start's names its step and not its error, as Moth's own
 /// explanation of a start withholds it.
-pub(crate) async fn started(env: &Env, build: &Build) -> Option<Rc<Host>> {
+pub(crate) async fn started(env: &Env, build: &dyn Starts) -> Option<Rc<Host>> {
     let gate = STARTED.with(Rc::clone);
     gate.started(|| async {
         // The application's own redactor takes this over once it started.
         note_panics(|line| Console.write(line));
-        let Some(starting) = build(env) else {
-            said(None, "the application could not be built");
-            return None;
-        };
-        match starting.await {
+        match build.starting(env).await {
             Ok(host) => Some(Rc::new(host)),
-            Err(failed) => {
+            Err(Unstarted::Unbuilt) => {
+                said(None, "the application could not be built");
+                None
+            }
+            Err(Unstarted::Failed(failed)) => {
                 said(
                     None,
                     format_args!("the application did not start: {failed}"),

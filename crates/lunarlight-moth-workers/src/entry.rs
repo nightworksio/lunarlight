@@ -13,7 +13,7 @@ use lunarlight_http::{isomorphic, isomorphic_bytes};
 use lunarlight_moth::handover::Unreceived;
 use lunarlight_moth::{Accepted, Events, Hold, Level, Log as _, Response as Answer, Then, Wake};
 use lunarlight_moth_fetch_handler::{
-    Admits, Answered, Carried, Console, Over, fetched, instant, respond, woke,
+    Admits, Answered, Build, Carried, Console, Over, fetched, instant, respond, woke,
 };
 use lunarlight_queue::Polled;
 use lunarlight_rand::SystemRandom;
@@ -37,7 +37,7 @@ use crate::called::refused;
 use crate::connections::{Object, Opened, Said};
 use crate::console::{VOICE, said, thrown};
 use crate::env::Env;
-use crate::host::{Build, Host, Worker, erased, started};
+use crate::host::{Host, Starts, Worker, erased, started};
 use crate::incoming::{trusted, upgrades};
 use crate::jobs::{Firing, fire};
 use crate::sender::sent;
@@ -55,11 +55,12 @@ use crate::workflows::Platform;
 /// # Errors
 ///
 /// What the runtime threw as the response was made.
-pub async fn fetch<C, K, E, F>(build: F, request: &Request, env: JsValue, ctx: &Context) -> Answered
+pub async fn fetch<C, K, M, F>(build: F, request: &Request, env: JsValue, ctx: &Context) -> Answered
 where
     C: Send + Sync + 'static,
     K: Hold,
-    F: Fn(&Env) -> Result<Worker<C, K>, E> + 'static,
+    M: 'static,
+    F: Build<Env, Worker<C, K>, M>,
 {
     let env = Env::new(env);
     let Some(host) = started(&env, &*erased(build)).await else {
@@ -119,7 +120,7 @@ fn woken(host: &Rc<Host>, wake: Wake, ctx: &Context) {
 /// An error naming the jobs that failed, so that the platform counts the
 /// firing as failed, or saying that the queue could not be polled, or that
 /// the application did not start.
-pub async fn scheduled<C, K, E, F>(
+pub async fn scheduled<C, K, M, F>(
     build: F,
     event: &ScheduledEvent,
     env: JsValue,
@@ -128,7 +129,8 @@ pub async fn scheduled<C, K, E, F>(
 where
     C: Send + Sync + 'static,
     K: Hold,
-    F: Fn(&Env) -> Result<Worker<C, K>, E> + 'static,
+    M: 'static,
+    F: Build<Env, Worker<C, K>, M>,
 {
     let env = Env::new(env);
     let host = started(&env, &*erased(build))
@@ -180,7 +182,7 @@ async fn polled(host: &Host) -> Result<(), JsValue> {
 ///
 /// An error saying that the application did not start, so that the
 /// platform delivers the batch again; or the first that the runtime threw.
-pub async fn queue<C, K, E, F>(
+pub async fn queue<C, K, M, F>(
     build: F,
     batch: &MessageBatch,
     env: JsValue,
@@ -189,7 +191,8 @@ pub async fn queue<C, K, E, F>(
 where
     C: Send + Sync + 'static,
     K: Hold,
-    F: Fn(&Env) -> Result<Worker<C, K>, E> + 'static,
+    M: 'static,
+    F: Build<Env, Worker<C, K>, M>,
 {
     let env = Env::new(env);
     let host = started(&env, &*erased(build))
@@ -254,7 +257,7 @@ where
 /// input is none this host wrote, or the workflow stopped it. Where the
 /// run stopped because a step of the platform's threw, it throws what that
 /// step threw, which the platform deals with as its own.
-pub async fn workflow<C, K, E, F>(
+pub async fn workflow<C, K, M, F>(
     build: F,
     event: JsValue,
     step: JsValue,
@@ -263,7 +266,8 @@ pub async fn workflow<C, K, E, F>(
 where
     C: Send + Sync + 'static,
     K: Hold,
-    F: Fn(&Env) -> Result<Worker<C, K>, E> + 'static,
+    M: 'static,
+    F: Build<Env, Worker<C, K>, M>,
 {
     let env = Env::new(env);
     let host = started(&env, &*erased(build))
@@ -563,17 +567,18 @@ async fn forwarded(
 pub struct Held {
     env: Env,
     object: Rc<Object>,
-    build: Rc<Build>,
+    build: Rc<dyn Starts>,
 }
 
 impl Held {
     /// The object of `state`, in the Worker of `env`, serving the
     /// application that `build` makes.
-    pub fn new<C, K, E, F>(state: DurableObjectState, env: JsValue, build: F) -> Self
+    pub fn new<C, K, M, F>(state: DurableObjectState, env: JsValue, build: F) -> Self
     where
         C: Send + Sync + 'static,
         K: Hold,
-        F: Fn(&Env) -> Result<Worker<C, K>, E> + 'static,
+        M: 'static,
+        F: Build<Env, Worker<C, K>, M>,
     {
         Self {
             env: Env::new(env),
@@ -583,7 +588,7 @@ impl Held {
     }
 
     /// The parts of the object a call's work holds while it runs.
-    fn parts(&self) -> (Env, Rc<Object>, Rc<Build>) {
+    fn parts(&self) -> (Env, Rc<Object>, Rc<dyn Starts>) {
         (
             self.env.clone(),
             Rc::clone(&self.object),
@@ -726,7 +731,7 @@ impl Held {
 
 /// `request`, sent on to `object`: the connection it opens, or the
 /// application's answer.
-async fn held_fetch(env: &Env, object: &Object, build: &Build, request: &Request) -> Answered {
+async fn held_fetch(env: &Env, object: &Object, build: &dyn Starts, request: &Request) -> Answered {
     let Some(host) = started(env, build).await else {
         return unserved(None, &Unserved::Unstarted);
     };
@@ -806,7 +811,7 @@ fn accepted(object: &Object, tags: Vec<String>, carried: &http::HeaderMap) -> An
 async fn closed(
     env: &Env,
     object: &Object,
-    build: &Build,
+    build: &dyn Starts,
     socket: &WebSocket,
     code: u16,
     reason: &str,
