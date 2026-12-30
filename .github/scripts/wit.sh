@@ -13,7 +13,7 @@
 #             own under target/. It needs Python 3.10 or later.
 #
 # It needs the wasm32-wasip2 target. The component `example` builds is
-# target/wasm32-wasip2/release/examples/lunarlight_component.wasm.
+# target/wasm32-wasip2/release/lunarlight_wit_component.wasm.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -24,11 +24,11 @@ vectors() {
 
 example() {
   local python=target/wit-python example=bindings/wit/examples/python
-  cargo build --locked --release -p lunarlight-wit --example lunarlight_component --target wasm32-wasip2
+  cargo build --locked --release -p lunarlight-wit-component --target wasm32-wasip2
   python3 -m venv "$python"
   "$python/bin/pip" install --quiet --disable-pip-version-check --require-hashes --only-binary :all: \
     --requirement "$example/requirements.txt"
-  "$python/bin/python" "$example/redact.py" target/wasm32-wasip2/release/examples/lunarlight_component.wasm
+  "$python/bin/python" "$example/redact.py" target/wasm32-wasip2/release/lunarlight_wit_component.wasm
 }
 
 steps=("$@")
