@@ -21,8 +21,9 @@ pub type Building<'a, T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + 'a>>;
 /// never written: the compiler finds the one the function is. So a host's
 /// `serve!` takes both alike.
 pub trait Build<I, T, M>: 'static {
-    /// Why it could not be built.
-    type Error;
+    /// Why it could not be built: a value of its own, which a host asks
+    /// whether it is a [`Told`](crate::Told) before it says anything of it.
+    type Error: 'static;
 
     /// What it builds with `given`, once it is built.
     fn build<'a>(&'a self, given: &'a I) -> Building<'a, T, Self::Error>;

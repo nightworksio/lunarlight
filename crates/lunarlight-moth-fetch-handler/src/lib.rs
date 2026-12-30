@@ -25,6 +25,9 @@
 //!   its own;
 //! - a [`Build`] is the function it is built with, one that answers at once
 //!   or one whose answer waits, which a host's `serve!` takes alike;
+//! - a [`Told`] is why a build failed in words of the application's source,
+//!   which a host writes on its console where it writes no other error of a
+//!   build;
 //! - a [`Gate`] starts it once for the isolate or the process, the events
 //!   that come while it starts waiting for that start;
 //! - `head_of` reads a request's head, with the client the runtime names or
@@ -115,6 +118,7 @@ mod outgoing;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod ports;
 mod time;
+mod told;
 mod unserved;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod voice;
@@ -133,6 +137,7 @@ pub use crate::outgoing::{fetched, is_packed};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::ports::{Ports, Unbound, Unported};
 pub use crate::time::{instant, millis, span_millis};
+pub use crate::told::{Told, told};
 pub use crate::unserved::Unserved;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::voice::{Console, Voice};

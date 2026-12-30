@@ -27,6 +27,9 @@ is served with this crate, as each host here is:
   its own;
 - a `Build` is the function it is built with, one that answers at once
   or one whose answer waits, which a host's `serve!` takes alike;
+- a `Told` is why a build failed in words of the application's source,
+  which a host writes on its console where it writes no other error of a
+  build;
 - a `Gate` starts it once for the isolate or the process, the events
   that come while it starts waiting for that start;
 - `head_of` reads a request's head, with the client the runtime names or
