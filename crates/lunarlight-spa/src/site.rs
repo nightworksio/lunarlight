@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::ops::Range;
 
 use lunarlight_http::coding::{ACCEPT_ENCODING, vary};
 use lunarlight_http::range::{self, Part};
@@ -71,7 +72,7 @@ impl Site {
             "HEAD" => served.answer(Method::Head, headers),
             _ => {
                 let headers = vec![("allow", READS.to_owned()), length_of(&[])];
-                Answer::new(METHOD_NOT_ALLOWED, headers, &[])
+                Answer::new(METHOD_NOT_ALLOWED, headers)
             }
         };
         Some(answer.with(&self.security))
@@ -149,7 +150,7 @@ impl Served {
         match conditions.weigh(Some(&revision)) {
             Weighed::Failed => {
                 let headers = [length_of(&[])].into_iter().chain(varied).collect();
-                return Answer::new(PRECONDITION_FAILED, headers, &[]);
+                return Answer::new(PRECONDITION_FAILED, headers);
             }
             Weighed::NotModified => {
                 let headers = self.version(&revision).chain(varied).collect();
@@ -158,7 +159,7 @@ impl Served {
                     media: &self.media,
                     length: form.bytes().len(),
                 };
-                return Answer::new(NOT_MODIFIED, headers, &[]).standing_for(whole);
+                return Answer::new(NOT_MODIFIED, headers).standing_for(whole);
             }
             Weighed::Holds => {}
         }
@@ -174,10 +175,11 @@ impl Served {
             .chain(ranged);
         if asked.status() == RANGE_NOT_SATISFIABLE {
             let headers = ranged.chain([length_of(&[])]).chain(varied).collect();
-            return Answer::new(RANGE_NOT_SATISFIABLE, headers, &[]);
+            return Answer::new(RANGE_NOT_SATISFIABLE, headers);
         }
         let part = named.and_then(|range| range.part());
-        let bytes = part.map_or(form.bytes(), |part| cut(form.bytes(), part));
+        let span = part.map_or(0..form.bytes().len(), span_of);
+        let bytes = form.bytes().get(span.clone()).unwrap_or_default();
         let coded = coding.map(|coding| ("content-encoding", coding.name().to_owned()));
         let headers = self
             .version(&revision)
@@ -187,12 +189,12 @@ impl Served {
             .chain(coded)
             .chain([length_of(bytes)])
             .collect();
-        let body = if method.answered_with_body() {
-            bytes
+        let answer = Answer::new(asked.status(), headers);
+        if method.answered_with_body() {
+            answer.with_body(bytes, form.kept(span))
         } else {
-            &[]
-        };
-        Answer::new(asked.status(), headers, body)
+            answer
+        }
     }
 
     /// How long it is kept, and that it is `revision`.
@@ -217,11 +219,10 @@ fn listed(headers: &Headers, name: &str) -> Option<String> {
     (!lines.is_empty()).then(|| lines.join(", "))
 }
 
-/// The bytes of `bytes` that are `part` of them.
-fn cut(bytes: &[u8], part: Part) -> &[u8] {
+/// Where the bytes that are `part` of a body lie in it.
+fn span_of(part: Part) -> Range<usize> {
     let at = |position: u64| usize::try_from(position).unwrap_or(usize::MAX);
-    let end = at(part.last()).saturating_add(1);
-    bytes.get(at(part.first())..end).unwrap_or_default()
+    at(part.first())..at(part.last()).saturating_add(1)
 }
 
 #[cfg(test)]

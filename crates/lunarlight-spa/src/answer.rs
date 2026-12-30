@@ -1,5 +1,9 @@
 //! What a request is answered with.
 
+use std::fmt;
+use std::ops::Range;
+use std::sync::Arc;
+
 use crate::content::Coding;
 
 /// The answer to a request for a file or for the page: a status, its headers
@@ -9,7 +13,39 @@ pub struct Answer<'s> {
     status: u16,
     headers: Vec<(&'static str, String)>,
     body: &'s [u8],
+    kept: Kept,
     whole: Option<Whole<'s>>,
+}
+
+/// The bytes of an answer as its site keeps them, for a host that sends
+/// them from there: every answer of a file shares them, and none copies
+/// them.
+#[derive(Clone, PartialEq, Eq)]
+pub enum Kept {
+    /// Bytes the program holds for as long as it runs, as `include_bytes!`
+    /// gives them.
+    Lasting(&'static [u8]),
+    /// The bytes of `range` of `bytes`.
+    Shared {
+        /// Every byte of the form of the file the answer is of.
+        bytes: Arc<[u8]>,
+        /// Those of them it answers with.
+        range: Range<usize>,
+    },
+}
+
+/// How many bytes it has, and none of them: an app's module is a few
+/// million.
+impl fmt::Debug for Kept {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let length = match self {
+            Self::Lasting(bytes) => bytes.len(),
+            Self::Shared { range, .. } => range.len(),
+        };
+        f.debug_struct("Kept")
+            .field("length", &length)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The answer a `304` stands for: the one the client holds.
@@ -29,18 +65,22 @@ pub struct Whole<'s> {
 }
 
 impl<'s> Answer<'s> {
-    /// The answer of `status` with `headers` and `body`.
-    pub(crate) const fn new(
-        status: u16,
-        headers: Vec<(&'static str, String)>,
-        body: &'s [u8],
-    ) -> Self {
+    /// The answer of `status` with `headers` and no body.
+    pub(crate) const fn new(status: u16, headers: Vec<(&'static str, String)>) -> Self {
         Self {
             status,
             headers,
-            body,
+            body: &[],
+            kept: Kept::Lasting(&[]),
             whole: None,
         }
+    }
+
+    /// The same, with `body`, which its site keeps as `kept`.
+    pub(crate) fn with_body(mut self, body: &'s [u8], kept: Kept) -> Self {
+        self.body = body;
+        self.kept = kept;
+        self
     }
 
     /// The same, a `304`, standing for `whole`.
@@ -79,6 +119,13 @@ impl<'s> Answer<'s> {
     #[must_use]
     pub const fn body(&self) -> &'s [u8] {
         self.body
+    }
+
+    /// Its bytes as its site keeps them, which a host sends from there and
+    /// copies for no request.
+    #[must_use]
+    pub fn kept(&self) -> Kept {
+        self.kept.clone()
     }
 
     /// What it stands for where it is a `304`; nothing for any other, which
