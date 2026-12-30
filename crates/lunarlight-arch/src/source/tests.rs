@@ -499,6 +499,18 @@ fn a_name_is_read_as_its_words_however_it_is_cased() {
         "SigningKeys",
         "secret_name_token",
         "TokenTyped",
+        "jwt",
+        "otp_code",
+        "Pin",
+        "passcode",
+        "pwd",
+        "database_dsn",
+        "code_verifier",
+        "SessionId",
+        "MasterKey",
+        "shared_keys",
+        "HmacKey",
+        "encryption_key",
     ] {
         assert!(credential(name), "{name}");
     }
@@ -513,6 +525,11 @@ fn a_name_is_read_as_its_words_however_it_is_cased() {
         "TokenType",
         "issued_token_type",
         "ApiKeyName",
+        "Spinner",
+        "pinned_to",
+        "Session",
+        "SessionIdName",
+        "MasterKeyType",
     ] {
         assert!(!credential(name), "{name}");
     }
@@ -554,6 +571,12 @@ fn a_bool_holds_no_credential_under_any_name() {
     let carried =
         "#[derive(Debug)]\nenum Sent {\n    Token(bool),\n    Password(Option<bool>),\n}\n";
     assert_eq!(rules(carried), []);
+}
+
+#[test]
+fn what_a_schema_says_of_a_credential_holds_none() {
+    let text = "#[derive(Debug)]\nenum Kept {\n    Secret(Box<Type>),\n    Token(Type),\n    Password(Box<Text>),\n    ApiKey(Vec<Type>),\n}\n";
+    assert_eq!(rules(text), [(5, Rule::Leak), (6, Rule::Leak)]);
 }
 
 #[test]
