@@ -1,0 +1,114 @@
+{
+  "component": "messageformat",
+  "case": "pseudo/write-keeping-mf1",
+  "input": {
+    "syntax": "mf1",
+    "pseudo_write_keeping": [
+      {
+        "options": {
+          "preset": "expanded"
+        },
+        "messages": {
+          "Hi &amp; {name}": [
+            [
+              3,
+              8
+            ]
+          ],
+          "a '{b}' c": [
+            [
+              2,
+              7
+            ]
+          ],
+          "a {n} b": [
+            [
+              0,
+              7
+            ]
+          ],
+          "a {n} b ": [],
+          "{": [
+            [
+              0,
+              1
+            ]
+          ],
+          "a": [
+            [
+              2,
+              3
+            ]
+          ],
+          "\u00e9": [
+            [
+              1,
+              2
+            ]
+          ]
+        }
+      },
+      {
+        "options": {
+          "accents": false,
+          "share": 0,
+          "open": "",
+          "close": ""
+        },
+        "messages": {
+          "a": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "ab": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "Hi &amp; {name}": "[\u0124\u00ed~ &amp; {name}]",
+        "a '{b}' c": "[\u00e1 '{'b'}' \u00e7~]",
+        "a {n} b": "[a {n} b]",
+        "a {n} b ": "[\u00e1~ {n} \u0180~ ]",
+        "{": [
+          "syntax_error",
+          1,
+          1
+        ],
+        "a": [
+          "keep_out_of_place"
+        ],
+        "\u00e9": [
+          "keep_out_of_place"
+        ]
+      },
+      {
+        "a": [
+          "keep_out_of_place"
+        ],
+        "ab": "ab"
+      }
+    ]
+  }
+}

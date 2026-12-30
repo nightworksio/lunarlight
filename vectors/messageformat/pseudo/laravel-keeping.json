@@ -1,0 +1,60 @@
+{
+  "component": "messageformat",
+  "case": "pseudo/laravel-keeping",
+  "input": {
+    "pseudo_laravel_keeping": [
+      {
+        "options": {
+          "preset": "expanded"
+        },
+        "messages": {
+          "Hi %s, :name": [
+            [
+              3,
+              5
+            ]
+          ],
+          "{0} None|[1,*] %d items": [
+            [
+              15,
+              17
+            ]
+          ],
+          "{0} None|[1,*] Some": [
+            [
+              7,
+              10
+            ]
+          ],
+          " a ": [
+            [
+              0,
+              3
+            ]
+          ],
+          "a": [
+            [
+              2,
+              3
+            ]
+          ],
+          "": []
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "Hi %s, :name": "[\u0124\u00ed %s,~~ :name]",
+        "{0} None|[1,*] %d items": "{0} [\u00d1\u00f6\u00f1\u00e9~~]|[1,*] [%d \u00ed\u0163\u00e9\u0271\u0161~~]",
+        "{0} None|[1,*] Some": "{0} [\u00d1\u00f6\u00f1~~e]|[1,*] [\u0160\u00f6\u0271\u00e9~~]",
+        " a ": " [a] ",
+        "a": [
+          "keep_out_of_place"
+        ],
+        "": ""
+      }
+    ]
+  }
+}

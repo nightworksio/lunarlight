@@ -7,6 +7,8 @@
 
 #[cfg(test)]
 mod runner {
+    use std::ops::Range;
+
     use lunarlight_locale::Tag;
     use lunarlight_messageformat::laravel::{Choice, ChoiceFinding, Condition};
     use lunarlight_messageformat::placeholder::{
@@ -255,38 +257,62 @@ mod runner {
                         Some(syntax) => pseudo.write(text, syntax),
                         None => pseudo.laravel(text),
                     });
-                    match written {
-                        Ok(written) => json!(written),
-                        Err(refused) => match refused.errors().first() {
-                            Some(first) => {
-                                json!([first.kind(), first.span().start, first.span().end])
-                            }
-                            None => json!([refused.kind()]),
-                        },
-                    }
+                    written.map_or_else(|refused| refusal(&refused), Value::from)
                 })
             })
             .collect()
     }
 
+    /// What a text is written as around the ranges it keeps.
+    #[derive(Clone, Copy)]
+    enum Keeping {
+        /// A text of a syntax of the caller's own, as `keeping` writes it.
+        Text,
+        /// A message of the syntax, as `write_keeping` writes it.
+        Message(Syntax),
+        /// A plain message of Laravel, as `laravel_keeping` writes it.
+        Laravel,
+    }
+
+    /// What a refusal is in a vector: the kind, and for a message that
+    /// cannot be read the place of its first error.
+    fn refusal(refused: &PseudoError) -> Value {
+        match refused.errors().first() {
+            Some(first) => json!([first.kind(), first.span().start, first.span().end]),
+            None => json!([refused.kind()]),
+        }
+    }
+
+    /// The ranges a vector writes, as `[start, end]` each. A place past
+    /// what the crate's type holds, or below 0, is past the end of any
+    /// text, so it is out of place where the crate looks at the ranges.
+    fn ranges(keep: &Value) -> Vec<Range<usize>> {
+        let place = |place: &Value| {
+            let place = place.as_u64().and_then(|place| usize::try_from(place).ok());
+            place.unwrap_or(usize::MAX)
+        };
+        let ranges = keep.as_array().unwrap().iter();
+        ranges
+            .map(|range| place(&range[0])..place(&range[1]))
+            .collect()
+    }
+
     /// Each text of each group as its options write it around the ranges
-    /// under it, or the kind it is refused by. A place past what the
-    /// crate's type holds, or below 0, is out of place.
-    fn pseudo_keeping(groups: &Value) -> Value {
+    /// under it, or why it is not: as `keeping` writes it, as `write` would
+    /// in `syntax`, or as `laravel` would, as `kind` says.
+    fn pseudo_keeping(groups: &Value, kind: Keeping) -> Value {
         let groups = groups.as_array().unwrap().iter();
         groups
             .map(|group| {
                 let options = pseudo_options(&group["options"]);
                 each(&group["messages"], |text, keep| {
-                    let place = |place: &Value| usize::try_from(place.as_u64()?).ok();
-                    let ranges = keep.as_array().unwrap().iter();
-                    let ranges: Option<Vec<_>> = ranges
-                        .map(|range| Some(place(&range[0])?..place(&range[1])?))
-                        .collect();
-                    let written = options.clone().and_then(|pseudo| {
-                        pseudo.keeping(text, &ranges.ok_or(PseudoError::KeepOutOfPlace)?)
+                    let keep = ranges(keep);
+                    let written = options.clone().and_then(|pseudo| match kind {
+                        Keeping::Text => pseudo.keeping(text, &keep),
+                        Keeping::Message(syntax) => pseudo.write_keeping(text, syntax, &keep),
+                        Keeping::Laravel => pseudo.laravel_keeping(text, &keep),
                     });
-                    written.map_or_else(|refused| json!([refused.kind()]), Value::from)
+                    written.map_or_else(|refused| refusal(&refused), Value::from)
                 })
             })
             .collect()
@@ -761,7 +787,9 @@ mod runner {
             "arguments" => texts(given, |text| arguments(&read(text))),
             "pseudo" => pseudo(given, Some(syntax)),
             "pseudo_laravel" => pseudo(given, None),
-            "pseudo_keeping" => pseudo_keeping(given),
+            "pseudo_keeping" => pseudo_keeping(given, Keeping::Text),
+            "pseudo_write_keeping" => pseudo_keeping(given, Keeping::Message(syntax)),
+            "pseudo_laravel_keeping" => pseudo_keeping(given, Keeping::Laravel),
             "check" => each(given, |locale, messages| {
                 let locale = locale.parse().unwrap();
                 texts(messages, |text| findings(&read(text).check(&locale)))

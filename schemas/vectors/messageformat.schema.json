@@ -127,6 +127,16 @@
           "required": [
             "pseudo_keeping"
           ]
+        },
+        {
+          "required": [
+            "pseudo_write_keeping"
+          ]
+        },
+        {
+          "required": [
+            "pseudo_laravel_keeping"
+          ]
         }
       ],
       "type": "object"

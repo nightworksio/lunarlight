@@ -34,6 +34,8 @@ is about messages: `mf1` or `mf2`; `style` stands beside `placeholders` and
 | `pseudo` | Groups, each `options` and the `messages` they are for. | Under each group, in the same order: each message as it is written, or why it is not, under it. |
 | `pseudo_laravel` | The same groups, of plain messages of Laravel. | The same. |
 | `pseudo_keeping` | Groups, each `options` and the `messages` they are for: each text, and the ranges of its bytes to keep, `[start, end]`. | Under each group, in the same order: each text as it is written, or why it is not, under it. |
+| `pseudo_write_keeping` | The same groups, of messages in `syntax`. | The same. |
+| `pseudo_laravel_keeping` | The same groups, of plain messages of Laravel. | The same. |
 
 A place is the first byte of the message in UTF-8, and the one after the last.
 
@@ -248,6 +250,21 @@ but for its options or its length.
   ends, ends before it starts or past the text, or starts or ends within a
   character, and one with a place below 0. The length of the text is looked
   at first, then the ranges, then the length of what would be written.
+
+`pseudo/write-keeping-mf1.json` and `pseudo/write-keeping-mf2.json` hold
+messages written as `Pseudo::write_keeping` writes them, and
+`pseudo/laravel-keeping.json` plain messages of Laravel as
+`Pseudo::laravel_keeping` does.
+
+- A message is written as `pseudo` and `pseudo_laravel` write it, but for
+  the characters of its texts that the ranges hold: those are written as
+  they are, with the escapes of the syntax, and are not lengthened for.
+- A character is in a range by the byte the source writes it at: after
+  the `\` that escapes it in MF2, and the first of two apostrophes in MF1.
+  A range may reach over an argument, a condition or a `|`, which are
+  written as they are in any case.
+- A message that cannot be read is refused before its ranges are looked
+  at, and a plain message of Laravel by its length first, as above.
 
 ## Placeholders
 
