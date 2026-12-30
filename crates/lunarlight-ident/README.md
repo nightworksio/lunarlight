@@ -27,6 +27,9 @@ one way, so that two spellings of one number are one value:
 - `Phone`: a phone number in ITU-T E.164's international form, from
   `+`, from a country's exit prefix, or from its own form after its
   trunk prefix, as a `Dialling` says that country dials.
+- `email`: the grammar of an email address's local part, a dot-atom of
+  `atext` and of the characters beyond ASCII that hide nothing, which
+  `schema`, `mail` and `prose` each read an address by.
 
 ## The two country codes
 

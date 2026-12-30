@@ -147,6 +147,12 @@ The other written forms are in [L1 formats](l1-formats.md).
   7064's MOD 97-10 of digits and capitals, each the sum alone, for a
   caller that checks a value of its own by one, as `redact` does of what
   it finds.
+- `email`: the grammar of an email address's local part that `schema`,
+  `mail` and `prose` each read an address by: `ATEXT`, `dot_atom` with
+  ASCII alone or with the characters beyond ASCII RFC 6532 adds, and
+  `hides`, the format characters that hide or reorder text (`HIDDEN`),
+  which no local part holds. Each reader keeps its own domain and
+  bounds; `schema` keeps RFC 5321's quoted form and address literals.
 - The error explains itself behind `problem`. Vectors under
   `vectors/ident/`, which the TypeScript package answers too.
 - What each refusal says is a message of the crate's catalog, and
