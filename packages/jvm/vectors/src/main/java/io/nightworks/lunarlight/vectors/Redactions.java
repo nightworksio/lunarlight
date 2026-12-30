@@ -246,11 +246,12 @@ final class Redactions {
         Learned.Builder builder =
                 Learned.of(Json.count(given.get("shortest")), rules(one.input));
         Set clock = new Set();
-        if (given.get("timed") != null) {
+        // A timed of system leaves the clock the values are made with.
+        if (given.get("timed") == null) {
+            builder.forGood();
+        } else if (!"system".equals(given.get("timed"))) {
             clock.now = moment(given.get("timed"));
             builder.clock(clock);
-        } else {
-            builder.forGood();
         }
         if (given.get("many") != null) {
             builder.crowdedPast(Json.count(given.get("many")));
