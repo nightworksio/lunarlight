@@ -1,0 +1,105 @@
+{
+  "component": "doctor",
+  "case": "ci/outside-the-root-placed",
+  "input": {
+    "name": "doctor",
+    "checks": [
+      {
+        "id": "home",
+        "title": "An absolute path",
+        "status": "fail",
+        "what": "what",
+        "means": "means",
+        "todo": "todo",
+        "location": {
+          "file": "/home/someone/acme/app.toml",
+          "line": 3,
+          "column": 2
+        },
+        "evidence": []
+      },
+      {
+        "id": "drive",
+        "title": "A drive",
+        "status": "warn",
+        "what": "what",
+        "means": "means",
+        "todo": "todo",
+        "location": {
+          "file": "C:\\work\\acme\\app.toml",
+          "line": null,
+          "column": null
+        },
+        "evidence": []
+      },
+      {
+        "id": "up",
+        "title": "A path out of the root",
+        "status": "skip",
+        "what": "why",
+        "means": null,
+        "todo": null,
+        "location": {
+          "file": "../app.toml",
+          "line": 4,
+          "column": null
+        },
+        "evidence": []
+      },
+      {
+        "id": "climbs",
+        "title": "A path that climbs out",
+        "status": "warn",
+        "what": "what",
+        "means": "means",
+        "todo": "todo",
+        "location": {
+          "file": "config\\..\\..\\app.toml",
+          "line": 2,
+          "column": 5
+        },
+        "evidence": []
+      },
+      {
+        "id": "share",
+        "title": "A share",
+        "status": "fail",
+        "what": "what",
+        "means": "means",
+        "todo": "todo",
+        "location": {
+          "file": "\\\\server\\share\\app.toml",
+          "line": 1,
+          "column": null
+        },
+        "evidence": []
+      },
+      {
+        "id": "within",
+        "title": "A path from the root",
+        "status": "fail",
+        "what": "what",
+        "means": "means",
+        "todo": "todo",
+        "location": {
+          "file": "config\\app.toml",
+          "line": 7,
+          "column": 1
+        },
+        "evidence": []
+      }
+    ],
+    "unplaced": "doctor.toml"
+  },
+  "expect": {
+    "ok": {
+      "annotations": "{\"placed\":[{\"path\":\"doctor.toml\",\"line\":1,\"column\":null,\"level\":\"failure\",\"title\":\"doctor: An absolute path\",\"message\":\"what\\nmeans\\ntodo\"},{\"path\":\"doctor.toml\",\"line\":1,\"column\":null,\"level\":\"warning\",\"title\":\"doctor: A drive\",\"message\":\"what\\nmeans\\ntodo\"},{\"path\":\"doctor.toml\",\"line\":1,\"column\":null,\"level\":\"notice\",\"title\":\"doctor: A path out of the root\",\"message\":\"why\"},{\"path\":\"doctor.toml\",\"line\":1,\"column\":null,\"level\":\"warning\",\"title\":\"doctor: A path that climbs out\",\"message\":\"what\\nmeans\\ntodo\"},{\"path\":\"doctor.toml\",\"line\":1,\"column\":null,\"level\":\"failure\",\"title\":\"doctor: A share\",\"message\":\"what\\nmeans\\ntodo\"},{\"path\":\"config/app.toml\",\"line\":7,\"column\":1,\"level\":\"failure\",\"title\":\"doctor: A path from the root\",\"message\":\"what\\nmeans\\ntodo\"}],\"unplaced\":[]}",
+      "code_quality": "[{\"description\":\"what\\nmeans\\ntodo\",\"check_name\":\"home\",\"fingerprint\":\"9d62651d6bd58b7410775ab0e52eec06eb6913c712ee9589b3c41ad8a852cbdf\",\"severity\":\"major\",\"location\":{\"path\":\"doctor.toml\",\"lines\":{\"begin\":1}}},{\"description\":\"what\\nmeans\\ntodo\",\"check_name\":\"drive\",\"fingerprint\":\"3ad355e244f835b6558add4ccbc493adba88e96b3363ddc845480f0b4d482109\",\"severity\":\"minor\",\"location\":{\"path\":\"doctor.toml\",\"lines\":{\"begin\":1}}},{\"description\":\"why\",\"check_name\":\"up\",\"fingerprint\":\"74704b1840835c1e5b3fa51c3854fc2d00fa7d06c67379237f5b7fdf957cf7bd\",\"severity\":\"info\",\"location\":{\"path\":\"doctor.toml\",\"lines\":{\"begin\":1}}},{\"description\":\"what\\nmeans\\ntodo\",\"check_name\":\"climbs\",\"fingerprint\":\"deff715acc75d35805a44f9f16bad23ce675c4ad5fa864e7c5fd000a0ae573d7\",\"severity\":\"minor\",\"location\":{\"path\":\"doctor.toml\",\"lines\":{\"begin\":1}}},{\"description\":\"what\\nmeans\\ntodo\",\"check_name\":\"share\",\"fingerprint\":\"725d57b3e76b245d7ddfdad59ef8d502e1857a0c02e29b20f373bdc3f8c22a88\",\"severity\":\"major\",\"location\":{\"path\":\"doctor.toml\",\"lines\":{\"begin\":1}}},{\"description\":\"what\\nmeans\\ntodo\",\"check_name\":\"within\",\"fingerprint\":\"1db65013e1897966a5da66157e3d1328a5c92e719e864c48085fcff5ee8fb46c\",\"severity\":\"major\",\"location\":{\"path\":\"config/app.toml\",\"lines\":{\"begin\":7}}}]",
+      "github": "::error title=doctor%3A An absolute path::what%0Ameans%0Atodo\n::warning title=doctor%3A A drive::what%0Ameans%0Atodo\n::notice title=doctor%3A A path out of the root::why\n::warning title=doctor%3A A path that climbs out::what%0Ameans%0Atodo\n::error title=doctor%3A A share::what%0Ameans%0Atodo\n::error title=doctor%3A A path from the root,file=config/app.toml,line=7,col=1::what%0Ameans%0Atodo\n",
+      "json": "{\"version\":1,\"name\":\"doctor\",\"status\":\"fail\",\"checks\":[{\"id\":\"home\",\"title\":\"An absolute path\",\"status\":\"fail\",\"what\":\"what\",\"means\":\"means\",\"todo\":\"todo\",\"location\":{\"file\":\"/home/someone/acme/app.toml\",\"line\":3,\"column\":2},\"evidence\":[]},{\"id\":\"drive\",\"title\":\"A drive\",\"status\":\"warn\",\"what\":\"what\",\"means\":\"means\",\"todo\":\"todo\",\"location\":{\"file\":\"C:/work/acme/app.toml\",\"line\":null,\"column\":null},\"evidence\":[]},{\"id\":\"up\",\"title\":\"A path out of the root\",\"status\":\"skip\",\"what\":\"why\",\"means\":null,\"todo\":null,\"location\":{\"file\":\"../app.toml\",\"line\":4,\"column\":null},\"evidence\":[]},{\"id\":\"climbs\",\"title\":\"A path that climbs out\",\"status\":\"warn\",\"what\":\"what\",\"means\":\"means\",\"todo\":\"todo\",\"location\":{\"file\":\"config/../../app.toml\",\"line\":2,\"column\":5},\"evidence\":[]},{\"id\":\"share\",\"title\":\"A share\",\"status\":\"fail\",\"what\":\"what\",\"means\":\"means\",\"todo\":\"todo\",\"location\":{\"file\":\"//server/share/app.toml\",\"line\":1,\"column\":null},\"evidence\":[]},{\"id\":\"within\",\"title\":\"A path from the root\",\"status\":\"fail\",\"what\":\"what\",\"means\":\"means\",\"todo\":\"todo\",\"location\":{\"file\":\"config/app.toml\",\"line\":7,\"column\":1},\"evidence\":[]}]}",
+      "markdown": "## doctor: fail\n\n3 failed, 2 warned, 0 ok, 1 skipped\n\n### fail: An absolute path\n\n- id: <code>home</code>\n- what: what\n- means: means\n- todo: todo\n- at: <code>/home/someone/acme/app.toml&#58;3&#58;2</code>\n\n### fail: A share\n\n- id: <code>share</code>\n- what: what\n- means: means\n- todo: todo\n- at: <code>//server/share/app.toml&#58;1</code>\n\n### fail: A path from the root\n\n- id: <code>within</code>\n- what: what\n- means: means\n- todo: todo\n- at: <code>config/app.toml&#58;7&#58;1</code>\n\n### warn: A drive\n\n- id: <code>drive</code>\n- what: what\n- means: means\n- todo: todo\n- at: <code>C&#58;/work/acme/app.toml</code>\n\n### warn: A path that climbs out\n\n- id: <code>climbs</code>\n- what: what\n- means: means\n- todo: todo\n- at: <code>config/../../app.toml&#58;2&#58;5</code>\n\n### skip: A path out of the root\n\n- id: <code>up</code>\n- what: why\n- at: <code>../app.toml&#58;4</code>\n",
+      "sarif": "{\"$schema\":\"https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"doctor\",\"rules\":[{\"id\":\"home\",\"shortDescription\":{\"text\":\"An absolute path\"}},{\"id\":\"drive\",\"shortDescription\":{\"text\":\"A drive\"}},{\"id\":\"up\",\"shortDescription\":{\"text\":\"A path out of the root\"}},{\"id\":\"climbs\",\"shortDescription\":{\"text\":\"A path that climbs out\"}},{\"id\":\"share\",\"shortDescription\":{\"text\":\"A share\"}},{\"id\":\"within\",\"shortDescription\":{\"text\":\"A path from the root\"}}]}},\"originalUriBaseIds\":{\"%SRCROOT%\":{\"description\":{\"text\":\"The root of what the doctor looks at, which every file is written from.\"}}},\"columnKind\":\"unicodeCodePoints\",\"results\":[{\"ruleId\":\"home\",\"ruleIndex\":0,\"kind\":\"fail\",\"level\":\"error\",\"message\":{\"text\":\"what\\nmeans\\ntodo\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"doctor.toml\",\"uriBaseId\":\"%SRCROOT%\"}}}],\"partialFingerprints\":{\"primaryLocationLineHash\":\"9d62651d6bd58b7410775ab0e52eec06eb6913c712ee9589b3c41ad8a852cbdf\"}},{\"ruleId\":\"drive\",\"ruleIndex\":1,\"kind\":\"fail\",\"level\":\"warning\",\"message\":{\"text\":\"what\\nmeans\\ntodo\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"doctor.toml\",\"uriBaseId\":\"%SRCROOT%\"}}}],\"partialFingerprints\":{\"primaryLocationLineHash\":\"3ad355e244f835b6558add4ccbc493adba88e96b3363ddc845480f0b4d482109\"}},{\"ruleId\":\"up\",\"ruleIndex\":2,\"kind\":\"open\",\"level\":\"none\",\"message\":{\"text\":\"why\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"doctor.toml\",\"uriBaseId\":\"%SRCROOT%\"}}}],\"partialFingerprints\":{\"primaryLocationLineHash\":\"74704b1840835c1e5b3fa51c3854fc2d00fa7d06c67379237f5b7fdf957cf7bd\"}},{\"ruleId\":\"climbs\",\"ruleIndex\":3,\"kind\":\"fail\",\"level\":\"warning\",\"message\":{\"text\":\"what\\nmeans\\ntodo\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"doctor.toml\",\"uriBaseId\":\"%SRCROOT%\"}}}],\"partialFingerprints\":{\"primaryLocationLineHash\":\"deff715acc75d35805a44f9f16bad23ce675c4ad5fa864e7c5fd000a0ae573d7\"}},{\"ruleId\":\"share\",\"ruleIndex\":4,\"kind\":\"fail\",\"level\":\"error\",\"message\":{\"text\":\"what\\nmeans\\ntodo\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"doctor.toml\",\"uriBaseId\":\"%SRCROOT%\"}}}],\"partialFingerprints\":{\"primaryLocationLineHash\":\"725d57b3e76b245d7ddfdad59ef8d502e1857a0c02e29b20f373bdc3f8c22a88\"}},{\"ruleId\":\"within\",\"ruleIndex\":5,\"kind\":\"fail\",\"level\":\"error\",\"message\":{\"text\":\"what\\nmeans\\ntodo\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"config/app.toml\",\"uriBaseId\":\"%SRCROOT%\"},\"region\":{\"startLine\":7,\"startColumn\":1}}}],\"partialFingerprints\":{\"primaryLocationLineHash\":\"1db65013e1897966a5da66157e3d1328a5c92e719e864c48085fcff5ee8fb46c\"}}]}]}",
+      "text": "[fail] home: An absolute path\n  what:  what\n  means: means\n  todo:  todo\n  at:    /home/someone/acme/app.toml:3:2\n[warn] drive: A drive\n  what:  what\n  means: means\n  todo:  todo\n  at:    C:/work/acme/app.toml\n[skip] up: A path out of the root\n  what:  why\n  at:    ../app.toml:4\n[warn] climbs: A path that climbs out\n  what:  what\n  means: means\n  todo:  todo\n  at:    config/../../app.toml:2:5\n[fail] share: A share\n  what:  what\n  means: means\n  todo:  todo\n  at:    //server/share/app.toml:1\n[fail] within: A path from the root\n  what:  what\n  means: means\n  todo:  todo\n  at:    config/app.toml:7:1\n[fail] doctor: 3 failed, 2 warned, 0 ok, 1 skipped\n"
+    }
+  }
+}
