@@ -4,8 +4,8 @@
 use std::fmt;
 
 use http::header::{CONTENT_DISPOSITION, CONTENT_TYPE, LOCATION};
-use lunarlight_http::percent::encode;
-use lunarlight_http::{Kept, MediaType, media};
+use lunarlight_encoding::percent::{Kept, encode};
+use lunarlight_http::{MediaType, media};
 use serde_json::Value;
 
 use crate::{BodyFault, Response};

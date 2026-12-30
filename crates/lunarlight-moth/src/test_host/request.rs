@@ -5,8 +5,8 @@ use std::task::Poll;
 
 use http::header::{CONTENT_TYPE, HOST};
 use http::{HeaderMap, HeaderName, HeaderValue, Method, Request, Uri};
-use lunarlight_http::percent::encode;
-use lunarlight_http::{Kept, media};
+use lunarlight_encoding::percent::{Kept, encode};
+use lunarlight_http::media;
 use serde::Serialize;
 
 use super::{TestAnswer, TestHost};

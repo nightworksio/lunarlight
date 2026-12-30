@@ -5,7 +5,7 @@
 use std::fmt;
 use std::str::FromStr;
 
-use crate::percent::{self, Kept};
+use lunarlight_encoding::percent::{self, Kept};
 
 /// The most bytes of a template that are read. An endpoint's path is a few
 /// dozen; a template this long is not naming one.

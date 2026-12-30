@@ -1,8 +1,8 @@
 //! The request for one message of a thread.
 
 use lunarlight_crypto::{Framing, Parts};
+use lunarlight_encoding::percent::{Kept, encode};
 use lunarlight_http::base::{LED, led_from};
-use lunarlight_http::percent::{Kept, encode};
 use lunarlight_http::{IdempotencyKey, Method, Request};
 use lunarlight_secret::{Secret, SecretText};
 

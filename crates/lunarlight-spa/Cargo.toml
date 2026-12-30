@@ -21,6 +21,7 @@ problem = ["dep:lunarlight-problem"]
 # a file's name are each made of.
 lunarlight-crypto.workspace = true
 # A digest as the list writes it.
+# And percent-encoding, as every part of a URL is written and read.
 lunarlight-encoding.workspace = true
 # The policy, the conditions, the ranges, the codings and the path templates.
 lunarlight-http.workspace = true

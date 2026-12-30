@@ -24,13 +24,11 @@
 
 use std::fmt;
 
+use lunarlight_encoding::percent;
 use lunarlight_said::Sentence;
-
-use crate::messages;
-
 use lunarlight_secret::Secret;
 
-use crate::percent;
+use crate::messages;
 
 /// How much of a form is read: its bytes as written, and its fields.
 ///

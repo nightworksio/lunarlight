@@ -21,8 +21,8 @@
 use std::fmt;
 
 use lunarlight_crypto::jws::Compact;
+use lunarlight_encoding::percent::{self, Kept};
 use lunarlight_http::base::Fault;
-use lunarlight_http::percent::{self, Kept};
 use lunarlight_http::{
     Base, CallError, Credential, Flow, HttpError, MediaReading, Method, Plain, Request, Response,
     ServiceAnswer, Step, media,

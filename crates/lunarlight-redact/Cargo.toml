@@ -39,10 +39,10 @@ lunarlight-clock.workspace = true
 # The HMAC a marker is drawn from its value with, computed in place.
 lunarlight-crypto.workspace = true
 # The digits of a drawn marker, the spellings of a known value in base64, and the gate's reading of a
-# text in it and in hexadecimal.
+# text in it and in hexadecimal; and a value's spelling in a URL and in a form, and a percent-encoded
+# secret read again, by the one encoder and its lenient decoder.
 lunarlight-encoding.workspace = true
-# A percent-encoded secret read again by the gate, by http's lenient
-# decoder.
+# Whether a value is a UUID, as an idempotency key is.
 lunarlight-http.workspace = true
 # Where two values differ is written as a JSON Pointer, as the json crate
 # writes one, and a document a string holds is read as it reads a

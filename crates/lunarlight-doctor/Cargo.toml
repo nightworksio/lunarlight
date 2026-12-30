@@ -20,7 +20,7 @@ default = ["ci"]
 # writes them; a caller that only runs checks and writes the text or the
 # JSON, such as a service's readiness, leaves them out, and with them the
 # CI's escapes, the digest and the URL encoder they are written with.
-ci = ["dep:lunarlight-ci", "dep:lunarlight-crypto", "dep:lunarlight-http"]
+ci = ["dep:lunarlight-ci", "dep:lunarlight-crypto", "dep:lunarlight-encoding"]
 # Each annotation of a check run is handed over as a
 # `lunarlight_forge::Annotation`, as the forge crate writes one on a commit.
 # Off by default, so that taking this crate never brings in the client of a
@@ -48,8 +48,8 @@ lunarlight-clock.workspace = true
 # twin takes it from its own crypto.
 lunarlight-crypto = { workspace = true, optional = true }
 # A file's URI and the directory it is resolved against are percent-encoded
-# by http's one encoder, as every other part of a URL is.
-lunarlight-http = { workspace = true, optional = true }
+# by the one encoder, as every other part of a URL is.
+lunarlight-encoding = { workspace = true, optional = true }
 lunarlight-forge = { workspace = true, optional = true }
 # An application's own object is read as a stranger's object is, one JSON
 # object with each key once, within bounds, before a report keeps it.

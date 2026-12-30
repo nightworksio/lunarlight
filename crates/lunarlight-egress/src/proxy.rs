@@ -7,8 +7,9 @@
 //! the clear. The rule is read here, so every adapter that reaches a proxy
 //! keeps it alike.
 
+use lunarlight_encoding::percent;
+use lunarlight_http::Authorization;
 use lunarlight_http::base::unbracketed;
-use lunarlight_http::{Authorization, percent};
 use lunarlight_said::{Message, Sentence};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_url::Url;

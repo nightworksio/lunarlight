@@ -29,20 +29,21 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
+use lunarlight_encoding::percent::{self, Kept, decode, encode};
 use lunarlight_http::base::{
     LED, bracketed, graphql_endpoint, has_login, host_and_port, led, origin_of, unbracketed,
     without_login,
 };
 use lunarlight_http::form::Limits;
-use lunarlight_http::percent::{self, decode, decode_text, encode};
+use lunarlight_http::percent::decode_text;
 use lunarlight_http::range::Answer;
 use lunarlight_http::reference::{Parts, resolve, split};
 use lunarlight_http::structured::{
     parse_dictionary, parse_item, parse_list, write_dictionary, write_list,
 };
 use lunarlight_http::{
-    Base, ByteRanges, ContentRange, Form, FormKind, Jar, Kept, Link, LinkError, MediaReading,
-    MediaType, PathTemplate, PercentKind, Plain, SameSite, Scope, SetCookie, TemplateError, cookie,
+    Base, ByteRanges, ContentRange, Form, FormKind, Jar, Link, LinkError, MediaReading, MediaType,
+    PathTemplate, PercentKind, Plain, SameSite, Scope, SetCookie, TemplateError, cookie,
     cookie_header, cookies, encode_segment, is_token, link, media, template,
 };
 use lunarlight_testkit::StoppedClock;

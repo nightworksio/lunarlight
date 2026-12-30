@@ -24,8 +24,9 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::future::Future;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use lunarlight_encoding::percent;
 use lunarlight_forge::{Api, Forge, Repository};
-use lunarlight_http::{Http, HttpError, Method, Request, Response, UnansweredKind, percent};
+use lunarlight_http::{Http, HttpError, Method, Request, Response, UnansweredKind};
 use lunarlight_testkit::a_turn;
 use lunarlight_testkit::exchange::response;
 use serde_json::{Value, json};

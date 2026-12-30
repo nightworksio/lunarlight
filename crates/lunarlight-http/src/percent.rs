@@ -2,24 +2,22 @@
 //! part of a URL may not hold as it is, written as `%` and two hexadecimal
 //! digits.
 //!
-//! One encoder and two decoders, so that every part of a URL is written and
-//! read alike. [`encode`] keeps the bytes a [`Kept`] set names and escapes
-//! every other, in upper-case hex as RFC 3986 asks of a producer, and
-//! [`form`] writes a value as a form does, a space as `+`.
-//! [`decode`] is lenient, for a text a service wrote, and reads a `%` that
-//! is no escape as itself; [`decode_text`] is strict, for a text that has
-//! to mean one thing, and refuses that `%` and bytes that are no UTF-8.
-//! Neither reads `+` as a space: that is a form's rule, not a URL's.
-//!
-//! The encoder, the set and the lenient decoder are `lunarlight-encoding`'s,
-//! in the layer below, where every component that writes a part of a URL
-//! reads and writes them, handed on beside the strict decoder, which reads
-//! each escape as they do.
+//! The encoder, the set of bytes it keeps and the lenient decoder are
+//! `lunarlight-encoding`'s, in the layer below, where every component that
+//! writes a part of a URL reads and writes them:
+//! [`encode`](lunarlight_encoding::percent::encode) keeps the bytes a
+//! [`Kept`](lunarlight_encoding::percent::Kept) set names and escapes every
+//! other, in upper-case hex as RFC 3986 asks of a producer, and
+//! [`decode`](lunarlight_encoding::percent::decode) is lenient, for a text a
+//! service wrote, and reads a `%` that is no escape as itself. Here is the
+//! strict decoder beside them, which reads each escape as they do:
+//! [`decode_text`] is for a text that has to mean one thing, and refuses that
+//! `%` and bytes that are no UTF-8. Neither reads `+` as a space: that is a
+//! form's rule, not a URL's.
 
 use std::fmt;
 
 use lunarlight_encoding::percent::unescape;
-pub use lunarlight_encoding::percent::{Kept, decode, encode, form};
 
 /// What starts an escape.
 const PERCENT: u8 = b'%';

@@ -80,6 +80,7 @@ lunarlight-crypto = { workspace = true, optional = true }
 # with, are no part of an application.
 lunarlight-doctor = { workspace = true, optional = true, default-features = false }
 # The hexadecimal a drawn id is written in.
+# And percent-encoding, as every part of a URL is written and read.
 lunarlight-encoding.workspace = true
 # What an answer is packed with on its way out.
 lunarlight-gzip = { workspace = true, optional = true }

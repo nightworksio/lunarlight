@@ -8,9 +8,10 @@
 //! actor's document is fetched next, and its id must be the URL it is
 //! fetched from.
 
+use lunarlight_encoding::percent;
 use lunarlight_http::base::{has_login, host_and_port};
 use lunarlight_http::form::{self, Form};
-use lunarlight_http::{HostName, MediaReading, Method, Request, percent};
+use lunarlight_http::{HostName, MediaReading, Method, Request};
 use lunarlight_json::{New, Node, Value};
 use lunarlight_secret::SecretText;
 use lunarlight_url::{Host, Url};

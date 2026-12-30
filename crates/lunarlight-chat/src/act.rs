@@ -9,7 +9,7 @@
 //! again after its answer was lost then finds its work done.
 
 use lunarlight_crypto::{Framing, Parts};
-use lunarlight_http::percent::{Kept, encode};
+use lunarlight_encoding::percent::{Kept, encode};
 use lunarlight_http::status::GONE;
 use lunarlight_http::{IdempotencyKey, Method, Request, Response};
 use lunarlight_json::{Document, New};

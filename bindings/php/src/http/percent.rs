@@ -5,7 +5,8 @@ use ext_php_rs::binary::Binary;
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use lunarlight_http::percent::{self, Kept};
+use lunarlight_encoding::percent::{self, Kept};
+use lunarlight_http::percent::decode_text;
 
 use super::PercentError;
 use super::refusal::Refusal as _;
@@ -62,6 +63,6 @@ impl Percent {
     /// the text; it never names the text.
     #[php(sensitive(text))]
     pub fn decode_text(text: &str) -> Result<String, PhpException> {
-        percent::decode_text(text).map_err(PercentError::thrown)
+        decode_text(text).map_err(PercentError::thrown)
     }
 }

@@ -5,8 +5,8 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
 
+use lunarlight_encoding::percent::{self, Kept};
 use lunarlight_gitconfig::Remote;
-use lunarlight_http::percent::{self, Kept};
 use lunarlight_json::strict::{self, Mark};
 use serde_json::Value;
 

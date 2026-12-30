@@ -1428,6 +1428,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-bytes",
  "lunarlight-crypto",
+ "lunarlight-encoding",
  "lunarlight-gitconfig",
  "lunarlight-http",
  "lunarlight-json",
@@ -1598,7 +1599,7 @@ dependencies = [
  "lunarlight-ci",
  "lunarlight-clock",
  "lunarlight-crypto",
- "lunarlight-http",
+ "lunarlight-encoding",
  "lunarlight-json",
  "lunarlight-lines",
  "lunarlight-port",

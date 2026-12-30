@@ -31,7 +31,7 @@
 //! way, after what it says, where the caller gives them, as the host takes
 //! no timeout but in the address.
 
-use lunarlight_http::percent;
+use lunarlight_encoding::percent;
 
 /// `address` with `sslmode=require` after it, where it says no `sslmode`
 /// or says `prefer`.

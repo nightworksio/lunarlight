@@ -102,10 +102,9 @@ What is here:
 - `PathTemplate`, a path such as `/notes/{id}`: checked, matched
   against a path with its parameters named, and filled with values that
   `encode_segment` writes as text, below a base it cannot climb out of.
-- `percent`-encoding: one encoder that keeps the bytes a `Kept` set
-  names, and an escape already in the text where the set keeps `%`, a
-  lenient decoder for a text a service wrote, and a strict one for a
-  value that has to mean one thing.
+- `percent`-encoding read strictly, for a value that has to mean one
+  thing, beside `lunarlight-encoding`'s encoder, the set of bytes it
+  keeps and its lenient decoder, which a caller names from that crate.
 - A `Form`'s fields, the body a form posts or a query written as one,
   read as the URL standard reads `application/x-www-form-urlencoded`
   within bounds (`form`), each value a secret, and one value refused

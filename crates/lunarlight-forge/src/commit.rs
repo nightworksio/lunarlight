@@ -429,7 +429,7 @@ impl Repository {
     /// file's path, and [`Kind::BadName`](crate::Kind::BadName) where
     /// `reference` is empty or longer than is read.
     pub fn last_commit(&self, reference: &str, path: &str) -> Result<Get<Commit>, Error> {
-        let path = lunarlight_http::percent::form(checked_path(path)?.as_bytes());
+        let path = lunarlight_encoding::percent::form(checked_path(path)?.as_bytes());
         let reference = queried(reference)?;
         let tail = match self.forge() {
             Forge::GitHub => format!("/commits?per_page=1&sha={reference}&path={path}"),

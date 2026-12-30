@@ -24,9 +24,8 @@
 
 use std::fmt;
 
+use lunarlight_encoding::percent;
 use lunarlight_secret::withheld::path_without_credentials;
-
-use crate::percent;
 
 /// The most bytes of a target that are read where the caller sets no
 /// other bound: what RFC 9112 asks every server to take (section 3).
@@ -228,7 +227,7 @@ impl Target {
     /// The first byte of a segment's escapes that decode to no UTF-8.
     fn text_fault(&self) -> Option<usize> {
         self.raw_segments().find_map(|(start, segment)| {
-            percent::decode_text(segment)
+            crate::percent::decode_text(segment)
                 .err()
                 .map(|refused| start.saturating_add(refused.at()))
         })

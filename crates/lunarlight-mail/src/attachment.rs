@@ -5,7 +5,7 @@
 use std::fmt;
 
 use lunarlight_encoding::encode_base64_onto;
-use lunarlight_http::percent::{Kept, encode};
+use lunarlight_encoding::percent::{Kept, encode};
 
 use crate::error::{Error, Kind};
 use crate::header::{Head, MOST_HEADER_LINE, plain};

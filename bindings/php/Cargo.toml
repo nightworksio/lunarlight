@@ -224,8 +224,17 @@ glob = ["dep:lunarlight-glob"]
 # HTTP's values as the crate reads and writes them: a header, a cookie and
 # a form held as `secret`'s secrets, a jar told the time by a PHP clock
 # through the clock crate's port, with the Public Suffix List the crate
-# carries, and the client a proxy names as `ip`'s address.
-http = ["dep:lunarlight-http", "lunarlight-http/psl", "dep:lunarlight-clock", "dep:jiff", "ip", "secret"]
+# carries, the client a proxy names as `ip`'s address, and percent-encoding
+# as `encoding` writes it.
+http = [
+  "dep:lunarlight-http",
+  "lunarlight-http/psl",
+  "dep:lunarlight-clock",
+  "dep:lunarlight-encoding",
+  "dep:jiff",
+  "ip",
+  "secret",
+]
 # An iCalendar file read within its bounds, asked when its events happen,
 # and written; a zone is read from the database that is bundled.
 ical = ["dep:lunarlight-ical", "dep:jiff", "jiff/tzdb-bundle-always"]

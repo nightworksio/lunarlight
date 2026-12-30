@@ -24,6 +24,8 @@ lunarlight-clock.workspace = true
 # The key each message of a thread is sent under, a digest of the post's
 # key and the message's place.
 lunarlight-crypto.workspace = true
+# A platform's form fields and an action's value, percent-encoded.
+lunarlight-encoding.workspace = true
 # A Discord interaction the bot's own Gateway session received is read
 # from the session's own `Dispatch`, which nothing else can make.
 lunarlight-gateway.workspace = true

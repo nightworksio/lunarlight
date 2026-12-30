@@ -24,6 +24,7 @@ lunarlight-clock.workspace = true
 # An app's JWT, signed through the port and written as JWS writes it.
 lunarlight-crypto.workspace = true
 # A file's content, which every forge reads and writes as base64.
+# And percent-encoding, as every part of a URL is written and read.
 lunarlight-encoding.workspace = true
 # The forge asked, as every component names a forge.
 lunarlight-forges.workspace = true
