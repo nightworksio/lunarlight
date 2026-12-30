@@ -19,8 +19,10 @@ const HELD: &str = "Abc123Def456";
 
 /// The span W3C Trace Context's example names.
 fn span() -> SpanContext {
-    lunarlight_trace::read_traceparent("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
-        .unwrap()
+    lunarlight_http::trace_context::read_traceparent(
+        "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+    )
+    .unwrap()
 }
 
 #[test]
