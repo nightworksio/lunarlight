@@ -236,13 +236,12 @@ pub fn write(length: Duration) -> Option<String> {
 ///
 /// It is written as it was read, `120/m` and not `2/s`: the unit says the
 /// window it is counted over, which a limit that counts by minutes and one
-/// that counts by seconds tell apart, though they allow as much.
+/// that counts by seconds tell apart, though they allow as much. Its count
+/// and its unit are answered by methods, as every value here is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Rate {
-    /// How many.
-    pub count: NonZeroU32,
-    /// In how long.
-    pub per: Unit,
+    count: NonZeroU32,
+    per: Unit,
 }
 
 impl Rate {
