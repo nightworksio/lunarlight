@@ -3,7 +3,7 @@
 
 import { byBytes, isList, jsonMembers, jsonTree } from '@nightworksio/lunarlight-bytes';
 import { realDate } from '@nightworksio/lunarlight-ident';
-import { Pointer } from '@nightworksio/lunarlight-json';
+import { Limits, Pointer, parseUnique } from '@nightworksio/lunarlight-json';
 import { REDACTED } from '@nightworksio/lunarlight-secret';
 
 import { Own } from './own.ts';
@@ -149,13 +149,30 @@ function names(held: object, taken: object): string[] {
  * The JSON list or object `text` holds, where it holds one that the Rust crate reads too: no deeper
  * than it reads, no number past the largest there is, and no half of a pair of surrogates, written
  * as itself or escaped.
+ *
+ * A service wrote it, so it is read as the json package reads a stranger's text: with each key of
+ * an object once. Of two members with one key some readers keep the first and others the last, so a
+ * text that has one says two things, and is held to be no document.
  */
 function documented(text: string): { readonly value: unknown } | undefined {
-    if (/\p{Cs}/u.test(text)) {
+    if (/\p{Cs}/u.test(text) || !isReadOnce(text)) {
         return undefined;
     }
     const value = jsonTree(text)?.[0];
     return isList(value) || jsonMembers(value) !== undefined ? { value } : undefined;
+}
+
+/**
+ * Whether `text` is JSON with each key of an object once, within the json package's depth. Its
+ * bytes are what the recording already holds, so no more of them are bounded.
+ */
+function isReadOnce(text: string): boolean {
+    try {
+        parseUnique(text, new Limits(Number.MAX_SAFE_INTEGER));
+        return true;
+    } catch {
+        return false;
+    }
 }
 
 /** Whether `text` is a UUID in its hyphenated form. */

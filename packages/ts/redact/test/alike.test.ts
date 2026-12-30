@@ -93,6 +93,14 @@ test('a text holds a document only where it is a list or an object the Rust crat
     expect(pointers('"a"', '"b"')).toEqual(['']);
 });
 
+test('a text whose JSON names a key twice holds no document', () => {
+    // Read as a document, the two would be alike, the second `a` winning.
+    expect(pointers({ doc: '{"a":1,"a":2}' }, { doc: '{"a":2}' })).toEqual(['/doc']);
+    expect(pointers({ doc: '[{"a":1}]' }, { doc: '[{"a":1,"\\u0061":1}]' })).toEqual(['/doc']);
+    // As texts, the same one is alike all the same.
+    expect(pointers({ doc: '{"a":1,"a":2}' }, { doc: '{"a":1,"a":2}' })).toBeNull();
+});
+
 test('values of other kinds differ, and equal ones do not', () => {
     expect(pointers([1], { 0: 1 })).toEqual(['']);
     expect(pointers({ a: [] }, { a: [] })).toBeNull();
