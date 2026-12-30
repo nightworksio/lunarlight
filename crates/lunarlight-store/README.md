@@ -107,6 +107,19 @@ keys of that one, no more than a piece's bytes at each, behind a head that
 a write is conditional on, and read back whole. Each generation of pieces
 is drawn through `lunarlight-rand`.
 
+With the `remote` feature, off by default as well, `remote` reaches a
+database another host of the same application holds, over HTTP: a
+`remote::Client` is a `Sql` whose transactions a
+`remote::Server` on that host runs against its own database. No SQL
+crosses the wire, only the names of statements both halves hold in one
+`remote::Catalog`, with their values.
+
+Each request and each answer is signed under a key the two share, as
+Standard Webhooks signs a delivery, so the server runs what the
+application's own client asked, once, and the client takes rows from
+that server alone. Every size is bounded, a request's before its
+signature is read.
+
 `MemoryKv` is a `Kv` in the process's own memory, for a program that
 has no store: a stop empties it.
 

@@ -37,6 +37,21 @@ once = ["dep:lunarlight-clock", "dep:lunarlight-crypto", "dep:lunarlight-rand"]
 # the `Random` port. Off by default, so that a store whose values fit draws
 # nothing.
 pieces = ["dep:lunarlight-bytes", "dep:lunarlight-rand"]
+# `remote`, a `Sql` over HTTP to a database another host of the same
+# application holds, and the server that answers it there: each request
+# and each answer signed as Standard Webhooks signs a delivery, every
+# statement named from a fixed list, and every size bounded. Off by
+# default, so that a store whose database is its own builds no client, no
+# signature and no JSON.
+remote = [
+    "dep:lunarlight-clock",
+    "dep:lunarlight-crypto",
+    "dep:lunarlight-encoding",
+    "dep:lunarlight-http",
+    "dep:lunarlight-json",
+    "dep:lunarlight-rand",
+    "dep:lunarlight-webhook",
+]
 
 [dependencies]
 # The instant a lease holds until and a window starts at.
@@ -48,23 +63,37 @@ lunarlight-backoff = { workspace = true, optional = true }
 lunarlight-bytes = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
+# The bytes of a value sent to a remote database, written in base64.
+lunarlight-encoding = { workspace = true, optional = true }
+# The request a remote database is asked by, and the answer it gives.
+lunarlight-http = { workspace = true, optional = true }
+# A request to a remote database and its answer, read as JSON that names
+# no member twice and within the bounds its terms set.
+lunarlight-json = { workspace = true, optional = true }
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
+# A request to a remote database and its answer, each signed and checked
+# as Standard Webhooks signs and checks a delivery, a replay refused by the
+# port that remembers what was taken.
+lunarlight-webhook = { workspace = true, optional = true, features = ["sign"] }
 # A bucket and a window kept as the JSON every language keeps them as.
 serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
+# The HMAC a remote database's requests and answers are checked with,
+# carried out for real.
+lunarlight-crypto-rustcrypto.workspace = true
 # The key-value store in memory that the records are held to, and the sealer
 # the sealed store is held to: one that opens a value only under the key,
 # for the purpose and bound to the data it was sealed with, which is all the
 # sealed store asks of one. It names this crate in turn, so it is used from
 # `tests/`, which build against the crate as a caller does. Every vector of
 # `vectors/store/` is answered through its runner.
-lunarlight-testkit = { workspace = true, features = ["clock", "crypto", "rand", "vectors"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "crypto", "http", "rand", "vectors", "webhook"] }
 # The cases of `scan` are JSON, so SQLite's own parser reads the same ones in
 # lunarlight-store-sqlite's suite.
 serde_json.workspace = true
@@ -96,6 +125,10 @@ required-features = ["limit"]
 [[test]]
 name = "once"
 required-features = ["once"]
+
+[[test]]
+name = "remote"
+required-features = ["remote"]
 
 [[test]]
 name = "vectors"

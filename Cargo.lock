@@ -4384,12 +4384,17 @@ dependencies = [
  "lunarlight-bytes",
  "lunarlight-clock",
  "lunarlight-crypto",
+ "lunarlight-crypto-rustcrypto",
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-json",
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-testkit",
+ "lunarlight-webhook",
  "serde_json",
 ]
 
