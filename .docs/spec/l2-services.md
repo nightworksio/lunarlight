@@ -297,7 +297,7 @@ one that speaks to GitHub, GitLab and Forgejo in
 - What each refusal says is a message of the crate's catalog, and where in
   the dialogue it was, the codes and the sizes are messages around it.
 
-## L2 `lunarlight-gateway` (Rust + TS)
+## L2 `lunarlight-gateway` (Rust + TS, ext)
 
 - Discord's Gateway and Slack's Socket Mode as sessions that do no I/O.
   A session is told the time with each call and answers with the effects
@@ -336,6 +336,12 @@ one that speaks to GitHub, GitLab and Forgejo in
   long again, and a silence of zero pings none, as on a host whose sockets
   cannot ping. They are Rust's alone, and so are their vectors under
   `vectors/gateway/driven/`.
+- PHP's extension carries the sessions under `Lunarlight\Gateway\`, with
+  `Discord\` and `Slack\` beneath: the time a `DateTimeInterface`, a wait
+  in milliseconds, Slack's request `http`'s `Request` and its answer a
+  `Response` or an `HttpError`. A wait is spread by the randomizer a
+  session is given, or PHP's own; a token, a frame sent, a dispatch's
+  data and an envelope's payload are secrets no dump prints.
 - A wait before connecting again is a `backoff::Backoff`: a second,
   doubled each time the platform did not take the session up, to a
   minute, spread between half of it and all of it by a draw. A wait the

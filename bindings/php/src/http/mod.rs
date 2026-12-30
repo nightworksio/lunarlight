@@ -466,7 +466,7 @@ pub(crate) fn status_of(given: i64) -> Result<u16, PhpException> {
         .ok_or_else(|| failure::value_error("a status is three digits, from 100"))
 }
 
-#[cfg(any(feature = "activitypub", feature = "ci"))]
+#[cfg(any(feature = "activitypub", feature = "ci", feature = "gateway"))]
 /// A number a service answered a component's request with, its status or
 /// its code, as PHP's integer, where it answered one. Each component's
 /// refusal says it as the crate's number, the same way for every service.

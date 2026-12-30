@@ -15,6 +15,7 @@ mod code;
     feature = "ci",
     feature = "codeowners",
     feature = "config",
+    feature = "gateway",
     feature = "ical",
     feature = "token",
     feature = "toml",

@@ -200,9 +200,10 @@ impl Backoff {
     }
 }
 
-#[cfg(feature = "problem")]
+#[cfg(any(feature = "gateway", feature = "problem"))]
 impl Backoff {
     /// The crate's backoff, as PHP holds it.
+    #[cfg(feature = "problem")]
     pub(crate) const fn of(backoff: lunarlight_backoff::Backoff) -> Self {
         Self(backoff)
     }

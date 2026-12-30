@@ -51,6 +51,8 @@ const COMPONENTS: &[&str] = &[
     "EGRESS",
     #[cfg(feature = "egress-tokio")]
     "EGRESS_TOKIO",
+    #[cfg(feature = "gateway")]
+    "GATEWAY",
     #[cfg(feature = "glob")]
     "GLOB",
     #[cfg(feature = "http")]

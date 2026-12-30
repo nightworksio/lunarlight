@@ -42,6 +42,8 @@
 //!   report for a person, for a program and for a CI;
 //! - `egress`: the policy every connection is held to;
 //! - `egress-tokio`: `egress`, `socket`, and a blocking WebSocket under it;
+//! - `gateway`: Discord's Gateway and Slack's Socket Mode as sessions that
+//!   do no I/O, told the time and each frame, answering what to do next;
 //! - `glob`: globs over paths matched in bounded time, what each wildcard
 //!   took of a path and the path written back from it, and paths kept
 //!   below their root;
@@ -272,6 +274,8 @@ mod explanation;
 ))]
 mod failure;
 mod fault;
+#[cfg(feature = "gateway")]
+mod gateway;
 #[cfg(feature = "glob")]
 mod glob;
 #[cfg(feature = "http")]

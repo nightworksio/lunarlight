@@ -14,7 +14,7 @@ natively, in a Worker and in a test, and a test needs no network.
 | [`mail`](#mail) | a message written as RFC 5322, and an SMTP dialogue | yes | | yes |
 | [`chat`](#chat) | one post to Slack, Discord, Teams, Matrix, Mastodon, ntfy, Gotify, Apprise or a webhook | yes | | |
 | [`slack`](#chat) | Slack's address and error codes | yes | | |
-| [`gateway`](#gateway) | Discord's Gateway and Slack's Socket Mode as state machines | yes | | yes |
+| [`gateway`](#gateway) | Discord's Gateway and Slack's Socket Mode as state machines | yes | yes | yes |
 | [`mcp`](#mcp) | a Model Context Protocol server as a state machine | yes | | yes |
 | [`mcp-tokio`](#mcp-tokio) | that server on a program's standard input and output | yes | | |
 | [`forge`](#forge) | GitHub, GitLab and Forgejo REST calls and webhook events | yes | | yes |
@@ -352,6 +352,29 @@ let greeted = session.received(at(0), r#"{"op":10,"d":{"heartbeat_interval":4000
 let [Effect::Send(identify)] = greeted.as_slice() else { unreachable!() };
 assert!(identify.to_string().contains("\"token\":[REDACTED]"));
 ```
+
+In PHP the extension carries the sessions under `Lunarlight\Gateway\`,
+with `Discord\` and `Slack\` beneath. Each call takes the time as a
+`DateTimeInterface` and answers with a list of `Effect`s, each naming its
+act:
+
+<!-- from: bindings/php/tests/GatewayClassesTest.php -->
+
+```php
+[$connect] = $session->start(Millis::at(0));
+```
+
+<!-- from: bindings/php/tests/GatewayClassesTest.php -->
+
+```php
+[$ready] = $session->received(Millis::at(200), self::READY);
+$dispatch = $ready->dispatch;
+self::assertInstanceOf(Discord\Dispatch::class, $dispatch);
+```
+
+The drivers over a socket are Rust's alone: a PHP program opens the
+WebSocket, hands each frame to `received` and calls `tick` at the
+`deadline` the session names.
 
 See the [crate README](../../crates/lunarlight-gateway/README.md) and
 [the spec](../spec/l2-services.md).

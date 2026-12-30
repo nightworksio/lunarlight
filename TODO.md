@@ -146,7 +146,7 @@ Not now, with what would change that:
 
       In the tree: all of that, the suite as a cargo test, its coverage
       and mutants held on every change, and the classes of `webpush`,
-      `toml` and `activitypub`. Left: the classes of `forge`, `gateway`,
+      `toml`, `activitypub` and `gateway`. Left: the classes of `forge`,
       `mail` and `oauth`, each a part of its own, in the order PHP
       applications ask for them.
 

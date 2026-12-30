@@ -47,6 +47,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::doctor::register(module);
     #[cfg(feature = "egress")]
     let module = crate::egress::register(module);
+    #[cfg(feature = "gateway")]
+    let module = crate::gateway::register(module);
     #[cfg(feature = "glob")]
     let module = crate::glob::register(module);
     #[cfg(feature = "http")]

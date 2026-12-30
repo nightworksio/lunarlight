@@ -85,6 +85,7 @@ pub(crate) use unmade::made_by_factories;
 #[cfg(any(
     feature = "activitypub",
     feature = "config",
+    feature = "gateway",
     feature = "ical",
     feature = "schedule",
     feature = "token",
@@ -104,6 +105,7 @@ pub(crate) use unmade::never_made;
             feature = "ci",
             feature = "codeowners",
             feature = "config",
+            feature = "gateway",
             feature = "ical",
             feature = "token",
             feature = "toml",

@@ -18,6 +18,7 @@ use Lunarlight\Config;
 use Lunarlight\Crypto;
 use Lunarlight\Csv;
 use Lunarlight\Doctor;
+use Lunarlight\Gateway;
 use Lunarlight\Http;
 use Lunarlight\Ical;
 use Lunarlight\Ident;
@@ -179,6 +180,28 @@ final class NoTraceShowsTest extends TestCase
                     Http\Headers::received([['Signature', self::SECRET]]),
                     self::SECRET,
                 ),
+            ],
+            'a frame that is no JSON, holding a token' => [
+                static function (): mixed {
+                    $session = new Gateway\Discord\Session(
+                        Secret::of(self::SECRET),
+                        new Gateway\Discord\Identify(0),
+                        new Gateway\Discord\Settings(),
+                    );
+                    $session->start(new DateTimeImmutable());
+
+                    return $session->received(new DateTimeImmutable(), '{"token": "' . self::SECRET);
+                },
+            ],
+            'an app-level token its header cannot carry' => [
+                static fn(): mixed => new Gateway\Slack\Session(
+                    Secret::of(self::SECRET . "\n"),
+                    new Gateway\Slack\Settings(),
+                ),
+            ],
+            'an acknowledgement with no connection, carrying a token' => [
+                static fn(): mixed => new Gateway\Slack\Session(Secret::of('xapp-1'), new Gateway\Slack\Settings())
+                    ->acknowledge('e-1', '{"token": "' . self::SECRET . '"}'),
             ],
             'a text that is no GTIN' => [static fn(): mixed => Ident\Gtin::read(self::SECRET)],
             'a text that is no IBAN' => [static fn(): mixed => Ident\Iban::read('NL' . self::SECRET)],

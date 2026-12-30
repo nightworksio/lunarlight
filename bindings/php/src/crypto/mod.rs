@@ -72,7 +72,14 @@ pub(crate) use cose_key::CoseKey;
 pub(crate) use der::{Der, DerElement, DerReader, Tag, TagClass};
 pub(crate) use digest::{Bucket, Digest, Framing, Hash, Parts};
 pub(crate) use draw::{DrawError, DrawReason};
-#[cfg(any(feature = "activitypub", feature = "token", feature = "webpush"))]
+#[cfg(feature = "gateway")]
+pub(crate) use drawn::Drawn;
+#[cfg(any(
+    feature = "activitypub",
+    feature = "gateway",
+    feature = "token",
+    feature = "webpush"
+))]
 pub(crate) use drawn::drawing_or;
 pub(crate) use encoding::Encoding;
 pub(crate) use error::{CryptoError, Failure, KeyError, Reason};
