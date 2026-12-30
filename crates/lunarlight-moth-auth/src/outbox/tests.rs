@@ -74,11 +74,11 @@ fn a_host_that_may_stop_sends_what_waits_though_other_work_is_stuck() {
         get(&app, "/ask", HeaderMap::new());
     }
     let mut stuck = app.afterwards(Then::Runs).unwrap();
-    assert!(lunarlight_testkit::poll_once(stuck.as_mut()).is_pending());
+    assert!(lunarlight_port::poll_once(stuck.as_mut()).is_pending());
     assert_eq!(count(&sent), 8);
     assert!(app.afterwards(Then::Runs).is_none());
     let last = app.afterwards(Then::Stops).unwrap();
-    assert!(lunarlight_testkit::poll_once(last).is_pending());
+    assert!(lunarlight_port::poll_once(last).is_pending());
     assert_eq!(count(&sent), 9);
 }
 

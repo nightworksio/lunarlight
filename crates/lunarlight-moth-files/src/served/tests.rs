@@ -11,8 +11,9 @@ use lunarlight_files::{Files, FilesErrorKind, Lifetime, ObjectFiles, Opened, Upl
 use lunarlight_moth::{
     BodySource, Connection, Limits, Line, Piece, Response, Runs, StreamBounds, TestHost, Unread,
 };
+use lunarlight_port::poll_once;
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeFiles, FakeObjects, StoppedClock, StoppedTimer, answered, poll_once};
+use lunarlight_testkit::{FakeFiles, FakeObjects, StoppedClock, StoppedTimer, answered};
 
 use super::*;
 

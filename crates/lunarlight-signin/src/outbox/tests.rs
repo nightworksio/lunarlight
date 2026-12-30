@@ -1,7 +1,7 @@
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering::SeqCst;
 
-use lunarlight_testkit::poll_once;
+use lunarlight_port::poll_once;
 
 use super::*;
 use crate::notice::Unsent;

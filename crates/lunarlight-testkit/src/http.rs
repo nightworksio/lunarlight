@@ -251,8 +251,9 @@ mod tests {
     use lunarlight_secret::Secret;
 
     use super::*;
+    use crate::StoppedClock;
     use crate::testing::{finished, first};
-    use crate::{StoppedClock, poll_once};
+    use lunarlight_port::poll_once;
 
     const NOTES: &str = "https://api.example/notes";
 

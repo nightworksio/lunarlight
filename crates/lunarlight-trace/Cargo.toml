@@ -53,6 +53,8 @@ jiff.workspace = true
 lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "tables", "trace", "vectors"] }
 # A vector's input read.
 serde = { workspace = true, features = ["derive", "std"] }
+# A future polled once, with no runtime.
+lunarlight-port.workspace = true
 
 [lints]
 workspace = true

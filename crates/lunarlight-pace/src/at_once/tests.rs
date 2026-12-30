@@ -1,8 +1,9 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use lunarlight_http::{DynHttp, Headers, Method};
+use lunarlight_port::poll_once;
 use lunarlight_testkit::conformance::together;
-use lunarlight_testkit::{a_turn, poll_once, sendable};
+use lunarlight_testkit::{a_turn, sendable};
 
 use super::*;
 use crate::testing::time;

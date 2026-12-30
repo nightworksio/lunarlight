@@ -48,6 +48,8 @@ lunarlight-encoding.workspace = true
 # bytes the RFC drew, a push service's answer, every vector answered, and
 # the tables the twins read, written.
 lunarlight-testkit = { workspace = true, features = ["clock", "crypto", "http", "rand", "tables", "vectors"] }
+# A future polled once, with no runtime.
+lunarlight-port.workspace = true
 
 [lints]
 workspace = true

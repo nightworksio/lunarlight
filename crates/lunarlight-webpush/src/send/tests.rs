@@ -60,7 +60,7 @@ fn written<S: Signer, P: PushSealer>(
     to: &Subscription,
     message: &Message<'_>,
 ) -> Result<Request, Error> {
-    match lunarlight_testkit::poll_once(sender.request(to, message)) {
+    match lunarlight_port::poll_once(sender.request(to, message)) {
         Poll::Ready(answer) => answer,
         Poll::Pending => panic!("the ports answer at once"),
     }

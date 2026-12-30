@@ -9,9 +9,10 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use lunarlight_backoff::Backoff;
+use lunarlight_port::poll_once;
 use lunarlight_rand::Undrawn;
 use lunarlight_store::{Record, Unfit};
-use lunarlight_testkit::{StillWaiting, StoppedTimer, a_turn, poll_once, sendable};
+use lunarlight_testkit::{StillWaiting, StoppedTimer, a_turn, sendable};
 
 use super::*;
 use crate::STANDARD_TRIES;

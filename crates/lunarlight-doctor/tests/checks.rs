@@ -7,7 +7,8 @@ use std::sync::Arc;
 use std::task::Poll;
 
 use lunarlight_doctor::{Check, DynCheck, Finding};
-use lunarlight_testkit::{FakeCheck, poll_once, sendable};
+use lunarlight_port::poll_once;
+use lunarlight_testkit::{FakeCheck, sendable};
 
 /// A doctor as one is written: generic over the port.
 async fn asked(check: &(impl Check + ?Sized)) -> (String, String, Finding) {

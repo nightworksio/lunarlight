@@ -2,7 +2,8 @@ use std::pin::pin;
 use std::task::Poll;
 
 use lunarlight_http::{Headers, Response, UnansweredKind};
-use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered, poll_once, sendable};
+use lunarlight_port::poll_once;
+use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered, sendable};
 
 use super::*;
 

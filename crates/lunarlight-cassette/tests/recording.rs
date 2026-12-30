@@ -12,9 +12,10 @@ mod tests {
     use lunarlight_http::{
         Credential, Headers, Http, HttpError, Method, Request, Response, UnansweredKind,
     };
+    use lunarlight_port::poll_once;
     use lunarlight_redact::{Redactor, Shape};
     use lunarlight_secret::{Secret, SecretText};
-    use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered, poll_once};
+    use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 
     const NOTES: &str = "https://api.example/notes";
     const KEY: &str = "hunter2-hunter2";

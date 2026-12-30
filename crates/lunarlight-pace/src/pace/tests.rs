@@ -1,7 +1,8 @@
 use lunarlight_http::{DynHttp, Headers, Method};
+use lunarlight_port::poll_once;
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_testkit::conformance::together;
-use lunarlight_testkit::{ScriptedHttp, poll_once, sendable};
+use lunarlight_testkit::{ScriptedHttp, sendable};
 
 use super::*;
 use crate::testing::time;

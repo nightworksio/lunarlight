@@ -141,7 +141,7 @@ pub(super) fn chain(input: &Value) -> Result<Value, &'static str> {
         check = check.against(lists);
     }
     let verifier = RustCrypto::verifying();
-    match lunarlight_testkit::poll_once(check.verify(&verifier, &chain)) {
+    match lunarlight_port::poll_once(check.verify(&verifier, &chain)) {
         std::task::Poll::Ready(answer) => {
             answer.map(|()| Value::Bool(true)).map_err(ChainError::kind)
         }
@@ -174,7 +174,7 @@ pub(super) fn x5c(input: &Value) -> Result<Value, &'static str> {
     let check = Check::new(&roots, moment(input));
     let verifier = RustCrypto::verifying();
     let checked = token.verify_chained(&verifier, algorithm(&input["algorithm"]), &check);
-    match lunarlight_testkit::poll_once(checked) {
+    match lunarlight_port::poll_once(checked) {
         std::task::Poll::Ready(answer) => answer
             .map(|own| json!(encode_base64(own.der())))
             .map_err(JwsError::kind),
@@ -225,7 +225,7 @@ pub(super) fn make(input: &Value, expected: &Value) -> Result<Value, &'static st
     let asked = asked(input).map_err(|error| error.kind())?;
     let key = jwk(&input["key"])?.private().unwrap().clone();
     let signer = seeded();
-    let made = match lunarlight_testkit::poll_once(asked.sign(&signer, &key)) {
+    let made = match lunarlight_port::poll_once(asked.sign(&signer, &key)) {
         std::task::Poll::Ready(made) => made.map_err(|error| error.kind())?,
         std::task::Poll::Pending => panic!("the implementation answers at once"),
     };
@@ -306,7 +306,7 @@ pub(super) fn issue(input: &Value, expected: &Value) -> Result<Value, &'static s
     let certified = PublicKey::from_spki(&bytes(&input["key"])).unwrap();
     let signer = seeded();
     let authority = Authority::new(&roots[0], &key).map_err(|error| error.kind())?;
-    let issued = lunarlight_testkit::poll_once(authority.issue(&signer, &asked, &certified));
+    let issued = lunarlight_port::poll_once(authority.issue(&signer, &asked, &certified));
     let made = match issued {
         std::task::Poll::Ready(made) => made.map_err(|error| error.kind())?,
         std::task::Poll::Pending => panic!("the implementation answers at once"),
@@ -317,8 +317,7 @@ pub(super) fn issue(input: &Value, expected: &Value) -> Result<Value, &'static s
     // It is checked at its own first second, which may be before the
     // authority's.
     let check = Check::new(&roots, now).ignoring_the_roots_dates();
-    let checked =
-        lunarlight_testkit::poll_once(check.verify(&verifier, std::slice::from_ref(&made)));
+    let checked = lunarlight_port::poll_once(check.verify(&verifier, std::slice::from_ref(&made)));
     assert_eq!(checked, std::task::Poll::Ready(Ok(())));
     Ok(signed(&made, roots[0].key(), expected))
 }

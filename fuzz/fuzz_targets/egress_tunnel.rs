@@ -115,7 +115,7 @@ fuzz_target!(|data: &[u8]| {
                 let written = tunnel.dial().address().map(|one| one.to_canonical());
                 let egress = Egress::new((), Outside, Policy::STANDARD.own([OWN]));
                 let std::task::Poll::Ready(judged) =
-                    lunarlight_testkit::poll_once(egress.tunnelling(tunnel))
+                    lunarlight_port::poll_once(egress.tunnelling(tunnel))
                 else {
                     panic!("nothing here waits");
                 };

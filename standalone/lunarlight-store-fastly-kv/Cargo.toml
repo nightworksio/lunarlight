@@ -64,6 +64,8 @@ fastly = { version = "=0.13.3", default-features = false }
 # from, as an application would.
 lunarlight-rand = { path = "../../crates/lunarlight-rand", version = "0.0.0", features = ["system"] }
 lunarlight-testkit = { path = "../../crates/lunarlight-testkit", default-features = false, features = ["lease", "limit", "store"] }
+# A future polled once, with no runtime.
+lunarlight-port = { path = "../../crates/lunarlight-port" }
 
 [lints]
 workspace = true

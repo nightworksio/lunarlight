@@ -10,7 +10,8 @@ use std::time::Duration;
 
 use lunarlight_clock::Timer;
 use lunarlight_doctor::{Check, DynCheck, ExitCodes, Finding, Report, Status};
-use lunarlight_testkit::{FakeCheck, answered, poll_once, sendable};
+use lunarlight_port::poll_once;
+use lunarlight_testkit::{FakeCheck, answered, sendable};
 
 fn ran<C: Check>(checks: &[C]) -> Report {
     answered(Report::run("doctor", checks)).unwrap()

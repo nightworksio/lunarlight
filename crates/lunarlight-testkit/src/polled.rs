@@ -14,9 +14,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Context, Poll, Wake, Waker};
 use std::thread::{self, Thread};
 
-/// Polls `future` once, with a waker that does nothing, and drops it. For the
-/// test that asks whether a future waits, as well as what it answers.
-pub use lunarlight_port::poll_once;
+use lunarlight_port::poll_once;
 
 /// What `future` answers when it is polled once: for a future made of fakes,
 /// which answer at once.
@@ -49,7 +47,8 @@ pub fn poll_with<F: Future + ?Sized>(future: Pin<&mut F>, waker: &Waker) -> Poll
 /// use std::pin::pin;
 /// use std::task::Poll;
 ///
-/// use lunarlight_testkit::{a_turn, poll_once};
+/// use lunarlight_port::poll_once;
+/// use lunarlight_testkit::a_turn;
 ///
 /// let mut turn = pin!(a_turn());
 /// assert_eq!(poll_once(turn.as_mut()), Poll::Pending);

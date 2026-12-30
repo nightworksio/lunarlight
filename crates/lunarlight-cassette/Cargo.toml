@@ -41,6 +41,8 @@ serde_json.workspace = true
 lunarlight-testkit = { workspace = true, features = ["clock", "http", "secret", "tables", "vectors"] }
 # The patterns of the schema, in the test that holds the reader to it.
 regex.workspace = true
+# A future polled once, with no runtime.
+lunarlight-port.workspace = true
 
 [lints]
 workspace = true

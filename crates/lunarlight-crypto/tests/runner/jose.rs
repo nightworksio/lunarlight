@@ -99,7 +99,7 @@ pub(super) fn jws(input: &Value) -> Result<Value, &'static str> {
     let algorithm = token.algorithm(&accepted).map_err(JwsError::kind)?;
     let found = token.key(&keys, algorithm).map_err(JwsError::kind)?;
     let verifier = RustCrypto::verifying();
-    let checked = lunarlight_testkit::poll_once(token.verify(&verifier, algorithm, found));
+    let checked = lunarlight_port::poll_once(token.verify(&verifier, algorithm, found));
     if input.get("verify") == Some(&Value::Bool(true)) {
         match checked {
             std::task::Poll::Ready(answer) => answer.map_err(JwsError::kind)?,

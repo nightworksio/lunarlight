@@ -145,8 +145,9 @@ mod tests {
     use std::task::Poll;
 
     use super::*;
+    use crate::StoppedClock;
     use crate::testing::finished;
-    use crate::{StoppedClock, poll_once};
+    use lunarlight_port::poll_once;
 
     #[test]
     fn a_name_stands_for_what_it_was_given_and_any_other_for_nothing() {

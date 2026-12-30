@@ -108,7 +108,7 @@ fn a_trial_given_up_as_it_goes_says_nothing_and_the_next_is_the_trial() {
     sent(&breaking).unwrap();
     clock.advance(Duration::from_secs(10));
     // The trial goes, and is given up before its answer comes.
-    assert!(lunarlight_testkit::poll_once(breaking.send(get())).is_pending());
+    assert!(lunarlight_port::poll_once(breaking.send(get())).is_pending());
     assert_eq!(breaking.unsettled().len(), 1);
     // The next admission settles it as saying nothing, so the next request
     // is the trial, and not refused as another's is out.
