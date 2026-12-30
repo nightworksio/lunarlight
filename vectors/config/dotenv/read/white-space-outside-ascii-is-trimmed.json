@@ -1,0 +1,37 @@
+{
+  "component": "config",
+  "case": "dotenv/read/white-space-outside-ascii-is-trimmed",
+  "input": {
+    "text": "A=x \nB=y　 # z\nC=\"q \"\nD=w \n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "key": "A",
+          "value": "x",
+          "refers": false,
+          "inherits": false
+        },
+        {
+          "key": "B",
+          "value": "y",
+          "refers": false,
+          "inherits": false
+        },
+        {
+          "key": "C",
+          "value": "q ",
+          "refers": false,
+          "inherits": false
+        },
+        {
+          "key": "D",
+          "value": "w",
+          "refers": false,
+          "inherits": false
+        }
+      ]
+    }
+  }
+}

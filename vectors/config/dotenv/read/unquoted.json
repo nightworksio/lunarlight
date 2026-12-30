@@ -10,27 +10,32 @@
         {
           "key": "A",
           "value": "value",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "B",
           "value": "spaced",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "C",
           "value": "a#b",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "D",
           "value": "pa$word",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "E",
           "value": "a\tb",
-          "refers": false
+          "refers": false,
+          "inherits": false
         }
       ]
     }

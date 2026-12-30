@@ -10,12 +10,14 @@
         {
           "key": "A",
           "value": "one\ntwo",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "B",
           "value": "2",
-          "refers": false
+          "refers": false,
+          "inherits": false
         }
       ]
     }

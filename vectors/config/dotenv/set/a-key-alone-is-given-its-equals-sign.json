@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/set/a-key-alone-is-given-its-equals-sign",
+  "input": {
+    "text": "A\n  export B  \nC=1\n",
+    "key": "B",
+    "value": "x y"
+  },
+  "expect": {
+    "ok": "A\n  export B=\"x y\"  \nC=1\n"
+  }
+}

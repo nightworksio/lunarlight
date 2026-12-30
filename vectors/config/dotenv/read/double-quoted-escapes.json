@@ -10,32 +10,38 @@
         {
           "key": "A",
           "value": "a\tb\nc",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "B",
           "value": "\u0007\b\f\r\u000b",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "C",
           "value": "say \"hi\"",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "D",
           "value": "\\q stays",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "E",
           "value": "back\\slash",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "F",
           "value": "cost $5 and $6",
-          "refers": false
+          "refers": false,
+          "inherits": false
         }
       ]
     }

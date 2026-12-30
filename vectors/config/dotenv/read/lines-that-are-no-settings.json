@@ -10,22 +10,38 @@
         {
           "key": "SPACED",
           "value": "1",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "VALUE",
           "value": "a=b",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "exportX",
           "value": "1",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "export",
           "value": "2",
-          "refers": false
+          "refers": false,
+          "inherits": false
+        },
+        {
+          "key": "KÉ",
+          "value": "3",
+          "refers": false,
+          "inherits": false
+        },
+        {
+          "key": "BARE",
+          "value": "",
+          "refers": false,
+          "inherits": true
         }
       ]
     }
