@@ -112,7 +112,8 @@ An application is built with `App::new(context)` and its builders:
   set aside after its last try.
 - **Inbound webhooks.** A route whose request is verified by `webhook`'s
   scheme before its handler sees it; one that fails answers as a problem
-  and reaches no handler.
+  and reaches no handler. `moth-webhook` adds it, beside the webhooks an
+  application sends.
 - **Commands.** The same application built as a command-line program, for
   migrations, administration and a tool's own commands, with `clap` in
   `moth-cli`.
@@ -460,6 +461,9 @@ on for each part below):
 
 ### Inbound webhooks
 
+`moth-webhook` holds both halves of an application's webhooks: the route
+below, `app.webhook`, and [those it sends](#webhooks-that-go-out).
+
 - A webhook route is a `POST` whose request is checked by `webhook`
   before any extractor reads it: the vendor's scheme, the keys that are
   active, the `crypto` port that checks a signature and the clock a
@@ -467,15 +471,17 @@ on for each part below):
   is checked against the origin it was given, never one the request's
   `Host` names. The body is checked as it was received, byte for byte,
   and the handler then reads it as any other does, with what was proven
-  as an argument; an application whose handler of another route takes one
-  does not start, and what was proven is carried under a type of the
-  core's own, so that no host can put one beside a request.
+  as an argument, a `Delivery`; an application whose handler of another
+  route takes one does not start, and what was proven is carried under a
+  type of the crate's own, so that no host can put one beside a request.
 - A delivery that fails reaches no handler and is refused as
-  `unverified`: `403`, `500` where the application's keys or its
+  `unverified`, a refusal of the feature crate's in the words of its
+  catalog: `403`, `500` where the application's keys or its
   address can verify none, and `503` where the store of deliveries did
   not answer, so that the vendor sends it again. Its answer says that it
   was refused and never why, which would help whoever forged it; its log
-  line and its problem's detail, withheld as every problem's is, say why.
+  line and its problem's detail, withheld as every problem's is, name why
+  by `webhook`'s kind of it.
 - A webhook that remembers what it verified refuses a delivery sent
   again: each delivery verified is kept in a `Seen` store, under the id
   its vendor signed or a digest of all it signed, for as long as the
@@ -553,8 +559,11 @@ reaches no runtime, and builds for both wasm32 targets.
   named for it below the one it is handed. The project is an API with a
   group of routes behind a middleware, a body held to its type, a table
   with its migration and its row, a test over `TestHost`, and its
-  released contract. `--host` names what serves it: `tokio`, the default
-  and the one host a project is written for.
+  released contract. `--host` names what serves it: `tokio`, the default,
+  `workers`, `spin`, `lambda` or `fastly`. The application's `src/lib.rs`
+  is the same file for each, and only what its host needs beside it
+  differs: the program or the entry, the manifest and the host's own
+  files.
 - **Its name.** It is the project's directory and its crate at once, so
   it is one both take on every platform: `a` to `z` first, then `a` to
   `z`, `0` to `9`, `-` and `_`, 64 bytes at most, no word of Rust's or
@@ -567,10 +576,10 @@ reaches no runtime, and builds for both wasm32 targets.
   there and holds something, as the port lists none: one that does is
   left as it is, and the command fails as `occupied`. A file the port
   refuses fails it as `unwritten`.
-- **The project builds.** Its files are kept as the tokio host's test
-  `tests/starter/field-notes`, built and run there against the host as
-  it is, and a test holds each file `new field-notes` writes to the file
-  there.
+- **The project builds.** The files of each host's project are kept as
+  that host's test `tests/starter/field-notes`, built and run there
+  against the host as it is, and a test holds each file `new field-notes`
+  writes to the file there.
 
 Its tests drive a program over the core's application and the kit's
 fakes, its migrations over SQLite in memory, and `new` over the kit's
@@ -702,17 +711,19 @@ does not start on another.
 
 ## Webhooks that go out
 
-`moth-webhook` runs an application's webhooks with `app.run_webhooks`: their
-tables are made as it starts, what is due is sent from the scheduled job
-`webhooks`, and a handler that writes one takes them as `Sending`.
+`moth-webhook` runs the webhooks an application's context holds with
+`app.run_webhooks::<Hooks>`: their tables are made as it starts, what is due
+is sent from the scheduled job `webhooks`, and a handler that writes one
+takes them as `Sending`, a part of the context, so nothing is put beside a
+request for them.
 
 How each is signed, where it may be sent, how often it is tried and when a
 subscriber is switched off is [`webhook-sender`](l3-work.md)'s, a component
-of the kit. A webhook that comes in is the core's, `app.webhook`.
+of the kit. A webhook that comes in is the same crate's, `app.webhook`.
 
-`Sending` says its need: an application that takes it in a handler and runs
-no webhooks is refused `unwired` as it starts, since what the handler wrote
-would never be sent.
+`Sending` says its need, `Need::kept` of the mark `run_webhooks` keeps: an
+application that takes it in a handler and runs no webhooks is refused
+`unwired` as it starts, since what the handler wrote would never be sent.
 
 | Host | Where they are kept | A name that leads inside |
 |------|---------------------|--------------------------|

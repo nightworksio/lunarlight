@@ -65,8 +65,8 @@ let app = App::new(()).group(admin, |admin| {
   one's.
 - The route table stays flat: `App::routes`, a log line, a watch and the
   contract each see `/admin/users/{id}`.
-- Any builder that adds a route adds it to the group: a webhook, a
-  stream of events, a health route.
+- Any builder that adds a route adds it to the group: a stream of events,
+  a health route, a feature crate's webhook.
 
 A guard is a function of the request that lets it past or refuses it:
 
@@ -250,7 +250,8 @@ parameter but never a value the request wrote:
   `json` (400), `too_large` (413), `media` (415), `unfit` (422);
 - `late` (408) and `broken` (400), a body that did not arrive in time or
   broke off;
-- `unverified`, a webhook that failed its check;
+- `unverified` (403), a webhook that failed its check, which
+  `lunarlight-moth-webhook` refuses;
 - `unwritten` (500), an answer that cannot be written as JSON, and
   `unwired` (500), an extractor that took what it does not say it needs.
 
@@ -536,47 +537,6 @@ let app = App::new(()).trusting(balancers);
 None is trusted unless you name it, since a client may write the same
 header.
 
-## Inbound webhooks
-
-`App::webhook` verifies a delivery by `lunarlight-webhook`'s scheme
-before its handler runs. One that fails is refused, and its handler never
-sees it. The handler takes what was proven as a `Verified`:
-
-<!-- from: crates/lunarlight-moth/src/webhook/tests.rs -->
-
-```rust
-fn github(clock: &StoppedClock) -> Webhook {
-    let keys = Keys::from(Secret::new(SECRET));
-    Webhook::new(
-        vendors::GITHUB,
-        keys,
-        RustCrypto::verifying(),
-        clock.clone(),
-    )
-}
-
-/// What the handler of a delivery answers: what was proven, and the body
-/// as it was received.
-async fn delivered(verified: Verified, Text(text): Text) -> String {
-    format!("{} {text}", verified.proof().name())
-}
-```
-
-<!-- from: crates/lunarlight-moth/src/webhook/tests.rs -->
-
-```rust
-let app = App::new(())
-    .webhook("/hooks/github", github(&clock()), delivered)
-    .unwrap();
-let signed = answered(&app, delivery("/hooks/github", Some(SIGNATURE), BODY));
-assert_eq!(signed.status(), StatusCode::OK);
-assert_eq!(signed.body(), format!("signed {BODY}").as_bytes());
-```
-
-Where the hook remembers what it verified, `Verified::once` refuses a
-replay. [Webhooks](../components/webhooks.md) says how each vendor is
-checked.
-
 ## Scheduled jobs
 
 `App::schedule` runs a job at each instant of a `Schedule`, a cron
@@ -740,9 +700,9 @@ a problem document.
 ## Features
 
 Each part is a feature of `lunarlight-moth`, on by default, for an
-application that takes none of it to leave out: `webhook`, `health`,
-`schedule`, `limit`, `caching`, `compression`, `idempotency`, `audit`, `sse`
-and `socket`.
+application that takes none of it to leave out: `health`, `schedule`,
+`limit`, `caching`, `compression`, `idempotency`, `audit`, `sse` and
+`socket`.
 
 The specification is [moth.md](../spec/moth.md#an-application), and
 [moth-requests.md](../spec/moth-requests.md) for groups and middleware.

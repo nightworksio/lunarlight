@@ -1,14 +1,57 @@
-# Webhooks that go out
+# Webhooks
 
 An application tells other systems what happened in it: an order was
 placed, an invoice was paid. Each of them gives you an address, and you
-send each event there, signed.
+send each event there, signed. Other systems tell your application the
+same way, and it checks that each delivery is theirs.
 
 [`lunarlight-webhook-sender`](../../crates/lunarlight-webhook-sender/README.md)
-sends them, and works without Moth.
+sends them, and [`lunarlight-webhook`](../../crates/lunarlight-webhook/README.md)
+verifies those that come in. Both work without Moth.
 [`lunarlight-moth-webhook`](../../crates/lunarlight-moth-webhook/README.md)
-joins it to an application. A webhook that comes in is `app.webhook`, on the
-[routing page](routing.md).
+joins both to an application.
+
+## Webhooks that come in
+
+`app.webhook` verifies a delivery by its vendor's scheme before its handler
+runs. One that fails is refused as `unverified`, and its handler never sees
+it. The handler takes what was proven as a `Delivery`:
+
+<!-- from: crates/lunarlight-moth-webhook/src/inbound/tests.rs -->
+
+```rust
+fn github(clock: &FakeClock) -> Webhook {
+    let keys = Keys::from(Secret::new(SECRET));
+    Webhook::new(
+        vendors::GITHUB,
+        keys,
+        RustCrypto::verifying(),
+        clock.clone(),
+    )
+}
+
+/// What the handler of a delivery answers: what was proven, and the body
+/// as it was received.
+async fn delivered(Delivery(verified): Delivery, Text(text): Text) -> String {
+    format!("{} {text}", verified.proof().name())
+}
+```
+
+<!-- from: crates/lunarlight-moth-webhook/src/inbound/tests.rs -->
+
+```rust
+let app = App::new(())
+    .webhook("/hooks/github", github(&clock()), delivered)
+    .unwrap();
+let signed = sent(&app, delivery("/hooks/github", Some(SIGNATURE), BODY));
+assert_eq!(signed.status(), StatusCode::OK);
+assert_eq!(signed.body(), format!("signed {BODY}").as_bytes());
+```
+
+`Webhook::once` refuses a replay, remembering what it verified in a store.
+The answer to a refused delivery says that it was refused and never why. The
+log says why. [Webhooks](../components/webhooks.md) says how each vendor is
+checked.
 
 ## Who is sent them
 
@@ -30,9 +73,10 @@ changes over when it likes.
 
 ## Writing one
 
-A handler takes the webhooks as `Sending`, and writes an event in the
-transaction that saves what it tells of. `Shop` is what this application holds,
-its database among it:
+Your context holds the webhooks, as it holds every port, and a handler takes
+them as `Sending`. It writes an event in the transaction that saves what it
+tells of. `Shop` is what this application holds, its database and its
+webhooks among it:
 
 <!-- from: crates/lunarlight-moth-webhook/src/app/tests.rs -->
 
@@ -53,9 +97,10 @@ every try. Name it after what happened, without a full stop.
 
 ## Sending them
 
-`app.run_webhooks(webhooks, schedule)` makes the tables as the application
-starts and adds the job `webhooks`, which sends what is due. An application
-with a handler that takes `Sending` and no `run_webhooks` does not start.
+`app.run_webhooks::<Hooks>(schedule)` makes the tables of the webhooks your
+context holds as the application starts, and adds the job `webhooks`, which
+sends what is due. An application with a handler that takes `Sending` and no
+`run_webhooks` does not start.
 
 `Webhooks::new` takes your host's client, held to an egress policy. One that
 would let a request into your network, or follow a redirect, is refused.
