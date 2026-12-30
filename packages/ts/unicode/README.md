@@ -26,7 +26,8 @@ answer otherwise. A package whose answer has to be the crate's asks these.
   cluster of a text ends, as UAX #29 says, in UTF-16 code units.
 - `columns`: how many columns of a terminal a text takes.
 - `Runs` and `Kinds`: a table's sets read as the crate reads them, which
-  `idna` reads its own tables with.
+  `idna` reads its own tables with, and `after`, the one search of runs
+  in order that finds the one holding a code point.
 - `UNICODE`: the version every table is read at.
 
 Each table is an export of its own (`ALPHABETIC`, `GRAPHEMES`, `IDNA`,

@@ -3,7 +3,7 @@
 // line that holds it, whatever the lines' order.
 import { expect, test } from 'vitest';
 
-import { Kinds, pointOf, Runs, runOf, wordsOf } from '../src/index.ts';
+import { after, Kinds, pointOf, Runs, runOf, wordsOf } from '../src/index.ts';
 
 test('a run is two code points or one, in hexadecimal', () => {
     expect(
@@ -106,4 +106,16 @@ test('a character is of the kind of the line that holds it, whatever the lines o
         expect(kinds.of(code), code.toString(16)).toBe(kind);
     }
     expect(Kinds.lines(written, []).of(0x30)).toBeUndefined();
+});
+
+test('the search of runs finds the first that ends at a code point or after it', () => {
+    const runs: readonly (readonly [number, number, string])[] = [
+        [0x20, 0x20, 'a'],
+        [0x30, 0x31, 'b'],
+        [0x33, 0x40, 'c'],
+    ];
+    expect(
+        [0, 0x20, 0x21, 0x30, 0x31, 0x32, 0x33, 0x40, 0x41].map((code) => after(runs, code)),
+    ).toEqual([0, 0, 1, 1, 1, 2, 2, 2, 3]);
+    expect(after([], 0x20)).toBe(0);
 });
