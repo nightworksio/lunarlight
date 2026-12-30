@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Builds every core crate for both wasm32 targets (SPEC 2.1, principle 2),
-# and each one that has a `js` feature once more with it, the `lunarlight`
-# crate with its layers, by default and with `js`, and
+# Builds every core crate and backend for both wasm32 targets (SPEC 2.1,
+# principle 2), and each one that has a `js` feature once more with it, the
+# `lunarlight` crate with its layers, by default and with `js`, and
 # lunarlight-crypto-native's `Ring` for wasm32-wasip1 and wasm32-wasip2.
-# The list of core crates is asked of lunarlight-arch, whose table is the one
-# place that says which crates are core and which are runtime adapters.
+# The list is asked of lunarlight-arch, whose table is the one place that says
+# which crates are core crates or backends and which are runtime adapters.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -32,7 +32,7 @@ done
 
 # The `lunarlight` crate is no core crate, since its adapters reach a
 # runtime, but it builds for both targets with the features of its layers,
-# which are core crates alone, and by default, which leaves out there the
+# which are core crates and backends alone, and by default, which leaves out there the
 # adapters no wasm32 target has (ADR-0011).
 for target in wasm32-unknown-unknown wasm32-wasip2; do
   echo "wasm: ${target}, the lunarlight crate by its layers and by default"
