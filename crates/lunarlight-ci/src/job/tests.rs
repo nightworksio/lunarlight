@@ -9,6 +9,13 @@ fn job(pairs: &[(&str, &str)]) -> Job {
 }
 
 #[test]
+fn each_variable_set_to_something_is_named_in_the_order_of_the_names() {
+    let read = variables(&[("B", "2"), ("EMPTY", ""), ("A", "1")]);
+    assert_eq!(read.each().collect::<Vec<_>>(), [("A", "1"), ("B", "2")]);
+    assert_eq!(variables(&[]).each().count(), 0);
+}
+
+#[test]
 fn a_variable_set_to_nothing_is_not_set() {
     let variables = variables(&[("A", ""), ("B", "x"), ("T", "true"), ("F", "True")]);
     assert_eq!(variables.get("A"), None);
