@@ -116,11 +116,22 @@ fn a_path_s_values_are_decoded_by_their_names() {
     assert_eq!(path.get("other"), None);
     let values: Vec<(&str, &str)> = path.values().collect();
     assert_eq!(values, [("name", "café"), ("id", "7")]);
+    let climbed = get("/notes/..%2F..%2Fetc%5Cx", "/notes/{name}");
+    let path = taken::<Path>(&climbed).unwrap();
+    assert_eq!(path.get("name"), Some("../../etc\\x"));
 }
 
 #[test]
 fn a_path_value_that_does_not_decode_to_text_refuses_the_request() {
-    for uri in ["/notes/100%", "/notes/%FF", "/notes/%zz"] {
+    for uri in [
+        "/notes/100%",
+        "/notes/%FF",
+        "/notes/%zz",
+        "/notes/a%00",
+        "/notes/a%0D%0Ab",
+        "/notes/%7F",
+        "/notes/%C2%85",
+    ] {
         assert_eq!(
             taken::<Path>(&get(uri, "/notes/{id}")),
             Err(Refusal::Parameter {

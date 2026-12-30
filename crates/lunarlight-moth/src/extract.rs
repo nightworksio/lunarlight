@@ -15,6 +15,7 @@ use crate::answer::Answer;
 use crate::ids::RequestId;
 use crate::incoming::{Incoming, borrowed, named};
 use crate::log::Logger;
+use crate::param::decoded;
 use crate::peer::Peer;
 use crate::refusal::Refusal;
 use crate::wiring::Wiring;
@@ -202,7 +203,12 @@ impl<C> Extract<C> for Logger {
 /// A value is decoded strictly, as `lunarlight-http`'s `decode_text`
 /// decodes one: a `%` that starts no escape, or bytes that are no UTF-8,
 /// refuse the request as [`Refusal::Parameter`], so a value is one text and
-/// is never read two ways.
+/// is never read two ways. So does a value that holds a control character,
+/// which no route means.
+///
+/// A decoded value may hold a `/`, a `\` or a `..` its path could not, as
+/// [`Param`](crate::Param) says: a value that names a file is read as a
+/// [`Segment`](crate::Segment).
 ///
 /// It is for a handler that reads whatever its route names. One that reads
 /// a parameter it knows takes a [`Param`](crate::Param), which a route that
@@ -246,10 +252,7 @@ impl<C> Extract<C> for Path {
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {
         let mut values = Vec::new();
         for (name, written) in incoming.values() {
-            let value = decode_text(written).map_err(|_| Refusal::Parameter {
-                name: name.to_owned(),
-            })?;
-            values.push((name.to_owned(), value));
+            values.push((name.to_owned(), decoded(name, written)?));
         }
         Ok(Self { values })
     }

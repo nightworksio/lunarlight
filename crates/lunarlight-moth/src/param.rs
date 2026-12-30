@@ -5,6 +5,7 @@ use std::fmt;
 use std::str::FromStr;
 use std::sync::Arc;
 
+use lunarlight_http::multipart::safe_name;
 use lunarlight_http::percent::decode_text;
 
 use crate::extract::{Extract, read};
@@ -29,9 +30,14 @@ pub trait Parameter {
 /// The value of the one parameter of the route's path that `P` names,
 /// decoded as [`Path`](crate::Path) decodes one and read as its type.
 ///
-/// A value that does not decode to text refuses the request as
-/// [`Refusal::Parameter`], and one that is not a [`Parameter::Value`] as
-/// [`Refusal::Unreadable`].
+/// A value that does not decode to text, or holds a control character,
+/// refuses the request as [`Refusal::Parameter`], and one that is not a
+/// [`Parameter::Value`] as [`Refusal::Unreadable`].
+///
+/// A decoded value may hold what its path could not: `%2F` is a `/`, so
+/// `/files/..%2F..%2Fetc` hands a parameter `../../etc`, as every router
+/// does. A value that names one thing in a place, a file in a directory or
+/// a key under a prefix, is read as a [`Segment`], which refuses it.
 ///
 /// ```
 /// use std::task::Poll;
@@ -88,12 +94,94 @@ impl<C, P: Parameter> Extract<C> for Param<P> {
         let written = incoming.value(P::NAME).ok_or_else(|| Refusal::Unwired {
             need: Need::parameter(P::NAME),
         })?;
-        let value = decode_text(written).map_err(|_| Refusal::Parameter {
-            name: P::NAME.to_owned(),
-        })?;
+        let value = decoded(P::NAME, written)?;
         read(P::NAME, &value).map(Self)
     }
 }
+
+/// The value `written` of the parameter `name`, decoded.
+///
+/// # Errors
+///
+/// [`Refusal::Parameter`] where it does not decode to text, or holds a
+/// control character: NUL, a line's end or another, which no route means and
+/// which a value written into a header or a log would end a line with.
+pub(crate) fn decoded(name: &str, written: &str) -> Result<String, Refusal> {
+    let refused = || Refusal::Parameter {
+        name: name.to_owned(),
+    };
+    let value = decode_text(written).map_err(|_| refused())?;
+    if value.chars().any(char::is_control) {
+        return Err(refused());
+    }
+    Ok(value)
+}
+
+/// A value that can be one segment of a path, whole and as it is: the name
+/// of a file in a directory, or of a key under a prefix, which a handler
+/// joins to a place of its own.
+///
+/// It is read as `lunarlight-http`'s `multipart::safe_name` reads a file's
+/// name: it is not empty, holds no `/`, `\` or control character, and is not
+/// made of dots alone, as `.` and `..` are. Nothing is taken out of a value
+/// to make it one; a value that is not is refused, so a [`Param`] of it
+/// answers [`Refusal::Unreadable`].
+///
+/// ```
+/// use lunarlight_moth::Segment;
+///
+/// assert_eq!("notes.txt".parse::<Segment>()?.as_str(), "notes.txt");
+/// assert!("../../etc".parse::<Segment>().is_err());
+/// assert!("..".parse::<Segment>().is_err());
+/// # Ok::<(), lunarlight_moth::SegmentError>(())
+/// ```
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Segment(String);
+
+impl Segment {
+    /// The value, as it is.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// The value, as an owned text.
+    #[must_use]
+    pub fn into_string(self) -> String {
+        self.0
+    }
+}
+
+impl FromStr for Segment {
+    type Err = SegmentError;
+
+    fn from_str(value: &str) -> Result<Self, SegmentError> {
+        safe_name(value)
+            .map(|value| Self(value.to_owned()))
+            .ok_or(SegmentError)
+    }
+}
+
+/// How long it is, and nothing of it: a value of a path may be a token.
+impl fmt::Debug for Segment {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Segment")
+            .field("length", &self.0.len())
+            .finish_non_exhaustive()
+    }
+}
+
+/// A value that cannot be one segment of a path, as [`Segment`] says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SegmentError;
+
+impl fmt::Display for SegmentError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("the value cannot be one segment of a path")
+    }
+}
+
+impl std::error::Error for SegmentError {}
 
 #[cfg(test)]
 mod tests;

@@ -41,7 +41,7 @@ pub(crate) fn refused_method_not_allowed(methods: &str) -> Sentence<'_> {
 
 /// The name is of a part of the path, as the application names it.
 pub(crate) fn refused_parameter(name: &str) -> Sentence<'_> {
-    let english = format!("the path's value of `{name}` does not decode to text");
+    let english = format!("the path's value of `{name}` does not decode to text, or holds a control character");
     Sentence::new("moth.refused.parameter", english)
         .public("name", name)
 }

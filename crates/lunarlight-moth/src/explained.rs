@@ -33,13 +33,13 @@ pub(crate) const fn explained_method_not_allowed_todo() -> Sentence<'static> {
 /// The request is one a browser or a program sent to a web application.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_parameter_what() -> Sentence<'static> {
-    Sentence::plain("moth.explained.parameter.what", "A value in the request's path does not decode to text.")
+    Sentence::plain("moth.explained.parameter.what", "A value in the request's path does not decode to text, or holds a control character.")
 }
 
 /// The request is one a browser or a program sent to a web application.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_parameter_todo() -> Sentence<'static> {
-    Sentence::plain("moth.explained.parameter.todo", "Write each value of the path in UTF-8, with each `%` the start of an escape.")
+    Sentence::plain("moth.explained.parameter.todo", "Write each value of the path in UTF-8, with each `%` the start of an escape, and no control character.")
 }
 
 /// The query is what follows the question mark in an address.
