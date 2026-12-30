@@ -57,8 +57,9 @@ let comments = [
     Comment { text: " lint-enable c", first: 4, last: 4, trailing: false },
 ];
 let reaches = resolve("lint", comments, 6);
-assert_eq!(reaches[0].covers, Covers::Lines { first: 1, last: 1 });
-assert_eq!(reaches[1].covers, Covers::Unclosed { first: 3 });
+assert_eq!(reaches[0].covers, Covers::Lines { first: 1, last: 1, rules: vec![] });
+let rules = vec![("b".to_owned(), None)];
+assert_eq!(reaches[1].covers, Covers::Unclosed { first: 3, rules });
 assert_eq!(reaches[2].covers, Covers::Nothing(Nothing::Unmatched));
 ```
 

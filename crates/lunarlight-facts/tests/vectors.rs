@@ -33,8 +33,11 @@
 //! `ignore_next_line`, `ignore_file`, `disable` or `enable`), what it
 //! `covers`, and the fact it is `on`, as `{ "<list>": <index> }` with the
 //! list named as `Facts` names it. What it covers is `{ "lines": [first,
-//! last] }`, `{ "unclosed": first }`, `"file"`, `{ "ends": [ … ] }`, or
-//! `{ "nothing": "past_the_end" }` or `{ "nothing": "unmatched" }`.
+//! last], "rules" }`, `{ "unclosed": first, "rules" }`, `"file"`,
+//! `{ "ends": [[region, rule], …] }`, `{ "narrows": [region, …] }`, or
+//! `{ "nothing": "past_the_end" }` or `{ "nothing": "unmatched" }`, with
+//! `rules` the `[rule, last line]` of each rule whose own span is told, as
+//! `vectors/directive/` writes them.
 
 use lunarlight_facts::{
     Argument, Covers, Element, Exit, Fact, Facts, Form, Kind, Location, Nothing, Piece, Position,
@@ -98,10 +101,15 @@ fn directives(facts: &Facts, source: &str, tool: &str) -> Json {
             _ => "a form the vectors do not name",
         };
         let covers = match &found.covers {
-            Covers::Lines { first, last } => json!({ "lines": [first, last] }),
-            Covers::Unclosed { first } => json!({ "unclosed": first }),
+            Covers::Lines { first, last, rules } => {
+                object([("lines", json!([first, last])), ("rules", json!(rules))])
+            }
+            Covers::Unclosed { first, rules } => {
+                object([("unclosed", json!(first)), ("rules", json!(rules))])
+            }
             Covers::File => json!("file"),
-            Covers::Ends(regions) => json!({ "ends": regions }),
+            Covers::Ends(ended) => json!({ "ends": ended }),
+            Covers::Narrows(regions) => json!({ "narrows": regions }),
             Covers::Nothing(Nothing::PastTheEnd) => json!({ "nothing": "past_the_end" }),
             Covers::Nothing(Nothing::Unmatched) => json!({ "nothing": "unmatched" }),
             _ => json!("a reach the vectors do not name"),

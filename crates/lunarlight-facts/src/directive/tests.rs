@@ -14,9 +14,13 @@ fn directed(read: fn(&str) -> Facts, source: &str) -> Vec<(usize, Form, Covers, 
         .collect()
 }
 
-/// The lines from `first` to `last`.
+/// The lines from `first` to `last`, of a directive that tells no rule.
 fn lines(first: usize, last: usize) -> Covers {
-    Covers::Lines { first, last }
+    Covers::Lines {
+        first,
+        last,
+        rules: Vec::new(),
+    }
 }
 
 #[test]
@@ -27,8 +31,17 @@ fn each_directive_covers_its_lines_and_is_on_their_first_fact() {
         [
             (0, Form::Disable, lines(2, 8), None),
             (1, Form::Ignore, lines(3, 3), Some(Fact::Declaration(0))),
-            (2, Form::IgnoreNextLine, lines(7, 7), Some(Fact::Call(1))),
-            (3, Form::Enable, Covers::Ends(vec![0]), None),
+            (
+                2,
+                Form::IgnoreNextLine,
+                Covers::Lines {
+                    first: 7,
+                    last: 7,
+                    rules: vec![("x".to_owned(), 7)],
+                },
+                Some(Fact::Call(1))
+            ),
+            (3, Form::Enable, Covers::Ends(vec![(0, None)]), None),
             (4, Form::IgnoreFile, Covers::File, None),
             (
                 5,
@@ -49,7 +62,10 @@ fn a_comment_after_code_covers_its_own_line() {
             (
                 0,
                 Form::Disable,
-                Covers::Unclosed { first: 1 },
+                Covers::Unclosed {
+                    first: 1,
+                    rules: Vec::new(),
+                },
                 Some(Fact::Call(0))
             ),
             (1, Form::Ignore, lines(4, 4), Some(Fact::Call(2))),
