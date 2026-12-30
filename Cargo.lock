@@ -4615,6 +4615,7 @@ dependencies = [
  "send_wrapper",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+ "wasm-bindgen-test",
 ]
 
 [[package]]

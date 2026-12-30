@@ -43,6 +43,13 @@ and holds both sides to them.
 Each exists on `wasm32-unknown-unknown`, beside the JavaScript host that
 has the storage and the binding: anywhere else this crate is empty.
 
+## Where its suites run
+
+The suites of every SQL database run over an object inside workerd, under
+Miniflare (`just workerd`), and in Node over storage made of Node's own
+SQLite (`just node`): in the object, from a Worker, and across two
+versions. So a build with no workerd holds the binding to the port too.
+
 ## Lunarlight
 
 One of [Lunarlight](../../README.md)'s independent components: take it alone,

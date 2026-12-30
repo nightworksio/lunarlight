@@ -1,10 +1,11 @@
 //! The suites of every SQL database and of a key-value store kept in a
 //! table of one, as a module for a Worker, which `workerd.rs` runs inside
-//! workerd: in the object, and from the Worker through a stub of it. And
+//! workerd, and `node.rs` in Node over a fake of the storage: in the
+//! object, and from the Worker through a stub of it. And
 //! what the Worker reads of an object of another version.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod worker {
+pub(crate) mod worker {
     use lunarlight_store::{
         Answer, Column, FailedKind, Said, Sql, Statement, StoreError, Unreadable, Value,
     };
