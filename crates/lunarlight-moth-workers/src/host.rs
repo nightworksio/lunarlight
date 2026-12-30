@@ -12,7 +12,7 @@ use std::time::Duration;
 use http::request::Parts;
 use lunarlight_clock::{Clock, SystemClock};
 use lunarlight_moth::{App, Hold, JobError, Log as _, StartError, Unheld, note_panics};
-use lunarlight_moth_fetch_handler::{Build, Console, Gate};
+use lunarlight_moth_fetch_handler::{Build, Console, Gate, told};
 use lunarlight_moth_queue::AppQueues as _;
 use lunarlight_queue::{Backlog, Once};
 use lunarlight_rand::SystemRandom;
@@ -242,8 +242,9 @@ pub(crate) struct Host {
 
 /// Why the application an isolate serves is not started.
 pub(crate) enum Unstarted {
-    /// The function `serve!` was handed answered an error.
-    Unbuilt,
+    /// The function `serve!` was handed answered an error, and why, where
+    /// it is a [`Told`](lunarlight_moth_fetch_handler::Told).
+    Unbuilt(Option<&'static str>),
     /// A start step failed.
     Failed(StartError),
 }
@@ -277,7 +278,7 @@ where
                 .build
                 .build(env)
                 .await
-                .map_err(|_| Unstarted::Unbuilt)?;
+                .map_err(|failed| Unstarted::Unbuilt(told(&failed)))?;
             worker.start().await.map_err(Unstarted::Failed)
         })
     }
@@ -314,8 +315,10 @@ thread_local! {
 /// the first event that finds none, as `Gate` says; `None` where it could
 /// not be built or did not start, which the event that tried logged.
 ///
-/// A build's error is not written: its words may quote whatever a binding
-/// answered. A start's names its step and not its error, as Moth's own
+/// A build's error is not written, but for a
+/// [`Told`](lunarlight_moth_fetch_handler::Told), whose words are the
+/// application's own: any other's may quote whatever a binding answered.
+/// A start's names its step and not its error, as Moth's own
 /// explanation of a start withholds it.
 pub(crate) async fn started(env: &Env, build: &dyn Starts) -> Option<Rc<Host>> {
     let gate = STARTED.with(Rc::clone);
@@ -324,8 +327,15 @@ pub(crate) async fn started(env: &Env, build: &dyn Starts) -> Option<Rc<Host>> {
         note_panics(|line| Console.write(line));
         match build.starting(env).await {
             Ok(host) => Some(Rc::new(host)),
-            Err(Unstarted::Unbuilt) => {
+            Err(Unstarted::Unbuilt(None)) => {
                 said(None, "the application could not be built");
+                None
+            }
+            Err(Unstarted::Unbuilt(Some(why))) => {
+                said(
+                    None,
+                    format_args!("the application could not be built: {why}"),
+                );
                 None
             }
             Err(Unstarted::Failed(failed)) => {
