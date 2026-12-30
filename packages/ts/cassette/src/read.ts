@@ -2,7 +2,7 @@ import { counts, jsonMembers, longerThan, lower, utf8 } from '@nightworksio/luna
 import { fromBase64 } from '@nightworksio/lunarlight-encoding';
 import { hasLogin, malformed } from '@nightworksio/lunarlight-http';
 import { nearest } from '@nightworksio/lunarlight-named';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message } from '@nightworksio/lunarlight-said';
 
 import { type Body, Held, OMISSIONS } from './body.ts';
 import {
@@ -111,11 +111,8 @@ export type ReadErrorKind = 'too_long' | 'not_json' | 'version' | 'invalid';
  *
  * It says where, and never quotes the file: what does not belong in a cassette may be a credential.
  */
-export class ReadError extends Error implements Says {
+export class ReadError extends KindedError<ReadErrorKind> {
     override readonly name = 'ReadError';
-    /** What it says, in no language. */
-    readonly said: Said;
-    readonly kind: ReadErrorKind;
     /** Where it is not what the schema says, as a path: `exchanges[0].request.url`. */
     readonly at: string | undefined;
     /** What it has to be, by its name. */
@@ -136,9 +133,7 @@ export class ReadError extends Error implements Says {
         message: Message,
         more: { at?: string; wanted?: Wanted; found?: number; meant?: string } = {},
     ) {
-        super(message.english);
-        this.said = message.said;
-        this.kind = kind;
+        super(kind, message);
         this.at = more.at;
         this.wanted = more.wanted;
         this.found = more.found;
