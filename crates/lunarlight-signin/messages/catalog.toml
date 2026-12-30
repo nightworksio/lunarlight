@@ -19,6 +19,8 @@ sentences = ["explained", "faulted", "refused", "signed_out", "undone"]
 "refused.insufficient_scope" = ["access-key"]
 "refused.passkey" = ["passkey"]
 "refused.provider_keys" = ["oauth"]
+"refused.user_info" = ["oauth"]
+"refused.user_info_subject" = ["oauth"]
 
 [[written]]
 language = "rust"

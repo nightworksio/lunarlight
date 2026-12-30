@@ -171,6 +171,14 @@ message = "the provider answered with no token"
 note = "A provider is another service a person signs in with; its keys check that an answer is its own."
 message = "the provider's keys could not be read"
 
+[refused.user_info]
+note = "A provider is another service a person signs in with; its user info is what it says of the person."
+message = "the provider's user info could not be read"
+
+[refused.user_info_subject]
+note = "A provider is another service a person signs in with; its user info is what it says of the person."
+message = "the provider's user info is of another person"
+
 [refused.id_token]
 note = "An ID token is how a provider, another service, says who a person is."
 message = "the provider's ID token is not one the application takes"

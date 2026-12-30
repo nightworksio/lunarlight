@@ -140,9 +140,12 @@ impl ReplayableProvider {
         let provider = &self.provider;
         let (token, issued) = self.redeemed(sealer, http, clock, callback).await?;
         let id_token = provider.identified(verifier, clock, keys, &token, issued);
+        let id_token = id_token.await?;
+        let user_info = provider.informed(http, &token, id_token.as_ref()).await?;
         Ok(SignedIn {
-            id_token: id_token.await?,
+            id_token,
             token,
+            user_info,
             cleared: provider.flow.cleared()?,
         })
     }
@@ -173,9 +176,12 @@ impl ReplayableProvider {
         let (token, issued) = self.redeemed(sealer, http, clock, callback).await?;
         let published = provider.published(http, clock, &token, keys).await?;
         let id_token = provider.identified(verifier, clock, &published, &token, issued);
+        let id_token = id_token.await?;
+        let user_info = provider.informed(http, &token, id_token.as_ref()).await?;
         Ok(SignedIn {
-            id_token: id_token.await?,
+            id_token,
             token,
+            user_info,
             cleared: provider.flow.cleared()?,
         })
     }
@@ -236,7 +242,7 @@ impl ReplayableProvider {
         match self.turned(sealer, http, clock, headers).await? {
             ControlFlow::Continue(pending) => Ok(pending),
             ControlFlow::Break(token) => {
-                let signed_in = self.provider.on_device(verifier, clock, keys, token);
+                let signed_in = self.provider.on_device(http, verifier, clock, keys, token);
                 Ok(ReplayablePolled::SignedIn(Box::new(signed_in.await?)))
             }
         }
@@ -269,7 +275,7 @@ impl ReplayableProvider {
             ControlFlow::Break(token) => {
                 let provider = &self.provider;
                 let published = provider.published(http, clock, &token, keys).await?;
-                let signed_in = provider.on_device(verifier, clock, &published, token);
+                let signed_in = provider.on_device(http, verifier, clock, &published, token);
                 Ok(ReplayablePolled::SignedIn(Box::new(signed_in.await?)))
             }
         }

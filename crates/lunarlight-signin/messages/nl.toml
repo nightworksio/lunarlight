@@ -212,6 +212,16 @@ message = "de sleutels van de provider waren niet te lezen"
 state = "draft"
 source = "ecaeebb584d49f14"
 
+[refused.user_info]
+message = "de gebruikersgegevens van de provider waren niet te lezen"
+state = "draft"
+source = "3e66c14ec6b19734"
+
+[refused.user_info_subject]
+message = "de gebruikersgegevens van de provider gaan over iemand anders"
+state = "draft"
+source = "af48ee771514e42a"
+
 [refused.id_token]
 message = "het ID-token van de provider wordt door de applicatie niet geaccepteerd"
 state = "draft"

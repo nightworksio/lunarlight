@@ -139,6 +139,20 @@ pub enum SignInRefusal {
         /// neither its sentence nor its `Debug` for the same reason.
         code: Option<String>,
     },
+    /// The `OpenID` provider's `UserInfo` endpoint, asked for the claims an
+    /// ID token lacked, answered with none: a refusal, an answer that is no
+    /// JSON object, is too long or names no subject, or a request to wait.
+    /// `502`.
+    #[cfg(feature = "oauth")]
+    UserInfo {
+        /// Why its answer was not read, in `lunarlight-oauth`'s words.
+        reason: lunarlight_oauth::Reason,
+    },
+    /// The `OpenID` provider's `UserInfo` endpoint answered of another subject
+    /// than the ID token's, so its claims are of someone else and none is
+    /// used (`OpenID` Connect Core 1.0, section 5.3.4). `401`.
+    #[cfg(feature = "oauth")]
+    UserInfoSubject,
     /// Nothing answered at the provider's endpoint. `502`.
     Unreachable,
     /// An `OpenID` provider answered with no ID token. `502`.
@@ -358,6 +372,10 @@ impl SignInRefusal {
             Self::Exchange { .. } => &said::EXCHANGE,
             #[cfg(feature = "oauth")]
             Self::Keys { .. } => &said::KEYS,
+            #[cfg(feature = "oauth")]
+            Self::UserInfo { .. } => &said::USER_INFO,
+            #[cfg(feature = "oauth")]
+            Self::UserInfoSubject => &said::USER_INFO_SUBJECT,
             Self::Unreachable => &said::UNREACHABLE,
             Self::NoIdToken => &said::NO_ID_TOKEN,
             #[cfg(feature = "oauth")]
@@ -406,7 +424,8 @@ impl SignInRefusal {
             #[cfg(feature = "oauth")]
             Self::Callback { reason }
             | Self::Exchange { reason, .. }
-            | Self::Keys { reason, .. } => Some(reason.name()),
+            | Self::Keys { reason, .. }
+            | Self::UserInfo { reason } => Some(reason.name()),
             #[cfg(feature = "oauth")]
             Self::IdToken { refused } => Some(refused.kind()),
             #[cfg(feature = "passkey")]

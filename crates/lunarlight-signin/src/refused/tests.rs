@@ -52,6 +52,10 @@ pub(crate) fn every() -> Vec<SignInRefusal> {
             reason: lunarlight_oauth::Reason::Busy,
             code: None,
         },
+        SignInRefusal::UserInfo {
+            reason: lunarlight_oauth::Reason::Malformed,
+        },
+        SignInRefusal::UserInfoSubject,
         SignInRefusal::Unreachable,
         SignInRefusal::NoIdToken,
         SignInRefusal::IdToken {
@@ -182,6 +186,16 @@ const EXPECTED: &[(&str, u16, &str)] = &[
         502,
         "the provider's keys could not be read",
     ),
+    (
+        "user_info",
+        502,
+        "the provider's user info could not be read",
+    ),
+    (
+        "user_info_subject",
+        401,
+        "the provider's user info is of another person",
+    ),
     ("unreachable", 502, "nothing answered at the provider"),
     ("no_id_token", 502, "the provider answered with no ID token"),
     (
@@ -297,6 +311,7 @@ fn a_refusal_names_the_cause_its_component_gave_for_the_log_alone() {
             ("callback", "malformed"),
             ("exchange", "refused"),
             ("provider_keys", "busy"),
+            ("user_info", "malformed"),
             ("id_token", "wrong_nonce"),
             ("passkey", "challenge"),
             ("link", "already_used"),

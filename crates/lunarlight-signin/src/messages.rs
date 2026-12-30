@@ -221,6 +221,18 @@ pub(crate) const fn refused_provider_keys() -> Sentence<'static> {
     Sentence::plain("signin.refused.provider_keys", "the provider's keys could not be read")
 }
 
+/// A provider is another service a person signs in with; its user info is what it says of the person.
+#[cfg(feature = "oauth")]
+pub(crate) const fn refused_user_info() -> Sentence<'static> {
+    Sentence::plain("signin.refused.user_info", "the provider's user info could not be read")
+}
+
+/// A provider is another service a person signs in with; its user info is what it says of the person.
+#[cfg(feature = "oauth")]
+pub(crate) const fn refused_user_info_subject() -> Sentence<'static> {
+    Sentence::plain("signin.refused.user_info_subject", "the provider's user info is of another person")
+}
+
 /// An ID token is how a provider, another service, says who a person is.
 #[cfg(feature = "oauth")]
 pub(crate) const fn refused_id_token() -> Sentence<'static> {

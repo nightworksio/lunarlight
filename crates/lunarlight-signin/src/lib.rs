@@ -102,8 +102,10 @@
 //! - [`Provider`]: sign-in by OAuth and `OpenID` Connect, its state, its
 //!   PKCE verifier and its nonce kept in the store and answered once, its
 //!   ID token checked by `lunarlight-webhook`'s rules, with the provider's
-//!   keys handed over or kept by `lunarlight-oauth`; a device's sign-in
-//!   (RFC 8628); and a token revoked once the person signs out.
+//!   keys handed over or kept by `lunarlight-oauth`; the claims an ID token
+//!   lacks asked of its `UserInfo` endpoint, as a [`UserInfo`] of the ID
+//!   token's subject alone; a device's sign-in (RFC 8628); and a token
+//!   revoked once the person signs out.
 //! - [`IrrevocableSessions`] and [`ReplayableProvider`]: a session and a
 //!   sign-in at a provider that the browser's own cookie holds, sealed under
 //!   the application's [`CookieKeys`], for an application whose store promises
@@ -458,7 +460,7 @@ pub use password::{PasswordPorts, Passwords, RESET_LASTS, VERIFY_LASTS};
 pub use policy::{Allowed, Policy, Ruling};
 pub use proven::{Proven, Proving};
 #[cfg(feature = "oauth")]
-pub use provider::{Callback, Provider, Redirect, SIGN_IN_COOKIE, SignedIn};
+pub use provider::{Callback, Provider, Redirect, SIGN_IN_COOKIE, SignedIn, UserInfo};
 pub use refused::SignInRefusal;
 #[cfg(feature = "oauth")]
 pub use replayable::{ReplayablePolled, ReplayableProvider};

@@ -101,9 +101,9 @@ impl Provider {
     /// them; [`SignInRefusal::Denied`] where the person refused or the codes
     /// ran out; [`SignInRefusal::Unreachable`] and [`SignInRefusal::Exchange`]
     /// where the token endpoint answered with neither a token nor a wait;
-    /// [`SignInRefusal::NoIdToken`] and [`SignInRefusal::IdToken`] as
-    /// [`Provider::finish`] says; and [`SignInRefusal::Store`] where the
-    /// store did not answer.
+    /// [`SignInRefusal::NoIdToken`], [`SignInRefusal::IdToken`] and the
+    /// refusals of its `UserInfo` endpoint as [`Provider::finish`] says; and
+    /// [`SignInRefusal::Store`] where the store did not answer.
     pub async fn poll_device<K, H, V, C>(
         &self,
         kv: &K,
@@ -122,7 +122,7 @@ impl Provider {
         match self.turned(kv, http, clock, headers).await? {
             ControlFlow::Continue(interval) => Ok(Polled::Pending { interval }),
             ControlFlow::Break(token) => {
-                let signed_in = self.on_device(verifier, clock, keys, token).await?;
+                let signed_in = self.on_device(http, verifier, clock, keys, token).await?;
                 Ok(Polled::SignedIn(Box::new(signed_in)))
             }
         }
@@ -155,16 +155,19 @@ impl Provider {
             ControlFlow::Continue(interval) => Ok(Polled::Pending { interval }),
             ControlFlow::Break(token) => {
                 let published = self.published(http, clock, &token, keys).await?;
-                let signed_in = self.on_device(verifier, clock, &published, token).await?;
+                let on_device = self.on_device(http, verifier, clock, &published, token);
+                let signed_in = on_device.await?;
                 Ok(Polled::SignedIn(Box::new(signed_in)))
             }
         }
     }
 
     /// A device's sign-in finished with `token`, its ID token checked
-    /// against `keys`.
-    pub(crate) async fn on_device<V: Verifier, C: Clock>(
+    /// against `keys`, and the provider's `UserInfo` endpoint asked through
+    /// `http` where it is to be.
+    pub(crate) async fn on_device<H: Http + ?Sized, V: Verifier, C: Clock>(
         &self,
+        http: &H,
         verifier: &V,
         clock: &C,
         keys: &JwkSet,
@@ -173,9 +176,11 @@ impl Provider {
         let id_token = self
             .identified(verifier, clock, keys, &token, (None, None))
             .await?;
+        let user_info = self.informed(http, &token, id_token.as_ref()).await?;
         Ok(SignedIn {
             token,
             id_token,
+            user_info,
             cleared: self.device_flow.cleared()?,
         })
     }

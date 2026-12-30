@@ -238,6 +238,30 @@ pub(crate) const KEYS: Said = Said {
     ],
 };
 
+#[cfg(feature = "oauth")]
+pub(crate) const USER_INFO: Said = Said {
+    kind: "user_info",
+    status: StatusCode::BAD_GATEWAY,
+    sentence: Some(messages::refused_user_info),
+    explained: [
+        messages::explained_unreachable_what,
+        messages::signed_out,
+        messages::explained_unreachable_todo,
+    ],
+};
+
+#[cfg(feature = "oauth")]
+pub(crate) const USER_INFO_SUBJECT: Said = Said {
+    kind: "user_info_subject",
+    status: StatusCode::UNAUTHORIZED,
+    sentence: Some(messages::refused_user_info_subject),
+    explained: [
+        messages::explained_id_token_what,
+        messages::signed_out,
+        messages::explained_id_token_todo,
+    ],
+};
+
 pub(crate) const UNREACHABLE: Said = Said {
     kind: "unreachable",
     status: StatusCode::BAD_GATEWAY,

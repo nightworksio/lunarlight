@@ -34,6 +34,10 @@ use crate::kept::Record;
 use crate::kind;
 use crate::refused::{SignInRefusal, exchanged};
 
+mod user_info;
+
+pub use user_info::UserInfo;
+
 /// The cookie that names a sign-in in the browser unless the application
 /// names another.
 pub const SIGN_IN_COOKIE: &str = "__Host-sign-in";
@@ -64,6 +68,7 @@ pub struct Provider {
     issuer: Option<String>,
     revocation_endpoint: Option<String>,
     pub(crate) device_endpoint: Option<String>,
+    user_info: Option<user_info::Asked>,
     pub(crate) flow: Flow,
     pub(crate) device_flow: Flow,
 }
@@ -82,6 +87,7 @@ impl fmt::Debug for Provider {
             .field("issuer", &self.issuer)
             .field("revocation", &self.revocation_endpoint)
             .field("device_authorization", &self.device_endpoint)
+            .field("user_info", &self.user_info)
             .field("flow", &self.flow)
             .field("device_flow", &self.device_flow)
             .finish()
@@ -113,6 +119,7 @@ impl Provider {
             issuer: None,
             revocation_endpoint: None,
             device_endpoint: None,
+            user_info: None,
             flow: Flow::new(SIGN_IN_COOKIE, kind::PROVIDER),
             device_flow: Flow::new(crate::device::DEVICE_COOKIE, kind::DEVICE),
         }
@@ -167,6 +174,32 @@ impl Provider {
     pub fn device(self, endpoint: &str) -> Self {
         Self {
             device_endpoint: Some(endpoint.to_owned()),
+            ..self
+        }
+    }
+
+    /// It, as an `OpenID` provider, asking its `UserInfo` endpoint `endpoint`
+    /// for `claims` where the ID token lacks one of them (`OpenID` Connect
+    /// Core 1.0, section 5.3): for a provider that gives a claim, such as
+    /// `email`, there and not in the ID token. Provider metadata names the
+    /// endpoint as its `userinfo_endpoint`.
+    ///
+    /// The endpoint is asked with the access token once the ID token holds,
+    /// and its answer is taken only where its `sub` is the ID token's.
+    /// [`SignedIn::claim`] reads a claim of the ID token, or of the answer
+    /// where the ID token has none. A provider of OAuth alone is never
+    /// asked, as it gives no ID token to hold the answer to.
+    ///
+    /// The endpoint is `https`, or `http` to this machine, as the access
+    /// token is sent nowhere else.
+    #[must_use]
+    pub fn user_info(self, endpoint: &str, claims: &[&str]) -> Self {
+        let asked = user_info::Asked {
+            endpoint: endpoint.to_owned(),
+            claims: claims.iter().map(|&claim| claim.to_owned()).collect(),
+        };
+        Self {
+            user_info: Some(asked),
             ..self
         }
     }
@@ -251,8 +284,12 @@ impl Provider {
     /// [`SignInRefusal::Unreachable`] and [`SignInRefusal::Exchange`] where the
     /// token endpoint answered with no token; [`SignInRefusal::NoIdToken`]
     /// and [`SignInRefusal::IdToken`] where an `OpenID` provider's ID token
-    /// is missing or refused; and [`SignInRefusal::Store`] where the store
-    /// did not answer.
+    /// is missing or refused; [`SignInRefusal::Unreachable`],
+    /// [`SignInRefusal::UserInfo`] and [`SignInRefusal::UserInfoSubject`]
+    /// where its `UserInfo` endpoint, asked as
+    /// [`user_info`](Self::user_info) says, did not answer, answered with
+    /// nothing that is read, or of someone else; and
+    /// [`SignInRefusal::Store`] where the store did not answer.
     pub async fn finish<K, H, V, C>(
         &self,
         kv: &K,
@@ -272,9 +309,11 @@ impl Provider {
         let id_token = self
             .identified(verifier, clock, keys, &token, issued)
             .await?;
+        let user_info = self.informed(http, &token, id_token.as_ref()).await?;
         Ok(SignedIn {
             token,
             id_token,
+            user_info,
             cleared: self.flow.cleared()?,
         })
     }
@@ -318,9 +357,11 @@ impl Provider {
         let id_token = self
             .identified(verifier, clock, &published, &token, issued)
             .await?;
+        let user_info = self.informed(http, &token, id_token.as_ref()).await?;
         Ok(SignedIn {
             token,
             id_token,
+            user_info,
             cleared: self.flow.cleared()?,
         })
     }
@@ -431,6 +472,28 @@ impl Provider {
         keys.key_of(http, clock, id_token.expose())
             .await
             .map_err(|error| unpublished(&error))
+    }
+
+    /// What the provider's `UserInfo` endpoint says of the subject of
+    /// `id_token`, asked through `http` with the access token of `token`,
+    /// where the provider asks it and the ID token lacks a claim it asks
+    /// for; none otherwise.
+    pub(crate) async fn informed<H: Http + ?Sized>(
+        &self,
+        http: &H,
+        token: &oauth::Token,
+        id_token: Option<&IdToken>,
+    ) -> Result<Option<UserInfo>, SignInRefusal> {
+        let (Some(asked), Some(id_token)) = (&self.user_info, id_token) else {
+            return Ok(None);
+        };
+        if !asked.lacked_by(id_token) {
+            return Ok(None);
+        }
+        asked
+            .ask(http, token.access_token(), id_token)
+            .await
+            .map(Some)
     }
 
     /// `token` revoked at the provider's revocation endpoint through
@@ -688,6 +751,7 @@ impl fmt::Debug for Callback {
 pub struct SignedIn {
     pub(crate) token: oauth::Token,
     pub(crate) id_token: Option<IdToken>,
+    pub(crate) user_info: Option<UserInfo>,
     pub(crate) cleared: SetCookie,
 }
 
@@ -711,6 +775,28 @@ impl SignedIn {
         self.id_token.as_ref().and_then(IdToken::subject)
     }
 
+    /// What the provider's `UserInfo` endpoint said of the same person,
+    /// where [`Provider::user_info`] asked it: none where the ID token held
+    /// every claim asked for, and for a provider that is not told to ask.
+    #[must_use]
+    pub const fn user_info(&self) -> Option<&UserInfo> {
+        self.user_info.as_ref()
+    }
+
+    /// The claim `name` of the ID token, or, where it has none, of what the
+    /// `UserInfo` endpoint said, read as text as [`IdToken::claim`] reads
+    /// one. The ID token's comes first: it is signed, and the answer is not.
+    #[must_use]
+    pub fn claim(&self, name: &str) -> Option<String> {
+        let id_token = self.id_token.as_ref()?;
+        id_token.claim(name).or_else(|| {
+            self.user_info
+                .as_ref()
+                .and_then(|info| info.claim(name))
+                .map(str::to_owned)
+        })
+    }
+
     /// The cookie that takes the sign-in's name away from the browser,
     /// which the answer sets beside the session's.
     #[must_use]
@@ -724,6 +810,7 @@ impl fmt::Debug for SignedIn {
         f.debug_struct("SignedIn")
             .field("token", &self.token)
             .field("id_token", &self.id_token)
+            .field("user_info", &self.user_info)
             .finish_non_exhaustive()
     }
 }

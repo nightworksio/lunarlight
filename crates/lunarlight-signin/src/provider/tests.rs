@@ -129,13 +129,13 @@ pub(crate) fn parameter(url: &Secret<String>, name: &str) -> Option<String> {
 }
 
 /// A sign-in begun, and what the browser was sent to the provider with.
-struct Begun {
-    redirect: Redirect,
-    state: String,
-    nonce: Option<String>,
+pub(crate) struct Begun {
+    pub(crate) redirect: Redirect,
+    pub(crate) state: String,
+    pub(crate) nonce: Option<String>,
 }
 
-fn begun(ports: &Ports, provider: &Provider) -> Begun {
+pub(crate) fn begun(ports: &Ports, provider: &Provider) -> Begun {
     let redirect = run(provider.begin(&ports.kv, &ports.random, &ports.clock)).unwrap();
     let state = parameter(redirect.url(), "state").unwrap();
     let nonce = parameter(redirect.url(), "nonce");
@@ -153,11 +153,11 @@ fn back(begun: &Begun, query: &str) -> Callback {
 }
 
 /// The same browser back with the code `code-1` and its state.
-fn coded(begun: &Begun) -> Callback {
+pub(crate) fn coded(begun: &Begun) -> Callback {
     back(begun, &format!("code=code-1&state={}", begun.state))
 }
 
-fn finished(
+pub(crate) fn finished(
     ports: &Ports,
     provider: &Provider,
     http: &ScriptedHttp,
@@ -250,7 +250,7 @@ fn a_sign_in_is_finished_once_with_its_verifier_and_its_nonce() {
     assert!(shown.starts_with(
         "SignedIn { token: Token { access: [REDACTED:access_token], kind: Some(\"Bearer\"), lasts: None, refresh: Some([REDACTED:refresh_token]), id: Some([REDACTED:id_token]), scope: None, issued: None }, id_token: Some(IdToken { issuer: \"https://id.example\", subject: [REDACTED], claims: [REDACTED], "
     ), "{shown}");
-    assert!(shown.ends_with(" }), .. }"), "{shown}");
+    assert!(shown.ends_with(" }), user_info: None, .. }"), "{shown}");
     assert!(!shown.contains("access-1"));
     assert!(!shown.contains("refresh-1"));
     assert!(!shown.contains("person-1"));
