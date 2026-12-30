@@ -259,6 +259,17 @@ expect(only.text(text)).toBe('Authorization: <gone> abc, <gone>://u:p@h');
 expect(cleaned(only, { pin: 1, token: 2 })).toEqual({ pin: '<gone>', token: 2 });
 ```
 
+A known value is a `Secret`, as in Rust, or its value and name written out
+as `{ value, name? }`. Anything else is refused as a `RuleError` of kind
+`known`, never looked for as nothing:
+
+<!-- from: packages/ts/redact/test/redactor.test.ts -->
+
+```ts
+const redactor = new Redactor({ known: [Secret.named('DB', 'hunter2')], namedKnown: true });
+expect(redactor.text('login failed for hunter2')).toBe('login failed for [REDACTED:DB]');
+```
+
 Four promises hold for every rule:
 
 - the rules read the text as it arrived, and overlapping matches become
