@@ -26,6 +26,7 @@ pub struct Viewers {
     owner: String,
     everyone: bool,
     roles: Vec<Role>,
+    server_roles: Vec<Role>,
     members: Vec<String>,
     onboarding: Onboarding,
 }
@@ -66,6 +67,20 @@ impl Viewers {
     #[must_use]
     pub fn roles(&self) -> &[Role] {
         &self.roles
+    }
+
+    /// Every role of the server, `@everyone` among them, in the order
+    /// Discord lists them, as the server's answer described them, whether
+    /// or not they view the channel: what [`Target::read_standing`] reads
+    /// too, so a caller that asks both learns the server's roles once.
+    ///
+    /// They were read with the rest of the server's answer, of at most
+    /// [`MOST_PAGE_BYTES`]: a server whose roles take more than that has no
+    /// viewers read, as [`Target::read_viewers`] says, and never one with
+    /// part of its roles.
+    #[must_use]
+    pub fn server_roles(&self) -> &[Role] {
+        &self.server_roles
     }
 
     /// The members an overwrite of their own lets view it, by their ids.
@@ -231,11 +246,13 @@ impl Target {
         let members = let_in(&read).ok_or_else(|| unsaid(channel))?;
         // An owner left out would be a viewer nobody is told of.
         let owner = listed.owner.ok_or_else(|| unsaid(server))?;
+        let server_roles = roles.clone();
         let (everyone, roles) = viewing(&read, guild, roles).ok_or_else(|| unsaid(server))?;
         Ok(Viewers {
             owner,
             everyone,
             roles,
+            server_roles,
             members,
             onboarding,
         })

@@ -143,6 +143,23 @@ fn a_role_views_as_a_member_who_holds_it_alone_does() {
 }
 
 #[test]
+fn every_role_of_the_server_is_kept_whether_or_not_it_views_the_channel() {
+    let overwrites = json!([overwrite("702", 0, 0, VIEW)]);
+    let listed = [role(GUILD, VIEW), role("701", 0), role("702", 0)];
+    let viewers = read(
+        &channel(&overwrites),
+        &server(&listed),
+        &onboarding(&[], &[]),
+    )
+    .unwrap();
+    let ids =
+        |roles: &[Role]| -> Vec<String> { roles.iter().map(|role| role.id().to_owned()).collect() };
+    assert_eq!(ids(viewers.roles()), ["701"]);
+    assert_eq!(ids(viewers.server_roles()), [GUILD, "701", "702"]);
+    assert_eq!(viewers.server_roles()[2].name(), "role 702");
+}
+
+#[test]
 fn a_member_let_in_alone_and_the_owner_are_named() {
     let overwrites = json!([
         overwrite("9", 1, VIEW, 0),

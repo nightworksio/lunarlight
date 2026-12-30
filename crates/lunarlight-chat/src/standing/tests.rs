@@ -117,6 +117,22 @@ fn a_bot_gives_the_roles_below_its_highest_where_it_manages_roles() {
 }
 
 #[test]
+fn every_role_of_the_server_is_kept_as_it_was_described() {
+    let member = json!({ "roles": ["701"] });
+    let standing = read(&server("1", 0, MANAGE), &member).unwrap();
+    let ids: Vec<&str> = standing.roles().iter().map(Role::id).collect();
+    assert_eq!(ids, [GUILD, "701", "702", "703"]);
+    assert_eq!(standing.roles()[2], made(&role("702", 2, MANAGE)));
+    let given: Vec<&str> = standing
+        .roles()
+        .iter()
+        .filter(|role| standing.gives(role))
+        .map(Role::id)
+        .collect();
+    assert_eq!(given, [] as [&str; 0], "it holds no Manage Roles itself");
+}
+
+#[test]
 fn the_owner_gives_every_role_that_may_be_given() {
     let standing = read(&server(BOT, 0, 0), &json!({ "roles": [] })).unwrap();
     assert!(standing.owner());

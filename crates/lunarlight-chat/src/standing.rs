@@ -26,6 +26,7 @@ pub struct Standing {
     owner: bool,
     permissions: Permissions,
     highest: i64,
+    roles: Vec<Role>,
 }
 
 impl Standing {
@@ -58,6 +59,19 @@ impl Standing {
     #[must_use]
     pub const fn highest(&self) -> i64 {
         self.highest
+    }
+
+    /// Every role of the server, `@everyone` among them, in the order
+    /// Discord lists them, as the server's answer described them: what a
+    /// caller asks [`gives`](Self::gives) of, with no request more.
+    ///
+    /// They were read with the rest of the server's answer, of at most
+    /// [`MOST_PAGE_BYTES`]: a server whose roles take more than that has no
+    /// standing read, as [`Target::read_standing`] says, and never one with
+    /// part of its roles.
+    #[must_use]
+    pub fn roles(&self) -> &[Role] {
+        &self.roles
     }
 
     /// Whether it may give a member the role `role` of the server, and take
@@ -144,6 +158,7 @@ impl Target {
                 owner: listed.owner.as_deref() == Some(bot),
                 permissions,
                 highest,
+                roles,
             })
             .ok_or_else(|| {
                 Error::of(Kind::Refused, self.vendor).answered(server.status, None, None, None)
