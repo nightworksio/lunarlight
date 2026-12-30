@@ -27,15 +27,24 @@ const (
 // them.
 //
 // Every method that sets something answers with the same values, holding
-// what was set, so calls chain; what each holds is shared by all of them.
+// what was set, so calls chain; what each holds, its clock included, is
+// shared by all of them.
 type Learned struct {
 	handle *native.Handle
 	told   *native.Handle
-	clock  func() time.Time
+	clock  *clock
+}
+
+// clock is the clock values are let go of by, shared by every [Learned]
+// made of one: none where they are held for good.
+type clock struct {
+	read func() time.Time
 }
 
 // NewLearned is no values yet, each shorter than shortest characters left
-// alone, for a redactor of options.
+// alone, for a redactor of options, each let go of by the system's clock
+// once it can no longer be valid, as in every language: [Learned.Timed]
+// gives another clock, and [Learned.ForGood] none.
 func NewLearned(shortest uint32, options ...Option) (*Learned, error) {
 	rules, secrets := written(options)
 	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
@@ -47,7 +56,8 @@ func NewLearned(shortest uint32, options ...Option) (*Learned, error) {
 	if err != nil {
 		return nil, raised(err)
 	}
-	return &Learned{handle: handle}, nil
+	made := &Learned{handle: handle, clock: &clock{}}
+	return made.Timed(time.Now)
 }
 
 // Close frees this handle of the values now, rather than when it is no
@@ -60,13 +70,14 @@ func millis(moment time.Time) float64 {
 	return float64(moment.UnixMicro()) / 1000
 }
 
-// run runs work with the values' clock told the time first, where they
-// have one: the clock is read before the engine is taken, so a clock that
-// calls the engine itself is read as any other.
+// run runs work with the values' clock told the time first: the clock is
+// read before the engine is taken, so a clock that calls the engine itself
+// is read as any other. Values held for good are told no time, which the
+// engine reads as the first instant there is, at which none is let go.
 func (l *Learned) run(work func(f *native.Frame) error) error {
 	now := math.NaN()
-	if l.clock != nil {
-		now = millis(l.clock())
+	if l.clock.read != nil {
+		now = millis(l.clock.read())
 	}
 	_, err := native.Run(component, func(f *native.Frame) (struct{}, error) {
 		if l.told != nil {
@@ -98,9 +109,13 @@ func (l *Learned) derived(name string, args func(f *native.Frame) []native.Arg) 
 	return &Learned{handle: handle, told: l.told, clock: l.clock}, nil
 }
 
-// Timed is the same, letting go of a value by clock, which is read before
-// each call that may let one go.
-func (l *Learned) Timed(clock func() time.Time) (*Learned, error) {
+// Timed is the same, letting go of a value by read, which is read before
+// each call that may let one go. A read that is nil is [Learned.ForGood].
+func (l *Learned) Timed(read func() time.Time) (*Learned, error) {
+	if l.told != nil {
+		l.clock.read = read
+		return l, nil
+	}
 	told, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
 		if _, err := f.Call("lunarlight_told_new", f.OutHandle()); err != nil {
 			return nil, err
@@ -110,10 +125,18 @@ func (l *Learned) Timed(clock func() time.Time) (*Learned, error) {
 	if err != nil {
 		return nil, raised(err)
 	}
-	timed := &Learned{handle: l.handle, told: told, clock: clock}
+	l.clock.read = read
+	timed := &Learned{handle: l.handle, told: told, clock: l.clock}
 	return timed.derived("lunarlight_learned_told", func(f *native.Frame) []native.Arg {
 		return []native.Arg{f.Handle(told)}
 	})
+}
+
+// ForGood is the same without a clock, so no value is let go, whenever it
+// expires.
+func (l *Learned) ForGood() *Learned {
+	l.clock.read = nil
+	return l
 }
 
 // Margin is the same, holding a value margin past its expiry.

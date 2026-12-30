@@ -66,8 +66,9 @@ Beside the redactor:
 - `IsReference(name)` answers whether a name is one a redactor leaves as a
   reference, such as `SERVER_TOKEN`, so a program can hold its names to it.
 - `NewLearned(shortest)` holds the values learned while the process runs,
-  each until it can no longer be valid by the clock `Timed` gives it: a
-  value whose expiry is known, however often it is sent, the margin past it.
+  each until it can no longer be valid by the system's clock, or the one
+  `Timed` gives it: a value whose expiry is known, however often it is
+  sent, the margin past it. `ForGood()` turns the clock off.
 - `NewAlike(StandardFresh())` tells whether a recorded value holds what is
   taken again, where a service makes UUIDs, hexadecimal and moments afresh
   on every run.
