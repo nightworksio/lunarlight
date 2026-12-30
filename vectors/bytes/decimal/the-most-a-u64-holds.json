@@ -1,0 +1,15 @@
+{
+  "component": "bytes",
+  "case": "decimal/the-most-a-u64-holds",
+  "input": {
+    "decimal": "18446744073709551615",
+    "most": "18446744073709551615"
+  },
+  "expect": {
+    "ok": {
+      "digits": true,
+      "leading": 20,
+      "value": "18446744073709551615"
+    }
+  }
+}

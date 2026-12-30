@@ -1,0 +1,15 @@
+{
+  "component": "bytes",
+  "case": "decimal/zeros-before",
+  "input": {
+    "decimal": "0042",
+    "most": "100"
+  },
+  "expect": {
+    "ok": {
+      "digits": true,
+      "leading": 4,
+      "value": "42"
+    }
+  }
+}
