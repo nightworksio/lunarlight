@@ -1,0 +1,36 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-found-branch-where-a-commit-is",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "found_branch": {
+        "branch": "pages",
+        "message": "Publish",
+        "files": [
+          {
+            "path": "index.html",
+            "content": "<h1>Hi</h1>\n"
+          },
+          {
+            "path": "css/site.css",
+            "content": "h1{}\n"
+          },
+          {
+            "path": "gone"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 1, \"empty_repo\": false}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

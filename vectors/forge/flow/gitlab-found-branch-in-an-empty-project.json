@@ -1,0 +1,74 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-found-branch-in-an-empty-project",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "found_branch": {
+        "branch": "pages",
+        "message": "Publish",
+        "files": [
+          {
+            "path": "index.html",
+            "content": "<h1>Hi</h1>\n"
+          },
+          {
+            "path": "css/site.css",
+            "content": "h1{}\n"
+          },
+          {
+            "path": "gone"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 1, \"empty_repo\": true}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"id\": \"c1\", \"short_id\": \"c1\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "commit": "c1"
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp",
+          "body": null
+        },
+        {
+          "method": "POST",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/commits",
+          "body": {
+            "branch": "pages",
+            "commit_message": "Publish",
+            "actions": [
+              {
+                "action": "create",
+                "file_path": "index.html",
+                "content": "PGgxPkhpPC9oMT4K",
+                "encoding": "base64"
+              },
+              {
+                "action": "create",
+                "file_path": "css/site.css",
+                "content": "aDF7fQo=",
+                "encoding": "base64"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

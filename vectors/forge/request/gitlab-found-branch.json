@@ -17,6 +17,14 @@
     }
   },
   "expect": {
-    "error": "unsupported"
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
   }
 }

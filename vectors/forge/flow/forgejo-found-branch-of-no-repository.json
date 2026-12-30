@@ -1,0 +1,36 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-found-branch-of-no-repository",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "found_branch": {
+        "branch": "pages",
+        "message": "Publish",
+        "files": [
+          {
+            "path": "index.html",
+            "content": "<h1>Hi</h1>\n"
+          },
+          {
+            "path": "css/site.css",
+            "content": "h1{}\n"
+          },
+          {
+            "path": "gone"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-found-branch-in-an-empty-repository",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "found_branch": {
+        "branch": "pages",
+        "message": "Publish",
+        "files": [
+          {
+            "path": "index.html",
+            "content": "<h1>Hi</h1>\n"
+          },
+          {
+            "path": "css/site.css",
+            "content": "h1{}\n"
+          },
+          {
+            "path": "gone"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 1, \"empty\": true}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"files\": [], \"commit\": {\"sha\": \"c1\"}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "commit": "c1"
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app",
+          "body": null
+        },
+        {
+          "method": "POST",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/contents",
+          "body": {
+            "branch": "pages",
+            "message": "Publish",
+            "files": [
+              {
+                "operation": "create",
+                "path": "index.html",
+                "content": "PGgxPkhpPC9oMT4K"
+              },
+              {
+                "operation": "create",
+                "path": "css/site.css",
+                "content": "aDF7fQo="
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
