@@ -20,6 +20,8 @@ public final class Verified implements AutoCloseable {
     private final Proof proof;
     private final @Nullable String id;
     private final @Nullable Instant until;
+    private final @Nullable String key;
+    private final @Nullable String digest;
 
     private Verified(Handle handle, Answer read) {
         this.handle = handle;
@@ -27,6 +29,8 @@ public final class Verified implements AutoCloseable {
         proof = read.word("proof", Proof.values());
         id = read.textOrNone("id");
         until = read.orNone(UNTIL_NAME, Json::instant);
+        key = read.textOrNone("key");
+        digest = read.textOrNone("digest");
     }
 
     /** What {@code call} verified. */
@@ -59,6 +63,23 @@ public final class Verified implements AutoCloseable {
     /** Until when its signed time is accepted, or none where none is signed. */
     public @Nullable Instant until() {
         return until;
+    }
+
+    /**
+     * The id of the key that held, or none where it has none. An application that takes one
+     * sender's deliveries for several of its accounts tells them apart by it.
+     */
+    public @Nullable String key() {
+        return key;
+    }
+
+    /**
+     * The SHA-256 of the body it was checked with, in lower-case hex, or none for a token, which
+     * covers no body. A reader holds the bytes it reads to it, so that what it reads is what was
+     * checked.
+     */
+    public @Nullable String digest() {
+        return digest;
     }
 
     /**
