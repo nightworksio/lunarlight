@@ -157,8 +157,6 @@ const NOT_FOUND = 'NOT_FOUND';
  * Whether `error` says the field the query asks of is not there: of the type `NOT_FOUND`, at a path
  * of that one field. One at a field below it says a part of the thing is not there, which is no
  * answer of it.
- *
- * @internal
  */
 export function notThere(error: Node): boolean {
     const path = lastIn(error, 'path');
@@ -180,8 +178,6 @@ export function notThere(error: Node): boolean {
  * `429`, which `checked` reads alike; but the fields say no request is left on any answer, and an
  * error that names its kind, as a field that is not there or a repository the token may not see
  * does, is that error and not the limit, which would wait for nothing.
- *
- * @internal
  */
 export function limited(forge: Forge, response: HttpResponse, errors: readonly Node[]): boolean {
     const told = errors.some((error) => {
@@ -203,8 +199,6 @@ export function limited(forge: Forge, response: HttpResponse, errors: readonly N
  * The kind an error names itself by: its `type`, as GitHub writes one, or else the `code` of its
  * `extensions`, as GraphQL's convention has a server write one and GitHub writes a query it cannot
  * run.
- *
- * @internal
  */
 export function kindOf(error: Node): string | undefined {
     const extensions = lastIn(error, 'extensions');
@@ -221,8 +215,6 @@ function textOf(error: Node, key: string): string | undefined {
 /**
  * One page of a GraphQL connection, as GitHub and GitLab write one: its nodes, each read as what it
  * should be, whether it says there is a next page, and the cursor the next begins after.
- *
- * @internal
  */
 export interface Connection<W> {
     readonly nodes: readonly W[];
@@ -232,11 +224,7 @@ export interface Connection<W> {
     readonly total?: number | undefined;
 }
 
-/**
- * The connection `node` is, each of its nodes read by `read`.
- *
- * @internal
- */
+/** The connection `node` is, each of its nodes read by `read`. */
 export function connectionIn<W>(node: Node, read: (node: Node) => W): Connection<W> {
     const page = members(node);
     const nodes = items(needed(page, 'nodes')).map(read);
@@ -254,7 +242,6 @@ export function connectionIn<W>(node: Node, read: (node: Node) => W): Connection
  * The page `connection` is as a listing reads it, each node made by `make`, the cursor the next
  * page begins after, where the connection says there is one, and how many it holds, where it says.
  *
- * @internal
  * @throws {ForgeError} as `make` refuses a node, and `malformed` where the connection says there is
  *   a next page but names no cursor for it
  */
@@ -270,18 +257,13 @@ export function graphedOf<W, T>(
     return { weighed, after, total: connection.total };
 }
 
-/**
- * What a GitLab project's global id is written after, its number following.
- *
- * @internal
- */
+/** What a GitLab project's global id is written after, its number following. */
 export const GITLAB_PROJECT = 'gid://gitlab/Project/';
 
 /**
  * The number GitLab's global id `id` of a thing of the kind `prefix` names, such as
  * `gid://gitlab/Project/` for a project.
  *
- * @internal
  * @throws {ForgeError} `malformed` where it is no global id of that kind, or its number is larger
  *   than 2^53 − 1
  */

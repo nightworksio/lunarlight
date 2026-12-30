@@ -64,7 +64,7 @@ interface Said {
 export class Tag {
     readonly #said: Said;
 
-    /** @internal */
+    /** Made by forge and the packages of its families, of what a forge answered. */
     constructor(said: Said) {
         this.#said = said;
     }
@@ -150,11 +150,7 @@ export class Tag {
     }
 }
 
-/**
- * `message`, where it holds more than white space.
- *
- * @internal
- */
+/** `message`, where it holds more than white space. */
 export function worded(message: string | undefined): string | undefined {
     return message === undefined || blank(message) ? undefined : message;
 }
@@ -240,11 +236,7 @@ function committedIn(body: string): Moment | undefined {
 /** What git names each kind of object, as a reference and a tag object do. */
 const KINDS = ['commit', 'blob', 'tree', 'tag'] as const;
 
-/**
- * The object `id` of the kind git writes as `kind`, or nothing where it has no such kind.
- *
- * @internal
- */
+/** The object `id` of the kind git writes as `kind`, or nothing where it has no such kind. */
 export function targetOf(kind: string, id: string): TagTarget | undefined {
     const known = KINDS.find((one) => one === kind);
     return known === undefined ? undefined : { kind: known, id };

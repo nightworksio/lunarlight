@@ -92,8 +92,6 @@ export function sizedBy(forge: Forge): string {
  * the caller and the rest the other forges have no word for.
  *
  * @throws {ForgeError} `unsupported` where it is not
- *
- * @internal
  */
 export function githubAlone(forge: Forge): void {
     if (forge !== 'github') {

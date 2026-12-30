@@ -50,8 +50,6 @@ export const VISIBILITIES: readonly Visibility[] = ['public', 'internal', 'priva
  * The visibility a forge names `said`, in any ASCII case, as GitHub writes `PUBLIC` and GitLab
  * `public`: any name but public and internal is private, so one a forge adds is never read as more
  * open than it is.
- *
- * @internal
  */
 export function named(said: string): Visibility {
     const small = lower(said);
@@ -61,8 +59,6 @@ export function named(said: string): Visibility {
 /**
  * The visibility Forgejo's flags give: private unless it says it is not, and internal where it says
  * so.
- *
- * @internal
  */
 export function flagged(isPrivate: boolean | undefined, internal: boolean): Visibility {
     if (isPrivate !== false) {

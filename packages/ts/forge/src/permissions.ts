@@ -10,8 +10,6 @@ import { type Members, malformed, textIn, within } from './read.ts';
  * Each permission the member `permissions` of `found` names, by name, each level a text; none where
  * it is not written. Written as `null`, it is no object, as the crate reads it: an installation's,
  * and an app's that its family reads.
- *
- * @internal
  */
 export function permissions(found: Members): (readonly [string, string])[] {
     const node = permissionsIn(found);

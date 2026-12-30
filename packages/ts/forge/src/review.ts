@@ -63,11 +63,7 @@ export class Review {
         this.#of = fields;
     }
 
-    /**
-     * The review `node` describes, as GitHub and Forgejo write one.
-     *
-     * @internal
-     */
+    /** The review `node` describes, as GitHub and Forgejo write one. */
     static read(forge: Forge, node: Node): Review {
         const found = members(node);
         const read = {
@@ -90,11 +86,7 @@ export class Review {
         });
     }
 
-    /**
-     * GitLab's approval by `author`, which names no number, commit or time of its own.
-     *
-     * @internal
-     */
+    /** GitLab's approval by `author`, which names no number, commit or time of its own. */
     static approval(author: Account | undefined): Review {
         return Review.sent(author, 'approved', LAB_APPROVED);
     }
@@ -102,8 +94,6 @@ export class Review {
     /**
      * The review `author` sent that stands as `state`, which the forge names `said`, and of which
      * it says no more, as Forgejo's webhook does not.
-     *
-     * @internal
      */
     static sent(author: Account | undefined, state: ReviewState, said: string): Review {
         return new Review({

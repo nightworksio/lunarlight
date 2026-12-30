@@ -75,7 +75,6 @@ export class ReadFile implements Flow<File | undefined> {
      * GitHub and Forgejo are asked with no reference, and GitLab, which must be asked one, for its
      * `HEAD`.
      *
-     * @internal
      * @throws {ForgeError} `bad_path` where `path` is not a file's path, and `bad_name` where
      *   `reference` is empty or longer than is read
      */

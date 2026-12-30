@@ -50,11 +50,7 @@ export class Milestone {
         this.#of = fields;
     }
 
-    /**
-     * The milestone `node` describes, as `forge` writes one.
-     *
-     * @internal
-     */
+    /** The milestone `node` describes, as `forge` writes one. */
     static read(forge: Forge, node: Node): Milestone {
         return new Milestone(forge === 'gitlab' ? labMilestone(node) : hubMilestone(forge, node));
     }
@@ -62,8 +58,6 @@ export class Milestone {
     /**
      * The milestones one page of `forge`'s lists, and how many: a listing's reader of its pages,
      * which it is handed alone.
-     *
-     * @internal
      */
     static readonly page: (forge: Forge, body: string) => Page<Milestone> = (forge, body) => {
         const listed = items(root(body));
@@ -241,8 +235,6 @@ function opened(said: string, open: string): State {
  * The day `written` writes, as `YYYY-MM-DD` alone, of a month that has it.
  *
  * @throws {ForgeError} `malformed` where it writes no day that way
- *
- * @internal
  */
 export function day(written: string): string {
     const parts = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(written);

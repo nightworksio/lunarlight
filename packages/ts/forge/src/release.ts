@@ -29,11 +29,7 @@ export class Release {
         this.#of = fields;
     }
 
-    /**
-     * The release `node` describes, as `forge` writes one.
-     *
-     * @internal
-     */
+    /** The release `node` describes, as `forge` writes one. */
     static read(forge: Forge, node: Node): Release {
         if (forge === 'gitlab') {
             const found = members(node);
@@ -77,7 +73,7 @@ export class Release {
         });
     }
 
-    /** @internal */
+    /** Made by forge and the packages of its families, of what a forge answered. */
     static of(fields: ReleaseFields): Release {
         return new Release(fields);
     }

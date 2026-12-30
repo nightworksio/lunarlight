@@ -211,8 +211,6 @@ export class VariableOptions {
      * forge.
      *
      * @throws {ForgeError} `unsupported` where any is asked for of GitHub or Forgejo
-     *
-     * @internal
      */
     flagging(forge: Forge, body: Members): Members {
         if (!this.#masked && !this.#raw && !this.#protected) {
@@ -225,11 +223,7 @@ export class VariableOptions {
     }
 }
 
-/**
- * Where `repository`'s variables are, below it.
- *
- * @internal
- */
+/** Where `repository`'s variables are, below it. */
 export function variablesAt(repository: Repository): string {
     return repository.forge() === 'gitlab' ? '/variables' : '/actions/variables';
 }
@@ -238,8 +232,6 @@ export function variablesAt(repository: Repository): string {
  * Where `repository`'s variable `name` is, below it.
  *
  * @throws {ForgeError} `bad_name` where `name` is empty, `.` or `..`, or longer than is read
- *
- * @internal
  */
 export function variableAt(repository: Repository, name: string): string {
     return `${variablesAt(repository)}/${segment(name)}`;
