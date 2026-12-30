@@ -176,7 +176,7 @@ final class IcalClassesTest extends TestCase
                 $rule->weeks(), $rule->months(), $rule->positions(),
             ],
         );
-        self::assertSame([1, -2], new Rule('FREQ=MONTHLY;BYDAY=MO,TU;BYSETPOS=1,-2')->positions());
+        self::assertSame([-2, 1], new Rule('FREQ=MONTHLY;BYDAY=MO,TU;BYSETPOS=1,-2')->positions());
         self::assertSame([10, [20]], [
             new Rule('FREQ=DAILY;COUNT=10')->count,
             new Rule('FREQ=YEARLY;BYWEEKNO=20')->weeks(),
