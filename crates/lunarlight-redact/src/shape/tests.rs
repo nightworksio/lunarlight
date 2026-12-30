@@ -1,6 +1,4 @@
 use std::collections::BTreeSet;
-use std::iter::Peekable;
-use std::str::Chars;
 
 use lunarlight_secret::withheld::KEY_PREFIXES;
 use regex_automata::nfa::thompson::{NFA, State};
@@ -682,7 +680,7 @@ fn no_shape_that_ships_looks_much_further_than_it_removes() {
     let ascii = syntax::Config::new().unicode(false).utf8(false);
     let patterns = SHAPES
         .iter()
-        .flat_map(|(_, pattern, proof, _)| [Some(*pattern), *proof])
+        .flat_map(|(_, pattern, proof, _)| [Some(pattern.as_str()), *proof])
         .flatten();
     for pattern in patterns {
         let nfa = NFA::compiler()
@@ -764,7 +762,7 @@ fn no_pattern_that_ships_goes_back_further_than_a_line_is_long() {
     let ascii = syntax::Config::new().unicode(false).utf8(false);
     let patterns = SHAPES
         .iter()
-        .flat_map(|(_, pattern, proof, _)| [Some(*pattern), *proof])
+        .flat_map(|(_, pattern, proof, _)| [Some(pattern.as_str()), *proof])
         .chain([Some(RANDOM), Some(block::WITHIN)])
         .flatten();
     for pattern in patterns {
@@ -789,132 +787,29 @@ fn no_pattern_that_ships_goes_back_further_than_a_line_is_long() {
     }
 }
 
-/// The shapes whose prefix the path rule of `lunarlight-secret` has no row for, and why.
-const WITHOUT_A_ROW: &[(&str, &str)] = &[
-    ("private_key", "a block of lines, which no path holds"),
-    (
-        "authorization",
-        "a header and its value, which `http` shows by a rule of its own",
-    ),
-    ("scheme", "a header's value, as the one above"),
-    (
-        "login",
-        "an address's login, which that rule finds by its `://` and its `@`",
-    ),
-    ("query", "a query, which goes whole"),
-    (
-        "slack_webhook",
-        "a URL of one host, whose token is told by its letters",
-    ),
-    (
-        "discord_webhook",
-        "a URL of one host, whose token is told by its letters",
-    ),
-    (
-        "teams_webhook",
-        "a URL of one host, whose ids are told by their letters",
-    ),
-    (
-        "telegram_bot",
-        "a number is what the token opens with, so it is told by its letters",
-    ),
-    (
-        "path_key",
-        "what follows a credential's name, which that rule withholds whatever it is",
-    ),
-    ("netrc", "a line of a file"),
-    ("jwt", "that rule looks for one by this same pattern"),
-    (
-        "discord_bot",
-        "a token that opens with a capital alone, as words do, told by its three parts",
-    ),
-    ("iban", "an account's number, which is no credential"),
-    ("bsn", "a person's number, which is no credential"),
-];
-
-/// What a shape has in front of its prefix, where the prefix may end a word.
-const LEAD: &str = before!();
-
-/// What a match opens with, and whether that is the whole of what was read.
-type Opening = (String, bool);
-
-/// The texts a match of the alternatives at the front of `pattern` opens with.
-fn alternatives(pattern: &mut Peekable<Chars<'_>>) -> Vec<Opening> {
-    let mut found = sequence(pattern);
-    while pattern.next_if_eq(&'|').is_some() {
-        found.extend(sequence(pattern));
-    }
-    found
-}
-
-/// The same of one alternative: its characters, its groups and its classes of
-/// single characters, up to the first class with a range in it or a count.
-fn sequence(pattern: &mut Peekable<Chars<'_>>) -> Vec<Opening> {
-    let mut openings = vec![(String::new(), true)];
-    while let Some(character) = pattern.next_if(|character| !matches!(character, '|' | ')')) {
-        let read = match character {
-            '(' => {
-                if pattern.next_if_eq(&'?').is_some() {
-                    assert_eq!(pattern.next(), Some(':'), "a group that is not counted");
-                }
-                let inner = alternatives(pattern);
-                assert_eq!(pattern.next(), Some(')'), "a group ends");
-                Some(inner)
-            }
-            '[' => {
-                let class: String = pattern.by_ref().take_while(|next| *next != ']').collect();
-                let single = !class.contains(['-', '^']);
-                single.then(|| class.chars().map(|one| (one.to_string(), true)).collect())
-            }
-            '\\' => {
-                let escaped = pattern.next().unwrap();
-                (!escaped.is_alphanumeric()).then(|| vec![(escaped.to_string(), true)])
-            }
-            '^' => None,
-            _ => Some(vec![(character.to_string(), true)]),
-        };
-        let counted = match pattern.next_if(|next| matches!(next, '{' | '*' | '+' | '?')) {
-            Some('{') => pattern.by_ref().take_while(|next| *next != '}').count() > 0,
-            Some(_) => true,
-            None => false,
-        };
-        let read = read.filter(|_| !counted);
-        openings = openings
-            .into_iter()
-            .flat_map(|(front, open)| match &read {
-                Some(read) if open => read
-                    .iter()
-                    .map(|(next, open)| (format!("{front}{next}"), *open))
-                    .collect(),
-                _ => vec![(front, false)],
-            })
-            .collect();
-    }
-    openings
-}
-
-/// A path withholds each vendor's key that is redacted, and each that a path withholds is
-/// redacted: the two lists never part.
+/// Each vendor whose keys a path withholds has the shape its keys are redacted by,
+/// and each shape written as a vendor's keys has its rows, so the two never part.
 #[test]
-fn each_prefix_of_a_shape_has_its_row_in_the_path_rule_and_each_row_its_shape() {
-    for (name, why) in WITHOUT_A_ROW {
-        let named = SHAPES.iter().any(|(shape, ..)| shape == name);
-        assert!(named, "{name}, {why}, is a shape");
-    }
-    let mut prefixes = BTreeSet::new();
-    for (name, pattern, ..) in SHAPES {
-        if WITHOUT_A_ROW.iter().any(|(without, _)| without == name) {
-            continue;
-        }
-        let pattern = pattern.strip_prefix(LEAD).unwrap_or(pattern);
-        for (prefix, _) in alternatives(&mut pattern.chars().peekable()) {
-            let row = KEY_PREFIXES.iter().any(|key| key.prefix == prefix);
-            assert!(row, "`{prefix}` of {name} has a row in `KEY_PREFIXES`");
-            prefixes.insert(prefix);
-        }
-    }
-    for key in KEY_PREFIXES {
-        let row = key.prefix;
-        assert!(prefixes.contains(row), "`{row}` has a shape");
-    }
+fn each_vendor_of_the_key_prefixes_has_its_shape_and_each_shape_of_keys_its_rows() {
+    let keyed: BTreeSet<&str> = WRITTEN
+        .iter()
+        .filter(|(_, written, ..)| !matches!(written, Written::As(_)))
+        .map(|(name, ..)| *name)
+        .collect();
+    let vendors: BTreeSet<&str> = KEY_PREFIXES.iter().map(|key| key.vendor).collect();
+    assert_eq!(keyed, vendors);
+    assert_eq!(SHAPES.len(), WRITTEN.len());
+}
+
+/// A vendor whose prefix may end a word is asked for what is before it, and its key is
+/// what is taken.
+#[test]
+fn the_keys_after_a_word_are_the_group_after_what_is_before_them() {
+    let openai = SHAPES.iter().find(|(name, ..)| *name == "openai");
+    let pattern = openai.map(|(_, pattern, ..)| pattern.as_str());
+    let keys = key_pattern("openai").unwrap();
+    assert_eq!(pattern, Some(format!("{}({keys})", before!()).as_str()));
+    assert_eq!(Written::Keys.pattern("nobody"), None);
+    assert_eq!(Written::KeysAfterAWord.pattern("nobody"), None);
+    assert_eq!(Written::As("a").pattern("nobody").as_deref(), Some("a"));
 }
