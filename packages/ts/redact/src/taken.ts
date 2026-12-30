@@ -14,8 +14,8 @@ import { type Range, firstOf } from './scan.ts';
 export interface Mark {
     start: number;
     end: number;
-    readonly order: number;
-    readonly taken: boolean;
+    order: number;
+    taken: boolean;
     shown: Shown;
     /** What a marker is drawn from, where markers are. */
     value: Value;
