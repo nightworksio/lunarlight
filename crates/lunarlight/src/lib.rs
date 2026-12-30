@@ -305,6 +305,9 @@ pub use lunarlight_oauth as oauth;
 #[cfg(feature = "oci")]
 pub use lunarlight_oci as oci;
 
+#[cfg(feature = "openid")]
+pub use lunarlight_openid as openid;
+
 #[cfg(feature = "parts")]
 pub use lunarlight_parts as parts;
 
