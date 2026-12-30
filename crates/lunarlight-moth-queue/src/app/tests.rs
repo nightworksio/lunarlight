@@ -8,7 +8,7 @@ use lunarlight_queue::{
 };
 use lunarlight_rand::Undrawn;
 use lunarlight_store::Dialect;
-use lunarlight_testkit::{FakeClock, ScriptedSql, answered};
+use lunarlight_testkit::{ScriptedSql, StoppedClock, answered};
 
 use super::*;
 
@@ -118,7 +118,7 @@ fn an_application_says_where_its_messages_set_aside_are_and_no_host_runs_them() 
     let sql = Arc::new(ScriptedSql::new(Dialect::Sqlite));
     let table = SqlQueue::new(
         Arc::clone(&sql),
-        FakeClock::default(),
+        StoppedClock::default(),
         Duration::from_mins(1),
     )
     .unwrap();
@@ -132,7 +132,7 @@ fn an_application_says_where_its_messages_set_aside_are_and_no_host_runs_them() 
 
 #[test]
 fn an_application_over_a_queue_that_does_not_last_does_not_start() {
-    let clock = lunarlight_testkit::FakeClock::default();
+    let clock = lunarlight_testkit::StoppedClock::default();
     let minute = std::time::Duration::from_secs(60);
     let start = |app: App<()>| {
         let started = app.start(lunarlight_moth::Runs::nothing());

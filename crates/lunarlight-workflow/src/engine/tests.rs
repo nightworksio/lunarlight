@@ -14,7 +14,7 @@ use lunarlight_backoff::Backoff;
 use lunarlight_rand::Undrawn;
 use lunarlight_store::{Current, Stamped, StoreError};
 use lunarlight_testkit::{
-    FakeClock, FakeKv, FakeRandom, FalselyCurrent, LaggingKv, answered, sendable,
+    FakeKv, FakeRandom, FalselyCurrent, LaggingKv, StoppedClock, answered, sendable,
 };
 
 use super::*;
@@ -47,20 +47,20 @@ const TRIES: Tries = Tries {
 #[derive(Clone)]
 struct Shared {
     kv: Arc<FakeKv>,
-    clock: FakeClock,
+    clock: StoppedClock,
 }
 
 impl Shared {
     fn new() -> Self {
         Self {
             kv: Arc::new(FakeKv::default()),
-            clock: FakeClock::default(),
+            clock: StoppedClock::default(),
         }
     }
 
     /// The runner `holder`, over the shared store and clock, its draws
     /// seeded by its name, so that two runners draw apart.
-    fn engine(&self, holder: &str) -> Engine<Arc<FakeKv>, FakeClock, FakeRandom> {
+    fn engine(&self, holder: &str) -> Engine<Arc<FakeKv>, StoppedClock, FakeRandom> {
         let seed = holder.bytes().map(u64::from).sum();
         Engine::new(
             Arc::clone(&self.kv),
@@ -138,13 +138,13 @@ fn workflows(log: &Log, nap: Duration, first: Option<fn() -> Failure>) -> Workfl
 }
 
 /// Starts the instance `of` with an input of no matter.
-fn started(engine: &Engine<Arc<FakeKv>, FakeClock, FakeRandom>, of: &str) -> Started {
+fn started(engine: &Engine<Arc<FakeKv>, StoppedClock, FakeRandom>, of: &str) -> Started {
     answered(engine.create(&name(), &id(of), b"input".to_vec()))
         .unwrap()
         .unwrap()
 }
 
-fn status(engine: &Engine<Arc<FakeKv>, FakeClock, FakeRandom>, of: &str) -> Option<Status> {
+fn status(engine: &Engine<Arc<FakeKv>, StoppedClock, FakeRandom>, of: &str) -> Option<Status> {
     answered(engine.status(&name(), &id(of))).unwrap().unwrap()
 }
 
@@ -153,7 +153,7 @@ fn status(engine: &Engine<Arc<FakeKv>, FakeClock, FakeRandom>, of: &str) -> Opti
 #[test]
 fn over_a_store_that_lags_a_step_that_was_recorded_is_done_again() {
     for (late, charges) in [(0, 1), (1, 2)] {
-        let (log, clock) = (Log::default(), FakeClock::default());
+        let (log, clock) = (Log::default(), StoppedClock::default());
         let kv = FalselyCurrent(LaggingKv::new(late));
         let random = FakeRandom::seeded(1);
         let engine = Engine::new(kv, clock.clone(), random, "a", LEASE).unwrap();
@@ -551,7 +551,7 @@ impl Meddling {
     }
 
     /// The engine `a` over this store.
-    fn engine(self, clock: &FakeClock) -> Engine<Self, FakeClock, FakeRandom> {
+    fn engine(self, clock: &StoppedClock) -> Engine<Self, StoppedClock, FakeRandom> {
         Engine::new(self, clock.clone(), FakeRandom::seeded(1), "a", LEASE).unwrap()
     }
 }

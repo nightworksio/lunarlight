@@ -19,7 +19,7 @@ mod table {
     use lunarlight_rand::Undrawn;
     use lunarlight_store::{Sql as _, Statement, Value};
     use lunarlight_store_sqlite::Sqlite;
-    use lunarlight_testkit::FakeClock;
+    use lunarlight_testkit::StoppedClock;
 
     /// A job of a number, written as an array of it.
     #[derive(Debug, Clone, PartialEq, Eq)]
@@ -113,7 +113,7 @@ mod table {
 
     /// The queue in `sqlite`, by `clock`, each message claimed for ten
     /// seconds.
-    fn table<'a>(sqlite: &'a Sqlite, clock: &FakeClock) -> SqlQueue<&'a Sqlite, FakeClock> {
+    fn table<'a>(sqlite: &'a Sqlite, clock: &StoppedClock) -> SqlQueue<&'a Sqlite, StoppedClock> {
         SqlQueue::new(sqlite, clock.clone(), Duration::from_secs(10)).unwrap()
     }
 
@@ -143,7 +143,7 @@ mod table {
     #[tokio::test]
     async fn the_table_is_laid_out_once() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let queue = table(&sqlite, &FakeClock::default());
+        let queue = table(&sqlite, &StoppedClock::default());
         assert_eq!(queue.lay_out().await.unwrap(), 2);
         assert_eq!(queue.lay_out().await.unwrap(), 0);
     }
@@ -151,7 +151,7 @@ mod table {
     #[tokio::test]
     async fn a_message_sent_twice_is_handled_once_and_its_id_is_kept() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let queue = table(&sqlite, &FakeClock::default());
+        let queue = table(&sqlite, &StoppedClock::default());
         queue.lay_out().await.unwrap();
         let log = Log::default();
         let queues = consuming(&log, steady(3), DONE);
@@ -167,7 +167,7 @@ mod table {
     #[tokio::test]
     async fn two_consumers_racing_never_take_one_message() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let (first, second) = (
             table(&sqlite, &clock).batch(4),
             table(&sqlite, &clock).batch(4),
@@ -203,7 +203,7 @@ mod table {
     #[tokio::test]
     async fn two_claims_at_once_take_two_batches_apart() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let (first, second) = (
             table(&sqlite, &clock).batch(6),
             table(&sqlite, &clock).batch(6),
@@ -227,7 +227,7 @@ mod table {
     #[tokio::test]
     async fn a_message_that_fails_every_try_is_set_aside_after_its_last() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let queue = table(&sqlite, &clock);
         queue.lay_out().await.unwrap();
         let log = Log::default();
@@ -273,7 +273,7 @@ mod table {
     #[tokio::test]
     async fn messages_set_aside_are_read_a_few_at_a_time_and_let_go_of() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let queue = table(&sqlite, &FakeClock::default());
+        let queue = table(&sqlite, &StoppedClock::default());
         queue.lay_out().await.unwrap();
         let queues = consuming(&Log::default(), STANDARD_TRIES.once(), down);
         send(&queue, &[("a", 1), ("b", 2), ("c", 3)]).await;
@@ -294,7 +294,7 @@ mod table {
     #[tokio::test]
     async fn a_message_is_sent_with_its_data_or_not_at_all() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let queue = table(&sqlite, &FakeClock::default());
+        let queue = table(&sqlite, &StoppedClock::default());
         queue.lay_out().await.unwrap();
         let made = "CREATE TABLE orders (id INTEGER PRIMARY KEY)";
         let made = Statement::change(made, Vec::new());
@@ -319,7 +319,7 @@ mod table {
     #[tokio::test]
     async fn a_claim_that_ran_out_is_taken_over_and_its_first_consumer_writes_nothing() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let (first, second) = (table(&sqlite, &clock), table(&sqlite, &clock));
         first.lay_out().await.unwrap();
         send(&first, &[("t-1", 1)]).await;
@@ -347,7 +347,7 @@ mod table {
     }
 
     /// Sends the job `s-1` and claims it, for a consumer that stops.
-    async fn stopped(queue: &SqlQueue<&Sqlite, FakeClock>, clock: &FakeClock) -> Delivery {
+    async fn stopped(queue: &SqlQueue<&Sqlite, StoppedClock>, clock: &StoppedClock) -> Delivery {
         send(queue, &[("s-1", 1)]).await;
         let [stopped] = queue.claim(&jobs()).await.unwrap().try_into().unwrap();
         clock.advance(Duration::from_secs(10));
@@ -356,7 +356,7 @@ mod table {
 
     /// Claims the job `s-1`, on its first try, and says that the claim of
     /// `stopped` holds no more and the new one does.
-    async fn taken_over(queue: &SqlQueue<&Sqlite, FakeClock>, stopped: &Delivery) {
+    async fn taken_over(queue: &SqlQueue<&Sqlite, StoppedClock>, stopped: &Delivery) {
         let [taken] = queue.claim(&jobs()).await.unwrap().try_into().unwrap();
         assert_eq!((stopped.attempt(), taken.attempt()), (1, 1));
         let late = queue.settle(&jobs(), stopped, &Verdict::Done).await;
@@ -368,7 +368,7 @@ mod table {
     #[tokio::test]
     async fn a_claim_of_before_a_message_was_taken_up_again_holds_no_more() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let queue = table(&sqlite, &clock);
         queue.lay_out().await.unwrap();
         let queues = consuming(&Log::default(), STANDARD_TRIES.once(), DONE);
@@ -381,7 +381,7 @@ mod table {
     #[tokio::test]
     async fn a_claim_of_before_a_message_was_sent_again_holds_no_more() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let queue = table(&sqlite, &clock);
         queue.lay_out().await.unwrap();
         let queues = consuming(&Log::default(), STANDARD_TRIES.once(), DONE);
@@ -395,7 +395,7 @@ mod table {
     #[tokio::test]
     async fn a_message_stored_before_claims_were_numbered_is_claimed_and_settled() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let queue = table(&sqlite, &FakeClock::default());
+        let queue = table(&sqlite, &StoppedClock::default());
         queue.lay_out().await.unwrap();
         let written = "INSERT INTO lunarlight_queue (queue, id, body, state, attempts, sent_at, visible_at) VALUES ('jobs', 'old', '{}', 'waiting', 2, 0, 0)";
         let written = Statement::change(written, Vec::new());
@@ -409,7 +409,7 @@ mod table {
     #[tokio::test]
     async fn a_claim_taken_over_by_a_program_that_numbers_none_holds_no_more() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let queue = table(&sqlite, &clock);
         queue.lay_out().await.unwrap();
         let first = stopped(&queue, &clock).await;
@@ -423,7 +423,7 @@ mod table {
     #[tokio::test]
     async fn a_message_whose_last_try_stopped_is_set_aside_unhandled() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let queue = table(&sqlite, &clock);
         queue.lay_out().await.unwrap();
         let log = Log::default();
@@ -447,7 +447,7 @@ mod table {
     #[tokio::test]
     async fn messages_are_claimed_once_due_in_the_order_they_were_sent() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let queue = table(&sqlite, &clock);
         queue.lay_out().await.unwrap();
         let later = Queue::new(jobs(), job())
@@ -470,7 +470,7 @@ mod table {
     #[tokio::test]
     async fn a_full_batch_says_more_may_be_due() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let queue = table(&sqlite, &FakeClock::default()).batch(2);
+        let queue = table(&sqlite, &StoppedClock::default()).batch(2);
         queue.lay_out().await.unwrap();
         let log = Log::default();
         let queues = consuming(&log, steady(3), DONE);
@@ -489,7 +489,7 @@ mod table {
     #[tokio::test]
     async fn what_is_no_message_of_its_queue_is_set_aside_unhandled() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let queue = table(&sqlite, &FakeClock::default());
+        let queue = table(&sqlite, &StoppedClock::default());
         queue.lay_out().await.unwrap();
         let log = Log::default();
         let queues = consuming(&log, steady(3), DONE);
@@ -508,7 +508,7 @@ mod table {
     #[tokio::test]
     async fn a_message_done_long_ago_is_let_go_of_and_its_id_is_new_again() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let queue = table(&sqlite, &clock);
         queue.lay_out().await.unwrap();
         let log = Log::default();
@@ -538,7 +538,7 @@ mod table {
     #[tokio::test]
     async fn a_receiver_that_fails_is_tried_again_alone() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let queue = table(&sqlite, &clock);
         queue.lay_out().await.unwrap();
         let (does, fails) = (Log::default(), Log::default());
@@ -579,7 +579,7 @@ mod table {
     #[tokio::test]
     async fn other_queues_in_the_table_are_left_alone() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let queue = table(&sqlite, &FakeClock::default());
+        let queue = table(&sqlite, &StoppedClock::default());
         queue.lay_out().await.unwrap();
         let other = QueueName::new("other").unwrap();
         let outgoing = Queue::new(other.clone(), job())
@@ -595,7 +595,7 @@ mod table {
     #[tokio::test]
     async fn a_queue_that_rests_has_nothing_due_until_its_wait_is_over() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let queue = table(&sqlite, &clock);
         queue.lay_out().await.unwrap();
         let named = |name: &str| QueueName::new(name).unwrap();

@@ -11,7 +11,7 @@ mod seen {
     use lunarlight_http::Headers;
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::hex;
-    use lunarlight_testkit::{FakeClock, FakeSeen, answered};
+    use lunarlight_testkit::{FakeSeen, StoppedClock, answered};
     use lunarlight_webhook::{
         DynSeen, Encoding, Hash, Key, Keys, Refused, Scheme, Seen, SeenError, Verified, verify,
     };
@@ -33,7 +33,7 @@ mod seen {
             &headers,
             body.as_bytes(),
             &keys,
-            &FakeClock::at(at(0)),
+            &StoppedClock::at(at(0)),
         ))
         .unwrap()
         .unwrap()
@@ -69,7 +69,7 @@ mod seen {
     #[test]
     fn it_is_remembered_for_as_long_as_its_time_is_accepted() {
         for (until, last) in [(10, 300), (900, 900)] {
-            let clock = FakeClock::default();
+            let clock = StoppedClock::default();
             let seen = FakeSeen::new(&clock);
             let once = || answered(delivery("one").once(&seen, at(until))).unwrap();
             assert!(once().is_ok());

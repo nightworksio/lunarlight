@@ -1,7 +1,7 @@
 use lunarlight_crypto::{PrivateKey, SigningKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_encoding::decode_base64url;
-use lunarlight_testkit::{FakeClock, FakeRandom, answered};
+use lunarlight_testkit::{FakeRandom, StoppedClock, answered};
 use serde_json::json;
 
 use super::*;
@@ -103,8 +103,8 @@ fn rules() -> Rules {
     Rules::new(ISSUER, AUDIENCE)
 }
 
-fn clock() -> FakeClock {
-    FakeClock::at(Timestamp::from_second(NOW).unwrap())
+fn clock() -> StoppedClock {
+    StoppedClock::at(Timestamp::from_second(NOW).unwrap())
 }
 
 /// The pure implementation of the ports, taking RSA keys from the size every

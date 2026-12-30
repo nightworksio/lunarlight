@@ -14,14 +14,14 @@
 //! use lunarlight_crypto::SharedKey;
 //! use lunarlight_crypto_rustcrypto::RustCrypto;
 //! use lunarlight_secret::Secret;
-//! use lunarlight_testkit::{FakeClock, FakeRandom};
+//! use lunarlight_testkit::{StoppedClock, FakeRandom};
 //! use lunarlight_token::{Expect, Keys, Mint, Signing};
 //!
 //! # lunarlight_testkit::answered(async {
 //! // The host's signer and verifier, its random bytes and its clock.
 //! let crypto = RustCrypto::new(FakeRandom::seeded(1));
 //! let random = FakeRandom::seeded(2);
-//! let clock = FakeClock::at(Timestamp::from_second(1_800_000_000)?);
+//! let clock = StoppedClock::at(Timestamp::from_second(1_800_000_000)?);
 //!
 //! let key = SharedKey::new(Secret::named("TOKEN_KEY", vec![7; 32]))?;
 //! let signing = Signing::hmac("2026-12", key.clone())?;

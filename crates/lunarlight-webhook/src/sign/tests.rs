@@ -4,7 +4,7 @@ use lunarlight_crypto::{CryptoError, PublicKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, FakeRandom, answered};
+use lunarlight_testkit::{FakeRandom, StoppedClock, answered};
 
 use super::*;
 use crate::scheme::Part;
@@ -45,7 +45,7 @@ fn verify(
     keys: &Keys,
     now: Timestamp,
 ) -> Result<Verified, Refused> {
-    let clock = FakeClock::at(now);
+    let clock = StoppedClock::at(now);
     answered(crate::verify(
         &crypto(),
         scheme,
@@ -72,7 +72,7 @@ fn verify_sent(
         headers,
         body,
         keys,
-        &FakeClock::at(now),
+        &StoppedClock::at(now),
     ))
     .unwrap()
 }

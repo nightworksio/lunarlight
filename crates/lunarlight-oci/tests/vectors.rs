@@ -126,7 +126,7 @@ mod runner {
         Platform, Reference, Registry, Session, Step, media,
     };
     use lunarlight_secret::Secret;
-    use lunarlight_testkit::FakeClock;
+    use lunarlight_testkit::StoppedClock;
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -641,7 +641,7 @@ mod runner {
 
     fn renewal(input: Json) -> Answer {
         let input: Renewing = serde_json::from_value(input).unwrap();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let registry = Registry::at("https://registry.example")?.clock(clock.clone());
         let registry = match &input.only_to {
             Some(hosts) => {

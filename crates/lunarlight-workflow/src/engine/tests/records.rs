@@ -180,7 +180,7 @@ fn what_came_of_a_run_has_its_name_and_the_engine_shows_no_store() {
     assert!(
         Engine::new(
             FakeKv::default(),
-            FakeClock::default(),
+            StoppedClock::default(),
             Undrawn,
             "a",
             Duration::ZERO

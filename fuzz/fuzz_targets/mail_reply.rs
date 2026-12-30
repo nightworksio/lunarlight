@@ -25,7 +25,7 @@ use lunarlight_mail::{
 };
 use lunarlight_secret::{Secret, SecretText, Segment};
 use lunarlight_socket::{Dial, Dialer, DynStream, Stream};
-use lunarlight_testkit::{FakeClock, FakeTimer};
+use lunarlight_testkit::{StoppedClock, StoppedTimer};
 
 /// What a connection was asked to write, and whether a secret went out
 /// before it was secured.
@@ -163,8 +163,8 @@ fn delivered(how: u8, first: &[u8], second: &[u8]) {
         secured: false,
         written: Arc::clone(&written),
     })));
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let waits = Waits::new().at_most(Duration::from_secs(60));
     let work = deliver(
         &dialer,

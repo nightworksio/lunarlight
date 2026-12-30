@@ -4,7 +4,7 @@
 //! `tests/table.rs`'s to prove, over SQLite.
 
 use lunarlight_store::Answer;
-use lunarlight_testkit::{FakeClock, ScriptedSql};
+use lunarlight_testkit::{ScriptedSql, StoppedClock};
 
 use super::*;
 use crate::testing::{id, mail, mail_queue, note, now};
@@ -26,14 +26,14 @@ const CLEARED: &str = "DELETE FROM lunarlight_queue WHERE queue = ?1 AND id IN (
 const CLEARED_POSTGRES: &str = "DELETE FROM lunarlight_queue WHERE queue = $1 AND id IN (SELECT id FROM lunarlight_queue WHERE queue = $1 AND state = 'done' AND visible_at < $2 AND settled_at < $2 ORDER BY visible_at LIMIT 2 FOR UPDATE SKIP LOCKED)";
 
 /// A clock a thousand seconds past the epoch.
-fn clock() -> FakeClock {
-    let clock = FakeClock::default();
+fn clock() -> StoppedClock {
+    let clock = StoppedClock::default();
     clock.advance(Duration::from_secs(1_000));
     clock
 }
 
 /// The queue over `sql`, each message claimed for a minute.
-fn queue(sql: &ScriptedSql) -> SqlQueue<&ScriptedSql, FakeClock> {
+fn queue(sql: &ScriptedSql) -> SqlQueue<&ScriptedSql, StoppedClock> {
     SqlQueue::new(sql, clock(), Duration::from_mins(1)).unwrap()
 }
 

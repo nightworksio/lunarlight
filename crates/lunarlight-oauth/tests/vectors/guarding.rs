@@ -59,7 +59,7 @@ use lunarlight_oauth::{
     AccessToken, AccessTokens, BearerChallenge, BearerFault, Introspector, Metadata,
     ProtectedResource, ProviderKeys, Refused, TokenForm,
 };
-use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 use serde_json::{Value, json};
 
 use crate::runner::{allowing_http, client, names, opt, refused, response, sent, text, time};
@@ -208,7 +208,7 @@ fn access(input: &Value, form: Option<TokenForm>) -> Result<Value, Value> {
     // given at the last, which a case with several has its token name.
     let asked = issuers[issuers.len().saturating_sub(1)];
     let http = service(input, Method::Get, &keys_uri(asked));
-    let clock = FakeClock::at(time(&input["at"]));
+    let clock = StoppedClock::at(time(&input["at"]));
     let verifier = RustCrypto::verifying();
     let checked = answered(api.check(&http, &clock, &verifier, text(&input["token"]))).unwrap();
     Ok(told(&http, &checked))
@@ -225,7 +225,7 @@ fn introspection_request(input: &Value) -> Result<Value, Value> {
     let inactive =
         json!({ "answer": { "status": 200, "headers": [], "body": "{\"active\":false}" } });
     let http = service(&inactive, Method::Post, endpoint);
-    let checked = answered(api.check(&http, &FakeClock::default(), text(&input["token"])));
+    let checked = answered(api.check(&http, &StoppedClock::default(), text(&input["token"])));
     assert_eq!(checked.unwrap(), Err(Refused::Inactive));
     let mut requests = http.sent();
     assert_eq!(requests.len(), 1, "one request is sent");
@@ -255,7 +255,7 @@ fn introspection_check(input: &Value) -> Value {
     }
     let steps = input["steps"].as_array().unwrap().iter().map(|step| {
         let http = service(step, Method::Post, ENDPOINT);
-        let clock = FakeClock::at(time(&step["at"]));
+        let clock = StoppedClock::at(time(&step["at"]));
         let checked = answered(api.check(&http, &clock, text(&step["token"]))).unwrap();
         told(&http, &checked)
     });

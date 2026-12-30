@@ -122,11 +122,11 @@ fn a_limit_that_panics_refuses_the_request_it_could_not_count() {
     use std::time::Duration;
 
     use lunarlight_store::{Limit, Limiter, Rate};
-    use lunarlight_testkit::{FakeClock, FakeKv};
+    use lunarlight_testkit::{FakeKv, StoppedClock};
 
     use crate::{Fails, RateLimits};
 
-    let limiter = Limiter::new(FakeKv::default(), FakeClock::default(), vec![]);
+    let limiter = Limiter::new(FakeKv::default(), StoppedClock::default(), vec![]);
     let limit = Limit::new("each", Rate::every(Duration::from_secs(1)));
     let subject = |_: &Parts| -> Option<String> { panic!("{SAID}") };
     let limits = RateLimits::new(limiter).limit(limit, Fails::Open, subject);

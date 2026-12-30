@@ -1,6 +1,6 @@
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 
 use super::Schedule;
 use crate::cron::Cron;
@@ -99,7 +99,7 @@ fn a_time_the_clocks_repeat_fires_the_first_time_alone() {
 
 #[test]
 fn the_next_time_after_now_is_read_from_the_clock() {
-    let clock = FakeClock::at(utc("2026-01-15T00:00:00Z"));
+    let clock = StoppedClock::at(utc("2026-01-15T00:00:00Z"));
     assert_eq!(
         schedule("@daily", "UTC").next(&clock),
         Some(utc("2026-01-16T00:00:00Z"))

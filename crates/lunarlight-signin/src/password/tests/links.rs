@@ -93,7 +93,7 @@ fn a_reset_s_link_sets_one_password_and_signs_nobody_in() {
 /// ports it is handed, over a store that held nothing.
 fn store_calls(
     book: &Book,
-    work: impl FnOnce(&PasswordPorts<'_, Book, Counting<'_>, FakeRandom, FakeClock>),
+    work: impl FnOnce(&PasswordPorts<'_, Book, Counting<'_>, FakeRandom, StoppedClock>),
 ) -> Vec<(&'static str, String)> {
     let held = Ports::seeded(1);
     let counted = Counting::over(&held.kv);

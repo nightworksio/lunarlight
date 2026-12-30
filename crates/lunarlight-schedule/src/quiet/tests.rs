@@ -1,6 +1,6 @@
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 
 use super::{MOST_BYTES, Quiet};
 use crate::error::Error;
@@ -121,8 +121,8 @@ fn the_same_instant_falls_differently_in_two_zones() {
 #[test]
 fn whether_it_holds_now_is_read_from_the_clock() {
     let window = quiet("22:00-07:00", "UTC");
-    assert!(window.holds_now(&FakeClock::at(winter(23))));
-    assert!(!window.holds_now(&FakeClock::at(winter(12))));
+    assert!(window.holds_now(&StoppedClock::at(winter(23))));
+    assert!(!window.holds_now(&StoppedClock::at(winter(12))));
 }
 
 /// On 29 March 2026 Amsterdam's clocks go from 02:00 to 03:00, and on 25

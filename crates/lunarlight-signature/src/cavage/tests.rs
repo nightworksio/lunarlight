@@ -1,6 +1,6 @@
 //! The signing string, and what a receiver demands of a signature.
 
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 
 use super::*;
 
@@ -26,8 +26,8 @@ pub(crate) fn request(headers: &Headers) -> Request<'_> {
     }
 }
 
-fn at(text: &str) -> FakeClock {
-    FakeClock::at(text.parse().unwrap())
+fn at(text: &str) -> StoppedClock {
+    StoppedClock::at(text.parse().unwrap())
 }
 
 fn text(string: &Secret<Vec<u8>>) -> String {

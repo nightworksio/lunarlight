@@ -112,7 +112,7 @@ mod runner {
     use lunarlight_json::New;
     use lunarlight_secret::SecretText;
     use lunarlight_testkit::vectors::Vector;
-    use lunarlight_testkit::{FakeClock, FakeRandom, answered};
+    use lunarlight_testkit::{FakeRandom, StoppedClock, answered};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -399,7 +399,7 @@ mod runner {
             Inbox::new(&input.host).within(SignedDuration::from_secs(input.window.unwrap_or(300)));
         let signed = inbox.check(
             delivery,
-            &FakeClock::at(input.now.parse::<Timestamp>().unwrap()),
+            &StoppedClock::at(input.now.parse::<Timestamp>().unwrap()),
         )?;
         let asked = signed.fetch(&rules, "vectors")?;
         assert_eq!(asked.url.expose().as_str(), document_of(signed.key_id()));
@@ -551,7 +551,7 @@ mod runner {
             key_id,
             &RustCrypto::new(FakeRandom::seeded(7)),
             key.private().unwrap(),
-            &FakeClock::at(now.parse::<Timestamp>().unwrap()),
+            &StoppedClock::at(now.parse::<Timestamp>().unwrap()),
         ))
         .expect("a signature through the library is made at once")?;
         let headers: Vec<Json> = signed

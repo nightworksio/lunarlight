@@ -15,7 +15,7 @@ use lunarlight_crypto::SharedKey;
 use lunarlight_http::SetCookie;
 use lunarlight_secret::Secret;
 use lunarlight_store::{Current, Kv, Pair, Stamped, StoreError, Versionstamp};
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled, sendable};
+use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered as polled, sendable};
 
 use crate::account::Unkept;
 use crate::contacts::{Contact, Contacts};
@@ -42,7 +42,7 @@ pub(crate) const NOW: i64 = 1_800_000_000;
 /// stands at [`NOW`] until a test moves it, and random bytes without end.
 pub(crate) struct Ports {
     pub(crate) kv: Arc<FakeKv>,
-    pub(crate) clock: FakeClock,
+    pub(crate) clock: StoppedClock,
     pub(crate) random: FakeRandom,
 }
 
@@ -51,7 +51,7 @@ impl Ports {
     pub(crate) fn seeded(seed: u64) -> Self {
         Self {
             kv: Arc::default(),
-            clock: FakeClock::at(Timestamp::from_second(NOW).unwrap()),
+            clock: StoppedClock::at(Timestamp::from_second(NOW).unwrap()),
             random: FakeRandom::seeded(seed),
         }
     }

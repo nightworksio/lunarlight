@@ -29,7 +29,7 @@ fn polled<F: Future<Output = ()>>(
 
 #[test]
 fn the_clock_moves_when_it_is_told_to_and_its_clones_with_it() {
-    let clock = FakeClock::at(at(1_000));
+    let clock = StoppedClock::at(at(1_000));
     let clone = clock.clone();
     assert_eq!((clock.now(), clock.now()), (at(1_000), at(1_000)));
     clock.advance(5 * SECOND);
@@ -42,8 +42,8 @@ fn the_clock_moves_when_it_is_told_to_and_its_clones_with_it() {
 
 #[test]
 fn a_wait_is_over_when_as_much_time_has_passed() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let woken = Arc::default();
     let mut wait = pin!(timer.sleep(2 * SECOND));
     assert!(!polled(wait.as_mut(), 1, &woken));
@@ -61,8 +61,8 @@ fn a_wait_is_over_when_as_much_time_has_passed() {
 
 #[test]
 fn who_waits_is_woken_in_order_and_who_gave_up_is_not() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let woken = Arc::default();
     let waits = [(1, 3), (2, 1), (3, 2), (4, 1), (5, 9)];
     let mut waits: Vec<_> = waits
@@ -80,8 +80,8 @@ fn who_waits_is_woken_in_order_and_who_gave_up_is_not() {
 
 #[test]
 fn work_that_waits_is_run_in_the_time_its_waits_need() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let (clock, timer) = (&clock, &timer);
     let noted = Mutex::new(Vec::new());
     let work = [(1, 2), (2, 3), (3, 0)].map(|(name, seconds)| {
@@ -109,8 +109,8 @@ fn work_that_waits_is_run_in_the_time_its_waits_need() {
 
 #[test]
 fn no_time_passes_while_some_of_the_work_goes_on() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let noted = Mutex::new(Vec::new());
     let goes_on = async {
         for _ in 0..3 {
@@ -130,7 +130,7 @@ fn no_time_passes_while_some_of_the_work_goes_on() {
 /// Nothing is there to let pass, and it is not the timer that is waited for.
 #[test]
 fn work_that_waits_for_something_else_is_left_to_it() {
-    let timer = FakeTimer::default();
+    let timer = StoppedTimer::default();
     let mut asked = false;
     // Unlike `a_turn`, this future does not ask to be polled again.
     finished(timer.run(poll_fn(|_| {
@@ -147,8 +147,8 @@ fn work_that_waits_for_something_else_is_left_to_it() {
 /// A runtime asks again when it is woken and not before.
 #[test]
 fn work_is_gone_on_with_when_another_s_wait_is_over() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let woken = Arc::default();
     let mut another = pin!(timer.sleep(SECOND));
     assert!(!polled(another.as_mut(), 2, &woken));
@@ -173,8 +173,8 @@ fn work_is_gone_on_with_when_another_s_wait_is_over() {
 
 #[test]
 fn work_is_run_here_with_its_waits_let_pass_and_what_waits_for_nothing_is_said_to() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let work = async {
         a_turn().await;
         timer.sleep(SECOND).await;

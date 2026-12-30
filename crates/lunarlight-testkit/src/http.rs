@@ -6,7 +6,7 @@ use std::time::Duration;
 use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
 use lunarlight_secret::SecretText;
 
-use crate::FakeTimer;
+use crate::StoppedTimer;
 use crate::awaited::awaited;
 use crate::script::{Script, Strayed};
 use crate::when::When;
@@ -121,7 +121,7 @@ impl ScriptedHttp {
         url: impl Into<SecretText>,
         response: Response,
         after: Duration,
-        timer: &FakeTimer,
+        timer: &StoppedTimer,
     ) -> Self {
         let when = When::After(after, timer.clone());
         self.with_when(method, url.into(), Ok(response), when)
@@ -131,7 +131,7 @@ impl ScriptedHttp {
     /// that took the connection and says nothing, or never finishes taking it.
     ///
     /// Nothing ends the wait but the caller giving up, so a test of one is a
-    /// test of the caller's own deadline, run on a [`FakeTimer`].
+    /// test of the caller's own deadline, run on a [`StoppedTimer`].
     #[must_use]
     pub fn silent(self, method: Method, url: impl Into<SecretText>) -> Self {
         let never = Err(UnansweredKind::TimedOut);
@@ -243,7 +243,7 @@ mod tests {
 
     use super::*;
     use crate::testing::{finished, first};
-    use crate::{FakeClock, poll_once};
+    use crate::{StoppedClock, poll_once};
 
     const NOTES: &str = "https://api.example/notes";
 
@@ -384,8 +384,8 @@ mod tests {
 
     #[test]
     fn a_late_answer_comes_once_its_wait_has_passed() {
-        let clock = FakeClock::default();
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::default();
+        let timer = StoppedTimer::new(&clock);
         let http = ScriptedHttp::default().late(
             Method::Get,
             NOTES,
@@ -405,8 +405,8 @@ mod tests {
 
     #[test]
     fn a_deadline_shorter_than_the_wait_is_what_answers() {
-        let clock = FakeClock::default();
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::default();
+        let timer = StoppedTimer::new(&clock);
         let late = Duration::from_secs(30);
         let http = ScriptedHttp::default()
             .late(Method::Get, NOTES, answer("[]"), late, &timer)

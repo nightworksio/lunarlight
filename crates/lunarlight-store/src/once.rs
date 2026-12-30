@@ -84,10 +84,10 @@ const TRIES: usize = 3;
 ///
 /// use lunarlight_port::poll_once;
 /// use lunarlight_store::{Begun, Done, Once, StoreError};
-/// use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom};
+/// use lunarlight_testkit::{StoppedClock, FakeKv, FakeRandom};
 ///
 /// let prefix = vec!["once".to_owned()];
-/// let once = Once::new(FakeKv::default(), FakeClock::default(), FakeRandom::seeded(1), prefix);
+/// let once = Once::new(FakeKv::default(), StoppedClock::default(), FakeRandom::seeded(1), prefix);
 /// let pay = async || -> Result<Vec<u8>, StoreError> {
 ///     match once.begin("account-7", "attempt-1", &[b"pay 5 EUR"]).await? {
 ///         Begun::First(claim) => {

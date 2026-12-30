@@ -42,7 +42,7 @@ fn older(log: &Log) -> Workflows {
 
 /// What a pass of `workflows` came to, and what it said.
 pub(super) fn passed(
-    engine: &Engine<Arc<FakeKv>, FakeClock, FakeRandom>,
+    engine: &Engine<Arc<FakeKv>, StoppedClock, FakeRandom>,
     workflows: &Workflows,
 ) -> (Ran, Vec<String>) {
     let told = Mutex::new(Vec::new());
@@ -250,7 +250,7 @@ fn a_runner_whose_clock_is_ahead_silences_no_other_for_longer_than_an_hour() {
     started(&engine, "o-1");
     let ahead = Shared {
         kv: Arc::clone(&shared.kv),
-        clock: FakeClock::default(),
+        clock: StoppedClock::default(),
     };
     ahead.clock.advance(Duration::from_hours(24));
     let none = Workflows::new();

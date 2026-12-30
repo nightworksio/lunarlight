@@ -6,7 +6,7 @@ use jiff::Timestamp;
 use lunarlight_moth::{Fired, Line};
 use lunarlight_schedule::Interval;
 use lunarlight_testkit::schedule::utc;
-use lunarlight_testkit::{FakeClock, FakeTimer};
+use lunarlight_testkit::{StoppedClock, StoppedTimer};
 use tokio::sync::watch;
 
 use super::*;
@@ -43,7 +43,7 @@ struct Scheduled {
 fn scheduled(
     name: &str,
     cron: &str,
-    clock: &FakeClock,
+    clock: &StoppedClock,
     stop: watch::Sender<bool>,
     last: usize,
     each: Each,
@@ -55,7 +55,7 @@ fn scheduled(
 fn fired_by(
     name: &str,
     when: When,
-    clock: &FakeClock,
+    clock: &StoppedClock,
     stop: watch::Sender<bool>,
     last: usize,
     each: Each,
@@ -93,8 +93,8 @@ impl Scheduled {
     async fn run(
         &self,
         name: &str,
-        clock: &FakeClock,
-        timer: &FakeTimer,
+        clock: &StoppedClock,
+        timer: &StoppedTimer,
         stop: impl Future<Output = ()>,
         notes: &Notes,
     ) {
@@ -120,15 +120,15 @@ impl Scheduled {
 }
 
 /// What a run of a job does, given its number and the clock.
-type Each = fn(usize, &FakeClock) -> Result<(), io::Error>;
+type Each = fn(usize, &StoppedClock) -> Result<(), io::Error>;
 
 /// Does nothing on every run.
 const DONE: Each = |_, _| Ok(());
 
 #[tokio::test]
 async fn a_job_runs_at_each_instant_its_schedule_fires_until_the_host_stops() {
-    let clock = FakeClock::at(at("2026-01-01T00:00:30Z"));
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::at(at("2026-01-01T00:00:30Z"));
+    let timer = StoppedTimer::new(&clock);
     let (stop, told) = watch::channel(false);
     let job = scheduled("tick", "* * * * *", &clock, stop, 3, DONE);
     let (notes, kept) = redacted();
@@ -150,8 +150,8 @@ async fn a_job_runs_at_each_instant_its_schedule_fires_until_the_host_stops() {
 
 #[tokio::test]
 async fn a_wait_is_cut_into_minutes_and_the_clock_read_after_each() {
-    let clock = FakeClock::at(at("2026-01-01T00:00:30Z"));
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::at(at("2026-01-01T00:00:30Z"));
+    let timer = StoppedTimer::new(&clock);
     let (stop, told) = watch::channel(false);
     let job = scheduled("daily", "@daily", &clock, stop, 1, DONE);
     let (notes, _) = redacted();
@@ -169,8 +169,8 @@ async fn a_wait_is_cut_into_minutes_and_the_clock_read_after_each() {
 async fn an_instant_the_clock_has_passed_is_waited_for_no_more() {
     // A clock that leaps, as one does where the machine slept, can pass an
     // instant between two readings.
-    let clock = FakeClock::at(at("2026-01-01T00:01:00Z"));
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::at(at("2026-01-01T00:01:00Z"));
+    let timer = StoppedTimer::new(&clock);
     let due = at("2026-01-01T00:00:59Z").as_millisecond();
     until(due, &clock, &timer).await;
     assert_eq!(timer.waits(), Vec::<Duration>::new());
@@ -186,8 +186,8 @@ const SET_BACK: Each = |run, clock| {
 
 #[tokio::test]
 async fn a_clock_set_back_while_a_job_ran_does_not_run_it_twice_for_one_instant() {
-    let clock = FakeClock::at(at("2026-01-01T00:00:30Z"));
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::at(at("2026-01-01T00:00:30Z"));
+    let timer = StoppedTimer::new(&clock);
     let (stop, told) = watch::channel(false);
     let job = scheduled("tick", "* * * * *", &clock, stop, 2, SET_BACK);
     let (notes, _) = redacted();
@@ -215,9 +215,9 @@ const LONG: Each = |run, clock| {
 
 #[tokio::test]
 async fn a_run_longer_than_its_interval_passes_over_what_it_missed() {
-    let clock = FakeClock::at(at("2026-01-01T00:00:00Z"));
+    let clock = StoppedClock::at(at("2026-01-01T00:00:00Z"));
     let first = seven().next_after(clock.now()).unwrap();
-    let timer = FakeTimer::new(&clock);
+    let timer = StoppedTimer::new(&clock);
     let (stop, told) = watch::channel(false);
     let job = fired_by("sweep", seven(), &clock, stop, 2, LONG);
     let (notes, _) = redacted();
@@ -229,7 +229,7 @@ async fn a_run_longer_than_its_interval_passes_over_what_it_missed() {
 
 #[tokio::test]
 async fn a_machine_that_slept_runs_once_for_the_instant_it_waited_for() {
-    let clock = FakeClock::at(at("2026-01-01T00:00:00Z"));
+    let clock = StoppedClock::at(at("2026-01-01T00:00:00Z"));
     let first = seven().next_after(clock.now()).unwrap();
     let (stop, told) = watch::channel(false);
     let job = fired_by("sweep", seven(), &clock, stop, 2, DONE);
@@ -257,10 +257,10 @@ async fn a_machine_that_slept_runs_once_for_the_instant_it_waited_for() {
 }
 
 /// A timer whose first wait lasts an hour more than it was asked to.
-struct Slept(FakeClock, AtomicBool);
+struct Slept(StoppedClock, AtomicBool);
 
 impl Slept {
-    fn new(clock: &FakeClock) -> Self {
+    fn new(clock: &StoppedClock) -> Self {
         Self(clock.clone(), AtomicBool::new(false))
     }
 }
@@ -277,8 +277,8 @@ impl Timer for Slept {
 #[tokio::test]
 async fn two_processes_each_run_a_job_and_hand_it_the_same_instants() {
     let run = async |started: &str| {
-        let clock = FakeClock::at(at(started));
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::at(at(started));
+        let timer = StoppedTimer::new(&clock);
         let (stop, told) = watch::channel(false);
         let job = fired_by("sweep", seven(), &clock, stop, 3, DONE);
         let (notes, _) = redacted();
@@ -297,7 +297,7 @@ async fn two_processes_each_run_a_job_and_hand_it_the_same_instants() {
 
 /// Fails on the first run, saying a password, panics on the second, and
 /// is done on the third.
-fn failing(run: usize, _: &FakeClock) -> Result<(), io::Error> {
+fn failing(run: usize, _: &StoppedClock) -> Result<(), io::Error> {
     match run {
         1 => Err(io::Error::other("the export refused password=hunter2")),
         2 => panic!("the export panicked"),
@@ -307,8 +307,8 @@ fn failing(run: usize, _: &FakeClock) -> Result<(), io::Error> {
 
 #[tokio::test]
 async fn a_run_that_fails_or_panics_is_said_and_the_next_runs_at_its_instant() {
-    let clock = FakeClock::at(at("2026-01-01T00:00:30Z"));
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::at(at("2026-01-01T00:00:30Z"));
+    let timer = StoppedTimer::new(&clock);
     let (stop, told) = watch::channel(false);
     let job = scheduled("export", "* * * * *", &clock, stop, 3, failing);
     let (notes, kept) = redacted();
@@ -331,8 +331,8 @@ async fn a_run_that_fails_or_panics_is_said_and_the_next_runs_at_its_instant() {
 
 #[tokio::test]
 async fn a_stop_cuts_a_wait_and_no_run_begins_after_it() {
-    let clock = FakeClock::at(at("2026-01-01T00:00:30Z"));
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::at(at("2026-01-01T00:00:30Z"));
+    let timer = StoppedTimer::new(&clock);
     let (never, _) = watch::channel(false);
     let job = scheduled("tick", "* * * * *", &clock, never, usize::MAX, DONE);
     let (notes, kept) = redacted();
@@ -365,8 +365,8 @@ async fn a_stop_cuts_a_wait_and_no_run_begins_after_it() {
 #[tokio::test]
 async fn a_schedule_that_fires_no_more_ends_its_job_with_a_warning() {
     // Past the last minute an instant can be: the next is past the end of time.
-    let clock = FakeClock::at(at("9999-12-30T22:00:00.5Z"));
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::at(at("9999-12-30T22:00:00.5Z"));
+    let timer = StoppedTimer::new(&clock);
     let (stop, told) = watch::channel(false);
     let job = scheduled("last", "* * * * *", &clock, stop, usize::MAX, DONE);
     let (notes, kept) = redacted();
@@ -400,8 +400,8 @@ async fn each_job_is_a_task_that_ends_as_the_process_stops() {
 
 #[tokio::test]
 async fn a_job_of_a_moment_runs_at_it_and_again_a_minute_later_where_a_run_left_it() {
-    let clock = FakeClock::at(at("2026-01-01T00:00:30Z"));
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::at(at("2026-01-01T00:00:30Z"));
+    let timer = StoppedTimer::new(&clock);
     let (stop, told) = watch::channel(false);
     let runs: Runs = Arc::new(Mutex::new(Vec::new()));
     let (noted, seen) = (Arc::clone(&runs), clock.clone());
@@ -434,8 +434,8 @@ async fn a_job_of_a_moment_runs_at_it_and_again_a_minute_later_where_a_run_left_
 
 #[tokio::test]
 async fn a_job_of_a_moment_that_names_none_is_looked_at_once_a_minute() {
-    let clock = FakeClock::at(at("2026-01-01T00:00:00Z"));
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::at(at("2026-01-01T00:00:00Z"));
+    let timer = StoppedTimer::new(&clock);
     let asked = Arc::new(Mutex::new(Vec::new()));
     let (noted, seen) = (Arc::clone(&asked), clock.clone());
     let app = App::new(()).schedule_at(
@@ -479,8 +479,8 @@ async fn each_job_of_a_moment_is_a_task_that_ends_as_the_process_stops() {
 
 #[tokio::test]
 async fn a_run_of_a_moment_that_panics_is_said_and_the_job_is_looked_at_again() {
-    let clock = FakeClock::at(at("2026-01-01T00:00:30Z"));
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::at(at("2026-01-01T00:00:30Z"));
+    let timer = StoppedTimer::new(&clock);
     let (stop, told) = watch::channel(false);
     let runs = Arc::new(Mutex::new(0_usize));
     let counted = Arc::clone(&runs);

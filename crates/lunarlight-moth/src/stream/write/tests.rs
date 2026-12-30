@@ -3,7 +3,7 @@ use std::task::Waker;
 use std::time::Duration;
 
 use http::header::CONTENT_ENCODING;
-use lunarlight_testkit::{Counted, FakeClock, FakeTimer, answered, poll_with};
+use lunarlight_testkit::{Counted, StoppedClock, StoppedTimer, answered, poll_with};
 
 use super::*;
 use crate::testing::{incoming, response};
@@ -42,7 +42,7 @@ fn sent(writer: &mut PieceWriter, text: &str) -> Poll<Result<(), BodyFault>> {
 
 /// `pieces`, timed by a clock no test advances.
 fn writing(pieces: Pieces) -> PiecesWriting {
-    pieces.writing(FakeTimer::default())
+    pieces.writing(StoppedTimer::default())
 }
 
 #[test]
@@ -120,9 +120,9 @@ fn an_answer_is_held_to_its_size() {
 
 #[test]
 fn an_answer_is_held_to_its_time() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let (mut writer, pieces) = means(9).channel(4);
-    let mut writing = pieces.writing(FakeTimer::new(&clock));
+    let mut writing = pieces.writing(StoppedTimer::new(&clock));
     assert_eq!(sent(&mut writer, "ab"), Poll::Ready(Ok(())));
     assert_eq!(next(&mut writing), piece("ab"));
     clock.advance(WITHIN);
@@ -153,9 +153,9 @@ fn a_writer_tells_how_many_bytes_are_left_of_the_length_it_said() {
 
 #[test]
 fn an_answer_whose_client_takes_nothing_is_late_all_the_same() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let (mut writer, pieces) = means(9).channel(4);
-    let mut writing = pieces.writing(FakeTimer::new(&clock));
+    let mut writing = pieces.writing(StoppedTimer::new(&clock));
     assert_eq!(sent(&mut writer, "ab"), Poll::Ready(Ok(())));
     let mut context = Context::from_waker(Waker::noop());
     assert_eq!(writing.poll_late(&mut context), Poll::Pending);

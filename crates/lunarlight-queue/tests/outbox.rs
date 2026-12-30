@@ -13,7 +13,7 @@ mod outbox {
     };
     use lunarlight_store::{Sql as _, Statement};
     use lunarlight_store_sqlite::Sqlite;
-    use lunarlight_testkit::{FakeClock, FakeSender};
+    use lunarlight_testkit::{FakeSender, StoppedClock};
 
     /// A step of an order, which says nothing.
     struct Step;
@@ -37,11 +37,11 @@ mod outbox {
         MessageId::new(text).unwrap()
     }
 
-    type Over<'a> = Outbox<&'a Sqlite, FakeClock>;
+    type Over<'a> = Outbox<&'a Sqlite, StoppedClock>;
 
     /// The outbox in `sqlite`, by `clock`, each message claimed for ten
     /// seconds, laid out.
-    async fn laid<'a>(sqlite: &'a Sqlite, clock: &FakeClock) -> Over<'a> {
+    async fn laid<'a>(sqlite: &'a Sqlite, clock: &StoppedClock) -> Over<'a> {
         let outbox = Outbox::new(sqlite, clock.clone(), Duration::from_secs(10)).unwrap();
         outbox.lay_out().await.unwrap();
         outbox
@@ -69,7 +69,7 @@ mod outbox {
     #[tokio::test]
     async fn the_messages_about_one_thing_are_sent_in_order_and_once() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let outbox = laid(&sqlite, &clock).await;
         assert_eq!(outbox.lay_out().await.unwrap(), 0);
         let messages = [("a1", "a"), ("a2", "a"), ("b1", "b"), ("a3", "a")];
@@ -87,7 +87,7 @@ mod outbox {
     #[tokio::test]
     async fn two_relays_at_once_send_each_message_once_and_in_order() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let (one, other) = (
             laid(&sqlite, &clock).await.batch(2),
             laid(&sqlite, &clock).await.batch(2),
@@ -118,7 +118,7 @@ mod outbox {
     #[tokio::test]
     async fn a_queue_that_is_away_holds_up_what_is_about_the_thing_until_it_is_back() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let outbox = laid(&sqlite, &clock).await;
         write(
             &sqlite,
@@ -147,7 +147,7 @@ mod outbox {
     #[tokio::test]
     async fn a_message_refused_is_set_aside_and_what_follows_is_sent() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let outbox = laid(&sqlite, &clock).await;
         write(
             &sqlite,
@@ -179,7 +179,7 @@ mod outbox {
     #[tokio::test]
     async fn a_message_held_back_is_due_after_its_delay() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let outbox = laid(&sqlite, &clock).await;
         write(&sqlite, &outbox, &[("a1", "a")], Duration::from_hours(48)).await;
         write(&sqlite, &outbox, &[("a2", "a")], Duration::ZERO).await;
@@ -193,7 +193,7 @@ mod outbox {
     #[tokio::test]
     async fn a_message_whose_relay_stopped_is_sent_again_under_its_id() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let outbox = laid(&sqlite, &clock).await;
         write(&sqlite, &outbox, &[("a1", "a")], Duration::ZERO).await;
         // The relay stops once its queue took the message, before it is let
@@ -211,7 +211,7 @@ mod outbox {
     #[tokio::test]
     async fn a_claim_taken_over_by_a_program_that_numbers_none_is_lost() {
         let sqlite = Sqlite::in_memory().unwrap();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let outbox = laid(&sqlite, &clock).await;
         write(&sqlite, &outbox, &[("a1", "a")], Duration::ZERO).await;
         let sender = TakenOver(&sqlite);

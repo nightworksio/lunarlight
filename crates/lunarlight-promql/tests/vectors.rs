@@ -48,7 +48,7 @@ mod runner {
         Answer, Api, Endpoint, Engine, Labels, Limits, Memory, MemoryLimits, Query, STALE, Value,
     };
     use lunarlight_testkit::vectors::Vector;
-    use lunarlight_testkit::{FakeClock, answered};
+    use lunarlight_testkit::{StoppedClock, answered};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
     use std::time::Duration;
@@ -350,7 +350,7 @@ mod runner {
             .reads(asked.limits.reads.unwrap_or(own.most_reads()))
             .work(asked.limits.work.unwrap_or(own.most_work()));
         let engine = |loads: &Loads| {
-            let clock = FakeClock::at(Timestamp::UNIX_EPOCH);
+            let clock = StoppedClock::at(Timestamp::UNIX_EPOCH);
             let mut engine = Engine::new(stored(loads), clock)
                 .limits(limits)
                 .delayed_names(asked.delayed_names);
@@ -408,7 +408,7 @@ mod runner {
             .collect();
         store.scrape(&Labels::default(), &described, 0).unwrap();
         let now = Timestamp::from_millisecond(asked.now).unwrap();
-        let api = Api::new(Engine::new(store, FakeClock::at(now)));
+        let api = Api::new(Engine::new(store, StoppedClock::at(now)));
         let endpoint = Endpoint::at(&asked.path).unwrap();
         let reply = answered(api.answer(&endpoint, &asked.query, asked.form.as_bytes())).unwrap();
         json!({ "ok": { "status": reply.status, "body": reply.body } })

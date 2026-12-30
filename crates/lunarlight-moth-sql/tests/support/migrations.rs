@@ -10,13 +10,13 @@ use lunarlight_moth_sql::AppSql;
 use lunarlight_sql::{Migration, Migrations, Migrator};
 use lunarlight_store::{Leases, SqlKv};
 use lunarlight_store_sqlite::Sqlite;
-use lunarlight_testkit::{FakeClock, FakeTimer};
+use lunarlight_testkit::{StoppedClock, StoppedTimer};
 
 /// The store of `lunarlight_kv` the leases are kept in.
 pub const LEASES: &str = "leases";
 
 /// A runner over SQLite in memory, whose leases are kept in its table.
-pub type Runner = Migrator<Arc<Sqlite>, SqlKv<Arc<Sqlite>>, FakeClock, FakeTimer>;
+pub type Runner = Migrator<Arc<Sqlite>, SqlKv<Arc<Sqlite>>, StoppedClock, StoppedTimer>;
 
 /// A database in memory.
 pub fn sqlite() -> Arc<Sqlite> {
@@ -27,7 +27,7 @@ pub fn sqlite() -> Arc<Sqlite> {
 /// `lunarlight_kv`, which the application lays out before its
 /// migrations, and which nothing else does.
 pub fn runner(sqlite: &Arc<Sqlite>) -> Runner {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let kv = SqlKv::new(Arc::clone(sqlite), LEASES);
     let leases = Leases::new(
         kv,
@@ -36,7 +36,12 @@ pub fn runner(sqlite: &Arc<Sqlite>) -> Runner {
         Duration::from_secs(300),
     )
     .unwrap();
-    Migrator::new(Arc::clone(sqlite), leases, FakeTimer::new(&clock), "web-1")
+    Migrator::new(
+        Arc::clone(sqlite),
+        leases,
+        StoppedTimer::new(&clock),
+        "web-1",
+    )
 }
 
 /// The application, laying out the leases' table of `sqlite` before its

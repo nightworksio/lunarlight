@@ -14,13 +14,13 @@ mod tests {
     };
     use lunarlight_redact::{Redactor, Shape};
     use lunarlight_secret::{Secret, SecretText};
-    use lunarlight_testkit::{FakeClock, ScriptedHttp, answered, poll_once};
+    use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered, poll_once};
 
     const NOTES: &str = "https://api.example/notes";
     const KEY: &str = "hunter2-hunter2";
 
-    fn clock() -> FakeClock {
-        FakeClock::at("2027-01-15T08:00:00.75Z".parse().unwrap())
+    fn clock() -> StoppedClock {
+        StoppedClock::at("2027-01-15T08:00:00.75Z".parse().unwrap())
     }
 
     fn asking() -> Request {
@@ -33,7 +33,7 @@ mod tests {
     }
 
     /// A clock that moves while the answer is waited for.
-    struct Slow<'c>(&'c ScriptedHttp, &'c FakeClock);
+    struct Slow<'c>(&'c ScriptedHttp, &'c StoppedClock);
 
     impl Http for Slow<'_> {
         async fn send(&self, request: Request) -> Result<Response, HttpError> {

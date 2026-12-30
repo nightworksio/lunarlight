@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use lunarlight_rand::Undrawn;
 use lunarlight_store::Dialect;
-use lunarlight_testkit::{FakeClock, ScriptedSql};
+use lunarlight_testkit::{ScriptedSql, StoppedClock};
 
 use super::*;
 use crate::consumer::{Delivery, Received};
@@ -109,8 +109,8 @@ fn a_receiver_listed_later_is_no_part_of_a_topic_made_before() {
 fn an_event_is_a_statement_for_each_receiver_in_the_table_and_in_the_outbox() {
     let sql = ScriptedSql::new(Dialect::Sqlite);
     let minute = Duration::from_mins(1);
-    let table = SqlQueue::new(&sql, FakeClock::default(), minute).unwrap();
-    let outbox = Outbox::new(&sql, FakeClock::default(), minute).unwrap();
+    let table = SqlQueue::new(&sql, StoppedClock::default(), minute).unwrap();
+    let outbox = Outbox::new(&sql, StoppedClock::default(), minute).unwrap();
     let topic = receivers(&Arc::default()).topic();
     let event = topic.outgoing(id("n-1"), &note("hi")).unwrap();
     let queues = [named("mailing"), named("counting")];

@@ -166,7 +166,7 @@ impl<K: Kv + Send, C: Clock + Send, R: Random + Send> Repeating for Once<K, C, R
 /// use http::request::Parts;
 /// use lunarlight_moth::{Admission, App, Extract, Group, Idempotent, Incoming, Need, Refusal, Wiring};
 /// use lunarlight_store::Once;
-/// use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom};
+/// use lunarlight_testkit::{StoppedClock, FakeKv, FakeRandom};
 ///
 /// /// The account that sent a request, which [`Accounts`] puts beside it.
 /// #[derive(Clone)]
@@ -197,7 +197,7 @@ impl<K: Kv + Send, C: Clock + Send, R: Random + Send> Repeating for Once<K, C, R
 /// }
 ///
 /// let keys = vec!["once".to_owned()];
-/// let once = Once::new(FakeKv::default(), FakeClock::default(), FakeRandom::seeded(1), keys);
+/// let once = Once::new(FakeKv::default(), StoppedClock::default(), FakeRandom::seeded(1), keys);
 /// let payments = Group::new("/payments").idempotent(Idempotent::new(once, |Account(id): Account| Some(id)));
 /// let app = App::new(()).admitting(Accounts).group(payments, |app| app.post("", || async { "paid" }))?;
 ///

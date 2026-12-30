@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use lunarlight_moth::{App, Group, IdempotencyRefused, Idempotent, RequestId};
 use lunarlight_store::Once;
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom};
+use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock};
 use serde_json::{Value, json};
 
 use super::*;
@@ -246,7 +246,7 @@ fn an_application_s_operation_is_asked_with_a_key_as_its_route_is() {
     let app = || {
         let once = Once::new(
             FakeKv::default(),
-            FakeClock::default(),
+            StoppedClock::default(),
             FakeRandom::seeded(1),
             Vec::new(),
         );

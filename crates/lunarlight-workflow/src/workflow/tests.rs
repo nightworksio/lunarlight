@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use lunarlight_rand::Undrawn;
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
+use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 
 use super::*;
 use crate::Failure;
@@ -158,7 +158,7 @@ fn a_second_workflow_of_one_name_is_refused() {
 fn an_instance_is_started_through_its_flow_once_under_its_id() {
     let engine = Engine::new(
         FakeKv::default(),
-        FakeClock::default(),
+        StoppedClock::default(),
         FakeRandom::seeded(1),
         "a",
         LIFETIME,
@@ -191,7 +191,7 @@ impl Record for Unwritable {
 fn an_input_that_cannot_be_written_starts_nothing() {
     let engine = Engine::new(
         FakeKv::default(),
-        FakeClock::default(),
+        StoppedClock::default(),
         FakeRandom::seeded(1),
         "a",
         LIFETIME,

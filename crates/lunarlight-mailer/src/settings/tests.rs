@@ -4,7 +4,9 @@ use lunarlight_http::Method;
 use lunarlight_secret::EnvSecrets;
 use lunarlight_settings::{Error, FaultKind};
 use lunarlight_socket::Dial;
-use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedDialer, ScriptedHttp, pairs};
+use lunarlight_testkit::{
+    FakeRandom, ScriptedDialer, ScriptedHttp, StoppedClock, StoppedTimer, pairs,
+};
 
 use super::*;
 use crate::error::MailErrorKind;
@@ -20,8 +22,8 @@ fn set(variables: &[(&str, &str)]) -> EnvSecrets {
 fn mailer(
     ways: Ways,
     variables: &[(&str, &str)],
-    clock: FakeClock,
-) -> Result<Mailer<AnyTransport, FakeClock, FakeRandom>, Error> {
+    clock: StoppedClock,
+) -> Result<Mailer<AnyTransport, StoppedClock, FakeRandom>, Error> {
     let secrets = set(variables);
     let mut from = Reader::new(&secrets);
     let random = FakeRandom::of([0xab; 16]);
@@ -38,7 +40,7 @@ fn providers() -> Ways {
 /// A program that sends through a server alone.
 fn servers() -> Ways {
     let clock = clock();
-    let timer = FakeTimer::new(&clock);
+    let timer = StoppedTimer::new(&clock);
     Ways::smtp(ScriptedDialer::default(), clock, timer)
 }
 
@@ -136,7 +138,7 @@ fn an_environment_names_a_server_and_it_is_dialed() {
     let dial = Dial::tls(SMTP, 2465).unwrap();
     let dialer = Arc::new(ScriptedDialer::default().unreached(&dial));
     let clock = clock();
-    let timer = FakeTimer::new(&clock);
+    let timer = StoppedTimer::new(&clock);
     let ways = providers().or_smtp(Arc::clone(&dialer), clock.clone(), timer);
     let variables = [
         ("MAIL_THROUGH", "smtp"),

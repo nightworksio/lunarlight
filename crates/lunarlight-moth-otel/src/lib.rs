@@ -37,7 +37,7 @@
 //! use lunarlight_moth::{App, Then};
 //! use lunarlight_moth_otel::{Endpoint, Kind, Trace, Traced, Tracing};
 //! use lunarlight_redact::Redactor;
-//! use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp, answered};
+//! use lunarlight_testkit::{StoppedClock, FakeRandom, ScriptedHttp, answered};
 //!
 //! async fn show(trace: Trace) -> &'static str {
 //!     if let Some(mut span) = trace.span("read the note", Kind::Internal) {
@@ -49,7 +49,7 @@
 //!
 //! const COLLECTOR: &str = "https://collector.example/v1/traces";
 //! let tracing = Tracing::new("notes", Endpoint::json(COLLECTOR), Redactor::builder().build()?);
-//! let clock = FakeClock::at("2026-12-14T09:00:00Z".parse()?);
+//! let clock = StoppedClock::at("2026-12-14T09:00:00Z".parse()?);
 //! let tracer = tracing.start(clock, FakeRandom::seeded(7));
 //! let took = Response::new(200, Headers::new(), "{}");
 //! let collector = Arc::new(ScriptedHttp::default().answering(Method::Post, COLLECTOR, took));
@@ -102,7 +102,7 @@
 //! use lunarlight_moth::{App, Extract, Incoming, TestHost, Wiring};
 //! use lunarlight_moth_otel::{Metered, Metering, Scraped, Temporality};
 //! use lunarlight_redact::Redactor;
-//! use lunarlight_testkit::{FakeClock, answered};
+//! use lunarlight_testkit::{StoppedClock, answered};
 //!
 //! /// The application's guard: a request on its scraper's network alone.
 //! struct Scraper;
@@ -122,7 +122,7 @@
 //!     }
 //! }
 //!
-//! let clock = FakeClock::at("2026-12-14T09:00:00Z".parse()?);
+//! let clock = StoppedClock::at("2026-12-14T09:00:00Z".parse()?);
 //! let redactor = Redactor::builder().build()?;
 //! let meter = Metering::new("notes", redactor, Temporality::Cumulative).start(clock.clone());
 //! let app = App::new(())
@@ -164,7 +164,7 @@
 //! use lunarlight_moth::{App, Logger, Then, field};
 //! use lunarlight_moth_otel::{Endpoint, Logging, Recorded};
 //! use lunarlight_redact::Redactor;
-//! use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+//! use lunarlight_testkit::{StoppedClock, ScriptedHttp, answered};
 //!
 //! async fn order(logger: Logger) -> &'static str {
 //!     logger.with([field("order.id", "o-17")]).info("an order was placed");
@@ -172,7 +172,7 @@
 //! }
 //!
 //! const COLLECTOR: &str = "https://collector.example/v1/logs";
-//! let clock = FakeClock::at("2026-12-14T09:00:00Z".parse()?);
+//! let clock = StoppedClock::at("2026-12-14T09:00:00Z".parse()?);
 //! let redactor = Redactor::builder().build()?;
 //! let logger = Logging::new("orders", Endpoint::json(COLLECTOR), redactor).start(clock);
 //! let took = Response::new(200, Headers::new(), "{}");

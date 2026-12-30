@@ -3,7 +3,7 @@ use std::future::{pending, ready};
 use lunarlight_http::{Headers, Response};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_socket::WebSocket;
-use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedWebSockets, answered};
+use lunarlight_testkit::{FakeRandom, ScriptedWebSockets, StoppedClock, StoppedTimer, answered};
 
 use super::*;
 use crate::driven::testing::Held;
@@ -100,8 +100,8 @@ fn a_driver_waits_for_the_soonest_of_the_session_and_its_sockets() {
 
 #[test]
 fn what_a_socket_received_comes_before_the_time_and_the_time_comes_where_none_did() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let mut links = [linked(Some(true))];
     let heard = timer
         .ran(first(&mut links, Some(at(7)), &clock, &timer))

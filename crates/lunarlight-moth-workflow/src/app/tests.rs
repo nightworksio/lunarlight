@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 
 use lunarlight_moth::{Level, Line};
 use lunarlight_testkit::schedule::utc;
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
+use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 use lunarlight_workflow::{
     Attempt, Failure, Flow, InstanceId, Instances, LIFETIME, STANDARD_TRIES, Status, Steps, Stop,
     Workflow, WorkflowName,
@@ -48,7 +48,7 @@ fn the_job_runs_each_instance_that_is_due_over_the_engine() {
     let kv = Arc::new(FakeKv::default());
     let engine = Engine::new(
         Arc::clone(&kv),
-        FakeClock::default(),
+        StoppedClock::default(),
         FakeRandom::seeded(1),
         "a",
         LIFETIME,
@@ -79,7 +79,7 @@ fn the_job_runs_each_instance_that_is_due_over_the_engine() {
 fn an_instance_this_version_cannot_read_is_a_warning_of_the_job_s() {
     let engine = Engine::new(
         FakeKv::default(),
-        FakeClock::default(),
+        StoppedClock::default(),
         FakeRandom::seeded(1),
         "a",
         LIFETIME,
@@ -114,7 +114,7 @@ fn a_firing_whose_store_does_not_answer_fails_and_a_second_job_is_refused() {
     let kv = Arc::new(FakeKv::default());
     let engine = Engine::new(
         Arc::clone(&kv),
-        FakeClock::default(),
+        StoppedClock::default(),
         FakeRandom::seeded(1),
         "a",
         LIFETIME,

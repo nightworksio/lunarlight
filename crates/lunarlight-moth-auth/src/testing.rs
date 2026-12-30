@@ -14,7 +14,7 @@ use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_moth::{App, Response};
 use lunarlight_secret::Secret;
 use lunarlight_signin::{Bearers, Sessions, Started};
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered, sendable};
+use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered, sendable};
 use lunarlight_token::{Keys, Mint, Signing};
 
 /// The second every test starts at.
@@ -41,14 +41,14 @@ pub(crate) fn bearers(purpose: &str) -> Bearers {
 /// random bytes without end.
 pub(crate) struct Ports {
     pub(crate) kv: Arc<FakeKv>,
-    pub(crate) clock: FakeClock,
+    pub(crate) clock: StoppedClock,
     pub(crate) random: FakeRandom,
 }
 
 impl Ports {
     /// The ports, the random bytes drawn from `seed`.
     pub(crate) fn seeded(seed: u64) -> Self {
-        let clock = FakeClock::at(Timestamp::from_second(NOW).unwrap());
+        let clock = StoppedClock::at(Timestamp::from_second(NOW).unwrap());
         let (kv, random) = (Arc::default(), FakeRandom::seeded(seed));
         Self { kv, clock, random }
     }

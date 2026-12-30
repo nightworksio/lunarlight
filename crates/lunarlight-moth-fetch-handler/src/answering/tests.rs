@@ -6,7 +6,7 @@ use http::Request;
 use jiff::tz::TimeZone;
 use lunarlight_moth::{After, Fired, Limits, StreamBounds};
 use lunarlight_schedule::{Cron, Interval, Schedule};
-use lunarlight_testkit::{FakeTimer, answered};
+use lunarlight_testkit::{StoppedTimer, answered};
 
 use super::*;
 
@@ -50,7 +50,7 @@ fn handed(
         bytes: bytes.to_vec(),
         unread,
     });
-    let timer = Box::new(FakeTimer::default());
+    let timer = Box::new(StoppedTimer::default());
     answered(app.answer_from(head, body, timer, admits)).unwrap()
 }
 
@@ -219,7 +219,7 @@ fn what_it_answers_is_packed_by_the_application_unless_the_runtime_packs() {
             bytes: Vec::new(),
             unread: None,
         });
-        let timer = Box::new(FakeTimer::default());
+        let timer = Box::new(StoppedTimer::default());
         let handed = answered(Answering::answer_from(&app, head, body, timer, None)).unwrap();
         handed.response.headers().get("content-encoding").cloned()
     };

@@ -7,7 +7,7 @@ use lunarlight_moth::{
     App, Connection, Fails, Hold, Line, RateLimits, StartError, TestHost, Unheld,
 };
 use lunarlight_store::{Limit, Limiter, Rate};
-use lunarlight_testkit::{FakeClock, FakeKv, FakeTimer, answered};
+use lunarlight_testkit::{FakeKv, StoppedClock, StoppedTimer, answered};
 
 use super::*;
 use crate::testing::{City, Forecast};
@@ -397,7 +397,7 @@ fn a_batch_is_of_eight_calls_unless_the_limits_say() {
 #[test]
 fn each_call_of_a_post_is_counted_by_the_rate_limit_and_none_past_it_is_made() {
     let bounded = || {
-        let limiter = Limiter::new(FakeKv::default(), FakeClock::default(), Vec::new());
+        let limiter = Limiter::new(FakeKv::default(), StoppedClock::default(), Vec::new());
         let each = Limit::new("each", Rate::every(Duration::from_secs(1)).burst(4));
         let limits = RateLimits::new(limiter);
         App::new(()).rate_limits(limits.limit(each, Fails::Closed, |_| Some(String::new())))
@@ -426,7 +426,7 @@ fn streamed(host: &TestHost<(), lunarlight_moth::Held>, request: Request<Vec<u8>
     let Some(Connection::Events(events)) = Connection::taken(&mut response) else {
         panic!("no stream");
     };
-    let mut writing = events.writing(FakeTimer::default());
+    let mut writing = events.writing(StoppedTimer::default());
     let mut wrote = String::new();
     while let Some(piece) = answered(writing.piece()).unwrap() {
         wrote.push_str(std::str::from_utf8(&piece).unwrap());

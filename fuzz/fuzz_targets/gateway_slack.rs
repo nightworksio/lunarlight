@@ -33,7 +33,7 @@ use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKin
 use lunarlight_port::first;
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket, WebSockets};
-use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer};
+use lunarlight_testkit::{FakeRandom, StoppedClock, StoppedTimer};
 use serde::de::IgnoredAny;
 
 /// The texts the sockets of a driven session receive, in turn across them,
@@ -110,8 +110,8 @@ fn driven(draws: Vec<u8>, limits: Limits, frames: VecDeque<Option<String>>) {
     let settings = Settings::new().limits(limits);
     let session = Session::new(Secret::new("fuzz-token"), settings, FakeRandom::of(draws))
         .expect("the token is one a header carries");
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let sockets = Frames(Arc::new(Mutex::new(frames)));
     let mut driven = Driven::new(session, sockets, Opens, &clock, &timer);
     let run = async {

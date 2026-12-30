@@ -84,7 +84,7 @@ type OverApi = Box<dyn FnOnce(Api) -> AnyTransport + Send>;
 /// use lunarlight_secret::EnvSecrets;
 /// use lunarlight_settings::Reader;
 /// use lunarlight_testkit::{
-///     FakeClock, FakeRandom, FakeTimer, ScriptedDialer, ScriptedHttp, answered,
+///     StoppedClock, FakeRandom, StoppedTimer, ScriptedDialer, ScriptedHttp, answered,
 /// };
 ///
 /// let set = [
@@ -97,8 +97,8 @@ type OverApi = Box<dyn FnOnce(Api) -> AnyTransport + Send>;
 /// let secrets = EnvSecrets::from_vars(set);
 ///
 /// // The host hands over its client, dialer, clock, timer and random bytes.
-/// let clock = FakeClock::default();
-/// let timer = FakeTimer::new(&clock);
+/// let clock = StoppedClock::default();
+/// let timer = StoppedTimer::new(&clock);
 /// let ways = Ways::api(ScriptedHttp::default())
 ///     .or_smtp(ScriptedDialer::default(), clock.clone(), timer);
 ///

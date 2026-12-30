@@ -389,7 +389,7 @@ mod limits {
     use lunarlight_store::{
         Kv, Limit, Limiter, Pair, Rate, Stamped, StoreError, Versionstamp, Window,
     };
-    use lunarlight_testkit::{FakeClock, FakeKv, LaggingKv};
+    use lunarlight_testkit::{FakeKv, LaggingKv, StoppedClock};
     use serde_json::Value;
 
     use super::*;
@@ -399,7 +399,7 @@ mod limits {
     #[derive(Default)]
     struct Kept {
         kv: Arc<FakeKv>,
-        clock: FakeClock,
+        clock: StoppedClock,
     }
 
     impl Kept {
@@ -700,7 +700,7 @@ mod limits {
             let ran = Arc::new(AtomicUsize::new(0));
             let limiter = Limiter::new(
                 Unheard::default(),
-                FakeClock::default(),
+                StoppedClock::default(),
                 vec!["limits".to_owned()],
             );
             let limits = RateLimits::new(limiter).limit(per_second("one", 5), fails, everyone());
@@ -738,7 +738,7 @@ mod limits {
         let raced = |fails| {
             let limiter = Limiter::new(
                 Raced::default(),
-                FakeClock::default(),
+                StoppedClock::default(),
                 vec!["limits".to_owned()],
             );
             let limits =
@@ -773,7 +773,7 @@ mod limits {
             let ran = Arc::new(AtomicUsize::new(0));
             let limiter = Limiter::new(
                 LaggingKv::new(100),
-                FakeClock::default(),
+                StoppedClock::default(),
                 vec!["limits".to_owned()],
             );
             let limits = RateLimits::new(limiter).limit(per_second("one", 1), fails, everyone());
@@ -790,7 +790,7 @@ mod limits {
         let ran = Arc::new(AtomicUsize::new(0));
         let limiter = Limiter::new(
             Raced::default(),
-            FakeClock::default(),
+            StoppedClock::default(),
             vec!["limits".to_owned()],
         );
         let limits = RateLimits::new(limiter)

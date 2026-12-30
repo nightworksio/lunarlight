@@ -1,4 +1,4 @@
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 use lunarlight_testkit::exchange::{header, response};
 
 use super::*;
@@ -500,7 +500,7 @@ fn first_url(session: &mut Session) -> String {
 
 #[test]
 fn a_token_is_asked_for_again_a_margin_before_it_ends_by_the_clock() {
-    let clock = FakeClock::at(Timestamp::from_second(1_800_000_000).unwrap());
+    let clock = StoppedClock::at(Timestamp::from_second(1_800_000_000).unwrap());
     let registry = registry().clock(clock.clone());
     let mut session = Session::pull(&registry, "acme/app").unwrap();
     holding(&mut session, r#"{"token":"t0k","expires_in":300}"#);
@@ -528,7 +528,7 @@ fn a_token_is_asked_for_again_a_margin_before_it_ends_by_the_clock() {
 
 #[test]
 fn a_lifetime_that_cannot_be_read_is_the_protocol_s_and_one_within_the_margin_ends_at_once() {
-    let clock = FakeClock::at(Timestamp::from_second(1_800_000_000).unwrap());
+    let clock = StoppedClock::at(Timestamp::from_second(1_800_000_000).unwrap());
     let registry = registry().clock(clock.clone());
     for (issued, lasts) in [
         (r#"{"token":"t","expires_in":"300"}"#, 50_u64),

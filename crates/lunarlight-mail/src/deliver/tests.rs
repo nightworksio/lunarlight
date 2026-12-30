@@ -1,7 +1,7 @@
 use std::future::pending;
 
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedDialer, ScriptedStream, sendable};
+use lunarlight_testkit::{ScriptedDialer, ScriptedStream, StoppedClock, StoppedTimer, sendable};
 
 use super::*;
 use crate::address::Address;
@@ -60,8 +60,8 @@ fn delivered(
     dialogue: Dialogue,
     waits: Waits,
 ) -> (Result<Reply, Error>, Duration) {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let work = deliver(dialer, HOST, port, dialogue, waits, &clock, &timer);
     let outcome = timer.ran(work).unwrap();
     let took = clock.now().duration_since(Timestamp::UNIX_EPOCH);
@@ -183,8 +183,8 @@ fn the_greeting_waits_from_the_dial_so_a_dial_that_never_ends_ends_too() {
 
 #[test]
 fn a_greeting_that_comes_late_but_in_time_is_taken() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let stream = ScriptedStream::default()
         .answers_at(GREETING, Duration::from_mins(4), &timer)
         .expects(EHLO)
@@ -205,8 +205,8 @@ fn a_greeting_that_comes_late_but_in_time_is_taken() {
 
 #[test]
 fn a_reply_waits_from_when_the_client_spoke_across_every_read_of_it() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let stream = ScriptedStream::default()
         .answers(GREETING)
         .expects(EHLO)
@@ -509,8 +509,8 @@ fn a_place_that_cannot_be_reached_or_is_no_place_is_unanswered_before_any_stage(
     assert_eq!(dialer.finish(), Ok(()));
 
     let dialer = ScriptedDialer::default();
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     for (host, port) in [("not a host", 25), (HOST, 0)] {
         let work = deliver(
             &dialer,
@@ -705,8 +705,8 @@ fn the_waits_are_rfc_5321s_and_lowered_together() {
 
 #[test]
 fn a_delivery_can_be_handed_to_another_thread() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let dialer = ScriptedDialer::default();
     drop(sendable(deliver(
         &dialer,

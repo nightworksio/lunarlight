@@ -1,5 +1,5 @@
 use lunarlight_http::{Headers, Method, UnansweredKind};
-use lunarlight_testkit::{FakeClock, ScriptedHttp, answered, sendable as sent_between_threads};
+use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered, sendable as sent_between_threads};
 
 use super::*;
 
@@ -23,14 +23,14 @@ fn answering(answers: &[&str]) -> ScriptedHttp {
         })
 }
 
-fn clock(second: i64) -> FakeClock {
-    FakeClock::at(Timestamp::from_second(second).unwrap())
+fn clock(second: i64) -> StoppedClock {
+    StoppedClock::at(Timestamp::from_second(second).unwrap())
 }
 
 fn check(
     api: &Introspector,
     http: &ScriptedHttp,
-    clock: &FakeClock,
+    clock: &StoppedClock,
     presented: &str,
 ) -> Result<AccessToken, Refused> {
     answered(sent_between_threads(api.check(http, clock, presented))).unwrap()
@@ -171,7 +171,7 @@ fn an_answer_is_never_kept_past_the_tokens_expiry() {
     http.finish().unwrap();
     // One that expired and is taken by the leeway is not kept at all.
     let http = answering(&[r#"{"active":true,"exp":990}"#; 2]);
-    let clock = FakeClock::at(Timestamp::from_second(1_000).unwrap());
+    let clock = StoppedClock::at(Timestamp::from_second(1_000).unwrap());
     for _ in 0..2 {
         assert!(check(&api, &http, &clock, "late").is_ok());
     }

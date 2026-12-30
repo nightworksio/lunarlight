@@ -35,7 +35,7 @@ use lunarlight_http::HttpError;
 use lunarlight_port::first;
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket, WebSockets};
-use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer};
+use lunarlight_testkit::{FakeRandom, StoppedClock, StoppedTimer};
 use serde::de::IgnoredAny;
 
 /// What the sockets of a driven session receive, in turn across them.
@@ -87,8 +87,8 @@ fn driven(draws: Vec<u8>, limits: Limits, heard: VecDeque<Received>) {
         settings,
         FakeRandom::of(draws),
     );
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let sockets = Heard(Arc::new(Mutex::new(heard)));
     let mut driven = Driven::new(session, sockets, &clock, &timer);
     let run = async {

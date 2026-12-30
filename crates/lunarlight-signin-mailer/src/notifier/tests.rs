@@ -8,7 +8,7 @@ use lunarlight_mailer::{Mailbox, Template};
 use lunarlight_secret::Secret;
 use lunarlight_signin::{Addresses, Contact, LinkMail, LinkPorts, MagicLinks, Outbox, Unkept};
 use lunarlight_testkit::{
-    FakeClock, FakeKv, FakeNotices, FakeRandom, FakeTransport, answered, sendable,
+    FakeKv, FakeNotices, FakeRandom, FakeTransport, StoppedClock, answered, sendable,
 };
 use lunarlight_token::{Keys, Signing, Token};
 
@@ -24,9 +24,9 @@ fn run<F: Future + Send>(future: F) -> F::Output {
 }
 
 /// The mailer of the tests' application, over `transport`.
-fn mailer(transport: FakeTransport) -> Mailer<FakeTransport, FakeClock, FakeRandom> {
+fn mailer(transport: FakeTransport) -> Mailer<FakeTransport, StoppedClock, FakeRandom> {
     let from = Mailbox::parse("hello@notes.example").unwrap();
-    let (clock, random) = (FakeClock::default(), FakeRandom::seeded(1));
+    let (clock, random) = (StoppedClock::default(), FakeRandom::seeded(1));
     Mailer::new(from, "notes.example", transport, clock, random).unwrap()
 }
 
@@ -73,17 +73,17 @@ fn wording() -> Wording {
 }
 
 /// What sends every notice, into a transport that keeps each.
-fn notifier() -> Notifier<FakeTransport, FakeClock, FakeRandom> {
+fn notifier() -> Notifier<FakeTransport, StoppedClock, FakeRandom> {
     Notifier::new(mailer(FakeTransport::default()), wording()).unwrap()
 }
 
 /// What sends sign-in links alone, into a transport that keeps each.
-fn lettering() -> Notifier<FakeTransport, FakeClock, FakeRandom> {
+fn lettering() -> Notifier<FakeTransport, StoppedClock, FakeRandom> {
     Notifier::lettering(mailer(FakeTransport::default()))
 }
 
 /// Each mail `notifier`'s transport was handed, as it was written.
-fn written(notifier: &Notifier<FakeTransport, FakeClock, FakeRandom>) -> Vec<String> {
+fn written(notifier: &Notifier<FakeTransport, StoppedClock, FakeRandom>) -> Vec<String> {
     let sent = notifier.mailer().transport().sent();
     let texts = sent.iter().map(|outgoing| outgoing.written().text());
     texts.map(str::to_owned).collect()
@@ -123,7 +123,7 @@ fn asked<M: Notices + Send + 'static>(links: &MagicLinks, sender: &Arc<M>) -> bo
         RustCrypto::new(FakeRandom::seeded(2)),
     );
     let random = FakeRandom::seeded(3);
-    let clock = FakeClock::at("2026-12-14T09:00:00Z".parse().unwrap());
+    let clock = StoppedClock::at("2026-12-14T09:00:00Z".parse().unwrap());
     let ports = LinkPorts {
         addresses: &who,
         kv: &kv,
@@ -155,7 +155,7 @@ impl Heard {
 }
 
 /// A notifier of every notice that tells `heard`.
-fn hearing(heard: &Arc<Heard>) -> Notifier<FakeTransport, FakeClock, FakeRandom> {
+fn hearing(heard: &Arc<Heard>) -> Notifier<FakeTransport, StoppedClock, FakeRandom> {
     let heard = Arc::clone(heard);
     notifier().telling(move |kind, error| heard.0.lock().unwrap().push((kind, error.clone())))
 }

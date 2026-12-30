@@ -29,7 +29,7 @@ use lunarlight_crypto::JwkSet;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, answered};
+use lunarlight_testkit::{StoppedClock, answered};
 use lunarlight_webhook::openid::Rules;
 use lunarlight_webhook::{Key, Keys, ProofKind, Sent, vendors, verify, verify_sent};
 
@@ -71,7 +71,7 @@ fuzz_target!(|delivery: Delivery| {
     };
     let keys: Keys = [key].into_iter().collect();
     let now = Timestamp::from_second(delivery.now).unwrap_or(Timestamp::UNIX_EPOCH);
-    let clock = FakeClock::at(now);
+    let clock = StoppedClock::at(now);
     let verifier = RustCrypto::verifying();
     for scheme in vendors::ALL {
         let answer = match &delivery.sent {
@@ -107,7 +107,7 @@ fuzz_target!(|delivery: Delivery| {
 });
 
 /// The token the fuzzer wrote, screened and checked with the keys it wrote.
-fn token(delivery: &Delivery, clock: &FakeClock) {
+fn token(delivery: &Delivery, clock: &StoppedClock) {
     let (issuer, audience) = ("https://token.actions.example", "https://hooks.example");
     let rules = if delivery.jwt {
         Rules::jwt(issuer, audience)

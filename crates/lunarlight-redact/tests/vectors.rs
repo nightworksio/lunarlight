@@ -17,7 +17,7 @@ mod runner {
     };
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::vectors::{Vector, described, without_seams};
-    use lunarlight_testkit::{FakeClock, exposed};
+    use lunarlight_testkit::{StoppedClock, exposed};
     use serde_json::{Map, Value, json};
 
     /// Where the vectors of `redact` are.
@@ -186,7 +186,7 @@ mod runner {
         let shortest = usize::try_from(given["shortest"].as_u64().unwrap()).unwrap();
         let rules = builder(&input["rules"]).map_err(|error| error.kind())?;
         let mut learned = Learned::new(rules, NonZeroUsize::new(shortest).unwrap());
-        let clock = given.get("timed").map(|now| FakeClock::at(instant(now)));
+        let clock = given.get("timed").map(|now| StoppedClock::at(instant(now)));
         if let Some(clock) = &clock {
             learned = learned.timed(clock.clone());
         }

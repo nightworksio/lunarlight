@@ -17,7 +17,7 @@ use lunarlight_aws::{Credentials, Signer};
 use lunarlight_clock::Clock as _;
 use lunarlight_encoding::decode_base64;
 use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response};
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 use serde_json::{Map, Value, json};
 
 /// The most bytes an item holds, its attributes' names included.
@@ -46,7 +46,7 @@ pub struct Model {
     url: String,
     table: String,
     signer: Signer,
-    clock: FakeClock,
+    clock: StoppedClock,
     page: usize,
     state: Mutex<State>,
 }
@@ -60,7 +60,7 @@ impl Model {
         table: &str,
         credentials: Credentials,
         region: &str,
-        clock: FakeClock,
+        clock: StoppedClock,
     ) -> Self {
         Self {
             url: url.to_owned(),

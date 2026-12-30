@@ -277,9 +277,9 @@ impl Verdict {
 /// use std::time::Duration;
 ///
 /// use lunarlight_store::{Limit, Limiter, Rate};
-/// use lunarlight_testkit::{FakeClock, FakeKv, answered};
+/// use lunarlight_testkit::{StoppedClock, FakeKv, answered};
 ///
-/// let (kv, clock) = (FakeKv::default(), FakeClock::default());
+/// let (kv, clock) = (FakeKv::default(), StoppedClock::default());
 /// let limiter = Limiter::new(&kv, &clock, vec!["limits".to_owned()]);
 /// let per_address = Limit::new("per-address", Rate::every(Duration::from_secs(1)).burst(2));
 /// let everyone = Limit::new("everyone", Rate::every(Duration::from_millis(10)).burst(100));
@@ -302,9 +302,9 @@ impl Verdict {
 /// use std::time::Duration;
 ///
 /// use lunarlight_store::{Limit, Limiter, Window};
-/// use lunarlight_testkit::{FakeClock, FakeKv, answered};
+/// use lunarlight_testkit::{StoppedClock, FakeKv, answered};
 ///
-/// let (kv, clock) = (FakeKv::default(), FakeClock::default());
+/// let (kv, clock) = (FakeKv::default(), StoppedClock::default());
 /// let limiter = Limiter::new(&kv, &clock, vec!["limits".to_owned()]);
 /// let sign_in = Limit::new("sign-in", Window::of(Duration::from_secs(60)).holds(2));
 /// let chain = [(&sign_in, "account-7")];

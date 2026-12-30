@@ -3,7 +3,7 @@
 
 use jiff::Timestamp;
 use lunarlight_redact::Redactor;
-use lunarlight_testkit::{FakeClock, FakeRandom};
+use lunarlight_testkit::{FakeRandom, StoppedClock};
 use lunarlight_trace::{Endpoint, Export, Tracer, Tracing};
 use serde_json::Value as Json;
 
@@ -27,14 +27,14 @@ pub(crate) fn tracing() -> Tracing {
 
 /// The tracer `tracing` starts on a clock at [`at`]`(0)` and `random`, and
 /// the clock.
-pub(crate) fn started(tracing: Tracing, random: FakeRandom) -> (Tracer, FakeClock) {
-    let clock = FakeClock::at(at(0));
+pub(crate) fn started(tracing: Tracing, random: FakeRandom) -> (Tracer, StoppedClock) {
+    let clock = StoppedClock::at(at(0));
     (tracing.start(clock.clone(), random), clock)
 }
 
 /// A tracer of [`tracing`] on random bytes that never run out, and its
 /// clock.
-pub(crate) fn tracer() -> (Tracer, FakeClock) {
+pub(crate) fn tracer() -> (Tracer, StoppedClock) {
     started(tracing(), FakeRandom::seeded(1))
 }
 

@@ -41,7 +41,7 @@ What is here:
   whatever wakes the program, a timer or a scheduled job.
 
 ```rust
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
+use lunarlight_testkit::{StoppedClock, FakeKv, FakeRandom, answered};
 use lunarlight_workflow::{
     Attempt, Engine, Failure, Flow, InstanceId, LIFETIME, STANDARD_TRIES, Started, Status, Steps,
     Stop, Workflow, WorkflowName, Workflows,
@@ -57,7 +57,7 @@ let body = |steps: Steps, order: String| async move {
     Ok::<(), Stop>(())
 };
 let workflows = Workflows::new().with(Workflow::new(orders.clone(), body))?;
-let (kv, clock, random) = (FakeKv::default(), FakeClock::default(), FakeRandom::seeded(1));
+let (kv, clock, random) = (FakeKv::default(), StoppedClock::default(), FakeRandom::seeded(1));
 let engine = Engine::new(kv, clock, random, "one", LIFETIME)?;
 
 let id = InstanceId::new("o-1")?;

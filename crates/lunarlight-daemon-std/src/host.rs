@@ -186,7 +186,7 @@ impl std::error::Error for NoManager {}
 #[cfg(test)]
 mod tests {
     use lunarlight_said::Says as _;
-    use lunarlight_testkit::{FakeTimer, Scratch};
+    use lunarlight_testkit::{Scratch, StoppedTimer};
 
     use super::*;
 
@@ -209,7 +209,7 @@ mod tests {
 
     #[test]
     fn a_machine_with_a_manager_has_an_installer_for_itself() {
-        let made = installer(owner(), Scope::Machine, FakeTimer::default());
+        let made = installer(owner(), Scope::Machine, StoppedTimer::default());
         assert_eq!(made.is_ok(), here() != System::Other);
     }
 
@@ -217,7 +217,7 @@ mod tests {
     fn a_person_s_directory_is_made_and_the_machine_s_is_not() {
         let made = Scratch::new("lunarlight-daemon-std-directory").unwrap();
         let within = |manager, directory: &Path| {
-            over(manager, directory, owner(), FakeTimer::default())
+            over(manager, directory, owner(), StoppedTimer::default())
                 .map(|_| directory.is_dir())
                 .map_err(|refused| refused.kind())
         };

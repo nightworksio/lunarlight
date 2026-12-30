@@ -23,7 +23,7 @@
 //!
 //! ```
 //! use lunarlight_http::{Headers, Method, Response};
-//! use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp, answered};
+//! use lunarlight_testkit::{StoppedClock, FakeRandom, ScriptedHttp, answered};
 //! use lunarlight_trace::{Endpoint, Kind, Scrub, Tracing};
 //!
 //! /// A redactor that takes the one value this service knows is secret.
@@ -47,7 +47,7 @@
 //!
 //! const COLLECTOR: &str = "https://collector.example/v1/traces";
 //! let tracing = Tracing::new("notes", Endpoint::json(COLLECTOR), Knowing);
-//! let clock = FakeClock::at("2026-12-14T09:00:00Z".parse()?);
+//! let clock = StoppedClock::at("2026-12-14T09:00:00Z".parse()?);
 //! let tracer = tracing.start(clock, FakeRandom::seeded(7));
 //!
 //! let mut span = tracer.begin("read the note", Kind::Internal, None).ok_or("no bytes")?;

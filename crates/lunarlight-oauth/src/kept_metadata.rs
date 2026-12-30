@@ -52,7 +52,7 @@ const METADATA: &str = "metadata";
 /// ```
 /// use lunarlight_http::{Headers, Method, Response};
 /// use lunarlight_oauth::{ProviderMetadata, WellKnown};
-/// use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+/// use lunarlight_testkit::{StoppedClock, ScriptedHttp, answered};
 ///
 /// let kept = ProviderMetadata::new(WellKnown::OpenIdConfiguration, "https://id.example")?;
 /// let document = r#"{"issuer":"https://id.example","token_endpoint":"https://id.example/token"}"#;
@@ -61,7 +61,7 @@ const METADATA: &str = "metadata";
 ///     kept.url(),
 ///     Response::new(200, Headers::new(), document),
 /// );
-/// let clock = FakeClock::default();
+/// let clock = StoppedClock::default();
 /// // The issuer is asked once, however often its metadata is wanted.
 /// for _ in 0..2 {
 ///     let metadata = answered(kept.metadata(&http, &clock))

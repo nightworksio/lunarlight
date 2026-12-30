@@ -7,7 +7,7 @@ use lunarlight_http::{Headers, Http, Response};
 use lunarlight_json::{New, Node, Step};
 use lunarlight_queue::{Envelope, Message, Queue, QueueName, Unfit};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, ScriptedHttp};
+use lunarlight_testkit::{ScriptedHttp, StoppedClock};
 
 use crate::sqs::Sqs;
 
@@ -92,12 +92,12 @@ pub(crate) fn credentials() -> Credentials {
 }
 
 /// The clock every request is signed at.
-pub(crate) fn clock() -> FakeClock {
-    FakeClock::at("2026-12-14T03:00:00Z".parse().unwrap())
+pub(crate) fn clock() -> StoppedClock {
+    StoppedClock::at("2026-12-14T03:00:00Z".parse().unwrap())
 }
 
 /// SQS in [`REGION`] over `http`, its queues named with `app-` first.
-pub(crate) fn sqs<H: Http>(http: H) -> Sqs<H, FakeClock> {
+pub(crate) fn sqs<H: Http>(http: H) -> Sqs<H, StoppedClock> {
     Sqs::new(REGION, None, credentials(), http, clock())
         .unwrap()
         .prefixed("app-")

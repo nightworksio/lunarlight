@@ -1,7 +1,7 @@
 //! Proofs made and read, held to the example the W3C publishes for the
 //! cryptosuite and to documents written here.
 
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 use lunarlight_testkit::vectors::unhex;
 use sha2::{Digest as _, Sha256};
 
@@ -605,7 +605,7 @@ fn a_document_is_read_and_proved_within_the_caller_s_limits() {
 
 #[test]
 fn a_proof_meets_a_purpose_and_a_time() {
-    let at = |text: &str| FakeClock::at(text.parse().unwrap());
+    let at = |text: &str| StoppedClock::at(text.parse().unwrap());
     let demands = Demands::new("assertionMethod");
     assert_eq!(
         demands,

@@ -8,7 +8,7 @@ use lunarlight_files::{
 };
 use lunarlight_http::{Headers, Method, Response};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, ScriptedHttp, answered, received};
+use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered, received};
 
 use super::*;
 
@@ -26,8 +26,8 @@ pub(super) fn keys() -> Credentials {
     Credentials::new(Secret::new("AKIDEXAMPLE"), Secret::new("wJalrXUtnFEMI"))
 }
 
-fn clock() -> FakeClock {
-    FakeClock::at("2026-12-14T12:00:00Z".parse().unwrap())
+fn clock() -> StoppedClock {
+    StoppedClock::at("2026-12-14T12:00:00Z".parse().unwrap())
 }
 
 fn answer(status: u16, body: &str) -> Response {

@@ -2,7 +2,7 @@ use http::Response;
 use http::header::SET_COOKIE;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_store::{FailedKind, StoreError};
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom};
+use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock};
 use lunarlight_token::Code;
 
 use super::*;
@@ -37,7 +37,7 @@ fn typed(text: &str) -> Secret<String> {
 }
 
 /// The ports the tests hand a second factor, over the store `K`.
-type Handed<'d, K> = FactorPorts<'d, Reached, K, RustCrypto<FakeRandom>, FakeRandom, FakeClock>;
+type Handed<'d, K> = FactorPorts<'d, Reached, K, RustCrypto<FakeRandom>, FakeRandom, StoppedClock>;
 
 /// An application's second factor, and what it is handed.
 struct Desk {

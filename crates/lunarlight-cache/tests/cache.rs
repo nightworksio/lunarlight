@@ -21,7 +21,7 @@ mod cache {
     use lunarlight_lock::MOST_KEYS;
     use lunarlight_store::{Kv, Lease, PageSize, Record, StoreError, Unfit};
     use lunarlight_testkit::{
-        FakeClock, FakeKv, FakeRandom, FakeTimer, LaggingKv, answered, poll_once, sendable,
+        FakeKv, FakeRandom, LaggingKv, StoppedClock, StoppedTimer, answered, poll_once, sendable,
     };
 
     use crate::store::{Trouble, Troubled};
@@ -41,13 +41,13 @@ mod cache {
             .stale_if_error(Duration::from_secs(50)),
     );
 
-    type Local<'a, K> = Cache<&'a K, &'a FakeClock, FakeTimer, FakeRandom>;
+    type Local<'a, K> = Cache<&'a K, &'a StoppedClock, StoppedTimer, FakeRandom>;
 
     /// One process's cache over `kv`, told apart from another's by `seed`.
-    fn process<'a, K: Kv>(kv: &'a K, clock: &'a FakeClock, seed: u64) -> Local<'a, K> {
+    fn process<'a, K: Kv>(kv: &'a K, clock: &'a StoppedClock, seed: u64) -> Local<'a, K> {
         let prefix = vec!["cache".to_owned()];
         let random = FakeRandom::seeded(seed);
-        Cache::new(kv, clock, FakeTimer::new(clock), random, prefix)
+        Cache::new(kv, clock, StoppedTimer::new(clock), random, prefix)
     }
 
     fn done<F: Future>(future: F) -> F::Output {
@@ -113,7 +113,7 @@ mod cache {
 
     #[test]
     fn a_value_is_kept_for_its_time_and_worked_out_again_after() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let cache = process(&kv, &clock, 1);
         let key = keep(&cache, PAGE, "one");
         clock.advance(Duration::from_millis(99_999));
@@ -132,7 +132,7 @@ mod cache {
 
     #[test]
     fn a_value_is_fresh_from_when_it_was_worked_out() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let cache = process(&kv, &clock, 1);
         let key = PAGE.key("a").unwrap();
         let slow = async || {
@@ -148,12 +148,12 @@ mod cache {
     fn a_lifetime_is_cut_short_by_a_drawn_share() {
         const SPREAD: Kind<Everyone, String> =
             Kind::new("spread", Lifetimes::new(Duration::from_secs(100)));
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         // The name of the process, and then half of what may be drawn.
         let mut drawn = vec![1; 16];
         drawn.extend([0x80, 0]);
         let prefix = vec!["cache".to_owned()];
-        let timer = FakeTimer::new(&clock);
+        let timer = StoppedTimer::new(&clock);
         let cache = Cache::new(&kv, &clock, timer, FakeRandom::of(drawn), prefix);
         let key = keep(&cache, SPREAD, "one");
         clock.advance(Duration::from_millis(94_999));
@@ -164,7 +164,7 @@ mod cache {
 
     #[test]
     fn of_the_readers_of_one_process_one_works_and_the_others_wait() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let cache = process(&kv, &clock, 1);
         let key = PAGE.key("a").unwrap();
         let open = Cell::new(false);
@@ -187,7 +187,7 @@ mod cache {
 
     #[test]
     fn of_two_processes_one_works_and_the_other_looks_again() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let (here, there) = (process(&kv, &clock, 1), process(&kv, &clock, 2));
         let key = PAGE.key("a").unwrap();
         let open = Cell::new(false);
@@ -212,12 +212,12 @@ mod cache {
 
     #[test]
     fn a_process_that_stopped_holds_nobody_up_past_a_turn() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let lease = Lease::new(&kv, &clock, at("turn", "page", "a"), 1000 * SECOND).unwrap();
         done(lease.take("stopped")).unwrap();
         let cache = process(&kv, &clock, 1).within(Limits::new().turn(2 * SECOND));
         let key = PAGE.key("a").unwrap();
-        let timer = FakeTimer::new(&clock);
+        let timer = StoppedTimer::new(&clock);
         let served = timer.ran(cache.get(&key, || says("own"))).unwrap().unwrap();
         assert_eq!(served.how, How::Worked(Kept::Kept));
         let waits = [50, 100, 200, 400, 800, 450].map(Duration::from_millis);
@@ -226,12 +226,12 @@ mod cache {
 
     #[test]
     fn a_turn_whose_holder_lapsed_is_taken_over() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let lease = Lease::new(&kv, &clock, at("turn", "page", "a"), SECOND).unwrap();
         done(lease.take("stopped")).unwrap();
         let cache = process(&kv, &clock, 1);
         let key = PAGE.key("a").unwrap();
-        let timer = FakeTimer::new(&clock);
+        let timer = StoppedTimer::new(&clock);
         timer.ran(cache.get(&key, || says("own"))).unwrap().unwrap();
         // 50 + 100 + 200 + 400 ms are short of the second, and 800 more past.
         assert_eq!(timer.waits().len(), 5);
@@ -240,7 +240,7 @@ mod cache {
 
     #[test]
     fn work_that_is_dropped_keeps_nothing_and_leaves_the_turn_free() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let cache = process(&kv, &clock, 1);
         let key = PAGE.key("a").unwrap();
         {
@@ -253,7 +253,7 @@ mod cache {
 
     #[test]
     fn a_failure_is_not_kept_and_the_next_in_line_tries() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let cache = process(&kv, &clock, 1);
         let key = PAGE.key("a").unwrap();
         assert_eq!(done(cache.get(&key, fails)).unwrap_err(), "down");
@@ -266,7 +266,7 @@ mod cache {
 
     #[test]
     fn a_stale_value_is_served_while_one_reader_works_it_out_again() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let (here, there) = (process(&kv, &clock, 1), process(&kv, &clock, 2));
         let key = keep(&here, LENIENT, "old");
         clock.advance(100 * SECOND);
@@ -288,7 +288,7 @@ mod cache {
 
     #[test]
     fn a_stale_value_is_served_in_place_of_a_failure_for_its_time() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let cache = process(&kv, &clock, 1);
         let key = keep(&cache, LENIENT, "old");
         // While it is served stale anyway, and after, up to its last moment.
@@ -309,7 +309,7 @@ mod cache {
             "brief",
             PLAIN.stale_while_revalidate(Duration::from_secs(10)),
         );
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let cache = process(&kv, &clock, 1);
         let key = keep(&cache, BRIEF, "old");
         clock.advance(105 * SECOND);
@@ -321,7 +321,7 @@ mod cache {
 
     #[test]
     fn a_host_answers_first_and_refreshes_after() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let (here, there) = (process(&kv, &clock, 1), process(&kv, &clock, 2));
         let key = keep(&here, LENIENT, "old");
         assert_eq!(done(here.refresh(&key, unasked)), Ok(Refreshed::Fresh));
@@ -349,7 +349,7 @@ mod cache {
 
     #[test]
     fn a_store_that_fails_leaves_the_work_done() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let cache = process(&kv, &clock, 1);
         let key = PAGE.key("a").unwrap();
         let gone = || StoreError::unavailable("gone");
@@ -376,7 +376,7 @@ mod cache {
 
     #[test]
     fn a_store_that_fails_later_loses_no_stale_value_and_no_turn() {
-        let (kv, clock) = (Troubled::default(), FakeClock::default());
+        let (kv, clock) = (Troubled::default(), StoppedClock::default());
         let cache = process(&kv, &clock, 1);
         let key = keep(&cache, LENIENT, "old");
         clock.advance(100 * SECOND);
@@ -397,7 +397,7 @@ mod cache {
 
     #[test]
     fn a_value_another_process_has_just_kept_is_served_and_not_worked_out() {
-        let (kv, clock) = (Troubled::default(), FakeClock::at(Timestamp::UNIX_EPOCH));
+        let (kv, clock) = (Troubled::default(), StoppedClock::at(Timestamp::UNIX_EPOCH));
         let cache = process(&kv, &clock, 1);
         let turn = |name| done(kv.get(&at("turn", "page", name))).unwrap();
         // Before the lease was taken, which is let go of again.
@@ -420,14 +420,14 @@ mod cache {
         done(lease.take("a process")).unwrap();
         kv.trouble(3, Trouble::Kept(0, 1000));
         let key = PAGE.key("d").unwrap();
-        let served = FakeTimer::new(&clock).ran(cache.get(&key, unasked));
+        let served = StoppedTimer::new(&clock).ran(cache.get(&key, unasked));
         assert_eq!(served.unwrap().unwrap().how, How::Stale);
     }
 
     #[test]
     fn what_cannot_be_read_is_a_miss_and_is_written_over() {
         const BYTES: Kind<Everyone, Vec<u8>> = Kind::new("page", PLAIN);
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let cache = process(&kv, &clock, 1);
         put(&kv, &at("entry", "page", "a"), b"{\"from\":\"another\"}\n");
         keep(&cache, PAGE, "own");
@@ -465,7 +465,7 @@ mod cache {
     #[test]
     fn a_value_past_the_bound_or_with_no_bytes_is_served_and_not_kept() {
         const NONE: Kind<Everyone, Unwritten> = Kind::new("none", PLAIN);
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let cache = process(&kv, &clock, 1).within(Limits::new().bytes(3));
         assert_eq!(cache.limits().most_bytes(), 3);
         let key = PAGE.key("a").unwrap();
@@ -483,7 +483,7 @@ mod cache {
 
     #[test]
     fn a_value_forgotten_while_it_was_worked_out_is_not_kept() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let cache = process(&kv, &clock, 1);
         let key = PAGE.key("a").unwrap();
         // Once where the key holds nothing and once where it holds a value.
@@ -504,7 +504,7 @@ mod cache {
 
     #[test]
     fn a_value_forgotten_is_served_for_as_long_as_the_store_lags() {
-        let (kv, clock) = (LaggingKv::new(1), FakeClock::default());
+        let (kv, clock) = (LaggingKv::new(1), StoppedClock::default());
         let cache = process(&kv, &clock, 1);
         let key = keep(&cache, PAGE, "kept");
         // The one read that does not see it yet.
@@ -516,7 +516,7 @@ mod cache {
 
     #[test]
     fn a_value_written_each_time_it_is_forgotten_is_said_to_be() {
-        let (kv, clock) = (Troubled::default(), FakeClock::default());
+        let (kv, clock) = (Troubled::default(), StoppedClock::default());
         let cache = process(&kv, &clock, 1);
         let key = keep(&cache, PAGE, "kept");
         // The first write loses to another, and the second is the mark.
@@ -533,7 +533,7 @@ mod cache {
     #[test]
     fn one_subject_s_value_is_never_another_s_or_everyone_s() {
         const OWN: Kind<Subject, String> = Kind::new("page", PLAIN);
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let cache = process(&kv, &clock, 1);
         let keys = [
             PAGE.key("a").unwrap(),
@@ -551,7 +551,7 @@ mod cache {
 
     #[test]
     fn a_sweep_removes_what_is_past_its_time_and_nothing_else() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let cache = process(&kv, &clock, 1).within(Limits::new().turn(10 * SECOND));
         let key = keep(&cache, PAGE, "old");
         keep(&cache, LENIENT, "lenient");
@@ -598,7 +598,7 @@ mod cache {
 
     #[test]
     fn a_sweep_counts_only_what_it_removed_itself() {
-        let (kv, clock) = (Troubled::default(), FakeClock::default());
+        let (kv, clock) = (Troubled::default(), StoppedClock::default());
         let cache = process(&kv, &clock, 1);
         keep(&cache, PAGE, "old");
         clock.advance(100 * SECOND);
@@ -623,7 +623,7 @@ mod cache {
 
     #[test]
     fn a_sweep_goes_on_where_its_last_page_ended() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let cache = process(&kv, &clock, 1);
         for name in ["a", "b", "c"] {
             let key = PAGE.key(name).unwrap();
@@ -639,10 +639,10 @@ mod cache {
 
     #[test]
     fn a_cache_with_no_name_or_no_turn_takes_no_lease() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let lease = Lease::new(&kv, &clock, at("turn", "page", "a"), 1000 * SECOND).unwrap();
         done(lease.take("a process")).unwrap();
-        let timer = FakeTimer::new(&clock);
+        let timer = StoppedTimer::new(&clock);
         let prefix = vec!["cache".to_owned()];
         let unnamed = Cache::new(&kv, &clock, &timer, FakeRandom::of(Vec::new()), prefix);
         let at_once = process(&kv, &clock, 1).within(Limits::new().turn(Duration::ZERO));
@@ -658,7 +658,7 @@ mod cache {
 
     #[test]
     fn a_reader_past_the_keys_the_lock_keeps_is_not_refused() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let cache = process(&kv, &clock, 1).within(Limits::new().turn(Duration::ZERO));
         let stale = keep(&cache, LENIENT, "old");
         clock.advance(100 * SECOND);
@@ -680,7 +680,7 @@ mod cache {
 
     #[test]
     fn a_cache_shows_its_bounds_alone_and_its_futures_move_between_threads() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
         let cache = process(&kv, &clock, 1);
         let shown = format!("{cache:?}");
         assert!(shown.starts_with("Cache { limits: Limits {"), "{shown}");

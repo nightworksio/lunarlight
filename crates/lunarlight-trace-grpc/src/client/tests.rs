@@ -9,7 +9,7 @@ use hyper::body::{Frame, Incoming};
 use hyper::server::conn::http2 as server;
 use hyper::service::service_fn;
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, FakeRandom, FakeScrub, SilentHost};
+use lunarlight_testkit::{FakeRandom, FakeScrub, SilentHost, StoppedClock};
 use lunarlight_trace::{Endpoint, Kind, Signal, Tracing, grpc};
 use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
@@ -147,7 +147,7 @@ fn client() -> Grpc {
 
 /// A tracer of the service `notes` sending to `endpoint`.
 fn tracer(endpoint: Endpoint) -> lunarlight_trace::Tracer {
-    let clock = FakeClock::at("2026-12-15T09:00:00Z".parse().unwrap());
+    let clock = StoppedClock::at("2026-12-15T09:00:00Z".parse().unwrap());
     Tracing::new("notes", endpoint, FakeScrub::shipped()).start(clock, FakeRandom::seeded(3))
 }
 

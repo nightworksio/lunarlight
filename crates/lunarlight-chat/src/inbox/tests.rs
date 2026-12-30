@@ -4,7 +4,7 @@ use lunarlight_http::base::origin_of;
 use lunarlight_http::percent;
 use lunarlight_http::{Headers, Method};
 use lunarlight_testkit::exchange::header;
-use lunarlight_testkit::{FakeClock, answered};
+use lunarlight_testkit::{StoppedClock, answered};
 use lunarlight_webhook::{Keys, verify};
 use serde_json::{Value as Json, json};
 
@@ -30,7 +30,7 @@ fn slack_verified() -> Verified {
         ("X-Slack-Signature", SLACK_SIGNATURE),
     ]);
     let keys = Keys::from(Secret::new(SLACK_SECRET.to_owned()));
-    let clock = FakeClock::at("2018-07-12T18:36:58Z".parse::<Timestamp>().unwrap());
+    let clock = StoppedClock::at("2018-07-12T18:36:58Z".parse::<Timestamp>().unwrap());
     let crypto = RustCrypto::verifying();
     let checked = verify(
         &crypto,
@@ -47,7 +47,7 @@ fn slack_verified() -> Verified {
 fn matrix_verified(body: &str) -> Verified {
     let headers = Headers::received([("Authorization", "Bearer hs-token")]);
     let keys = Keys::from(Secret::new("hs-token".to_owned()));
-    let clock = FakeClock::at("2027-01-15T08:00:00Z".parse::<Timestamp>().unwrap());
+    let clock = StoppedClock::at("2027-01-15T08:00:00Z".parse::<Timestamp>().unwrap());
     let crypto = RustCrypto::verifying();
     let checked = verify(
         &crypto,
@@ -172,7 +172,7 @@ fn each_service_is_checked_under_its_own_scheme_or_rules() {
         Some("matrix_appservice")
     );
     let (verifier, headers, keys) = (RustCrypto::verifying(), Headers::new(), JwkSet::default());
-    let clock = FakeClock::at("2027-01-15T08:00:00Z".parse::<Timestamp>().unwrap());
+    let clock = StoppedClock::at("2027-01-15T08:00:00Z".parse::<Timestamp>().unwrap());
     assert!(
         Inbox::slack()
             .check_token(&verifier, &headers, &keys, &clock)
@@ -255,7 +255,7 @@ fn a_delivery_vouched_for_by_another_scheme_is_not_read() {
     // is, and names no id: its scheme tells it apart.
     let headers = Headers::received([("X-Gitlab-Token", "hs-token")]);
     let keys = Keys::from(Secret::new("hs-token".to_owned()));
-    let clock = FakeClock::at("2027-01-15T08:00:00Z".parse::<Timestamp>().unwrap());
+    let clock = StoppedClock::at("2027-01-15T08:00:00Z".parse::<Timestamp>().unwrap());
     let crypto = RustCrypto::verifying();
     let checked = verify(
         &crypto,
@@ -284,7 +284,7 @@ fn bot_framework_token(text: &str, cloud: BotFramework, app: &str) -> IdToken {
     let keys = BotFramework::endorsed(set.as_bytes(), TEAMS_CHANNEL).unwrap();
     let verifier =
         RustCrypto::verifying().taking_rsa_from(lunarlight_webhook::openid::FEWEST_RSA_BITS);
-    let clock = FakeClock::at("2027-01-15T08:00:00Z".parse::<Timestamp>().unwrap());
+    let clock = StoppedClock::at("2027-01-15T08:00:00Z".parse::<Timestamp>().unwrap());
     answered(cloud.rules(app).check(&verifier, token, &keys, &clock))
         .unwrap()
         .unwrap()

@@ -63,11 +63,11 @@ pub const SWEEP_JOB: &str = "sign-in-sweep";
 /// use lunarlight_rand::Undrawn;
 /// use lunarlight_secret::Secret;
 /// use lunarlight_signin::{Bearers, Sessions};
-/// use lunarlight_testkit::{FakeClock, FakeKv};
+/// use lunarlight_testkit::{StoppedClock, FakeKv};
 /// use lunarlight_token::Keys;
 ///
 /// let key = SharedKey::new(Secret::named("API_KEY", vec![7; 32]))?;
-/// let (kv, clock) = (Arc::new(FakeKv::default()), FakeClock::default());
+/// let (kv, clock) = (Arc::new(FakeKv::default()), StoppedClock::default());
 /// let sessions = Sessions::new().idle(Duration::from_mins(10));
 /// let app = App::new(())
 ///     .bearers(
@@ -185,12 +185,12 @@ pub trait AppAuth: Sized {
     /// use lunarlight_rand::Undrawn;
     /// use lunarlight_secret::Secret;
     /// use lunarlight_signin::{CookieKeys, IrrevocableSessions};
-    /// use lunarlight_testkit::FakeClock;
+    /// use lunarlight_testkit::StoppedClock;
     ///
     /// let key = SharedKey::new(Secret::named("COOKIE_KEY", vec![7; 32]))?;
     /// let sessions = IrrevocableSessions::new(CookieKeys::new(key)?);
     /// let app = App::new(())
-    ///     .irrevocable_sessions(sessions, RustCrypto::new(Undrawn), FakeClock::default())
+    ///     .irrevocable_sessions(sessions, RustCrypto::new(Undrawn), StoppedClock::default())
     ///     .get("/me", |session: Session| async move {
     ///         session.subject().to_owned()
     ///     })?;
@@ -225,7 +225,7 @@ pub trait AppAuth: Sized {
     /// use lunarlight_moth_auth::{AccessToken, ApiAccess, AppAuth, Scopes};
     /// use lunarlight_oauth::{Client, Introspector, ProtectedResource};
     /// use lunarlight_secret::Secret;
-    /// use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+    /// use lunarlight_testkit::{StoppedClock, ScriptedHttp, answered};
     ///
     /// /// What reading the notes needs.
     /// struct Reads;
@@ -251,7 +251,7 @@ pub trait AppAuth: Sized {
     ///     .scope("notes:read");
     /// let client = Client::basic("notes-api", Secret::named("CLIENT_SECRET", "s3cr3t"));
     /// let issuer = Introspector::new(endpoint, client)?.audience("https://api.example");
-    /// let access = ApiAccess::introspected(api, issuer, http, FakeClock::default())?;
+    /// let access = ApiAccess::introspected(api, issuer, http, StoppedClock::default())?;
     /// let app = App::new(()).access_tokens(access)?.get("/notes", notes)?;
     ///
     /// let asked = http::Request::get("/notes").header("authorization", "Bearer 2YotnFZ");
@@ -308,9 +308,9 @@ pub trait AppAuth: Sized {
     /// use lunarlight_signin::Sessions;
     /// use lunarlight_store::PageSize;
     /// use lunarlight_testkit::schedule::utc;
-    /// use lunarlight_testkit::{FakeClock, FakeKv};
+    /// use lunarlight_testkit::{StoppedClock, FakeKv};
     ///
-    /// let (kv, clock) = (Arc::new(FakeKv::default()), FakeClock::default());
+    /// let (kv, clock) = (Arc::new(FakeKv::default()), StoppedClock::default());
     /// let (hourly, size) = (utc("7 * * * *")?, PageSize::new(200)?);
     /// let app = App::new(()).sweep_sign_ins(Sessions::new(), kv, clock, (hourly, size))?;
     /// assert_eq!(app.jobs().next().map(|(name, _)| name), Some(SWEEP_JOB));

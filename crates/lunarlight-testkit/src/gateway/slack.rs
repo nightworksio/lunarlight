@@ -142,7 +142,7 @@ mod tests {
     use lunarlight_socket::Received;
 
     use super::*;
-    use crate::{FakeClock, FakeRandom, FakeTimer, ScriptedWebSocket, ScriptedWebSockets};
+    use crate::{FakeRandom, ScriptedWebSocket, ScriptedWebSockets, StoppedClock, StoppedTimer};
 
     const HELLO: &str = r#"{"type":"hello","num_connections":1}"#;
     const ENVELOPE: &str = r#"{"envelope_id":"e-1","type":"events_api","payload":{"event":{}}}"#;
@@ -154,8 +154,8 @@ mod tests {
     /// What `app` makes of a session over `sockets`: how each event it was
     /// handed was, by the envelope's id or the greeting's count.
     fn served(app: &FakeSlackApp, sockets: &ScriptedWebSockets) -> Vec<String> {
-        let clock = FakeClock::default();
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::default();
+        let timer = StoppedTimer::new(&clock);
         let http = opening();
         let token = Secret::new("app-level-token".to_owned());
         let session = Session::new(token, Settings::new(), FakeRandom::of([])).unwrap();

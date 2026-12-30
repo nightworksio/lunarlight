@@ -31,7 +31,7 @@ mod tests {
         Consumer, Envelope, Failure, Message, MessageId, Queue, QueueName, Received, Unfit,
     };
     use lunarlight_rand::Undrawn;
-    use lunarlight_testkit::{FakeBacklog, FakeClock, answered};
+    use lunarlight_testkit::{FakeBacklog, StoppedClock, answered};
 
     use super::*;
 
@@ -52,7 +52,7 @@ mod tests {
     fn a_firing_polls_as_many_rounds_as_it_may_and_says_why_it_stopped() {
         let envelope = Envelope::new("/nudges", "example.nudge.sent").unwrap();
         let nudges = Queue::new(QueueName::new("nudges").unwrap(), envelope);
-        let queue = FakeBacklog::new(&FakeClock::default(), Duration::from_secs(60)).unwrap();
+        let queue = FakeBacklog::new(&StoppedClock::default(), Duration::from_secs(60)).unwrap();
         let queue = Arc::new(queue);
         for id in ["a", "b", "c", "d", "e"] {
             let id = MessageId::new(id).unwrap();

@@ -1,6 +1,6 @@
 use jiff::Timestamp;
 use lunarlight_secret::{Secret, SecretText};
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 
 use super::*;
 use crate::MediaReading;
@@ -91,7 +91,7 @@ fn a_cookie_that_cannot_be_written_says_its_rule_and_not_its_value() {
 
 #[test]
 fn a_cookie_a_jar_did_not_keep_is_the_setter_s_to_correct() {
-    let jar = Jar::new(FakeClock::at(Timestamp::UNIX_EPOCH));
+    let jar = Jar::new(StoppedClock::at(Timestamp::UNIX_EPOCH));
     let refused = jar
         .set("ftp://files.example/", &SetCookie::parse("a=b").unwrap())
         .unwrap_err();

@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use lunarlight_egress::{Egress, Origins, Outward, Policy, Timed, Timeout, Unkept};
 use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
-use lunarlight_testkit::{FakeClock, FakeResolver, FakeTimer, ScriptedHttp};
+use lunarlight_testkit::{FakeResolver, ScriptedHttp, StoppedClock, StoppedTimer};
 
 use crate::shared::{OUT_V4, at, get, ip, moved, ok};
 
@@ -29,7 +29,7 @@ fn policy() -> Policy {
 }
 
 /// A client that redirects twice and then answers, each after `each`.
-fn thrice(each: Duration, timer: &FakeTimer) -> ScriptedHttp {
+fn thrice(each: Duration, timer: &StoppedTimer) -> ScriptedHttp {
     ScriptedHttp::default()
         .late(Method::Get, FIRST, moved(SECOND), each, timer)
         .late(Method::Get, SECOND, moved(THIRD), each, timer)
@@ -39,7 +39,7 @@ fn thrice(each: Duration, timer: &FakeTimer) -> ScriptedHttp {
 /// How many requests a client was handed, and what came of the first.
 fn came(
     http: &ScriptedHttp,
-    timer: &FakeTimer,
+    timer: &StoppedTimer,
     policy: Policy,
 ) -> (usize, Result<Response, HttpError>) {
     let egress = Egress::new(http, at(&[OUT_V4]).timing(timer), policy);
@@ -50,7 +50,7 @@ fn came(
 /// Each hop is well within its own time, and it is all of them that count.
 #[test]
 fn a_request_is_given_up_on_where_its_redirects_together_pass_the_deadline() {
-    let timer = FakeTimer::new(&FakeClock::default());
+    let timer = StoppedTimer::new(&StoppedClock::default());
     let http = thrice(seconds(4), &timer);
     let (sent, answer) = came(&http, &timer, policy());
     let passed = answer.unwrap_err();
@@ -63,7 +63,7 @@ fn a_request_is_given_up_on_where_its_redirects_together_pass_the_deadline() {
 
 #[test]
 fn a_request_done_as_the_deadline_passes_is_answered() {
-    let timer = FakeTimer::new(&FakeClock::default());
+    let timer = StoppedTimer::new(&StoppedClock::default());
     let http = ScriptedHttp::default()
         .late(Method::Get, FIRST, moved(SECOND), seconds(4), &timer)
         .late(Method::Get, SECOND, ok(), seconds(5), &timer);
@@ -75,7 +75,7 @@ fn a_request_done_as_the_deadline_passes_is_answered() {
 /// With none, each hop has its own time and there is no other.
 #[test]
 fn a_request_under_no_deadline_takes_as_long_as_its_hops() {
-    let timer = FakeTimer::new(&FakeClock::default());
+    let timer = StoppedTimer::new(&StoppedClock::default());
     let http = thrice(seconds(20), &timer);
     let untimed = Policy {
         deadline: None,
@@ -90,7 +90,7 @@ fn a_request_under_no_deadline_takes_as_long_as_its_hops() {
 /// is given up on.
 #[test]
 fn a_lookup_and_an_answer_that_never_ends_are_within_the_deadline() {
-    let timer = FakeTimer::new(&FakeClock::default());
+    let timer = StoppedTimer::new(&StoppedClock::default());
     let brief = Policy {
         connect: Timeout::seconds::<30>(),
         ..policy()
@@ -112,7 +112,7 @@ fn a_lookup_and_an_answer_that_never_ends_are_within_the_deadline() {
 
 #[test]
 fn a_request_let_follow_named_origins_is_held_to_the_deadline_as_well() {
-    let timer = FakeTimer::new(&FakeClock::default());
+    let timer = StoppedTimer::new(&StoppedClock::default());
     let http = thrice(seconds(4), &timer);
     let egress = Egress::new(&http, at(&[OUT_V4]).timing(&timer), policy());
     let origins = Origins::new(Vec::<String>::new()).unwrap().redirects(2);
@@ -125,10 +125,10 @@ fn a_request_let_follow_named_origins_is_held_to_the_deadline_as_well() {
 /// and one that has none says so.
 #[test]
 fn a_hosted_client_keeps_a_deadline_where_it_has_a_timer() {
-    let timer = FakeTimer::new(&FakeClock::default());
+    let timer = StoppedTimer::new(&StoppedClock::default());
     let hosted = policy().outward(Outward::NamesUnchecked);
     let http = thrice(seconds(4), &timer);
-    let egress: Egress<_, Timed<FakeTimer>> =
+    let egress: Egress<_, Timed<StoppedTimer>> =
         Egress::hosted_on(&http, timer.clone(), hosted.clone()).unwrap();
     let answer = timer.ran(egress.send(get(FIRST))).unwrap();
     assert_eq!(http.finish(), Ok(()));
@@ -154,7 +154,7 @@ impl Http for Bulky {
 /// Whoever sends a request holds its future, so the client's is not in it.
 #[test]
 fn a_request_under_way_is_small_however_much_its_client_holds() {
-    let timer = FakeTimer::new(&FakeClock::default());
+    let timer = StoppedTimer::new(&StoppedClock::default());
     let untimed = Policy {
         deadline: None,
         ..policy()

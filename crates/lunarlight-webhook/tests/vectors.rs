@@ -22,7 +22,7 @@ mod runner {
     use lunarlight_http::Headers;
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::{Vector, described, without_seams};
-    use lunarlight_testkit::{FakeClock, FakeSeen, answered};
+    use lunarlight_testkit::{FakeSeen, StoppedClock, answered};
     use lunarlight_webhook::{
         Encoding, Hash, Key, Keys, MOST_SIGNATURES, Refused, Scheme, Seen, Sent, Verified, openid,
         vendors, verify, verify_sent,
@@ -116,7 +116,7 @@ mod runner {
         use lunarlight_crypto::{Algorithm, JwkSet};
         use lunarlight_http::Headers;
         use lunarlight_secret::Secret;
-        use lunarlight_testkit::{FakeClock, answered};
+        use lunarlight_testkit::{StoppedClock, answered};
         use lunarlight_webhook::{Refused, Verified, openid};
         use serde_json::{Value, json};
 
@@ -183,7 +183,7 @@ mod runner {
         /// one the check accepts, the screen always passes.
         pub(super) fn id_token(given: &Value, now: Timestamp) -> Result<Verified, Refused> {
             let written = given["token"].as_str().unwrap();
-            let (rules, verifier, clock) = (rules(given), verifier(), FakeClock::at(now));
+            let (rules, verifier, clock) = (rules(given), verifier(), StoppedClock::at(now));
             let screened = given["screen"].as_bool() == Some(true);
             let screen = rules.screen(written, &clock);
             if screened {
@@ -214,7 +214,7 @@ mod runner {
                 });
             let set = given["jwks"].to_string();
             let keys = openid::BotFramework::endorsed(set.as_bytes(), text("channel"))?;
-            let clock = FakeClock::at(now);
+            let clock = StoppedClock::at(now);
             let crypto = verifier();
             let checked = cloud.verify(&crypto, headers, text("app_id"), &keys, &clock);
             Ok(answered(checked).unwrap()?.verified().clone())
@@ -247,7 +247,7 @@ mod runner {
             let keys = JwkSet::read(given["jwks"].to_string().as_bytes())?;
             let given = |name: &str| given[name].as_str().unwrap();
             let expected = openid::Expected::google(given("audience"), given("email"));
-            let clock = FakeClock::at(now);
+            let clock = StoppedClock::at(now);
             return answered(openid::verify(
                 &verifier(),
                 &headers,
@@ -276,7 +276,7 @@ mod runner {
             })
             .collect();
         let scheme = scheme(input);
-        let (crypto, clock) = (verifier(), FakeClock::at(now));
+        let (crypto, clock) = (verifier(), StoppedClock::at(now));
         let verified = match text("method").zip(text("url")) {
             Some((method, url)) => {
                 let sent = Sent::new(method, url);

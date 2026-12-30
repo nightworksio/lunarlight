@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use lunarlight_store::Kv;
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
+use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 
 use super::*;
 
@@ -18,13 +18,13 @@ const NOW: u64 = 1_797_411_600_000_000_000;
 const PAST_THE_LAST: Duration = Duration::from_secs(19_000_000_000);
 
 /// The clock the tests' entries are written at: [`NOW`].
-fn clock() -> FakeClock {
-    FakeClock::at("2026-12-16T09:00:00Z".parse().unwrap())
+fn clock() -> StoppedClock {
+    StoppedClock::at("2026-12-16T09:00:00Z".parse().unwrap())
 }
 
 /// A log under `audit` in `kv`, at [`clock`], drawing its suffixes from
 /// `random`, and the clock.
-fn log(kv: &Arc<FakeKv>, random: FakeRandom) -> (Audit, FakeClock) {
+fn log(kv: &Arc<FakeKv>, random: FakeRandom) -> (Audit, StoppedClock) {
     let clock = clock();
     let audit = Audit::new("audit", Arc::clone(kv), clock.clone(), random);
     (audit, clock)

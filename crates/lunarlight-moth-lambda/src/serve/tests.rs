@@ -7,12 +7,12 @@ use lunarlight_http::{Headers, Response};
 use lunarlight_moth::{After, App};
 use lunarlight_port::Boxed;
 use lunarlight_rand::Undrawn;
-use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 
 use super::*;
 use crate::testing::{RUNTIME, clock, handed, runtime, taken};
 
-type Tested = Host<Arc<ScriptedHttp>, FakeClock, Undrawn>;
+type Tested = Host<Arc<ScriptedHttp>, StoppedClock, Undrawn>;
 
 /// The host the application is built for, over `http`, which the test
 /// keeps and ends: the application's client, which no test here sends

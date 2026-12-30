@@ -2,21 +2,21 @@ use std::time::Duration;
 
 use http::{Request, StatusCode};
 use lunarlight_redact::Redactor;
-use lunarlight_testkit::{FakeClock, answered};
+use lunarlight_testkit::{StoppedClock, answered};
 use lunarlight_trace::{Data, Metering, Temporality};
 
 use super::*;
 use crate::testing::at;
 
 /// A handler that takes a quarter of a second, on the application's clock.
-async fn slow(clock: Arc<FakeClock>) -> StatusCode {
+async fn slow(clock: Arc<StoppedClock>) -> StatusCode {
     clock.advance(Duration::from_millis(250));
     StatusCode::CREATED
 }
 
 #[test]
 fn each_request_s_duration_is_recorded_by_its_method_route_and_status() {
-    let clock = FakeClock::at(at(0));
+    let clock = StoppedClock::at(at(0));
     let meter = Metering::new(
         "notes",
         Redactor::builder().build().unwrap(),
@@ -72,7 +72,7 @@ fn each_request_s_duration_is_recorded_by_its_method_route_and_status() {
 
 #[test]
 fn a_request_that_was_not_answered_is_not_measured() {
-    let clock = FakeClock::at(at(0));
+    let clock = StoppedClock::at(at(0));
     let meter = Metering::new(
         "notes",
         Redactor::builder().build().unwrap(),

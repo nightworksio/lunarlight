@@ -15,7 +15,7 @@ mod claim {
         Below, Cursor, Entry, Files, FilesError, FilesErrorKind, Kept, Place, Walk, Walked,
     };
     use lunarlight_testkit::{
-        Fails, FakeClock, FakeFiles, FakePresence, FakeTimer, answered, sendable,
+        Fails, FakeFiles, FakePresence, StoppedClock, StoppedTimer, answered, sendable,
     };
 
     const LIFETIME: Duration = Duration::from_secs(4);
@@ -25,16 +25,16 @@ mod claim {
     #[derive(Default)]
     struct Machine {
         files: FakeFiles,
-        timer: FakeTimer,
+        timer: StoppedTimer,
         presence: FakePresence,
     }
 
     impl Machine {
-        fn claim(&self) -> Claim<FakeFiles, FakeTimer, FakePresence> {
+        fn claim(&self) -> Claim<FakeFiles, StoppedTimer, FakePresence> {
             self.claim_for(LIFETIME)
         }
 
-        fn claim_for(&self, lifetime: Duration) -> Claim<FakeFiles, FakeTimer, FakePresence> {
+        fn claim_for(&self, lifetime: Duration) -> Claim<FakeFiles, StoppedTimer, FakePresence> {
             Claim::new(
                 self.files.clone(),
                 self.timer.clone(),
@@ -555,9 +555,9 @@ mod claim {
 
     #[test]
     fn work_ends_with_the_lifetime_where_a_renewal_holds_the_thread() {
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let machine = Machine {
-            timer: FakeTimer::new(&clock),
+            timer: StoppedTimer::new(&clock),
             ..Machine::default()
         };
         let claim = machine.claim();
@@ -578,9 +578,9 @@ mod claim {
 
     #[test]
     fn work_ends_with_the_lifetime_that_a_slow_renewal_left_little_of() {
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let machine = Machine {
-            timer: FakeTimer::new(&clock),
+            timer: StoppedTimer::new(&clock),
             ..Machine::default()
         };
         let claim = machine.claim();
@@ -601,8 +601,8 @@ mod claim {
 
     #[test]
     fn work_ends_with_the_lifetime_where_a_renewal_never_answers() {
-        let clock = FakeClock::default();
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::default();
+        let timer = StoppedTimer::new(&clock);
         let files = Hanging::default();
         let claim = Claim::new(&files, &timer, Unasked, below("locks/import"), LIFETIME).unwrap();
         let mut first = held(timer.ran(claim.take("one")).unwrap());
@@ -770,7 +770,7 @@ mod claim {
     fn a_lifetime_is_a_millisecond_at_least_and_one_a_claim_can_write() {
         let made = |lifetime| {
             let files = FakeFiles::new();
-            let timer = FakeTimer::default();
+            let timer = StoppedTimer::default();
             Claim::new(files, timer, Unasked, below("locks"), lifetime).map(|_| ())
         };
         assert_eq!(made(Duration::from_millis(1)), Ok(()));

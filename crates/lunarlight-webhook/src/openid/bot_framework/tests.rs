@@ -1,6 +1,6 @@
 use jiff::Timestamp;
 use lunarlight_crypto_rustcrypto::RustCrypto;
-use lunarlight_testkit::{FakeClock, answered, sendable};
+use lunarlight_testkit::{StoppedClock, answered, sendable};
 use serde_json::{Value, json};
 
 use super::*;
@@ -34,8 +34,8 @@ fn set(input: &Value) -> Vec<u8> {
     input["bot_framework"]["jwks"].to_string().into_bytes()
 }
 
-fn clock() -> FakeClock {
-    FakeClock::at("2027-01-15T08:00:00Z".parse::<Timestamp>().unwrap())
+fn clock() -> StoppedClock {
+    StoppedClock::at("2027-01-15T08:00:00Z".parse::<Timestamp>().unwrap())
 }
 
 fn verified(cloud: BotFramework, headers: &Headers, keys: &JwkSet) -> Result<IdToken, Refused> {
@@ -115,10 +115,11 @@ fn a_token_is_held_to_its_cloud_s_rules_for_the_bot() {
         Refused::WrongAudience
     );
     // Five minutes either way, and not a second more.
-    let at = |seconds: i64| FakeClock::at(Timestamp::from_second(seconds).unwrap());
+    let at = |seconds: i64| StoppedClock::at(Timestamp::from_second(seconds).unwrap());
     let rules = BotFramework::Public.rules(APP);
-    let held =
-        |clock: FakeClock| answered(rules.check(&verifier, &token(&input), &keys, &clock)).unwrap();
+    let held = |clock: StoppedClock| {
+        answered(rules.check(&verifier, &token(&input), &keys, &clock)).unwrap()
+    };
     assert!(held(at(1_800_003_600 + 299)).is_ok());
     assert!(matches!(
         held(at(1_800_003_600 + 300)),

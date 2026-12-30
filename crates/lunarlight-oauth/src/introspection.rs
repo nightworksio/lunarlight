@@ -65,7 +65,7 @@ use crate::token_form::TokenForm;
 /// use lunarlight_http::{Headers, Method, Response};
 /// use lunarlight_oauth::{Client, Introspector};
 /// use lunarlight_secret::Secret;
-/// use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+/// use lunarlight_testkit::{StoppedClock, ScriptedHttp, answered};
 ///
 /// let endpoint = "https://id.example/introspect";
 /// let client = Client::basic("notes-api", Secret::named("CLIENT_SECRET", "s3cr3t"));
@@ -77,7 +77,7 @@ use crate::token_form::TokenForm;
 ///     endpoint,
 ///     Response::new(200, Headers::new(), answer),
 /// );
-/// let clock = FakeClock::default();
+/// let clock = StoppedClock::default();
 /// for _ in 0..2 {
 ///     let token = answered(api.check(&http, &clock, "2YotnFZ"))
 ///         .expect("the fakes answer at once")?;

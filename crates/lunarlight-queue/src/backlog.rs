@@ -283,7 +283,7 @@ lunarlight_port::port! {
 #[cfg(test)]
 mod tests {
     use lunarlight_rand::Undrawn;
-    use lunarlight_testkit::FakeClock;
+    use lunarlight_testkit::StoppedClock;
 
     use super::*;
     use crate::consumer::{Consumer, Received};
@@ -295,7 +295,7 @@ mod tests {
     /// messages, counted beside `before`.
     fn counted(before: Polled, most: u32) -> Polled {
         let minute = Duration::from_secs(60);
-        let queue = KvQueue::in_memory(FakeClock::default(), minute).unwrap();
+        let queue = KvQueue::in_memory(StoppedClock::default(), minute).unwrap();
         let queue = queue.batch(1);
         for one in ["a", "b", "c"] {
             now(mail_queue().send(&queue, id(one), &note(one))).unwrap();
@@ -322,7 +322,7 @@ mod tests {
 
     #[test]
     fn a_message_of_an_unknown_type_holds_up_no_other_and_its_tries_end() {
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let queue = KvQueue::in_memory(clock.clone(), Duration::from_secs(60)).unwrap();
         let queue = queue.batch(1);
         let unknown = Envelope::new(SOURCE, "example.note.read").unwrap();

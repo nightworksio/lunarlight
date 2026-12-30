@@ -7,7 +7,7 @@ use lunarlight_crypto::SharedKey;
 use lunarlight_crypto::jws::Compact;
 use lunarlight_files::{Below, GrantError, Granted, Grants, Lifetime, Upload, UploadError};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 use lunarlight_testkit::vectors::{hex, unhex};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -67,9 +67,9 @@ fn read<T: DeserializeOwned>(input: &Json) -> T {
     serde_json::from_value(input.clone()).unwrap()
 }
 
-fn grants(key_hex: &str, route: &str, now: &str) -> Result<Grants<FakeClock>, &'static str> {
+fn grants(key_hex: &str, route: &str, now: &str) -> Result<Grants<StoppedClock>, &'static str> {
     let key = SharedKey::new(Secret::new(unhex(key_hex).unwrap())).unwrap();
-    let clock = FakeClock::at(now.parse().unwrap());
+    let clock = StoppedClock::at(now.parse().unwrap());
     Grants::new(key, route, clock).map_err(GrantError::kind)
 }
 

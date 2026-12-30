@@ -565,7 +565,7 @@ mod limited {
     use std::time::Duration;
 
     use lunarlight_store::{Limit, Limiter, Rate, StoreError};
-    use lunarlight_testkit::{FakeClock, FakeKv};
+    use lunarlight_testkit::{FakeKv, StoppedClock};
 
     use super::*;
     use crate::testing::kind;
@@ -576,7 +576,7 @@ mod limited {
     fn once(subject: impl Fn(&Parts) -> Option<String> + Send + Sync + 'static) -> RateLimits {
         let limiter = Limiter::new(
             Arc::new(FakeKv::default()),
-            FakeClock::default(),
+            StoppedClock::default(),
             vec!["limits".to_owned()],
         );
         let once = Limit::new("once", Rate::every(Duration::from_mins(1)).burst(1));
@@ -626,7 +626,7 @@ mod limited {
     #[test]
     fn what_a_request_asks_for_beside_the_first_is_counted_by_each_limit_that_held_it() {
         let of = |name: &str, burst| {
-            let limiter = Limiter::new(FakeKv::default(), FakeClock::default(), Vec::new());
+            let limiter = Limiter::new(FakeKv::default(), StoppedClock::default(), Vec::new());
             let limit = Limit::new(name, Rate::every(Duration::from_secs(1)).burst(burst));
             RateLimits::new(limiter).limit(limit, Fails::Closed, |_| Some(String::new()))
         };
@@ -681,7 +681,7 @@ mod limited {
     #[test]
     fn nothing_more_is_counted_without_the_store() {
         let kv = Arc::new(FakeKv::default());
-        let limiter = Limiter::new(Arc::clone(&kv), FakeClock::default(), Vec::new());
+        let limiter = Limiter::new(Arc::clone(&kv), StoppedClock::default(), Vec::new());
         let limit = Limit::new("all", Rate::every(Duration::from_secs(1)).burst(9));
         let limits = RateLimits::new(limiter).limit(limit, Fails::Closed, |_| Some(String::new()));
         let app = App::new(())
@@ -700,7 +700,7 @@ mod limited {
     fn a_group_s_limit_is_said_beside_the_application_s_and_the_nearest_its_end_of_one_name() {
         let everyone = |_: &Parts| Some(String::new());
         let of = |name: &str, burst| {
-            let limiter = Limiter::new(FakeKv::default(), FakeClock::default(), Vec::new());
+            let limiter = Limiter::new(FakeKv::default(), StoppedClock::default(), Vec::new());
             let limit = Limit::new(name, Rate::every(Duration::from_secs(1)).burst(burst));
             RateLimits::new(limiter).limit(limit, Fails::Closed, everyone)
         };

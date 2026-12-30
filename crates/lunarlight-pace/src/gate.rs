@@ -23,7 +23,7 @@ use lunarlight_lock::{Line, Turn};
 ///
 /// use lunarlight_pace::Gate;
 ///
-/// # lunarlight_testkit::FakeTimer::default().ran(async {
+/// # lunarlight_testkit::StoppedTimer::default().ran(async {
 /// let gate = Gate::new(NonZeroUsize::MIN);
 /// let inside = gate.enter().await;
 /// // What enters next waits until `inside` is dropped.

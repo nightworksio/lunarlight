@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 use lunarlight_crypto::{Jwk, PublicKey, SigningKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
-use lunarlight_testkit::{FakeClock, FakeRandom, answered};
+use lunarlight_testkit::{FakeRandom, StoppedClock, answered};
 use serde_json::json;
 
 use super::*;
@@ -40,7 +40,7 @@ fn delivered(jwk: &Jwk, body: &[u8], at: Timestamp) -> Headers {
         KEY,
         &crypto(),
         jwk.private().unwrap(),
-        &FakeClock::at(at),
+        &StoppedClock::at(at),
     ))
     .unwrap()
     .unwrap();
@@ -72,7 +72,7 @@ fn check(headers: &Headers, body: &[u8]) -> Result<(), &'static str> {
         body,
     };
     Inbox::new(HOST)
-        .check(delivery, &FakeClock::at(now()))
+        .check(delivery, &StoppedClock::at(now()))
         .map(drop)
         .map_err(|error| error.kind())
 }
@@ -85,7 +85,7 @@ fn verify(headers: &Headers, body: &[u8], owned: &Owned) -> Result<Verified, &'s
         body,
     };
     let signed = Inbox::new(HOST)
-        .check(delivery, &FakeClock::at(now()))
+        .check(delivery, &StoppedClock::at(now()))
         .map_err(|error| error.kind())?;
     answered(signed.verify(&crypto(), owned, &Rules::new()))
         .unwrap()
@@ -140,7 +140,7 @@ fn a_checked_delivery_names_the_key_to_fetch() {
     };
     let inbox = Inbox::new(HOST);
     assert_eq!(inbox.host(), HOST);
-    let signed = inbox.check(delivery, &FakeClock::at(now())).unwrap();
+    let signed = inbox.check(delivery, &StoppedClock::at(now())).unwrap();
     assert_eq!(signed.key_id(), KEY);
     assert_eq!(signed.presented().input().key_id(), KEY);
     let request = signed.fetch(&Rules::new(), "tester/1.0").unwrap();
@@ -173,7 +173,7 @@ fn a_delivery_signed_outside_the_window_either_way_is_refused() {
         body: &body,
     };
     let wide = Inbox::new(HOST).within(SignedDuration::from_mins(-10));
-    assert!(wide.check(delivery, &FakeClock::at(now())).is_ok());
+    assert!(wide.check(delivery, &StoppedClock::at(now())).is_ok());
 }
 
 /// `headers` as they are received, with `host` as the Host where one is
@@ -251,7 +251,7 @@ fn an_inbox_may_demand_other_names_and_a_body_still_needs_its_digest() {
         headers: &headers,
         body: &body,
     };
-    let clock = FakeClock::at(now());
+    let clock = StoppedClock::at(now());
     let typed = Inbox::new(HOST).covering(["(request-target)", "Host", "Date", "Content-Type"]);
     assert!(typed.check(delivery, &clock).is_ok());
     let created = Inbox::new(HOST).covering(["(created)"]);
@@ -512,7 +512,7 @@ fn a_signed_delivery_is_shown_without_the_credentials_of_its_target() {
         body: b"",
     };
     let mut signed = Inbox::new(HOST)
-        .check(delivery, &FakeClock::at(now()))
+        .check(delivery, &StoppedClock::at(now()))
         .unwrap();
     signed.target.push_str("/tokens/given?token=given");
     let shown = format!("{signed:?}");
@@ -624,7 +624,7 @@ fn a_target_spelled_otherwise_is_not_the_one_that_was_signed() {
             body,
         };
         let signed = Inbox::new(HOST)
-            .check(delivery, &FakeClock::at(now()))
+            .check(delivery, &StoppedClock::at(now()))
             .unwrap();
         let (owner, rules) = (owned(&rsa(), KEY), Rules::new());
         let checked = answered(signed.verify(&crypto(), &owner, &rules)).unwrap();

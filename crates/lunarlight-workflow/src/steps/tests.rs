@@ -11,7 +11,7 @@ use std::time::{Duration, SystemTime};
 use lunarlight_backoff::Backoff;
 use lunarlight_rand::Undrawn;
 use lunarlight_store::{Record, Unfit};
-use lunarlight_testkit::{FakeTimer, StillWaiting, a_turn, poll_once, sendable};
+use lunarlight_testkit::{StillWaiting, StoppedTimer, a_turn, poll_once, sendable};
 
 use super::*;
 use crate::STANDARD_TRIES;
@@ -86,7 +86,7 @@ impl Journal for Notebook {
 /// What `asked` answers, given the turns it asks for: a step that sleeps gives
 /// the other branches of its body one.
 fn answered<F: Future>(asked: F) -> Result<F::Output, StillWaiting> {
-    FakeTimer::default().ran(asked)
+    StoppedTimer::default().ran(asked)
 }
 
 /// The steps of the instance `o-1` of `orders`, over `notebook`.

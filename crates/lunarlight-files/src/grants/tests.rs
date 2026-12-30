@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use lunarlight_crypto::Digest;
 use lunarlight_http::Plain;
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 
 use super::*;
 
@@ -10,12 +10,12 @@ fn key(byte: u8) -> SharedKey {
     SharedKey::new(Secret::new(vec![byte; FEWEST_KEY_BYTES])).unwrap()
 }
 
-fn grants(route: &str, now: &str) -> Grants<FakeClock> {
-    Grants::new(key(7), route, FakeClock::at(now.parse().unwrap())).unwrap()
+fn grants(route: &str, now: &str) -> Grants<StoppedClock> {
+    Grants::new(key(7), route, StoppedClock::at(now.parse().unwrap())).unwrap()
 }
 
 /// The grants of one route at noon.
-fn noon() -> Grants<FakeClock> {
+fn noon() -> Grants<StoppedClock> {
     grants("files", "2026-12-26T12:00:00Z")
 }
 
@@ -74,7 +74,7 @@ fn a_grant_that_was_changed_or_signed_with_another_key_is_forged() {
     let grants = noon();
     let (grant, _) = grants.grant(&Granted::Read, &path(), minute()).unwrap();
     let grant = grant.expose();
-    let clock = FakeClock::at("2026-12-26T12:00:00Z".parse().unwrap());
+    let clock = StoppedClock::at("2026-12-26T12:00:00Z".parse().unwrap());
     let elsewhere = Grants::new(key(8), "files", clock).unwrap();
     let refused = elsewhere.check(grant, "GET", &path());
     assert_eq!(refused, Err(GrantError::Forged));
@@ -160,7 +160,7 @@ fn a_text_that_is_no_grant_is_refused_whoever_signed_it() {
 #[test]
 fn a_grant_is_made_within_its_bounds() {
     let short = SharedKey::new(Secret::new(vec![7; FEWEST_KEY_BYTES - 1])).unwrap();
-    let clock = || FakeClock::at("2026-12-26T12:00:00Z".parse().unwrap());
+    let clock = || StoppedClock::at("2026-12-26T12:00:00Z".parse().unwrap());
     let refused = Grants::new(short, "files", clock()).err();
     assert_eq!(refused, Some(GrantError::Key));
 

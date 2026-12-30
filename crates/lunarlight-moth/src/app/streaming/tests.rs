@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use http::StatusCode;
 use http::header::CONTENT_LENGTH;
-use lunarlight_testkit::{FakeTimer, answered};
+use lunarlight_testkit::{StoppedTimer, answered};
 
 use super::*;
 use crate::testing::kind;
@@ -56,7 +56,7 @@ fn posted(
         request = request.header(CONTENT_LENGTH, length);
     }
     let request = request.body(Asked(Arc::clone(&asked))).unwrap();
-    let answer = answered(app.answer_pieces(request, FakeTimer::default(), admits)).unwrap();
+    let answer = answered(app.answer_pieces(request, StoppedTimer::default(), admits)).unwrap();
     (answer, asked.load(Ordering::SeqCst))
 }
 

@@ -12,7 +12,7 @@ use std::time::Duration;
 use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_secret::SecretText;
 
-use crate::FakeTimer;
+use crate::StoppedTimer;
 use crate::held::Held;
 
 /// When what the other side sends arrives: at once, once the clock has run
@@ -20,7 +20,7 @@ use crate::held::Held;
 #[derive(Debug, Clone)]
 pub(crate) enum Arrival {
     Now,
-    At(Duration, FakeTimer),
+    At(Duration, StoppedTimer),
     Never,
 }
 

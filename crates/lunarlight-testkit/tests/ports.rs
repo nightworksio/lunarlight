@@ -118,7 +118,7 @@ mod ports {
                       pub trait Handler<M>: Sync {\n\
                       pub trait Stream: Send {\npub trait DynStream: Send {";
         assert_eq!(ports(source), ["Clock", "Timer", "Secrets", "Stream"]);
-        assert!(faked("Clock", "\nimpl Clock for FakeClock {"));
+        assert!(faked("Clock", "\nimpl Clock for StoppedClock {"));
         assert!(!faked("Clock", "\nimpl Clock for Stopped {"));
     }
 }

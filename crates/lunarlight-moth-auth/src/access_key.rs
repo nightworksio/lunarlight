@@ -38,7 +38,7 @@ const UNADMITTED: &str = "admission of access keys";
 /// use lunarlight_moth::App;
 /// use lunarlight_moth_auth::{AccessKey, AppAuth, Scopes};
 /// use lunarlight_signin::{AccessKeys, Sessions};
-/// use lunarlight_testkit::{FakeClock, FakeKv};
+/// use lunarlight_testkit::{StoppedClock, FakeKv};
 ///
 /// /// What writing a note needs.
 /// struct Writes;
@@ -51,7 +51,7 @@ const UNADMITTED: &str = "admission of access keys";
 ///     format!("written for {}", key.subject())
 /// }
 ///
-/// let (kv, clock) = (Arc::new(FakeKv::default()), FakeClock::default());
+/// let (kv, clock) = (Arc::new(FakeKv::default()), StoppedClock::default());
 /// let keys = AccessKeys::new("acme", Sessions::new())?;
 /// let app = App::new(()).access_keys(keys, kv, clock).post("/notes", write)?;
 /// # drop(app);

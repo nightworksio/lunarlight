@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use lunarlight_http::{Headers, Method, Response};
 use lunarlight_queue::{Consumer, Failure, Received};
 use lunarlight_rand::Undrawn;
-use lunarlight_testkit::{FakeClock, FakeKv, ScriptedHttp, answered};
+use lunarlight_testkit::{FakeKv, ScriptedHttp, StoppedClock, answered};
 
 use super::*;
 use crate::event::Source;
@@ -41,7 +41,7 @@ fn record(id: &str, chore: &str, attempt: u32, queue: &str) -> Record {
     }
 }
 
-fn deliveries(http: &Arc<ScriptedHttp>) -> Deliveries<Arc<ScriptedHttp>, FakeClock> {
+fn deliveries(http: &Arc<ScriptedHttp>) -> Deliveries<Arc<ScriptedHttp>, StoppedClock> {
     Deliveries::new(queues(), sqs(Arc::clone(http)))
 }
 

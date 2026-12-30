@@ -117,7 +117,7 @@ mod runner {
     };
     use lunarlight_secret::SecretText;
     use lunarlight_testkit::vectors::Vector;
-    use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedHttp, poll_once};
+    use lunarlight_testkit::{FakeRandom, ScriptedHttp, StoppedClock, StoppedTimer, poll_once};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -284,8 +284,8 @@ mod runner {
                 }
             });
         let start = Timestamp::from_second(1_700_000_000).unwrap();
-        let clock = FakeClock::at(start);
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::at(start);
+        let timer = StoppedTimer::new(&clock);
         let mut retrying = match (input.untimed, input.retry) {
             (false, settings) => Retrying::new(&http, &clock, &timer, retry(settings)),
             (true, None) => Retrying::once(&http),
@@ -486,8 +486,8 @@ mod runner {
         let http = (0..reaching).fold(ScriptedHttp::default(), |http, _| {
             http.answering(Method::Get, URL, Response::new(200, Headers::new(), ""))
         });
-        let clock = FakeClock::default();
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::default();
+        let timer = StoppedTimer::new(&clock);
         let pace = Pace::new(&http, &clock, &timer, rate, budget);
         let get = || Request::new(Method::Get, URL.into());
         let mut answers = Vec::new();

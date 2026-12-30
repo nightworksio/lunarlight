@@ -6,7 +6,7 @@ use lunarlight_queue::{
     Consumer, Envelope, Failure, Message, Queue, Received, STANDARD_TRIES, Tries, Unfit,
 };
 use lunarlight_rand::Undrawn;
-use lunarlight_testkit::{FakeClock, FakeKv, answered};
+use lunarlight_testkit::{FakeKv, StoppedClock, answered};
 
 use super::*;
 
@@ -189,7 +189,7 @@ fn with_marks_a_message_done_is_acknowledged_and_not_handled_again() {
     let queue = Queue::new(mail(), notes());
     let marks = Once::new(
         FakeKv::default(),
-        FakeClock::default(),
+        StoppedClock::default(),
         vec!["once".to_owned()],
     );
     let queues = Queues::new()

@@ -39,7 +39,7 @@ use lunarlight_http::HttpError;
 use lunarlight_port::{Raced, first};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket, WebSockets};
-use lunarlight_testkit::{FakeClock, FakeTimer};
+use lunarlight_testkit::{StoppedClock, StoppedTimer};
 use lunarlight_textmark::mark;
 use serde_json::{Value as Json, json};
 
@@ -99,8 +99,8 @@ impl WebSocket for Heard {
 /// once.
 fn driven(plan: Plan, protocol: Protocol, heard: VecDeque<Received>) {
     let pages = plan.urls().len();
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let sockets = Heard(Arc::new(Mutex::new(heard)));
     let shots = Shots::new(plan, protocol);
     let mut driven = Driven::new(shots, ENDPOINT, sockets, &clock, &timer);

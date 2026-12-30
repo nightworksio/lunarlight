@@ -1,4 +1,4 @@
-use lunarlight_testkit::{Counted, FakeClock, poll_with};
+use lunarlight_testkit::{Counted, StoppedClock, poll_with};
 
 use super::*;
 use crate::testing::kind;
@@ -71,7 +71,7 @@ fn a_fault_is_answered_as_the_refusal_of_its_kind() {
 
 #[test]
 fn a_polled_timer_is_done_once_its_clock_says_so_and_wakes_nobody() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let timer = PolledTimer(clock.clone());
     let (counted, waker) = Counted::waker();
     let mut wait = std::pin::pin!(timer.sleep(Duration::from_secs(5)));

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use lunarlight_http::{DynHttp, Headers, Method, UnansweredKind};
-use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedHttp, sendable};
+use lunarlight_testkit::{FakeRandom, ScriptedHttp, StoppedClock, StoppedTimer, sendable};
 
 use super::*;
 use crate::Jitter;
@@ -23,8 +23,8 @@ fn get() -> Request {
 
 /// The status `retrying` answered `request` with, with the waits it took.
 fn sent<H: Http>(
-    retrying: &Retrying<H, &FakeClock, &FakeTimer>,
-    timer: &FakeTimer,
+    retrying: &Retrying<H, &StoppedClock, &StoppedTimer>,
+    timer: &StoppedTimer,
     request: Request,
 ) -> Result<u16, HttpError> {
     timer
@@ -137,7 +137,10 @@ fn a_retrying_client_with_no_timer_sends_each_request_once_and_reads_nothing_for
     assert_eq!(http.finish(), Ok(()));
     assert_eq!(timer.waits(), []);
     assert_eq!(reads.load(Ordering::SeqCst), 0);
-    let shown = format!("{:?}", Retrying::<_, &FakeClock, &FakeTimer>::once(()));
+    let shown = format!(
+        "{:?}",
+        Retrying::<_, &StoppedClock, &StoppedTimer>::once(())
+    );
     assert!(
         shown.starts_with("Retrying { client: (), time: None, decision: Retry { attempts: 1,"),
         "{shown}"
@@ -233,8 +236,8 @@ fn no_wait_is_taken_that_ends_at_or_past_the_deadline() {
     // Each run is answered `sends` times, and is to ask no more and no less.
     let run = |deadline: Option<Timestamp>, sends: usize| {
         let http = answering(&[503; 3][..sends]);
-        let clock = FakeClock::at(start);
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::at(start);
+        let timer = StoppedTimer::new(&clock);
         let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD);
         let retrying = match deadline {
             Some(deadline) => retrying.until(deadline),
@@ -268,8 +271,8 @@ fn a_deadline_read_from_a_source_is_read_again_before_each_wait() {
     // less.
     let run = |from: Vec<(i64, Option<Timestamp>)>, sends: usize| {
         let http = answering(&[503; 3][..sends]);
-        let clock = FakeClock::at(start);
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::at(start);
+        let timer = StoppedTimer::new(&clock);
         let reads = Arc::new(Mutex::new(0_u32));
         let (read, counted) = (clock.clone(), Arc::clone(&reads));
         let retrying =
@@ -305,8 +308,8 @@ fn a_deadline_read_from_a_source_is_read_again_before_each_wait() {
 #[test]
 fn the_last_deadline_set_is_the_one_read() {
     let start = Timestamp::from_second(1_700_000_000).unwrap();
-    let clock = FakeClock::at(start);
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::at(start);
+    let timer = StoppedTimer::new(&clock);
     let http = answering(&[503, 503, 503]);
     let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD)
         .until(start)
@@ -337,7 +340,7 @@ fn a_wait_too_long_to_reach_the_deadline_by_is_not_taken() {
     assert_eq!(sent(&retrying, &timer, get()), Ok(503));
     assert_eq!(http.finish(), Ok(()));
     // A wait that fits, from a moment so late no wait can be added to it.
-    let late = FakeClock::at(Timestamp::MAX);
+    let late = StoppedClock::at(Timestamp::MAX);
     let http = answering(&[503]);
     let retrying = Retrying::new(&http, &late, &timer, Retry::STANDARD).until(Timestamp::MAX);
     assert_eq!(sent(&retrying, &timer, get()), Ok(503));
@@ -461,8 +464,8 @@ fn a_moved_wait_is_held_to_the_deadline() {
     // Each run is answered with `statuses`, which it asks for each of.
     let run = |draw: [u8; 2], statuses: &[u16]| {
         let http = answering(statuses);
-        let clock = FakeClock::at(start);
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::at(start);
+        let timer = StoppedTimer::new(&clock);
         let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD)
             .until(deadline)
             .jittered(Jitter::TENTH, FakeRandom::of(draw));

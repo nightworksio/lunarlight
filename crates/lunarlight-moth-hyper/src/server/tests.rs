@@ -97,7 +97,7 @@ async fn a_queue_in_memory_is_polled_until_the_server_stops_and_said_to_be_lost_
 
 #[tokio::test]
 async fn a_server_over_a_queue_that_lasts_says_nothing_of_a_stop() {
-    let clock = lunarlight_testkit::FakeClock::default();
+    let clock = lunarlight_testkit::StoppedClock::default();
     let queue = lunarlight_testkit::FakeBacklog::new(&clock, Duration::from_secs(60)).unwrap();
     let (notes, kept) = crate::testing::kept(None);
     let sink = Arc::clone(&notes.sink);

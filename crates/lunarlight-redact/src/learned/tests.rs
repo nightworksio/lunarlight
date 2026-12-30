@@ -3,8 +3,8 @@ use std::time::Duration;
 
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_secret::{Secret, SecretError, SecretText, Secrets};
-use lunarlight_testkit::FakeClock;
 use lunarlight_testkit::FakeSecrets;
+use lunarlight_testkit::StoppedClock;
 use lunarlight_testkit::answered;
 
 use super::*;
@@ -179,7 +179,7 @@ fn a_value_a_text_carries_is_removed_by_every_clone() {
 
 #[test]
 fn a_value_sent_and_then_kept_is_kept_and_never_let_go() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let learned = learned(8).timed(clock.clone());
     let value = token("Ev1");
     learned.sent(&sending(&value));
@@ -193,7 +193,7 @@ fn a_value_sent_and_then_kept_is_kept_and_never_let_go() {
 
 #[test]
 fn a_value_known_by_its_sending_is_held_until_a_day_after_it_was_last_sent() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let learned = learned(8).timed(clock.clone());
     let used = token("Us3");
     let left = token("Lf4");
@@ -214,7 +214,7 @@ fn a_value_known_by_its_sending_is_held_until_a_day_after_it_was_last_sent() {
 
 #[test]
 fn a_value_is_held_as_long_as_the_caller_says() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let learned = learned(8)
         .timed(clock.clone())
         .retained(SignedDuration::from_mins(5))
@@ -256,7 +256,7 @@ fn an_untimed_value_is_never_let_go_however_many_are_sent() {
 #[test]
 fn an_expiring_value_is_held_until_its_expiry_and_a_margin_and_let_go_as_text_is_redacted_or_sent()
 {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let learned = learned(8).timed(clock.clone());
     let expires = Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1);
     let value = token("Ex1");
@@ -280,7 +280,7 @@ fn an_expiring_value_is_held_until_its_expiry_and_a_margin_and_let_go_as_text_is
 
 #[test]
 fn a_secret_that_carries_its_expiry_is_kept_a_margin_past_it_and_no_longer() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let learned = learned(8).timed(clock.clone());
     let expires = Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1);
     let value = token("Ce1");
@@ -301,7 +301,7 @@ fn a_secret_that_carries_its_expiry_is_kept_a_margin_past_it_and_no_longer() {
 
 #[test]
 fn a_sent_secret_that_carries_its_expiry_is_held_a_margin_past_it_however_often_it_is_sent() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let learned = learned(8).timed(clock.clone());
     let expires = Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1);
     let value = token("Se1");
@@ -335,7 +335,7 @@ fn a_secret_without_its_clock_is_kept_and_sent_for_good_whatever_it_carries() {
 
 #[test]
 fn an_expiry_past_the_last_time_there_is_holds_a_value_for_as_long_as_the_process_runs() {
-    let clock = FakeClock::at(Timestamp::MAX);
+    let clock = StoppedClock::at(Timestamp::MAX);
     let learned = learned(8).timed(clock.clone());
     learned.sent(&sending(&token("Mx1")));
     learned.keep_until(&Secret::new(token("Mx2").as_str()), Timestamp::MAX);
@@ -348,7 +348,7 @@ fn an_expiry_past_the_last_time_there_is_holds_a_value_for_as_long_as_the_proces
 
 #[test]
 fn a_longer_hold_wins_and_a_shorter_one_changes_nothing() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let learned = learned(8).timed(clock.clone());
     let value = token("Hd1");
     learned.sent(&SecretText::secret(Secret::named("SOON", value.as_str())));
@@ -363,7 +363,7 @@ fn a_longer_hold_wins_and_a_shorter_one_changes_nothing() {
 
 #[test]
 fn a_value_kept_with_its_expiry_keeps_it_when_it_is_sent_again_without_one() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let learned = learned(8).timed(clock.clone());
     let expires = Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1);
     let value = token("Ks1");
@@ -380,7 +380,7 @@ fn a_value_kept_with_its_expiry_keeps_it_when_it_is_sent_again_without_one() {
 
 #[test]
 fn a_value_sent_with_its_expiry_keeps_it_when_it_is_sent_again_without_one() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let learned = learned(8).timed(clock.clone());
     let expires = Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1);
     let value = token("Sw1");
@@ -396,7 +396,7 @@ fn a_value_sent_with_its_expiry_keeps_it_when_it_is_sent_again_without_one() {
 
 #[test]
 fn the_latest_expiry_a_value_was_learned_with_is_the_one_kept_to() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let learned = learned(8).timed(clock.clone());
     let value = token("Lt1");
     let secret = Secret::named("app", value.as_str());
@@ -422,7 +422,7 @@ fn the_latest_expiry_a_value_was_learned_with_is_the_one_kept_to() {
 
 #[test]
 fn a_value_sent_before_its_expiry_was_known_keeps_the_day_it_was_given() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let learned = learned(8).timed(clock.clone());
     let value = token("Bk1");
     learned.sent(&sending(&value));
@@ -444,7 +444,7 @@ fn a_value_sent_before_its_expiry_was_known_keeps_the_day_it_was_given() {
 
 #[test]
 fn past_the_crowded_count_every_live_value_is_still_removed_and_said_once() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let learned = learned(8).timed(clock.clone()).crowded_past(shortest(3));
     let values: Vec<String> = (0..4)
         .map(|index| format!("{}{index}", token("Cr1")))
@@ -494,7 +494,7 @@ fn a_learner_says_how_many_are_many_and_every_clone_says_the_same() {
 
 #[test]
 fn a_redactor_is_built_again_only_where_the_values_changed() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let learned = learned(8).timed(clock.clone());
     let first = token("Op1");
     learned.keep(&Secret::new(first.as_str()));

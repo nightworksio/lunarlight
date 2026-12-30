@@ -131,7 +131,7 @@ mod runner {
     };
     use lunarlight_store::{Kv as _, Limiter, Once};
     use lunarlight_testkit::vectors::{Vector, unhex};
-    use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled};
+    use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered as polled};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -430,12 +430,12 @@ mod runner {
     fn served() -> Result<App<()>, RouteError> {
         let limiter = Limiter::new(
             FakeKv::default(),
-            FakeClock::default(),
+            StoppedClock::default(),
             vec!["limits".to_owned()],
         );
         let once = Once::new(
             FakeKv::default(),
-            FakeClock::default(),
+            StoppedClock::default(),
             FakeRandom::seeded(2),
             vec!["receipts".to_owned()],
         );
@@ -601,7 +601,7 @@ mod runner {
         let recorded: Recorded = serde_json::from_value(input).unwrap();
         let drawn = unhex(&recorded.drawn).unwrap();
         let kv = Arc::new(FakeKv::default());
-        let clock = FakeClock::at(recorded.at.parse().unwrap());
+        let clock = StoppedClock::at(recorded.at.parse().unwrap());
         let audit = Audit::new("audit", Arc::clone(&kv), clock, FakeRandom::of(drawn));
         let entry = audit.record(&recorded.actor, &recorded.action, &recorded.target);
         match polled(entry).unwrap() {

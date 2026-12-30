@@ -1,5 +1,5 @@
 use lunarlight_secret::{REDACTED, Secret};
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 use lunarlight_trace::Value;
 
 use super::*;
@@ -142,7 +142,7 @@ fn only(kept: &std::sync::Mutex<Vec<Line>>) -> Line {
 #[test]
 fn a_line_carries_its_fields_its_span_and_its_time() {
     let (lines, sink) = kept();
-    let clock = FakeClock::at("2026-12-14T09:00:00Z".parse().unwrap());
+    let clock = StoppedClock::at("2026-12-14T09:00:00Z".parse().unwrap());
     let logs = Logs::new().to(sink).timed(Arc::new(clock));
     Logger::new(Arc::new(logs), Some(id("r-1")), Some(span()))
         .with([

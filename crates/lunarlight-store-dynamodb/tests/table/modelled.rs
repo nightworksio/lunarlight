@@ -7,7 +7,7 @@ use lunarlight_store_dynamodb::{Credentials, DynamoDb, Table};
 use lunarlight_testkit::conformance::{
     kv_conformance, lease_conformance, limit_conformance, reads_a_page_alone,
 };
-use lunarlight_testkit::{FakeClock, key};
+use lunarlight_testkit::{StoppedClock, key};
 
 use crate::model::Model;
 
@@ -24,7 +24,7 @@ fn model(url: &str, region: &str) -> Model {
         "notes",
         credentials("the secret"),
         region,
-        FakeClock::default(),
+        StoppedClock::default(),
     )
 }
 
@@ -35,13 +35,13 @@ fn store<'m>(
     region: &str,
     endpoint: Option<&str>,
     secret: &str,
-) -> DynamoDb<&'m Model, FakeClock, SystemRandom> {
+) -> DynamoDb<&'m Model, StoppedClock, SystemRandom> {
     let table = Table {
         name: "notes".to_owned(),
         region: region.to_owned(),
         endpoint: endpoint.map(str::to_owned),
     };
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     DynamoDb::one_region_or_mrsc(table, credentials(secret), model, clock, SystemRandom).unwrap()
 }
 
@@ -60,13 +60,13 @@ async fn a_table_passes_the_suite_with_every_request_signed() {
 
 /// The store of `notes` in `eu-west-1`, made with `nonce` and so drawing
 /// nothing.
-fn nonced<'m>(model: &'m Model, nonce: &str) -> DynamoDb<&'m Model, FakeClock, Undrawn> {
+fn nonced<'m>(model: &'m Model, nonce: &str) -> DynamoDb<&'m Model, StoppedClock, Undrawn> {
     let table = Table {
         name: "notes".to_owned(),
         region: "eu-west-1".to_owned(),
         endpoint: None,
     };
-    let (credentials, clock) = (credentials("the secret"), FakeClock::default());
+    let (credentials, clock) = (credentials("the secret"), StoppedClock::default());
     DynamoDb::one_region_or_mrsc(table, credentials, model, clock, Undrawn)
         .and_then(|kv| kv.with_nonce(nonce))
         .unwrap()
@@ -117,7 +117,7 @@ async fn a_table_whose_regions_lag_lets_a_writer_through_in_each() {
             region: region.to_owned(),
             endpoint: None,
         };
-        let (credentials, clock) = (credentials("the secret"), FakeClock::default());
+        let (credentials, clock) = (credentials("the secret"), StoppedClock::default());
         let kv = DynamoDb::one_region_or_mrsc(table, credentials, &model, clock, SystemRandom);
         let taken = kv.unwrap().set_if(&key(&["lease"]), vec![1], None).await;
         assert!(taken.unwrap().is_some(), "{region}");
@@ -400,7 +400,7 @@ async fn a_table_by_another_name_is_not_found() {
         "other",
         credentials("the secret"),
         "eu-west-1",
-        FakeClock::default(),
+        StoppedClock::default(),
     );
     let kv = store(&model, "eu-west-1", None, "the secret");
     let missing = kv.get(&key(&["a"])).await.unwrap_err();

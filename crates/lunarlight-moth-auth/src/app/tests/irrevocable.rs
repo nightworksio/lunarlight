@@ -12,7 +12,7 @@ use lunarlight_moth::Response;
 use lunarlight_oauth::Client;
 use lunarlight_secret::Secret;
 use lunarlight_signin::{CookieKeys, Provider, ReplayableProvider, set_cookie};
-use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp};
+use lunarlight_testkit::{FakeRandom, ScriptedHttp, StoppedClock};
 
 use super::*;
 use crate::{AuthRefusal, Callback, MaybeSession, Redirect, Session};
@@ -27,7 +27,7 @@ struct Door {
     sealer: RustCrypto<FakeRandom>,
     http: ScriptedHttp,
     random: FakeRandom,
-    clock: FakeClock,
+    clock: StoppedClock,
 }
 
 /// The browser sent to the provider.
@@ -66,7 +66,7 @@ async fn seen(session: Session) -> String {
 }
 
 /// The application, and the clock a test moves.
-fn door(http: ScriptedHttp) -> (App<Door>, FakeClock) {
+fn door(http: ScriptedHttp) -> (App<Door>, StoppedClock) {
     let key = SharedKey::new(Secret::new(vec![3; 32])).unwrap();
     let keys = CookieKeys::new(key).unwrap();
     let client = Client::basic("notes", Secret::new("client-secret".to_owned()));
@@ -76,7 +76,10 @@ fn door(http: ScriptedHttp) -> (App<Door>, FakeClock) {
         TOKEN,
         "https://notes.example/signed-in",
     );
-    let (sessions, clock) = (IrrevocableSessions::new(keys.clone()), FakeClock::default());
+    let (sessions, clock) = (
+        IrrevocableSessions::new(keys.clone()),
+        StoppedClock::default(),
+    );
     let door = Door {
         provider: ReplayableProvider::new(provider, keys),
         sessions: sessions.clone(),

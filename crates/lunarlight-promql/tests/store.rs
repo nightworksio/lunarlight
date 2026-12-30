@@ -13,7 +13,7 @@ mod stores {
     use lunarlight_promql::{
         Api, Endpoint, Engine, Kind, Labels, Limits, Metadata, Query, Sample, SamplesError, Series,
     };
-    use lunarlight_testkit::{FakeClock, FakeSamples, FakeTimer, answered};
+    use lunarlight_testkit::{FakeSamples, StoppedClock, StoppedTimer, answered};
 
     fn series(job: &str, samples: &[(i64, f64)]) -> Series {
         let samples = samples.iter().map(|(at, value)| Sample {
@@ -36,7 +36,7 @@ mod stores {
     fn a_store_is_asked_once_for_each_selector_and_for_no_more_than_is_left() {
         let store = FakeSamples::default().with(series("x", &[(1_000, 1.0), (2_000, 2.0)]));
         let limits = Limits::new().series(7).samples(100);
-        let engine = Engine::new(store, FakeClock::default()).limits(limits);
+        let engine = Engine::new(store, StoppedClock::default()).limits(limits);
         let answer = answered(engine.instant(&query("a + a offset 1s"), 2_000)).unwrap();
         assert!(answer.is_ok());
         let asked = engine.samples().asked().into_iter().map(|asked| {
@@ -63,7 +63,7 @@ mod stores {
             if let Some(error) = fails {
                 store.fail_next(error);
             }
-            let engine = Engine::new(store, FakeClock::default()).limits(limits);
+            let engine = Engine::new(store, StoppedClock::default()).limits(limits);
             answered(engine.instant(&query("a"), 0))
                 .unwrap()
                 .map_err(|error| (error.reason(), error.at()))
@@ -104,8 +104,8 @@ mod stores {
     #[test]
     fn a_query_has_only_so_much_time() {
         let asked = |seconds| {
-            let clock = FakeClock::default();
-            let timer = FakeTimer::new(&clock);
+            let clock = StoppedClock::default();
+            let timer = StoppedTimer::new(&clock);
             let store = FakeSamples::default().late(Duration::from_secs(3), &timer);
             let limits = Limits::new().time(Duration::from_secs(seconds));
             let engine = Engine::new(store, clock).limits(limits);
@@ -118,7 +118,7 @@ mod stores {
     #[test]
     fn the_time_is_looked_at_within_one_series() {
         /// A clock on which a second passes each time it is looked at.
-        struct Ticking(FakeClock);
+        struct Ticking(StoppedClock);
 
         impl Clock for Ticking {
             fn now(&self) -> Timestamp {
@@ -130,7 +130,7 @@ mod stores {
         let asked = |end| {
             let store = FakeSamples::default().with(series("x", &[(0, 1.0)]));
             let limits = Limits::new().time(Duration::from_secs(30));
-            let engine = Engine::new(store, Ticking(FakeClock::default())).limits(limits);
+            let engine = Engine::new(store, Ticking(StoppedClock::default())).limits(limits);
             answered(engine.range(&query("sum_over_time(a[1h])"), 0, end, 1))
                 .unwrap()
                 .map(|_| ())
@@ -146,7 +146,7 @@ mod stores {
             let store = jobs.into_iter().fold(FakeSamples::default(), |store, job| {
                 store.with(series(job, &[(0, 1.0)]))
             });
-            let engine = Engine::new(store, FakeClock::default());
+            let engine = Engine::new(store, StoppedClock::default());
             answered(engine.instant(&query("topk(1, a)"), 0))
                 .unwrap()
                 .unwrap()
@@ -164,8 +164,8 @@ mod stores {
         path: &str,
         query: &str,
     ) -> (u16, String) {
-        let clock = FakeClock::default();
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::default();
+        let timer = StoppedTimer::new(&clock);
         let store = FakeSamples::default().late(Duration::from_secs(5), &timer);
         if let Some(error) = fails {
             store.fail_next(error);
@@ -213,7 +213,7 @@ mod stores {
         let store = FakeSamples::default()
             .with_metadata(said("one"))
             .with_metadata(said("two"));
-        let api = Api::new(Engine::new(store, FakeClock::default()));
+        let api = Api::new(Engine::new(store, StoppedClock::default()));
         let told = |query: &str| {
             let reply = answered(api.answer(&Endpoint::Metadata, query, b"")).unwrap();
             ["one", "two"].map(|help| reply.body.contains(help))

@@ -6,20 +6,20 @@ use std::time::Duration;
 
 use lunarlight_clock::{Clock as _, Timer as _};
 use lunarlight_port::{Raced, first};
-use lunarlight_testkit::{FakeClock, FakeTimer};
+use lunarlight_testkit::{StoppedClock, StoppedTimer};
 
 use crate::{Error, Flow};
 
 /// A clock at the epoch and a timer whose waits move it.
 pub(crate) struct Held {
-    pub(crate) clock: FakeClock,
-    pub(crate) timer: FakeTimer,
+    pub(crate) clock: StoppedClock,
+    pub(crate) timer: StoppedTimer,
 }
 
 impl Held {
     pub(crate) fn new() -> Self {
-        let clock = FakeClock::default();
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::default();
+        let timer = StoppedTimer::new(&clock);
         Self { clock, timer }
     }
 

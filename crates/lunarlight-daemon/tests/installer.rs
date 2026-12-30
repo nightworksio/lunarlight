@@ -11,7 +11,7 @@ mod installer {
         Program, Restart, Scope, State, Whose, launchd, systemd, task,
     };
     use lunarlight_files::{Below, Files as _, FilesError, FilesErrorKind, Kept};
-    use lunarlight_testkit::{Fails, FakeCommands, FakeFiles, FakeTimer, answered, sendable};
+    use lunarlight_testkit::{Fails, FakeCommands, FakeFiles, StoppedTimer, answered, sendable};
 
     const UNITS: &str = "/home/ann/.config/systemd/user";
     const AGENTS: &str = "/Users/ann/Library/LaunchAgents";
@@ -39,10 +39,10 @@ mod installer {
     struct Machine {
         files: FakeFiles,
         commands: FakeCommands,
-        timer: FakeTimer,
+        timer: StoppedTimer,
     }
 
-    type Over = Installer<FakeFiles, FakeCommands, FakeTimer>;
+    type Over = Installer<FakeFiles, FakeCommands, StoppedTimer>;
 
     impl Machine {
         fn installer(&self, manager: Manager, directory: &str) -> Over {

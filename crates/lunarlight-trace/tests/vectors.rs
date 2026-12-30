@@ -92,7 +92,7 @@ mod runner {
     use lunarlight_http::{Headers, Response};
     use lunarlight_secret::{Bound, Secret, SecretText};
     use lunarlight_testkit::vectors::Vector;
-    use lunarlight_testkit::{FakeClock, FakeRandom, FakeScrub};
+    use lunarlight_testkit::{FakeRandom, FakeScrub, StoppedClock};
     use lunarlight_trace::{
         Endpoint, Export, JSON, Kind, Limits, Logging, Metering, Severity, Signal, SpanContext,
         Status, Temporality, TraceState, Tracing, Value, read_traceparent,
@@ -357,7 +357,7 @@ mod runner {
         if let Some(bytes) = input.bytes {
             tracing = tracing.limits(Limits::new().bytes(bytes));
         }
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let tracer = tracing.start(clock.clone(), FakeRandom::of(drawn));
         let mut begun: Vec<SpanContext> = Vec::new();
         for span in &input.spans {
@@ -400,7 +400,7 @@ mod runner {
         if let Some(series) = input.series {
             limits = limits.series(series);
         }
-        let clock = FakeClock::at(instant(&input.start));
+        let clock = StoppedClock::at(instant(&input.start));
         let meter = Metering::new(&input.service, FakeScrub::shipped(), temporality)
             .limits(limits)
             .start(clock.clone());
@@ -459,7 +459,7 @@ mod runner {
 
     fn logs(case: &str, input: Json) -> Json {
         let input: Logs = serde_json::from_value(input).unwrap();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let logger =
             Logging::new(&input.service, endpoint(case), FakeScrub::shipped()).start(clock.clone());
         for record in &input.records {
@@ -495,7 +495,7 @@ mod runner {
     fn answers(input: Json) -> Json {
         let input: Answered = serde_json::from_value(input).unwrap();
         let endpoint = Endpoint::json("https://collector.example/v1/");
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let answer = Ok(Response::new(
             200,
             Headers::received([("content-type", JSON)]),

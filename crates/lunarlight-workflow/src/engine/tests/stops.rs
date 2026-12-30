@@ -9,7 +9,7 @@ use std::task::Poll;
 
 use lunarlight_port::Boxed;
 use lunarlight_testkit::conformance::together;
-use lunarlight_testkit::{FakeTimer, a_turn};
+use lunarlight_testkit::{StoppedTimer, a_turn};
 
 use super::leases::Yielding;
 use super::unread::{Older, one_unread, passed, waits};
@@ -71,7 +71,7 @@ where
 fn turned(shared: &Shared, workflows: &Workflows) -> Ran {
     let (store, random) = (Yielding(Arc::clone(&shared.kv)), FakeRandom::seeded(1));
     let engine = Engine::new(store, shared.clock.clone(), random, "y", LEASE).unwrap();
-    let ran = FakeTimer::default().ran(engine.run_due(workflows));
+    let ran = StoppedTimer::default().ran(engine.run_due(workflows));
     ran.expect("no run hangs").unwrap()
 }
 

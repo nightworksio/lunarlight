@@ -5,7 +5,7 @@ use jiff::Timestamp;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_port::poll_once;
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, FakeSeen};
+use lunarlight_testkit::{FakeSeen, StoppedClock};
 use lunarlight_webhook::{ProofKind, SeenError, vendors};
 
 use super::*;
@@ -21,12 +21,12 @@ const SIGNATURE: &str = "sha256=db012ac7e0573f69502942aa39b03863ee7bd1cee544889e
 const SECRET: &str = "an invented signing secret";
 
 /// A clock at a time of its own.
-fn clock() -> FakeClock {
-    FakeClock::at(Timestamp::from_second(1_800_000_000).unwrap())
+fn clock() -> StoppedClock {
+    StoppedClock::at(Timestamp::from_second(1_800_000_000).unwrap())
 }
 
 /// GitHub's deliveries, signed under [`SECRET`].
-fn github(clock: &FakeClock) -> Webhook {
+fn github(clock: &StoppedClock) -> Webhook {
     let keys = Keys::from(Secret::new(SECRET));
     Webhook::new(
         vendors::GITHUB,

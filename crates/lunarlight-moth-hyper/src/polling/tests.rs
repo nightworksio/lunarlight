@@ -6,7 +6,7 @@ use lunarlight_clock::Clock as _;
 use lunarlight_queue::{Consumer, Failure, Received, SqlQueue};
 use lunarlight_rand::Undrawn;
 use lunarlight_store_sqlite::Sqlite;
-use lunarlight_testkit::{FakeClock, FakeTimer};
+use lunarlight_testkit::{StoppedClock, StoppedTimer};
 
 use super::*;
 use crate::testing::{Errand, errand_queue, errands, redacted, said, send};
@@ -17,7 +17,7 @@ const PAUSE: Duration = Duration::from_secs(1);
 /// Done once `clock` reads `second` seconds past the epoch, as it is
 /// polled. It waits on no timer, so the test's timer lets time pass for
 /// the poller's own waits alone, and not while a poll is under way.
-fn reached(clock: &FakeClock, second: i64) -> impl Future<Output = ()> + use<> {
+fn reached(clock: &StoppedClock, second: i64) -> impl Future<Output = ()> + use<> {
     let clock = clock.clone();
     let at = Timestamp::from_second(second).unwrap();
     std::future::poll_fn(move |_| {
@@ -31,7 +31,7 @@ fn reached(clock: &FakeClock, second: i64) -> impl Future<Output = ()> + use<> {
 
 /// A database in memory with the queue's table, and the queue in it on
 /// `clock`, each message claimed for ten seconds, `batch` at a time.
-async fn table(clock: &FakeClock, batch: u32) -> Arc<SqlQueue<Sqlite, FakeClock>> {
+async fn table(clock: &StoppedClock, batch: u32) -> Arc<SqlQueue<Sqlite, StoppedClock>> {
     let store = Sqlite::in_memory().unwrap();
     let queue = SqlQueue::new(store, clock.clone(), Duration::from_secs(10)).unwrap();
     let queue = queue.batch(batch);
@@ -56,8 +56,8 @@ fn consuming() -> (Arc<Queues>, Handled) {
 
 #[tokio::test]
 async fn a_poll_that_took_a_whole_batch_polls_again_at_once() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let queue = table(&clock, 1).await;
     send(&*queue, &[("a", 1), ("b", 2)]).await.unwrap();
     let (queues, handled) = consuming();
@@ -73,8 +73,8 @@ async fn a_poll_that_took_a_whole_batch_polls_again_at_once() {
 
 #[tokio::test]
 async fn a_poll_is_not_cut_by_a_stop_and_no_other_begins_after_it() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let queue = table(&clock, 10).await;
     send(&*queue, &[("a", 1), ("b", 2), ("c", 3)])
         .await
@@ -91,8 +91,8 @@ async fn a_poll_is_not_cut_by_a_stop_and_no_other_begins_after_it() {
 
 #[tokio::test]
 async fn a_poll_that_fails_is_noted_and_tried_again_after_the_pause() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     // No table is laid out, so each poll fails.
     let store = Sqlite::in_memory().unwrap();
     let queue = SqlQueue::new(store, clock.clone(), Duration::from_secs(10)).unwrap();
@@ -119,8 +119,8 @@ async fn panicking(_: Received<Errand>) -> Result<(), Failure> {
 
 #[tokio::test]
 async fn a_consumer_that_panics_is_noted_and_the_polls_go_on() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let queue = table(&clock, 10).await;
     send(&*queue, &[("a", 1)]).await.unwrap();
     let consumer = Consumer::new(errand_queue().unwrap(), panicking, Undrawn);
@@ -139,8 +139,8 @@ async fn a_consumer_that_panics_is_noted_and_the_polls_go_on() {
 
 #[tokio::test]
 async fn a_message_claimed_again_before_its_verdict_is_noted() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let queue = table(&clock, 10).await;
     send(&*queue, &[("a", 1)]).await.unwrap();
     // The handler outlives the claim, and a second consumer takes the

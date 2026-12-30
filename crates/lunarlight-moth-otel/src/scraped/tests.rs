@@ -5,7 +5,7 @@ use http::header::{CACHE_CONTROL, CONTENT_TYPE};
 use http::{Method, Request};
 use lunarlight_moth::{Incoming, TestHost, Wiring};
 use lunarlight_redact::Redactor;
-use lunarlight_testkit::{FakeClock, answered};
+use lunarlight_testkit::{StoppedClock, answered};
 use lunarlight_trace::{Metering, Temporality};
 
 use super::*;
@@ -32,7 +32,7 @@ impl<C> Extract<C> for Scraper {
 }
 
 /// A handler that takes a tenth of a second, on the application's clock.
-async fn slow(clock: Arc<FakeClock>) -> &'static str {
+async fn slow(clock: Arc<StoppedClock>) -> &'static str {
     clock.advance(Duration::from_millis(100));
     "a note"
 }
@@ -40,8 +40,8 @@ async fn slow(clock: Arc<FakeClock>) -> &'static str {
 /// A meter of `temporality`, an application it measures, which answers
 /// `/notes/{id}` and is scraped at `/metrics` past [`Scraper`], and the
 /// host that runs it.
-fn hosted(temporality: Temporality) -> (Meter, TestHost<FakeClock>) {
-    let clock = FakeClock::at(at(0));
+fn hosted(temporality: Temporality) -> (Meter, TestHost<StoppedClock>) {
+    let clock = StoppedClock::at(at(0));
     let redactor = Redactor::builder().build().unwrap();
     let meter = Metering::new("notes", redactor, temporality).start(clock.clone());
     let app = App::new(clock.clone())
@@ -114,7 +114,7 @@ fn a_scrape_before_anything_was_measured_is_answered_empty() {
 
 #[test]
 fn a_template_that_cannot_be_routed_is_refused() {
-    let clock = FakeClock::at(at(0));
+    let clock = StoppedClock::at(at(0));
     let meter = Metering::new(
         "notes",
         Redactor::builder().build().unwrap(),

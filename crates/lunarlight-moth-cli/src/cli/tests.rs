@@ -7,7 +7,7 @@ use jiff::tz::TimeZone;
 use lunarlight_moth::Fired;
 use lunarlight_schedule::{Cron, Schedule};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, answered};
+use lunarlight_testkit::{StoppedClock, answered};
 
 use super::*;
 
@@ -70,8 +70,8 @@ fn app(kept: &Context) -> App<Context> {
 }
 
 /// The clock the tests read, at [`NOW`].
-fn clock() -> FakeClock {
-    FakeClock::at(Timestamp::from_second(NOW).unwrap())
+fn clock() -> StoppedClock {
+    StoppedClock::at(Timestamp::from_second(NOW).unwrap())
 }
 
 /// The program `notes` of `app`.
@@ -164,7 +164,7 @@ fn jobs_lists_each_job_with_the_next_instant_it_is_due_at() {
     assert_eq!(jobs.code(), 0);
     assert_eq!(jobs.out(), "nightly next 2026-12-14T03:00:00Z\n");
     assert_eq!(kept.notes(), Vec::<String>::new());
-    let late = Cli::new("notes", app(&kept), FakeClock::at(Timestamp::MAX));
+    let late = Cli::new("notes", app(&kept), StoppedClock::at(Timestamp::MAX));
     assert_eq!(
         run(late, &["jobs"]).out(),
         "nightly due at no instant left\n"

@@ -8,7 +8,7 @@ use lunarlight_http::{
     Headers, Http, HttpError, Jar, Method, Request, Response, Scope, SetCookie, UnansweredKind,
 };
 use lunarlight_secret::SecretText;
-use lunarlight_testkit::{FakeClock, FakeResolver, FakeTimer, ScriptedHttp, answered};
+use lunarlight_testkit::{FakeResolver, ScriptedHttp, StoppedClock, StoppedTimer, answered};
 
 use crate::shared::{OUT_V4, OUT_V6, answering, at, get, ip, moved, ok};
 
@@ -27,10 +27,10 @@ fn policy() -> Policy {
     }
 }
 
-type Kept<'a> = Keeping<&'a ScriptedHttp, FakeResolver, FakeClock>;
+type Kept<'a> = Keeping<&'a ScriptedHttp, FakeResolver, StoppedClock>;
 
 fn keeping(http: &ScriptedHttp) -> Kept<'_> {
-    let jar = Jar::new(FakeClock::default());
+    let jar = Jar::new(StoppedClock::default());
     Egress::new(http, resolver(), policy()).keeping(jar)
 }
 
@@ -115,7 +115,7 @@ fn cookies_are_kept_on_a_request_that_follows_named_origins() {
         (CDN, ok()),
     ]);
     let egress = Egress::new(&http, resolver(), Policy::STANDARD);
-    let client = egress.keeping(Jar::new(FakeClock::default()));
+    let client = egress.keeping(Jar::new(StoppedClock::default()));
     let origins = Origins::new(["https://cdn.out-there"]).unwrap();
     let following = client.following(&origins);
     for url in [API, CDN] {
@@ -167,7 +167,7 @@ fn the_jar_a_client_keeps_is_its_caller_s_to_rule() {
         (CDN, ok()),
     ]);
     // Of one label, `out-there` is a public suffix unasked.
-    let jar = Jar::new(FakeClock::default()).scope(Scope::Host);
+    let jar = Jar::new(StoppedClock::default()).scope(Scope::Host);
     let client = Egress::new(&http, resolver(), policy()).keeping(jar);
     for url in [API, CDN] {
         answered(client.send(get(url))).unwrap().unwrap();
@@ -189,7 +189,7 @@ fn the_policy_holds_as_it_does_without_cookies() {
     let inward = moved("https://inside.out-there/x");
     let http = answering([(API, setting(&inward, &["api=1"]))]);
     let names = resolver().with("inside.out-there", [ip("10.0.0.5")]);
-    let jar = Jar::new(FakeClock::default());
+    let jar = Jar::new(StoppedClock::default());
     let client = Egress::new(&http, names, policy()).keeping(jar);
     let refused = answered(client.send(get(API))).unwrap().unwrap_err();
     assert_eq!(refused.unanswered(), UnansweredKind::Refused);
@@ -199,7 +199,7 @@ fn the_policy_holds_as_it_does_without_cookies() {
 
 #[test]
 fn a_client_that_keeps_cookies_is_held_to_the_deadline() {
-    let timer = FakeTimer::new(&FakeClock::default());
+    let timer = StoppedTimer::new(&StoppedClock::default());
     let late = Duration::from_secs(6);
     let http = ScriptedHttp::default()
         .late(
@@ -212,7 +212,7 @@ fn a_client_that_keeps_cookies_is_held_to_the_deadline() {
         .late(Method::Get, CDN, setting(&ok(), &["cdn=2"]), late, &timer);
     let policy = policy().deadline(Timeout::seconds::<10>());
     let client = Egress::new(&http, resolver().timing(&timer), policy)
-        .keeping(Jar::new(FakeClock::default()));
+        .keeping(Jar::new(StoppedClock::default()));
     let passed = timer.ran(client.send(get(API))).unwrap().unwrap_err();
     assert_eq!(passed.reason(), Policy::DEADLINE_PASSED);
     assert_eq!(client.jar().len(), 1, "what was answered in time is kept");
@@ -242,7 +242,7 @@ impl Http for Telling {
 /// answer, a request or an error shows.
 #[test]
 fn no_cookie_is_shown() {
-    let jar = Jar::new(FakeClock::default());
+    let jar = Jar::new(StoppedClock::default());
     let client = Egress::new(Telling, resolver(), policy()).keeping(jar);
     let answer = answered(client.send(get(API))).unwrap().unwrap();
     let failed = answered(client.send(get(API))).unwrap().unwrap_err();

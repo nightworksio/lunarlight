@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 
 use super::*;
 use crate::tests::{bucket, keys};
@@ -16,11 +16,11 @@ fn r2() -> Bucket {
     }
 }
 
-fn clock() -> FakeClock {
-    FakeClock::at("2026-12-26T12:00:00Z".parse().unwrap())
+fn clock() -> StoppedClock {
+    StoppedClock::at("2026-12-26T12:00:00Z".parse().unwrap())
 }
 
-fn s3() -> S3Links<FakeClock> {
+fn s3() -> S3Links<StoppedClock> {
     S3Links::new(&bucket(), keys(), clock()).unwrap()
 }
 

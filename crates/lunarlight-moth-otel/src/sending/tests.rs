@@ -1,6 +1,6 @@
 use lunarlight_http::{Headers, Method, Response};
 use lunarlight_redact::Redactor;
-use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp, answered};
+use lunarlight_testkit::{FakeRandom, ScriptedHttp, StoppedClock, answered};
 use lunarlight_trace::{Endpoint, Kind, Limits, Logging, Severity};
 
 use super::*;
@@ -81,7 +81,7 @@ fn a_logger_s_records_are_sent_as_a_tracer_s_spans_are() {
     let redactor = Redactor::builder().build().unwrap();
     let logger = Logging::new("notes", Endpoint::json(COLLECTOR), redactor)
         .limits(Limits::new().batch(2))
-        .start(FakeClock::at(at(0)));
+        .start(StoppedClock::at(at(0)));
     let http = collector(2);
     let sending = Sending::new(logger.clone(), Arc::clone(&http));
     let write = || logger.emit(Severity::Info, "told", [("a", 1)], None);

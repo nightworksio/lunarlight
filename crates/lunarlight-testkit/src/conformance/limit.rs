@@ -13,7 +13,7 @@ use lunarlight_store::{
 
 use super::kv::{cleared, key};
 use super::{Failure, ensure, together};
-use crate::FakeClock;
+use crate::StoppedClock;
 
 crate::suite! {
     /// What a [`Limiter`] does over every [`Kv`]: a subject's burst goes and
@@ -83,9 +83,9 @@ fn window(name: &str) -> Limit {
 /// that a store that lets one of them win each time settles every one.
 async fn limiter<'a, K: Kv>(
     kv: &'a K,
-    clock: &'a FakeClock,
+    clock: &'a StoppedClock,
     name: &str,
-) -> Result<Limiter<&'a K, &'a FakeClock>, Failure> {
+) -> Result<Limiter<&'a K, &'a StoppedClock>, Failure> {
     let prefix = cleared(kv, name).await?;
     let attempts = Attempts::new(ISOLATES).ok_or_else(|| Failure::new("no isolates race"))?;
     Ok(Limiter::new(kv, clock, prefix).trying(attempts))
@@ -93,7 +93,7 @@ async fn limiter<'a, K: Kv>(
 
 /// Whether `limit` lets one more request of `subject` go.
 async fn goes<K: Kv>(
-    limiter: &Limiter<&K, &FakeClock>,
+    limiter: &Limiter<&K, &StoppedClock>,
     limit: &Limit,
     subject: &str,
 ) -> Result<Verdict, Failure> {
@@ -103,7 +103,7 @@ async fn goes<K: Kv>(
 async fn a_subject_s_burst_goes_and_the_next_request_is_refused<K: Kv>(
     kv: &K,
 ) -> Result<(), Failure> {
-    let clock = FakeClock::at(START);
+    let clock = StoppedClock::at(START);
     let limiter = limiter(kv, &clock, "limit-burst").await?;
     let limit = limit("burst");
     for left in (0..BURST).rev() {
@@ -121,7 +121,7 @@ async fn a_subject_s_burst_goes_and_the_next_request_is_refused<K: Kv>(
 }
 
 async fn a_bucket_fills_again_by_its_rate<K: Kv>(kv: &K) -> Result<(), Failure> {
-    let clock = FakeClock::at(START);
+    let clock = StoppedClock::at(START);
     let limiter = limiter(kv, &clock, "limit-filled").await?;
     let limit = limit("filled");
     let whole = limiter.admit(&[(&limit, "a")], BURST).await?.admitted();
@@ -138,7 +138,7 @@ async fn a_bucket_fills_again_by_its_rate<K: Kv>(kv: &K) -> Result<(), Failure> 
 async fn each_subject_and_each_limit_keeps_a_bucket_of_its_own<K: Kv>(
     kv: &K,
 ) -> Result<(), Failure> {
-    let clock = FakeClock::at(START);
+    let clock = StoppedClock::at(START);
     let limiter = limiter(kv, &clock, "limit-apart").await?;
     let (first, second) = (limit("first"), limit("second"));
     let whole = limiter.admit(&[(&first, "a")], BURST).await?.admitted();
@@ -154,7 +154,7 @@ async fn each_subject_and_each_limit_keeps_a_bucket_of_its_own<K: Kv>(
 async fn a_chain_refused_by_a_later_limit_gives_back_what_it_took<K: Kv>(
     kv: &K,
 ) -> Result<(), Failure> {
-    let clock = FakeClock::at(START);
+    let clock = StoppedClock::at(START);
     let limiter = limiter(kv, &clock, "limit-chained").await?;
     let (everyone, each) = (limit("everyone"), limit("each"));
     let whole = limiter.admit(&[(&each, "a")], BURST).await?.admitted();
@@ -170,7 +170,7 @@ async fn a_chain_refused_by_a_later_limit_gives_back_what_it_took<K: Kv>(
 }
 
 async fn a_full_bucket_is_swept_away<K: Kv>(kv: &K) -> Result<(), Failure> {
-    let clock = FakeClock::at(START);
+    let clock = StoppedClock::at(START);
     let limiter = limiter(kv, &clock, "limit-swept").await?;
     let limit = limit("swept");
     goes(&limiter, &limit, "a").await?;
@@ -193,7 +193,7 @@ type Asked<'a> = Pin<Box<dyn Future<Output = Result<(), RecordError>> + 'a>>;
 async fn a_bucket_taken_from_while_it_is_swept_keeps_its_count<K: Kv>(
     kv: &K,
 ) -> Result<(), Failure> {
-    let clock = FakeClock::at(START);
+    let clock = StoppedClock::at(START);
     let limiter = limiter(kv, &clock, "limit-taken").await?;
     let limit = limit("taken");
     goes(&limiter, &limit, "a").await?;
@@ -228,7 +228,7 @@ fn admitted(verdicts: Vec<Result<Verdict, RecordError>>) -> Result<u32, Failure>
 async fn of_isolates_that_ask_at_once_no_more_go_than_the_burst<K: Kv>(
     kv: &K,
 ) -> Result<(), Failure> {
-    let clock = FakeClock::at(START);
+    let clock = StoppedClock::at(START);
     let limiter = limiter(kv, &clock, "limit-raced").await?;
     let limit = limit("raced");
     let chain = [(&limit, "a")];
@@ -242,7 +242,7 @@ async fn of_isolates_that_ask_at_once_no_more_go_than_the_burst<K: Kv>(
 async fn a_window_lets_what_it_holds_through_and_starts_again_at_the_next<K: Kv>(
     kv: &K,
 ) -> Result<(), Failure> {
-    let clock = FakeClock::at(START);
+    let clock = StoppedClock::at(START);
     let limiter = limiter(kv, &clock, "window-counted").await?;
     let limit = window("counted");
     for left in (0..BURST).rev() {
@@ -264,7 +264,7 @@ async fn a_window_lets_what_it_holds_through_and_starts_again_at_the_next<K: Kv>
 async fn a_window_refuses_the_rest_until_it_ends_and_says_its_first_refusal_once<K: Kv>(
     kv: &K,
 ) -> Result<(), Failure> {
-    let clock = FakeClock::at(START);
+    let clock = StoppedClock::at(START);
     let limiter = limiter(kv, &clock, "window-refused").await?;
     let limit = window("refused");
     let whole = limiter.admit(&[(&limit, "a")], BURST).await?.admitted();
@@ -297,7 +297,7 @@ fn firsts(verdicts: &[Result<Verdict, RecordError>]) -> usize {
 async fn of_isolates_that_take_a_window_at_once_no_more_go_and_one_is_first<K: Kv>(
     kv: &K,
 ) -> Result<(), Failure> {
-    let clock = FakeClock::at(START);
+    let clock = StoppedClock::at(START);
     let limiter = limiter(kv, &clock, "window-raced").await?;
     let limit = window("raced");
     let chain = [(&limit, "a")];
@@ -319,7 +319,7 @@ const FIRST: &str = "other than one of the isolates refused at once was told it 
 async fn of_isolates_refused_at_once_one_marks_the_window_first<K: Kv>(
     kv: &K,
 ) -> Result<(), Failure> {
-    let clock = FakeClock::at(START);
+    let clock = StoppedClock::at(START);
     let limiter = limiter(kv, &clock, "window-marked").await?;
     let limit = window("marked");
     let whole = limiter.admit(&[(&limit, "a")], BURST).await?.admitted();
@@ -333,7 +333,7 @@ async fn of_isolates_refused_at_once_one_marks_the_window_first<K: Kv>(
 }
 
 async fn a_window_that_ended_is_given_nothing_back<K: Kv>(kv: &K) -> Result<(), Failure> {
-    let clock = FakeClock::at(START);
+    let clock = StoppedClock::at(START);
     let limiter = limiter(kv, &clock, "window-ended").await?;
     let (limit, each) = (window("ended"), limit("each"));
     clock.advance(MINUTE.saturating_sub(SECOND));
@@ -342,7 +342,7 @@ async fn a_window_that_ended_is_given_nothing_back<K: Kv>(kv: &K) -> Result<(), 
     // Another isolate, whose clock is in the next window, takes from it
     // after this one took from its own and before the bucket refused: the
     // window's read and write are calls 0 and 1, the bucket's read 2.
-    let later = FakeClock::at(START);
+    let later = StoppedClock::at(START);
     later.advance(MINUTE);
     let other = Limiter::new(kv, &later, key(&["window-ended"]));
     let between = Between {
@@ -365,7 +365,7 @@ async fn a_window_that_ended_is_given_nothing_back<K: Kv>(kv: &K) -> Result<(), 
 }
 
 async fn a_window_that_ended_is_swept_away<K: Kv>(kv: &K) -> Result<(), Failure> {
-    let clock = FakeClock::at(START);
+    let clock = StoppedClock::at(START);
     let limiter = limiter(kv, &clock, "window-swept").await?;
     let limit = window("swept");
     goes(&limiter, &limit, "a").await?;
@@ -394,7 +394,7 @@ struct Between<'a, K> {
     calls: AtomicUsize,
     at: usize,
     took: AtomicBool,
-    other: &'a Limiter<&'a K, &'a FakeClock>,
+    other: &'a Limiter<&'a K, &'a StoppedClock>,
     limit: &'a Limit,
 }
 

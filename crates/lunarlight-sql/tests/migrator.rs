@@ -18,7 +18,7 @@ mod migrator {
     };
     use lunarlight_store::{Kv as _, Leases, SqlKv, Statement, StoreError, Taken};
     use lunarlight_store_sqlite::Sqlite;
-    use lunarlight_testkit::{FakeClock, FakeKv, sendable};
+    use lunarlight_testkit::{FakeKv, StoppedClock, sendable};
 
     mod faults;
 
@@ -59,7 +59,7 @@ mod migrator {
     /// and lets the other runner go on, with every wait it was asked for.
     #[derive(Default)]
     struct Passing {
-        clock: FakeClock,
+        clock: StoppedClock,
         waits: Mutex<Vec<Duration>>,
     }
 
@@ -88,12 +88,12 @@ mod migrator {
     fn leases<'a>(
         sqlite: &'a Sqlite,
         timer: &'a Passing,
-    ) -> Leases<SqlKv<&'a Sqlite>, &'a FakeClock> {
+    ) -> Leases<SqlKv<&'a Sqlite>, &'a StoppedClock> {
         let kv = SqlKv::new(sqlite, LEASES);
         Leases::new(kv, &timer.clock, vec!["migrations".to_owned()], LIFETIME).unwrap()
     }
 
-    type Runner<'a, S> = Migrator<S, SqlKv<&'a Sqlite>, &'a FakeClock, &'a Passing>;
+    type Runner<'a, S> = Migrator<S, SqlKv<&'a Sqlite>, &'a StoppedClock, &'a Passing>;
 
     /// The runner `holder` of `sql`, whose leases are kept in `sqlite`.
     fn migrator<'a, S: Sql>(

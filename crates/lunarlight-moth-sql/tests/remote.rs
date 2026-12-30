@@ -20,7 +20,7 @@ mod remote {
     use lunarlight_store::remote::{Catalog, Client, KvSeen, Server, Shared, Terms};
     use lunarlight_store::{Answer, Dialect, MemoryKv, Sql, Statement, Value};
     use lunarlight_store_sqlite::Sqlite;
-    use lunarlight_testkit::{FakeClock, FakeRandom};
+    use lunarlight_testkit::{FakeRandom, StoppedClock};
 
     const ADD: &str = "INSERT INTO notes (id, body) VALUES (?1, ?2)";
     const ALL: &str = "SELECT id, body FROM notes";
@@ -68,7 +68,7 @@ mod remote {
 
     /// The application that answers its database at `/sql`, over `sqlite`,
     /// at the time `clock` tells.
-    async fn host(sqlite: &Arc<Sqlite>, clock: &FakeClock) -> TestHost<()> {
+    async fn host(sqlite: &Arc<Sqlite>, clock: &StoppedClock) -> TestHost<()> {
         let prefix = vec!["sql".to_owned()];
         let seen = KvSeen::new(MemoryKv::new(), clock.clone(), prefix).unwrap();
         let (sql, verifier) = (Arc::clone(sqlite), RustCrypto::verifying());
@@ -80,8 +80,8 @@ mod remote {
         TestHost::start(app).await.unwrap()
     }
 
-    fn clock() -> FakeClock {
-        let clock = FakeClock::default();
+    fn clock() -> StoppedClock {
+        let clock = StoppedClock::default();
         clock.advance(Duration::from_hours(500_000));
         clock
     }

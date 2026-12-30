@@ -3,7 +3,7 @@
 //! scripted. That a real database keeps what they say, and the order it
 //! relays in, is `tests/outbox.rs`'s to prove, over SQLite.
 
-use lunarlight_testkit::{FakeClock, ScriptedSql};
+use lunarlight_testkit::{ScriptedSql, StoppedClock};
 
 use super::*;
 use crate::testing::{Kept, event, id, mail, mail_queue, note, now};
@@ -20,8 +20,8 @@ const DISCARDED: &str =
 
 /// The outbox over `sql`, a thousand seconds past the epoch, each message
 /// claimed for a minute.
-fn outbox(sql: &ScriptedSql) -> Outbox<&ScriptedSql, FakeClock> {
-    let clock = FakeClock::default();
+fn outbox(sql: &ScriptedSql) -> Outbox<&ScriptedSql, StoppedClock> {
+    let clock = StoppedClock::default();
     clock.advance(Duration::from_secs(1_000));
     Outbox::new(sql, clock, Duration::from_mins(1)).unwrap()
 }
@@ -350,7 +350,7 @@ fn an_outbox_shows_how_it_claims_and_claims_for_more_than_no_time() {
         format!("{:?}", outbox(&sql)),
         "Outbox { visibility: 60000, batch: 10, .. }"
     );
-    let refused = Outbox::new(&sql, FakeClock::default(), Duration::ZERO);
+    let refused = Outbox::new(&sql, StoppedClock::default(), Duration::ZERO);
     assert_eq!(refused.unwrap_err(), NoVisibility);
     sql.finish().unwrap();
 }
