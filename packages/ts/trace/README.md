@@ -40,6 +40,9 @@ meter.prometheus(); // '# TYPE http_server_requests_total counter\n...'
   redactor, an attribute as the member of an object, so that a credential's
   key takes its value whole. `Redactor` of `@nightworksio/lunarlight-redact`
   is one as it is.
+- What an error said is told by attributes too: each field `fields()` of a
+  `Said` answers, its id and its public arguments, is a `Value`, for a span
+  and a record alike.
 - `take` writes what is held as the request that sends it, OTLP over HTTP in
   JSON or in binary protobuf, or over gRPC; `settle` counts what the answer
   says came of it; `flush` does both through a sender. It sends nothing on

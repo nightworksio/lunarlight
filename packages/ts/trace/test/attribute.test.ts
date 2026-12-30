@@ -1,6 +1,7 @@
 import { inspect } from 'node:util';
 
 import { Redactor } from '@nightworksio/lunarlight-redact';
+import { Said, list, privately, publicly, text, whole } from '@nightworksio/lunarlight-said';
 import { expect, test } from 'vitest';
 
 import { Attribute, Double, type Scrub, type Value, held } from '../src/index.ts';
@@ -158,4 +159,18 @@ test('two lists are the same where their values are, and one shows its kind alon
     expect(of([1]).equals(of(1))).toBe(false);
     expect(of(1).equals(of([1]))).toBe(false);
     expect(of([1]).toJSON()).toBe('a: list');
+});
+
+test('what an error said is told by the fields it is, each a value', () => {
+    const said = new Said('acme.name.too_long', [
+        publicly('most', whole(8)),
+        publicly('names', list(['ada'])),
+        privately('name', text('s3cret')),
+    ]);
+    const told = said.fields().map(([key, value]) => [key, held(value)]);
+    expect(told).toEqual([
+        ['message.id', { kind: 'text', value: 'acme.name.too_long' }],
+        ['message.arguments.most', { kind: 'int', value: 8n }],
+        ['message.arguments.names', { kind: 'list', value: [{ kind: 'text', value: 'ada' }] }],
+    ]);
 });
