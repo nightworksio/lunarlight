@@ -12,7 +12,7 @@ import { ascii } from '@nightworksio/lunarlight-idna';
 import { beyondAscii, dotAtom } from '@nightworksio/lunarlight-ident';
 
 import { idnDomain } from './idna.ts';
-import { ipv6 } from './uri.ts';
+import { ipv6 } from './ip.ts';
 
 /** The most bytes of a local part and of a domain (RFC 5321, section 4.5.3.1). */
 const LOCAL = 64;

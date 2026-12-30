@@ -44,8 +44,9 @@ compare(panel.model(), panel.model()); // [], and each change with whom it break
   19 `FORMATS` that is not of it off by `format`, each read as its RFC writes
   it, host names in any script by IDNA2008. It is an entry of its own, as
   IDNA2008's tables weigh more than the rest of the package, and it needs
-  `@nightworksio/lunarlight-calendar` and `-ip` besides. `isDateTime`, `isUri`
-  and `isUriReference` ask a text for its format without a schema.
+  `@nightworksio/lunarlight-calendar` and `-ip` besides. A moment is read by
+  the calendar package's `isDateTime` and a reference by the http package's
+  `isUri` and its kin, which a text is asked without a schema too.
 
 ```ts
 import { Schema } from '@nightworksio/lunarlight-schema';
