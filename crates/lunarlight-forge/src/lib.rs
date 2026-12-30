@@ -318,6 +318,15 @@
 //! # Ok::<(), lunarlight_forge::Error>(())
 //! ```
 //!
+//! Each family of calls is a feature, named as the TypeScript twin's
+//! packages are, and every one is on by default: `pulls`, pull requests
+//! past opening one and the merge queue asked of; `ci`, CI past a commit's
+//! checks; `contents`, a repository's contents and how it is kept; `admin`,
+//! administration and owners; `graphql`, a caller's own GraphQL; and
+//! `events`, webhook deliveries. A caller that needs some leaves the
+//! default out and names them. The core, [`Api`], [`Repository`],
+//! [`Owner`] and the tokens among it, is always there.
+//!
 //! With the `problem` feature, which is off by default, an [`Error`]
 //! explains itself as a `lunarlight_problem::Problem`.
 //!
