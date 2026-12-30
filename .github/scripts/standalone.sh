@@ -23,7 +23,10 @@
 # tests/hosted/service.mjs of lunarlight-egress, and moth-fastly serves its
 # example service and asks it over HTTP (tests/viceroy.mjs), and serves the
 # application every host is held to and asks it the shared suite of
-# vectors/moth/hosts/ (tests/conformance.mjs); each needs node.
+# vectors/moth/hosts/ (tests/conformance.mjs), and store-fastly-kv serves
+# its race example over a local KV store and runs tests/service.rs against
+# it, its writers one at a time (tests/viceroy.mjs, which says why); each
+# needs node, and the last curl.
 #
 # The suite runs under nextest's default profile, and mutants under the
 # workspace's `mutants` one (its .config/nextest.toml), which ends a run at
@@ -54,6 +57,8 @@ hosted() {
   case "$name" in
     lunarlight-egress-fastly) cargo nextest run --locked --run-ignored only --test conformance ;;
     lunarlight-moth-fastly) node "$limited" tests/viceroy.mjs && node "$limited" tests/conformance.mjs ;;
+    # 6,400 requests, one at a time, each to a program Viceroy starts anew.
+    lunarlight-store-fastly-kv) node "$limited" --within=180,600 tests/viceroy.mjs ;;
     *) ;;
   esac
 }

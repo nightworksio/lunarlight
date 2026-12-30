@@ -445,7 +445,8 @@ jobs:
   # one job each: standalone.sh runs each gate from inside it, the tests in
   # Viceroy among them, and what the workspace runs there besides. node is
   # for egress-fastly's hosted suite, which runs egress's service on it, and
-  # for moth-fastly's, which serves its example and asks it over HTTP. The
+  # for moth-fastly's, which serves its example and asks it over HTTP, and
+  # for store-fastly-kv's, which serves its race example to its race test. The
   # list is lunarlight-arch's (the reach job), so a workspace its table
   # lists joins with nothing here changed. `just standalone <name>` runs the
   # same.
