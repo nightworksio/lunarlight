@@ -24,19 +24,6 @@ all_features = true
 # cannot be skipped, and a field no test can see the loss of is set by a
 # statement instead.
 exclude_re = [
-    # A time of a recurrence is moved by the latest override of it and
-    # those after it that starts before it. One that starts at it is an
-    # override of that time itself, which is passed over before: `<=`
-    # finds the same override as `<` for every time it is asked of.
-    'lunarlight-ical/src/expand\.rs:\d+:71: replace < with <= in Expanding<._>::recurring$',
-    # A wall clock at the end of a gap, the change's instant on its new
-    # offset, is that instant: the offsets near it read it first, so the
-    # search for the gap a wall clock is in is never asked of it.
-    'lunarlight-ical/src/zone\.rs:\d+:38: replace < with <= in Zone::instant$',
-    # A `BYSETPOS` of 0 names no place, and is never read: `0 - 1` is
-    # before the first and `count + 0` past the last, so `>=` drops it as
-    # `>` does.
-    'lunarlight-ical/src/walk\.rs:\d+:\d+: replace > with >= in positioned$',
     # A handle's `_free` of the C ABI takes the handle and drops it, which a
     # body of `()` does as well, since the handle is its argument: the two
     # are the same code.
