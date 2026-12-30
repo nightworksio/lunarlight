@@ -1,6 +1,6 @@
 {
   "component": "redact",
-  "case": "stream/an-end-in-a-line-longer-than-a-body-has-runs-back-with-its-values",
+  "case": "stream/an-end-in-a-long-line-runs-back-with-its-values",
   "input": {
     "rules": {
       "named_known": true,
