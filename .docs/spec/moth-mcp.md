@@ -6,9 +6,9 @@ is made of; this part says how an assistant calls its functions, by the
 
 `mcp` reads each message and writes each answer, as
 [its specification](l2.md) says. `moth-mcp` joins it to an application. What
-a tool is listed as, takes and gives is `mcp`'s own `typed` module, which an
-application names it from, and the `typed` component's `Typed` gives a tool
-its schema.
+a tool is listed as, takes and gives is `mcp`'s own `typed` module, which
+an application names from `mcp`, and the `typed` component's `Typed` gives
+a tool its schema.
 
 ## A tool
 
