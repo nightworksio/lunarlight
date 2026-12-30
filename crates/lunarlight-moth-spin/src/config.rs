@@ -6,10 +6,9 @@ use std::time::Duration;
 use lunarlight_said::Message;
 use lunarlight_secret::{Secret, Secrets};
 use lunarlight_settings::{Error, Fault, Reader, Setting};
-use lunarlight_store::address::Address;
+use lunarlight_store::address::{Address, DATABASE_URL, Unaddressed};
 
 use crate::messages;
-pub use lunarlight_store::address::{DATABASE_URL, Unaddressed};
 
 /// How long a transaction waits for another component to let go of a
 /// SQLite database, unless the configuration says otherwise.

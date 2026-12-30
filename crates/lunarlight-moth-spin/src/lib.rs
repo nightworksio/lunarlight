@@ -117,12 +117,12 @@
 //! function [`export!`] names, before it opens anything, and a component
 //! whose function answers none is not run.
 //!
-//! [`Config::from_secrets`] reads [`DATABASE_URL`] from the secrets it is
-//! handed, a component's environment through `lunarlight-secret`'s
-//! `EnvSecrets` say: `postgres://…` or `postgresql://…` is a Postgres
-//! server, and `sqlite:` and a label one of Spin's SQLite databases, whose
-//! own is `sqlite:default`. An address that is not set is refused, by its
-//! name.
+//! [`Config::from_secrets`] reads `lunarlight-store`'s
+//! [`DATABASE_URL`](lunarlight_store::address::DATABASE_URL) from the secrets
+//! it is handed, a component's environment through `lunarlight-secret`'s
+//! `EnvSecrets` say: `postgres://…` or `postgresql://…` is a Postgres server,
+//! and `sqlite:` and a label one of Spin's SQLite databases, whose own is
+//! `sqlite:default`. An address that is not set is refused, by its name.
 //!
 //! [`Config::read`] asks for it through the `Reader` of `lunarlight-settings`
 //! that reads the application's own settings, so that one error tells of
@@ -197,7 +197,7 @@
 
 mod config;
 
-pub use config::{Backend, Config, DATABASE_URL, Polling, Unaddressed};
+pub use config::{Backend, Config, Polling};
 
 // What the component's entries are made of, which compiles for a component
 // and for the tests, which run them off it.
