@@ -298,6 +298,14 @@ impl Learned {
     /// one at a time as often as whole. A secret that carries when it
     /// expires is held as [`Learned::keep_until`] holds it, until it can no
     /// longer be valid.
+    ///
+    /// Every line of at least the shortest length is held, whatever it
+    /// reads as. A secret that is a whole document, such as a service
+    /// account's JSON, makes each of its lines a known value, among them
+    /// lines such as `"type": "service_account",` that are no secret, and
+    /// those are removed from every text from then on. A caller that keeps
+    /// such a document keeps the values in it, the private key among them,
+    /// rather than the document.
     pub fn keep(&self, secret: &Secret<String>) {
         let mut held = self.held();
         held.prune();
