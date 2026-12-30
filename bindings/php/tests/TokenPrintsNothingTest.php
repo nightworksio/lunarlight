@@ -51,14 +51,14 @@ final class TokenPrintsNothingTest extends TestCase
         $minted = self::$minted ??= $signing->mint(new Token\Mint('invite', 60));
         $token = $minted->token()->expose();
         $keys = new Token\Keys()->hmac('a', $key);
-        $claims = static fn(): Token\Claims => $keys->read($token, new Token\Expect('invite'));
+        $claims = static fn(): Token\Claims => $keys->read(Secret::of($token), new Token\Expect('invite'));
         $code = self::$code ??= new Token\Codes($key)->digits(10)->mint('sign-in', 'ada');
         $digits = $code->code()->expose();
 
         return [
             Token\TokenError::class => [
                 static fn(): object => Printing::thrown(
-                    static fn(): mixed => new Token\Keys()->read($token, new Token\Expect('invite')),
+                    static fn(): mixed => new Token\Keys()->read(Secret::of($token), new Token\Expect('invite')),
                 ),
                 $token,
             ],

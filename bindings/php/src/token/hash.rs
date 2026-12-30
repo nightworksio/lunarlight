@@ -6,6 +6,7 @@ use ext_php_rs::types::{ClassRef, ZendHashTable};
 
 use super::TokenError;
 use crate::failure;
+use crate::secret::Secret;
 use crate::thrown::never_made;
 
 /// A token as its owner keeps it: its SHA-256, `sha256:` and 64 lowercase
@@ -28,9 +29,13 @@ impl Hash {
     }
 
     /// The hash of `token`, the SHA-256 of its bytes.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where `token` is not UTF-8.
     #[php(sensitive(token))]
-    pub fn of(token: &str) -> Self {
-        Self(lunarlight_token::Hash::of(token))
+    pub fn of(token: &Secret) -> Result<Self, PhpException> {
+        Ok(Self(lunarlight_token::Hash::of(token.text()?.expose())))
     }
 
     /// The hash `written` names, as it is written when it is a string.
@@ -49,16 +54,17 @@ impl Hash {
     ///
     /// # Errors
     ///
-    /// A `TypeError` where one of them is no `Hash`.
+    /// A `TypeError` where one of them is no `Hash`, and a `ValueError` where
+    /// `token` is not UTF-8.
     #[php(sensitive(token))]
-    pub fn among(hashes: &ZendHashTable, token: &str) -> Result<Option<Hash>, PhpException> {
+    pub fn among(hashes: &ZendHashTable, token: &Secret) -> Result<Option<Hash>, PhpException> {
         let hashes = hashes.values().map(|hash| {
             let hash = hash.extract::<ClassRef<Self>>();
             hash.map(|hash| hash.0)
                 .ok_or_else(|| failure::type_error("a Hash was expected"))
         });
-        let hashes: Vec<_> = hashes.collect::<Result<_, _>>()?;
-        Ok(lunarlight_token::Hash::among(&hashes, token)
+        let (hashes, token): (Vec<_>, _) = (hashes.collect::<Result<_, _>>()?, token.text()?);
+        Ok(lunarlight_token::Hash::among(&hashes, token.expose())
             .copied()
             .map(Self))
     }
@@ -71,9 +77,13 @@ impl Hash {
 
     /// Whether `token` is the token it is the hash of, compared whatever the
     /// first difference.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where `token` is not UTF-8.
     #[php(sensitive(token))]
-    pub fn holds(&self, token: &str) -> bool {
-        self.0.holds(token)
+    pub fn holds(&self, token: &Secret) -> Result<bool, PhpException> {
+        Ok(self.0.holds(token.text()?.expose()))
     }
 
     /// Whether `other` is the same hash.

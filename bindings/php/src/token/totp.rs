@@ -135,17 +135,18 @@ impl Totp {
     ///
     /// # Errors
     ///
-    /// A `TokenError` where `after` is below zero or past `Totp::MOST_STEP`, and
-    /// a `TypeError` for a clock of another type.
+    /// A `TokenError` where `after` is below zero or past `Totp::MOST_STEP`,
+    /// a `TypeError` for a clock of another type, and a `ValueError` where
+    /// `presented` is not UTF-8.
     #[php(sensitive(presented))]
     pub fn check(
         &self,
-        presented: &str,
+        presented: &Secret,
         after: Option<i64>,
         clock: Option<&Zval>,
     ) -> Result<Option<i64>, PhpException> {
-        let clock = At(told(clock)?);
-        let step = self.0.check(&clock, presented, after.map(stepped));
+        let (presented, clock) = (presented.text()?, At(told(clock)?));
+        let step = self.0.check(&clock, presented.expose(), after.map(stepped));
         step.map(|step| step.map(whole)).map_err(TokenError::thrown)
     }
 }

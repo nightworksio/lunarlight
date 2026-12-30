@@ -168,7 +168,7 @@ $minted = $signing->mint($invite, clock: $clock);
 $link = 'https://acme.example/join?token=' . $minted->token()->expose();
 $kept = (string) $minted->hash;
 
-$presented = substr($link, \strlen('https://acme.example/join?token='));
+$presented = Secret::of(substr($link, \strlen('https://acme.example/join?token=')));
 $claims = new Keys()->hmac('2026-12', $key)
     ->read($presented, new Expect('invite', issuer: 'acme', audience: 'shop'), $clock);
 self::assertSame([$kept, 'project-7'], [(string) $claims->hash, $claims->subject]);

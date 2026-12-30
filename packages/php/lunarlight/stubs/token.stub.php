@@ -275,8 +275,12 @@ namespace Lunarlight\Token {
         {
         }
 
-        /** The hash of `token`, the SHA-256 of its bytes. */
-        public static function of(#[SensitiveParameter] string $token): self
+        /**
+         * The hash of `token`, the SHA-256 of its bytes.
+         *
+         * @throws ValueError where `token` is not UTF-8
+         */
+        public static function of(#[SensitiveParameter] Secret $token): self
         {
         }
 
@@ -295,15 +299,18 @@ namespace Lunarlight\Token {
          *
          * @param array<array-key, Hash> $hashes
          * @throws TypeError where one of them is no `Hash`
+         * @throws ValueError where `token` is not UTF-8
          */
-        public static function among(array $hashes, #[SensitiveParameter] string $token): ?Hash
+        public static function among(array $hashes, #[SensitiveParameter] Secret $token): ?Hash
         {
         }
 
         /**
          * Whether `token` is the token it is the hash of, compared whatever the first difference.
+         *
+         * @throws ValueError where `token` is not UTF-8
          */
-        public function holds(#[SensitiveParameter] string $token): bool
+        public function holds(#[SensitiveParameter] Secret $token): bool
         {
         }
 
@@ -417,10 +424,11 @@ namespace Lunarlight\Token {
          *
          * @throws TokenError where it is not, or what is expected is nothing a token carries
          * @throws TypeError for a clock of another type
+         * @throws ValueError where `presented` is not UTF-8
          */
         public function read(
             #[SensitiveParameter]
-            string $presented,
+            Secret $presented,
             Expect $expect,
             Clock|ClockInterface|null $clock = null,
         ): Claims {
@@ -646,8 +654,9 @@ namespace Lunarlight\Token {
          *
          * @throws TokenError where the purpose or the subject is outside its bounds, or `code` is
          *                    not as many ASCII digits as these codes have
+         * @throws ValueError where `code` is not UTF-8
          */
-        public function kept(string $purpose, string $subject, #[SensitiveParameter] string $code): KeptCode
+        public function kept(string $purpose, string $subject, #[SensitiveParameter] Secret $code): KeptCode
         {
         }
 
@@ -656,13 +665,14 @@ namespace Lunarlight\Token {
          * holds nothing, and is no error: it is what a person typed.
          *
          * @throws TokenError where the purpose or the subject is outside its bounds
+         * @throws ValueError where `presented` is not UTF-8
          */
         public function holds(
             KeptCode $kept,
             string $purpose,
             string $subject,
             #[SensitiveParameter]
-            string $presented,
+            Secret $presented,
         ): bool {
         }
     }
@@ -776,10 +786,11 @@ namespace Lunarlight\Token {
          *
          * @throws TokenError where `after` is below zero or past {@see Totp::MOST_STEP}
          * @throws TypeError for a clock of another type
+         * @throws ValueError where `presented` is not UTF-8
          */
         public function check(
             #[SensitiveParameter]
-            string $presented,
+            Secret $presented,
             ?int $after = null,
             Clock|ClockInterface|null $clock = null,
         ): ?int {

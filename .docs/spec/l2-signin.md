@@ -74,7 +74,8 @@ The others are in [L2 engines](l2.md),
 - In PHP `Lunarlight\Token\` is the extension's, over the crate: it signs
   and checks with aws-lc, draws from a `Random\Randomizer` or
   `random_bytes()`, and is told the time by a clock it is handed or by
-  PHP's own.
+  PHP's own. A token or a code it is handed is a `Secret`, as a
+  `SensitiveParameter`, and one that is not UTF-8 is a `ValueError`.
 
 ## L2 `lunarlight-session` (Rust + TS, wasm)
 

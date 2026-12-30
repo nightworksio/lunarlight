@@ -127,11 +127,11 @@ final class NoTraceShowsTest extends TestCase
             'a calendar that is none' => [static fn(): mixed => Ical\Calendar::read(self::SECRET)],
             'a stream of calendars that is none' => [static fn(): mixed => Ical\Calendar::readAll(self::SECRET)],
             'a token no key reads' => [
-                static fn(): mixed => new Token\Keys()->read(self::SECRET, new Token\Expect('invite')),
+                static fn(): mixed => new Token\Keys()->read(Secret::of(self::SECRET), new Token\Expect('invite')),
             ],
             'a code typed that is no code' => [
                 static fn(): mixed => new Token\Codes(new Crypto\SharedKey(random_bytes(32)))
-                    ->kept('sign-in', 'ada', self::SECRET),
+                    ->kept('sign-in', 'ada', Secret::of(self::SECRET)),
             ],
             'an app\'s secret that is no base32' => [static fn(): mixed => Token\Totp::fromBase32(self::SECRET)],
             'a TOML file that is none' => [static fn(): mixed => Toml\Toml::read('a = "' . self::SECRET)],

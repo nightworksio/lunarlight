@@ -8,6 +8,7 @@ use ext_php_rs::types::Zval;
 use super::{TokenError, of_digits};
 use crate::crypto::{SharedKey, drawing_or};
 use crate::number::whole;
+use crate::secret::Secret;
 use crate::thrown::never_made;
 
 /// A code, which lets whoever types it in. It leaves through `expose()`
@@ -179,10 +180,17 @@ impl Codes {
     /// # Errors
     ///
     /// A `TokenError` where the purpose or the subject is outside its bounds,
-    /// or `code` is not as many ASCII digits as these codes have.
+    /// or `code` is not as many ASCII digits as these codes have, and a
+    /// `ValueError` where it is not UTF-8.
     #[php(sensitive(code))]
-    pub fn kept(&self, purpose: &str, subject: &str, code: &str) -> Result<KeptCode, PhpException> {
-        let kept = self.0.kept(purpose, subject, code);
+    pub fn kept(
+        &self,
+        purpose: &str,
+        subject: &str,
+        code: &Secret,
+    ) -> Result<KeptCode, PhpException> {
+        let code = code.text()?;
+        let kept = self.0.kept(purpose, subject, code.expose());
         kept.map(KeptCode).map_err(TokenError::thrown)
     }
 
@@ -192,16 +200,18 @@ impl Codes {
     ///
     /// # Errors
     ///
-    /// A `TokenError` where the purpose or the subject is outside its bounds.
+    /// A `TokenError` where the purpose or the subject is outside its bounds,
+    /// and a `ValueError` where `presented` is not UTF-8.
     #[php(sensitive(presented))]
     pub fn holds(
         &self,
         kept: &KeptCode,
         purpose: &str,
         subject: &str,
-        presented: &str,
+        presented: &Secret,
     ) -> Result<bool, PhpException> {
-        let holds = self.0.holds(&kept.0, purpose, subject, presented);
+        let presented = presented.text()?;
+        let holds = self.0.holds(&kept.0, purpose, subject, presented.expose());
         holds.map_err(TokenError::thrown)
     }
 }

@@ -10,6 +10,7 @@ use lunarlight_token::{Error, Kind};
 use super::{At, Claims, Expect, Mint, Minted, TokenError};
 use crate::crypto::{PrivateKey, PublicKey, SharedKey, at_once, drawing_or};
 use crate::number::whole;
+use crate::secret::Secret;
 use crate::thrown::never_made;
 use crate::time::told;
 
@@ -151,17 +152,18 @@ impl Keys {
     /// # Errors
     ///
     /// A `TokenError` where it is not, or what is expected is nothing a token
-    /// carries, and a `TypeError` for a clock of another type.
+    /// carries, a `TypeError` for a clock of another type, and a `ValueError`
+    /// where `presented` is not UTF-8.
     #[php(sensitive(presented))]
     pub fn read(
         &self,
-        presented: &str,
+        presented: &Secret,
         expect: &Expect,
         clock: Option<&Zval>,
     ) -> Result<Claims, PhpException> {
-        let clock = At(told(clock)?);
+        let (presented, clock) = (presented.text()?, At(told(clock)?));
         let (verifier, expect) = (AwsLc::verifying(), expect.asked());
-        let claims = self.0.read(&verifier, &clock, presented, &expect);
+        let claims = self.0.read(&verifier, &clock, presented.expose(), &expect);
         let claims = at_once(claims, Error::from(Kind::Crypto));
         claims.map(Claims).map_err(TokenError::thrown)
     }

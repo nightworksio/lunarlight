@@ -78,7 +78,7 @@ final class TokenClassesTest extends TestCase
         $link = 'https://acme.example/join?token=' . $minted->token()->expose();
         $kept = (string) $minted->hash;
 
-        $presented = substr($link, \strlen('https://acme.example/join?token='));
+        $presented = Secret::of(substr($link, \strlen('https://acme.example/join?token=')));
         $claims = new Keys()->hmac('2026-12', $key)
             ->read($presented, new Expect('invite', issuer: 'acme', audience: 'shop'), $clock);
         self::assertSame([$kept, 'project-7'], [(string) $claims->hash, $claims->subject]);
@@ -104,7 +104,7 @@ final class TokenClassesTest extends TestCase
         $keys = new Keys()->hmac('old', $old)->ed25519('new', $private->public());
         self::assertSame([['old', 'new'], 2], [$keys->ids(), $keys->size]);
         foreach ([Signing::hmac('old', $old), Signing::ed25519('new', $private)] as $signing) {
-            $token = $signing->mint(new Mint('invite', 60))->token()->expose();
+            $token = Secret::of($signing->mint(new Mint('invite', 60))->token()->expose());
             $claims = $keys->read($token, new Expect('invite'));
             self::assertSame([$signing->id, null, null], [$claims->keyId, $claims->subject, $claims->issuer]);
             self::assertGreaterThan($claims->issued, $claims->expires);
@@ -129,12 +129,15 @@ final class TokenClassesTest extends TestCase
         [$first, $second] = [Token::random(), Token::random()];
         self::assertNotSame($first->expose(), $second->expose());
         $hashes = [$first->hash, $second->hash];
-        self::assertTrue(Hash::among($hashes, $second->expose())?->equals($second->hash));
-        self::assertNull(Hash::among($hashes, 'another'));
+        self::assertTrue(Hash::among($hashes, Secret::of($second->expose()))?->equals($second->hash));
+        self::assertNull(Hash::among($hashes, Secret::of('another')));
+        self::assertTrue($first->hash->holds(Secret::of($first->expose())));
+        self::assertFalse($first->hash->holds(Secret::of($second->expose())));
+        self::assertTrue(Hash::of(Secret::of($first->expose()))->equals($first->hash));
         self::assertSame("sha256:{$first->hash->hex}", (string) $first->hash);
         self::assertFalse($first->hash->equals($second->hash));
         // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-        $wrong = Printing::thrown(static fn(): mixed => Hash::among(['sha256:'], 'a'));
+        $wrong = Printing::thrown(static fn(): mixed => Hash::among(['sha256:'], Secret::of('a')));
         self::assertSame([TypeError::class, 'a Hash was expected'], [$wrong::class, $wrong->getMessage()]);
     }
 
@@ -143,11 +146,12 @@ final class TokenClassesTest extends TestCase
         $codes = new Codes(new SharedKey(random_bytes(32)))->digits(8);
         self::assertSame(8, $codes->length);
         $minted = $codes->mint('sign-in', 'ada@example.test');
-        $typed = $minted->code()->expose();
-        self::assertMatchesRegularExpression('/^\d{8}$/', $typed);
+        $typed = Secret::of($minted->code()->expose());
+        self::assertMatchesRegularExpression('/^\d{8}$/', $typed->expose());
         self::assertTrue($codes->holds($minted->kept, 'sign-in', 'ada@example.test', $typed));
         self::assertFalse($codes->holds($minted->kept, 'invite', 'ada@example.test', $typed));
-        self::assertFalse($codes->holds($minted->kept, 'sign-in', 'ada@example.test', 'not a code'));
+        self::assertFalse($codes->holds($minted->kept, 'sign-in', 'ada@example.test', Secret::of('not a code')));
+        self::assertTrue($codes->kept('sign-in', 'ada@example.test', $typed)->equals($minted->kept));
     }
 
     public function testACodeOfAnAppIsTakenOnce(): void
@@ -158,7 +162,7 @@ final class TokenClassesTest extends TestCase
         $step = Totp::stepOf($at);
         self::assertSame(59_870_640, $step);
         $clock = new StoppedClock($at);
-        $code = $totp->code($step)->expose();
+        $code = Secret::of($totp->code($step)->expose());
         self::assertSame($step, $totp->check($code, clock: $clock));
         self::assertNull($totp->check($code, $step, $clock));
         self::assertNull(Totp::stepOf(new DateTimeImmutable('1969-12-31')));
@@ -195,7 +199,7 @@ final class TokenClassesTest extends TestCase
                 static fn(): mixed => new Codes($key())->digits(-1), Reason::BadDigits, null,
             ],
             'a code to keep that is none' => [
-                static fn(): mixed => new Codes($key())->kept('sign-in', 'ada', 'x'), Reason::BadCode, null,
+                static fn(): mixed => new Codes($key())->kept('sign-in', 'ada', Secret::of('x')), Reason::BadCode, null,
             ],
             'a token that lasts less than none' => [
                 static fn(): mixed => $signing()->mint(new Mint('invite', -1)), Reason::BadLasts, null,
@@ -216,7 +220,7 @@ final class TokenClassesTest extends TestCase
             ],
             'a step below zero' => [static fn(): mixed => Totp::draw()->code(-1), Reason::BadStep, null],
             'a step taken below zero' => [
-                static fn(): mixed => Totp::draw()->check('123456', -1), Reason::BadStep, null,
+                static fn(): mixed => Totp::draw()->check(Secret::of('123456'), -1), Reason::BadStep, null,
             ],
         ];
     }
@@ -252,7 +256,35 @@ final class TokenClassesTest extends TestCase
                 TypeError::class,
                 'a Random\Randomizer was expected',
             ],
+            ...self::untexted(),
         ];
+    }
+
+    /**
+     * Each credential a method is handed that is no text, as the crate reads every one.
+     *
+     * @return array<string, array{Closure(): mixed, class-string<Throwable>, string}>
+     */
+    private static function untexted(): array
+    {
+        [$bytes, $key] = [Secret::of("\xFF"), new SharedKey(random_bytes(32))];
+        $said = 'a secret in a text is UTF-8';
+        $calls = [
+            'a token read that is no text' => static fn(): mixed => new Keys()->hmac('a', $key)
+                ->read($bytes, new Expect('invite')),
+            'a token hashed that is no text' => static fn(): mixed => Hash::of($bytes),
+            'a token found that is no text' => static fn(): mixed => Hash::among([], $bytes),
+            'a token held that is no text' => static fn(): mixed => Token::random()->hash->holds($bytes),
+            'a code kept that is no text' => static fn(): mixed => new Codes($key)->kept('sign-in', 'ada', $bytes),
+            'a code typed that is no text' => static function () use ($key, $bytes): mixed {
+                $codes = new Codes($key);
+
+                return $codes->holds($codes->mint('sign-in', 'ada')->kept, 'sign-in', 'ada', $bytes);
+            },
+            'an app\'s code that is no text' => static fn(): mixed => Totp::draw()->check($bytes),
+        ];
+
+        return array_map(static fn(Closure $call): array => [$call, ValueError::class, $said], $calls);
     }
 
     /** @param class-string<Throwable> $class */

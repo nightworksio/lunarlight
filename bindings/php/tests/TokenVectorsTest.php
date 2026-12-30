@@ -124,7 +124,7 @@ final class TokenVectorsTest extends VectorsTestCase
             $input->maybe('issuer'),
             $input->maybe('audience'),
         );
-        [$token, $clock] = [$input->text('token'), self::clock($input)];
+        [$token, $clock] = [Secret::of($input->text('token')), self::clock($input)];
         $written = $input->has('written') ? $input->any('written') === true : null;
         $keys = new Keys();
         foreach ($entries as [$id, $jwk]) {
@@ -149,7 +149,7 @@ final class TokenVectorsTest extends VectorsTestCase
 
     private static function hashed(string $token): string
     {
-        $hash = Hash::of($token);
+        $hash = Hash::of(Secret::of($token));
         self::assertTrue(Hash::read((string) $hash)->equals($hash));
 
         return (string) $hash;
@@ -159,7 +159,7 @@ final class TokenVectorsTest extends VectorsTestCase
     {
         [$written, $token] = [$input->text('written'), $input->text('token')];
 
-        return Hash::read($written)->holds($token);
+        return Hash::read($written)->holds(Secret::of($token));
     }
 
     /** @return array<string, string> */
@@ -178,7 +178,8 @@ final class TokenVectorsTest extends VectorsTestCase
         $random = self::drawn($input->text('drawn'));
         $codes = self::codes($key, $digits);
         $minted = $codes->mint($purpose, $subject, $random);
-        self::assertTrue($codes->kept($purpose, $subject, $minted->code()->expose())->equals($minted->kept));
+        $typed = Secret::of($minted->code()->expose());
+        self::assertTrue($codes->kept($purpose, $subject, $typed)->equals($minted->kept));
 
         return ['code' => $minted->code()->expose(), 'kept' => (string) $minted->kept];
     }
@@ -187,7 +188,7 @@ final class TokenVectorsTest extends VectorsTestCase
     {
         [$key, $digits] = self::keyed($input);
         [$purpose, $subject] = [$input->text('purpose'), $input->text('subject')];
-        [$kept, $presented] = [$input->text('kept'), $input->text('presented')];
+        [$kept, $presented] = [$input->text('kept'), Secret::of($input->text('presented'))];
         $codes = self::codes($key, $digits);
 
         return $codes->holds(KeptCode::read($kept), $purpose, $subject, $presented);
@@ -220,7 +221,7 @@ final class TokenVectorsTest extends VectorsTestCase
     private static function totpCheck(Input $input): ?int
     {
         [$secret, $digits] = self::secret($input);
-        [$presented, $clock] = [$input->text('presented'), self::clock($input)];
+        [$presented, $clock] = [Secret::of($input->text('presented')), self::clock($input)];
         $after = $input->has('after') ? self::step($input->any('after')) : null;
 
         return self::totp($secret, $digits)->check($presented, $after, $clock);
