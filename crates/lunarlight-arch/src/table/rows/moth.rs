@@ -73,6 +73,15 @@ pub(super) const MOTH: &[Component] = &[
         outside: Some(&["http", "serde"]),
         ..core("lunarlight-moth-mcp", Layer::MothFeatures)
     },
+    // Moth's test doubles, as testkit's are the kit's: a session begun for
+    // a test, the cookie of which it puts on a request in the `http`
+    // crate's types. Only ever a dev-dependency. Its tests sign in through
+    // `moth-auth`'s admission, a rank below it.
+    Component {
+        outside: Some(&["http"]),
+        rank: 1,
+        ..core("lunarlight-moth-testkit", Layer::MothFeatures)
+    },
     // What every host of `wasi:http` does alike, below each of them so that
     // none names another: the incoming handler through `wasip2`, on
     // `wasm32-wasip2` alone, and a request and its answer in the `http`

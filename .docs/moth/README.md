@@ -113,6 +113,7 @@ assert_eq!(response.body(), b"Buy milk");
 | [`lunarlight-moth-mcp`](../../crates/lunarlight-moth-mcp/README.md) | an application's tools for assistants, over the Model Context Protocol |
 | [`lunarlight-moth-spa`](../../crates/lunarlight-moth-spa/README.md) | a built single-page app served beside the application's routes, over [`lunarlight-spa`](../../crates/lunarlight-spa/README.md) |
 | [`lunarlight-moth-locale`](../../crates/lunarlight-moth-locale/README.md) | the language of whoever sends a request, for handlers, refusals and problems |
+| [`lunarlight-moth-testkit`](../../crates/lunarlight-moth-testkit/README.md) | a session begun for a test, which a request of the test host is made as |
 | [`lunarlight-moth-cli`](../../crates/lunarlight-moth-cli/README.md) | the same application as a command-line program |
 | [`lunarlight-moth-derive`](../../crates/lunarlight-moth-derive/README.md) | optional derives of `Named` and `Typed`, each an `impl` written by hand otherwise |
 

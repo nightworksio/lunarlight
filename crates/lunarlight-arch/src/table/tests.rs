@@ -21,7 +21,7 @@ fn the_layers_are_ordered_as_spec_2_2_orders_them() {
 #[test]
 fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
     let core: Vec<&str> = core_crates().collect();
-    assert_eq!(core.len(), 137);
+    assert_eq!(core.len(), 138);
     assert!(core.contains(&"lunarlight-egress"));
     assert!(
         !core
@@ -299,7 +299,7 @@ fn the_table_names_the_fakes_problem_and_the_runtimes() {
     assert!(WORKSPACES.is_sorted_by(|one, next| one < next));
     assert_eq!(TABLE.file, "crates/lunarlight-arch/src/table.rs");
     assert_eq!(TABLE.prefix, "lunarlight-");
-    assert_eq!(TABLE.dev_only, [TESTKIT]);
+    assert_eq!(TABLE.dev_only, [TESTKIT, MOTH_TESTKIT]);
     assert_eq!(TABLE.runs_fakes, ["lunarlight-fuzz"]);
     assert_eq!(TABLE.tested_with, [TESTKIT, CASSETTE]);
     assert_eq!(TABLE.optional_only, [PROBLEM]);
@@ -653,7 +653,7 @@ fn every_rank_above_the_engines_is_the_one_spec_2_2_writes() {
         ]
     );
     assert_eq!(ranked(Layer::Proof), [("testkit", 1)]);
-    assert_eq!(ranked(Layer::MothFeatures), []);
+    assert_eq!(ranked(Layer::MothFeatures), [("moth-testkit", 1)]);
     assert_eq!(
         ranked(Layer::Bindings),
         [
@@ -791,6 +791,7 @@ fn moth_s_core_and_features_are_core_crates_and_its_hosts_are_hosts() {
             ("lunarlight-moth-spa", Layer::MothFeatures, Role::Core),
             ("lunarlight-moth-locale", Layer::MothFeatures, Role::Core),
             ("lunarlight-moth-mcp", Layer::MothFeatures, Role::Core),
+            ("lunarlight-moth-testkit", Layer::MothFeatures, Role::Core),
             ("lunarlight-moth-wasi-http", Layer::MothShared, Role::Host),
             (
                 "lunarlight-moth-fetch-handler",
@@ -872,6 +873,7 @@ fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
             ("lunarlight-moth-spa", &["http"][..]),
             ("lunarlight-moth-locale", &["http"][..]),
             ("lunarlight-moth-mcp", &["http", "serde"][..]),
+            ("lunarlight-moth-testkit", &["http"][..]),
             ("lunarlight-moth-wasi-http", &["http", "wasip2"][..]),
             (
                 "lunarlight-moth-fetch-handler",
