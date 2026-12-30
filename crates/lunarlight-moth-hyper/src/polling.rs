@@ -23,7 +23,7 @@ use crate::task::isolated;
 /// for a while, is noted and tried again after the pause; one whose
 /// consumer panicked is noted, and the message it held is due again once
 /// its claim is over, its try counted, as one whose consumer stopped is.
-pub(crate) async fn poll<B, T>(
+pub async fn poll<B, T>(
     queue: Arc<B>,
     queues: Arc<Queues>,
     timer: &T,
@@ -69,5 +69,4 @@ pub(crate) async fn poll<B, T>(
 }
 
 #[cfg(test)]
-#[cfg(feature = "host")]
 mod tests;

@@ -5,11 +5,10 @@ use jiff::Timestamp;
 use lunarlight_clock::Clock as _;
 use lunarlight_queue::{Consumer, Failure, Received, SqlQueue};
 use lunarlight_rand::Undrawn;
+use lunarlight_store_sqlite::Sqlite;
 use lunarlight_testkit::{FakeClock, FakeTimer};
 
 use super::*;
-use crate::config::Backend;
-use crate::store::Store;
 use crate::testing::{Errand, errand_queue, errands, redacted, said, send};
 
 /// The pause after a poll that found less than a batch.
@@ -32,8 +31,8 @@ fn reached(clock: &FakeClock, second: i64) -> impl Future<Output = ()> + use<> {
 
 /// A database in memory with the queue's table, and the queue in it on
 /// `clock`, each message claimed for ten seconds, `batch` at a time.
-async fn table(clock: &FakeClock, batch: u32) -> Arc<SqlQueue<Store, FakeClock>> {
-    let store = Store::open(&Backend::Memory).await.unwrap();
+async fn table(clock: &FakeClock, batch: u32) -> Arc<SqlQueue<Sqlite, FakeClock>> {
+    let store = Sqlite::in_memory().unwrap();
     let queue = SqlQueue::new(store, clock.clone(), Duration::from_secs(10)).unwrap();
     let queue = queue.batch(batch);
     queue.lay_out().await.unwrap();
@@ -51,7 +50,7 @@ fn consuming() -> (Arc<Queues>, Handled) {
         noted.lock().unwrap().push(received.message().0);
         async { Ok::<(), Failure>(()) }
     };
-    let consumer = Consumer::new(errand_queue(), note, Undrawn);
+    let consumer = Consumer::new(errand_queue().unwrap(), note, Undrawn);
     (Arc::new(Queues::new().with(consumer).unwrap()), handled)
 }
 
@@ -60,7 +59,7 @@ async fn a_poll_that_took_a_whole_batch_polls_again_at_once() {
     let clock = FakeClock::default();
     let timer = FakeTimer::new(&clock);
     let queue = table(&clock, 1).await;
-    send(&*queue, &[("a", 1), ("b", 2)]).await;
+    send(&*queue, &[("a", 1), ("b", 2)]).await.unwrap();
     let (queues, handled) = consuming();
     let (notes, kept) = redacted();
     let stop = reached(&clock, 1);
@@ -77,7 +76,9 @@ async fn a_poll_is_not_cut_by_a_stop_and_no_other_begins_after_it() {
     let clock = FakeClock::default();
     let timer = FakeTimer::new(&clock);
     let queue = table(&clock, 10).await;
-    send(&*queue, &[("a", 1), ("b", 2), ("c", 3)]).await;
+    send(&*queue, &[("a", 1), ("b", 2), ("c", 3)])
+        .await
+        .unwrap();
     let (queues, handled) = consuming();
     let (notes, _) = redacted();
     let stop = reached(&clock, 0);
@@ -93,7 +94,7 @@ async fn a_poll_that_fails_is_noted_and_tried_again_after_the_pause() {
     let clock = FakeClock::default();
     let timer = FakeTimer::new(&clock);
     // No table is laid out, so each poll fails.
-    let store = Store::open(&Backend::Memory).await.unwrap();
+    let store = Sqlite::in_memory().unwrap();
     let queue = SqlQueue::new(store, clock.clone(), Duration::from_secs(10)).unwrap();
     let (queues, _) = consuming();
     let (notes, kept) = redacted();
@@ -121,8 +122,8 @@ async fn a_consumer_that_panics_is_noted_and_the_polls_go_on() {
     let clock = FakeClock::default();
     let timer = FakeTimer::new(&clock);
     let queue = table(&clock, 10).await;
-    send(&*queue, &[("a", 1)]).await;
-    let consumer = Consumer::new(errand_queue(), panicking, Undrawn);
+    send(&*queue, &[("a", 1)]).await.unwrap();
+    let consumer = Consumer::new(errand_queue().unwrap(), panicking, Undrawn);
     let queues = Arc::new(Queues::new().with(consumer).unwrap());
     let (notes, kept) = redacted();
     let stop = reached(&clock, 2);
@@ -141,7 +142,7 @@ async fn a_message_claimed_again_before_its_verdict_is_noted() {
     let clock = FakeClock::default();
     let timer = FakeTimer::new(&clock);
     let queue = table(&clock, 10).await;
-    send(&*queue, &[("a", 1)]).await;
+    send(&*queue, &[("a", 1)]).await.unwrap();
     // The handler outlives the claim, and a second consumer takes the
     // message over before the first writes what came of it.
     let (other, later) = (Arc::clone(&queue), clock.clone());
@@ -149,12 +150,12 @@ async fn a_message_claimed_again_before_its_verdict_is_noted() {
         let (other, later) = (Arc::clone(&other), later.clone());
         async move {
             later.advance(Duration::from_secs(11));
-            let taken = other.claim(&errands()).await.unwrap();
+            let taken = other.claim(&errands().unwrap()).await.unwrap();
             assert_eq!(taken.len(), 1);
             Ok::<(), Failure>(())
         }
     };
-    let consumer = Consumer::new(errand_queue(), handler, Undrawn);
+    let consumer = Consumer::new(errand_queue().unwrap(), handler, Undrawn);
     let queues = Arc::new(Queues::new().with(consumer).unwrap());
     let (notes, kept) = redacted();
     let stop = reached(&clock, 11);

@@ -38,7 +38,7 @@ lunarlight/
     lunarlight-moth-sql/ -moth-queue/ -moth-workflow/ -moth-webhook/ -moth-auth/
     lunarlight-moth-otel/ -moth-contract/ -moth-files/ -moth-mcp/ -moth-spa/ -moth-cli/
     lunarlight-moth-locale/
-    lunarlight-moth-wasi-http/ -moth-fetch-handler/
+    lunarlight-moth-wasi-http/ -moth-fetch-handler/ -moth-hyper/
     lunarlight-moth-tokio/ -moth-fetch/ -moth-workers/ -moth-wasi/ -moth-spin/ -moth-lambda/
     lunarlight-moth-derive/
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,

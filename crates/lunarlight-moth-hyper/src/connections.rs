@@ -43,7 +43,7 @@ const PROTOCOLS: Protocols = Protocols::One;
 
 /// How long work under way is given to finish as a process stops, unless it
 /// is told.
-pub(crate) const GRACE: Duration = Duration::from_secs(20);
+pub const GRACE: Duration = Duration::from_secs(20);
 
 /// How the connections of a native process are held.
 ///
@@ -54,7 +54,7 @@ pub(crate) const GRACE: Duration = Duration::from_secs(20);
 /// ```
 /// use std::time::Duration;
 ///
-/// use lunarlight_moth_tokio::{Connections, Server};
+/// use lunarlight_moth_hyper::{Connections, Server};
 ///
 /// let mut connections = Connections::new();
 /// connections.held = 400;
@@ -101,7 +101,7 @@ pub struct Connections {
     /// ```
     /// use std::num::NonZeroU32;
     ///
-    /// use lunarlight_moth_tokio::{Connections, PerClient, Server};
+    /// use lunarlight_moth_hyper::{Connections, PerClient, Server};
     ///
     /// let twenty = NonZeroU32::new(20).ok_or("twenty is not zero")?;
     /// let mut connections = Connections::new();
@@ -242,11 +242,11 @@ pub enum Protocols {
 
 /// What a process holds each of its connections to.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Terms {
+pub struct Terms {
     /// The bounds the application set.
-    pub(crate) connections: Connections,
+    pub connections: Connections,
     /// How long work under way is given to finish once it is told to stop.
-    pub(crate) grace: Duration,
+    pub grace: Duration,
 }
 
 #[cfg(test)]

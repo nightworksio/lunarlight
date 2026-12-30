@@ -24,7 +24,26 @@ pub(crate) const LOCAL: SocketAddr =
 /// - [`PORT`]: otherwise, a port, listened on at every address of the
 ///   machine, as a platform that sets it routes to it from outside.
 ///
-/// Without either, it listens on `127.0.0.1:8080`.
+/// Without either, it listens on `127.0.0.1:8080`. A [`Server`](crate::Server)
+/// is served there so:
+///
+/// ```no_run
+/// use lunarlight_moth::App;
+/// use lunarlight_moth_tokio::{Server, listen_address};
+/// use lunarlight_secret::EnvSecrets;
+/// use lunarlight_settings::Reader;
+///
+/// #[tokio::main(flavor = "current_thread")]
+/// async fn main() -> Result<(), Box<dyn std::error::Error>> {
+///     let secrets = EnvSecrets::from_env();
+///     let mut from = Reader::new(&secrets);
+///     let listen = listen_address(&mut from).await;
+///     let listen = from.finish(|| listen)?;
+///     let app = App::new(()).get("/hello", || async { "hello" })?;
+///     Server::new().serve(app, listen).await?;
+///     Ok(())
+/// }
+/// ```
 ///
 /// # Errors
 ///

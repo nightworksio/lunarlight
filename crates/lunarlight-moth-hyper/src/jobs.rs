@@ -28,10 +28,11 @@ use crate::timer::TokioTimer;
 /// again each minute, it runs within a minute of when it should.
 const LONGEST_WAIT: Duration = Duration::from_secs(60);
 
-/// A task for each of `app`'s scheduled jobs, which fires it as [`run`]
-/// says, and for each of its jobs of a moment, as [`looked`] says, by the
+/// A task for each of `app`'s scheduled jobs, which fires it as `run`
+/// says, and for each of its jobs of a moment, as `looked` says, by the
 /// machine's clock and tokio's timer, until `told` says the process stops.
-pub(crate) fn spawned<C: Send + Sync + 'static, H: Hold>(
+#[must_use]
+pub fn spawned<C: Send + Sync + 'static, H: Hold>(
     app: &Arc<App<C, H>>,
     told: &watch::Receiver<bool>,
     notes: &Notes,

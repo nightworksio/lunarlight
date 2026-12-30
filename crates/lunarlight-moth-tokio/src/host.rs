@@ -21,22 +21,15 @@ use lunarlight_store::SqlKv;
 use tokio::net::TcpListener;
 use tokio::sync::watch;
 
+#[cfg(feature = "tls")]
+use lunarlight_moth_hyper::Tls;
+use lunarlight_moth_hyper::serve::{self, Background};
+use lunarlight_moth_hyper::task::stopped;
+use lunarlight_moth_hyper::{Beside, HostError, Notes, Opening, Terms, TokioTimer, jobs, polling};
+
 use crate::config::Config;
-use crate::connections::Terms;
-#[cfg(feature = "tls")]
-use crate::doors::Serves;
-use crate::doors::{Beside, Opening};
-use crate::error::HostError;
 use crate::files::TokioFiles;
-use crate::jobs;
-use crate::notes::Notes;
-use crate::polling;
-use crate::serve::{self, Background};
 use crate::store::Store;
-use crate::task::stopped;
-use crate::timer::TokioTimer;
-#[cfg(feature = "tls")]
-use crate::tls::Tls;
 
 /// The requests an application sends, through `lunarlight-egress-reqwest`,
 /// each held to the configuration's egress policy.
@@ -212,7 +205,7 @@ impl Host {
     #[cfg(feature = "tls")]
     #[must_use]
     pub fn tls(mut self, tls: Tls) -> Self {
-        self.opening.first = Serves::Tls(tls);
+        self.opening.tls(tls);
         self
     }
 
@@ -221,7 +214,7 @@ impl Host {
     /// alone. It is called once for each.
     #[must_use]
     pub fn beside(mut self, beside: Beside) -> Self {
-        self.opening.beside.push(beside);
+        self.opening.beside(beside);
         self
     }
 

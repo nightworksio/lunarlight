@@ -38,7 +38,7 @@ const ENDING: Duration = Duration::from_secs(1);
 ///
 /// ```
 /// use lunarlight_moth::{App, LogForm};
-/// use lunarlight_moth_tokio::Queued;
+/// use lunarlight_moth_hyper::Queued;
 ///
 /// let app = App::new(()).log(Queued::stderr(LogForm::Json)?);
 /// # drop(app);

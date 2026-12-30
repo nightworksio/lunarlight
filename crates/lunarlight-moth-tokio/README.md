@@ -207,15 +207,15 @@ A host crate turns its own request into an `http` crate `Request`, and a
 `Response` back into its own, and gives the application what its host
 has.
 
-It is the one kind of Moth crate that names a runtime: its row in the
-architecture table lists `http`, `hyper`, `hyper-util`, `tokio` and, for
-its TLS, `tokio-rustls`,
-`hyper-util` for the bridge from tokio's connections to `hyper`'s, and
-for the choice of HTTP/1.1 or HTTP/2 by a connection's first bytes.
+It is the one kind of Moth crate that names a runtime. It stands on
+`moth-hyper`, what every native host does alike: the connections served
+by `hyper` over `tokio`, the jobs fired, the queues polled and the stop.
+Its row in the architecture table lists `http`, `hyper`, `hyper-util`,
+`tokio` and `tokio-rustls`, the crates that serving is written in.
 
-It names `moth`, `moth-queue`, whose consumers it says it runs, `queue`,
-whose table or other backlog it polls, and the kit's native adapters, `files-std` among
-them.
+It names `moth`, `moth-hyper`, `moth-queue`, whose consumers it says it
+runs, `queue`, whose table it polls, and the kit's native adapters,
+`files-std` among them.
 
 ## Moth
 

@@ -38,8 +38,8 @@ const SETTLED: Duration = Duration::from_secs(1);
 const MOST: u64 = 1_048_576;
 
 /// The TLS a process ends itself, with rustls over aws-lc, as the kit's
-/// clients speak it: what [`Server::tls`](crate::Server::tls), `Host::tls` and
-/// [`Beside::tls`](crate::Beside::tls) take.
+/// clients speak it: what [`Server::tls`](crate::Server::tls), a native host's
+/// own `tls` and [`Beside::tls`](crate::Beside::tls) take.
 ///
 /// It is for a process clients reach with no proxy in front. One behind a proxy
 /// leaves TLS to it, and the crate's `tls` feature off.
@@ -48,7 +48,7 @@ const MOST: u64 = 1_048_576;
 /// use std::net::SocketAddr;
 ///
 /// use lunarlight_moth::App;
-/// use lunarlight_moth_tokio::{Beside, Server, Tls, ToTls};
+/// use lunarlight_moth_hyper::{Beside, Server, Tls, ToTls};
 ///
 /// #[tokio::main(flavor = "current_thread")]
 /// async fn main() -> Result<(), Box<dyn std::error::Error>> {

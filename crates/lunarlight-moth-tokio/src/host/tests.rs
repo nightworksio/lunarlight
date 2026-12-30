@@ -13,7 +13,7 @@ use tokio::sync::oneshot;
 use super::*;
 use crate::Beside;
 use crate::config::{Backend, DATABASE_URL};
-use crate::testing::{said, send};
+use lunarlight_moth_hyper::testing::{said, send};
 
 /// A process over a database in memory.
 async fn opened() -> Host {
@@ -39,8 +39,9 @@ async fn a_process_hands_out_its_database_its_egress_its_clock_and_its_randomnes
 
     let queue = host.queue();
     queue.lay_out().await.unwrap();
-    send(&*queue, &[("a", 1)]).await;
-    let claimed = queue.claim(&crate::testing::errands()).await.unwrap();
+    send(&*queue, &[("a", 1)]).await.unwrap();
+    let errands = lunarlight_moth_hyper::testing::errands().unwrap();
+    let claimed = queue.claim(&errands).await.unwrap();
     assert_eq!(claimed.len(), 1);
 
     assert!(host.clock().now().as_second() > 1_700_000_000);
@@ -107,7 +108,7 @@ async fn the_queue_is_made_as_the_polling_says() {
 
 #[tokio::test]
 async fn what_a_process_says_of_itself_goes_where_and_through_what_it_is_told() {
-    let (notes, kept) = crate::testing::kept(None);
+    let (notes, kept) = lunarlight_moth_hyper::testing::kept(None);
     let sink = Arc::clone(&notes.sink);
     let redactor = Redactor::builder()
         .known(vec![Secret::new("swordfish")])
@@ -158,4 +159,59 @@ async fn a_process_with_a_database_serves_on_a_listener_beside_its_own() {
     let (served, answer) = tokio::join!(serving, asking);
     served.unwrap();
     assert!(answer.ends_with("\r\n\r\nhello"), "{answer}");
+}
+
+/// A process that opened a database is served over the TLS it is handed, as
+/// one that opened nothing is.
+#[cfg(feature = "tls")]
+#[tokio::test]
+async fn a_process_with_a_database_speaks_tls_too() {
+    use lunarlight_moth_hyper::{Identity, Roots, Tls};
+    use lunarlight_native::{Accepting, client};
+    use tokio_rustls::TlsConnector;
+    use tokio_rustls::rustls::pki_types::ServerName;
+
+    let made = rcgen::generate_simple_self_signed(["notes.example".to_owned()]).unwrap();
+    // rcgen writes no PEM without a dependency of its own; its DER in a
+    // PEM's lines is what a file of one holds.
+    let pem = |label: &str, der: &[u8]| {
+        let body = lunarlight_encoding::encode_base64(der);
+        format!("-----BEGIN {label}-----\n{body}\n-----END {label}-----\n")
+    };
+    let chain = pem("CERTIFICATE", made.cert.der());
+    let key = Secret::new(pem("PRIVATE KEY", &made.signing_key.serialize_der()));
+    let tls = Tls::new(Identity {
+        chain: &chain,
+        key: &key,
+    })
+    .unwrap();
+    let app = App::new(()).get("/", || async { "over tls" }).unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let (stop, stopped) = oneshot::channel::<()>();
+    let serving = Box::pin(opened().await.tls(tls).serve_on(app, listener, async {
+        stopped.await.ok();
+    }));
+    let asking = async {
+        let accepting = Accepting {
+            roots: Some(Roots {
+                origin: "a test",
+                pem: &chain,
+            }),
+            ..Accepting::PUBLIC
+        };
+        let connector = TlsConnector::from(Arc::new(client(&accepting).unwrap()));
+        let stream = TcpStream::connect(address).await.unwrap();
+        let name = ServerName::try_from("notes.example").unwrap();
+        let mut stream = connector.connect(name, stream).await.unwrap();
+        let asked = b"GET / HTTP/1.1\r\nHost: notes.example\r\nConnection: close\r\n\r\n";
+        stream.write_all(asked).await.unwrap();
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).await.unwrap();
+        stop.send(()).ok();
+        answer
+    };
+    let (served, answer) = tokio::join!(serving, asking);
+    served.unwrap();
+    assert!(answer.ends_with("\r\n\r\nover tls"), "{answer}");
 }

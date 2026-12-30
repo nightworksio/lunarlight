@@ -24,28 +24,19 @@ host = [
   "dep:lunarlight-files-std",
   "dep:lunarlight-store-postgres",
   "dep:lunarlight-store-sqlite",
+  "lunarlight-moth-hyper/host",
 ]
 # `gateway`, a bot's session on Discord's Gateway or Slack's Socket Mode
 # served beside the application until the process stops. Off by default,
 # so that a process that holds no bot's session builds none.
-gateway = ["dep:lunarlight-gateway"]
+gateway = ["dep:lunarlight-gateway", "dep:lunarlight-port", "dep:lunarlight-socket"]
 # TLS the process ends itself, for one clients reach with no proxy in front.
 # Off by default, so that a process behind a proxy, which ends it there,
 # builds nothing of it.
-tls = ["dep:lunarlight-encoding", "dep:lunarlight-native", "dep:tokio-rustls", "tokio/fs"]
+tls = ["lunarlight-moth-hyper/tls"]
 
 [dependencies]
-# The request and the response an application answers, as `hyper` hands
-# them over.
-http.workspace = true
-# The server of a connection, in HTTP/1.1 or HTTP/2, and its bodies.
-hyper = { workspace = true, features = ["http1", "http2", "server"] }
-# The bridge from tokio's connections and timer to `hyper`'s, HTTP/1.1 or
-# HTTP/2 chosen by a connection's first bytes, a connection handed back
-# once it is upgraded, and a stop that lets each connection finish.
-hyper-util = { workspace = true, features = ["server-auto", "tokio"] }
-# The time a scheduled job is due at and a queue's message is claimed by,
-# and the wait a job's runs and the queues' polls are paced by.
+# The time a scheduled job is due at and a queue's message is claimed by.
 lunarlight-clock.workspace = true
 # The policy every request and connection an application makes is held to.
 lunarlight-egress = { workspace = true, optional = true }
@@ -53,28 +44,26 @@ lunarlight-egress = { workspace = true, optional = true }
 lunarlight-egress-reqwest = { workspace = true, optional = true }
 # The connections an application makes.
 lunarlight-egress-tokio = { workspace = true, optional = true }
-# The fingerprint of a client's certificate, as text.
-lunarlight-encoding = { workspace = true, optional = true }
 # The files port, over a directory of the machine.
 lunarlight-files = { workspace = true, optional = true }
 lunarlight-files-std = { workspace = true, optional = true }
 # The drivers of a bot's session, with the `gateway` feature.
 lunarlight-gateway = { workspace = true, optional = true }
-# The error a WebSocket's work is told its socket broke off with.
+# How the bot's loop and the stop are raced, and the sockets it is driven
+# over, with the `gateway` feature.
+lunarlight-port = { workspace = true, optional = true }
+lunarlight-socket = { workspace = true, optional = true }
+# The header the proxies in front of a process name its client in.
 lunarlight-http.workspace = true
 # The application served, its scheduled jobs, which this host fires, and
 # the streams of events and WebSockets it holds open.
 lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }
+# What every native host does alike: the connections served by `hyper`
+# over `tokio`, the jobs fired, the queues polled and the stop.
+lunarlight-moth-hyper.workspace = true
 # The consumers an application keeps, which this host reads and says it
 # runs.
 lunarlight-moth-queue.workspace = true
-# The TLS a server speaks, over the provider every native adapter has.
-lunarlight-native = { workspace = true, optional = true }
-# The places each client holds, how often a line is due, and whether an
-# accept failed as its own client gave up on it.
-lunarlight-places.workspace = true
-# Two futures raced: a stop against a wait, an accept or the grace.
-lunarlight-port.workspace = true
 # The queues of the application, a table of the database that is polled for
 # their messages.
 lunarlight-queue.workspace = true
@@ -85,29 +74,24 @@ lunarlight-rand = { workspace = true, features = ["system"] }
 lunarlight-redact.workspace = true
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
-# The instants a scheduled job is fired at.
-lunarlight-schedule.workspace = true
 # A database's address, which may hold a password.
 lunarlight-secret.workspace = true
 # The reader a process's settings are asked of, beside its application's.
 lunarlight-settings.workspace = true
-# A WebSocket's frames, read from a client and written to it, and the port
-# its work is handed it through.
-lunarlight-socket.workspace = true
-# The signals a process stops on.
-lunarlight-stop-tokio.workspace = true
 # The ports a database is handed to an application through, and why an
 # address names none.
 lunarlight-store.workspace = true
 lunarlight-store-postgres = { workspace = true, optional = true }
 lunarlight-store-sqlite = { workspace = true, optional = true }
-# The listener, the tasks beside it, the timer, and the reads and writes of a
-# WebSocket's connection.
+# The listener a process is handed, the stop it is told through, and the
+# threads for blocking work a file's call is done on.
 tokio = { workspace = true, features = ["io-util", "net", "rt", "sync", "time"] }
-# TLS over a connection of tokio's.
-tokio-rustls = { workspace = true, optional = true }
 
 [dev-dependencies]
+# The certificate a test of TLS makes, written as PEM.
+lunarlight-encoding.workspace = true
+# The requests the tests send and the answers they read.
+http.workspace = true
 # A client of HTTP/1.1 and one of HTTP/2, which no code of this crate's
 # wrote.
 hyper = { workspace = true, features = ["client", "http1", "http2"] }
@@ -116,14 +100,21 @@ hyper-util = { workspace = true, features = ["tokio"] }
 jiff.workspace = true
 # Where the guards' test listens.
 lunarlight-http.workspace = true
-# The PEM of the certificates the tests make, and the client that checks
-# them.
-lunarlight-encoding.workspace = true
+# The certificate a test makes, and the client that checks it.
 lunarlight-native.workspace = true
 rcgen.workspace = true
 tokio-rustls.workspace = true
-# The errands the tests' queues carry.
+# The bodies the tests write and read.
 lunarlight-json.workspace = true
+# The lines a host says, kept, and the errands the tests' queues carry,
+# which the tests of the serving below this crate share with its own.
+lunarlight-moth-hyper = { workspace = true, features = ["testing"] }
+# A file read piece by piece, asked once.
+lunarlight-port.workspace = true
+# A scheduled job's cron, written out.
+lunarlight-schedule.workspace = true
+# A WebSocket's frames, which a test writes and reads.
+lunarlight-socket.workspace = true
 # The guards an application declares, its rate limits among them, which the
 # host hands each client's address; the health routes, asked over HTTP; and
 # the application every host is held to, which carries a request out once

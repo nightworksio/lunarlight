@@ -10,21 +10,22 @@ use lunarlight_redact::Redactor;
 use tokio::time::Instant;
 
 /// Where the host's lines are written.
-pub(crate) type Sink = Arc<dyn Fn(&Line) + Send + Sync>;
+pub type Sink = Arc<dyn Fn(&Line) + Send + Sync>;
 
 /// Where the host's lines go, and what they pass through first.
 #[derive(Clone)]
-pub(crate) struct Notes {
+pub struct Notes {
     /// Where they are written.
-    pub(crate) sink: Sink,
+    pub sink: Sink,
     /// What each passes through, where one could be built.
-    pub(crate) redactor: Option<Redactor>,
+    pub redactor: Option<Redactor>,
 }
 
 impl Notes {
     /// Lines on the process's standard error, through a redactor of every
     /// rule that ships.
-    pub(crate) fn new() -> Self {
+    #[must_use]
+    pub fn new() -> Self {
         Self {
             sink: Arc::new(|line: &Line| line.write_to(io::stderr())),
             redactor: Redactor::builder().build().ok(),
@@ -33,16 +34,22 @@ impl Notes {
 
     /// Writes `text` at `level`, through the redactor first; where there is
     /// none, a line that says so in its place.
-    pub(crate) fn write(&self, level: Level, text: &str) {
+    pub fn write(&self, level: Level, text: &str) {
         (self.sink)(&host_line(self.redactor.as_ref(), level, text));
     }
 
     /// Writes each panic of the process where these lines go, through the
     /// redactor of `app`, unless it keeps a hook of its own: what the
     /// standard library writes of one withholds nothing.
-    pub(crate) fn panics<C: Send + Sync + 'static, K: Hold>(&self, app: &App<C, K>) {
+    pub fn panics<C: Send + Sync + 'static, K: Hold>(&self, app: &App<C, K>) {
         let sink = Arc::clone(&self.sink);
         app.note_panics(move |line| sink(line));
+    }
+}
+
+impl Default for Notes {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

@@ -48,7 +48,7 @@ async fn an_application_that_consumes_a_queue_is_refused_before_it_starts() {
         .starting("never", async {
             Err::<(), _>(std::io::Error::other("the application is not started"))
         })
-        .queue(Consumer::new(errand_queue(), handler, Undrawn))
+        .queue(Consumer::new(errand_queue().unwrap(), handler, Undrawn))
         .unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let serving = Server::new().serve_on(app, listener, std::future::pending());
@@ -68,7 +68,7 @@ async fn a_queue_in_memory_is_polled_until_the_server_stops_and_said_to_be_lost_
         async { Ok::<(), Failure>(()) }
     };
     let app = App::new(())
-        .queue(Consumer::new(errand_queue(), handler, Undrawn))
+        .queue(Consumer::new(errand_queue().unwrap(), handler, Undrawn))
         .unwrap();
     let queue = KvQueue::in_memory(SystemClock, Duration::from_secs(60)).unwrap();
     let queue = Arc::new(queue);
@@ -81,9 +81,9 @@ async fn a_queue_in_memory_is_polled_until_the_server_stops_and_said_to_be_lost_
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let stop = async {
         // One sent before the first poll or after it is handed over alike.
-        send(&*sender, &[("a", 1)]).await;
+        send(&*sender, &[("a", 1)]).await.unwrap();
         assert_eq!(handed.recv().await, Some(1));
-        send(&*sender, &[("b", 2)]).await;
+        send(&*sender, &[("b", 2)]).await.unwrap();
         assert_eq!(handed.recv().await, Some(2));
     };
     server.serve_on(app, listener, stop).await.unwrap();

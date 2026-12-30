@@ -104,13 +104,25 @@ pub(super) const MOTH: &[Component] = &[
             Role::Host,
         )
     },
+    // What every native host does alike, below each of them so that none
+    // names another: an application served by `hyper` over `tokio`, through
+    // `hyper-util`'s bridge from tokio's connections and timer to hyper's,
+    // its choice of HTTP/1.1 or HTTP/2 by a connection's first bytes, and
+    // its stop that lets each connection finish; over `tokio-rustls` where
+    // the process ends TLS itself; and its jobs, its queues' poll and its
+    // lines. It reaches the runtime as its hosts do, so it is a host crate,
+    // built for the machine's own target.
+    Component {
+        outside: Some(&["http", "hyper", "hyper-util", "tokio", "tokio-rustls"]),
+        ..Row::new("lunarlight-moth-hyper", Layer::MothShared, Role::Host)
+    },
     // Its hosts, the one kind of crate of Moth that names a runtime: each
     // turns its own request into an `http` crate `Request` and back, over
-    // its host's own library. A native process is served by `hyper` over
-    // `tokio`, through `hyper-util`'s bridge from tokio's connections and
-    // timer to hyper's, its choice of HTTP/1.1 or HTTP/2 by a connection's
-    // first bytes, and its stop that lets each connection finish; and over
-    // `tokio-rustls` where the process ends TLS itself.
+    // its host's own library. A native process is served over
+    // `moth-hyper`, which every native host shares, and opens what its
+    // application keeps on `tokio`'s threads; it may name the crates that
+    // serving is written in, `http`, `hyper`, `hyper-util` and
+    // `tokio-rustls`, as the hyper crate does.
     Component {
         outside: Some(&["http", "hyper", "hyper-util", "tokio", "tokio-rustls"]),
         ..Row::new("lunarlight-moth-tokio", Layer::MothHosts, Role::Host)

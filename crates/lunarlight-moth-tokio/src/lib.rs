@@ -205,82 +205,54 @@
 //! `Response` back into its own, and gives the application what its host
 //! has.
 //!
-//! It is the one kind of Moth crate that names a runtime: its row in the
-//! architecture table lists `http`, `hyper`, `hyper-util`, `tokio` and, for
-//! its TLS, `tokio-rustls`,
-//! `hyper-util` for the bridge from tokio's connections to `hyper`'s, and
-//! for the choice of HTTP/1.1 or HTTP/2 by a connection's first bytes.
+//! It is the one kind of Moth crate that names a runtime. It stands on
+//! `moth-hyper`, what every native host does alike: the connections served
+//! by `hyper` over `tokio`, the jobs fired, the queues polled and the stop.
+//! Its row in the architecture table lists `http`, `hyper`, `hyper-util`,
+//! `tokio` and `tokio-rustls`, the crates that serving is written in.
 //!
-//! It names `moth`, `moth-queue`, whose consumers it says it runs, `queue`,
-//! whose table or other backlog it polls, and the kit's native adapters, `files-std` among
-//! them.
+//! It names `moth`, `moth-hyper`, `moth-queue`, whose consumers it says it
+//! runs, `queue`, whose table it polls, and the kit's native adapters,
+//! `files-std` among them.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so any
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
 
-mod body;
-mod clients;
 #[cfg(feature = "host")]
 mod config;
-mod connection;
-mod connections;
-mod doors;
-mod error;
 #[cfg(feature = "host")]
 mod files;
 #[cfg(feature = "gateway")]
 pub mod gateway;
 #[cfg(feature = "host")]
 mod host;
-mod jobs;
 mod listen;
 // Written by the generator, and laid out as it lays a file out.
 #[rustfmt::skip]
 mod messages;
-mod notes;
-mod open;
-mod places;
-mod polling;
 mod proxies;
-mod queued;
-mod redirecting;
-mod serve;
-mod server;
-mod socket;
-mod stalled;
 #[cfg(feature = "host")]
 mod store;
-mod task;
 #[cfg(test)]
 mod testing;
-mod timer;
-#[cfg(feature = "tls")]
-mod tls;
 
 #[cfg(feature = "host")]
 pub use config::{Backend, Config, DATABASE_URL, Polling, Unaddressed};
-pub use connections::{Connections, Protocols};
-pub use doors::{At, Beside};
-pub use error::HostError;
 #[cfg(feature = "host")]
 pub use files::TokioFiles;
 #[cfg(feature = "host")]
 pub use host::{Host, HttpEgress, SocketEgress, TableQueue};
 pub use listen::{LISTEN, PORT, listen_address};
+pub use lunarlight_moth_hyper::{
+    At, Beside, Connections, HostError, PerClient, Protocols, Queued, Server, ToTls, TokioTimer,
+};
 #[cfg(feature = "tls")]
-pub use lunarlight_native::{Clients, Identity, PIN, Roots, TlsError};
-pub use lunarlight_places::PerClient;
+pub use lunarlight_moth_hyper::{ClientCertificate, Clients, Identity, PIN, Roots, Tls, TlsError};
 pub use proxies::{FORWARDED_HEADER, TRUSTED_PROXIES, trusted_proxies};
-pub use queued::Queued;
-pub use redirecting::ToTls;
-pub use server::Server;
 #[cfg(feature = "host")]
 pub use store::Store;
-pub use timer::TokioTimer;
-#[cfg(feature = "tls")]
-pub use tls::{ClientCertificate, Tls};
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts

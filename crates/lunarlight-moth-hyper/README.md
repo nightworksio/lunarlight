@@ -1,0 +1,52 @@
+# lunarlight-moth-hyper
+
+What every native host of Moth does alike: an application served by
+`hyper` over `tokio` on the connections a listener accepts, its scheduled
+jobs fired on tokio's timer, the queues polled, the host's own lines, and
+its stop. It stands below the native hosts, so that each is built over it
+and none names another.
+
+`Server` is a native process that opens nothing for its application,
+and serves it as the module `serve` says. A host that opens more for
+it, such as a database, builds its process from the parts: `Opening`,
+what it serves through its listeners, `Terms`, what each connection is
+held to, `Notes`, where its lines go, `jobs::spawned`,
+`polling::poll` and `serve::listening`.
+
+## What is here
+
+- `Server`, a process that serves a request, a stream, a WebSocket and
+  a scheduled job, and polls the queue it is handed.
+- `Connections`, how the connections of its clients are held,
+  `PerClient`, how many places one may take, and `Protocols`, what
+  they may speak.
+- `Beside`, a listener beside the process's own, `At` an address or a
+  listener there is, and `ToTls`, where a redirect sends a request on to.
+- `Queued`, a sink for the application's lines that writes them on a
+  thread of its own, and loses those its output does not take in time.
+- `TokioTimer`, tokio's timer behind the clock's `Timer` port, and
+  `HostError`, why a process did not serve.
+
+## Features
+
+- `tls`, TLS the process ends itself: `Tls`, for a process clients reach
+  with no proxy in front. Off by default.
+- `host`, the errors of a host that opens a database, its egress and its
+  queues' table, which `HostError` holds where it is on.
+- `testing`, the module `testing`, what the tests of a host built over
+  this crate share with its own.
+
+## Its place
+
+It is a crate the hosts of one runtime share, on Moth's shared line: its
+row in the architecture table lists `http`, `hyper`, `hyper-util`,
+`tokio` and, for its TLS, `tokio-rustls`. It names `moth`, `moth-queue`,
+whose consumers it says it runs, `queue`, whose backlog it polls, and the
+kit's native adapters. It names no host.
+
+## Moth
+
+A crate of [Moth](../../.docs/spec/moth.md), the framework built over
+[Lunarlight](../../README.md)'s components, none of which names it. It is
+open source under the [MIT licence](../../LICENSE-MIT) or the
+[Apache License 2.0](../../LICENSE-APACHE), as you choose.

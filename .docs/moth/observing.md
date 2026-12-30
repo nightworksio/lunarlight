@@ -30,7 +30,7 @@ async fn order(logger: Logger) -> &'static str {
 for what its platform reads best. On a native process, `Queued` writes them
 on a thread of its own, so a slow output holds no request up:
 
-<!-- from: crates/lunarlight-moth-tokio/src/queued.rs -->
+<!-- from: crates/lunarlight-moth-hyper/src/queued.rs -->
 
 ```rust
 let app = App::new(()).log(Queued::stderr(LogForm::Json)?);

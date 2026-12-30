@@ -87,8 +87,9 @@ pub enum Layer {
     MothFeatures,
     /// What the hosts of one runtime share, below them so that each stands
     /// on it and none names another: `moth-wasi-http`, what every host of
-    /// `wasi:http` does alike, and `moth-fetch-handler`, what every host over
-    /// Fetch does alike. Each is a host crate, as it reaches the
+    /// `wasi:http` does alike, `moth-fetch-handler`, what every host over
+    /// Fetch does alike, and `moth-hyper`, what every native host does
+    /// alike. Each is a host crate, as it reaches the
     /// runtime's bindings as its hosts do, and names `moth`, the feature
     /// crates and the components. It names no host, and none names another.
     MothShared,
@@ -200,6 +201,7 @@ pub const FRAMEWORK: &[Layer] = &[
 pub const TARGETS: &[(&str, &str)] = &[
     ("lunarlight-moth-wasi-http", "wasm32-wasip2"),
     ("lunarlight-moth-fetch-handler", "wasm32-unknown-unknown"),
+    ("lunarlight-moth-hyper", "host"),
     ("lunarlight-moth-tokio", "host"),
     ("lunarlight-moth-fetch", "wasm32-unknown-unknown"),
     ("lunarlight-moth-workers", "wasm32-unknown-unknown"),

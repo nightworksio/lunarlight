@@ -19,8 +19,6 @@ use crate::connections::{Connections, Terms};
 use crate::doors::{Door, Listener, Through};
 use crate::serve::{Background, serve};
 use crate::testing::{Kept, redacted, said};
-#[cfg(feature = "host")]
-use crate::{Backend, Config, Host};
 use crate::{Beside, Server};
 
 /// A certificate for `name` and its key, made for one test.
@@ -425,26 +423,4 @@ async fn a_listener_beside_the_first_speaks_tls_of_its_own() {
     assert!(answer.ends_with("\r\n\r\n127.0.0.1"), "{answer}");
     let said = format!("info listening over TLS on {address}");
     assert!(lines.lock().unwrap().contains(&said));
-}
-
-#[cfg(feature = "host")]
-#[tokio::test]
-async fn a_process_with_a_database_speaks_tls_too() {
-    let held = made("notes.example");
-    let tls = Tls::new(held.identity()).unwrap();
-    let host = Host::open(Config::new(Backend::Memory)).await.unwrap();
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let address = listener.local_addr().unwrap();
-    let (stop, stopped) = oneshot::channel::<()>();
-    let serving = Box::pin(host.tls(tls).serve_on(seeing(), listener, async {
-        stopped.await.ok();
-    }));
-    let asking = async {
-        let answered = answered(&connector(&held, None, &[]), address).await;
-        stop.send(()).ok();
-        answered.unwrap().0
-    };
-    let (served, answer) = tokio::join!(serving, asking);
-    served.unwrap();
-    assert!(answer.ends_with("\r\n\r\n127.0.0.1"), "{answer}");
 }

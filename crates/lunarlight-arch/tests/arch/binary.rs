@@ -67,6 +67,7 @@ fn it_lists_each_host_of_moth_with_the_target_it_runs_on() {
         [
             "lunarlight-moth-wasi-http wasm32-wasip2",
             "lunarlight-moth-fetch-handler wasm32-unknown-unknown",
+            "lunarlight-moth-hyper host",
             "lunarlight-moth-tokio host",
             "lunarlight-moth-fetch wasm32-unknown-unknown",
             "lunarlight-moth-workers wasm32-unknown-unknown",

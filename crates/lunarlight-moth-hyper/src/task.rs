@@ -45,7 +45,7 @@ impl<T> Drop for Aborting<T> {
 ///
 /// The host keeps the sender until it is done, so a sender that is gone
 /// is a host that stopped as well.
-pub(crate) async fn stopped(mut stop: watch::Receiver<bool>) {
+pub async fn stopped(mut stop: watch::Receiver<bool>) {
     stop.wait_for(|stopped| *stopped).await.ok();
 }
 

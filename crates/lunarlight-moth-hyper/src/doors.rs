@@ -123,7 +123,7 @@ impl Through {
 }
 
 /// A listener, and what is served through it.
-pub(crate) struct Door<L> {
+pub struct Door<L> {
     pub(crate) listener: L,
     pub(crate) through: Through,
 }
@@ -209,14 +209,14 @@ pub(crate) enum Serves {
 }
 
 /// A listener beside the one a process serves its application on, and what is
-/// served through it: what [`Server::beside`](crate::Server::beside) and
-/// `Host::beside` take, as many as there are.
+/// served through it: what [`Server::beside`](crate::Server::beside) and a
+/// native host's own `beside` take, as many as there are.
 ///
 /// ```
 /// use std::net::SocketAddr;
 ///
 /// use lunarlight_moth::App;
-/// use lunarlight_moth_tokio::{Beside, Server, ToTls};
+/// use lunarlight_moth_hyper::{Beside, Server, ToTls};
 ///
 /// // This machine's probes ask a port no client reaches.
 /// let health = App::new(()).liveness("/livez")?;
@@ -332,7 +332,7 @@ impl Beside {
 }
 
 /// What a process serves through its listeners, before it starts.
-pub(crate) struct Opening {
+pub struct Opening {
     /// Through the one it is told.
     pub(crate) first: Serves,
     /// Those beside it.
@@ -341,7 +341,8 @@ pub(crate) struct Opening {
 
 impl Opening {
     /// The application in plain text, on one listener.
-    pub(crate) const fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             first: Serves::Through(Through::App),
             beside: Vec::new(),
@@ -354,7 +355,7 @@ impl Opening {
     /// # Errors
     ///
     /// [`HostError::Bind`] and [`HostError::Start`], as each listener has them.
-    pub(crate) async fn opened(
+    pub async fn opened(
         self,
         listener: TcpListener,
         protocols: Protocols,
@@ -368,6 +369,23 @@ impl Opening {
             doors.push(beside.opened(protocols).await?);
         }
         Ok(doors)
+    }
+
+    /// Serves the application over `tls` through the listener it is told.
+    #[cfg(feature = "tls")]
+    pub fn tls(&mut self, tls: Tls) {
+        self.first = Serves::Tls(tls);
+    }
+
+    /// Serves what `beside` says on a listener of its own as well.
+    pub fn beside(&mut self, beside: Beside) {
+        self.beside.push(beside);
+    }
+}
+
+impl Default for Opening {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

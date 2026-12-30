@@ -3458,6 +3458,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-moth-hyper"
+version = "0.0.0"
+dependencies = [
+ "http",
+ "hyper",
+ "hyper-util",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-egress-tokio",
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-moth",
+ "lunarlight-moth-queue",
+ "lunarlight-native",
+ "lunarlight-places",
+ "lunarlight-port",
+ "lunarlight-queue",
+ "lunarlight-rand",
+ "lunarlight-redact",
+ "lunarlight-schedule",
+ "lunarlight-secret",
+ "lunarlight-socket",
+ "lunarlight-sse",
+ "lunarlight-stop-tokio",
+ "lunarlight-store",
+ "lunarlight-store-sqlite",
+ "lunarlight-testkit",
+ "rcgen",
+ "tokio",
+ "tokio-rustls",
+]
+
+[[package]]
 name = "lunarlight-moth-lambda"
 version = "0.0.0"
 dependencies = [
@@ -3646,6 +3680,7 @@ dependencies = [
  "lunarlight-moth-auth",
  "lunarlight-moth-contract",
  "lunarlight-moth-files",
+ "lunarlight-moth-hyper",
  "lunarlight-moth-mcp",
  "lunarlight-moth-otel",
  "lunarlight-moth-queue",
@@ -3653,7 +3688,6 @@ dependencies = [
  "lunarlight-moth-sql",
  "lunarlight-native",
  "lunarlight-oauth",
- "lunarlight-places",
  "lunarlight-port",
  "lunarlight-queue",
  "lunarlight-rand",
@@ -3667,7 +3701,6 @@ dependencies = [
  "lunarlight-spa",
  "lunarlight-sql",
  "lunarlight-sse",
- "lunarlight-stop-tokio",
  "lunarlight-store",
  "lunarlight-store-postgres",
  "lunarlight-store-sqlite",

@@ -66,7 +66,7 @@ Spin's `Config::read` does the same.
 `Server` serves an application and opens nothing for it. Scheduled jobs
 run; an application that consumes a queue does not start:
 
-<!-- from: crates/lunarlight-moth-tokio/src/server.rs -->
+<!-- from: crates/lunarlight-moth-tokio/src/listen.rs -->
 
 ```rust
 use lunarlight_moth::App;
@@ -97,13 +97,9 @@ and the outgoing clients out of the build.
 The server is bounded before you tune it. `Connections` holds the
 numbers, on `Config::connections` or given to a `Server`:
 
-<!-- from: crates/lunarlight-moth-tokio/src/connections.rs -->
+<!-- from: crates/lunarlight-moth-hyper/src/connections.rs -->
 
 ```rust
-use std::time::Duration;
-
-use lunarlight_moth_tokio::{Connections, Server};
-
 let mut connections = Connections::new();
 connections.held = 400;
 connections.body = Duration::from_secs(120);
@@ -129,7 +125,7 @@ WebSocket more than `held` is answered `503`. The host's log says both.
 Without `per_client`, one client that keeps connecting can take every
 place. Set it where clients reach the process themselves:
 
-<!-- from: crates/lunarlight-moth-tokio/src/connections.rs -->
+<!-- from: crates/lunarlight-moth-hyper/src/connections.rs -->
 
 ```rust
 let mut connections = Connections::new();
@@ -152,7 +148,7 @@ client would share one's places.
 
 `Beside` adds a listener with a task of its own, to a `Server` or a `Host`:
 
-<!-- from: crates/lunarlight-moth-tokio/src/doors.rs -->
+<!-- from: crates/lunarlight-moth-hyper/src/doors.rs -->
 
 ```rust
 let health = App::new(()).liveness("/livez")?;
@@ -174,7 +170,7 @@ address.
 Let the proxy in front end TLS where there is one. A process with none
 ends it itself, with the crate's `tls` feature:
 
-<!-- from: crates/lunarlight-moth-tokio/src/tls.rs -->
+<!-- from: crates/lunarlight-moth-hyper/src/tls.rs -->
 
 ```rust
 let tls = Tls::from_files("/etc/notes/chain.pem", "/etc/notes/key.pem").await?;

@@ -52,11 +52,11 @@ const ASIDE: u32 = 16;
 
 /// The work a host runs beside its connections, and how it is told to
 /// stop.
-pub(crate) struct Background {
+pub struct Background {
     /// The scheduled jobs and the poll of the queues.
-    pub(crate) tasks: JoinSet<()>,
+    pub tasks: JoinSet<()>,
     /// What tells them to stop.
-    pub(crate) stopping: watch::Sender<bool>,
+    pub stopping: watch::Sender<bool>,
 }
 
 /// A listener on `listen`, and what is done once a signal tells the process
@@ -69,7 +69,7 @@ pub(crate) struct Background {
 ///
 /// [`HostError::Signal`] where the signals cannot be listened for, and
 /// [`HostError::Bind`] where the address cannot be.
-pub(crate) async fn bound(
+pub async fn bound(
     listen: SocketAddr,
 ) -> Result<(TcpListener, impl Future<Output = ()> + Send), HostError> {
     let signalled = signalled().map_err(HostError::Signal)?;
@@ -77,9 +77,9 @@ pub(crate) async fn bound(
     Ok((listener, signalled))
 }
 
-/// Serves `app` behind `doors`, as [`serve`] says, once `notes` was told
+/// Serves `app` behind `doors`, as `serve` says, once `notes` was told
 /// where each listens.
-pub(crate) async fn listening<C: Send + Sync + 'static, K: Hold>(
+pub async fn listening<C: Send + Sync + 'static, K: Hold>(
     app: Arc<App<C, K>>,
     doors: Vec<Door<TcpListener>>,
     stop: impl Future<Output = ()>,

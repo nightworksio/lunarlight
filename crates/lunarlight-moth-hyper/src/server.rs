@@ -36,21 +36,19 @@ const FORGETS: &str = "the queues are kept in memory: a stop loses every message
 /// database, no egress and no queue but the one it is [handed](Self::queue).
 ///
 /// It serves a request, a stream, a WebSocket and a scheduled job as a
-/// `Host` does, its connections held by the same [`Connections`]. What the
-/// application's context holds is the application's to make.
+/// native host that opens a database does, its connections held by the same
+/// [`Connections`]. What the application's context holds is the
+/// application's to make.
 ///
 /// ```no_run
+/// use std::net::SocketAddr;
+///
 /// use lunarlight_moth::App;
-/// use lunarlight_moth_tokio::{Server, listen_address};
-/// use lunarlight_secret::EnvSecrets;
-/// use lunarlight_settings::Reader;
+/// use lunarlight_moth_hyper::Server;
 ///
 /// #[tokio::main(flavor = "current_thread")]
 /// async fn main() -> Result<(), Box<dyn std::error::Error>> {
-///     let secrets = EnvSecrets::from_env();
-///     let mut from = Reader::new(&secrets);
-///     let listen = listen_address(&mut from).await;
-///     let listen = from.finish(|| listen)?;
+///     let listen: SocketAddr = "127.0.0.1:8080".parse()?;
 ///     let app = App::new(()).get("/hello", || async { "hello" })?;
 ///     Server::new().serve(app, listen).await?;
 ///     Ok(())
@@ -148,7 +146,7 @@ impl Server {
     /// use std::time::Duration;
     ///
     /// use lunarlight_clock::SystemClock;
-    /// use lunarlight_moth_tokio::Server;
+    /// use lunarlight_moth_hyper::Server;
     /// use lunarlight_queue::KvQueue;
     ///
     /// let queue = KvQueue::in_memory(SystemClock, Duration::from_secs(60))?;

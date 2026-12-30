@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use lunarlight_egress::Policy;
 use lunarlight_moth::TrustedProxies;
+use lunarlight_moth_hyper::{Connections, GRACE};
 use lunarlight_said::Message;
 use lunarlight_secret::{Secret, Secrets};
 use lunarlight_settings::{Error, Fault, Reader, Setting};
@@ -18,7 +19,6 @@ use crate::messages;
 pub use lunarlight_store::address::{DATABASE_URL, Unaddressed};
 use lunarlight_store_postgres::Options;
 
-use crate::connections::{Connections, GRACE};
 use crate::listen::{LOCAL, listen_address};
 use crate::proxies::trusted_proxies;
 
