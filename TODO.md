@@ -98,9 +98,9 @@ The owner's choices for every slice:
 - `unsafe` lives in `bindings/php` and `bindings/c` by name, and in another
   shim only where its tool's generated code is shown to need it, recorded in
   its arch-table row. AGENTS.md rule 5 names them.
-- The language slices belong to a new agent, `lunarlight-languages`, defined
-  in `agents/` before P6.2; the bridge, the C ABI and WIT belong to
-  `lunarlight-bindings`.
+- The language slices are built by `lunarlight-bindings`, as the bridge,
+  the C ABI and WIT are; a box's `lunarlight-languages` is that agent's
+  work on a language.
 
 Every slice delivers, for the components it names: the shim, the language's
 package with the API of the extension's classes and the TS packages, a
@@ -205,6 +205,75 @@ the owner's choices, is in a file of its own part:
 
 - [P10.25 and P10.102 to P10.106](.docs/todo/moth.md): Moth's hosts and
   its first application.
+
+---
+
+## Owed to consumers before 0.1.0 (agent: per item)
+
+What a consumer that builds on Lunarlight asks for before it takes 0.1.0.
+Which consumer asks for each is an internal note. The first seven hold a
+consumer's open work; the rest have a stand-in in the consumer until they
+land. Where a consumer ranks them, the order is O1, O2, O3, O4, O9, O5
+and O7.
+
+- [ ] **O1 `files-forge`: many files at one commit.** (S) A commit
+      written through `Files` takes every file it is handed, not one at a
+      time.
+- [ ] **O2 `moth-workers`: a build that waits in `serve!`.** (M) The
+      Worker's entry waits for the application's build before the first
+      request is answered.
+- [ ] **O3 `oauth`: OIDC userinfo and its `sub`.** (S) The userinfo
+      endpoint read, and its `sub` held to the ID token's.
+- [ ] **O4 `forge`: an API below a path.** (S) A forge whose API is served
+      below a path of its host, not at its root.
+- [ ] **O5 `forge`: App installation tokens renewed.** (M) `Api` renews an
+      App's installation token before it runs out.
+- [ ] **O6 `forge` and `files-forge`: a commit's author.** (S) The author
+      of a commit named by the caller.
+- [ ] **O7 `store`: several `Kv` keys at once.** (M) A write of several
+      keys that lands whole or not at all, as a capability a backend
+      declares.
+- [ ] **O8 `oauth`: metadata kept and read again.** (S) A provider's
+      metadata held, and read anew when it goes stale.
+- [ ] **O9 `signin`: a limit per client on `Provider::begin`.** (S)
+- [ ] **O10 `forge`: a login with no addresses.** (S) A user read whose
+      account shows no email address.
+- [ ] **O11 `forge`: `move_branch` forced only from a named commit.** (S)
+- [ ] **O12 `files`: an empty directory removed.** (S)
+- [ ] **O13 `files`: a walk that skips named directories.** (S)
+- [ ] **O14 `messageformat`: `Pseudo` keeps its ranges.** (S) Pseudo text
+      written in the write and Laravel forms keeps the ranges of its
+      arguments.
+- [ ] **O15 `moth-workers`: why a build failed, on the console.** (S)
+- [ ] **O16 `shots`: browsers in `/Applications`.** (S) A browser found
+      where macOS installs it.
+- [ ] **O17 `facts`: a JSX comment covers the next line.** (S)
+- [ ] **O18 `dom`: focus, the address bar, storage and names.** (M) Focus
+      put back after a draw, the address bar replaced rather than pushed,
+      the browser's storage, and names said in the reader's language.
+- [ ] **O19 `facts`: tags inside `@verbatim` and tags named by an
+      echo.** (S)
+- [ ] **O20 `moth`: `serve!` with no `wasm-bindgen` named.** (S) An
+      application's manifest names no `wasm-bindgen` of its own.
+- [ ] **O21 The 0.1.0 notes list each breaking change of the API.** (S)
+      Among them `error.message()`, which is `to_string()`.
+- [ ] **O22 `moth`: `App::answer_from`, or what takes its place.** (S)
+- [ ] **O23 `chat`: the server's roles on `Standing` and `Viewers`.** (S)
+- [ ] **O24 `forge`: an orphan branch from `Files`, and more than 100
+      files.** (M)
+- [ ] **O25 `moth`: work tied to one answer.** (M) Bounded, a `503` when
+      full, a deadline, and what a stop leaves undone said.
+- [ ] **O26 `moth` and `moth-tokio`: a job that wakes at a moment the
+      application names.** (M)
+- [ ] **O27 `gateway`: a driver over WebSockets, a timer and HTTP.** (L)
+      Native, and inside a Durable Object.
+- [ ] **O28 `store`: a SQL port over HTTP.** (M)
+- [ ] **O29 Scrubbed log lines outside Moth.** (M) A log line scrubbed of
+      credentials by an application that does not run on Moth.
+- [ ] **O30 `moth`: a host for Azure Functions' custom handlers.** (L)
+- [ ] **O31 Terminal prompts with a secret unechoed.** (S) A prompt that
+      reads a secret without showing it, and hands it over as a `Secret`.
+- [ ] **O32 `wrangler.toml` read for its crons and bindings.** (S)
 
 ---
 
