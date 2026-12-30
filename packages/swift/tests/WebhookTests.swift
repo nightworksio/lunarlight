@@ -50,7 +50,10 @@ final class WebhookTests: XCTestCase {
             guard verified.scheme == named else {
                 throw Unanswerable("the delivery is of \(named), and was checked under \(verified.scheme)")
             }
-            return .ok(["proof": .text(verified.proof.rawValue), "id": .optional(verified.id)])
+            return .ok([
+                "proof": .text(verified.proof.rawValue), "id": .optional(verified.id),
+                "key": .optional(verified.key), "digest": .optional(verified.digest),
+            ])
         } catch let refused as WebhookRefusal {
             guard let timing = refused.timing else { return .error(refused.kind) }
             return ["error": .text(refused.kind), "timing": .text(timing.rawValue)]
@@ -275,7 +278,12 @@ final class WebhookTests: XCTestCase {
                 sent.append(JSON.Member("headers", .headers(headers)))
                 sent.append(JSON.Member("keys", keys))
                 let answered = try await WebhookTests.answer(.object(sent))
-                XCTAssertTrue(Vectors.same(vector.expect, answered), "\(vector.name): \(answered.written)")
+                // The keys it is signed again with are the test's own, so the
+                // key that held is not the vector's to say.
+                XCTAssertTrue(
+                    Vectors.same(WebhookTests.keyless(vector.expect), WebhookTests.keyless(answered)),
+                    "\(vector.name): \(answered.written)"
+                )
                 signed.insert(vendor)
                 let isCarried = headers.allSatisfy { header in
                     carried.contains { $0.name.lowercased() == header.name.lowercased() && $0.value == header.value }
@@ -289,6 +297,16 @@ final class WebhookTests: XCTestCase {
                 XCTAssertTrue(reproduced.contains(vendor), "\(vendor) is signed as no vector carries it")
             }
         }
+    }
+
+    /// `answer` with no key named: a delivery signed again is signed with the
+    /// test's own keys, so the key that held is not the vector's to say.
+    private static func keyless(_ answer: JSON) -> JSON {
+        guard let members = answer.members else { return answer }
+        return .object(members.map { member in
+            guard member.name == "ok", let proven = member.value.members else { return member }
+            return JSON.Member("ok", .object(proven.filter { $0.name != "key" }))
+        })
     }
 
     private static func isPresented(_ vendor: String) -> Bool {
