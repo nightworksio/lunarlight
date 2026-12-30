@@ -158,7 +158,7 @@ pub struct Verified(webhook::Verified);
 
 #[wasm_bindgen]
 impl Verified {
-    /// `{ "scheme", "proof", "id", "until" }`, as JSON.
+    /// `{ "scheme", "proof", "id", "until", "key", "digest" }`, as JSON.
     #[must_use]
     pub fn proven(&self) -> String {
         self.0.proven()
