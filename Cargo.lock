@@ -1888,6 +1888,7 @@ dependencies = [
  "lunarlight-merge",
  "lunarlight-messageformat",
  "lunarlight-named",
+ "lunarlight-number",
  "lunarlight-oauth",
  "lunarlight-oci",
  "lunarlight-pace",
@@ -3904,6 +3905,10 @@ dependencies = [
  "webpki-roots",
  "zeroize",
 ]
+
+[[package]]
+name = "lunarlight-number"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-oauth"

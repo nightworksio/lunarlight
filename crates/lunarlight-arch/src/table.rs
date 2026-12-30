@@ -27,10 +27,11 @@ mod rows;
 /// the packages and the bindings, and is said there alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Layer {
-    /// L0: `glob`, `port`, `backoff`, `named`, `ip`, `cbor`, `bytes`,
-    /// `calendar`, `unicode`, `encoding`, `lock`, `said` and `textmark`,
-    /// which name nothing; a rank above them `withheld`, `clock`, `lines`, `units`, `idna`,
-    /// `forges` and `places`; and above those `secret`, `rand` and `shown`.
+    /// L0: `glob`, `port`, `backoff`, `named`, `number`, `ip`, `cbor`,
+    /// `bytes`, `calendar`, `unicode`, `encoding`, `lock`, `said` and
+    /// `textmark`, which name nothing; a rank above them `withheld`, `clock`,
+    /// `lines`, `units`, `idna`, `forges` and `places`; and above those
+    /// `secret`, `rand` and `shown`.
     Base,
     /// L1: `problem` and `directive`, which name none of the layer; a rank
     /// above them `http`, `locale`, `xml`, `json`, `yaml`, `toml`,

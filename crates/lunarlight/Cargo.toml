@@ -67,6 +67,7 @@ base = [
   "lines",
   "lock",
   "named",
+  "number",
   "places",
   "port",
   "rand",
@@ -288,6 +289,7 @@ messageformat = [
   "lunarlight-messageformat/numbers",
 ]
 named = ["dep:lunarlight-named"]
+number = ["dep:lunarlight-number"]
 oauth = [
   "dep:lunarlight-oauth",
   "lunarlight-oauth/vendors",
@@ -549,6 +551,7 @@ lunarlight-mcp = { workspace = true, optional = true }
 lunarlight-merge = { workspace = true, optional = true }
 lunarlight-messageformat = { workspace = true, optional = true }
 lunarlight-named = { workspace = true, optional = true }
+lunarlight-number = { workspace = true, optional = true }
 lunarlight-oauth = { workspace = true, optional = true }
 lunarlight-oci = { workspace = true, optional = true }
 lunarlight-pace = { workspace = true, optional = true }
