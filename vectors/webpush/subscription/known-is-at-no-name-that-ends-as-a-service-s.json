@@ -1,0 +1,13 @@
+{
+  "component": "webpush",
+  "case": "subscription/known-is-at-no-name-that-ends-as-a-service-s",
+  "input": {
+    "endpoint": "https://evil-fcm.googleapis.com.example/fcm/send/a",
+    "p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+    "auth": "BTBZMqHH6r4Tts7J_aSIgg",
+    "known": true
+  },
+  "expect": {
+    "error": "service"
+  }
+}
