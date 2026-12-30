@@ -72,3 +72,10 @@ What the redactor takes out of a request's URL, of 8 characters or more
 (`SHORTEST_FROM_URL` in the crate's `tables.json`), is a secret the scrub
 knows in every exchange of the recording. A string of a body that held a
 secret is written again as JSON writes it, so a `\/` in it is a `/`.
+
+A header carries a credential where `http` withholds its value by its name,
+so `X-Csrf-Token` is withheld as `Authorization` is. A body is left out as
+`secret` where it is compressed: a `Content-Encoding` says so, its
+`Content-Type` is one of `COMPRESSED_TYPES`, or it is no text and opens
+with one of `COMPRESSED_MAGIC`, in hexadecimal, both in the crate's
+`tables.json`.
