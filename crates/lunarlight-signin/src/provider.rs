@@ -570,7 +570,10 @@ fn unpublished(error: &oauth::Error) -> SignInRefusal {
             refused: Refused::UnfitKey,
         },
         oauth::Reason::Unanswered => SignInRefusal::Unreachable,
-        reason => SignInRefusal::Keys { reason },
+        reason => SignInRefusal::Keys {
+            reason,
+            code: error.code().map(str::to_owned),
+        },
     }
 }
 

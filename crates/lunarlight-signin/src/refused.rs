@@ -134,6 +134,10 @@ pub enum SignInRefusal {
     Keys {
         /// Why `lunarlight-oauth` read no keys.
         reason: lunarlight_oauth::Reason,
+        /// The code a refusal was named by, where it named one OAuth
+        /// writes, as an [`Exchange`](Self::Exchange) keeps it, and in
+        /// neither its sentence nor its `Debug` for the same reason.
+        code: Option<String>,
     },
     /// Nothing answered at the provider's endpoint. `502`.
     Unreachable,
@@ -400,9 +404,9 @@ impl SignInRefusal {
             #[cfg(feature = "access-key")]
             Self::Unmade { reason } => Some(reason.name()),
             #[cfg(feature = "oauth")]
-            Self::Callback { reason } | Self::Exchange { reason, .. } | Self::Keys { reason } => {
-                Some(reason.name())
-            }
+            Self::Callback { reason }
+            | Self::Exchange { reason, .. }
+            | Self::Keys { reason, .. } => Some(reason.name()),
             #[cfg(feature = "oauth")]
             Self::IdToken { refused } => Some(refused.kind()),
             #[cfg(feature = "passkey")]

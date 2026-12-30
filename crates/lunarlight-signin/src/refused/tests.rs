@@ -50,6 +50,7 @@ pub(crate) fn every() -> Vec<SignInRefusal> {
         },
         SignInRefusal::Keys {
             reason: lunarlight_oauth::Reason::Busy,
+            code: None,
         },
         SignInRefusal::Unreachable,
         SignInRefusal::NoIdToken,
@@ -386,6 +387,10 @@ fn a_code_a_provider_wrote_is_in_neither_a_refusals_sentence_nor_its_debug() {
         SignInRefusal::Exchange {
             reason: lunarlight_oauth::Reason::Refused,
             code: Some("incorrect_client_credentials".to_owned()),
+        },
+        SignInRefusal::Keys {
+            reason: lunarlight_oauth::Reason::Refused,
+            code: Some("access_denied".to_owned()),
         },
     ];
     for refusal in coded {

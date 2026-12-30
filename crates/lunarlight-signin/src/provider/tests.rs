@@ -330,12 +330,21 @@ fn a_sign_in_whose_keys_are_not_had_is_refused_for_what_kept_them() {
             Ok(answer(503, "")),
             SignInRefusal::Keys {
                 reason: oauth::Reason::Busy,
+                code: None,
+            },
+        ),
+        (
+            Ok(answer(401, r#"{"error":"invalid_client"}"#)),
+            SignInRefusal::Keys {
+                reason: oauth::Reason::Refused,
+                code: Some("invalid_client".to_owned()),
             },
         ),
         (
             Ok(answer(200, "[]")),
             SignInRefusal::Keys {
                 reason: oauth::Reason::Malformed,
+                code: None,
             },
         ),
         (Err(UnansweredKind::TimedOut), SignInRefusal::Unreachable),
