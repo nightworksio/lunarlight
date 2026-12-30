@@ -11,6 +11,11 @@ publish.workspace = true
 keywords = ["aws", "lambda", "runtime", "serverless", "http"]
 categories = ["web-programming::http-server", "asynchronous"]
 
+[features]
+# `RuntimeError` and `Stopped` convert into a `lunarlight_problem::Problem`.
+# Off by default, so that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem", "lunarlight-http/problem"]
+
 [dependencies]
 # The instant an invocation's deadline is, read from its milliseconds.
 jiff.workspace = true
@@ -22,6 +27,7 @@ lunarlight-http.workspace = true
 lunarlight-json.workspace = true
 # `Function` and `Serve` are ports, each with its trait-object twin.
 lunarlight-port.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
