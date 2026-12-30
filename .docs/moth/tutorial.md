@@ -1,9 +1,9 @@
 # A first API, from `new` to a deployed endpoint
 
 One command writes a project, and this page walks through it: a group
-of routes behind a middleware, a body held to its type, a table with its
-migration, a test with no server, a contract, and the program a server
-runs.
+of routes behind a middleware, a body held to its type, notes kept in a
+key-value store, a test with no server, a contract, and the program a
+server runs.
 
 Every block of this page is taken from the project `moth new field-notes`
 writes, which the tokio host's tests build and run, so what is shown is
@@ -27,16 +27,22 @@ The name is the directory's and the crate's at once: `a` to `z` first,
 then `a` to `z`, `0` to `9`, `-` and `_`. A directory of that name
 that holds something is left as it is.
 
-`--host` names what serves the project. `tokio`, a native process, is
-the default and the one host a project is written for; the application
-it writes names no host but in `main` and in what opens its database.
+`--host` names what serves the project: `tokio`, a native process, which
+is the default; `workers`, Cloudflare Workers; `spin`; `lambda`, AWS
+Lambda; or `fastly`, Fastly Compute. This page walks through the project
+of a native process.
+
+Each host's project holds the same application, `src/lib.rs`. Beside it,
+`src/host.rs` holds what the host gives the application and how the host
+serves it, with the files that host is run and deployed from.
 
 It writes eight files:
 
 - `Cargo.toml`: the manifest.
 - `src/lib.rs`: the application, its routes, its handlers and its types.
+- `src/host.rs`: the store a native process gives it, and how the
+  process serves it.
 - `src/main.rs`: the program a server runs.
-- `migrations/0001_notes.sql`: the table.
 - `tests/api.rs`: the application asked as a client asks it.
 - `openapi.json`: the contract as it is released.
 - `README.md` and `.gitignore`.
@@ -44,117 +50,117 @@ It writes eight files:
 ## The crates it takes
 
 Nothing is published before 0.1, so the manifest takes the crates from
-git: Moth's core, the host, hand-written SQL, the contract, the leases its
-migrations run under, and the environment its settings are read from.
+git: Moth's core, the host, the contract, the store's port, and the
+environment its settings are read from.
 
 <!-- from: crates/lunarlight-moth-tokio/tests/starter/field-notes/Cargo.toml.txt -->
 
 ```toml
 [dependencies]
 http = "1"
-lunarlight-clock = { git = "https://github.com/nightworksio/lunarlight" }
 lunarlight-contract = { git = "https://github.com/nightworksio/lunarlight" }
 lunarlight-moth = { git = "https://github.com/nightworksio/lunarlight" }
 lunarlight-moth-contract = { git = "https://github.com/nightworksio/lunarlight" }
-lunarlight-moth-sql = { git = "https://github.com/nightworksio/lunarlight" }
 lunarlight-moth-tokio = { git = "https://github.com/nightworksio/lunarlight" }
 lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight" }
-lunarlight-sql = { git = "https://github.com/nightworksio/lunarlight" }
-lunarlight-store = { git = "https://github.com/nightworksio/lunarlight", features = ["lease"] }
+lunarlight-store = { git = "https://github.com/nightworksio/lunarlight" }
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "rt"] }
 ```
 
 ## The context
 
-A context holds what the handlers use, here the database. A handler asks
-for a part of it by its type, and `Holds` says where that part is:
+A context holds what the handlers use, here the store. Every host gives
+one, each of its own kind, so the application holds it by the port it
+answers to. A handler asks for a part of the context by its type, and
+`Holds` says where that part is:
 
 <!-- from: crates/lunarlight-moth-tokio/tests/starter/field-notes/src/lib.rs -->
 
 ```rust
-/// The database every handler asks, over the one the host opened.
-pub type Db = Database<Store>;
+/// The store every handler asks, whichever one the host gave.
+pub type Store = Arc<dyn DynKv + Send>;
 
-/// What the handlers use: the database.
+/// What the handlers use: the store.
 pub struct Context {
-    database: Db,
+    notes: Store,
 }
 
-impl Holds<Db> for Context {
-    fn part(&self) -> Db {
-        self.database.clone()
+impl Holds<Store> for Context {
+    fn part(&self) -> Store {
+        Arc::clone(&self.notes)
     }
 }
 ```
 
-## A table, its migration and its row
+## Notes in a key-value store
 
-A migration is a file of SQL, named for its version. This one is written
-for SQLite, which numbers a row through `INTEGER PRIMARY KEY`. Postgres
-numbers one through an identity column, so a project on Postgres writes
-`id` so.
-
-<!-- from: crates/lunarlight-moth-tokio/tests/starter/field-notes/migrations/0001_notes.sql -->
-
-```sql
-CREATE TABLE notes (id INTEGER PRIMARY KEY, text TEXT NOT NULL);
-```
-
-A row is a struct, read from a statement's columns by their names. The
-same struct is what a client reads, so it is `Serialize` too:
+A key is a list of parts. Each note is kept under `notes` and its
+number, and its text is the value:
 
 <!-- from: crates/lunarlight-moth-tokio/tests/starter/field-notes/src/lib.rs -->
 
 ```rust
-/// A note, as its row holds it and as a client reads it.
+/// The first part of the key each note is kept under; its number is the
+/// second.
+const NOTES: &str = "notes";
+
+/// The key the number of the last note is kept under.
+const COUNT: &str = "count";
+```
+
+The same struct is what a client reads, so it is `Serialize`:
+
+<!-- from: crates/lunarlight-moth-tokio/tests/starter/field-notes/src/lib.rs -->
+
+```rust
+/// A note, as a client reads it.
 #[derive(Serialize)]
 pub struct Note {
-    /// The number the database gave it.
-    pub id: i64,
+    /// The number the store counted it as.
+    pub id: u64,
     /// What it says.
     pub text: String,
 }
-
-impl Named for Note {
-    fn named(columns: &mut Columns<'_>) -> Result<Self, SqlError> {
-        Ok(Self {
-            id: columns.get("id")?,
-            text: columns.get("text")?,
-        })
-    }
-}
 ```
 
-The statements are written by hand, each a constant with its parameters
-numbered:
+## A handler over the store
+
+`list` reads every key under a prefix, with its value. A store lists
+them in an order of its own, so the handler puts them in theirs. An
+error of the store is answered `500`, with nothing of it said:
 
 <!-- from: crates/lunarlight-moth-tokio/tests/starter/field-notes/src/lib.rs -->
 
 ```rust
-/// Every note, the oldest first.
-const LIST: &str = "SELECT id, text FROM notes ORDER BY id";
-
-/// Keeps a note, and answers the row it is kept as.
-const ADD: &str = "INSERT INTO notes (text) VALUES ($1) RETURNING id, text";
-```
-
-## A handler over SQL
-
-`rows_named` runs a statement and reads each row into the struct. An
-error of the database is answered `500`, with nothing of it said:
-
-<!-- from: crates/lunarlight-moth-tokio/tests/starter/field-notes/src/lib.rs -->
-
-```rust
-/// Every note, read from the database into a [`Note`] each.
-async fn list(Part(database): Part<Db>) -> Result<Json<Notes>, StatusCode> {
-    let notes = database
-        .rows_named(LIST, ())
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+async fn list(Part(notes): Part<Store>) -> Result<Json<Notes>, StatusCode> {
+    let pairs = notes.list(&[NOTES.to_owned()]).await.map_err(|_| FAILED)?;
+    let read: Option<Vec<Note>> = pairs.into_iter().map(note).collect();
+    let mut notes = read.ok_or(FAILED)?;
+    notes.sort_by_key(|note| note.id);
     Ok(Json(Notes { notes }))
 }
+```
+
+Nothing is written without a condition. A note's number is one past the
+count, written only where the count is still the one that was read, so
+of two notes added at once one is given it and the other asks again:
+
+<!-- from: crates/lunarlight-moth-tokio/tests/starter/field-notes/src/lib.rs -->
+
+```rust
+    for _ in 0..TRIES {
+        let read = notes.get(&count).await.map_err(|_| FAILED)?;
+        let (last, expected) = match read {
+            Some(stamped) => (counted(&stamped.value)?, Some(stamped.versionstamp)),
+            None => (0, None),
+        };
+        let next = last.checked_add(1).ok_or(FAILED)?;
+        let written = notes.set_if(&count, next.to_string().into_bytes(), expected);
+        if written.await.map_err(|_| FAILED)?.is_some() {
+            return Ok(next);
+        }
+    }
 ```
 
 ## A body held to its type
@@ -186,15 +192,12 @@ body is off:
 
 ```rust
 async fn add(
-    Part(database): Part<Db>,
+    Part(notes): Part<Store>,
     Valid(new): Valid<NewNote>,
 ) -> Result<(StatusCode, Json<Note>), StatusCode> {
-    let note = database
-        .one_named(ADD, (new.text,))
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    Ok((StatusCode::CREATED, Json(note)))
-}
+    let id = numbered(&notes).await?;
+    let key = [NOTES.to_owned(), id.to_string()];
+    let kept = notes.set_if(&key, new.text.as_bytes().to_vec(), None);
 ```
 
 ## A group of routes and its middleware
@@ -232,29 +235,21 @@ makes the contract:
         )?;
 ```
 
-## Migrations as it starts
+## What the host gives it
 
-The application runs its migrations as it starts, under a lease, so two
-copies that start at once run each migration once:
+`src/host.rs` is the one file of the application that names its host. A
+native process keeps the store in a table of its database, which is made
+as the application starts:
 
-<!-- from: crates/lunarlight-moth-tokio/tests/starter/field-notes/src/lib.rs -->
+<!-- from: crates/lunarlight-moth-tokio/tests/starter/field-notes/src/host.rs -->
 
 ```rust
-    let migrations = Migrations::from_files(
-        NAME,
-        [(
-            "0001_notes.sql",
-            include_str!("../migrations/0001_notes.sql"),
-        )],
-    )?;
-    let kv = SqlKv::new(store.clone(), "leases");
-    let leases = Leases::new(
-        kv.clone(),
-        SystemClock,
-        vec!["migrations".to_owned()],
-        LEASE,
-    )?;
-    let migrator = Migrator::new(store.clone(), leases, TokioTimer, HOLDER);
+    let config = Config::from_secrets(&EnvSecrets::from_env()).await?;
+    let host = Host::open(config).await?;
+    let notes = host.kv(STORE);
+    let laid = notes.clone();
+    let application = app(notes)?.starting("store", async move { laid.lay_out().await });
+    host.serve(application).await?;
 ```
 
 ## Run it
@@ -279,12 +274,17 @@ curl -H 'x-api-version: 1' http://127.0.0.1:8080/notes
 
 ## Test it
 
-A test starts the application over a database in memory, and asks it as
-a client does. No server runs, and no port is taken:
+A test starts the application over a store in memory, and asks it as a
+client does. No server runs, and no port is taken:
 
 <!-- from: crates/lunarlight-moth-tokio/tests/starter/field-notes/tests/api.rs -->
 
 ```rust
+/// The application, started over a store in memory.
+async fn started() -> Result<TestHost<Context>, Box<dyn Error>> {
+    Ok(TestHost::start(app(MemoryKv::new())?).await?)
+}
+
 #[tokio::test]
 async fn a_note_is_added_and_listed() -> Result<(), Box<dyn Error>> {
     let host = started().await?;
@@ -327,7 +327,7 @@ fails before it ships:
 
 ```rust
     let released = Contract::read(include_str!("../openapi.json"))?;
-    let built = app(Store::open(&Backend::Memory).await?)?;
+    let built = app(MemoryKv::new())?;
     let contract = built
         .contract()
         .ok_or("the application describes its routes")?;
@@ -345,16 +345,20 @@ cargo run -- contract > openapi.json
 
 ## Deploy it
 
-`main` reads the configuration from the environment, opens the host, and
-serves the application until the process is told to stop:
+`main` writes the contract where it is asked to, and otherwise serves
+the application, as `src/host.rs` says, until the process is told to
+stop:
 
 <!-- from: crates/lunarlight-moth-tokio/tests/starter/field-notes/src/main.rs -->
 
 ```rust
-    let config = Config::from_secrets(&EnvSecrets::from_env()).await?;
-    let host = Host::open(config).await?;
-    let served = app(host.store())?;
-    host.serve(served).await?;
+    if std::env::args().nth(1).as_deref() == Some("contract") {
+        let described = app(MemoryKv::new())?;
+        let document = openapi(&described).unwrap_or_default();
+        std::io::stdout().write_all(document.as_bytes())?;
+        return Ok(());
+    }
+    host::served().await
 ```
 
 The program is one file. Build it, copy it to the server, and run it
@@ -369,19 +373,28 @@ DATABASE_URL=sqlite:/var/lib/field-notes/field-notes.db PORT=8080 target/release
 curl http://127.0.0.1:8080/health
 ```
 
-`/health` answers `ok` once the migrations ran, so it is what the proxy
-and the deploy ask before they send requests. On `SIGTERM` the program
-takes no new connection, and the requests under way get a grace to
-finish.
+`/health` answers `ok` once the store's table is made, so it is what the
+proxy and the deploy ask before they send requests. On `SIGTERM` the
+program takes no new connection, and the requests under way get a grace
+to finish.
+
+## Another host
+
+`moth new field-notes --host workers`, `spin`, `lambda` or `fastly`
+writes the same `src/lib.rs`, `tests/api.rs` and `openapi.json`. What
+differs is `src/host.rs`, the store the host gives, and the files the
+host builds and deploys from: `wrangler.toml` and the Worker's module,
+`spin.toml`, a function's program, or `fastly.toml` and a Compute
+program. Each project's `README.md` says how it is run and deployed.
 
 ## Where to go next
 
 - [Routing and handlers](routing.md): extractors, answers and guards.
-- [SQL](sql.md) and [From an ORM to SQL](from-an-orm.md): transactions,
-  relations and pages.
+- [SQL](sql.md) and [From an ORM to SQL](from-an-orm.md): a database of
+  tables, transactions, relations and pages, on the hosts that have one.
 - [Contracts and clients](contracts.md): typed clients from the contract.
-- [The hosts](hosts.md): the same application on Workers, Spin, Fastly
-  and Lambda.
+- [The hosts](hosts.md): what each of Workers, Spin, Fastly and Lambda
+  gives an application.
 - [Commands](commands.md): migrations and commands of your own from the
   command line.
 
@@ -389,9 +402,11 @@ finish.
 
 The project lives in the tokio host's tests,
 [`tests/starter/field-notes`](../../crates/lunarlight-moth-tokio/tests/starter/field-notes),
-where cargo builds it and runs its tests against the host as it is.
+where cargo builds it and runs its tests against the host as it is. The
+project of each other host lives in that host's tests, as
+`tests/starter/field-notes`, and is built and run there the same way.
 
-A test of `lunarlight-moth-cli` holds each file `new field-notes` writes
-to the file of that name there. `docs.py` holds each block of this page
-to a run of lines of the file its marker names, and a test of it holds
-every block here to a marker into the project.
+A test of `lunarlight-moth-cli` holds each file `new field-notes` writes,
+for each host, to the file of that name there. `docs.py` holds each
+block of this page to a run of lines of the file its marker names, and a
+test of it holds every block here to a marker into the project.

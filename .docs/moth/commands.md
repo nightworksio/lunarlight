@@ -108,8 +108,14 @@ moth new field-notes
 
 The name is the directory's and the crate's at once, so it is one both
 take on every platform. A directory of that name that holds something is
-left as it is. `--host` names what serves the project, and `tokio` is
-the default. [A first API](tutorial.md) walks through what it writes.
+left as it is.
+
+`--host` names what serves the project: `tokio`, a native process, the
+default; `workers`, Cloudflare Workers; `spin`; `lambda`, AWS Lambda; or
+`fastly`, Fastly Compute. The application, `src/lib.rs`, is the same
+file on each. `src/host.rs` holds what the host gives it and how the
+host serves it, beside the files that host is run and deployed from.
+[A first API](tutorial.md) walks through what it writes.
 
 ## Exit codes
 
