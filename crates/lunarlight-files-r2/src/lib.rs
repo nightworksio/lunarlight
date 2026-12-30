@@ -46,6 +46,13 @@
 //! A binding presigns nothing, so there is no link to one object here. A
 //! Worker signs one with `lunarlight-files-s3`'s `R2Links` and the keys of
 //! an R2 API token, and asks R2 nothing to do it.
+//!
+//! # Where its suites run
+//!
+//! The suites every implementation of the files port passes run over R2
+//! inside workerd, under Miniflare (`just workerd`), and in Node over a
+//! bucket kept in memory (`just node`), so a build with no workerd holds the
+//! binding to the port too.
 
 #![forbid(unsafe_code)]
 

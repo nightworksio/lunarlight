@@ -1,11 +1,12 @@
 //! The suite every implementation of the files port passes, as a module
 //! for a Worker, which `workerd.rs` runs inside workerd over an R2 bucket,
-//! twice, the second time over what the first left. The suite passes an
+//! and `node.rs` in Node over a fake of one, twice, the second time over
+//! what the first left. The suite passes an
 //! implementation that says it has no listing, so the module also holds
 //! the bucket to listing and walking what the suite left in it.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod worker {
+pub(crate) mod worker {
     use lunarlight_files::{
         Below, Cursor, Files, FilesError, FilesErrorKind, Kept, OpenedFiles, Place, StagedFiles,
         Walk,
