@@ -3,6 +3,8 @@
 // and numbers, parted by what parts words. So a text is read piece by piece, and what is a word or a
 // number says nothing of a key.
 
+import { smallest } from '@nightworksio/lunarlight-shared';
+
 /**
  * The shortest run that reads as a key where it stands as a path segment of its own: longer than
  * any word or version a path is built from, and shorter than the keys services put there.
@@ -264,9 +266,9 @@ export function readsAsKey(text: string, afterACommitWord = false): boolean {
 }
 
 /** The fewest characters of a text that reads as a key: of the shortest key a prefix opens, or of a run. */
-const SHORTEST = Math.min(
+const SHORTEST = smallest(
+    Object.entries(KEY_PREFIXES).map(([prefix, { least }]) => prefix.length + least),
     KEY_LENGTH,
-    ...Object.entries(KEY_PREFIXES).map(([prefix, { least }]) => prefix.length + least),
 );
 
 /** Whether `text` is, whole, written as a commit's hash is. */
