@@ -227,12 +227,18 @@ final class RedactTests: XCTestCase {
         if let many = given["many"]?.asInt { options.crowdedPast = UInt32(many) }
         options.isSpelled = given["spelled"]?.asBool ?? false
         let told = Told()
-        var clock: (@Sendable () -> Date)?
-        if let timed = given["timed"]?.asText {
-            told.now = try moment(timed)
-            clock = { told.now }
+        let learned: Learned
+        if let timed = given["timed"]?.asText, timed == "system" {
+            // A timed of system leaves the clock the values are made with.
+            learned = try Learned(try rules(input), options)
+        } else {
+            var clock: (@Sendable () -> Date)?
+            if let timed = given["timed"]?.asText {
+                told.now = try moment(timed)
+                clock = { told.now }
+            }
+            learned = try Learned(try rules(input), options, clock: clock)
         }
-        let learned = try Learned(try rules(input), options, clock: clock)
         var answers: [JSON] = []
         for step in input["steps"]?.items ?? [] {
             for member in step.members ?? [] {
