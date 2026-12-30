@@ -232,7 +232,7 @@ impl ScheduleError {
                     field,
                     refusal,
                 };
-                Made::new(fields, refusal.to_string())
+                Made::of(fields, &refusal)
             });
         made.map_or(unknown, Made::thrown)
     }

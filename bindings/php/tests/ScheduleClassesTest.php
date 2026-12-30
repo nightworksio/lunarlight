@@ -322,6 +322,12 @@ final class ScheduleClassesTest extends TestCase
             [$reason, $reason, $reason->value, $field],
             [$refused->reason, $refused->reason(), $refused->kind(), $refused->field],
         );
+        $said = $refused->said();
+        self::assertSame('schedule.kind.' . $reason->value, $said['id'] ?? null);
+        self::assertSame(
+            $field === null ? null : ['id' => 'schedule.field.' . $field->value, 'arguments' => []],
+            $said['arguments']['field'] ?? null,
+        );
     }
 
     public function testARefusalExplainsItselfAsTheCrateDoes(): void
