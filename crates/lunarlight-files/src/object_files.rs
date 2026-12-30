@@ -57,6 +57,11 @@ const ADAPTER: &str = "objects";
 /// - A directory is made as its marker, put by that same step, so of
 ///   several that make it at once one is answered that it did. Something
 ///   stands at a path where the store holds its object or its marker.
+/// - A directory is taken away as its marker, where the store names
+///   nothing below it. The look and the delete are two steps: a file
+///   written between them stays, and the store names its directory while
+///   it is there, with no marker. A store that names no keys refuses it as
+///   [`Unsupported`](FilesErrorKind::Unsupported).
 /// - When a path was last changed is when its object, or its marker, was
 ///   last put, as [`Objects::modified`] tells it.
 /// - A move is refused as [`Unsupported`](FilesErrorKind::Unsupported): a
@@ -482,6 +487,37 @@ impl<O: Objects> Files for ObjectFiles<O> {
             .put_absent(&marker(path.as_str()), Vec::new())
             .await
             .map_err(|error| error.at(path))
+    }
+
+    async fn remove_directory(&self, path: &Below) -> Result<bool, FilesError> {
+        if self.holds(path, path.as_str()).await? {
+            return Err(FilesError::new(
+                FilesErrorKind::Escaped,
+                path,
+                "a file stands at its name, and is no directory",
+            ));
+        }
+        // Anything below the marker is something the directory holds, a
+        // key no path writes among it, and one another tool wrote with no
+        // marker too.
+        let mark = marker(path.as_str());
+        let below = self.named(path.into(), &mark, &mark, false).await?;
+        if !below.keys().is_empty() || !below.prefixes().is_empty() {
+            return Err(FilesError::new(
+                FilesErrorKind::Refused,
+                path,
+                "the directory holds something, and only an empty one is taken away",
+            ));
+        }
+        if !self.holds(path, &mark).await? {
+            self.clear_way(path).await?;
+            return Ok(false);
+        }
+        self.objects
+            .delete(&mark)
+            .await
+            .map_err(|error| error.at(path))?;
+        Ok(true)
     }
 
     async fn list(

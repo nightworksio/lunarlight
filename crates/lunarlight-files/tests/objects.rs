@@ -5,11 +5,12 @@
 #[cfg(test)]
 mod objects {
     use std::future::ready;
+    use std::sync::Arc;
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
     use lunarlight_files::{
-        Below, DynObjects, Files, FilesError, FilesErrorKind, Kept, Keys, ObjectFiles, Objects,
-        ObjectsError,
+        Below, DynFiles, DynObjects, Files, FilesError, FilesErrorKind, Kept, Keys, ObjectFiles,
+        Objects, ObjectsError,
     };
     use lunarlight_testkit::conformance::{files_conformance, together};
     use lunarlight_testkit::{FakeObjects, answered};
@@ -415,6 +416,94 @@ mod objects {
     }
 
     #[test]
+    fn a_directory_is_taken_away_as_its_marker_only_where_nothing_is_below_it() {
+        let files = ObjectFiles::new(FakeObjects::new());
+        let remove = |at: &str| answered(files.remove_directory(&path(at))).unwrap();
+        let kept = path("a/b/kept");
+        answered(files.write(&kept, vec![], Kept::OWNER))
+            .unwrap()
+            .unwrap();
+        answered(files.make_directory(&path("a/c/d"), Kept::OWNER))
+            .unwrap()
+            .unwrap();
+        let holds = "the directory holds something, and only an empty one is taken away";
+        assert_eq!(
+            refusal(remove("a/b")),
+            said(FilesErrorKind::Refused, "a/b", holds)
+        );
+        // A directory below is something it holds, though it holds nothing.
+        assert_eq!(
+            refusal(remove("a/c")),
+            said(FilesErrorKind::Refused, "a/c", holds)
+        );
+        assert_eq!(
+            refusal(remove("a/b/kept")),
+            said(
+                FilesErrorKind::Escaped,
+                "a/b/kept",
+                "a file stands at its name, and is no directory"
+            )
+        );
+        assert_eq!(
+            refusal(remove("a/b/kept/below")),
+            said(
+                FilesErrorKind::Escaped,
+                "a/b/kept/below",
+                "`a/b/kept` is a file, not a directory"
+            )
+        );
+
+        assert!(answered(files.remove(&kept)).unwrap().unwrap());
+        let before = files.objects().asked().len();
+        assert_eq!(remove("a/b"), Ok(true));
+        assert_eq!(
+            asked_since(files.objects(), before),
+            ["a/b", "a/b/", "a/b/", "a/b/"]
+        );
+        assert_eq!(remove("a/b"), Ok(false));
+        assert_eq!(remove("never/there"), Ok(false));
+        assert_eq!(files.objects().keys(), ["a/", "a/c/", "a/c/d/"]);
+
+        // What another tool wrote with no marker is held all the same.
+        answered(files.objects().put("loose/kept", vec![]))
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            refusal(remove("loose")),
+            said(FilesErrorKind::Refused, "loose", holds)
+        );
+        refuse(&files);
+        assert_eq!(
+            refusal(remove("a/c/d")),
+            said(FilesErrorKind::Refused, "a/c/d", "the bucket is not there")
+        );
+        assert_eq!(remove("a/c/d"), Ok(true));
+        assert_eq!(files.objects().keys(), ["a/", "a/c/", "loose/kept"]);
+    }
+
+    #[test]
+    fn a_directory_is_taken_away_through_the_twin_and_every_wrapper() {
+        let files = ObjectFiles::new(FakeObjects::new());
+        let made = path("made");
+        let twin: &dyn DynFiles = &files;
+        let (by_reference, shared, boxed) = (&&files, Arc::new(&files), Box::new(&files));
+        for each in 0..4 {
+            assert_eq!(
+                answered(files.make_directory(&made, Kept::OWNER)).unwrap(),
+                Ok(true)
+            );
+            let removed = match each {
+                0 => answered(by_reference.remove_directory(&made)),
+                1 => answered(twin.remove_directory_boxed(&made)),
+                2 => answered(shared.remove_directory(&made)),
+                _ => answered(boxed.remove_directory(&made)),
+            };
+            assert_eq!(removed.unwrap(), Ok(true), "{each}");
+        }
+        assert_eq!(files.objects().keys(), Vec::<String>::new());
+    }
+
+    #[test]
     fn of_several_that_make_a_directory_at_once_one_is_answered_that_it_did() {
         let files = ObjectFiles::new(FakeObjects::new());
         let made = path("made");
@@ -466,7 +555,12 @@ mod objects {
                 "it tells no time"
             )
         );
-        // The way was made by puts it has, and nothing else was.
+        assert_eq!(
+            refusal(answered(files.remove_directory(&path("state"))).unwrap()),
+            said(FilesErrorKind::Unsupported, "state", "it names no keys")
+        );
+        // The way was made by puts it has, and nothing else was, nor taken
+        // away.
         assert_eq!(files.objects().0.keys(), ["state/"]);
         assert_eq!(answered(files.exists(&kept)).unwrap(), Ok(false));
     }

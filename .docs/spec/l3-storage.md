@@ -548,7 +548,9 @@ A value kept for a time over any `Kv`, worked out once however many ask.
   in directories of the writer's own.
 - The port also makes a file only where nothing stands (`create`), moves
   a file or a directory only to a name nothing stands at (`rename`),
-  makes a directory, tells whether something stands at a path and when
+  makes a directory and takes away one that holds nothing
+  (`remove_directory`, refused as unsupported where an implementation
+  has no way to), tells whether something stands at a path and when
   it was last changed, and lists a directory: sorted, within the
   caller's bound, each name an `Entry` with its `EntryKind`, nothing in
   it followed. `Place` is the root or a `Below`, for the listing of the

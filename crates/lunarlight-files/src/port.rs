@@ -162,6 +162,45 @@ lunarlight_port::port! {
             kept: Kept,
         ) -> impl Future<Output = Result<bool, FilesError>> + Send => make_directory_boxed;
 
+        /// Takes away the directory at `path` where it holds nothing, and
+        /// answers whether one was there: `false` where nothing stands
+        /// there, or a directory on the way is not there.
+        ///
+        /// A file written into it meanwhile is never lost: either the
+        /// directory is taken away first and the write finds no directory,
+        /// or the file keeps the directory there. A link at its name is
+        /// neither taken away nor followed, so a directory is taken away
+        /// only at its own name below the root, and never the root itself,
+        /// which no [`Below`] names.
+        ///
+        /// It is the counterpart of [`make_directory`](Self::make_directory),
+        /// for a caller that tidies away what it made once it is spent. An
+        /// implementation that has no such step refuses it as
+        /// [`FilesErrorKind::Unsupported`], with nothing changed, and that
+        /// is what one answers that says nothing of it.
+        ///
+        /// # Errors
+        ///
+        /// [`FilesErrorKind::Refused`] where it holds anything, a hidden
+        /// file a write left among it, [`FilesErrorKind::Escaped`] where a
+        /// file or a link stands at its name, as [`remove`](Self::remove)
+        /// is refused on the way, and [`FilesErrorKind::Unsupported`] where
+        /// the implementation takes no directory away.
+        ///
+        /// [`FilesErrorKind::Refused`]: crate::FilesErrorKind::Refused
+        /// [`FilesErrorKind::Escaped`]: crate::FilesErrorKind::Escaped
+        /// [`FilesErrorKind::Unsupported`]: crate::FilesErrorKind::Unsupported
+        fn remove_directory(
+            &self,
+            path: &Below,
+        ) -> impl Future<Output = Result<bool, FilesError>> + Send => remove_directory_boxed {
+            std::future::ready(Err(FilesError::new(
+                crate::FilesErrorKind::Unsupported,
+                path,
+                "the implementation takes no directory away",
+            )))
+        }
+
         /// The names in `directory` and what stands at each, sorted by
         /// name, where it holds at most `most`; nothing where it, or a
         /// directory on the way, is not there.

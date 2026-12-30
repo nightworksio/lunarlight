@@ -4,12 +4,96 @@
 
 #[cfg(test)]
 mod port {
+    use std::future::ready;
     use std::sync::Arc;
+    use std::time::SystemTime;
 
     use lunarlight_files::{
-        Below, DynFiles, Entry, EntryKind, Files, FilesError, FilesErrorKind, Kept, Place,
+        Below, Cursor, DynFiles, Entry, EntryKind, Files, FilesError, FilesErrorKind, Kept, Place,
+        Walk, Walked,
     };
     use lunarlight_testkit::{FakeFiles, answered};
+
+    /// An implementation that says nothing of taking a directory away, and
+    /// answers every call it has with nothing there.
+    struct Bare;
+
+    impl Files for Bare {
+        fn read(
+            &self,
+            _: &Below,
+            _: u64,
+        ) -> impl Future<Output = Result<Option<Vec<u8>>, FilesError>> + Send {
+            ready(Ok(None))
+        }
+
+        fn write(
+            &self,
+            _: &Below,
+            _: Vec<u8>,
+            _: Kept,
+        ) -> impl Future<Output = Result<(), FilesError>> + Send {
+            ready(Ok(()))
+        }
+
+        fn remove(&self, _: &Below) -> impl Future<Output = Result<bool, FilesError>> + Send {
+            ready(Ok(false))
+        }
+
+        fn create(
+            &self,
+            _: &Below,
+            _: Vec<u8>,
+            _: Kept,
+        ) -> impl Future<Output = Result<bool, FilesError>> + Send {
+            ready(Ok(false))
+        }
+
+        fn rename(
+            &self,
+            _: &Below,
+            _: &Below,
+            _: Kept,
+        ) -> impl Future<Output = Result<bool, FilesError>> + Send {
+            ready(Ok(false))
+        }
+
+        fn exists(&self, _: &Below) -> impl Future<Output = Result<bool, FilesError>> + Send {
+            ready(Ok(false))
+        }
+
+        fn make_directory(
+            &self,
+            _: &Below,
+            _: Kept,
+        ) -> impl Future<Output = Result<bool, FilesError>> + Send {
+            ready(Ok(false))
+        }
+
+        fn list(
+            &self,
+            _: Place<'_>,
+            _: usize,
+        ) -> impl Future<Output = Result<Option<Vec<Entry>>, FilesError>> + Send {
+            ready(Ok(None))
+        }
+
+        fn walk(
+            &self,
+            _: Place<'_>,
+            _: Walk,
+            _: &Cursor,
+        ) -> impl Future<Output = Result<Option<Walked>, FilesError>> + Send {
+            ready(Ok(None))
+        }
+
+        fn modified(
+            &self,
+            _: &Below,
+        ) -> impl Future<Output = Result<Option<SystemTime>, FilesError>> + Send {
+            ready(Ok(None))
+        }
+    }
 
     /// Writes, reads back and removes through `files`.
     fn round_trip(files: &(impl Files + ?Sized)) {
@@ -148,5 +232,24 @@ mod port {
         );
         let root = answered(twin.list_boxed(Place::Root, 3)).unwrap().unwrap();
         assert_eq!(root.as_ref().map(Vec::len), Some(3));
+    }
+
+    #[test]
+    fn an_implementation_that_takes_no_directory_away_refuses_it_changing_nothing() {
+        let path = Below::new("made").unwrap();
+        let twin: &dyn DynFiles = &Bare;
+        for refused in [
+            answered(Bare.remove_directory(&path)).unwrap(),
+            answered(twin.remove_directory_boxed(&path)).unwrap(),
+        ] {
+            assert_eq!(
+                refused,
+                Err(FilesError::new(
+                    FilesErrorKind::Unsupported,
+                    &path,
+                    "the implementation takes no directory away"
+                ))
+            );
+        }
     }
 }
