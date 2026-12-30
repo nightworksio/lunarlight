@@ -19,6 +19,7 @@ go get github.com/nightworksio/lunarlight-go
 | [`locale`](locale/README.md) | BCP 47 tags, Accept-Language and the fallbacks between locales. |
 | [`messageformat`](messageformat/README.md) | ICU MessageFormat 1 and 2, and the plural rules. |
 | [`webhook`](webhook/README.md) | A webhook's delivery verified and signed, and the tokens of a push checked. |
+| [`openid`](openid/README.md) | An OpenID Connect ID token checked against the rules you state. |
 | [`cloudevents`](cloudevents/README.md) | An event as CloudEvents 1.0 writes one, in JSON, as a batch and over HTTP. |
 | [`problem`](problem/README.md) | A problem as its RFC 9457 document, with its declared code, and the waits of a retry. |
 | [`doctor`](doctor/README.md) | A doctor's report, rendered as text, JSON, annotations, SARIF and Code Quality. |

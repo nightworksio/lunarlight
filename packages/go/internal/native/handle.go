@@ -115,3 +115,18 @@ func (h *Handle) in(inst *instance) (uint32, error) {
 // package calls anything. It is the module's alone: nothing outside the
 // module imports this package.
 var Redactor = func(any) *Handle { return nil }
+
+// IDToken is the handle a token of the module's openid package holds, nil
+// where it holds none, for a package that takes a token to lend to its
+// calls, such as webhook, which makes what it proved a delivery. openid
+// sets it as it is loaded, and a package that takes a token imports
+// openid to name its type, so it is set before that package calls
+// anything.
+var IDToken = func(any) *Handle { return nil }
+
+// TakeIDToken is the token of the module's openid package that the call
+// which wrote OutHandle answers, with what it says, for a package whose
+// own check answers one, such as webhook's of the Bot Framework. openid
+// sets it as it is loaded, as it sets [IDToken]; until then it is a
+// fault.
+var TakeIDToken = func(*Frame) (any, error) { return nil, fault("the openid package is not loaded") }
