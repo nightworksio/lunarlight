@@ -7,8 +7,8 @@ days of a month, and the day of the week.
 A date is checked, compared and stepped through as a count of days:
 
 - `days` counts the days from 1 January 1970 to a date, negative before
-  it, and `civil` is the date a count is, both by Howard Hinnant's
-  algorithms.
+  it, or answers `None` for a month or a day the year does not have, and
+  `civil` is the date a count is, both by Howard Hinnant's algorithms.
 - `leap` is whether a year has a 29 February, and `days_in` the days
   of a month in a year, and 0 for a month there is not: the one leap-year
   rule every component that holds a date to the calendar asks, `ident` a
@@ -21,12 +21,13 @@ A date is checked, compared and stepped through as a count of days:
 ```rust
 use lunarlight_calendar::{civil, days, days_in, leap, weekday};
 
-assert_eq!(days(2000, 3, 1), 11_017);
+assert_eq!(days(2000, 3, 1), Some(11_017));
+assert_eq!(days(2100, 2, 29), None);
 assert_eq!(civil(11_017), (2000, 3, 1));
 assert_eq!(days_in(2100, 2), 28);
 assert_eq!(days_in(2000, 2), 29);
 assert!(leap(2000) && !leap(2100));
-assert_eq!(weekday(days(2000, 3, 1)), 2);
+assert_eq!(weekday(11_017), 2);
 ```
 
 The days are counted in eras of 400 years, each of the same length, from
@@ -36,7 +37,17 @@ and the months before it never move.
 Each count takes any year, the year 0 and those before it among them, and
 works in whole numbers, so a date far from 1970 is counted as exactly as
 one near it. A date within the years a calendar holds comes nowhere near
-the bounds of an `i64`; each sum saturates rather than wraps all the same.
+the bounds of an `i64`; each sum saturates rather than wraps all the same,
+so a year past about 2.5 × 10¹⁶ counts to the bound and not past it.
+
+A month or a day the year does not have, such as month 13 or 31
+February, is no date, and `days` answers `None` for it rather than the
+count of the date the formula would roll it into, so a caller cannot
+take a date that is not there for the one after it.
+
+The TypeScript package counts in doubles, so it answers the years
+within 24 trillion of the year 0, whose days are all counted below
+2⁵³, and refuses the rest; the vectors past them are this crate's alone.
 
 Each is a `const fn` and names nothing. The answers are in
 `vectors/calendar/`, for every implementation that reads them.

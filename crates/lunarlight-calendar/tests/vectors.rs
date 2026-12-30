@@ -7,7 +7,9 @@
 //!
 //! - `days/…`: `input` is `{ "dates": [[<year>, <month>, <day>], …] }`, and
 //!   each date is answered as the days from 1 January 1970 to it,
-//!   negative before it;
+//!   negative before it, or `null` for a month or a day the year does not
+//!   have; a count past ±(2⁵³ − 1), which only a year past those the
+//!   TypeScript package counts reaches, is `{ "$integer": "<decimal>" }`;
 //! - `civil/…`: `input` is `{ "days": [<count>, …] }`, and each count of
 //!   days from 1 January 1970 is answered as the date it is, `[<year>,
 //!   <month>, <day>]`;
@@ -23,6 +25,11 @@
 //! `expect` is `{ "ok": [<answer>, …] }`, an answer for each item in turn.
 //! No case is refused: every count names a date and a weekday, and every
 //! year and month a number of days.
+//!
+//! The vectors below `days/past-the-package/` and `civil/past-the-package/`
+//! are this crate's alone: they ask of years past the 24 trillion either
+//! way the TypeScript package counts exactly in doubles, and of the counts
+//! where this crate meets the bounds of an `i64` and saturates.
 
 #[cfg(test)]
 mod runner {
@@ -30,16 +37,30 @@ mod runner {
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Value as Json, json};
 
+    /// The largest count a double holds with every one below it, past which
+    /// a vector writes a count as a tagged string.
+    const EXACT: u64 = 1 << 53;
+
     /// The list under `key` of `input`, each item read as `T`.
     fn list<T: serde::de::DeserializeOwned>(input: &Json, key: &str) -> Vec<T> {
         serde_json::from_value(input[key].clone()).unwrap()
+    }
+
+    /// A count of days as a vector writes it: a number a double holds,
+    /// and past it the decimal digits under `$integer`.
+    fn count(count: i64) -> Json {
+        if count.unsigned_abs() < EXACT {
+            json!(count)
+        } else {
+            json!({ "$integer": count.to_string() })
+        }
     }
 
     fn answer_case(case: &str, input: &Json) -> Json {
         let answers: Vec<Json> = match case.split('/').next() {
             Some("days") => list::<(i64, i64, i64)>(input, "dates")
                 .into_iter()
-                .map(|(year, month, day)| json!(days(year, month, day)))
+                .map(|(year, month, day)| days(year, month, day).map_or(Json::Null, count))
                 .collect(),
             Some("civil") => list::<i64>(input, "days")
                 .into_iter()
@@ -73,6 +94,6 @@ mod runner {
             },
         )
         .unwrap();
-        assert!(answered >= 11);
+        assert!(answered >= 22);
     }
 }
