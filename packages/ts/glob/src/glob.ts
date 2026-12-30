@@ -1,6 +1,6 @@
 // A glob, read once and matched against paths.
 
-import { byteLength, longerThan, wellFormed } from '@nightworksio/lunarlight-shared';
+import { append, byteLength, longerThan, wellFormed } from '@nightworksio/lunarlight-shared';
 
 import { type Accepts, type Captures, captured, walked } from './captures.ts';
 import { ESCAPE, SLASH, readClass } from './class.ts';
@@ -378,10 +378,11 @@ export class Glob {
             if (leaps(piece)) {
                 deep = true;
                 wild = true;
-                tokens.push(
-                    ...(at === segments.length - 1
+                append(
+                    tokens,
+                    at === segments.length - 1
                         ? [REST_TOKEN]
-                        : [token('skip', { past: tokens.length + 3 }), REST_TOKEN, itself(SLASH)]),
+                        : [token('skip', { past: tokens.length + 3 }), REST_TOKEN, itself(SLASH)],
                 );
                 continue;
             }
