@@ -43,18 +43,18 @@ pub enum Layer {
     /// `cloudevents`, `typed`, `log` and the adapters `crypto-native` and
     /// `crypto-webcrypto`.
     Values,
-    /// L2: `slack`, `redact`, `webhook`, `statement`, `messageformat`,
+    /// L2: `slack`, `redact`, `openid`, `statement`, `messageformat`,
     /// `facts`, `markdown`, `aws`, `feed`, `signature`, `oauth`,
     /// `codeowners`, `hls`, `ci`, `oci`, `sigstore`, `forge`,
     /// `config`, `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`,
     /// `crawl`, `jsonld`, `translate`, `mcp`, `browser`, `prose`,
     /// `spa`, `client`, `shortcuts`, `parts` and `promql`, which name no
-    /// engine; a rank above them `gateway`, `activitypub`, `catalog`,
-    /// `contract`, `mail` and `llm`, which name `aws`, `aws-lambda`, the
-    /// adapter of `aws`, and `dom`, the adapter of `shortcuts`; and above
-    /// those `chat`, `llm-workers` and `llm-spin`, the adapters of `llm`, and
-    /// `leptos`, the adapter of `dom`. These are the engines, and they answer the shared
-    /// vectors.
+    /// engine; a rank above them `webhook`, over `openid`, `gateway`,
+    /// `activitypub`, `catalog`, `contract`, `mail` and `llm`, which name
+    /// `aws`, `aws-lambda`, the adapter of `aws`, and `dom`, the adapter of
+    /// `shortcuts`; and above those `chat`, `llm-workers` and `llm-spin`, the
+    /// adapters of `llm`, and `leptos`, the adapter of `dom`. These are the
+    /// engines, and they answer the shared vectors.
     Engines,
     /// L3: `egress`, `pace`, `store`, `files`, and two that name none of
     /// them, `open`, which opens a page in the person's browser, and
