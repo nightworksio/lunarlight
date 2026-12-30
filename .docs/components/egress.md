@@ -267,7 +267,7 @@ reserved at an estimate and settled at what was spent:
 <!-- from: packages/ts/pace/test/allowance.test.ts -->
 
 ```ts
-const allowance = new Allowance(Unit.TOKENS, 1000);
+const allowance = new Allowance(Currency.TOKENS, 1000);
 const reserved = allowance.reserve(600);
 expect(reserved.held).toBe(600);
 expect(tally(allowance)).toEqual([0, 600, 400]);
