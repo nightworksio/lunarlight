@@ -9,6 +9,7 @@ hold one anyway.
 | [`settings`](#settings) | an application's settings read once into its own type | yes | | |
 | [`redact`](#redact) | credentials taken out of text, JSON and streams | yes | yes | yes |
 | [`shown`](#shown) | text from elsewhere, written so a terminal shows what it is | yes | yes | yes |
+| [`prompt`](#prompt) | questions asked at a terminal, and a secret typed with its echo off | yes | | |
 
 ## `secret`
 
@@ -348,3 +349,28 @@ expect(shown('user\u202enimda zero\u200bwidth bom\ufeff tag\u{e0041} joined\u200
 line. `is_format` and `is_invisible` are the one list of characters that
 show as nothing. See the [crate README](../../crates/lunarlight-shown/README.md),
 [the spec](../spec/l0.md) and [`vectors/shown`](../../vectors/shown).
+
+## `prompt`
+
+A text, a yes or a no, a choice and a secret, asked on the standard error
+and answered on the standard input. A secret is typed with the terminal's
+echo off, set back once it is read, and comes back as a `Secret`:
+
+<!-- from: crates/lunarlight-prompt/src/lib.rs -->
+
+```rust
+let answers = &b"notes\n\nyes\n2\nhunter2\n"[..];
+let mut written = Vec::new();
+let mut prompt = Prompt::new(answers, &mut written).secrets_piped();
+assert_eq!(prompt.ask("Name")?, "notes");
+assert_eq!(prompt.ask_or("Region", "eu")?, "eu");
+assert!(prompt.confirm("Deploy now?", Some(false))?);
+assert_eq!(prompt.choose("Plan", &["free", "team"])?, 1);
+let token = prompt.secret("Token")?;
+assert_eq!(token.expose(), "hunter2");
+```
+
+Where the standard input is no terminal, each question reads a line of
+it, and a secret is refused unless `secrets_piped` says it may be read so.
+See the [crate README](../../crates/lunarlight-prompt/README.md) and
+[the spec](../spec/l3.md#l3-lunarlight-prompt-rust-only).

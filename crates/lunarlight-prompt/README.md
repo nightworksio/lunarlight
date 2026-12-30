@@ -1,0 +1,78 @@
+# lunarlight-prompt
+
+Layer 3, edges, host: questions asked at a terminal, and a secret typed
+with the echo off.
+
+A command asks for a name, a yes or a no, one of a few choices, or a
+token. Each is a line read and a few rules every command writes again,
+and the one that matters is the last: a token typed with the terminal's
+echo on is on the screen, in its scrollback and in any recording of it.
+
+So here the echo is off while a secret is typed, and set back once it is
+read, whatever the read came to, and the secret is a
+`lunarlight_secret::Secret`, which never prints its value.
+
+```rust
+use lunarlight_prompt::Prompt;
+
+// A script's answers, one on each line; at a terminal, a person's.
+let answers = &b"notes\n\nyes\n2\nhunter2\n"[..];
+let mut written = Vec::new();
+let mut prompt = Prompt::new(answers, &mut written).secrets_piped();
+assert_eq!(prompt.ask("Name")?, "notes");
+assert_eq!(prompt.ask_or("Region", "eu")?, "eu");
+assert!(prompt.confirm("Deploy now?", Some(false))?);
+assert_eq!(prompt.choose("Plan", &["free", "team"])?, 1);
+let token = prompt.secret("Token")?;
+assert_eq!(token.expose(), "hunter2");
+assert!(!format!("{token:?}").contains("hunter2"));
+```
+
+What is here:
+
+- `Prompt`, whose questions are written to an output and answered by
+  lines of an input. `Prompt::standard` writes them to the standard
+  error, so that the standard output holds the program's output alone,
+  and reads the standard input.
+- `Prompt::ask` and `Prompt::ask_or`, a text, and a default where
+  none is typed; `Prompt::confirm`, a yes or a no; and
+  `Prompt::choose`, one of a list, by its number or its text. A wrong
+  answer is asked again, `TRIES` times in all.
+- `Prompt::secret`, a secret typed with the echo off.
+- `PromptError`, why a question has no answer. None holds what was
+  typed.
+
+## Where the input is no terminal
+
+A script pipes its answers in, and each question reads a line of them.
+A secret is refused there, so that a line of a file handed in by mistake
+is not taken for one, unless the program says that it may be read so
+with `Prompt::secrets_piped`, as one does that is told to take its
+token from the standard input.
+
+## What is shown
+
+A question, a default and a choice may hold a name from elsewhere, such
+as a branch's, so each is written as `lunarlight-shown` writes text, its
+control characters escaped. The crate writes no words of its own: the
+marks of a yes or a no, `[y/n]`, and the numbers of a choice, are all it
+adds, so a question is in whatever language the program asks in.
+
+## What the echo does not cover
+
+An answer is at most `MOST_ANSWER` bytes, read into room that is never
+moved and cleared once it is dropped. The standard input's own buffer is
+the standard library's, and is not. A process ended by a signal while a
+secret is typed leaves its terminal's echo off: `stty echo`, or `reset`,
+sets it back.
+
+It is a host crate: a terminal is the operating system's, so no core
+crate names it. Its echo is set through `termios` on Unix and the
+console's mode on Windows; elsewhere, a secret at a terminal is refused.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is open source under the
+[MIT licence](../../LICENSE-MIT) or the [Apache License 2.0](../../LICENSE-APACHE),
+as you choose.

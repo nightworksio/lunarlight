@@ -144,6 +144,7 @@ lunarlight-parts = { path = "crates/lunarlight-parts", version = "0.0.0" }
 lunarlight-places = { path = "crates/lunarlight-places", version = "0.0.0" }
 lunarlight-port = { path = "crates/lunarlight-port", version = "0.0.0" }
 lunarlight-problem = { path = "crates/lunarlight-problem", version = "0.0.0" }
+lunarlight-prompt = { path = "crates/lunarlight-prompt", version = "0.0.0" }
 lunarlight-promql = { path = "crates/lunarlight-promql", version = "0.0.0" }
 lunarlight-prose = { path = "crates/lunarlight-prose", version = "0.0.0" }
 lunarlight-queue = { path = "crates/lunarlight-queue", version = "0.0.0" }
@@ -247,9 +248,14 @@ wit-bindgen = { version = "0.64", default-features = false, features = ["macros"
 # Opening, making, renaming and removing below a directory through its own
 # handle, refusing a link, for `lunarlight-files-std` on Unix: the calls the
 # standard library has no safe form of. `lunarlight-mcp-tokio` takes a
-# program's standard streams for itself by it, for the same reason. On 1, whose Windows bindings are the
-# `windows-sys` the graph already holds.
+# program's standard streams for itself by it, for the same reason, and
+# `lunarlight-prompt` turns a terminal's echo off by it. On 1, whose Windows
+# bindings are the `windows-sys` the graph already holds.
 rustix = { version = "1", default-features = false, features = ["std"] }
+# The console's mode, for `lunarlight-prompt` to turn its echo off on Windows
+# while a secret is typed: a safe wrapper of the `windows-sys` the graph
+# already holds, so there is no `unsafe` here.
+winapi-util = "0.1"
 # The host's own source of random bytes, taken only by the `system` feature
 # of `lunarlight-rand`, with its `wasm_js` backend on wasm32-unknown-unknown.
 getrandom = "0.4"

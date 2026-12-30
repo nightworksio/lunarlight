@@ -22,6 +22,10 @@
 # lunarlight-open starts another program there to open a page. No test of
 # its opens a browser.
 #
+# lunarlight-prompt turns the console's echo off there for a secret, by its
+# mode, where Unix sets a terminal's. Its tests there ask on streams that are
+# no console.
+#
 # lunarlight-stop-tokio waits there for ctrl-c alone, and lunarlight-mcp-tokio
 # reads and writes a program's streams as they are, without taking them.
 set -euo pipefail
@@ -34,6 +38,7 @@ crates=(
   lunarlight-files-std
   lunarlight-mcp-tokio
   lunarlight-open
+  lunarlight-prompt
   lunarlight-stop-tokio
 )
 named=()

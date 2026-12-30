@@ -216,6 +216,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "lunarlight-stop-tokio",
             "lunarlight-mcp-tokio",
             "lunarlight-open",
+            "lunarlight-prompt",
             "lunarlight-moth-wasi-http",
             "lunarlight-moth-fetch-handler",
             "lunarlight-moth-tokio",

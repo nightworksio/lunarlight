@@ -179,6 +179,8 @@ the areas.
   launchd or Windows' Task Scheduler.
 - [`open`](components/web.md#open): a page of this machine, opened in the
   person's browser.
+- [`prompt`](components/secrets.md#prompt): questions asked at a terminal,
+  and a secret typed with its echo off.
 - [`mcp-tokio`](components/services.md#mcp-tokio): a program that is a Model
   Context Protocol server.
 - [`stop-tokio`](components/work.md#stop-tokio): done once the process is

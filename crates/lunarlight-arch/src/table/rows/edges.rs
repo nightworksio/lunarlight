@@ -92,6 +92,12 @@ pub(super) const EDGES: &[Component] = &[
         bans: Bans::Own,
         ..Row::new("lunarlight-open", Layer::Edges, Role::Host)
     },
+    // Questions asked at a terminal, and a secret typed with its echo off.
+    // A terminal is the operating system's, so it is a host's and no core
+    // crate's, and adapts no component: what is typed is kept as `secret`
+    // keeps it and a question shown as `shown` writes text, in a layer below.
+    // It reaches nothing the workspace bans.
+    Row::new("lunarlight-prompt", Layer::Edges, Role::Host),
     core("lunarlight-pace", Layer::Edges),
     core("lunarlight-store", Layer::Edges),
     // A value kept for a time over any store: it keeps its entries through

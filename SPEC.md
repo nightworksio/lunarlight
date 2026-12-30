@@ -279,7 +279,7 @@ L2 engines   .0 slack · redact · webhook · statement · messageformat · fact
                 llm-spin
                 dom
              .2 chat · leptos
-L3 edges     .0 egress · pace · store · files · open · stop-tokio
+L3 edges     .0 egress · pace · store · files · open · stop-tokio · prompt
              .1 cache · native · mcp-tokio · egress-fetch · egress-wasi · egress-workers
                 egress-fastly · store-postgres-dialect · store-sqlite-dialect
                 store-dynamodb · store-forge · store-fastly-kv · files-std
@@ -359,7 +359,10 @@ What stands above another in its own layer, and why:
   `egress-tokio`, `store-postgres` and `trace-grpc`, the native client
   `trace` sends gRPC through, use `native`.
 - **L3, alone.** `open` hands a page of this machine to the platform's
-  opener. It starts a process, so no core crate names it.
+  opener. It starts a process, so no core crate names it. `prompt` asks at
+  a terminal and turns its echo off for a secret, which it keeps as
+  `secret` does; a terminal is the operating system's, so no core crate
+  names it either.
 - **L3, on a process's own signals and streams.** `stop-tokio` waits for
   the signals a process stops by. `mcp-tokio` serves `mcp`'s session on a
   program's standard input and output, and stops by it.
@@ -492,7 +495,7 @@ Each layer's components are described in a file of their own:
   `parts`, `dom`, `leptos`, `promql`, `activitypub` and `chat`.
 - [L3 edges](.docs/spec/l3.md), [those that keep
   data](.docs/spec/l3-storage.md), [those that carry an application's
-  work](.docs/spec/l3-work.md), and [sign-in](.docs/spec/l3-signin.md): `egress`, `native`, `trace-grpc`, `stop-tokio`, `mcp-tokio`, `open`, `pace`, `store`, `cache`,
+  work](.docs/spec/l3-work.md), and [sign-in](.docs/spec/l3-signin.md): `egress`, `native`, `trace-grpc`, `stop-tokio`, `mcp-tokio`, `open`, `prompt`, `pace`, `store`, `cache`,
   `store-js`, `store-postgres-dialect`, `store-sqlite-dialect`, `files`,
   `files-std`, `files-s3`, `files-r2`, `files-forge`, `claim`, `claim-std`,
   `daemon`, `daemon-std`, `queue`,
@@ -714,8 +717,8 @@ binding, package, vector and tool lives.
   `windows` job, where a change reaches the crate or one it builds from: its
   walk of a directory off Unix is held there to what Windows itself answers.
   `lunarlight-open`'s, `lunarlight-claim-std`'s and `lunarlight-daemon-std`'s
-  run there beside them, and `lunarlight-stop-tokio`'s and
-  `lunarlight-mcp-tokio`'s.
+  run there beside them, and `lunarlight-stop-tokio`'s,
+  `lunarlight-mcp-tokio`'s and `lunarlight-prompt`'s.
 - The gate is the kit's reusable workflows, which any project calls pinned by
   commit; `kit.yml` holds each to `examples/ci` and to twins that each break one
   tier at the step that checks it. The release train, `kit-train.yml`, is one of

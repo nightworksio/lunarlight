@@ -81,6 +81,7 @@ CRATES = {
         "lunarlight-files-std",
         "lunarlight-mcp-tokio",
         "lunarlight-open",
+        "lunarlight-prompt",
         "lunarlight-stop-tokio",
     },
     # Beside the core crates (`suites`): the page page.sh builds and what is
