@@ -9,7 +9,7 @@ mod sql_kv {
 
     use lunarlight_store::{
         Answer, Cursor, Dialect, FailedKind, Kv, Page, PageSize, Pair, SqlKv, Stamped, Statement,
-        StoreError, Value, Versionstamp,
+        StoreError, Together, Value, Versionstamp, Write,
     };
     use lunarlight_testkit::{ScriptedSql, answered};
 
@@ -518,6 +518,195 @@ mod sql_kv {
                 [text("lunarlight-kv"), Value::Integer(1), text(name)]
             );
         }
+    }
+
+    const BATCH_REPLACED: &str = "UPDATE lunarlight_kv SET value = $3, version = $4, epoch = CASE WHEN epoch = $5 AND version = $6 THEN epoch END WHERE store = $1 AND name = $2";
+    const BATCH_THERE: &str = "INSERT INTO lunarlight_kv (store, name, value, epoch, version) SELECT CAST($1 AS TEXT), CAST($2 AS TEXT), CAST(NULL AS BYTEA), CAST(NULL AS TEXT), 0 WHERE NOT EXISTS (SELECT 1 FROM lunarlight_kv WHERE store = $3 AND name = $4 AND epoch = $5 AND version = $6)";
+    const BATCH_HELD: &str = "UPDATE lunarlight_kv SET epoch = CASE WHEN epoch = $3 AND version = $4 THEN epoch END WHERE store = $1 AND name = $2";
+    const BATCH_DELETED: &str =
+        "DELETE FROM lunarlight_kv WHERE store = $1 AND name = $2 AND epoch = $3 AND version = $4";
+    const BATCH_MADE: &str = "INSERT INTO lunarlight_kv (store, name, value, epoch, version) VALUES ($1, $2, $3, replace(gen_random_uuid()::text, '-', ''), 1) RETURNING epoch";
+    const BATCH_MADE_SQLITE: &str = "INSERT INTO lunarlight_kv (store, name, value, epoch, version) VALUES (?1, ?2, ?3, lower(hex(randomblob(16))), 1) RETURNING epoch";
+
+    fn note(name: &str) -> Vec<String> {
+        vec!["n".to_owned(), name.to_owned()]
+    }
+
+    /// A batch that makes `c`, replaces `a` at `e.3` and deletes `b` at
+    /// `e.5`, in that order.
+    fn batch() -> Vec<Write> {
+        vec![
+            Write::Set {
+                key: note("c"),
+                value: b"c".to_vec(),
+                expected: None,
+            },
+            Write::Set {
+                key: note("a"),
+                value: b"a".to_vec(),
+                expected: Some(stamp("e.3")),
+            },
+            Write::Delete {
+                key: note("b"),
+                expected: stamp("e.5"),
+            },
+        ]
+    }
+
+    #[test]
+    fn a_batch_is_one_transaction_of_its_writes_in_the_order_of_their_names() {
+        let sql = ScriptedSql::new(Dialect::Postgres).answering([
+            (BATCH_REPLACED, Answer::changed(1)),
+            (BATCH_THERE, Answer::changed(0)),
+            (BATCH_HELD, Answer::changed(1)),
+            (BATCH_THERE, Answer::changed(0)),
+            (BATCH_DELETED, Answer::changed(1)),
+            (BATCH_MADE, rows(vec![vec![text("f00d")]])),
+        ]);
+        let kv = SqlKv::new(&sql, "s");
+        let written = done(kv.write_together(batch())).unwrap();
+        let made = Some(stamp("f00d.1"));
+        assert_eq!(
+            written,
+            Together::Written(vec![made, Some(stamp("e.4")), None])
+        );
+        let [sent]: [Vec<Statement>; 1] = sql.sent().try_into().unwrap();
+        let bound: Vec<Vec<Value>> = sent.into_iter().map(|one| one.params).collect();
+        let int = Value::Integer;
+        let [store, epoch] = [text("s"), text("e")];
+        let [one, two, three] = ["n~a~", "n~b~", "n~c~"].map(text);
+        assert_eq!(
+            bound,
+            [
+                vec![
+                    store.clone(),
+                    one.clone(),
+                    b"a".to_vec().into(),
+                    int(4),
+                    epoch.clone(),
+                    int(3)
+                ],
+                vec![
+                    store.clone(),
+                    one.clone(),
+                    store.clone(),
+                    one,
+                    epoch.clone(),
+                    int(4)
+                ],
+                vec![store.clone(), two.clone(), epoch.clone(), int(5)],
+                vec![
+                    store.clone(),
+                    two.clone(),
+                    store.clone(),
+                    two.clone(),
+                    epoch.clone(),
+                    int(5)
+                ],
+                vec![store.clone(), two, epoch, int(5)],
+                vec![store, three, b"c".to_vec().into()],
+            ]
+        );
+        sql.finish().unwrap();
+    }
+
+    /// The SQLite text of a Postgres one: its parameters numbered as SQLite
+    /// numbers them.
+    fn in_sqlite(postgres: &str) -> String {
+        postgres.replace('$', "?")
+    }
+
+    fn made(name: &str) -> Write {
+        Write::Set {
+            key: note(name),
+            value: Vec::new(),
+            expected: None,
+        }
+    }
+
+    #[test]
+    fn a_refused_batch_names_the_first_key_read_after_it_that_moved() {
+        let texts = [
+            BATCH_MADE_SQLITE.to_owned(),
+            in_sqlite(BATCH_REPLACED),
+            in_sqlite(BATCH_THERE),
+        ];
+        let refused = StoreError::refused("NOT NULL constraint failed: lunarlight_kv.epoch");
+        let moved = rows(vec![vec![
+            b"b".to_vec().into(),
+            text("e"),
+            Value::Integer(2),
+        ]]);
+        let sql = ScriptedSql::new(Dialect::Sqlite)
+            .failing(texts, refused)
+            .answering([(READ, rows(vec![]))])
+            .answering([(READ, moved)]);
+        let kv = SqlKv::new(&sql, "s");
+        let replaced = Write::Set {
+            key: note("b"),
+            value: b"b".to_vec(),
+            expected: Some(stamp("e.1")),
+        };
+        let answered = done(kv.write_together(vec![made("a"), replaced]));
+        let moved = Together::Moved {
+            place: 1,
+            key: note("b"),
+        };
+        assert_eq!(answered, Ok(moved));
+        let read: Vec<Vec<Value>> = sql
+            .sent()
+            .into_iter()
+            .skip(1)
+            .flat_map(|sent| sent.into_iter().map(|one| one.params))
+            .collect();
+        assert_eq!(
+            read,
+            [vec![text("s"), text("n~a~")], vec![text("s"), text("n~b~")]]
+        );
+        sql.finish().unwrap();
+    }
+
+    #[test]
+    fn a_refused_batch_whose_keys_are_each_as_expected_after_is_answered_as_refused() {
+        let refused = StoreError::refused("a value is more than the database holds");
+        let sql = ScriptedSql::new(Dialect::Sqlite)
+            .failing([BATCH_MADE_SQLITE], refused.clone())
+            .answering([(READ, rows(vec![]))]);
+        let kv = SqlKv::new(&sql, "s");
+        assert_eq!(done(kv.write_together(vec![made("a")])), Err(refused));
+        sql.finish().unwrap();
+    }
+
+    #[test]
+    fn a_batch_the_database_did_not_answer_is_answered_so_with_nothing_read() {
+        let away = StoreError::unavailable("no answer in 5s");
+        let sql = ScriptedSql::new(Dialect::Sqlite).failing([BATCH_MADE_SQLITE], away.clone());
+        let kv = SqlKv::new(&sql, "s");
+        assert_eq!(done(kv.write_together(vec![made("a")])), Err(away));
+        sql.finish().unwrap();
+    }
+
+    #[test]
+    fn a_store_says_it_writes_every_batch_together() {
+        let sql = ScriptedSql::new(Dialect::Sqlite);
+        let kv = SqlKv::new(&sql, "s");
+        assert_eq!(kv.together(), usize::MAX);
+        assert_eq!(
+            done(kv.write_together(Vec::new())),
+            Ok(Together::Written(Vec::new()))
+        );
+        let unheld = vec![Write::Delete {
+            key: note("a"),
+            expected: stamp("not one of this store's"),
+        }];
+        assert_eq!(
+            done(kv.write_together(unheld)),
+            Ok(Together::Moved {
+                place: 0,
+                key: note("a")
+            })
+        );
+        sql.finish().unwrap();
     }
 
     #[test]

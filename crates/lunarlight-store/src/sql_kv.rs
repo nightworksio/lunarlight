@@ -28,16 +28,38 @@
 //! Postgres, whose core has no call for random bytes. So a key deleted and
 //! made again never takes an earlier versionstamp back, and one that is
 //! replaced counts up from it.
+//!
+//! A batch of writes is one transaction, which the database keeps whole or
+//! not at all only where one of its statements fails. A count of the rows
+//! changed is read once the transaction is kept, too late for that, so each
+//! write of a batch is made to fail where its key is not at what it
+//! expects: a key is made by an `INSERT` with no way round its primary key,
+//! and a key to be replaced or deleted has its epoch set to `NULL` where
+//! its version is another, and is looked for after, by a statement that
+//! inserts a row with no epoch where it is not there. The column holds no
+//! `NULL`, so the database refuses either, and keeps none of the batch.
+//!
+//! The update that checks a key also holds its row until the transaction
+//! ends, so no other writer moves it between the check and the write, on a
+//! database whose reads see what others committed since, as Postgres's do.
+//! The writes are ordered by their keys' names, so two batches hold their
+//! rows in one order and neither waits for the other in turn.
+//!
+//! A database does not say which statement it refused for, in words that
+//! name no value, so the store reads each key of a refused batch after it,
+//! and names the first that is not at what its write expected. Where each
+//! is by then, the refusal is answered as it was.
 
 use std::fmt;
 
 use crate::current::Current;
-use crate::error::StoreError;
+use crate::error::{FailedKind, StoreError};
 use crate::kv::{Kv, Pair, Stamped, Versionstamp};
 use crate::migrate::{MigrateError, Migration, migrate};
 use crate::names;
 use crate::page::{Cursor, Page, PageSize};
 use crate::sql::{Answer, Dialect, Sql, Statement, Value};
+use crate::together::{Together, Write};
 
 /// The name of the list the table's layout is migrated by, which is the
 /// same for every store in the table.
@@ -122,6 +144,43 @@ fn doubled() -> StoreError {
     StoreError::refused("lunarlight_kv answered more than one row for a key")
 }
 
+/// The error of a version counted as far as it goes.
+fn spent() -> StoreError {
+    StoreError::refused("a value was replaced as often as its version counts")
+}
+
+/// What one write of a batch answers, once its transaction is kept.
+enum Kept {
+    /// A key made, whose epoch the statement at this place of the
+    /// transaction answers.
+    Made(usize),
+    /// A value replaced, at this versionstamp.
+    Replaced(Versionstamp),
+    /// A key deleted.
+    Deleted,
+}
+
+impl Kept {
+    /// The versionstamp the write gave its key, as `answers` tell it.
+    fn read(self, answers: &[Answer]) -> Result<Option<Versionstamp>, StoreError> {
+        match self {
+            Self::Made(at) => {
+                let rows = answers.get(at).map(|answer| answer.rows.as_slice());
+                match rows.unwrap_or_default() {
+                    [row] => match row.as_slice() {
+                        [Value::Text(epoch)] => Ok(Some(stamp(epoch, 1))),
+                        _ => Err(unlike("an epoch")),
+                    },
+                    [] => Err(unlike("an epoch")),
+                    _ => Err(doubled()),
+                }
+            }
+            Self::Replaced(versionstamp) => Ok(Some(versionstamp)),
+            Self::Deleted => Ok(None),
+        }
+    }
+}
+
 impl<S: Sql> SqlKv<S> {
     /// The store `store` of the table `lunarlight_kv` in `sql`. Nothing is
     /// asked of the database until the store is used; [`lay_out`] makes
@@ -187,6 +246,123 @@ impl<S: Sql> SqlKv<S> {
             .transaction(vec![Statement::query(read, params)])
             .await?;
         Ok(Answer::first(answers).rows)
+    }
+
+    /// What a key whose version is `version` keeps as its epoch where its
+    /// epoch is `epoch`, and `NULL`, which the column refuses, where either
+    /// is another: the parameters at `epoch` and `version` name the two.
+    fn held_at(&self, epoch: usize, version: usize) -> String {
+        format!(
+            "CASE WHEN epoch = {} AND version = {} THEN epoch END",
+            self.at(epoch),
+            self.at(version)
+        )
+    }
+
+    /// The statement that fails where the key `name` is not at `epoch` and
+    /// `version`: it inserts a row with no epoch, which the column refuses,
+    /// where there is none at them. Each parameter is named once, as some
+    /// hosts count the names and not the numbers.
+    fn there(&self, name: &str, epoch: &str, version: i64) -> Statement {
+        let there = format!(
+            "INSERT INTO lunarlight_kv (store, name, value, epoch, version) SELECT CAST({} AS TEXT), CAST({} AS TEXT), CAST(NULL AS BYTEA), CAST(NULL AS TEXT), 0 WHERE NOT EXISTS (SELECT 1 FROM lunarlight_kv WHERE store = {} AND name = {} AND epoch = {} AND version = {})",
+            self.at(1),
+            self.at(2),
+            self.at(3),
+            self.at(4),
+            self.at(5),
+            self.at(6)
+        );
+        let store = || Value::from(self.store.as_str());
+        let params = vec![
+            store(),
+            name.into(),
+            store(),
+            name.into(),
+            epoch.into(),
+            version.into(),
+        ];
+        Statement::change(there, params)
+    }
+
+    /// The statements that make `write`, whose key's name is `name`, in the
+    /// transaction of a batch, where its first one is at the place `at`,
+    /// with what it answers once that is kept. Each fails where the key is
+    /// not at what the write expects. `None` where the write expects a
+    /// versionstamp this store gives no value.
+    fn batched(
+        &self,
+        write: &Write,
+        name: &str,
+        at: usize,
+    ) -> Result<Option<(Vec<Statement>, Kept)>, StoreError> {
+        let mut params = vec![self.store.as_str().into(), name.into()];
+        let (value, expected) = match write {
+            Write::Set {
+                value,
+                expected: None,
+                ..
+            } => {
+                let made = format!(
+                    "INSERT INTO lunarlight_kv (store, name, value, epoch, version) VALUES ({}, {}, {}, {}, 1) RETURNING epoch",
+                    self.at(1),
+                    self.at(2),
+                    self.at(3),
+                    epoch(self.sql.dialect())
+                );
+                params.push(value.clone().into());
+                let made = Statement::query(made, params);
+                return Ok(Some((vec![made], Kept::Made(at))));
+            }
+            Write::Set {
+                value,
+                expected: Some(expected),
+                ..
+            } => (Some(value), expected),
+            Write::Delete { expected, .. } => (None, expected),
+        };
+        let Some((epoch, version)) = parsed(expected) else {
+            return Ok(None);
+        };
+        let Some(value) = value else {
+            let held = format!(
+                "UPDATE lunarlight_kv SET epoch = {} WHERE {}",
+                self.held_at(3, 4),
+                self.about()
+            );
+            let deleted = format!(
+                "DELETE FROM lunarlight_kv WHERE {} AND epoch = {} AND version = {}",
+                self.about(),
+                self.at(3),
+                self.at(4)
+            );
+            params.extend([epoch.into(), version.into()]);
+            let statements = vec![
+                Statement::change(held, params.clone()),
+                self.there(name, epoch, version),
+                Statement::change(deleted, params),
+            ];
+            return Ok(Some((statements, Kept::Deleted)));
+        };
+        let next = version.checked_add(1).ok_or_else(spent)?;
+        let replaced = format!(
+            "UPDATE lunarlight_kv SET value = {}, version = {}, epoch = {} WHERE {}",
+            self.at(3),
+            self.at(4),
+            self.held_at(5, 6),
+            self.about()
+        );
+        params.extend([
+            value.clone().into(),
+            next.into(),
+            epoch.into(),
+            version.into(),
+        ]);
+        let statements = vec![
+            Statement::change(replaced, params),
+            self.there(name, epoch, next),
+        ];
+        Ok(Some((statements, Kept::Replaced(stamp(epoch, next)))))
     }
 
     /// Makes `key` with `value` where it holds none, and answers the new
@@ -261,9 +437,7 @@ impl<S: Sql> Kv for SqlKv<S> {
         let Some((epoch, version)) = parsed(&expected) else {
             return Ok(None);
         };
-        let next = version.checked_add(1).ok_or_else(|| {
-            StoreError::refused("a value was replaced as often as its version counts")
-        })?;
+        let next = version.checked_add(1).ok_or_else(spent)?;
         let replaced = format!(
             "UPDATE lunarlight_kv SET value = {}, version = {} WHERE {} AND epoch = {} AND version = {}",
             self.at(3),
@@ -297,6 +471,50 @@ impl<S: Sql> Kv for SqlKv<S> {
             .transaction(vec![Statement::change(deleted, params)])
             .await?;
         Ok(Answer::first(answers).changed == 1)
+    }
+
+    /// Every batch, in one transaction: the database's own limits refuse
+    /// one past them, and keep none of it.
+    fn together(&self) -> usize {
+        usize::MAX
+    }
+
+    /// A batch is one transaction, of the statements of each write in the
+    /// order of their keys' names, as the module says.
+    async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
+        Write::checked(&writes, usize::MAX)?;
+        if writes.is_empty() {
+            return Ok(Together::Written(Vec::new()));
+        }
+        let mut named = Vec::with_capacity(writes.len());
+        for (place, write) in writes.iter().enumerate() {
+            named.push((names::name(write.key())?, place));
+        }
+        // A key is named once in a batch, so no two places are compared.
+        named.sort();
+        let mut statements = Vec::new();
+        let mut kept = Vec::with_capacity(writes.len());
+        for (name, place) in named {
+            let Some(write) = writes.get(place) else {
+                continue;
+            };
+            let Some((more, answer)) = self.batched(write, &name, statements.len())? else {
+                let key = write.key().to_vec();
+                return Ok(Together::Moved { place, key });
+            };
+            statements.extend(more);
+            kept.push((place, answer));
+        }
+        kept.sort_by_key(|(place, _)| *place);
+        let answers = match self.sql.transaction(statements).await {
+            Ok(answers) => answers,
+            Err(refused) if refused.failed() == FailedKind::Refused => {
+                return Together::found(self, &writes).await?.ok_or(refused);
+            }
+            Err(error) => return Err(error),
+        };
+        let written = kept.into_iter().map(|(_, kept)| kept.read(&answers));
+        Ok(Together::Written(written.collect::<Result<_, _>>()?))
     }
 
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {

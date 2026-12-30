@@ -31,7 +31,8 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   key is written once in a batch. `together` says how many writes a store
   makes in one step of its host's, and is none where the host has no such
   step: that store refuses every batch, and none writes one in turn.
-  `MemoryKv` makes a batch under its lock. `Sealed` and `Pieced` say what
+  `MemoryKv` makes a batch under its lock, and `SqlKv` in one transaction
+  whose every write fails where its key moved. `Sealed` and `Pieced` say what
   the store beneath them does; Spin's store and a forge's branch write
   nothing together.
 - `MemoryKv` is a `Kv` in the process's memory, for a program with no store. A
