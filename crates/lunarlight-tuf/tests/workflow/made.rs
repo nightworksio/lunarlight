@@ -165,6 +165,8 @@ pub struct Repo {
     /// length and its hash.
     pub hashed: bool,
     pub limits: Limits,
+    /// Whether the client takes a key under its hash alone.
+    pub ids_hashed: bool,
     published: BTreeSet<String>,
 }
 
@@ -220,6 +222,7 @@ impl Repo {
                 .collect(),
             hashed: false,
             limits: Limits::new(),
+            ids_hashed: false,
             published: BTreeSet::new(),
         };
         repo.has("targets", "a.txt", b"the first");
@@ -346,9 +349,12 @@ impl Repo {
         first: &[u8],
         store: K,
     ) -> Client<&'r Site, K, RustCrypto<()>> {
-        let repository = Repository::new(METADATA, TARGETS, first)
+        let mut repository = Repository::new(METADATA, TARGETS, first)
             .unwrap()
             .within(self.limits);
+        if self.ids_hashed {
+            repository = repository.only_hashed_key_ids().unwrap();
+        }
         Client::new(repository, &self.site, store, RustCrypto::verifying())
     }
 

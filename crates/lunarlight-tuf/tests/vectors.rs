@@ -10,7 +10,8 @@
 //! file the repository serves from then on, by its address below the
 //! repository's, `metadata/` or `targets/`, and `null` for one it serves no
 //! more; and `targets`, the paths asked of the renewal. An address no step
-//! named is answered with 404.
+//! named is answered with 404. Where `key_ids` is `"hashed"`, the client
+//! takes a key under its hash alone; without it, under any id.
 //!
 //! `expect` is `{ "ok": [ … ] }`, an answer for each step: `{ "error",
 //! "file" }`, the kind of the refusal and the file it is about, both by
@@ -40,6 +41,8 @@ mod runner {
     #[serde(deny_unknown_fields)]
     struct Input {
         first: String,
+        #[serde(default)]
+        key_ids: Option<String>,
         steps: Vec<Step>,
     }
 
@@ -78,7 +81,12 @@ mod runner {
 
     fn answer(input: &Input) -> Json {
         let (metadata, targets) = (format!("{AT}metadata"), format!("{AT}targets"));
-        let repository = Repository::new(&metadata, &targets, input.first.as_bytes()).unwrap();
+        let mut repository = Repository::new(&metadata, &targets, input.first.as_bytes()).unwrap();
+        match input.key_ids.as_deref() {
+            None => {}
+            Some("hashed") => repository = repository.only_hashed_key_ids().unwrap(),
+            Some(other) => panic!("no key ids {other}"),
+        }
         let (served, store) = (Served::default(), FakeKv::default());
         let client = Client::new(repository, &served, &store, RustCrypto::verifying());
         let steps = input.steps.iter().map(|step| {

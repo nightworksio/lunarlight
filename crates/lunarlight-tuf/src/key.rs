@@ -93,30 +93,43 @@ impl Key {
     }
 }
 
-/// Refuses the key `node` unless it is listed under its id: the SHA-256 of
-/// its canonical form, in lower-case hexadecimal. So one id is one key,
-/// wherever it is listed.
-fn named(node: &Node<'_>) -> Result<(), Kind> {
-    let written = canonical(node).ok_or(Kind::Malformed)?;
-    if encode_hex(&Hash::Sha256.digest(&written)) == node.name() {
-        Ok(())
-    } else {
-        Err(Kind::KeyId)
-    }
+/// Which ids a file may list a key under.
+///
+/// A key id is a name that only has to be unique in its file (TAP 12), and
+/// a key counts once however many ids it is listed under, so any id is
+/// taken by default. A repository that holds itself to the older rule, one
+/// id per key, is read with [`Ids::Hashed`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Ids {
+    /// Any id, each once in its file.
+    Any,
+    /// The SHA-256 of the key's canonical form alone, in lower-case
+    /// hexadecimal.
+    Hashed,
 }
 
-/// The keys the object `node` lists, each held to its id.
-pub(crate) fn keys(node: &Node<'_>) -> Result<Keys, Kind> {
+/// Whether the key `node` is listed under its hash: the SHA-256 of its
+/// canonical form, in lower-case hexadecimal.
+fn named(node: &Node<'_>) -> Result<bool, Kind> {
+    let written = canonical(node).ok_or(Kind::Malformed)?;
+    Ok(encode_hex(&Hash::Sha256.digest(&written)) == node.name())
+}
+
+/// The keys the object `node` lists, each by its id, and whether any of
+/// them, read or not, is listed under an id that is not its hash. An id is
+/// in the file once, as the JSON is read.
+pub(crate) fn keys(node: &Node<'_>) -> Result<(Keys, bool), Kind> {
     let Value::Object(listed) = node.value() else {
         return Err(Kind::Malformed);
     };
-    listed
-        .members()
-        .filter_map(|key| {
-            let read = named(&key).and_then(|()| Key::of(&key)).transpose()?;
-            Some(read.map(|read| (key.name().to_owned(), read)))
-        })
-        .collect()
+    let (mut keys, mut unhashed) = (Keys::new(), false);
+    for key in listed.members() {
+        unhashed |= !named(&key)?;
+        if let Some(read) = Key::of(&key)? {
+            keys.insert(key.name().to_owned(), read);
+        }
+    }
+    Ok((keys, unhashed))
 }
 
 /// Which keys sign for a role, and how many of them have to.

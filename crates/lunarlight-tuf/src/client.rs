@@ -213,7 +213,7 @@ impl<H: Http, K: Kv + Current, V: Verifier> Client<H, K, V> {
         bytes: &[u8],
         before: &Signed<Root>,
     ) -> Result<Signed<Root>, Error> {
-        let newer = Signed::<Root>::read(bytes)?;
+        let newer = Signed::<Root>::read(bytes, self.repository.ids)?;
         self.vouched(&newer, &before.role).await?;
         self.vouched(&newer, &newer.role).await?;
         if before.version.checked_add(1) == Some(newer.version) {
@@ -242,7 +242,7 @@ impl<H: Http, K: Kv + Current, V: Verifier> Client<H, K, V> {
         let address = self.repository.metadata(File::Timestamp.name(), None);
         let most = self.repository.limits.most_timestamp();
         let bytes = self.fetch(address, most).await?;
-        let newer = Signed::<Latest>::read(&bytes)?;
+        let newer = Signed::<Latest>::read(&bytes, self.repository.ids)?;
         newer.verify(&self.verifier, by.0, by.1).await?;
         let at = (key.as_slice(), era);
         self.keep(at, by, (newer, bytes), held, now, |kept, newer, raced| {
@@ -353,7 +353,7 @@ impl<H: Http, K: Kv + Current, V: Verifier> Client<H, K, V> {
             .fetch(address, within(wanted.most, listed.length))
             .await?;
         listed.check(&bytes)?;
-        let newer = Signed::<T>::read(&bytes)?;
+        let newer = Signed::<T>::read(&bytes, self.repository.ids)?;
         newer.verify(&self.verifier, by.0, by.1).await?;
         if newer.version != listed.version {
             return Err(Kind::Mix.into());
