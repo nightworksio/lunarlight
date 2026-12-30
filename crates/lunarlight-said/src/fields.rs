@@ -29,6 +29,28 @@ pub enum Field {
     Texts(Vec<String>),
 }
 
+impl Field {
+    /// The field `argument` is, whoever may see it, for whoever writes what
+    /// was said in a shape of its own, as a binding writes an array of its
+    /// language: none for a message, which is more than one field, and none
+    /// for a value that is withheld.
+    #[must_use]
+    pub fn of(argument: &Argument<'_>) -> Option<Self> {
+        let text = |written: &str| Some(Self::Text(written.to_owned()));
+        match argument {
+            Argument::Text(written) => text(written),
+            Argument::Decimal(decimal) => text(decimal.as_str()),
+            Argument::Instant(instant) => text(instant.as_str()),
+            Argument::Name(name) => text(name.as_str()),
+            Argument::Lasting(lasting) => Some(Self::Text(format!("PT{}S", lasting.seconds()))),
+            Argument::Whole(number) => Some(whole(*number)),
+            Argument::Bytes(size) => Some(whole(size.get().into())),
+            Argument::List(list) => Some(Self::Texts(list.texts().map(str::to_owned).collect())),
+            Argument::Said(_) | Argument::Withheld => None,
+        }
+    }
+}
+
 impl fmt::Debug for Field {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -81,29 +103,12 @@ impl Said<'_> {
             match given.argument() {
                 Argument::Said(said) => said.gather(&format!("{key}."), into),
                 argument => {
-                    if let Some(field) = field(argument) {
+                    if let Some(field) = Field::of(argument) {
                         into.push((key, field));
                     }
                 }
             }
         }
-    }
-}
-
-/// The field `argument` is, or none for one that is withheld or is a
-/// message, which is more than one.
-fn field(argument: &Argument<'_>) -> Option<Field> {
-    let text = |written: &str| Some(Field::Text(written.to_owned()));
-    match argument {
-        Argument::Text(written) => text(written),
-        Argument::Decimal(decimal) => text(decimal.as_str()),
-        Argument::Instant(instant) => text(instant.as_str()),
-        Argument::Name(name) => text(name.as_str()),
-        Argument::Lasting(lasting) => Some(Field::Text(format!("PT{}S", lasting.seconds()))),
-        Argument::Whole(number) => Some(whole(*number)),
-        Argument::Bytes(size) => Some(whole(size.get().into())),
-        Argument::List(list) => Some(Field::Texts(list.texts().map(str::to_owned).collect())),
-        Argument::Said(_) | Argument::Withheld => None,
     }
 }
 
@@ -203,6 +208,17 @@ mod tests {
                 text("18446744073709551615"),
             ]
         );
+    }
+
+    #[test]
+    fn an_argument_is_a_field_alone_but_a_message_and_one_withheld() {
+        assert_eq!(Field::of(&Argument::from("a")), Some(text("a")));
+        assert_eq!(
+            Field::of(&Argument::from(Whole::from(7_u8))),
+            Some(Field::Whole(7))
+        );
+        assert_eq!(Field::of(&Argument::Said(Said::new("acme.inner"))), None);
+        assert_eq!(Field::of(&Argument::Withheld), None);
     }
 
     #[test]
