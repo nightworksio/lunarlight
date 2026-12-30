@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import { TRIES } from '../src/breaking.ts';
-import { MOST_SENDINGS, Retry, Unit } from '../src/index.ts';
+import { Currency, MOST_SENDINGS, Retry } from '../src/index.ts';
 
 /** A retry's settings as the crate's tables write them, each wait in milliseconds. */
 function written(retry: Retry): Record<string, unknown> {
@@ -19,7 +19,7 @@ function written(retry: Retry): Record<string, unknown> {
 }
 
 /** A unit as the crate's tables write it: its name for one of it, and for many. */
-function named(unit: Unit): [string, string] {
+function named(unit: Currency): [string, string] {
     return [unit.one, unit.many];
 }
 
@@ -28,11 +28,11 @@ test('the retries, the tries of a breaker and the units are the Rust crate’s',
         MOST_SENDINGS,
         RETRY: { NEVER: written(Retry.NEVER), STANDARD: written(Retry.STANDARD) },
         TRIES,
-        UNITS: {
-            BYTES: named(Unit.BYTES),
-            CHARACTERS: named(Unit.CHARACTERS),
-            REQUESTS: named(Unit.REQUESTS),
-            TOKENS: named(Unit.TOKENS),
+        CURRENCIES: {
+            BYTES: named(Currency.BYTES),
+            CHARACTERS: named(Currency.CHARACTERS),
+            REQUESTS: named(Currency.REQUESTS),
+            TOKENS: named(Currency.TOKENS),
         },
     }).toEqual(tables('pace'));
 });

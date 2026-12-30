@@ -79,16 +79,16 @@ holds no place.
   that cannot be read or written refuses every request. A request given
   up as it goes says nothing to it, so a trial it was is given back.
 
-`Allowance` is what a run may spend in a `Unit` the caller names:
+`Allowance` is what a run may spend in a `Currency` the caller names:
 tokens, characters, requests or bytes. A piece of work reserves its
 estimate before it starts and settles to what it came to; one the
 allowance cannot pay for is refused before it starts, as `Overdrawn`,
 which names the unit and the numbers and nothing of the work.
 
 ```ts
-import { Allowance, Overdrawn, Unit, measured } from '@nightworksio/lunarlight-pace';
+import { Allowance, Currency, Overdrawn, measured } from '@nightworksio/lunarlight-pace';
 
-const allowance = new Allowance(Unit.TOKENS, 100_000);
+const allowance = new Allowance(Currency.TOKENS, 100_000);
 const reserved = allowance.reserve(estimate);
 try {
     reserved.settle(await work());

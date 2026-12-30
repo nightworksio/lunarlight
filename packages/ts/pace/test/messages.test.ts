@@ -3,7 +3,7 @@
 import { Sentence } from '@nightworksio/lunarlight-said';
 import { expect, test } from 'vitest';
 
-import { Overdrawn, Unit } from '../src/allowance.ts';
+import { Currency, Overdrawn } from '../src/allowance.ts';
 import { Tripped } from '../src/breaking.ts';
 import { Spent } from '../src/budget.ts';
 import { KeptError } from '../src/kept.ts';
@@ -167,7 +167,7 @@ test.each([
 
 test('an error carries the id and the arguments of what it says', () => {
     expect(new Spent('bytes', 1).said.id).toBe('pace.budget.bytes');
-    expect(JSON.stringify(new Overdrawn(Unit.TOKENS, 5, 3, 1).said)).toBe(
+    expect(JSON.stringify(new Overdrawn(Currency.TOKENS, 5, 3, 1).said)).toBe(
         '{"id":"pace.allowance.overdrawn","arguments":{"most":5,"most_unit":"tokens","asked":3,"asked_unit":"tokens","left":1}}',
     );
     expect(JSON.stringify(new Tripped('open', 0).said)).toBe(
