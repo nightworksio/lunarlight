@@ -328,7 +328,9 @@ in [L3 files](l3-files.md), and the others in [L3 edges](l3.md).
   `lunarlight-store-js`, so they answer as the native ones do, and those
   over one database with `lunarlight-store-sqlite-dialect` or
   `lunarlight-store-postgres-dialect`, so the ports hold nothing of one
-  database.
+  database. DynamoDB's and a forge's branch reach no runtime, through
+  `aws`'s and `forge`'s requests over any `Http`, so they are backends,
+  held to every rule of a core crate.
   `store-sqlite`'s file is its owner's alone: one that is made is made so,
   and on Unix one that is there, with the log and journal beside it, has
   group and others taken off as it is opened.
@@ -519,9 +521,10 @@ in [L3 files](l3-files.md), and the others in [L3 edges](l3.md).
   refusal of a fraction. Of Postgres: the classes of SQLSTATE that may
   work later, a server's error as `Reported` and how it is worded
   (`Quoting`, `QUOTED`), a statement's count of parameters, the refusal of
-  a column no value holds, and the longest timeout. Each is an adapter of
-  `store`, which keeps the ports, `scan` and the two dialects' names, and
-  nothing of one database.
+  a column no value holds, and the longest timeout. Each is a backend of
+  `store`, reaching no runtime and held to every rule of a core crate;
+  `store` keeps the ports, `scan` and the two dialects' names, and nothing
+  of one database.
 - `kv_conformance` and `sql_conformance` are in `testkit`, and every backend
   passes the one for its port. `sql_conformance` asks that a store name
   the column it would not read, and that an answer name its columns: in

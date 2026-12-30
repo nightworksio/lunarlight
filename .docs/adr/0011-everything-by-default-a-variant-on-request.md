@@ -57,8 +57,9 @@ what it names and nothing else.
    no wasm32 target has, so the crate names them off wasm32 alone, and the
    default builds on every target. The adapters of Workers and of Spin
    build everywhere already, and are empty off their host. A layer's
-   feature takes the layer's core crates and none of its adapters, so that
-   `engines` or `edges` builds for both wasm32 targets as a core crate does.
+   feature takes the layer's core crates and backends, and none of its
+   runtime adapters, so that `engines` or `edges` builds for both wasm32
+   targets as a core crate does.
 
 5. **Two features reach into every component that is on.** `problem`
    turns on `lunarlight-problem` and the `problem` conversion of every other

@@ -126,22 +126,34 @@ HTTP fixtures, and `doctor` reports.
    in a lower layer, or in its own layer at a lower rank, with the two
    exceptions 2.2 lists. An architecture test reads `cargo metadata` and
    fails on an edge that is not downward, on a rank that is not the one a
-   crate's dependencies give it, on a core crate that names an adapter
-   as more than a dev-dependency where its row does not allow it, and on
-   a core crate that names a host crate as more than a dev-dependency. The table it
-   reads, `crates/lunarlight-arch/src/table.rs`, places every crate, and a
-   crate that is not in it fails too. The rules read the root's workspace
+   crate's dependencies give it, on a core crate that names a backend
+   or an adapter as more than a dev-dependency where its row does not allow
+   it, and on
+   a core crate that names a host crate as more than a dev-dependency. The table it reads, `crates/lunarlight-arch/src/table.rs`, places
+   every crate, and a crate that is not in it fails too. The rules read the root's workspace
    and every workspace of its own the table lists as one (ADR-0006), and
    fail a manifest with a `[workspace]` table that the list leaves out.
 2. **No runtime in a core crate.** Every core crate builds for
-   `wasm32-unknown-unknown` and `wasm32-wasip2`, and CI checks both.
-   Adapters that need a runtime (reqwest, Workers `fetch`, Spin) are separate
-   `lunarlight-<component>-<adapter>` crates or features off by default.
-   A core crate is every component that is not such an adapter crate, and
-   each of Moth's core and feature crates and `moth-cli` (2.4). The
-   architecture test fails a core crate that reaches one of thirteen crates
-   (runtimes, their executors and reactors, `async-trait`, `reqwest`,
-   `hyper`) through its normal dependencies, as the committed lockfile
+   `wasm32-unknown-unknown` and `wasm32-wasip2`, and CI checks both. The
+   table gives every component one of three roles:
+   - A *runtime adapter* reaches a runtime or a host's library (reqwest,
+     Workers `fetch`, Spin): a `lunarlight-<component>-<adapter>` crate of
+     its own, or a feature off by default. No rule of this principle holds
+     it.
+   - A *backend* carries out a component's port over other ports, and
+     reaches no runtime and no host's library: `aws-lambda`,
+     `store-dynamodb`, `store-forge`, `store-postgres-dialect`,
+     `store-sqlite-dialect`, `files-s3` and `files-forge`. Every rule of a
+     core crate holds it, in this principle and the others: the runtimes,
+     its layer's list, arithmetic, the conversion of its errors and both
+     wasm32 builds. Like an adapter, it is the caller's choice, so a core
+     crate names it only where its row says so (2.2).
+   - A *core crate* is every other component, and each of Moth's core and
+     feature crates and `moth-cli` (2.4).
+
+   The architecture test fails a core crate or a backend that reaches one
+   of thirteen crates (runtimes, their executors and reactors,
+   `async-trait`, `reqwest`, `hyper`) through its normal dependencies, as the committed lockfile
    resolves them with default features for the whole workspace at once, and
    one that names an outside crate its layer's list leaves out. ADR-0001
    names both lists. A workspace that takes the rules and whose binary
@@ -420,15 +432,18 @@ What stands above another in its own layer, and why:
 - **L2, over a page.** `dom` reads a page's events for `shortcuts`,
   and its places, heights, focus and clipboard for `parts`. `leptos` holds both for
   as long as a part of a page lives.
-- **Adapters.** An adapter uses the component it adapts, so it stands a
-  rank above it. `egress-fastly` and `store-fastly-kv` are each in a
+- **Adapters and backends.** An adapter or a backend uses the component
+  whose port it carries out, so it stands a rank above it. `aws-lambda`
+  carries out Lambda's runtime API over `aws`'s payloads, and
+  `store-dynamodb`, `store-forge`, `files-s3` and `files-forge` carry out
+  `store`'s and `files`' ports over `aws`'s and `forge`'s requests. `egress-fastly` and `store-fastly-kv` are each in a
   workspace of its own. `crypto-native` uses `crypto-rustcrypto` for what
   neither of its libraries carries out, and `crypto-webcrypto` for what
   the host's WebCrypto does not.
 
-No core crate names an adapter but as a dev-dependency, unless its row in
-the table lists it: it takes the port, and whoever calls it hands the
-adapter over. `testkit`'s row lists `store-spin`, whose `Bucket`,
+No core crate names an adapter or a backend but as a dev-dependency,
+unless its row in the table lists it: it takes the port, and whoever calls
+it hands over what carries the port out. `testkit`'s row lists `store-spin`, whose `Bucket`,
 `Database` and `Server` its fakes are written against, behind its
 `store-spin` feature, and `aws-lambda`, whose `Function` and `Serve` its
 fakes are written against, behind its `aws-lambda` feature.
@@ -459,7 +474,8 @@ re-exports each under its short name behind a feature of that name, and
 names nothing else. Its features:
 
 - A feature per layer, `base`, `values`, `engines`, `edges` and `proof`,
-  turns on the layer's core crates; an adapter is a feature of its own.
+  turns on the layer's core crates and backends; a runtime adapter is a
+  feature of its own.
 - Every feature is on by default, and the adapters that need a runtime or
   a C library, `egress-reqwest`, `egress-tokio`, `store-postgres` and
   `store-sqlite`, are named off wasm32 alone, so the default builds on
