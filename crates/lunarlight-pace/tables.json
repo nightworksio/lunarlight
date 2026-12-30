@@ -1,4 +1,22 @@
 {
+  "CURRENCIES": {
+    "BYTES": [
+      "byte",
+      "bytes"
+    ],
+    "CHARACTERS": [
+      "character",
+      "characters"
+    ],
+    "REQUESTS": [
+      "request",
+      "requests"
+    ],
+    "TOKENS": [
+      "token",
+      "tokens"
+    ]
+  },
   "MOST_SENDINGS": 100,
   "RETRY": {
     "NEVER": {
@@ -16,23 +34,5 @@
       "wait_ms": 1000
     }
   },
-  "TRIES": 8,
-  "UNITS": {
-    "BYTES": [
-      "byte",
-      "bytes"
-    ],
-    "CHARACTERS": [
-      "character",
-      "characters"
-    ],
-    "REQUESTS": [
-      "request",
-      "requests"
-    ],
-    "TOKENS": [
-      "token",
-      "tokens"
-    ]
-  }
+  "TRIES": 8
 }

@@ -8,7 +8,7 @@ use lunarlight_testkit::tables::Tables;
 use serde_json::{Value, json};
 
 use crate::breaking::TRIES;
-use crate::{MOST_SENDINGS, Retry, Unit};
+use crate::{Currency, MOST_SENDINGS, Retry};
 
 #[test]
 fn the_tables_are_the_constants() {
@@ -20,11 +20,11 @@ fn the_tables_are_the_constants() {
                 "STANDARD": settings(&Retry::STANDARD),
             },
             "TRIES": TRIES,
-            "UNITS": {
-                "BYTES": names(Unit::BYTES),
-                "CHARACTERS": names(Unit::CHARACTERS),
-                "REQUESTS": names(Unit::REQUESTS),
-                "TOKENS": names(Unit::TOKENS),
+            "CURRENCIES": {
+                "BYTES": names(Currency::BYTES),
+                "CHARACTERS": names(Currency::CHARACTERS),
+                "REQUESTS": names(Currency::REQUESTS),
+                "TOKENS": names(Currency::TOKENS),
             },
         }))
         .unwrap();
@@ -43,6 +43,6 @@ fn settings(retry: &Retry) -> Value {
 }
 
 /// A unit as it is named for one of it and for many.
-fn names(unit: Unit) -> Value {
+fn names(unit: Currency) -> Value {
     json!([unit.one(), unit.many()])
 }

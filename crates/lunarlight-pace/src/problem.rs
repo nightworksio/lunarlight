@@ -164,7 +164,7 @@ mod tests {
 
     #[test]
     fn an_overdrawn_allowance_says_what_was_asked_and_what_to_do() {
-        let allowance = crate::Allowance::new(crate::Unit::TOKENS, 1_000);
+        let allowance = crate::Allowance::new(crate::Currency::TOKENS, 1_000);
         let overdrawn = allowance.spend(1_001).unwrap_err();
         let problem = overdrawn.explain(SPENT);
         assert_eq!(problem.code(), SPENT);

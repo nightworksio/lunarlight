@@ -97,8 +97,8 @@ mod runner {
     use lunarlight_clock::Clock;
     use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
     use lunarlight_pace::{
-        Allowance, Budget, Heard, Hint, Jitter, Outcome, Pace, Rate, Reserved, Retry, Retrying,
-        Unit, outcome,
+        Allowance, Budget, Currency, Heard, Hint, Jitter, Outcome, Pace, Rate, Reserved, Retry,
+        Retrying, outcome,
     };
     use lunarlight_secret::SecretText;
     use lunarlight_testkit::vectors::Vector;
@@ -379,7 +379,7 @@ mod runner {
 
     fn allowed(input: Json) -> Json {
         let input: Allowed = serde_json::from_value(input).unwrap();
-        let allowance = Allowance::new(Unit::TOKENS, input.most);
+        let allowance = Allowance::new(Currency::TOKENS, input.most);
         let mut reserved: Vec<Option<Reserved<'_>>> = Vec::new();
         let mut answers = Vec::new();
         for step in input.steps {
