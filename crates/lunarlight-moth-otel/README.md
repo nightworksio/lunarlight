@@ -12,18 +12,19 @@ wasm32 targets, and reaches no runtime: a span leaves through the host's
 egress.
 
 What a span, a point, a record and an export are, and Trace Context, are
-`lunarlight-trace`'s, which any service takes; this crate hands them to
-Moth's watch, its extractors and its work after an answer.
+`lunarlight-trace`'s, which any service takes and an application names
+from there; this crate hands them to Moth's watch, its extractors and
+its work after an answer.
 
 The outside crate its row in the architecture table lists is `http`,
 whose request a span is begun from.
 
 ## An application traced
 
-`Tracing` says how a service traces its work: its name, the collector
-its spans are sent to, and the redactor every text of a span passes
-through. Given the host's clock and random bytes, it starts a
-`Tracer`.
+`Tracing` says how a service traces its
+work: its name, the collector its spans are sent to, and the redactor
+every text of a span passes through. Given the host's clock and random
+bytes, it starts a `Tracer`.
 
 And `AppOtel::traced` hands the tracer to the application, which then
 begins a span for each request it answers and each job it runs, through
@@ -39,9 +40,10 @@ use std::sync::Arc;
 
 use lunarlight_http::{Headers, Method, Response};
 use lunarlight_moth::{App, Then};
-use lunarlight_moth_otel::{AppOtel, Endpoint, Kind, Trace, Tracing};
+use lunarlight_moth_otel::{AppOtel, Trace};
 use lunarlight_redact::Redactor;
-use lunarlight_testkit::{FakeRandom, ScriptedHttp, StoppedClock, answered};
+use lunarlight_testkit::{StoppedClock, FakeRandom, ScriptedHttp, answered};
+use lunarlight_trace::{Endpoint, Kind, Tracing};
 
 async fn show(trace: Trace) -> &'static str {
     if let Some(mut span) = trace.span("read the note", Kind::Internal) {
@@ -77,19 +79,21 @@ assert!(!sent.contains("hunter2"));
 
 ## An application measured
 
-`AppOtel::metered` hands a `lunarlight_trace` `Meter` to the
-application, which then measures how long each request took in the
-histogram `http.server.request.duration`, in seconds, as HTTP's semantic
-conventions name it, told by its method, its route's template and its
-status: never by its path, whose values may be a credential.
+`AppOtel::metered` hands a `lunarlight_trace`
+`Meter` to the application, which then measures
+how long each request took in the histogram `http.server.request.duration`,
+in seconds, as HTTP's semantic conventions name it, told by its method, its
+route's template and its status: never by its path, whose values may be a
+credential.
 
-Any host sends `Meter::flush` to a collector, and a Worker writes the
-points of a meter of delta points to Analytics Engine through
-`lunarlight-moth-workers`' `Analytics`.
+Any host sends `Meter::flush` to a
+collector, and a Worker writes the points of a meter of delta points to
+Analytics Engine through `lunarlight-moth-workers`' `Analytics`.
 
 `AppOtel::prometheus` mounts a `GET` route that answers
-`Meter::prometheus`, the meter's text for a Prometheus server to
-scrape, as `text/plain; version=0.0.4`, which no cache keeps.
+`Meter::prometheus`, the meter's text
+for a Prometheus server to scrape, as `text/plain; version=0.0.4`, which no
+cache keeps.
 
 The text names the application's routes and how much each is asked, so
 the route is answered only past a guard the application chooses, as
@@ -103,9 +107,10 @@ use std::sync::Arc;
 
 use http::StatusCode;
 use lunarlight_moth::{App, Extract, Incoming, TestHost, Wiring};
-use lunarlight_moth_otel::{AppOtel, Metering, Temporality};
+use lunarlight_moth_otel::AppOtel;
 use lunarlight_redact::Redactor;
 use lunarlight_testkit::{StoppedClock, answered};
+use lunarlight_trace::{Metering, Temporality};
 
 /// The application's guard: a request on its scraper's network alone.
 struct Scraper;
@@ -148,15 +153,16 @@ assert!(String::from_utf8(scraped.body().clone())?.contains("http_route=\"/notes
 ## An application's log sent
 
 `AppOtel::recorded` hands a `lunarlight_trace::Logger`, which
-`Logging` starts, to the application as a sink of its log beside those
-it has. Each line is a record of its text, its level, its fields and its
-request's id, in the span the request is traced by, so that a backend
-shows a request's lines beside its spans.
+`Logging` starts, to the application as a sink
+of its log beside those it has. Each line is a record of its text, its
+level, its fields and its request's id, in the span the request is traced
+by, so that a backend shows a request's lines beside its spans.
 
-No line waits for the collector. One that comes while the logger's queue
-is full, of 2048 records or of 8 MiB unless its `Limits` say
-otherwise, is lost, and so are those the collector did not take, each
-counted in the logger's `Counts`: an application that must not lose a
+No line waits for the collector. One that comes while the logger's queue is
+full, of 2048 records or of 8 MiB unless its
+`Limits` say otherwise, is lost, and so are
+those the collector did not take, each counted in the logger's
+`Counts`: an application that must not lose a
 line writes it to its host's own log as well.
 
 ```rust
@@ -164,9 +170,10 @@ use std::sync::Arc;
 
 use lunarlight_http::{Headers, Method, Response};
 use lunarlight_moth::{App, Logger, Then, field};
-use lunarlight_moth_otel::{AppOtel, Endpoint, Logging};
+use lunarlight_moth_otel::AppOtel;
 use lunarlight_redact::Redactor;
-use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
+use lunarlight_testkit::{StoppedClock, ScriptedHttp, answered};
+use lunarlight_trace::{Endpoint, Logging};
 
 async fn order(logger: Logger) -> &'static str {
     logger.with([field("order.id", "o-17")]).info("an order was placed");
@@ -195,10 +202,10 @@ assert!(sent.contains(r#"{"key":"order.id","value":{"stringValue":"o-17"}}"#));
   Prometheus server's scrape, and its log sent as records, what it holds
   sent once it has answered.
 - `Trace`: the trace a handler takes.
-- What they are built of, from `lunarlight_trace`: `Tracing`,
-  `Tracer`, `Span` of a `Kind` and a `Status`, `SpanContext`,
-  `Endpoint`, `Counts`, `Limits`, `Logging`, `Metering`,
-  `Temporality` and `Meter`.
+- What they are built of is `lunarlight_trace`'s, named from there:
+  `Tracing`, `Tracer`, `Span` of a `Kind` and a `Status`, `SpanContext`,
+  `Endpoint`, `Counts`, `Limits`, `Logging`, `Metering`, `Temporality`
+  and `Meter`.
 
 ## Sending what is held
 

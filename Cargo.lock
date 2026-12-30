@@ -3874,6 +3874,7 @@ dependencies = [
  "lunarlight-store-sqlite",
  "lunarlight-testkit",
  "lunarlight-token",
+ "lunarlight-trace",
  "lunarlight-webhook-sender",
  "rcgen",
  "serde",

@@ -26,7 +26,7 @@ mod served {
         App, Body, Fails, Feature, Health, Limits, Line, Peer, RateLimits, TrustedProxies,
     };
     use lunarlight_moth_auth::{AppAuth, Bearer};
-    use lunarlight_moth_otel::{AppOtel as _, Metering, Temporality};
+    use lunarlight_moth_otel::AppOtel as _;
     use lunarlight_moth_queue::AppQueues as _;
     use lunarlight_moth_tokio::{Backend, Config, DATABASE_URL, Host, HostError, Protocols};
     use lunarlight_queue::{
@@ -40,6 +40,7 @@ mod served {
     use lunarlight_store::{Dialect, Kv, Limit, Limiter, Rate, Sql as _, Statement};
     use lunarlight_testkit::{FakeSender, FakeSubscribers};
     use lunarlight_token::{Keys, Mint, Signing};
+    use lunarlight_trace::{Metering, Temporality};
     use lunarlight_webhook_sender::{
         OffKind, Record, RecordState, Rule, Subscriber, SubscriberId, Webhooks,
     };
