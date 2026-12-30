@@ -7,11 +7,11 @@ repository, the files on its branches, and what its checks came to; for
 the packages and the activity of its owner; and their webhook
 deliveries, read into one model.
 
-Nothing here sends a request. A `Flow` asks for each request it needs
-sent and reads each answer, so the same code runs on any client, in any
-runtime and against a recording: `run` sends each request through an
-`Http`, and a caller that sends in its own way
-answers the flow itself.
+Nothing here sends a request. A `Flow` asks for each request it needs sent
+and reads each answer, so the same code runs on any client, in any runtime
+and against a recording: `lunarlight-http`'s `run`
+sends each request through an `Http`, and a caller
+that sends in its own way answers the flow itself.
 
 ```rust
 use lunarlight_forge::{Api, Flow, Forge, Token, Which};
@@ -27,7 +27,7 @@ assert_eq!(
     "https://git.example/api/v4/projects/group%2Fsubgroup%2Fapp/issues\
      ?state=opened&order_by=updated_at&sort=desc&per_page=100"
 );
-// `lunarlight_forge::run(issues, &client).await` reads them, page by page.
+// `lunarlight_http::run(issues, &client).await` reads them, page by page.
 ```
 
 What is here:

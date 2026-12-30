@@ -631,7 +631,7 @@ impl std::error::Error for AnnotateError {
 }
 
 /// Nothing answered, and nothing says how far the flow was: it counts no
-/// annotation. [`run`](crate::run) asks the flow instead, which does.
+/// annotation. [`run`](lunarlight_http::run) asks the flow instead, which does.
 impl From<HttpError> for AnnotateError {
     fn from(http: HttpError) -> Self {
         Self {
