@@ -114,6 +114,16 @@ final class JsonClassesTest extends TestCase
                 $refused->limit,
                 $refused->getMessage(),
             ]);
+            self::assertSame(
+                [
+                    'id' => 'lines.on_line',
+                    'arguments' => [
+                        'line' => 1,
+                        'fault' => ['id' => 'json.kind.too_deep', 'arguments' => ['limit' => 1]],
+                    ],
+                ],
+                $refused->said(),
+            );
         }
     }
 
@@ -241,6 +251,13 @@ final class JsonClassesTest extends TestCase
         } catch (PointerError $refused) {
             self::assertSame([PointerKind::Rooted, 'rooted', 0], [$refused->reason, $refused->kind(), $refused->at]);
             self::assertSame(PointerKind::Rooted, $refused->reason());
+            self::assertSame(
+                [
+                    'id' => 'json.placed.pointer',
+                    'arguments' => ['fault' => ['id' => 'json.pointer.rooted', 'arguments' => []], 'at' => 0],
+                ],
+                $refused->said(),
+            );
         }
     }
 

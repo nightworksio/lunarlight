@@ -182,9 +182,7 @@ impl JsonError {
     /// The crate's refusal, to be thrown, or the `Error` `read` makes of
     /// it.
     pub(crate) fn thrown(error: Error) -> PhpException {
-        Self::read(&error).map_or_else(identity, |fields| {
-            Made::new(fields, error.to_string()).thrown()
-        })
+        Self::read(&error).map_or_else(identity, |fields| Made::of(fields, &error).thrown())
     }
 }
 
@@ -280,7 +278,7 @@ impl PointerError {
                 reason,
                 refusal: error,
             };
-            Made::new(fields, error.to_string())
+            Made::of(fields, &error)
         });
         made.map_or(unknown, Made::thrown)
     }
