@@ -75,7 +75,7 @@ test('the tables are the Rust crate’s', () => {
         GTIN_LENGTHS,
         HIDDEN,
         IBAN_LENGTHS,
-        KINDS,
+        KINDS: KINDS.map((kind) => [kind, says(kind)]),
         LEAST_PHONE_DIGITS,
         MOST_BYTES,
         MOST_PHONE_DIGITS,

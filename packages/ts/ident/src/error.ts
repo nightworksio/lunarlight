@@ -70,10 +70,8 @@ const SAID: Readonly<Record<Kind, () => Message>> = {
     national: () => messages.kindNational(),
 };
 
-/** Every kind, in the order the checks are made, with what it says. */
-export const KINDS: readonly (readonly [Kind, string])[] = Object.entries(SAID).map(
-    ([name, message]) => [name as Kind, message().english] as const,
-);
+/** Every kind, in the order the checks are made. */
+export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
 
 /** What `kind` says, without which identifier. */
 export function says(kind: Kind): string {
