@@ -8,8 +8,8 @@ import { type Bytes, joined, utf8 } from '@nightworksio/lunarlight-bytes';
  * The cipher a value is sealed with, by the name its standard gives it: AES-256-GCM, the default
  * and the one a host with AES in its instructions seals fastest with, or ChaCha20-Poly1305 of RFC
  * 8439, for a host without them. Either takes a 32-byte key, a 12-byte nonce and a 16-byte tag, so
- * a value sealed with either is laid out the same, and a value opens with the one it was sealed
- * with alone.
+ * a value sealed with either is laid out the same, after the 16-byte salt its own key is derived
+ * with, and a value opens with the one it was sealed with alone.
  */
 export type Cipher = 'AES-256-GCM' | 'ChaCha20-Poly1305';
 
