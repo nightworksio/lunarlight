@@ -24,12 +24,6 @@ all_features = true
 # cannot be skipped, and a field no test can see the loss of is set by a
 # statement instead.
 exclude_re = [
-    # Where the bits `|` joins are apart, as a group of seven or eight bits
-    # shifted past the next one, or a class's and a tag's bits of DER's
-    # first byte, `^` gives the same bits: no input tells the two apart.
-    # Each function named joins only such bits with `|`.
-    'lunarlight-crypto/src/der\.rs:\d+:\d+: replace \| with \^ in (Tag::identifier|tag|header|Reader<.a>::any)$',
-    'lunarlight-crypto/src/x509\.rs:\d+:\d+: replace \| with \^ in (basic_constraints|dotted)$',
     'lunarlight-ip/src/carried\.rs:\d+:\d+: replace \| with \^ in Carried::of$',
     # A time of a recurrence is moved by the latest override of it and
     # those after it that starts before it. One that starts at it is an
