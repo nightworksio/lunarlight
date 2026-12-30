@@ -120,6 +120,11 @@ A message of `format` has:
 | `answer` | What `:test:answer` answers when it is asked to format: see below. |
 | `selection` | What `:test:answer` answers when it is asked to select. |
 
+The TypeScript package writes a date with the runtime's `Intl`, whose
+release of CLDR is its own. Its runner takes a space for the narrow
+no-break space that V8 writes as one, as before `PM`, and names each other
+case a release of CLDR writes otherwise.
+
 Its answer has one or more of these, and an implementation is asked no other:
 
 | Key | What it is |
