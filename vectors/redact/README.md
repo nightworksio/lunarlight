@@ -70,7 +70,8 @@ that holds a part of a wall is left.
 An end of a private key with no beginning above it runs back over the lines
 of its body however long they are. A stream holds no more than
 `MOST_HELD_BYTES` of them for an end still to come, and of a line of a body
-above that, writes the marker in place of its word.
+above that, writes the marker in place of what the readings leave of its
+word.
 
 A private key that goes on past its line is named by the known values that
 start on that line alone. What is in the lines after it changes nothing: a
