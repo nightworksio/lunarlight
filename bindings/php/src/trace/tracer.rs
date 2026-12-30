@@ -8,9 +8,9 @@ use lunarlight_trace::{Kind, Status};
 
 use super::export::{Answer, Endpoint, Export, Queued, flush, settle, settles_through_engine};
 use super::{Drawn, Limits, Scope, SpanContext, counts, described, drawn};
-use crate::failure;
 use crate::redact::Redactor;
 use crate::time::{self, Told};
+use crate::{failure, number};
 
 /// The kind of a span begun without one: work inside the service.
 const INTERNAL: &str = "internal";
@@ -23,8 +23,8 @@ const MOST_DRAWN: i64 = 24;
 /// It sends nothing on its own: `flush()` sends what is held through a
 /// callable.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Trace\\Tracer")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Trace\\Tracer")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Tracer {
     engine: lunarlight_trace::Tracer,
     /// The moment PHP's clock told before the call that reads it.
@@ -150,8 +150,8 @@ impl Tracer {
     }
 
     /// How many spans have ended and are held, not sent yet.
-    pub fn pending(&self) -> usize {
-        self.engine.pending()
+    pub fn pending(&self) -> i64 {
+        number::whole(self.engine.pending())
     }
 
     /// Whether what is held is due to be sent at the time `clock` tells: a
@@ -237,8 +237,8 @@ fn draw(random: Option<&Zval>) -> Result<Vec<u8>, PhpException> {
 /// One piece of work a tracer began. What it is told is kept once it ends;
 /// nothing is told it after. It shows nothing it was told.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Trace\\Span")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Trace\\Span")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Span {
     context: lunarlight_trace::SpanContext,
     /// The crate's span, none once it ended.

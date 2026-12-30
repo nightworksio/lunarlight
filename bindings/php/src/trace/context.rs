@@ -11,8 +11,8 @@ use super::{TraceStateError, TraceparentError};
 /// own, as a `tracestate` carries it. A value is another service's, so it
 /// is behind a method.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Trace\\TraceState")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Trace\\TraceState")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct TraceState(lunarlight_trace::TraceState);
 
 #[php_impl]
@@ -55,8 +55,8 @@ fn members(state: &lunarlight_trace::TraceState) -> Vec<Vec<String>> {
 /// trace is sampled, whether it is another service's, read from a request,
 /// and what the services of the trace keep of their own.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Trace\\SpanContext")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Trace\\SpanContext")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct SpanContext(lunarlight_trace::SpanContext);
 
 #[php_impl]

@@ -5,15 +5,15 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
-use Lunarlight\Native\Trace;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Printing;
+use Lunarlight\Trace;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Nothing a class of `Lunarlight\Native\Trace\` holds can be printed (AGENTS.md rule 3), as
+ * Nothing a class of `Lunarlight\Trace\` holds can be printed (AGENTS.md rule 3), as
  * {@see Printing::showsNothing()} prints it, and NothingPrintsTest holds every class the extension
  * registers to a test of its component. The credentials here are made up, and spelled in two halves
  * so that no scanner reads them as real ones.
@@ -29,7 +29,7 @@ final class TracePrintsNothingTest extends TestCase
     private const string TRACEPARENT = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
 
     /**
-     * Every class of `Lunarlight\Native\Trace\` the extension registers objects of, each made
+     * Every class of `Lunarlight\Trace\` the extension registers objects of, each made
      * holding a credential wherever it can hold one, with the text it holds that nothing may show;
      * or `null` for a class that has static methods alone, of which no object is made.
      *

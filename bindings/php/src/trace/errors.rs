@@ -21,7 +21,7 @@ use crate::thrown::{Made, thrown_by_factories};
     feature = "problem",
     php(implements(crate::problem::PhpInterfaceRefusal))
 )]
-#[php(name = "Lunarlight\\Native\\Trace\\TraceparentError")]
+#[php(name = "Lunarlight\\Trace\\TraceparentError")]
 #[php(extends(ce = ce::exception, stub = "\\Exception"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = thrown_by_factories)]
@@ -76,7 +76,7 @@ impl Explain for TraceparentError {
     feature = "problem",
     php(implements(crate::problem::PhpInterfaceRefusal))
 )]
-#[php(name = "Lunarlight\\Native\\Trace\\TraceStateError")]
+#[php(name = "Lunarlight\\Trace\\TraceStateError")]
 #[php(extends(ce = ce::exception, stub = "\\Exception"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = thrown_by_factories)]
@@ -130,7 +130,7 @@ impl Explain for TraceStateError {
     feature = "problem",
     php(implements(crate::problem::PhpInterfaceRefusal))
 )]
-#[php(name = "Lunarlight\\Native\\Trace\\ExportError")]
+#[php(name = "Lunarlight\\Trace\\ExportError")]
 #[php(extends(ce = ce::exception, stub = "\\Exception"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = thrown_by_factories)]

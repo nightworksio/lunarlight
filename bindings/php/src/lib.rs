@@ -12,8 +12,7 @@
 //! component is glue over its crate, which calls what PHP handed over as it
 //! calls its own port.
 //!
-//! Every class of `trace` is under `Lunarlight\Native\<Component>\`; every
-//! other class is under `Lunarlight\<Component>\`, as an application names,
+//! Every class is under `Lunarlight\<Component>\`, as an application names,
 //! catches and implements it whichever build it runs, and the extension
 //! declares it itself: a refusal is a `Lunarlight\Webhook\Refused`, of the
 //! reason and in the words the engine gives it. Each takes and gives what the

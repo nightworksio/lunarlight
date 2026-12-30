@@ -1,8 +1,7 @@
 # Lunarlight in PHP
 
 PHP has Lunarlight through one extension, `ext-lunarlight`, whose classes
-are the API, under `Lunarlight\<Component>\` (`trace`'s under
-`Lunarlight\Native\Trace\`). The Composer package
+are the API, under `Lunarlight\<Component>\`. The Composer package
 `nightworksio/lunarlight` declares those classes for your editor and
 PHPStan, and holds the adapters for Monolog, Laravel and PSR-15.
 

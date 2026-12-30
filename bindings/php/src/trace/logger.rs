@@ -8,15 +8,15 @@ use lunarlight_trace::Severity;
 
 use super::export::{Answer, Endpoint, Export, Queued, flush, settle, settles_through_engine};
 use super::{Limits, Scope, SpanContext, attributes, counts, described};
-use crate::failure;
 use crate::redact::Redactor;
 use crate::time::{self, Told};
+use crate::{failure, number};
 
 /// What writes a service's log records and keeps them until they are sent
 /// to its collector.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Trace\\Logger")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Trace\\Logger")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Logger {
     engine: lunarlight_trace::Logger,
     /// The moment PHP's clock told before the call that reads it.
@@ -106,8 +106,8 @@ impl Logger {
     }
 
     /// How many records are held, not sent yet.
-    pub fn pending(&self) -> usize {
-        self.engine.pending()
+    pub fn pending(&self) -> i64 {
+        number::whole(self.engine.pending())
     }
 
     /// Whether what is held is due to be sent at the time `clock` tells.

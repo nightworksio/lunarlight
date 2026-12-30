@@ -1,4 +1,4 @@
-//! `Lunarlight\Native\Trace\…`: traces, metrics and logs as OpenTelemetry
+//! `Lunarlight\Trace\…`: traces, metrics and logs as OpenTelemetry
 //! carries them, over the crate.
 //!
 //! The classes are the Rust API in the style of the extension's other
@@ -258,8 +258,8 @@ fn headers(given: &ZendHashTable) -> Result<Vec<(String, String)>, PhpException>
 /// attributes a metric keeps, and how many bytes the records held take
 /// together.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Trace\\Limits")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Trace\\Limits")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Limits {
     records: i64,
     batch: i64,
@@ -391,8 +391,8 @@ fn unlimited() -> PhpException {
 
 /// The library that writes what is kept, and its version.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Trace\\Scope")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Trace\\Scope")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Scope {
     name: String,
     version: Option<String>,
