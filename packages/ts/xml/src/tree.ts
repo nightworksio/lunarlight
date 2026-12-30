@@ -12,10 +12,11 @@
 // (`open.ts`), so no tag costs the depth: a loop here closes an element each time round, and an
 // element closes once.
 
-import { sameAscii } from '@nightworksio/lunarlight-bytes';
+import { lossy, sameAscii } from '@nightworksio/lunarlight-bytes';
 
-import { PageStop } from '../stop.ts';
-import { type Tag, isSpace, rawEnd, token } from './lex.ts';
+import { firstSaid } from './decode.ts';
+import { XmlError } from './error.ts';
+import { type Span, type Tag, rawEnd, token } from './lex.ts';
 import {
     type Raw,
     type Space,
@@ -45,12 +46,29 @@ export type Event =
     | { readonly kind: 'end'; readonly start: number; readonly end: number }
     /**
      * Text, between the bytes `start` and `end`: `raw` where it is the text of an element whose
-     * text is raw, in which a browser reads no reference.
+     * text is raw, read to its end tag as written, in which a browser reads no reference but in a
+     * `title` or a `textarea`.
      */
     | { readonly kind: 'text'; readonly start: number; readonly end: number; readonly raw: boolean }
-    /** A comment, a document type, a CDATA section, or a tag that is no part of the elements. */
-    | { readonly kind: 'other'; readonly start: number; readonly end: number }
+    /**
+     * A comment, a document type, a CDATA section, or a tag that is no part of the elements, as
+     * `part` says, and the bytes of what it holds, which for a tag are none, at its end.
+     */
+    | {
+          readonly kind: 'other';
+          readonly part: Part;
+          readonly start: number;
+          readonly end: number;
+          readonly holds: Span;
+      }
     | { readonly kind: 'eof' };
+
+/**
+ * What an event of the kind `other` is: a comment, or what a browser reads as one; a document type;
+ * a CDATA section, read only in SVG and `MathML`; or a tag that is no part of the elements, which
+ * the Rust crate gives as stray.
+ */
+export type Part = 'comment' | 'doctype' | 'cdata' | 'stray';
 
 /** Whether `open` is the HTML element `name`, which is folded. */
 const is = (open: Open, name: string): boolean => open.space === 'html' && open.name === name;
@@ -116,7 +134,7 @@ export class HtmlReader {
     /**
      * The next step through the page.
      *
-     * @throws {PageStop} `too_deep` at a start tag past the depth, and `syntax` at a tag the page
+     * @throws {XmlError} `too_deep` at a start tag past the depth, and `syntax` at a tag the page
      * ends in
      */
     next(): Event {
@@ -158,15 +176,15 @@ export class HtmlReader {
                 this.#end(read.tag);
                 return;
             case 'doctype':
-                this.#at = read.end;
                 this.#quirks ??= quirky(read.inner);
-                this.#queue.push({ kind: 'other', start: at, end: read.end });
+                this.#other(read.kind, at, read.end, read.holds);
                 return;
             case 'comment':
             case 'cdata':
+                this.#other(read.kind, at, read.end, read.holds);
+                return;
             case 'stray':
-                this.#at = read.end;
-                this.#queue.push({ kind: 'other', start: at, end: read.end });
+                this.#other('stray', at, read.end, [read.end, read.end]);
                 return;
         }
     }
@@ -175,19 +193,22 @@ export class HtmlReader {
         return this.#open.last();
     }
 
+    /** A part that is no element nor text, from `start` to `end`, holding `holds`. */
+    #other(part: Part, start: number, end: number, holds: Span): void {
+        this.#at = end;
+        this.#queue.push({ kind: 'other', part, start, end, holds });
+    }
+
     /**
-     * Text between tags. Where it is more than space, it ends a `head` or a `colgroup` it is in, at
-     * its first character that is not space: the space before that stays in the element, and is
-     * given first.
+     * Text between tags. Where it says more than space, it ends a `head` or a `colgroup` it is in,
+     * at its first character that is not space: the space before that stays in the element, and is
+     * given first. A reference counts as what it says, so `&#32;` is space and `&nbsp;` is not.
      */
     #text(start: number, end: number): void {
         let until = end;
-        // Text ends where markup starts, or with the page, and neither is space.
-        let written = start;
-        while (isSpace(this.#bytes[written])) {
-            written += 1;
-        }
-        if (written < end) {
+        const said = firstSaid(lossy(this.#bytes.subarray(start, end)));
+        if (said !== undefined) {
+            const written = start + said;
             this.#quirks ??= true;
             const last = this.#last();
             if (last !== undefined && (is(last, 'head') || is(last, 'colgroup'))) {
@@ -210,12 +231,12 @@ export class HtmlReader {
         const name = folded(tag.name, tag.length);
         const outcome = this.#place(name, tag);
         if (outcome === 'stray') {
-            this.#queue.push({ kind: 'other', start: tag.start, end: tag.end });
+            this.#other('stray', tag.start, tag.end, [tag.end, tag.end]);
             return;
         }
         const space: Space = outcome === 'closed' ? 'html' : outcome;
         if (this.#open.length >= this.#depth) {
-            throw new PageStop('too_deep', tag.start, this.#depth);
+            throw new XmlError('too_deep', this.#bytes, tag.start, this.#depth);
         }
         const point =
             space === 'math' &&
@@ -249,7 +270,7 @@ export class HtmlReader {
         this.#quirks ??= true;
         const index = this.#close(folded(tag.name, tag.length), tag.name);
         if (index === undefined) {
-            this.#queue.push({ kind: 'other', start: tag.start, end: tag.end });
+            this.#other('stray', tag.start, tag.end, [tag.end, tag.end]);
         } else {
             this.#popUntil(index, tag);
         }

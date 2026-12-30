@@ -6,9 +6,10 @@ import { createHash } from 'node:crypto';
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { describe, expect, test } from 'vitest';
 
-import { unescape } from '../src/html/decode.ts';
-import { legacyAt, namedCharacters, names } from '../src/html/entities.ts';
-import { isSpace, rawEnd, token } from '../src/html/lex.ts';
+import { firstSaid, unescape } from '../src/decode.ts';
+import { isReferenceName, legacyAt, namedCharacters, names } from '../src/entities.ts';
+import { XmlError } from '../src/error.ts';
+import { isSpace, rawEnd, token } from '../src/lex.ts';
 import {
     breaksOut,
     closesP,
@@ -24,12 +25,15 @@ import {
     isVoid,
     type Raw,
     rawOf,
-} from '../src/html/names.ts';
-import { quirky } from '../src/html/quirks.ts';
-import { PageStop } from '../src/stop.ts';
+} from '../src/names.ts';
+import { quirky } from '../src/quirks.ts';
 
 describe('tokens', () => {
-    /** The token at `at` of `html`, as what it is and where it ends. */
+    /** The bytes a part holds, from the first to past the last. */
+    const held = ([start, end]: readonly [number, number]): string =>
+        `${String(start)}..${String(end)}`;
+
+    /** The token at `at` of `html`, as what it is, where it ends and what it holds. */
     function kind(html: string, at: number, cdata: boolean): string {
         const read = token(utf8(html), at, cdata);
         switch (read.kind) {
@@ -41,11 +45,12 @@ describe('tokens', () => {
                 return `${read.kind} ${name} ${String(start)}..${String(end)} ${String(slash)}`;
             }
             case 'doctype':
-                return `doctype ..${String(read.end)} ${read.inner}`;
+                return `doctype ..${String(read.end)} ${held(read.holds)} ${read.inner}`;
             case 'comment':
             case 'cdata':
+                return `${read.kind} ..${String(read.end)} ${held(read.holds)}`;
             case 'stray':
-                return `${read.kind} ..${String(read.end)}`;
+                return `stray ..${String(read.end)}`;
             case 'eof':
                 return 'eof';
         }
@@ -62,30 +67,35 @@ describe('tokens', () => {
             ['</p >', 0, 'end p 0..5 false'],
             ["</p a='>'>", 0, 'end p 0..10 false'],
             ['</>x', 0, 'stray ..3'],
-            ['<!--a-->', 0, 'comment ..8'],
-            ['<!--a>b-->', 0, 'comment ..10'],
-            ['<!-->', 0, 'comment ..5'],
-            ['<!--->', 0, 'comment ..6'],
-            ['<!--a--', 0, 'comment ..7'],
-            ['<?a>b', 0, 'comment ..4'],
-            ['</ a>b', 0, 'comment ..5'],
-            ['<!a', 0, 'comment ..3'],
-            ['<!DocType  html >', 0, 'doctype ..17 html '],
-            ['<!doctype', 0, 'doctype ..9 '],
-            ['<![CDATA[a]]>', 0, 'cdata ..13'],
-            ['<![CDATA[a', 0, 'cdata ..10'],
+            ['<!--a-->', 0, 'comment ..8 4..5'],
+            ['<!--a>b-->', 0, 'comment ..10 4..7'],
+            ['<!-->', 0, 'comment ..5 4..4'],
+            ['<!--->', 0, 'comment ..6 4..4'],
+            ['<!--a--', 0, 'comment ..7 4..5'],
+            ['<!--a--!', 0, 'comment ..8 4..5'],
+            ['<!--a-', 0, 'comment ..6 4..5'],
+            ['<!--a', 0, 'comment ..5 4..5'],
+            ['<!--', 0, 'comment ..4 4..4'],
+            ['<!---', 0, 'comment ..5 4..4'],
+            ['<?a>b', 0, 'comment ..4 1..3'],
+            ['</ a>b', 0, 'comment ..5 2..4'],
+            ['<!a', 0, 'comment ..3 2..3'],
+            ['<!DocType  html >', 0, 'doctype ..17 11..16 html '],
+            ['<!doctype', 0, 'doctype ..9 9..9 '],
+            ['<![CDATA[a]]>', 0, 'cdata ..13 9..10'],
+            ['<![CDATA[a', 0, 'cdata ..10 9..10'],
             ['<![CDATA[a]]>', 1, 'text 1..13'],
-            ['<![CDATA[]]>', 0, 'cdata ..12'],
-            ['<![CDATA[a]b]]]>c', 0, 'cdata ..16'],
-            ['<!-- a > b -->c', 0, 'comment ..14'],
-            ['<!-- a --!> b -->', 0, 'comment ..11'],
-            ['<!-- a - b -- c -->d', 0, 'comment ..19'],
-            ['<!-->x-->', 0, 'comment ..5'],
-            ['<!--->x-->', 0, 'comment ..6'],
-            ['ab<!--x-->yz', 2, 'comment ..10'],
-            ['<!-xy>a-->', 0, 'comment ..6'],
-            ['<!x-y>-->', 0, 'comment ..6'],
-            ['a></1>', 2, 'comment ..6'],
+            ['<![CDATA[]]>', 0, 'cdata ..12 9..9'],
+            ['<![CDATA[a]b]]]>c', 0, 'cdata ..16 9..13'],
+            ['<!-- a > b -->c', 0, 'comment ..14 4..11'],
+            ['<!-- a --!> b -->', 0, 'comment ..11 4..7'],
+            ['<!-- a - b -- c -->d', 0, 'comment ..19 4..16'],
+            ['<!-->x-->', 0, 'comment ..5 4..4'],
+            ['<!--->x-->', 0, 'comment ..6 4..4'],
+            ['ab<!--x-->yz', 2, 'comment ..10 6..7'],
+            ['<!-xy>a-->', 0, 'comment ..6 2..5'],
+            ['<!x-y>-->', 0, 'comment ..6 2..5'],
+            ['a></1>', 2, 'comment ..6 4..5'],
             ['<A>', 0, 'start A 0..3 false'],
             ['<Z>', 0, 'start Z 0..3 false'],
             ['<z>', 0, 'start z 0..3 false'],
@@ -99,10 +109,10 @@ describe('tokens', () => {
             const cdata = html.includes('CDATA') && at === 0;
             expect(kind(html, at, cdata), html).toBe(said);
         }
-        expect(kind('<![CDATA[a]]>', 0, false)).toBe('comment ..13');
-        expect(kind('<!x>y]]>', 0, true)).toBe('comment ..4');
+        expect(kind('<![CDATA[a]]>', 0, false)).toBe('comment ..13 2..12');
+        expect(kind('<!x>y]]>', 0, true)).toBe('comment ..4 2..3');
         // A section's end is looked for past its own start, never before it.
-        expect(kind('xxxxx]]>x<![CDATA[c]]>', 9, true)).toBe('cdata ..22');
+        expect(kind('xxxxx]]>x<![CDATA[c]]>', 9, true)).toBe('cdata ..22 18..19');
         expect([0x09, 0x0a, 0x0c, 0x0d, 0x20].every(isSpace)).toBe(true);
         expect([0x0b, 0x00, 0xa0, undefined].some(isSpace)).toBe(false);
     });
@@ -122,11 +132,11 @@ describe('tokens', () => {
             'x<a',
         ]) {
             const at = html.indexOf('<');
-            expect(() => token(utf8(html), at, false), html).toThrow(PageStop);
+            expect(() => token(utf8(html), at, false), html).toThrow(XmlError);
             try {
                 token(utf8(html), at, false);
             } catch (error) {
-                expect([(error as PageStop).kind, (error as PageStop).at], html).toEqual([
+                expect([(error as XmlError).kind, (error as XmlError).at], html).toEqual([
                     'syntax',
                     at,
                 ]);
@@ -368,10 +378,12 @@ describe('references', () => {
     test('a name HTML gives a character is told from one it does not', () => {
         for (const name of ['amp', 'AMP', 'copy', 'nbsp', 'lt', 'notin']) {
             expect(namedCharacters(name), name).toBeDefined();
+            expect(isReferenceName(name), name).toBe(true);
         }
         expect(namedCharacters('CounterClockwiseContourIntegral')).toBe('\u2233');
         for (const name of ['', 'Amp', 'mystery', 'amp;', '&amp', 'copyx', '#38', 'x26']) {
             expect(namedCharacters(name), name).toBeUndefined();
+            expect(isReferenceName(name), name).toBe(false);
         }
         expect([legacyAt('amp'), legacyAt('copy;'), legacyAt('notin'), legacyAt('hellip')]).toEqual(
             [['amp', '&'], ['copy', '\u00a9'], ['not', '\u00ac'], undefined],
@@ -483,5 +495,45 @@ describe('references', () => {
         ] as const) {
             expect(unescape(raw), raw).toBe(said);
         }
+    });
+
+    test('the first character a text says that is not space is where its reference is', () => {
+        for (const [raw, at] of [
+            ['x', 0],
+            ['  &x', 2],
+            ['&nbsp;', 0],
+            ['\t&NewLine;x', 10],
+            ['&#32x', 4],
+            ['&#x20;&Tab;\f\r\n&#13;&amp;', 19],
+            ['\u00a0', 0],
+        ] as const) {
+            expect(firstSaid(raw), raw).toBe(at);
+        }
+        for (const raw of ['', ' ', ' &#32;&Tab;\r\n&#9;&#12;&#10;']) {
+            expect(firstSaid(raw), raw).toBeUndefined();
+        }
+    });
+
+    test('references are read as a browser reads them', () => {
+        const cases: readonly (readonly [string, string])[] = [
+            ['a &amp; b', 'a & b'],
+            ['&quot;&lt;&gt;&hellip;', '"<>…'],
+            ['&amp &copy2026', '& ©2026'],
+            ['&notit;', '¬it;'],
+            ['&notin;', '∉'],
+            ['&#150;&#x2013;&#X2013', '–––'],
+            ['&#0;&#xD800;&#1114112;&#99999999999999999999;', '\uFFFD\uFFFD\uFFFD\uFFFD'],
+            ['&#x81;', '\u0081'],
+            ['&#;&#x;&mystery;&', '&#;&#x;&mystery;&'],
+            ['&nvlt;', '<\u20d2'],
+            ['a\r\nb\rc', 'a\nb\nc'],
+            ['&#13;', '\r'],
+        ];
+        for (const [raw, said] of cases) {
+            expect(unescape(raw), raw).toBe(said);
+        }
+        // In an attribute, a name without its `;` before `=` or a letter is text.
+        expect(unescape('?a=1&copy=2&amp;b', true)).toBe('?a=1&copy=2&b');
+        expect(unescape('&copyx &copy x', true)).toBe('&copyx © x');
     });
 });

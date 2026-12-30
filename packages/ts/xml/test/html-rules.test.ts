@@ -3,8 +3,8 @@
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { describe, expect, test } from 'vitest';
 
-import { HtmlReader } from '../src/html/tree.ts';
-import { PageStop } from '../src/stop.ts';
+import { XmlError } from '../src/error.ts';
+import { HtmlReader } from '../src/tree.ts';
 import { events, refused, steps } from './html.ts';
 
 describe('the rest of a page', () => {
@@ -99,7 +99,7 @@ describe('the rest of a page', () => {
         const reader = new HtmlReader(utf8('<p>a<b'), 128);
         expect(reader.next().kind).toBe('start');
         expect(reader.next().kind).toBe('text');
-        expect(() => reader.next()).toThrow(PageStop);
+        expect(() => reader.next()).toThrow(XmlError);
         // What XML refuses, HTML reads.
         for (const html of ['<a><b></a>', '\u0001x', '&#0;', 'a]]>b', '<a b=1 b=2>', 'x<p>y']) {
             expect(() => events(html), html).not.toThrow();
@@ -111,7 +111,7 @@ describe('the rest of a page', () => {
         expect(refused('<div><div><br>', 2)).toEqual(['too_deep', 10]);
         // An end HTML implies frees the depth it took.
         expect(() => events('<p>a<p>b<p>c<p>d', 1)).not.toThrow();
-        expect(() => events('<p>a<p>b<p>c<p>d', 0)).toThrow(PageStop);
+        expect(() => events('<p>a<p>b<p>c<p>d', 0)).toThrow(XmlError);
     });
 
     test('a byte order mark is passed over and counted', () => {
@@ -778,7 +778,27 @@ describe('each rule, where it is told apart', () => {
             for (;;) {
                 given.push(reader.next().kind);
             }
-        }).toThrow(PageStop);
+        }).toThrow(XmlError);
         expect(given).toEqual(['start', 'end', 'start']);
     });
+});
+
+test('a part that is no element says what it is and the bytes of what it holds', () => {
+    const page = '<!doctype html><!--a--><svg><![CDATA[b]]></svg></p><?c><b><html></>';
+    const others = events(page).flatMap((event) =>
+        event.kind === 'other' ? [[event.part, event.start, event.end, event.holds]] : [],
+    );
+    expect(others).toEqual([
+        ['doctype', 0, 15, [10, 14]],
+        ['comment', 15, 23, [19, 20]],
+        ['cdata', 28, 41, [37, 38]],
+        ['stray', 47, 51, [51, 51]],
+        ['comment', 51, 55, [52, 54]],
+        ['stray', 58, 64, [64, 64]],
+        ['stray', 64, 67, [67, 67]],
+    ]);
+    const texts = events('<title>a</title><p>b').flatMap((event) =>
+        event.kind === 'text' ? [event.raw] : [],
+    );
+    expect(texts).toEqual([true, false]);
 });

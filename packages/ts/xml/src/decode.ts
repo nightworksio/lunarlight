@@ -95,6 +95,31 @@ function character(value: number): string {
     return String.fromCodePoint(value);
 }
 
+/** HTML's space: tab, line feed, form feed, carriage return and space. */
+const SPACE: ReadonlySet<string> = new Set(['\t', '\n', '\f', '\r', ' ']);
+
+/**
+ * Where in `raw`, text of HTML, the first character it says that is not space is written, or
+ * nothing where it says only space. A reference counts as what it says, since WHATWG's tokenizer
+ * gives the tree the characters a reference says and not how it is written: `&#10;` and `&Tab;` are
+ * space as a line feed and a tab written as they are, and `&nbsp;` is not. No name says space and
+ * then something else, so a reference is never cut in two. What is written before that character
+ * is ASCII, so it is as many bytes as characters.
+ */
+export function firstSaid(raw: string): number | undefined {
+    let at = 0;
+    while (at < raw.length) {
+        const read = raw.startsWith('&', at)
+            ? reference(raw.slice(at), false)
+            : ([1, raw.charAt(at)] as const);
+        if (read === undefined || !SPACE.has(read[1])) {
+            return at;
+        }
+        at += read[0];
+    }
+    return undefined;
+}
+
 /**
  * What `raw` says as text between tags in HTML, or as an attribute's value where `attribute` is
  * set: each reference read as a browser reads one there, and each line's end, `\r\n` or a lone

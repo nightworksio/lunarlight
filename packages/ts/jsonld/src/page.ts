@@ -10,11 +10,15 @@ import {
 } from '@nightworksio/lunarlight-bytes';
 import { JsonError, type Limits as JsonLimits, parse } from '@nightworksio/lunarlight-json';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
+import {
+    type Event,
+    HtmlReader,
+    type Tag,
+    type XmlError,
+    unescape,
+} from '@nightworksio/lunarlight-xml';
 
 import { Data } from './data.ts';
-import { unescape } from './html/decode.ts';
-import type { Tag } from './html/lex.ts';
-import { type Event, HtmlReader } from './html/tree.ts';
 import { Options } from './options.ts';
 import { repaired } from './repair.ts';
 import { PageStop } from './stop.ts';
@@ -133,8 +137,9 @@ export function read(html: string, options: Options = new Options()): Page {
         try {
             event = reader.next();
         } catch (error) {
-            // The reader throws nothing but where and why it stops.
-            stop = error as PageStop;
+            // The reader throws nothing but where and why it stops, which a page says as its own.
+            const refused = error as XmlError;
+            stop = new PageStop(refused.kind, refused.at, refused.limit);
             break;
         }
         if (event.kind === 'eof') {

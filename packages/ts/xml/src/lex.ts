@@ -7,8 +7,8 @@
 
 import { lossy, sameAscii } from '@nightworksio/lunarlight-bytes';
 
-import { PageStop } from '../stop.ts';
 import { unescape } from './decode.ts';
+import { XmlError } from './error.ts';
 import type { Raw } from './names.ts';
 
 /** An attribute of a start tag: its name as written, and what its value says. */
@@ -32,18 +32,29 @@ export interface Tag {
     readonly slash: boolean;
 }
 
+/** Bytes of the page, from the first to past the last. */
+export type Span = readonly [number, number];
+
 /** One token, by the bytes it stands at. */
 export type Token =
     /** Text, to the next byte that starts markup. */
     | { readonly kind: 'text'; readonly start: number; readonly end: number }
     | { readonly kind: 'start'; readonly tag: Tag }
     | { readonly kind: 'end'; readonly tag: Tag }
-    /** A comment, or what a browser reads as one: `<?…>`, `<!…>` and `</…>` with no name. */
-    | { readonly kind: 'comment'; readonly end: number }
-    /** A document type, and what it holds after `<!DOCTYPE` and its space. */
-    | { readonly kind: 'doctype'; readonly end: number; readonly inner: string }
-    /** A CDATA section, read only in SVG and `MathML`. */
-    | { readonly kind: 'cdata'; readonly end: number }
+    /**
+     * A comment, or what a browser reads as one: `<?…>`, `<!…>` and `</…>` with no name, and the
+     * bytes of what it holds.
+     */
+    | { readonly kind: 'comment'; readonly end: number; readonly holds: Span }
+    /** A document type, and what it holds after `<!DOCTYPE` and its space, and its bytes. */
+    | {
+          readonly kind: 'doctype';
+          readonly end: number;
+          readonly inner: string;
+          readonly holds: Span;
+      }
+    /** A CDATA section, read only in SVG and `MathML`, and the bytes of what it holds. */
+    | { readonly kind: 'cdata'; readonly end: number; readonly holds: Span }
     /** `</>`, which a browser passes over. */
     | { readonly kind: 'stray'; readonly end: number }
     | { readonly kind: 'eof' };
@@ -112,7 +123,7 @@ function opens(bytes: Uint8Array, at: number): boolean {
  * The token at `at`. A CDATA section is read where `cdata` says the element open allows one;
  * elsewhere `<![CDATA[` starts a comment.
  *
- * @throws {PageStop} `syntax` for a tag the page ends in. A browser drops such a tag, and with it
+ * @throws {XmlError} `syntax` for a tag the page ends in. A browser drops such a tag, and with it
  * every byte from its `<`, so it is refused rather than read as something it is not.
  */
 export function token(bytes: Uint8Array, at: number, cdata: boolean): Token {
@@ -164,7 +175,9 @@ function declaration(bytes: Uint8Array, at: number, cdata: boolean): Token {
     if (cdata && startsExactly(bytes, at + 2, '[CDATA[')) {
         const inner = at + 9;
         const close = findText(bytes, ']]>', inner);
-        return { kind: 'cdata', end: close === undefined ? bytes.length : close + 3 };
+        return close === undefined
+            ? { kind: 'cdata', end: bytes.length, holds: [inner, bytes.length] }
+            : { kind: 'cdata', end: close + 3, holds: [inner, close] };
     }
     return bogus(bytes, at + 2);
 }
@@ -199,26 +212,39 @@ function findText(bytes: Uint8Array, text: string, from: number): number | undef
 function comment(bytes: Uint8Array, at: number): Token {
     const open = at + 4;
     if (bytes[open] === GREATER) {
-        return { kind: 'comment', end: open + 1 };
+        return { kind: 'comment', end: open + 1, holds: [open, open] };
     }
     if (bytes[open] === DASH && bytes[open + 1] === GREATER) {
-        return { kind: 'comment', end: open + 2 };
+        return { kind: 'comment', end: open + 2, holds: [open, open] };
     }
     for (let from = bytes.indexOf(DASH, open); from !== -1; from = bytes.indexOf(DASH, from + 1)) {
         if (startsExactly(bytes, from, '-->')) {
-            return { kind: 'comment', end: from + 3 };
+            return { kind: 'comment', end: from + 3, holds: [open, from] };
         }
         if (startsExactly(bytes, from, '--!>')) {
-            return { kind: 'comment', end: from + 4 };
+            return { kind: 'comment', end: from + 4, holds: [open, from] };
         }
     }
-    return { kind: 'comment', end: bytes.length };
+    // The dashes the page ends in had begun to close it, so a browser leaves them out of what it
+    // holds.
+    const begun = ['--!', '--', '-'].find(
+        (tail) =>
+            bytes.length - tail.length >= open &&
+            startsExactly(bytes, bytes.length - tail.length, tail),
+    );
+    return {
+        kind: 'comment',
+        end: bytes.length,
+        holds: [open, bytes.length - (begun?.length ?? 0)],
+    };
 }
 
 /** What a browser reads as a comment, from `inner` to the first `>`, or to the end of the page. */
 function bogus(bytes: Uint8Array, inner: number): Token {
     const close = find(bytes, GREATER, inner);
-    return { kind: 'comment', end: close === undefined ? bytes.length : close + 1 };
+    return close === undefined
+        ? { kind: 'comment', end: bytes.length, holds: [inner, bytes.length] }
+        : { kind: 'comment', end: close + 1, holds: [inner, close] };
 }
 
 /**
@@ -234,6 +260,7 @@ function doctype(bytes: Uint8Array, at: number): Token {
         kind: 'doctype',
         end: close === undefined ? bytes.length : close + 1,
         inner: lossy(bytes.subarray(inner, end)),
+        holds: [inner, end],
     };
 }
 
@@ -261,7 +288,7 @@ function tag(bytes: Uint8Array, name: number, at: number): Tag {
         next = skipSpace(bytes, next);
         const byte = bytes[next];
         if (byte === undefined) {
-            throw new PageStop('syntax', at);
+            throw new XmlError('syntax', bytes, at);
         }
         if (byte === GREATER) {
             return finished(next + 1, false);

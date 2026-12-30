@@ -3,8 +3,8 @@
 import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 import { expect } from 'vitest';
 
-import { type Event, HtmlReader } from '../src/html/tree.ts';
-import { PageStop } from '../src/stop.ts';
+import { XmlError } from '../src/error.ts';
+import { type Event, HtmlReader } from '../src/tree.ts';
 
 /** Where an event stands in the page, where it stands anywhere. */
 function span(event: Event): readonly [number, number] | undefined {
@@ -106,7 +106,7 @@ export function refused(html: string, depth = 128): readonly [string, number] {
     try {
         events(html, depth);
     } catch (error) {
-        if (error instanceof PageStop) {
+        if (error instanceof XmlError) {
             return [error.kind, error.at];
         }
         throw error;
