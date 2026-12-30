@@ -44,6 +44,10 @@ is not what its messages are written as.
 6. Explain it with `Problem::saying`, and give the error itself to
    `detailed`.
 
+A line of a log and a span carry what an error said beside its words: each
+of `error.said().fields()` is a field, or an attribute of `lunarlight-trace`,
+`message.id` and each public argument. A private one is no field.
+
 A problem's document writes its three texts in English for whoever called,
 so their groups are listed under `sentences` in `catalog.toml`. A private
 argument in one is refused, and belongs in the error the detail is made of.
