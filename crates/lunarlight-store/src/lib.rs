@@ -210,7 +210,6 @@ pub use limit::{Counted, Limit, Limiter, Mode, Starts, Tally, Verdict, Window};
 /// the crate it configures; it is `lunarlight-backoff`'s, as the bucket is.
 #[cfg(feature = "limit")]
 pub use lunarlight_backoff::Rate;
-pub use lunarlight_port::Boxed;
 pub use memory::MemoryKv;
 pub use migrate::{MigrateError, Migration, migrate};
 #[cfg(feature = "once")]
