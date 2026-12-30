@@ -88,7 +88,9 @@
 //! read or, for a change past the bounds or one the text it would make is
 //! refused for, in the text it would make, and `null` for both where a
 //! TOML reader named no place. The kinds are `too_large`,
-//! `too_many_lines`, `no_path`, `mismatch`, `key_exists`, for a TOML
+//! `too_many_lines`, `no_path`, `mismatch`, `key_exists`, for a path of
+//! the file a section is spliced from `no_source` and `source_mismatch`,
+//! at a place in that file's text, for a TOML
 //! reader's refusal `toml`, `duplicate_key`, `unknown_field`,
 //! `missing_field`, `duplicate_field`, `invalid_type`, `invalid_value`,
 //! `invalid_length` and `unknown_variant`, and for a program's

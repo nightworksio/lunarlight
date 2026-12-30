@@ -50,6 +50,16 @@ fn sentences(kind: Kind) -> [Sentence<'static>; 3] {
             said::unchanged(),
             messages::explained_todo_key_exists(),
         ],
+        Kind::NoSource => [
+            messages::explained_what_no_source(),
+            said::unchanged(),
+            messages::explained_todo_no_source(),
+        ],
+        Kind::SourceMismatch => [
+            messages::explained_what_source_mismatch(),
+            said::unchanged(),
+            messages::explained_todo_source_mismatch(),
+        ],
         Kind::Refused(reason) => refused(reason),
     }
 }
@@ -136,6 +146,10 @@ mod tests {
             read("a = 1\n")
                 .insert(&[] as &[&str], "a", &Value::Bool(true))
                 .unwrap_err(),
+            read("").splice(&["t"], &read("[t]\n"), &["u"]).unwrap_err(),
+            read("")
+                .splice(&["t"], &read("x = 1\n"), &["x"])
+                .unwrap_err(),
         ];
         let said: Vec<(String, String)> = errors
             .iter()
@@ -166,6 +180,14 @@ mod tests {
                     UNCHANGED
                 ),
                 ("The file has that setting already.", UNCHANGED),
+                (
+                    "The path names no setting the file to take from has.",
+                    UNCHANGED
+                ),
+                (
+                    "The path goes through a setting of the file to take from of another kind than it names, or names no section of it.",
+                    UNCHANGED
+                ),
             ]
         );
     }
