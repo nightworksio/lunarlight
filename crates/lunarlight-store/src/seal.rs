@@ -171,6 +171,17 @@ impl<K: Kv, S: Sealer> Kv for Sealed<K, S> {
         self.kv.write_together(sealed).await
     }
 
+    /// The store beneath keeps the key as it is given.
+    fn most_key(&self) -> usize {
+        self.kv.most_key()
+    }
+
+    /// The store beneath says it, and holds the sealed value to it: what
+    /// the seal adds to a value counts against it.
+    fn most_value(&self) -> usize {
+        self.kv.most_value()
+    }
+
     /// A key is deleted without its value being opened, so one that does
     /// not open can still be cleared away.
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {

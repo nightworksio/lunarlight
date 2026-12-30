@@ -1,3 +1,5 @@
+use std::future::{Future, ready};
+
 use super::*;
 
 #[test]
@@ -50,4 +52,55 @@ fn a_page_with_no_key_to_go_on_after_says_so() {
         error.reason(),
         "a page of lunarlight_kv holds no key to go on after"
     );
+}
+
+/// A database that keeps a row of 2,000,000 bytes and is never asked.
+struct Rows;
+
+impl crate::Current for Rows {}
+
+impl Sql for Rows {
+    fn dialect(&self) -> Dialect {
+        Dialect::Sqlite
+    }
+
+    fn most_bytes(&self) -> usize {
+        2_000_000
+    }
+
+    fn transaction(
+        &self,
+        _: Vec<Statement>,
+    ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
+        ready(Err(StoreError::unavailable("the database was asked")))
+    }
+}
+
+#[test]
+fn a_value_is_what_a_row_keeps_less_the_rest_of_the_row() {
+    let kv = SqlKv::new(Rows, "notes");
+    // The store's name, a key's name of three bytes for each of its own,
+    // and the rest of the row.
+    assert_eq!(kv.most_value(), 2_000_000 - 5 - 3 * 512 - 64);
+    let larger = vec![0; kv.most_value().saturating_add(1)];
+    let key = vec!["a".to_owned()];
+    let refused = crate::testing::now(kv.set_if(&key, larger, None)).unwrap_err();
+    assert_eq!(refused.failed(), crate::FailedKind::Refused);
+    assert!(
+        refused.reason().starts_with("the value is larger than"),
+        "{refused}"
+    );
+    let longer = vec!["k".repeat(MOST_KEY_BYTES)];
+    for refused in [
+        crate::testing::now(kv.get(&longer)).unwrap_err(),
+        crate::testing::now(kv.delete_if(&longer, Versionstamp("0.1".to_owned()))).unwrap_err(),
+    ] {
+        assert!(
+            refused.reason().starts_with("the key is longer than"),
+            "{refused}"
+        );
+    }
+    // A database whose type is forgotten says its own number.
+    let forgotten = SqlKv::new(crate::CurrentSql::new(Rows), "notes");
+    assert_eq!(forgotten.most_value(), kv.most_value());
 }

@@ -54,7 +54,7 @@ use std::fmt;
 
 use crate::current::Current;
 use crate::error::{FailedKind, StoreError};
-use crate::kv::{Kv, Pair, Stamped, Versionstamp};
+use crate::kv::{Kv, MOST_KEY_BYTES, Pair, Stamped, Versionstamp, key_held, value_held};
 use crate::migrate::{MigrateError, Migration, migrate};
 use crate::names;
 use crate::page::{Cursor, Page, PageSize};
@@ -64,6 +64,15 @@ use crate::together::{Together, Write};
 /// The name of the list the table's layout is migrated by, which is the
 /// same for every store in the table.
 const HISTORY: &str = "lunarlight-kv";
+
+/// The most bytes of a row that are neither a name nor the value: the
+/// epoch's 32 digits, the version, and what the database writes of each
+/// column, with room to spare.
+const ROW: usize = 64;
+
+/// The most bytes of a row that are not the value or the store's name: the
+/// key's name, in up to three bytes for each of the key's, and the rest.
+const NAME_AND_ROW: usize = 3 * MOST_KEY_BYTES + ROW;
 
 /// A character after every one a key's name holds, which closes the range
 /// of the names under a prefix.
@@ -401,6 +410,7 @@ impl<S: Sql + Current> Current for SqlKv<S> {}
 
 impl<S: Sql> Kv for SqlKv<S> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        key_held(key, MOST_KEY_BYTES)?;
         let read = format!(
             "SELECT value, epoch, version FROM lunarlight_kv WHERE {}",
             self.about()
@@ -430,6 +440,8 @@ impl<S: Sql> Kv for SqlKv<S> {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
+        key_held(key, MOST_KEY_BYTES)?;
+        value_held(&value, self.most_value())?;
         let mut params = self.named(key)?;
         let Some(expected) = expected else {
             return self.made(params, value).await;
@@ -454,7 +466,16 @@ impl<S: Sql> Kv for SqlKv<S> {
         Ok((Answer::first(answers).changed == 1).then(|| stamp(epoch, next)))
     }
 
+    /// What the database keeps in a row, less what the rest of the row
+    /// takes: the store's name, the key's, which `names` writes in up to
+    /// three bytes for each of its own, and the versionstamp.
+    fn most_value(&self) -> usize {
+        let rest = self.store.len().saturating_add(NAME_AND_ROW);
+        self.sql.most_bytes().saturating_sub(rest)
+    }
+
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        key_held(key, MOST_KEY_BYTES)?;
         let mut params = self.named(key)?;
         let Some((epoch, version)) = parsed(&expected) else {
             return Ok(false);
@@ -483,6 +504,7 @@ impl<S: Sql> Kv for SqlKv<S> {
     /// order of their keys' names, as the module says.
     async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
         Write::checked(&writes, usize::MAX)?;
+        Write::held(&writes, MOST_KEY_BYTES, self.most_value())?;
         if writes.is_empty() {
             return Ok(Together::Written(Vec::new()));
         }

@@ -9,8 +9,8 @@ mod pieced {
     use std::sync::{Arc, Mutex};
 
     use lunarlight_store::{
-        Cursor, FailedKind, Kv, NoRoom, Page, PageSize, Pair, Pieced, Stamped, StoreError,
-        Together, Versionstamp, Write,
+        Cursor, FailedKind, Kv, MOST_KEY_BYTES, NoRoom, Page, PageSize, Pair, Pieced, Stamped,
+        StoreError, Together, Versionstamp, Write,
     };
     use lunarlight_testkit::conformance::kv_conformance;
     use lunarlight_testkit::{FakeKv, FakeRandom, answered};
@@ -209,6 +209,9 @@ mod pieced {
             let store = Pieced::new(&kv, FakeRandom::seeded(7), piece, 64).unwrap();
             assert_eq!(done(kv_conformance().run(&store)), Ok(()), "{piece}");
             assert!(store.one_wins());
+            // A piece's key adds two parts, of 17 and up to 11 bytes.
+            assert_eq!(store.most_key(), MOST_KEY_BYTES - 28);
+            assert_eq!(store.most_value(), piece * 64);
         }
         let unproven = pieced(FakeKv::unproven(), FakeRandom::seeded(7));
         assert!(!unproven.one_wins());
@@ -358,8 +361,9 @@ mod pieced {
         assert_eq!(error.failed(), FailedKind::Refused);
         assert_eq!(
             error.reason(),
-            "a value of 65 bytes needs 5 pieces, and this store keeps one in at most 4 of 16 bytes"
+            "the value is larger than the 64 bytes the store keeps"
         );
+        assert_eq!(store.most_value(), PIECE * 4);
         assert_eq!(small.beneath(), []);
         done(store.set_if(&key(), vec![0; PIECE * 4], None))
             .unwrap()
@@ -778,30 +782,51 @@ mod pieced {
     }
 
     #[test]
-    fn a_batch_with_a_value_too_long_to_keep_deletes_the_pieces_of_the_others() {
+    fn a_batch_whose_piece_cannot_be_written_deletes_the_pieces_of_the_others() {
         let small = Small::default();
         let store = pieced(&small, FakeRandom::seeded(7));
+        let was = done(store.set_if(&key(), long(2), None)).unwrap().unwrap();
         let before = small.beneath();
-        let batch = vec![
-            Write::Set {
-                key: key(),
-                value: long(2),
-                expected: None,
-            },
-            Write::Set {
-                key: at("notes/b"),
-                value: long(5),
-                expected: None,
-            },
-        ];
-        let refused = done(store.write_together(batch)).unwrap_err();
-        assert_eq!(refused.failed(), FailedKind::Refused);
-        assert!(refused.reason().contains("needs 5 pieces"), "{refused}");
+        small.hooked(|kv, call, at| {
+            if call == Call::Set && at.get(1).map(String::as_str) == Some("b") {
+                kv.fail_next(StoreError::refused("the test refused it"));
+            }
+        });
+        let refused = done(store.write_together(batch(was))).unwrap_err();
+        assert_eq!(refused, StoreError::refused("the test refused it"));
         assert_eq!(
             small.beneath(),
             before,
             "a piece of the batch was left beneath"
         );
+    }
+
+    #[test]
+    fn a_batch_with_a_key_or_a_value_too_long_to_keep_asks_nothing_of_the_store() {
+        let small = Small::default();
+        let store = pieced(&small, FakeRandom::seeded(7));
+        small.hooked(|_, call, at| panic!("the store was asked {call:?} at {at:?}"));
+        let long_key = vec!["k".repeat(MOST_KEY_BYTES - 1)];
+        for (key, value, why) in [
+            (at("notes/b"), long(5), "the value is larger than"),
+            (long_key, long(1), "the key is longer than"),
+        ] {
+            let batch = vec![
+                Write::Set {
+                    key: self::key(),
+                    value: long(2),
+                    expected: None,
+                },
+                Write::Set {
+                    key,
+                    value,
+                    expected: None,
+                },
+            ];
+            let refused = done(store.write_together(batch)).unwrap_err();
+            assert_eq!(refused.failed(), FailedKind::Refused);
+            assert!(refused.reason().starts_with(why), "{refused}");
+        }
     }
 
     /// The store in memory, whose batches each move at a write they were
