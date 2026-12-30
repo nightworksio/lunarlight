@@ -10,7 +10,15 @@ pub(super) const ENGINES: &[Component] = &[
     // nothing.
     core("lunarlight-slack", Layer::Engines),
     core("lunarlight-redact", Layer::Engines),
-    core("lunarlight-webhook", Layer::Engines),
+    // An `OpenID` Connect ID token, or a bearer token, held to the rules a
+    // caller states: its key set and its signature `crypto`'s, its times
+    // `clock`'s and its claims' patterns `glob`'s. It names nothing of its
+    // layer.
+    core("lunarlight-openid", Layer::Engines),
+    // The vendors' webhook schemes. Its `id-token` feature checks the
+    // token Microsoft's Bot Framework sends under the rules of `openid`, so
+    // it stands a rank above it.
+    at(1, core("lunarlight-webhook", Layer::Engines)),
     core("lunarlight-statement", Layer::Engines),
     core("lunarlight-messageformat", Layer::Engines),
     // A crate's messages, each one of `messageformat`'s, in a file for each
@@ -191,8 +199,8 @@ pub(super) const ENGINES: &[Component] = &[
     // `signature`'s `cavage`, a rank below it.
     at(1, core("lunarlight-activitypub", Layer::Engines)),
     // A post to a chat, written in its vendor's markup through `markdown`'s
-    // chat profiles. It names `oauth`, `webhook` and `slack` of its layer
-    // too, and `gateway`, which is a rank above them, so it stands a rank
-    // above `gateway`.
+    // chat profiles. It names `oauth`, `openid` and `slack` of its layer
+    // too, and `gateway` and `webhook`, which are a rank above them, so it
+    // stands a rank above those.
     at(2, core("lunarlight-chat", Layer::Engines)),
 ];
