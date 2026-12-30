@@ -12,12 +12,13 @@ import {
     MOST_BYTES,
     MOST_DEPTH,
     MOST_ITEMS,
+    says,
 } from '../src/index.ts';
 
 test("the bounds and the kinds are the crate's own", () => {
     const { KINDS: kinds, LIMITS: limits } = tables('cbor');
     expect(limits).toEqual({ bytes: MOST_BYTES, depth: MOST_DEPTH, items: MOST_ITEMS });
-    expect(kinds).toEqual(KINDS);
+    expect(kinds).toEqual(KINDS.map((kind) => [kind, says(kind)]));
 });
 
 test('each item answers as what it is and as nothing else', () => {
