@@ -1,9 +1,9 @@
 // The names of one scope, each of its own, as the Rust crate's `Scope` takes them.
 
-import { classOf, lower } from '@nightworksio/lunarlight-shared';
+import { lower } from '@nightworksio/lunarlight-shared';
 import { between, cased, type Casing } from '@nightworksio/lunarlight-named';
+import { isAlphanumeric, isMark } from '@nightworksio/lunarlight-unicode';
 
-import { ALPHABETIC, MARKS, NUMERIC } from './data.ts';
 import type { Language } from './escape.ts';
 import { isReserved, type Place, spelled } from './reserved.ts';
 
@@ -118,30 +118,29 @@ function wrong(held: string | undefined): string {
 }
 
 /**
- * What finds a character beyond ASCII that a name would lose the meaning of: a letter of any
- * script, a number or a combining mark. It reads by code point, so a letter beyond the first plane
- * is one character. Each class is the crate's table, in `data.ts`, where the engine's own
- * `\p{Alphabetic}` answers by the Unicode it was built with. `lost` makes it the first time it is
- * asked.
+ * `z`, the last letter of ASCII: every letter and digit a name of ASCII keeps stands at it or
+ * before it, and every character after it that is a letter, a number or a mark is beyond ASCII.
  */
-const READ: { held?: RegExp } = {};
+const LAST_KEPT = 0x7a;
 
 /**
- * The first character of `text` that a name of ASCII would lose the meaning of.
+ * The first character of `text` that a name of ASCII would lose the meaning of: one beyond ASCII
+ * that is a letter of any script, a number or a combining mark. It reads by code point, so a letter
+ * beyond the first plane is one character, and asks `unicode`'s tables, where the engine's own
+ * `\p{Alphabetic}` answers by the Unicode it was built with.
  *
  * A word ends at every character that is no ASCII letter or digit, which is what a full stop, a
  * dash or a no-break space is for, in ASCII or beyond it. A letter is another matter: `café` would
  * be named `caf`, `e` with U+0301 after it `cafe`, and a name in Cyrillic alone would be nothing.
  */
 function lost(text: string): string | undefined {
-    READ.held ??= losing();
-    return READ.held.exec(text)?.[0];
-}
-
-/** The pattern of one character beyond ASCII that is a letter, a number or a mark. */
-function losing(): RegExp {
-    const held = `${classOf(ALPHABETIC)}${classOf(NUMERIC)}${classOf(MARKS)}`;
-    return new RegExp(String.raw`(?!\p{ASCII})[${held}]`, 'u');
+    for (const character of text) {
+        const code = Number(character.codePointAt(0));
+        if (code > LAST_KEPT && (isAlphanumeric(code) || isMark(code))) {
+            return character;
+        }
+    }
+    return undefined;
 }
 
 /** A name as it is found free, with the name wanted and the source that has it where it yielded. */
@@ -279,8 +278,8 @@ export class Roll {
  *   ASCII letter or digit and leaves it out of the name. That is right of a full stop, a dash or a
  *   space, in ASCII or beyond it (`…`, `’`, `–`, a no-break space). A letter of any script, a
  *   number or a combining mark beyond ASCII is not left out: such a text is refused, with the
- *   first such character named. The letters, the numbers and the marks are the crate's tables,
- *   in `data.ts`, of one version of Unicode in every runtime.
+ *   first such character named. The letters, the numbers and the marks are the tables of
+ *   `@nightworksio/lunarlight-unicode`, of one version of Unicode in every runtime.
  * - A scope holds {@link Scope.NAMES} names and a name is {@link Scope.LENGTH} bytes at most,
  *   unless its options say otherwise. A name that is taken tries each number in turn, so the bound
  *   on names is the bound on that work too.
