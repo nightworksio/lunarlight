@@ -4,7 +4,7 @@
 use std::fmt;
 
 pub(crate) use lunarlight_ident::email::{Characters, dot_atom};
-pub use lunarlight_idna::host::is_host_name;
+use lunarlight_idna::host::is_host_name;
 
 use crate::error::{Error, Kind};
 
