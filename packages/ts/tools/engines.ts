@@ -50,10 +50,20 @@ interface Verified {
 }
 
 /**
+ * An ID token the module checked. A build with `webhook-id-token` makes it the delivery it is taken
+ * once as.
+ */
+interface IdToken {
+    id(): string;
+    verified?(): Verified;
+}
+
+/**
  * What the glue of the module exports, of the engines it was built with. Every credential a call
  * takes is handed beside its request, which names it by its place.
  */
 export interface Engines {
+    readonly versions?: () => string;
     readonly Redactor?: new (rules: string, values: string[], names: Names) => Redactor;
     readonly Learned?: new (
         rules: string,
@@ -70,9 +80,9 @@ export interface Engines {
     readonly readStatements?: (bytes: Uint8Array, options: string) => string;
     readonly verify?: (request: string, body: Uint8Array, secrets: string[]) => Verified;
     readonly verifyToken?: (request: string, secrets: string[]) => Verified;
-    readonly checkIdToken?: (request: string, secrets: string[]) => { verified(): Verified };
-    readonly screenIdToken?: (request: string, secrets: string[]) => string;
-    readonly checkBotFramework?: (request: string, secrets: string[]) => { verified(): Verified };
+    readonly openidCheck?: (request: string, secrets: string[]) => IdToken;
+    readonly openidScreen?: (request: string, secrets: string[]) => string;
+    readonly checkBotFramework?: (request: string, secrets: string[]) => IdToken;
     readonly botFrameworkEndorsement?: (jwks: string, channel: string) => string;
     readonly once?: (
         verified: Verified,
@@ -82,7 +92,7 @@ export interface Engines {
 }
 
 /** The engines whose vectors the module answers. */
-export const ENGINES = ['redact', 'statement', 'webhook'] as const;
+export const ENGINES = ['openid', 'redact', 'statement', 'webhook'] as const;
 
 /** An engine of the module. */
 export type Engine = (typeof ENGINES)[number];
@@ -90,6 +100,7 @@ export type Engine = (typeof ENGINES)[number];
 /** What `engines` answers for the vectors of `engine`. */
 export function answering(engine: Engine, engines: Engines): Answer {
     const answers: Record<Engine, (input: Fields) => unknown> = {
+        openid: (input) => accepted(engines, input),
         redact: (input) => redact(engines, input),
         statement: (input) => statement(engines, input),
         webhook: (input) => webhook(engines, input),
@@ -99,10 +110,10 @@ export function answering(engine: Engine, engines: Engines): Answer {
 
 /**
  * The places a refusal of the module names beside its kind, as the vectors of `engine` expect them:
- * for webhook, which time is refused, which the module says in its error's `detail`.
+ * for openid and webhook, which time is refused, which the module says in its error's `detail`.
  */
 export function placesOf(engine: Engine): Places {
-    if (engine !== 'webhook') {
+    if (engine !== 'openid' && engine !== 'webhook') {
         return () => ({});
     }
     return (error) => {
@@ -453,10 +464,10 @@ async function webhook(engines: Engines, input: Fields): Promise<unknown> {
     const secrets: string[] = [];
     const headers = carried(rest['headers'], secrets);
     if (id_token !== undefined) {
-        verified = idToken(engines, fields(id_token), now, secrets);
+        verified = presented(idToken(engines, fields(id_token), now, secrets));
     } else if (bot_framework !== undefined) {
         const request = JSON.stringify({ ...fields(bot_framework), headers, now });
-        verified = present(engines.checkBotFramework)(request, secrets).verified();
+        verified = presented(present(engines.checkBotFramework)(request, secrets));
     } else if (openid === undefined) {
         const bytes =
             body === undefined ? decoded(text(body_base64)) : new TextEncoder().encode(text(body));
@@ -479,12 +490,18 @@ async function webhook(engines: Engines, input: Fields): Promise<unknown> {
     return proven(kept);
 }
 
+/** The id of the ID token a vector of openid presents, which the engine accepts. */
+function accepted(engines: Engines, input: Fields): unknown {
+    const { now, ...given } = fields(input);
+    return { id: idToken(engines, given, now, []).id() };
+}
+
 /**
- * What the engine verifies of the ID token `given` asks of, as of `now`, its credentials lent to
+ * What the engine checks of the ID token `given` asks of, as of `now`, its credentials lent to
  * `secrets`: screened first, with no key, where the input asks, and refused by the screen where it
  * would be.
  */
-function idToken(engines: Engines, given: Fields, now: unknown, secrets: string[]): Verified {
+function idToken(engines: Engines, given: Fields, now: unknown, secrets: string[]): IdToken {
     const { screen, jwks, ...asked } = given;
     const rules: Record<string, unknown> = { ...asked };
     for (const field of ['token', 'nonce', 'access_token', 'code']) {
@@ -493,10 +510,21 @@ function idToken(engines: Engines, given: Fields, now: unknown, secrets: string[
         }
     }
     if (screen === true) {
-        present(engines.screenIdToken)(JSON.stringify({ ...rules, now }), secrets);
+        present(engines.openidScreen)(JSON.stringify({ ...rules, now }), secrets);
     }
     const request = JSON.stringify({ ...rules, jwks, now });
-    return present(engines.checkIdToken)(request, secrets).verified();
+    return present(engines.openidCheck)(request, secrets);
+}
+
+/**
+ * `token` as the delivery it is taken once as, which a build has where it carries
+ * `webhook-id-token`. It is asked of the token, whose method reads it.
+ */
+function presented(token: IdToken): Verified {
+    if (token.verified === undefined) {
+        throw new TypeError('the module was built without webhook-id-token');
+    }
+    return token.verified();
 }
 
 /** The place of the text `value` in `secrets`, to which it is added. */
