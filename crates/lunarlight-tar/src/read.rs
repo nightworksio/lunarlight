@@ -201,7 +201,7 @@ pub fn read(archive: &[u8], limits: Limits) -> Result<Vec<Entry<'_>>, Error> {
         match went {
             Ok(true) => {}
             Ok(false) => return Ok(reader.entries),
-            Err(kind) => return Err(Error::at(kind, reader.header)),
+            Err(kind) => return Err(Error::new(kind, reader.header)),
         }
     }
 }

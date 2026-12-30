@@ -141,7 +141,7 @@ mod runner {
         let archive = unhex(input.archive_hex.as_deref().unwrap()).unwrap();
         match read(&archive, input.limits()) {
             Ok(entries) => json!({ "ok": entries.iter().map(entry).collect::<Vec<_>>() }),
-            Err(error) => json!({ "error": error.kind(), "header": error.header() }),
+            Err(error) => json!({ "error": error.kind(), "header": error.at() }),
         }
     }
 
