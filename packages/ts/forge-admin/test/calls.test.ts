@@ -1,8 +1,9 @@
+import { run } from '../../http/src/index.ts';
 import { inspect } from 'node:util';
 
 import { describe, expect, test } from 'vitest';
 
-import { Api, type Flow, ForgeError, run } from '../../forge/src/index.ts';
+import { Api, type Flow, ForgeError } from '../../forge/src/index.ts';
 import { Secret } from '../../secret/src/index.ts';
 import {
     NewHook,

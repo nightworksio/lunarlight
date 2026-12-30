@@ -2,7 +2,6 @@
 // with, and a change of one file or several written as one commit, each file compared with what it
 // expects.
 
-import { longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
 import { base64, percentEncode } from '@nightworksio/lunarlight-encoding';
 import { longerThan, utf8 } from '@nightworksio/lunarlight-shared';
 import type { Node } from '@nightworksio/lunarlight-json';

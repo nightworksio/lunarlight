@@ -1,6 +1,7 @@
+import { run } from '../../http/src/index.ts';
 import { describe, expect, test } from 'vitest';
 
-import { Api, ForgeError, run } from '../../forge/src/index.ts';
+import { Api, ForgeError } from '../../forge/src/index.ts';
 import { type TokenInfo, tokenSelf } from '../src/index.ts';
 
 /** What GitLab's token reads of itself in `body`. */

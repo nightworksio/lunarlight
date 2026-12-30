@@ -541,9 +541,6 @@ importers:
       '@nightworksio/lunarlight-encoding':
         specifier: workspace:^
         version: link:../encoding
-      '@nightworksio/lunarlight-http':
-        specifier: workspace:^
-        version: link:../http
       '@nightworksio/lunarlight-json':
         specifier: workspace:^
         version: link:../json
@@ -564,6 +561,9 @@ importers:
 
   forge:
     dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
       '@nightworksio/lunarlight-calendar':
         specifier: workspace:^
         version: link:../calendar
@@ -618,15 +618,24 @@ importers:
       '@nightworksio/lunarlight-forge':
         specifier: workspace:^
         version: link:../forge
+      '@nightworksio/lunarlight-http':
+        specifier: workspace:^
+        version: link:../http
       '@nightworksio/lunarlight-said':
         specifier: workspace:^
         version: link:../said
 
   forge-contents:
     dependencies:
+      '@nightworksio/lunarlight-encoding':
+        specifier: workspace:^
+        version: link:../encoding
       '@nightworksio/lunarlight-forge':
         specifier: workspace:^
         version: link:../forge
+      '@nightworksio/lunarlight-http':
+        specifier: workspace:^
+        version: link:../http
       '@nightworksio/lunarlight-said':
         specifier: workspace:^
         version: link:../said
@@ -651,6 +660,9 @@ importers:
       '@nightworksio/lunarlight-forge':
         specifier: workspace:^
         version: link:../forge
+      '@nightworksio/lunarlight-http':
+        specifier: workspace:^
+        version: link:../http
       '@nightworksio/lunarlight-json':
         specifier: workspace:^
         version: link:../json
@@ -660,9 +672,15 @@ importers:
 
   forge-pulls:
     dependencies:
+      '@nightworksio/lunarlight-encoding':
+        specifier: workspace:^
+        version: link:../encoding
       '@nightworksio/lunarlight-forge':
         specifier: workspace:^
         version: link:../forge
+      '@nightworksio/lunarlight-http':
+        specifier: workspace:^
+        version: link:../http
       '@nightworksio/lunarlight-shared':
         specifier: workspace:^
         version: link:../shared
@@ -1491,9 +1509,6 @@ importers:
       '@nightworksio/lunarlight-crypto-rustcrypto':
         specifier: workspace:^
         version: link:../crypto-rustcrypto
-      '@nightworksio/lunarlight-encoding':
-        specifier: workspace:^
-        version: link:../encoding
       '@nightworksio/lunarlight-http':
         specifier: workspace:^
         version: link:../http

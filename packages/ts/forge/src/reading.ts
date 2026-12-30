@@ -1,7 +1,7 @@
 // One file on a branch read with what a write names to replace it and the `ETag` it was answered
 // with, as each forge answers it.
 
-import { fromBase64 } from '@nightworksio/lunarlight-encoding';
+import { fromBase64, percentEncode } from '@nightworksio/lunarlight-encoding';
 import {
     type Flow,
     type HttpRequest,
@@ -9,7 +9,6 @@ import {
     type Send,
     type Step,
     Validators,
-    percentEncode,
     replacing,
     run,
 } from '@nightworksio/lunarlight-http';

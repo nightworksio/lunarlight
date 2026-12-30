@@ -1,6 +1,7 @@
 // Issues past a repository's own listing: those in one milestone, and those of every project of a
 // GitLab group, each with the project it is in.
 
+import { percentForm } from '@nightworksio/lunarlight-encoding';
 import {
     Issue,
     Listing,
@@ -8,7 +9,6 @@ import {
     type Owner,
     type Which,
 } from '@nightworksio/lunarlight-forge';
-import { percentForm } from '@nightworksio/lunarlight-forge/family/files';
 import { pageSize, stateOf } from '@nightworksio/lunarlight-forge/family/listing';
 
 import { groupUrl } from './group.ts';
