@@ -56,6 +56,11 @@ export class Stream implements Public {
      * back once for each line and not for each piece.
      */
     #holding: { readonly from: number; readonly to: number } | undefined;
+    /**
+     * The words of the lines of a body that are let go of while an end may still run back over
+     * them, as too many bytes of them would be held: the marker is written in their place.
+     */
+    #standIn: Range[] = [];
     /** What the last line each reading after the first read left to the next, in turn. */
     #again: Carried[] = afresh();
     /**
@@ -114,9 +119,10 @@ export class Stream implements Public {
         if (this.#holding?.from !== until) {
             // A line too long to read is not read for a key either.
             const carried = this.#overlong ? undefined : this.#carried;
+            this.#standIn = [];
             this.#holding = {
                 from: until,
-                to: this.#rules.heldBack(this.#held, until, carried, this.#looked),
+                to: this.#rules.heldBack(this.#held, until, carried, this.#looked, this.#standIn),
             };
         }
         return this.#holding.to;
@@ -234,7 +240,7 @@ export class Stream implements Public {
      */
     #release(most: number, out: Uint8Array[]): void {
         const unread = this.#unread();
-        const overlong = unread
+        const overlong = [...unread, ...this.#standIn]
             .filter(([start]) => meets([[0, most]], start, start + 1))
             .map(([start, end]): Span => ({ start, end, order: OVERLONG }));
         const found = this.#rules.spans(
@@ -247,6 +253,7 @@ export class Stream implements Public {
         );
         // With lines, one is let go of whole, and what is next is another. Without, a marker that is
         // already there is let go of whole, or the rest of it would be read as text.
+        this.#standIn = [];
         const until = this.#rules.byLine ? most : Rules.cut(found, most);
         this.#overlong = false;
         this.#cut = false;

@@ -1,9 +1,8 @@
 import { expect, test, vi } from 'vitest';
 
 import { LONGEST_EDGE, RUN } from '../src/block.ts';
-import { LONGEST_BODY_LINE } from '../src/body.ts';
 import { Redactor, shapes } from '../src/index.ts';
-import { READINGS, Rules } from '../src/rules.ts';
+import { MOST_HELD_BYTES, READINGS, Rules } from '../src/rules.ts';
 import { Spared } from '../src/spared.ts';
 import { Compiled } from '../src/shape.ts';
 import { chunks, joined, known, streamed, together, utf8, whole } from './texts.ts';
@@ -175,14 +174,24 @@ test('a stream holds back the lines of a body an end could run back over, and no
         rules.heldBack(utf8(text), text.length, open && { open });
     expect(held(`a b\n${full}\n${full}\nQUI=\n`)).toBe(4);
     expect(held(`a b\n${full}\n`)).toBe(4);
-    // No key writes a line longer than one of a body, so none above such a line is held.
-    const long = 'QUJD'.repeat(LONGEST_BODY_LINE / 4 + 1);
-    const most = 'QUJD'.repeat(LONGEST_BODY_LINE / 4);
-    expect(held(`${full}\n${long}\n${full}\n`)).toBe(65);
-    expect(held(`${full}\n${most}\n${full}\n`)).toBe(0);
-    // An end in such a line runs back over the lines above it all the same.
+    // A long line of a body is held as a short one is, and so are the lines an end in it runs back
+    // over.
+    const long = 'QUJD'.repeat(129);
+    expect(held(`${full}\n${long}\n${full}\n`)).toBe(0);
     const ending = joined(`-----END PRIV<>ATE KEY----- ${long}`);
     expect(held(`a b\n${full}\n${ending}\n`)).toBe(4);
+    // No more bytes of them than MOST_HELD_BYTES are held, and of each line above those, the word
+    // stands in for itself.
+    const wide = `${'QUJD'.repeat(500)}\n`;
+    const text = wide.repeat(40);
+    const standIn: [number, number][] = [];
+    const lines = Math.floor(MOST_HELD_BYTES / wide.length);
+    expect(rules.heldBack(utf8(text), text.length, undefined, undefined, standIn)).toBe(
+        (40 - lines) * wide.length,
+    );
+    const words = Array.from({ length: 40 - lines }, (_, line) => line * wide.length);
+    expect(standIn).toEqual(words.map((start) => [start, start + 2000]));
+    expect(held(wide.repeat(lines))).toBe(0);
     expect(held('a b\nQUI=\n')).toBe(9);
     expect(held(`a b\nQUI=\n${full}\n`)).toBe(9);
     expect(held(`a b\n${full}\nQUI=\n${full}\n`)).toBe(74);
@@ -229,16 +238,27 @@ test('a stream holds back the lines of a body an end could run back over, and no
     expect(none.heldBack(utf8(`${full}\n`), 65, undefined)).toBe(65);
 });
 
-test('of a body of lines longer than any a key has, a stream holds one line at a time', () => {
+test('a stream holds a body of long lines to a bound, and shows none of it', () => {
     const redactor = new Redactor();
-    const line = `${'QUJD'.repeat(LONGEST_BODY_LINE / 4 + 1)}\n`;
+    const line = `${'QUJD'.repeat(500)}\n`;
+    const end = joined('-----END PRIV<>ATE KEY-----\n');
+    const heldBack = vi.spyOn(Rules.prototype, 'heldBack');
     const stream = redactor.stream();
-    expect(stream.push(utf8(line))).toHaveLength(0);
-    for (let turn = 0; turn < RUN; turn++) {
-        expect(together([stream.push(utf8(line))])).toBe(line);
+    const out: Uint8Array[] = [];
+    for (let turn = 0; turn < 40; turn++) {
+        out.push(stream.push(utf8(line)));
     }
-    expect(together([stream.finish()])).toBe(line);
-    const text = line.repeat(3) + joined('-----END PRIV<>ATE KEY-----\n');
+    const held = heldBack.mock.calls.map(([text]) => text.length);
+    heldBack.mockRestore();
+    expect(Math.max(...held)).toBeLessThanOrEqual(MOST_HELD_BYTES + line.length);
+    // What is let go of before the end arrives is the marker in place of each word.
+    const early = Math.ceil(40 - MOST_HELD_BYTES / line.length);
+    expect(together(out)).toBe('[REDACTED]\n'.repeat(early));
+    out.push(stream.push(utf8(end)), stream.finish());
+    expect(together(out)).toBe('[REDACTED]\n'.repeat(early + 1));
+    expect(Object.fromEntries(stream.report)).toEqual({ overlong: early, 'shape:private_key': 1 });
+    // Where the lines fit, the stream answers as the whole text does.
+    const text = line.repeat(30) + end;
     expect(streamed(redactor.stream(), text.split(/(?<=\n)/u).map(utf8))).toEqual(
         whole(redactor, text),
     );
