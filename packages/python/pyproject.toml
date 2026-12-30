@@ -4,7 +4,7 @@
 # `uv run pytest` runs every package's tests.
 
 [tool.uv.workspace]
-members = ["secret", "redact", "statement", "locale", "messageformat", "webhook", "trace", "cloudevents", "doctor", "egress", "cassette", "problem", "http", "schedule", "hls", "session", "token"]
+members = ["secret", "redact", "statement", "locale", "messageformat", "webhook", "trace", "cloudevents", "doctor", "egress", "cassette", "problem", "http", "schedule", "hls", "session", "token", "webauthn"]
 
 [tool.uv.sources]
 lunarlight-native = { path = "../../bindings/python" }
@@ -25,6 +25,7 @@ lunarlight-schedule = { workspace = true }
 lunarlight-hls = { workspace = true }
 lunarlight-session = { workspace = true }
 lunarlight-token = { workspace = true }
+lunarlight-webauthn = { workspace = true }
 
 [dependency-groups]
 test = ["pytest==9.2.0"]
@@ -36,7 +37,7 @@ default-groups = ["test", "lint"]
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config"]
 pythonpath = ["testing"]
-testpaths = ["secret/tests", "redact/tests", "statement/tests", "locale/tests", "messageformat/tests", "webhook/tests", "trace/tests", "cloudevents/tests", "doctor/tests", "egress/tests", "cassette/tests", "problem/tests", "http/tests", "schedule/tests", "hls/tests", "session/tests", "token/tests", "testing"]
+testpaths = ["secret/tests", "redact/tests", "statement/tests", "locale/tests", "messageformat/tests", "webhook/tests", "trace/tests", "cloudevents/tests", "doctor/tests", "egress/tests", "cassette/tests", "problem/tests", "http/tests", "schedule/tests", "hls/tests", "session/tests", "token/tests", "webauthn/tests", "testing"]
 xfail_strict = true
 
 [tool.mypy]
