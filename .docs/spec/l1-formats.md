@@ -7,7 +7,7 @@ events, a schedule or a name in code. Versions, identifiers and URLs are
 in [L1 names](l1-names.md), the readers of archives in
 [L1 archives](l1-archives.md), and the others in [L1 values](l1.md).
 
-## L1 `lunarlight-xml` (Rust only)
+## L1 `lunarlight-xml` (Rust; TypeScript for its HTML reader)
 
 - XML a stranger wrote, read over `quick-xml` with the bytes of every part:
   an element's name, start tag, end tag, inside and whole; an attribute's
@@ -63,7 +63,8 @@ in [L1 names](l1-names.md), the readers of archives in
   stream, not a tree builder: nothing is moved or made up, so the adoption
   agency, foster parenting and the elements a browser adds are left out.
   Only a tag the text ends in is refused, besides the limits; time is
-  linear in the text times the depth. With `Options::flat`, an element
+  linear in the text: the elements open keep what a tag asks of them.
+  With `Options::flat`, an element
   that would nest past the depth is read beside the deepest, as a browser
   puts it, rather than refused: its start and its end straight after,
   what it held after it, and a `script` or another element whose text is
@@ -78,9 +79,11 @@ in [L1 names](l1-names.md), the readers of archives in
   inline markup the caller accepts. A character XML cannot hold in any
   spelling, such as a control character, is refused rather than written;
   `is_char` is the test the reader applies too.
-- Rust only, as `facts` is. PHP and TypeScript have XML and HTML readers
-  of their own, and the engines that read XML hold their answers in their
-  own vectors. `vectors/xml/` holds what `HtmlEscape` writes, so a writer
+- Reading XML is Rust's alone, as `facts` is; PHP and TypeScript have XML
+  readers of their own, and the engines that read XML hold their answers
+  in their own vectors. The HTML reader, `unescape`, `is_reference_name`
+  and `HtmlEscape` have a TypeScript twin, `packages/ts/xml`, which
+  `jsonld`'s package reads a page with. `vectors/xml/` holds what `HtmlEscape` writes, so a writer
   of HTML in any language can be held to the same answers, and the tree a
   few documents of HTML read as, where a reader is easily wrong.
 - What each refusal says is a message of the crate's catalog, and
@@ -517,12 +520,16 @@ in [L1 names](l1-names.md), the readers of archives in
   (`Answer` and `indexer-protocol` make `AnswerIndexerProtocol`), by the
   casing the vectors of `named`'s `casing/` hold. Any other union names an
   option by its place (`AnswerOption2`).
-- `names` (Rust alone, for a writer of clients) answers the name a
-  language writes each named type by.
-- `objects` (Rust alone, for a writer of clients) answers the name a
+- `names` (for a writer of clients) answers the name a language writes
+  each named type by.
+- `objects` (for a writer of clients) answers the name a
   language writes each object a value of a named type is one of by: itself
   where it is a struct or a tagged union, and of a union each option, named
   or known by its member; none where a value may be something else.
+- `Opened` says which parts of a model `open` opens, asked of the parts
+  themselves, and `WIDTHS` lists each `format` of a whole number's width;
+  the TypeScript package and the PHP extension give these four too, held
+  to `vectors/codegen/` `objects/`, `names/` and `opened/`.
 - Two names of a schema that the language writes alike are a `Collided`,
   which holds each `Collision`: two types' in any case, or a type's and a
   file's the generator keeps; two fields' of one type; two values' of one
@@ -779,10 +786,11 @@ in [L1 names](l1-names.md), the readers of archives in
 ## L1 `lunarlight-schedule` (Rust + TS + Swift + JVM, ext + c)
 
 - `schedule` reads five-field cron expressions (numbers, `*`, ranges,
-  steps and lists, Sunday as 0 or 7) and the shortcuts `@hourly`,
-  `@daily`, `@weekly` and `@monthly`, within 1024 bytes. Names, `L`, `W`,
-  `#`, `?`, any other shortcut, a sixth field and days that never occur
-  are refused, each with a kind of its own. As Vixie cron reads them, a
+  steps after `*` or a range, and lists, Sunday as 0 or 7) and the
+  shortcuts `@hourly`, `@daily`, `@midnight`, `@weekly`, `@monthly`,
+  `@yearly` and `@annually`, within 1024 bytes. Names, `L`, `W`, `#`, `?`,
+  a step after a single number, any other shortcut, a sixth field and days
+  that never occur are refused, each with a kind of its own. As Vixie cron reads them, a
   day field that starts with `*`, as `*/2` does, narrows nothing: a day
   then matches both fields, and only where both day fields narrow is
   either one matching enough.
@@ -1002,12 +1010,19 @@ in [L1 names](l1-names.md), the readers of archives in
   are between quotes with `utf8`. A part the text format has no type for is
   a gauge of its own; it has no units and no exemplars. An exemplar whose
   labels pass 128 characters is left out, as OpenMetrics asks.
-- `number` holds the spellings: a bound's, Go's `%g`, a moment in seconds,
-  and whole numbers to and from doubles.
+- A family Prometheus' readers would refuse is not written: `write` answers
+  a `WriteError`, a `WriteKind` (`empty_name`, `name_label`,
+  `written_alike`, `empty_label`, `foreign_part`) and the family's place in
+  the slice, with no name in it.
+- `number` holds the spellings: a number read, a bound's, Go's `%g`, a
+  moment in seconds and one read exactly from its digits. A double is cut
+  to a whole number, and a whole sample written as a double, through
+  `lunarlight-number`.
 - **Native histograms are not read.** Neither format has them in a stable
   version: Prometheus scrapes them as protocol buffers.
-- Labels may hold anything, so `Debug` shows their names alone. `MediaError`
-  and a refusal explain themselves behind the `problem` feature, and each
+- Labels may hold anything, so `Debug` shows their names alone.
+  `MediaError`, a refusal and a `WriteError` explain themselves behind the
+  `problem` feature, and each
   says a message of the crate's catalog. Vectors under
   `vectors/exposition/`.
 - Rust only (ADR-0007): an application in another language writes its own
