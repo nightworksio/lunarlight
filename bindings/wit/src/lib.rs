@@ -34,17 +34,17 @@
 //!
 //! # Building it
 //!
-//! `just wit` builds the component and answers every vector through it. The
-//! component is the example `lunarlight_component`, which exports what this
-//! crate implements: the code wit-bindgen writes for an export holds
-//! `unsafe`, which this crate forbids, and which is then the example's.
+//! `just wit` builds the component and answers every vector through it.
+//! The component is the crate `lunarlight-wit-component`, which exports
+//! what this crate implements. The code wit-bindgen writes for an export
+//! holds `unsafe`, which this crate forbids.
 //!
 //! ```sh
-//! cargo build --release -p lunarlight-wit --example lunarlight_component --target wasm32-wasip2
+//! cargo build --release -p lunarlight-wit-component --target wasm32-wasip2
 //! ```
 //!
-//! It exists on `wasm32-wasip2` alone: anywhere else this crate is empty, so
-//! a workspace that names it builds.
+//! This crate exists on `wasm32-wasip2` alone: anywhere else it is empty,
+//! so a workspace that names it builds.
 //!
 //! # Versions
 //!

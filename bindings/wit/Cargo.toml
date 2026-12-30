@@ -63,12 +63,6 @@ webhook-id-token = ["webhook"]
 webhook-sign = ["webhook"]
 zones = ["schedule"]
 
-# The component itself, for a host to run. wit-bindgen's code for an export
-# holds `unsafe`, which is the crate's that exports it.
-[[example]]
-name = "lunarlight_component"
-crate-type = ["cdylib"]
-
 # What only a component is built of: anywhere else the crate is empty.
 [target.'cfg(all(target_os = "wasi", target_env = "p2"))'.dependencies]
 # The surface every engine is reached through.

@@ -1,7 +1,7 @@
 """The component called from Python: a text redacted, and a dial judged by a
 policy that asks this host what a name stands for.
 
-    python3 redact.py lunarlight_component.wasm
+    python3 redact.py lunarlight_wit_component.wasm
 
 It needs wasmtime's Python package (requirements.txt). A record of the world
 is a `Record` with a field for each of its own, named as WIT names it, and a

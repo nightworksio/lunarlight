@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 
 const directory = join(import.meta.dirname, "..");
 const root = join(directory, "../..");
-const TARGET = ["--locked", "--package", "lunarlight-wit", "--target", "wasm32-wasip2"];
+const TARGET = ["--locked", "--target", "wasm32-wasip2"];
 // What cargo made is told as JSON, and what the compiler says of the code to whoever reads.
 const TOLD = ["--message-format", "json-render-diagnostics"];
 // Optimised a little: unoptimised, the vectors of redact alone take some two minutes, as each text is streamed
@@ -14,7 +14,7 @@ const PROFILE = { CARGO_PROFILE_DEV_OPT_LEVEL: "1" };
 // The test reads what this script writes for its answer alone, so what a tool says goes to standard error.
 const OUT = ["ignore", process.stderr, "inherit"];
 
-// What cargo built as `kind`, an example or a test, named `name`: the one file of it that is a component.
+// What cargo built as `kind`, a library or a test, named `name`: the one file of it that is a component.
 function built(command, kind, name) {
   const said = execFileSync("cargo", [...command, ...TARGET, ...TOLD], {
     cwd: root,
@@ -31,8 +31,8 @@ function built(command, kind, name) {
   return made.filenames.find((file) => file.endsWith(".wasm"));
 }
 
-const component = built(["build", "--example", "lunarlight_component"], "example", "lunarlight_component");
-const vectors = built(["test", "--no-run", "--test", "vectors"], "test", "vectors");
+const component = built(["build", "--package", "lunarlight-wit-component"], "cdylib", "lunarlight_wit_component");
+const vectors = built(["test", "--package", "lunarlight-wit", "--no-run", "--test", "vectors"], "test", "vectors");
 const composed = join(dirname(component), "lunarlight_vectors.wasm");
 execFileSync("wac", ["plug", vectors, "--plug", component, "--output", composed], { stdio: OUT });
 
