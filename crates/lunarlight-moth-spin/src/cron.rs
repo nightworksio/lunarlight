@@ -18,6 +18,15 @@
 //! sees it, and runs from its next instant on, so that a job added to a
 //! running application does not run at once for an instant before it was
 //! added.
+//!
+//! A job of a moment, `App::schedule_at`, is looked at by each tick: one
+//! whose moment the application names as come by now is due, and runs for
+//! that moment. Its row holds the tick it last ran at, and the tick that
+//! moves it on to its own runs the job, so it runs once a tick at most
+//! however many instances tick at once. A moment a run left where it was
+//! runs again at the next tick. A job of a moment the table does not know
+//! yet is written in as never run, and runs at the first tick that finds
+//! its moment come.
 
 use std::fmt;
 use std::time::{Duration, SystemTime};
@@ -151,7 +160,7 @@ where
     X: Send + Sync + 'static,
 {
     let mut ticked = Ticked::default();
-    if app.jobs().next().is_some() {
+    if app.jobs().next().is_some() || app.moments().next().is_some() {
         run_due(sql, clock, app, &mut ticked).await;
     }
     if let Some(queues) = app.queues() {
@@ -210,6 +219,60 @@ where
         let Some(due) = last.and_then(|last| SystemTime::try_from(last).ok()) else {
             continue;
         };
+        match claim(sql, name, ran_to, at).await {
+            Ok(true) => {
+                if let Err(failed) = app.fire(name, due).await {
+                    ticked.broke.push(Broke::Job(failed));
+                }
+            }
+            Ok(false) => {}
+            Err(fault) => ticked.broke.push(Broke::Table(fault)),
+        }
+    }
+    if let Ok(looked_at) = SystemTime::try_from(now) {
+        run_moments(sql, looked_at, at, app, &known, ticked).await;
+    }
+}
+
+/// What the row of a job of a moment holds where it never ran: an instant
+/// before every tick's.
+const NEVER: i64 = i64::MIN;
+
+/// Runs each job of a moment of `app` whose moment has come by the tick's
+/// instant, `looked_at`, which is `at` in milliseconds since the Unix
+/// epoch, where the table, as `known` reads it, holds that no tick of that
+/// instant or after it ran it.
+async fn run_moments<S, X>(
+    sql: &S,
+    looked_at: SystemTime,
+    at: i64,
+    app: &App<X>,
+    known: &[(&str, i64)],
+    ticked: &mut Ticked,
+) where
+    S: Sql,
+    X: Send + Sync + 'static,
+{
+    for name in app.moments() {
+        let moment = app.moment(name).await;
+        let Some(due) = moment.filter(|moment| *moment <= looked_at) else {
+            continue;
+        };
+        let ran_to = match known.iter().find(|(job, _)| *job == name) {
+            Some(&(_, ran_to)) => ran_to,
+            None => {
+                if let Err(fault) = met(sql, name, NEVER).await {
+                    ticked.broke.push(Broke::Table(fault));
+                    continue;
+                }
+                NEVER
+            }
+        };
+        // A tick of this instant ran it, or a machine whose clock is ahead
+        // did, which is not run again until now reaches it.
+        if ran_to >= at {
+            continue;
+        }
         match claim(sql, name, ran_to, at).await {
             Ok(true) => {
                 if let Err(failed) = app.fire(name, due).await {

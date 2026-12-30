@@ -163,6 +163,10 @@ so that of the instances that tick at once one runs each job.
 A job that fell behind runs once, for the last instant it missed; a job
 the table does not know yet runs from its next instant on.
 
+A job of a moment, `App::schedule_at`, is looked at by each tick, and
+runs for its moment once the application names it as come, once a tick
+at most across the instances.
+
 A job an answer wakes, a `Wake`, is left on
 it: the component waits for no instant past its answer, so a job runs
 by the cron trigger alone.

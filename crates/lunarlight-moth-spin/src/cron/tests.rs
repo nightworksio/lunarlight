@@ -541,3 +541,55 @@ fn a_poll_is_told_of_where_it_handled_any_message_whatever_became_of_it() {
         );
     }
 }
+
+/// An application whose job `post` runs at the moment it holds, where it
+/// holds one.
+fn posting(moment: Option<SystemTime>) -> App<Ran> {
+    let held = Arc::new(Mutex::new(moment));
+    App::new(Ran::default())
+        .schedule_at(
+            "post",
+            move |_| {
+                let moment = *held.lock().unwrap();
+                async move { Ok::<_, Stuck>(moment) }
+            },
+            mark,
+        )
+        .unwrap()
+}
+
+#[tokio::test]
+async fn a_job_of_a_moment_runs_once_a_tick_for_its_moment_once_it_came() {
+    let sqlite = Sqlite::in_memory().unwrap();
+    let clock = FakeClock::at(at(30));
+    let app = posting(Some(due(45)));
+    tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert!(app.context().runs().is_empty(), "its moment has not come");
+    assert!(rows(&sqlite).await.is_empty());
+
+    clock.set(at(50));
+    let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert_eq!(ticked.said(), Ok(()));
+    assert_eq!(app.context().runs(), [("post".to_owned(), due(45))]);
+    assert_eq!(
+        rows(&sqlite).await,
+        [("post".to_owned(), at(50).as_millisecond())]
+    );
+    // A tick of the same instant, on another instance, runs nothing.
+    tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert_eq!(app.context().runs().len(), 1);
+    // The moment a run left where it was runs again at the next tick.
+    clock.set(at(110));
+    tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert_eq!(app.context().runs().len(), 2);
+}
+
+#[tokio::test]
+async fn a_job_of_no_moment_runs_at_no_tick() {
+    let sqlite = Sqlite::in_memory().unwrap();
+    let clock = FakeClock::at(at(30));
+    let app = posting(None);
+    let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert_eq!(ticked.said(), Ok(()));
+    assert!(app.context().runs().is_empty());
+}
