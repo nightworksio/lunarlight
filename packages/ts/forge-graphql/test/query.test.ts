@@ -70,7 +70,7 @@ describe("a caller's GraphQL query", () => {
         const declined = refused(() =>
             asked('{"data": null, "errors": [{"message": "a"}, {"message": "b"}]}'),
         );
-        expect([declined.kind, declined.said]).toEqual(['declined', 'a; b']);
+        expect([declined.kind, declined.answered]).toEqual(['declined', 'a; b']);
         // An error that says nothing adds nothing to what is said.
         const unsaid = refused(() =>
             asked('{"data": null, "errors": [{"type": "X"}, {"message": "b"}]}'),

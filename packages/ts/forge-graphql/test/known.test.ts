@@ -32,7 +32,7 @@ function refused(failed: unknown): [string, string | undefined] {
     if (!(failed instanceof ForgeError)) {
         throw new Error('the flow was not refused');
     }
-    return [failed.kind, failed.said];
+    return [failed.kind, failed.answered];
 }
 
 describe('files a commit is to leave', () => {

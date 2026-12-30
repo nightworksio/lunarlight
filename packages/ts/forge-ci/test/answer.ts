@@ -274,7 +274,7 @@ function changing(flow: Annotating): Flow<unknown> {
                 const failed = {
                     error: error.kind,
                     status: cause.status ?? null,
-                    said: cause.said ?? null,
+                    said: cause.answered ?? null,
                     sent: error.sent,
                 };
                 return { act: 'done', found: new Written({ failed }) };

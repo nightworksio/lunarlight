@@ -208,7 +208,10 @@ function page(url: string, most: number): string {
  */
 function reported(forge: Forge, response: HttpResponse): string {
     if (response.status === 404) {
-        throw new ForgeError('missing', { status: response.status, said: saidIn(response) });
+        throw new ForgeError('missing', {
+            status: response.status,
+            answered: saidIn(response),
+        });
     }
     return checked(forge, response);
 }

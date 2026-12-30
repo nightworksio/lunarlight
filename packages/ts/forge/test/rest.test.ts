@@ -87,7 +87,7 @@ describe('GraphQL', () => {
                 '{"data": null, "errors": [{"message": "Pull request is not mergeable"}, {"type": "X"}, {"message": {"a": 1}}, 7]}',
             ),
         );
-        expect([error.kind, error.status, error.said]).toEqual([
+        expect([error.kind, error.status, error.answered]).toEqual([
             'declined',
             200,
             'Pull request is not mergeable; {"a":1}',
@@ -263,7 +263,7 @@ describe('the alerts of GitLab', () => {
         const page =
             '{"data": {"project": {"vulnerabilities": {"nodes": [{"id": "gid://x", "state": "DETECTED", "detectedAt": "2026-01-01T00:00:00Z"}], "pageInfo": {"hasNextPage": false}}}}, "errors": [{"message": "No access"}]}';
         const error = refused(() => listing.answer(response(200, page)));
-        expect([error.kind, error.said]).toEqual(['declined', 'No access']);
+        expect([error.kind, error.answered]).toEqual(['declined', 'No access']);
         listing.start();
         const unread = page.replace(', "errors": [{"message": "No access"}]', '');
         expect(kindOf(() => listing.answer(response(200, unread)))).toBe('malformed');
