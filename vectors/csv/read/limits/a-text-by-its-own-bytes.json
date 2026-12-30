@@ -8,6 +8,8 @@
     }
   },
   "expect": {
-    "error": "too_large"
+    "error": "too_large",
+    "at": 2,
+    "line": 1
   }
 }

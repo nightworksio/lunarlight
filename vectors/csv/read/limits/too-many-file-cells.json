@@ -8,6 +8,8 @@
     }
   },
   "expect": {
-    "error": "too_many_file_cells"
+    "error": "too_many_file_cells",
+    "at": 8,
+    "line": 3
   }
 }
