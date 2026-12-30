@@ -35,9 +35,7 @@ mod tests {
 
     #[test]
     fn a_host_without_random_bytes_says_what_cannot_be_made_and_keeps_its_account() {
-        let error = RandomError::Unavailable {
-            detail: "getrandom: this target is not supported".to_owned(),
-        };
+        let error = RandomError::unavailable("getrandom: this target is not supported");
         let problem = error.explain(NO_RANDOM);
         assert_eq!(problem.code(), NO_RANDOM);
         assert_eq!(problem.what(), "This host gave no random bytes.");
