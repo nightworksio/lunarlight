@@ -21,6 +21,8 @@ problem = ["dep:lunarlight-problem"]
 serde = ["dep:serde", "dep:serde_json"]
 
 [dependencies]
+# Digits read as a number within a bound, as every component reads one.
+lunarlight-bytes.workspace = true
 # The line an error is on.
 lunarlight-lines.workspace = true
 # What an error says: a message's id with its arguments.

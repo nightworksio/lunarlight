@@ -6,6 +6,7 @@
 
 use std::ops::Deref;
 
+use lunarlight_bytes::leading_digits;
 use zeroize::Zeroizing;
 
 use crate::Kind;
@@ -214,13 +215,7 @@ pub(crate) fn is_number(text: &str) -> bool {
 
 /// Where the digits from `at` end.
 fn digits(bytes: &[u8], at: usize) -> usize {
-    let count = bytes
-        .get(at..)
-        .unwrap_or_default()
-        .iter()
-        .take_while(|byte| byte.is_ascii_digit())
-        .count();
-    at.saturating_add(count)
+    at.saturating_add(leading_digits(bytes.get(at..).unwrap_or_default()))
 }
 
 /// Where the digits from `at` end, where there is at least one.
