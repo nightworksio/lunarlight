@@ -7,15 +7,18 @@
 //! its schema, and a format of any other name stays a word. Each is read as
 //! the RFC that section 7.3 of the validation specification names defines
 //! it, and the TypeScript package reads each the same way, so a string is
-//! of a format in both or in neither.
+//! of a format in both or in neither. A date, a time and a moment are
+//! read by `calendar`'s grammar of RFC 3339, and a reference and a
+//! template by `http`'s, as every reader of a stranger's text reads them.
 
 mod email;
 mod idna;
-mod uri;
 
-use lunarlight_bytes::decimal;
-use lunarlight_calendar::days_in;
+use lunarlight_calendar::{is_date, is_date_time, is_time};
 use lunarlight_http::idempotency::is_uuid;
+use lunarlight_http::reference::{
+    is_iri, is_iri_reference, is_uri, is_uri_reference, is_uri_template,
+};
 use lunarlight_json::Pointer;
 use lunarlight_units::time::iso8601;
 
@@ -51,9 +54,9 @@ pub const FORMATS: [&str; 19] = [
 /// `pattern` does.
 pub(crate) fn holds(format: &str, text: &str, pattern: usize) -> Option<bool> {
     Some(match format {
-        "date-time" => date_time(text),
-        "date" => Cursor::new(text).whole(Cursor::date),
-        "time" => Cursor::new(text).whole(Cursor::time),
+        "date-time" => is_date_time(text),
+        "date" => is_date(text),
+        "time" => is_time(text),
         "duration" => duration(text),
         "email" => email::email(text, false),
         "idn-email" => email::email(text, true),
@@ -61,152 +64,16 @@ pub(crate) fn holds(format: &str, text: &str, pattern: usize) -> Option<bool> {
         "idn-hostname" => idna::idn_hostname(text),
         "ipv4" => matches!(lunarlight_ip::read(text), Ok(std::net::IpAddr::V4(_))),
         "ipv6" => matches!(lunarlight_ip::read(text), Ok(std::net::IpAddr::V6(_))),
-        "uri" => uri::reference(text, uri::Form::Uri),
-        "uri-reference" => uri::reference(text, uri::Form::UriReference),
-        "iri" => uri::reference(text, uri::Form::Iri),
-        "iri-reference" => uri::reference(text, uri::Form::IriReference),
+        "uri" => is_uri(text),
+        "uri-reference" => is_uri_reference(text),
+        "iri" => is_iri(text),
+        "iri-reference" => is_iri_reference(text),
         "uuid" => is_uuid(text),
-        "uri-template" => uri::template(text),
+        "uri-template" => is_uri_template(text),
         "json-pointer" => json_pointer(text),
         "relative-json-pointer" => relative_json_pointer(text),
         "regex" => Regex::new(text, pattern).is_ok(),
         _ => return None,
-    })
-}
-
-/// Whether `text` is a `date-time`: a moment as RFC 3339 writes one, a full
-/// date, `T` in either case, and a full time with its offset, a leap second
-/// taken where UTC adds one. It is the format of that name, for a reader of
-/// a value that has no schema.
-#[must_use]
-pub fn is_date_time(text: &str) -> bool {
-    date_time(text)
-}
-
-/// Whether `text` is a `uri`: a reference with a scheme, each part of it in
-/// the grammar of RFC 3986. It is the format of that name, for a reader of
-/// a value that has no schema.
-#[must_use]
-pub fn is_uri(text: &str) -> bool {
-    uri::reference(text, uri::Form::Uri)
-}
-
-/// Whether `text` is a `uri-reference`: a URI, or a reference relative to
-/// one, the empty text among them, by the grammar of RFC 3986. It is the
-/// format of that name, for a reader of a value that has no schema.
-#[must_use]
-pub fn is_uri_reference(text: &str) -> bool {
-    uri::reference(text, uri::Form::UriReference)
-}
-
-/// A text read a byte at a time, by the grammar of RFC 3339's dates and
-/// times, whose every part is ASCII.
-struct Cursor<'t> {
-    bytes: &'t [u8],
-    at: usize,
-}
-
-impl<'t> Cursor<'t> {
-    const fn new(text: &'t str) -> Self {
-        Self {
-            bytes: text.as_bytes(),
-            at: 0,
-        }
-    }
-
-    /// Whether `read` reads the whole text.
-    fn whole(mut self, read: impl FnOnce(&mut Self) -> Option<()>) -> bool {
-        read(&mut self).is_some() && self.at == self.bytes.len()
-    }
-
-    /// The next byte, read.
-    fn byte(&mut self) -> Option<u8> {
-        let byte = *self.bytes.get(self.at)?;
-        self.at = self.at.saturating_add(1);
-        Some(byte)
-    }
-
-    /// The next byte, read where it is `byte` in either case.
-    fn eat(&mut self, byte: u8) -> Option<()> {
-        let next = self.bytes.get(self.at)?;
-        next.eq_ignore_ascii_case(&byte).then(|| {
-            self.at = self.at.saturating_add(1);
-        })
-    }
-
-    /// The number the next `count` digits write. RFC 3339 counts the
-    /// digits of each part, and a digit is ASCII's alone.
-    fn number(&mut self, count: usize) -> Option<u32> {
-        let end = self.at.checked_add(count)?;
-        let number = decimal(self.bytes.get(self.at..end)?, u32::MAX.into())?;
-        self.at = end;
-        u32::try_from(number).ok()
-    }
-
-    /// `full-date`: a year, a month and a day of that month, which
-    /// February of a leap year counts 29 of.
-    fn date(&mut self) -> Option<()> {
-        let year = self.number(4)?;
-        self.eat(b'-')?;
-        let month = self.number(2)?;
-        self.eat(b'-')?;
-        let day = self.number(2)?;
-        let last = days_in(i64::from(year), i64::from(month));
-        (day >= 1 && i64::from(day) <= last).then_some(())
-    }
-
-    /// `full-time`: an hour, a minute and a second, its fraction, and its
-    /// offset from UTC, `Z` or a sign, hours and minutes. A second of 60 is
-    /// a leap second, which UTC adds after 23:59:59 alone, so it is taken
-    /// where the time less its offset is 23:59.
-    fn time(&mut self) -> Option<()> {
-        let hour = self.number(2)?;
-        self.eat(b':')?;
-        let minute = self.number(2)?;
-        self.eat(b':')?;
-        let second = self.number(2)?;
-        if hour > 23 || minute > 59 || second > 60 {
-            return None;
-        }
-        if self.eat(b'.').is_some() {
-            self.number(1)?;
-            while self.bytes.get(self.at).is_some_and(u8::is_ascii_digit) {
-                self.at = self.at.saturating_add(1);
-            }
-        }
-        let offset = match self.byte()? {
-            b'Z' | b'z' => 0,
-            sign @ (b'+' | b'-') => {
-                let hours = self.number(2)?;
-                self.eat(b':')?;
-                let minutes = self.number(2)?;
-                if hours > 23 || minutes > 59 {
-                    return None;
-                }
-                let offset = i64::from(hours.checked_mul(60)?.checked_add(minutes)?);
-                if sign == b'+' {
-                    offset
-                } else {
-                    offset.checked_neg()?
-                }
-            }
-            _ => return None,
-        };
-        if second == 60 {
-            let local = i64::from(hour.checked_mul(60)?.checked_add(minute)?);
-            let utc = local.checked_sub(offset)?.rem_euclid(24 * 60);
-            return (utc == 23 * 60 + 59).then_some(());
-        }
-        Some(())
-    }
-}
-
-/// `date-time`: a full date, `T` in either case, and a full time.
-fn date_time(text: &str) -> bool {
-    Cursor::new(text).whole(|cursor| {
-        cursor.date()?;
-        cursor.eat(b'T')?;
-        cursor.time()
     })
 }
 
