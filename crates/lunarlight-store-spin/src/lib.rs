@@ -236,7 +236,6 @@ mod sqlite;
 pub use bucket::Bucket;
 pub use database::{Answered, Database, Stored, Unanswered};
 pub use kv::{SpinKv, Swept};
-pub use lunarlight_store_postgres_dialect::Quoting;
 pub use postgres::SpinPostgresSql;
 pub use server::{Field, Held, Returned, Server, Unserved};
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
@@ -246,3 +245,7 @@ pub use spin_postgres::SpinPostgres;
 pub use sql::SpinSql;
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 pub use sqlite::SpinSqlite;
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_store_postgres_dialect::Quoting;
