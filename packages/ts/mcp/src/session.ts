@@ -1,6 +1,6 @@
 // A session: the messages of one client, read one at a time, and what each is answered with.
 
-import { byteLength } from '@nightworksio/lunarlight-shared';
+import { append, byteLength } from '@nightworksio/lunarlight-shared';
 import {
     Document,
     NewValue,
@@ -278,7 +278,7 @@ export class Session {
         this.#number();
         const batch: Batch = { replies: [], whole: false };
         for (const [node, one] of zipped(root.children, read.batch)) {
-            batch.replies.push(...taking(this.#one(server, message, node, one, batch, steps)));
+            append(batch.replies, taking(this.#one(server, message, node, one, batch, steps)));
         }
         // The batch is written once each of its requests is answered, which is at once where
         // none asked the application.
@@ -479,10 +479,10 @@ export class Session {
             return;
         }
         this.#pending.splice(index, 1);
-        steps.push(
+        append(steps, [
             { kind: 'cancelled', ticket: pending.ticket },
             ...written([], this.#settled(pending.batch, undefined)),
-        );
+        ]);
     }
 
     /**
@@ -531,7 +531,7 @@ export class Session {
         if (batch === undefined) {
             return reply;
         }
-        batch.replies.push(...taking(reply));
+        append(batch.replies, taking(reply));
         const open = !batch.whole || this.#pending.some((held) => held.batch === batch);
         return open ? undefined : rpcBatch(batch.replies);
     }
