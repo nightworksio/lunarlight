@@ -317,6 +317,10 @@ pub const CARRIERS: Carriers<Layer> = Carriers {
         "lunarlight-store-sqlite",
         "lunarlight-trace-grpc",
     ],
+    // SHA-1 is broken for anything that must resist a collision; the crypto
+    // crates keep it for the formats that still name it, behind a feature
+    // that is off unless a build asks for it, and so does the umbrella.
+    opt_in: &["sha1"],
 };
 
 /// The feature of a component that converts its errors into a `Problem`.

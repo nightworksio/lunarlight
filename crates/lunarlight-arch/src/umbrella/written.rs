@@ -56,6 +56,9 @@ pub(super) struct Named<'a> {
     pub(super) defaults: bool,
     /// The features of its crate that are its parts, by name.
     pub(super) parts: Vec<&'a str>,
+    /// Those of its parts that a build asks for by name, which the default
+    /// leaves out.
+    pub(super) opt_in: Vec<&'a str>,
     /// The features that reach across the components that its crate
     /// declares, its own name not among them.
     pub(super) across: Vec<&'a str>,
@@ -118,7 +121,7 @@ fn dependency(one: &Named<'_>) -> String {
 /// the `layers` in their order, and the features that reach `across`.
 ///
 /// The default turns on each layer's feature, each component that is in
-/// none, and each part. A layer's feature turns on its components, and a
+/// none, and each part but those a build asks for by name. A layer's feature turns on its components, and a
 /// feature that reaches across, its feature in each component that has
 /// it. A component's feature turns on its crate alone, and each part the
 /// component and that feature of its crate; a component whose name is a
@@ -134,11 +137,12 @@ pub(super) fn manifest(named: &[Named<'_>], layers: &[&str], across: &[&str]) ->
             .filter(|one| one.layer.is_none())
             .map(|one| one.short.to_owned()),
     );
-    default.extend(
-        named
+    default.extend(named.iter().flat_map(|one| {
+        one.parts
             .iter()
-            .flat_map(|one| one.parts.iter().map(move |name| part(one, *name))),
-    );
+            .filter(|name| !one.opt_in.contains(name))
+            .map(move |name| part(one, name))
+    }));
     let mut text = format!("{MANIFEST}\n\n[features]\n");
     text.push_str(&listed("default", &default));
     for layer in layers {

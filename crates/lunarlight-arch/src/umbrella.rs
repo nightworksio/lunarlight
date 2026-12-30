@@ -32,7 +32,9 @@
 //! that feature on in every one of them that has it. A feature of a
 //! component's crate is a part but for [`NO_PART`] and the features that
 //! reach across, so a build of the carrier leaves out of each component
-//! what a build of the crate alone may leave out. Who may name the carrier
+//! what a build of the crate alone may leave out. Every part is in its
+//! default but those of [`Carriers::opt_in`], which a build asks for by
+//! name. Who may name the carrier
 //! is the layering's question, which [`crate::graph`] answers.
 //!
 //! What a whole carrier's manifest and library list follows from the table
@@ -75,6 +77,11 @@ pub struct Carriers<L: 'static> {
     /// name: each reaches a runtime or a C library that no wasm32 target
     /// has, so the carrier's default builds on every target.
     pub native: &'static [&'static str],
+    /// The features of a component's crate that a whole carrier has a part
+    /// for but leaves out of its default, by name: what the crate keeps for
+    /// a build that asks for it, such as a weak hash a format still names,
+    /// so that taking the carrier turns none of them on.
+    pub opt_in: &'static [&'static str],
 }
 
 /// The features of a component's crate that are no part of it: its
@@ -124,6 +131,7 @@ fn over_each<L: Ord, T>(
         layers: &layers,
         across: carriers.across,
         native: carriers.native,
+        opt_in: carriers.opt_in,
         carriers: carriers.crates,
     };
     let mut found = Vec::new();
@@ -140,6 +148,7 @@ struct Judged<'a> {
     layers: &'a [(usize, &'a str)],
     across: &'a [&'a str],
     native: &'a [&'a str],
+    opt_in: &'a [&'a str],
     carriers: &'a [Carrier],
 }
 
@@ -383,7 +392,14 @@ impl Judged<'_> {
                     "{name}'s feature `{feature}` does not turn on `{short}` and `{strong}`, the component and the part it is named after"
                 ));
             }
-            if !on.contains(feature.as_str()) {
+            let asked = on.contains(feature.as_str());
+            if self.opt_in.contains(&part) {
+                if asked {
+                    found.push(format!(
+                        "{name} turns `{feature}` on by default; `{part}` is a part a build asks for by name, so it stays out of the default"
+                    ));
+                }
+            } else if !asked {
                 found.push(format!(
                     "{name} does not turn `{feature}` on by default; everything it carries is in its default"
                 ));
@@ -429,8 +445,13 @@ impl Judged<'_> {
                         component.name, row.name
                     ));
                 } else if !package.features.contains_key(&feature) {
+                    let default = if self.opt_in.contains(&part) {
+                        "leave it out of the default, as a part a build asks for by name"
+                    } else {
+                        "turn it on by default"
+                    };
                     found.push(format!(
-                        "{name} has no feature `{feature}` for the feature `{part}` of {}; add `{feature} = [\"{short}\", \"{}?/{part}\"]` and turn it on by default",
+                        "{name} has no feature `{feature}` for the feature `{part}` of {}; add `{feature} = [\"{short}\", \"{}?/{part}\"]` and {default}",
                         component.name, component.name
                     ));
                 }
@@ -477,6 +498,11 @@ impl Judged<'_> {
                     native: self.native.contains(&component.name),
                     defaults: declares("default"),
                     parts: self.parts_of(component.name),
+                    opt_in: self
+                        .parts_of(component.name)
+                        .into_iter()
+                        .filter(|part| self.opt_in.contains(part))
+                        .collect(),
                     across: self
                         .across
                         .iter()
