@@ -86,12 +86,11 @@ mod tracer;
 
 use std::sync::{Arc, Mutex, PoisonError};
 
+use lunarlight_http::trace_context::{TRACEPARENT, TRACESTATE, TraceState, read_traceparent};
 use lunarlight_http::{Headers, HttpError, Response, UnansweredKind};
 use lunarlight_rand::{Random, RandomError};
 use lunarlight_secret::SecretText;
-use lunarlight_trace::{
-    Counts, ExportError, Limits, Scope, SpanContext, TraceState, Value, read_traceparent,
-};
+use lunarlight_trace::{Counts, ExportError, Limits, Scope, SpanContext, Value};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
@@ -165,15 +164,9 @@ pub fn received(headers: &str) -> Result<String, Failure> {
 /// above, or of the kind its `traceparent` or `tracestate` is refused for.
 pub fn carried(context: &str) -> Result<String, Failure> {
     let context = self::context(read(context)?)?;
-    let mut headers = vec![[
-        lunarlight_trace::TRACEPARENT.to_owned(),
-        context.traceparent(),
-    ]];
+    let mut headers = vec![[TRACEPARENT.to_owned(), context.traceparent()]];
     if !context.state().is_empty() {
-        headers.push([
-            lunarlight_trace::TRACESTATE.to_owned(),
-            context.state().to_string(),
-        ]);
+        headers.push([TRACESTATE.to_owned(), context.state().to_string()]);
     }
     Ok(written(&headers))
 }
