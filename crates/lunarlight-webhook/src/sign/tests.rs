@@ -503,3 +503,32 @@ fn a_key_the_signer_refuses_signs_nothing_and_a_shared_key_never_asks_it() {
     );
     assert!(answered(shared).unwrap().is_ok());
 }
+
+#[test]
+fn the_shared_signer_signs_a_shared_key_as_any_signer_does_and_nothing_else() {
+    let outgoing = Outgoing::new(b"{}", at()).id("msg_1");
+    let key = Key::new(Secret::new(SECRET));
+    let shared = sign(
+        &SharedOnly,
+        &vendors::GITHUB,
+        SendingKey::Shared(&key),
+        &outgoing,
+    );
+    let through = sign_with(&vendors::GITHUB, SendingKey::Shared(&key), &outgoing);
+    assert_eq!(answered(shared).unwrap(), through);
+    let private = PrivateKey::from_ed25519(&Secret::new(vec![7; 32])).unwrap();
+    let refused = sign(
+        &SharedOnly,
+        &vendors::DISCORD,
+        SendingKey::Private(&private, None),
+        &outgoing,
+    );
+    assert_eq!(answered(refused).unwrap(), Err(Unsigned::UnusableKey));
+    let algorithm = lunarlight_crypto::Algorithm::Ed25519;
+    let asked = SharedOnly.sign(algorithm, SigningKey::Private(&private), b"");
+    assert_eq!(
+        answered(asked).unwrap(),
+        Err(CryptoError::Unsupported { algorithm })
+    );
+    assert!(answered(SharedOnly.public(&private)).unwrap().is_err());
+}

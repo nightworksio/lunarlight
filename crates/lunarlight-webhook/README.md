@@ -71,7 +71,8 @@ What is here:
   deliveries never calls either, and leaves them out.
 - With the `sign` feature, which is off by default, `sign`: the
   sending side, a delivery signed under a scheme as its vendor signs
-  one, which `verify` accepts with the same key.
+  one, which `verify` accepts with the same key, and `SharedOnly`,
+  the signer to hand it where every key is a shared one.
 
 Nothing here fetches a key, carries the arithmetic of a signature or
 asks the host for the time: the caller hands over all three.

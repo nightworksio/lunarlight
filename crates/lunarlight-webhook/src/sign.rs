@@ -1,10 +1,12 @@
 //! The sending side: a delivery signed under a vendor's scheme, as that
 //! vendor would sign it.
 
+use std::future::ready;
+
 use hmac::{Hmac, KeyInit as _, Mac as _};
 use jiff::Timestamp;
 use lunarlight_clock::whole_second;
-use lunarlight_crypto::{PrivateKey, Signer, SigningKey};
+use lunarlight_crypto::{CryptoError, KeyKind, PrivateKey, PublicKey, Signer, SigningKey};
 use lunarlight_encoding::{encode_base64, encode_hex};
 use lunarlight_http::Headers;
 use lunarlight_said::Message;
@@ -202,6 +204,35 @@ pub fn sign(
     outgoing: &Outgoing<'_>,
 ) -> impl Future<Output = Result<SignedHeaders, Unsigned>> + Send {
     signing(signer, scheme, key, outgoing)
+}
+
+/// The signer to hand [`sign`] where every key is a shared one.
+///
+/// A shared key signs with an HMAC that [`sign`] makes itself, and asks no
+/// signer, so a sender of its own webhooks has no implementation of the
+/// port to choose. This one refuses whatever it is asked: a private key
+/// handed to [`sign`] beside it signs nothing, and is
+/// [`Unsigned::UnusableKey`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SharedOnly;
+
+impl Signer for SharedOnly {
+    fn sign(
+        &self,
+        algorithm: lunarlight_crypto::Algorithm,
+        _: SigningKey<'_>,
+        _: &[u8],
+    ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
+        ready(Err(CryptoError::Unsupported { algorithm }))
+    }
+
+    fn public(
+        &self,
+        _: &PrivateKey,
+    ) -> impl Future<Output = Result<PublicKey, CryptoError>> + Send {
+        let (kind, name) = (KeyKind::Ed25519, None);
+        ready(Err(CryptoError::UnsupportedKey { kind, name }))
+    }
 }
 
 /// What [`sign`] answers, as a future of a type nobody names, which `sign`
