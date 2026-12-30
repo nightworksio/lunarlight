@@ -13,6 +13,27 @@ export {
 export { type Dialog, dialogAttributes } from './dialog.ts';
 export { type Kind, PartsError } from './error.ts';
 export { type Field, type FieldAttributes, fieldAttributes } from './field.ts';
+export {
+    type KeptStorage,
+    type StoragePage,
+    forget,
+    keep,
+    kept,
+    names,
+    storageOf,
+} from './keep.ts';
+export {
+    AREAS,
+    type Area,
+    MOST_KEPT,
+    MOST_NAME,
+    MOST_PREFIX,
+    type Refused,
+    Shelf,
+    UNKEPT,
+    type Unkept,
+    unkeptBy,
+} from './keeping.ts';
 export { type Leave, Leaving, WAYS, type Way } from './leaving.ts';
 export {
     type Changed,

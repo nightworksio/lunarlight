@@ -2,8 +2,9 @@
 
 What the parts of a page do for a person who has no mouse, or does not see
 them: a long list walked by keys, a dialog, tabs, a notice, a field, an
-answer asked for while a person types, a text that is not saved, and one that
-is copied. It has no look, and names no browser type and no framework.
+answer asked for while a person types, a text that is not saved, one that
+is copied, and values a page keeps. It has no look, and names no browser
+type and no framework.
 
 It answers as the Rust crate `lunarlight-parts` does, and the shared vectors
 in `vectors/parts` hold both to that.
@@ -59,6 +60,12 @@ anew.resume(mark, 600).top; // 40000, with 'row-2002' the active one
   selects the field for the person to copy by hand, and answers why:
   `missing`, `refused`, `gesture`, `unfocused` or `failed`. Call it in the
   listener of the press. A secret is handed over by its `expose`.
+- `Shelf.of(prefix)` keeps an application's values in a browser's storage,
+  each under its prefix and a name, `editor:draft`. A name that names a
+  credential, as `api-token` does, is refused, and so is a value past
+  `MOST_KEPT`. `keep`, `kept`, `forget` and `names` do it in the `Storage`
+  that `storageOf(window, 'local')` answers, and never throw: a refusal is
+  `{ unkept }`, such as `secret`, `long`, `full` or `refused`.
 
 Attributes are an object. One that is `undefined` is an attribute the
 element is to lose:

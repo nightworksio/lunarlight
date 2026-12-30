@@ -29,7 +29,9 @@ import {
     PartsError,
     type Plan,
     type Pressed,
+    type Refused,
     type Role,
+    Shelf,
     type Step,
     Tabs,
     type Turn,
@@ -44,6 +46,7 @@ import {
     region,
     settle,
     uncopied,
+    unkeptBy,
     written,
 } from '../src/index.ts';
 
@@ -318,6 +321,26 @@ function leaveStep(leaving: Leaving, [word, given]: readonly [string, unknown]):
     }
 }
 
+/** A key, or why there is none, as a vector writes it. */
+function keyed(key: { readonly key: string } | Refused): unknown {
+    return 'key' in key ? key.key : key;
+}
+
+function shelfStep(shelf: Shelf, [word, given]: readonly [string, unknown]): unknown {
+    switch (word) {
+        case 'key':
+            return keyed(shelf.key(text(given)));
+        case 'keep': {
+            const { name, value, times } = fields(given, ['name', 'value', 'times']);
+            return keyed(shelf.keep(text(name), text(value).repeat(number(times))));
+        }
+        case 'name_of':
+            return shelf.nameOf(text(given)) ?? null;
+        default:
+            return unknown(word);
+    }
+}
+
 /** What a case of each kind may hold. */
 const KNOWN: Readonly<Record<string, readonly string[]>> = {
     id: ['of', 'keys'],
@@ -332,6 +355,8 @@ const KNOWN: Readonly<Record<string, readonly string[]>> = {
     leaving: ['steps'],
     copying: ['asked'],
     'by-hand': ['elements'],
+    shelf: ['prefix', 'steps'],
+    thrown: ['thrown'],
 };
 
 /** What this package answers for `given`, by its kind. */
@@ -417,6 +442,14 @@ export function answer(given: Fields): unknown {
                 return byHand(text(element['tag']), text(element['type']));
             });
         }
+        case 'shelf': {
+            const shelf = Shelf.of(text(input['prefix']));
+            return shelf instanceof Shelf
+                ? steps(input).map((step) => shelfStep(shelf, step))
+                : shelf;
+        }
+        case 'thrown':
+            return list(input['thrown']).map((one) => unkeptBy(text(one)));
         default:
             throw new TypeError(`no kind of case ${kind}`);
     }

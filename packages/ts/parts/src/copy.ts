@@ -32,7 +32,7 @@ export type Copied =
     | { readonly copied: false; readonly why: Uncopied; readonly selected: boolean };
 
 /** What an error `thrown` by a browser is named, where it has a name. */
-function nameOf(thrown: unknown): string | undefined {
+export function nameOf(thrown: unknown): string | undefined {
     const name = (thrown as { readonly name?: unknown } | null | undefined)?.name;
     return typeof name === 'string' ? name : undefined;
 }

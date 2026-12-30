@@ -1,6 +1,6 @@
 {
   "name": "@nightworksio/lunarlight-parts",
-  "description": "The accessible behaviour of the parts of a page, without a look: a long list walked by keys, a dialog, tabs, a notice, a field, an answer asked for while a person types, and text that is not saved",
+  "description": "The accessible behaviour of the parts of a page, without a look: a long list walked by keys, a dialog, tabs, a notice, a field, an answer asked for while a person types, text that is not saved, and values a page keeps",
   "version": "0.0.0",
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
@@ -28,6 +28,7 @@
     "vectors": "vitest run --root .. parts/test/vectors.test.ts"
   },
   "dependencies": {
-    "@nightworksio/lunarlight-bytes": "workspace:^"
+    "@nightworksio/lunarlight-bytes": "workspace:^",
+    "@nightworksio/lunarlight-secret": "workspace:^"
   }
 }
