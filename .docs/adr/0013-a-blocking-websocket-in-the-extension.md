@@ -75,7 +75,11 @@ the call.
    that passes it fails as `timed_out`. A receive waits for as long as its
    caller says, or the policy's `idle` where it says nothing, and answers
    `null` where nothing arrived: a receive given up on loses nothing, as
-   every receive of the port is cancel-safe, so the socket stays open.
+   every receive of the port is cancel-safe, so the socket stays open. It
+   waits in slices of 100 ms and looks between them whether PHP is asked
+   to interrupt the script (`EG(vm_interrupt)`), as its time limit and a
+   signal's handler ask it; where it is, the receive answers `null` at
+   once, so neither waits for a socket that stays quiet.
 
 5. **What the socket reads and sends is bounded.** A message is read up
    to the handshake's `most`, 16 MiB unless it says otherwise, and never

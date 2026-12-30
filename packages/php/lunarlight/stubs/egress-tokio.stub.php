@@ -151,8 +151,9 @@ namespace Lunarlight\Egress {
 
         /**
          * What arrived next, waiting at most `milliseconds`, or the policy's `idle` where it is left
-         * out; `null` where nothing arrived in that time. A receive given up on loses nothing, and
-         * the socket stays open.
+         * out; `null` where nothing arrived in that time, or as soon as PHP is asked to interrupt the
+         * script, as its time limit and a signal's handler ask it, which it looks for every 100
+         * milliseconds. A receive given up on loses nothing, and the socket stays open.
          *
          * @throws ValueError where `milliseconds` is below 0
          * @throws HttpError where the socket broke off without a close

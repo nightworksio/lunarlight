@@ -9,6 +9,7 @@
 //! thread PHP runs on, and neither a socket that did not open nor one PHP
 //! frees waits for a lookup the system is slow to answer.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use ext_php_rs::binary_slice::BinarySlice;
@@ -16,6 +17,7 @@ use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
+use ext_php_rs::zend::ExecutorGlobals;
 use lunarlight_egress_tokio::Blocking;
 
 use super::Policy;
@@ -137,8 +139,10 @@ impl WebSocket {
 
     /// What arrived next, waiting at most `milliseconds`, or the policy's
     /// `idle` where it is left out; `null` where nothing arrived in that
-    /// time. A receive given up on loses nothing, and the socket stays
-    /// open.
+    /// time. It waits in slices of [`SLICE`], and answers `null` as soon as
+    /// PHP is asked to interrupt the script between two of them, so its
+    /// time limit and a signal's handler take hold within a slice. A
+    /// receive given up on loses nothing, and the socket stays open.
     ///
     /// # Errors
     ///
@@ -150,9 +154,17 @@ impl WebSocket {
             .transpose()?
             .map(Duration::from_millis);
         let socket = self.opened()?;
-        let wait = wait.unwrap_or(socket.idle());
-        let received = socket.receive(wait).map_err(HttpError::thrown)?;
-        Ok(received.map(Received::of))
+        let mut left = wait.unwrap_or(socket.idle());
+        loop {
+            let slice = left.min(SLICE);
+            if let Some(received) = socket.receive(slice).map_err(HttpError::thrown)? {
+                return Ok(Some(Received::of(received)));
+            }
+            left = left.saturating_sub(slice);
+            if left.is_zero() || interrupted() {
+                return Ok(None);
+            }
+        }
     }
 
     /// Closes it with `code`, `1000` where all is done, or one the protocol
@@ -184,6 +196,25 @@ impl WebSocket {
         shown.insert("idle", whole(socket.idle().as_millis()))?;
         Ok(shown)
     }
+}
+
+/// How long a receive waits at a time before it looks whether PHP is asked
+/// to interrupt the script: a native call reaches none of the points where
+/// PHP looks, so a time limit or a signal waits for it.
+const SLICE: Duration = Duration::from_millis(100);
+
+/// Whether PHP is asked to interrupt the script, as its time limit and a
+/// signal's handler ask it, which it does at the next instruction it runs.
+fn interrupted() -> bool {
+    let globals = ExecutorGlobals::get();
+    let flag = (&raw const globals.vm_interrupt.value).cast_mut();
+    // SAFETY: `flag` points at the executor's `vm_interrupt`, a
+    // `zend_atomic_bool` laid out as a `bool` and only ever written
+    // atomically, by PHP's timer and signal handlers among others; it lives
+    // as long as the process, and the read guard keeps it in place for this
+    // one load, which writes nothing.
+    let flag = unsafe { AtomicBool::from_ptr(flag) };
+    flag.load(Ordering::Relaxed)
 }
 
 impl WebSocket {
