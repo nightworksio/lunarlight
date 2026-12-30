@@ -722,6 +722,133 @@ fn another_workspace_lists_the_adapters_of_a_core_crate_in_its_own_rows() {
     assert_eq!(judged("cli", Kind::Normal), []);
 }
 
+/// A table of another workspace with a port, a backend of it and a core
+/// crate beside the two at their rank, an engine over the port, an adapter
+/// of the port that stands in the engine's layer, and a host crate.
+const BACKED: Table<Tier> = Table {
+    rows: &[
+        Row::new("port", Tier::Model, Role::Core),
+        Row::new("port-backend", Tier::Model, Role::Backend { of: "port" }),
+        Row::new("beside", Tier::Model, Role::Core),
+        Row::new("engine", Tier::Work, Role::Core),
+        Row::new("port-native", Tier::Work, Role::Adapter { of: "port" }),
+        Row::new("cli", Tier::Binary, Role::Host),
+    ],
+    file: "crates/arch/src/backed.rs",
+    ..FOREIGN
+};
+
+/// A port, its adapter, and a backend of it a rank above the two.
+const BACKED_HIGHER: Table<Tier> = Table {
+    rows: &[
+        Row::new("port", Tier::Model, Role::Core),
+        Row::new("port-impl", Tier::Model, Role::Adapter { of: "port" }),
+        Row {
+            rank: 1,
+            ..Row::new("port-backend", Tier::Model, Role::Backend { of: "port" })
+        },
+    ],
+    ..BACKED
+};
+
+/// `BACKED`'s crates with one dependency of `from`'s, and `reached`
+/// reached by each crate through its normal dependencies.
+fn backed(from: &str, dependency: Dependency, reached: &str) -> Vec<Violation> {
+    let mut workspace = members(&BACKED, &[(from, dependency)]);
+    for package in &mut workspace.packages {
+        package
+            .reaches
+            .insert(reached.to_owned(), vec![reached.to_owned()]);
+    }
+    violations(&BACKED, &workspace)
+}
+
+#[test]
+fn a_backend_is_held_as_a_core_crate_is_and_named_as_an_adapter_is() {
+    let file = "crates/arch/src/backed.rs";
+    // It names the crate it carries out at its own rank, as an adapter
+    // does, and no other crate of that rank.
+    assert_eq!(
+        backed("port-backend", dependency("port", Kind::Normal), "serde"),
+        []
+    );
+    assert_eq!(
+        backed("port-backend", dependency("beside", Kind::Normal), "serde"),
+        [sideways("port-backend", "beside")]
+    );
+    // A core crate names it for its tests alone, as it names an adapter.
+    assert_eq!(
+        backed("engine", dependency("port-backend", Kind::Normal), "serde"),
+        [Violation::Adapter {
+            from: "engine".to_owned(),
+            to: "port-backend".to_owned(),
+            kind: Kind::Normal,
+            table: file,
+        }]
+    );
+    assert_eq!(
+        backed("engine", dependency("port-backend", Kind::Dev), "serde"),
+        []
+    );
+    // It reaches no runtime, as no core crate does, where a host may.
+    let reached = backed("cli", dependency("engine", Kind::Normal), "tokio");
+    let reaching: Vec<&str> = reached
+        .iter()
+        .filter_map(|violation| match violation {
+            Violation::Runtime { from, .. } => Some(from.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(reaching, ["port", "port-backend", "beside", "engine"]);
+    // It is held to its layer's outside crates, where an adapter is not.
+    assert_eq!(
+        backed("port-backend", dependency("regex", Kind::Normal), "serde"),
+        [Violation::Outside {
+            from: "port-backend".to_owned(),
+            to: "regex".to_owned(),
+            table: file,
+        }]
+    );
+    assert_eq!(
+        backed("port-backend", dependency("serde", Kind::Normal), "serde"),
+        []
+    );
+    // A backend names an adapter for its tests alone too.
+    let judged = |kind: Kind| {
+        let edges = [("port-backend", dependency("port-impl", kind))];
+        violations(&BACKED_HIGHER, &members(&BACKED_HIGHER, &edges))
+    };
+    assert_eq!(
+        judged(Kind::Normal),
+        [Violation::Adapter {
+            from: "port-backend".to_owned(),
+            to: "port-impl".to_owned(),
+            kind: Kind::Normal,
+            table: file,
+        }]
+    );
+    assert_eq!(judged(Kind::Dev), []);
+}
+
+#[test]
+fn an_adapter_of_a_lower_layer_s_crate_names_it_and_any_outside_crate() {
+    assert_eq!(
+        backed("port-native", dependency("port", Kind::Normal), "serde"),
+        []
+    );
+    assert_eq!(
+        backed("port-native", dependency("regex", Kind::Normal), "tokio")
+            .iter()
+            .filter(|violation| !matches!(violation, Violation::Runtime { .. }))
+            .count(),
+        0
+    );
+    assert_eq!(
+        backed("port", dependency("port-native", Kind::Dev), "serde"),
+        [upward("port", "port-native")]
+    );
+}
+
 #[test]
 fn a_row_lists_no_host_crate_into_a_core_crate_s_reach() {
     for from in ["engine", "engine-listed"] {

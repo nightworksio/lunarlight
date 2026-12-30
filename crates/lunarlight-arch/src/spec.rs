@@ -144,10 +144,10 @@ impl Crate {
         said
     }
 
-    /// Whether it is a component another language could have: a core crate
-    /// or an adapter.
-    fn component(&self) -> bool {
-        matches!(self.role, Role::Core | Role::Adapter { .. })
+    /// Whether it is a component another language could have: a core
+    /// crate, a backend or an adapter.
+    const fn component(&self) -> bool {
+        self.role.is_component()
     }
 }
 
@@ -629,8 +629,9 @@ fn heading_said(rest: &str) -> (&str, Option<String>) {
 }
 
 /// Every way the heading at line `number` of `file` says otherwise than
-/// the tree of `crates`, the crates it names: an adapter named without
-/// what it adapts, and languages, `said`, that are not a crate's.
+/// the tree of `crates`, the crates it names: an adapter or a backend named
+/// without what it carries out, and languages, `said`, that are not a
+/// crate's.
 fn heading_crates(
     (file, number): (&str, usize),
     crates: &[&Crate],
@@ -638,7 +639,7 @@ fn heading_crates(
 ) -> Vec<String> {
     let mut found = Vec::new();
     for placed in crates {
-        if let Role::Adapter { of } = placed.role
+        if let Some(of) = placed.role.of()
             && !crates.iter().any(|other| other.name == of)
         {
             found.push(format!(
@@ -722,6 +723,8 @@ fn headings(known: &Known, part: usize, sources: &[(&str, &str)]) -> Vec<String>
         }
         found.extend(heading_crates((file, number), &crates, said.as_deref()));
     }
+    // A backend and an adapter are described beside the crate whose port
+    // they carry out, so only a core crate is owed a heading.
     for placed in known
         .crates
         .iter()

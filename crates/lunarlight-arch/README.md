@@ -169,9 +169,15 @@ What each field of a row and of the table means is written on it, in
 - A crate is tooling by its role, whatever layer its row gives it: it names
   no crate of the table but those of `Table::tested_with` and those its
   row lists in `siblings`, as dev-dependencies, and none names it.
-- A core crate names a crate whose role is `Role::Adapter` only as a
-  dev-dependency: it takes the port, and its caller hands over the adapter.
-  A row's `adapters` lists the ones it may name otherwise.
+- A core crate names a crate whose role is `Role::Adapter` or
+  `Role::Backend` only as a dev-dependency: it takes the port, and its
+  caller hands over what carries it out. A row's `adapters` lists the ones
+  it may name otherwise.
+- A backend, `Role::Backend`, carries out a port over other ports and
+  reaches no runtime, so every rule of a core crate holds it: runtimes, its
+  layer's outside crates, arithmetic, the conversion of its errors, and the
+  wasm32 builds `core` lists. An adapter, `Role::Adapter`, reaches a
+  runtime or a host's library, and is held to none of these.
 - `manifests` holds a crate's own `clippy.toml` against the one at the
   workspace's root, which must exist.
 - `vectors` and `runners` assume Lunarlight's layout of shared vectors,

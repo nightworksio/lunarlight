@@ -8,7 +8,8 @@
 //! every outside crate a crate names that its own row does not list, every
 //! refused crate a crate names, every dev-only crate that is shipped, every
 //! optional-only crate that is required, and every crate cargo would
-//! publish where none may be. It
+//! publish where none may be. A backend is held to each rule of a core
+//! crate, and a core crate names it only where an adapter may be named. It
 //! reads only a table and a [`Workspace`], so each rule is tested against a
 //! graph built by hand as well as against the real one.
 //!
@@ -51,8 +52,8 @@ pub enum Violation {
         /// The crate of the same layer.
         to: String,
     },
-    /// A core crate naming an adapter as anything but a dev-dependency,
-    /// where its row does not list the adapter.
+    /// A core crate or a backend naming an adapter or a backend as anything
+    /// but a dev-dependency, where its row does not list it.
     Adapter {
         /// The core crate.
         from: String,
@@ -87,8 +88,8 @@ pub enum Violation {
         /// The named crate.
         to: String,
     },
-    /// A core crate reaching a crate of [`Table::runtimes`] through its
-    /// normal dependencies.
+    /// A core crate or a backend reaching a crate of [`Table::runtimes`]
+    /// through its normal dependencies.
     Runtime {
         /// The core crate.
         from: String,
@@ -97,7 +98,7 @@ pub enum Violation {
         /// The dependencies that lead to it, ending with it.
         chain: Vec<String>,
     },
-    /// A core crate naming a crate from outside the table that
+    /// A core crate or a backend naming a crate from outside the table that
     /// [`Table::allows`] does not list for its layer, as anything but a
     /// dev-dependency.
     Outside {
@@ -279,7 +280,7 @@ fn violations_by(table: &Facts, workspace: &Workspace) -> Vec<Violation> {
                 found.extend(edge(table, from, to, dependency));
             }
         }
-        if from.role == Role::Core {
+        if from.role.is_core() {
             found.extend(runtimes(table, package));
         }
     }
@@ -409,38 +410,40 @@ fn edge(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Optio
     })
 }
 
-/// The rule for an edge the layers allow from a core crate to an adapter or
-/// a host crate.
+/// The rule for an edge the layers allow from a core crate or a backend to
+/// an adapter, a backend or a host crate.
 ///
 /// A core crate takes a port, and whoever calls it chooses what carries the
-/// port out and hands it over. One that names an adapter for more than its
-/// tests makes every caller carry that adapter, and the arithmetic or the
-/// runtime it is built on, whatever the caller chose. So it may only where
-/// its row lists the adapter. An adapter naming the crate it adapts, or the
-/// glue it shares with another, is no core crate's edge, and keeps to the
-/// layers alone.
+/// port out and hands it over. One that names an adapter or a backend for
+/// more than its tests makes every caller carry it, and the arithmetic or
+/// the runtime it is built on, whatever the caller chose. So it may only
+/// where its row lists it. A backend is held as a core crate is. An adapter
+/// naming the crate it adapts, or the glue it shares with another, is no
+/// core crate's edge, and keeps to the layers alone.
 ///
 /// A host crate starts a process, binds a runtime or runs on one host, so a
 /// core crate that names one is no longer a crate every host can take, and
 /// for one like the opener no runtime rule would see it. No row may list
 /// one; only a core crate's tests may name it.
 fn adapted(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Option<Violation> {
-    if from.role != Role::Core || dependency.kind == Kind::Dev {
+    if !from.role.is_core() || dependency.kind == Kind::Dev {
         return None;
     }
     match to.role {
-        Role::Adapter { .. } if !from.adapters.contains(&to.name) => Some(Violation::Adapter {
-            from: from.name.to_owned(),
-            to: to.name.to_owned(),
-            kind: dependency.kind,
-            table: table.file,
-        }),
+        Role::Adapter { .. } | Role::Backend { .. } if !from.adapters.contains(&to.name) => {
+            Some(Violation::Adapter {
+                from: from.name.to_owned(),
+                to: to.name.to_owned(),
+                kind: dependency.kind,
+                table: table.file,
+            })
+        }
         Role::Host => Some(Violation::Host {
             from: from.name.to_owned(),
             to: to.name.to_owned(),
             kind: dependency.kind,
         }),
-        Role::Core | Role::Adapter { .. } | Role::Tooling => None,
+        Role::Core | Role::Adapter { .. } | Role::Backend { .. } | Role::Tooling => None,
     }
 }
 
@@ -450,8 +453,7 @@ fn listed(from: &Fact, to: &Fact) -> bool {
     if to.rank != from.rank {
         return false;
     }
-    let adapted = matches!(from.role, Role::Adapter { of } if of == to.name);
-    adapted || from.siblings.contains(&to.name)
+    from.role.of() == Some(to.name) || from.siblings.contains(&to.name)
 }
 
 /// What is wrong with one dependency by the name it names, whatever its
@@ -469,7 +471,7 @@ fn named(table: &Facts, from: &Fact, dependency: &Dependency) -> Vec<Violation> 
         Some(listed) => (leaves_out(listed), false),
         None => (
             false,
-            from.role == Role::Core && from.outside.is_some_and(leaves_out),
+            from.role.is_core() && from.outside.is_some_and(leaves_out),
         ),
     };
     let (from, to) = (from.name.to_owned(), dependency.name.clone());

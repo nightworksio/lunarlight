@@ -35,7 +35,7 @@ use std::collections::BTreeSet;
 
 use proc_macro2::{TokenStream, TokenTree};
 
-use crate::layout::{Fact, Facts, Role, Table};
+use crate::layout::{Fact, Facts, Table};
 use crate::source::{is_ident, is_punct, read, trees};
 use crate::workspace::{Kind, Package, ReadError, Workspace};
 
@@ -173,13 +173,14 @@ impl Judged<'_> {
         name.strip_prefix(self.table.prefix).unwrap_or(name)
     }
 
-    /// The components a carrier may carry: every core crate and adapter of
-    /// a lower layer that is ever shipped. A crate of the framework is none:
+    /// The components a carrier may carry: every core crate, backend and
+    /// adapter of a lower layer that is ever shipped. A host crate is none:
+    /// it reaches its host for itself, and carries out no component's port. A crate of the framework is none:
     /// the framework is built over the components, and nothing below it
     /// carries it.
     fn components(&self, below: usize) -> impl Iterator<Item = &Fact> {
         self.table.rows.iter().filter(move |row| {
-            matches!(row.role, Role::Core | Role::Adapter { .. })
+            row.role.is_component()
                 && row.rank < below
                 && !row.framework
                 && !self.table.dev_only.contains(&row.name)
@@ -237,7 +238,7 @@ impl Judged<'_> {
                 "{name} does not turn `{short}` on by default; everything it carries is in its default"
             ));
         }
-        if component.role != Role::Core {
+        if !component.role.is_core() {
             return found;
         }
         let Some((_, layer)) = self.layers.iter().find(|(rank, _)| *rank == component.rank) else {
@@ -270,7 +271,7 @@ impl Judged<'_> {
             for turned in turns {
                 let of_layer = carried.iter().any(|component| {
                     component.rank == *rank
-                        && component.role == Role::Core
+                        && component.role.is_core()
                         && self.short(component.name) == turned
                 });
                 if !of_layer {

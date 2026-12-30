@@ -45,7 +45,7 @@
 
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
-use crate::layout::{Facts, Role, Table};
+use crate::layout::{Facts, Table};
 use crate::source::{
     Attribute, Finding, Rule, after_prelude, group, is_cfg_test, is_ident, is_punct, item_end,
     line, read, shipped, trees,
@@ -108,7 +108,7 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
         let Some(row) = table.row(&package.name) else {
             continue;
         };
-        if row.role == Role::Core
+        if row.role.is_core()
             && let Some(root) = &package.library
             && !denies_arithmetic(&read(root)?)
         {
@@ -119,7 +119,7 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
                 what: "is a core crate's root without `#![deny(clippy::arithmetic_side_effects)]`; an overflow panics in a debug build and wraps in a release one, so deny it and check or saturate each sum".to_owned(),
             });
         }
-        if matches!(row.role, Role::Core | Role::Adapter { .. }) {
+        if row.role.is_component() {
             let items = crate_items(workspace, &shipped(package)?);
             let closed: Vec<&str> = CLOSED
                 .iter()

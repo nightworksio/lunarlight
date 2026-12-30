@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use super::*;
-use crate::layout::{Reach, Row};
+use crate::layout::{Reach, Role, Row};
 use crate::workspace::Dependency;
 
 const ROWS: &[Row<u8>] = &[
@@ -640,5 +640,52 @@ fn a_crate_of_the_framework_is_no_component_a_carrier_carries() {
         ]
         .map(|sentence| sentence.replace("x/src/lib.rs", &scratch_label(&scratch))),
         "without the framework, the umbrella would be asked to carry it"
+    );
+}
+
+/// [`ROWS`] with `x-b-host` a backend of `x-b`, and a host crate beside
+/// them that reaches its host for itself.
+const BACKED_ROWS: &[Row<u8>] = &[
+    Row::new("x-a", 0, Role::Core),
+    Row::new("x-b", 1, Role::Core),
+    Row::new("x-b-host", 1, Role::Backend { of: "x-b" }),
+    Row::new("x-fake", 1, Role::Core),
+    Row::new("x-far", 1, Role::Core),
+    Row::new("x-hosted", 1, Role::Host),
+    Row::new("x", 2, Role::Host),
+    Row::new("x-peer", 2, Role::Core),
+    Row::new("x-bind", 3, Role::Host),
+    Row::new("x-over", 3, Role::Host),
+    Row::new("x-tool", 4, Role::Tooling),
+];
+
+#[test]
+fn a_backend_is_in_its_layer_s_feature_and_a_host_crate_is_carried_by_none() {
+    let scratch = Scratch::new("backed");
+    let library = scratch.library(LIBRARY);
+    let backed = Table {
+        rows: BACKED_ROWS,
+        ..TABLE
+    };
+    let judged = |umbrella: Package| {
+        let mut tree = workspace(umbrella, binding());
+        tree.packages.push(member("x-hosted", "/root", &[]));
+        findings(&backed, &tree, &CARRIERS).expect("the library is read")
+    };
+    assert_eq!(
+        judged(umbrella(Some(library.clone()))),
+        ["x's feature `values` does not turn `b-host` on, a core crate of its layer"],
+        "a backend is built with its layer's core crates, for wasm32 too"
+    );
+    let mut layered = umbrella(Some(library));
+    layered.features.insert(
+        "values".to_owned(),
+        vec!["b".to_owned(), "b-host".to_owned()],
+    );
+    assert_eq!(judged(layered.clone()), [] as [String; 0]);
+    layered.dependencies.push(needs("x-hosted", Kind::Normal));
+    assert_eq!(
+        judged(layered),
+        ["x names x-hosted, which is not a component; it names the components and nothing else"]
     );
 }

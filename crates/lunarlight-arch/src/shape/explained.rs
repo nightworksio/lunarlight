@@ -13,7 +13,7 @@
 
 use std::path::Path;
 
-use crate::layout::{Facts, Role};
+use crate::layout::Facts;
 use crate::source::{Finding, Rule, read, shipped};
 use crate::workspace::{Kind, Package, ReadError, Workspace};
 
@@ -76,7 +76,7 @@ pub(super) fn findings(table: &Facts, workspace: &Workspace) -> Result<Vec<Findi
             .name
             .strip_prefix(table.prefix)
             .unwrap_or(&package.name);
-        if row.role != Role::Core || UNEXPLAINED.iter().any(|(name, _)| *name == short) {
+        if !row.role.is_core() || UNEXPLAINED.iter().any(|(name, _)| *name == short) {
             continue;
         }
         let items = crate_items(workspace, &shipped(package)?);

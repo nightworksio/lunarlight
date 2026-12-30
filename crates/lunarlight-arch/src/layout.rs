@@ -23,9 +23,21 @@ pub enum Role {
     /// normal dependencies, and it builds for `wasm32-unknown-unknown` and
     /// `wasm32-wasip2`.
     Core,
-    /// A runtime adapter of the named crate. It exists so that the runtime
-    /// stays out of that crate, and so it may name it although the two
-    /// share a layer, and it is held to no rule about runtimes.
+    /// A backend of the named crate: it carries out a port of that crate
+    /// over other ports, and reaches no runtime and no host's library. It
+    /// is held to every rule a core crate is, since what it is built on is
+    /// what a core crate is built on. Like an adapter it is the caller's
+    /// choice, so a core crate names it only where its row lists it, and it
+    /// may name the crate it carries out although the two share a layer.
+    Backend {
+        /// The crate whose port it carries out.
+        of: &'static str,
+    },
+    /// A runtime adapter of the named crate: it reaches a runtime or a
+    /// host's library. It exists so that the runtime stays out of that
+    /// crate, and so it may name it although the two share a layer, and it
+    /// is held to no rule about runtimes. The crate it adapts may be of a
+    /// lower layer, where naming it is no exception.
     Adapter {
         /// The crate it adapts.
         of: &'static str,
@@ -38,6 +50,37 @@ pub enum Role {
     /// written with ([`Table::tested_with`]), as a dev-dependency, and none
     /// names it, whatever layer its row gives.
     Tooling,
+}
+
+impl Role {
+    /// Whether the crate is held to every rule of a core crate: it is one,
+    /// or a backend. These are the crates a wasm32 build compiles.
+    #[must_use]
+    pub const fn is_core(self) -> bool {
+        matches!(self, Self::Core | Self::Backend { .. })
+    }
+
+    /// The crate whose port it carries out, for a backend or a runtime
+    /// adapter: the caller's choice, which a core crate names only where
+    /// its row lists it.
+    #[must_use]
+    pub const fn of(self) -> Option<&'static str> {
+        match self {
+            Self::Backend { of } | Self::Adapter { of } => Some(of),
+            Self::Core | Self::Host | Self::Tooling => None,
+        }
+    }
+
+    /// Whether the crate is a component: a core crate, a backend or a
+    /// runtime adapter, which a carrier carries and another language may
+    /// have. A host crate and the tooling are none.
+    #[must_use]
+    pub const fn is_component(self) -> bool {
+        matches!(
+            self,
+            Self::Core | Self::Backend { .. } | Self::Adapter { .. }
+        )
+    }
 }
 
 /// Which of the bans in the workspace's `clippy.toml` a crate is under.
@@ -82,8 +125,8 @@ pub struct Row<L> {
     /// other. A crate names the crates of its own layer that have a lower
     /// rank, and none at its own or above.
     pub rank: u8,
-    /// Whether it is a core crate, a runtime adapter, a host crate or
-    /// tooling.
+    /// Whether it is a core crate, a backend, a runtime adapter, a host
+    /// crate or tooling.
     pub role: Role,
     /// The crates of its own layer it may name whatever their rank, and
     /// which its own rank is not counted from. The prose that goes with
@@ -93,10 +136,11 @@ pub struct Row<L> {
     /// crates of any layer its tests hold the workspace with, each as a
     /// dev-dependency alone.
     pub siblings: &'static [&'static str],
-    /// The adapters a core crate may name as a normal or a build dependency.
-    /// A core crate takes the port and its caller hands over the adapter, so
-    /// one it names it names only for its tests, unless it is listed here,
-    /// where the prose that goes with the table gives the reason.
+    /// The adapters and backends a core crate may name as a normal or a
+    /// build dependency. A core crate takes the port and its caller hands
+    /// over what carries it out, so one it names it names only for its
+    /// tests, unless it is listed here, where the prose that goes with the
+    /// table gives the reason.
     pub adapters: &'static [&'static str],
     /// Whether it may hold `unsafe`, each block under a `// SAFETY:` line.
     /// A crate that may is not asked to forbid `unsafe` at its roots, nor
@@ -163,7 +207,8 @@ pub struct Reach {
 /// A crate that is taken alone brings everything it names, so what a layer
 /// may bring is a short list that is read before it grows. A runtime
 /// adapter, a host crate and the tooling exist to reach the outside, and are
-/// held to no list.
+/// held to no list. A backend reaches nothing a core crate does not, and is
+/// held to its layer's list as a core crate is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Allows<L> {
     /// The layer.
@@ -244,12 +289,12 @@ impl<L> Table<L> {
         self.rows.iter().find(|row| row.name == name)
     }
 
-    /// The core crates, in the table's order: the crates a wasm32 build
-    /// compiles and the rule about runtimes reads.
+    /// The core crates and the backends, in the table's order: the crates
+    /// a wasm32 build compiles and the rule about runtimes reads.
     pub fn core_crates(&self) -> impl Iterator<Item = &'static str> {
         self.rows
             .iter()
-            .filter(|row| row.role == Role::Core)
+            .filter(|row| row.role.is_core())
             .map(|row| row.name)
     }
 
@@ -308,7 +353,8 @@ pub(crate) struct Fact {
     pub role: Role,
     /// The crates of its own layer it may name.
     pub siblings: &'static [&'static str],
-    /// The adapters it may name as a normal or a build dependency.
+    /// The adapters and backends it may name as a normal or a build
+    /// dependency.
     pub adapters: &'static [&'static str],
     /// The outside crates its layer may name, when [`Table::allows`] lists
     /// the layer. Only [`Table::ranked`] fills it.
@@ -551,6 +597,47 @@ mod tests {
     #[test]
     fn the_core_crates_are_listed_in_the_table_s_order() {
         assert_eq!(TABLE.core_crates().collect::<Vec<_>>(), ["a", "c"]);
+    }
+
+    /// A backend, a core crate and an adapter of one crate, and a host.
+    const CARRIED: Table<u8> = Table {
+        rows: &[
+            Row::new("a", 0, Role::Core),
+            Row::new("p", 0, Role::Backend { of: "a" }),
+            Row::new("q", 0, Role::Adapter { of: "a" }),
+            Row::new("h", 0, Role::Host),
+        ],
+        ..TABLE
+    };
+
+    #[test]
+    fn a_backend_is_held_as_a_core_crate_and_carries_out_a_port_as_an_adapter() {
+        let roles = [
+            Role::Core,
+            Role::Backend { of: "p" },
+            Role::Adapter { of: "q" },
+            Role::Host,
+            Role::Tooling,
+        ];
+        let read: Vec<(bool, Option<&str>, bool)> = roles
+            .iter()
+            .map(|role| (role.is_core(), role.of(), role.is_component()))
+            .collect();
+        assert_eq!(
+            read,
+            [
+                (true, None, true),
+                (true, Some("p"), true),
+                (false, Some("q"), true),
+                (false, None, false),
+                (false, None, false),
+            ]
+        );
+        assert_eq!(
+            CARRIED.core_crates().collect::<Vec<_>>(),
+            ["a", "p"],
+            "a wasm32 build compiles a backend as it does a core crate"
+        );
     }
 
     #[test]

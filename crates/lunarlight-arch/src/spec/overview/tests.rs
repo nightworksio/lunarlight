@@ -1,4 +1,5 @@
 use super::*;
+use crate::layout::Role;
 use crate::spec::tests::numbered;
 
 /// A crate on `part` with packages in `packages` and carried by `carried`.
@@ -134,6 +135,17 @@ fn a_page_without_its_tables_is_refused() {
             "O has no table under `## By layer`",
             "O has no table under `## Languages`"
         ]
+    );
+}
+
+#[test]
+fn a_backend_is_described_beside_its_component_as_an_adapter_is() {
+    let mut crates = crates();
+    crates.push(placed("c-y", 1, Role::Backend { of: "c" }, &[], &[]));
+    let lines = "| Layer | Components |\n|---|---|\n| base | `a` · `b` |\n| top | `c` (+ `c-y`) · `h` · `c-y` |\n";
+    assert_eq!(
+        by_layer(&known(&crates), &OVERVIEW, LAYERS, &numbered(lines)),
+        ["O:4: the table names `c-y` in top, where the table of crates places no such component"]
     );
 }
 

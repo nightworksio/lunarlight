@@ -1,9 +1,9 @@
 //! The layers the TypeScript packages are held to, written into
 //! `tables.json` for their tests to read: the layers in order, the
-//! layer of each component, the component each runtime adapter carries
-//! out, and the rank of each component and each adapter within its layer.
-//! A package may need a component of a lower layer, or of its own at a
-//! lower rank (SPEC 2.2), and an adapter is in the layer of what it
+//! layer of each component, the component each adapter or backend carries
+//! out, and the rank of each component, adapter and backend within its
+//! layer. A package may need a component of a lower layer, or of its own
+//! at a lower rank (SPEC 2.2), and an adapter is in the layer of what it
 //! carries out. The framework's crates are written in Rust alone and no
 //! package is one, so they are left out.
 
@@ -42,13 +42,15 @@ fn the_tables_are_the_constants() {
         })
         .collect();
     let adapters: Map<String, Value> = kit()
-        .filter_map(|row| match row.role {
-            Role::Adapter { of } => Some((component(row.name).to_owned(), json!(component(of)))),
-            _ => None,
+        .filter_map(|row| {
+            Some((
+                component(row.name).to_owned(),
+                json!(component(row.role.of()?)),
+            ))
         })
         .collect();
     let ranks: Map<String, Value> = kit()
-        .filter(|row| matches!(row.role, Role::Core | Role::Adapter { .. }))
+        .filter(|row| row.role.is_component())
         .map(|row| (component(row.name).to_owned(), json!(row.rank)))
         .collect();
     Tables::new(env!("CARGO_MANIFEST_DIR"))
