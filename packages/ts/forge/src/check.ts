@@ -10,6 +10,7 @@ import {
     type Step,
     run,
 } from '@nightworksio/lunarlight-http';
+import { append } from '@nightworksio/lunarlight-shared';
 
 import type { Repository } from './repository.ts';
 import { checked } from './answer.ts';
@@ -371,9 +372,7 @@ export class Checking implements Flow<Listed<Check> | undefined> {
             }
         } else {
             this.#whole &&= step.found.whole();
-            for (const item of step.found.items()) {
-                this.#found.push(item);
-            }
+            append(this.#found, step.found.items());
         }
         if (this.#onRuns) {
             this.#onRuns = false;
