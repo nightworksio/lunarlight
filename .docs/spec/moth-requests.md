@@ -171,10 +171,11 @@ over its own.
 
 ## A body that was not read
 
-A host that read a request's head and could not read its body whole hands
-the application the head with `App::answer_unread`, and an `Unread` that
-says why: `Late`, refused `late` (408), or `Broken`, refused `broken`
-(400). No handler, no admission and no `Before` sees the request.
+A host that read a request's head and could not read its body whole says
+so with an `Unread`, from its `HostBody` to `App::answer_from` or with the
+head to `App::answer_unread`. The `Unread` says why: `Late`, refused `late`
+(408), or `Broken`, refused `broken` (400). No handler, no admission and no
+`Before` sees the request.
 
 - The guard of where a request was sent is asked first, and then the
   body limit, by the `Content-Length` alone.

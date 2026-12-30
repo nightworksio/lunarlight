@@ -20,11 +20,14 @@ not start, or where its answer would hold one connection more open than
 the host may, `400` where the request cannot be handed to it, and `500`
 where its start or its answer waited for what nothing on the host wakes.
 
+Every host hands a request over with `App::answer_from`, its head and its
+body as a `HostBody` that says how the runtime reads one. The application
+reads the body whole or hands it to its handler piece by piece.
+
 A request whose head was read and whose body broke off is one the
-application answers. The host hands it the head with `App::answer_unread`,
-and the refusal, `broken` (400), carries the request's id and its CORS as
-any other does, as [Moth's requests](moth-requests.md#a-body-that-was-not-read)
-say.
+application answers: a body the `HostBody` could not read is refused. The
+refusal, `broken` (400), carries the request's id and its CORS as any other
+does, as [Moth's requests](moth-requests.md#a-body-that-was-not-read) say.
 
 A native process, a host of `wasi:http` and one over Fetch wait a bounded
 time for a body too, the time of `Limits::reading`, and a late one is
