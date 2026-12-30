@@ -12,7 +12,7 @@
 // begins with, the `|` between two and each `:name` are the source's own.
 //
 // A text whose placeholders none of these reads is written around the ranges its caller says to
-// keep.
+// keep, and a message of any of them around those its caller found in its texts.
 import { holdsControl, lossy, points, utf8, wholeWithin } from '@nightworksio/lunarlight-bytes';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 import type { Message as Told, Said, Says, Sentence } from '@nightworksio/lunarlight-said';
@@ -259,8 +259,42 @@ export class Pseudo {
      * {@link Message.MOST_BYTES}
      */
     write(text: string, syntax: Syntax = 'mf2'): string {
+        return this.writeKeeping(text, [], syntax);
+    }
+
+    /**
+     * `text`, a message in `syntax`, written as {@link Pseudo.write} writes it, but for the
+     * characters of its texts within the ranges of its bytes to `keep`: what its caller found that
+     * neither MF1 nor MF2 reads, as an entity of HTML or a placeholder of another syntax inside the
+     * text. A range is as {@link Pseudo.keeping} takes it.
+     *
+     * - What is kept is written as it is read, with the escapes of the syntax, and is not
+     *   lengthened for.
+     * - A character is kept where a range holds the byte the source writes it at: after the `\`
+     *   that escapes it in MF2, and the first of two apostrophes in MF1. A range may reach over
+     *   arguments and markup, which are written as they are in any case.
+     *
+     * Two ranges may touch, and an empty one keeps nothing.
+     *
+     * ```ts
+     * Pseudo.preset('expanded').writeKeeping('Hi &amp; {name}', [[3, 8]], 'mf1');
+     * // '[Ĥí~ &amp; {name}]'
+     * ```
+     *
+     * @throws {@link Unreadable} with every error, for a message {@link Message.parse} refuses
+     * @throws RangeError for another syntax
+     * @throws {@link PseudoRefused} then for a range that is out of order, past the end of the
+     * text or within one of its characters, and then for a message that would be written longer
+     * than {@link Message.MOST_BYTES}
+     */
+    writeKeeping(
+        text: string,
+        keep: readonly (readonly [start: number, end: number])[],
+        syntax: Syntax = 'mf2',
+    ): string {
         const tree = treeOf(Message.parse(text, syntax));
-        const writer = new Writer(this, tree.mf2, utf8(text));
+        placed(whole(text), keep);
+        const writer = new Writer(this, tree.mf2, utf8(text), keep);
         writer.message(tree.pattern);
         return bounded(writer.written);
     }
@@ -291,13 +325,42 @@ export class Pseudo {
      * that would be written longer
      */
     laravel(text: string): string {
-        const segments = bounded(whole(text)).split('|');
-        const written = segments.map((segment) => {
+        return this.laravelKeeping(text, []);
+    }
+
+    /**
+     * `text`, a plain message of Laravel, written as {@link Pseudo.laravel} writes it, but for the
+     * ranges of its bytes to `keep`: what its caller found that Laravel does not read, as an entity
+     * of HTML or a placeholder of another syntax inside a segment. A range is as
+     * {@link Pseudo.keeping} takes it.
+     *
+     * What is kept of what a segment says is written as it is, and is not lengthened for. The
+     * brackets go where {@link Pseudo.laravel} puts them. A range may reach over a condition or a
+     * `|`, which are written as they are in any case.
+     *
+     * Two ranges may touch, and an empty one keeps nothing.
+     *
+     * ```ts
+     * Pseudo.preset('expanded').laravelKeeping('Hi %s, :name', [[3, 5]]);
+     * // '[Ĥí %s,~~ :name]'
+     * ```
+     *
+     * @throws {@link PseudoRefused} for a message longer than {@link Message.MOST_BYTES}; then for
+     * a range that is out of order, past the end of the text or within one of its characters; and
+     * then for a message that would be written longer
+     */
+    laravelKeeping(text: string, keep: readonly (readonly [start: number, end: number])[]): string {
+        const source = bounded(whole(text));
+        placed(source, keep);
+        // Where each segment starts in the bytes of the source, after the `|` before it.
+        let start = 0;
+        const written = source.split('|').map((segment) => {
             const condition = conditioned(segment);
-            return (
-                segment.slice(0, condition) +
-                this.#segment(segment.slice(condition), condition === 0)
-            );
+            const opening = segment.slice(0, condition);
+            // A condition is of ASCII alone, so its bytes are its characters.
+            const kept = within(keep, start + condition, start + utf8(segment).length);
+            start += utf8(segment).length + 1;
+            return opening + this.#segment(segment.slice(condition), condition === 0, kept);
         });
         return bounded(written.join('|'));
     }
@@ -345,10 +408,11 @@ export class Pseudo {
     }
 
     /**
-     * What a segment of Laravel says, as it is written. `bare` is whether it begins with no
-     * condition, so that what it is written as may not begin with one either.
+     * What a segment of Laravel says, as it is written, but for the ranges of its bytes to `keep`.
+     * `bare` is whether it begins with no condition, so that what it is written as may not begin
+     * with one either.
      */
-    #segment(text: string, bare: boolean): string {
+    #segment(text: string, bare: boolean, keep: readonly Tag[]): string {
         const start = past(text, 0, SPACE);
         const rest = text.slice(start);
         // From the end by hand: a pattern that ends there is tried from every space before it.
@@ -370,7 +434,15 @@ export class Pseudo {
         const last = names.at(-1)?.[1] === said.length || said.endsWith(':');
         const open = first && /[\p{Alphabetic}\p{N}_]$/u.test(this.open) ? '' : this.open;
         const close = last && /^[\p{Alphabetic}\p{N}_]/u.test(this.close) ? '' : this.close;
-        const body = lengthened(this, said, [...tags, ...names]).join('');
+        // What is kept of the segment that lies in what it says. White space is of ASCII alone, so
+        // the bytes before what it says are its characters.
+        const bytes = utf8(said).length;
+        const cut = (place: number): number => Math.min(Math.max(place - start, 0), bytes);
+        const kept = placed(
+            said,
+            keep.map(([from, to]): Tag => [cut(from), cut(to)]),
+        );
+        const body = lengthened(this, said, [...tags, ...names, ...kept]).join('');
         const bracketed = lead + open + body + close + tail;
         return bare && conditioned(bracketed) > 0 ? lead + body + tail : bracketed;
     }
@@ -407,6 +479,55 @@ function placed(text: string, keep: readonly Tag[]): Tag[] {
         until = end;
         return [start, end];
     });
+}
+
+/**
+ * The ranges of `keep`, which are in order, that lie in the bytes from `start` to `end` of the
+ * text, cut to them and from `start`.
+ */
+function within(keep: readonly Tag[], start: number, end: number): Tag[] {
+    return keep
+        .filter(([from, to]) => to > start && from < end)
+        .map(([from, to]): Tag => [Math.max(from, start) - start, Math.min(to, end) - start]);
+}
+
+/**
+ * Where in `text`, a text a pattern holds, are the characters the source writes within the ranges
+ * of `keep`, where `written` is what the source writes `text` as, with its escapes: each character
+ * at the first byte of `written` from the one before that holds it. The ranges are in order, so
+ * they are read beside the characters, once.
+ */
+function keptIn(text: string, written: string, keep: readonly Tag[]): Tag[] {
+    const source = written[Symbol.iterator]();
+    let place = 0;
+    let ahead = 0;
+    let at = 0;
+    const kept: Tag[] = [];
+    for (const character of text) {
+        // The place of the character in what the source writes, as the bytes before it.
+        let found: number | undefined;
+        for (let next = source.next(); !next.done; next = source.next()) {
+            const here = place;
+            place += utf8(next.value).length;
+            if (next.value === character) {
+                found = here;
+                break;
+            }
+        }
+        if (found === undefined) {
+            break;
+        }
+        // A range that ends before the character keeps none of what is after it.
+        while ((keep[ahead]?.[1] ?? Number.POSITIVE_INFINITY) <= found) {
+            ahead++;
+        }
+        const range = keep[ahead];
+        if (range !== undefined && range[0] <= found && found < range[1]) {
+            kept.push([at, at + character.length]);
+        }
+        at += character.length;
+    }
+    return kept;
 }
 
 /** Whether a bracket may not hold it. */
@@ -510,11 +631,14 @@ class Writer {
     readonly #options: Pseudo;
     readonly #mf2: boolean;
     readonly #source: Uint8Array;
+    /** The ranges of the source's bytes whose characters are kept. */
+    readonly #keep: readonly Tag[];
 
-    constructor(options: Pseudo, mf2: boolean, source: Uint8Array) {
+    constructor(options: Pseudo, mf2: boolean, source: Uint8Array, keep: readonly Tag[]) {
         this.#options = options;
         this.#mf2 = mf2;
         this.#source = source;
+        this.#keep = keep;
     }
 
     /** Writes the source as it is, from where it was left to `to`. */
@@ -563,8 +687,11 @@ class Writer {
         const tags = tagged(pattern);
         for (const [at, part] of pattern.entries()) {
             if (part.type === 'text') {
+                const kept = within(this.#keep, part.start, part.end);
+                const source = lossy(this.#source.subarray(part.start, part.end));
+                const found = kept.length > 0 ? keptIn(part.text, source, kept) : [];
                 this.keep(part.start);
-                this.written += this.text(part.text, hash, tags.get(at) ?? []);
+                this.written += this.text(part.text, hash, [...(tags.get(at) ?? []), ...found]);
                 this.#at = part.end;
             } else if (part.type === 'select') {
                 const counted = counts(part);

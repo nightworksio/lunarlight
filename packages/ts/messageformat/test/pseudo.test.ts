@@ -666,6 +666,46 @@ test('a range out of its place is refused', () => {
     refusedAs(() => EXPANDED.keeping('é', [[1, 2]]), 'keep_out_of_place');
 });
 
+test('a message is written around what it keeps in its texts', () => {
+    expect(EXPANDED.writeKeeping('Hi &amp; {name}', [[3, 8]], 'mf1')).toBe('[Ĥí~ &amp; {name}]');
+    expect(EXPANDED.writeKeeping('Hi &amp; {$name}', [[3, 8]])).toBe('[Ĥí~ &amp; {$name}]');
+    // What is kept is written with the escapes of its syntax.
+    expect(EXPANDED.writeKeeping("a '{b}' c", [[2, 7]], 'mf1')).toBe("[á '{'b'}' ç~]");
+    expect(EXPANDED.writeKeeping(String.raw`a \{x\} b`, [[2, 7]])).toBe(String.raw`[á \{x\} ƀ~]`);
+    // A range may reach over an argument, and a character is placed by its bytes.
+    expect(EXPANDED.writeKeeping('a {n} b', [[0, 7]], 'mf1')).toBe('[a {n} b]');
+    expect(ACCENTED.writeKeeping('😀a {n} b', [[4, 5]], 'mf1')).toBe('😀a {n} ƀ');
+    expect(EXPANDED.writeKeeping('a', [])).toBe(EXPANDED.write('a'));
+    const each = '.input {$n :number} .match $n one {{a &x; b}} * {{&x; c}}';
+    expect(
+        EXPANDED.writeKeeping(each, [
+            [38, 41],
+            [50, 53],
+        ]),
+    ).toBe('.input {$n :number} .match $n one {{[á &x; ƀ~]}} * {{[&x; ç~]}}');
+    refusedAs(() => EXPANDED.writeKeeping('ab', [[2, 1]]), 'keep_out_of_place');
+    refusedAs(() => EXPANDED.writeKeeping('é', [[1, 2]]), 'keep_out_of_place');
+    // A message is read before its ranges are looked at.
+    expect(() => EXPANDED.writeKeeping('{', [[-1, 1]], 'mf1')).toThrow(Unreadable);
+});
+
+test('a plain message of Laravel is written around what it keeps', () => {
+    expect(EXPANDED.laravelKeeping('Hi %s, :name', [[3, 5]])).toBe('[Ĥí %s,~~ :name]');
+    expect(EXPANDED.laravelKeeping('{0} None|[1,*] %d items', [[15, 17]])).toBe(
+        '{0} [Ñöñé~~]|[1,*] [%d íţéɱš~~]',
+    );
+    // A range may reach over a `|` and a condition.
+    expect(EXPANDED.laravelKeeping('{0} None|[1,*] Some', [[7, 10]])).toBe(
+        '{0} [Ñöñ~~e]|[1,*] [Šöɱé~~]',
+    );
+    expect(EXPANDED.laravelKeeping(' a ', [[0, 3]])).toBe(' [a] ');
+    expect(EXPANDED.laravelKeeping('é|%s', [[3, 5]])).toBe('[é~]|[%s]');
+    expect(EXPANDED.laravelKeeping('a', [])).toBe(EXPANDED.laravel('a'));
+    refusedAs(() => EXPANDED.laravelKeeping('ab', [[-1, 1]]), 'keep_out_of_place');
+    const past = 'a'.repeat(Message.MOST_BYTES + 1);
+    refusedAs(() => EXPANDED.laravelKeeping(past, [[2, 1]]), 'pseudo_too_long');
+});
+
 test('a text with what it keeps is within the longest that is read', () => {
     const most = Message.MOST_BYTES;
     const whole = 'a'.repeat(most);

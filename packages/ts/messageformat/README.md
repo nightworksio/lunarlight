@@ -70,6 +70,10 @@ new Formatter('en').format(message, { name: 'Ana', count: 3 }).toString();
   each by its bytes in UTF-8:
   `Pseudo.preset('expanded').keeping('Hello {{name}}!', [[6, 14]])` is
   `[Ĥéļļö {{name}}!~~~]`.
+- Its `writeKeeping` and `laravelKeeping` write a message around the
+  ranges its caller found in its texts, as an entity of HTML:
+  `Pseudo.preset('expanded').writeKeeping('Hi &amp; {name}', [[3, 8]], 'mf1')`
+  is `[Ĥí~ &amp; {name}]`.
 
 A number, a list and a date are written as no locale's data says:
 `Formatter.localizes()` is `false`. A number has plain digits, a list has

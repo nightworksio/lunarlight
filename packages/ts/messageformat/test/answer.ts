@@ -30,6 +30,8 @@ const ASKED = [
     'pseudo',
     'pseudo_laravel',
     'pseudo_keeping',
+    'pseudo_write_keeping',
+    'pseudo_laravel_keeping',
     'check',
     'compare',
     'format',
@@ -64,7 +66,11 @@ export function answer(input: Fields): unknown {
         case 'pseudo_laravel':
             return list(given).map((group) => pseudo(fields(group), 'laravel'));
         case 'pseudo_keeping':
-            return list(given).map((group) => keeping(fields(group)));
+            return list(given).map((group) => keeping(fields(group), undefined));
+        case 'pseudo_write_keeping':
+            return list(given).map((group) => keeping(fields(group), written));
+        case 'pseudo_laravel_keeping':
+            return list(given).map((group) => keeping(fields(group), 'laravel'));
         case 'check':
             return each(given, (locale, all) =>
                 texts(all, (one) => findings(read(one).check(locale))),
@@ -424,18 +430,31 @@ function pseudo(group: Fields, syntax: Syntax | 'laravel'): unknown {
     });
 }
 
-/** Each text of a group as its options write it around the ranges under it, or the kind it is refused by. */
-function keeping(group: Fields): unknown {
+/**
+ * Each text of a group as its options write it around the ranges under it, or why it is not: a
+ * text of no syntax where `syntax` is undefined, and otherwise a message of it or of Laravel.
+ */
+function keeping(group: Fields, syntax: Syntax | 'laravel' | undefined): unknown {
     return each(group['messages'], (one, ranges) => {
         const keep = list(ranges).map((range): [number, number] => {
             const [start, end] = list(range);
             return [Number(start), Number(end)];
         });
         try {
-            return pseudoOf(fields(group['options'])).keeping(one, keep);
+            const made = pseudoOf(fields(group['options']));
+            if (syntax === undefined) {
+                return made.keeping(one, keep);
+            }
+            return syntax === 'laravel'
+                ? made.laravelKeeping(one, keep)
+                : made.writeKeeping(one, keep, syntax);
         } catch (error) {
             if (error instanceof PseudoRefused) {
                 return [error.kind];
+            }
+            if (error instanceof Unreadable) {
+                const [first] = error.errors;
+                return [first?.kind, first?.start, first?.end];
             }
             throw error;
         }
