@@ -7,7 +7,7 @@
 // read as its digits and the power of ten they are scaled by, and every answer is worked out on
 // those.
 
-import { isDigit } from '@nightworksio/lunarlight-bytes';
+import { isDigit } from '@nightworksio/lunarlight-shared';
 
 /**
  * The furthest an exponent is read: an exponent past it is held there. Two numbers that both pass

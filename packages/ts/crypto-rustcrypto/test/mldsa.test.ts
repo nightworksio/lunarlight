@@ -1,4 +1,4 @@
-import type { Bytes } from '@nightworksio/lunarlight-bytes';
+import type { Bytes } from '@nightworksio/lunarlight-shared';
 import type { KeyKind } from '@nightworksio/lunarlight-crypto';
 import { describe, expect, test } from 'vitest';
 

@@ -1,6 +1,6 @@
 // A subscription's URL, read as a URL from a stranger that is posted to.
 
-import { longerThan } from '@nightworksio/lunarlight-bytes';
+import { longerThan } from '@nightworksio/lunarlight-shared';
 import { Base, BaseError, led } from '@nightworksio/lunarlight-http';
 import type { SecretText } from '@nightworksio/lunarlight-secret';
 

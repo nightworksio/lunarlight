@@ -1,6 +1,6 @@
 // A token is a JWT held to RFC 8725: what is written of one, and which JWT the same key signs is
 // refused, by what its header and its claims say.
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Compact, Jwk, SharedKey, sign as signed } from '@nightworksio/lunarlight-crypto';
 import { sign } from '@nightworksio/lunarlight-crypto-rustcrypto';

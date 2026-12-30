@@ -22,10 +22,10 @@ const here = join(import.meta.dirname, '..');
 
 /**
  * The packages below every layer: what the packages share among themselves and promise nobody
- * else, `bytes` beside the reader of a structure its crate holds, and the byte codecs of
+ * else, `shared`, the reader of a structure its crate holds, `bytes`, and the byte codecs of
  * `encoding`. Each needs nothing, and any package may need it.
  */
-const BELOW_EVERY_LAYER = ['bytes', 'encoding', 'handoff'];
+const BELOW_EVERY_LAYER = ['bytes', 'encoding', 'handoff', 'shared'];
 
 /**
  * The packages that each hold one family of a component's calls, by the package, with the component:
@@ -266,7 +266,7 @@ const requirements: readonly [string, string, string, unknown, string | undefine
         '^0.1.0',
         'a component moves with the one that needs it',
     ],
-    ['what the packages share', 'secret', '@nightworksio/lunarlight-bytes', WORKSPACE, undefined],
+    ['what the packages share', 'secret', '@nightworksio/lunarlight-shared', WORKSPACE, undefined],
     [
         'how a package hands its work over',
         'redact',
@@ -277,23 +277,23 @@ const requirements: readonly [string, string, string, unknown, string | undefine
     [
         'another version of that',
         'secret',
-        '@nightworksio/lunarlight-bytes',
+        '@nightworksio/lunarlight-shared',
         '^0.1.0',
         'a component moves with the one that needs it',
     ],
     [
         'what the packages share needs none of them',
-        'bytes',
+        'shared',
         '@nightworksio/lunarlight-secret',
         WORKSPACE,
-        'secret is not placed below bytes',
+        'secret is not placed below shared',
     ],
     [
         'nor one another',
-        'bytes',
+        'shared',
         '@nightworksio/lunarlight-handoff',
         WORKSPACE,
-        'handoff is not placed below bytes',
+        'handoff is not placed below shared',
     ],
     [
         'nor itself',
@@ -410,7 +410,7 @@ const requirements: readonly [string, string, string, unknown, string | undefine
     [
         'what the packages share, for a package of no row',
         'tools',
-        '@nightworksio/lunarlight-bytes',
+        '@nightworksio/lunarlight-shared',
         WORKSPACE,
         undefined,
     ],

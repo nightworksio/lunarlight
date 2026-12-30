@@ -1,7 +1,7 @@
 // A media type read from a `Content-Type` as RFC 9110 writes it (section 8.3.1), as the Rust crate's
 // `MediaType` reads it, and the ones a service and its client agree on, by name.
 
-import { longerThan, lower, trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower, trimmedEnd } from '@nightworksio/lunarlight-shared';
 
 import { isToken, parameterIn, quotedAt, tokenAt } from './field.ts';
 

@@ -1,12 +1,12 @@
 // The copies of a password the key of a bundle is derived from are wiped once they are hashed: each
-// one written is watched here, through the bytes package's `joined` and `sha256`.
+// one written is watched here, through the shared package's `joined` and `sha256`.
 import { expect, test, vi } from 'vitest';
 
-import type * as bytes from '@nightworksio/lunarlight-bytes';
+import type * as bytes from '@nightworksio/lunarlight-shared';
 
 const seen = vi.hoisted(() => ({ joined: [] as Uint8Array[], hashed: [] as Uint8Array[] }));
 
-vi.mock(import('@nightworksio/lunarlight-bytes'), async (original): Promise<typeof bytes> => {
+vi.mock(import('@nightworksio/lunarlight-shared'), async (original): Promise<typeof bytes> => {
     const real = await original();
     return {
         ...real,

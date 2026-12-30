@@ -2,7 +2,7 @@
 // sealed with it here is the one the Rust adapter seals. Every step works on fixed-width words,
 // with no branch and no index on a byte of the key or the text, and the tag is compared in full.
 
-import { type Bytes, turned32 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, turned32 } from '@nightworksio/lunarlight-shared';
 
 /** The bytes of a key and of a tag. */
 const KEY = 32;

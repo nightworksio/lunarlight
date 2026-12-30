@@ -32,7 +32,6 @@
     "vectors": "vitest run --root .. openid/test/vectors.test.ts && ../../../bindings/wasm/build.sh openid > /dev/null && vitest run --root .. --config vitest.wasm.config.js openid/"
   },
   "dependencies": {
-    "@nightworksio/lunarlight-bytes": "workspace:^",
     "@nightworksio/lunarlight-clock": "workspace:^",
     "@nightworksio/lunarlight-crypto": "workspace:^",
     "@nightworksio/lunarlight-crypto-rustcrypto": "workspace:^",
@@ -40,6 +39,7 @@
     "@nightworksio/lunarlight-handoff": "workspace:^",
     "@nightworksio/lunarlight-json": "workspace:^",
     "@nightworksio/lunarlight-said": "workspace:^",
-    "@nightworksio/lunarlight-secret": "workspace:^"
+    "@nightworksio/lunarlight-secret": "workspace:^",
+    "@nightworksio/lunarlight-shared": "workspace:^"
   }
 }

@@ -1,6 +1,6 @@
 // The wait a response's `Retry-After` asks for, read as the Rust crate `lunarlight-http` reads it.
 
-import { lower, trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lower, trimmedWhite, utf8 } from '@nightworksio/lunarlight-shared';
 import { readDecimalDuration } from '@nightworksio/lunarlight-units';
 
 import { httpDate } from './date.ts';

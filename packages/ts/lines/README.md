@@ -8,7 +8,7 @@ Every reader that says where a text is wrong, an editor's protocol and a
 store's field limit count these, and each counts them a little
 differently. This package answers as the Rust crate `lunarlight-lines`
 does, and the shared vectors in `vectors/lines` hold both to that. Nothing
-of Node's, and of the other packages only `bytes`: it runs in a Worker as it
+of Node's, and of the other packages only `shared`: it runs in a Worker as it
 does in Node.
 
 ```ts
@@ -79,7 +79,7 @@ fits(name, 'utf16', 255);
   ellipsis it is given counted in the limit, or `undefined` where not one
   grapheme fits beside the ellipsis.
 - `Limits` and `Refusal`, the bounds a reader works within and the error
-  it refuses with at a place, are the bytes package's, re-exported.
+  it refuses with at a place, are the shared package's, re-exported.
 
 This package is TypeScript alone: a text is indexed or measured once for
 each field, which a call into the wasm module would cost more than.

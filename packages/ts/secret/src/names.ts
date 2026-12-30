@@ -1,7 +1,7 @@
 // The one rule for a setting's name that holds a credential, which the withholder reads a settings
 // line by and the redact package reads an application's settings by.
 
-import { lower, upper } from '@nightworksio/lunarlight-bytes';
+import { lower, upper } from '@nightworksio/lunarlight-shared';
 
 /**
  * The words that name a credential itself: a setting called by one is secret, and a path segment

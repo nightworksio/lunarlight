@@ -1,16 +1,13 @@
-// The cases `tools/workerd.ts` runs inside workerd: the vectors of `vectors/bytes/`, which are the
-// reader's and `isLowerHex`'s, and beside them, since `vectors/` holds none for the other helpers,
-// a text and bytes that every reading agrees on, ones only the lenient readings take, and JSON
-// whose integers are told by the engine's own source of each number.
-import { vectorsOf } from '../../tools/files.ts';
+// The cases `tools/workerd.ts` runs inside workerd, since `vectors/` holds none for what the
+// packages share: a text and bytes that every reading agrees on, ones only the lenient readings
+// take, and JSON whose integers are told by the engine's own source of each number.
 import type { Vector } from '../../tools/vectors.ts';
 
 /** Each case, and what it answers. */
 export function cases(): Vector[] {
     return [
-        ...vectorsOf('bytes'),
         {
-            path: 'bytes/test/workerd.ts#plain',
+            path: 'shared/test/workerd.ts#plain',
             input: { text: 'Aé', bytes: [0xef, 0xbb, 0xbf, 0x66] },
             expect: {
                 ok: {
@@ -24,7 +21,7 @@ export function cases(): Vector[] {
             },
         },
         {
-            path: 'bytes/test/workerd.ts#lenient',
+            path: 'shared/test/workerd.ts#lenient',
             input: { text: '\u{212a}\u{d800}', bytes: [0x61, 0xff] },
             expect: {
                 ok: {
@@ -38,7 +35,7 @@ export function cases(): Vector[] {
             },
         },
         {
-            path: 'bytes/test/workerd.ts#exact',
+            path: 'shared/test/workerd.ts#exact',
             input: { json: '[7,-7,9007199254740993,1.0,1e3,0.5,"7"]' },
             expect: { ok: ['7n', '-7n', '9007199254740993n', 1, 1000, 0.5, '7'] },
         },

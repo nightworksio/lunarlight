@@ -24,7 +24,7 @@ import {
     textOf,
     trimmed,
     utf8,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 
 import { isToken, parameterIn, tokenAt } from './field.ts';
 import { MediaType } from './media.ts';

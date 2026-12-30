@@ -87,7 +87,7 @@ export { type Asking, Introspector } from './introspection.ts';
 export { type Keeping, ProviderKeys } from './keys.ts';
 export { type KeepingMetadata, ProviderMetadata } from './kept-metadata.ts';
 export type { HttpRequest, HttpResponse, Send } from '@nightworksio/lunarlight-http';
-export type { Random } from '@nightworksio/lunarlight-bytes';
+export type { Random } from '@nightworksio/lunarlight-shared';
 export { DRAWN_BYTES, MOST_STATE_CHARS, MOST_VERIFIER_CHARS, State, Verifier } from './pkce.ts';
 export { Refused, type RefusedKind } from './refused.ts';
 export { type Described, ProtectedResource } from './resource.ts';

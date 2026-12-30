@@ -6,7 +6,7 @@
 // from the caller's random or the host's, and handed beside the request, so the module draws nothing
 // of its own.
 
-import { HOST_RANDOM, type Random, secondsOf } from '@nightworksio/lunarlight-bytes';
+import { HOST_RANDOM, type Random, secondsOf } from '@nightworksio/lunarlight-shared';
 import { base64url } from '@nightworksio/lunarlight-crypto';
 import { handoff, through, translated } from '@nightworksio/lunarlight-handoff';
 

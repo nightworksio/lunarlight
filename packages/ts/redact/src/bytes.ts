@@ -1,7 +1,7 @@
 // Text as bytes, which is how every implementation reads it: a length, a class and half a
 // character then mean the same in each of them.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 
 /** Whether `text` is nothing but white space, which is in every text. */
 export function isBlank(text: string): boolean {

@@ -1,6 +1,6 @@
 // How much of a TOML file is read.
 
-import { counts } from '@nightworksio/lunarlight-bytes';
+import { counts } from '@nightworksio/lunarlight-shared';
 
 /** A mebibyte, the most bytes a file has by default. */
 export const BYTES: number = 1024 * 1024;

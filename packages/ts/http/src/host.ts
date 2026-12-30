@@ -10,7 +10,7 @@ import {
     lower,
     MOST_HOST_BYTES,
     MOST_HOST_LABEL_BYTES,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import type { Said, Says } from '@nightworksio/lunarlight-said';
 import { hostNameMessage } from '@nightworksio/lunarlight-secret';
 

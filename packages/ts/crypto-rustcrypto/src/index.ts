@@ -50,7 +50,7 @@ export {
 } from './drawing.ts';
 export { ed25519Signed, ed25519Verifies } from './ed25519.ts';
 export { openCoded, openPush, sealCoded, sealPush } from './push.ts';
-export type { Random } from '@nightworksio/lunarlight-bytes';
+export type { Random } from '@nightworksio/lunarlight-shared';
 export {
     BundleError,
     type BundleReason,

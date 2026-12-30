@@ -1,4 +1,4 @@
-import { byteLength, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { byteLength, wellFormed } from '@nightworksio/lunarlight-shared';
 
 import { CHECKED, LEAD, ascii, named } from './marker.ts';
 

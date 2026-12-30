@@ -1,6 +1,6 @@
 // The relying party: who asks for passkeys, on which pages, and what it takes from them.
 
-import { type Random, textOf } from '@nightworksio/lunarlight-bytes';
+import { type Random, textOf } from '@nightworksio/lunarlight-shared';
 import type { Verify } from '@nightworksio/lunarlight-crypto';
 import { verify as verified } from '@nightworksio/lunarlight-crypto-rustcrypto';
 

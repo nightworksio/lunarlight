@@ -8,7 +8,7 @@
 // module draws nothing of its own. A draw that fails hands nothing, and the module refuses as
 // `unrandom` at the step the package's own code would.
 
-import { HOST_RANDOM, type Random, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { HOST_RANDOM, type Random, wellFormed } from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 import { type PrivateKey, PublicKey, SharedKey, base64url } from '@nightworksio/lunarlight-crypto';

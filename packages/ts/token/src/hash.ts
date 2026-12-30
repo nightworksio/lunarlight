@@ -1,6 +1,6 @@
 // A token kept as the SHA-256 of itself.
 
-import { sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { sha256, utf8 } from '@nightworksio/lunarlight-shared';
 import { hex } from '@nightworksio/lunarlight-encoding';
 import { Secret, inspectedAs } from '@nightworksio/lunarlight-secret';
 

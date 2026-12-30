@@ -2,7 +2,7 @@
 // head of `crates/lunarlight-cloudevents/tests/vectors.rs`. The kind of a case is its first two
 // directories, which `cases.ts` hands over as `kind`.
 
-import { textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { textOf, utf8 } from '@nightworksio/lunarlight-shared';
 import { base64 } from '@nightworksio/lunarlight-encoding';
 
 import {

@@ -1,7 +1,7 @@
 // A frame read as one JSON object, as the Rust crate reads one through `lunarlight-json`, and the
 // JSON a frame is written in.
 
-import { Limits as BytesLimits, lossy, trimmed, utf8 } from '@nightworksio/lunarlight-bytes';
+import { Limits as BytesLimits, lossy, trimmed, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     type Document,
     JsonError,

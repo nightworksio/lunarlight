@@ -35,6 +35,7 @@
     "@nightworksio/lunarlight-http": "workspace:^",
     "@nightworksio/lunarlight-problem": "workspace:^",
     "@nightworksio/lunarlight-said": "workspace:^",
-    "@nightworksio/lunarlight-secret": "workspace:^"
+    "@nightworksio/lunarlight-secret": "workspace:^",
+    "@nightworksio/lunarlight-shared": "workspace:^"
   }
 }

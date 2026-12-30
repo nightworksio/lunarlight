@@ -1,4 +1,4 @@
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { HttpError, type HttpResponse, type Unanswered } from '@nightworksio/lunarlight-http';
 import { expect, test } from 'vitest';
 

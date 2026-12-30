@@ -1,7 +1,7 @@
 // A frame read as one JSON object, what a frame of either protocol is, and the JSON a command is
 // written in, as the Rust crate reads and writes them through `lunarlight-json`.
 
-import { Limits as BytesLimits } from '@nightworksio/lunarlight-bytes';
+import { Limits as BytesLimits } from '@nightworksio/lunarlight-shared';
 import { type Node, asString, parseFrame, quoted } from '@nightworksio/lunarlight-json';
 
 import { BrowserError } from './error.ts';

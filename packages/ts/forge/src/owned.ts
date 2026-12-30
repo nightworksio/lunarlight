@@ -2,7 +2,7 @@
 // them asked in one query of GitHub's and GitLab's GraphQL APIs, and listed by Forgejo's REST API,
 // which has no GraphQL.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 import { type HttpResponse, Stamped } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 

@@ -2,7 +2,7 @@
 // read them: the algorithm each is signed under, a serial number, a name and the extensions, and
 // what of either an authority's key signs.
 
-import type { Bytes } from '@nightworksio/lunarlight-bytes';
+import type { Bytes } from '@nightworksio/lunarlight-shared';
 
 import type { Algorithm, KeyKind } from '../algorithm.ts';
 import { BOOLEAN, NULL, OCTET_STRING, OID, Reader, SEQUENCE, unsigned, whole } from '../der.ts';

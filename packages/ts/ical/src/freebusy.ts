@@ -1,7 +1,7 @@
 // A `VFREEBUSY`: the stretches someone is busy or free in, as one calendar answers another that asks
 // when to meet, read and written as the Rust crate reads and writes it.
 
-import { dateAt, epochNanos, LATEST_TIMESTAMP, nanosAt } from '@nightworksio/lunarlight-bytes';
+import { dateAt, epochNanos, LATEST_TIMESTAMP, nanosAt } from '@nightworksio/lunarlight-shared';
 
 import { type BusyPeriod, BUSY_TYPES, busyTypeOf, merged } from './busy.ts';
 import { IcalError } from './error.ts';

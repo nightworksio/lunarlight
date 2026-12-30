@@ -2,7 +2,7 @@
 // it tried again: the one rule a queue's message and a workflow's step are each tried by.
 
 import type { Backoff } from '@nightworksio/lunarlight-backoff';
-import { counted } from '@nightworksio/lunarlight-bytes';
+import { counted } from '@nightworksio/lunarlight-shared';
 
 import { type Failure, GivenUp, lasting } from './failure.ts';
 import * as messages from './messages.ts';

@@ -5,7 +5,7 @@
 // in `#[_Json(…)]`, an attribute `_Json.php` declares, so that a reader or a writer of the JSON
 // finds it by reflection.
 
-import { byBytes } from '@nightworksio/lunarlight-bytes';
+import { byBytes } from '@nightworksio/lunarlight-shared';
 import type { Constant } from '@nightworksio/lunarlight-schema';
 
 import { literal } from '../literal.ts';

@@ -1,6 +1,6 @@
 // The steps a glob is read into, which a path is walked through a character at a time.
 
-import { isWhite } from '@nightworksio/lunarlight-bytes';
+import { isWhite } from '@nightworksio/lunarlight-shared';
 
 import { Class, SLASH } from './class.ts';
 

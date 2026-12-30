@@ -6,7 +6,7 @@
 // notation loses its comma and books a hundred times the money. The digits are counted into minor
 // units at the scale of the row's own currency, and a figure too wide is a refusal.
 
-import { cut } from '@nightworksio/lunarlight-bytes';
+import { cut } from '@nightworksio/lunarlight-shared';
 
 import type { Money } from '../statement.ts';
 import { Flaw } from './refused.ts';

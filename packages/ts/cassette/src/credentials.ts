@@ -1,6 +1,6 @@
 // The credentials in a header's value that are told from other text, by the headers the http package
 // knows for ones that carry a credential.
-import { byteLength } from '@nightworksio/lunarlight-bytes';
+import { byteLength } from '@nightworksio/lunarlight-shared';
 import { credentialsOf } from '@nightworksio/lunarlight-http';
 
 export {

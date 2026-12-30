@@ -11,7 +11,7 @@
 // whole, each statement's format read and allowed in turn, before any is checked, and the record
 // says what the most of them vouched for.
 
-import { joined, same } from '@nightworksio/lunarlight-bytes';
+import { joined, same } from '@nightworksio/lunarlight-shared';
 import { Document, type Item } from '@nightworksio/lunarlight-cbor';
 import {
     type Algorithm,

@@ -2,7 +2,7 @@
 // them. A format that names the hash of a digest of its own, a TPM by a number or RFC 9530 by a
 // key, maps its names onto these.
 
-import { type Bytes, sha256 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, sha256 } from '@nightworksio/lunarlight-shared';
 
 import type { Hash } from './algorithm.ts';
 
@@ -25,11 +25,11 @@ export function digestHashNamed(name: string): DigestHash | undefined {
 }
 
 /**
- * The digest of `bytes` by `hash`. A hash has one answer, so SHA-256 is `bytes`', as every other
+ * The digest of `bytes` by `hash`. A hash has one answer, so SHA-256 is `shared`', as every other
  * SHA-256 here is, and each hash `bytes` does not have is the platform's to give. The name is held
  * to {@link digestHashNamed} first, so a caller without types that hands over a name in another
  * case, or one of Web Crypto's own, is refused with a `TypeError`, as the crate holds none but its
- * own. So is one that hands over an `ArrayBuffer` or a view of wider elements: `bytes`' SHA-256
+ * own. So is one that hands over an `ArrayBuffer` or a view of wider elements: `shared`' SHA-256
  * reads elements of a byte, and would answer the digest of no bytes for a buffer.
  */
 export async function digestBy(hash: DigestHash, bytes: Bytes): Promise<Bytes> {

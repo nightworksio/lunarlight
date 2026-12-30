@@ -5,7 +5,7 @@
 // over as the local ones: `typing.get_type_hints(Pet, localns=vars(package))`, where `package` is
 // the module of `__init__.py`, which imports every type.
 
-import { byBytes } from '@nightworksio/lunarlight-bytes';
+import { byBytes } from '@nightworksio/lunarlight-shared';
 import type { Constant } from '@nightworksio/lunarlight-schema';
 
 import { literal } from '../literal.ts';

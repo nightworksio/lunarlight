@@ -1,4 +1,4 @@
-import { byteLength } from '@nightworksio/lunarlight-bytes';
+import { byteLength } from '@nightworksio/lunarlight-shared';
 
 import type { Bound, Carried } from './bound.ts';
 import { REDACTED, Secret, inspectedAsRedacted } from './secret.ts';

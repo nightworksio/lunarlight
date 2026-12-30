@@ -1,4 +1,4 @@
-import { lower as lowered } from '@nightworksio/lunarlight-bytes';
+import { lower as lowered } from '@nightworksio/lunarlight-shared';
 
 import { TagError, textOf, tooLong } from './error.ts';
 import { Tag, alphanumeric, cased, letters, singleton } from './tag.ts';

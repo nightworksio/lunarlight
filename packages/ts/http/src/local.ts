@@ -9,7 +9,7 @@
 // is held to the names the API answers to: its `Host`, and its `Origin` where it has one, each at
 // the port the API listens on.
 
-import { cut, lower, trimmed } from '@nightworksio/lunarlight-bytes';
+import { cut, lower, trimmed } from '@nightworksio/lunarlight-shared';
 import { Address } from '@nightworksio/lunarlight-ip';
 
 import { agreed, hostAndPort } from './base.ts';

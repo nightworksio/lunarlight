@@ -23,7 +23,7 @@
 //
 // It is read once, from the front, and `scan.ts` says what keeps that linear.
 
-import { lossy, lower } from '@nightworksio/lunarlight-bytes';
+import { lossy, lower } from '@nightworksio/lunarlight-shared';
 
 import { anyOf, has, members, noneOf } from './bytes.ts';
 import { Flags } from './flags.ts';

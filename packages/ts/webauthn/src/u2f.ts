@@ -1,7 +1,7 @@
 // `fido-u2f` (Web Authentication, section 8.6): a security key of the FIDO U2F protocol signs what
 // it registers, as U2F has it sign a registration, with a key on P-256 its maker certified.
 
-import { joined } from '@nightworksio/lunarlight-bytes';
+import { joined } from '@nightworksio/lunarlight-shared';
 import { type Verify, digestBy } from '@nightworksio/lunarlight-crypto';
 
 import {

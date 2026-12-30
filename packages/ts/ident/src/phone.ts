@@ -1,6 +1,6 @@
 // A phone number in E.164's international form, read without any country's numbering plan.
 
-import { longerThan } from '@nightworksio/lunarlight-bytes';
+import { longerThan } from '@nightworksio/lunarlight-shared';
 
 import { IdentError } from './error.ts';
 import { MOST_BYTES, SEPARATORS, SPACES, digits as isDigit } from './text.ts';

@@ -8,7 +8,7 @@
 // into a doc comment can run code on the machine that tests what was generated, change what a
 // static analysis believes of a type, and show a link that leads elsewhere than it says.
 
-import { trimmed } from '@nightworksio/lunarlight-bytes';
+import { trimmed } from '@nightworksio/lunarlight-shared';
 
 import { characters } from './escape.ts';
 import { lines } from './writer.ts';

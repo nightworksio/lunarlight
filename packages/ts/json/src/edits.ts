@@ -2,7 +2,7 @@
 // are.
 
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
-import { joined, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { joined, lossy, utf8 } from '@nightworksio/lunarlight-shared';
 
 import { JsonError } from './error.ts';
 

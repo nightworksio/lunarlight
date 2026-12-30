@@ -1,7 +1,7 @@
 // What a span, a log record or a metric's point says of itself, each value passed through a redactor
 // as it is set, so that what is kept can leave the process.
 
-import { byteLength, widthOf } from '@nightworksio/lunarlight-bytes';
+import { byteLength, widthOf } from '@nightworksio/lunarlight-shared';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 /**

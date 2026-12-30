@@ -1,7 +1,7 @@
 // A module of the package's own making, which answers as the wasm module does, through the same
 // interface, with the package's own engine behind it. The suite tests what the package hands a
 // module with it, where no build of the module is.
-import { wellFormed } from '@nightworksio/lunarlight-bytes';
+import { wellFormed } from '@nightworksio/lunarlight-shared';
 
 import { isBlank } from '../src/bytes.ts';
 import { Comparison } from '../src/comparison.ts';

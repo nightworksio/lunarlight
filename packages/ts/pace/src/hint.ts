@@ -1,7 +1,7 @@
 // How long a service asks to wait, or that it refused for its rate limit, where it says so in its
 // answer's body.
 
-import { textOf } from '@nightworksio/lunarlight-bytes';
+import { textOf } from '@nightworksio/lunarlight-shared';
 import type { HttpResponse } from '@nightworksio/lunarlight-http';
 import { type Node, type TimeUnit, parse } from '@nightworksio/lunarlight-json';
 

@@ -7,7 +7,7 @@
 // layout is used only where the file shows nothing. A value written on its own is written in one of
 // two styles: compact, or indented over lines.
 
-import { upper } from '@nightworksio/lunarlight-bytes';
+import { upper } from '@nightworksio/lunarlight-shared';
 
 import type { Marks } from './marks.ts';
 import { type Indent, type LineEnd, NewValue, step } from './new.ts';

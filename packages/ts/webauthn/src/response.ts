@@ -1,7 +1,7 @@
 // What a browser hands back: the JSON its `PublicKeyCredential.toJSON()` writes, or the same parts
 // given one by one.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 
 import { MOST_RESPONSE_BYTES, MOST_TRANSPORTS } from './bounds.ts';
 import { bytesOf } from './encoding.ts';

@@ -1,7 +1,8 @@
 // Where a span stands in its trace, read from a request's `traceparent` and `tracestate` and
 // written onto the requests it sends on, as W3C Trace Context has it.
 
-import { cut, isLowerHex, sameAscii, textOf, trimmed } from '@nightworksio/lunarlight-bytes';
+import { isLowerHex } from '@nightworksio/lunarlight-bytes';
+import { cut, sameAscii, textOf, trimmed } from '@nightworksio/lunarlight-shared';
 import { type HttpRequest, replacing } from '@nightworksio/lunarlight-http';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import { SecretText, inspectedAs } from '@nightworksio/lunarlight-secret';

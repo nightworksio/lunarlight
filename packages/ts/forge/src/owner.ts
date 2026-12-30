@@ -1,7 +1,7 @@
 // An owner of repositories on a forge: an organization, a GitLab group or a user, and the URLs
 // below it.
 
-import { longerThan } from '@nightworksio/lunarlight-bytes';
+import { longerThan } from '@nightworksio/lunarlight-shared';
 import { isSegmentValue } from '@nightworksio/lunarlight-http';
 
 import { type Activity, activity } from './activity.ts';

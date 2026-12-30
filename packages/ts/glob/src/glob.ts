@@ -1,6 +1,6 @@
 // A glob, read once and matched against paths.
 
-import { byteLength, longerThan, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { byteLength, longerThan, wellFormed } from '@nightworksio/lunarlight-shared';
 
 import { type Accepts, type Captures, captured, walked } from './captures.ts';
 import { ESCAPE, SLASH, readClass } from './class.ts';

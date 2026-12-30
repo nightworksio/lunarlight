@@ -1,6 +1,6 @@
 // What an element takes of what is typed.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 
 /** The types of an `<input>` that take no text: each is pressed, picked from or slid. @internal */
 export const NO_TEXT: readonly string[] = [

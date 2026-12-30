@@ -4,7 +4,7 @@
 // where it is none, and a form's fields. Neither decoder reads `+` as a space: that is a form's
 // rule, not a URL's.
 
-import { lossy, RefusedAt, utf8, validUpTo } from '@nightworksio/lunarlight-bytes';
+import { lossy, RefusedAt, utf8, validUpTo } from '@nightworksio/lunarlight-shared';
 import { percentDecode } from '@nightworksio/lunarlight-encoding';
 
 export {

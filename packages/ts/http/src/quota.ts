@@ -3,7 +3,7 @@
 // writes them. The draft is no standard yet and its versions name their parameters differently, so
 // the version is named in one place.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 
 /** The version of the draft the fields are written by. */
 export const RATE_LIMIT_DRAFT = 'draft-ietf-httpapi-ratelimit-headers-12';

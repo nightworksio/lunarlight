@@ -5,7 +5,7 @@
 // there are: `yes`, `no`, `on`, `off`, `y` and `n` are text, as are `1_000`, `1:30`, `2001-12-14`
 // and `-0x1f`, whatever YAML 1.1 made of them.
 
-import { LEAST_I64, MOST_I64 } from '@nightworksio/lunarlight-bytes';
+import { LEAST_I64, MOST_I64 } from '@nightworksio/lunarlight-shared';
 
 /** What a plain scalar is: text where it is `undefined`, and an integer a `bigint`. */
 export type Plain = null | boolean | bigint | number | undefined;

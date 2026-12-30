@@ -1,7 +1,7 @@
 // The VAT identification numbers of the EU's member states, and of Northern Ireland, each by its
 // state's own check.
 
-import { upper } from '@nightworksio/lunarlight-bytes';
+import { upper } from '@nightworksio/lunarlight-shared';
 
 import { check } from './checks.ts';
 import { IdentError } from './error.ts';

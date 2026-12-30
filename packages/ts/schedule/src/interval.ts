@@ -1,6 +1,6 @@
 // An instant every so many minutes, whatever a wall clock says.
 
-import { LATEST_TIMESTAMP, secondInDate } from '@nightworksio/lunarlight-bytes';
+import { LATEST_TIMESTAMP, secondInDate } from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 
 import { MOST_MINUTES, ScheduleError } from './error.ts';

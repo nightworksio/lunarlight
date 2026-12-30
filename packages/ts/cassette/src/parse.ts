@@ -1,4 +1,4 @@
-import { jsonTree } from '@nightworksio/lunarlight-bytes';
+import { jsonTree } from '@nightworksio/lunarlight-shared';
 
 /**
  * The value the JSON `text` holds, or nothing where it is none: also where it nests deeper than

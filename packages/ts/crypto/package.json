@@ -33,6 +33,7 @@
     "@nightworksio/lunarlight-cbor": "workspace:^",
     "@nightworksio/lunarlight-encoding": "workspace:^",
     "@nightworksio/lunarlight-said": "workspace:^",
-    "@nightworksio/lunarlight-secret": "workspace:^"
+    "@nightworksio/lunarlight-secret": "workspace:^",
+    "@nightworksio/lunarlight-shared": "workspace:^"
   }
 }

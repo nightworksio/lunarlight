@@ -18,7 +18,7 @@
 // makes a large playlist of a small one, so the bytes every reference adds are counted together
 // against `Limits.mostExpanded`.
 
-import { byteLength } from '@nightworksio/lunarlight-bytes';
+import { byteLength } from '@nightworksio/lunarlight-shared';
 import { percentDecoded, split } from '@nightworksio/lunarlight-http';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 

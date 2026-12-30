@@ -8,7 +8,7 @@ import {
     upper,
     utf8,
     validUpTo,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { resolve, split as parts } from '@nightworksio/lunarlight-http';
 import { type Range, linesIn } from '@nightworksio/lunarlight-lines';
 

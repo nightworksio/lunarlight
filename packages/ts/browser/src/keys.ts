@@ -4,7 +4,7 @@
 // was itself told of, by `Input.dispatchKeyEvent`, and has the page told of a composition by
 // `Input.imeSetComposition`, so a page is tried by these as by a hand.
 
-import { holdsControl, upper } from '@nightworksio/lunarlight-bytes';
+import { holdsControl, upper } from '@nightworksio/lunarlight-shared';
 
 import { command } from './cdp.ts';
 import { string } from './frame.ts';

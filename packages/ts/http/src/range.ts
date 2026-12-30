@@ -13,7 +13,7 @@ import {
     least,
     lower,
     trimmedEnd,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 
 import { tokenAt } from './field.ts';
 import type { HttpResponse } from './response.ts';

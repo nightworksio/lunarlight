@@ -12,7 +12,7 @@
 // backend that sums them itself asks for. Prometheus text is cumulative whichever is chosen, as
 // Prometheus reads nothing else.
 
-import { MOST_I64, MOST_U64, byBytes, least, utf8 } from '@nightworksio/lunarlight-bytes';
+import { MOST_I64, MOST_U64, byBytes, least, utf8 } from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import type { HttpError, HttpResponse, Send } from '@nightworksio/lunarlight-http';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';

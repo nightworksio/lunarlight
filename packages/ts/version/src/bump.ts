@@ -1,7 +1,7 @@
 // What a dependency bot's pull request proposes, read from its title as the Rust crate
 // `lunarlight-version` reads it, whose `title` module says why each rule is as it is.
 
-import { longerThan, lower } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower } from '@nightworksio/lunarlight-shared';
 
 import type { BumpPattern } from './pattern.ts';
 

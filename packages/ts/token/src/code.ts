@@ -1,7 +1,8 @@
 // One-time codes: a few digits a person types from a mail, kept as a keyed hash of what they are
 // for, whose they are and the digits.
 
-import { type Bytes, type Random, isLowerHex, utf8 } from '@nightworksio/lunarlight-bytes';
+import { isLowerHex } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, type Random, utf8 } from '@nightworksio/lunarlight-shared';
 import { fromHex, hex } from '@nightworksio/lunarlight-encoding';
 import type { SharedKey } from '@nightworksio/lunarlight-crypto';
 import { hmac, hmacHolds } from '@nightworksio/lunarlight-crypto-rustcrypto';

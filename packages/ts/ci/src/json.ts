@@ -1,6 +1,6 @@
 // JSON on one line of a CI's log, which no runner reads as a command, as the Rust crate writes it.
 
-import { isControl } from '@nightworksio/lunarlight-bytes';
+import { isControl } from '@nightworksio/lunarlight-shared';
 import { Limits, parse } from '@nightworksio/lunarlight-json';
 import { isInvisible } from '@nightworksio/lunarlight-shown';
 

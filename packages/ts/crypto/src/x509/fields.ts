@@ -1,7 +1,7 @@
 // The fields of a certificate that are read alone, each to what it says or to nothing where it is
 // not written as RFC 5280 writes it, for `x509.ts` to refuse.
 
-import { type Bytes, lossy } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, lossy } from '@nightworksio/lunarlight-shared';
 import { days } from '@nightworksio/lunarlight-calendar';
 
 import { BIT_STRING, GENERALIZED_TIME, Reader, SEQUENCE, UTC_TIME, whole } from '../der.ts';

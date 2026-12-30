@@ -1,6 +1,6 @@
 // The token itself, which never prints.
 
-import { HOST_RANDOM, type Random } from '@nightworksio/lunarlight-bytes';
+import { HOST_RANDOM, type Random } from '@nightworksio/lunarlight-shared';
 import { base64url } from '@nightworksio/lunarlight-crypto';
 import { Secret, inspectedAsRedacted } from '@nightworksio/lunarlight-secret';
 

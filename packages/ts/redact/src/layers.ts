@@ -1,7 +1,7 @@
 // The package's own gate: a text read in every way a secret may have been written into it, for a
 // host that has no module, or a module of another version.
 
-import { utf8, XML_ENTITIES } from '@nightworksio/lunarlight-bytes';
+import { utf8, XML_ENTITIES } from '@nightworksio/lunarlight-shared';
 import { fromLenientBase64 } from '@nightworksio/lunarlight-encoding';
 import { percentDecode } from '@nightworksio/lunarlight-http';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';

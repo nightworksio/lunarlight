@@ -3,7 +3,7 @@
 // to sign or verify. A key is checked before WebCrypto is asked, so a key every implementation
 // refuses is refused here too, by the same name.
 
-import { type Bytes } from '@nightworksio/lunarlight-bytes';
+import { type Bytes } from '@nightworksio/lunarlight-shared';
 import {
     type Algorithm,
     CryptoError,

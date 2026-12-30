@@ -5,7 +5,7 @@
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import type { HttpError, HttpResponse, Send } from '@nightworksio/lunarlight-http';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 
 import { type Attribute, type Scrub, type Value, scrubbedAll, scrubbedText } from './attribute.ts';
 import { nanos } from './clock.ts';

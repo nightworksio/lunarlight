@@ -1,6 +1,6 @@
 // A value written back as JSON as the Rust crate writes one it read without knowing its shape.
 
-import { byBytes, LEAST_I64, MOST_U64 } from '@nightworksio/lunarlight-bytes';
+import { byBytes, LEAST_I64, MOST_U64 } from '@nightworksio/lunarlight-shared';
 import { type Node, quoted } from '@nightworksio/lunarlight-json';
 
 import { malformed, textIn } from './read.ts';

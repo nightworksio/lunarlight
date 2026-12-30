@@ -28,11 +28,11 @@
     "vectors": "../../../bindings/wasm/build.sh statement > /dev/null && vitest run --root .. --config vitest.wasm.config.js statement/"
   },
   "dependencies": {
-    "@nightworksio/lunarlight-bytes": "workspace:^",
     "@nightworksio/lunarlight-calendar": "workspace:^",
     "@nightworksio/lunarlight-csv": "workspace:^",
     "@nightworksio/lunarlight-handoff": "workspace:^",
     "@nightworksio/lunarlight-named": "workspace:^",
-    "@nightworksio/lunarlight-said": "workspace:^"
+    "@nightworksio/lunarlight-said": "workspace:^",
+    "@nightworksio/lunarlight-shared": "workspace:^"
   }
 }

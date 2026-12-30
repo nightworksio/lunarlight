@@ -2,7 +2,7 @@
 // is what the Rust crate counts: Unicode's, which has U+0085 and not the byte order mark that
 // JavaScript's `trim` takes off as well.
 
-import { byteLength, trimmedWhite, upper } from '@nightworksio/lunarlight-bytes';
+import { byteLength, trimmedWhite, upper } from '@nightworksio/lunarlight-shared';
 import { CsvError, Limits, Reading } from '@nightworksio/lunarlight-csv';
 
 import { notText } from './refused.ts';
@@ -25,7 +25,7 @@ export {
     trimmedWhite as trim,
     trimmedWhiteEnd as trimEnd,
     trimmedWhiteStart as trimStart,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 
 /** The words of `text`, between its runs of white space. */
 export function words(text: string): string[] {

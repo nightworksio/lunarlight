@@ -1,7 +1,7 @@
 // The check that a request which changes something was sent by the application's own pages, and
 // not by another site's in the person's browser.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { originOf } from '@nightworksio/lunarlight-http';
 import {
     REDACTED,

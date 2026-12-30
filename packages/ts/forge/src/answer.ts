@@ -1,6 +1,6 @@
 // What a forge answered: a body to read, or a refusal told by its kind.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 import {
     type HttpResponse,
     rateLimitWait,

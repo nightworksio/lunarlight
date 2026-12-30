@@ -1,4 +1,4 @@
-import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, utf8 } from '@nightworksio/lunarlight-shared';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { beforeEach, expect, test } from 'vitest';
 

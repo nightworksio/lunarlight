@@ -22,7 +22,7 @@ import {
     xmlOwnText,
     XmlReader,
     type XmlRefusal,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 
 import { ConfigError } from './error.ts';
 import type { Limits } from './limits.ts';

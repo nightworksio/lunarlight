@@ -2,7 +2,7 @@
 // head of `crates/lunarlight-browser/tests/vectors.rs`. `cases.ts` hands over the kind of each as
 // `kind`: the directories its path begins with.
 
-import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lossy, utf8 } from '@nightworksio/lunarlight-shared';
 import { base64 } from '@nightworksio/lunarlight-encoding';
 import { Secret } from '@nightworksio/lunarlight-secret';
 

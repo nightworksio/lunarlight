@@ -47,7 +47,7 @@ import {
     isWhole,
     utf8,
     wholeWithin,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import {
     base64,
     base64Bcrypt,

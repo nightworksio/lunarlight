@@ -1,4 +1,4 @@
-import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { trimmedEnd } from '@nightworksio/lunarlight-shared';
 import { type Clock, systemClock } from '@nightworksio/lunarlight-clock';
 import { malformed } from '@nightworksio/lunarlight-http';
 import { messageOf } from '@nightworksio/lunarlight-said';

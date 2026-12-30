@@ -1,7 +1,7 @@
 // Text and values written for HTML so that a reader reads back what was meant, as the Rust crate's
 // `HtmlEscape` writes them.
 
-import { isControl } from '@nightworksio/lunarlight-bytes';
+import { isControl } from '@nightworksio/lunarlight-shared';
 
 /**
  * What an {@link HtmlEscape} writes for a control character: a C0 control other than the tab, the

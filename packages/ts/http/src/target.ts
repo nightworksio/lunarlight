@@ -2,7 +2,7 @@
 // the Rust crate's `Target` holds it, so that a gate that checks a path and the service that serves
 // it read the same one.
 
-import { longerThan, lossy, RefusedAt, utf8 } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lossy, RefusedAt, utf8 } from '@nightworksio/lunarlight-shared';
 
 import { PercentError, UNRESERVED, percentDecode, percentDecodeText } from './percent.ts';
 

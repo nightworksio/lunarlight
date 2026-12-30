@@ -14,7 +14,7 @@
 // character after it alone, so it keeps two places, one before it has taken a character and one
 // after, and costs what a `*` costs.
 
-import { Numbers, widthOf } from '@nightworksio/lunarlight-bytes';
+import { Numbers, widthOf } from '@nightworksio/lunarlight-shared';
 
 import { SLASH, point } from './class.ts';
 import { type Read, type Token, inWord } from './tokens.ts';

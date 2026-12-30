@@ -1,7 +1,7 @@
 // What holds a tracer's spans and a logger's records once they end, in a queue of a bounded length,
 // and sends them to the collector a batch at a time.
 
-import { byteLength, least } from '@nightworksio/lunarlight-bytes';
+import { byteLength, least } from '@nightworksio/lunarlight-shared';
 import { HttpError, type HttpResponse, type Send } from '@nightworksio/lunarlight-http';
 
 import type { Attribute, Held } from './attribute.ts';

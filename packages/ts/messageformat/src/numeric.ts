@@ -1,5 +1,5 @@
 // The functions for numbers: `:number`, `:integer`, `:offset` and `:percent`.
-import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { trimmedEnd } from '@nightworksio/lunarlight-shared';
 import type { Tag } from '@nightworksio/lunarlight-locale';
 
 import { Decimal, type Mode, type SignDisplay } from './decimal.ts';

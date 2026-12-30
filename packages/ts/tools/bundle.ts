@@ -21,7 +21,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 
 import { build } from 'esbuild';
 
-import { byUnits } from '../bytes/src/index.ts';
+import { byUnits } from '../shared/src/index.ts';
 import { repository } from './repository.ts';
 
 const [bundle, given, written, version] = process.argv.slice(2);

@@ -1,6 +1,6 @@
 // What the tests of this package make their cases of: bytes written in hex, the CBOR an
 // authenticator writes, the vectors' inputs, and the kind a promise is refused with.
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { Document } from '@nightworksio/lunarlight-cbor';
 import { base64url, fromBase64url } from '@nightworksio/lunarlight-crypto';
 

@@ -5,7 +5,7 @@
 // shares no code with the redactor: a fault in what removes a secret must not also hide it. And it
 // reads a text in every way a secret may have been written into it.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { isBlank } from './bytes.ts';

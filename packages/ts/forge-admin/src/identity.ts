@@ -20,7 +20,7 @@
 // So on a self-hosted GitLab or Forgejo the mark is as strong as the instance's settings, and a
 // caller that trusts an address trusts whoever administers the instance it signed in at.
 
-import { holdsControl, longerThan } from '@nightworksio/lunarlight-bytes';
+import { holdsControl, longerThan } from '@nightworksio/lunarlight-shared';
 import {
     type Api,
     type Flow,

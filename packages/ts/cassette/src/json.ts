@@ -7,7 +7,7 @@ import {
     trimmedWhite,
     trimmedWhiteEnd,
     trimmedWhiteStart,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 
 import { carries } from './credentials.ts';
 import { REDACTED, alone } from './marker.ts';

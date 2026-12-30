@@ -1,7 +1,7 @@
 // Where a path leads in a TOML file's structure, what a node holds and is called, and which
 // characters go with it when it is taken out, as the Rust crate's document walks it.
 
-import { isWhole } from '@nightworksio/lunarlight-bytes';
+import { isWhole } from '@nightworksio/lunarlight-shared';
 
 import { unescaped } from './lex.ts';
 import {

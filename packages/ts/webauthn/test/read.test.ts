@@ -1,7 +1,7 @@
 // Each reader refuses at the check that does not hold, and at nothing else: the authenticator data
 // at the read that runs out, and the JSON of the client data, a response, a record and a ceremony
 // at the member that is missing or not of its type, each beside the one that is taken.
-import { sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { sha256, utf8 } from '@nightworksio/lunarlight-shared';
 import { base64url } from '@nightworksio/lunarlight-crypto';
 import { describe, expect, test } from 'vitest';
 

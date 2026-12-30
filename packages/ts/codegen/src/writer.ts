@@ -1,6 +1,6 @@
 // Lines of code, indented, with doc comments and comments in the form of each language.
 
-import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { trimmedEnd } from '@nightworksio/lunarlight-shared';
 
 import { characters, hidden, type Language, shown, spell } from './escape.ts';
 

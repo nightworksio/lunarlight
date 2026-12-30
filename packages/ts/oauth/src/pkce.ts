@@ -1,6 +1,6 @@
 // The secrets a client keeps while a browser is away: the PKCE verifier and the state.
 
-import { HOST_RANDOM, type Random, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { HOST_RANDOM, type Random, sha256, utf8 } from '@nightworksio/lunarlight-shared';
 import { base64url } from '@nightworksio/lunarlight-crypto';
 import { inspectedAs, Secret } from '@nightworksio/lunarlight-secret';
 

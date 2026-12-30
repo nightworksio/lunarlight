@@ -1,7 +1,7 @@
 // Certificates written part by part for the tests, as the vectors' are, and signed by a fake whose
 // signature is a digest of the key and the message, so that any key signs with no private half.
 
-import { type Bytes, joined, same, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, joined, same, sha256, utf8 } from '@nightworksio/lunarlight-shared';
 
 import {
     BIT_STRING,

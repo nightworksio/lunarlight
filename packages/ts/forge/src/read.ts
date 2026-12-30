@@ -4,7 +4,7 @@
 // and every member the crate's type names is read, the ones it keeps nothing of too. Whatever is
 // not as it is read is `malformed`.
 
-import { isWhole, textOf } from '@nightworksio/lunarlight-bytes';
+import { isWhole, textOf } from '@nightworksio/lunarlight-shared';
 import { Limits, type Node, parse } from '@nightworksio/lunarlight-json';
 
 import { ForgeError } from './error.ts';

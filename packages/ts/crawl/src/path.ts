@@ -10,7 +10,7 @@
 // counted as the Rust crate counts them, so that a question is spent at the same step in every
 // language.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { UNRESERVED, percentEscape, unescaped } from '@nightworksio/lunarlight-encoding';
 
 /** The steps a question has left, which each step of the matcher takes one of. */

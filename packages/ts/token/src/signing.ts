@@ -11,7 +11,7 @@ import {
     sign as signed,
 } from '@nightworksio/lunarlight-crypto';
 import { type Random, sign } from '@nightworksio/lunarlight-crypto-rustcrypto';
-import { secondInDate, utf8 } from '@nightworksio/lunarlight-bytes';
+import { secondInDate, utf8 } from '@nightworksio/lunarlight-shared';
 
 import { FEWEST_KEY_BYTES, JTI_BYTES, MOST_LIFE, MOST_SECOND } from './bounds.ts';
 import { TokenError, unsignable } from './error.ts';

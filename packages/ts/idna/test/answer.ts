@@ -1,7 +1,7 @@
 // What this package answers for a case, here and inside workerd: whether UTS #46 gives each name
 // back as it is written, whether each label is a U-label, and the U-label each A-label writes.
 
-import { points } from '@nightworksio/lunarlight-bytes';
+import { points } from '@nightworksio/lunarlight-shared';
 
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';
 import { aLabel, keptAsAscii, uLabel } from '../src/index.ts';

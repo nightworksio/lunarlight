@@ -1,7 +1,7 @@
 // Elliptic curve Diffie-Hellman on P-256 with WebCrypto, as the Rust implementation of the ports
 // agrees a secret: the `x` coordinate of the point a private scalar makes of a public point.
 
-import type { Bytes } from '@nightworksio/lunarlight-bytes';
+import type { Bytes } from '@nightworksio/lunarlight-shared';
 import {
     type AgreementPrivateKey,
     AgreementPublicKey,

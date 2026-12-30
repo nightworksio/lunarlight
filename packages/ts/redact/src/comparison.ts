@@ -7,7 +7,7 @@ import {
     isWellFormed,
     jsonMembers,
     jsonTree,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { realDate } from '@nightworksio/lunarlight-ident';
 import { Limits, Pointer, parseUnique } from '@nightworksio/lunarlight-json';
 import { REDACTED } from '@nightworksio/lunarlight-secret';

@@ -6,7 +6,7 @@ writes, close codes, a handshake and where its URL leads, and a dial. It
 opens no connection: a Worker's `WebSocket` is the host's, and a server
 that frames its own bytes takes these.
 
-It needs `@nightworksio/lunarlight-bytes`, `-http`, `-ip` and `-secret`, and
+It needs `@nightworksio/lunarlight-shared`, `-http`, `-ip` and `-secret`, and
 nothing of Node's: it runs in a Worker as it does in Node.
 
 ```ts

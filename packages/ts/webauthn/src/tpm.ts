@@ -6,7 +6,8 @@
 // and nothing may follow either. A key that a TPM signs with carries no symmetric algorithm, and its
 // scheme, where it names one, is a signing scheme with its hash.
 
-import { ByteReader, joined, same } from '@nightworksio/lunarlight-bytes';
+import { ByteReader } from '@nightworksio/lunarlight-bytes';
+import { joined, same } from '@nightworksio/lunarlight-shared';
 import {
     type Algorithm,
     type Curve,

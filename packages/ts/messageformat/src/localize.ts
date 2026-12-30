@@ -1,6 +1,6 @@
 // Writing a number and a list as a locale does, from the lines of `data.ts` that hold the data of
 // ICU4X, which the Rust crate writes them with. Its README says what the lines hold.
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 import type { Tag } from '@nightworksio/lunarlight-locale';
 
 import { lines } from './plural.ts';

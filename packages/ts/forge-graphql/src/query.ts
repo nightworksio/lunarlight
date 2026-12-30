@@ -10,7 +10,7 @@
 // `GRAPHQL_MOST_FIRST` items of a connection and `GRAPHQL_MOST_NODES` nodes in all, and one that
 // asks `GRAPHQL_RATE_LIMIT_FIELD` beside its fields is told what it cost and what is left.
 
-import { isList } from '@nightworksio/lunarlight-bytes';
+import { isList } from '@nightworksio/lunarlight-shared';
 import {
     type Api,
     type Flow,

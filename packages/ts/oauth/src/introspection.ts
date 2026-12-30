@@ -1,6 +1,6 @@
 // An opaque access token, asked after at its issuer (RFC 7662).
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { Digest, MOST_COMPACT_BYTES } from '@nightworksio/lunarlight-crypto';
 import type { HttpRequest, HttpResponse, Send } from '@nightworksio/lunarlight-http';

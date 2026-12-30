@@ -31,7 +31,7 @@ import {
     byUnits,
     hostNameFault,
     lower,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { hex } from '@nightworksio/lunarlight-encoding';
 import { keptAsAscii } from '@nightworksio/lunarlight-idna';
 import { Address } from '@nightworksio/lunarlight-ip';

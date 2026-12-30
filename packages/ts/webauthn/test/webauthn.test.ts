@@ -2,7 +2,7 @@
 // bounds each reader keeps.
 import { inspect } from 'node:util';
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { CryptoError, KeyError, PublicKey, base64url, x509 } from '@nightworksio/lunarlight-crypto';
 import { codes } from '@nightworksio/lunarlight-problem';
 import { describe, expect, test, vi } from 'vitest';

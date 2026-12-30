@@ -1,6 +1,6 @@
 // The run's own OIDC ID token, from what its CI hands the job, as the Rust crate has it.
 
-import { jsonUnique } from '@nightworksio/lunarlight-bytes';
+import { jsonUnique } from '@nightworksio/lunarlight-shared';
 import { Compact } from '@nightworksio/lunarlight-crypto';
 import {
     Base,

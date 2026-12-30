@@ -1,7 +1,7 @@
 // A body as the Rust crate writes one: JSON, each object's members in the order of their keys'
 // bytes, with no space between them.
 
-import { byBytes, isList } from '@nightworksio/lunarlight-bytes';
+import { byBytes, isList } from '@nightworksio/lunarlight-shared';
 import { quoted } from '@nightworksio/lunarlight-json';
 
 /** A value of a body: a text, a number, a bool, `null`, a list of values, or an object of them. */

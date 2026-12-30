@@ -9,7 +9,7 @@
 // and the innermost open element of each name is kept in a map: every answer is a lookup. Where no
 // element is, it is at -1, below every element.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 
 import { type Space, isBoundary, isSpecial } from './names.ts';
 

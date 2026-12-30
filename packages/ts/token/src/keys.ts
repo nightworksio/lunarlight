@@ -1,6 +1,6 @@
 // Every key a token is read under, and the claims of a token that holds.
 
-import { secondInDate, utf8 } from '@nightworksio/lunarlight-bytes';
+import { secondInDate, utf8 } from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { type Algorithm, Compact, PublicKey, SharedKey } from '@nightworksio/lunarlight-crypto';
 import { verify } from '@nightworksio/lunarlight-crypto-rustcrypto';

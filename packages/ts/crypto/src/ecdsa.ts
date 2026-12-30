@@ -5,7 +5,7 @@
 // HTTP signatures write the DER of an `Ecdsa-Sig-Value` (RFC 3279, section 2.2.3), a `SEQUENCE` of
 // the two as `INTEGER`s. A reader of such a format converts at its own edge, through here.
 
-import type { Bytes } from '@nightworksio/lunarlight-bytes';
+import type { Bytes } from '@nightworksio/lunarlight-shared';
 
 import { type Curve, curveLength } from './algorithm.ts';
 import { Reader, SEQUENCE, integer, whole, write } from './der.ts';

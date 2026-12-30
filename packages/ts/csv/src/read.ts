@@ -1,6 +1,6 @@
 // Cutting a file into rows of cells.
 
-import { longerThan, trimmedWhiteEnd, utf8, widthOf } from '@nightworksio/lunarlight-bytes';
+import { longerThan, trimmedWhiteEnd, utf8, widthOf } from '@nightworksio/lunarlight-shared';
 import {
     type DecodeError,
     type Decoded,

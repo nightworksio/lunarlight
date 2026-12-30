@@ -1,4 +1,4 @@
-import { type Bytes } from '@nightworksio/lunarlight-bytes';
+import { type Bytes } from '@nightworksio/lunarlight-shared';
 import { fromBase64 } from '@nightworksio/lunarlight-encoding';
 import {
     CryptoError,

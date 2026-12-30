@@ -1,6 +1,6 @@
 // What the vectors cannot hold of what is read: how an endpoint, a subscription, a message and an
 // answer are shown, and the bounds at their edges.
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { AgreementPublicKey, KeyError } from '@nightworksio/lunarlight-crypto';
 import { Base } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';

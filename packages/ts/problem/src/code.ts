@@ -1,4 +1,4 @@
-import { debugQuoted, lower, trimmedAscii } from '@nightworksio/lunarlight-bytes';
+import { debugQuoted, lower, trimmedAscii } from '@nightworksio/lunarlight-shared';
 
 /**
  * How much a problem matters.

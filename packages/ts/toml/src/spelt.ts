@@ -2,7 +2,7 @@
 // TOML writes one, as the Rust crate's `spelt` reads it. Reading a file leaves the spelling of
 // such a value to the program the file is for; a caller that is that program asks here.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 import { daysIn } from '@nightworksio/lunarlight-calendar';
 
 /**

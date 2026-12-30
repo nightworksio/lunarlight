@@ -1,4 +1,4 @@
-import { textOf } from '@nightworksio/lunarlight-bytes';
+import { textOf } from '@nightworksio/lunarlight-shared';
 import { base64 } from '@nightworksio/lunarlight-encoding';
 import { type Shape, segmentAfter, shapes } from '@nightworksio/lunarlight-redact';
 

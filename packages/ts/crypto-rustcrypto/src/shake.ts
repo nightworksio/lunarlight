@@ -3,7 +3,7 @@
 // words, the low one first, since a number holds 32 bits for its bitwise operators and a bigint is
 // many times slower.
 
-import { turned64 } from '@nightworksio/lunarlight-bytes';
+import { turned64 } from '@nightworksio/lunarlight-shared';
 
 /** How many rounds the permutation takes. */
 const ROUNDS = 24;

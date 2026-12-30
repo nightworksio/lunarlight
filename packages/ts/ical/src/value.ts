@@ -7,7 +7,7 @@ import {
     upper,
     utf8,
     wholeWithin,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { iso8601Parts } from '@nightworksio/lunarlight-units';
 
 import { Property } from './tree.ts';

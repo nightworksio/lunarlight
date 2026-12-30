@@ -1,7 +1,7 @@
 // The requests that ask the application: what each must hold before it is asked, and how what it
 // answers is written.
 
-import { byteLength, longerThan } from '@nightworksio/lunarlight-bytes';
+import { byteLength, longerThan } from '@nightworksio/lunarlight-shared';
 import {
     type Node,
     NewValue,

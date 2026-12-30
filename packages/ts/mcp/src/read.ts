@@ -1,6 +1,6 @@
 // What a message says at a place, read from the values `json` read it into.
 
-import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lossy, utf8 } from '@nightworksio/lunarlight-shared';
 import type { Limits as JsonLimits, Node, parse } from '@nightworksio/lunarlight-json';
 
 /**

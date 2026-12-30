@@ -8,7 +8,7 @@
 // author meant has none: an object that has a key twice, a number past the largest double, and,
 // unless the caller asks otherwise, an integer that no double holds.
 
-import { byUnits } from '@nightworksio/lunarlight-bytes';
+import { byUnits } from '@nightworksio/lunarlight-shared';
 
 import type { ReadNode, Source } from './document.ts';
 import { JsonError } from './error.ts';

@@ -12,7 +12,7 @@
 // old one did but for the one item. Where it does not, as where a comment left behind would be read
 // as a line of the block above it, the edit is refused as `layout`.
 
-import { stepIndex } from '@nightworksio/lunarlight-bytes';
+import { stepIndex } from '@nightworksio/lunarlight-shared';
 
 import {
     afterDash,

@@ -12,7 +12,7 @@ import {
     LATEST_TIMESTAMP_MILLIS,
     sha256,
     utf8,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { hex } from '@nightworksio/lunarlight-encoding';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import {

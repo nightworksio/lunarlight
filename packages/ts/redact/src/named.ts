@@ -1,6 +1,6 @@
 // The names a known value is shown by in its marker.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { redaction } from '@nightworksio/lunarlight-secret';
 
 import type { Shown } from './taken.ts';

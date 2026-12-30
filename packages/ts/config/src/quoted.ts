@@ -10,7 +10,7 @@
 // loses the white space before it, all that Unicode counts as white space, and `$$` stands for one
 // `$` there too.
 
-import { cut } from '@nightworksio/lunarlight-bytes';
+import { cut } from '@nightworksio/lunarlight-shared';
 
 import { DotenvValue } from './value.ts';
 

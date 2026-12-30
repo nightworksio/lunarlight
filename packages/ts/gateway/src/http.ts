@@ -1,7 +1,7 @@
 // The answer to the request for a Slack connection, read: nothing here sends the request, so the
 // caller hands it to its own client and the answer back.
 
-import { textOf } from '@nightworksio/lunarlight-bytes';
+import { textOf } from '@nightworksio/lunarlight-shared';
 import { type HttpResponse, retryAfterOf } from '@nightworksio/lunarlight-http';
 import { wholeMilliseconds } from '@nightworksio/lunarlight-units';
 

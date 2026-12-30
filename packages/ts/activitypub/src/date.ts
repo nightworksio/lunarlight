@@ -1,7 +1,7 @@
 // A request's `Date`, read as RFC 2822 writes one and as the signature's reader (jiff's) reads it,
 // which holds a weekday against its date, and written as HTTP writes one.
 
-import { isDigit, lower } from '@nightworksio/lunarlight-bytes';
+import { isDigit, lower } from '@nightworksio/lunarlight-shared';
 
 const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];

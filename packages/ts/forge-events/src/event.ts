@@ -3,7 +3,7 @@
 // the Rust crate's `event` module reads them; and what an owner's references, packages, repositories
 // and app installations came to, on the forges that say so.
 
-import { longerThan, lower } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower } from '@nightworksio/lunarlight-shared';
 import {
     Commit,
     type Forge,

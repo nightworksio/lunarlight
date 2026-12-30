@@ -1,6 +1,6 @@
 // A report for a CI: the Markdown of a step's summary, a SARIF log and GitLab's Code Quality
 // report. What a report says is the same as in its text and its JSON: only who reads it differs.
-import { byteLength, trimmed } from '@nightworksio/lunarlight-bytes';
+import { byteLength, trimmed } from '@nightworksio/lunarlight-shared';
 import { Parts } from '@nightworksio/lunarlight-crypto';
 import { percentEncode } from '@nightworksio/lunarlight-http';
 import { shownLines } from '@nightworksio/lunarlight-shown';

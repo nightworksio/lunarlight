@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 
 import {
     FORM_KEPT,

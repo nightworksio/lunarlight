@@ -1,7 +1,7 @@
 // A `VALARM`: a reminder an event holds, read into its parts and written from them, as the Rust
 // crate reads and writes it.
 
-import { upper } from '@nightworksio/lunarlight-bytes';
+import { upper } from '@nightworksio/lunarlight-shared';
 
 import { IcalError } from './error.ts';
 import { Component, Property } from './tree.ts';

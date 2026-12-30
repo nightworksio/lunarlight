@@ -1,7 +1,7 @@
 // Lengths of time and rates, read and written in words as the Rust crate's `time` module reads and
 // writes them: `250ms`, `45s`, `30m`, `12h`, `14d`, `2w` and `120/m`.
 
-import { longerThan, lower, trimmedAscii } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower, trimmedAscii } from '@nightworksio/lunarlight-shared';
 import { nearest } from '@nightworksio/lunarlight-named';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 

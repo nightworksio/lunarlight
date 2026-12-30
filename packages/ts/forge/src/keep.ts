@@ -1,7 +1,7 @@
 // A comment or a pull request kept up to date: found by a marker it carries, edited in place, or
 // made where there is none.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 import {
     type Flow,
     type HttpRequest,

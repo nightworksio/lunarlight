@@ -1,7 +1,7 @@
 // A value at a dotted path, in whichever of the formats a file is in, as the Rust crate's `path`
 // reaches one.
 
-import { textOf } from '@nightworksio/lunarlight-bytes';
+import { textOf } from '@nightworksio/lunarlight-shared';
 import { bare, Toml, TomlError, Value as TomlValue } from '@nightworksio/lunarlight-toml';
 import { read, Yaml, YamlError } from '@nightworksio/lunarlight-yaml';
 

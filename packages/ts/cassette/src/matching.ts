@@ -1,4 +1,4 @@
-import { cut, jsonMembers, same, sameAscii, textOf } from '@nightworksio/lunarlight-bytes';
+import { cut, jsonMembers, same, sameAscii, textOf } from '@nightworksio/lunarlight-shared';
 import { Form } from '@nightworksio/lunarlight-http';
 
 import { type Body, bytesOf } from './body.ts';

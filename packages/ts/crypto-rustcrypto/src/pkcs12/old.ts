@@ -4,7 +4,7 @@
 // time a block takes, which its table lookups make depend on the key, tells nobody anything they
 // could not read already.
 
-import { type Bytes, joined } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, joined } from '@nightworksio/lunarlight-shared';
 
 /** One block of eight bytes decrypted. */
 export type Block = (block: Bytes) => Bytes;

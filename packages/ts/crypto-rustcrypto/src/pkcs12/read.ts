@@ -1,7 +1,7 @@
 // A PKCS#12 bundle anybody wrote, read by its password within bounds as the Rust crate's
 // `RustCrypto::unbundled` reads it: its private key and its certificates, once its MAC holds.
 
-import { type Bytes, same } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, same } from '@nightworksio/lunarlight-shared';
 import { type DigestHash, PrivateKey, base64, der, x509 } from '@nightworksio/lunarlight-crypto';
 import { type Secret, type SecretBytes, inspectedAs } from '@nightworksio/lunarlight-secret';
 

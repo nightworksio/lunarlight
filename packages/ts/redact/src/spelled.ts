@@ -1,7 +1,7 @@
 // The package's own spellings of a value, for a host that has no module, or a module of another
 // version, and for a value with half of a pair of surrogates in it, which the module reads as U+FFFD.
 
-import { lower, upper, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lower, upper, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     base64,
     base64Unpadded,

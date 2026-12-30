@@ -6,7 +6,7 @@
 // years or months is refused rather than guessed at. A day is 24 hours and a week 7 days, as a
 // length of time that is not placed on a calendar has them.
 
-import { MOST_I64 } from '@nightworksio/lunarlight-bytes';
+import { MOST_I64 } from '@nightworksio/lunarlight-shared';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import {
     type TimeUnit,

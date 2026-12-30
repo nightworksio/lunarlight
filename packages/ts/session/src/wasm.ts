@@ -7,7 +7,7 @@
 // is drawn from are drawn here, from the caller's random or the host's, and handed beside the
 // request, so the module draws nothing of its own. Every call answers at once.
 
-import { HOST_RANDOM, type Random } from '@nightworksio/lunarlight-bytes';
+import { HOST_RANDOM, type Random } from '@nightworksio/lunarlight-shared';
 import { Fault, handoff, through } from '@nightworksio/lunarlight-handoff';
 
 import { KINDS, type Kind, SessionError } from './error.ts';

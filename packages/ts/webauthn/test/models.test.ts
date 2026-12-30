@@ -1,6 +1,6 @@
 // The models a relying party takes: each found by what names it, refused for what it was reported
 // as, and the list kept and read within its bounds, good until the day its next is due is over.
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { x509 } from '@nightworksio/lunarlight-crypto';
 import { expect, test } from 'vitest';
 

@@ -1,6 +1,6 @@
 {
   "name": "@nightworksio/lunarlight-bytes",
-  "description": "Internal to Lunarlight's packages: text as bytes and bytes as text, read as the Rust crates read them",
+  "description": "The bytes of a binary structure read from the front, big-endian, each read taking what it names or nothing, as the Rust crate lunarlight-bytes reads them",
   "version": "0.0.0",
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",

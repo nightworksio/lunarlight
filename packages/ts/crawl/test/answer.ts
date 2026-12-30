@@ -3,7 +3,7 @@
 // `sitemap/read` or `sitemap/write`, which `cases.ts` hands over as `kind`, and a case of any other
 // is refused rather than answered as one it resembles.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { fromBase64 } from '@nightworksio/lunarlight-encoding';
 
 import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';

@@ -1,6 +1,6 @@
 // A `VCALENDAR`: the component a calendar file is, read and written whole.
 
-import { byBytes } from '@nightworksio/lunarlight-bytes';
+import { byBytes } from '@nightworksio/lunarlight-shared';
 
 import { type Busy, busy } from './busy.ts';
 import { IcalError } from './error.ts';

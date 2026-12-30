@@ -7,7 +7,7 @@ and keys agreed, values sealed and push messages sealed byte for byte as it
 writes them.
 
 It is the one place the TypeScript packages ask WebCrypto to sign or
-verify. It depends on that package and on `@nightworksio/lunarlight-bytes`,
+verify. It depends on that package and on `@nightworksio/lunarlight-shared`,
 and on nothing of Node's, so it runs in a Worker as it does in Node.
 
 ```ts

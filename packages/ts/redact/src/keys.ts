@@ -1,6 +1,6 @@
 // Keys whose value is removed whatever it looks like.
 
-import { lower, trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lower, trimmedWhite, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     ACCOUNT_WORDS,
     CREDENTIAL_ENDINGS,

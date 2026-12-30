@@ -1,4 +1,4 @@
-import { counts, jsonMembers, longerThan, lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { counts, jsonMembers, longerThan, lower, utf8 } from '@nightworksio/lunarlight-shared';
 import { fromBase64 } from '@nightworksio/lunarlight-encoding';
 import { hasLogin, malformed } from '@nightworksio/lunarlight-http';
 import { nearest } from '@nightworksio/lunarlight-named';

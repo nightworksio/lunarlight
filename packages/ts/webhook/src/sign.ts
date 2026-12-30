@@ -1,6 +1,6 @@
 // The sending side: a delivery signed under a vendor's scheme, as that vendor would sign it.
 
-import { type Bytes, sha256 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, sha256 } from '@nightworksio/lunarlight-shared';
 import { wholeSecond } from '@nightworksio/lunarlight-clock';
 import { base64, hex } from '@nightworksio/lunarlight-encoding';
 import { PrivateKey as Read } from '@nightworksio/lunarlight-crypto';

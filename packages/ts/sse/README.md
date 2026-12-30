@@ -3,7 +3,7 @@
 Server-Sent Events as the HTML standard defines them, read, written and
 resumed as the Rust crate `lunarlight-sse` does: a bounded parser fed in any
 chunks, a writer that cannot be made to inject a field, and the state a
-reconnection needs. It needs `@nightworksio/lunarlight-bytes` and
+reconnection needs. It needs `@nightworksio/lunarlight-shared` and
 `@nightworksio/lunarlight-said` alone, and nothing of Node's: it runs in a
 Worker as it does in Node.
 

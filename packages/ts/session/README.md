@@ -3,7 +3,7 @@
 A cookie session's core, with no store and no cookie, as the Rust crate
 `lunarlight-session` keeps one: the same ids, the same keys, the same
 standings and the same decisions of the cross-site check, by the same
-names. It hashes with the bytes package's SHA-256 and draws from the
+names. It hashes with the shared package's SHA-256 and draws from the
 platform's random bytes, and needs nothing of Node's: it runs in a
 Worker as it does in Node.
 

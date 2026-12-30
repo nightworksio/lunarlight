@@ -1,6 +1,6 @@
 // The line an error is on, as the Rust crate counts it: a message's lines end at `\n`, `\r\n` and a
 // lone `\r`, and a `Plural-Forms` header's at `\n` and `\r\n` alone, as gettext splits it.
-import { lineAt } from '@nightworksio/lunarlight-bytes';
+import { lineAt } from '@nightworksio/lunarlight-shared';
 import { Place } from '@nightworksio/lunarlight-lines';
 import { expect, test } from 'vitest';
 

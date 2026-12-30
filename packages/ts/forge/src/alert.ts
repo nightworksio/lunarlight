@@ -6,7 +6,7 @@
 // not read into it, so no value of one reaches the caller, its JSON or what Node's inspector
 // prints, and GitHub is asked to leave it out of its answer, so it is not sent either.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 import { Stamped } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 

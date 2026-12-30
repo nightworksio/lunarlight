@@ -51,5 +51,5 @@ name backwards, so that it reads as another than it is.
 
 Nothing here prints: each returns the text, and the caller writes it where it
 is read. A message that refuses something and quotes it, such as a name there
-is not, quotes it with `debugQuoted` of `@nightworksio/lunarlight-bytes`
+is not, quotes it with `debugQuoted` of `@nightworksio/lunarlight-shared`
 instead: Rust's `{:?}`, quoted, by other rules. It depends on no other package.

@@ -1,6 +1,6 @@
 // A pull request, or a GitLab merge request, read from the JSON the forge writes it in.
 
-import { upper } from '@nightworksio/lunarlight-bytes';
+import { upper } from '@nightworksio/lunarlight-shared';
 import type { Stamped } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 

@@ -1,7 +1,7 @@
 // The public calls, which the wasm module answers where it was given one that matches this package,
 // and the package's own code otherwise. The two answer the same.
 
-import { sameAscii } from '@nightworksio/lunarlight-bytes';
+import { sameAscii } from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import {
     type Detail,

@@ -1,6 +1,6 @@
 // The elements open while a page is read, held to a walk back over them: each answer they keep is
 // the one the walk finds, and a page of many tags under elements left open is read without one.
-import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lower, utf8 } from '@nightworksio/lunarlight-shared';
 import { expect, test } from 'vitest';
 
 import { type Space, folded, isBoundary, isSpecial } from '../src/names.ts';

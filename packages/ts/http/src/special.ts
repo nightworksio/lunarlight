@@ -5,7 +5,7 @@
 // `crates/lunarlight-http/data/special-use.txt`, whose README says what its lines hold, and a test
 // holds this copy to it. Take a newer registry there, and copy the file in here whole.
 
-import { lower, trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { lower, trimmedEnd } from '@nightworksio/lunarlight-shared';
 
 /** The sets of special-use names, a set to a line: its name, then its names. */
 export const SPECIAL_USE: string =

@@ -1,6 +1,6 @@
 // What a request came to, as the caller's client received it, and what its headers say.
 
-import { lower, numbered } from '@nightworksio/lunarlight-bytes';
+import { lower, numbered } from '@nightworksio/lunarlight-shared';
 import type { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { LED, hasLogin, led, originOf } from './base.ts';

@@ -1,5 +1,5 @@
 // The values a message is given, and the application's own functions.
-import { byBytes, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { byBytes, wellFormed } from '@nightworksio/lunarlight-shared';
 import type { Direction, Tag } from '@nightworksio/lunarlight-locale';
 
 import { nfc } from './chars.ts';

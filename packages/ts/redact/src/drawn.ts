@@ -6,7 +6,7 @@
 // them: whoever read the log would hold the secret. Under a key the reader does not have, no guess
 // can be tried.
 
-import { joined, lossy, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { joined, lossy, sha256, utf8 } from '@nightworksio/lunarlight-shared';
 import { hex } from '@nightworksio/lunarlight-encoding';
 
 import { anyOf, noneOf } from './bytes.ts';

@@ -56,7 +56,7 @@
 // reached by (`SelfSigned`), for a party that pins it, by the SHA-256 of its DER, rather than
 // trusting a root; or issued by an `Authority` the caller holds.
 
-import { type Bytes, same, secondsOf, textOf } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, same, secondsOf, textOf } from '@nightworksio/lunarlight-shared';
 
 import type { Algorithm } from './algorithm.ts';
 import {

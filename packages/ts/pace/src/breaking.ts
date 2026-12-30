@@ -8,7 +8,7 @@ import {
     type Target,
     type Trip,
 } from '@nightworksio/lunarlight-backoff';
-import { LATEST_TIMESTAMP_MILLIS, type Random, draw } from '@nightworksio/lunarlight-bytes';
+import { LATEST_TIMESTAMP_MILLIS, type Random, draw } from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import {
     HttpError,

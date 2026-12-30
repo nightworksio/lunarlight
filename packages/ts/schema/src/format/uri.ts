@@ -3,7 +3,7 @@
 // Rust crate reads each. A reference is split into its five parts as `http` splits any text (RFC
 // 3986, appendix B), and each part is then held to its grammar.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 import { split } from '@nightworksio/lunarlight-http';
 import { Address } from '@nightworksio/lunarlight-ip';
 

@@ -1,6 +1,6 @@
 // A page's address, as the Rust crate's `plan` module reads one.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { Url } from '@nightworksio/lunarlight-url';
 
 /** The most bytes of an address a plan takes, in UTF-8. */

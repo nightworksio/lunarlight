@@ -2,7 +2,7 @@
 // JSON and asks for it, and the body of an answer read as the JSON it should be, or why it is not. A
 // refusal quotes an excerpt of its body, withheld whole before it is cut. No JSON is parsed here.
 
-import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lossy, utf8 } from '@nightworksio/lunarlight-shared';
 import { SecretText, excerpt } from '@nightworksio/lunarlight-secret';
 
 import { type HttpRequest, replacing } from './flow.ts';

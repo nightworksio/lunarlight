@@ -1,6 +1,6 @@
 // One stream of events, and what it keeps to be resumed.
 
-import { byteLength, counted as whole } from '@nightworksio/lunarlight-bytes';
+import { byteLength, counted as whole } from '@nightworksio/lunarlight-shared';
 import { type Document, NewValue, parseUnique } from '@nightworksio/lunarlight-json';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 import { Frame, SseError } from '@nightworksio/lunarlight-sse';

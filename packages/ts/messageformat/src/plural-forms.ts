@@ -1,5 +1,5 @@
 // gettext's `Plural-Forms`.
-import { debugQuoted, MOST_U64, utf8 } from '@nightworksio/lunarlight-bytes';
+import { debugQuoted, MOST_U64, utf8 } from '@nightworksio/lunarlight-shared';
 import { Tag } from '@nightworksio/lunarlight-locale';
 
 import { EVALUATED_DEPTH, MOST_FORMS, MOST_FORMS_BYTES, MOST_NODES, MOST_OPEN } from './bounds.ts';

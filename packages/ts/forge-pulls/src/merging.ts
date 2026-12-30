@@ -1,7 +1,7 @@
 // A pull request merged by the method a caller names, at the head it saw, and its branch brought up
 // to date with its base.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 import {
     type Flow,
     type Forge,

@@ -9,7 +9,7 @@
 // wrote it. A caller names the one header its proxies write: reading both lets a client write the
 // one the proxies leave alone.
 
-import { cut, lower, trimmed } from '@nightworksio/lunarlight-bytes';
+import { cut, lower, trimmed } from '@nightworksio/lunarlight-shared';
 import { Address, type Range } from '@nightworksio/lunarlight-ip';
 
 import { hostAndPort } from './base.ts';

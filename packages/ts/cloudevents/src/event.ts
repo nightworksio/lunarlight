@@ -1,6 +1,6 @@
 // An event: its attributes, each held to its type as it is given, and its data.
 
-import { byBytes, trimmed } from '@nightworksio/lunarlight-bytes';
+import { byBytes, trimmed } from '@nightworksio/lunarlight-shared';
 import { MediaType } from '@nightworksio/lunarlight-http';
 import { isDateTime, isUri, isUriReference } from '@nightworksio/lunarlight-schema/formats';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';

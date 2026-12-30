@@ -6,7 +6,7 @@
 // named by its owner's domain and served by another, so nothing here holds the two to one origin:
 // the actor's document is fetched next, and its id must be the URL it is fetched from.
 
-import { longerThan, lower } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower } from '@nightworksio/lunarlight-shared';
 import {
     HostName,
     type HttpRequest,

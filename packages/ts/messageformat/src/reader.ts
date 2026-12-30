@@ -1,5 +1,5 @@
 // Reading a message from its first byte to its last.
-import { lossy } from '@nightworksio/lunarlight-bytes';
+import { lossy } from '@nightworksio/lunarlight-shared';
 
 import { item, point, width } from './chars.ts';
 import { type ErrorKind, type Expected, MessageError, Mistake } from './error.ts';

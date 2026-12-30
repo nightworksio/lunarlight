@@ -25,7 +25,7 @@
 // proves less than the app it names. What a description says of the phone's patch levels is not
 // read.
 
-import { same, utf8 } from '@nightworksio/lunarlight-bytes';
+import { same, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     type PublicKey,
     type Verify,

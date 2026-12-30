@@ -1,6 +1,6 @@
 // A robots.txt, read as RFC 9309 reads it, within bounds.
 
-import { cut, lossy, lower, trimmed, utf8 } from '@nightworksio/lunarlight-bytes';
+import { cut, lossy, lower, trimmed, utf8 } from '@nightworksio/lunarlight-shared';
 
 import { Agent, type Grouping } from './agent.ts';
 import { type Group, type Name, token } from './group.ts';

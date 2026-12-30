@@ -1,7 +1,7 @@
 // When a request that failed is sent again, and how long it waits first.
 
 import { Backoff, MOST_WAIT } from '@nightworksio/lunarlight-backoff';
-import { counted } from '@nightworksio/lunarlight-bytes';
+import { counted } from '@nightworksio/lunarlight-shared';
 import { HttpError, type HttpResponse, type Unanswered } from '@nightworksio/lunarlight-http';
 
 import type { Hint } from './hint.ts';

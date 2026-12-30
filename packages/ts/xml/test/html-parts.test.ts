@@ -3,7 +3,7 @@
 // builder reads, and the character references a text holds.
 import { createHash } from 'node:crypto';
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { describe, expect, test } from 'vitest';
 
 import { firstSaid, unescape } from '../src/decode.ts';

@@ -1,6 +1,6 @@
 // Which characters are written as escapes, and how each language spells one.
 
-import { isControl } from '@nightworksio/lunarlight-bytes';
+import { isControl } from '@nightworksio/lunarlight-shared';
 import { isInvisible } from '@nightworksio/lunarlight-shown';
 
 /**

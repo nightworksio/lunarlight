@@ -10,7 +10,7 @@ import {
     spliced,
     utf8,
     wellFormed,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { without } from '@nightworksio/lunarlight-lines';
 
 import { TomlError } from './error.ts';

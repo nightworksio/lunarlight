@@ -6,7 +6,7 @@
 // are one, as are those of two runs that the clocks bring together, where the minutes between them
 // are skipped.
 
-import { cut, longerThan, lower, trimmed } from '@nightworksio/lunarlight-bytes';
+import { cut, longerThan, lower, trimmed } from '@nightworksio/lunarlight-shared';
 import { weekday } from '@nightworksio/lunarlight-calendar';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 

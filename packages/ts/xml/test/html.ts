@@ -1,6 +1,6 @@
 // The steps the HTML tests write a page's events as, each event held on the way to follow on from
 // the one before, so that every case of `html.test.ts` also shows the events cover the page.
-import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lossy, utf8 } from '@nightworksio/lunarlight-shared';
 import { expect } from 'vitest';
 
 import { XmlError } from '../src/error.ts';

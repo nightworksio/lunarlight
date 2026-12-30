@@ -28,7 +28,7 @@ import {
     type Random,
     bytewise,
     sha256,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { CryptoError, type PrivateKey, der, type x509 } from '@nightworksio/lunarlight-crypto';
 import { type Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 

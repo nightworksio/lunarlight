@@ -4,7 +4,7 @@
 // reach nearly every branch of both. They are made again from a seed rather than written down, and
 // `crate.test.ts` asks the Rust crate for its answers each time, through the program in `probe`.
 
-import { joined as glued, lossy } from '@nightworksio/lunarlight-bytes';
+import { joined as glued, lossy } from '@nightworksio/lunarlight-shared';
 
 import { type Options, type Report, Redactor } from '../../src/index.ts';
 import { numbers } from '../numbers.ts';

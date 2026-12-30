@@ -3,7 +3,7 @@
 // HTML compares names without regard to ASCII case, and every name it treats apart is short and
 // ASCII. A name is folded once, and each set below is a test of the folded name.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 
 /** The longest name HTML treats apart, `annotation-xml`, with room to spare. */
 const LONGEST = 16;

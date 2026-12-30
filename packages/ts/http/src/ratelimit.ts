@@ -14,7 +14,7 @@ import {
     MOST_U64,
     nanosAt,
     trimmed,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { readDecimalDuration } from '@nightworksio/lunarlight-units';
 
 import { httpDate } from './date.ts';

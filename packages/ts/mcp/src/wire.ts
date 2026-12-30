@@ -1,6 +1,6 @@
 // JSON as a message carries it, on one line, and a count as an id or a cursor writes one.
 
-import { isWhole } from '@nightworksio/lunarlight-bytes';
+import { isWhole } from '@nightworksio/lunarlight-shared';
 
 /**
  * `text`, which is JSON, without the space JSON allows between its values: every character of a

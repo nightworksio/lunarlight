@@ -2,7 +2,7 @@
 // with the kind of what is read, as the Rust crate reads one with serde_json: a member that is
 // missing or not of its type is refused by the read that asks for it, and by nothing else.
 
-import { jsonMembers, jsonObject } from '@nightworksio/lunarlight-bytes';
+import { jsonMembers, jsonObject } from '@nightworksio/lunarlight-shared';
 
 import { bytesOf, integer } from './encoding.ts';
 import { type Kind, refuse } from './error.ts';

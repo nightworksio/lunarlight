@@ -5,7 +5,7 @@
 // words that tell them apart are a closed class of each grammar, its pronouns of address and their
 // possessives. A verb's ending tells it too, and is not looked at: that takes a grammar, and this
 // is a list.
-import { classOf, widthOf } from '@nightworksio/lunarlight-bytes';
+import { classOf, widthOf } from '@nightworksio/lunarlight-shared';
 
 import { likely, line } from './cldr.ts';
 import { ADDRESS } from './data.ts';

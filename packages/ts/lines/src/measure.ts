@@ -1,6 +1,6 @@
 // How long a whole text is, as a limit counts it, and a text shortened to one.
 
-import { byteLength, longerThan, trimmedWhiteEnd } from '@nightworksio/lunarlight-bytes';
+import { byteLength, longerThan, trimmedWhiteEnd } from '@nightworksio/lunarlight-shared';
 
 /**
  * What a limit on a text's length counts, as each system that sets one picks its own.

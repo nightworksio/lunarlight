@@ -10,7 +10,7 @@
 // between two other characters. A block is written in lines of 64 characters, and read as the one
 // block that is the whole of the text, with nothing around it but white space.
 
-import type { Bytes } from '@nightworksio/lunarlight-bytes';
+import type { Bytes } from '@nightworksio/lunarlight-shared';
 import type { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 

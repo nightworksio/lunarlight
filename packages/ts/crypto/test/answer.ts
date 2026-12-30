@@ -4,7 +4,7 @@
 // and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. Where a private key is read, its public half is worked out by WebCrypto, as the
 // Rust runner has the implementation of the ports work it out.
 
-import { type Bytes, same, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, same, utf8 } from '@nightworksio/lunarlight-shared';
 import { base64, fromBase64, hex } from '@nightworksio/lunarlight-encoding';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 

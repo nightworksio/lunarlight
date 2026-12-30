@@ -9,7 +9,7 @@ import {
     EARLIEST_TIMESTAMP_MILLIS,
     LATEST_TIMESTAMP_MILLIS,
     secondInDate,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 
 /**
  * `now` in milliseconds. One that cannot be named, or that is no time, is the earliest there is,

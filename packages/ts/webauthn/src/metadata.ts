@@ -19,7 +19,7 @@
 //
 // The service's root is held to its dates, as every root of a chain is.
 
-import { jsonMembers, jsonUnique, lower, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { jsonMembers, jsonUnique, lower, textOf, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     type Algorithm,
     Compact,

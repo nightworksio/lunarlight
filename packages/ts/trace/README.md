@@ -56,5 +56,5 @@ meter.prometheus(); // '# TYPE http_server_requests_total counter\n...'
 An endpoint's whole address and its headers are secrets: the endpoint, an
 export and everything that holds one show the host alone, wherever they are
 shown. Its clock is a `Clock` of `@nightworksio/lunarlight-clock`, and its ids
-are drawn from a `Random` of `@nightworksio/lunarlight-bytes`, the host's own
+are drawn from a `Random` of `@nightworksio/lunarlight-shared`, the host's own
 where none is given. A time is a `bigint` of nanoseconds since the Unix epoch.

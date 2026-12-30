@@ -1,6 +1,6 @@
 // A marker as it is written: U+200C and tag characters, the invisible twins of ASCII, that say `(`,
 // the name, its check and `|` before a text, and `)`, the check and `|` after it.
-import { textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { textOf, utf8 } from '@nightworksio/lunarlight-shared';
 
 /**
  * What stands before the tag characters of a marker. Without it an emoji that a text ends in would

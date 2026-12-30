@@ -41,7 +41,7 @@ HTTP read as the Rust crate `lunarlight-http` reads it:
   of it, a route's retirement and a `Cache-Control`, each written;
 - a request's conditions weighed against the version the server holds.
 
-It needs `@nightworksio/lunarlight-bytes`, `@nightworksio/lunarlight-calendar`,
+It needs `@nightworksio/lunarlight-shared`, `@nightworksio/lunarlight-calendar`,
 `@nightworksio/lunarlight-clock`, `@nightworksio/lunarlight-ip`,
 `@nightworksio/lunarlight-secret` and `@nightworksio/lunarlight-units`, and
 nothing of Node's: it runs in a Worker as it does in Node.

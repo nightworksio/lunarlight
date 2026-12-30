@@ -1,7 +1,7 @@
 // GitLab's vulnerabilities, of a project or of every project of a group, which GitLab lists through
 // its GraphQL API alone, a page at a time by the cursor each page ends at.
 
-import { upper } from '@nightworksio/lunarlight-bytes';
+import { upper } from '@nightworksio/lunarlight-shared';
 import type { HttpResponse } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 

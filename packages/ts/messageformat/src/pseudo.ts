@@ -13,7 +13,7 @@
 //
 // A text whose placeholders none of these reads is written around the ranges its caller says to
 // keep, and a message of any of them around those its caller found in its texts.
-import { holdsControl, lossy, points, utf8, wholeWithin } from '@nightworksio/lunarlight-bytes';
+import { holdsControl, lossy, points, utf8, wholeWithin } from '@nightworksio/lunarlight-shared';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 import type { Message as Told, Said, Says, Sentence } from '@nightworksio/lunarlight-said';
 

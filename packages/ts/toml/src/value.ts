@@ -1,7 +1,7 @@
 // A value of a TOML file, read from what the file writes and written so that a TOML reader reads
 // back exactly it, as the Rust crate's `toml::Value` is.
 
-import { LEAST_I64, MOST_I64, pairs, upperHex, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { LEAST_I64, MOST_I64, pairs, upperHex, wellFormed } from '@nightworksio/lunarlight-shared';
 import type { Scalar } from './document.ts';
 
 /** The bytes a value written for no file may take: as many as it needs. */

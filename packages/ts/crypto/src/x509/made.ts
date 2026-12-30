@@ -9,7 +9,7 @@ import {
     joined,
     sha256,
     utf8,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { civil } from '@nightworksio/lunarlight-calendar';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 

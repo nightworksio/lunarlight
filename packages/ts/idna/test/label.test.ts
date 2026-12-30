@@ -2,7 +2,7 @@
 // the U-label an A-label writes, and the Bidi rule of a name.
 import { expect, test } from 'vitest';
 
-import { points } from '@nightworksio/lunarlight-bytes';
+import { points } from '@nightworksio/lunarlight-shared';
 
 import { aLabel, bidiDomain, uLabel } from '../src/index.ts';
 

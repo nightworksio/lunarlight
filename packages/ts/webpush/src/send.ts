@@ -14,7 +14,7 @@ import {
     vapidAuthorization,
     vapidToken,
 } from '@nightworksio/lunarlight-crypto';
-import type { Bytes } from '@nightworksio/lunarlight-bytes';
+import type { Bytes } from '@nightworksio/lunarlight-shared';
 import { sealPush, sign } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import { type HttpRequest, httpRequest } from '@nightworksio/lunarlight-http';
 import { SecretText } from '@nightworksio/lunarlight-secret';

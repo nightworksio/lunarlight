@@ -1,5 +1,5 @@
 // Sitemaps read and written as the Rust crate reads and writes them, and the tables they share.
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';

@@ -37,7 +37,7 @@
  * numbers it is about, and never what the text says.
  */
 
-export { Limits, RefusedOnLine as Refusal } from '@nightworksio/lunarlight-bytes';
+export { Limits, RefusedOnLine as Refusal } from '@nightworksio/lunarlight-shared';
 export {
     DecodeError,
     type DecodeKind,

@@ -1,6 +1,6 @@
 // How many requests a run may send, and how much it may read.
 
-import { counted } from '@nightworksio/lunarlight-bytes';
+import { counted } from '@nightworksio/lunarlight-shared';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 import type { Said, Says, Sentence } from '@nightworksio/lunarlight-said';
 

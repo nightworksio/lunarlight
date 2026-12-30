@@ -6,7 +6,7 @@ import {
     EARLIEST_TIMESTAMP,
     LATEST_TIMESTAMP,
     nanosAt,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 
 import type { Alarm } from './alarm.ts';
 import type { Event } from './event.ts';

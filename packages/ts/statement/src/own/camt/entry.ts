@@ -11,7 +11,7 @@ import {
     xmlChildren as children,
     xmlOwnText as ownText,
     xmlPath as path,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 
 import type { Money } from '../../statement.ts';
 import { iso, type Day } from '../date.ts';

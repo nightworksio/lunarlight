@@ -1,6 +1,6 @@
 // What tells a value from a place for one, a word about one, and an ordinary word.
 
-import { lossy, lower } from '@nightworksio/lunarlight-bytes';
+import { lossy, lower } from '@nightworksio/lunarlight-shared';
 
 import { type Like, anyOf, has, members, noneOf } from './bytes.ts';
 import { type Entry, position } from './keys.ts';

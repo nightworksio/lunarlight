@@ -5,7 +5,7 @@
 // its two halves in a `DataView`, little-endian as both write their bytes, and every sum carries
 // from the low half into the high one by hand. A word is named by its index in the view.
 
-import { type Bytes, halves, joined, turned64 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, halves, joined, turned64 } from '@nightworksio/lunarlight-shared';
 
 /** 2^32, past which a half carries. */
 const HALF = 2 ** 32;

@@ -31,7 +31,7 @@
 // An update that mends a model reaches the authenticators whose owners installed it, and an
 // attestation does not say which those are, so `UPDATE_AVAILABLE` alone clears nothing.
 
-import { jsonObject, same, secondsOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { jsonObject, same, secondsOf, utf8 } from '@nightworksio/lunarlight-shared';
 import type { x509 } from '@nightworksio/lunarlight-crypto';
 import { base64, fromLowerHex, hex } from '@nightworksio/lunarlight-encoding';
 import { uuidText } from '@nightworksio/lunarlight-http';

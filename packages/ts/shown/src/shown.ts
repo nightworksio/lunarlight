@@ -1,6 +1,6 @@
 // Text from elsewhere, written so that a terminal or a log shows what it is.
 
-import { isControl } from '@nightworksio/lunarlight-bytes';
+import { isControl } from '@nightworksio/lunarlight-shared';
 
 /**
  * The format characters of Unicode 16 (general category Cf), which show as nothing or shape the
@@ -187,7 +187,7 @@ function escape(character: string, point: number): string {
  *
  * The escapes are those of Rust's `char::escape_default`, and the Rust crate writes the same text
  * the same way. A refusal that quotes what it refuses uses `debugQuoted` of
- * `@nightworksio/lunarlight-bytes` instead, which is Rust's `{:?}`, quoted, by other rules.
+ * `@nightworksio/lunarlight-shared` instead, which is Rust's `{:?}`, quoted, by other rules.
  *
  * ```ts
  * shown('invoice\u202efdp.exe\n'); // 'invoice\\u{202e}fdp.exe\\n'

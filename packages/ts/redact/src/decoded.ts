@@ -5,7 +5,7 @@
 // once for each of these escapes, and a value found in a reading is taken out of the bytes it was
 // read from. One reading answers for every encoder of its kind.
 
-import { same, utf8 } from '@nightworksio/lunarlight-bytes';
+import { same, utf8 } from '@nightworksio/lunarlight-shared';
 import { hexDigit } from '@nightworksio/lunarlight-encoding';
 
 import { type Like, noneOf } from './bytes.ts';

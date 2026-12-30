@@ -1,7 +1,7 @@
 // A sender whose requests keep a rate and a budget.
 
 import { Bucket, type Rate } from '@nightworksio/lunarlight-backoff';
-import { byteLength } from '@nightworksio/lunarlight-bytes';
+import { byteLength } from '@nightworksio/lunarlight-shared';
 import type { Clock, Timer } from '@nightworksio/lunarlight-clock';
 import {
     HttpError,

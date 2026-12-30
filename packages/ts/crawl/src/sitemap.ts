@@ -13,7 +13,7 @@ import {
     xmlChild,
     xmlChildren,
     xmlOwnText,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { Url } from '@nightworksio/lunarlight-url';
 
 import { type Kind, SitemapError, WriteError } from './error.ts';

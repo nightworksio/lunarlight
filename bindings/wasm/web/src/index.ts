@@ -13,7 +13,7 @@ export * as ip from '@nightworksio/lunarlight-ip';
 export * as url from '@nightworksio/lunarlight-url';
 export * as webpush from '@nightworksio/lunarlight-webpush';
 // What a key, a secret, a clock, a request and its answer are made of, which the four take and give.
-export * as bytes from '@nightworksio/lunarlight-bytes';
+export * as shared from '@nightworksio/lunarlight-shared';
 export * as clock from '@nightworksio/lunarlight-clock';
 export * as crypto from '@nightworksio/lunarlight-crypto';
 export * as http from '@nightworksio/lunarlight-http';
