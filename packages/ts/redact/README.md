@@ -139,7 +139,7 @@ const checked = gate.redacted(redactor, line); // a `Checked`, or throws `Leak`
 
 spellings(token); // as written and in Base64; escapes are read by the redactor
 
-const learned = new Learned(8, { marker: '[REDACTED]' }).timed({ now: () => new Date() });
+const learned = new Learned(8, { marker: '[REDACTED]' });
 learned.keepUntil(token, expires);
 learned.sent(SecretText.of('Bearer ').andSecret(token));
 learned.redactor().text(line);
@@ -168,8 +168,9 @@ reference.isReference('SERVER_TOKEN'); // true: a name a redactor leaves as a re
   `sent` for `retained` (`Learned.RETAINED`, a day) after a text carried them,
   each with its lines. A secret that carries its expiry (`withExpires`), or
   whose value was learned with one, is held `margin` past it however often it
-  is sent. Through a `Clock` a value is let go once it can no longer
-  be valid, and never before; without one every value is held for good. Past
+  is sent. By the host's clock, or the `Clock` given to `timed`, a value is let
+  go once it can no longer be valid, and never before; after `forGood()` every
+  value is held for good. Past
   `crowdedPast` (`Learned.MANY_VALUES`, 4 096) values, `crowded()` says how many once,
   and `many()` says that count, for a caller to warn as it nears it.
   A time past the last one the Rust crate's clock holds, the year 9999, is for

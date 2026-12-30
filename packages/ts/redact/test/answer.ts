@@ -347,10 +347,15 @@ function learning(input: Fields): unknown {
         'spelled',
     ]);
     const learned = new Learned(given['shortest'] as number, rules(fields(input['rules'] ?? {})));
+    // A timed of system leaves the clock the values are made with.
     const clock =
-        given['timed'] === undefined ? undefined : new StoppedClock(new Date(text(given['timed'])));
+        given['timed'] === undefined || given['timed'] === 'system'
+            ? undefined
+            : new StoppedClock(new Date(text(given['timed'])));
     if (clock !== undefined) {
         learned.timed(clock);
+    } else if (given['timed'] === undefined) {
+        learned.forGood();
     }
     if (given['many'] !== undefined) {
         learned.crowdedPast(given['many'] as number);
