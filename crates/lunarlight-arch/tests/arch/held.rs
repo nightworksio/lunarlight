@@ -103,6 +103,12 @@ fn every_open_finding_is_still_found() {
             .iter()
             .map(ToString::to_string),
     );
+    found.extend(
+        shape::handed::findings(&TABLE, &workspace)
+            .expect("every source can be read")
+            .iter()
+            .map(ToString::to_string),
+    );
     found.extend(readmes::findings(&TABLE, &workspace).expect("every README can be read"));
     found.extend(runners::check(&TABLE, &workspace.root).expect("the runners can be read"));
     found.extend(
@@ -156,10 +162,12 @@ fn none_of_moth_s_feature_crates_names_another() {
 }
 
 /// ADR-0012, decision 8: sign-in, a queue, a migration's run, a workflow and
-/// the webhooks an application sends are components of the kit, and the feature crate that joins each to an
-/// application re-exports none of it, so that a type has one name.
+/// the webhooks an application sends are components of the kit, and the
+/// feature crate that joins each to an application names it. That it hands
+/// none of it on is held by
+/// `a_crate_of_the_framework_hands_on_no_component`.
 #[test]
-fn a_feature_crate_that_joins_an_engine_re_exports_nothing_of_the_kit() {
+fn a_feature_crate_that_joins_an_engine_names_it() {
     let joined = [
         ("lunarlight-moth-auth", "lunarlight-signin"),
         ("lunarlight-moth-locale", "lunarlight-catalog"),
@@ -177,14 +185,21 @@ fn a_feature_crate_that_joins_an_engine_re_exports_nothing_of_the_kit() {
         if !package.dependencies.iter().any(|to| to.name == engine) {
             broken.push(format!("{feature} does not name {engine}, its engine"));
         }
-        let lib = root().join("crates").join(feature).join("src/lib.rs");
-        let lib = std::fs::read_to_string(lib).expect("a crate has a lib.rs");
-        let handed = lib
-            .lines()
-            .filter(|line| line.starts_with("pub use lunarlight_"));
-        broken.extend(handed.map(|line| format!("{feature} re-exports a component: {line}")));
     }
-    held("a feature crate hands on what its engine names", &broken);
+    held("a feature crate does not name its engine", &broken);
+}
+
+/// ADR-0012, decision 8: a crate of the framework hands on no component,
+/// so that a type has one name and its caller names the engine's crate; a
+/// host hands on an adapter it is built on.
+#[test]
+fn a_crate_of_the_framework_hands_on_no_component() {
+    let broken: Vec<String> = shape::handed::findings(&TABLE, &workspace())
+        .expect("every source can be read")
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    held("a crate hands on what it may not", &broken);
 }
 
 /// Every Cargo workspace under the root is one the rules read: a crate in a

@@ -90,6 +90,9 @@ pub enum Rule {
     /// other than `retry_after`, or answers what it said as a text and not
     /// a `Quoted`, held by [`crate::shape`].
     Answered,
+    /// A crate of the framework that hands on a component, held by
+    /// [`crate::shape::handed`].
+    Framework,
 }
 
 /// One place a source breaks a rule.
