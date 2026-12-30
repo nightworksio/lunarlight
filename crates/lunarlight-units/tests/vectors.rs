@@ -50,8 +50,9 @@
 //!   JSON writes one, zeros before its digits allowed, and the symbol of
 //!   the unit it counts. `expect` is `{ "ok": <nanoseconds> }`, the length
 //!   it counts read exactly, a part of a nanosecond a whole one, as a
-//!   decimal text, or `{ "ok": null }` for a text that is no such number,
-//!   one below nothing, or one past 2⁶⁴ seconds less a nanosecond.
+//!   decimal text, or `{ "ok": null }` for a text of more than 128 bytes,
+//!   one that is no such number, one below nothing, or one past 2⁶⁴
+//!   seconds less a nanosecond.
 //! - `rate/read/…`: `input` is `{ "text" }`, a count, a slash and a unit.
 //!   `expect` is `{ "ok": { "count", "per", "written" } }`, the count, the
 //!   unit's symbol and the rate as it is written, or `{ "error": <kind> }`:

@@ -118,3 +118,18 @@ fn the_longest_duration_is_read_and_no_longer() {
     );
     assert_eq!(decimal(&(weeks + 1).to_string(), Unit::Week), None);
 }
+
+#[test]
+fn a_text_of_the_most_bytes_is_read_and_a_longer_one_is_not() {
+    // Zeros before the digits, as a header may write them, are read up to
+    // the bound, and a byte more is no number this reads.
+    let most = format!("{}1", "0".repeat(MOST_DECIMAL_BYTES - 1));
+    assert_eq!(
+        decimal(&most, Unit::Millisecond),
+        Some(Duration::from_millis(1))
+    );
+    let longer = format!("0{most}");
+    assert_eq!(longer.len(), MOST_DECIMAL_BYTES + 1);
+    assert_eq!(decimal(&longer, Unit::Millisecond), None);
+    assert_eq!(MOST_DECIMAL_BYTES, 128);
+}

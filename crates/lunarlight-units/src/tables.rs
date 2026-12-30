@@ -5,7 +5,7 @@
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
-use crate::time::{self, MOST_MILLISECONDS};
+use crate::time::{self, MOST_DECIMAL_BYTES, MOST_MILLISECONDS};
 use crate::{Error, MOST_BYTES, MOST_FRACTION_DIGITS, MOST_PLACES, MOST_TEXT_BYTES, Places, Unit};
 
 #[test]
@@ -52,6 +52,7 @@ fn the_tables_are_the_constants() {
             // the most milliseconds is 2⁵³ − 1.
             "TIME": {
                 "KINDS": time_kinds,
+                "MOST_DECIMAL_BYTES": MOST_DECIMAL_BYTES,
                 "MOST_MILLISECONDS": MOST_MILLISECONDS,
                 "UNITS": time_units,
             },
