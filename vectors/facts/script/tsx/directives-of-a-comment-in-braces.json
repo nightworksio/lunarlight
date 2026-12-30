@@ -1,0 +1,54 @@
+{
+  "component": "facts",
+  "case": "script/tsx/directives-of-a-comment-in-braces",
+  "input": {
+    "language": "tsx",
+    "source": "const a = (\n  <div>\n    {/* lint-ignore-next-line */}\n    {t('a')}\n    {t('b')} {/* lint-ignore */}\n    { /* lint-ignore */ } <b />\n  </div>\n);\n",
+    "tool": "lint"
+  },
+  "expect": {
+    "ok": {
+      "directives": [
+        {
+          "comment": 0,
+          "covers": {
+            "lines": [
+              4,
+              4
+            ]
+          },
+          "form": "ignore_next_line",
+          "on": {
+            "calls": 1
+          }
+        },
+        {
+          "comment": 1,
+          "covers": {
+            "lines": [
+              5,
+              5
+            ]
+          },
+          "form": "ignore",
+          "on": {
+            "calls": 2
+          }
+        },
+        {
+          "comment": 2,
+          "covers": {
+            "lines": [
+              6,
+              6
+            ]
+          },
+          "form": "ignore",
+          "on": {
+            "calls": 3
+          }
+        }
+      ]
+    }
+  }
+}
