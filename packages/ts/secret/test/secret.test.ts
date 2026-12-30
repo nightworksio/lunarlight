@@ -24,8 +24,11 @@ import {
     KEY_LENGTH,
     KEY_PIECES,
     KEY_PREFIXES,
+    either,
     isLongEnough,
     isMixed,
+    keyPattern,
+    literal,
 } from '../src/key.ts';
 import { SECRET_HEADERS } from '../src/login.ts';
 import { COMMIT_WORDS, KEY_NAMES, SEGMENT_WORDS } from '../src/names.ts';
@@ -144,7 +147,14 @@ test('the words a setting is withheld by, and what a login is read by, are the R
 test('the words that name a credential in a path are the Rust crate’s', () => {
     expect(SEGMENT_WORDS).toEqual(tables('secret')['SEGMENT_WORDS']);
     expect(KEY_PIECES).toEqual(tables('secret')['KEY_PIECES']);
-    expect(KEY_PREFIXES).toEqual(tables('secret')['KEY_PREFIXES']);
+    expect(
+        Object.fromEntries(
+            Object.entries(KEY_PREFIXES).map(([prefix, { joints, least }]) => [
+                prefix,
+                { joints, least },
+            ]),
+        ),
+    ).toEqual(tables('secret')['KEY_PREFIXES']);
     expect(KEY_KINDED).toEqual(tables('secret')['KEY_KINDED']);
     expect(KEY_NAMES).toEqual(tables('secret')['KEY_NAMES']);
     expect(COMMIT_WORDS).toEqual(tables('secret')['COMMIT_WORDS']);
@@ -439,4 +449,26 @@ test('a port of secrets is asked by name and answers the secret of the name', as
     const token = await secrets.get('TOKEN');
     expect(token.name).toBe('TOKEN');
     expect(`${token}`).toBe('[REDACTED:TOKEN]');
+});
+
+test('each vendor’s keys are written in the pattern of the Rust crate', () => {
+    const vendors = [...new Set(Object.values(KEY_PREFIXES).map(({ vendor }) => vendor))];
+    expect(Object.fromEntries(vendors.map((vendor) => [vendor, keyPattern(vendor)]))).toEqual(
+        tables('secret')['KEY_PATTERNS'],
+    );
+    expect(keyPattern('nobody')).toBeUndefined();
+    const prefixes = Object.keys(KEY_PREFIXES);
+    expect(prefixes).toEqual([...prefixes].sort((one, other) => (one < other ? -1 : 1)));
+});
+
+test('prefixes are read as one pattern whatever they open with', () => {
+    expect(either([])).toEqual(['', false]);
+    expect(either(['a.b'])).toEqual([String.raw`a\.b`, false]);
+    expect(either(['ab', 'ac'])).toEqual(['a(?:b|c)', false]);
+    expect(either(['a', 'ab'])).toEqual(['a(?:|b)', false]);
+    expect(either(['ab', 'b', 'c'])).toEqual(['ab|b|c', true]);
+    expect(either(['ab', 'b'])).toEqual(['ab|b', true]);
+    expect(literal(String.raw`\.+*?()|[]{}^$a-_`)).toBe(
+        String.raw`\\\.\+\*\?\(\)\|\[\]\{\}\^\$a-_`,
+    );
 });
