@@ -158,7 +158,7 @@ a token, it sends through a callable the caller hands it:
 <!-- from: bindings/php/tests/OAuthClassesTest.php -->
 
 ```php
-$api = new AccessTokens(self::keys(), 'https://api.example', [Algorithm::fromJws('EdDSA')]);
+$api = new AccessTokens(self::keys(), 'https://api.example', [self::eddsa()]);
 $token = $api->check(self::answering(600, 'one'), Secret::of(self::token()), self::at(0));
 ```
 
