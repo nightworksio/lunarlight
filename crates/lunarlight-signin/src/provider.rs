@@ -1,5 +1,5 @@
 //! Sign-in by OAuth and `OpenID` Connect, through `lunarlight-oauth`, with
-//! the ID token checked by `lunarlight-webhook`.
+//! the ID token checked by `lunarlight-openid`.
 //!
 //! A sign-in sends the browser to the provider with a state, the challenge
 //! of a PKCE verifier and, for `OpenID` Connect, a nonce, and keeps all
@@ -21,12 +21,11 @@ use lunarlight_crypto::{JwkSet, Verifier};
 use lunarlight_http::{Http, SetCookie};
 use lunarlight_json::New;
 use lunarlight_oauth as oauth;
+use lunarlight_openid::{IdToken, Refused, Rules};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use lunarlight_store::{Current, Kv, Limit, Rate};
 use lunarlight_token::Token;
-use lunarlight_webhook::Refused;
-use lunarlight_webhook::openid::{IdToken, Rules};
 
 use crate::cookie;
 use crate::flow::Flow;

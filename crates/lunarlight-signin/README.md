@@ -8,7 +8,7 @@ the application's own pages, and who may do what.
 What each speaks is a component's of its own, which a program takes
 without this one: a password's hash is `crypto`'s, a session's id and
 its time `session`'s, a signed token `token`'s, OAuth `oauth`'s, an ID
-token `webhook`'s and a passkey's ceremony `webauthn`'s.
+token `openid`'s and a passkey's ceremony `webauthn`'s.
 
 This crate keeps what they need between two requests, in the program's
 store, and ends together what one person holds: a password reset ends
@@ -103,7 +103,7 @@ assert_eq!(session.ok_or("a session is kept")?.subject(), "account-7");
   given.
 - `Provider`: sign-in by OAuth and `OpenID` Connect, its state, its
   PKCE verifier and its nonce kept in the store and answered once, its
-  ID token checked by `lunarlight-webhook`'s rules, with the provider's
+  ID token checked by `lunarlight-openid`'s rules, with the provider's
   keys handed over or kept by `lunarlight-oauth`; the claims an ID token
   lacks asked of its `UserInfo` endpoint, as a `UserInfo` of the ID
   token's subject alone; a device's sign-in (RFC 8628); and a token

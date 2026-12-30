@@ -18,7 +18,7 @@ default = ["access-key", "oauth", "passkey", "password"]
 access-key = ["dep:lunarlight-oauth"]
 # Sign-in at a provider of OAuth or `OpenID` Connect, and on a device with
 # no browser.
-oauth = ["dep:lunarlight-oauth", "dep:lunarlight-webhook"]
+oauth = ["dep:lunarlight-oauth", "dep:lunarlight-openid"]
 # Sign-in by passkey, and its registration.
 passkey = ["dep:lunarlight-webauthn"]
 # Sign-in by an address and a password, hashed by Argon2id.
@@ -49,6 +49,8 @@ lunarlight-json.workspace = true
 # device's sign-in, a token's revocation and a provider's keys kept; and
 # the challenge that names the scopes a credential lacks.
 lunarlight-oauth = { workspace = true, optional = true }
+# An `OpenID` provider's ID token, checked against the rules it is held to.
+lunarlight-openid = { workspace = true, optional = true }
 # The language a notice is worded in, by its tag.
 lunarlight-locale.workspace = true
 # What declares the ports a program's accounts and its notices are reached
@@ -75,8 +77,6 @@ lunarlight-store = { workspace = true, features = ["limit"] }
 lunarlight-token.workspace = true
 # Passkeys: their registration and sign-in ceremonies.
 lunarlight-webauthn = { workspace = true, optional = true }
-# An `OpenID` provider's ID token, checked against the rules it is held to.
-lunarlight-webhook = { workspace = true, optional = true, features = ["id-token"] }
 
 [dev-dependencies]
 # The moment the tests' clock starts at.

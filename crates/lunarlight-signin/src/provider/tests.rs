@@ -576,7 +576,7 @@ fn an_id_token_of_another_sign_in_is_refused() {
     assert_eq!(
         finished(&ports, &provider, &http, &coded(&begun)).unwrap_err(),
         SignInRefusal::IdToken {
-            refused: lunarlight_webhook::Refused::WrongNonce
+            refused: lunarlight_openid::Refused::WrongNonce
         }
     );
     http.finish().unwrap();
@@ -586,7 +586,7 @@ fn an_id_token_of_another_sign_in_is_refused() {
     assert_eq!(
         finished(&ports, &provider, &http, &coded(&begun)).unwrap_err(),
         SignInRefusal::IdToken {
-            refused: lunarlight_webhook::Refused::WrongNonce
+            refused: lunarlight_openid::Refused::WrongNonce
         },
         "a token with no nonce"
     );

@@ -161,8 +161,8 @@ pub enum SignInRefusal {
     /// takes. `401`.
     #[cfg(feature = "oauth")]
     IdToken {
-        /// Why `lunarlight-webhook` refused it.
-        refused: lunarlight_webhook::Refused,
+        /// Why `lunarlight-openid` refused it.
+        refused: lunarlight_openid::Refused,
     },
     /// The browser's answer to a passkey ceremony does not hold. `401`.
     #[cfg(feature = "passkey")]
