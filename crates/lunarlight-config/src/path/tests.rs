@@ -262,3 +262,34 @@ fn a_toml_value_is_reached_and_set_by_its_path() {
     let written = set(Format::Toml, "\"\" = 1\n", &[""], "2", &Limits::new());
     assert_eq!(written.ok().as_deref(), Some("\"\" = 2\n"));
 }
+
+#[test]
+fn a_yaml_file_is_held_to_the_bytes_and_lines_before_it_is_read() {
+    let kind = |text, limits| {
+        get(Format::Yaml, text, &["a"], &limits).map_err(|error| (error.kind(), error.line()))
+    };
+    let text = "a: 1\nb: 2\n";
+    assert_eq!(
+        kind(text, Limits::new().bytes(10)),
+        Ok(Some("1".to_owned()))
+    );
+    assert_eq!(
+        kind(text, Limits::new().bytes(9)),
+        Err(("too_large", Some(2)))
+    );
+    // A lone `\r` ends a YAML line, to the bound as to the reader.
+    assert_eq!(
+        kind("a: 1\rb: 2", Limits::new().lines(1)),
+        Err(("too_many_lines", Some(2)))
+    );
+    assert!(kind("a: 1\rb: 2", Limits::new().lines(2)).is_ok());
+    let put = |value, limits| {
+        set(Format::Yaml, "a: x\n", &["a"], value, &limits).map_err(|error| error.kind())
+    };
+    assert_eq!(
+        put("yyyy", Limits::new().bytes(8)),
+        Ok("a: yyyy\n".to_owned())
+    );
+    assert_eq!(put("yyyyy", Limits::new().bytes(8)), Err("too_large"));
+    assert_eq!(put("y", Limits::new().bytes(4)), Err("too_large"));
+}
