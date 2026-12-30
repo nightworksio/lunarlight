@@ -165,6 +165,9 @@ pub use driven::{Flow, SILENCE};
 pub use error::{Error, Reason};
 pub use frame::Limits;
 pub use lost::Lost;
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
 /// How long a session waits before it connects again, as its settings
 /// name it, so a caller names it from the crate it configures.
 pub use lunarlight_backoff::Backoff;
