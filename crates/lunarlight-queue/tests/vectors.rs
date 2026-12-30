@@ -31,6 +31,7 @@
 mod runner {
     use std::sync::{Arc, Mutex};
 
+    use lunarlight_http::trace_context::SpanContext;
     use lunarlight_json::{New, Node};
     use lunarlight_queue::{
         Aside, AsideKind, Consumer, DeadLetter, Envelope, Failure, Message, MessageId, Queue,
@@ -39,7 +40,6 @@ mod runner {
     use lunarlight_rand::Undrawn;
     use lunarlight_testkit::answered;
     use lunarlight_testkit::vectors::Vector;
-    use lunarlight_trace::SpanContext;
     use serde_json::{Value as Json, json};
 
     /// A message that is whatever JSON it is written as.
