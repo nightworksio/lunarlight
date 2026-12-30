@@ -45,6 +45,12 @@ export type Step =
     | { readonly next: 'quit'; readonly outcome: Reply | MailError };
 
 /**
+ * Every name a {@link Step} gives what comes next, in the order the Rust crate lists them, so that
+ * a caller that names its cases by them has one for each.
+ */
+export const NEXTS: readonly Step['next'][] = ['receive', 'send', 'starttls', 'quit'];
+
+/**
  * A sign-in under way, and the {@link Auth} it signs in with: a session waits for these only once
  * it signs in, so each holds what it sends next.
  */
