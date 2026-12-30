@@ -1860,6 +1860,7 @@ dependencies = [
  "lunarlight-files-s3",
  "lunarlight-files-std",
  "lunarlight-forge",
+ "lunarlight-forges",
  "lunarlight-gateway",
  "lunarlight-gitconfig",
  "lunarlight-glob",

@@ -77,6 +77,9 @@ pub use lunarlight_clock as clock;
 #[cfg(feature = "encoding")]
 pub use lunarlight_encoding as encoding;
 
+#[cfg(feature = "forges")]
+pub use lunarlight_forges as forges;
+
 #[cfg(feature = "glob")]
 pub use lunarlight_glob as glob;
 
