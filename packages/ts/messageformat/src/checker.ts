@@ -1,6 +1,6 @@
 // What is wrong with a message that can be read: as a message of its language, and as a
 // translation. A finding is its kind, the name it is about and its place.
-import { byBytes } from '@nightworksio/lunarlight-shared';
+import { append, byBytes } from '@nightworksio/lunarlight-shared';
 import type { Tag } from '@nightworksio/lunarlight-locale';
 import { nearest } from '@nightworksio/lunarlight-named';
 
@@ -98,7 +98,7 @@ function allMarks(message: Tree): Map<string, readonly [number, number]> {
                 found.set(name, [start, end]);
             }
         }
-        patterns.push(...variants(pattern));
+        append(patterns, variants(pattern));
     }
     return new Map([...found].sort(([one], [other]) => byBytes(one, other)));
 }

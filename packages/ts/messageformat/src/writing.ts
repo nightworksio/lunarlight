@@ -1,6 +1,6 @@
 // Writing a message. There is always an answer: what could not be written has its source in the
 // place of it, in braces, and what was wrong is in the errors.
-import { byBytes, byteLength } from '@nightworksio/lunarlight-shared';
+import { append, byBytes, byteLength } from '@nightworksio/lunarlight-shared';
 import type { Tag } from '@nightworksio/lunarlight-locale';
 
 import { MOST_CALLS } from './bounds.ts';
@@ -496,7 +496,7 @@ export class Writing {
             errors.push(answer);
             resolved.value = undefined;
         } else {
-            errors.push(...(answer.errors ?? []));
+            append(errors, answer.errors ?? []);
             resolved.direction = answer.direction;
             resolved.value = answer;
         }
@@ -552,7 +552,7 @@ export class Writing {
             return { value: value.value, options: new Map() };
         }
         const other = this.#variable(value.value, option.start, option.end);
-        resolved.errors.push(...other.errors);
+        append(resolved.errors, other.errors);
         for (const name of other.from) {
             resolved.from.add(name);
         }
@@ -564,14 +564,14 @@ export class Writing {
      * of. One that nothing uses may be as wrong as it likes.
      */
     #tell(resolved: Found): void {
-        this.errors.push(...resolved.errors);
+        append(this.errors, resolved.errors);
         const from = [...resolved.from];
         for (let name = from.pop(); name !== undefined; name = from.pop()) {
             const declared = this.#declared.get(name);
             if (declared !== undefined && !this.#told.has(name)) {
                 this.#told.add(name);
-                this.errors.push(...declared.errors);
-                from.push(...declared.from);
+                append(this.errors, declared.errors);
+                append(from, declared.from);
             }
         }
     }
