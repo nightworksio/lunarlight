@@ -3,7 +3,7 @@
 
 import { longerThan, lower, trimmedAscii } from '@nightworksio/lunarlight-shared';
 import { nearest } from '@nightworksio/lunarlight-named';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message, kindsOf, saysOf } from '@nightworksio/lunarlight-said';
 
 import { MOST_TEXT_BYTES } from './read.ts';
 import * as messages from './messages.ts';
@@ -67,23 +67,17 @@ const SAID: Readonly<Record<TimeKind, () => Message>> = {
 };
 
 /** Every kind, in the order the Rust crate declares them. */
-export const TIME_KINDS: readonly TimeKind[] = Object.keys(SAID) as TimeKind[];
+export const TIME_KINDS: readonly TimeKind[] = kindsOf(SAID);
 
 /** What `kind` says, without the symbol it may have meant. */
-export function timeSays(kind: TimeKind): string {
-    return SAID[kind]().english;
-}
+export const timeSays: (kind: TimeKind) => string = saysOf(SAID);
 
 /**
  * Why a text is not a length of time or a rate: the kind of fault and nothing else, so it may be
  * printed wherever the text may not.
  */
-export class TimeError extends Error implements Says {
+export class TimeError extends KindedError<TimeKind> {
     override readonly name = 'TimeError';
-    /** What it says, in no language. */
-    readonly said: Said;
-    /** The kind's name, the same in every language. */
-    readonly kind: TimeKind;
     /**
      * Where a unit there is not is a slip of a symbol, as `hh` is of `h`, that symbol. It is one of
      * the units' own symbols, so the error still holds nothing of the text.
@@ -94,9 +88,7 @@ export class TimeError extends Error implements Says {
     constructor(kind: TimeKind, meant?: TimeUnit) {
         const what = SAID[kind]();
         const message = meant === undefined ? what : messages.meant(what, meant);
-        super(message.english);
-        this.said = message.said;
-        this.kind = kind;
+        super(kind, message);
         this.meant = meant;
     }
 }

@@ -1,7 +1,7 @@
 // Why a text is not a size, by the name each kind has in every language, and the words the Rust
 // crate says it in.
 
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message, kindsOf, saysOf } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -29,23 +29,17 @@ const SAID: Readonly<Record<Kind, () => Message>> = {
 };
 
 /** Every kind, in the order the Rust crate declares them. */
-export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
+export const KINDS: readonly Kind[] = kindsOf(SAID);
 
 /** What `kind` says, without the symbol it may have meant. */
-export function says(kind: Kind): string {
-    return SAID[kind]().english;
-}
+export const says: (kind: Kind) => string = saysOf(SAID);
 
 /**
  * Why a text is not a size: the kind of fault and nothing else, so it may be printed wherever the
  * text may not.
  */
-export class UnitsError extends Error implements Says {
+export class UnitsError extends KindedError<Kind> {
     override readonly name = 'UnitsError';
-    /** What it says, in no language. */
-    readonly said: Said;
-    /** The kind's name, the same in every language. */
-    readonly kind: Kind;
     /**
      * Where a unit there is not is a slip of a symbol, as `MBB` is of `MB`, that symbol. It is one of
      * the units' own symbols, so the error still holds nothing of the text.
@@ -56,9 +50,7 @@ export class UnitsError extends Error implements Says {
     constructor(kind: Kind, meant?: string) {
         const what = SAID[kind]();
         const message = meant === undefined ? what : messages.meant(what, meant);
-        super(message.english);
-        this.said = message.said;
-        this.kind = kind;
+        super(kind, message);
         this.meant = meant;
     }
 }
