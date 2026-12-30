@@ -1,0 +1,27 @@
+{
+  "component": "toml",
+  "case": "where/splice/a-source-path-that-names-nothing",
+  "input": {
+    "text": "a = 1\n",
+    "path": [
+      "t"
+    ],
+    "from": "[t]\nk = 1\n",
+    "from_path": [
+      "t",
+      "u"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "no_source",
+      "at": 1,
+      "line": 1,
+      "column": 2,
+      "path": [
+        "t",
+        "u"
+      ]
+    }
+  }
+}
