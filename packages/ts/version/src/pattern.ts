@@ -1,7 +1,7 @@
 // A pattern a configuration writes for a bot's title, read as the Rust crate `lunarlight-version`
 // reads it, whose `pattern` module says why each rule is as it is; and the size of a bump.
 
-import { longerThan, lower, MOST_U64 } from '@nightworksio/lunarlight-shared';
+import { append, longerThan, lower, MOST_U64 } from '@nightworksio/lunarlight-shared';
 import { Glob, Options } from '@nightworksio/lunarlight-glob';
 import { KindedError, type Message } from '@nightworksio/lunarlight-said';
 
@@ -216,7 +216,7 @@ function written(parts: readonly Part[]): readonly [string, Part[]] {
         } else if (part === 'package') {
             const alone = parts[at + 1] === 'any';
             glob += alone ? '?' : '?*';
-            wildcards.push(...(alone ? [part] : [part, part]));
+            append(wildcards, alone ? [part] : [part, part]);
         } else if (typeof part === 'string') {
             glob += `{${part}:word}`;
             wildcards.push(part);
