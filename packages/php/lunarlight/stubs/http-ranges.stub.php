@@ -442,7 +442,8 @@ namespace Lunarlight\Http {
         /**
          * That a request with `headers` came to where this listens: one `Host`, naming a name it
          * answers to at its port, and at most one `Origin`, `http` or `https` and nothing but the
-         * scheme and the authority, naming the same.
+         * scheme and the authority, naming the same. A request with no `Origin` is refused where
+         * its `Sec-Fetch-Site` says `cross-site`.
          *
          * @throws NotHere of `host` or `origin` where it did not
          */
@@ -465,7 +466,9 @@ namespace Lunarlight\Http {
          * That the `Origin` of `headers`, where it has one, names an origin this listens at,
          * whatever the `Host` says: for a server behind a proxy that writes the `Host` itself. On
          * its own it stops no name rebound to this machine, so what stands before the server has
-         * to hold the `Host`.
+         * to hold the `Host`. A request with no `Origin` is held to its `Sec-Fetch-Site`, where it
+         * has one: a browser that sends it for a navigation or an image of a page of another site
+         * says `cross-site`, which is refused. A request with neither is let through.
          *
          * @throws NotHere of `origin` where it does not
          */
@@ -480,7 +483,10 @@ namespace Lunarlight\Http {
         /** Its `Host` is not a name the API answers to at its port. */
         case Host = 'host';
 
-        /** Its `Origin` is not one the API answers. */
+        /**
+         * Its `Origin` is not one the API answers, or it has none and its `Sec-Fetch-Site` says
+         * `cross-site`.
+         */
         case Origin = 'origin';
     }
 

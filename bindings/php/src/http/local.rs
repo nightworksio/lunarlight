@@ -87,7 +87,8 @@ impl Listening {
     /// That a request with `headers` came to where this listens: one
     /// `Host`, naming a name it answers to at its port, and at most one
     /// `Origin`, `http` or `https` and nothing but the scheme and the
-    /// authority, naming the same.
+    /// authority, naming the same. A request with no `Origin` is refused
+    /// where its `Sec-Fetch-Site` says `cross-site`.
     ///
     /// # Errors
     ///
@@ -112,7 +113,10 @@ impl Listening {
     }
 
     /// That the `Origin` of `headers`, where it has one, names an origin
-    /// this listens at, whatever the `Host` says.
+    /// this listens at, whatever the `Host` says, and that a request with
+    /// none has no `Sec-Fetch-Site` that says `cross-site`, which a
+    /// browser sends for a navigation or an image of a page of another
+    /// site. A request with neither is let through.
     ///
     /// # Errors
     ///
