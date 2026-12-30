@@ -235,8 +235,23 @@ fn a_pull_request_from_its_own_repository_is_no_fork() {
     assert_eq!(fork(r#"{"repo": null}"#, own), Some(true));
     assert_eq!(fork(r#"{"repo": {"full_name": 1}}"#, own), Some(true));
     assert_eq!(fork(&format!(r#"{{"repo": {own}}}"#), "{}"), Some(true));
-    assert_eq!(fork("{}", own), Some(false));
-    assert_eq!(fork("null", own), Some(false));
+    assert_eq!(fork("{}", own), None);
+    assert_eq!(fork("null", own), None);
+    assert_eq!(fork(r#"{"ref": "feature"}"#, own), None);
+}
+
+#[test]
+fn an_event_that_names_no_head_repository_keeps_what_the_variables_said() {
+    let event = r#"{"pull_request": {"number": 5, "base": {"ref": "main"}}}"#;
+    let read = job(&[("GITHUB_ACTIONS", "true")]).with_event(event);
+    assert_eq!(read.pull_request().and_then(PullRequest::fork), None);
+    let mut said = job(&[("GITHUB_ACTIONS", "true")]);
+    said.pull_request = pull(Some("5"), None, Some(false));
+    let kept = said.with_event(event).pull_request().cloned().unwrap();
+    assert_eq!(
+        (kept.number(), kept.target(), kept.fork()),
+        (5, Some("main"), Some(false))
+    );
 }
 
 #[test]
@@ -254,7 +269,7 @@ fn an_event_whose_pull_request_has_no_number_keeps_the_one_the_ref_names() {
         let pull = read.pull_request().unwrap();
         assert_eq!(
             (pull.number(), pull.target(), pull.fork()),
-            (9, Some("dev"), Some(false)),
+            (9, Some("dev"), None),
             "{number}"
         );
     }

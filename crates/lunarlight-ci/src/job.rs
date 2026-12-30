@@ -510,7 +510,11 @@ impl Job {
     /// A pull request comes from a fork where its head is in another
     /// repository than its base, or in one that is gone, which the event
     /// writes as a head repository of `null`; a head repository whose name
-    /// cannot be read is taken as a fork, the side that keeps nothing.
+    /// cannot be read is taken as a fork, the side that keeps nothing. An
+    /// event that names no head repository at all does not say, so the
+    /// job's answer is then what its variables said, which for GitHub's
+    /// language is `None`: an event of a shape this crate does not know is
+    /// never taken for a run of the repository's own.
     #[must_use]
     pub fn with_event(mut self, event: &str) -> Self {
         if !self.ci.speaks_github() || event.len() > MOST_EVENT_BYTES {
@@ -533,12 +537,13 @@ impl Job {
                 .filter(|number| (1..=MOST_NUMBER).contains(number));
             let existing = self.pull_request.take();
             let number = number.or_else(|| existing.as_ref().map(PullRequest::number));
+            let fork = forked(pull).or_else(|| existing.as_ref().and_then(PullRequest::fork));
             self.pull_request = number.map(|number| PullRequest {
                 number,
                 target: at(pull, &["base", "ref"])
                     .and_then(text)
                     .or_else(|| existing.and_then(|existing| existing.target)),
-                fork: Some(forked(pull)),
+                fork,
             });
         }
         self
@@ -908,17 +913,15 @@ fn retried(written: Option<&str>) -> Option<u64> {
         .filter(|attempt| *attempt <= MOST_NUMBER)
 }
 
-/// Whether the pull request of an event comes from a fork. An event that
-/// names no head repository names no fork.
-fn forked(pull: &Value) -> bool {
-    let Some(head) = at(pull, &["head", "repo"]) else {
-        return false;
-    };
+/// Whether the pull request of an event comes from a fork, where the event
+/// says: an event that names no head repository does not.
+fn forked(pull: &Value) -> Option<bool> {
+    let head = at(pull, &["head", "repo"])?;
     let base = at(pull, &["base", "repo"]);
-    match (full_name(head), base.and_then(full_name)) {
+    Some(match (full_name(head), base.and_then(full_name)) {
         (Some(head), Some(base)) => head != base,
         _ => true,
-    }
+    })
 }
 
 /// The name of a repository of an event, as `owner/name`.
