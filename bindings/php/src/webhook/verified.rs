@@ -69,6 +69,22 @@ impl Verified {
         self.0.until().map(time::date).transpose()
     }
 
+    /// The id of the key that held, where the key has one. An application
+    /// that takes one vendor's deliveries for several of its accounts tells
+    /// them apart by it.
+    #[php(getter)]
+    pub fn get_key(&self) -> Option<String> {
+        self.0.key().map(str::to_owned)
+    }
+
+    /// The SHA-256 of the body it was checked with, in lower-case hex, and
+    /// nothing for a token, which covers no body. A reader holds the bytes
+    /// it reads to it, so that what it reads is what was checked.
+    #[php(getter)]
+    pub fn get_digest(&self) -> Option<String> {
+        self.0.digest().map(str::to_owned)
+    }
+
     /// The delivery, unless `seen` was told of it before. It is remembered
     /// until `until`, and never for less long than its signed time is
     /// accepted.

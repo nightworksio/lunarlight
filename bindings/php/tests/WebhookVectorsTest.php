@@ -81,7 +81,12 @@ final class WebhookVectorsTest extends VectorsTestCase
             return ['error' => $refused->reason->value, ...$timing];
         }
 
-        return ['ok' => ['proof' => $verified->proof->value, 'id' => $verified->id]];
+        return ['ok' => [
+            'proof' => $verified->proof->value,
+            'id' => $verified->id,
+            'key' => $verified->key,
+            'digest' => $verified->digest,
+        ]];
     }
 
     /**
