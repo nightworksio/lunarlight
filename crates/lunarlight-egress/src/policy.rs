@@ -81,9 +81,11 @@ pub struct Policy {
     /// The certificates accepted, in place of any an authority signed.
     ///
     /// A client with pins reaches HTTPS alone, trusts no root, takes no proxy
-    /// from the environment and follows no redirect. An empty list accepts no
-    /// certificate at all: a list that came out empty is a mistake, and
-    /// reading it as no pins would trust every authority there is.
+    /// from the environment and follows no redirect. A pinned certificate is
+    /// still held to its dates, and not to the name it is for. An empty list
+    /// accepts no certificate at all: a list that came out empty is a
+    /// mistake, and reading it as no pins would trust every authority there
+    /// is.
     pub pins: Option<Vec<Pin>>,
     /// The most redirects followed for one request. With none, a redirect is
     /// the answer. A request sent through
