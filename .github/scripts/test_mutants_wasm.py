@@ -111,6 +111,50 @@ class EachFileIsMutatedByOneRun(unittest.TestCase):
         self.assertEqual(len(IMAGE.findall(job)), 1)
 
 
+# The attribute that has cargo-mutants pass over a function.
+SKIPPED = re.compile(r"\bmutants::skip\b")
+
+
+def skips(root: pathlib.Path) -> list[str]:
+    """Every place a mutant of the Rust sources is passed over: a pattern
+    of a cargo-mutants config, or the attribute, each as where it is."""
+    found = []
+    configs = [*root.glob(".cargo/mutants*.toml"), *root.glob("*/*/.cargo/mutants*.toml")]
+    for config in sorted(configs):
+        for pattern in tomllib.loads(config.read_text()).get("exclude_re", []):
+            found.append(f"{config.relative_to(root).as_posix()}: {pattern}")
+    for top in ("crates", "bindings", "standalone"):
+        for source in sorted((root / top).glob("**/src/**/*.rs")):
+            for number, line in enumerate(source.read_text().splitlines(), 1):
+                if SKIPPED.search(line):
+                    found.append(f"{source.relative_to(root).as_posix()}:{number}: {line.strip()}")
+    return found
+
+
+class NoMutantIsPassedOver(unittest.TestCase):
+    """As packages/ts/tools/mutants.test.ts holds of TypeScript: a mutant
+    no test can kill is written out of the code, and none is skipped."""
+
+    def test_no_config_and_no_source_passes_a_mutant_over(self):
+        self.assertEqual(skips(ROOT), [])
+
+    def test_a_pattern_and_the_attribute_are_found(self):
+        with tempfile.TemporaryDirectory() as held:
+            root = pathlib.Path(held)
+            (root / ".cargo").mkdir()
+            (root / ".cargo/mutants.toml").write_text("exclude_re = ['replace \\| with \\^']\n")
+            (root / "bindings/c/.cargo").mkdir(parents=True)
+            (root / "bindings/c/.cargo/mutants.toml").write_text("test_tool = 'nextest'\n")
+            (root / "crates/a/src").mkdir(parents=True)
+            (root / "crates/a/src/lib.rs").write_text("fn a() {}\n#[mutants::skip]\nfn b() {}\n")
+            (root / "crates/a/tests").mkdir()
+            (root / "crates/a/tests/t.rs").write_text("// mutants::skip is named here alone\n")
+            self.assertEqual(skips(root), [
+                ".cargo/mutants.toml: replace \\| with \\^",
+                "crates/a/src/lib.rs:2: #[mutants::skip]",
+            ])
+
+
 class TheGate(unittest.TestCase):
     def test_a_push_s_shards_list_and_mutate_both_runs_and_have_node(self):
         # The kit's bases job lists with `mutants-list` and each shard runs
