@@ -280,6 +280,9 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   over one database with `lunarlight-store-sqlite-dialect` or
   `lunarlight-store-postgres-dialect`, so the ports hold nothing of one
   database.
+  `store-sqlite`'s file is its owner's alone: one that is made is made so,
+  and on Unix one that is there, with the log and journal beside it, has
+  group and others taken off as it is opened.
   `store-durable-object` serves the code in an object, and a Worker through
   a stub of the object made in each transaction, as a stub made in one
   request cannot be used in another: the object's class hands what its
