@@ -16,7 +16,7 @@ use lunarlight_egress_fetch::FetchTimer;
 use lunarlight_moth::{Hold, Log as _, StartError, Then, Wake, note_panics};
 use lunarlight_moth_fetch_handler::{
     Answered, Answering, Build, Carried, Console, Gate, Given, Over, Ports, Unserved, Voice,
-    answered, head_of, instant, millis, respond, span_millis, woke,
+    answered, head_of, instant, millis, respond, span_millis, told, woke,
 };
 use wasm_bindgen::JsValue;
 use web_sys::Request;
@@ -58,8 +58,9 @@ fn at_or_now(at: &JsValue) -> Result<SystemTime, JsValue> {
 
 /// Why the application is not started.
 enum Unstarted {
-    /// The function `serve!` was handed answered an error.
-    Unbuilt,
+    /// The function `serve!` was handed answered an error, and why, where
+    /// it is a [`Told`](lunarlight_moth_fetch_handler::Told).
+    Unbuilt(Option<&'static str>),
     /// A start step failed.
     Failed(StartError),
 }
@@ -93,7 +94,7 @@ where
                 .build
                 .build(ports)
                 .await
-                .map_err(|_| Unstarted::Unbuilt)?;
+                .map_err(|failed| Unstarted::Unbuilt(told(&failed)))?;
             fetch
                 .start_noting(ports.packs(), |line| Console.write(line))
                 .await
@@ -134,8 +135,10 @@ thread_local! {
 /// it could not be built or did not start, which the event that tried
 /// logged.
 ///
-/// A build's error is not written: its words may quote whatever a port
-/// answered. A start's names its step and not its error, as Moth's own
+/// A build's error is not written, but for a
+/// [`Told`](lunarlight_moth_fetch_handler::Told), whose words are the
+/// application's own: any other's may quote whatever a port answered. A
+/// start's names its step and not its error, as Moth's own
 /// explanation of a start withholds it.
 async fn started(ports: &Ports, build: &dyn Starts) -> Option<Rc<Host>> {
     let gate = STARTED.with(Rc::clone);
@@ -144,8 +147,15 @@ async fn started(ports: &Ports, build: &dyn Starts) -> Option<Rc<Host>> {
         note_panics(|line| Console.write(line));
         match build.starting(ports).await {
             Ok(host) => Some(Rc::new(host)),
-            Err(Unstarted::Unbuilt) => {
+            Err(Unstarted::Unbuilt(None)) => {
                 VOICE.said(None, "the application could not be built");
+                None
+            }
+            Err(Unstarted::Unbuilt(Some(why))) => {
+                VOICE.said(
+                    None,
+                    format_args!("the application could not be built: {why}"),
+                );
                 None
             }
             Err(Unstarted::Failed(failed)) => {

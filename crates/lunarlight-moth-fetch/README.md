@@ -111,6 +111,12 @@ serve!(build);
 The events that arrive while it waits wait with it, as they wait for a
 start.
 
+A build that fails is said on the console, and why only where its
+error is a `Told` of `lunarlight-moth-fetch-handler`, as it is or
+boxed: its words are written in the application's source, so they hold
+no secret. Any other error may quote what was answered, a key among
+them, and is not written.
+
 ## One application for each isolate or process
 
 A runtime takes one event after another, and several at once while one
