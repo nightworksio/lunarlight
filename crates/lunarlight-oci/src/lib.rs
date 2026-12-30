@@ -2,11 +2,11 @@
 //! pulling images and artifacts from a container registry and pushing them
 //! to one.
 //!
-//! Nothing here sends a request. A [`Flow`] asks for each request it needs
-//! sent and reads each answer, so the same code runs on any client, in any
-//! runtime and against a recording: [`run`] sends each request through an
-//! [`Http`](lunarlight_http::Http), and a caller that sends in its own way
-//! answers the flow itself.
+//! Nothing here sends a request. A [`Flow`] asks for each request it needs sent
+//! and reads each answer, so the same code runs on any client, in any runtime
+//! and against a recording: `lunarlight-http`'s [`run`](lunarlight_http::run)
+//! sends each request through an [`Http`](lunarlight_http::Http), and a caller
+//! that sends in its own way answers the flow itself.
 //!
 //! ```
 //! use lunarlight_oci::{Platform, Reference, Registry, Session};
@@ -16,7 +16,7 @@
 //! let registry = Registry::of(&reference);
 //! let mut session = Session::pull(&registry, reference.repository())?;
 //! let image = session.image(&reference.target(), Platform::parse("linux/arm64")?)?;
-//! // `lunarlight_oci::run(image, &client).await` reads the image of the
+//! // `lunarlight_http::run(image, &client).await` reads the image of the
 //! // platform: the index the tag names, then the manifest it lists.
 //! # drop(image);
 //! # Ok::<(), lunarlight_oci::Error>(())
@@ -165,8 +165,6 @@ pub use catalog::Catalog;
 pub use digest::{Algorithm, Digest, MOST_DIGEST};
 pub use error::{Error, Kind};
 pub use listing::{Listing, MOST_PASSED_OVER, PassedOver};
-pub use lunarlight_http::{Flow, MediaReading, Step, run};
-pub use lunarlight_version::{MOST_TAG_BYTES, Tag};
 pub use manifest::{Artifact, Descriptor, Image, Index, MOST_MANIFEST, Manifest};
 pub use media::Form;
 pub use platform::{MOST_PLATFORM, Platform};
@@ -182,6 +180,11 @@ pub use registry::{
 };
 pub use session::{Session, TOKEN_LASTS, TOKEN_MARGIN};
 pub use signatures::{MOST_SIGNATURES, MOST_SIGNATURES_BYTES, Signatures, Signed, SignedForm};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_http::{Flow, MediaReading, Step};
+pub use lunarlight_version::Tag;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts why an

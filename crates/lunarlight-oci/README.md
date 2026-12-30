@@ -4,11 +4,11 @@ Layer 2, engines: the OCI Distribution API as requests and answers, for
 pulling images and artifacts from a container registry and pushing them
 to one.
 
-Nothing here sends a request. A `Flow` asks for each request it needs
-sent and reads each answer, so the same code runs on any client, in any
-runtime and against a recording: `run` sends each request through an
-`Http`, and a caller that sends in its own way
-answers the flow itself.
+Nothing here sends a request. A `Flow` asks for each request it needs sent
+and reads each answer, so the same code runs on any client, in any runtime
+and against a recording: `lunarlight-http`'s `run`
+sends each request through an `Http`, and a caller
+that sends in its own way answers the flow itself.
 
 ```rust
 use lunarlight_oci::{Platform, Reference, Registry, Session};
@@ -18,7 +18,7 @@ assert_eq!(reference.to_string(), "docker.io/library/alpine:3.20");
 let registry = Registry::of(&reference);
 let mut session = Session::pull(&registry, reference.repository())?;
 let image = session.image(&reference.target(), Platform::parse("linux/arm64")?)?;
-// `lunarlight_oci::run(image, &client).await` reads the image of the
+// `lunarlight_http::run(image, &client).await` reads the image of the
 // platform: the index the tag names, then the manifest it lists.
 ```
 

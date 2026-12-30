@@ -2,9 +2,10 @@
 //! what refers to it.
 
 use lunarlight_http::Http;
+use lunarlight_http::run;
 use lunarlight_oci::{
     Credentials, Descriptor, Error, Fetched, Image, Kind, Limits, Manifest, PAGE_TAGS, Platform,
-    Reference, Registry, Session, run,
+    Reference, Registry, Session,
 };
 use lunarlight_problem::{Code, Problem};
 use lunarlight_secret::Secret;
