@@ -1,6 +1,6 @@
 // Why a text is not a schedule or a quiet window.
 
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -84,12 +84,8 @@ const SAID: Readonly<
  * Why a text is not a schedule or a quiet window. It holds the reason and the field it is about,
  * and nothing of the text, so it may be printed.
  */
-export class ScheduleError extends Error implements Says {
+export class ScheduleError extends KindedError<Reason> {
     override readonly name = 'ScheduleError';
-    /** What it says, in no language. */
-    readonly said: Said;
-    /** Its reason's name, the word a vector expects, the same in every language. */
-    readonly kind: Reason;
     /** The field it is about, where it is about one. */
     readonly field: Field | undefined;
 
@@ -99,9 +95,7 @@ export class ScheduleError extends Error implements Says {
         const [low, high] = BOUNDS[about];
         // A reason about no field names none, so the one it is given is never written.
         const message = SAID[kind](CALLED[about](), low, high, found);
-        super(message.english);
-        this.said = message.said;
-        this.kind = kind;
+        super(kind, message);
         this.field = field;
     }
 }
