@@ -5,13 +5,19 @@ use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 use super::{Failure, ensure, together};
 
 mod batches;
+mod bounds;
 mod pages;
 
 use batches::{
-    a_batch_is_written_whole, a_batch_of_more_writes_than_the_store_makes_together_is_refused,
-    a_batch_writes_each_key_once, a_conflict_on_one_key_leaves_every_key_of_its_batch_untouched,
+    a_batch_is_held_to_the_most_bytes_of_a_key_and_of_a_value, a_batch_is_written_whole,
+    a_batch_of_more_writes_than_the_store_makes_together_is_refused, a_batch_writes_each_key_once,
+    a_conflict_on_one_key_leaves_every_key_of_its_batch_untouched,
     a_store_that_writes_nothing_together_refuses_a_batch_and_keeps_none_of_it,
     of_batches_that_expect_the_same_one_is_written,
+};
+use bounds::{
+    a_key_of_the_most_bytes_is_kept_and_a_longer_one_refused,
+    a_value_of_the_most_bytes_is_kept_and_a_larger_one_refused,
 };
 pub use pages::reads_a_page_alone;
 use pages::{
@@ -42,6 +48,11 @@ crate::suite! {
     /// expect the same through. One that says it writes none refuses every
     /// batch, and keeps nothing of it.
     ///
+    /// It keeps a key of the most bytes it says and a value of the most it
+    /// says, and refuses one past either in the one sentence every store
+    /// gives, in a batch as alone. A store that keeps a value of more than 4 MiB is held to its
+    /// number by its own tests.
+    ///
     /// Each case keeps to keys under `lunarlight-conformance` and clears them
     /// first, so a store that outlives the run is run again as it is.
     pub fn kv_conformance<K: Kv>:
@@ -69,7 +80,10 @@ crate::suite! {
         a_conflict_on_one_key_leaves_every_key_of_its_batch_untouched,
         a_batch_writes_each_key_once,
         a_batch_of_more_writes_than_the_store_makes_together_is_refused,
+        a_batch_is_held_to_the_most_bytes_of_a_key_and_of_a_value,
         of_batches_that_expect_the_same_one_is_written,
+        a_key_of_the_most_bytes_is_kept_and_a_longer_one_refused,
+        a_value_of_the_most_bytes_is_kept_and_a_larger_one_refused,
 }
 
 /// How many writers race for one key.
@@ -339,9 +353,7 @@ async fn a_key_is_the_list_of_its_parts<K: Kv>(kv: &K) -> Result<(), Failure> {
     .collect();
     for key in &keys {
         ensure(
-            kv.set_if(key, key.concat().into_bytes(), None)
-                .await?
-                .is_some(),
+            kv.set_if(key, VALUE.to_vec(), None).await?.is_some(),
             "two keys of different parts are one",
         )?;
     }

@@ -1,4 +1,6 @@
-use lunarlight_store::{Cursor, Page, PageSize, Together, Write, names};
+use lunarlight_store::{
+    Cursor, MOST_KEY_BYTES, Page, PageSize, Together, Write, key_bytes, names, value_held,
+};
 
 use super::*;
 use crate::FakeKv;
@@ -94,7 +96,22 @@ enum Flaw {
     /// It says it writes two keys together, and writes a batch whatever
     /// its keys are at.
     WritesTwoBlindly,
+    /// It says it keeps a key a byte shorter than it does.
+    KeepsLongerKeys,
+    /// It says it keeps a key a byte longer than it does.
+    RefusesTheLongest,
+    /// It refuses a key longer than it keeps in words of its own.
+    RefusesInItsOwnWords,
+    /// It says it keeps a value of [`SMALL`] bytes, and keeps any.
+    KeepsLargerValues,
+    /// It says it keeps a value of [`SMALL`] bytes, and refuses one so large.
+    RefusesTheLargest,
+    /// It looks at the versionstamp before it holds a value to its bound.
+    WeighsLast,
 }
+
+/// The value a store with a flaw of its values says it keeps.
+const SMALL: usize = 16;
 
 /// The key `cursor` stands after, whatever prefix it is of, as its text has
 /// it.
@@ -114,6 +131,15 @@ impl Flawed {
 
     fn is(&self, flaw: Flaw) -> bool {
         self.1 == flaw
+    }
+
+    /// Refuses a key longer than the store beneath keeps in words of its
+    /// own, where that is its flaw.
+    fn held(&self, key: &[String]) -> Result<(), StoreError> {
+        if self.is(Flaw::RefusesInItsOwnWords) && key_bytes(key) > MOST_KEY_BYTES {
+            return Err(StoreError::refused("the key is too long"));
+        }
+        Ok(())
     }
 
     fn key(&self, key: &[String]) -> Vec<String> {
@@ -210,6 +236,7 @@ impl Flawed {
 
 impl Kv for Flawed {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        self.held(key)?;
         let stamped = self.0.get(&self.key(key)).await?;
         if stamped.is_none() && self.is(Flaw::AnswersForNothing) {
             return Ok(Some(Stamped {
@@ -229,6 +256,16 @@ impl Kv for Flawed {
         mut value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
+        self.held(key)?;
+        if self.is(Flaw::WeighsLast) && self.current(key).await? != expected {
+            return Ok(None);
+        }
+        if self.is(Flaw::RefusesTheLargest) {
+            value_held(&value, SMALL - 1)?;
+        }
+        if self.is(Flaw::WeighsLast) || self.is(Flaw::RefusesTheLargest) {
+            value_held(&value, SMALL)?;
+        }
         let key = self.key(key);
         if self.is(Flaw::NeverReplaces) && expected.is_some() {
             return Ok(None);
@@ -263,6 +300,7 @@ impl Kv for Flawed {
     }
 
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        self.held(key)?;
         let key = self.key(key);
         let current = self.current(&key).await?;
         if self.is(Flaw::LooksFirst) {
@@ -284,6 +322,21 @@ impl Kv for Flawed {
         let blind = self.is(Flaw::DeletesBlindly) || self.is(Flaw::CountsAgain);
         let expected = current.filter(|_| blind).unwrap_or(expected);
         self.0.delete_if(&key, expected).await
+    }
+
+    fn most_key(&self) -> usize {
+        match self.1 {
+            Flaw::KeepsLongerKeys => MOST_KEY_BYTES - 1,
+            Flaw::RefusesTheLongest => MOST_KEY_BYTES + 1,
+            _ => MOST_KEY_BYTES,
+        }
+    }
+
+    fn most_value(&self) -> usize {
+        match self.1 {
+            Flaw::KeepsLargerValues | Flaw::RefusesTheLargest | Flaw::WeighsLast => SMALL,
+            _ => self.0.most_value(),
+        }
     }
 
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
@@ -610,11 +663,18 @@ const FLAWS: &[(Flaw, &[&str])] = &[
         Flaw::WritesTwoBlindly,
         &[WHOLE, "of batches that expect the same one is written"],
     ),
+    (Flaw::KeepsLongerKeys, &[LONGEST, BATCH_HELD]),
+    (Flaw::RefusesTheLongest, &[LONGEST]),
+    (Flaw::RefusesInItsOwnWords, &[LONGEST]),
+    (Flaw::KeepsLargerValues, &[LARGEST, BATCH_HELD]),
+    (Flaw::RefusesTheLargest, &[LARGEST]),
+    (Flaw::WeighsLast, &[LARGEST]),
 ];
 
 const REFUSED_WHOLE: &str =
     "a store that writes nothing together refuses a batch and keeps none of it";
 const WHOLE: &str = "a batch is written whole";
+const BATCH_HELD: &str = "a batch is held to the most bytes of a key and of a value";
 
 /// Each flaw of a batch whose case could fail for more than one reason, and
 /// the reason it fails for.
@@ -667,6 +727,50 @@ fn each_flaw_fails_the_case_that_is_about_it() {
     for &(flaw, cases) in FLAWS {
         fails(flaw, cases);
     }
+}
+
+const LONGEST: &str = "a key of the most bytes is kept and a longer one refused";
+const LARGEST: &str = "a value of the most bytes is kept and a larger one refused";
+
+/// A store in memory that keeps a value of [`SMALL`] bytes, and says so.
+struct Small(FakeKv);
+
+impl Kv for Small {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        self.0.get(key).await
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        value_held(&value, SMALL)?;
+        self.0.set_if(key, value, expected).await
+    }
+
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        self.0.delete_if(key, expected).await
+    }
+
+    async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+        self.0.list(prefix).await
+    }
+
+    fn most_value(&self) -> usize {
+        SMALL
+    }
+}
+
+/// A store that keeps a value as large as it says, and one so small the
+/// suite writes it, passes.
+#[test]
+fn a_store_that_keeps_the_value_it_says_passes() {
+    assert_eq!(
+        finished(kv_conformance().run(&Small(FakeKv::default()))),
+        Ok(())
+    );
 }
 
 const EMPTY: &str = "a prefix with nothing under it pages no key";
