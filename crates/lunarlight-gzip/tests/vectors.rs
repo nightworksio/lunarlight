@@ -169,7 +169,7 @@ mod runner {
         let packed = unhex(&input.gzip_hex).unwrap();
         match both(&packed, input.limits()) {
             Ok(bytes) => json!({ "ok": { "hex": hex(&bytes) } }),
-            Err(error) => json!({ "error": error.kind(), "place": error.place() }),
+            Err(error) => json!({ "error": error.kind(), "place": error.at() }),
         }
     }
 

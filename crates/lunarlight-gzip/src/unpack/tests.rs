@@ -81,9 +81,9 @@ fn pieces_cut_anywhere_are_read_as_the_whole_is() {
     assert_eq!(read_out.len(), text.len() + 5 + 17);
     // Nothing at all is a member cut short, and so is a header alone.
     let nothing = same(b"", own, 1, true).unwrap_err();
-    assert_eq!((nothing.reason(), nothing.place()), (Kind::Truncated, 0));
+    assert_eq!((nothing.reason(), nothing.at()), (Kind::Truncated, 0));
     let header = same(&three[..10], own, 1, true).unwrap_err();
-    assert_eq!((header.reason(), header.place()), (Kind::Truncated, 10));
+    assert_eq!((header.reason(), header.at()), (Kind::Truncated, 10));
 }
 
 #[test]
@@ -150,7 +150,7 @@ fn a_checksum_or_size_that_is_not_the_member_s_is_refused_where_it_is_read() {
         let mut changed = packed.clone();
         changed[byte] ^= 1;
         let error = read(&changed, Limits::new()).unwrap_err();
-        assert_eq!((error.reason(), error.place()), (kind, place));
+        assert_eq!((error.reason(), error.at()), (kind, place));
         // Given a byte at a time from its end, it is refused by the piece
         // that ends the field, and again at the finish.
         let mut unpacker = Unpacker::new(Limits::new());
@@ -166,7 +166,7 @@ fn a_checksum_or_size_that_is_not_the_member_s_is_refused_where_it_is_read() {
     assert_eq!(unpacker.push(&packed[..20]).unwrap(), b"hello");
     let error = read(&packed[..20], Limits::new()).unwrap_err();
     assert_eq!(unpacker.finish(), Err(error));
-    assert_eq!((error.reason(), error.place()), (Kind::Truncated, 20));
+    assert_eq!((error.reason(), error.at()), (Kind::Truncated, 20));
 }
 
 #[test]
@@ -175,7 +175,7 @@ fn what_is_refused_is_refused_again_and_nothing_more_is_read() {
     changed[2] = 9;
     let mut unpacker = Unpacker::new(Limits::new());
     let error = unpacker.push(&changed).unwrap_err();
-    assert_eq!((error.reason(), error.place()), (Kind::Method, 3));
+    assert_eq!((error.reason(), error.at()), (Kind::Method, 3));
     assert_eq!(unpacker.push(&unhex(STORED).unwrap()), Err(error));
     assert_eq!(unpacker.finish(), Err(error));
 }

@@ -46,7 +46,7 @@ fn read(input: &[u8], limits: Limits) -> Result<Vec<u8>, Error> {
 /// Why `input` is refused within `limits`, and where.
 fn refused(input: &[u8], limits: Limits) -> (Kind, usize) {
     let error = read(input, limits).unwrap_err();
-    (error.reason(), error.place())
+    (error.reason(), error.at())
 }
 
 /// A member that holds "hello" stored, after a header with `flags` and
