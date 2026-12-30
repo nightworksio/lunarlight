@@ -752,6 +752,13 @@ fn back(
 /// PCRE and JavaScript have neither the machine `regex` searches with nor a way
 /// to keep from going back, and the patterns are written for every engine to
 /// read: the TypeScript twin searches with JavaScript's.
+///
+/// A step is a state of the pattern tried at a place, and a line may take
+/// twenty for each of its bytes: a JWT's pattern reads the run of base64url
+/// after a place it may start at once for each of the up to four ways a name
+/// glued in front of it can be parted, and each of those reads takes a few
+/// steps a byte. A pattern that goes back further reads a line again for
+/// each place, and takes some hundreds.
 #[test]
 fn no_pattern_that_ships_goes_back_further_than_a_line_is_long() {
     let ascii = syntax::Config::new().unicode(false).utf8(false);
@@ -769,7 +776,7 @@ fn no_pattern_that_ships_goes_back_further_than_a_line_is_long() {
         for part in pairs() {
             let text = part.repeat(240_usize.div_ceil(part.len()));
             let text = text.as_bytes();
-            let most = 12 * text.len();
+            let most = 20 * text.len();
             let (mut at, mut steps) = (0, 0);
             while at <= text.len() && steps <= most {
                 match back(&nfa, text, nfa.start_anchored(), at, &mut steps, most) {
@@ -826,7 +833,7 @@ const WITHOUT_A_ROW: &[(&str, &str)] = &[
 ];
 
 /// What a shape has in front of its prefix, where the prefix may end a word.
-const LEAD: &str = r"(?:^|[^A-Za-z0-9_-]|\\[nrt]|%[0-9A-Fa-f]{2})";
+const LEAD: &str = before!();
 
 /// What a match opens with, and whether that is the whole of what was read.
 type Opening = (String, bool);
