@@ -481,12 +481,15 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
 - Whether a text is prose or a token. `kind(text, &Thresholds)` answers
   a `Kind`: `Prose`, `Url`, `Email`, `Path`, `Identifier` with its
   `Style` (snake, SCREAMING, kebab, camel, Pascal or dotted),
-  `CssClasses`, `Number`, `Pattern` with its `PatternKind` (a date or
-  printf), `Mime`, `Regex`, `Symbol`, `Blank` or `Other`. Each has a
+  `CssClasses`, `Number`, `Color`, `Pattern` with its `PatternKind` (a
+  date or printf), `Mime`, `Regex`, `Symbol`, `Blank` or `Other`. Each has a
   name in snake case, which the twins and the vectors write.
 - The kinds are asked in one order and the first that fits is the
-  answer: blank, URL, email address, media type, path, number, pattern,
-  regular expression, class names, identifier, symbol. So a text that
+  answer: blank, URL, email address, media type, path, number, colour,
+  pattern, regular expression, class names, identifier, symbol. A number
+  has an exponent, `1e10`, or is one of code in another base, `0xFF`,
+  `0b1010`, `0o755`; a colour is `#` and three, four, six or eight hex
+  digits, as CSS writes one. So a text that
   fits two has one answer in every language: `image/logo.png` is a media
   type, `/usr/bin/` a path, `%d` printf's, `btn-a` an identifier and
   `btn-a btn-b` class names.
