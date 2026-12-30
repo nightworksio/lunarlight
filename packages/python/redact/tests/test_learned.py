@@ -88,3 +88,20 @@ def test_a_clock_that_raises_lets_no_value_go() -> None:
     shown = learned.redactor().text("hunter2hunter2 swordfish-swordfish")
     assert "hunter2hunter2" not in shown
     assert "swordfish-swordfish" not in shown
+
+
+def test_values_are_let_go_by_the_system_s_clock_unless_held_for_good() -> None:
+    long_ago = datetime(1970, 1, 1, tzinfo=UTC)
+    learned = Learned(8)
+    learned.keep_until(Secret("hunter2hunter2"), long_ago)
+    assert learned.redactor().text("hunter2hunter2") == "hunter2hunter2"
+    held = Learned(8).for_good()
+    held.keep_until(Secret("hunter2hunter2"), long_ago)
+    assert "hunter2hunter2" not in held.redactor().text("hunter2hunter2")
+
+
+def test_values_held_for_good_are_timed_again_by_the_clock_they_are_given() -> None:
+    learned = Learned(8).for_good()
+    learned.keep_until(Secret("hunter2hunter2"), datetime(1970, 1, 1, tzinfo=UTC))
+    timed = learned.timed(lambda: datetime(2026, 12, 14, 13, tzinfo=UTC))
+    assert timed.redactor().text("hunter2hunter2") == "hunter2hunter2"

@@ -25,6 +25,7 @@ PHP extension and the TypeScript package to the cases of
 from __future__ import annotations
 
 import json
+import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime
@@ -622,6 +623,12 @@ def _millis(moment: datetime) -> float:
     return instant(moment).timestamp() * 1000.0
 
 
+def _system_millis() -> float:
+    """The system's clock, as the engine reads an instant: what a
+    :class:`Learned` lets values go by unless it is told otherwise."""
+    return time.time() * 1000.0
+
+
 def _expires(secret: Secret) -> float | None:
     """When ``secret`` expires, as the engine reads an instant, where it
     carries that."""
@@ -637,6 +644,9 @@ class Learned:
     by the gate it hands out. Each value shorter than ``shortest`` characters
     is left alone. The rules are the redactor's, as :class:`Redactor` takes
     them.
+
+    The values are let go by the system's clock unless :meth:`timed` gives
+    another, or :meth:`for_good` turns it off, as every language does.
 
     Every method that sets something answers with the same values, so calls
     chain.
@@ -666,7 +676,7 @@ class Learned:
     ) -> None:
         try:
             rules, lent = _rules(marker, keys, shapes, known, named_known, marker_key=marker_key)
-            self._native = native.Learned(rules, shortest, lent.expose(), lent.names())
+            self._native = native.Learned(rules, shortest, lent.expose(), lent.names()).timed(_system_millis)
         except Failure as failure:
             raise _raised(failure) from None
         except OverflowError:
@@ -684,6 +694,11 @@ class Learned:
         raises, or tells no instant, is not raised: it reads as the first
         instant there is, at which no value is let go."""
         return self._with(self._native.timed(lambda: _millis(clock())))
+
+    def for_good(self) -> Learned:
+        """The same values, let go by no clock: each is held for as long as
+        the process runs, whatever it carries."""
+        return self._with(self._native.for_good())
 
     def margin(self, seconds: float) -> Learned:
         """The same, holding a value ``seconds`` past its expiry."""

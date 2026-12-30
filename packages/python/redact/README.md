@@ -63,7 +63,10 @@ Beside the redactor:
 - `is_reference(name)` answers whether a name is one a redactor leaves as a
   reference, such as `SERVER_TOKEN`, so a program can hold its names to it.
 - `Learned(shortest)` holds the values learned while the process runs,
-  each until it can no longer be valid by the clock `timed` gives it.
+  each until it can no longer be valid by the system's clock, or by the
+  clock `timed` gives it; `for_good()` turns the clock off, and every
+  value is held for as long as the process runs. Every language lets
+  values go by the system's clock by default.
 - `Alike` tells whether a recorded value holds what is taken again, where
   a service makes UUIDs, hexadecimal and moments afresh on every run.
 

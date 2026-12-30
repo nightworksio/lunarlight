@@ -132,7 +132,10 @@ def learned_as(given: dict[str, Any], now: list[datetime]) -> Learned:
     which the steps move."""
     held = given["learned"]
     learned = Learned(held["shortest"], **rules(given))
-    if "timed" in held:
+    # A Learned is made with the system's clock, which `system` leaves.
+    if "timed" not in held:
+        learned = learned.for_good()
+    elif held["timed"] != "system":
         now.append(millis(held["timed"]))
         learned = learned.timed(lambda: now[0])
     if "many" in held:
