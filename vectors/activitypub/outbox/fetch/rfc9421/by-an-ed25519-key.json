@@ -1,0 +1,44 @@
+{
+  "case": "outbox/fetch/rfc9421/by-an-ed25519-key",
+  "component": "activitypub",
+  "expect": {
+    "ok": {
+      "headers": [
+        [
+          "Accept",
+          "application/activity+json"
+        ],
+        [
+          "User-Agent",
+          "vectors/1.0"
+        ],
+        [
+          "Signature-Input",
+          "sig1=(\"@method\" \"@target-uri\");created=1800000000;keyid=\"https://inbox.example/actor#main-key\""
+        ],
+        [
+          "Signature",
+          "sig1=:E5pTnbG+yBEh/uNLJKHsVoFck9ZAPCMAzOXT0a2fMXUqIiJ0dYDGtxOzT0h4V9QOQtH9eUA2dht9PjbpUybVDg==:"
+        ]
+      ],
+      "held": [
+        "Signature"
+      ],
+      "method": "GET",
+      "url": "https://social.example/users/bo"
+    }
+  },
+  "input": {
+    "agent": "vectors/1.0",
+    "id": "https://social.example/users/bo#main-key",
+    "key": {
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "kty": "OKP",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "key_id": "https://inbox.example/actor#main-key",
+    "now": "2027-01-15T08:00:00Z",
+    "message": true
+  }
+}
