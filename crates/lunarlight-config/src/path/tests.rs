@@ -137,6 +137,21 @@ fn a_value_set_in_each_format_changes_its_own_bytes() {
         Ok("a: 1\nb:\n  c: x\n".to_owned())
     );
     assert_eq!(set_in(Format::Yaml, "a: {b: 1}\n", "a.c", "x"), Err("flow"));
+    // A key longer than a YAML reader takes on its line is refused, about
+    // the path.
+    let long = "k".repeat(1025);
+    let refused = set(
+        Format::Yaml,
+        "a: 1\n",
+        &[long.as_str()],
+        "x",
+        &Limits::new(),
+    )
+    .unwrap_err();
+    assert_eq!(
+        (refused.kind(), refused.path().map(<[String]>::len)),
+        ("long_key", Some(1))
+    );
     assert_eq!(
         set_in(Format::Ini, "", "a", "x\ny"),
         Ok("a=x\\ny\n".to_owned())
