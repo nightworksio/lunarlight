@@ -143,3 +143,14 @@ declares more updates than there are packages kept, each name once, as
 Dependabot counts them. A name counts once however it is spelled, in any
 case and with `-`, `_` or `.` alike. Ask it before judging a message by
 its updates.
+
+## The runtime's Unicode
+
+A package's name is made small by the runtime's own `toLowerCase`, by the
+Unicode the engine was built with, where the Rust crate maps case by its
+toolchain's. Case mapping is left to the runtime, which a table of its
+own would make large.
+
+A runtime whose Unicode is older than the unicode crate's, 17.0.0, can
+answer otherwise of a character a later version added.
+`tools/runtime.test.ts` fails on such a runtime.
