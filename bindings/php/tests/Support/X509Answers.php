@@ -146,6 +146,9 @@ final class X509Answers
         if ($input->has('keys_dates') && $input->any('keys_dates') === false) {
             $check = $check->ignoringTheKeysDates();
         }
+        if ($input->has('roots_dates') && $input->any('roots_dates') === false) {
+            $check = $check->ignoringTheRootsDates();
+        }
         if ($input->has('lists')) {
             $check = $check->against(array_map(
                 static fn(string $der): RevocationList => RevocationList::read(Decoded::base64($der)),
@@ -217,7 +220,10 @@ final class X509Answers
         $wanted = $asked();
         $issued = Authority::of($holder, $key)->issue($wanted, $certified);
         \assert($issued->key()->equals($certified), 'the certificate is issued for the key');
-        new Check([$holder], new DateTimeImmutable('@' . $issued->notBefore()))->verify([$issued]);
+        // It is checked at its own first second, which may be before the authority's.
+        new Check([$holder], new DateTimeImmutable('@' . $issued->notBefore()))
+            ->ignoringTheRootsDates()
+            ->verify([$issued]);
 
         return self::signed($issued, $holder->key());
     }

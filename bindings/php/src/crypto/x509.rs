@@ -556,8 +556,8 @@ impl BasicConstraints {
 }
 
 /// How a chain is checked: to which roots, at what moment, under which
-/// algorithms, whether the key's own certificate is held to its dates, and
-/// against which revocation lists.
+/// algorithms, whether the key's own certificate and the root are held to
+/// their dates, and against which revocation lists.
 #[php_class]
 #[php(name = "Lunarlight\\Crypto\\Check")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -567,6 +567,7 @@ pub struct Check {
     now: Timestamp,
     accepted: Option<Vec<lunarlight_crypto::Algorithm>>,
     keys_dates: bool,
+    roots_dates: bool,
     lists: Option<Vec<x509::RevocationList>>,
 }
 
@@ -574,7 +575,8 @@ pub struct Check {
 impl Check {
     /// A check to `roots`, a list of `Certificate`s, at `now`, a
     /// `DateTimeInterface`, or at this moment where it is left out, under
-    /// `Check::accepted()`, with every certificate held to its dates.
+    /// `Check::accepted()`, with every certificate held to its dates, the
+    /// root that ends the chain too.
     ///
     /// # Errors
     ///
@@ -585,6 +587,7 @@ impl Check {
             now: instant(now)?,
             accepted: None,
             keys_dates: true,
+            roots_dates: true,
             lists: None,
         })
     }
@@ -621,6 +624,15 @@ impl Check {
     pub fn ignoring_the_keys_dates(&self) -> Self {
         Self {
             keys_dates: false,
+            ..self.clone()
+        }
+    }
+
+    /// The same check, with the dates of the roots set aside: for a caller
+    /// that holds each root to dates of its own.
+    pub fn ignoring_the_roots_dates(&self) -> Self {
+        Self {
+            roots_dates: false,
             ..self.clone()
         }
     }
@@ -664,6 +676,9 @@ impl Check {
         }
         if !self.keys_dates {
             check = check.ignoring_the_keys_dates();
+        }
+        if !self.roots_dates {
+            check = check.ignoring_the_roots_dates();
         }
         if let Some(lists) = &self.lists {
             check = check.against(lists);
