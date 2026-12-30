@@ -80,6 +80,8 @@ lunarlight-oauth.workspace = true
 lunarlight-rand.workspace = true
 # The key the tests' tokens are signed with.
 lunarlight-secret.workspace = true
+# How long a session is kept unused, which a test waits past.
+lunarlight-session.workspace = true
 # The accounts the guide of sign-in shows, in a table of SQLite in memory,
 # which runs each transaction on one of tokio's blocking threads.
 lunarlight-sql.workspace = true
