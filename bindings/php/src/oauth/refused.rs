@@ -4,6 +4,7 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
+use lunarlight_said::Says as _;
 
 use super::{BearerFault, OAuthError};
 use crate::entries::runtime_exception;
@@ -173,11 +174,11 @@ impl Refused {
             .transpose()?;
         Ok(Made {
             message: refused.to_string(),
+            said: Some(refused.said().into_owned()),
             fields: Self {
                 kind,
                 refused: Some(refused),
             },
-            said: None,
             previous: before,
         })
     }

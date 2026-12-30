@@ -9,6 +9,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
 use lunarlight_oauth::Error;
+use lunarlight_said::Says as _;
 
 use crate::crypto::Failure;
 use crate::entries::runtime_exception;
@@ -219,11 +220,11 @@ impl OAuthError {
         let reason = Reason::try_from(refusal.kind()).or(Err(unknown))?;
         Ok(Made {
             message: refusal.to_string(),
+            said: Some(refusal.said().into_owned()),
             fields: Self {
                 reason,
                 refusal: Some(refusal),
             },
-            said: None,
             previous,
         })
     }

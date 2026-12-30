@@ -42,6 +42,7 @@ use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Files;
 use Lunarlight\Tests\Support\Handed;
 use Lunarlight\Tests\Support\Printing;
+use Lunarlight\Tests\Support\Said;
 use Lunarlight\Tests\Support\Scripted;
 use Lunarlight\Tests\Support\Tables;
 use Lunarlight\Tests\Support\Vector;
@@ -332,6 +333,7 @@ final class OAuthClassesTest extends TestCase
             [$refused->kind, $refused->fault],
         );
         self::assertSame(403, new BearerChallenge()->refused($refused)->status);
+        self::assertSame(['id' => 'oauth.refused.insufficient_scope', 'arguments' => []], $refused->said());
         $code = Code::declare('ACME-1', 403, 'Not allowed', 'Ask for the scope.', 'https://acme.example/errors');
         self::assertSame($refused->getMessage(), $refused->explain($code)->detail());
     }
@@ -369,6 +371,11 @@ final class OAuthClassesTest extends TestCase
             [$refused->reason, $refused->kind(), $refused->status, $refused->retryAfter, $refused->fault],
         );
         self::assertSame('the service asked to be asked again later, status 429, for 2s', $refused->getMessage());
+        $said = $refused->said();
+        self::assertContains('oauth.reason.busy', Said::ids($said));
+        self::assertContains('oauth.part.code', Said::ids($said));
+        $written = json_encode($said, JSON_THROW_ON_ERROR);
+        self::assertStringNotContainsString('slow_down', $written, 'the code the service named it by is private');
         $code = Code::declare('ACME-2', 503, 'Busy', 'Ask again later.', 'https://acme.example/errors');
         $problem = $refused->explain($code);
         self::assertSame(
