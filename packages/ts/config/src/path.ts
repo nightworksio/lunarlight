@@ -14,6 +14,7 @@ import { within } from './lines.ts';
 import { Php } from './php.ts';
 import { PhpValue } from './php-value.ts';
 import { IniValue } from './qt.ts';
+import type { DotenvValue } from './value.ts';
 import { gotXml, setXml } from './xml.ts';
 
 /** The format of a file a value is reached in by a path, by the name every language gives it. */
@@ -95,7 +96,7 @@ function got(
     checked(format, path);
     switch (format) {
         case 'dotenv':
-            return Dotenv.read(text, limits).get(only(path))?.text;
+            return dotenvText(Dotenv.read(text, limits).get(only(path)));
         case 'ini':
             return gotIni(text, path, limits);
         case 'toml':
@@ -150,6 +151,11 @@ function gotToml(text: string, path: readonly string[], limits: Limits): string 
         default:
             return undefined;
     }
+}
+
+/** A `.env` value's text, but for a key alone, which holds none: Compose takes it from its environment. */
+function dotenvText(value: DotenvValue | undefined): string | undefined {
+    return value?.inherits === true ? undefined : value?.text;
 }
 
 /**

@@ -3,7 +3,6 @@
 
 import {
     byteRanges,
-    cut,
     lineEnd,
     placed,
     trimmed,
@@ -16,7 +15,7 @@ import { ConfigError } from './error.ts';
 import { Limits } from './limits.ts';
 import { type Line, linesOf } from './lines.ts';
 import { bare, closed, unquoted, written, writtenBefore } from './quoted.ts';
-import type { DotenvValue } from './value.ts';
+import { DotenvValue } from './value.ts';
 
 /** One setting, and where it is written. */
 interface Entry {
@@ -27,9 +26,10 @@ interface Entry {
     /** Where its first line starts. */
     readonly start: number;
     /**
-     * Its value as written: from after its `=` and the white space after it to its closing quote,
-     * or where it is unquoted to the comment after it and the white space before that; to the end
-     * of its line's text where it opens a quote nothing closes.
+     * Its value as written: from after its `=` or `:` and the white space after it to its closing
+     * quote, or where it is unquoted to the comment after it and the white space before that; to the
+     * end of its line's text where it opens a quote nothing closes; and where it is a key alone, the
+     * end of its key, where nothing is written.
      */
     readonly raw: number;
     readonly rawEnd: number;
@@ -44,9 +44,10 @@ interface Entry {
  *
  * An environment file is one an operator edits by hand, and its comments are the documentation of
  * the whole stack. So the file is held as the text it is: changing one value rewrites that value,
- * and every other character stays. A line is a setting where it is `KEY=value`, with `export `
- * before it or not, and a key of ASCII letters, digits, `_`, `.` and `-`. Every other line is kept
- * as it is and read as nothing.
+ * and every other character stays. A line is a setting where it is `KEY=value` or `KEY: value`,
+ * with `export ` before it or not, and a key of letters and digits of any script, `_`, `.`, `-`,
+ * `[` and `]`, as Compose reads it. A line of a key alone is a setting too, whose value Compose
+ * takes from the environment it runs in. Every other line is kept as it is and read as nothing.
  */
 export class Dotenv {
     readonly #limits: Limits;
@@ -118,8 +119,13 @@ export class Dotenv {
         const rest = text.slice(entry.rawEnd);
         // What follows the value on its line: up to the first line end, or the end.
         const tail = rest.slice(0, rest.search(/[\n\r]|$/u));
+        // A key alone is given the `=` its value is written after.
+        const equals = entry.value.inherits ? '=' : '';
         const changed =
-            text.slice(0, entry.raw) + writtenBefore(value, tail) + text.slice(entry.rawEnd);
+            text.slice(0, entry.raw) +
+            equals +
+            writtenBefore(value, tail) +
+            text.slice(entry.rawEnd);
         this.#written(key, value, changed);
     }
 
@@ -261,9 +267,41 @@ function checked(key: string): void {
     }
 }
 
-/** Whether `key` is one Compose reads as a key: ASCII letters, digits, `_`, `.` and `-`, at least one. */
+/**
+ * Whether `key` is one Compose reads as a key: letters and digits of any script, `_`, `.`, `-`, `[`
+ * and `]`, at least one. The letters are Unicode's alphabetic characters, as the Rust crate takes
+ * them: Go's letters and a few marks that belong to one, which Compose refuses the file for.
+ */
 function isKey(key: string): boolean {
-    return /^[A-Za-z0-9_.-]+$/u.test(key);
+    return /^[\p{Alphabetic}\p{N}_.[\]-]+$/u.test(key);
+}
+
+/** `key` without the `export` and the white space before it, where it has them. */
+function exported(key: string): string {
+    return /^export[ \t]+(.*)/su.exec(key)?.[1] ?? key;
+}
+
+/**
+ * The setting of a `line` whose `body` is a key alone, where it is: Compose takes its value from
+ * the environment it runs in.
+ */
+function alone(line: Line, body: string, next: number): readonly [Entry, number] | undefined {
+    const key = exported(trimmed(body, ' \t'));
+    if (!isKey(key)) {
+        return undefined;
+    }
+    const end = line.start + trimmedEnd(body, ' \t').length;
+    const entry: Entry = {
+        key,
+        name: end - key.length,
+        value: new DotenvValue('', false, true),
+        start: line.start,
+        raw: end,
+        rawEnd: end,
+        end: line.end,
+        open: false,
+    };
+    return [entry, next];
 }
 
 /**
@@ -277,19 +315,19 @@ function entry(
     next: number,
 ): readonly [Entry, number] | undefined {
     const body = text.slice(line.start, line.content);
-    // A blank line has no `=`, and a comment's key starts with `#`, which no key does, so neither
-    // is a setting.
-    const parts = cut(body, '=');
-    if (parts === undefined) {
-        return undefined;
+    // A blank line is no key, and a comment's key starts with `#`, which no key does, so neither is
+    // a setting. A key ends at the first `=` or `:`, as Compose reads `KEY: value` as it reads
+    // `KEY=value`.
+    const separator = body.search(/[=:]/u);
+    if (separator < 0) {
+        return alone(line, body, next);
     }
-    const [before] = parts;
-    const written = trimmed(before, ' \t');
-    const key = /^export[ \t]+(.*)/su.exec(written)?.[1] ?? written;
+    const before = body.slice(0, separator);
+    const key = exported(trimmed(before, ' \t'));
     if (!isKey(key)) {
         return undefined;
     }
-    // The key is the last word before the `=`.
+    // The key is the last word before the `=` or the `:`.
     const name = line.start + trimmedEnd(before, ' \t').length - key.length;
     const raw = line.start + before.length + 1;
     const after = text.slice(raw, line.content);
