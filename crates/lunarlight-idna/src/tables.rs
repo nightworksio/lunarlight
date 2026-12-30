@@ -1,15 +1,15 @@
 //! The constants the twins in other languages hold themselves to, written
 //! into `tables.json` for their tests to read: what an A-label starts
-//! with, the version of Unicode, and the bounds of a host's name with
-//! what each of its faults says, so a name is refused in the same words in
-//! every language.
+//! with, the version of Unicode, the most characters UTS #46 reads in a
+//! label, and the bounds of a host's name with what each of its faults
+//! says, so a name is refused in the same words in every language.
 
 use lunarlight_testkit::every;
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
 use crate::host::{Fault, MOST_BYTES, MOST_LABEL_BYTES};
-use crate::{ACE, UNICODE};
+use crate::{ACE, MOST_LABEL_CHARACTERS, UNICODE};
 
 #[test]
 fn the_tables_are_the_constants() {
@@ -31,6 +31,7 @@ fn the_tables_are_the_constants() {
                 "MOST_BYTES": MOST_BYTES,
                 "MOST_LABEL_BYTES": MOST_LABEL_BYTES,
             },
+            "MOST_LABEL_CHARACTERS": MOST_LABEL_CHARACTERS,
             "UNICODE": UNICODE,
         }))
         .unwrap();
