@@ -6,7 +6,7 @@ import { cases } from './cases.ts';
 
 test('every vector of days/, civil/, days_in/ and weekday/ is answered', async () => {
     const all = cases();
-    expect(all.length).toBeGreaterThanOrEqual(14);
+    expect(all.length).toBeGreaterThanOrEqual(19);
     expect(await failures(all, answer)).toEqual([]);
 });
 

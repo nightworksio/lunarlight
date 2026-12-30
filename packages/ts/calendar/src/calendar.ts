@@ -1,9 +1,14 @@
 // The proleptic Gregorian calendar as a count of days from 1 January 1970, by Howard Hinnant's
-// algorithm. Each count takes any year and works in whole numbers, so a date far from 1970 is
-// counted as exactly as one near it, and a date before it is a negative count.
+// algorithm, and a date before it is a negative count.
 //
 // The days are counted in eras of 400 years, each of the same length, from a year that starts in
 // March, so that a leap day is the last of its year and the months before it never move.
+//
+// A count is a double, which holds every whole number up to 2^53 and not every one past it. So the
+// years counted are those within YEARS of the year 0, every day of which is counted below 2^53 with
+// every sum on the way there, and the counts those of their days: within them each count is as
+// exact as the Rust crate's, and past them each is refused with a RangeError rather than answered
+// near enough. The crate counts in an i64, past these years too, until it saturates at its bounds.
 
 /**
  * The days of a 400-year era, after which the calendar's dates and weekdays repeat: a walk through
@@ -15,8 +20,34 @@ export const ERA = 146_097;
 /** The days from 1 March of the year 0 to 1 January 1970. */
 const EPOCH = 719_468;
 
-/** The days from 1 January 1970 to a date, negative before it. */
-export function days(year: number, month: number, day: number): number {
+/**
+ * The most years either way of the year 0 that are counted: the count of each of their days, and
+ * every sum on the way to it, is a whole number below 2^53, which a double holds exactly.
+ */
+export const YEARS = 24_000_000_000_000;
+
+/** The count of the first day of the years counted, 1 January of the year -{@link YEARS}. */
+export const FIRST = -8_765_820_000_719_528;
+
+/** The count of the last day of the years counted, 31 December of the year {@link YEARS}. */
+export const LAST = 8_765_819_999_280_837;
+
+/**
+ * The days from 1 January 1970 to a date, negative before it, or `undefined` where the year has no
+ * such month or the month no such day: the formula alone would count month 13 as the next year's
+ * January and 31 February as a day of March, a date {@link civil} never gives back.
+ *
+ * @throws {RangeError} where `year` is no whole number within 24 trillion years of the year 0
+ */
+export function days(year: number, month: number, day: number): number | undefined {
+    if (!Number.isInteger(year) || Math.abs(year) > YEARS) {
+        throw new RangeError(
+            `${String(year)} is no year within ${String(YEARS)} years of the year 0`,
+        );
+    }
+    if (!Number.isInteger(day) || day < 1 || day > daysIn(year, month)) {
+        return undefined;
+    }
     const shifted = month <= 2 ? year - 1 : year;
     const era = Math.floor(shifted / 400);
     const yearOfEra = shifted - era * 400;
@@ -26,8 +57,17 @@ export function days(year: number, month: number, day: number): number {
     return era * ERA + dayOfEra - EPOCH;
 }
 
-/** The date `count` days from 1 January 1970, as a year, a month and a day. */
+/**
+ * The date `count` days from 1 January 1970, as a year, a month and a day.
+ *
+ * @throws {RangeError} where `count` is no whole number that counts a day of those years
+ */
 export function civil(count: number): readonly [number, number, number] {
+    if (!Number.isInteger(count) || count < FIRST || count > LAST) {
+        throw new RangeError(
+            `${String(count)} is no count of a day within ${String(YEARS)} years of the year 0`,
+        );
+    }
     const shifted = count + EPOCH;
     const era = Math.floor(shifted / ERA);
     const dayOfEra = shifted - era * ERA;

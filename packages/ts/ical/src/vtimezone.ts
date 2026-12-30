@@ -71,8 +71,9 @@ export function timeZone(name: string, zone: string, first: number, last: number
         throw new IcalError('year');
     }
     const [from, to] = [Math.min(first, last), Math.max(first, last)];
-    const begins = days(from, 1, 1) * DAY;
-    const ends = to === 9999 ? LATEST_TIMESTAMP : days(to + 1, 1, 1) * DAY;
+    // 1 January is a date of every year, so each counts.
+    const begins = (days(from, 1, 1) ?? 0) * DAY;
+    const ends = to === 9999 ? LATEST_TIMESTAMP : (days(to + 1, 1, 1) ?? 0) * DAY;
     const initial = offsetAt(zone, begins);
     // Each change by the offsets it is from and to: those, its first onset and the rest.
     const changes = new Map<string, [number, number, number, number[]]>();

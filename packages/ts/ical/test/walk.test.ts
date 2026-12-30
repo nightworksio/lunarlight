@@ -21,7 +21,7 @@ const wall = (year: number, month: number, day: number, hour = 0, minute = 0, se
 
 /** The walk's ends: to the end of the day `last`, from the wall clock `from`, and no `UNTIL`. */
 function ends(last: readonly [number, number, number], from?: number): Ends {
-    return { from, last: (days(...last) + 1) * DAY - 1, pastUntil: () => false };
+    return { from, last: ((days(...last) ?? Number.NaN) + 1) * DAY - 1, pastUntil: () => false };
 }
 
 /** The walk of `rule` from `start` within `ends`, with the whole budget of an expansion. */
@@ -224,7 +224,7 @@ test('the days examined end a walk at a cycle of the calendar', () => {
     // Four hundred years of periods are examined, and the 401st is not.
     const yearly = named('FREQ=YEARLY', start, [9999, 1, 1]);
     expect([yearly.times.length, yearly.cutShort]).toEqual([399, true]);
-    expect(CYCLE).toBe(days(2426, 1, 1) - days(2026, 1, 1));
+    expect(CYCLE).toBe((days(2426, 1, 1) ?? Number.NaN) - (days(2026, 1, 1) ?? Number.NaN));
     // A walk that ends on its last day within the cycle was not cut short.
     expect(named('FREQ=YEARLY', start, [2425, 1, 1])).toEqual({
         times: expect.any(Array) as unknown,

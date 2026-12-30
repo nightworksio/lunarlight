@@ -403,7 +403,7 @@ test('changes are sorted, each instant once, by the offsets they are from and to
 });
 
 test('a rule of a zone walked past a cycle says so', () => {
-    const today = days(2026, 1, 1);
+    const today = days(2026, 1, 1) ?? Number.NaN;
     const { zone, cutShort } = here(
         [
             ...observance(
@@ -447,8 +447,8 @@ test('a rule of a zone ends at an until written as a wall clock', () => {
                 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU',
             ),
         ],
-        days(2004, 1, 1),
-        days(2016, 1, 1),
+        days(2004, 1, 1) ?? Number.NaN,
+        days(2016, 1, 1) ?? Number.NaN,
     );
     expect(cutShort).toBe(false);
     expect(zone.instant(wall(2009, 6, 1))).toBe(at('2009-05-31T22:00:00Z'));
@@ -477,8 +477,8 @@ test('a rule of a zone ends at an until in UTC, by the instant of its change', (
                     'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU',
                 ),
             ],
-            days(2004, 1, 1),
-            days(2016, 1, 1),
+            days(2004, 1, 1) ?? Number.NaN,
+            days(2016, 1, 1) ?? Number.NaN,
         ).zone;
     expect(summer('20100328T010000Z').instant(wall(2010, 6, 1))).toBe(at('2010-05-31T22:00:00Z'));
     expect(summer('20100328T005959Z').instant(wall(2010, 6, 1))).toBe(at('2010-05-31T23:00:00Z'));
@@ -544,7 +544,7 @@ test.skipIf(temporal === undefined)(
 );
 
 test('a rule of a count is walked from its start, however long before the days asked for', () => {
-    const march = days(2026, 3, 1);
+    const march = days(2026, 3, 1) ?? Number.NaN;
     const { zone } = here(
         [
             ...observance('STANDARD', '19700701T000000', '+0100', '+0100', 'RRULE:FREQ=YEARLY'),
@@ -581,7 +581,7 @@ test('a rule of a count is walked from its start, however long before the days a
 });
 
 test('a rule of no count is walked from a year before the days asked for, however long after its start', () => {
-    const far = days(3000, 3, 1);
+    const far = days(3000, 3, 1) ?? Number.NaN;
     const { zone, cutShort } = here(
         [
             ...observance('STANDARD', '19700101T000000', '+0100', '+0100'),
@@ -602,8 +602,8 @@ test("a rule's changes are named to the end of the last day asked for, and none 
             ...observance('DAYLIGHT', '20250113T000000', '+0000', '+0500', 'RRULE:FREQ=YEARLY'),
             ...observance('STANDARD', '20250114T000000', '+0500', '+0000', 'RRULE:FREQ=YEARLY'),
         ],
-        days(2026, 1, 1),
-        days(2026, 1, 13),
+        days(2026, 1, 1) ?? Number.NaN,
+        days(2026, 1, 13) ?? Number.NaN,
     );
     expect(zone.instant(wall(2026, 1, 13, 12))).toBe(at('2026-01-13T07:00:00Z'));
     expect(zone.instant(wall(2026, 1, 14, 12))).toBe(at('2026-01-14T07:00:00Z'));
