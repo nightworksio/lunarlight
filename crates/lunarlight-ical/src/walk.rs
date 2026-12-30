@@ -459,10 +459,12 @@ fn positioned(positions: &[i16], count: usize) -> Vec<usize> {
         .iter()
         .filter_map(|position| {
             let position = i64::from(*position);
-            let place = if position > 0 {
-                position.saturating_sub(1)
-            } else {
-                count.saturating_add(position)
+            // One above 0 counts from the first, and one below from the
+            // last. 0 names no place: it is counted from the last, which
+            // puts it past the end, where nothing is.
+            let place = match position {
+                1.. => position.saturating_sub(1),
+                _ => count.saturating_add(position),
             };
             (0..count)
                 .contains(&place)
