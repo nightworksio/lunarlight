@@ -257,11 +257,15 @@ impl State {
         Some(written(201, &made))
     }
 
-    /// GitHub's GraphQL API, as much of it as moves a branch: the read of the
-    /// repository's node id and of the branch, as late as it is answered,
-    /// and the move of the branch from the commit it is expected at alone.
+    /// GitHub's GraphQL API, as much of it as moves a branch and reads many
+    /// files: the read of the repository's node id and of the branch, as
+    /// late as it is answered, the move of the branch from the commit it is
+    /// expected at alone, and the files at each path of one commit.
     pub(super) fn graphql(&mut self, body: &Value) -> Option<Response> {
         let (query, variables) = (text(body, "query")?, body.get("variables")?);
+        if query.contains("object(expression: $at)") {
+            return self.graphql_files(variables);
+        }
         let branch = format!("refs/heads/{BRANCH}");
         let Some(input) = variables.get("input") else {
             let asked = "{ id ref(qualifiedName: $ref) { target { oid } } }";
@@ -293,6 +297,49 @@ impl State {
         }
         let moved = json!({ "updateRefs": { "clientMutationId": null } });
         Some(written(200, &json!({ "data": moved })))
+    }
+
+    /// The file at each path `p0`, `p1`, … of `variables` at the commit
+    /// `at` names, under the alias `f0`, `f1`, …: its text where it is text,
+    /// and none where it is not, as GitHub answers a blob it reads.
+    fn graphql_files(&self, variables: &Value) -> Option<Response> {
+        let at = text(variables, "at")?;
+        let Some(files) = self.files_at(&at) else {
+            let repository = json!({ "object": null });
+            return Some(written(
+                200,
+                &json!({ "data": { "repository": repository } }),
+            ));
+        };
+        let mut found = serde_json::Map::new();
+        for index in 0.. {
+            let Some(path) = text(variables, &format!("p{index}")) else {
+                break;
+            };
+            let entry = files.get(&path).map_or(Value::Null, |blob| {
+                let held = std::str::from_utf8(&blob.content).ok();
+                let kind = if blob.mode == "160000" {
+                    "commit"
+                } else {
+                    "blob"
+                };
+                json!({
+                    "type": kind,
+                    "mode": u64::from_str_radix(blob.mode, 8).unwrap(),
+                    "object": {
+                        "oid": blob_of(&blob.content), "text": held,
+                        "isBinary": held.is_none(), "isTruncated": false,
+                        "byteSize": blob.content.len(),
+                    },
+                })
+            });
+            found.insert(format!("f{index}"), entry);
+        }
+        let repository = json!({ "object": found });
+        Some(written(
+            200,
+            &json!({ "data": { "repository": repository } }),
+        ))
     }
 
     /// Whether the branch is moved on to the commit `sha` the Git data API

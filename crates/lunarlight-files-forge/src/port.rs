@@ -22,6 +22,11 @@ pub struct Held {
 }
 
 impl Held {
+    /// A file that holds `contents`, which a write names by `revision`.
+    pub(crate) const fn new(contents: Vec<u8>, revision: Revision) -> Self {
+        Self { contents, revision }
+    }
+
     /// What the file holds.
     #[must_use]
     pub fn contents(&self) -> &[u8] {
@@ -64,7 +69,7 @@ fn unmade(path: &Below) -> FilesError {
 }
 
 /// `path` refused, as a link or a submodule stands at its name.
-fn other(path: &Below) -> FilesError {
+pub(crate) fn other(path: &Below) -> FilesError {
     FilesError::new(
         FilesErrorKind::Escaped,
         path,

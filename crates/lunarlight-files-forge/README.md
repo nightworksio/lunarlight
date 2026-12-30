@@ -31,6 +31,16 @@ What a forge has no one commit for is refused as
 leave behind a file written into it meanwhile, and a move of an
 executable file, which a forge would write back as a plain one.
 
+## Many files read at once
+
+`BranchFiles::held_many` reads many files at one commit in few
+requests: the head once, the tree below the root once, and the files
+together, on GitHub a hundred in one query.
+
+On GitHub and Forgejo a blob's sha is the revision a write names, so
+the handle keeps the blobs it read by their sha, at most
+`MOST_KEPT_BLOB_BYTES` of them, and reads none of them again.
+
 ## Directories
 
 Git keeps no directory that holds no file. A directory made through

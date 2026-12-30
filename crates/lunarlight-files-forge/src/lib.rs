@@ -29,6 +29,16 @@
 //! leave behind a file written into it meanwhile, and a move of an
 //! executable file, which a forge would write back as a plain one.
 //!
+//! # Many files read at once
+//!
+//! [`BranchFiles::held_many`] reads many files at one commit in few
+//! requests: the head once, the tree below the root once, and the files
+//! together, on GitHub a hundred in one query.
+//!
+//! On GitHub and Forgejo a blob's sha is the revision a write names, so
+//! the handle keeps the blobs it read by their sha, at most
+//! [`MOST_KEPT_BLOB_BYTES`] of them, and reads none of them again.
+//!
 //! # Directories
 //!
 //! Git keeps no directory that holds no file. A directory made through
@@ -124,14 +134,17 @@
 // saturating.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod blobs;
 mod branch;
 mod error;
+mod many;
 mod port;
 mod remembered;
 mod stage;
 mod trees;
 mod walked;
 
+pub use blobs::MOST_KEPT_BLOB_BYTES;
 pub use branch::{BranchFiles, GUARD, MARKER, MESSAGE, MOST_TRIES};
 pub use error::Error;
 pub use port::Held;

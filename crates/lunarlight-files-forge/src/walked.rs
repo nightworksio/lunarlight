@@ -15,7 +15,7 @@ const ADAPTER: &str = "forge";
 
 /// What a forge answered of everything below a directory, asked for in
 /// one listing.
-enum Tree {
+pub(crate) enum Tree {
     /// Every entry below it, however deep.
     Whole(Arc<Vec<Listed>>),
     /// Part of it: GitHub cut the tree short past its own limit, or it
@@ -59,7 +59,7 @@ impl<H: Http> BranchFiles<H> {
     /// Everything below `directory` at the commit `at`, as the forge
     /// lists a tree in one listing, or as the handle kept it from the page
     /// before: a commit's tree is the same whenever it is asked for.
-    async fn tree(&self, at: &str, directory: Place<'_>) -> Result<Tree, FilesError> {
+    pub(crate) async fn tree(&self, at: &str, directory: Place<'_>) -> Result<Tree, FilesError> {
         let full = self.full(directory.segments());
         if let Some(kept) = self.trees.kept(at, &full) {
             return Ok(Tree::Whole(kept));

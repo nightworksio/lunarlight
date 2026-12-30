@@ -9,6 +9,7 @@ use lunarlight_forge::{
 };
 use lunarlight_http::Http;
 
+use crate::blobs::Blobs;
 use crate::remembered::Remembered;
 use crate::stage::Stage;
 use crate::trees::Trees;
@@ -85,6 +86,7 @@ pub struct BranchFiles<H> {
     pub(crate) http: H,
     remembered: Remembered,
     pub(crate) trees: Trees<Listed>,
+    pub(crate) blobs: Blobs,
 }
 
 impl<H> BranchFiles<H> {
@@ -112,6 +114,7 @@ impl<H> BranchFiles<H> {
             http,
             remembered: Remembered::default(),
             trees: Trees::default(),
+            blobs: Blobs::default(),
         })
     }
 
