@@ -16,25 +16,17 @@ use lunarlight_trace::{Kind, Span, SpanContext, Status, Tracer};
 
 use crate::sending::Sending;
 
-/// An application traced by a [`Tracer`].
-pub trait Traced {
-    /// The application, with a span for each request it answers and each
-    /// job it runs, begun as it begins and ended once it is answered or
-    /// has run, and what the tracer holds sent through `http` once it has
-    /// answered, where its host can do work that answers no one: what is
-    /// due where the host goes on, and all of it where the host may stop.
-    ///
-    /// `http` is the client the application's own requests go through, its
-    /// host's, so a collector is reached as the egress policy allows.
-    #[must_use]
-    fn traced<H: Http + Send + 'static>(self, tracer: &Tracer, http: H) -> Self;
-}
-
-impl<C: Send + Sync + 'static, K: Hold> Traced for App<C, K> {
-    fn traced<H: Http + Send + 'static>(self, tracer: &Tracer, http: H) -> Self {
-        self.watch(Watched(tracer.clone()))
-            .after(Sending::new(tracer.clone(), http))
-    }
+/// The application, with a span for each request it answers and each job it
+/// runs, and what `tracer` holds sent through `http` once it has answered:
+/// what [`AppOtel::traced`](crate::AppOtel::traced) does.
+pub(crate) fn traced<C, K, H>(app: App<C, K>, tracer: &Tracer, http: H) -> App<C, K>
+where
+    C: Send + Sync + 'static,
+    K: Hold,
+    H: Http + Send + 'static,
+{
+    app.watch(Watched(tracer.clone()))
+        .after(Sending::new(tracer.clone(), http))
 }
 
 /// What a tracer watches an application through.

@@ -785,10 +785,10 @@ A feature crate names no other. [`moth-mcp`](moth-mcp.md) and
   that waits holds up no other. Where the host goes on, what is due is sent; where it may
   stop once it is done, all that is held.
 - **Metrics.** Counters and histograms of `trace`'s `Meter`, each
-  attribute through `redact`. `moth-otel`'s `Metered` measures how long
+  attribute through `redact`. `moth-otel`'s `AppOtel::metered` measures how long
   each request took in the histogram `http.server.request.duration`, in
   seconds, told by its method, its route's template and its status, and
-  never by its path. `Scraped::prometheus` mounts a `GET` route, usually
+  never by its path. `AppOtel::prometheus` mounts a `GET` route, usually
   `/metrics`, that answers the meter as Prometheus' text, version 0.0.4,
   which no cache keeps, to a request a guard the application chooses
   lets past, as `App::doctor` is: the text names the routes and how much

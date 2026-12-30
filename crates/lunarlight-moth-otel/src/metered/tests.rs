@@ -6,6 +6,7 @@ use lunarlight_testkit::{StoppedClock, answered};
 use lunarlight_trace::{Data, Metering, Temporality};
 
 use super::*;
+use crate::AppOtel;
 use crate::testing::at;
 
 /// A handler that takes a quarter of a second, on the application's clock.

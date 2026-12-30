@@ -14,31 +14,28 @@ use lunarlight_trace::{Histogram, Meter, SECONDS_BOUNDS, Value};
 /// semantic conventions name it.
 pub const DURATION: &str = "http.server.request.duration";
 
-/// An application measured by a [`Meter`].
-pub trait Metered {
-    /// The application, recording how long each request it answers took,
-    /// from its beginning to its answer, read on `clock`, the host's, in
-    /// seconds in the histogram [`DURATION`] of `meter`, whose buckets are
-    /// those the semantic conventions give it. Each is told by its method,
-    /// its route's template where a route answered it, and its status;
-    /// never by its path, whose values may be a credential no rule knows.
-    #[must_use]
-    fn metered(self, meter: &Meter, clock: impl Clock + Send + 'static) -> Self;
-}
-
-impl<C: Send + Sync + 'static, K: Hold> Metered for App<C, K> {
-    fn metered(self, meter: &Meter, clock: impl Clock + Send + 'static) -> Self {
-        let duration = meter.histogram(
-            DURATION,
-            "Duration of HTTP server requests.",
-            "s",
-            &SECONDS_BOUNDS,
-        );
-        self.watch(Measured {
-            duration,
-            clock: Arc::new(clock),
-        })
-    }
+/// The application, recording how long each request it answers took in the
+/// histogram [`DURATION`] of `meter`, read on `clock`: what
+/// [`AppOtel::metered`](crate::AppOtel::metered) does.
+pub(crate) fn metered<C, K>(
+    app: App<C, K>,
+    meter: &Meter,
+    clock: impl Clock + Send + 'static,
+) -> App<C, K>
+where
+    C: Send + Sync + 'static,
+    K: Hold,
+{
+    let duration = meter.histogram(
+        DURATION,
+        "Duration of HTTP server requests.",
+        "s",
+        &SECONDS_BOUNDS,
+    );
+    app.watch(Measured {
+        duration,
+        clock: Arc::new(clock),
+    })
 }
 
 /// What measures each request.
