@@ -49,3 +49,7 @@ answered.
   the image extension, and every text escaped so it closes nothing. A
   `SitemapError` names its `kind` and its line, and a `WriteError` its
   `kind` and the entry at fault; neither holds a part of the sitemap.
+- `Sitemap.within` says whether an entry's address is within the site of
+  the sitemap, read from a URL, as the sitemap protocol holds it. Reading
+  keeps every entry, since a site's robots.txt may name another's sitemap,
+  so whoever fetches what it lists asks this first and decides.

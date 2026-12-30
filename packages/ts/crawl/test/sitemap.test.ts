@@ -323,3 +323,38 @@ test("a sitemap past the protocol's entries or bytes is not written", () => {
     expect(one(fill).write()).toHaveLength(MOST_SITEMAP_BYTES);
     expect(unwritten(one(`${fill}x`)).kind).toBe('too_large');
 });
+
+test('an address is told whether it is within the sitemap’s site', () => {
+    const url = 'https://shop.example/catalog/sitemap.xml?v=2';
+    const [pages, index] = [Sitemap.urls([]), Sitemap.index([])];
+    const cases: [string, boolean, boolean][] = [
+        ['https://shop.example/catalog/', true, true],
+        ['https://shop.example/catalog/a?x=1', true, true],
+        ['HTTPS://SHOP.example:443/catalog/b', true, true],
+        // Out of the directory, whichever way it is written.
+        ['https://shop.example/catalogue', false, true],
+        ['https://shop.example/catalog/../cart', false, true],
+        ['https://shop.example/', false, true],
+        // Another site: a scheme, a host or a port of its own.
+        ['http://shop.example/catalog/a', false, false],
+        ['https://www.shop.example/catalog/a', false, false],
+        ['https://shop.example:8443/catalog/a', false, false],
+        ['https://10.0.0.7/catalog/a', false, false],
+        // A blob's origin is that of the URL it holds, which is no page.
+        ['blob:https://shop.example/catalog/a', false, false],
+        // No URL, or one with no site.
+        ['/catalog/a', false, false],
+        ['file:///catalog/a', false, false],
+    ];
+    for (const [loc, page, listed] of cases) {
+        const entry = new Entry(loc);
+        expect(pages.within(url, entry), loc).toBe(page);
+        expect(index.within(url, entry), `${loc} in an index`).toBe(listed);
+    }
+    const entry = new Entry('https://shop.example/catalog/a');
+    expect(pages.within('not a url', entry)).toBe(false);
+    expect(index.within('file:///catalog/sitemap.xml', new Entry('file:///catalog/a'))).toBe(false);
+    // A sitemap at the root lists the whole site.
+    const root = 'https://shop.example/sitemap.xml';
+    expect(pages.within(root, new Entry('https://shop.example/x/y'))).toBe(true);
+});

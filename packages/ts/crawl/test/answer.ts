@@ -114,7 +114,7 @@ function entryOf(entry: Entry): Fields {
 
 /** The sitemap of a vector's bytes, read within its limits. */
 function read(rest: Fields): unknown {
-    const input = fields(rest, ['text', 'base64', 'limits']);
+    const input = fields(rest, ['text', 'base64', 'limits', 'url']);
     const [written, base64] = [optional(input['text']), optional(input['base64'])];
     if ((written === undefined) === (base64 === undefined)) {
         throw new TypeError('a sitemap is a text or base64, one of them');
@@ -124,10 +124,15 @@ function read(rest: Fields): unknown {
         throw new TypeError(`${String(base64)} is no base64`);
     }
     const sitemap = Sitemap.read(bytes, limitsOf(input['limits']));
+    const url = optional(input['url']);
     return {
         index: sitemap.isIndex,
         skipped: sitemap.skipped,
-        entries: sitemap.entries.map(entryOf),
+        entries: sitemap.entries.map((entry) =>
+            url === undefined
+                ? entryOf(entry)
+                : { ...entryOf(entry), within: sitemap.within(url, entry) },
+        ),
     };
 }
 

@@ -14,6 +14,7 @@ import {
     xmlChildren,
     xmlOwnText,
 } from '@nightworksio/lunarlight-bytes';
+import { Url } from '@nightworksio/lunarlight-url';
 
 import { type Kind, SitemapError, WriteError } from './error.ts';
 import { Limits, MOST_ENTRIES, MOST_SITEMAP_BYTES } from './limits.ts';
@@ -167,6 +168,37 @@ export class Sitemap {
             }
         }
         return new Sitemap(index, entries, skipped);
+    }
+
+    /**
+     * Whether `entry`'s address is within the site of this sitemap, read from `url`, as the sitemap
+     * protocol holds an address to it: the same scheme, host and port, and for a page, a path under
+     * the directory the sitemap is in, so that one at `https://shop.example/catalog/sitemap.xml`
+     * lists `https://shop.example/catalog/` and what is under it. An index lists sitemaps anywhere
+     * on its site. An address or a `url` that is no URL is within nothing.
+     *
+     * Reading keeps every entry, since a site may list another's pages where that site's
+     * robots.txt names the sitemap. Whoever fetches what a sitemap lists asks this first, and
+     * decides what to do with an address that is not within: otherwise a sitemap points the
+     * crawler at any host it names.
+     */
+    within(url: string, entry: Entry): boolean {
+        const [sitemap, loc] = [urlOf(url), urlOf(entry.loc)];
+        if (sitemap === undefined || loc === undefined) {
+            return false;
+        }
+        // A `blob` URL has the origin of the URL it holds, which is no address of the site's own,
+        // and an opaque origin is the same as none.
+        const origin = sitemap.origin();
+        if (loc.scheme() !== sitemap.scheme() || origin === 'null' || loc.origin() !== origin) {
+            return false;
+        }
+        if (this.isIndex) {
+            return true;
+        }
+        // A URL with a scheme, host and port has a path that starts with its `/`.
+        const path = sitemap.path();
+        return loc.path().startsWith(path.slice(0, path.lastIndexOf('/') + 1));
     }
 
     /** A sitemap of the pages `entries`, to be written. */
@@ -345,5 +377,14 @@ class Source {
             default:
                 return this.refused('xml', refusal.at);
         }
+    }
+}
+
+/** The URL `text` writes, or none where it is no URL: the URL package throws for nothing else. */
+function urlOf(text: string): Url | undefined {
+    try {
+        return Url.parse(text);
+    } catch {
+        return undefined;
     }
 }
