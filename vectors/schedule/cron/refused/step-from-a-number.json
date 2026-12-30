@@ -1,0 +1,11 @@
+{
+  "component": "schedule",
+  "case": "cron/refused/step-from-a-number",
+  "input": {
+    "text": "10/20 * * * *"
+  },
+  "expect": {
+    "error": "step",
+    "field": "minute"
+  }
+}
