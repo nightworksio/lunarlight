@@ -4,18 +4,23 @@ declare(strict_types=1);
 
 namespace Lunarlight\Tests\Support;
 
+use Lunarlight\Http\Base;
 use Lunarlight\Http\Csp;
 use Lunarlight\Http\CspDirective;
 use Lunarlight\Http\CspSource;
 use Lunarlight\Http\HostName;
 use Lunarlight\Http\Nonce;
+use Lunarlight\Http\OpenerPolicy;
+use Lunarlight\Http\Plain;
 use Lunarlight\Http\Quota;
 use Lunarlight\Http\Referrer;
+use Lunarlight\Http\ResourcePolicy;
 use Lunarlight\Http\Retirement;
 use Lunarlight\Http\RetirementError;
 use Lunarlight\Http\SecurityHeaders;
 use Lunarlight\Http\SecurityPart;
 use RuntimeException;
+use ValueError;
 
 /**
  * What the classes of `Lunarlight\Http\` answer the vectors of what a server writes beside a body,
@@ -41,7 +46,14 @@ final class HttpWritten
     public static function answer(string $case, Input $input): array
     {
         if (str_starts_with($case, 'security/')) {
-            return ['ok' => self::security($input->object('security'))];
+            try {
+                return ['ok' => self::security($input->object('security'))];
+            } catch (ValueError) {
+                // The extension refuses a name its grammar does not hold as PHP refuses any
+                // argument, by a `ValueError`, where the crate names the kind `name`; every
+                // other value a case gives is one the extension takes.
+                return ['error' => 'name'];
+            }
         }
         if (str_starts_with($case, 'retirement/')) {
             return self::retirement($input->object('retirement'));
@@ -63,6 +75,8 @@ final class HttpWritten
     /** @return list<array{string, string}> the headers a case writes */
     private static function security(Input $input): array
     {
+        // Read before anything is made, as a name that is none is refused there.
+        $encrypted = $input->any('encrypted') === true;
         $headers = SecurityHeaders::strict();
         if ($input->has('csp')) {
             $headers = $headers->csp(self::policy($input->list('csp')));
@@ -80,13 +94,29 @@ final class HttpWritten
         if ($input->has('framing')) {
             $headers = self::framed($headers, $input->list('framing'));
         }
+        if ($input->has('opener')) {
+            $headers = $headers->opener(OpenerPolicy::from($input->text('opener')));
+        }
+        if ($input->has('resource')) {
+            $headers = $headers->resource(ResourcePolicy::from($input->text('resource')));
+        }
+        foreach ($input->list('permissions') as $permission) {
+            $headers = self::allowing($headers, self::pair($permission, 'a feature and who may use it'));
+        }
+        foreach ($input->list('reporting') as $endpoint) {
+            [$group, $url] = self::pair($endpoint, 'a group and its endpoint');
+            if (!\is_string($url)) {
+                throw new RuntimeException('an endpoint is a URL');
+            }
+            $headers = $headers->reportingTo($group, Base::endpoint($url, Plain::Refused));
+        }
         foreach ($input->texts('without') as $part) {
             $headers = $headers->without(SecurityPart::from($part));
         }
         $drawn = $input->maybe('nonce');
         $nonce = $drawn === null ? null : Nonce::fromRandom(self::bytes($drawn));
 
-        return $headers->write($input->any('encrypted') === true, $nonce);
+        return $headers->write($encrypted, $nonce);
     }
 
     /** @param list<mixed> $directives each its name and its sources */
@@ -97,11 +127,67 @@ final class HttpWritten
             if (!\is_array($directive) || !\is_string($directive[0] ?? null) || !\is_array($directive[1] ?? null)) {
                 throw new RuntimeException('a directive is a name and its sources');
             }
-            $sources = array_map(self::source(...), array_values($directive[1]));
-            $policy = $policy->set(CspDirective::from($directive[0]), $sources);
+            $values = array_values($directive[1]);
+            $policy = match ($directive[0]) {
+                'upgrade-insecure-requests' => $policy->upgradingInsecureRequests(),
+                'require-trusted-types-for' => $policy->requiringTrustedTypes(),
+                'trusted-types' => $policy->trustedTypes(array_map(
+                    static fn(mixed $name): string => \is_string($name)
+                        ? $name
+                        : throw new RuntimeException('a policy is named by a text'),
+                    $values,
+                )),
+                'report-to' => $policy->reportTo(\is_string($values[0] ?? null)
+                    ? $values[0]
+                    : throw new RuntimeException('a policy reports to one group')),
+                default => $policy->set(
+                    CspDirective::from($directive[0]),
+                    array_map(self::source(...), $values),
+                ),
+            };
         }
 
         return $policy;
+    }
+
+    /**
+     * The two of `pair`: a name, and what a case says of it.
+     *
+     * @return array{string, mixed}
+     */
+    private static function pair(mixed $pair, string $what): array
+    {
+        if (!\is_array($pair) || !\is_string($pair[0] ?? null) || !\array_key_exists(1, $pair)) {
+            throw new RuntimeException("{$what} is a pair");
+        }
+
+        return [$pair[0], $pair[1]];
+    }
+
+    /**
+     * `headers` with a feature used as a case says: by anyone where it is `*`, by nobody where it
+     * is empty, and otherwise by `self` and the hosts besides.
+     *
+     * @param array{string, mixed} $permission
+     */
+    private static function allowing(SecurityHeaders $headers, array $permission): SecurityHeaders
+    {
+        [$feature, $allowlist] = $permission;
+
+        return match (true) {
+            $allowlist === '*' => $headers->allowingAnyone($feature),
+            $allowlist === [] => $headers->allowingNobody($feature),
+            \is_array($allowlist) && ($allowlist[0] ?? null) === 'self' => $headers->allowingOwnOrigin(
+                $feature,
+                array_map(
+                    static fn(mixed $host): HostName => HostName::of(\is_string($host)
+                        ? $host
+                        : throw new RuntimeException('a host is a name')),
+                    \array_slice($allowlist, 1),
+                ),
+            ),
+            default => throw new RuntimeException('who may use a feature is *, nobody or self and hosts'),
+        };
     }
 
     /** The source a case writes: a word, or an object of what it names. */
@@ -125,6 +211,8 @@ final class HttpWritten
 
         return match (true) {
             $named->has('sha256') => CspSource::sha256(self::bytes($named->text('sha256'))),
+            $named->has('sha384') => CspSource::sha384(self::bytes($named->text('sha384'))),
+            $named->has('sha512') => CspSource::sha512(self::bytes($named->text('sha512'))),
             $named->has('under') => CspSource::under(HostName::of($named->text('under'))),
             default => CspSource::host(
                 HostName::of($named->text('host')),

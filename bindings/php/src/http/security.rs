@@ -10,8 +10,9 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
 use lunarlight_http::{quota, security};
 
+use super::csp::named;
 use super::refusal::kinds;
-use super::{Csp, HostName, Nonce, changed, held, held_by, listed};
+use super::{Base, Csp, HostName, Nonce, changed, held, held_by, listed};
 use crate::number;
 use crate::thrown::made_by_factories;
 
@@ -28,6 +29,44 @@ kinds!(
         Referrer = "Referrer": "referrer",
         /// Who may frame a page.
         Framing = "Framing": "framing",
+        /// `Cross-Origin-Opener-Policy`.
+        Opener = "Opener": "opener",
+        /// `Cross-Origin-Resource-Policy`.
+        Resource = "Resource": "resource",
+        /// `Permissions-Policy`.
+        Permissions = "Permissions": "permissions",
+        /// `Reporting-Endpoints`.
+        Reporting = "Reporting": "reporting",
+    ]
+);
+
+kinds!(
+    /// Whether a page keeps a hold on a page of another origin it opens,
+    /// or that opens it, as `Cross-Origin-Opener-Policy` says.
+    OpenerPolicy = "Lunarlight\\Http\\OpenerPolicy", default SameOrigin, into security::OpenerPolicy, [
+        /// No hold either way on a page of another origin.
+        SameOrigin = "SameOrigin": "same-origin",
+        /// None but on the pages it opens itself, which keep theirs: a
+        /// sign-in of another site in a window it opens.
+        SameOriginAllowPopups = "SameOriginAllowPopups": "same-origin-allow-popups",
+        /// None on what opens it, even of its own origin, while the pages
+        /// it opens keep theirs.
+        NoopenerAllowPopups = "NoopenerAllowPopups": "noopener-allow-popups",
+        /// Any hold, as a browser keeps where nothing is said.
+        UnsafeNone = "UnsafeNone": "unsafe-none",
+    ]
+);
+
+kinds!(
+    /// Which pages may load an answer where they did not ask with CORS, as
+    /// `Cross-Origin-Resource-Policy` says.
+    ResourcePolicy = "Lunarlight\\Http\\ResourcePolicy", default SameOrigin, into security::ResourcePolicy, [
+        /// Pages of its own origin alone.
+        SameOrigin = "SameOrigin": "same-origin",
+        /// Pages of its own site.
+        SameSite = "SameSite": "same-site",
+        /// Any page.
+        CrossOrigin = "CrossOrigin": "cross-origin",
     ]
 );
 
@@ -87,12 +126,16 @@ impl SecurityHeaders {
     /// Every part, as strict as a page that is all its own can be held:
     /// `Csp::strict()`, a year of TLS alone for this host, `nosniff`,
     /// `Referrer::SameOrigin`, which tells another site nothing and leaves
-    /// a page's own forms their `Origin`, and no framing.
+    /// a page's own forms their `Origin`, and no framing. The opener and
+    /// resource policies, the features a page uses and where it reports
+    /// are the caller's to say.
     pub fn strict() -> Self {
         Self(Some(security::SecurityHeaders::strict()))
     }
 
-    /// The same, a page held to `policy`.
+    /// The same, a page held to `policy`. Its `frame-ancestors`, where it
+    /// has one, is written where who may frame a page is left out, and
+    /// stands aside for that choice where it is made.
     ///
     /// # Errors
     ///
@@ -169,6 +212,92 @@ impl SecurityHeaders {
             })
             .collect::<Result<Vec<_>, PhpException>>()?;
         self.with(|headers| headers.framed_by(hosts))
+    }
+
+    /// The same, a page keeping a hold on pages of other origins as
+    /// `policy` says.
+    ///
+    /// # Errors
+    ///
+    /// As `csp()`.
+    pub fn opener(&self, policy: OpenerPolicy) -> Result<Self, PhpException> {
+        self.with(|headers| headers.opener(policy.read()))
+    }
+
+    /// The same, the answer loaded by the pages `policy` says.
+    ///
+    /// # Errors
+    ///
+    /// As `csp()`.
+    pub fn resource(&self, policy: ResourcePolicy) -> Result<Self, PhpException> {
+        self.with(|headers| headers.resource(policy.read()))
+    }
+
+    /// The same, `feature`, such as `camera`, used by no page, this one or
+    /// one it frames.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where `feature` is no key of a structured field: a
+    /// lower-case letter or `*`, then lower-case letters, digits, `_`,
+    /// `-`, `.` and `*`.
+    pub fn allowing_nobody(&self, feature: &str) -> Result<Self, PhpException> {
+        let feature = security::Feature::new(feature).map_err(named)?;
+        self.with(|headers| headers.allowing_nobody(feature))
+    }
+
+    /// The same, `feature` used by this page and the pages of its own
+    /// origin it frames, and by the pages of `hosts`, a list of
+    /// `HostName`s, over TLS, it frames that are let use it too.
+    ///
+    /// # Errors
+    ///
+    /// As `allowingNobody()`, and a `TypeError` where a member of `hosts`
+    /// is no `HostName`.
+    pub fn allowing_own_origin(
+        &self,
+        feature: &str,
+        hosts: Option<&ZendHashTable>,
+    ) -> Result<Self, PhpException> {
+        let feature = security::Feature::new(feature).map_err(named)?;
+        let hosts = hosts
+            .into_iter()
+            .flat_map(|hosts| hosts.values())
+            .map(|host| {
+                held_by(
+                    host,
+                    "each host is a Lunarlight\\Http\\HostName",
+                    |host: &HostName| host.0.as_ref(),
+                )
+            })
+            .collect::<Result<Vec<_>, PhpException>>()?;
+        self.with(|headers| headers.allowing_own_origin(feature, hosts))
+    }
+
+    /// The same, `feature` used by this page and any page it frames that
+    /// is let use it too.
+    ///
+    /// # Errors
+    ///
+    /// As `allowingNobody()`.
+    pub fn allowing_anyone(&self, feature: &str) -> Result<Self, PhpException> {
+        let feature = security::Feature::new(feature).map_err(named)?;
+        self.with(|headers| headers.allowing_anyone(feature))
+    }
+
+    /// The same, a browser reporting to `endpoint` what is sent to the
+    /// group `group`, such as what a policy that says `reportTo()` of it
+    /// refused, in place of the endpoint it had. A browser sends no report
+    /// to an endpoint over plain HTTP but to this machine.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where `group` is no key of a structured field, as
+    /// `allowingNobody()` says of a feature.
+    pub fn reporting_to(&self, group: &str, endpoint: &Base) -> Result<Self, PhpException> {
+        let group = lunarlight_http::csp::ReportGroup::new(group).map_err(named)?;
+        let endpoint = held(endpoint.0.as_ref())?.clone();
+        self.with(|headers| headers.reporting_to(group, endpoint))
     }
 
     /// The same, without `part`.

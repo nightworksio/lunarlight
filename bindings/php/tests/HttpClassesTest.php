@@ -163,8 +163,10 @@ final class HttpClassesTest extends TestCase
                 'RETIREMENT_KINDS' => self::names(Http\RetirementFault::class),
                 'SECURITY' => [
                     'DIRECTIVES' => self::names(Http\CspDirective::class),
+                    'OPENERS' => self::names(Http\OpenerPolicy::class),
                     'PARTS' => self::names(Http\SecurityPart::class),
                     'REFERRERS' => self::names(Http\Referrer::class),
+                    'RESOURCES' => self::names(Http\ResourcePolicy::class),
                 ],
                 'SESSION' => ['KINDS' => self::names(Http\SessionKind::class)],
                 'STRUCTURED' => ['KINDS' => self::names(Http\StructuredFault::class)],

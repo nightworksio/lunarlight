@@ -110,7 +110,9 @@ pub(crate) use refused::ServiceRefusal;
 pub(crate) use request::Request;
 pub(crate) use response::Response;
 pub(crate) use retirement::{Retirement, RetirementError, RetirementFault};
-pub(crate) use security::{Quota, ReferrerPolicy, SecurityHeaders, SecurityPart};
+pub(crate) use security::{
+    OpenerPolicy, Quota, ReferrerPolicy, ResourcePolicy, SecurityHeaders, SecurityPart,
+};
 pub(crate) use session::Session;
 pub(crate) use structured::{Bare, InnerList, Item, Structured};
 pub(crate) use target::Target;
@@ -254,6 +256,8 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
         cases::plain::<CspDirective>,
         cases::plain::<SecurityPart>,
         cases::plain::<ReferrerPolicy>,
+        cases::plain::<OpenerPolicy>,
+        cases::plain::<ResourcePolicy>,
         cases::plain::<RetirementFault>,
         cases::plain::<CacheControlFault>,
         cases::plain::<Weighed>,
