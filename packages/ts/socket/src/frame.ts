@@ -5,7 +5,7 @@
 // afresh for it, and a server masks none, so that a page's script cannot write bytes a proxy between
 // them reads as a request of its own (RFC 6455 §10.3).
 
-import { joined, lossy, textOf } from '@nightworksio/lunarlight-shared';
+import { append, joined, lossy, textOf } from '@nightworksio/lunarlight-shared';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
 import { MESSAGE } from './handshake.ts';
@@ -504,7 +504,7 @@ export class Frames {
         frame.left -= read.length;
         frame.read += read.length;
         if (controls(frame.opcode)) {
-            this.#control.push(...read);
+            append(this.#control, read);
             return;
         }
         message.push(read);
