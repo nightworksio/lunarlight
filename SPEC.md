@@ -510,7 +510,9 @@ feature of that name, and names nothing else. Its features:
 
 The architecture test fails a component or a part it leaves out of any of
 these lists, and one that a binding carries but leaves out of its default
-or its layer's feature.
+or its layer's feature. The lists of the `lunarlight` crate are written
+from the table and the components' manifests by `lunarlight-arch umbrella
+--write`, and the test fails one that is not as written.
 
 The bindings and the harnesses, which run the components to prove them (the
 fuzz targets, and the probes that answer for Rust in TypeScript tests), stand

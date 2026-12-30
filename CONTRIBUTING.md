@@ -152,13 +152,14 @@ Cargo workspace the table lists as well as the root's:
 | A component's Rust runner answers every vector in its directory, one that was just added among them | `lunarlight-arch`, over each `tests/vectors.rs` and the `build.rs` beside it |
 | Every version written by hand is the root manifest's | `lunarlight-arch`, over the other workspaces' manifests, every `package.json` and `composer.json`, a `composer.json`'s requirement of the extension, and every engine-version constant of a TypeScript package |
 | A crate's README is its crate doc, unless its row says it is written by hand, and every Composer and TypeScript package has one | `lunarlight-arch`; `cargo run -p lunarlight-arch -- readme <crate directory>` prints the README |
-| The `lunarlight` crate re-exports every component, each behind a feature of its short name, on by default and in its layer's feature, has a part `<component>-<part>` on by default for each feature a component's crate makes optional, and names nothing else; a binding has every component it carries on by default and in its layer's feature | `lunarlight-arch`, over the manifests of the crates the table names as carriers and the `lunarlight` crate's root |
+| The `lunarlight` crate re-exports every component, each behind a feature of its short name, on by default and in its layer's feature, has a part `<component>-<part>` on by default for each feature a component's crate makes optional, and names nothing else; a binding has every component it carries on by default and in its layer's feature | `lunarlight-arch`, over the manifests of the crates the table names as carriers and the `lunarlight` crate's root; `cargo run -p lunarlight-arch -- umbrella --write` writes the `lunarlight` crate's features, dependencies and re-exports |
 | A TypeScript package keeps its own code where the module was built without its component | `bindings/wasm/vectors.sh`, which shows each single-engine module to the other engines' packages |
 
 A new crate is placed in the table in
 [`crates/lunarlight-arch/src/table.rs`](crates/lunarlight-arch/src/table.rs)
-before it builds, and a new component is named in
-[`crates/lunarlight`](crates/lunarlight) in the same commit.
+before it builds, and in the same commit
+`cargo run -p lunarlight-arch -- umbrella --write` names a new component,
+and a new feature of one, in [`crates/lunarlight`](crates/lunarlight).
 
 That table is the one place that says which layer a crate is in, whether it
 is a core crate or a runtime adapter, and which of the workspace's bans on
