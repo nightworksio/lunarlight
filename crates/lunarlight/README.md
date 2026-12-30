@@ -41,17 +41,22 @@ fn main() -> Result<(), RuleError> {
 
 ## Everything by default, a variant on request
 
-Every component and every adapter is on by default. A variant names the
-ones it wants:
+Every component, every part and every adapter is on by default. A variant
+names the ones it wants:
 
 ```sh
 cargo add lunarlight --no-default-features --features redact,webhook
 ```
 
-A component comes whole, with every feature of its own but the three
-that reach across the components (below). So `http` hands a request
-and an answer to and from the `http` crate's, `markdown` writes HTML
-and `webhook` signs as well as it verifies.
+A component's feature turns on its crate alone. A part that the crate
+makes optional is a feature of its own, `<component>-<part>` after the
+crate's feature, which turns on the component and that part:
+`webhook-sign` signs where `webhook` verifies, `http-http` hands a
+request and an answer to and from the `http` crate's, and
+`messageformat-dates` formats a date with ICU's data. Every part is on
+by default, so a variant that names `webhook` alone carries no signer.
+The three features that reach across the components (below) are no
+parts.
 
 A feature per layer turns on that layer's components: `base`, `values`,
 `engines`, `edges` and `proof`. The layers below come in only as those
@@ -79,7 +84,10 @@ port: the adapters that need one name it.
 ## Across the components
 
 - `problem` turns on `lunarlight-problem`, and the conversion of the
-  errors of every other component that is on into a `Problem`.
+  errors of every other component that is on into a `Problem`. The
+  errors of the base components are converted by `lunarlight-problem`
+  itself, each behind a part of its own, as `problem-bytes` converts
+  those of `bytes`.
 - `js`, which is off by default, turns on the `js` feature of each
   component that has one, for a JavaScript host on
   `wasm32-unknown-unknown`.
