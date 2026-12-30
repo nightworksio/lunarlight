@@ -159,3 +159,61 @@ fn a_host_is_borrowed_and_owned_as_it_is() {
     }
     assert_eq!(Host::<String>::Empty.to_string(), "");
 }
+
+/// Each string `value` holds, however deep.
+fn strings(value: &serde_json::Value, into: &mut Vec<String>) {
+    match value {
+        serde_json::Value::String(text) => into.push(text.clone()),
+        serde_json::Value::Array(items) => items.iter().for_each(|item| strings(item, into)),
+        serde_json::Value::Object(members) => members.values().for_each(|item| strings(item, into)),
+        _ => {}
+    }
+}
+
+/// Every text the IPv6 reader is held to: what stands between brackets in
+/// any string of this component's vectors, the web-platform-tests' among
+/// them, and every text of up to four of a few pieces of an address, those
+/// that are one and those that are almost one.
+fn ipv6_texts() -> Vec<String> {
+    let directory = format!("{}/../../vectors/url", env!("CARGO_MANIFEST_DIR"));
+    let mut written = Vec::new();
+    for (_, text) in lunarlight_testkit::vectors::read(directory).unwrap() {
+        let vector: serde_json::Value =
+            serde_json::from_str(&lunarlight_testkit::vectors::without_seams(&text)).unwrap();
+        strings(&vector, &mut written);
+    }
+    let mut texts: Vec<String> = written
+        .iter()
+        .flat_map(|text| text.split('[').skip(1))
+        .filter_map(|after| after.split_once(']').map(|(inside, _)| inside.to_owned()))
+        .collect();
+    let bracketed = texts.len();
+    texts.extend(lunarlight_testkit::every_text(
+        &[
+            ":", "::", "0", "1", "Ff", "ffff", "00000", "g", ".", "1.2.3.4", "01", "256", "1:2:3",
+            "4:5:6",
+        ],
+        4,
+    ));
+    assert!(bracketed > 100, "{bracketed}");
+    texts
+}
+
+/// The reader is the URL Standard's state machine, which is how the
+/// standard says it, and it reads every text as the standard library's
+/// reader of the same grammar does: an address the one finds the other
+/// finds, and a text the one refuses the other refuses.
+#[test]
+fn the_ipv6_reader_reads_as_the_standard_library_does() {
+    let texts = ipv6_texts();
+    let mut read = 0;
+    for text in &texts {
+        let ours = ipv6(text);
+        assert_eq!(ours, text.parse::<Ipv6Addr>().ok(), "{text:?}");
+        if let Some(address) = ours {
+            read += 1;
+            assert_eq!(ipv6(&Ipv6(address).to_string()), Some(address), "{text:?}");
+        }
+    }
+    assert!(texts.len() > 10_000 && read > 50, "{} {read}", texts.len());
+}
