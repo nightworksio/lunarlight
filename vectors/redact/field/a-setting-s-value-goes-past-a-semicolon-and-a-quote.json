@@ -1,0 +1,17 @@
+{
+  "component": "redact",
+  "case": "field/a-setting-s-value-goes-past-a-semicolon-and-a-quote",
+  "input": {
+    "text": "password=p@ss;word\"it's x\nhttps://x.example/?a=1&password=z;w x\nServer=x;Pwd=a;b;Database=y\npassword=abc;\n{\"msg\":\"login password=hunter2\",\"user\":\"bob\"}\necho 'DB_PASSWORD=correct horse' x"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=[REDACTED] x\nhttps://x.example/?a=1&password=[REDACTED];w x\nServer=x;Pwd=[REDACTED];Database=y\npassword=[REDACTED];\n{\"msg\":\"login password=[REDACTED]\",\"user\":\"bob\"}\necho 'DB_PASSWORD=[REDACTED]' x",
+      "report": {
+        "key:_password": 1,
+        "key:password": 4,
+        "key:pwd": 1
+      }
+    }
+  }
+}

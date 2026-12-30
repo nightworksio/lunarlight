@@ -1,0 +1,17 @@
+{
+  "component": "redact",
+  "case": "field/a-passphrase-under-a-key-spelled-as-no-word-is",
+  "input": {
+    "text": "DB_PASSWORD=correct horse battery staple\nDB_PASSWORD=correct horse DB_HOST=db.example\napi_key=correct horse&user=me\npassword=correct horse\n?x=1&api_key=correct horse\n--db-password=correct horse"
+  },
+  "expect": {
+    "ok": {
+      "text": "DB_PASSWORD=[REDACTED]\nDB_PASSWORD=[REDACTED] DB_HOST=db.example\napi_key=[REDACTED]&user=me\npassword=[REDACTED] horse\n?x=1&api_key=[REDACTED] horse\n--db-password=[REDACTED] horse",
+      "report": {
+        "key:_password": 3,
+        "key:api_key": 2,
+        "key:password": 1
+      }
+    }
+  }
+}

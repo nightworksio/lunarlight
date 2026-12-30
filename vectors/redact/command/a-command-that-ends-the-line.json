@@ -2,11 +2,11 @@
   "component": "redact",
   "case": "command/a-command-that-ends-the-line",
   "input": {
-    "text": "wget --user me:hunter2 x; curls\nwget --user me:hunter2 x; curl"
+    "text": "tool --user me:hunter2 x; curls\ntool --user me:hunter2 x; curl"
   },
   "expect": {
     "ok": {
-      "text": "wget --user me:hunter2 x; curls\nwget --user [REDACTED] x; curl",
+      "text": "tool --user me:hunter2 x; curls\ntool --user [REDACTED] x; curl",
       "report": {
         "key:password": 1
       }
