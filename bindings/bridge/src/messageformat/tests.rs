@@ -660,3 +660,40 @@ fn a_text_is_written_around_the_ranges_it_keeps() {
     let refused = pseudo_keeping("a", "[[-1,1]]", over).unwrap_err();
     assert_eq!(refused.kind, "share_out_of_bounds");
 }
+
+#[test]
+fn a_message_is_written_around_the_ranges_it_keeps() {
+    let expanded = r#"{"preset":"expanded"}"#;
+    let written = pseudo_write_keeping("Hi &amp; {name}", "mf1", "[[3,8]]", expanded);
+    assert_eq!(written.as_deref(), Ok("[Ĥí~ &amp; {name}]"));
+    let written = pseudo_write_keeping("a \\{x\\} b", "mf2", "[[2,7]]", expanded);
+    assert_eq!(written.as_deref(), Ok("[á \\{x\\} ƀ~]"));
+    assert_eq!(
+        pseudo_write_keeping("a", "mf2", "[]", expanded),
+        pseudo("a", "mf2", expanded)
+    );
+    let written = pseudo_laravel_keeping("Hi %s, :name", "[[3,5]]", expanded);
+    assert_eq!(written.as_deref(), Ok("[Ĥí %s,~~ :name]"));
+    assert_eq!(
+        pseudo_laravel_keeping("a", "[]", expanded),
+        pseudo_laravel("a", expanded)
+    );
+    for keep in ["[[2,1]]", "[[0,2]]", "[[-1,1]]", "[[0,0.5]]", "[[0,1e30]]"] {
+        let refused = pseudo_write_keeping("a", "mf1", keep, expanded).unwrap_err();
+        assert_eq!(refused.kind, "keep_out_of_place", "{keep}");
+        let refused = pseudo_laravel_keeping("a", keep, expanded).unwrap_err();
+        assert_eq!(refused.kind, "keep_out_of_place", "{keep}");
+    }
+    // A message is read before the places of its ranges are looked at.
+    let refused = pseudo_write_keeping("{", "mf1", "[[-1,1]]", expanded).unwrap_err();
+    assert_eq!(refused.kind, "syntax_error");
+    assert_eq!(refused.detail["errors"][0]["start"], json!(1));
+    for keep in ["no json", "[1]", r#"[["0",1]]"#] {
+        let refused = pseudo_write_keeping("a", "mf1", keep, expanded).unwrap_err();
+        assert_eq!(refused.kind, "request", "{keep}");
+        let refused = pseudo_laravel_keeping("a", keep, expanded).unwrap_err();
+        assert_eq!(refused.kind, "request", "{keep}");
+    }
+    let refused = pseudo_write_keeping("a", "laravel", "[]", expanded).unwrap_err();
+    assert_eq!(refused.kind, "request");
+}
