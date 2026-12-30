@@ -278,13 +278,12 @@ fn either(prefixes: &[&str]) -> (String, bool) {
         return (format!("{}{}", literal(opening), grouped(&rests)), false);
     }
     // As they stand in the order of their bytes, those that open with one byte stand
-    // together.
+    // together, and as no byte opens them all, there are two runs of them or more.
     let parts: Vec<String> = prefixes
         .chunk_by(|one, two| one.bytes().next() == two.bytes().next())
         .map(|alike| either(alike).0)
         .collect();
-    let several = parts.len() > 1;
-    (parts.join("|"), several)
+    (parts.join("|"), true)
 }
 
 /// `prefix` as a pattern that reads it as written: with a `\` before each of its
