@@ -33,11 +33,13 @@ const WORDS: Readonly<Record<Kind, string>> = {
     character: 'it is made of characters alone, and does not say how a person is spared it',
 };
 
-/** Every kind, in the order the Rust crate declares them, with what it says. */
-export const KINDS: readonly (readonly [Kind, string])[] = Object.entries(WORDS) as [
-    Kind,
-    string,
-][];
+/** Every kind, in the order the Rust crate declares them. */
+export const KINDS: readonly Kind[] = Object.keys(WORDS) as Kind[];
+
+/** What `kind` says, without where. */
+export function says(kind: Kind): string {
+    return WORDS[kind];
+}
 
 /** A shortcut that is refused: why, and which of the list it is. */
 export class ShortcutError extends Error {
