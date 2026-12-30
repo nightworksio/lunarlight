@@ -9,6 +9,11 @@ that goes wrong sends without end.
 - `AtOnce` holds them to so many under way at once.
 - `Retrying` sends one again where it failed in a way that may pass.
 - `Breaking` stops asking a service that keeps failing.
+- `Gate` is what `AtOnce` holds: so many through at once, for work other
+  than a request.
+- `Failure` says why a piece of work was not done and whether trying
+  again may do it, and `Failure.decide` how long it waits before its next
+  try, or throws the `GivenUp` that says why there is none.
 
 Each answers as the Rust crate `lunarlight-pace` does, and the shared
 vectors in `vectors/pace` hold both to that. It reads a request and an
@@ -107,10 +112,10 @@ try {
 - A text is counted in `lines`' `Measure`, which this package names too:
   `measured(text, measure)`.
 
-A `Spent`, an `Overdrawn`, a `Tripped` and a `KeptError` explain
-themselves as a `Problem` for the code the caller gives. None says
+A `Spent`, an `Overdrawn`, a `Tripped`, a `KeptError` and a `Failure`
+explain themselves as a `Problem` for the code the caller gives. None says
 anything of a request but its kind, and the reason a store gave is told
-with its secrets withheld.
+with its secrets withheld, as a failure's reason is.
 
 Every wait the sender chooses is in whole milliseconds, as `backoff`'s are,
 and a wait a service names keeps its fraction, read to the nanosecond as

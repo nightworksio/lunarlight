@@ -42,4 +42,13 @@ test('an input this runner does not know is refused', async () => {
     await expect(answer({ kind: 'paced', every_ms: 1000, steps: ['given_up'] })).rejects.toThrow(
         'nothing was rejected',
     );
+    await expect(
+        answer({
+            kind: 'failure',
+            failure: { made: 'later', reason: 'down' },
+            attempt: 1,
+            most: 3,
+            longest_ms: 1000,
+        }),
+    ).rejects.toThrow('no such failure: later');
 });
