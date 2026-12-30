@@ -22,8 +22,9 @@ const MINUS_GLYPHS: [char; 5] = ['\u{2212}', '\u{2013}', '\u{2014}', '\u{FE63}',
 /// groups digits with, and the currency glyphs.
 const DECORATION: [char; 7] = [' ', '\u{00A0}', '\u{202F}', '€', '$', '£', '¥'];
 
+/// Whether `text` is ASCII digits, or nothing at all.
 fn digits(text: &str) -> bool {
-    text.bytes().all(|byte| byte.is_ascii_digit())
+    text.is_empty() || lunarlight_bytes::digits(text)
 }
 
 /// `whole` and `fraction` counted into minor units of `currency`.
@@ -40,18 +41,13 @@ fn count(negative: bool, whole: &str, fraction: &str, currency: Currency) -> Res
     }
     // `kept` is at most `exponent` long, as it was split there.
     let padding = exponent.saturating_sub(kept.len());
-    let mut minor: i64 = 0;
-    for byte in whole
-        .bytes()
-        .chain(kept.bytes())
-        .chain(std::iter::repeat_n(b'0', padding))
-    {
-        minor = minor
-            .checked_mul(10)
-            // Every byte is a digit, so it is at least `0`.
-            .and_then(|shifted| shifted.checked_add(i64::from(byte.saturating_sub(b'0'))))
-            .ok_or(Flaw::OutOfRange)?;
-    }
+    let mut written = String::with_capacity(whole.len().saturating_add(exponent));
+    written.push_str(whole);
+    written.push_str(kept);
+    written.extend(std::iter::repeat_n('0', padding));
+    let minor = lunarlight_bytes::decimal(&written, i64::MAX.unsigned_abs())
+        .and_then(|minor| i64::try_from(minor).ok())
+        .ok_or(Flaw::OutOfRange)?;
     let signed = if negative {
         minor.checked_neg()
     } else {
