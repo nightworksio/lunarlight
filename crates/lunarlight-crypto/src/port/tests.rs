@@ -239,7 +239,7 @@ fn what_a_value_is_sealed_for_is_its_purpose_and_its_bound_data() {
         Cipher::ChaCha20Poly1305
     );
     assert_eq!(Cipher::default(), Cipher::Aes256Gcm);
-    assert_eq!((NONCE_LENGTH, TAG_LENGTH), (12, 16));
+    assert_eq!((SEALED_SALT_LENGTH, NONCE_LENGTH, TAG_LENGTH), (16, 12, 16));
 }
 
 #[test]

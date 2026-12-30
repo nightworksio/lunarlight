@@ -300,16 +300,21 @@ and its implementations; the other values are in [L1 values](l1.md) and
 - One sealed form, which every adapter writes and opens: AES-256-GCM or
   ChaCha20-Poly1305 (RFC 8439), the `Cipher` a `Sealing` names
   (`with_cipher`, AES-256-GCM where it names none), under the key
-  HKDF-SHA256 derives from the shared key with no salt and
-  `Sealing::info` as its info: the purpose for AES-256-GCM, and the
-  purpose, a zero byte and `ChaCha20-Poly1305` for ChaCha20-Poly1305, so
-  that one key never seals under two algorithms; with the data the value
-  is bound to as the associated data. The sealed value is the 12-byte
-  nonce, the ciphertext and the 16-byte tag, in that order, with either
-  cipher. A value sealed for one purpose does not open as another's, and
-  one sealed with one cipher does not open with the other. Vectors under
-  `vectors/crypto/seal/` and `open/`, the ChaCha20-Poly1305 ones made by
-  libsodium, its derived keys the same by libsodium's HKDF and OpenSSL's.
+  HKDF-SHA256 derives from the shared key with a salt of 16 random bytes
+  drawn for the value and `Sealing::info` as its info: the purpose for
+  AES-256-GCM, and the purpose, a zero byte and `ChaCha20-Poly1305` for
+  ChaCha20-Poly1305, so that one key never seals under two algorithms;
+  with the data the value is bound to as the associated data. The sealed
+  value is the 16-byte salt, the 12-byte nonce, the ciphertext and the
+  16-byte tag, in that order, with either cipher; the salt and the nonce
+  are drawn in one.
+- So each value has a key of its own. NIST SP 800-38D's 2^32 values under
+  one key with random nonces is never neared: two of `n` values share a
+  key and a nonce with a chance below `n² / 2^225`. A value sealed for one
+  purpose does not open as another's, and one sealed with one cipher does
+  not open with the other. Vectors under `vectors/crypto/seal/` and
+  `open/`, made by Node's OpenSSL, its HKDF-SHA256, AES-256-GCM and
+  ChaCha20-Poly1305.
 - `BoxSealer`, with its `Dyn…` twin, seals a value for whoever holds a
   private key, in libsodium's sealed-box format (`crypto_box_seal`), so
   libsodium opens what any adapter seals and each adapter opens what

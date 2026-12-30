@@ -57,7 +57,8 @@
 //!   `Dyn…` twin for a trait object, and [`Sealing`], what a value is
 //!   sealed for, with the [`Cipher`] it is sealed with: AES-256-GCM, or
 //!   ChaCha20-Poly1305 for a host without AES in its instructions, each a
-//!   value kept with its own nonce.
+//!   value kept with its own salt and nonce, and sealed under a key of its
+//!   own.
 //! - [`ed25519_weak`], the Ed25519 points a strict verifier refuses, those
 //!   of small order and those whose coordinate is not reduced, which every
 //!   implementation of the ports refuses before its library is asked.
@@ -235,8 +236,8 @@ pub use parts::{DIGEST_LENGTH, Digest, Digesting, Framing, Parts};
 pub use pkcs8::{ED25519_PKCS8_PREFIX, Ed25519Pkcs8, P256_UNPAIRED_PKCS8_PREFIX};
 pub use port::{
     BoxSealer, Cipher, DynBoxSealer, DynKeyAgreement, DynPushSealer, DynSealer, DynSigner,
-    DynVerifier, KeyAgreement, NONCE_LENGTH, PushSealer, Sealer, Sealing, Signer, TAG_LENGTH,
-    Verifier,
+    DynVerifier, KeyAgreement, NONCE_LENGTH, PushSealer, SEALED_SALT_LENGTH, Sealer, Sealing,
+    Signer, TAG_LENGTH, Verifier,
 };
 pub use private::{ED25519_SEED_LENGTH, PrivateKey, SharedKey, SigningKey, VerifyingKey};
 pub use public::{

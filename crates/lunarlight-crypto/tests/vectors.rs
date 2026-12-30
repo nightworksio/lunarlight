@@ -112,11 +112,11 @@
 //!   `SubjectPublicKeyInfo`. `expect` is `{ "ok": true }`
 //!   where the signature holds and `{ "ok": false }` where it does not, and
 //!   the errors are those of `sign/`.
-//! - `seal/…`: `input` is `{ "under", "purpose", "bound", "plain", "nonce",
-//!   "cipher" }`: the bytes of the key it is sealed under, the nonce in hex,
-//!   which is the twelve bytes the implementation draws, and the cipher by
-//!   its name, `AES-256-GCM` or `ChaCha20-Poly1305`, AES-256-GCM where it is
-//!   left out. `expect` is `{ "ok": "<the sealed value>" }`.
+//! - `seal/…`: `input` is `{ "under", "purpose", "bound", "plain", "drawn",
+//!   "cipher" }`: the bytes of the key it is sealed under, in hex the 28
+//!   bytes the implementation draws, the salt and then the nonce, and the
+//!   cipher by its name, `AES-256-GCM` or `ChaCha20-Poly1305`, AES-256-GCM
+//!   where it is left out. `expect` is `{ "ok": "<the sealed value>" }`.
 //! - `open/…`: `input` is `{ "under", "purpose", "bound", "sealed", "cipher"
 //!   }`, the cipher as `seal/` names it, and `expect` is `{ "ok": "<what was
 //!   sealed>" }` or the error `unsealed`.
@@ -414,12 +414,12 @@
 //! that are refused were made for these vectors and are public halves
 //! alone. The signatures the RFCs print are theirs; every other expected
 //! value was made by OpenSSL, so no vector expects what the library under
-//! test made itself. Every value of `seal/` and `open/` with AES-256-GCM
-//! was sealed by PHP's `hash_hkdf` with OpenSSL's AES-256-GCM; every value
-//! with ChaCha20-Poly1305 by libsodium's HKDF-SHA256, with the info the
-//! purpose, a zero byte and the cipher's name, which OpenSSL's HKDF derives
-//! alike, and libsodium's ChaCha20-Poly1305 of RFC 8439, and sealed again
-//! alike by Node's OpenSSL. Every digest, hash, bucket and rollout was worked out by
+//! test made itself. Every value of `seal/` and `open/` was sealed and
+//! opened by Node's OpenSSL: its HKDF-SHA256 under the salt drawn, with the
+//! purpose as the info, and for ChaCha20-Poly1305 a zero byte and the
+//! cipher's name after it, and its AES-256-GCM and ChaCha20-Poly1305 of RFC
+//! 8439; a value of `open/` that was changed was changed by a byte of the
+//! salt, the nonce, the text or the tag, or cut. Every digest, hash, bucket and rollout was worked out by
 //! Python's `hashlib` from the rules above. Every sealed box, and every box refused, was made or
 //! refused by libsodium, each box made opened by its `crypto_box_seal_open`;
 //! a box sealed with the bytes drawn is libsodium's `crypto_box_easy` under
