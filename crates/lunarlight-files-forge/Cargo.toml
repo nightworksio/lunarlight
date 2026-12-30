@@ -11,6 +11,12 @@ publish.workspace = true
 keywords = ["files", "github", "gitlab", "forgejo", "git"]
 categories = ["filesystem", "web-programming"]
 
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`, and a refusal of
+# `lunarlight-files`' as that crate's does. Off by default, so that taking
+# this crate never brings in the error model.
+problem = ["dep:lunarlight-problem", "lunarlight-files/problem"]
+
 [dependencies]
 # The port, its paths and its refusals.
 lunarlight-files.workspace = true
@@ -19,6 +25,7 @@ lunarlight-files.workspace = true
 lunarlight-forge.workspace = true
 # The client every request is sent through.
 lunarlight-http.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
 
 [dev-dependencies]
 # What the forges in the tests write a file's bytes as.

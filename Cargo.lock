@@ -2881,6 +2881,7 @@ dependencies = [
  "lunarlight-files",
  "lunarlight-forge",
  "lunarlight-http",
+ "lunarlight-problem",
  "lunarlight-testkit",
  "serde_json",
 ]
