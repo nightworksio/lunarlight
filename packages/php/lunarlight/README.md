@@ -37,7 +37,8 @@ has a file for each of its parts, `<component>-<part>.stub.php`:
   `activitypub-webfinger` and `activitypub-nodeinfo`;
 - `gateway`'s are `gateway`, `gateway-discord` and `gateway-slack`;
 - `mail`'s are `mail`, `mail-message`, `mail-dialogue` and `mail-vendors`;
-- `oauth`'s are `oauth` and `oauth-vendors`;
+- `oauth`'s are `oauth`, `oauth-flows`, `oauth-discovery`,
+  `oauth-resource` and `oauth-vendors`;
 - `ident`'s are `ident-error`, `ident-codes`, `ident-vat`, `ident-phone`
   and `ident-sums`;
 - `json`'s are `json`, `json-edits` and `json-rpc`;
