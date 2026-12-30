@@ -89,7 +89,12 @@ pub fn markdown(html: &str, limits: Limits) -> Result<String, Error> {
 /// `html` as plain text: each block on lines of its own, a list's items
 /// behind their bullets or numbers, a quote behind `> `, and a link's
 /// target after its text in parentheses where the text is not the target
-/// itself. Nothing in it is escaped: it is shown as it is.
+/// itself. Nothing in it is escaped: it is shown as it is, but for the
+/// controls a terminal acts on, an escape or a bell, which are left out: of
+/// C0 and C1 it keeps a tab and a line feed alone. The controls of
+/// direction, such as U+202E, are kept, as a text in Arabic or Hebrew needs
+/// them, so a caller that shows a link's text beside its target to a
+/// person judges them there.
 ///
 /// # Errors
 ///
@@ -99,7 +104,8 @@ pub fn text(html: &str, limits: Limits) -> Result<String, Error> {
 }
 
 /// `html` as one line of plain text, for a title or a name: its text alone,
-/// every run of white space one space, and no link's target.
+/// every run of white space one space, and no link's target. Controls are
+/// left out of it as [`text`] leaves them out.
 ///
 /// # Errors
 ///
@@ -519,7 +525,7 @@ impl Writer {
         if self.dropped > 0 {
             return;
         }
-        let shown = shown(raw);
+        let shown = shown(raw, self.form != Form::Markdown);
         let raw = shown.as_ref();
         if self.preformatted > 0 {
             self.held.push_str(raw);

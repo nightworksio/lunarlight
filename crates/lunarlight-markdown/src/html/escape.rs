@@ -25,7 +25,8 @@ const DECIMAL: usize = 7;
 const HEXADECIMAL: usize = 6;
 
 /// `text` as a browser shows it, where what is written would be read
-/// otherwise, in every form and every element alike.
+/// otherwise, in every element alike, and in plain text with no control a
+/// terminal acts on.
 ///
 /// The reader makes each carriage return the HTML holds a line feed, but
 /// one a character reference gives, `&#13;` or `&#xd`, reaches the text as
@@ -42,16 +43,33 @@ const HEXADECIMAL: usize = 6;
 /// where Markdown would read it as U+FFFD and plain text would carry it to
 /// whatever stops at one; a reference to it, `&#0;`, is U+FFFD already. No
 /// other character a reference gives is read otherwise than as it is
-/// written: a form feed, a vertical tab, U+0085 and U+2028 end no line in
-/// Markdown, and everything else is escaped as any text is.
-pub(super) fn shown(text: &str) -> Cow<'_, str> {
-    if !text.contains(['\r', '\0']) {
+/// written into Markdown: a form feed, a vertical tab, U+0085 and U+2028
+/// end no line in Markdown, and everything else is escaped as any text is.
+///
+/// Plain text, `plain`, is printed to a terminal or a log as it is, where
+/// an escape (U+001B or U+009B) starts a sequence that moves the cursor,
+/// clears the screen or sets a window's title, and a backspace or a bell
+/// acts too. So every other C0 and C1 control is left out of it but a tab
+/// and a line feed, which it keeps, and a form feed, which HTML reads as
+/// white space and is a space here, as a carriage return is. The controls
+/// of direction, such as U+202E and U+2066, are kept: they are how a text
+/// in Arabic or Hebrew is shown as its author wrote it, and a reader that
+/// shows the text to a person judges them as it judges any other.
+pub(super) fn shown(text: &str, plain: bool) -> Cow<'_, str> {
+    let left = |character: char| {
+        character == '\0'
+            || (plain
+                && character.is_control()
+                && !matches!(character, '\t' | '\n' | '\x0c' | '\r'))
+    };
+    let spaced = |character: char| character == '\r' || (plain && character == '\x0c');
+    if !text.contains(|character: char| left(character) || spaced(character)) {
         return Cow::Borrowed(text);
     }
     let shown = text
         .chars()
-        .filter(|character| *character != '\0')
-        .map(|character| if character == '\r' { ' ' } else { character })
+        .filter(|character| !left(*character))
+        .map(|character| if spaced(character) { ' ' } else { character })
         .collect();
     Cow::Owned(shown)
 }
