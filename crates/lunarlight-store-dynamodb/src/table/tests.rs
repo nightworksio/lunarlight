@@ -1,4 +1,4 @@
-use lunarlight_http::{Headers, Response, UnansweredKind};
+use lunarlight_http::{Headers, Method, Response, UnansweredKind};
 use lunarlight_secret::Secret;
 use lunarlight_store::FailedKind;
 use lunarlight_testkit::{FakeRandom, ScriptedHttp, StoppedClock, key};
@@ -471,7 +471,7 @@ fn opened(table: Table) -> Result<String, StoreError> {
     let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
     let kv = DynamoDb::one_region_or_mrsc(table, credentials(), http, clock, random)?;
     assert_eq!(kv.http.finish(), Ok(()), "opening sends nothing");
-    Ok(kv.url)
+    Ok(kv.endpoint.at("/"))
 }
 
 #[test]
@@ -568,10 +568,128 @@ fn a_table_is_found_where_the_variables_say() {
     ]);
     let local = Table::configured("notes".to_owned(), local);
     assert_eq!(local, Ok(table(Some("http://localhost:8000"))));
-    let unset = StoreError::refused("AWS_REGION is not set");
+    let default = vars(&[("AWS_REGION", ""), ("AWS_DEFAULT_REGION", "eu-west-1")]);
+    assert_eq!(Table::configured("notes", default), Ok(table(None)));
+    let unset = StoreError::refused("neither AWS_REGION nor AWS_DEFAULT_REGION is set");
     assert_eq!(Table::configured("notes", vars(&[])), Err(unset.clone()));
     let empty = Table::configured("notes", vars(&[("AWS_REGION", "")]));
     assert_eq!(empty, Err(unset));
+}
+
+/// A provider that answers the session tokens it was given, in turn, or
+/// fails as it was told to.
+struct Rotating {
+    tokens: Mutex<Vec<&'static str>>,
+    failing: Option<CredentialsKind>,
+}
+
+impl Rotating {
+    fn new(tokens: &[&'static str]) -> Self {
+        Self {
+            tokens: Mutex::new(tokens.iter().rev().copied().collect()),
+            failing: None,
+        }
+    }
+
+    fn next(&self) -> Result<lunarlight_aws::Dated, CredentialsError> {
+        if let Some(kind) = self.failing {
+            return Err(CredentialsError::new(kind, "the source failed"));
+        }
+        let token = self.tokens.lock().unwrap().pop().unwrap();
+        let keys = credentials().with_session_token(Secret::new(token));
+        Ok(lunarlight_aws::Dated::new(keys, None))
+    }
+}
+
+impl Provide for Rotating {
+    fn credentials(
+        &self,
+    ) -> impl Future<Output = Result<lunarlight_aws::Dated, CredentialsError>> + Send {
+        std::future::ready(self.next())
+    }
+}
+
+#[tokio::test]
+async fn each_request_is_signed_with_what_the_provider_answers_then() {
+    let http = scripted(&[(200, json!({})), (200, json!({}))]);
+    let provider = Rotating::new(&["first", "second"]);
+    let (clock, random) = (FakeClock::default(), FakeRandom::of([]));
+    let kv = DynamoDb::one_region_or_mrsc(table(None), &provider, http, clock, random).unwrap();
+    kv.get(&key(&["a"])).await.unwrap();
+    kv.get(&key(&["a"])).await.unwrap();
+    assert_eq!(kv.http.finish(), Ok(()));
+    let tokens: Vec<String> = kv
+        .http
+        .sent()
+        .iter()
+        .map(|sent| {
+            let token = sent.headers.get("x-amz-security-token").unwrap();
+            token.expose().as_str().to_owned()
+        })
+        .collect();
+    assert_eq!(tokens, ["first", "second"]);
+}
+
+#[tokio::test]
+async fn credentials_that_cannot_be_had_send_nothing_and_are_told_by_their_kind() {
+    for (kind, failed) in [
+        (CredentialsKind::Unavailable, FailedKind::Unavailable),
+        (CredentialsKind::Refused, FailedKind::Refused),
+        (CredentialsKind::Malformed, FailedKind::Refused),
+    ] {
+        let provider = Rotating {
+            failing: Some(kind),
+            ..Rotating::new(&[])
+        };
+        let (clock, random) = (FakeClock::default(), FakeRandom::of([]));
+        let http = ScriptedHttp::default();
+        let kv = DynamoDb::one_region_or_mrsc(table(None), provider, http, clock, random).unwrap();
+        let error = kv.get(&key(&["a"])).await.unwrap_err();
+        assert_eq!(error.failed(), failed, "{kind:?}");
+        assert_eq!(kv.http.finish(), Ok(()));
+        assert_eq!(kv.http.sent().len(), 0);
+    }
+    // Credentials no header carries are refused as the request is signed.
+    let broken = Credentials::new(Secret::new("the\nid"), Secret::new("key"));
+    let (clock, random) = (FakeClock::default(), FakeRandom::of([]));
+    let http = ScriptedHttp::default();
+    let kv = DynamoDb::one_region_or_mrsc(table(None), broken, http, clock, random).unwrap();
+    let error = kv.get(&key(&["a"])).await.unwrap_err();
+    assert_eq!(error.failed(), FailedKind::Refused);
+    assert_eq!(kv.http.sent().len(), 0);
+}
+
+/// The URL of the store in `table`, in a private network.
+fn opened_privately(table: Table) -> Result<String, StoreError> {
+    let http = ScriptedHttp::default();
+    let (clock, random) = (FakeClock::default(), FakeRandom::of([]));
+    let kv = DynamoDb::in_private_network(table, credentials(), http, clock, random)?;
+    assert_eq!(kv.http.finish(), Ok(()), "opening sends nothing");
+    Ok(kv.endpoint.at("/"))
+}
+
+#[test]
+fn a_table_in_a_private_network_is_reached_over_plain_http_when_the_caller_says_so() {
+    let compose = table(Some("http://dynamodb-local:8000"));
+    let unreachable = "the URL is not the address of a host over HTTP or HTTPS, or a base URL has a query or a fragment";
+    assert_eq!(
+        opened(compose.clone()),
+        Err(StoreError::refused(unreachable))
+    );
+    let private = opened_privately(compose.clone());
+    assert_eq!(private, Ok("http://dynamodb-local:8000/".to_owned()));
+    assert_eq!(opened_privately(table(None)), Ok(URL.to_owned()));
+    let refused = opened_privately(table(Some("ftp://dynamodb-local")));
+    assert_eq!(refused, Err(StoreError::refused(unreachable)));
+    let elsewhere = Table {
+        region: "x@evil.example/".to_owned(),
+        ..compose
+    };
+    let unnamed = lunarlight_aws::Error::Name;
+    assert_eq!(
+        opened_privately(elsewhere),
+        Err(StoreError::refused(unnamed))
+    );
 }
 
 #[test]
