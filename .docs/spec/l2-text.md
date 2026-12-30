@@ -465,9 +465,9 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   it, each as the forge's own code reads it where that and its
   documentation differ: the rules, GitLab's sections with their optional
   flag and approvals, each line the forge skips with its reason, and the
-  rules that decide a path's owners. The forge is `gitconfig`'s `Forge`,
-  re-exported, and `places(forge)` says where each forge looks for the
-  file.
+  rules that decide a path's owners. The forge is the `forges` crate's
+  `Forge`, re-exported, and `places(forge)` says where each forge looks
+  for the file.
 - GitHub's and GitLab's patterns are `glob`s, GitLab's with classes and
   escapes; Forgejo's are Go regular expressions, matched by an engine
   that never backtracks. GitHub skips a line whose pattern holds `[` or

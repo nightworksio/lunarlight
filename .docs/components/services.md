@@ -22,6 +22,7 @@ natively, in a Worker and in a test, and a test needs no network.
 | [`mcp`](#mcp) | a Model Context Protocol server as a state machine | yes | | yes |
 | [`mcp-tokio`](#mcp-tokio) | that server on a program's standard input and output | yes | | |
 | [`forge`](#forge) | GitHub, GitLab and Forgejo REST calls and webhook events | yes | | yes |
+| [`forges`](#forges) | the forge a repository is kept on, as one value every component names | yes | | |
 | [`registry`](#registry) | versions of a package on npm, crates.io, Packagist, a Python index and Docker Hub | yes | | |
 | [`oci`](#oci) | pulling and pushing images in a container registry | yes | | |
 | [`ask`](#ask) | `lunarlight-ask`, the last three and versions asked from a script | yes | | |
@@ -86,7 +87,7 @@ sign-in, on their public hosts and on an instance of your own:
 <!-- from: crates/lunarlight-oauth/src/vendors/forge.rs -->
 
 ```rust
-use lunarlight_gitconfig::Forge;
+use lunarlight_forges::Forge;
 use lunarlight_oauth::vendors::forge::Instance;
 
 let github = Instance::public(Forge::GitHub);
@@ -555,6 +556,25 @@ assert_eq!(
 The TypeScript twin is split into a package per family of calls. See the
 [crate README](../../crates/lunarlight-forge/README.md),
 [the spec](../spec/l2-forge.md) and [`vectors/forge`](../../vectors/forge).
+
+## `forges`
+
+GitHub, GitLab and Forgejo as one value that `codeowners`, `forge` and
+`oauth` all name a forge by, found again by its name:
+
+<!-- from: crates/lunarlight-forges/src/lib.rs -->
+
+```rust
+use lunarlight_forges::Forge;
+
+assert_eq!(Forge::named("gitlab"), Some(Forge::GitLab));
+assert_eq!(Forge::GitLab.name(), "gitlab");
+assert_eq!(Forge::GitLab.to_string(), "GitLab");
+```
+
+The TypeScript `forge` package holds its `Forge` to the crate's names.
+See the [crate README](../../crates/lunarlight-forges/README.md) and
+[the spec](../spec/l0.md).
 
 ## `registry`
 
