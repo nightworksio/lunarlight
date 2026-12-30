@@ -10,7 +10,7 @@ const PROXY: &str = "10.80.96.3";
 
 fn ip(text: &str) -> IpAddr {
     text.parse()
-        .unwrap_or_else(|_| unreachable!("{text} is an address"))
+        .unwrap_or_else(|_| panic!("{text} is an address"))
 }
 
 fn trusted(ranges: &[&str]) -> Vec<Range> {
