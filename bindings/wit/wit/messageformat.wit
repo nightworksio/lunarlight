@@ -217,4 +217,12 @@ interface messageformat {
   /// The same of a text in a syntax of the caller's own, around what it
   /// says to keep: the first byte of each range, and the one after its last.
   pseudo-keeping: func(text: string, keep: list<tuple<u32, u32>>, options: pseudo-options) -> result<string, failure>;
+
+  /// A message as `pseudo` writes it, but for what of its texts is in the
+  /// ranges to keep: that is written as it is, with the escapes of the
+  /// syntax. A character is in a range by the byte the source writes it at.
+  pseudo-write-keeping: func(text: string, syntax: syntax, keep: list<tuple<u32, u32>>, options: pseudo-options) -> result<string, failure>;
+
+  /// The same of a plain message of Laravel, as `pseudo-laravel` writes it.
+  pseudo-laravel-keeping: func(text: string, keep: list<tuple<u32, u32>>, options: pseudo-options) -> result<string, failure>;
 }

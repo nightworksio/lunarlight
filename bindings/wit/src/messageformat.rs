@@ -394,4 +394,28 @@ impl Guest for Component {
         let options = Request::of(&options)?.text();
         Ok(messageformat::pseudo_keeping(&text, &keep, &options)?)
     }
+
+    fn pseudo_write_keeping(
+        text: String,
+        syntax: Syntax,
+        keep: Vec<(u32, u32)>,
+        options: PseudoOptions,
+    ) -> Result<String, Failure> {
+        let keep = Request::of(&keep)?.text();
+        let options = Request::of(&options)?.text();
+        let written = messageformat::pseudo_write_keeping(&text, name(syntax), &keep, &options)?;
+        Ok(written)
+    }
+
+    fn pseudo_laravel_keeping(
+        text: String,
+        keep: Vec<(u32, u32)>,
+        options: PseudoOptions,
+    ) -> Result<String, Failure> {
+        let keep = Request::of(&keep)?.text();
+        let options = Request::of(&options)?.text();
+        Ok(messageformat::pseudo_laravel_keeping(
+            &text, &keep, &options,
+        )?)
+    }
 }

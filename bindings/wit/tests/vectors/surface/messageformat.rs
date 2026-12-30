@@ -346,13 +346,43 @@ pub fn pseudo_laravel(text: &str, asked: &str) -> Result<String, Failure> {
 }
 
 pub fn pseudo_keeping(text: &str, keep: &str, asked: &str) -> Result<String, Failure> {
-    let ranges: Option<Vec<(u32, u32)>> = typed(keep, &[]);
+    match (ranges(keep), options(asked)) {
+        (Some(ranges), Some(asked)) => Ok(wit::pseudo_keeping(text, &ranges, &asked)?),
+        _ => bridge::pseudo_keeping(text, keep, asked),
+    }
+}
+
+/// The ranges `keep` writes, where the world says them: places that fit in
+/// a `u32`.
+fn ranges(keep: &str) -> Option<Vec<(u32, u32)>> {
+    let ranges = typed(keep, &[]);
     if ranges.is_none() {
         unsaid("messageformat.pseudo");
     }
-    match (ranges, options(asked)) {
-        (Some(ranges), Some(asked)) => Ok(wit::pseudo_keeping(text, &ranges, &asked)?),
-        _ => bridge::pseudo_keeping(text, keep, asked),
+    ranges
+}
+
+pub fn pseudo_write_keeping(
+    text: &str,
+    name: &str,
+    keep: &str,
+    asked: &str,
+) -> Result<String, Failure> {
+    match (ranges(keep), options(asked)) {
+        (Some(ranges), Some(asked)) => Ok(wit::pseudo_write_keeping(
+            text,
+            syntax(name),
+            &ranges,
+            &asked,
+        )?),
+        _ => bridge::pseudo_write_keeping(text, name, keep, asked),
+    }
+}
+
+pub fn pseudo_laravel_keeping(text: &str, keep: &str, asked: &str) -> Result<String, Failure> {
+    match (ranges(keep), options(asked)) {
+        (Some(ranges), Some(asked)) => Ok(wit::pseudo_laravel_keeping(text, &ranges, &asked)?),
+        _ => bridge::pseudo_laravel_keeping(text, keep, asked),
     }
 }
 
