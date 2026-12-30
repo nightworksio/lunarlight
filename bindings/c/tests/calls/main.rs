@@ -37,6 +37,9 @@ mod messageformat;
 #[cfg(test)]
 mod nulls;
 #[cfg(test)]
+#[cfg(feature = "openid")]
+mod openid;
+#[cfg(test)]
 #[cfg(feature = "problem")]
 mod problem;
 #[cfg(test)]

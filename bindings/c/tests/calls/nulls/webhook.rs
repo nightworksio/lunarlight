@@ -1,4 +1,4 @@
-//! A delivery's, an ID token's and signing's calls lent a null.
+//! A delivery's, the Bot Framework's and signing's calls lent a null.
 
 use super::super::surface::Out;
 use super::super::unheld;
@@ -66,26 +66,11 @@ fn a_delivery_refuses_a_null_and_frees_one() {
 
 #[cfg(feature = "webhook-id-token")]
 #[test]
-fn an_id_token_refuses_a_null_and_frees_one() {
-    use lunarlight_c::webhook::id_token::{
-        lunarlight_id_token_claim, lunarlight_id_token_free, lunarlight_id_token_said,
-        lunarlight_id_token_verified, lunarlight_webhook_bot_framework_endorsement,
-        lunarlight_webhook_check_bot_framework, lunarlight_webhook_check_id_token,
-        lunarlight_webhook_is_token_algorithm, lunarlight_webhook_screen_id_token,
+fn the_bot_framework_refuses_a_null() {
+    use lunarlight_c::webhook::bot_framework::{
+        lunarlight_webhook_bot_framework_endorsement, lunarlight_webhook_check_bot_framework,
     };
 
-    unplaced(|failure| {
-        // SAFETY: the name is lent for the call.
-        unsafe { lunarlight_webhook_is_token_algorithm(b"RS256".as_ptr(), 5, None, failure) }
-    });
-    unplaced(|failure| {
-        // SAFETY: nothing is lent.
-        unsafe { lunarlight_webhook_check_id_token(NOTHING, 0, NO_SECRETS, None, failure) }
-    });
-    unplaced(|failure| {
-        // SAFETY: nothing is lent.
-        unsafe { lunarlight_webhook_screen_id_token(NOTHING, 0, NO_SECRETS, None, failure) }
-    });
     unplaced(|failure| {
         // SAFETY: nothing is lent.
         unsafe { lunarlight_webhook_check_bot_framework(NOTHING, 0, NO_SECRETS, None, failure) }
@@ -96,25 +81,6 @@ fn an_id_token_refuses_a_null_and_frees_one() {
             lunarlight_webhook_bot_framework_endorsement(NOTHING, 0, NOTHING, 0, None, failure)
         }
     });
-    unplaced(|failure| lunarlight_id_token_said(None, None, failure));
-    unplaced(|failure| {
-        // SAFETY: the name is lent for the call.
-        unsafe { lunarlight_id_token_claim(None, b"sub".as_ptr(), 3, None, failure) }
-    });
-    unplaced(|failure| lunarlight_id_token_verified(None, None, failure));
-
-    unheld("the token", |out, failure| {
-        lunarlight_id_token_said(None, out, failure)
-    });
-    unheld("the token", |out, failure| {
-        // SAFETY: the name is lent for the call.
-        unsafe { lunarlight_id_token_claim(None, b"sub".as_ptr(), 3, out, failure) }
-    });
-    unheld("the token", |out, failure| {
-        lunarlight_id_token_verified(None, out, failure)
-    });
-
-    lunarlight_id_token_free(None);
 }
 
 #[cfg(feature = "webhook-sign")]

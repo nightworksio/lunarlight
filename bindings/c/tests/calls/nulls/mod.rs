@@ -10,6 +10,7 @@ use std::ptr;
     feature = "cassette",
     feature = "doctor",
     feature = "egress",
+    feature = "openid",
     feature = "redact",
     feature = "webhook"
 ))]
@@ -44,6 +45,8 @@ mod learned;
 mod locale;
 #[cfg(feature = "messageformat")]
 mod messageformat;
+#[cfg(feature = "openid")]
+mod openid;
 #[cfg(feature = "redact")]
 mod redact;
 #[cfg(feature = "trace")]
@@ -59,6 +62,7 @@ const NOTHING: *const u8 = ptr::null();
     feature = "cassette",
     feature = "doctor",
     feature = "egress",
+    feature = "openid",
     feature = "redact",
     feature = "webhook"
 ))]

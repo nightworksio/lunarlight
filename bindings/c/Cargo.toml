@@ -43,6 +43,7 @@ values = ["cloudevents", "http", "locale", "problem", "schedule", "trace"]
 engines = [
   "hls",
   "messageformat",
+  "openid",
   "redact",
   "session",
   "statement",
@@ -66,6 +67,8 @@ messageformat = ["lunarlight-bridge/messageformat"]
 messageformat-dates = ["messageformat", "lunarlight-bridge/messageformat-dates"]
 messageformat-lists = ["messageformat", "lunarlight-bridge/messageformat-lists"]
 messageformat-numbers = ["messageformat", "lunarlight-bridge/messageformat-numbers"]
+# A token, and what it is held to, are lent as secret handles.
+openid = ["secret", "lunarlight-bridge/openid"]
 problem = ["lunarlight-bridge/problem"]
 # A value the redactor is told of is lent as a secret handle.
 redact = ["secret", "lunarlight-bridge/redact"]
@@ -90,7 +93,9 @@ trace = ["redact", "secret", "lunarlight-bridge/trace"]
 webauthn = ["lunarlight-bridge/webauthn"]
 # A key and a token are lent as secret handles.
 webhook = ["secret", "lunarlight-bridge/webhook"]
-webhook-id-token = ["webhook", "lunarlight-bridge/webhook-id-token"]
+# The Bot Framework's token, which openid checks, and an ID token taken
+# once as a delivery is.
+webhook-id-token = ["webhook", "openid", "lunarlight-bridge/webhook-id-token"]
 webhook-sign = ["webhook", "lunarlight-bridge/webhook-sign"]
 # A zone by its name, from a time zone database of about 230 KB.
 zones = ["schedule", "lunarlight-bridge/zones"]

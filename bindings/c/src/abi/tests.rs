@@ -187,9 +187,9 @@ fn numbers_are_read_only_from_where_a_number_may_start() {
 
 #[cfg(any(
     feature = "locale",
+    feature = "openid",
     feature = "secret",
-    feature = "statement",
-    feature = "webhook-id-token"
+    feature = "statement"
 ))]
 #[test]
 fn an_answer_that_is_absent_is_a_buffer_of_nothing() {

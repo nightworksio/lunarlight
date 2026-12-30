@@ -1184,6 +1184,104 @@ enum LunarlightStatus lunarlight_messageformat_pseudo_laravel_keeping(const uint
                                                                       struct LunarlightBuffer *out,
                                                                       struct LunarlightFailure *failure);
 
+// Whether the text at `name` names an algorithm an ID token is checked
+// with, as JWS names it.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_openid_is_algorithm(const uint8_t *name,
+                                                     size_t name_len,
+                                                     bool *out,
+                                                     struct LunarlightFailure *failure);
+
+// Checks the ID token the JSON at `request` presents against the rules it
+// states, the token and the values it names among `secrets`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_openid_check(const uint8_t *request,
+                                              size_t request_len,
+                                              struct LunarlightSecrets secrets,
+                                              struct LunarlightIdToken **out,
+                                              struct LunarlightFailure *failure);
+
+// The ID token the JSON at `request` presents held to the rules it states
+// with no key, the token and the values it names among `secrets`:
+// `{ "issuer", "key_id" }`, as JSON. Nothing is proven.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_openid_screen(const uint8_t *request,
+                                               size_t request_len,
+                                               struct LunarlightSecrets secrets,
+                                               struct LunarlightBuffer *out,
+                                               struct LunarlightFailure *failure);
+
+// The refusal of the kind named at `kind` about what the JSON at `about`
+// describes, `{ "what", "timing" }`, as the engine tells it, written into
+// `refusal`, for a host that makes one itself.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_openid_refused(const uint8_t *kind,
+                                                size_t kind_len,
+                                                const uint8_t *about,
+                                                size_t about_len,
+                                                struct LunarlightFailure *refusal,
+                                                struct LunarlightFailure *failure);
+
+// What a refusal says of the time the text at `name` names, where it is
+// not accepted: `is not valid yet` of `not_yet`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_openid_timing(const uint8_t *name,
+                                               size_t name_len,
+                                               struct LunarlightBuffer *out,
+                                               struct LunarlightFailure *failure);
+
+// What it says, as JSON: `{ "issuer", "subject" }`.
+enum LunarlightStatus lunarlight_id_token_said(const struct LunarlightIdToken *token,
+                                               struct LunarlightBuffer *out,
+                                               struct LunarlightFailure *failure);
+
+// Its claim named at `name` as text, where it carries one a pattern reads,
+// or the buffer that holds nothing.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_id_token_claim(const struct LunarlightIdToken *token,
+                                                const uint8_t *name,
+                                                size_t name_len,
+                                                struct LunarlightBuffer *out,
+                                                struct LunarlightFailure *failure);
+
+// Which token it is, `openid:` and the SHA-256 of what it signs in hex,
+// which a host that takes a token once keeps.
+enum LunarlightStatus lunarlight_id_token_id(const struct LunarlightIdToken *token,
+                                             struct LunarlightBuffer *out,
+                                             struct LunarlightFailure *failure);
+
+// The last instant it is accepted, in RFC 3339: a host that takes it once
+// keeps its id until then.
+enum LunarlightStatus lunarlight_id_token_until(const struct LunarlightIdToken *token,
+                                                struct LunarlightBuffer *out,
+                                                struct LunarlightFailure *failure);
+
+// The token as a delivery, which `lunarlight_verified_once` accepts once.
+enum LunarlightStatus lunarlight_id_token_verified(const struct LunarlightIdToken *token,
+                                                   struct LunarlightVerified **out,
+                                                   struct LunarlightFailure *failure);
+
+// Frees `token`. A null `token` is nothing to free.
+void lunarlight_id_token_free(struct LunarlightIdToken *token);
+
 // The document of the problem the JSON at `problem` writes, and the exit
 // code a process that ends on it exits with: `{ "document", "exit" }`.
 //
@@ -2716,42 +2814,6 @@ enum LunarlightStatus lunarlight_webhook_timing(const uint8_t *name,
                                                 struct LunarlightBuffer *out,
                                                 struct LunarlightFailure *failure);
 
-// Whether the text at `name` names an algorithm an ID token is checked
-// with, as JWS names it.
-//
-// # Safety
-//
-// Each pointer is null or valid for what it is, as of every function.
-enum LunarlightStatus lunarlight_webhook_is_token_algorithm(const uint8_t *name,
-                                                            size_t name_len,
-                                                            bool *out,
-                                                            struct LunarlightFailure *failure);
-
-// Checks the ID token the JSON at `request` presents against the rules it
-// states, the token and the values it names among `secrets`.
-//
-// # Safety
-//
-// Each pointer is null or valid for what it is, as of every function.
-enum LunarlightStatus lunarlight_webhook_check_id_token(const uint8_t *request,
-                                                        size_t request_len,
-                                                        struct LunarlightSecrets secrets,
-                                                        struct LunarlightIdToken **out,
-                                                        struct LunarlightFailure *failure);
-
-// The ID token the JSON at `request` presents held to the rules it states
-// with no key, the token and the values it names among `secrets`:
-// `{ "issuer", "key_id" }`, as JSON. Nothing is proven.
-//
-// # Safety
-//
-// Each pointer is null or valid for what it is, as of every function.
-enum LunarlightStatus lunarlight_webhook_screen_id_token(const uint8_t *request,
-                                                         size_t request_len,
-                                                         struct LunarlightSecrets secrets,
-                                                         struct LunarlightBuffer *out,
-                                                         struct LunarlightFailure *failure);
-
 // Checks the token Microsoft's Bot Framework sent with the delivery the
 // JSON at `request` describes, whose headers' secrets it names among
 // `secrets`, under the rules of its cloud for its bot, with the keys of
@@ -2791,31 +2853,6 @@ enum LunarlightStatus lunarlight_webhook_bot_framework_endorsement(const uint8_t
 enum LunarlightStatus lunarlight_webhook_bot_framework_cloud(const uint8_t *name,
                                                              size_t name_len,
                                                              struct LunarlightFailure *failure);
-
-// What it says, as JSON: `{ "issuer", "subject", "proven" }`.
-enum LunarlightStatus lunarlight_id_token_said(const struct LunarlightIdToken *token,
-                                               struct LunarlightBuffer *out,
-                                               struct LunarlightFailure *failure);
-
-// Its claim named at `name` as text, where it carries one a pattern reads,
-// or the buffer that holds nothing.
-//
-// # Safety
-//
-// Each pointer is null or valid for what it is, as of every function.
-enum LunarlightStatus lunarlight_id_token_claim(const struct LunarlightIdToken *token,
-                                                const uint8_t *name,
-                                                size_t name_len,
-                                                struct LunarlightBuffer *out,
-                                                struct LunarlightFailure *failure);
-
-// What was proven, which `lunarlight_verified_once` accepts once.
-enum LunarlightStatus lunarlight_id_token_verified(const struct LunarlightIdToken *token,
-                                                   struct LunarlightVerified **out,
-                                                   struct LunarlightFailure *failure);
-
-// Frees `token`. A null `token` is nothing to free.
-void lunarlight_id_token_free(struct LunarlightIdToken *token);
 
 // The headers that sign the delivery the JSON at `request` describes,
 // whose body is the bytes at `body`, with the key it names among

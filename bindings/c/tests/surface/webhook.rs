@@ -3,10 +3,8 @@
 use std::rc::Rc;
 
 #[cfg(feature = "webhook-id-token")]
-use lunarlight_c::webhook::id_token::{
-    LunarlightIdToken, lunarlight_id_token_free, lunarlight_id_token_verified,
+use lunarlight_c::webhook::bot_framework::{
     lunarlight_webhook_bot_framework_endorsement, lunarlight_webhook_check_bot_framework,
-    lunarlight_webhook_check_id_token, lunarlight_webhook_screen_id_token,
 };
 #[cfg(feature = "webhook-sign")]
 use lunarlight_c::webhook::sign::lunarlight_webhook_sign;
@@ -16,6 +14,8 @@ use lunarlight_c::webhook::{
     lunarlight_webhook_verify, lunarlight_webhook_verify_token,
 };
 
+#[cfg(feature = "webhook-id-token")]
+use super::openid::IdToken;
 use super::secret::{Secret, handles, lent};
 use super::{Failure, Owned, Step, called, stepped, text};
 
@@ -26,7 +26,7 @@ use super::{Failure, Owned, Step, called, stepped, text};
 pub struct Verified(pub Rc<Owned<LunarlightVerified>>);
 
 impl Verified {
-    fn made(made: Option<Box<LunarlightVerified>>) -> Self {
+    pub fn made(made: Option<Box<LunarlightVerified>>) -> Self {
         Self(Rc::new(Owned::new(made, lunarlight_verified_free)))
     }
 
@@ -108,37 +108,6 @@ pub fn verify_token(request: &str, secrets: &[&Secret]) -> Result<Verified, Fail
     .map(Verified::made)
 }
 
-/// An ID token that was checked.
-#[cfg(feature = "webhook-id-token")]
-pub struct IdToken(pub Owned<LunarlightIdToken>);
-
-#[cfg(feature = "webhook-id-token")]
-impl IdToken {
-    pub fn verified(&self) -> Verified {
-        let verified =
-            called(|out, failure| lunarlight_id_token_verified(self.0.lent(), out, failure));
-        Verified::made(verified.unwrap())
-    }
-}
-
-#[cfg(feature = "webhook-id-token")]
-pub fn check_id_token(request: &str, secrets: &[&Secret]) -> Result<IdToken, Failure> {
-    let handles = handles(secrets);
-    called(|out, failure| {
-        // SAFETY: the request and the handles are lent for the call.
-        unsafe {
-            lunarlight_webhook_check_id_token(
-                request.as_ptr(),
-                request.len(),
-                lent(&handles),
-                out,
-                failure,
-            )
-        }
-    })
-    .map(|made| IdToken(Owned::new(made, lunarlight_id_token_free)))
-}
-
 #[cfg(feature = "webhook-id-token")]
 pub fn check_bot_framework(request: &str, secrets: &[&Secret]) -> Result<IdToken, Failure> {
     let handles = handles(secrets);
@@ -154,7 +123,7 @@ pub fn check_bot_framework(request: &str, secrets: &[&Secret]) -> Result<IdToken
             )
         }
     })
-    .map(|made| IdToken(Owned::new(made, lunarlight_id_token_free)))
+    .map(IdToken::made)
 }
 
 #[cfg(feature = "webhook-id-token")]
@@ -167,24 +136,6 @@ pub fn bot_framework_endorsement(jwks: &[u8], channel: &str) -> Result<String, F
                 jwks.len(),
                 channel.as_ptr(),
                 channel.len(),
-                out,
-                failure,
-            )
-        }
-    })
-    .map(text)
-}
-
-#[cfg(feature = "webhook-id-token")]
-pub fn screen_id_token(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
-    let handles = handles(secrets);
-    called(|out, failure| {
-        // SAFETY: the request and the handles are lent for the call.
-        unsafe {
-            lunarlight_webhook_screen_id_token(
-                request.as_ptr(),
-                request.len(),
-                lent(&handles),
                 out,
                 failure,
             )

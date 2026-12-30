@@ -36,6 +36,7 @@ use lunarlight_bridge::Failure;
     feature = "doctor",
     feature = "egress",
     feature = "hls",
+    feature = "openid",
     feature = "redact",
     feature = "session",
     feature = "token",
@@ -48,6 +49,7 @@ use zeroize::Zeroize;
     feature = "doctor",
     feature = "egress",
     feature = "hls",
+    feature = "openid",
     feature = "redact",
     feature = "session",
     feature = "token",
@@ -444,6 +446,7 @@ pub(crate) unsafe fn text_or_none<'a>(
     feature = "doctor",
     feature = "egress",
     feature = "hls",
+    feature = "openid",
     feature = "redact",
     feature = "session",
     feature = "token",
@@ -821,10 +824,10 @@ pub(crate) fn answered(
 /// buffer that holds nothing where there are none.
 #[cfg(any(
     feature = "locale",
+    feature = "openid",
     feature = "schedule",
     feature = "secret",
-    feature = "statement",
-    feature = "webhook-id-token"
+    feature = "statement"
 ))]
 pub(crate) fn answered_or_none(
     out: &mut MaybeUninit<LunarlightBuffer>,
@@ -844,7 +847,12 @@ pub(crate) fn answered_or_none(
 /// # Safety
 ///
 /// As [`text`] asks, of each of the two texts.
-#[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
+#[cfg(any(
+    feature = "locale",
+    feature = "openid",
+    feature = "redact",
+    feature = "webhook"
+))]
 pub(crate) unsafe fn refused(
     (kind, kind_len): (*const u8, usize),
     (about, about_len): (*const u8, usize),
@@ -976,6 +984,8 @@ const _: () = {
     sent::<crate::messageformat::LunarlightPluralRules>();
     sent::<crate::messageformat::LunarlightPluralForms>();
 };
+#[cfg(feature = "openid")]
+const _: () = sent::<crate::openid::LunarlightIdToken>();
 #[cfg(feature = "redact")]
 const _: () = {
     sent::<crate::redact::LunarlightRedactor>();
@@ -1002,8 +1012,6 @@ const _: () = {
 };
 #[cfg(feature = "webhook")]
 const _: () = sent::<crate::webhook::LunarlightVerified>();
-#[cfg(feature = "webhook-id-token")]
-const _: () = sent::<crate::webhook::id_token::LunarlightIdToken>();
 #[cfg(any(
     feature = "cassette",
     feature = "egress",

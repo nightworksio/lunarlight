@@ -26,6 +26,8 @@ pub mod http;
 pub mod locale;
 #[cfg(feature = "messageformat")]
 pub mod messageformat;
+#[cfg(feature = "openid")]
+pub mod openid;
 #[cfg(feature = "problem")]
 pub mod problem;
 #[cfg(feature = "redact")]
