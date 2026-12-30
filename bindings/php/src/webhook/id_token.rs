@@ -1,38 +1,41 @@
 //! An ID token of `OpenID` Connect, checked against the rules of the party that
 //! asked for it.
 
+use std::collections::BTreeMap;
+use std::time::Duration;
+
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use lunarlight_bridge::Failure;
-use lunarlight_bridge::secret::Secret;
-use lunarlight_bridge::webhook as bridge;
-use serde_json::{Map, Value, json};
+use lunarlight_crypto::Algorithm;
+use lunarlight_secret::Secret;
+use lunarlight_webhook::openid::{ALGORITHMS, Rules};
 
-use super::{Jwks, Verified, dumped, refusal};
-use crate::lent::Lent;
-use crate::{bridged, failure, time};
+use super::{At, Jwks, Verified, at_once, dumped, refusal, verifier};
+use crate::{failure, time};
 
 /// What a token is called where it is refused as malformed.
 const WHAT: &str = "id_token";
 
-/// What an ID token is held to, as the bridge reads the rules.
+/// What an ID token is held to, as the crate's rules hold it.
 #[php_class]
 #[php(name = "Lunarlight\\Webhook\\IdTokenRules")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[derive(Clone)]
 pub struct IdTokenRules {
-    /// Every rule but the nonce, the access token and the code, by the
-    /// bridge's names.
-    rules: Map<String, Value>,
-    /// What was issued with the token, each held as the bridge's secret
-    /// handle, which is lent to each check.
-    nonce: Option<Secret>,
-    access_token: Option<Secret>,
-    code: Option<Secret>,
+    /// Every rule, and what was issued with the token, each held as a
+    /// secret.
+    rules: Rules,
+    /// Which of the nonce, the access token and the code the rules hold,
+    /// which a dump names.
+    issued: [bool; 3],
 }
+
+/// Where each of what was issued with a token is in `IdTokenRules::issued`,
+/// by the name a dump shows it under.
+const ISSUED: [&str; 3] = ["nonce", "accessToken", "code"];
 
 #[php_impl]
 impl IdTokenRules {
@@ -62,70 +65,93 @@ impl IdTokenRules {
         within: &ZendHashTable,
         claims: &ZendHashTable,
     ) -> Result<Self, PhpException> {
-        if issuers.is_empty() || audiences.is_empty() {
+        let mut issuers = issuers.into_iter();
+        let mut audiences = audiences.into_iter();
+        let (Some(issuer), Some(audience)) = (issuers.next(), audiences.next()) else {
             return Err(failure::value_error(
                 "an ID token is held to one issuer and one audience at least",
             ));
-        }
-        if !algorithms
+        };
+        let signed: Option<Vec<Algorithm>> = algorithms
             .iter()
-            .all(|name| bridge::is_token_algorithm(name))
-        {
-            return Err(failure::value_error(
+            .map(|name| Algorithm::from_jws(name).filter(|named| ALGORITHMS.contains(named)))
+            .collect();
+        let signed = signed.ok_or_else(|| {
+            failure::value_error(
                 "a token is signed with RS256, RS384, RS512, PS256, PS384, PS512, ES256, ES384 or EdDSA",
-            ));
-        }
-        let mut rules = Map::new();
-        rules.insert("issuers".to_owned(), Value::from(issuers));
-        rules.insert("audiences".to_owned(), Value::from(audiences));
-        if let Some(party) = party {
-            rules.insert("party".to_owned(), json!(party));
-        }
-        rules.insert("algorithms".to_owned(), Value::from(algorithms));
-        for (given, name, said) in [
-            ("leeway", "leeway", DURATION),
-            ("maxAge", "max_age", DURATION),
-            ("lifetime", "lifetime", DURATION),
-            ("fewestRsaBits", "fewest_rsa_bits", BITS),
-        ] {
-            if let Some(count) = whole(within, given, said)? {
-                rules.insert(name.to_owned(), json!(count));
+            )
+        })?;
+        let leeway = whole(within, "leeway", DURATION)?;
+        let max_age = whole(within, "maxAge", DURATION)?;
+        let lifetime = whole(within, "lifetime", DURATION)?;
+        let bits = whole(within, "fewestRsaBits", BITS)?;
+        let jwt = match within.get("profile").filter(|profile| !profile.is_null()) {
+            None => false,
+            Some(profile) => {
+                let profile = profile
+                    .str()
+                    .ok_or_else(|| failure::type_error("a profile is a text"))?;
+                if !PROFILES.contains(&profile) {
+                    return Err(failure::value_error(
+                        "a token is held to the profile id_token or jwt",
+                    ));
+                }
+                profile == JWT
             }
-        }
-        if let Some(profile) = within.get("profile").filter(|profile| !profile.is_null()) {
-            let profile = profile
-                .str()
-                .ok_or_else(|| failure::type_error("a profile is a text"))?;
-            if !PROFILES.contains(&profile) {
-                return Err(failure::value_error(
-                    "a token is held to the profile id_token or jwt",
-                ));
-            }
-            rules.insert("profile".to_owned(), json!(profile));
-        }
-        let mut held = Map::new();
+        };
+        // The claims are held to their patterns in the order of their names,
+        // as every language holds them.
+        let mut held = BTreeMap::new();
         for (name, pattern) in claims {
             let pattern = pattern.str().ok_or_else(|| {
                 failure::type_error("a claim is held to a pattern that is a text")
             })?;
-            held.insert(name.to_string(), json!(pattern));
+            held.insert(name.to_string(), pattern.to_owned());
         }
-        rules.insert("claims".to_owned(), Value::Object(held));
-        Ok(Self {
-            rules,
-            nonce: nonce.map(|nonce| Secret::new(nonce.as_bytes(), None)),
-            access_token: None,
-            code: None,
-        })
+        let mut rules = if jwt {
+            Rules::jwt(issuer, audience)
+        } else {
+            Rules::new(issuer, audience)
+        };
+        rules = issuers.fold(rules, Rules::with_issuer);
+        rules = audiences.fold(rules, Rules::with_audience);
+        if let Some(party) = party {
+            rules = rules.party(party);
+        }
+        let issued = [nonce.is_some(), false, false];
+        if let Some(nonce) = nonce {
+            rules = rules.nonce(Secret::new(nonce));
+        }
+        rules = rules.algorithms(&signed);
+        if let Some(leeway) = leeway {
+            rules = rules.leeway(Duration::from_secs(leeway));
+        }
+        if let Some(max_age) = max_age {
+            rules = rules.max_age(Duration::from_secs(max_age));
+        }
+        if let Some(lifetime) = lifetime {
+            rules = rules.lifetime(Duration::from_secs(lifetime));
+        }
+        if let Some(bits) = bits {
+            // Every language reads the floor as a whole number to 2^53 - 1,
+            // and a machine of 32 bits counts to 2^32 - 1: a floor past that
+            // is past every key there is, as the floor it is read as.
+            rules = rules.fewest_rsa_bits(usize::try_from(bits).unwrap_or(usize::MAX));
+        }
+        rules = held
+            .into_iter()
+            .fold(rules, |rules, (name, pattern)| rules.claim(name, pattern));
+        Ok(Self { rules, issued })
     }
 
     /// These rules, and the access token issued with the token, which its
     /// `at_hash` has to name where it carries one.
     #[php(sensitive(token))]
     pub fn with_access_token(&self, token: &str) -> Self {
+        let [nonce, _, code] = self.issued;
         Self {
-            access_token: Some(Secret::new(token.as_bytes(), None)),
-            ..self.clone()
+            rules: self.rules.clone().access_token(Secret::new(token)),
+            issued: [nonce, true, code],
         }
     }
 
@@ -133,9 +159,10 @@ impl IdTokenRules {
     /// its `c_hash` has to name where it carries one.
     #[php(sensitive(code))]
     pub fn with_code(&self, code: &str) -> Self {
+        let [nonce, access_token, _] = self.issued;
         Self {
-            code: Some(Secret::new(code.as_bytes(), None)),
-            ..self.clone()
+            rules: self.rules.clone().code(Secret::new(code)),
+            issued: [nonce, access_token, true],
         }
     }
 
@@ -144,11 +171,10 @@ impl IdTokenRules {
     /// its `c_hash` where a code is. A token that lacks one is refused as
     /// `wrong_claim` of it.
     pub fn with_required_hashes(&self) -> Self {
-        let mut rules = self.clone();
-        rules
-            .rules
-            .insert("require_hashes".to_owned(), Value::Bool(true));
-        rules
+        Self {
+            rules: self.rules.clone().require_hashes(),
+            issued: self.issued,
+        }
     }
 
     /// What `token` says, where it is signed by one of `keys` and keeps to the
@@ -168,14 +194,11 @@ impl IdTokenRules {
         keys: &Jwks,
         clock: Option<&Zval>,
     ) -> Result<IdToken, PhpException> {
-        let now = time::told(clock)?;
-        let mut lent = Lent::default();
-        let mut request = self.request(token, now, &mut lent)?;
-        request.insert("jwks".to_owned(), keys.0.clone());
-        let request = Value::Object(request).to_string();
-        bridge::check_id_token(&request, &lent.all())
-            .map(IdToken)
-            .map_err(|failure| refusal(&failure))
+        let at = At(time::told(clock)?);
+        let token = text(token)?;
+        let crypto = verifier();
+        let checked = self.rules.check(&crypto, token, &keys.keys, &at);
+        at_once(checked, refusal).map(IdToken)
     }
 
     /// `token` held to the rules with no key at the time `clock` tells, as
@@ -199,21 +222,11 @@ impl IdTokenRules {
         token: BinarySlice<u8>,
         clock: Option<&Zval>,
     ) -> Result<Screened, PhpException> {
-        let now = time::told(clock)?;
-        let mut lent = Lent::default();
-        let request = Value::Object(self.request(token, now, &mut lent)?).to_string();
-        let screened =
-            bridge::screen_id_token(&request, &lent.all()).map_err(|failure| refusal(&failure))?;
-        let screened = bridged::read(&screened)?;
-        let said = |name: &str| {
-            screened
-                .get(name)
-                .and_then(Value::as_str)
-                .map(str::to_owned)
-        };
+        let at = At(time::told(clock)?);
+        let screened = self.rules.screen(text(token)?, &at).map_err(refusal)?;
         Ok(Screened {
-            issuer: said("issuer").unwrap_or_default(),
-            key_id: said("key_id"),
+            issuer: screened.issuer().to_owned(),
+            key_id: screened.key_id().map(str::to_owned),
         })
     }
 
@@ -225,16 +238,12 @@ impl IdTokenRules {
     ///
     /// Memory for the array.
     pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
-        let issued = [
-            ("nonce", &self.nonce),
-            ("accessToken", &self.access_token),
-            ("code", &self.code),
-        ];
         let held: Vec<&str> = std::iter::once("rules")
             .chain(
-                issued
+                ISSUED
                     .iter()
-                    .filter(|(_, held)| held.is_some())
+                    .zip(self.issued)
+                    .filter(|(_, held)| *held)
                     .map(|(name, _)| *name),
             )
             .collect();
@@ -242,45 +251,26 @@ impl IdTokenRules {
     }
 }
 
-/// The profiles a token is held to, as the bridge names them.
-const PROFILES: [&str; 2] = ["id_token", "jwt"];
+/// The profiles a token is held to, as the crate names them.
+const PROFILES: [&str; 2] = ["id_token", JWT];
 
-impl IdTokenRules {
-    /// What the bridge is handed of `token` at `now`, with every rule but
-    /// the keys: the token, and what was issued with it, each a secret in
-    /// `lent`, named by its place.
-    ///
-    /// # Errors
-    ///
-    /// A `Refused` where `token` is not UTF-8, as no token is.
-    fn request<'a>(
-        &'a self,
-        token: BinarySlice<u8>,
-        now: jiff::Timestamp,
-        lent: &mut Lent<'a>,
-    ) -> Result<Map<String, Value>, PhpException> {
-        // A token is base64url and two dots, so one that is not UTF-8 is not
-        // a token, and is refused as the engine refuses any other that is
-        // not.
-        let token: &[u8] = token.into();
-        if std::str::from_utf8(token).is_err() {
-            return Err(refusal(&Failure::new("malformed", WHAT).with("what", WHAT)));
-        }
-        let mut request = self.rules.clone();
-        let token = lent.hand(Secret::new(token, None));
-        request.insert("token".to_owned(), json!(token));
-        for (name, held) in [
-            ("nonce", &self.nonce),
-            ("access_token", &self.access_token),
-            ("code", &self.code),
-        ] {
-            if let Some(held) = held {
-                request.insert(name.to_owned(), json!(lent.lend(held)));
-            }
-        }
-        request.insert("now".to_owned(), json!(now.to_string()));
-        Ok(request)
-    }
+/// The profile of a bearer token that need name no `sub` or `iat`.
+const JWT: &str = "jwt";
+
+/// `token`, which is lent to the crate where it is and copied nowhere.
+///
+/// # Errors
+///
+/// A `Refused` where it is not UTF-8, as no token is: a token is base64url
+/// and two dots, so one that is not is refused as the crate refuses any
+/// other that is not in its form.
+fn text(token: BinarySlice<'_, u8>) -> Result<&str, PhpException> {
+    let token: &[u8] = token.into();
+    std::str::from_utf8(token).map_err(|_| {
+        refusal(lunarlight_webhook::Refused::Malformed {
+            what: WHAT.to_owned(),
+        })
+    })
 }
 
 /// A token that passed the screen: which keys check it. Nothing is proven
@@ -339,45 +329,26 @@ fn whole(within: &ZendHashTable, name: &str, said: [&str; 2]) -> Result<Option<u
 #[php_class]
 #[php(name = "Lunarlight\\Webhook\\IdToken")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-pub struct IdToken(pub(super) bridge::IdToken);
-
-impl IdToken {
-    /// What the token says by `name`, `issuer` or `subject`.
-    fn said(&self, name: &str) -> Result<String, PhpException> {
-        let said = bridged::read(&self.0.said())?;
-        Ok(said
-            .get(name)
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned())
-    }
-}
+pub struct IdToken(pub(super) lunarlight_webhook::openid::IdToken);
 
 #[php_impl]
 impl IdToken {
     /// Who issued it.
-    ///
-    /// # Errors
-    ///
-    /// None in practice: the bridge answers JSON of the shape it writes.
     #[php(getter)]
-    pub fn get_issuer(&self) -> Result<String, PhpException> {
-        self.said("issuer")
+    pub fn get_issuer(&self) -> String {
+        self.0.issuer().to_owned()
     }
 
     /// That it was presented, which token it is, and until when it holds.
     #[php(getter)]
     pub fn get_verified(&self) -> Verified {
-        Verified::new(self.0.verified())
+        Verified::new(self.0.verified().clone())
     }
 
-    /// Who it is about, at its issuer.
-    ///
-    /// # Errors
-    ///
-    /// None in practice: the bridge answers JSON of the shape it writes.
-    pub fn subject(&self) -> Result<String, PhpException> {
-        self.said("subject")
+    /// Who it is about, at its issuer: empty for a bearer token that names
+    /// no one.
+    pub fn subject(&self) -> String {
+        self.0.subject().unwrap_or_default().to_owned()
     }
 
     /// The claim `name` as text: a text as it is, and a number or a boolean
@@ -391,9 +362,8 @@ impl IdToken {
     ///
     /// # Errors
     ///
-    /// None in practice: the bridge answers JSON of the shape it writes.
+    /// Memory for the array.
     pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
-        let issuer = self.said("issuer")?;
-        dumped(&[("issuer", Some(&issuer))], &["subject", "claims"])
+        dumped(&[("issuer", Some(self.0.issuer()))], &["subject", "claims"])
     }
 }

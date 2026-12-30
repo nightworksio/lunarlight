@@ -38,7 +38,8 @@ impl Spelling {
     #[php(sensitive(value))]
     pub fn spellings(value: &str, either_case: bool) -> Result<Vec<String>, PhpException> {
         let value = Secret::new(value.as_bytes(), None);
-        let spelled = bridge::spellings(&value, either_case).map_err(|failure| refused(&failure))?;
+        let spelled =
+            bridge::spellings(&value, either_case).map_err(|failure| refused(&failure))?;
         Ok(spelled.iter().map(text).collect())
     }
 }

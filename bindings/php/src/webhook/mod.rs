@@ -1,9 +1,10 @@
-//! `Lunarlight\Webhook\…`: the component, over the bridge's `webhook`.
+//! `Lunarlight\Webhook\…`: the component, over its crate.
 //!
-//! A key, a key to sign with, an ID token and what it is held to, and the
-//! value of an `Authorization` header are each lent to the bridge as a
-//! secret handle beside the request, which names it by its place: no
-//! credential is written into a request's JSON.
+//! A key, a key to sign with, an ID token and what it is held to, the URL a
+//! delivery was sent to, the address a pushed token is issued to and an
+//! issuer's keys are each held as `secret`'s secret, which nothing prints,
+//! and handed to the crate as one: no credential is written into JSON or
+//! copied into a text of its own on the way.
 //!
 //! `Key`, `Sent`, `Scheme`, `Verifier`, `Verified`, `OpenId`, `Jwks`,
 //! `IdTokenRules`, `IdToken`, `BotFramework`, `Endorsement`, and in a
@@ -20,8 +21,9 @@
 //! language, with its `Timing` where a time is not accepted, and a refusal
 //! to sign an `Unsigned`.
 //!
-//! The bridge hands the engine the pure implementation of the ports of
-//! `crypto`, and the application's store answers the bridge's questions
+//! The crate is handed the pure implementation of the ports of `crypto`,
+//! which answers at once, so each of its futures is polled once and is
+//! ready. The application's store is asked on the thread of the request
 //! when a delivery is accepted once.
 
 mod bot_framework;
@@ -38,7 +40,6 @@ mod unsigned;
 mod verified;
 
 use std::borrow::Cow;
-use std::convert::identity;
 
 use ext_php_rs::binary::Binary;
 use ext_php_rs::binary_slice::BinarySlice;
@@ -47,14 +48,16 @@ use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use lunarlight_bridge::Failure;
-use lunarlight_bridge::secret::Secret;
-use lunarlight_bridge::webhook as bridge;
-use serde_json::{Map, Value, json};
+use jiff::Timestamp;
+use lunarlight_crypto::JwkSet;
+use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_http::Headers;
+use lunarlight_secret::Secret;
+use lunarlight_webhook::openid;
+use serde_json::Value;
 
 use crate::identity::Classes;
-use crate::lent::Lent;
-use crate::{bridged, failure, php, time};
+use crate::{failure, php, time};
 
 pub(crate) use bot_framework::BotFramework;
 pub(crate) use endorsement::Endorsement;
@@ -65,23 +68,53 @@ pub(crate) use id_token::{IdToken, IdTokenRules, Screened};
 pub(crate) use refused::Refused;
 pub(crate) use scheme::Scheme;
 use scheme::{Bounds, Made, bounded_of};
-
-/// A key as the bridge reads one: the `place` of what it holds, by the name
-/// `held`, and its `id`, which is left out where it has none.
-fn keyed(held: &str, place: usize, id: Option<&str>) -> Value {
-    let mut key = Map::from_iter([(held.to_owned(), json!(place))]);
-    key.extend(id.map(|id| ("id".to_owned(), json!(id))));
-    key.into()
-}
 pub(crate) use seen::Seen;
 #[cfg(feature = "webhook-sign")]
 pub(crate) use unsigned::Unsigned;
 pub(crate) use verified::Verified;
 
-/// The header whose value is a credential, a bearer token, in lower case,
-/// as a name is compared without regard to case: its value is lent to the
-/// bridge as a secret, as every language hands it over.
-const AUTHORIZATION: &str = "authorization";
+/// What every signature is checked with: the pure implementation of the
+/// ports, taking an RSA key from the size every implementation of the
+/// engine takes one.
+fn verifier() -> RustCrypto<()> {
+    RustCrypto::verifying().taking_rsa_from(openid::FEWEST_RSA_BITS)
+}
+
+/// The moment the caller's clock, or PHP's, told just before the call, as
+/// the crate reads the time. A PHP value is not `Sync`, so the crate cannot
+/// hold the caller's clock, and it is asked once, before the crate is.
+#[derive(Debug, Clone, Copy)]
+struct At(Timestamp);
+
+impl lunarlight_clock::Clock for At {
+    fn now(&self) -> Timestamp {
+        self.0
+    }
+}
+
+/// What `future`, one of the crate's, answers when it is polled once, its
+/// refusal thrown as `refused` makes it. The crate is handed ports that
+/// answer at once, so a future that waits would wait for ever: it is an
+/// `Error` no call makes.
+///
+/// # Errors
+///
+/// What `refused` makes of the refusal, and that `Error`.
+fn at_once<T, E>(
+    future: impl Future<Output = Result<T, E>>,
+    refused: impl FnOnce(E) -> PhpException,
+) -> Result<T, PhpException> {
+    let mut answered = None;
+    if let std::task::Poll::Ready(answer) = lunarlight_port::poll_once(future) {
+        answered = Some(answer.map_err(refused));
+    }
+    answered
+        .ok_or((
+            "the engine waited for an answer",
+            "its ports answer at once",
+        ))
+        .map_err(failure::unmet)?
+}
 
 /// What a dump shows in place of a credential: the redaction a secret with
 /// no name shows.
@@ -146,29 +179,42 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
     enums::startup()
 }
 
-/// The `Refused` for what the bridge refused, of its reason, with what it
-/// is about and which time is not accepted, in the engine's words.
+/// The `Refused` the crate refused with, of its reason, with what it is
+/// about and which time is not accepted, in the engine's words.
 ///
-/// A failure of a reason or a time PHP knows none of is an `Error` that names
-/// its kind, as `failure::case` says.
-fn refusal(failure: &Failure) -> PhpException {
-    let said = |name: &str| failure.detail.get(name).and_then(Value::as_str);
-    let reason = Reason::try_from(failure.kind).ok();
-    let timing = said("timing").map(Timing::try_from).transpose().ok();
-    let why = "the engine refused for no reason PHP knows";
-    let case = failure::case(failure, why, reason.zip(timing));
-    case.map_or_else(identity, |(reason, timing)| {
-        Refused::thrown(reason, said("what").map(str::to_owned), timing, failure)
-    })
+/// A refusal of a reason or a time PHP has no case for is an `Error` that
+/// names its kind. The extension's cases are declared from the crate's own,
+/// so no build of its own crate makes one.
+fn refusal(refused: lunarlight_webhook::Refused) -> PhpException {
+    use lunarlight_webhook::Refused as Engine;
+
+    let kind = refused.kind();
+    let what = match &refused {
+        Engine::Missing { what }
+        | Engine::Repeated { what }
+        | Engine::Malformed { what }
+        | Engine::WrongClaim { what } => Some(what.clone()),
+        Engine::Unkept { reason } => Some(reason.to_string()),
+        _ => None,
+    };
+    let timing = match &refused {
+        Engine::OutsideTolerance { timing } => Timing::try_from(timing.name()).map(Some),
+        _ => Ok(None),
+    };
+    let reason = Reason::try_from(refused.kind()).ok();
+    let case = reason.zip(timing.ok());
+    case.map(|(reason, timing)| Refused::thrown(reason, what, timing, refused))
+        .ok_or(kind)
+        .unwrap_or_else(failure::uncased)
 }
 
-/// One key, as the vendor shows it. Nothing shows it: it is held as the
-/// bridge's secret handle, which is lent to each check.
+/// One key, as the vendor shows it. Nothing shows it: it is held as a
+/// secret, which each check hands the crate.
 #[php_class]
 #[php(name = "Lunarlight\\Webhook\\Key")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Key {
-    secret: Secret,
+    secret: Secret<String>,
     id: Option<String>,
 }
 
@@ -177,10 +223,7 @@ impl Key {
     /// The key `secret`, with the id the vendor tells it apart by.
     #[php(sensitive(secret, id))]
     pub fn __construct(secret: &str, id: Option<String>) -> Self {
-        Self {
-            secret: Secret::new(secret.as_bytes(), None),
-            id,
-        }
+        Self::text(secret, id)
     }
 
     /// What the vendor tells the key apart by.
@@ -189,9 +232,9 @@ impl Key {
         self.id.clone()
     }
 
-    /// The key itself. It was made from a text, so it is one.
+    /// The key itself.
     pub fn expose(&self) -> String {
-        String::from_utf8_lossy(self.secret.expose()).into_owned()
+        self.secret.expose().clone()
     }
 
     /// What a dump shows of it: its id, and its redaction.
@@ -205,18 +248,21 @@ impl Key {
 }
 
 impl Key {
-    /// A key of the text `text`, with no id.
-    fn text(text: &str) -> Self {
+    /// The key of the text `text`, with the id `id`.
+    fn text(text: &str, id: Option<String>) -> Self {
         Self {
-            secret: Secret::new(text.as_bytes(), None),
-            id: None,
+            secret: Secret::new(text),
+            id,
         }
     }
 
-    /// The key as the bridge reads one, its secret the place it is lent at
-    /// in `lent`.
-    fn given<'a>(&'a self, lent: &mut Lent<'a>) -> Value {
-        keyed("secret", lent.lend(&self.secret), self.id.as_deref())
+    /// The key as the crate takes one.
+    fn engine(&self) -> lunarlight_webhook::Key {
+        let key = lunarlight_webhook::Key::new(self.secret.clone());
+        match &self.id {
+            Some(id) => key.with_id(id.as_str()),
+            None => key,
+        }
     }
 
     fn copy(&self) -> Self {
@@ -234,7 +280,7 @@ impl Key {
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Sent {
     method: String,
-    url: lunarlight_secret::Secret<String>,
+    url: Secret<String>,
 }
 
 #[php_impl]
@@ -244,7 +290,7 @@ impl Sent {
     pub fn __construct(method: String, url: String) -> Self {
         Self {
             method,
-            url: lunarlight_secret::Secret::new(url),
+            url: Secret::new(url),
         }
     }
 
@@ -271,10 +317,10 @@ impl Sent {
 }
 
 impl Sent {
-    /// Writes how it was sent into the bridge's `request`.
-    fn written(&self, request: &mut Map<String, Value>) {
-        request.insert("method".to_owned(), json!(self.method));
-        request.insert("url".to_owned(), json!(self.url.expose()));
+    /// How it was sent, as the crate takes it: the URL is lent from the
+    /// secret that holds it, and copied nowhere.
+    fn engine(&self) -> lunarlight_webhook::Sent<'_> {
+        lunarlight_webhook::Sent::new(&self.method, self.url.expose())
     }
 }
 
@@ -306,7 +352,7 @@ impl Verifier {
             if let Some(key) = key.extract::<ClassRef<Key>>() {
                 held.push(key.copy());
             } else if let Some(text) = key.str() {
-                held.push(Key::text(text));
+                held.push(Key::text(text, None));
             } else {
                 return Err(failure::type_error("a key is a Key or its text"));
             }
@@ -337,23 +383,30 @@ impl Verifier {
         sent: Option<&Sent>,
         clock: Option<&Zval>,
     ) -> Result<Verified, PhpException> {
-        let mut lent = Lent::default();
-        let headers = received(headers, &mut lent)?;
-        let now = time::told(clock)?;
-        let mut request = Map::new();
-        self.scheme.written(&mut request);
-        self.bounds.written(&mut request);
-        request.insert("headers".to_owned(), Value::Array(headers));
-        let keys: Vec<Value> = self.keys.iter().map(|key| key.given(&mut lent)).collect();
-        request.insert("keys".to_owned(), Value::Array(keys));
-        request.insert("now".to_owned(), json!(now.to_string()));
-        if let Some(sent) = sent {
-            sent.written(&mut request);
-        }
-        let request = Value::Object(request).to_string();
-        bridge::verify(&request, body.into(), &lent.all())
-            .map(Verified::new)
-            .map_err(|failure| refusal(&failure))
+        let headers = received(headers)?;
+        let at = At(time::told(clock)?);
+        let scheme = self.bounds.applied(self.scheme.engine());
+        let keys: lunarlight_webhook::Keys = self.keys.iter().map(Key::engine).collect();
+        let (crypto, body): (_, &[u8]) = (verifier(), body.into());
+        let verified = match sent {
+            Some(sent) => at_once(
+                lunarlight_webhook::verify_sent(
+                    &crypto,
+                    &scheme,
+                    sent.engine(),
+                    &headers,
+                    body,
+                    &keys,
+                    &at,
+                ),
+                refusal,
+            ),
+            None => at_once(
+                lunarlight_webhook::verify(&crypto, &scheme, &headers, body, &keys, &at),
+                refusal,
+            ),
+        };
+        verified.map(Verified::new)
     }
 
     /// What a dump shows of it: the scheme it checks under, and the
@@ -369,18 +422,15 @@ impl Verifier {
 
 /// The headers of a delivery, as PSR-7, Symfony, Laravel and
 /// `getallheaders()` hand them over: each value, or each of its values, by
-/// its name, written as PHP's `(string)` writes it, as the bridge reads
-/// them, `[name, value]` each. The value of an `Authorization` header is a
-/// credential, so it is handed to `lent` as a secret, and written as the
-/// one piece that names its place.
-fn received(headers: &ZendHashTable, lent: &mut Lent<'_>) -> Result<Vec<Value>, PhpException> {
+/// its name, written as PHP's `(string)` writes it, held as a message
+/// arrived with them.
+fn received(headers: &ZendHashTable) -> Result<Headers, PhpException> {
     let mut all = Vec::new();
     for (name, values) in headers {
         let name = name.to_string();
-        let credential = name.eq_ignore_ascii_case(AUTHORIZATION);
         let mut add = |value: &Zval| -> Result<(), PhpException> {
             // A string is read where it is, so a credential is copied only
-            // into the secret that holds it.
+            // into the header that holds it.
             let value: Cow<'_, [u8]> = if value.is_null() {
                 Cow::Borrowed(b"".as_slice())
             } else if let Some(bytes) = php::bytes(value) {
@@ -388,13 +438,7 @@ fn received(headers: &ZendHashTable, lent: &mut Lent<'_>) -> Result<Vec<Value>, 
             } else {
                 Cow::Owned(php::text(value)?)
             };
-            let text = String::from_utf8_lossy(&value);
-            all.push(if credential {
-                let place = lent.hand(Secret::new(text.as_bytes(), None));
-                json!([name, [{ "secret": place }]])
-            } else {
-                json!([name, text])
-            });
+            all.push((name.clone(), String::from_utf8_lossy(&value).into_owned()));
             Ok(())
         };
         match values.array() {
@@ -406,7 +450,7 @@ fn received(headers: &ZendHashTable, lent: &mut Lent<'_>) -> Result<Vec<Value>, 
             None => add(values)?,
         }
     }
-    Ok(all)
+    Ok(Headers::received(all))
 }
 
 /// Deliveries that carry a signed token instead of a signature.
@@ -414,10 +458,10 @@ fn received(headers: &ZendHashTable, lent: &mut Lent<'_>) -> Result<Vec<Value>, 
 #[php(name = "Lunarlight\\Webhook\\OpenId")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct OpenId {
-    /// The issuers, or none for Google's, which the bridge knows.
+    /// The issuers, or none for Google's, which the crate knows.
     issuers: Option<Vec<String>>,
     audience: String,
-    email: lunarlight_secret::Secret<String>,
+    email: Secret<String>,
 }
 
 #[php_impl]
@@ -428,7 +472,7 @@ impl OpenId {
         Self {
             issuers: Some(issuers),
             audience,
-            email: lunarlight_secret::Secret::new(email),
+            email: Secret::new(email),
         }
     }
 
@@ -439,7 +483,7 @@ impl OpenId {
         Self {
             issuers: None,
             audience: audience.to_owned(),
-            email: lunarlight_secret::Secret::new(email.to_owned()),
+            email: Secret::new(email),
         }
     }
 
@@ -460,22 +504,18 @@ impl OpenId {
         keys: &Jwks,
         clock: Option<&Zval>,
     ) -> Result<Verified, PhpException> {
-        let mut lent = Lent::default();
-        let headers = received(headers, &mut lent)?;
-        let now = time::told(clock)?;
-        let mut request = json!({
-            "headers": headers,
-            "jwks": keys.0,
-            "audience": self.audience,
-            "email": self.email.expose(),
-            "now": now.to_string(),
-        });
-        if let (Some(issuers), Value::Object(fields)) = (&self.issuers, &mut request) {
-            fields.insert("issuers".to_owned(), json!(issuers));
+        let headers = received(headers)?;
+        let at = At(time::told(clock)?);
+        // The address is lent from the secret that holds it, as the crate
+        // takes it, and copied nowhere.
+        let mut expected = openid::Expected::google(&self.audience, self.email.expose());
+        let issuers: Vec<&str> = self.issuers.iter().flatten().map(String::as_str).collect();
+        if self.issuers.is_some() {
+            expected.issuers = &issuers;
         }
-        bridge::verify_token(&request.to_string(), &lent.all())
-            .map(Verified::new)
-            .map_err(|failure| refusal(&failure))
+        let crypto = verifier();
+        let verified = openid::verify(&crypto, &headers, &keys.keys, &expected, &at);
+        at_once(verified, refusal).map(Verified::new)
     }
 
     /// What a dump shows of it: its audience, and the redaction of the
@@ -490,11 +530,18 @@ impl OpenId {
 }
 
 /// An issuer's public keys, read as `crypto` reads a JWK set: a member it
-/// cannot read is passed over, and the others are found.
+/// cannot read is passed over, and the others are found. The text they were
+/// read from is held as a secret, as a set may hold private keys.
 #[php_class]
 #[php(name = "Lunarlight\\Webhook\\Jwks")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-pub struct Jwks(pub(super) Value, Vec<u8>);
+pub struct Jwks {
+    keys: JwkSet,
+    text: Secret<Vec<u8>>,
+    /// The id of each member, which the issuer publishes: what a dump
+    /// shows.
+    ids: Vec<String>,
+}
 
 #[php_impl]
 impl Jwks {
@@ -506,14 +553,19 @@ impl Jwks {
     #[php(sensitive(json))]
     pub fn read(json: BinarySlice<u8>) -> Result<Self, PhpException> {
         let json: &[u8] = json.into();
-        bridge::check_jwks(json).map_err(|failure| refusal(&failure))?;
-        bridged::typed(json).map(|keys| Self(keys, json.to_vec()))
+        let keys = JwkSet::read(json)
+            .map_err(|error| refusal(lunarlight_webhook::Refused::from(error)))?;
+        Ok(Self {
+            keys,
+            text: Secret::new(json),
+            ids: ids(json),
+        })
     }
 
     /// The text the keys were read from. A set may hold private keys, so
     /// its text leaves only through a method whose name says it does.
     pub fn expose_json(&self) -> Binary<u8> {
-        Binary::from(self.1.clone())
+        Binary::from(self.text.expose().clone())
     }
 
     /// What a dump shows of it: the id of each key, which the issuer
@@ -524,15 +576,21 @@ impl Jwks {
     ///
     /// Memory for the array.
     pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
-        let keys = self.0.get("keys").and_then(Value::as_array);
-        let ids: Vec<String> = keys
-            .into_iter()
-            .flatten()
-            .filter_map(|key| key.get("kid").and_then(Value::as_str))
-            .map(str::to_owned)
-            .collect();
         let mut dump = dumped(&[], &["json"])?;
-        dump.insert("ids", ids)?;
+        dump.insert("ids", self.ids.clone())?;
         Ok(dump)
     }
+}
+
+/// The `kid` of each member of the set `json` writes, in its order, where
+/// it is a text: what the set's dump shows. The set was read already, so
+/// it is JSON, and the tree is dropped once the ids are taken.
+fn ids(json: &[u8]) -> Vec<String> {
+    let set = serde_json::from_slice::<Value>(json).unwrap_or_default();
+    let keys = set.get("keys").and_then(Value::as_array);
+    keys.into_iter()
+        .flatten()
+        .filter_map(|key| key.get("kid").and_then(Value::as_str))
+        .map(str::to_owned)
+        .collect()
 }

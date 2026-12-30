@@ -69,6 +69,7 @@ lunarlight-statement = { path = "../../crates/lunarlight-statement" }
 lunarlight-token = { path = "../../crates/lunarlight-token" }
 lunarlight-toml = { path = "../../crates/lunarlight-toml" }
 lunarlight-units = { path = "../../crates/lunarlight-units" }
+lunarlight-webhook = { path = "../../crates/lunarlight-webhook" }
 lunarlight-webpush = { path = "../../crates/lunarlight-webpush" }
 lunarlight-yaml = { path = "../../crates/lunarlight-yaml" }
 
@@ -312,6 +313,7 @@ problem = [
   "lunarlight-statement?/problem",
   "lunarlight-token?/problem",
   "lunarlight-toml?/problem",
+  "lunarlight-webhook?/problem",
   "lunarlight-webpush?/problem",
   "lunarlight-yaml?/problem",
 ]
@@ -354,22 +356,37 @@ units = ["dep:lunarlight-units"]
 # A delivery or a pushed token verified, an ID token checked against the
 # rules a caller states, and either accepted once, over the bridge.
 webhook = [
-  # A date of PHP's, read as an instant the bridge reads.
-  "dep:jiff",
-  "lunarlight-bridge/webhook",
+  "dep:lunarlight-webhook",
   # The check of an ID token, carried wherever the extension carries
   # webhook: an extension is installed once, and its size costs no request.
-  "lunarlight-bridge/webhook-id-token",
-  # What holds a URL and an email address, which nothing shows. A key, a
-  # token and what was issued with it are held as the bridge's secret
-  # handles, which are lent to it.
+  "lunarlight-webhook/id-token",
+  # A date of PHP's, read as the instant the crate's clock tells.
+  "dep:jiff",
+  "dep:lunarlight-clock",
+  # An issuer's keys, read as a JWK set, and the algorithms an ID token's
+  # rules name.
+  "dep:lunarlight-crypto",
+  # What every signature is checked with: the crate takes the port, and the
+  # extension hands it the pure implementation, which answers at once, so
+  # each future is polled once.
+  "dep:lunarlight-crypto-rustcrypto",
+  "lunarlight-crypto-rustcrypto/ecdsa",
+  "lunarlight-crypto-rustcrypto/ed25519",
+  "lunarlight-crypto-rustcrypto/rsa",
+  "dep:lunarlight-port",
+  # A delivery's headers, as a message arrived with them.
+  "dep:lunarlight-http",
+  # What holds a key, a URL, an email address, an issuer's keys, and what
+  # was issued with a token, which nothing shows, handed to the crate as
+  # its own.
   "dep:lunarlight-secret",
-  "dep:serde",
+  # The ids of an issuer's keys, which a dump shows.
   "dep:serde_json",
 ]
 # The sending side of webhook, its `Signer`. A build without it carries no
-# signer.
-webhook-sign = ["webhook", "lunarlight-bridge/webhook-sign"]
+# signer. It is handed no source of random bytes: an Ed25519 signature
+# draws none.
+webhook-sign = ["webhook", "lunarlight-webhook/sign", "dep:lunarlight-rand"]
 # A push written as the request a push service takes, which is `http`'s:
 # its token signed with aws-lc under a key of `crypto`, its payload sealed
 # with RustCrypto under a key pair drawn from PHP's random bytes, and timed
@@ -444,6 +461,7 @@ lunarlight-statement = { workspace = true, optional = true }
 lunarlight-token = { workspace = true, optional = true }
 lunarlight-toml = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }
+lunarlight-webhook = { workspace = true, optional = true }
 lunarlight-webpush = { workspace = true, optional = true }
 lunarlight-yaml = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }

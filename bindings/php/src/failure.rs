@@ -70,7 +70,7 @@ use ext_php_rs::zend::ce;
     feature = "webhook"
 ))]
 use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
-#[cfg(any(feature = "redact", feature = "webhook"))]
+#[cfg(feature = "redact")]
 use lunarlight_bridge::Failure;
 
 #[cfg(any(
@@ -247,6 +247,7 @@ pub(crate) fn no_case((what, name): (&str, &str)) -> PhpException {
     feature = "sse",
     feature = "toml",
     feature = "units",
+    feature = "webhook",
     feature = "yaml"
 ))]
 /// That the crate refused for a reason PHP has no case for yet, named by
@@ -258,7 +259,12 @@ pub(crate) fn uncased(kind: impl std::fmt::Display) -> PhpException {
     failed("the crate refused for a reason PHP has no case for", kind)
 }
 
-#[cfg(any(feature = "crypto", feature = "mail", feature = "toml"))]
+#[cfg(any(
+    feature = "crypto",
+    feature = "mail",
+    feature = "toml",
+    feature = "webhook"
+))]
 /// The case of PHP's enum that is the crate's, found by `name`, the name
 /// it has in every language. One PHP has no case for yet is an `Error`
 /// that names it, as `uncased` makes one.
@@ -358,7 +364,7 @@ pub(crate) fn value_error(message: impl Into<String>) -> PhpException {
     PhpException::new(message.into(), 0, ce::value_error())
 }
 
-#[cfg(any(feature = "redact", feature = "webhook"))]
+#[cfg(feature = "redact")]
 /// The `ValueError` of a failure the bridge answered where what it was
 /// handed is not what it takes, in the bridge's words: a tag that is no
 /// tag, a syntax, a spelling, a format, a count or a cloud there is not,
@@ -367,7 +373,7 @@ pub(crate) fn refused(failure: &Failure) -> PhpException {
     value_error(failure.message.clone())
 }
 
-#[cfg(any(feature = "redact", feature = "webhook"))]
+#[cfg(feature = "redact")]
 /// What a component of the bridge `answered` when asked what the engine
 /// says of `kind`: a refusal, or the words for a time a refusal names.
 ///
@@ -380,19 +386,4 @@ pub(crate) fn known<T>(kind: &str, answered: Result<T, Failure>) -> Result<T, Ph
     answered
         .ok_or(("the engine did not answer", kind))
         .map_err(unmet)
-}
-
-#[cfg(feature = "webhook")]
-/// `case`, what the extension's own enums call the kind of `failure`, or,
-/// where they call it nothing, an `Error` that says `why` and names the
-/// failure.
-///
-/// # Errors
-///
-/// That `Error`. The extension's enums are declared from the engine's own,
-/// so a failure of a kind no case is is the bridge's own, a request it
-/// could not read or a question no host was asked, which no caller can have
-/// caused.
-pub(crate) fn case<C>(failure: &Failure, why: &str, case: Option<C>) -> Result<C, PhpException> {
-    case.ok_or((why, failure)).map_err(unmet)
 }

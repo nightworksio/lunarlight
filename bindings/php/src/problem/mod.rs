@@ -21,6 +21,7 @@ mod code;
     feature = "oauth",
     feature = "token",
     feature = "toml",
+    feature = "webhook",
     feature = "webpush"
 ))]
 pub(crate) mod made;

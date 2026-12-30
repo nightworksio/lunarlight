@@ -95,6 +95,7 @@ fn shared() -> Vec<PhpException> {
             feature = "sse",
             feature = "toml",
             feature = "units",
+            feature = "webhook",
             feature = "yaml"
         ))]
         crate::failure::uncased("a kind"),

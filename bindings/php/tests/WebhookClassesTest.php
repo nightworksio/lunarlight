@@ -434,6 +434,11 @@ final class WebhookClassesTest extends TestCase
         } catch (Refused $refused) {
             self::assertSame(Reason::UnusableKey, $refused->reason);
         }
+        // A dump of a set shows the id of each member that names one, in the order of the set, a member it passes
+        // over included, and its text redacted.
+        $shown = Jwks::read('{"keys": [{"kid": "b"}, {"kty": "none"}, {"kid": "a"}]}')->__debugInfo();
+        self::assertSame(['b', 'a'], $shown['ids']);
+        self::assertArrayHasKey('json', $shown);
         // The keys endorsed are held to the bound of a set as they are written again, each `1e5` as `100000.0`: this
         // one is within the 256 KiB as it is read and past them as it is sorted.
         $numbers = implode(',', array_fill(0, 40_000, '1e5'));
