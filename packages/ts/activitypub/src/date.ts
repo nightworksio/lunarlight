@@ -1,5 +1,5 @@
 // A request's `Date`, read as RFC 2822 writes one and as the signature's reader (jiff's) reads it,
-// which holds a weekday against its date, and written as HTTP writes one.
+// which holds a weekday against its date. http's `writeHttpDate` writes one.
 
 import { isDigit, lower } from '@nightworksio/lunarlight-shared';
 
@@ -225,9 +225,4 @@ function comment(cursor: Cursor): void {
         refuse();
     }
     cursor.space();
-}
-
-/** `at` as HTTP writes a date: `Fri, 15 Jan 2027 08:00:00 GMT`. */
-export function written(at: Date): string {
-    return at.toUTCString();
 }

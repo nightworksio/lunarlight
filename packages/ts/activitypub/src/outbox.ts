@@ -28,11 +28,11 @@ import {
     replacing,
     retryAfterOf,
     succeeded,
+    writeHttpDate,
 } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
-import { type Named, type Target, header, signed, signingString } from './cavage.ts';
-import { written } from './date.ts';
+import { type Named, type Target, header, refusal, signed, signingString } from './cavage.ts';
 import { contentDigestField, digestField } from './digest.ts';
 import { refused } from './error.ts';
 import { type Ids, parsed } from './id.ts';
@@ -41,6 +41,7 @@ import { ACTIVITY_JSON } from './media.ts';
 import { type Component, Input } from './message.ts';
 import type { Body } from './read.ts';
 import { identified } from './request.ts';
+import * as messages from './signature.ts';
 
 /** The most bytes of an inbox's answer read: only its status and its headers are used. */
 export const MOST_ANSWER_BYTES = 65_536;
@@ -88,7 +89,12 @@ export async function sign(
     }
     // A key of a kind no delivery is signed with is refused before anything is written.
     const name: Named = algorithmOf(key.kind) === 'RsaPkcs1Sha256' ? 'rsa-sha256' : 'hs2019';
-    let dated = replacing(request, 'Date', SecretText.of(written(now)));
+    // A moment no HTTP date can name, before the year 0 or past the year 9999, is no `Date`.
+    const date = writeHttpDate(now.getTime() / 1000);
+    if (date === undefined) {
+        throw refusal('malformed', messages.draftMalformed('date'));
+    }
+    let dated = replacing(request, 'Date', SecretText.of(date));
     const covered = ['(request-target)', 'host', 'date'];
     // A body is digested as the bytes it is sent as: a text as its UTF-8, bytes as they are.
     const sent = exposedBody(dated);
