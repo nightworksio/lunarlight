@@ -9,6 +9,7 @@ export {
     GRADED,
     Report,
     type SecretGate,
+    type Timer,
     VERSION,
 } from './report.ts';
 export { REDACTED, Secret, type Segment, SecretText } from '@nightworksio/lunarlight-secret';
