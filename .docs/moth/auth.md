@@ -56,7 +56,7 @@ a handler passes `&session` where the engine asks for one. A
 
 ```rust
 let key = SharedKey::new(Secret::named("API_KEY", vec![7; 32]))?;
-let (kv, clock) = (Arc::new(FakeKv::default()), FakeClock::default());
+let (kv, clock) = (Arc::new(FakeKv::default()), StoppedClock::default());
 let sessions = Sessions::new().idle(Duration::from_mins(10));
 let app = App::new(())
     .bearers(
@@ -104,7 +104,7 @@ let api = ProtectedResource::new("https://api.example")?
     .scope("notes:read");
 let client = Client::basic("notes-api", Secret::named("CLIENT_SECRET", "s3cr3t"));
 let issuer = Introspector::new(endpoint, client)?.audience("https://api.example");
-let access = ApiAccess::introspected(api, issuer, http, FakeClock::default())?;
+let access = ApiAccess::introspected(api, issuer, http, StoppedClock::default())?;
 let app = App::new(()).access_tokens(access)?.get("/notes", notes)?;
 ```
 
@@ -215,7 +215,7 @@ and `SameOrigin`:
 let key = SharedKey::new(Secret::named("COOKIE_KEY", vec![7; 32]))?;
 let sessions = IrrevocableSessions::new(CookieKeys::new(key)?);
 let app = App::new(())
-    .irrevocable_sessions(sessions, RustCrypto::new(Undrawn), FakeClock::default())
+    .irrevocable_sessions(sessions, RustCrypto::new(Undrawn), StoppedClock::default())
     .get("/me", |session: Session| async move {
         session.subject().to_owned()
     })?;

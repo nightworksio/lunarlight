@@ -131,7 +131,7 @@ A handler hands the ports over as `PasswordPorts`:
 fn ports<'p, A>(
     book: &'p A,
     held: &'p Ports,
-) -> PasswordPorts<'p, A, FakeKv, FakeRandom, FakeClock> {
+) -> PasswordPorts<'p, A, FakeKv, FakeRandom, StoppedClock> {
     PasswordPorts {
         accounts: book,
         kv: &held.kv,

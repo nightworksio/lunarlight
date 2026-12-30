@@ -152,7 +152,7 @@ fakes, each in memory and doing what its port says:
 
 | Fake | Stands in for |
 |---|---|
-| `FakeClock`, `FakeTimer` | the time, and a wait, moved by the test |
+| `StoppedClock`, `StoppedTimer` | the time, and a wait, moved by the test |
 | `FakeRandom` | random bytes, from a seed |
 | `FakeKv` | the key-value store |
 | `ScriptedSql`, or SQLite in memory | the SQL database |
@@ -170,7 +170,7 @@ The audit log in a test, over a fake store, clock and random bytes:
 <!-- from: crates/lunarlight-moth/src/audit.rs -->
 
 ```rust
-let clock = FakeClock::at("2026-12-16T09:00:00Z".parse()?);
+let clock = StoppedClock::at("2026-12-16T09:00:00Z".parse()?);
 let audit = Audit::new("audit", FakeKv::default(), clock, FakeRandom::seeded(7));
 answered(audit.record("user:7", "note.delete", "note:12"))??;
 ```

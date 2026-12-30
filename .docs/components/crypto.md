@@ -127,7 +127,7 @@ each with an expiry. The issuer keeps a token's hash, never the token.
 // The host's signer and verifier, its random bytes and its clock.
 let crypto = RustCrypto::new(FakeRandom::seeded(1));
 let random = FakeRandom::seeded(2);
-let clock = FakeClock::at(Timestamp::from_second(1_800_000_000)?);
+let clock = StoppedClock::at(Timestamp::from_second(1_800_000_000)?);
 
 let key = SharedKey::new(Secret::named("TOKEN_KEY", vec![7; 32]))?;
 let signing = Signing::hmac("2026-12", key.clone())?;
