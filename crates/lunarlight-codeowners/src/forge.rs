@@ -8,10 +8,10 @@
 //! section; Forgejo, and Gitea, which reads the same, Go regular
 //! expressions, every matching line applying, and `!` applying to each
 //! path its expression does not match. The forge is
-//! `lunarlight_gitconfig`'s [`Forge`], the one value every component names
+//! `lunarlight_forges`'s [`Forge`], the one value every component names
 //! a forge by.
 
-use lunarlight_gitconfig::Forge;
+use lunarlight_forges::Forge;
 
 /// Where `forge` looks for the file, below the repository's root, in the
 /// order it looks: the first that is there is the one it reads, and the

@@ -986,7 +986,7 @@ dependencies = [
 name = "lunarlight-codeowners"
 version = "0.0.0"
 dependencies = [
- "lunarlight-gitconfig",
+ "lunarlight-forges",
  "lunarlight-glob",
  "lunarlight-re2",
  "lunarlight-said",
@@ -1178,6 +1178,13 @@ dependencies = [
  "lunarlight-secret",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-forges"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-named",
 ]
 
 [[package]]
