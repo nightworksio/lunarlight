@@ -162,8 +162,11 @@ impl Yaml {
     /// is not there: no item is added to a sequence. [`Kind::TooDeep`]
     /// where the path has more steps than the depth of the options, before
     /// anything is written, at the end of the mapping the keys would be
-    /// added to. [`Kind::Layout`] there where the text that would be
-    /// written says anything else but the keys added.
+    /// added to, and [`Kind::LongKey`] there where a key added would be
+    /// written in more than 1024 characters, its quotes among them, which a
+    /// reader takes for no key on its line. [`Kind::Layout`] there where
+    /// the text that would be written says anything else but the keys
+    /// added.
     pub fn put<S: AsRef<str>>(&mut self, path: &[S], value: Scalar<'_>) -> Result<(), Error> {
         let steps = steps(path);
         if steps.is_empty() {

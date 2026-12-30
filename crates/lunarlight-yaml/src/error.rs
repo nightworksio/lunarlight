@@ -90,6 +90,12 @@ pub enum Kind {
     /// read as a line of the block above it, or is not its own and would go
     /// with it.
     Layout,
+    /// A key would be added that is written, its quotes among them, in more
+    /// than 1024 characters. A reader takes no longer one for a key on its
+    /// line, and would read the text as no YAML, which the caller's is: the
+    /// edit is refused before anything is written, where the key would be
+    /// added.
+    LongKey,
 }
 
 impl Kind {
@@ -117,6 +123,7 @@ impl Kind {
             Self::Shared => "shared",
             Self::Flow => "flow",
             Self::Layout => "layout",
+            Self::LongKey => "long_key",
         }
     }
 }
@@ -146,6 +153,7 @@ impl Kind {
             Self::Shared => messages::kind_shared(),
             Self::Flow => messages::kind_flow(),
             Self::Layout => messages::kind_layout(),
+            Self::LongKey => messages::kind_long_key(),
         }
     }
 }

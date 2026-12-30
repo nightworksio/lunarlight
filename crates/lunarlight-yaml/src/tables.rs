@@ -1,6 +1,7 @@
 //! The constants the twins in other languages hold themselves to, written
 //! into `tables.json` for their tests to read: the limits and the count of
-//! values a reader is given where its caller sets none, and the names of
+//! values a reader is given where its caller sets none, the most
+//! characters a key added is written in, and the names of
 //! the ways a plain `<<` key is read and of the readers a text is quoted
 //! for, the default first.
 
@@ -16,6 +17,7 @@ fn the_tables_are_the_constants() {
         .check(&json!({
             "LIMITS": { "bytes": limits.most_bytes(), "depth": limits.most_depth() },
             "VALUES": Options::VALUES,
+            "LONGEST_KEY": crate::edit::LONGEST_KEY,
             "MERGE_KEYS": MergeKeys::ALL.map(MergeKeys::name),
             "QUOTING": Quoting::ALL.map(Quoting::name),
         }))

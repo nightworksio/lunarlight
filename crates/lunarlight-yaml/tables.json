@@ -3,6 +3,7 @@
     "bytes": 1048576,
     "depth": 64
   },
+  "LONGEST_KEY": 1024,
   "MERGE_KEYS": [
     "refused",
     "plain"

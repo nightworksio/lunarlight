@@ -599,6 +599,63 @@ fn keys_added_past_the_depth_are_refused_before_they_are_written() {
 }
 
 #[test]
+fn a_key_longer_than_a_reader_takes_on_its_line_is_refused_before_it_is_written() {
+    let put_at = |text: &str, path: &[&str], options: &Options| {
+        put(text, path, Scalar::Integer(1), options).map_err(|error| error.reason())
+    };
+    let core = Options::new();
+    let longest = "k".repeat(LONGEST_KEY);
+    let longer = "k".repeat(LONGEST_KEY + 1);
+    // As long as a reader takes on its line, the key is written and read
+    // back; one character more, and the edit is refused.
+    assert_eq!(
+        put_at("a: 1\n", &[longest.as_str()], &core),
+        Ok(format!("a: 1\n{longest}: 1\n"))
+    );
+    assert_eq!(
+        put_at("a: 1\n", &[longer.as_str()], &core),
+        Err(Kind::LongKey)
+    );
+    // A key on the way is held to it as the last is.
+    assert_eq!(
+        put_at("a: 1\n", &[longer.as_str(), "b"], &core),
+        Err(Kind::LongKey)
+    );
+    // Its quotes count: an indicator first makes the key quoted.
+    let quoted = format!("-{}", "k".repeat(LONGEST_KEY - 2));
+    assert_eq!(
+        put_at("a: 1\n", &[quoted.as_str()], &core),
+        Ok(format!("a: 1\n'{quoted}': 1\n"))
+    );
+    let past = format!("-{}", "k".repeat(LONGEST_KEY - 1));
+    assert_eq!(
+        put_at("a: 1\n", &[past.as_str()], &core),
+        Err(Kind::LongKey)
+    );
+    // So do the quotes a key is given for the readers the options name: a
+    // number to YAML 1.1 is text to the core schema.
+    let number = format!("1{}", "_1".repeat((LONGEST_KEY - 2) / 2));
+    assert_eq!(number.len(), LONGEST_KEY - 1);
+    assert!(put_at("a: 1\n", &[number.as_str()], &core).is_ok());
+    let yaml11 = Options::new().quoting(Quoting::Yaml11);
+    assert_eq!(
+        put_at("a: 1\n", &[number.as_str()], &yaml11),
+        Err(Kind::LongKey)
+    );
+    // Only the keys added are written: one the text has, however long, is
+    // stepped through.
+    let explicit = format!("? {longer}\n:\n  x: 1\n");
+    assert!(put_at(&explicit, &[longer.as_str(), "y"], &core).is_ok());
+    // Into a text that holds no document, at its end.
+    let refused = put("# c\n", &[longer.as_str()], Scalar::Null, &core).unwrap_err();
+    assert_eq!((refused.reason(), refused.at()), (Kind::LongKey, 4));
+    assert_eq!(
+        put_at("# c\n", &[longest.as_str()], &core),
+        Ok(format!("# c\n{longest}: 1\n"))
+    );
+}
+
+#[test]
 fn keys_put_under_a_wide_indentation_stop_at_the_bytes() {
     // The text indents by half its bytes, so each key added is indented as
     // wide as the text, and wider: what is written stops once it passes the

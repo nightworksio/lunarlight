@@ -149,6 +149,7 @@ pub(crate) fn edited(
             } if adds => {
                 within(text, path, &place, options)?;
                 let rest = path.get(depth..).unwrap_or_default();
+                short(text, rest, &place, options.quoting)?;
                 let change = Change::Keys {
                     before: close,
                     depth,
@@ -171,6 +172,7 @@ pub(crate) fn edited(
             end: text.len(),
         };
         within(text, path, &place, options)?;
+        short(text, path, &place, options.quoting)?;
         (added(text, &place, path, value, options), Change::Document)
     };
     let document = read(&written, options)?;
@@ -265,6 +267,26 @@ fn within(text: &str, path: &[&str], place: &Place, options: &Options) -> Result
     let limit = options.limits.most_depth();
     if path.len() > limit {
         return Err(Error::new(Kind::TooDeep { limit }, text, place.end));
+    }
+    Ok(())
+}
+
+/// The most characters a key added is written in, its quotes among them.
+/// A reader takes a key on one line for one only where it is no longer, as
+/// YAML lets it, and reads a longer one as no YAML.
+pub(crate) const LONGEST_KEY: usize = 1024;
+
+/// Refuses the keys `keys` added at `place` where one of them would be
+/// written, quoted for the readers `quoting` names where it must be, in
+/// more than [`LONGEST_KEY`] characters.
+///
+/// A reader refuses such a line as no YAML, which the caller's text is, so
+/// the edit is refused as [`Kind::LongKey`] before anything is written,
+/// where the keys would be added.
+fn short(text: &str, keys: &[&str], place: &Place, quoting: Quoting) -> Result<(), Error> {
+    let long = |name: &&str| spell::key(name, quoting).chars().count() > LONGEST_KEY;
+    if keys.iter().any(long) {
+        return Err(Error::new(Kind::LongKey, text, place.end));
     }
     Ok(())
 }
