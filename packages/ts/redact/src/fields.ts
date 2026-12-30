@@ -9,7 +9,11 @@
 //   `null`, which hold no credential. A number, as a PIN or an account number is, and a list or an
 //   object that closes on its line, go as the marker between the key's own quotes,
 //   `"pin":"[REDACTED]"`, so that the JSON is still JSON;
-// - `token=…` with no spaces is a setting, a query or a form wherever it is;
+// - `token=…` with no spaces is a setting, a query or a form wherever it is. In a query, a quote and
+//   `;` end the value too. Elsewhere a space, `&` and the quote of a string it is in end it, and
+//   under a key spelled as nobody spells a word (`DB_PASSWORD`) only the end of the line, `&`, that
+//   quote or the next `name=` does;
+// - `token%3D…` and `token\u003d…` are a query within a URL or a JSON string, read as a query is;
 // - `password: …` may be a sentence. It is a value where it is one word, or where the word reads as
 //   a random one, or where the key is spelled as nobody spells a word (`api_key`, `X-Api-Key`);
 // - `Authorization: …` is a scheme and what it takes, and both go, whatever the scheme is;
@@ -38,6 +42,7 @@ import {
     isSpace,
     isWord,
     lookup,
+    startsSetting,
     word,
 } from './values.ts';
 
@@ -61,6 +66,19 @@ export const LITERALS: readonly string[] = ['true', 'false', 'null'];
 
 /** What says that the value is the lines below: the sign that opens a block in YAML. */
 export const BELOW = '^[|>][+0-9-]{0,2}$';
+
+/**
+ * The most lines a value below its key is read over. A line further is part of no value that is
+ * likely, and is taken as `overlong`, which ends the value: one line of `token: |` hides no more of
+ * what follows it than this.
+ */
+export const MOST_BELOW = 64;
+
+/** An `=` as a URL within a query writes it, and as JSON does, in lower case. */
+export const ESCAPED_EQUALS: readonly string[] = ['%3d', String.raw`\u003d`];
+
+/** An `&` as a URL within a query writes it, in lower case, which ends a value as `&` does. */
+export const ESCAPED_AMPERSAND = '%26';
 
 /**
  * Schemes that take one word. Such a word may end in `=`, which is no parameter whose value is the
@@ -97,13 +115,21 @@ const isBackslash = anyOf('\\');
 const isQuote = anyOf('"\'');
 const isLetter = members((byte) => /[A-Za-z]/.test(String.fromCodePoint(byte)));
 const isClosing = anyOf(String.raw`\"']`);
-const isSign = anyOf('<-=:');
+const isSign = anyOf('<-=:%\\');
+const isBeforeQuery = noneOf('?&');
+const isDouble = anyOf('"');
+const isSingle = anyOf("'");
+const isBeforeDouble = noneOf('"');
+const isBeforeSingle = noneOf("'");
+const isEscapeSign = anyOf('%\\');
 const isOpening = anyOf('[{');
 const isOperator = anyOf(':=>');
 const isMargin = anyOf(' -"\'');
 const isEscape = anyOf('"\'nrt\\');
 const isListed = noneOf(' \t,}]"\'\\');
-const isJoined = noneOf(' \t&;"\'\\');
+const isQueried = noneOf(' \t&;"\'\\');
+const isSetByte = noneOf(' \t&;\\');
+const isEscapedValue = noneOf(' \t&;"\'\\%');
 const isPairName = noneOf(' \t=;"\'');
 const isPairValue = noneOf(' \t;"\'');
 const isParameterName = members((byte) => isName(byte) || byte === 0x2a);
@@ -122,6 +148,8 @@ export interface Below {
     readonly key: number;
     /** How far its key is from the margin. The value is further. */
     readonly indent: number;
+    /** How many lines of it are taken. */
+    readonly taken: number;
 }
 
 /**
@@ -132,6 +160,14 @@ export function partOf({ indent }: Below, line: Uint8Array): Range | undefined {
     const start = run(line, isSpace, 0);
     const end = back(line, isSpace, line.length, start);
     return start === line.length || start > indent ? [start, end] : undefined;
+}
+
+/**
+ * The value that is `below`, with one line more taken, or nothing where it has taken
+ * `MOST_BELOW`: the line is then `overlong`, and the value ends.
+ */
+export function took(below: Below): Below | undefined {
+    return below.taken < MOST_BELOW ? { ...below, taken: below.taken + 1 } : undefined;
 }
 
 /** How a key and its separator are written, which says what is under it. */
@@ -145,8 +181,28 @@ interface Written {
         | 'colon'
         /** `key = `. */
         | 'assigned';
-    /** Whether a colon is sure to have a value after it, where no sentence is written so. */
+    /**
+     * Whether a colon is sure to have a value after it, where no sentence is written so, and whether
+     * `key=` outside a query has the words after it too, as a passphrase is written.
+     */
     readonly sure: boolean;
+    /** What is before the key on its line that says where its value ends. */
+    readonly behind: Behind;
+}
+
+/**
+ * What is before a key on its line that says where its value ends: a `?` or an `&`, which puts it
+ * in a query, and a quote of either kind, which may begin a string it is written in.
+ */
+interface Behind {
+    readonly query: boolean;
+    readonly double: boolean;
+    readonly single: boolean;
+}
+
+/** Whether `byte` is a quote that ends the string a key with `behind` it may be in. */
+function endsString({ double, single }: Behind, byte: number | undefined): boolean {
+    return (double && isDouble(byte)) || (single && isSingle(byte));
 }
 
 /**
@@ -163,6 +219,11 @@ export function fieldsIn(
     let answered = 0;
     const tags = new Tags(line, keys, references);
     const flags = new Flags(line, keys, references);
+    // Where the query starts that every key after it is in, and the first quote of each kind, if
+    // there is one.
+    const query = run(line, isBeforeQuery, 0);
+    const double = run(line, isBeforeDouble, 0);
+    const single = run(line, isBeforeSingle, 0);
     for (const [at, byte] of line.entries()) {
         if (!isSign(byte)) {
             continue;
@@ -175,7 +236,15 @@ export function fieldsIn(
         if (at < answered) {
             continue;
         }
-        const read = has(line, '-', at) ? flags.read(at) : separated(line, at, keys, references);
+        const read = has(line, '-', at)
+            ? flags.read(at)
+            : isEscapeSign(byte)
+              ? escaped(line, at, keys, references)
+              : separated(line, at, keys, references, {
+                    query: query < at,
+                    double: double < at,
+                    single: single < at,
+                });
         if (read && 'indent' in read) {
             under = read;
         } else if (read) {
@@ -193,6 +262,7 @@ function separated(
     at: number,
     keys: readonly Entry[],
     references: readonly Entry[] | undefined,
+    behind: Behind,
 ): Found | Below | undefined {
     const isAssigned = has(line, '=', at) && !has(line, '=>', at);
     const hasColon = has(line, ':', at) && !has(line, ':=', at);
@@ -208,12 +278,12 @@ function separated(
     }
     const from = run(line, isSpace, separator);
     const spaced = closed < at || from > separator;
-    const written = writtenAs(end < closed && !isAssigned, hasColon, spaced, name);
+    const written = writtenAs(end < closed && !isAssigned, hasColon, spaced, name, behind);
     const look = window(line, from);
     const mayBeSentence = written.as === 'colon';
     if ((written.as === 'quoted' || mayBeSentence) && below.test(look)) {
         const indent = indentOf(line, start);
-        return indent === undefined ? undefined : { key, indent };
+        return indent === undefined ? undefined : { key, indent, taken: 0 };
     }
     // `DB_PASSWORD= DB_HOST=localhost` sets nothing.
     const unset = isAssigned && closed === at && from > separator && next.test(look);
@@ -314,14 +384,22 @@ function valued(
         : undefined;
 }
 
-function writtenAs(isQuoted: boolean, hasColon: boolean, spaced: boolean, name: string): Written {
+function writtenAs(
+    isQuoted: boolean,
+    hasColon: boolean,
+    spaced: boolean,
+    name: string,
+    behind: Behind,
+): Written {
     if (isQuoted) {
-        return { as: 'quoted', sure: false };
+        return { as: 'quoted', sure: false, behind };
     }
     if (hasColon) {
-        return { as: 'colon', sure: !spaced || isSure(name) };
+        return { as: 'colon', sure: !spaced || isSure(name), behind };
     }
-    return { as: spaced ? 'assigned' : 'joined', sure: false };
+    // A flag's value is one argument.
+    const sure = !name.startsWith('-') && isSure(name);
+    return spaced ? { as: 'assigned', sure: false, behind } : { as: 'joined', sure, behind };
 }
 
 function isShort([start, end]: Range): boolean {
@@ -362,7 +440,7 @@ function unlisted(line: Uint8Array, from: number, written: Written): Range | und
             return end > from ? [from, end] : undefined;
         }
         case 'joined': {
-            const value: Range = [from, joinedEnd(line, from)];
+            const value: Range = [from, joinedEnd(line, from, written)];
             return isReal(line, value) ? value : undefined;
         }
         case 'colon':
@@ -461,14 +539,92 @@ function indentOf(line: Uint8Array, start: number): number | undefined {
     return back(line, isMargin, start) === 0 ? back(line, isQuote, start) : undefined;
 }
 
-/** Where the value ends that comes right after `=`, up to what separates it from the next. */
-function joinedEnd(line: Uint8Array, from: number): number {
-    let end = run(line, isJoined, from);
+/**
+ * Where the value ends that comes right after `=`, up to what separates it from the next.
+ *
+ * In a query a quote and `;` separate the next as well. Elsewhere `key=` is a setting, whose value
+ * may hold both but begins with no quote, which says that it is quoted. A quote ends it where one of
+ * its kind is `behind` the key, and may begin a string the setting is written in. A `;` ends it
+ * only where it ends the setting: before a space, the end of the line or the next `name=`, as a
+ * connection string writes one. Where the key is `sure`, its value may be words, and a space ends it
+ * only before the next `name=` or the end of the line.
+ */
+function joinedEnd(line: Uint8Array, from: number, { behind, sure }: Written): number {
+    if (behind.query || isQuote(line[from])) {
+        return queriedEnd(line, from);
+    }
+    const isSet = (byte: number | undefined) => isSetByte(byte) && !endsString(behind, byte);
+    let end = run(line, isSet, from);
+    for (;;) {
+        // A path, and neither an escape nor a quote.
+        if (isBackslash(line[end]) && end + 1 < line.length && !isEscape(line[end + 1])) {
+            end = run(line, isSet, end + 2);
+            continue;
+        }
+        if (has(line, ';', end) && !isEnd(line, end + 1)) {
+            end = run(line, isSet, end + 1);
+            continue;
+        }
+        const next = run(line, isSpace, end);
+        if (!sure || next === end || next === line.length || startsSetting(line, next)) {
+            return end;
+        }
+        end = run(line, isSet, next);
+    }
+}
+
+/** Where the value ends that comes right after `=` in a query. */
+function queriedEnd(line: Uint8Array, from: number): number {
+    let end = run(line, isQueried, from);
     // A path, and neither an escape nor a quote.
     while (isBackslash(line[end]) && end + 1 < line.length && !isEscape(line[end + 1])) {
-        end = run(line, isJoined, end + 2);
+        end = run(line, isQueried, end + 2);
     }
     return end;
+}
+
+/** Whether a setting ends before `at`: the line does, or a space or the next setting follows. */
+function isEnd(line: Uint8Array, at: number): boolean {
+    return at === line.length || isSpace(line[at]) || startsSetting(line, at);
+}
+
+/**
+ * The value after a key and an `=` that is written escaped, as a URL within a query writes it, and
+ * as JSON within a string does. It is read as a value in a query is, and `%26`, an `&` written so,
+ * ends it too.
+ */
+function escaped(
+    line: Uint8Array,
+    at: number,
+    keys: readonly Entry[],
+    references: readonly Entry[] | undefined,
+): Found | undefined {
+    const sign = ESCAPED_EQUALS.find(
+        (equals) => lower(lossy(line.subarray(at, at + equals.length))) === equals,
+    );
+    if (sign === undefined) {
+        return undefined;
+    }
+    const start = back(line, isName, at);
+    const [key, name] = keyAt(line, [start, at], keys) ?? [];
+    if (key === undefined || name === undefined) {
+        return undefined;
+    }
+    const from = at + sign.length;
+    let end = run(line, isEscapedValue, from);
+    while (
+        has(line, '%', end) &&
+        lower(lossy(line.subarray(end, end + ESCAPED_AMPERSAND.length))) !== ESCAPED_AMPERSAND
+    ) {
+        end = run(line, isEscapedValue, end + 1);
+    }
+    const value: Range = [from, end];
+    const text = line.subarray(from, end);
+    const isNoValue =
+        !isReal(line, value) ||
+        isNamed(references, name, text) ||
+        (!isSetting(keys, name) && isShort(value) && meansOtherwise(name, lossy(text)));
+    return isNoValue ? undefined : { key, value };
 }
 
 /** The pairs of a cookie header. */

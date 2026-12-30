@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { fieldsIn } from '../src/fields.ts';
+import { MOST_BELOW, fieldsIn, took } from '../src/fields.ts';
 import { listed } from '../src/keys.ts';
 import { utf8 } from './texts.ts';
 
@@ -13,6 +13,7 @@ const keys = listed({
         'authorization',
         'proxy_authorization',
         'dek',
+        'pwd',
     ],
 });
 
@@ -102,6 +103,40 @@ test('a value is found however it is written', () => {
         // An assignment.
         ['password = hunter2', ['hunter2']],
         ['token := abc', ['abc']],
+        // Joined, outside a query, where a quote and `;` are part of a setting.
+        [`password=p@ss;word"it's x`, [`p@ss;word"it's`]],
+        ['password=a;b;token=c', ['a;b', 'c']],
+        ['password=a; x', ['a']],
+        ['password=a;', ['a']],
+        ['{"m":"password=a;b","x":1}', ['a;b']],
+        ["echo 'api_key=a b' x", ['a b']],
+        // Under a key spelled as no word is, words up to the next setting.
+        ['api_key=correct horse battery', ['correct horse battery']],
+        ['api_key=a b token=c', ['a b', 'c']],
+        ['api_key=a b&token=c', ['a b', 'c']],
+        ['api_key=a b \t', ['a b']],
+        [String.raw`api_key=a\b c`, [String.raw`a\b c`]],
+        ['api_key=a b=', ['a b=']],
+        ['?x=1&api_key=a b', ['a']],
+        ['?api_key=a b', ['a']],
+        ['api_key=a =b', ['a =b']],
+        ['api_key=a b==', ['a b==']],
+        ['api_key=a b= c', ['a b= c']],
+        ['--api_key=a b', ['a']],
+        // Behind an `=` written escaped.
+        ['r=%2Fcb%3Ftoken%3Dabc%26x%3D1', ['abc']],
+        [String.raw`\u0026token\u003Dabc\u0026x`, ['abc']],
+        ['token%3da%3Db c', ['a%3Db']],
+        ['token%3Da%2', ['a%2']],
+        ['pwd%3Dabc', ['abc']],
+        // After a flag named for a key, the word, and a login of a command that has one.
+        ['tool --password abcdef', ['abcdef']],
+        ['Use --password abc --host x', ['abc']],
+        ['The --password a1b2c3 is set', ['a1b2c3']],
+        ['tool --token,abc', ['abc']],
+        ['tool --password = abc', ['abc']],
+        ['wget --user me:hunter2 x', ['me:hunter2']],
+        ['curl -u me:hunter2', ['me:hunter2']],
     ] as const) {
         expect(found(line), line).toEqual(values.flat());
     }
@@ -139,6 +174,19 @@ test('what is no value is left', () => {
         'Het dek: onderhoudswerkzaamheden',
         'x=1',
         '{"token":true,"password":false,"api_key":null}',
+        'token%3D',
+        'token%3D x',
+        'x%3Dabc',
+        'token%3',
+        String.raw`token\u003`,
+        'Use --password later',
+        'The --password option',
+        'tool --password or --token',
+        'tool --token id=a,b=c',
+        'wget -U agent:x y',
+        'rsync -u a:b c:d',
+        'wget -Uagent:x y',
+        'pwd%3D/srv/app',
     ]) {
         expect(found(line), line).toEqual([]);
     }
@@ -174,4 +222,11 @@ test('a number after a quoted key is written between its quote', () => {
     ] as const) {
         expect(quotes(line), line).toEqual([quote]);
     }
+});
+
+test('a value below its key takes so many lines and no more', () => {
+    let below = took({ key: 0, indent: 0, taken: MOST_BELOW - 1 });
+    expect(below?.taken).toBe(MOST_BELOW);
+    below = below && took(below);
+    expect(below).toBeUndefined();
 });
