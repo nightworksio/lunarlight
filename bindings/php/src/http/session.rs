@@ -11,6 +11,7 @@ use std::rc::Rc;
 
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
+use ext_php_rs::gc::{GcRoots, GcTrace};
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_http::jar::Jar as Kept;
@@ -40,6 +41,17 @@ struct Opened {
     opening: &'static str,
     carried: Option<String>,
     refused: u16,
+}
+
+// SAFETY: an opened session owns its clock, the one value of PHP's it
+// keeps, and reports it once, without interior mutability: it is set as the
+// session is opened and never changed. So PHP's cycle collector sees a
+// clock that keeps the session, as it sees the jar's.
+unsafe impl GcTrace for Opened {
+    unsafe fn gc_trace(&self, roots: &mut GcRoots) {
+        // SAFETY: the clock is this session's own, reported this once.
+        unsafe { self.clock.gc_trace(roots) };
+    }
 }
 
 #[php_impl]
