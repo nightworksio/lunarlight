@@ -22,6 +22,7 @@ import {
     Schema,
     SchemaError,
     WORK,
+    says,
 } from '../src/index.ts';
 import { held, Index, resolved, uriOf } from '../src/found.ts';
 import { holds, taken } from '../src/keyword.ts';
@@ -32,7 +33,7 @@ test("the constants are the crate's", () => {
     const table = tables('schema');
     expect(table['DIALECT']).toBe(DIALECT);
     expect(table['KEYWORDS']).toEqual(KEYWORDS);
-    expect(table['KINDS']).toEqual(KINDS);
+    expect(table['KINDS']).toEqual(KINDS.map((kind) => [kind, says(kind)]));
     expect(table['BOUNDS']).toEqual(BOUNDS);
     expect(table['LIMITS']).toEqual({
         bytes: BYTES,
@@ -215,6 +216,8 @@ test('a refusal names its place and keyword', () => {
         'the reference names a document that was not handed over, in "b.json" at ""',
     );
     expect(new Set(KINDS).size).toBe(KINDS.length);
+    const said = KINDS.map((kind) => says(kind));
+    expect(new Set(said).size).toBe(KINDS.length);
 });
 
 test('what an error says names its kind, and keeps its place private', () => {

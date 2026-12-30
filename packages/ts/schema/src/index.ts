@@ -16,6 +16,7 @@ export {
     type Past,
     type Place,
     SchemaError,
+    says,
 } from './error.ts';
 export { DIALECT, KEYWORDS } from './keyword.ts';
 export {

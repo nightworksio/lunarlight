@@ -60,7 +60,12 @@ const SAID: Readonly<Record<Own, (limit: number) => Message>> = {
 };
 
 /** Every kind of this package's own, in the order the Rust crate declares them. */
-export const KINDS: readonly Kind[] = Object.keys(SAID) as Own[];
+export const KINDS: readonly Own[] = Object.keys(SAID) as Own[];
+
+/** What `kind` says, without where: `limit` is what was passed, for a kind that is a limit. */
+export function says(kind: Own, limit = 0): string {
+    return SAID[kind](limit).english;
+}
 
 /** The kinds that are a limit passed. */
 const PAST: ReadonlySet<Kind> = new Set<Kind>(['too_large', 'too_deep', 'too_much']);
