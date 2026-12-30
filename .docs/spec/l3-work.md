@@ -117,6 +117,11 @@ an application, and a program takes each with no crate of Moth, as
   that finds messages due looks at twice as many marks as it hands messages
   over, from a place the store keeps, and deletes the old ones. So the marks
   stay within about twice those of that while; `forget` clears the rest.
+- **A partition for each queue.** Each key of a `KvQueue` begins with its
+  queue's name, so a store that makes a key's first part its partition, as
+  DynamoDB's does, keeps each queue in one of its own. `KvQueue::names` reads
+  every queue's name from a small index under `lunarlight-queue`, written
+  before a queue's first message and never let go of.
 - **One consumer.** That holds where of several writers one wins, which
   `Kv::one_wins` says. `KvQueue::new` refuses a store that does not say it,
   as `unproven`. `KvQueue::shared` takes one all the same: two consumers may

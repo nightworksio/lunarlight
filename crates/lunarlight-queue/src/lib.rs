@@ -202,6 +202,12 @@
 //! Nor does [`KvQueue::new`] take a store whose reads may be old, as a message
 //! that is done could be done again.
 //!
+//! [`KvQueue`] begins each key with its queue's name, so a store that makes a
+//! key's first part its partition, as DynamoDB's does, keeps each queue in a
+//! partition of its own. [`KvQueue::names`] reads the name of every queue it was
+//! sent to from a small index under `lunarlight-queue`, for what reaches them
+//! all.
+//!
 //! A host whose queue carries one body sends the event
 //! [`Outgoing::envelope`] writes, and reads it back with [`Queues::open`];
 //! it does with each delivery what its [`Verdict`] says, and keeps a
