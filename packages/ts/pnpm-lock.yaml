@@ -1058,6 +1058,15 @@ importers:
       '@nightworksio/lunarlight-named':
         specifier: workspace:^
         version: link:../named
+<<<<<<<
+=======
+      '@nightworksio/lunarlight-shared':
+        specifier: workspace:^
+        version: link:../shared
+      '@nightworksio/lunarlight-unicode':
+        specifier: workspace:^
+        version: link:../unicode
+>>>>>>>
       '@nightworksio/lunarlight-url':
         specifier: workspace:^
         version: link:../url

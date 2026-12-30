@@ -43,5 +43,7 @@ passes over them a fixed number of times. No pattern is run over a text:
 one character at a time is asked whether it is a letter.
 
 URLs are read by `@nightworksio/lunarlight-url`, the words of an
-identifier are found by `@nightworksio/lunarlight-named`, and white
-space is that of `@nightworksio/lunarlight-shared`.
+identifier are found by `@nightworksio/lunarlight-named`, white space is
+that of `@nightworksio/lunarlight-shared`, and a letter or a digit of any
+script is asked of `@nightworksio/lunarlight-unicode`'s tables, at the
+crate's version of Unicode, never of the runtime's `\p{Alphabetic}`.

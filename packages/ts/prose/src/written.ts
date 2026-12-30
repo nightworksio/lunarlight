@@ -1,6 +1,7 @@
 // What a text is written with: white space, letters, digits and marks.
 
 import { isWhite } from '@nightworksio/lunarlight-shared';
+import { isAlphabetic, isAlphanumeric } from '@nightworksio/lunarlight-unicode';
 
 /** ASCII's small letters, its capitals and its digits, each as the grammars here name them. */
 export const LOWER = 'abcdefghijklmnopqrstuvwxyz';
@@ -10,21 +11,23 @@ export const LETTERS: string = LOWER + UPPER;
 export const ALNUM: string = LETTERS + DIGITS;
 
 /**
- * A letter of any script, a character with Unicode's `Alphabetic` property, as Rust's
- * `char::is_alphabetic` says, and a letter or a digit, one of the general category `N` too, as its
- * `char::is_alphanumeric` says. Each is asked of one character.
+ * Whether `character`, one character, is a letter of any script: a character with Unicode's
+ * `Alphabetic` property, as the Rust crate asks `lunarlight_unicode::is_alphabetic`. It is asked of
+ * `unicode`'s tables, at the crate's version of Unicode, where the engine's own `\p{Alphabetic}`
+ * answers by the Unicode it was built with.
  */
-const LETTER = /\p{Alphabetic}/u;
-const LETTER_OR_DIGIT = /[\p{Alphabetic}\p{N}]/u;
-
-/** Whether `character`, one character, is a letter of any script. */
 export function isLetter(character: string): boolean {
-    return LETTER.test(character);
+    const code = character.codePointAt(0);
+    return code !== undefined && isAlphabetic(code);
 }
 
-/** Whether `character`, one character, is a letter or a digit of any script. */
+/**
+ * Whether `character`, one character, is a letter or a digit of any script: alphabetic, or of the
+ * general category `N`, as the Rust crate asks `lunarlight_unicode::is_alphanumeric`.
+ */
 export function isLetterOrDigit(character: string): boolean {
-    return LETTER_OR_DIGIT.test(character);
+    const code = character.codePointAt(0);
+    return code !== undefined && isAlphanumeric(code);
 }
 
 /** Whether `unit`, one code unit or none past a text's end, is one of `set`. */
