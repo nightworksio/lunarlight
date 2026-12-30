@@ -186,8 +186,9 @@ ambient I/O it lifts.
   [Developer Certificate of Origin](https://developercertificate.org/) for
   the change. `git commit -s` writes it, and `just signed-off` and CI
   refuse a commit without it.
-- **An engine change brings its vectors.** A change to an engine's `src/`
-  changes `vectors/<component>/` too, in the same push. A
+- **An engine change brings its vectors.** A change to an engine's `src/`,
+  or to its TypeScript package's, changes `vectors/<component>/` too, in
+  the same push. A
   change that cannot alter an answer says so with a
   `Vectors: unchanged (<component>[, <component>...]), <why>` line in a
   commit message, which waives the components it names and no other.

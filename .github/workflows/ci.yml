@@ -365,17 +365,21 @@ jobs:
       # `rust / vectors` passed or a pull request's base. A forced push with
       # no green run in reach leaves nothing to compare with, and fails
       # rather than pass unread. `just vectors-touched` runs
-      # the rule against origin/main.
+      # the rule against origin/main. A crate that passes by a commit's
+      # waiver alone has its mutants of the change tested against its
+      # vectors runner (vectors-waived.sh), and each that survives is named
+      # in the summary: a line no vector reads, which the waiver vouches for.
       vectors-directory: vectors
       vectors-setup: node-modules
-      vectors-tools: cargo-nextest wasm-opt
+      vectors-tools: cargo-nextest cargo-mutants wasm-opt
       vectors: |
         # What bindings/wasm/build.sh builds each module with: the wasm-bindgen of the version in Cargo.lock.
         .github/scripts/wasm-bindgen.sh --install
         # The implementations of the components the change reaches (run.sh).
         .github/scripts/vectors-reached.sh "$BASE"
-        if [ "$EVENT" = pull_request ]; then .github/scripts/vectors-touched.sh "$(git merge-base "$BASE" HEAD)"; fi
-        if [ "$EVENT" = push ]; then .github/scripts/vectors-touched.sh "${BASE:?no push passed rust / vectors, so the vectors rule has nothing to compare with}"; fi
+        if [ "$EVENT" = pull_request ]; then WAIVED="${RUNNER_TEMP}/waived" .github/scripts/vectors-touched.sh "$(git merge-base "$BASE" HEAD)"; fi
+        if [ "$EVENT" = push ]; then WAIVED="${RUNNER_TEMP}/waived" .github/scripts/vectors-touched.sh "${BASE:?no push passed rust / vectors, so the vectors rule has nothing to compare with}"; fi
+        if [ -s "${RUNNER_TEMP}/waived" ]; then .github/scripts/vectors-waived.sh "${RUNNER_TEMP}/waived" "$(git merge-base "$BASE" HEAD)"; fi
 
   # The adapters against their real backends, and a contract's clients.
   adapters:
