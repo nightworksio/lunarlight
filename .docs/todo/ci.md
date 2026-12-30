@@ -18,7 +18,7 @@ says what holds.
       has landed one and refused one.
 - [x] **Q14.21 A landed push asks neither fuzzing nor links again.** (S)
       Ticked once one has passed them over.
-- [ ] **Q14.22 A night's find is an issue.** (M) Run 51775282983: fuzzing
+- [x] **Q14.22 A night's find is an issue.** (M) Run 51775282983: fuzzing
       found an input `markdown_chat` fails on, a real bug that no push had
       brought. The night opens one issue for each target and crash, labelled
       `night-find`, with the input and the command that runs it again
