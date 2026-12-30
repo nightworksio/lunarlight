@@ -1,0 +1,128 @@
+{
+  "component": "said",
+  "case": "fields/every-kind",
+  "input": {
+    "said": {
+      "id": "acme.every",
+      "arguments": [
+        {
+          "name": "text",
+          "marking": "public",
+          "kind": "text",
+          "value": "a letter"
+        },
+        {
+          "name": "name",
+          "marking": "public",
+          "kind": "name",
+          "value": "stripe"
+        },
+        {
+          "name": "whole",
+          "marking": "public",
+          "kind": "whole",
+          "value": "-7"
+        },
+        {
+          "name": "decimal",
+          "marking": "public",
+          "kind": "decimal",
+          "value": "1.10"
+        },
+        {
+          "name": "instant",
+          "marking": "public",
+          "kind": "instant",
+          "value": "2026-01-02T15:04:06.5+01:00"
+        },
+        {
+          "name": "lasting",
+          "marking": "public",
+          "kind": "lasting",
+          "value": 1500
+        },
+        {
+          "name": "bytes",
+          "marking": "public",
+          "kind": "bytes",
+          "value": "4096"
+        },
+        {
+          "name": "list",
+          "marking": "public",
+          "kind": "list",
+          "value": [
+            "a",
+            "b"
+          ]
+        },
+        {
+          "name": "empty",
+          "marking": "public",
+          "kind": "list",
+          "value": []
+        },
+        {
+          "name": "said",
+          "marking": "public",
+          "kind": "said",
+          "value": {
+            "id": "acme.closed",
+            "arguments": []
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "message.id",
+        "acme.every"
+      ],
+      [
+        "message.arguments.text",
+        "a letter"
+      ],
+      [
+        "message.arguments.name",
+        "stripe"
+      ],
+      [
+        "message.arguments.whole",
+        -7
+      ],
+      [
+        "message.arguments.decimal",
+        "1.10"
+      ],
+      [
+        "message.arguments.instant",
+        "2026-01-02T15:04:06.5+01:00"
+      ],
+      [
+        "message.arguments.lasting",
+        "PT1.5S"
+      ],
+      [
+        "message.arguments.bytes",
+        4096
+      ],
+      [
+        "message.arguments.list",
+        [
+          "a",
+          "b"
+        ]
+      ],
+      [
+        "message.arguments.empty",
+        []
+      ],
+      [
+        "message.arguments.said.id",
+        "acme.closed"
+      ]
+    ]
+  }
+}

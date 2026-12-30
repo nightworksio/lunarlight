@@ -1,0 +1,49 @@
+{
+  "component": "said",
+  "case": "fields/private-within-a-message",
+  "input": {
+    "said": {
+      "id": "acme.refused",
+      "arguments": [
+        {
+          "name": "because",
+          "marking": "public",
+          "kind": "said",
+          "value": {
+            "id": "acme.inner",
+            "arguments": [
+              {
+                "name": "path",
+                "marking": "private",
+                "kind": "text",
+                "value": "/home/robert"
+              },
+              {
+                "name": "kind",
+                "marking": "public",
+                "kind": "name",
+                "value": "missing"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "message.id",
+        "acme.refused"
+      ],
+      [
+        "message.arguments.because.id",
+        "acme.inner"
+      ],
+      [
+        "message.arguments.because.arguments.kind",
+        "missing"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "said",
+  "case": "fields/no-argument",
+  "input": {
+    "said": {
+      "id": "acme.closed",
+      "arguments": []
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "message.id",
+        "acme.closed"
+      ]
+    ]
+  }
+}

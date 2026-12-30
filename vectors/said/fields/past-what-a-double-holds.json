@@ -1,0 +1,79 @@
+{
+  "component": "said",
+  "case": "fields/past-what-a-double-holds",
+  "input": {
+    "said": {
+      "id": "acme.large",
+      "arguments": [
+        {
+          "name": "most",
+          "marking": "public",
+          "kind": "whole",
+          "value": "9007199254740991"
+        },
+        {
+          "name": "past",
+          "marking": "public",
+          "kind": "whole",
+          "value": "9007199254740992"
+        },
+        {
+          "name": "least",
+          "marking": "public",
+          "kind": "whole",
+          "value": "-9007199254740991"
+        },
+        {
+          "name": "below",
+          "marking": "public",
+          "kind": "whole",
+          "value": "-9007199254740992"
+        },
+        {
+          "name": "u64",
+          "marking": "public",
+          "kind": "whole",
+          "value": "18446744073709551615"
+        },
+        {
+          "name": "bytes",
+          "marking": "public",
+          "kind": "bytes",
+          "value": "18446744073709551615"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "message.id",
+        "acme.large"
+      ],
+      [
+        "message.arguments.most",
+        9007199254740991
+      ],
+      [
+        "message.arguments.past",
+        "9007199254740992"
+      ],
+      [
+        "message.arguments.least",
+        -9007199254740991
+      ],
+      [
+        "message.arguments.below",
+        "-9007199254740992"
+      ],
+      [
+        "message.arguments.u64",
+        "18446744073709551615"
+      ],
+      [
+        "message.arguments.bytes",
+        "18446744073709551615"
+      ]
+    ]
+  }
+}

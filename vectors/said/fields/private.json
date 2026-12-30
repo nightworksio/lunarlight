@@ -1,0 +1,65 @@
+{
+  "component": "said",
+  "case": "fields/private",
+  "input": {
+    "said": {
+      "id": "acme.refused",
+      "arguments": [
+        {
+          "name": "text",
+          "marking": "private",
+          "kind": "text",
+          "value": "/home/robert"
+        },
+        {
+          "name": "whole",
+          "marking": "private",
+          "kind": "whole",
+          "value": "7"
+        },
+        {
+          "name": "list",
+          "marking": "private",
+          "kind": "list",
+          "value": [
+            "a"
+          ]
+        },
+        {
+          "name": "said",
+          "marking": "private",
+          "kind": "said",
+          "value": {
+            "id": "acme.inner",
+            "arguments": [
+              {
+                "name": "shown",
+                "marking": "public",
+                "kind": "whole",
+                "value": "1"
+              }
+            ]
+          }
+        },
+        {
+          "name": "most",
+          "marking": "public",
+          "kind": "whole",
+          "value": "7"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "message.id",
+        "acme.refused"
+      ],
+      [
+        "message.arguments.most",
+        7
+      ]
+    ]
+  }
+}
