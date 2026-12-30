@@ -182,13 +182,13 @@ impl Rate {
     /// How many, at least one.
     #[php(getter)]
     pub fn get_count(&self) -> i64 {
-        i64::from(self.0.count.get())
+        i64::from(self.0.count().get())
     }
 
     /// In how long.
     #[php(getter)]
     pub fn get_per(&self) -> TimeUnit {
-        TimeUnit::of(self.0.per)
+        TimeUnit::of(self.0.per())
     }
 
     /// Whether it allows more than `other` over any length of time: `3/s`
