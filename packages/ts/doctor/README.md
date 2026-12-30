@@ -56,8 +56,9 @@ process.exitCode = report.exitCode(FAILURES);
   both, made of the doctor's name, the check's id, its file and what it
   found, which stays while lines are added above it. A finding that points
   at no file is placed at the file `unplacedAt` names, since GitHub's code
-  scanning and GitLab take none without one. A log kept for an editor names
-  the directory its files are in with `rootedAt`.
+  scanning and GitLab take none without one; `codeQualityUnplaced()` names
+  each check the Code Quality report then has no issue for. A log kept for
+  an editor names the directory its files are in with `rootedAt`.
 - `annotated()` is the report as the annotations of a check run: each
   check that did not simply hold, on its line or on line 1 of its file, in
   the shape `updateCheckRun` of `@nightworksio/lunarlight-forge-ci` takes.
@@ -70,6 +71,9 @@ process.exitCode = report.exitCode(FAILURES);
   `extension` and `sarif()` as the run's `properties.extension`, as the
   application wrote it with the space between its tokens taken out. It is
   read with each key once, and refused otherwise.
+  Nothing in it is redacted, so `setExtensionChecked()` keeps it only once a
+  gate, such as the `Gate` of `@nightworksio/lunarlight-redact`, finds none
+  of the application's secrets in it.
 
 Every value a report quotes is written so that it cannot start a line of its
 own, move the cursor or read as another value: a line break continues the
