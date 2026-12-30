@@ -1,9 +1,10 @@
-/// A webhook's delivery verified and signed, and the tokens of a push and of
-/// a sign-in checked.
+/// A webhook's delivery verified and signed, the token of a push and that of
+/// a bot's activity checked, and an ID token taken once as a delivery is.
 ///
 /// Every instant is RFC 3339's text: a component reads no clock.
 interface webhook {
   use secret.{secret, text};
+  use openid.{id-token};
   use said.{said};
 
   enum hash { sha1, sha256 }
@@ -55,34 +56,6 @@ interface webhook {
     issuers: option<list<string>>,
     now: string,
   }
-
-  /// `jwt` is a bearer token, which need name neither `sub` nor `iat`.
-  enum profile { id-token, jwt }
-
-  /// The rules an ID token is held to. Lengths of time are whole seconds.
-  record rules {
-    issuers: list<string>,
-    audiences: list<string>,
-    profile: profile,
-    party: option<string>,
-    nonce: option<borrow<secret>>,
-    access-token: option<borrow<secret>>,
-    code: option<borrow<secret>>,
-    require-hashes: bool,
-    /// The algorithms it may be signed with, as JWS names them.
-    algorithms: option<list<string>>,
-    leeway: option<u64>,
-    max-age: option<u64>,
-    lifetime: option<u64>,
-    fewest-rsa-bits: option<u64>,
-    /// The other claims, each named once, with the pattern its value has to
-    /// match.
-    claims: list<tuple<string, string>>,
-    now: string,
-  }
-
-  /// The issuer of a token that was screened, and the key it names.
-  record screened { issuer: string, key-id: option<string> }
 
   enum cloud { public, us-government }
 
@@ -180,14 +153,6 @@ interface webhook {
     release: func() -> release;
   }
 
-  /// An ID token that was checked.
-  resource id-token {
-    issuer: func() -> result<string, failure>;
-    subject: func() -> result<option<string>, failure>;
-    claim: func(name: string) -> option<string>;
-    verified: func() -> verified;
-  }
-
   /// A key a delivery is signed with: a shared one, or the PEM of a private
   /// one.
   variant sending-key { secret(borrow<secret>), pem(borrow<secret>) }
@@ -220,13 +185,11 @@ interface webhook {
   verify: func(delivery: delivery, body: list<u8>) -> result<verified, failure>;
   verify-token: func(pushed: pushed) -> result<verified, failure>;
   check-jwks: func(jwks: list<u8>) -> result<_, failure>;
-  check-id-token: func(token: borrow<secret>, jwks: string, rules: rules) -> result<id-token, failure>;
-
-  /// A token held to its rules with no key, which proves nothing: for a host
-  /// that fetches the issuer's keys for each token.
-  screen-id-token: func(token: borrow<secret>, rules: rules) -> result<screened, failure>;
-  is-token-algorithm: func(name: string) -> bool;
   check-bot-framework: func(activity: activity) -> result<id-token, failure>;
+
+  /// The ID token as a delivery presented under `openid`, which `once`
+  /// accepts once, as it accepts any other.
+  id-token-verified: func(token: borrow<id-token>) -> verified;
   bot-framework-endorsement: func(jwks: list<u8>, channel: string) -> result<endorsement, failure>;
 
   /// The headers that sign a delivery as its vendor would.

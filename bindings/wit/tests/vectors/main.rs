@@ -51,6 +51,7 @@ mod caller {
                 import nightworksio:lunarlight/http@0.1.0;
                 import nightworksio:lunarlight/locale@0.1.0;
                 import nightworksio:lunarlight/messageformat@0.1.0;
+                import nightworksio:lunarlight/openid@0.1.0;
                 import nightworksio:lunarlight/problem@0.1.0;
                 import nightworksio:lunarlight/redact@0.1.0;
                 import nightworksio:lunarlight/schedule@0.1.0;
@@ -96,6 +97,9 @@ mod locale;
 #[cfg(test)]
 #[path = "../../../bridge/tests/vectors/messageformat.rs"]
 mod messageformat;
+#[cfg(test)]
+#[path = "../../../bridge/tests/vectors/openid.rs"]
+mod openid;
 #[cfg(test)]
 #[path = "../../../bridge/tests/vectors/problem.rs"]
 mod problem;

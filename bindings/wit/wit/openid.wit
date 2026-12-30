@@ -1,0 +1,83 @@
+/// An OpenID Connect ID token, or a bearer token, checked against the rules
+/// a caller states, or held to them with no key.
+///
+/// Every instant is RFC 3339's text: a component reads no clock.
+interface openid {
+  use secret.{secret};
+  use said.{said};
+
+  /// `jwt` is a bearer token, which need name neither `sub` nor `iat`.
+  enum profile { id-token, jwt }
+
+  /// The rules an ID token is held to. Lengths of time are whole seconds.
+  record rules {
+    issuers: list<string>,
+    audiences: list<string>,
+    profile: profile,
+    party: option<string>,
+    nonce: option<borrow<secret>>,
+    access-token: option<borrow<secret>>,
+    code: option<borrow<secret>>,
+    require-hashes: bool,
+    /// The algorithms it may be signed with, as JWS names them.
+    algorithms: option<list<string>>,
+    leeway: option<u64>,
+    max-age: option<u64>,
+    lifetime: option<u64>,
+    fewest-rsa-bits: option<u64>,
+    /// The other claims, each named once, with the pattern its value has to
+    /// match.
+    claims: list<tuple<string, string>>,
+    now: string,
+  }
+
+  /// The issuer of a token that was screened, and the key it names.
+  record screened { issuer: string, key-id: option<string> }
+
+  /// Why a time is not accepted.
+  enum timing {
+    expired, not-yet, issued-ahead, backward, too-long, no-expiry, no-issue,
+    not-whole,
+  }
+
+  variant refusal {
+    request,
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
+    /// Each of these names the token or the claim it is about.
+    malformed(string),
+    wrong-signature,
+    outside-tolerance(timing),
+    unusable-key, unknown-key, algorithm, critical, unfit-key, wrong-issuer,
+    wrong-audience, wrong-nonce, stale-sign-in,
+    wrong-claim(string),
+    /// A kind this version has no case for, by its name.
+    other(string),
+  }
+
+  /// Why a token is refused, in words that quote no value of it.
+  record failure { kind: refusal, message: string, said: option<said> }
+
+  /// An ID token that was checked.
+  resource id-token {
+    issuer: func() -> result<string, failure>;
+    subject: func() -> result<option<string>, failure>;
+    claim: func(name: string) -> option<string>;
+
+    /// Which token it is: `openid:` and the SHA-256 of what it signs, in
+    /// hex. A token is presented again and again until it expires, so a
+    /// host that takes one once keeps this until `until`.
+    id: func() -> string;
+
+    /// The last instant it is accepted: its expiry with the leeway.
+    until: func() -> string;
+  }
+
+  check: func(token: borrow<secret>, jwks: string, rules: rules) -> result<id-token, failure>;
+
+  /// A token held to its rules with no key, which proves nothing: for a host
+  /// that fetches the issuer's keys for each token.
+  screen: func(token: borrow<secret>, rules: rules) -> result<screened, failure>;
+  is-algorithm: func(name: string) -> bool;
+}

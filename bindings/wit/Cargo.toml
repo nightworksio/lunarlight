@@ -26,6 +26,7 @@ default = [
   "messageformat-dates",
   "messageformat-lists",
   "messageformat-numbers",
+  "openid",
   "problem",
   "redact",
   "schedule",
@@ -50,6 +51,7 @@ messageformat = []
 messageformat-dates = ["messageformat"]
 messageformat-lists = ["messageformat"]
 messageformat-numbers = ["messageformat"]
+openid = []
 problem = []
 redact = []
 schedule = []
@@ -59,7 +61,7 @@ token = []
 trace = []
 webauthn = []
 webhook = []
-webhook-id-token = ["webhook"]
+webhook-id-token = ["webhook", "openid"]
 webhook-sign = ["webhook"]
 zones = ["schedule"]
 
