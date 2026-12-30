@@ -88,13 +88,6 @@ impl Explain for Refusal {
                 messages::faulted(),
                 explained::explained_unwritten_todo(),
             ],
-            // What it says to correct is read by whoever sent the
-            // delivery, so it names nothing that was wrong with it.
-            #[cfg(feature = "webhook")]
-            Self::Unverified { .. } => undone(
-                explained::explained_unverified_what(),
-                explained::explained_unverified_todo(),
-            ),
             Self::Unwired { .. } => [
                 explained::explained_unwired_what(),
                 messages::faulted(),

@@ -93,11 +93,6 @@ message = "het antwoord kan niet als JSON worden geschreven"
 state = "reviewed"
 source = "f46f86d3f1fbd167"
 
-[refused.unverified]
-message = "het verzoek is geen levering die de webhook van de route kan verifiëren"
-state = "reviewed"
-source = "000781916bd5da9f"
-
 [refused.unupgraded]
 message = "het verzoek vraagt niet om een WebSocket van versie 13, die de route spreekt"
 state = "reviewed"
@@ -287,16 +282,6 @@ source = "d1535ce9e75185c4"
 message = "Meld het aan wie de applicatie beheert: een handler antwoordde met een waarde die niet als JSON te schrijven is."
 state = "reviewed"
 source = "3d496a5e398411d3"
-
-[explained.unverified.what]
-message = "Een levering aan de webhook is geweigerd."
-state = "reviewed"
-source = "2f6eabcf3d2a8a42"
-
-[explained.unverified.todo]
-message = "Als de leverancier haar heeft gestuurd, laat wie de applicatie beheert dan de sleutels van de webhook en de opslag van leveringen controleren."
-state = "reviewed"
-source = "57c5bbf836795366"
 
 [explained.unwired.what]
 message = "De applicatie vroeg om iets wat niets erin geeft."

@@ -143,11 +143,6 @@
 //!   feature crate that hands a request on to handlers of its own.
 //! - [`App::starting`]: the steps an application runs once before it
 //!   serves, and [`StartError`], why it did not start.
-//! - [`App::webhook`]: a route whose request a [`Webhook`] verifies by
-//!   `lunarlight-webhook`'s scheme before its handler runs, which takes
-//!   what was proven as a `lunarlight_webhook::Verified`, with a replay
-//!   refused through `Verified::once` where the hook remembers what it
-//!   verified.
 //! - [`App::schedule`]: a job that runs at each instant of a cron schedule or
 //!   an interval of `lunarlight-schedule`'s, which a host reads with
 //!   [`App::jobs`], maps to a trigger of its own, and runs with
@@ -243,7 +238,6 @@
 //!
 //! | Feature | What it carries |
 //! |---|---|
-//! | `webhook` | inbound webhooks |
 //! | `health` | the health routes |
 //! | `schedule` | jobs |
 //! | `idempotency` | a request sent again, carried out once |
@@ -659,8 +653,6 @@ mod titles;
 mod upgrade;
 mod wake;
 mod watch;
-#[cfg(feature = "webhook")]
-mod webhook;
 #[cfg(feature = "problem")]
 mod wire;
 mod wiring;
@@ -741,8 +733,6 @@ pub use unserved::Unserved;
 pub use upgrade::{Accepted, CLOSING, MOST_MESSAGE, PING, Upgrade, Upgraded, close};
 pub use wake::Wake;
 pub use watch::{Ended, Watch, Watching};
-#[cfg(feature = "webhook")]
-pub use webhook::Webhook;
 pub use wiring::{Need, Unwired, Wiring};
 
 /// The files of this crate's catalog, each its name and its text, for

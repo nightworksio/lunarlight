@@ -3354,12 +3354,10 @@ name = "lunarlight-moth"
 version = "0.0.0"
 dependencies = [
  "http",
- "jiff",
  "lunarlight-audit",
  "lunarlight-cassette",
  "lunarlight-clock",
  "lunarlight-crypto",
- "lunarlight-crypto-rustcrypto",
  "lunarlight-doctor",
  "lunarlight-encoding",
  "lunarlight-gzip",
@@ -3379,7 +3377,6 @@ dependencies = [
  "lunarlight-store",
  "lunarlight-testkit",
  "lunarlight-trace",
- "lunarlight-webhook",
  "serde",
  "serde_json",
 ]

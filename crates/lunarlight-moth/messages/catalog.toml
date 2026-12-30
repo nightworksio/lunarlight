@@ -7,7 +7,6 @@ sentences = ["explained", "faulted", "feature", "not_twice", "nothing_done", "re
 explained = ["problem"]
 "explained.limit_unkept" = ["limit"]
 "explained.rate_limited" = ["limit"]
-"explained.unverified" = ["webhook"]
 "feature.cache_control" = ["caching"]
 "feature.idempotency" = ["idempotency"]
 "feature.precondition" = ["caching"]
@@ -15,7 +14,6 @@ not_twice = ["idempotency"]
 nothing_done = ["idempotency"]
 "refused.limit_unkept" = ["limit"]
 "refused.rate_limited" = ["limit"]
-"refused.unverified" = ["webhook"]
 
 [[written]]
 language = "rust"
@@ -31,3 +29,10 @@ groups = ["explained"]
 language = "rust"
 file = "src/titles.rs"
 groups = ["title"]
+
+# Ids nothing here says anything under, kept for good. A webhook's delivery
+# is refused by `lunarlight-moth-webhook`, in the words of its catalog.
+[retired]
+"explained.unverified.todo" = { since = "0.1.0" }
+"explained.unverified.what" = { since = "0.1.0" }
+"refused.unverified" = { since = "0.1.0" }

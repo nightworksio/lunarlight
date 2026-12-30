@@ -87,10 +87,6 @@ message = "the body broke off before it was read whole"
 note = "The handler is the part of the application that answers the request."
 message = "the handler's answer cannot be written as JSON"
 
-[refused.unverified]
-note = "A webhook is where another service delivers its events, each signed."
-message = "the request is not a delivery the route's webhook verifies"
-
 [refused.unupgraded]
 note = "WebSocket is the name of a protocol, and 13 its version."
 message = "the request asks for no WebSocket of the version the route speaks, 13"
@@ -243,14 +239,6 @@ message = "The application's answer could not be written."
 [explained.unwritten.todo]
 note = "A handler is a part of the application that answers a request."
 message = "Report it to whoever runs the application: a handler answered with a value that cannot be written as JSON."
-
-[explained.unverified.what]
-note = "A webhook is where another service, the vendor, delivers its events, each signed."
-message = "A webhook delivery was refused."
-
-[explained.unverified.todo]
-note = "A webhook is where another service, the vendor, delivers its events, each signed."
-message = "If the vendor sent it, have whoever runs the application check the webhook's keys and its store of deliveries."
 
 [explained.unwired.what]
 note = "A handler is a part of the application that answers a request, and an extractor what hands it a value."

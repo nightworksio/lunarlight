@@ -126,12 +126,6 @@ pub(crate) const fn refused_unwritten() -> Sentence<'static> {
     Sentence::plain("moth.refused.unwritten", "the handler's answer cannot be written as JSON")
 }
 
-/// A webhook is where another service delivers its events, each signed.
-#[cfg(feature = "webhook")]
-pub(crate) const fn refused_unverified() -> Sentence<'static> {
-    Sentence::plain("moth.refused.unverified", "the request is not a delivery the route's webhook verifies")
-}
-
 /// WebSocket is the name of a protocol, and 13 its version.
 pub(crate) const fn refused_unupgraded() -> Sentence<'static> {
     Sentence::plain("moth.refused.unupgraded", "the request asks for no WebSocket of the version the route speaks, 13")

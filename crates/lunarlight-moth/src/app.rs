@@ -48,8 +48,6 @@ use crate::start::{self, StartError, Step};
 use crate::taken::Taken;
 use crate::unread::Unread;
 use crate::watch::Watch;
-#[cfg(feature = "webhook")]
-use crate::webhook::{Hooked, Webhook};
 use crate::wiring::{Changes, Unwired, Wiring};
 
 mod answering;
@@ -740,53 +738,6 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         H: Handler<C, Args>,
     {
         self.route(Method::DELETE, template, handler)
-    }
-
-    /// The application, with a `POST` of `template` that `hook` verifies
-    /// as a webhook's delivery before `handler` answers it.
-    ///
-    /// The body is checked as it was received, byte for byte, before any
-    /// extractor reads it, and the handler is then handed it as any other
-    /// is, as [`Body`](crate::Body), [`Text`](crate::Text) or
-    /// [`Json`](crate::Json), with what was proven of it as a
-    /// `lunarlight_webhook::Verified`. A delivery that fails its check, or
-    /// that was verified once before where the hook remembers them, reaches
-    /// no handler: it is answered as [`Refusal::Unverified`], and its log
-    /// line says why.
-    ///
-    /// # Errors
-    ///
-    /// As [`App::route`] says.
-    #[cfg(feature = "webhook")]
-    pub fn webhook<H, Args>(
-        mut self,
-        template: &str,
-        hook: Webhook,
-        handler: H,
-    ) -> Result<Self, RouteError>
-    where
-        H: Handler<C, Args>,
-    {
-        let hook = Arc::new(hook);
-        let handler = Arc::new(handler);
-        let erased: Erased<C> = Box::new(move |mut incoming, context| {
-            let hook = Arc::clone(&hook);
-            let handler = Arc::clone(&handler);
-            let context = Arc::clone(context);
-            Answering::new(async move {
-                match hook.check(&incoming).await {
-                    Ok(verified) => {
-                        incoming.extensions_mut().insert(Hooked(verified));
-                        handler.call(incoming, &context).await
-                    }
-                    Err(refused) => Refusal::Unverified { refused }.answer(),
-                }
-            })
-        });
-        let signed = Wiring::whole_body("a webhook's signature");
-        let wiring = H::wiring().and(signed).given(TypeId::of::<Hooked>());
-        self.add(Method::POST, template, wiring, erased)?;
-        Ok(self)
     }
 
     /// Its context.

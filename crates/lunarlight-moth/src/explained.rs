@@ -186,18 +186,6 @@ pub(crate) const fn explained_unwritten_todo() -> Sentence<'static> {
     Sentence::plain("moth.explained.unwritten.todo", "Report it to whoever runs the application: a handler answered with a value that cannot be written as JSON.")
 }
 
-/// A webhook is where another service, the vendor, delivers its events, each signed.
-#[cfg(all(feature = "problem", feature = "webhook"))]
-pub(crate) const fn explained_unverified_what() -> Sentence<'static> {
-    Sentence::plain("moth.explained.unverified.what", "A webhook delivery was refused.")
-}
-
-/// A webhook is where another service, the vendor, delivers its events, each signed.
-#[cfg(all(feature = "problem", feature = "webhook"))]
-pub(crate) const fn explained_unverified_todo() -> Sentence<'static> {
-    Sentence::plain("moth.explained.unverified.todo", "If the vendor sent it, have whoever runs the application check the webhook's keys and its store of deliveries.")
-}
-
 /// A handler is a part of the application that answers a request, and an extractor what hands it a value.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_unwired_what() -> Sentence<'static> {
