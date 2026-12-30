@@ -63,23 +63,23 @@
       "{a\n}": [
         [0, 4, "named", "a", "", null]
       ],
-      "{ unclosed": {"error": ["unterminated", 0, 10]},
-      "{}": {"error": ["empty_name", 0, 2]},
-      "{ }": {"error": ["empty_name", 0, 3]},
-      "a } b": {"error": ["unmatched_brace", 2, 3]},
-      "{a b}": {"error": ["bad_name", 0, 4]},
-      "{a{b}}": {"error": ["bad_name", 0, 3]},
-      "{-1}": {"error": ["bad_name", 0, 2]},
-      "{é}": {"error": ["bad_name", 0, 3]},
-      "{'a": {"error": ["unterminated", 0, 3]},
-      "{'a' b}": {"error": ["bad_name", 0, 6]},
-      "@:": {"error": ["empty_name", 0, 2]},
+      "{ unclosed": {"error": ["unterminated", 1, 0, 10]},
+      "{}": {"error": ["empty_name", 1, 0, 2]},
+      "{ }": {"error": ["empty_name", 1, 0, 3]},
+      "a } b": {"error": ["unmatched_brace", 1, 2, 3]},
+      "{a b}": {"error": ["bad_name", 1, 0, 4]},
+      "{a{b}}": {"error": ["bad_name", 1, 0, 3]},
+      "{-1}": {"error": ["bad_name", 1, 0, 2]},
+      "{é}": {"error": ["bad_name", 1, 0, 3]},
+      "{'a": {"error": ["unterminated", 1, 0, 3]},
+      "{'a' b}": {"error": ["bad_name", 1, 0, 6]},
+      "@:": {"error": ["empty_name", 1, 0, 2]},
       "@:.": [
         [0, 3, "linked", ".", "", null]
       ],
-      "@.:x": {"error": ["empty_name", 0, 3]},
-      "@:{name}": {"error": ["bad_name", 0, 8]},
-      "{1025}": {"error": ["too_large", 0, 5]},
+      "@.:x": {"error": ["empty_name", 1, 0, 3]},
+      "@:{name}": {"error": ["bad_name", 1, 0, 8]},
+      "{1025}": {"error": ["too_large", 1, 0, 5]},
       "@:a.b!, @:key(x) @:c@:d @:. {'\\\\ \\' \\u00e9 \\U01F600'}": [
         [0, 7, "linked", "a.b!,", "", null],
         [8, 13, "linked", "key", "", null],
@@ -87,11 +87,11 @@
         [20, 23, "linked", "d", "", null],
         [24, 27, "linked", ".", "", null]
       ],
-      "{'\\x'}": {"error": ["bad_escape", 2, 4]},
-      "{'\\u12'}": {"error": ["bad_escape", 2, 6]},
-      "{'\\uD800'}": {"error": ["bad_escape", 2, 8]},
-      "{'\\U110000'}": {"error": ["bad_escape", 2, 10]},
-      "{'a\nb'}": {"error": ["unterminated", 0, 3]},
+      "{'\\x'}": {"error": ["bad_escape", 1, 2, 4]},
+      "{'\\u12'}": {"error": ["bad_escape", 1, 2, 6]},
+      "{'\\uD800'}": {"error": ["bad_escape", 1, 2, 8]},
+      "{'\\U110000'}": {"error": ["bad_escape", 1, 2, 10]},
+      "{'a\nb'}": {"error": ["unterminated", 1, 0, 3]},
       "@:\tkey @:a b @:c\rd @:e\r\nf @:g\nh": [
         [0, 6, "linked", "key", "", null],
         [7, 13, "linked", "a b", "", null],
@@ -99,7 +99,7 @@
         [20, 23, "linked", "e", "", null],
         [27, 30, "linked", "g", "", null]
       ],
-      "@:\t\t": {"error": ["empty_name", 0, 4]}
+      "@:\t\t": {"error": ["empty_name", 1, 0, 4]}
     }
   }
 }

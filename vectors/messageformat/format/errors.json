@@ -19,23 +19,25 @@
         "locale": "en",
         "arguments": {"x": "a"}
       },
-      {"message": "{a :date} {a :icu:list}", "locale": "en", "needs": "dates"}
+      {"message": "{a :date} {a :icu:list}", "locale": "en", "needs": "dates"},
+      {"message": "x\n{$a}", "locale": "en"}
     ]
   },
   "expect": {
     "ok": [
       {"errors": [], "text": "unused"},
-      {"errors": [["unresolved_variable", 12, 16]], "text": "⁨{$c}⁩ ⁨{$c}⁩ ⁨{$a}⁩"},
-      {"errors": [["bad_option", 42, 66], ["unknown_function", 12, 18]], "text": "1"},
-      {"errors": [["unresolved_variable", 11, 35], ["bad_option", 11, 35]], "text": "1"},
+      {"errors": [["unresolved_variable", 1, 12, 16]], "text": "⁨{$c}⁩ ⁨{$c}⁩ ⁨{$a}⁩"},
+      {"errors": [["bad_option", 1, 42, 66], ["unknown_function", 1, 12, 18]], "text": "1"},
+      {"errors": [["unresolved_variable", 1, 11, 35], ["bad_option", 1, 11, 35]], "text": "1"},
       {"errors": [], "text": "1.00"},
-      {"errors": [["bad_option", 0, 36]], "text": "1"},
+      {"errors": [["bad_option", 1, 0, 36]], "text": "1"},
       {
-        "errors": [["bad_operand", 12, 21], ["unknown_function", 22, 35]],
+        "errors": [["bad_operand", 1, 12, 21], ["unknown_function", 1, 22, 35]],
         "text": "⁨a⁩ ⁨{:string}⁩ ⁨{|a\\|b\\\\|}⁩"
       },
-      {"errors": [["bad_option", 0, 21]], "text": "⁨a⁩ ⁨a⁩"},
-      {"errors": [["bad_operand", 0, 9], ["bad_operand", 10, 23]], "text": "⁨{|a|}⁩ ⁨{|a|}⁩"}
+      {"errors": [["bad_option", 1, 0, 21]], "text": "⁨a⁩ ⁨a⁩"},
+      {"errors": [["bad_operand", 1, 0, 9], ["bad_operand", 1, 10, 23]], "text": "⁨{|a|}⁩ ⁨{|a|}⁩"},
+      {"errors": [["unresolved_variable", 2, 2, 6]], "text": "x\n⁨{$a}⁩"}
     ]
   }
 }

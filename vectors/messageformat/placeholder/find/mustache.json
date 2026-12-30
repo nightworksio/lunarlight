@@ -49,12 +49,12 @@
         [15, 23, "named", "else", "", null],
         [25, 32, "named", "if", "/", "/"]
       ],
-      "{{name": {"error": ["unterminated", 0, 6]},
-      "{{{name}}": {"error": ["unterminated", 0, 9]},
-      "{{}}": {"error": ["empty_name", 0, 4]},
-      "{{ }}": {"error": ["empty_name", 0, 5]},
-      "{{#}}": {"error": ["empty_name", 0, 5]},
-      "{{=<% %>=}}": {"error": ["set_delimiters", 0, 11]}
+      "{{name": {"error": ["unterminated", 1, 0, 6]},
+      "{{{name}}": {"error": ["unterminated", 1, 0, 9]},
+      "{{}}": {"error": ["empty_name", 1, 0, 4]},
+      "{{ }}": {"error": ["empty_name", 1, 0, 5]},
+      "{{#}}": {"error": ["empty_name", 1, 0, 5]},
+      "{{=<% %>=}}": {"error": ["set_delimiters", 1, 0, 11]}
     }
   }
 }

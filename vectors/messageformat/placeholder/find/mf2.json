@@ -48,7 +48,7 @@
         [27, 31, "named", "y", "", "number"],
         [36, 40, "named", "y", "", null]
       ],
-      "Hello {$name": {"error": ["syntax_error", 12, 12]},
+      "Hello {$name": {"error": ["syntax_error", 1, 12, 12]},
       "{$a :number}{$a :number}": [
         [0, 12, "named", "a", ":number", "number"],
         [12, 24, "named", "a", ":number", "number"]

@@ -177,8 +177,8 @@
         "{g, select, male {He} other {They {n, plural, one {#} other {'#'#}}}}": "[{g, select, male {Ĥé~} other {Ţĥéý~~ {n, plural, one {#} other {'#'~#}}}}]",
         "Привет, {name}": "[Привет,~~~ {name}]",
         "[Ĥí~]": "[[Ĥí~]~~]",
-        "{": ["syntax_error", 1, 1],
-        "{a, select, b {}}": ["missing_fallback_variant", 0, 17]
+        "{": ["syntax_error", 1, 1, 1],
+        "{a, select, b {}}": ["missing_fallback_variant", 1, 0, 17]
       },
       {
         "The quick brown fox jumps over the lazy dog": "Ţĥé ǫüíçķ ƀŕöŵñ ƒöẋ ĵüɱþš öṽéŕ ţĥé ļážý ðöĝ",

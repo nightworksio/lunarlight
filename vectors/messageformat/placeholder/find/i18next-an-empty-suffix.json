@@ -11,7 +11,7 @@
   },
   "expect": {
     "ok": {
-      "{a}} {b}": {"error": ["unterminated", 5, 8]},
+      "{a}} {b}": {"error": ["unterminated", 1, 5, 8]},
       "{{a}}": [
         [0, 5, "named", "{a", "", null]
       ]

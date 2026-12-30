@@ -149,25 +149,25 @@
       {"errors": [], "text": "1,5 pliku"},
       {"errors": [], "text": "her 1 dog"},
       {"errors": [], "text": "their 2 dogs"},
-      {"errors": [["unresolved_variable", 17, 29], ["bad_selector", 17, 29]], "text": "# is text"},
+      {"errors": [["unresolved_variable", 1, 17, 29], ["bad_selector", 1, 17, 29]], "text": "# is text"},
       {"errors": [], "text": "It's b, {a} and 'b'"},
       {"errors": [], "text": "# is 3"},
       {"errors": [], "text": "b7"},
-      {"errors": [["duplicate_variant", 23, 29]], "text": ""},
+      {"errors": [["duplicate_variant", 1, 23, 29]], "text": ""},
       {"errors": [], "text": "one"},
       {
-        "errors": [["bad_operand", 0, 12], ["bad_selector", 0, 12], ["bad_operand", 31, 32]],
+        "errors": [["bad_operand", 1, 0, 12], ["bad_selector", 1, 0, 12], ["bad_operand", 1, 31, 32]],
         "text": "{$n} other"
       },
       {
-        "errors": [["unresolved_variable", 0, 12], ["bad_selector", 0, 12], ["unresolved_variable", 29, 30]],
+        "errors": [["unresolved_variable", 1, 0, 12], ["bad_selector", 1, 0, 12], ["unresolved_variable", 1, 29, 30]],
         "text": "{$n} other"
       },
-      {"errors": [["unresolved_variable", 0, 12], ["bad_selector", 0, 12]], "text": "other"},
+      {"errors": [["unresolved_variable", 1, 0, 12], ["bad_selector", 1, 0, 12]], "text": "other"},
       {"errors": [], "text": "first"},
       {"errors": [], "text": "2 as 2"},
       {
-        "errors": [["unknown_function", 0, 13], ["unknown_function", 18, 45]],
+        "errors": [["unknown_function", 1, 0, 13], ["unknown_function", 1, 18, 45]],
         "text": "{$n} and {$a}"
       },
       {"errors": [], "text": "<b><i></b>"},

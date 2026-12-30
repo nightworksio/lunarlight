@@ -102,7 +102,7 @@
         ".input {$n :number} .match $n one {{{$n} file}} * {{{$n} files \\{sic\\}}}": ".input {$n :number} .match $n one {{[{$n} ƒíļé~~]}} * {{[{$n} ƒíļéš \\{šíç\\}~~~~]}}",
         "{#b}Bold{/b} {|lit| :string}": "[{#b}Ɓöļð~~{/b} {|lit| :string}]",
         "Привет {$name}": "[Привет~~~ {$name}]",
-        ".match $a * {{}}": ["missing_selector_annotation", 7, 9]
+        ".match $a * {{}}": ["missing_selector_annotation", 1, 7, 9]
       },
       {
         "  a  ": "[  a  ]",
