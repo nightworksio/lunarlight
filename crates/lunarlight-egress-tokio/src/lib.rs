@@ -98,10 +98,13 @@ mod wire;
 use lunarlight_egress::{Egress, Policy};
 
 pub use blocking::Blocking;
-pub use lunarlight_native::clients::PerClient;
-pub use lunarlight_native::{BuildError, SystemResolver};
 pub use native::Native;
 pub use tunnels::{TunnelBounds, TunnelEnd, TunnelHow, TunnelNote, TunnelProxy};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_native::clients::PerClient;
+pub use lunarlight_native::{BuildError, SystemResolver};
 
 /// Connections that are made where `policy` allows and nowhere else,
 /// looking names up as this machine does.
