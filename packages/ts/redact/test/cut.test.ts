@@ -22,7 +22,9 @@ test('the text of a vector is answered the same wherever it is cut', () => {
 test('any text is redacted the same whole, twice and in pieces', () => {
     const below = numbers(0x9e37_79b9);
     const parts = ['a', 'b', 'c', '#', '[X]', '[', 'X', ']', '\n', '\r', 'ab'];
-    const values = ['ab', 'bca', 'a\nb', 'X', ']a', 'b[', 'c\n\nc', 'aaa'];
+    // What a URL, a form and a JSON string escape, whole and in part.
+    parts.push('%62', String.raw`\u0061`, '\\', '%', '+', ' ');
+    const values = ['ab', 'bca', 'a\nb', 'X', ']a', 'b[', 'c\n\nc', 'aaa', 'a b'];
     const shapes = [
         { name: 'run', pattern: '#([a-c]+)' },
         { name: 'end', pattern: 'c$' },

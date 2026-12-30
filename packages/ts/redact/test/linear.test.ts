@@ -68,6 +68,15 @@ test('twice the text is twice the work', () => {
     }
 });
 
+test('a line with no escape is looked along once for each reading, and not read', () => {
+    const plain = 'a plain line '.repeat(8);
+    const work = (...values: string[]) => {
+        const redactor = new Redactor({ shapes: [], keys: {}, known: known(...values) });
+        return looks(() => redactor.text(plain));
+    };
+    expect(work('secret') - work()).toBe(3 * (plain.length + 1));
+});
+
 test('a line in many pieces is not read again for each', () => {
     const redactor = new Redactor({ known: known('one\ntwo') });
     const work = (length: number) => {

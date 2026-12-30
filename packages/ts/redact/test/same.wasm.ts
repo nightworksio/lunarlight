@@ -203,7 +203,7 @@ test('a text with half of a pair of surrogates is spelled as the package spells 
     for (const value of ['a\ud800b', '\udc00', 'é \u{1F600}']) {
         const [own, theirs] = await twice(() => [
             spelled(value, 'written'),
-            spelled(value, 'json'),
+            spelled(value, 'base64'),
             spellings(new Secret(value)).map((one) => one.expose()),
             spellingsInEitherCase(new Secret(value)).map((one) => one.expose()),
         ]);

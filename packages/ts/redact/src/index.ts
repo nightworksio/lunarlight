@@ -29,8 +29,8 @@
  *   is written, and hands back a {@link Checked} text. It shares no code with the redactor, so a fault
  *   in one is not hidden by the other, and it reads a text as it is and as JSON, URLs, forms, XML,
  *   Base64 and hexadecimal write one, {@link MOST_LAYERS} deep.
- * - **Spellings** ({@link spellings}): a known value as a URL, a form, a JSON string and Base64 write
- *   it, each a value of its own to hand a redactor.
+ * - **Spellings** ({@link spellings}): a known value as Base64 writes it, each a value of its own to
+ *   hand a redactor. What a URL, a form and a JSON string escape a redactor reads by itself.
  * - **Values learned while the process runs** ({@link Learned}): a token minted at run time, a secret
  *   read when it is first needed, held until they can no longer be valid by a {@link Clock}, and none
  *   let go before its time, however many there are.

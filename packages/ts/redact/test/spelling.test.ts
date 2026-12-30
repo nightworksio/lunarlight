@@ -6,18 +6,11 @@ import { SPELLINGS, spelled, spellings, spellingsInEitherCase } from '../src/ind
 test('every spelling has a name, in the order they are answered in', () => {
     expect(SPELLINGS.map((spelling) => spelled('a b~*', spelling))).toEqual([
         'a b~*',
-        'a%20b~%2A',
-        'a+b%7E*',
-        'a%20b%7E*',
-        'a b~*',
         'YSBifio=',
         'YSBifio',
         'YSBifio=',
         'YSBifio',
     ]);
-    expect(spelled('\u001f\b\f"\u{1F600}/\n\r\t\\', 'json')).toBe(
-        '\\u001f\\b\\f\\"\u{1F600}/\\n\\r\\t\\\\',
-    );
     expect(spelled('\u{FFFF}\u{FFFF}>', 'base64url')).toBe('77-_77-_Pg==');
     expect(spelled('\u{FFFF}\u{FFFF}>', 'base64url_unpadded')).toBe('77-_77-_Pg');
     expect(spelled('\u{FFFF}\u{FFFF}>', 'base64')).toBe('77+/77+/Pg==');
@@ -26,8 +19,6 @@ test('every spelling has a name, in the order they are answered in', () => {
 
 test('each spelling carries the name of the secret', () => {
     expect(spellings(new Secret('a b', 'TOKEN')).map((one) => one.redacted())).toEqual([
-        '[REDACTED:TOKEN]',
-        '[REDACTED:TOKEN]',
         '[REDACTED:TOKEN]',
         '[REDACTED:TOKEN]',
     ]);
@@ -41,6 +32,6 @@ test('each spelling is bound to the hosts the secret is bound to', () => {
         expect(one.bound?.hosts().map(String)).toEqual(['api.example']);
     }
     expect(spellings(new Secret('a b', 'TOKEN')).map((one) => one.bound)).toEqual(
-        Array.from({ length: 4 }, () => undefined),
+        Array.from({ length: 2 }, () => undefined),
     );
 });

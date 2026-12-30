@@ -1,8 +1,10 @@
-// A known value in each way a text carries it.
+// A known value in each way a text carries it that a redactor does not read by itself.
 //
-// A redactor looks for a known value as it is written. A service that echoes it back has often
-// written it again: into a URL, a form, a JSON string or Base64. Each of those is a value of its
-// own to look for, and these are the ones a caller hands to a redactor's `known` beside the value.
+// A redactor looks for a known value as it is written, and in each line as it reads with its
+// escapes decoded: as a URL, a form and a JSON string write it, whichever bytes an encoder escaped
+// and in whichever case it wrote the digits. A value in Base64 is no escape of it but another text,
+// one for each alphabet and padding. These are the ones a caller hands to a redactor's `known`
+// beside the value.
 //
 // Where the wasm module is in use, the module spells a value, unless it holds half of a pair of
 // surrogates.
@@ -17,29 +19,12 @@ import { spelledBy, spellingsBy } from './wasm.ts';
  * One way a text carries a value, by its name in every language.
  *
  * - `written`: as it is.
- * - `url`: percent-encoded as RFC 3986 has a URL's query or path carry it: every byte of its UTF-8
- *   but a letter, a digit, `-`, `.`, `_` and `~` as `%` and two upper-case hexadecimal digits.
- * - `form`: as a form carries it, `application/x-www-form-urlencoded`: a space as `+`, and every
- *   byte but a letter, a digit, `*`, `-`, `.` and `_` as `%` and two upper-case hexadecimal digits.
- * - `form_spaced`: as a form carries it, but with a space as `%20` and not as `+`, as some clients
- *   write one.
- * - `json`: inside a JSON string, without its quotes: `"` and `\` escaped, a control character as
- *   `\n`, `\r`, `\t`, `\b`, `\f` or `\u` and four lower-case hexadecimal digits, and nothing else
- *   escaped.
  * - `base64` and `base64_unpadded`: Base64 with `+` and `/`, padded with `=` and without.
  * - `base64url` and `base64url_unpadded`: Base64 with `-` and `_`, as a URL carries it, padded and
  *   without, as a JWT carries it.
  */
 export type Spelling =
-    | 'written'
-    | 'url'
-    | 'form'
-    | 'form_spaced'
-    | 'json'
-    | 'base64'
-    | 'base64_unpadded'
-    | 'base64url'
-    | 'base64url_unpadded';
+    'written' | 'base64' | 'base64_unpadded' | 'base64url' | 'base64url_unpadded';
 
 /** Every spelling, in the order {@link spellings} answers them in. */
 export { SPELLINGS } from './spelled.ts';
@@ -65,9 +50,9 @@ export function spellings(secret: Secret): Secret[] {
 
 /**
  * The same as {@link spellings}, with each spelling also in lower case and in upper case, for a
- * service that writes back what it was sent in a case of its own: a hexadecimal token, or the
- * digits of a percent-encoding. Each spelling is followed by its lower case and then its upper
- * case, and each text is kept the first time it comes.
+ * service that writes back what it was sent in a case of its own, as a hexadecimal token may be.
+ * Each spelling is followed by its lower case and then its upper case, and each text is kept the
+ * first time it comes.
  *
  * The case is changed for the letters `A` to `Z` alone. Which other letters have a case, and what
  * it is, differs between languages and their versions, and the answer must be the same in each.

@@ -197,8 +197,9 @@ export interface Engine {
  *
  * **What it holds back.**
  *
- * - With known values alone, and neither keys nor shapes: as many bytes as the longest of them and the
- *   marker have together.
+ * - With known values alone, and neither keys nor shapes: as many bytes as the longest of them
+ *   escaped, six for each of its own, the longest escape and the marker have together. It lets go
+ *   between two escapes, so that what is after reads alone as it does in the whole.
  * - With keys or shapes as well: the line that has not ended. Where a known value itself spans lines,
  *   the lines within its length of the end are held back too.
  * - A private key is the one thing that goes on past its line, and nothing of it is held. Its marker is
