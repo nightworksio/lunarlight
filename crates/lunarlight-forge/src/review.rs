@@ -154,6 +154,7 @@ impl Review {
     }
 }
 
+#[cfg(feature = "events")]
 impl Review {
     /// The review `author` sent that stands as `state`, which the forge names
     /// `said`: what Forgejo's hook tells of one.

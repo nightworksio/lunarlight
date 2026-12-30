@@ -156,6 +156,7 @@ pub(crate) fn part_said<'m>(what: &'m dyn Says, said: &'m str) -> Message<'m> {
 }
 
 /// A function says what each file of a write holds, and failed for the one at the path.
+#[cfg(feature = "contents")]
 pub(crate) fn write_untold(path: &str) -> Message<'_> {
     let english = format!("what `{path}` should hold was not told");
     Message::new("forge.write.untold", english)
@@ -163,6 +164,7 @@ pub(crate) fn write_untold(path: &str) -> Message<'_> {
 }
 
 /// The error is one of the messages under `reason`, or one around it. The commits are those a write of many files made before it was refused.
+#[cfg(feature = "contents")]
 pub(crate) fn write_refused(error: &dyn Says, commits: impl Into<Whole>) -> Message<'_> {
     let commits: Whole = commits.into();
     let english = format!("{error}, after {commits} commits were made");
@@ -172,6 +174,7 @@ pub(crate) fn write_refused(error: &dyn Says, commits: impl Into<Whole>) -> Mess
 }
 
 /// The error is one of the messages under `reason`, or one around it. An annotation is a remark on a line of a file, which a check sends the forge.
+#[cfg(feature = "ci")]
 pub(crate) fn annotated_refused(error: &dyn Says, sent: impl Into<Whole>) -> Message<'_> {
     let sent: Whole = sent.into();
     let english = format!("{error}, after {sent} annotations were sent");
@@ -391,19 +394,19 @@ pub(crate) const fn explained_unread_todo() -> Sentence<'static> {
 }
 
 /// A function says what each file of a write holds.
-#[cfg(feature = "problem")]
+#[cfg(all(feature = "problem", feature = "contents"))]
 pub(crate) const fn explained_wanted_what() -> Sentence<'static> {
     Sentence::plain("forge.explained.wanted.what", "What a file should hold could not be told.")
 }
 
 /// A function says what each file of a write holds.
-#[cfg(feature = "problem")]
+#[cfg(all(feature = "problem", feature = "contents"))]
 pub(crate) const fn explained_wanted_todo() -> Sentence<'static> {
     Sentence::plain("forge.explained.wanted.todo", "Read why the function that says what each file holds failed, put that right, then write again.")
 }
 
 /// The path is that of the file in the repository.
-#[cfg(feature = "problem")]
+#[cfg(all(feature = "problem", feature = "contents"))]
 pub(crate) fn wanted_file(path: &str) -> Message<'_> {
     let english = format!("the file at `{path}`");
     Message::new("forge.wanted.file", english)

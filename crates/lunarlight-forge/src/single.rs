@@ -161,7 +161,8 @@ impl Flow for Acting {
     }
 }
 
-#[cfg(test)]
+// The act of the tests is starting a job again, which is CI's.
+#[cfg(all(test, feature = "ci"))]
 mod tests {
     use lunarlight_testkit::exchange::response;
 

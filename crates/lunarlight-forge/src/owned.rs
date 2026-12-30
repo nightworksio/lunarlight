@@ -15,9 +15,9 @@ use serde_json::{Value, json};
 
 use crate::answer::{at_any, filled, json, number};
 use crate::api::{Forge, sized};
-use crate::details::{Property, set};
 use crate::error::{Error, Kind};
 use crate::graphql::{self, Connection, GITLAB_PROJECT, global_number};
+use crate::info::{Property, set};
 use crate::list::{Graphed, List, Weighed};
 use crate::owner::{Owner, OwnerKind};
 

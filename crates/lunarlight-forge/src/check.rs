@@ -10,11 +10,12 @@ use crate::answer::{Counted, Object, checked, json};
 use crate::api::Forge;
 use crate::error::Error;
 use crate::list::{List, Listed};
-use crate::merging::MergeMethod;
 use crate::repository::{Repository, numbered, segment};
 
+#[cfg(feature = "ci")]
 mod rechecking;
 
+#[cfg(feature = "ci")]
 pub use rechecking::{CheckValidators, Rechecked, Rechecking};
 
 /// Where a check stands, as every forge's states are read into one.
@@ -247,6 +248,7 @@ pub(crate) fn status_state(forge: Forge, said: &str, allowed: bool) -> CheckStat
 /// Where a GitLab pipeline or job that says `said`, which may fail where
 /// `allowed`, or a Forgejo run, job or task that says it, stands: Forgejo
 /// names a run's states as no status of its commits is named.
+#[cfg(any(feature = "ci", feature = "events"))]
 pub(crate) fn ran_state(forge: Forge, said: &str, allowed: bool) -> CheckState {
     match (forge, said) {
         (Forge::Forgejo, "success" | "skipped") => CheckState::Passed,
@@ -313,6 +315,7 @@ fn statuses(forge: Forge, body: &[u8]) -> Result<(Vec<Check>, usize), Error> {
 /// shows none to the token.
 #[derive(Debug)]
 pub struct Checking {
+    #[cfg(feature = "ci")]
     lists: Lists,
     runs: Option<List<Check>>,
     statuses: List<Check>,
@@ -348,6 +351,7 @@ impl Lists {
         Checking {
             runs: self.runs(),
             statuses: self.statuses(),
+            #[cfg(feature = "ci")]
             lists: self,
             on_runs: false,
             found: Vec::new(),
@@ -402,6 +406,37 @@ impl Flow for Checking {
         }
         let found = std::mem::take(&mut self.found);
         Ok(Step::Done(Some(Listed::new(found, self.whole))))
+    }
+}
+
+/// How a pull request's commits are brought into its base.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum MergeMethod {
+    /// A merge commit.
+    Merge,
+    /// One commit of all its changes.
+    Squash,
+    /// Each of its commits, made again on the base.
+    Rebase,
+    /// The base moved on to its head, where the head holds the base: on
+    /// Forgejo alone, whose call names it.
+    FastForward,
+}
+
+impl MergeMethod {
+    /// Every method, in this order.
+    pub const ALL: [Self; 4] = [Self::Merge, Self::Squash, Self::Rebase, Self::FastForward];
+
+    /// Its name, as each language writes it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Merge => "merge",
+            Self::Squash => "squash",
+            Self::Rebase => "rebase",
+            Self::FastForward => "fast_forward",
+        }
     }
 }
 

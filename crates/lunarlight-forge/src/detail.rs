@@ -97,6 +97,7 @@ pub(crate) struct Detail {
     pub(crate) locked: bool,
 }
 
+#[cfg(feature = "events")]
 impl Detail {
     /// What a webhook's GitLab merge request whose `state` is `said` says:
     /// that it is locked, where it is, its `reviewers` and where its merge

@@ -300,6 +300,7 @@ fn installation(_: Forge, body: &[u8]) -> Result<Option<Installation>, Error> {
 
 /// The installations one page of an owner's or a user's lists, which
 /// GitHub writes as its `installations`, and how many.
+#[cfg(feature = "admin")]
 pub(crate) fn installations(_: Forge, body: &[u8]) -> Result<(Vec<Installation>, usize), Error> {
     let read = json::<HubInstallations>(body)?
         .installations
@@ -311,6 +312,7 @@ pub(crate) fn installations(_: Forge, body: &[u8]) -> Result<(Vec<Installation>,
 }
 
 /// A page of installations, as GitHub writes one.
+#[cfg(feature = "admin")]
 #[derive(Deserialize)]
 struct HubInstallations {
     installations: Vec<HubInstallation>,

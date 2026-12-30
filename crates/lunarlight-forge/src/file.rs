@@ -28,15 +28,24 @@ use crate::issue::blank;
 use crate::repository::{MOST_NAME, Repository, queried, segment};
 
 mod author;
+#[cfg(any(feature = "contents", feature = "graphql"))]
+mod empty;
+#[cfg(feature = "graphql")]
 mod founding;
+#[cfg(feature = "graphql")]
 mod graphed;
+#[cfg(feature = "graphql")]
 mod known;
 mod ladder;
+#[cfg(feature = "graphql")]
 mod many;
 mod moving;
+#[cfg(feature = "contents")]
 mod orphan;
+#[cfg(feature = "contents")]
 mod set;
 mod swap;
+#[cfg(feature = "graphql")]
 mod texts;
 
 use author::Signed;
@@ -44,15 +53,22 @@ pub(crate) use ladder::moved;
 use ladder::{Head, Ladder};
 
 pub use author::Author;
+#[cfg(feature = "graphql")]
 pub use founding::Founding;
+#[cfg(feature = "graphql")]
 pub use graphed::CommittingGraphed;
+#[cfg(feature = "graphql")]
 pub use known::{
     CommittingAt, Files, MOST_INLINE_TEXT, MOST_TREE_ENTRIES, MOST_TREE_TEXT, Replacing,
 };
+#[cfg(feature = "graphql")]
 pub use many::{FileRead, ReadingFiles};
+#[cfg(feature = "contents")]
 pub use orphan::{Ensured, Ensuring, Orphaning};
+#[cfg(feature = "contents")]
 pub use set::{MOST_WRITTEN, Wanted, WriteError, Writing};
 pub use swap::MovingFrom;
+#[cfg(feature = "graphql")]
 pub use texts::{FileAt, MOST_TEXTS, ReadingTexts};
 
 /// The most bytes of a file's path read: as long a path as git and the

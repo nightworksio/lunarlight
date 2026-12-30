@@ -199,6 +199,7 @@ fn page(forge: Forge, body: &[u8]) -> Result<Vec<Weighed<CommitStatus>>, Error> 
 }
 
 /// The status `forge` answered one set on a commit with, as it lists one.
+#[cfg(feature = "ci")]
 pub(crate) fn set(forge: Forge, body: &[u8]) -> Result<CommitStatus, Error> {
     match forge {
         Forge::GitLab => json::<LabStatus>(body)?.read(),

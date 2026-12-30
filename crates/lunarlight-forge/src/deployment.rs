@@ -5,8 +5,11 @@ use jiff::Timestamp;
 use serde::Deserialize;
 
 use crate::account::{Account, HubUser, LabUser};
-use crate::answer::{at_any, filled, hook_at_any, json, number};
+#[cfg(feature = "events")]
+use crate::answer::hook_at_any;
+use crate::answer::{at_any, filled, json, number};
 use crate::api::Forge;
+#[cfg(feature = "events")]
 use crate::branch::full_sha;
 use crate::error::{Error, Kind};
 use crate::list::List;
@@ -436,6 +439,7 @@ impl HubStatus {
 }
 
 /// A deployment, as GitLab's hook describes one: the hook itself.
+#[cfg(feature = "events")]
 #[derive(Deserialize)]
 pub(crate) struct LabHooked {
     #[serde(deserialize_with = "number")]
@@ -460,6 +464,7 @@ pub(crate) struct LabHooked {
     user: Option<LabUser>,
 }
 
+#[cfg(feature = "events")]
 impl LabHooked {
     /// The deployment it describes. The hook names the commit by a sha cut
     /// short and by its page, whose URL ends with the whole of it.

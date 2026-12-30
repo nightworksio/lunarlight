@@ -7,7 +7,9 @@ use jiff::tz::Offset;
 use lunarlight_http::Method;
 use serde::Deserialize;
 
-use crate::answer::{Counted, at, at_any, hook_at_any, json, number};
+#[cfg(feature = "events")]
+use crate::answer::hook_at_any;
+use crate::answer::{Counted, at, at_any, json, number};
 use crate::api::{Forge, sized};
 use crate::error::{Error, Kind};
 use crate::list::List;
@@ -198,6 +200,7 @@ impl LabMilestone {
 
     /// The milestone it describes, as a webhook writes one: its times as
     /// those of any of GitLab's hooks.
+    #[cfg(feature = "events")]
     pub(crate) fn hooked(self) -> Result<Milestone, Error> {
         self.timed(hook_at_any)
     }

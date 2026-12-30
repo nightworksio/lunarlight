@@ -3,9 +3,11 @@
 //! GitHub's merge queue, which its GraphQL API alone takes, and GitLab's
 //! merge trains. Forgejo has no queue.
 
+#[cfg(feature = "pulls")]
 mod asking;
 mod entries;
 
+#[cfg(feature = "pulls")]
 pub use asking::Asking;
 pub use entries::{QueueEntry, QueueState};
 
@@ -14,12 +16,11 @@ use serde::Deserialize;
 use serde::de::IgnoredAny;
 use serde_json::{Value, json};
 
-use crate::answer::{Counted, checked, declined, json};
+use crate::answer::{Counted, checked, declined, json, reasoned};
 use crate::api::Forge;
 use crate::branch::full_sha;
 use crate::error::{Error, Kind};
 use crate::graphql;
-use crate::merging::reasoned;
 use crate::repository::{Repository, numbered};
 
 /// The mutation handing a pull request to GitHub's merge queue, naming the

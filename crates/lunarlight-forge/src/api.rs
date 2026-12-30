@@ -444,6 +444,7 @@ impl Api {
     }
 
     /// Whether the token its requests carry is a CI job's.
+    #[cfg(feature = "admin")]
     pub(crate) const fn job_token(&self) -> bool {
         matches!(&self.access, Some(Access { job: true, .. }))
     }
