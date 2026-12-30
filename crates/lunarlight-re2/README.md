@@ -20,6 +20,9 @@ matches, so `rust` writes each part out rather than passing it on:
 - Rust reads `a**`, `x{2}{3}`, `\<` and the flags `x`, `u` and `R`, which
   Go refuses, so they are refused here too, as is `(a{40}){40}`, whose
   repetitions within one another make more than a thousand;
+- Go takes a group's name that starts with a digit, and one name given
+  to two groups, which Rust refuses, so every group is written as a
+  plain `(`, its name answered beside the text by `written`;
 - Go repeats the item before flags set alone, as `a(?i)*`, and Rust
   repeats nothing after them, so such flags are written after the
   repetition that follows them.
