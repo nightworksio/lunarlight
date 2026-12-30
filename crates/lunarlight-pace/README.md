@@ -21,7 +21,7 @@ What is here:
   sets no deadline, and then a deadline cannot be set on it.
 - `Rate`, a token bucket, and `Budget`, the most a run may send and
   read, with `Spent` for the limit a refused request met.
-- `Allowance`, what a run may spend in a `Unit` the caller names,
+- `Allowance`, what a run may spend in a `Currency` the caller names,
   tokens, characters, requests or bytes, reserved at an estimate before
   a piece of work starts and settled to what it came to, with
   `Overdrawn` for a piece of work it cannot pay for. A text is
