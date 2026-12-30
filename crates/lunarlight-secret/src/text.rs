@@ -27,7 +27,7 @@ pub enum Segment {
 /// after it is redacted, with nothing guessed. Its `Debug`, its `Display` and
 /// its `Serialize` write the redacted text, and the text with its values
 /// leaves only through [`SecretText::expose`].
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Clone, PartialEq, Eq, Default)]
 pub struct SecretText(Vec<Segment>);
 
 impl SecretText {
@@ -298,6 +298,15 @@ impl fmt::Display for SecretText {
             Segment::Plain(text) => f.write_str(text),
             Segment::Secret(secret) => fmt::Display::fmt(secret, f),
         })
+    }
+}
+
+/// The redacted text, the same as `Display` writes, as `Secret`'s is: a
+/// text that reaches a log through `{:?}` reads as one that reaches it
+/// through `{}`, and as the TypeScript inspector prints it.
+impl fmt::Debug for SecretText {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
     }
 }
 
