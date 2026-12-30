@@ -87,7 +87,6 @@ writes it. V8 writes a space where CLDR has a narrow one, as before
 `PM`. A locale the runtime has no dates for is written in English,
 where the crate writes CLDR's root.
 
-Text is put in NFC by the runtime's own `String.prototype.normalize`.
 
 What is wrong with a message is a `MessageError`, and a message or a header
 that cannot be read is an `Unreadable`, whose `kind` is its first error's; an
@@ -109,3 +108,15 @@ One of [Lunarlight](../../../README.md)'s independent components: take it
 alone. It is open source under the
 [MIT licence](../../../LICENSE-MIT) or the [Apache License 2.0](../../../LICENSE-APACHE),
 as you choose.
+
+## The runtime's Unicode
+
+Text is put in NFC by the runtime's own `String.prototype.normalize`, by the
+Unicode the engine was built with, where the Rust crate normalises by the
+data of `icu_normalizer`. The letters and digits of a Laravel name are
+`@nightworksio/lunarlight-unicode`'s, the crate's tables; normalisation
+is left to the runtime, which a table of its own would make large.
+
+A runtime whose Unicode is older than the unicode crate's, 17.0.0, can
+answer otherwise of a character a later version added.
+`tools/runtime.test.ts` fails on such a runtime.
