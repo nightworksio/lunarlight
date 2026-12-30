@@ -535,7 +535,12 @@ pub const TABLE: Table<Layer> = Table {
     // versions are `version`'s, beside a dependency bot's titles. A tunnel's proxy head, and a
     // request sent through `egress`'s policy to a client, are the crate's:
     // every twin judges a connection its host dials itself.
+    // The calendar's counts past the years a double counts exactly are the
+    // crate's alone too: the TypeScript package refuses them, and the crate
+    // counts them in an i64 until it saturates.
     crate_only: &[
+        "calendar/civil/past-a-double",
+        "calendar/days/past-a-double",
         "ci/action",
         "ci/annotation",
         "ci/continuing",
