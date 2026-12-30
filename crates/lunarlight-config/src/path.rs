@@ -223,9 +223,14 @@ fn about(error: Error, path: &[&str]) -> Error {
     match error.reason() {
         Kind::Path
         | Kind::Json(Json::NoPath | Json::Mismatch)
-        | Kind::Yaml(Yaml::NoPath | Yaml::Mismatch | Yaml::NotScalar | Yaml::Shared | Yaml::Flow) => {
-            error.about(path)
-        }
+        | Kind::Yaml(
+            Yaml::NoPath
+            | Yaml::Mismatch
+            | Yaml::NotScalar
+            | Yaml::Shared
+            | Yaml::Flow
+            | Yaml::LongKey,
+        ) => error.about(path),
         _ => error,
     }
 }
