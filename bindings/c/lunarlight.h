@@ -2653,18 +2653,19 @@ enum LunarlightStatus lunarlight_webhook_check_jwks(const uint8_t *jwks,
                                                     size_t jwks_len,
                                                     struct LunarlightFailure *failure);
 
-// What was proven, as JSON: `{ "scheme", "proof", "id", "until" }`.
+// What was proven, as JSON: `{ "scheme", "proof", "id", "until", "key",
+// "digest" }`, as the bridge's `Verified::proven` writes it.
 enum LunarlightStatus lunarlight_verified_proven(const struct LunarlightVerified *verified,
                                                  struct LunarlightBuffer *out,
                                                  struct LunarlightFailure *failure);
 
 // Accepts the delivery unless the host's store was told of it before,
 // which the store is asked as a question: `DONE` with what was proven
-// written to `out` as JSON, `{ "scheme", "proof", "id", "until" }`, or
-// `ASKS` with the task that waits for the store written to `task`. It is
-// remembered until the instant in RFC 3339 at `until`. The delivery is
-// lent and not given: `verified` is still the host's after, and is the
-// delivery accepted.
+// written to `out` as JSON, `{ "scheme", "proof", "id", "until", "key",
+// "digest" }`, or `ASKS` with the task that waits for the store written to
+// `task`. It is remembered until the instant in RFC 3339 at `until`. The
+// delivery is lent and not given: `verified` is still the host's after,
+// and is the delivery accepted.
 //
 // # Safety
 //
