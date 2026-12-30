@@ -64,7 +64,7 @@ export interface Annotated {
  * GitHub takes when the run is changed, and refuses the change by a kind.
  */
 export function annotated(report: Report, unplaced: string | undefined): Annotated {
-    const placed: Placed[] = [];
+    const annotations: Placed[] = [];
     const left: Checked[] = [];
     for (const checked of report.checks) {
         const level = LEVELS[checked.finding.status];
@@ -78,7 +78,7 @@ export function annotated(report: Report, unplaced: string | undefined): Annotat
             continue;
         }
         const column = location?.column;
-        placed.push({
+        annotations.push({
             checked,
             path,
             line: location?.line ?? 1,
@@ -88,7 +88,7 @@ export function annotated(report: Report, unplaced: string | undefined): Annotat
             message: message(checked),
         });
     }
-    return { placed, unplaced: left };
+    return { placed: annotations, unplaced: left };
 }
 
 /**
