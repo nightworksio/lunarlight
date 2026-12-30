@@ -108,6 +108,13 @@ The others are in [L2 engines](l2.md),
   never the text, and behind the `problem` feature it and a `WriteError`
   explain themselves as a `Problem`. Vectors under `vectors/crawl/`, RFC
   9309's examples among them.
+- `Sitemap::within` says whether an entry's address is within the site
+  of the sitemap, read from a URL through `url`: the same scheme, host
+  and port, and for a page a path under the sitemap's directory, as the
+  sitemap protocol holds it; an index lists sitemaps anywhere on its
+  site. Reading keeps every entry and only tells, since a site's
+  robots.txt may name another's sitemap: the caller decides what it
+  fetches.
 - What each refusal says is a message of the crate's catalog, and
   `said()` its id with its arguments.
 - The TS package reads and writes the same files with its own code and
