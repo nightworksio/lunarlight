@@ -316,6 +316,10 @@ A build that has to ask before it answers, as one that reads an OpenID
 provider's metadata first, is an `async fn`. `serve!` takes it as it
 takes one that answers at once, on this host and over Fetch alike.
 
+A build that fails says why on the console only where its error is a
+`Told`, whose words are written in the application's source. Any other
+error may quote what was answered, and is not written.
+
 Build it for `wasm32-unknown-unknown` and run `wasm-bindgen` over it; the
 crate's `worker.js` is the Worker's main module:
 
