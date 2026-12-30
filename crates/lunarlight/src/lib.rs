@@ -215,6 +215,9 @@ pub use lunarlight_typed as typed;
 #[cfg(feature = "url")]
 pub use lunarlight_url as url;
 
+#[cfg(feature = "vendors")]
+pub use lunarlight_vendors as vendors;
+
 #[cfg(feature = "version")]
 pub use lunarlight_version as version;
 

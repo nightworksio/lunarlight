@@ -1945,6 +1945,7 @@ dependencies = [
  "lunarlight-unicode",
  "lunarlight-units",
  "lunarlight-url",
+ "lunarlight-vendors",
  "lunarlight-version",
  "lunarlight-webauthn",
  "lunarlight-webhook",

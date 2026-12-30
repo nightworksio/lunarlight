@@ -106,6 +106,7 @@ values = [
   "trace",
   "typed",
   "url",
+  "vendors",
   "version",
   "wrangler",
   "xml",
@@ -466,6 +467,7 @@ unicode = ["dep:lunarlight-unicode"]
 units = ["dep:lunarlight-units"]
 withheld = ["dep:lunarlight-withheld"]
 url = ["dep:lunarlight-url"]
+vendors = ["dep:lunarlight-vendors"]
 version = ["dep:lunarlight-version"]
 wrangler = ["dep:lunarlight-wrangler"]
 webauthn = ["dep:lunarlight-webauthn"]
@@ -607,6 +609,7 @@ lunarlight-typed = { workspace = true, optional = true }
 lunarlight-unicode = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }
 lunarlight-url = { workspace = true, optional = true }
+lunarlight-vendors = { workspace = true, optional = true }
 lunarlight-version = { workspace = true, optional = true }
 lunarlight-wrangler = { workspace = true, optional = true }
 lunarlight-webauthn = { workspace = true, optional = true }
