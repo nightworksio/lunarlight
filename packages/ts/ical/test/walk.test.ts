@@ -212,28 +212,35 @@ test('a count of periods that each hold as many times is reached by division', (
     expect([one.times, one.offered]).toEqual([[], 1]);
 });
 
-test('a period before the window is one step whatever its days', () => {
-    // The 29th of February is in some years and not others, so each year from 1980 is examined,
-    // but those that end by the window are a step each: the time of day, 48 years to 2027, and
-    // 2028's 366 days.
+test('a period before the window is one step once one of its shape was examined', () => {
+    // The 29th of February is in some years and not others, so the years from 1981 to 2027 are
+    // examined until one of each of their 28 shapes was, of 10,227 days, and the other 19 are a
+    // step each: with the time of day, 1980, the start's, and 2028, in the window.
     const [leap, leapWalked] = stepped(
         'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29;COUNT=100',
         wall(1980, 2, 29),
         ends([2028, 12, 31], wall(2028, 1, 1)),
     );
-    expect([leapWalked.times.map(iso), leap]).toEqual([['2028-02-29T00:00:00'], 1 + 48 + 366]);
-    // Each year holds one time on the 1st of January: the start's year is a step, the 45 after it
-    // are counted, and 2026 is examined.
+    expect([leapWalked.times.map(iso), leap, leapWalked.checked]).toEqual([
+        ['2028-02-29T00:00:00'],
+        1 + 366 + 10_227 + 19 + 366,
+        366 + 10_227 + 366,
+    ]);
+    // Each year holds one time on the 1st of January: the start's year is examined, the 45 after
+    // it are counted, and 2026 is examined.
     const [yearly, yearlyWalked] = stepped(
         'FREQ=YEARLY;COUNT=100',
         wall(1980, 1, 1),
         ends([2026, 12, 31], wall(2026, 1, 1)),
     );
-    expect([yearlyWalked.times.map(iso), yearly]).toEqual([['2026-01-01T00:00:00'], 1 + 1 + 365]);
-    // A rule with no count takes no period before the window's: April's quarter ends before June,
-    // a step, and July is past the last day.
+    expect([yearlyWalked.times.map(iso), yearly]).toEqual([
+        ['2026-01-01T00:00:00'],
+        1 + 366 + 365,
+    ]);
+    // A rule with no count takes no period before the window's but the one that holds it, which is
+    // examined: April ends before June, its 30 days, and July is past the last day.
     const quarters = ends([2026, 6, 30], wall(2026, 6, 1));
-    expect(stepped('FREQ=MONTHLY;INTERVAL=3', wall(2000, 1, 1), quarters)[0]).toBe(2);
+    expect(stepped('FREQ=MONTHLY;INTERVAL=3', wall(2000, 1, 1), quarters)[0]).toBe(1 + 30);
     // Hundreds of counted rules from decades ago leave the budget to the walks after them.
     const budget = new Budget();
     for (let each = 0; each < 300; each += 1) {
@@ -245,6 +252,47 @@ test('a period before the window is one step whatever its days', () => {
         );
         expect([walked.times.map(iso), walked.cutShort]).toEqual([['2026-01-05T09:00:00'], false]);
     }
+});
+
+test('rules of centuries ago that name nothing pay for every day they look at', () => {
+    // February has no 30th, so no year is counted by division: those from 1701 to 2025 are
+    // examined until one of each shape was, and the rest are a step each, 11,255 steps for 10,957
+    // days. 415 of them are walked whole, and the budget cuts short each after them, every day a
+    // rule looked at a step taken before.
+    const rule = Rule.parse('FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30;COUNT=5');
+    const window = ends([2026, 12, 31], wall(2026, 1, 1));
+    const budget = new Budget();
+    let [whole, checked] = [0, 0];
+    for (let each = 0; each < 1000; each += 1) {
+        const before = budget.steps;
+        const walked = walkWithin(rule, wall(1700, 2, 1), window, budget);
+        expect(walked.times).toEqual([]);
+        expect(walked.checked).toBeLessThanOrEqual(before - budget.steps);
+        if (!walked.cutShort) {
+            whole += 1;
+            expect([walked.checked, before - budget.steps]).toEqual([10_957, 11_255]);
+        }
+        checked += walked.checked;
+    }
+    expect(whole).toBe(415);
+    expect(checked).toBeLessThanOrEqual(MOST_STEPS_OF_AN_EXPANSION);
+});
+
+test('a period past the until is examined and ends the walk', () => {
+    // Each year to 2032 is counted, 4 of them from one of their shape; a year past the until is
+    // examined, though 2036 is of 2008's shape, and its 29th of February ends the walk.
+    const until = wall(2032, 12, 31, 23, 59, 59);
+    const [steps, walked] = stepped(
+        'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29;COUNT=1000',
+        wall(2000, 2, 29),
+        { from: wall(2100, 1, 1), last: wall(2101, 1, 1), pastUntil: (at) => at > until },
+    );
+    expect([walked.times, walked.cutShort, steps, walked.checked]).toEqual([
+        [],
+        false,
+        1 + 366 + 10_231 + 3 * 365 + 366,
+        366 + 10_227 + 3 * 365 + 366,
+    ]);
 });
 
 test('a count reached by division names what a walk from the start names', () => {
