@@ -1,0 +1,32 @@
+{
+  "component": "pace",
+  "case": "failure/an-answer-naming-its-wait-is-tried-after-it",
+  "input": {
+    "failure": {
+      "made": "answered",
+      "reason": "unavailable",
+      "answer": {
+        "status": 503,
+        "headers": [
+          [
+            "Retry-After",
+            "7"
+          ]
+        ]
+      }
+    },
+    "attempt": 1,
+    "most": 3,
+    "longest_ms": 60000
+  },
+  "expect": {
+    "ok": {
+      "kind": "after",
+      "passes": true,
+      "named_ms": 7000,
+      "decided": {
+        "wait_ms": 7000
+      }
+    }
+  }
+}

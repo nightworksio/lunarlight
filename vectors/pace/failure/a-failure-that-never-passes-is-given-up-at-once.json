@@ -1,0 +1,26 @@
+{
+  "component": "pace",
+  "case": "failure/a-failure-that-never-passes-is-given-up-at-once",
+  "input": {
+    "failure": {
+      "made": "never",
+      "reason": "gone"
+    },
+    "attempt": 1,
+    "most": 3,
+    "longest_ms": 60000
+  },
+  "expect": {
+    "ok": {
+      "kind": "never",
+      "passes": false,
+      "named_ms": null,
+      "decided": {
+        "given_up": {
+          "kind": "refused",
+          "said": "gone"
+        }
+      }
+    }
+  }
+}
