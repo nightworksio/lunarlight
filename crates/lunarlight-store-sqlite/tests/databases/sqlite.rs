@@ -97,6 +97,66 @@ async fn a_file_is_its_owner_s_alone_and_is_there_the_next_time() {
     );
 }
 
+/// One copied in, or made by another tool for everyone to read, is made its
+/// owner's alone as it is opened, and so is a log left beside it. The bits of
+/// its owner's are kept.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_file_that_others_could_read_is_made_its_owner_s_alone() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+    let set = |path: &Path, mode| {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    let directory = Directory::new("loose");
+    let path = directory.file();
+    let sql = opened(&path);
+    sql.transaction(vec![change("CREATE TABLE notes (id BIGINT)")])
+        .await
+        .unwrap();
+    drop(sql);
+    // An empty log is one SQLite reads as holding nothing, and keeps.
+    let wal = directory.0.join("store.sqlite-wal");
+    std::fs::write(&wal, "").unwrap();
+    set(&path, 0o664);
+    set(&wal, 0o646);
+    let sql = opened(&path);
+    assert_eq!(mode(&path), 0o600);
+    assert_eq!(mode(&wal), 0o600);
+    for file in std::fs::read_dir(&directory.0).unwrap() {
+        let file = file.unwrap().path();
+        assert_eq!(mode(&file), 0o600, "{}", file.display());
+    }
+    let read = sql.transaction(vec![query("SELECT id FROM notes")]);
+    assert_eq!(read.await.unwrap(), [Answer::named(["id"], vec![])]);
+    drop(sql);
+    set(&path, 0o754);
+    drop(opened(&path));
+    assert_eq!(mode(&path), 0o700);
+}
+
+/// A file whose mode cannot be read is not passed over, so a database or a
+/// log beside it that others could read is never left as it is.
+#[cfg(unix)]
+#[test]
+fn a_file_that_cannot_be_made_its_owner_s_alone_is_not_opened() {
+    let unopened = |path: &Path| {
+        let error = Sqlite::open(path, BUSY).unwrap_err();
+        assert_eq!(error.failed(), FailedKind::Unavailable);
+        let made = format!("{} cannot be made its owner's alone: ", path.display());
+        assert!(error.reason().starts_with(&made), "{error}");
+    };
+    let directory = Directory::new("looped");
+    let path = directory.file();
+    drop(opened(&path));
+    let wal = directory.0.join("store.sqlite-wal");
+    std::os::unix::fs::symlink(&wal, &wal).unwrap();
+    unopened(&path);
+    let looped = directory.0.join("looped.sqlite");
+    std::os::unix::fs::symlink(&looped, &looped).unwrap();
+    unopened(&looped);
+}
+
 #[tokio::test]
 async fn an_answer_names_its_columns_as_sqlite_reports_them() {
     let sql = Sqlite::in_memory().unwrap();
@@ -150,9 +210,10 @@ fn a_file_that_cannot_be_made_or_is_no_database_is_not_opened() {
     let error = Sqlite::open(&missing, BUSY).unwrap_err();
     assert_eq!(error.failed(), FailedKind::Unavailable);
     assert!(
-        error
-            .reason()
-            .starts_with(&format!("{} cannot be made: ", missing.display())),
+        error.reason().starts_with(&format!(
+            "{} cannot be made its owner's alone: ",
+            missing.display()
+        )),
         "{error}"
     );
     let path = directory.file();
