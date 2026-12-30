@@ -4,7 +4,7 @@ import { Credential } from '@nightworksio/lunarlight-http';
 import { codes } from '@nightworksio/lunarlight-problem';
 import { expect, test } from 'vitest';
 
-import { ForgeError, KINDS, type Kind } from '../src/index.ts';
+import { ForgeError, KINDS, type Kind, says } from '../src/index.ts';
 
 const UNASKED = 'Nothing was asked of the forge.';
 const REFUSED = 'Nothing the forge answered was used.';
@@ -171,6 +171,7 @@ test('each kind says what is wrong, and explains it, as the crate does', () => {
     for (const [kind, sentence, [what, means, todo]] of SAID) {
         const error = new ForgeError(kind);
         expect([error.name, error.kind, error.message]).toEqual(['ForgeError', kind, sentence]);
+        expect(says(kind)).toBe(sentence);
         const problem = error.explain(code);
         expect([problem.what, problem.means, problem.todo, problem.detail]).toEqual([
             what,

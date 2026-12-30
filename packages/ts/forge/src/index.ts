@@ -137,7 +137,7 @@ export { MovingFrom } from './swap.ts';
 export { Author } from './author.ts';
 export { Fixed, Lent, type Now, RENEWED_BEFORE, Renewing, type Tokens } from './tokens.ts';
 export { ENTRY_KINDS, Entry, type EntryKind } from './tree.ts';
-export { type Context, ForgeError, KINDS, type Kind } from './error.ts';
+export { type Context, ForgeError, KINDS, type Kind, says } from './error.ts';
 export type { Properties, RepositoryInfo } from './info.ts';
 export {
     AGENT,
