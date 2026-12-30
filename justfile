@@ -20,7 +20,7 @@ default:
 # which needs cbindgen and Miri (`c`), the Python extension and packages,
 # which need uv and a Python (`python`), the Go module, which needs Go and
 # staticcheck (`go`), the JVM packages, which need three Javas (`jvm`), each crate built by itself (`alone`), Moth's hosts,
-# which need the target of each (`moth-hosts`), the clients moth-contract
+# which need the target of each (`moth-hosts`), the clients contract
 # writes, which need node, a Python and PHP (`contract-clients`), the
 # lines codegen's layouts are held to, which need the TypeScript packages
 # installed (`codegen-layout`), and what runs nightly: the benchmarks
@@ -420,11 +420,11 @@ node *ARGS:
 # It needs node 22.18 or later, a Python of 3.12 or later and PHP 8.4 or
 # later.
 
-# The clients moth-contract writes in Python, PHP and TypeScript, each
+# The clients contract writes in Python, PHP and TypeScript, each
 # compiled and run by its language's own program, node for TypeScript, and
 # testkit's limit on a script that node runs.
 contract-clients:
-    cargo nextest run --locked -p lunarlight-moth-contract -p lunarlight-testkit --run-ignored only
+    cargo nextest run --locked -p lunarlight-contract -p lunarlight-testkit --run-ignored only
 
 # It needs a Python of 3.11 or later, whose pip installs what the suite asks
 # for, so run it in a virtual environment; faketime; and the network, as it

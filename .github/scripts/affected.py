@@ -64,7 +64,7 @@ CRATES = {
     # Beside those it is listed for, the bundler, whose module runs in Deno,
     # and what serves the build it leaves.
     "deno-kv": {"lunarlight-bundle", "lunarlight-moth-spa"} | hosted("deno"),
-    "contract-clients": {"lunarlight-moth-contract", "lunarlight-testkit"},
+    "contract-clients": {"lunarlight-contract", "lunarlight-testkit"},
     # The client the suite is run over is an example of the adapter's.
     "tuf": {"lunarlight-egress-reqwest", "lunarlight-tuf"},
     "codegen-layout": {"lunarlight-codegen"},
