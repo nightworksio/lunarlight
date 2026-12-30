@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 
+use lunarlight_bytes::decimal;
 use lunarlight_encoding::decode_base64_lenient;
 
 use super::{
@@ -269,11 +270,12 @@ impl<'t> Reader<'t> {
         } else {
             None
         };
+        // Each run is digits, one at least, and no longer than its bound, so
+        // no value comes near what an `i64` holds; one would be held to it.
         let digits = |bytes: &[u8]| {
-            bytes.iter().fold(0_i64, |sum, digit| {
-                sum.saturating_mul(10)
-                    .saturating_add(i64::from(digit.saturating_sub(b'0')))
-            })
+            decimal(bytes, i64::MAX.unsigned_abs())
+                .and_then(|value| i64::try_from(value).ok())
+                .unwrap_or(i64::MAX)
         };
         let sign: i64 = if negative { -1 } else { 1 };
         match fraction {
