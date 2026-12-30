@@ -227,6 +227,7 @@
   "MOST_EVENT_BYTES": 26214400,
   "MOST_FILE_PATH": 4096,
   "MOST_GITLAB_NAMES": 22,
+  "MOST_INLINE_TEXT": 1048576,
   "MOST_ITEMS": 1000,
   "MOST_LOGIN": 255,
   "MOST_NAME": 1024,
@@ -236,7 +237,10 @@
   "MOST_PATH": 1024,
   "MOST_PUSHED": 2048,
   "MOST_SAID": 512,
+  "MOST_TEXTS": 100,
   "MOST_TOKEN_REPOSITORIES": 500,
+  "MOST_TREE_ENTRIES": 1000,
+  "MOST_TREE_TEXT": 4194304,
   "NAMESPACE_KINDS": [
     "user",
     "group"
@@ -270,6 +274,7 @@
     "deleted",
     "other"
   ],
+  "RENEWED_BEFORE": 300,
   "REPOSITORY_ORDERS": [
     "by_name",
     "by_creation",

@@ -19,11 +19,12 @@ use crate::{
     GRAPHQL_RATE_LIMITED, GRAPHQL_RATE_LIMITED_AT, HookEvent, IssueAction, MOST_ANNOTATION_DETAILS,
     MOST_ANNOTATION_MESSAGE, MOST_ANNOTATION_TITLE, MOST_ANNOTATIONS, MOST_ANSWER_BYTES,
     MOST_APP_JWT, MOST_CHANGED, MOST_CHECK_SUMMARY, MOST_CHECK_TEXT, MOST_DISPLAY_NAME, MOST_EMAIL,
-    MOST_EMAILS, MOST_EVENT_BYTES, MOST_FILE_PATH, MOST_GITLAB_NAMES, MOST_ITEMS, MOST_LOGIN,
-    MOST_NAME, MOST_NUMBER, MOST_PAGE, MOST_PAGES, MOST_PATH, MOST_PUSHED, MOST_SAID,
-    MOST_TOKEN_REPOSITORIES, Membership, MergeMethod, NamespaceKind, OwnerKind, PullAction,
-    QueueState, ReleaseAction, RepositoryOrder, ReviewAction, ReviewState, Severity, SquashOption,
-    StatusState, Update, Visibility,
+    MOST_EMAILS, MOST_EVENT_BYTES, MOST_FILE_PATH, MOST_GITLAB_NAMES, MOST_INLINE_TEXT, MOST_ITEMS,
+    MOST_LOGIN, MOST_NAME, MOST_NUMBER, MOST_PAGE, MOST_PAGES, MOST_PATH, MOST_PUSHED, MOST_SAID,
+    MOST_TEXTS, MOST_TOKEN_REPOSITORIES, MOST_TREE_ENTRIES, MOST_TREE_TEXT, Membership,
+    MergeMethod, NamespaceKind, OwnerKind, PullAction, QueueState, RENEWED_BEFORE, ReleaseAction,
+    RepositoryOrder, ReviewAction, ReviewState, Severity, SquashOption, StatusState, Update,
+    Visibility,
 };
 
 /// The closed sets a webhook delivery's events are read into.
@@ -50,6 +51,18 @@ fn identity() -> Value {
         "MOST_EMAIL": MOST_EMAIL,
         "MOST_EMAILS": MOST_EMAILS,
         "MOST_LOGIN": MOST_LOGIN,
+    })
+}
+
+/// What files are read and written within, and how long before a token
+/// ends a new one is asked for, in whole seconds.
+fn files() -> Value {
+    json!({
+        "MOST_INLINE_TEXT": MOST_INLINE_TEXT,
+        "MOST_TEXTS": MOST_TEXTS,
+        "MOST_TREE_ENTRIES": MOST_TREE_ENTRIES,
+        "MOST_TREE_TEXT": MOST_TREE_TEXT,
+        "RENEWED_BEFORE": RENEWED_BEFORE.as_secs(),
     })
 }
 
@@ -146,12 +159,20 @@ fn the_tables_are_the_constants() {
         Value::Object(sets),
         Value::Object(events),
         Value::Object(identity),
+        Value::Object(files),
         Value::Object(report),
-    ) = (table.as_object_mut(), sets, events(), identity(), report)
-    {
+    ) = (
+        table.as_object_mut(),
+        sets,
+        events(),
+        identity(),
+        files(),
+        report,
+    ) {
         table.extend(sets);
         table.extend(events);
         table.extend(identity);
+        table.extend(files);
         table.extend(report);
     }
     Tables::new(env!("CARGO_MANIFEST_DIR"))
