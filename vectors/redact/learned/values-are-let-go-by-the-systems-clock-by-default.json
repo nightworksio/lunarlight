@@ -1,0 +1,31 @@
+{
+  "component": "redact",
+  "case": "learned/values-are-let-go-by-the-systems-clock-by-default",
+  "input": {
+    "learned": {
+      "shortest": 8,
+      "timed": "system"
+    },
+    "steps": [
+      {
+        "keep_until": {
+          "name": "OLD",
+          "value": "tok_dF4dF4dF4dF4dF4dF4dF4dF4dF4dF4dF4dF4",
+          "expires": "1970-01-01T00:00:00Z"
+        }
+      },
+      {
+        "text": "tok_dF4dF4dF4dF4dF4dF4dF4dF4dF4dF4dF4dF4"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "text": "tok_dF4dF4dF4dF4dF4dF4dF4dF4dF4dF4dF4dF4",
+        "report": {}
+      }
+    ]
+  }
+}
