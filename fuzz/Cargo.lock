@@ -1517,7 +1517,7 @@ dependencies = [
  "jiff",
  "lunarlight-clock",
  "lunarlight-crypto",
- "lunarlight-gitconfig",
+ "lunarlight-forges",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-lock",

@@ -16,7 +16,7 @@ problem = ["dep:lunarlight-problem"]
 # Microsoft's, Google's and the forges' addresses, and how four sign-in
 # servers write their access tokens, in `vendors`. Off by default, so that the
 # engine names no service unless its caller asks for these.
-vendors = ["dep:lunarlight-gitconfig"]
+vendors = ["dep:lunarlight-forges"]
 
 [dependencies]
 # The instant an assertion is issued at and a held token is let go at.
@@ -30,7 +30,7 @@ lunarlight-clock.workspace = true
 # header a token names one in.
 lunarlight-crypto.workspace = true
 # The forge an instance is of, named as every component names one.
-lunarlight-gitconfig = { workspace = true, optional = true }
+lunarlight-forges = { workspace = true, optional = true }
 # The requests this crate writes and the responses it reads, and the
 # parameters a browser comes back with, read as every form is; and the port
 # a provider's keys are fetched through.
