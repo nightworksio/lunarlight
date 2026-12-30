@@ -25,7 +25,7 @@ use ReflectionMethod;
 use Throwable;
 
 /**
- * Each exception over the bridge explains itself as its engine explains its own error, whether the
+ * Each exception of an engine explains itself as its engine explains its own error, whether the
  * extension threw it or an application made it: what happened in the engine's words, under the code
  * it is handed, with its own message as the detail.
  */

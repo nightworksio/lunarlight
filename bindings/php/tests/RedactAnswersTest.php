@@ -284,7 +284,7 @@ final class RedactAnswersTest extends TestCase
         self::assertSame('[REDACTED]', $learned->redactor()->text('long-gone'));
     }
 
-    public function testWhatIsNoSettingIsRefusedInTheBridgesWords(): void
+    public function testWhatIsNoSettingIsRefusedInTheEnginesWords(): void
     {
         foreach ([
             'the shortest value is 0' => static fn(): mixed => new Learned(0),
