@@ -16,8 +16,9 @@ the bytes of one value, and a file read and written back unchanged is
 the same bytes.
 
 - `Dotenv` reads an environment file as Compose reads it, quotes,
-  escapes, `export` and `$$` among them, and writes a value so that
-  Compose reads back exactly that value and expands nothing in it.
+  escapes, `export`, `KEY: value`, a key alone and `$$` among them, and
+  writes a value so that Compose reads back exactly that value and
+  expands nothing in it.
 - `Ini` reads an INI file as Qt's settings do: its sections and keys
   unescaped, a key's groups parted by `/`, and each value a
   `ini::Value` of the type Qt reads, text, a list, bytes, a geometry,

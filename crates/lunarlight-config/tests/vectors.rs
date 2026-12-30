@@ -9,7 +9,8 @@
 //!
 //! - `dotenv/read/…`: `input` is `{ "text" }`, and `expect` is `{ "ok": {
 //!   "settings" } }`, every setting in the order the file has them, each `{
-//!   "key", "value", "refers" }`.
+//!   "key", "value", "refers", "inherits" }`, `inherits` for a key alone,
+//!   whose value is empty.
 //! - `dotenv/set/…`, `dotenv/put/…` and `dotenv/insert/…`: `{ "text",
 //!   "key", "value" }`; `dotenv/remove/…`: `{ "text", "key" }`; and
 //!   `dotenv/rename/…`: `{ "text", "key", "to" }`. Each answers the text
@@ -297,7 +298,10 @@ mod runner {
                 let settings: Vec<Json> = file
                     .settings()
                     .map(|(key, value)| {
-                        json!({ "key": key, "value": value.text(), "refers": value.refers() })
+                        json!({
+                            "key": key, "value": value.text(), "refers": value.refers(),
+                            "inherits": value.inherits(),
+                        })
                     })
                     .collect();
                 json!({ "settings": settings })

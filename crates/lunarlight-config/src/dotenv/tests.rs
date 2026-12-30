@@ -78,8 +78,9 @@ fn anything_that_is_not_a_setting_is_kept_as_it_was() {
     assert_eq!(get(&file, "VALUE"), Some("a=b"));
     assert_eq!(get(&file, "exportX"), Some("1"));
     assert_eq!(get(&file, "export"), Some("2"));
+    assert_eq!(get(&file, "KÉ"), Some("3"));
     let keys: Vec<&str> = file.keys().collect();
-    assert_eq!(keys, ["SPACED", "VALUE", "exportX", "export"]);
+    assert_eq!(keys, ["SPACED", "VALUE", "exportX", "export", "KÉ"]);
 }
 
 #[test]
@@ -336,7 +337,7 @@ fn a_key_is_renamed_on_every_line_that_sets_it() {
 #[test]
 fn a_key_compose_would_not_read_is_refused() {
     let mut file = read("A=1\n");
-    for key in ["", "A B", "KÉ", "A=B", "A\nB"] {
+    for key in ["", "A B", "A=B", "A:B", "A#", "A\nB"] {
         assert_eq!(
             file.put(key, "x").map_err(|error| error.kind()),
             Err("key"),
@@ -368,5 +369,62 @@ fn nothing_shows_what_a_setting_says() {
     let file = read("TOKEN=hunter2\n");
     assert_eq!(format!("{file:?}"), "Dotenv { settings: 1, .. }");
     let value = file.get("TOKEN").unwrap();
-    assert_eq!(format!("{value:?}"), "Value { bytes: 7, refers: false }");
+    assert_eq!(
+        format!("{value:?}"),
+        "Value { bytes: 7, refers: false, inherits: false }"
+    );
+}
+
+#[test]
+fn a_colon_sets_a_key_as_an_equals_sign_does() {
+    let mut file = read("URL: http://a:80 # where\nA:B=1\n  export  C : 3\nD=x:y\n");
+    assert_eq!(get(&file, "URL"), Some("http://a:80"));
+    // The key ends at the first `=` or `:`, whichever comes first.
+    assert_eq!(get(&file, "A"), Some("B=1"));
+    assert_eq!(get(&file, "C"), Some("3"));
+    assert_eq!(get(&file, "D"), Some("x:y"));
+    file.set("URL", "b").unwrap();
+    file.set("C", "4").unwrap();
+    assert_eq!(
+        file.text(),
+        "URL: b # where\nA:B=1\n  export  C : 4\nD=x:y\n"
+    );
+}
+
+#[test]
+fn a_key_alone_is_one_compose_takes_from_its_environment() {
+    let mut file = read("A\n  export B  \n#C\nexport\nD=1\n");
+    let keys: Vec<&str> = file.keys().collect();
+    assert_eq!(keys, ["A", "B", "export", "D"]);
+    let value = file.get("A").unwrap();
+    assert_eq!(
+        (value.text(), value.refers(), value.inherits()),
+        ("", false, true)
+    );
+    assert!(!file.get("D").unwrap().inherits());
+    // Set, it is given the `=` its value is written after.
+    file.set("B", "x y").unwrap();
+    assert_eq!(file.text(), "A\n  export B=\"x y\"  \n#C\nexport\nD=1\n");
+    assert!(!file.get("B").unwrap().inherits());
+    file.put("A", "1").unwrap();
+    file.rename("export", "E").unwrap();
+    file.remove("D").unwrap();
+    assert_eq!(file.text(), "A=1\n  export B=\"x y\"  \n#C\nE\n");
+}
+
+#[test]
+fn a_key_is_of_letters_and_digits_of_any_script_and_brackets() {
+    let mut file = read("KÉ=1\nключ=2\nA[0]=3\n٣=4\nA B=5\n");
+    let keys: Vec<&str> = file.keys().collect();
+    assert_eq!(keys, ["KÉ", "ключ", "A[0]", "٣"]);
+    file.put("ÉTÉ", "x").unwrap();
+    assert_eq!(get(&file, "ÉTÉ"), Some("x"));
+}
+
+#[test]
+fn white_space_outside_ascii_is_trimmed_from_a_bare_value() {
+    let file = read("A=x\u{a0}\nB=y\u{3000} # z\nC=\"q\u{a0}\"\n");
+    assert_eq!(get(&file, "A"), Some("x"));
+    assert_eq!(get(&file, "B"), Some("y"));
+    assert_eq!(get(&file, "C"), Some("q\u{a0}"));
 }
