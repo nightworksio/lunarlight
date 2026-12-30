@@ -13,7 +13,9 @@ use serde_json::Value;
 ///
 /// The body is a string where the vector writes the bytes that came, any
 /// other JSON where it writes what they hold, and `null` where the body
-/// was longer than was read, which `most_bytes` then names the limit of.
+/// was longer than was read, which `most_bytes` then names the limit of. A
+/// `null` body with no `most_bytes` is refused as the answer is read: a
+/// vector that leaves a body out says why.
 ///
 /// ```
 /// use lunarlight_testkit::vectors::Answered;
@@ -24,8 +26,26 @@ use serde_json::Value;
 /// assert_eq!(response.body.as_deref(), Some(&br#"{"ok":true}"#[..]));
 /// ```
 #[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(try_from = "Written")]
 pub struct Answered {
+    status: u16,
+    headers: Vec<(String, String)>,
+    body: Body,
+}
+
+/// What a body is: the text that came, or, where it was longer than was
+/// read, none, and the most bytes that were read of it. A body left out
+/// with no limit is refused as the vector is read, so no answer holds one.
+#[derive(Debug)]
+enum Body {
+    Read(String),
+    Cut(usize),
+}
+
+/// An answer as a vector writes it, before its body is told apart.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Written {
     status: u16,
     #[serde(default)]
     headers: Vec<(String, String)>,
@@ -33,33 +53,39 @@ pub struct Answered {
     most_bytes: Option<usize>,
 }
 
+impl TryFrom<Written> for Answered {
+    type Error = &'static str;
+
+    fn try_from(written: Written) -> Result<Self, Self::Error> {
+        let body = match (written.body, written.most_bytes) {
+            (Value::Null, Some(most)) => Body::Cut(most),
+            (Value::Null, None) => {
+                return Err("a body longer than is read names the most bytes read");
+            }
+            (Value::String(text), _) => Body::Read(text),
+            (held, _) => Body::Read(held.to_string()),
+        };
+        Ok(Self {
+            status: written.status,
+            headers: written.headers,
+            body,
+        })
+    }
+}
+
 impl Answered {
     /// The response a client holds of the answer.
-    ///
-    /// # Panics
-    ///
-    /// Where the body is `null` and no `most_bytes` says within how many
-    /// bytes it was read: a vector that leaves a body out says why.
     #[must_use]
     pub fn response(self) -> Response {
         let headers = Headers::received(self.headers);
-        let text = match self.body {
-            Value::Null => None,
-            Value::String(text) => Some(text),
-            written => Some(written.to_string()),
-        };
-        let Some(text) = text else {
-            assert!(
-                self.most_bytes.is_some(),
-                "a body longer than is read names the most bytes read"
-            );
-            return Response {
+        match self.body {
+            Body::Read(text) => Response::new(self.status, headers, text),
+            Body::Cut(most) => Response {
                 body: None,
-                most: self.most_bytes.unwrap_or_default(),
+                most,
                 ..Response::new(self.status, headers, "")
-            };
-        };
-        Response::new(self.status, headers, text)
+            },
+        }
     }
 }
 
@@ -114,9 +140,13 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "names the most bytes read")]
     fn a_body_left_out_with_no_limit_is_a_vector_to_mend() {
-        let _ = answered(json!({ "status": 200, "body": null })).response();
+        let refused =
+            serde_json::from_value::<Answered>(json!({ "status": 200, "body": null })).unwrap_err();
+        assert_eq!(
+            refused.to_string(),
+            "a body longer than is read names the most bytes read"
+        );
     }
 
     #[test]

@@ -43,17 +43,15 @@ pub fn headers(headers: &Headers) -> Vec<String> {
 }
 
 /// Why a request came to `sent`, where it was refused: the reason of its
-/// error, which must be a refusal, as a policy that judges a request before
-/// it is sent refuses it. Nothing where it was not refused.
-///
-/// # Panics
-///
-/// Where `sent` is an error of another kind, which no refusal is.
+/// error, as a policy that judges a request before it is sent refuses it.
+/// Nothing where it was not refused. An error of another kind, which no
+/// refusal is, is told by its kind's name before its reason, `broken, not
+/// refused: reset`, so it equals no reason a test expects of a refusal.
 #[must_use]
 pub fn refusal<T>(sent: Result<T, HttpError>) -> Option<String> {
-    sent.err().map(|refused| {
-        assert_eq!(refused.unanswered(), UnansweredKind::Refused);
-        refused.reason().to_owned()
+    sent.err().map(|failed| match failed.unanswered() {
+        UnansweredKind::Refused => failed.reason().to_owned(),
+        other => format!("{}, not refused: {}", other.name(), failed.reason()),
     })
 }
 
@@ -322,11 +320,13 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "Refused")]
     fn an_error_of_another_kind_is_no_refusal() {
         let url = SecretText::plain("https://a.example/");
         let broken = HttpError::new(UnansweredKind::Broken, &url, "reset");
-        let _ = refusal::<()>(Err(broken));
+        assert_eq!(
+            refusal::<()>(Err(broken)).as_deref(),
+            Some("broken, not refused: reset")
+        );
     }
 
     #[test]
