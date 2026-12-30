@@ -17,11 +17,29 @@
 #               does.
 #   cross       builds every package for each GOOS and GOARCH Go knows,
 #               with cgo off: the engine is Go and WebAssembly alone.
+#   coverage    the tests of vectors, measured, under the race detector
+#               as they run there: every line of the module's
+#               own code must have run, internal/vectors left out, as it is
+#               the tests' reader of the vectors and no part of the module
+#               published (`module`).
+#   mutants     every mutant of the packages of SHARD of SHARDS (0 of 1
+#               where they are unset), by gremlins at the version
+#               .github/tools.json pins: each package whose place in the
+#               sorted list is SHARD modulo SHARDS, and where BASE names a
+#               commit, only those with a file changed since it, and only
+#               the lines it changed. Each mutant is tested by its package's
+#               tests and those of every package that imports it. One they
+#               do not notice fails, as one they do not reach does, one
+#               whose tests run out of time again when run alone, and one
+#               they judge only now and then. A shard with no package to
+#               mutate says so and passes.
 #   module <dir> writes the module as it is published into <dir>: the
 #               packages without their tests, the engine, the licences and
 #               the notices of the engine's crates, which cargo-about
 #               writes, its links into this repository made absolute.
-#   `check`, the default, is wasm fmt vet staticcheck vectors cross.
+#   `check`, the default, is wasm fmt vet staticcheck vectors cross. CI
+#   runs coverage in place of vectors, as it runs the same tests, and the
+#   mutants in shards of their own.
 #
 # It needs the Go that packages/go/go.mod names in its toolchain line, and
 # fails on another: GOTOOLCHAIN=local keeps go from fetching one.
@@ -67,6 +85,22 @@ built() {
   fi
 }
 
+# The directories of the module's packages this shard mutates, relative to
+# it, internal/vectors aside: every one, or those with a file of their own,
+# tests aside, that BASE's change added or changed.
+mutable() {
+  local shard="${SHARD:-0}" shards="${SHARDS:-1}" packages
+  packages="$(cd "$module" && git ls-files -- '*.go' ':!:*_test.go' ':!:internal/vectors' | xargs -n 1 dirname | LC_ALL=C sort -u)"
+  if [[ -n "${BASE:-}" ]]; then
+    local changed
+    changed="$(cd "$module" && git diff --name-only --relative --diff-filter=d "$BASE" HEAD -- '*.go' ':!:*_test.go' \
+      | xargs -n 1 dirname | LC_ALL=C sort -u)"
+    packages="$(LC_ALL=C comm -12 <(echo "$packages") <(echo "$changed"))"
+  fi
+  [[ -n "$packages" ]] || return 0
+  awk -v shard="$shard" -v shards="$shards" '(NR - 1) % shards == shard' <<<"$packages"
+}
+
 step() {
   local name="$1"
   echo "go: ${name}"
@@ -106,6 +140,46 @@ step() {
       held
       built
       (cd "$module" && CGO_ENABLED=1 go test -race -count=1 ./...)
+      ;;
+    coverage)
+      held
+      built
+      local packages profile total
+      packages="$(cd "$module" && go list ./... | grep -v '/internal/vectors$' | paste -sd, -)"
+      profile="$(mktemp)"
+      (cd "$module" && CGO_ENABLED=1 go test -race -count=1 -coverpkg="$packages" -coverprofile="$profile" ./...)
+      total="$(cd "$module" && go tool cover -func="$profile" | awk '$1 == "total:" { print $3 }')"
+      if [[ "$total" != 100.0% ]]; then
+        (cd "$module" && go tool cover -func="$profile" | grep -v '100.0%$')
+        rm -f "$profile"
+        echo "go: the tests run ${total:-none} of the module's statements, and every one must run" >&2
+        exit 1
+      fi
+      rm -f "$profile"
+      echo "go: the tests run every statement of the module"
+      ;;
+    mutants)
+      held
+      built
+      local pinned found
+      pinned="$(.github/scripts/install-tool.sh --version gremlins)"
+      found="$(gremlins --version 2>/dev/null | grep -oE '[0-9]+[.][0-9]+[.][0-9]+' | head -n 1 || true)"
+      if [[ "$found" != "$pinned" ]]; then
+        echo "go: gremlins ${pinned} mutates the module, and the command on the PATH is ${found:-missing}; install-tool.sh gremlins installs it" >&2
+        exit 1
+      fi
+      local paths=()
+      while IFS= read -r package; do
+        paths+=("./${package}")
+      done < <(mutable)
+      if [[ "${#paths[@]}" -eq 0 ]]; then
+        echo "go: shard ${SHARD:-0} of ${SHARDS:-1} has no package to mutate${BASE:+ changed since ${BASE}}"
+        return
+      fi
+      echo "go: shard ${SHARD:-0} of ${SHARDS:-1} mutates ${paths[*]}"
+      (cd "$module" && gremlins unleash --cross-package --threshold-efficacy 100 --threshold-mcover 100 \
+        --fail-on timed-out,errored,flaky --retry-timed-out --confirm-kills 1 \
+        --exclude-files '^internal/vectors/' ${BASE:+--diff "$BASE"} "${paths[@]}")
       ;;
     cross)
       held

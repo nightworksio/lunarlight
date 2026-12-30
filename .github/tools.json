@@ -348,6 +348,13 @@
       "member": "staticcheck/staticcheck",
       "why": "What reads the Go module past go vet: .github/scripts/go.sh refuses another, so a new check arrives in a commit and not on a date."
     },
+    "gremlins": {
+      "version": "0.9.2",
+      "url": "https://github.com/go-gremlins/gremlins/releases/download/v{version}/gremlins_{version}_linux_amd64.tar.gz",
+      "sha256": "51a3e4e62d8b4ab62026464202a96a9c2e1ccc08737b3e79e2e9c78313e09686",
+      "member": "gremlins",
+      "why": "What mutates the Go module: .github/scripts/go.sh refuses another, so a new mutator or a new verdict arrives in a commit and not on a date."
+    },
     "aws-lambda-rie": {
       "version": "1.38",
       "url": "https://github.com/aws/aws-lambda-runtime-interface-emulator/releases/download/v{version}/aws-lambda-rie-x86_64",

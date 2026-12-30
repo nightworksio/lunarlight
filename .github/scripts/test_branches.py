@@ -12,7 +12,7 @@ WORKFLOWS = sorted((ROOT / ".github/workflows").glob("*.yml"))
 # The workflows every push to main runs, whatever it changes.
 EVERY = ["ci", "codeql", "php", "python", "scorecard", "security", "sonar"]
 # Those a push to main runs only where it changes their paths.
-PATHS = ["check-release", "check-wrappers", "fuzz", "kit", "swift"]
+PATHS = ["check-release", "check-wrappers", "fuzz", "kit", "mutants", "swift"]
 # Those a pushed tag of theirs starts, and no push to a branch.
 TAGGED = {"check-release": ["check-v*"]}
 
