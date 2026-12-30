@@ -143,7 +143,7 @@ test('a secret that carries its expiry is held a margin past it, kept or sent', 
 });
 
 test('without a clock a secret that carries its expiry is held for good', () => {
-    const learned = new Learned(8);
+    const learned = new Learned(8).forGood();
     const gone = new Date('1970-01-01T00:00:00Z');
     learned.keep(new Secret(SECRET).withExpires(gone));
     learned.sent(SecretText.of('Bearer ').andSecret(new Secret('minted value').withExpires(gone)));
@@ -271,7 +271,7 @@ test('a value is not spelled unless it is asked to be', () => {
 });
 
 test('a value kept without a clock is held for good, a clock given later included', () => {
-    const learned = new Learned(8);
+    const learned = new Learned(8).forGood();
     const gone = new Date('1970-01-01T00:00:00Z');
     learned.keepUntil(new Secret(SECRET), gone);
     learned.keep(new Secret('another value').withExpires(gone));
@@ -358,4 +358,14 @@ test('however many values are held, those past their time are let go', () => {
     clock.set(new Date(3));
     expect(learned.crowded()).toBeUndefined();
     expect(learned.gate().finds('a value 1')).toBe(false);
+});
+
+test("values are let go by the host's clock unless they are held for good", () => {
+    const gone = new Date('1970-01-01T00:00:00Z');
+    const timed = new Learned(8);
+    timed.keepUntil(new Secret(SECRET), gone);
+    expect(timed.redactor().text(SECRET)).toBe(SECRET);
+    const held = new Learned(8).forGood();
+    held.keepUntil(new Secret(SECRET), gone);
+    expect(held.redactor().text(SECRET)).toBe('[REDACTED]');
 });

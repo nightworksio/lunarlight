@@ -10,7 +10,7 @@
 // chose, that is said once instead.
 
 import { EARLIEST_TIMESTAMP_MILLIS, LATEST_TIMESTAMP_MILLIS } from '@nightworksio/lunarlight-bytes';
-import type { Clock } from '@nightworksio/lunarlight-clock';
+import { type Clock, systemClock } from '@nightworksio/lunarlight-clock';
 import type { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { isBlank } from './bytes.ts';
@@ -67,7 +67,7 @@ export class Learned {
     #margin: number = Learned.MARGIN * 1000;
     #retained: number = Learned.RETAINED * 1000;
     #spelled = false;
-    #clock: Clock | undefined;
+    #clock: Clock | undefined = systemClock;
     /**
      * Each value held, by the value, in the order it was first held. Many may be held, and one is
      * looked for each time one is learned.
@@ -83,8 +83,9 @@ export class Learned {
      * Values learned for a redactor of `rules`, none of them yet, each left alone where it is
      * shorter than `shortest` characters: a short value stands for every place its characters are.
      *
-     * It lets go of no value until it is given a clock, and takes {@link Learned.MANY_VALUES} values
-     * for many.
+     * It lets go of a value by the host's clock unless it is given another, or none by
+     * {@link Learned.forGood}, and takes {@link Learned.MANY_VALUES} values for many: a value that
+     * can no longer be valid is let go in every language unless the caller says otherwise.
      *
      * @throws RangeError where `shortest` is not a whole number above 0.
      */
@@ -100,6 +101,12 @@ export class Learned {
      */
     timed(clock: Clock): this {
         this.#clock = clock;
+        return this;
+    }
+
+    /** The same without a clock, so no value is let go, whenever it expires. */
+    forGood(): this {
+        this.#clock = undefined;
         return this;
     }
 
