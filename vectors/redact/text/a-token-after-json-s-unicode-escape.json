@@ -1,0 +1,20 @@
+{
+  "component": "redact",
+  "case": "text/a-token-after-json-s-unicode-escape",
+  "input": {
+    "text": "{\\u0022jwt\\u0022:\\u0022ey<>JhbGciOiJIUzI1<>NiJ9.ey<>JzdWIiOiJub2Jv<>ZHkifQ.c2lnbmF0<>dXJlLWZvci1u<>b2JvZHk\\u0022} {\\u0022openai\\u0022:\\u0022sk<>-proj-n0tAr3alK3yF0rAnyn0tAr3alK3yF0<>rAnyn0tAr3alK3yF0rAnyn0tAr3alK\\u0022} {\\u0022discord_bot\\u0022:\\u0022M<>TAxMjM0NTY3ODkwMTIzNDU2Nw.GaBcDe.x9<>abcdefghijklmnopqrstuvwxyz01\\u0022} {\\u0022matrix\\u0022:\\u0022sy<>t_YWxpY2U_HzbBmYpT<>fMQkJZaEuWkI_1mR3yW\\u0022} {\\u0022iban\\u0022:\\u0022NL12BANK0123456789\\u0022} {\\u0022bsn\\u0022:\\u0022725763863\\u0022}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\\u0022jwt\\u0022:\\u0022[REDACTED]\\u0022} {\\u0022openai\\u0022:\\u0022[REDACTED]\\u0022} {\\u0022discord_bot\\u0022:\\u0022[REDACTED]\\u0022} {\\u0022matrix\\u0022:\\u0022[REDACTED]\\u0022} {\\u0022iban\\u0022:\\u0022[REDACTED]\\u0022} {\\u0022bsn\\u0022:\\u0022[REDACTED]\\u0022}",
+      "report": {
+        "shape:bsn": 1,
+        "shape:discord_bot": 1,
+        "shape:iban": 1,
+        "shape:jwt": 1,
+        "shape:matrix": 1,
+        "shape:openai": 1
+      }
+    }
+  }
+}
