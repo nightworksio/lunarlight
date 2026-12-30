@@ -45,7 +45,7 @@ mod worker {
         let limiter = Limiter::new(Arc::clone(&kv), SystemClock, limits);
         let once = Once::new(kv, SystemClock, SystemRandom, vec!["receipts".to_owned()]);
         let app = conformance::reading_within(limiter, once, Duration::from_secs(5))?;
-        let app = conformance::streaming(app)?;
+        let app = conformance::later(conformance::streaming(app)?)?;
         let app = conformance::waking(serving(app, env.r2("FILES")?)?)?
             .log(Console)
             .starting("the store's table", async move { laid.lay_out().await });
