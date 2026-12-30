@@ -4,11 +4,15 @@
 //! buckets and the keys of its receipts are kept in the D1 database `DB`, and
 //! the files it serves in the R2 bucket `FILES`. Beside it are the job an
 //! answer wakes and the work after it, as `conformance::waking` adds them.
+//! It reads a body within five seconds rather than the minute the shared
+//! application gives one, so that the test of a body that trickles in past
+//! that time ends soon.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
     use std::error::Error;
     use std::sync::Arc;
+    use std::time::Duration;
 
     use lunarlight_moth::conformance;
     use lunarlight_moth_files::conformance::serving;
@@ -22,7 +26,8 @@ mod worker {
         let limits = vec!["limits".to_owned()];
         let limiter = Limiter::new(Arc::clone(&kv), SystemClock, limits);
         let once = Once::new(kv, SystemClock, SystemRandom, vec!["receipts".to_owned()]);
-        let app = conformance::streaming(conformance::application(limiter, once)?)?;
+        let app = conformance::reading_within(limiter, once, Duration::from_secs(5))?;
+        let app = conformance::streaming(app)?;
         let app = conformance::waking(serving(app, env.r2("FILES")?)?)?
             .log(Console)
             .starting("the store's table", async move { laid.lay_out().await });

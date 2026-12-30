@@ -1,9 +1,10 @@
 // Builds the example `conformance_worker`, the application every host is held to, into
 // a Worker, with this crate's worker.js as its main module, runs it inside workerd,
 // and asks it the shared suite of vectors/moth/hosts/ over HTTP, then for a body
-// without end, whose source is to hear that it is let go of, and for a job its answer
-// wakes, which is to run at its instant and the work after it then; prints that it
-// conforms, or each answer that was not the one its case expects.
+// without end, whose source is to hear that it is let go of, for a body that trickles
+// in past its time, answered 408 and let go of too, and for a job its answer wakes,
+// which is to run at its instant and the work after it then; prints that it conforms,
+// or each answer that was not the one its case expects.
 //
 // Miniflare is found in the directory LUNARLIGHT_MINIFLARE names, as tests/workerd.mjs
 // finds it.
@@ -27,13 +28,17 @@ const built = execFileSync(
 const wasm = JSON.parse(built.match(/"[^"]*conformance_worker\.wasm"/)[0]);
 
 // What a request says that is given a body without end, and what its source writes to
-// the console once it is let go of.
+// the console once it is let go of; and the same of a body that trickles in, a byte a
+// second.
 const ENDLESS = "x-endless";
 const LET_GO = "the endless body was let go of";
+const TRICKLING = "x-trickling";
+const TRICKLE_GONE = "the trickling body was let go of";
 
 // The main module of the tests, in front of worker.js: it hands each event on as it is,
-// but for the request that asks for a body without end, whose source is this module's,
-// so that it hears whether the glue lets go of a body its handler reads no further.
+// but for the requests that ask for a body without end or one that trickles in, whose
+// sources are this module's, so that it hears whether the glue lets go of a body it
+// reads no further.
 const watch = `import worker from "./worker.js";
 export * from "./worker.js";
 
@@ -43,10 +48,28 @@ const endless = () =>
     cancel: () => console.log("${LET_GO}"),
   });
 
+const trickling = () => {
+  let sending;
+  return new ReadableStream({
+    start: (body) => {
+      sending = setInterval(() => body.enqueue(new Uint8Array(1)), 1000);
+    },
+    cancel: () => {
+      clearInterval(sending);
+      console.log("${TRICKLE_GONE}");
+    },
+  });
+};
+
+const sourced = (request) => {
+  if (request.headers.has("${ENDLESS}")) return new Request(request, { body: endless() });
+  if (request.headers.has("${TRICKLING}")) return new Request(request, { body: trickling() });
+  return request;
+};
+
 export default {
   ...worker,
-  fetch: (request, env, ctx) =>
-    worker.fetch(request.headers.has("${ENDLESS}") ? new Request(request, { body: endless() }) : request, env, ctx),
+  fetch: (request, env, ctx) => worker.fetch(sourced(request), env, ctx),
 };
 `;
 
@@ -111,6 +134,13 @@ try {
     if (over.status !== 413) failures.push(`a body without end: ${over.status}, not 413`);
     for (let tried = 0; tried < 50 && !log.includes(LET_GO); tried++) await sleep(100);
     if (!log.includes(LET_GO)) failures.push("the source of a body that is read no further is not told so");
+    // A body that trickles in past the five seconds the application reads one in is
+    // answered 408, and its source is told it is let go of.
+    const trickled = [["host", "localhost"], ["transfer-encoding", "chunked"], [TRICKLING, "1"]];
+    const late = await send({ method: "POST", path: "/echo", headers: trickled, body: "" });
+    if (late.status !== 408) failures.push(`a body that trickles in past its time: ${late.status}, not 408`);
+    for (let tried = 0; tried < 50 && !log.includes(TRICKLE_GONE); tried++) await sleep(100);
+    if (!log.includes(TRICKLE_GONE)) failures.push("the source of a body that trickled in past its time is not told so");
     // A job an answer wakes runs at its instant, within the request's `waitUntil`.
     const ticked = log.length;
     const at = Date.now() + 200;
