@@ -15,6 +15,7 @@ use http::header::CONNECTION;
 use http::{HeaderValue, Request, Response, Version};
 use hyper::body::{Body, Bytes, Frame, SizeHint};
 use hyper::upgrade::OnUpgrade;
+use lunarlight_moth::handover::HostBody;
 use lunarlight_moth::{
     App, BodyFault, BodySource, Connection, Hold, PiecesWriting, Taken, Unread, Unserved, Writing,
 };
@@ -118,7 +119,7 @@ pub(crate) async fn respond<C, K, B>(
 where
     C: Send + Sync + 'static,
     K: Hold,
-    B: Body<Data = Bytes> + Send + 'static,
+    B: Body<Data = Bytes, Error: Send> + Send + 'static,
 {
     // Taken before the request is handed on, as what upgrades it is kept
     // beside it; a request that is not upgraded lets it go unused.
@@ -129,39 +130,22 @@ where
         within: app.most_written().within(),
         alone: parts.version < Version::HTTP_2,
     };
-    if app.reads_pieces(&parts) {
-        let body = Asked {
-            body: Box::pin(body),
-            _kept: carrying.holding.open_within(app.most_read().within()),
-        };
-        let request = Request::from_parts(parts, body);
-        let answer = app.answer_pieces(request, TokioTimer, None).await;
-        return carried(answer, carrying, upgrade, place, &written);
+    let version = parts.version;
+    let body = Given {
+        body,
+        holding: &carrying.holding,
+        read_within: app.most_read().within(),
+        late: carrying.body,
+    };
+    let handed = app.answer_from(parts, body, TokioTimer, None).await;
+    let mut response = handed.response;
+    // What is left of a late body is never read, so nothing can be sent after
+    // it: the client is told, in HTTP/1.1. HTTP/2 lets go of the one request,
+    // and has no such header.
+    if handed.unread == Some(Unread::Late) && version != Version::HTTP_2 {
+        let close = HeaderValue::from_static("close");
+        response.headers_mut().insert(CONNECTION, close);
     }
-    let taken = app.taken(&parts.headers);
-    // The time is asked for once the body is waited for, so a request whose
-    // body is there, or has none, sets no timer.
-    let late = async { tokio::time::sleep(carrying.body).await };
-    let arrived = match first(read(body, taken), late).await {
-        Raced::One(arrived) => arrived.map_err(|_| Unread::Broken),
-        Raced::Other(()) => Err(Unread::Late),
-    };
-    let response = match arrived {
-        Ok(bytes) => app.answer(Request::from_parts(parts, bytes)).await,
-        Err(unread) => {
-            // What is left of a late body is never read, so nothing can be
-            // sent after it: the client is told, in HTTP/1.1. HTTP/2 lets
-            // go of the one request, and has no such header.
-            let closes = unread == Unread::Late && parts.version != Version::HTTP_2;
-            let head = Request::from_parts(parts, ());
-            let mut refused = app.answer_unread(head, unread).await;
-            if closes {
-                let close = HeaderValue::from_static("close");
-                refused.headers_mut().insert(CONNECTION, close);
-            }
-            refused
-        }
-    };
     carried(response, carrying, upgrade, place, &written)
 }
 
@@ -228,6 +212,41 @@ fn carried(
                 _kept: (kept, carrying.seat.clone()),
             };
             response.map(|_| sent)
+        }
+    }
+}
+
+/// A request's body as `hyper` holds it, not read yet.
+struct Given<'c, B> {
+    body: B,
+    /// What a body read as its handler asks holds open.
+    holding: &'c Holding,
+    /// How long such a body may hold its connection.
+    read_within: Duration,
+    /// How long a body read whole may take to arrive.
+    late: Duration,
+}
+
+impl<B: Body<Data = Bytes, Error: Send> + Send + 'static> HostBody for Given<'_, B> {
+    type Pieces = Asked<B>;
+
+    fn whole(self, taken: Taken) -> impl Future<Output = Result<Vec<u8>, Unread>> + Send {
+        let Self { body, late, .. } = self;
+        async move {
+            // The time is asked for once the body is waited for, so a request
+            // whose body is there, or has none, sets no timer.
+            let late = async { tokio::time::sleep(late).await };
+            match first(read(body, taken), late).await {
+                Raced::One(arrived) => arrived.map_err(|_| Unread::Broken),
+                Raced::Other(()) => Err(Unread::Late),
+            }
+        }
+    }
+
+    fn pieces(self) -> Asked<B> {
+        Asked {
+            body: Box::pin(self.body),
+            _kept: self.holding.open_within(self.read_within),
         }
     }
 }
