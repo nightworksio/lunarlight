@@ -2,7 +2,14 @@
 // recurrence on the wall clock of its start, its exceptions and overrides applied, within a bound
 // of work. Instants are seconds from 1970 here, and wall clocks the same as if they were UTC's.
 
-import { asSecond, epochNanos, nanosAt, secondBefore } from '@nightworksio/lunarlight-shared';
+import {
+    asSecond,
+    epochNanos,
+    largest,
+    nanosAt,
+    secondBefore,
+    smallest,
+} from '@nightworksio/lunarlight-shared';
 
 import { IcalError } from './error.ts';
 import { EVENT, Event, type Range, type Rdate } from './event.ts';
@@ -390,9 +397,18 @@ class Expanding {
         const [replaced, futures] = this.#overrides(overrides, frame);
         // The sort is stable: overrides of one time stay in the order of the file.
         futures.sort((a, b) => a[0] - b[0]);
-        const lasts = Math.max(longest(length), ...futures.map((future) => longest(future[2])));
-        const later = Math.max(0, ...futures.map((future) => future[1]));
-        const earlier = Math.min(0, ...futures.map((future) => future[1]));
+        const lasts = largest(
+            futures.map((future) => longest(future[2])),
+            longest(length),
+        );
+        const later = largest(
+            futures.map((future) => future[1]),
+            0,
+        );
+        const earlier = smallest(
+            futures.map((future) => future[1]),
+            0,
+        );
         // A time matters where it starts before the window ends and ends after it starts: it starts
         // at an instant from the window's start less the longest a time lasts and the furthest an
         // override moves one later, to the last whole second before the window's end less the
@@ -557,7 +573,7 @@ export function expand(
         const start = event.start();
         return start === undefined ? [] : [Math.floor(wallSeconds(start) / DAY)];
     });
-    const earliest = Math.min(byDays(window.from), ...starts) - 2;
+    const earliest = smallest(starts, byDays(window.from)) - 2;
     const zones = new Zones(calendar, lookup, earliest, byDays(window.until) + 3);
     const expanding = new Expanding(window, zones);
     // Each override by the `UID` it shares with its event, in the order of the file, and each `UID`
