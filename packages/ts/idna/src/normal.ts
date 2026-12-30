@@ -2,6 +2,8 @@
 // canonical order, and put together again. A Hangul syllable is composed and taken apart by
 // arithmetic, as Unicode writes it (section 3.12), rather than by the tables.
 
+import { append } from '@nightworksio/lunarlight-shared';
+
 import type { Tables } from './table.ts';
 
 /** The first Hangul syllable, and the first leading consonant, vowel and trailing consonant. */
@@ -21,19 +23,6 @@ export function nfc(tables: Tables, text: readonly number[]): number[] {
     return composedOf(tables, ordered(tables, decomposedOf(tables, text)));
 }
 
-/**
- * The text of the code points `codes`, each written in turn. A label is a stranger's, and no rule
- * of DNS's lengths bounds one here: spread into one call, a long enough label is more arguments
- * than the engine takes, and throws a `RangeError` where the crate answers.
- */
-export function textOf(codes: readonly number[]): string {
-    let text = '';
-    for (const code of codes) {
-        text += String.fromCodePoint(code);
-    }
-    return text;
-}
-
 /** Whether `label` is in Normalization Form C: written as NFC writes it. */
 export function normalized(tables: Tables, label: readonly number[]): boolean {
     const written = nfc(tables, label);
@@ -46,7 +35,7 @@ function decomposedOf(tables: Tables, text: readonly number[]): number[] {
     for (const code of text) {
         const jamo = syllable(code);
         if (jamo !== undefined) {
-            decomposed.push(...jamo);
+            append(decomposed, jamo);
             continue;
         }
         const pending = [code];

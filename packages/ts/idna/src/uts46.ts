@@ -3,11 +3,11 @@
 // checked, and written in ASCII or in Unicode. The mapping folds case and width and drops what is
 // invisible, so that a name a person types reaches the name that was registered.
 
-import { fromPunycode, points, punycode } from '@nightworksio/lunarlight-shared';
+import { fromPoints, fromPunycode, points, punycode } from '@nightworksio/lunarlight-shared';
 
 import { IdnaError } from './error.ts';
 import { ACE, ascii, bidiDomain, joiners } from './label.ts';
-import { nfc, normalized, textOf } from './normal.ts';
+import { nfc, normalized } from './normal.ts';
 import { Tables } from './table.ts';
 
 /**
@@ -90,7 +90,7 @@ export const STRICT: Options = {
 export function toAscii(domain: string, options: Options = OPTIONS): string {
     const written = processed(domain, options).map((label) => {
         if (label.every((code) => code < 0x80)) {
-            return textOf(label);
+            return fromPoints(label);
         }
         const encoded = punycode(label);
         if (encoded === undefined) {
@@ -113,7 +113,7 @@ export function toAscii(domain: string, options: Options = OPTIONS): string {
  */
 export function toUnicode(domain: string, options: Options = OPTIONS): string {
     return processed(domain, options)
-        .map((label) => textOf(label))
+        .map((label) => fromPoints(label))
         .join('.');
 }
 
@@ -150,7 +150,7 @@ function processed(domain: string, options: Options): number[][] {
         }
         const encoded = label.slice(ACE_POINTS.length);
         const decoded = encoded.every((code) => code < 0x80)
-            ? fromPunycode(String.fromCodePoint(...encoded))
+            ? fromPunycode(fromPoints(encoded))
             : undefined;
         if (decoded === undefined || decoded.every((code) => code < 0x80)) {
             throw new IdnaError('punycode');
@@ -276,7 +276,7 @@ export function keptAsAscii(name: string): boolean {
  * joiner where its rule takes it.
  */
 function valid(tables: Tables, label: readonly number[]): boolean {
-    const text = textOf(label);
+    const text = fromPoints(label);
     return (
         !ascii(text) &&
         normalized(tables, label) &&
