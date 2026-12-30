@@ -35,8 +35,8 @@ test('each refusal of csv is the kind this package names it', () => {
     // A limit past what a number holds exactly is none a text reaches.
     expect(rows('a,b', ',', { ...DEFAULTS, lines: 2 ** 62, cells: 2 ** 62 })).toHaveLength(1);
     // What a text already read cannot be refused for is named all the same.
-    expect(refused(new CsvError('too_large', { most: 3 })).kind).toBe('too_large');
-    expect(refused(new CsvError('not_text', { line: 1, at: 0 })).kind).toBe('not_text');
+    expect(refused(new CsvError('too_large', 1, 3, 3)).kind).toBe('too_large');
+    expect(refused(new CsvError('not_text', 1, 0)).kind).toBe('not_text');
 });
 
 test('what goes wrong that is no refusal of csv is passed on as it is', () => {
