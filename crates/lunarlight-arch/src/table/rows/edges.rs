@@ -60,12 +60,19 @@ pub(super) const EDGES: &[Component] = &[
     },
     // OTLP over gRPC for a native process: a client of `http`'s port in
     // HTTP/2, over tokio, that hands an answer's trailers back, through
-    // which `trace` sends what it writes for gRPC. It names no crate it
-    // adapts: `trace` sends through the port and is not named. Its TLS is
-    // `native`'s, which every native adapter shares, a rank below it.
+    // which `trace` sends what it writes for gRPC. It is the runtime adapter
+    // of `trace`, in a layer below, which sends through the port and is not
+    // named. Its TLS is `native`'s, which every native adapter shares, a
+    // rank below it.
     at(
         2,
-        Row::new("lunarlight-trace-grpc", Layer::Edges, Role::Host),
+        Row::new(
+            "lunarlight-trace-grpc",
+            Layer::Edges,
+            Role::Adapter {
+                of: "lunarlight-trace",
+            },
+        ),
     ),
     // What the native adapters share, so it is written once: the TLS a
     // client speaks and the system resolver. It adapts no one component,
@@ -79,12 +86,11 @@ pub(super) const EDGES: &[Component] = &[
     // A program that is a server of the Model Context Protocol: `mcp`'s
     // session, in a layer below, served on the program's own streams until
     // `stop-tokio`, a rank below, says to stop. It takes the streams for
-    // itself, so it is a host's and no core crate's.
-    Component {
-        rank: 1,
-        bans: Bans::Own,
-        ..Row::new("lunarlight-mcp-tokio", Layer::Edges, Role::Host)
-    },
+    // itself over tokio, so it is the runtime adapter of `mcp`.
+    at(
+        1,
+        adapter("lunarlight-mcp-tokio", Layer::Edges, "lunarlight-mcp"),
+    ),
     // A page of this machine's own opened in the person's browser by the
     // platform's opener. It starts a process, so it is a host's and no core
     // crate's, and adapts no component: it reads the page's address by

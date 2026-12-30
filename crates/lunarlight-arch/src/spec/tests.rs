@@ -439,6 +439,24 @@ fn a_backend_is_named_beside_what_it_carries_out() {
 }
 
 #[test]
+fn an_adapter_of_a_lower_layer_s_crate_is_named_without_it() {
+    let mut crates = crates();
+    crates.push(placed(
+        "pre-a-far",
+        1,
+        Role::Adapter { of: "pre-a" },
+        &[],
+        &[],
+    ));
+    let text = "## L1 `pre-c` (+ `pre-c-x`) (Rust only)\n## L1 `pre-a-far` (Rust only)\n";
+    assert_eq!(
+        headings(&known(&crates), 1, &[("l1", text)]),
+        Vec::<String>::new(),
+        "`pre-a` is on another part, which this heading cannot name"
+    );
+}
+
+#[test]
 fn a_layer_s_headings_may_run_across_its_files() {
     let crates = crates();
     let first = "## L0 `pre-a` (Rust + Go + TS, ext + wasm)\n";

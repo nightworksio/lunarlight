@@ -175,9 +175,9 @@ impl Judged<'_> {
 
     /// The components a carrier may carry: every core crate, backend and
     /// adapter of a lower layer that is ever shipped. A host crate is none:
-    /// it reaches its host for itself, and carries out no component's port. A crate of the framework is none:
-    /// the framework is built over the components, and nothing below it
-    /// carries it.
+    /// it reaches its host for itself, and carries out no component's port.
+    /// A crate of the framework is none: the framework is built over the
+    /// components, and nothing below it carries it.
     fn components(&self, below: usize) -> impl Iterator<Item = &Fact> {
         self.table.rows.iter().filter(move |row| {
             row.role.is_component()
