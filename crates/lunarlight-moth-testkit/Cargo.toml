@@ -1,0 +1,46 @@
+[package]
+name = "lunarlight-moth-testkit"
+description = "Moth's test doubles: a session begun for a test, which a request of the core's test host is made as"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+keywords = ["testing", "session", "fake", "web", "framework"]
+categories = ["development-tools::testing", "web-programming::http-server"]
+
+[dependencies]
+# The cookie a session's request carries back.
+http.workspace = true
+# The time a session is begun at.
+lunarlight-clock.workspace = true
+# The actor a request of the core's test host is made as.
+lunarlight-moth.workspace = true
+# The random bytes a test's session is drawn from.
+lunarlight-rand.workspace = true
+# The sessions an application admits, begun as its own are.
+lunarlight-signin.workspace = true
+# The key-value store sessions are kept in.
+lunarlight-store.workspace = true
+
+[dev-dependencies]
+# The moment the tests' clock starts at.
+jiff.workspace = true
+# The admission of sessions a request made with one passes, and the
+# extractors its handlers read the session by.
+lunarlight-moth-auth.workspace = true
+# The store in memory, the clock a test moves, random bytes drawn in order,
+# and a future polled once.
+lunarlight-testkit = { workspace = true, features = ["clock", "rand", "store"] }
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[package.metadata.lunarlight]
+# The page the site shows for this crate.
+docs = ".docs/moth/testing.md"

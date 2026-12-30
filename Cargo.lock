@@ -3808,6 +3808,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-moth-testkit"
+version = "0.0.0"
+dependencies = [
+ "http",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-moth",
+ "lunarlight-moth-auth",
+ "lunarlight-rand",
+ "lunarlight-signin",
+ "lunarlight-store",
+ "lunarlight-testkit",
+]
+
+[[package]]
 name = "lunarlight-moth-tokio"
 version = "0.0.0"
 dependencies = [

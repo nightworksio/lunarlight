@@ -480,11 +480,11 @@ A check that does not hold says what was expected and shows the answer,
 the value of a `Set-Cookie` and of a challenge withheld. No check stops
 the process: each answers a result.
 
-A request is made as someone by an `Actor`, which the core defines and a
-feature crate gives. `moth-auth`'s is a session begun in the
-application's store, behind its `testing` feature, which no build that
-ships takes. So a test passes the application's own admission and
-guards, and nothing stands in for them.
+A request is made as someone by an `Actor`, which the core defines and
+another crate of Moth gives. `moth-testkit`'s `TestSession` is a session
+begun in the application's store, and the crate is only ever a
+dev-dependency, so no build that ships takes it. So a test passes the
+application's own admission and guards, and nothing stands in for them.
 
 ## What every answer carries
 

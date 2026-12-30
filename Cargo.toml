@@ -140,6 +140,7 @@ lunarlight-moth-otel = { path = "crates/lunarlight-moth-otel", version = "0.0.0"
 lunarlight-moth-queue = { path = "crates/lunarlight-moth-queue", version = "0.0.0", default-features = false }
 lunarlight-moth-sql = { path = "crates/lunarlight-moth-sql", version = "0.0.0", default-features = false }
 lunarlight-moth-spa = { path = "crates/lunarlight-moth-spa", version = "0.0.0" }
+lunarlight-moth-testkit = { path = "crates/lunarlight-moth-testkit", version = "0.0.0" }
 # What every host of `wasi:http` components does alike, which
 # `lunarlight-moth-wasi` and `lunarlight-moth-spin` stand on.
 lunarlight-moth-wasi-http = { path = "crates/lunarlight-moth-wasi-http", version = "0.0.0" }

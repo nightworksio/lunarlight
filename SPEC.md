@@ -321,6 +321,7 @@ moth core    moth
 moth features .0 moth-sql · moth-queue · moth-workflow · moth-webhook
                  moth-auth · moth-otel · moth-contract · moth-files · moth-spa
                  moth-locale · moth-mcp
+              .1 moth-testkit
 moth shared  moth-wasi-http · moth-fetch-handler · moth-hyper
 moth hosts   moth-tokio · moth-fetch · moth-workers · moth-wasi · moth-spin
              moth-fastly · moth-lambda · moth-azure · moth-cli
@@ -442,6 +443,8 @@ What stands above another in its own layer, and why:
   `webhook-sender` over `store-sqlite`. A normal or a build dependency on one is counted.
 - **L4, over `doctor`.** `testkit` fakes `doctor`'s `Check`, as it fakes
   every port below it.
+- **Moth's features, over `moth-auth`, for its tests.** `moth-testkit`'s
+  session for a test is proved through `moth-auth`'s admission.
 - **L2, over a page.** `dom` reads a page's events for `shortcuts`,
   and its places, heights, focus and clipboard for `parts`. `leptos` holds both for
   as long as a part of a page lives.

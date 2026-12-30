@@ -118,11 +118,10 @@ is shown by its first 2048 characters.
 ## Acting as someone signed in
 
 A request is made as someone by an `Actor`, which puts what says so on
-its headers. `lunarlight-moth-auth` gives one with its `testing`
-feature, a `TestSession`: a session begun in the store the application
-admits sessions from.
+its headers. `lunarlight-moth-testkit` gives one, a `TestSession`: a
+session begun in the store the application admits sessions from.
 
-<!-- from: crates/lunarlight-moth-auth/src/test_session.rs -->
+<!-- from: crates/lunarlight-moth-testkit/src/session.rs -->
 
 ```rust
 let (sessions, random) = (Sessions::new(), FakeRandom::seeded(7));
@@ -135,10 +134,10 @@ host.get("/me").answer()?.status(401)?;
 - The session is one as any other, so the request passes the
   application's own admission and guards, and the test proves them.
 - `account.session().csrf()` is the token a form sends back.
-- The feature is off by default. Take it among the dev-dependencies:
+- No build that ships takes it. Take it among the dev-dependencies:
 
 ```sh
-cargo add --dev lunarlight-moth-auth --features testing
+cargo add --dev lunarlight-moth-testkit
 ```
 
 An actor of your own is a type with one method, `signs`, such as one

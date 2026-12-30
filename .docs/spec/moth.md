@@ -43,6 +43,7 @@ What Moth is not:
 |-------|---------------|----------|
 | `moth` | the core: the router, the context and its extractors, the pipeline, the entry points | kit components, and the outside crates its row lists |
 | `moth-<feature>` | a part that an application may leave out: `moth-sql`, `moth-queue`, `moth-workflow`, `moth-webhook`, `moth-auth`, `moth-otel`, `moth-contract`, `moth-files`, `moth-spa`, `moth-locale`, `moth-mcp` | `moth`, kit components, `moth-contract` where it is `moth-mcp`, and the outside crates its row lists |
+| `moth-testkit` | Moth's test doubles: a session begun for a test; only ever a dev-dependency | `moth`, kit components, `moth-auth` for its tests, and the outside crates its row lists |
 | `moth-<runtime>-…` | what the hosts of one runtime share, below them: `moth-wasi-http`, `moth-fetch-handler`, `moth-hyper` | `moth`, the feature crates, kit components, and the outside crates its row lists; no host |
 | `moth-<host>` | a host: `moth-tokio`, `moth-fetch`, `moth-workers`, `moth-wasi`, `moth-spin`, `moth-fastly`, `moth-lambda`, `moth-azure` | `moth`, the feature crates whose ports it gives, the kit's adapters for its host, and the outside crates its row lists |
 | `moth-cli` | the commands: a tool that drives an application, on the hosts' line | `moth`, the feature crates whose commands it runs, kit components, and the outside crates its row lists |

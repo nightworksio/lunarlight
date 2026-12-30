@@ -90,8 +90,9 @@ pub enum Layer {
     /// Moth's feature crates, each a part an application may leave out:
     /// `moth-sql`, `moth-queue`, `moth-workflow`, `moth-webhook`,
     /// `moth-auth`, `moth-otel`, `moth-contract`, `moth-files`, `moth-spa`,
-    /// `moth-locale`, `moth-mcp`. Each names `moth` and the components, and
-    /// none names another.
+    /// `moth-locale`, `moth-mcp`; and a rank above them `moth-testkit`,
+    /// Moth's test doubles, whose tests sign in through `moth-auth`. Each
+    /// names `moth` and the components.
     MothFeatures,
     /// What the hosts of one runtime share, below them so that each stands
     /// on it and none names another: `moth-wasi-http`, what every host of
@@ -194,6 +195,10 @@ const fn harness(name: &'static str) -> Component {
 /// that is not listed here fails the placement rule, and so does a row
 /// whose crate no longer exists. The rows are written under `rows/`.
 pub const COMPONENTS: &[Component] = rows::ROWS;
+
+/// Moth's test doubles, which are only ever a dev-dependency, as
+/// [`TESTKIT`] is.
+pub const MOTH_TESTKIT: &str = "lunarlight-moth-testkit";
 
 /// Moth's layers: the framework built over the components (ADR-0012). No
 /// crate of the kit, binding, harness or tool names a crate of them, and
@@ -529,7 +534,7 @@ pub const TABLE: Table<Layer> = Table {
     allows: ALLOWS,
     framework: FRAMEWORK,
     refused: &[],
-    dev_only: &[TESTKIT],
+    dev_only: &[TESTKIT, MOTH_TESTKIT],
     // A fuzz target is a test run as a program, so the fuzz workspace takes
     // testkit's fakes as a dependency of its own (SPEC 2.2, exception 1).
     runs_fakes: &["lunarlight-fuzz"],
