@@ -4,6 +4,12 @@
 //! On wasm a panic cannot be caught, and a stack that overflows cannot be
 //! caught anywhere, so nothing here waits for the parser to fail: each
 //! guard reads the text, or a cheaper parse of it, first.
+//!
+//! Behind the guards, [`mdast`] runs the parser so that a shape none of
+//! them knows yet does not end a server's process: where a panic unwinds,
+//! as it does on a native target by default, the panic is caught and the
+//! text refused. Where it aborts, on wasm and in a build with `panic = "abort"`,
+//! the guards are all that stands.
 
 mod heading;
 mod open;
@@ -13,6 +19,7 @@ use std::ops::Range;
 
 use lunarlight_lines::Ends;
 use markdown::mdast::Node;
+use markdown::message::Message;
 use markdown::{ParseOptions, to_mdast};
 
 use crate::line::{self, Mark, opener};
@@ -158,8 +165,44 @@ pub(crate) fn jsx(text: &str, options: &Options) -> Result<(), Error> {
 /// the process on is refused first, as [`stops`] refuses it.
 fn parsed(text: &str, parser: &dyn Fn() -> ParseOptions, options: &Options) -> Result<Node, Error> {
     stops(text, parser)?;
-    let root = to_mdast(text, &parser()).map_err(|message| Error::parser(text, &message))?;
+    let root = mdast(text, || to_mdast(text, &parser()))?;
     tree::bounded(root, text, options.limits.most_depth())
+}
+
+/// The tree `read` answers for `text`, or why it was refused: as the parser
+/// refused it, or, where the parser panicked on a shape the guards do not
+/// know, as [`Kind::Syntax`] at the start with no rule.
+///
+/// The panic is caught only where it unwinds. The process's panic hook
+/// still runs first: the default one prints the parser's message to the
+/// standard error, and the message may quote the text, so a server that
+/// keeps its logs free of what strangers write sets a hook of its own.
+pub(crate) fn mdast(
+    text: &str,
+    read: impl FnOnce() -> Result<Node, Message>,
+) -> Result<Node, Error> {
+    match caught(read) {
+        Some(Ok(root)) => Ok(root),
+        Some(Err(message)) => Err(Error::parser(text, &message)),
+        None => Err(Error::new(Kind::Syntax, text, 0)),
+    }
+}
+
+/// What `read` answers, or nothing where it panicked.
+///
+/// Nothing `read` changes outlives it: the parser's options, and the state
+/// its guard of imports and exports keeps, are built for the one parse and
+/// dropped with it, and the text is only read. So a panic leaves nothing
+/// half changed behind it, which is what unwind safety asks.
+#[cfg(panic = "unwind")]
+fn caught<T>(read: impl FnOnce() -> T) -> Option<T> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(read)).ok()
+}
+
+/// What `read` answers: a panic aborts here, so there is none to catch.
+#[cfg(not(panic = "unwind"))]
+fn caught<T>(read: impl FnOnce() -> T) -> Option<T> {
+    Some(read())
 }
 
 /// A JSX element written within a paragraph, a heading or a table cell.

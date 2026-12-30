@@ -400,3 +400,20 @@ fn the_parses_that_look_for_headings_and_elements_are_held_to_the_same_guards() 
     assert!(jsx(text, &mdx()).is_ok());
     assert!(crate::parse(text, &mdx()).is_ok());
 }
+
+#[test]
+fn a_panic_of_the_parser_is_refused_as_syntax_at_the_start() {
+    let refused = mdast("abc", || panic!("a shape no guard knows")).unwrap_err();
+    assert_eq!(
+        (refused.reason(), refused.at(), refused.rule()),
+        (Kind::Syntax, 0, None)
+    );
+    let plain = ParseOptions::default();
+    let read = mdast("abc", || to_mdast("abc", &plain)).unwrap();
+    assert_eq!(read, to_mdast("abc", &plain).unwrap());
+    // The parser's own refusal keeps its rule and its place.
+    let mdx = ParseOptions::mdx();
+    let refused = mdast("a <b", || to_mdast("a <b", &mdx)).unwrap_err();
+    assert_eq!(refused.reason(), Kind::Syntax);
+    assert!(refused.rule().is_some());
+}

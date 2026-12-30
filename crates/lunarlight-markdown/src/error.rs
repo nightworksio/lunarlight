@@ -18,6 +18,9 @@ pub enum Kind {
     /// that goes on to the end. [`Error::rule`] names the parser's rule.
     /// An element still open where a heading ends is refused here before
     /// the parser sees it, because the parser stops the process on that one.
+    /// Where the parser panics on a text no guard knows, on a target where
+    /// a panic unwinds, the text is refused as this at its start, with no
+    /// rule.
     Syntax,
     /// A JSX element starts on one side of a link's bracket and ends on the
     /// other, as in `[<X>a](b)</X>`. The parser stops the process on this
