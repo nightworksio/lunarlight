@@ -1,13 +1,15 @@
-//! A five-field cron expression, or one of the four shortcuts that stand for
-//! one, and the wall-clock minutes it names.
+//! A five-field cron expression, or one of the shortcuts that stand for one,
+//! and the wall-clock minutes it names.
 //!
 //! The dialect is the one every cron reads alike: numbers, `*`, ranges
-//! `a-b`, steps `/n` after `*`, a range or a number, and lists joined by
-//! `,`. Sunday is both `0` and `7`. Anything a dialect adds on top (names of
-//! months and days, `L`, `W`, `#`, `?`, a field for seconds or years, other
-//! shortcuts) is refused with its reason rather than read one way here and
-//! another way elsewhere, because two readers of one text that disagree fire
-//! a job on different days.
+//! `a-b`, steps `/n` after `*` or a range, and lists joined by `,`. Sunday
+//! is both `0` and `7`. Anything a dialect adds on top (names of months and
+//! days, `L`, `W`, `#`, `?`, a field for seconds or years, a shortcut that
+//! names no time such as `@reboot`) is refused with its reason rather than
+//! read one way here and another way elsewhere, because two readers of one
+//! text that disagree fire a job on different days. So is a step after a
+//! single number, such as `5/15`: Vixie cron refuses it, and the crons that
+//! read it read it as the one number or as up to the field's end.
 
 use std::str::FromStr;
 
@@ -21,12 +23,16 @@ use crate::error::{Error, Field};
 pub const MOST_BYTES: usize = 1024;
 
 /// The shortcuts an expression may be, each with the expression it stands
-/// for.
-pub const SHORTCUTS: [(&str, &str); 4] = [
+/// for: the ones every cron that reads shortcuts reads alike. `@reboot` is
+/// not among them, because it names no time.
+pub const SHORTCUTS: [(&str, &str); 7] = [
     ("@hourly", "0 * * * *"),
     ("@daily", "0 0 * * *"),
+    ("@midnight", "0 0 * * *"),
     ("@weekly", "0 0 * * 0"),
     ("@monthly", "0 0 1 * *"),
+    ("@yearly", "0 0 1 1 *"),
+    ("@annually", "0 0 1 1 *"),
 ];
 
 /// How many years ahead a next minute is looked for. The Gregorian calendar
@@ -284,8 +290,9 @@ fn values(word: &str, field: Field) -> Result<u64, Error> {
     Ok(held)
 }
 
-/// The values one part of a field names: a number, a range or `*`, each
-/// with a step or without.
+/// The values one part of a field names: a number, or a range or `*`, each
+/// with a step or without. A step after a single number is refused, as
+/// crons read it three ways.
 fn part_values(part: &str, field: Field) -> Result<u64, Error> {
     refuse_words(part, field)?;
     let (low, high) = field.bounds();
@@ -305,7 +312,10 @@ fn part_values(part: &str, field: Field) -> Result<u64, Error> {
         (number(first, field)?, number(last, field)?)
     } else {
         let one = number(range, field)?;
-        (one, if step.is_some() { u32::from(high) } else { one })
+        if step.is_some() {
+            return Err(Error::Step { field });
+        }
+        (one, one)
     };
     let within = u32::from(low)..=u32::from(high);
     if !within.contains(&first) || !within.contains(&last) {

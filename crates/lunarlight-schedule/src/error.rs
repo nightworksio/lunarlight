@@ -74,8 +74,10 @@ pub enum Error {
         /// How many fields it has.
         found: usize,
     },
-    /// The text starts with `@` and is not one of the four shortcuts:
-    /// `@hourly`, `@daily`, `@weekly` and `@monthly`.
+    /// The text starts with `@` and is not one of the shortcuts:
+    /// `@hourly`, `@daily`, `@midnight`, `@weekly`, `@monthly`, `@yearly`
+    /// and `@annually`. `@reboot` is among those refused, because it names
+    /// no time.
     Shortcut,
     /// A field names a month or a day by a word, such as `JAN` or `MON`.
     /// Only numbers are read, so that one schedule has one spelling and no
@@ -109,7 +111,10 @@ pub enum Error {
         /// The field it is in.
         field: Field,
     },
-    /// A step is zero, or larger than the field's most value.
+    /// A step is zero, or larger than the field's most value, or follows a
+    /// single number, as `5/15` does. Crons read that last one three ways,
+    /// as the one number, as up to the field's end, or not at all, so it
+    /// is refused rather than read as one of them.
     Step {
         /// The field it is in.
         field: Field,
@@ -247,7 +252,7 @@ mod tests {
             (
                 Error::Shortcut,
                 "shortcut",
-                "the shortcut is none of @hourly, @daily, @weekly and @monthly",
+                "the shortcut is none of @hourly, @daily, @midnight, @weekly, @monthly, @yearly and @annually",
             ),
             (
                 Error::Name {
@@ -285,7 +290,7 @@ mod tests {
                     field: Field::Minute,
                 },
                 "step",
-                "the minute field holds a step that is not 1 to 59",
+                "the minute field holds a step that is not 1 to 59, or one after a single number",
             ),
             (
                 Error::Never,
