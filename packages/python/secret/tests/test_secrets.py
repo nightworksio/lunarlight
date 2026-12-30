@@ -164,6 +164,17 @@ def test_the_value_leaves_through_expose() -> None:
     assert address.redacted() == "postgres://[REDACTED]@db/app"
 
 
+def test_a_secret_under_another_name_keeps_all_else() -> None:
+    held = Secret.named("OLD", VALUE).with_expires(UNTIL).only_to(["api.example"])
+    renamed = held.with_name("NEW")
+    assert (renamed.name, renamed.expose(), renamed.expires, renamed.bound) == ("NEW", VALUE, UNTIL, held.bound)
+    assert str(renamed) == "[REDACTED:NEW]"
+    assert held.name == "OLD"
+    assert renamed.same_as(Secret.named("NEW", VALUE).with_expires(UNTIL).only_to(["api.example"]))
+    with pytest.raises(TypeError, match=r"^a secret's name is a str$"):
+        held.with_name(None)  # type: ignore[arg-type]
+
+
 def test_two_secrets_are_the_same_by_name_and_value() -> None:
     one, other = Secret(VALUE), Secret(VALUE)
     assert one.same_as(other)

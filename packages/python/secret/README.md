@@ -25,6 +25,11 @@ in constant time, and `matches(presented)` whether what a request
 presented, such as a token, is the value, in time that tells neither where
 the two differ nor how long the value is.
 
+`Secret.named(name, value)` makes a named secret and `with_name(name)`
+the same secret under another name, keeping when it expires and where it
+may go, as `with_expires(at)` keeps its name: each language names them so,
+the JVM as `Secret.named`, `withName` and `withExpires`.
+
 A value is a text or bytes. A raw key that is no text, such as a signing
 key a vendor hands as bytes, is held as it is: `Secret(raw)` takes the
 `bytes`, `expose_bytes()` answers them, and `expose()` refuses with a
