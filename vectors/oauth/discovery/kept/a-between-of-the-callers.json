@@ -1,0 +1,40 @@
+{
+  "component": "oauth",
+  "case": "discovery/kept/a-between-of-the-callers",
+  "input": {
+    "between": 5,
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "answer": null
+      },
+      {
+        "at": "2026-01-01T00:00:04Z"
+      },
+      {
+        "at": "2026-01-01T00:00:05Z",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"issuer\":\"https://id.example\",\"token_endpoint\":\"https://id.example/one\"}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "failed": "unanswered"
+      },
+      {
+        "asked": false,
+        "failed": "unanswered"
+      },
+      {
+        "asked": true,
+        "token_endpoint": "https://id.example/one"
+      }
+    ]
+  }
+}

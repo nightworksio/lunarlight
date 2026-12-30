@@ -1,0 +1,43 @@
+{
+  "component": "oauth",
+  "case": "discovery/kept/a-least-where-nothing-is-said",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"issuer\":\"https://id.example\",\"token_endpoint\":\"https://id.example/one\"}"
+        }
+      },
+      {
+        "at": "2026-01-01T00:04:59Z"
+      },
+      {
+        "at": "2026-01-01T00:05:00Z",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"issuer\":\"https://id.example\",\"token_endpoint\":\"https://id.example/two\"}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "token_endpoint": "https://id.example/one"
+      },
+      {
+        "asked": false,
+        "token_endpoint": "https://id.example/one"
+      },
+      {
+        "asked": true,
+        "token_endpoint": "https://id.example/two"
+      }
+    ]
+  }
+}

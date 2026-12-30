@@ -1,0 +1,79 @@
+{
+  "component": "oauth",
+  "case": "discovery/kept/a-least-and-a-most-of-the-callers",
+  "input": {
+    "least": 60,
+    "most": 120,
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "answer": {
+          "status": 200,
+          "headers": [
+            [
+              "Cache-Control",
+              "max-age=10"
+            ]
+          ],
+          "body": "{\"issuer\":\"https://id.example\",\"token_endpoint\":\"https://id.example/one\"}"
+        }
+      },
+      {
+        "at": "2026-01-01T00:00:59Z"
+      },
+      {
+        "at": "2026-01-01T00:01:00Z",
+        "answer": {
+          "status": 200,
+          "headers": [
+            [
+              "Cache-Control",
+              "max-age=100000"
+            ]
+          ],
+          "body": "{\"issuer\":\"https://id.example\",\"token_endpoint\":\"https://id.example/two\"}"
+        }
+      },
+      {
+        "at": "2026-01-01T00:02:59Z"
+      },
+      {
+        "at": "2026-01-01T00:03:00Z",
+        "answer": {
+          "status": 200,
+          "headers": [
+            [
+              "Cache-Control",
+              "max-age=100000"
+            ]
+          ],
+          "body": "{\"issuer\":\"https://id.example\",\"token_endpoint\":\"https://id.example/three\"}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "token_endpoint": "https://id.example/one"
+      },
+      {
+        "asked": false,
+        "token_endpoint": "https://id.example/one"
+      },
+      {
+        "asked": true,
+        "token_endpoint": "https://id.example/two"
+      },
+      {
+        "asked": false,
+        "token_endpoint": "https://id.example/two"
+      },
+      {
+        "asked": true,
+        "token_endpoint": "https://id.example/three"
+      }
+    ]
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "component": "oauth",
+  "case": "discovery/kept/the-kept-one-while-the-issuer-is-down",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "answer": {
+          "status": 200,
+          "headers": [
+            [
+              "Cache-Control",
+              "max-age=300"
+            ]
+          ],
+          "body": "{\"issuer\":\"https://id.example\",\"token_endpoint\":\"https://id.example/one\"}"
+        }
+      },
+      {
+        "at": "2026-01-01T00:05:00Z",
+        "answer": null
+      },
+      {
+        "at": "2026-01-01T00:05:29Z"
+      },
+      {
+        "at": "2026-01-01T00:05:30Z",
+        "answer": {
+          "status": 503,
+          "headers": [],
+          "body": ""
+        }
+      },
+      {
+        "at": "2026-01-01T00:06:00Z",
+        "answer": {
+          "status": 200,
+          "headers": [
+            [
+              "Cache-Control",
+              "max-age=300"
+            ]
+          ],
+          "body": "{\"issuer\":\"https://id.example\",\"token_endpoint\":\"https://id.example/two\"}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "token_endpoint": "https://id.example/one"
+      },
+      {
+        "asked": true,
+        "token_endpoint": "https://id.example/one"
+      },
+      {
+        "asked": false,
+        "token_endpoint": "https://id.example/one"
+      },
+      {
+        "asked": true,
+        "token_endpoint": "https://id.example/one"
+      },
+      {
+        "asked": true,
+        "token_endpoint": "https://id.example/two"
+      }
+    ]
+  }
+}

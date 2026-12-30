@@ -1,0 +1,39 @@
+{
+  "component": "oauth",
+  "case": "discovery/kept/down-from-the-start",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "answer": null
+      },
+      {
+        "at": "2026-01-01T00:00:29Z"
+      },
+      {
+        "at": "2026-01-01T00:00:30Z",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"issuer\":\"https://id.example\",\"token_endpoint\":\"https://id.example/one\"}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "failed": "unanswered"
+      },
+      {
+        "asked": false,
+        "failed": "unanswered"
+      },
+      {
+        "asked": true,
+        "token_endpoint": "https://id.example/one"
+      }
+    ]
+  }
+}

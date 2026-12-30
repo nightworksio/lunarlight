@@ -1,0 +1,53 @@
+{
+  "component": "oauth",
+  "case": "discovery/kept/the-kept-one-until-its-last",
+  "input": {
+    "last": 600,
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "answer": {
+          "status": 200,
+          "headers": [
+            [
+              "Cache-Control",
+              "max-age=300"
+            ]
+          ],
+          "body": "{\"issuer\":\"https://id.example\",\"token_endpoint\":\"https://id.example/one\"}"
+        }
+      },
+      {
+        "at": "2026-01-01T00:09:59Z",
+        "answer": null
+      },
+      {
+        "at": "2026-01-01T00:10:00Z"
+      },
+      {
+        "at": "2026-01-01T00:10:30Z",
+        "answer": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "token_endpoint": "https://id.example/one"
+      },
+      {
+        "asked": true,
+        "token_endpoint": "https://id.example/one"
+      },
+      {
+        "asked": false,
+        "failed": "unanswered"
+      },
+      {
+        "asked": true,
+        "failed": "unanswered"
+      }
+    ]
+  }
+}
