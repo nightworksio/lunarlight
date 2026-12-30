@@ -6,7 +6,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use lunarlight_aws::protocol::{JsonVersion, json_request};
-use lunarlight_aws::{Credentials, Endpoint, REGION, Signer, configured, shown_endpoint};
+use lunarlight_aws::{
+    Credentials, CredentialsError, CredentialsKind, Endpoint, Provide, Signer, configured,
+    configured_region, is_region, shown_endpoint,
+};
 use lunarlight_clock::Clock;
 use lunarlight_encoding::{decode_base64, encode_base64, encode_hex};
 use lunarlight_http::{Http, Response};
@@ -58,8 +61,10 @@ impl fmt::Debug for Table {
 
 impl Table {
     /// The table `name`, in the region and at the endpoint the variables `var`
-    /// reads name, as the AWS SDKs read them: `AWS_REGION`, then
-    /// `AWS_ENDPOINT_URL_DYNAMODB` or `AWS_ENDPOINT_URL` where either is set.
+    /// reads name, as the AWS SDKs read them: the region as
+    /// [`configured_region`] reads it, `AWS_REGION` and then
+    /// `AWS_DEFAULT_REGION`, and the endpoint `AWS_ENDPOINT_URL_DYNAMODB` or
+    /// `AWS_ENDPOINT_URL` names where either is set.
     ///
     /// `var` is handed in, so this reads no environment of its own: pass
     /// `|name| std::env::var(name).ok()` for the process's.
@@ -71,11 +76,9 @@ impl Table {
         name: impl Into<String>,
         var: impl Fn(&str) -> Option<String>,
     ) -> Result<Self, StoreError> {
-        let region = var(REGION).filter(|region| !region.is_empty());
-        let unset = || StoreError::refused(format_args!("{REGION} is not set"));
         Ok(Self {
             name: name.into(),
-            region: region.ok_or_else(unset)?,
+            region: configured_region(&var).map_err(StoreError::refused)?,
             endpoint: configured(SERVICE_ID, &var),
         })
     }
@@ -124,10 +127,18 @@ impl Table {
 /// Each write's versionstamp is drawn from the store's generator, or, for a
 /// store [`with_nonce`](DynamoDb::with_nonce), made from the nonce it was
 /// given, so that it needs none.
-pub struct DynamoDb<H, C, R> {
+///
+/// Each request is signed with what `P` answers as it is sent, so
+/// credentials that expire are signed with until they do and the next ones
+/// after: long-lived keys are a provider of themselves, and temporary ones
+/// are held in a `lunarlight_aws::Kept` around the provider that answers
+/// them.
+pub struct DynamoDb<H, C, R, P = Credentials> {
     table: String,
     endpoint: Endpoint,
-    signer: Signer,
+    /// The region each request is signed for.
+    region: String,
+    provider: P,
     http: H,
     clock: C,
     random: R,
@@ -168,34 +179,79 @@ fn count_of(nonce: &str) -> Arc<AtomicU64> {
     Arc::clone(counts.entry(nonce.to_owned()).or_default())
 }
 
-impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
-    /// The store in `table`, reached through `http`. `clock` tells the time a
-    /// request is signed at, and `random` makes the versionstamps.
+impl<H: Http, C: Clock, R: Random, P: Provide> DynamoDb<H, C, R, P> {
+    /// The store in `table`, reached through `http` with the credentials
+    /// `provider` answers. `clock` tells the time a request is signed at, and
+    /// `random` makes the versionstamps. Long-lived [`Credentials`] are a
+    /// provider.
     ///
     /// The table is one that every host reaches in the one region `table` names,
     /// or a global table with multi-Region strong consistency (MRSC). Over any
     /// other, a write that is made once is made once in each region, as
     /// [`DynamoDb`] says.
     ///
+    /// An endpoint the table names is reached over `https://`, or over plain
+    /// HTTP on this machine alone, as `lunarlight_aws::Endpoint` reads a given
+    /// one; one in a private network is
+    /// [`in_private_network`](Self::in_private_network).
+    ///
     /// # Errors
     ///
-    /// When the region is not the name of one, or the endpoint is not a base
-    /// URL of a host.
+    /// When the endpoint is not such a base URL of a host, or the region is
+    /// not the name of one.
     pub fn one_region_or_mrsc(
         table: Table,
-        credentials: Credentials,
+        provider: P,
         http: H,
         clock: C,
         random: R,
     ) -> Result<Self, StoreError> {
         let given = table.endpoint.as_deref();
         let endpoint = Endpoint::resolved(SERVICE, &table.region, given);
+        Self::at(table, endpoint, provider, http, clock, random)
+    }
+
+    /// The same, with the endpoint the table names in a private network,
+    /// which may be reached over plain HTTP at any host: a stand-in another
+    /// container names, as `http://dynamodb-local:8000`. What a request
+    /// carries, its session token and the values written, crosses that
+    /// network in the clear, so this is the caller's own choice, and no
+    /// variable makes it.
+    ///
+    /// # Errors
+    ///
+    /// As [`one_region_or_mrsc`](Self::one_region_or_mrsc)'s, but for plain
+    /// HTTP to another host.
+    pub fn in_private_network(
+        table: Table,
+        provider: P,
+        http: H,
+        clock: C,
+        random: R,
+    ) -> Result<Self, StoreError> {
+        let given = table.endpoint.as_deref();
+        let endpoint = Endpoint::resolved_private(SERVICE, &table.region, given);
+        Self::at(table, endpoint, provider, http, clock, random)
+    }
+
+    /// The store in `table`, reached at `endpoint` where it is one.
+    fn at(
+        table: Table,
+        endpoint: Result<Endpoint, lunarlight_aws::Error>,
+        provider: P,
+        http: H,
+        clock: C,
+        random: R,
+    ) -> Result<Self, StoreError> {
         let endpoint = endpoint.map_err(StoreError::refused)?;
-        let signer = Signer::new(credentials, &table.region, SERVICE);
+        if !is_region(&table.region) {
+            return Err(StoreError::refused(lunarlight_aws::Error::Name));
+        }
         Ok(Self {
             table: table.name,
             endpoint,
-            signer: signer.map_err(StoreError::refused)?,
+            region: table.region,
+            provider,
             http,
             clock,
             random,
@@ -237,7 +293,11 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
         // What is kept may be a credential, and the protocol's body is in no log of
         // requests.
         let request = json_request(&self.endpoint, JsonVersion::V1_0, &target, body.to_string());
-        let request = self.signer.sign(request, self.clock.now());
+        let provided = self.provider.credentials().await.map_err(unprovided)?;
+        let signer = Signer::new(provided.into_credentials(), &self.region, SERVICE);
+        let request = signer
+            .map_err(StoreError::refused)?
+            .sign(request, self.clock.now());
         match self.http.send(request.map_err(StoreError::refused)?).await {
             Ok(response) => Ok(response),
             // Neither a request the policy refused nor one no client sends
@@ -250,7 +310,7 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
     }
 }
 
-impl<H, C> DynamoDb<H, C, Undrawn> {
+impl<H, C, P> DynamoDb<H, C, Undrawn, P> {
     /// The same store, its versionstamps made from `nonce`, so that it draws
     /// nothing and needs no generator: it is made with [`Undrawn`] for one.
     ///
@@ -280,7 +340,7 @@ impl<H, C> DynamoDb<H, C, Undrawn> {
     }
 }
 
-impl<H, C, R> DynamoDb<H, C, R> {
+impl<H, C, R, P> DynamoDb<H, C, R, P> {
     /// The same store, over a table that every host reaches in one region,
     /// so that it writes keys [together](Kv::write_together).
     ///
@@ -297,21 +357,31 @@ impl<H, C, R> DynamoDb<H, C, R> {
     }
 }
 
-impl<H, C, R> fmt::Debug for DynamoDb<H, C, R> {
+impl<H, C, R, P> fmt::Debug for DynamoDb<H, C, R, P> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("DynamoDb")
             .field("table", &self.table)
-            .field("region", &self.signer.region())
+            .field("region", &self.region)
             .finish_non_exhaustive()
+    }
+}
+
+/// Credentials that could not be had, as the store's error: unavailable
+/// where asking again later may pass, and refused otherwise.
+fn unprovided(error: CredentialsError) -> StoreError {
+    if error.kind() == CredentialsKind::Unavailable {
+        StoreError::unavailable(error)
+    } else {
+        StoreError::refused(error)
     }
 }
 
 /// DynamoDB answers a read with `ConsistentRead`, which every one here asks for,
 /// from all that was written before it, in one region and with multi-Region
 /// strong consistency in any.
-impl<H, C, R> Current for DynamoDb<H, C, R> {}
+impl<H, C, R, P> Current for DynamoDb<H, C, R, P> {}
 
-impl<H: Http, C: Clock, R: Random> Kv for DynamoDb<H, C, R> {
+impl<H: Http, C: Clock, R: Random, P: Provide> Kv for DynamoDb<H, C, R, P> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
         let asked = json!({"Key": item(key)?, "ConsistentRead": true});
         let found = self.call("GetItem", asked).await?.unwrap_or_default();
@@ -427,7 +497,7 @@ impl<H: Http, C: Clock, R: Random> Kv for DynamoDb<H, C, R> {
     }
 }
 
-impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
+impl<H: Http, C: Clock, R: Random, P: Provide> DynamoDb<H, C, R, P> {
     /// Every item under `prefix`, longer than it, with its key, in the order
     /// DynamoDB answers them: the [`listing`] of it, read to its end, each
     /// request asked with the members of `more` as well.
@@ -463,7 +533,7 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
     }
 }
 
-impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
+impl<H: Http, C: Clock, R: Random, P: Provide> DynamoDb<H, C, R, P> {
     /// The action of a `TransactWriteItems` that makes `write`, and the
     /// versionstamp it gives its key, where it sets one.
     fn transacted(&self, write: &Write) -> Result<(Value, Option<Versionstamp>), StoreError> {

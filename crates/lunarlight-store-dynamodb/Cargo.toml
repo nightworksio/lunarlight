@@ -10,7 +10,8 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
-# Signature Version 4, and the endpoint of a region in its partition.
+# Signature Version 4, the endpoint of a region in its partition, and the
+# credentials each request is signed with.
 lunarlight-aws.workspace = true
 lunarlight-clock.workspace = true
 # A value written as the base64 a binary attribute is, and a versionstamp

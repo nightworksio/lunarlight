@@ -6,7 +6,17 @@ Layer 3, edges, adapter: the key-value port over an Amazon DynamoDB table.
 through any `Http` and signs each request itself, with
 AWS Signature Version 4 from `lunarlight-aws`. So it needs no SDK, and runs
 wherever something can send a request. A table is reached in its region's
-partition, or at the endpoint the caller or the platform names.
+partition, or at the endpoint the caller or the platform names. An endpoint
+over plain HTTP is reached on this machine alone;
+`DynamoDb::in_private_network` reaches one of a private network, such as
+`http://dynamodb-local:8000`, as the caller's own choice.
+
+Each request is signed with what a `lunarlight_aws::Provide` answers as it
+is sent: long-lived `Credentials` as they are, or a role's temporary
+credentials, which the endpoint of an ECS task or an EKS pod or STS for a
+token of a web identity answers, held in a `lunarlight_aws::Kept` until
+they near their expiry. So a process that runs for days keeps one store as
+its keys rotate, on Lambda and anywhere else.
 
 A page of the keys under a prefix is one request, which reads no more items than
 the page may hold, in DynamoDB's own order: that of the sort keys under a prefix,
