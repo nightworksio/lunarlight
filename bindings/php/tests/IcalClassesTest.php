@@ -36,6 +36,7 @@ use Lunarlight\Ical\When;
 use Lunarlight\Ical\Window;
 use Lunarlight\Problem\Code;
 use Lunarlight\Tests\Support\Printing;
+use Lunarlight\Tests\Support\Said;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -317,6 +318,8 @@ final class IcalClassesTest extends TestCase
             [$refused->reason, $refused->reason(), $refused->kind(), $refused->fileLine, $refused->most],
         );
         self::assertStringNotContainsString('n0t-a-line', $refused->getMessage());
+        self::assertContains('ical.kind.syntax', Said::ids($refused->said()));
+        self::assertStringNotContainsString('n0t-a-line', json_encode($refused->said(), JSON_THROW_ON_ERROR));
         $code = Code::declare('CAL-1', 422, 'No calendar', 'Send another file.', 'https://acme.example/errors');
         self::assertSame($refused->getMessage(), $refused->explain($code)->detail());
         $large = Printing::thrown(static fn(): mixed => Calendar::readAll($file, new Limits()->bytes(9)));

@@ -23,6 +23,7 @@ use Lunarlight\Problem\Code;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Handed;
 use Lunarlight\Tests\Support\Printing;
+use Lunarlight\Tests\Support\Said;
 use Lunarlight\Tests\Support\Tables;
 use Lunarlight\WebPush\Answer;
 use Lunarlight\WebPush\AnswerKind;
@@ -275,6 +276,7 @@ final class WebPushClassesTest extends TestCase
         );
         $drawn = $failure === Failure::Unsealable ? 'no bytes are left to draw' : null;
         self::assertSame($drawn, $refused->getPrevious()?->getMessage());
+        self::assertContains('webpush.kind.' . $reason->value, Said::ids($refused->said()));
         $code = Code::declare('ACME-1', 422, 'Not pushed', 'Push again.', 'https://acme.example/errors');
         self::assertSame($refused->getMessage(), $refused->explain($code)->detail());
     }

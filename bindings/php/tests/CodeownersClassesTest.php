@@ -111,6 +111,11 @@ final class CodeownersClassesTest extends TestCase
         self::assertSame([$reason, $found, $most], [$refused->reason, $refused->found, $refused->most]);
         self::assertSame([$reason, $reason->value], [$refused->reason(), $refused->kind()]);
         self::assertSame($said, $refused->getMessage());
+        $said = $refused->said();
+        self::assertSame(
+            ['codeowners.' . $reason->value, $most],
+            [$said['id'] ?? null, $said['arguments']['most'] ?? null],
+        );
     }
 
     public function testAPathTooLongIsRefusedAndExplained(): void

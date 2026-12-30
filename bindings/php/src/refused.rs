@@ -13,9 +13,10 @@ use ext_php_rs::types::Zval;
 use crate::failure;
 use crate::thrown::Made;
 
-/// A crate's refusal, as the extension throws one: what it says, and the
-/// name of its kind, the same in every language.
-pub(crate) trait Refusal: std::fmt::Display {
+/// A crate's refusal, as the extension throws one: what it says, in its
+/// words and by the id of its message, and the name of its kind, the same
+/// in every language.
+pub(crate) trait Refusal: lunarlight_said::Says {
     /// The name of its kind, which a case of PHP's reasons has too.
     fn kind(&self) -> &'static str;
 }
@@ -74,7 +75,7 @@ pub(crate) fn refused<T: RegisteredClass, R: TryFrom<&'static str>>(
     let unknown = failure::uncased(kind);
     let made = R::try_from(kind)
         .ok()
-        .map(|reason| Made::new(held(reason), error.to_string()));
+        .map(|reason| Made::of(held(reason), error));
     made.map_or(unknown, Made::thrown)
 }
 
@@ -91,8 +92,8 @@ pub(crate) fn refused_after<T: RegisteredClass, R: TryFrom<&'static str>, E: Ref
     let unknown = failure::uncased(kind);
     let made = R::try_from(kind).ok().map(|reason| Made {
         message: error.to_string(),
+        said: Some(lunarlight_said::Says::said(&error).into_owned()),
         fields: held(reason, error),
-        said: None,
         previous,
     });
     made.map_or(unknown, Made::thrown)

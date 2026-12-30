@@ -21,6 +21,7 @@ use Lunarlight\Merge\Version;
 use Lunarlight\Problem\Code;
 use Lunarlight\Problem\Explain;
 use Lunarlight\Problem\Problem;
+use Lunarlight\Tests\Support\Said;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -86,6 +87,8 @@ final class MergeClassesTest extends TestCase
             self::assertSame(Reason::from($kind), $said[$kind]->reason);
             self::assertSame(1, $said[$kind]->most);
             self::assertStringContainsString($message, $said[$kind]->getMessage());
+            self::assertSame('merge.part.of', $said[$kind]->said()['id'] ?? null);
+            self::assertContains('merge.kind.' . $kind, Said::ids($said[$kind]->said()));
         }
         self::assertSame(Version::Ours, $said['too_many_lines']->version);
         self::assertSame(Version::Theirs, $said['too_many_edits']->version);

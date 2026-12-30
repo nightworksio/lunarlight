@@ -153,13 +153,17 @@ impl<T: RegisteredClass> Made<T> {
     /// words and by the id of its message.
     #[cfg(any(
         feature = "cbor",
+        feature = "codeowners",
         feature = "config",
         feature = "crawl",
+        feature = "csv",
         feature = "glob",
+        feature = "ical",
         feature = "ident",
         feature = "ip",
         feature = "json",
         feature = "jsonld",
+        feature = "merge",
         feature = "schedule",
         feature = "secret",
         feature = "sse",

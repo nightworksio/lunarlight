@@ -19,6 +19,7 @@ use Lunarlight\Csv\Writer;
 use Lunarlight\Problem\Code;
 use Lunarlight\Problem\Explain;
 use Lunarlight\Problem\Problem;
+use Lunarlight\Tests\Support\Said;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -89,6 +90,7 @@ final class CsvClassesTest extends TestCase
             self::assertSame($kind, $said[$kind]->kind());
             self::assertSame(Reason::from($kind), $said[$kind]->reason());
             self::assertStringContainsString($message, $said[$kind]->getMessage());
+            self::assertContains('csv.kind.' . $kind, Said::ids($said[$kind]->said()));
         }
         $large = $said['too_large'];
         self::assertSame([null, 1, null], [$large->fileLine, $large->most, $large->at]);
