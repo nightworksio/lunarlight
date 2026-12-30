@@ -90,7 +90,7 @@ pub(crate) struct Moment {
     /// How much earlier.
     pub(crate) offset: Option<Length>,
     /// What it is pinned to, whatever the step.
-    pub(crate) pin: Option<Pin>,
+    pub(crate) pinned: Option<Pin>,
 }
 
 /// A selector.

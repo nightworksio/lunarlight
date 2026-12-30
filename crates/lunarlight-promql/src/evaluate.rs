@@ -50,8 +50,8 @@ fn at(expr: &Expr) -> impl Fn(Kind) -> Fault {
 fn is_fixed(expr: &Expr) -> bool {
     match &expr.node {
         Node::Number(_) | Node::Text(_) => true,
-        Node::Select(select) | Node::Range(select, _) => select.moment.pin.is_some(),
-        Node::Subquery(subquery) => subquery.moment.pin.is_some(),
+        Node::Select(select) | Node::Range(select, _) => select.moment.pinned.is_some(),
+        Node::Subquery(subquery) => subquery.moment.pinned.is_some(),
         Node::Paren(within) | Node::Signed(_, within) => is_fixed(within),
         Node::Binary(binary) => is_fixed(&binary.left) && is_fixed(&binary.right),
         Node::Aggregate(aggregate) => {

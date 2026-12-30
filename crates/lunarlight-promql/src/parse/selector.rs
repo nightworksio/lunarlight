@@ -98,7 +98,7 @@ impl Parser<'_> {
             } else if self.takes("@") {
                 let pin = self.pin(misplaced)?;
                 let moment = moment(&mut of).ok_or(misplaced)?;
-                if moment.pin.replace(pin).is_some() {
+                if moment.pinned.replace(pin).is_some() {
                     return Err(misplaced);
                 }
             } else if let Some(word) = self.word(&["anchored", "smoothed"]) {
@@ -147,7 +147,7 @@ impl Parser<'_> {
         self.wants("]")?;
         match of.node {
             Node::Select(select)
-                if select.moment.offset.is_none() && select.moment.pin.is_none() =>
+                if select.moment.offset.is_none() && select.moment.pinned.is_none() =>
             {
                 self.made(of.at, Type::Matrix, 0, Node::Range(select, range))
             }
