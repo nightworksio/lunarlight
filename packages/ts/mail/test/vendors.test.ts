@@ -23,6 +23,7 @@ import {
     VendorError,
     awsErrorName,
 } from '../src/vendors.ts';
+import { GOOGLE } from '../src/vendors/google.ts';
 import { refused } from './vendors.ts';
 
 const key = (): Secret => Secret.named('PROVIDER_KEY', 'k3y-value');
@@ -500,7 +501,10 @@ test('each code a provider names is the kind it names, whatever the status', () 
         ['postmark', '{"ErrorCode":1480}', 'auth_failed'],
         ['graph', '{"error":{"code":"ErrorInvalidRecipients"}}', 'rejected_recipient'],
         ['graph', '{"error":{"code":"ErrorMessageSizeExceeded"}}', 'too_large'],
-        ['gmail', '{"error":{"errors":[{"reason":"dailyLimitExceeded"}]}}', 'rate_limited'],
+        ['gmail', '{"error":{"errors":[{"reason":"dailyLimitExceeded"}]}}', 'refused'],
+        ['gmail', '{"error":{"errors":[{"reason":"keyInvalid"}]}}', 'auth_failed'],
+        ['gmail', '{"error":{"errors":[{"reason":"UNAVAILABLE"}]}}', 'provider_down'],
+        ['gmail', '{"error":{"errors":[{"reason":"backendError"}]}}', 'provider_down'],
         ['gmail', '{"error":{"errors":[{"reason":"rateLimitExceeded"}]}}', 'rate_limited'],
         ['gmail', '{"error":{"errors":[{"reason":"userRateLimitExceeded"}]}}', 'rate_limited'],
         ['resend', '{"name":"concurrent_idempotent_requests"}', 'transient'],
@@ -529,6 +533,9 @@ test('each code a provider names is the kind it names, whatever the status', () 
         'refused',
     );
     expect((answered('resend', 400, '{"name":"ThrottlingException"}') as VendorError).kind).toBe(
+        'refused',
+    );
+    expect((answered('resend', 400, '{"name":"rateLimitExceeded"}') as VendorError).kind).toBe(
         'refused',
     );
 });
@@ -665,4 +672,8 @@ test('a header that names nothing is not passed over for the body of a refusal o
         ['X-Amzn-ErrorType', 'Not_A_Name'],
     ]) as VendorError;
     expect([headed.kind, headed.answered.code]).toEqual(['refused', undefined]);
+});
+
+test('Google words mean what lunarlight-vendors says they mean', () => {
+    expect(Object.fromEntries(GOOGLE)).toEqual(tables('vendors')['GOOGLE']);
 });

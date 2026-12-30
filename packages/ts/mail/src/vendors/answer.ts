@@ -21,6 +21,7 @@ import {
 } from '@nightworksio/lunarlight-json';
 
 import { type Provider, VendorError, type VendorKind } from './error.ts';
+import { GOOGLE, type Meaning } from './google.ts';
 
 /**
  * The most bytes of an answer that are read, which a request asks its client to read at most: an id
@@ -282,11 +283,20 @@ const NAMED: ReadonlyMap<string, VendorKind> = new Map([
     ['ses MissingAuthenticationTokenException', 'auth_failed'],
     ['ses NotAuthorized', 'auth_failed'],
     ['ses UnrecognizedClientException', 'auth_failed'],
-    ['gmail dailyLimitExceeded', 'rate_limited'],
-    ['gmail rateLimitExceeded', 'rate_limited'],
-    ['gmail userRateLimitExceeded', 'rate_limited'],
     ['resend concurrent_idempotent_requests', 'transient'],
 ]);
+
+/**
+ * The kind a refusal of Gmail's is where Google's word for it means that: a quota spent is refused,
+ * as no wait of moments cures it.
+ */
+const GMAIL: Readonly<Record<Meaning, VendorKind>> = {
+    quota: 'refused',
+    unauthorized: 'auth_failed',
+    rate_limited: 'rate_limited',
+    overloaded: 'provider_down',
+    failed: 'provider_down',
+};
 
 /** The kind of refusal `status` and the provider's `code` name. */
 function classified(provider: Provider, status: number, code: string | undefined): VendorKind {
@@ -300,6 +310,10 @@ function classified(provider: Provider, status: number, code: string | undefined
     }
     if (provider === 'ses' && code !== undefined && AWS_THROTTLED.includes(code)) {
         return 'rate_limited';
+    }
+    const meaning = provider === 'gmail' ? GOOGLE.get(String(code)) : undefined;
+    if (meaning !== undefined) {
+        return GMAIL[meaning];
     }
     if (status === 401 || status === 403) {
         return 'auth_failed';
