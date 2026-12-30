@@ -20,10 +20,10 @@
  * @module
  */
 
-import { upper } from '@nightworksio/lunarlight-bytes';
 import { daysIn } from '@nightworksio/lunarlight-calendar';
 import { uuidBytes } from '@nightworksio/lunarlight-http';
 import { Limits, Pointer } from '@nightworksio/lunarlight-json';
+import { iso8601Parts } from '@nightworksio/lunarlight-units';
 
 import type { Schema } from './compile.ts';
 import { email } from './format/email.ts';
@@ -201,47 +201,29 @@ function timeOf(groups: readonly (string | undefined)[]): boolean {
 /**
  * `duration`, by the grammar of RFC 3339's appendix A: `P`, then weeks alone, or years, months and
  * days in that order, and a `T` with hours, minutes and seconds in the same way. Its letters are in
- * either case, as ABNF reads a quoted letter, and ASCII's alone.
+ * either case, as ABNF reads a quoted letter, and ASCII's alone. The units package walks the parts;
+ * a number here is digits alone, with no fraction.
  */
 function duration(text: string): boolean {
-    const written = upper(text);
-    if (!written.startsWith('P')) {
+    const parts = iso8601Parts(text);
+    if (parts === undefined || parts.some((part) => part.fraction !== undefined)) {
         return false;
     }
-    const rest = written.slice(1);
-    const at = rest.indexOf('T');
-    const timed = at >= 0;
-    const date = units(timed ? rest.slice(0, at) : rest);
-    if (date === undefined) {
+    const letters = (timed: boolean): string =>
+        parts
+            .filter((part) => part.timed === timed)
+            .map((part) => part.letter)
+            .join('');
+    const date = letters(false);
+    const time = letters(true);
+    const timed = time !== '';
+    if (timed && !'HMS'.includes(time)) {
         return false;
-    }
-    if (timed) {
-        const time = units(rest.slice(at + 1));
-        if (time === undefined || time === '' || !'HMS'.includes(time)) {
-            return false;
-        }
     }
     if (date === 'W') {
         return !timed;
     }
     return date === '' ? timed : 'YMD'.includes(date);
-}
-
-/** The letters of `part`, a run of numbers each with a letter after it, or nothing. */
-function units(part: string): string | undefined {
-    let letters = '';
-    let digits = 0;
-    for (const character of part) {
-        if (character >= '0' && character <= '9') {
-            digits += 1;
-        } else if ('YMWDHS'.includes(character) && digits > 0) {
-            letters += character;
-            digits = 0;
-        } else {
-            return undefined;
-        }
-    }
-    return digits === 0 ? letters : undefined;
 }
 
 /** `json-pointer`: empty, or each token after a `/`, as `json` reads one, however long or deep. */
