@@ -1,0 +1,78 @@
+{
+  "component": "facts",
+  "case": "blade/verbatim",
+  "input": {
+    "language": "blade",
+    "source": "@verbatim\n<p class=\"a\">Hi {{ name }}</p>\n@endverbatim\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "name": "class",
+              "value": {
+                "at": [
+                  19,
+                  22,
+                  2,
+                  10
+                ],
+                "text": {
+                  "pieces": [
+                    "a"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            10,
+            23,
+            2,
+            1
+          ],
+          "kind": "element",
+          "name": "p"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            19,
+            22,
+            2,
+            10
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            23,
+            36,
+            2,
+            14
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "Hi {{ name }}"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}
