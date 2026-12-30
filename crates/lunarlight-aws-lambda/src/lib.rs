@@ -1,4 +1,4 @@
-//! Layer 2, engines, adapter: a function run under AWS Lambda's runtime API,
+//! Layer 2, engines, backend: a function run under AWS Lambda's runtime API,
 //! each HTTP request it is handed read as `aws`'s payload 2.0.
 //!
 //! A function on a custom runtime, or on an OS-only one such as
@@ -57,6 +57,9 @@
 //! }
 //! ```
 //!
+//! With the `problem` feature, which is off by default, the errors explain
+//! themselves as a `lunarlight_problem::Problem`.
+//!
 //! # The client
 //!
 //! The program hands over the client, and with it the policy it keeps: the
@@ -89,6 +92,8 @@ mod invocation;
 // Written by the generator, and laid out as it lays a file out.
 #[rustfmt::skip]
 mod messages;
+#[cfg(feature = "problem")]
+mod problem;
 mod run;
 mod runtime;
 

@@ -42,3 +42,65 @@ arguments.status = { kind = "whole", shown = "public" }
 [stopped.unidentified]
 note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each."
 message = "the runtime API handed over an invocation without an id"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unset.what]
+note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each. `AWS_LAMBDA_RUNTIME_API` is the name of a variable."
+message = "AWS_LAMBDA_RUNTIME_API is not set, so this is not running as a Lambda function's runtime."
+
+[explained.unset.todo]
+note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each. `AWS_LAMBDA_RUNTIME_API` is the name of a variable."
+message = "Run the program as a Lambda function's runtime, where Lambda sets AWS_LAMBDA_RUNTIME_API."
+
+[explained.address.what]
+note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each. `AWS_LAMBDA_RUNTIME_API` is the name of a variable."
+message = "AWS_LAMBDA_RUNTIME_API names no host and port."
+
+[explained.address.todo]
+note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each. `AWS_LAMBDA_RUNTIME_API` is the name of a variable."
+message = "Run the program where Lambda sets AWS_LAMBDA_RUNTIME_API, which names a host and a port."
+
+[explained.unstarted]
+note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each."
+message = "The runtime did not start, and took no invocation."
+
+[explained.deadline.what]
+note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each. The deadline is when it has to be done."
+message = "The invocation's deadline is not a moment in milliseconds."
+
+[explained.deadline.todo]
+note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each. The deadline is when it has to be done."
+message = "Report it to AWS: the runtime API wrote a deadline as it does not document one."
+
+[explained.too_large.what]
+note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each. The event is what it was asked with."
+message = "The invocation's event is longer than the runtime reads."
+
+[explained.too_large.todo]
+note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each. The event is what it was asked with."
+message = "Invoke the function with a smaller event, or raise the most of an event the runtime reads."
+
+[explained.unanswered]
+note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each."
+message = "The invocation was not answered."
+
+[explained.refused.what]
+note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each."
+message = "Lambda's runtime API refused the runtime."
+
+[explained.refused.todo]
+note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each."
+message = "Let the process end, as Lambda asks; if it recurs, read the function's logs."
+
+[explained.unidentified.what]
+note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each."
+message = "Lambda's runtime API handed over an invocation without an id."
+
+[explained.unidentified.todo]
+note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each."
+message = "Let the process end, as Lambda asks; if it recurs, report it to AWS."
+
+[explained.stopped]
+note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each."
+message = "The runtime takes no more invocations, and Lambda starts a new process for the next one."

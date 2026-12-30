@@ -1,6 +1,6 @@
 # lunarlight-aws-lambda
 
-Layer 2, engines, adapter: a function run under AWS Lambda's runtime API,
+Layer 2, engines, backend: a function run under AWS Lambda's runtime API,
 each HTTP request it is handed read as `aws`'s payload 2.0.
 
 A function on a custom runtime, or on an OS-only one such as
@@ -58,6 +58,9 @@ async fn function(
     Ok(run(&runtime, http, &Served::new(Hello)).await)
 }
 ```
+
+With the `problem` feature, which is off by default, the errors explain
+themselves as a `lunarlight_problem::Problem`.
 
 ## The client
 
