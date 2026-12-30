@@ -103,6 +103,11 @@ message = "de handtekening van de levering is niet die van de sleutel"
 state = "reviewed"
 source = "b6926ec3da20166e"
 
+[kind.keyless]
+message = "de handtekening van de levering noemt geen sleutel"
+state = "draft"
+source = "16b41d841729a7d2"
+
 [kind.impersonated]
 message = "de activiteit noemt een andere actor dan de eigenaar van de sleutel waarmee ze is ondertekend, of haar id ligt op een andere origin"
 state = "reviewed"

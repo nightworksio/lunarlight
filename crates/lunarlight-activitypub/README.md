@@ -34,23 +34,37 @@ What is here:
 - `fetch`, the request for a document, and `answered`, its answer
   read as one.
 - `Inbox`: what an inbox checks of a `Delivery`. The signature
-  covers the request's target, its `Host`, its `Date` and its `Digest`
-  or `Content-Digest`; it was made within the window of the clock; the
-  `Host` is the inbox's own; every digest it carries is the body's; the
-  key is held by the actor whose document lists it; the signature is
-  the key's; and the activity names that actor as its own. The
-  signature is read and checked by `lunarlight-signature`'s `cavage`,
-  through `lunarlight-crypto`'s
-  `Verifier`. A delivery it verified has
-  a `name`, by which one seen before is known.
+  covers the request's target, its host, the time it was made and its
+  `Digest` or `Content-Digest`; it was made within the window of the
+  clock; the `Host` is the inbox's own; every digest it carries is the
+  body's; the key is held by the actor whose document lists it; the
+  signature is the key's; and the activity names that actor as its own.
+  The signature is read and checked by `lunarlight-signature`, through
+  `lunarlight-crypto`'s `Verifier`: by
+  RFC 9421, with its `message`, where the delivery carries a
+  `Signature-Input`, and by the draft RFC 9421 came of, with its
+  `cavage`, where it does not. A delivery it verified has a
+  `name`, by which one seen before is known.
 - `outbox`: a delivery as a request, signed through a
-  `Signer`, and the inbox's answer read as
-  an `Outcome`.
+  `Signer` by RFC 9421
+  (`sign_message`) or by the draft
+  (`sign`), and the inbox's answer read as an
+  `Outcome`.
 - `webfinger` (RFC 7033): an account asked about, and the answer read
   and written.
 - `nodeinfo`: what software a server runs, found and read, and
   written, with metadata of the server's own.
 - `media`: the media types documents are served as.
+
+Of RFC 9421's signatures, an inbox checks the first a delivery's
+`Signature-Input` names, which names its key in `keyid` and says when it
+was made in `created`. What an inbox demands is named as the draft names
+it, and each name stands for what RFC 9421 calls it: `(request-target)`
+for `@method` and `@target-uri`, or `@path` and, where the target has a
+query, `@query`; `host` for `@target-uri` or `@authority`; `date` and
+`(created)` for `created`; `(expires)` for `expires`; and any other
+name for the field it names. A body is covered by `Content-Digest`, or
+by a `Digest` the signature covers in its place.
 
 An inbox checks a delivery in two steps, so that a delivery that fails
 what can be seen of it costs no fetch:
