@@ -208,13 +208,39 @@ test('a playlist is of one kind', () => {
         3,
     ]);
     const empty = read('#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-INDEPENDENT-SEGMENTS');
-    expect(empty.kind).toBe('multivariant');
+    expect(empty.kind).toBe('either');
     expect(empty.version).toBe(7n);
     expect(read('#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-VERSION:3').kind).toBe('media');
     expect(
         read('#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="b"\n#EXT-X-START:TIME-OFFSET=1')
             .kind,
     ).toBe('multivariant');
+    // A skipped tag says nothing of the kind.
+    expect(read('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,REQ-X=1\nv.m3u8\n').kind).toBe('either');
+});
+
+// A line with spaces before its `#` is a tag or a comment to a player that trims it and an address
+// to one that does not, so it is neither here.
+test('a line with spaces before its hash is skipped for them', () => {
+    const media = read(
+        '#EXTM3U\n #EXT-X-KEY:METHOD=AES-128,URI="https://elsewhere.example/k"\n  # a comment\n#EXTINF:1,\ns.ts\n',
+        options(),
+    );
+    expect(reasons(media)).toEqual([
+        [2, 'indented'],
+        [3, 'indented'],
+    ]);
+    expect(resolved(media)).toEqual(['https://door.home:8443/library/1/s.ts']);
+    expect(media.tags).toHaveLength(2);
+    // It is no address of the variant before it, whose address comes after.
+    const variant = read('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n #v.m3u8\nv.m3u8\n');
+    expect(reasons(variant)).toEqual([[3, 'indented']]);
+    expect(variant.addresses[0]?.line).toBe(4);
+    expect(variant.kind).toBe('multivariant');
+    // Nor does it make a playlist a media one, as an address would.
+    expect(read('#EXTM3U\n #s.ts\n').kind).toBe('either');
+    // A `#` inside an address is the address's.
+    expect(read('#EXTM3U\n#EXTINF:1,\n s.ts#t=1\n').addresses[0]?.reference).toBe('s.ts#t=1');
 });
 
 test("a known tag's value is in its form", () => {
@@ -372,7 +398,7 @@ test('a definition names one variable in one way', () => {
     ).toEqual(['repeated_variable', 3]);
     const other = read('#EXTM3U\n#EXT-X-DEFINE:NAME="a",VALUE="",X-OTHER=1');
     expect(other.variables.get('a')).toBe('');
-    expect(other.kind).toBe('multivariant');
+    expect(other.kind).toBe('either');
 });
 
 test("an import reads the multivariant playlist's variables", () => {
@@ -392,6 +418,12 @@ test("an import reads the multivariant playlist's variables", () => {
         'bad_define',
         2,
     ]);
+    // A playlist no line makes multivariant may import, and is of neither kind.
+    const header = read(
+        '#EXTM3U\n#EXT-X-DEFINE:IMPORT="token"\n',
+        options(imported === undefined ? {} : { imported }),
+    );
+    expect([header.kind, header.variables.get('token')]).toEqual(['either', 't1']);
     const twice = new Variables().with('a', '1')?.with('b', '2');
     const first = thrown(() =>
         read(

@@ -9,15 +9,18 @@ import type { Variables } from './variables.ts';
 import { rewritten } from './write.ts';
 
 /**
- * Which of the two kinds of playlist it is (RFC 8216 §4.1): a media playlist, of segments and the
- * tags that describe them, or a multivariant playlist, which RFC 8216 calls a master playlist, of
- * the variants and renditions a player chooses among. A playlist with neither kind's tags is an
- * empty one of these, as §4.1 of the second edition says.
+ * Which of the two kinds of playlist it is (RFC 8216 §4.1), or that no line says which: a media
+ * playlist, of segments and the tags that describe them; a multivariant playlist, which RFC 8216
+ * calls a master playlist, of the variants and renditions a player chooses among; or `either`, a
+ * playlist with no line only one kind may have, such as `#EXTM3U` alone or with `EXT-X-VERSION`
+ * and `EXT-X-DEFINE`. That one is an empty playlist of either kind, and naming one would tell a
+ * caller what no line says, so a caller that needs a kind decides. It may import variables, as a
+ * media playlist may.
  */
-export type PlaylistKind = 'media' | 'multivariant';
+export type PlaylistKind = 'media' | 'multivariant' | 'either';
 
-/** Both kinds of playlist, by the names the Rust crate gives them. */
-export const PLAYLIST_KINDS: readonly PlaylistKind[] = ['media', 'multivariant'];
+/** Every kind of playlist, by the names the Rust crate gives them. */
+export const PLAYLIST_KINDS: readonly PlaylistKind[] = ['media', 'multivariant', 'either'];
 
 /**
  * What an address is in its playlist: a line of a media playlist, a media segment; the line after
@@ -44,9 +47,18 @@ export const ROLES: readonly Role[] = ['segment', 'variant', 'attribute'];
  *   which makes a client ignore the whole tag (§6.3.1 of the second edition).
  * - `skipped_variant`: the line is the address of an `EXT-X-STREAM-INF` that was skipped, which a
  *   client ignores with it.
+ * - `indented`: the line opens with spaces and then `#`. RFC 8216 allows no space before a tag, and
+ *   an address opens with no `#`, so it is neither. A player that trims its lines reads it as a tag
+ *   or a comment, and may fetch an address in it that is not among {@link Playlist.addresses}.
  */
 export type Skip =
-    'blank' | 'comment' | 'tag_case' | 'unknown_tag' | 'required_attribute' | 'skipped_variant';
+    | 'blank'
+    | 'comment'
+    | 'tag_case'
+    | 'unknown_tag'
+    | 'required_attribute'
+    | 'skipped_variant'
+    | 'indented';
 
 /** Every reason a line is skipped, by the names the Rust crate gives them. */
 export const SKIPS: readonly Skip[] = [
@@ -56,6 +68,7 @@ export const SKIPS: readonly Skip[] = [
     'unknown_tag',
     'required_attribute',
     'skipped_variant',
+    'indented',
 ];
 
 /** One attribute of a tag: its name, and its value with its variables replaced. */

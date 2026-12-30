@@ -16,7 +16,16 @@ import { type Pair, pairsIn } from './attributes.ts';
 import { type Kind, PlaylistError } from './error.ts';
 import type { Limits } from './limits.ts';
 import { Options } from './options.ts';
-import { Address, Attribute, Playlist, type Role, type Skip, Skipped, Tag } from './playlist.ts';
+import {
+    Address,
+    Attribute,
+    Playlist,
+    type PlaylistKind,
+    type Role,
+    type Skip,
+    Skipped,
+    Tag,
+} from './playlist.ts';
 import { type Group, type Known, addressesOf, known, knowsRequired } from './tags.ts';
 import { Value, float, integer } from './value.ts';
 import { Variables, isName, queryParameter, substituted } from './variables.ts';
@@ -177,10 +186,16 @@ class Reader {
     /** One line, as its content `span` holds it. */
     line(line: number, span: Range): void {
         const content = this.#bytes.subarray(...span);
-        if (content.every((byte) => byte === SPACE)) {
+        const first = content.find((byte) => byte !== SPACE);
+        if (first === undefined) {
             this.#skip(line, span, 'blank');
         } else if (content[0] === HASH) {
             this.#hashed(line, span, content);
+        } else if (first === HASH) {
+            // Neither a tag nor an address: a player that trims the line reads a tag or a comment
+            // where one that does not reads an address, so it is skipped with a reason a caller
+            // can refuse.
+            this.#skip(line, span, 'indented');
         } else {
             this.#addressLine(line, span, content);
         }
@@ -444,6 +459,14 @@ class Reader {
         }
     }
 
+    /** Which kind the lines read make it, where any does. */
+    #kind(): PlaylistKind {
+        if (this.#media) {
+            return 'media';
+        }
+        return this.#multivariant ? 'multivariant' : 'either';
+    }
+
     /** The playlist of `text`, once every line is read. */
     finish(text: string, limits: Limits): Playlist {
         if (this.#variant?.skipped === false) {
@@ -455,7 +478,7 @@ class Reader {
         return new Playlist(
             {
                 text,
-                kind: this.#media ? 'media' : 'multivariant',
+                kind: this.#kind(),
                 version: this.#version,
                 tags: this.#tags,
                 addresses: this.#addresses,

@@ -11,10 +11,12 @@
  *
  * - {@link read} reads a playlist of either kind into a {@link Playlist}: its {@link Tag}s with
  *   their {@link Attribute}s, its {@link Address}es, each line it skipped with the {@link Skip}
- *   that says why, and its {@link Variables}.
+ *   that says why, and its {@link Variables}. A playlist no line makes one kind or the other, such
+ *   as `#EXTM3U` alone, is of kind `either`, and the caller decides.
  * - Tags are matched in the exact case RFC 8216 §4.1 gives them. A line that would be a known tag
  *   in another case is a comment, and is skipped as `tag_case`, so a caller can refuse a playlist a
- *   lenient player might read otherwise.
+ *   lenient player might read otherwise. A line with spaces before its `#` is neither a tag nor an
+ *   address, and is skipped as `indented`, since a player that trims its lines reads a tag there.
  * - An attribute list is split at the commas outside its quoted strings and held to the grammar of
  *   §4.2. A {@link Value} is kept as written and read as the type the caller asks for.
  * - An address is a line, or an attribute that its tag's section makes one, and nothing else. It is
