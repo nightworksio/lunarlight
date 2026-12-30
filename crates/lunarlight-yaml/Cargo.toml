@@ -16,6 +16,8 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# Digits read as a number within a bound, as every component reads one.
+lunarlight-bytes.workspace = true
 # The line an error is on, and the limits a text is read within.
 lunarlight-lines.workspace = true
 # `MergeKeys` found again by the name a vector or a setting writes.
