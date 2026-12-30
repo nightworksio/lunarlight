@@ -53,7 +53,7 @@ func underTexts(given any, answer func(text string) (any, error)) (any, error) {
 func problems(found []messageformat.Problem) []any {
 	listed := []any{}
 	for _, one := range found {
-		listed = append(listed, []any{one.Kind, one.Start, one.End})
+		listed = append(listed, []any{one.Kind, one.Line, one.Start, one.End})
 	}
 	return listed
 }
