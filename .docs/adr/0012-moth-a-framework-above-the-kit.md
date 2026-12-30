@@ -77,7 +77,8 @@ ADR-0001's lists, runtimes, and decisions about an application's shape.
 
    It re-exports none of its engine, so each type has one name and an
    application names both crates. No crate of Moth re-exports a component.
-   A host is the one exception, for an adapter it is built on: an
+   A host is the one exception, for an adapter or a backend it is built
+   on: an
    application on that host then names one crate for its backends. A type
    that several engines share goes
    to the component below them that decides it: the failure of a piece
