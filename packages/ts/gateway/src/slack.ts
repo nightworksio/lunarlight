@@ -10,6 +10,7 @@
 
 import { Backoff } from '@nightworksio/lunarlight-backoff';
 import {
+    append,
     counted,
     cut,
     debugQuoted,
@@ -599,16 +600,17 @@ export class Session {
         for (const socket of [this.#fresh, this.#live]) {
             if (socket?.greeting !== undefined && socket.greeting <= at) {
                 const lost = this.#ended(at, socket.link, { kind: 'ungreeted' });
-                effects.push({ act: 'close', link: socket.link, code: CLOSE }, ...lost);
+                effects.push({ act: 'close', link: socket.link, code: CLOSE });
+                append(effects, lost);
             }
         }
         const renewing = this.#renewing();
         if (renewing?.renew !== undefined && renewing.renew <= at) {
             renewing.renew = undefined;
-            effects.push(...this.#ask());
+            append(effects, this.#ask());
         }
         if (this.#state.at === 'waiting' && this.#state.until <= at) {
-            effects.push(...this.#ask());
+            append(effects, this.#ask());
         }
         return effects;
     }
