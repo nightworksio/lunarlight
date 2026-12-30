@@ -97,7 +97,7 @@ test('a schema is read as it is given and listed on one line', () => {
 
 test('a schema that is no JSON Schema object is refused by the schema reader’s word', () => {
     for (const [schema, detail] of [
-        ['{', 'json'],
+        ['{', 'end'],
         ['true', 'invalid'],
         ['false', 'invalid'],
         ['[]', 'invalid'],
@@ -240,7 +240,7 @@ test('the first thing wrong is what a server is refused for', () => {
     ).toEqual(['duplicate', undefined]);
     expect(refusal(() => acme().tool({ name: 'a', input: '{', output: 'true' }))).toEqual([
         'bad_schema',
-        'json',
+        'end',
     ]);
     // A resource's URI before its name, and both before the room.
     const held = one.resource({ uri: 'a:b', name: 'a' });
