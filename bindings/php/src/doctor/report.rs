@@ -5,12 +5,9 @@ use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
-use lunarlight_bridge::doctor as bridge;
-use serde_json::json;
 
 use super::{Check, Status, text};
 use crate::failure;
-use crate::lent::Lent;
 use crate::number::count;
 
 /// The codes a process exits with for a report, each from 0 to 255: of one
@@ -79,7 +76,7 @@ fn code(given: i64) -> Result<u8, PhpException> {
 #[php_class]
 #[php(name = "Lunarlight\\Doctor\\Report")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-pub struct Report(bridge::Report);
+pub struct Report(lunarlight_doctor::Report);
 
 #[php_impl]
 impl Report {
@@ -106,24 +103,31 @@ impl Report {
         checks: &ZendHashTable,
         extension: Option<&str>,
     ) -> Result<Self, PhpException> {
-        let mut lent = Lent::default();
-        let checks = checks.values().map(|check| {
+        let mut report = lunarlight_doctor::Report::new(text(name));
+        for check in checks.values() {
             let check = check.extract::<ClassRef<Check>>();
-            let check = check.map(|check| check.given(&mut lent));
-            check.ok_or_else(|| failure::type_error("a Check was expected"))
-        });
-        let checks = checks.collect::<Result<Vec<_>, _>>()?;
-        let report = json!({ "name": text(name), "checks": checks, "extension": extension });
-        bridge::Report::new(&report.to_string(), &lent.all())
-            .map(Self)
-            .map_err(|failure| failure::refused(&failure))
+            let check = check.ok_or_else(|| failure::type_error("a Check was expected"))?;
+            let (id, title, finding) = check.finding();
+            report.push(id, title, finding);
+        }
+        if let Some(object) = extension {
+            report.set_extension(object).map_err(|refused| {
+                failure::value_error(format!("the extension is not one JSON object: {refused}"))
+            })?;
+        }
+        Ok(Self(report))
     }
 
     /// The worst of its checks', or `Status::Skip` where it has no check or
     /// every one was skipped.
     #[php(getter)]
     pub fn get_status(&self) -> Status {
-        Status::try_from(self.0.status()).unwrap_or(Status::Fail)
+        match self.0.status() {
+            lunarlight_doctor::Status::Fail => Status::Fail,
+            lunarlight_doctor::Status::Warn => Status::Warn,
+            lunarlight_doctor::Status::Ok => Status::Ok,
+            lunarlight_doctor::Status::Skip => Status::Skip,
+        }
     }
 
     /// The code a process exits with for it, by `codes`, those of
@@ -132,24 +136,28 @@ impl Report {
     pub fn exit_code(&self, codes: Option<&ExitCodes>) -> i64 {
         let shipped = ExitCodes::failures();
         let codes = codes.unwrap_or(&shipped);
-        i64::from(self.0.exit_code(codes.warn, codes.fail))
+        let codes = lunarlight_doctor::ExitCodes {
+            warn: codes.warn,
+            fail: codes.fail,
+        };
+        i64::from(self.0.exit_code(codes))
     }
 
     /// Its lines for a person to read.
     pub fn text(&self) -> String {
-        self.0.text()
+        self.0.text().to_string()
     }
 
     /// Its JSON, in the format `schemas/doctor-report.schema.json`
     /// describes.
     pub fn json(&self) -> String {
-        self.0.json()
+        self.0.json().to_string()
     }
 
     /// Its annotations on a GitHub Actions run, one for each check that did
     /// not simply hold.
     pub fn github(&self) -> String {
-        self.0.github()
+        self.0.github().to_string()
     }
 
     /// The Markdown of a step's summary, within `within` bytes.
@@ -159,20 +167,32 @@ impl Report {
     /// A `ValueError` where `within` is below 0.
     #[php(defaults(within = 1 << 20))]
     pub fn markdown(&self, within: i64) -> Result<String, PhpException> {
-        Ok(self.0.markdown(count(within, "the bytes of a summary")?))
+        let within = count(within, "the bytes of a summary")?;
+        Ok(self.0.markdown().within(within).to_string())
     }
 
     /// Its SARIF 2.1.0 log, with a finding that points at no file put at the
     /// file `unplaced`, and every file written from the directory `root`,
     /// where each is given.
     pub fn sarif(&self, unplaced: Option<&str>, root: Option<&str>) -> String {
-        self.0.sarif(unplaced, root)
+        let mut sarif = self.0.sarif();
+        if let Some(file) = unplaced {
+            sarif = sarif.unplaced_at(file);
+        }
+        if let Some(directory) = root {
+            sarif = sarif.rooted_at(directory);
+        }
+        sarif.to_string()
     }
 
     /// GitLab's Code Quality report of it, with a finding that points at no
     /// file put at the file `unplaced`, where it is given.
     pub fn code_quality(&self, unplaced: Option<&str>) -> String {
-        self.0.code_quality(unplaced)
+        let quality = self.0.code_quality();
+        match unplaced {
+            Some(file) => quality.unplaced_at(file).to_string(),
+            None => quality.to_string(),
+        }
     }
 
     /// The annotations of a check run, as JSON for a program that sends
@@ -180,6 +200,10 @@ impl Report {
     /// the id of each that points at no file, which is put at the file
     /// `unplaced` where it is given.
     pub fn annotations(&self, unplaced: Option<&str>) -> String {
-        self.0.annotations(unplaced)
+        let annotated = self.0.annotated();
+        match unplaced {
+            Some(file) => annotated.unplaced_at(file).to_string(),
+            None => annotated.to_string(),
+        }
     }
 }

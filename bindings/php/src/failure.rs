@@ -71,7 +71,6 @@ use ext_php_rs::zend::ce;
 ))]
 use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
 #[cfg(any(
-    feature = "doctor",
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
@@ -365,7 +364,6 @@ pub(crate) fn value_error(message: impl Into<String>) -> PhpException {
 }
 
 #[cfg(any(
-    feature = "doctor",
     feature = "messageformat",
     feature = "redact",
     feature = "statement",
