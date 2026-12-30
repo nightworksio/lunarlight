@@ -27,7 +27,7 @@ impl KeyPair {
         let private = PrivateKey::from_pkcs8(Secret::new(der)).unwrap();
         let public = match signer().public_half(&private).unwrap().material() {
             lunarlight_crypto::Material::Ed25519(key) => key.to_vec(),
-            _ => unreachable!("the key is an Ed25519 key"),
+            _ => panic!("the key is an Ed25519 key"),
         };
         Self { private, public }
     }
