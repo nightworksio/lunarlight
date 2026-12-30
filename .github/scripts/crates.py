@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""Publishes the workspace's crates to crates.io, each once, in the order
+their dependencies ask (release.yml's crates-publish).
+
+    crates.py plan      each crate that is published, in that order, one
+                        to a line, with the dev-dependencies a crate is
+                        published without
+    crates.py publish   each crate the index does not hold at its version
+
+A crate is published where cargo would publish it to crates.io: every one
+but those that say `publish = false`. A crate comes after each crate it
+depends on, and after each it is tested with where that makes no circle.
+crates.io takes a dependency only on a crate it holds, whatever its kind,
+so a crate that is tested with one that depends on it is published, the
+first time, without that dev-dependency: it is left out of the manifest in
+the checkout, which nobody commits. Taking a crate needs nothing it is
+tested with.
+
+A version the index holds is left as it is, so a run that stopped is
+started again and goes on where it stopped. crates.io lets an account
+create five crates at once and one more each ten minutes, and take thirty
+new versions at once and one more each minute
+(https://crates.io/docs/rate-limits). A refusal says when to try again,
+and the script waits for it, until DEADLINE minutes since it started
+(330 by default, below the job's limit); then it stops, and running the
+failed job again goes on.
+
+Before a crate is packed, both licences and NOTICE.md are written beside
+its manifest (licences.py put), and the packed crate is held to them
+(licences.py check).
+
+The token is CARGO_REGISTRY_TOKEN where it is set, which a crate that
+crates.io does not hold yet needs. Otherwise the run proves to crates.io
+which workflow of which repository it is (trusted publishing), and the
+token crates.io hands back for it is taken back when the script ends. No
+token is printed. CRATES_IO and CRATES_INDEX name another registry and
+index, and CARGO another cargo, for the tests.
+
+It exits 0 when every crate is held at its version, 1 saying why where one
+is not, and 2 on a command it does not know."""
+import email.utils
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SCRIPTS = pathlib.Path(__file__).resolve().parent
+# crates.io answers no request that says nothing of who sends it.
+AGENT = {"User-Agent": "lunarlight-release (https://github.com/nightworksio/lunarlight)"}
+REGISTRY = "crates-io"
+AGAIN = re.compile(r"Please try again after ([A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT)")
+DEV_TABLE = re.compile(r"^\[(?:target\..+\.)?dev-dependencies\]$")
+
+
+class Stop(Exception):
+    """A crate cannot be published."""
+
+
+@dataclass
+class Crate:
+    name: str
+    version: str
+    manifest: pathlib.Path
+    needs: set[str] = field(default_factory=set)
+    tested_with: set[str] = field(default_factory=set)
+
+
+def published(metadata: dict) -> dict[str, Crate]:
+    """The workspace's crates that cargo would publish to crates.io, each
+    with the others of them it depends on and is tested with."""
+    members = set(metadata["workspace_members"])
+    crates = {}
+    for package in metadata["packages"]:
+        allowed = package.get("publish")
+        if package["id"] in members and (allowed is None or REGISTRY in allowed):
+            crates[package["name"]] = (package, Crate(package["name"], package["version"],
+                                                      pathlib.Path(package["manifest_path"])))
+    for package, crate in crates.values():
+        for dependency in package["dependencies"]:
+            name = dependency["name"]
+            if name in crates and name != crate.name:
+                (crate.tested_with if dependency["kind"] == "dev" else crate.needs).add(name)
+    return {name: crate for name, (_, crate) in crates.items()}
+
+
+def ordered(crates: dict[str, Crate]) -> list[tuple[Crate, list[str]]]:
+    """Each crate after every crate it depends on, and after each it is
+    tested with where that makes no circle, with the dev-dependencies that
+    come after it. Of the crates that may come next, the one with the fewest
+    dev-dependencies still to come is, and then by name."""
+    placed: set[str] = set()
+    order = []
+    while len(order) < len(crates):
+        ready = [crate for name, crate in crates.items() if name not in placed and crate.needs <= placed]
+        if not ready:
+            circle = sorted(name for name in crates if name not in placed)
+            raise Stop(f"the crates {', '.join(circle)} depend on each other in a circle")
+        crate = min(ready, key=lambda crate: (len(crate.tested_with - placed), crate.name))
+        order.append((crate, sorted(crate.tested_with - placed)))
+        placed.add(crate.name)
+    return order
+
+
+def index_path(name: str) -> str:
+    """Where crates.io's sparse index keeps a crate (cargo's index layout)."""
+    name = name.lower()
+    if len(name) <= 2:
+        return f"{len(name)}/{name}"
+    if len(name) == 3:
+        return f"3/{name[0]}/{name}"
+    return f"{name[:2]}/{name[2:4]}/{name}"
+
+
+def versions(name: str) -> set[str] | None:
+    """The versions the index holds of a crate, or None where it holds no
+    such crate."""
+    index = os.environ.get("CRATES_INDEX", "https://index.crates.io").rstrip("/")
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f"{index}/{index_path(name)}", headers=AGENT),
+                                    timeout=30) as answer:
+            text = answer.read().decode()
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return None
+        raise
+    except urllib.error.URLError as error:
+        # An index of files, a test's, has no file for a crate it lacks.
+        if isinstance(error.reason, FileNotFoundError):
+            return None
+        raise
+    return {json.loads(line)["vers"] for line in text.splitlines() if line.strip()}
+
+
+def without(manifest: str, names: list[str]) -> str:
+    """A manifest without the dev-dependencies `names`, each written on a
+    line of its own, as the workspace writes them."""
+    lines = manifest.split("\n")
+    kept, left, table = [], set(), ""
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("["):
+            table = stripped
+        key = re.match(r"([A-Za-z0-9_-]+)\s*(?:\.workspace\s*)?=", stripped)
+        if DEV_TABLE.match(table) and key and key.group(1) in names:
+            left.add(key.group(1))
+            continue
+        kept.append(line)
+    if lacking := sorted(set(names) - left):
+        raise Stop(f"the manifest names no dev-dependency {', '.join(lacking)} on a line of its own")
+    return "\n".join(kept)
+
+
+def again(output: str) -> datetime | None:
+    """When crates.io says to try again, where it refused for the rate."""
+    found = AGAIN.search(output)
+    return email.utils.parsedate_to_datetime(found.group(1)) if found else None
+
+
+def cargo(*arguments: str, token: str = "") -> subprocess.CompletedProcess:
+    command = [os.environ.get("CARGO", "cargo"), *arguments]
+    print(f"crates: {' '.join(command)}", flush=True)
+    environment = {**os.environ, "CARGO_REGISTRY_TOKEN": token}
+    done = subprocess.run(command, cwd=ROOT, env=environment, capture_output=True, text=True, check=False)
+    sys.stdout.write(done.stdout)
+    sys.stderr.write(done.stderr)
+    return done
+
+
+def metadata() -> dict:
+    done = subprocess.run([os.environ.get("CARGO", "cargo"), "metadata", "--no-deps", "--format-version", "1",
+                           "--locked"], cwd=ROOT, capture_output=True, text=True, check=False)
+    if done.returncode != 0:
+        raise Stop(f"cargo metadata failed: {done.stderr.strip()}")
+    return json.loads(done.stdout)
+
+
+def registry() -> str:
+    return os.environ.get("CRATES_IO", "https://crates.io").rstrip("/")
+
+
+def asked(url: str, method: str, body: dict | None = None, token: str = "") -> dict:
+    headers = {**AGENT, "Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    data = json.dumps(body).encode() if body is not None else None
+    with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers, method=method),
+                                timeout=30) as answer:
+        text = answer.read().decode()
+    return json.loads(text) if text.strip() else {}
+
+
+def trusted() -> str:
+    """A token crates.io hands this run for the crates whose trusted
+    publisher names this repository, workflow and environment."""
+    asking, bearer = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL"), os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+    if not asking or not bearer:
+        raise Stop("CARGO_REGISTRY_TOKEN is not set, and the job may not ask for an OIDC token (id-token: write)")
+    audience = registry().removeprefix("https://").removeprefix("http://")
+    proof = asked(f"{asking}&audience={audience}", "GET", token=bearer)["value"]
+    try:
+        token = asked(f"{registry()}/api/v1/trusted_publishing/tokens", "POST", {"jwt": proof})["token"]
+    except urllib.error.HTTPError as error:
+        raise Stop(f"crates.io handed no token for this workflow ({error.code}): {error.read().decode()}") from error
+    print(f"::add-mask::{token}", flush=True)
+    return token
+
+
+def taken_back(token: str) -> None:
+    try:
+        asked(f"{registry()}/api/v1/trusted_publishing/tokens", "DELETE", token=token)
+    except urllib.error.URLError as error:
+        print(f"::warning::crates: the trusted publishing token was not taken back: {error}")
+
+
+def plan() -> int:
+    for crate, left in ordered(published(metadata())):
+        print(f"{crate.name} {crate.version}" + (f" without {', '.join(left)}" if left else ""))
+    return 0
+
+
+def publish_one(crate: Crate, left: list[str], token: str, deadline: float) -> None:
+    held = versions(crate.name)
+    if held is not None and crate.version in held:
+        print(f"crates: crates.io holds {crate.name} {crate.version} already")
+        return
+    subprocess.run([sys.executable, str(SCRIPTS / "licences.py"), "put", str(crate.manifest.parent)], check=True)
+    original = crate.manifest.read_text()
+    # A dev-dependency crates.io holds is kept: it is the name it checks.
+    absent = [name for name in left if versions(name) is None]
+    try:
+        if absent:
+            print(f"crates: {crate.name} is published without its dev-dependencies {', '.join(absent)}")
+            crate.manifest.write_text(without(original, absent))
+        packed = cargo("package", "-p", crate.name, "--allow-dirty", "--no-verify", token=token)
+        if packed.returncode != 0:
+            raise Stop(f"{crate.name} cannot be packed")
+        archive = ROOT / "target/package" / f"{crate.name}-{crate.version}.crate"
+        subprocess.run([sys.executable, str(SCRIPTS / "licences.py"), "check", str(archive)], check=True)
+        while True:
+            done = cargo("publish", "-p", crate.name, "--allow-dirty", token=token)
+            if done.returncode == 0:
+                return
+            when = again(done.stdout + done.stderr)
+            if when is None:
+                raise Stop(f"crates.io did not take {crate.name} {crate.version}")
+            wait = max(0.0, (when - datetime.now(UTC)).total_seconds()) + 1
+            if time.monotonic() + wait > deadline:
+                raise Stop(f"crates.io takes {crate.name} after {when:%H:%M} UTC, past this run's time; "
+                           "run the failed job again, and it goes on from here")
+            print(f"crates: crates.io takes the next crate after {when:%H:%M:%S} UTC; waiting", flush=True)
+            time.sleep(wait)
+    finally:
+        crate.manifest.write_text(original)
+
+
+def publish() -> int:
+    deadline = time.monotonic() + float(os.environ.get("DEADLINE", "330")) * 60
+    order = ordered(published(metadata()))
+    own = os.environ.get("CARGO_REGISTRY_TOKEN", "")
+    token = own or trusted()
+    try:
+        for crate, left in order:
+            publish_one(crate, left, token, deadline)
+    finally:
+        if not own:
+            taken_back(token)
+    print(f"crates: crates.io holds all {len(order)} crates")
+    return 0
+
+
+def main(arguments: list[str]) -> int:
+    commands = {"plan": plan, "publish": publish}
+    if len(arguments) != 1 or arguments[0] not in commands:
+        print(__doc__, file=sys.stderr)
+        return 2
+    try:
+        return commands[arguments[0]]()
+    except (Stop, subprocess.CalledProcessError) as stop:
+        print(f"::error::crates: {stop}")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
