@@ -229,7 +229,7 @@ final class RedactAnswersTest extends TestCase
         self::assertSame(['marker' => '<gone>'], $learned->redactor()->__debugInfo());
         $gate = $learned->gate();
         self::assertSame([true, false], [$gate->finds('it is hunter22'), $gate->finds('it is short')]);
-        self::assertSame(['shortest' => 8, 'many' => 4096, 'timed' => false], $learned->__debugInfo());
+        self::assertSame(['shortest' => 8, 'many' => 4096, 'timed' => true], $learned->__debugInfo());
     }
 
     public function testEachSettingAnswersTheSameValues(): void
@@ -276,12 +276,32 @@ final class RedactAnswersTest extends TestCase
         self::assertSame($line, $learned->redactor()->text($line));
     }
 
-    public function testWithoutAClockNothingIsLetGo(): void
+    public function testHeldForGoodNothingIsLetGo(): void
+    {
+        $learned = new Learned(4);
+        self::assertSame($learned, $learned->forGood());
+        $learned->keepUntil(Secret::of('long-gone'), new DateTimeImmutable('1970-01-01T00:00:00Z'));
+
+        self::assertSame('[REDACTED]', $learned->redactor()->text('long-gone'));
+        self::assertSame(['shortest' => 4, 'many' => 4096, 'timed' => false], $learned->__debugInfo());
+    }
+
+    public function testAValueIsLetGoByPhpsClockByDefault(): void
     {
         $learned = new Learned(4);
         $learned->keepUntil(Secret::of('long-gone'), new DateTimeImmutable('1970-01-01T00:00:00Z'));
 
-        self::assertSame('[REDACTED]', $learned->redactor()->text('long-gone'));
+        self::assertSame('long-gone', $learned->redactor()->text('long-gone'));
+    }
+
+    public function testAClockGivenAfterItWasHeldForGoodTellsTheTimeAgain(): void
+    {
+        $clock = Moving::at('1970-01-01T00:00:00Z');
+        $learned = new Learned(4)->margin(0)->forGood()->timed($clock);
+        $learned->keepUntil(Secret::of('until-then'), new DateTimeImmutable('1970-01-01T00:00:00Z'));
+        $clock->move('1970-01-01T00:00:01Z');
+
+        self::assertSame('until-then', $learned->redactor()->text('until-then'));
     }
 
     public function testWhatIsNoSettingIsRefusedInTheEnginesWords(): void

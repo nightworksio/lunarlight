@@ -45,7 +45,8 @@ namespace Lunarlight\Redact {
          * Values learned for a redactor of `rules`, or of everything that ships where they are left
          * out, as a {@see Redactor} is made of them, none of them yet, each left alone where it is
          * shorter than `shortest` characters: a short value stands for every place its characters
-         * are. It lets go of no value until it is given a clock.
+         * are. It lets go of a value by PHP's clock once it can no longer be valid, as in every
+         * language, unless it is given another clock, or none by {@see Learned::forGood()}.
          *
          * @throws ValueError where `shortest` is below 1, or where `rules` hand a value, which is a
          *                    redactor's alone
@@ -67,6 +68,11 @@ namespace Lunarlight\Redact {
          * @throws TypeError where `clock` is no clock
          */
         public function timed(Clock|ClockInterface $clock): static
+        {
+        }
+
+        /** It, without a clock, so no value is let go, whenever it expires. */
+        public function forGood(): static
         {
         }
 
