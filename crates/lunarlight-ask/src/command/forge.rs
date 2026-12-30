@@ -8,8 +8,7 @@ use lunarlight_forge::{
     MOST_PAGE, MOST_PAGES, Person, PullRequest, Release, Repository, Tag, Token, Which, page_of,
     public_api,
 };
-use lunarlight_http::Http;
-use lunarlight_http::run;
+use lunarlight_http::{Http, run};
 use lunarlight_problem::{Code, Problem};
 use lunarlight_said::Sentence;
 use lunarlight_secret::Secret;
