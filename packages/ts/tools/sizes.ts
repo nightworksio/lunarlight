@@ -471,11 +471,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // is off, the work of each spent, and the count of places it stops past. Raised for the id and
     // the arguments of what each refusal says.
     schema: 14_500,
-    // The formats asserted where a caller asks: the grammars of dates, mailboxes, references and
-    // templates, host names in any script by their labels, and the pattern machine again for
-    // `regex`; a label and its tables are `idna`'s, Punycode `shared`' and the addresses `ip`'s.
-    // Raised for the three formats a text is asked for without a schema.
-    'schema/formats': 22_700,
+    // The formats asserted where a caller asks: the grammars of durations, mailboxes and pointers,
+    // host names in any script by their labels, and the pattern machine again for `regex`; a label
+    // and its tables are `idna`'s, Punycode `shared`'s and the addresses `ip`'s, the grammar of a
+    // moment `calendar`'s and of a reference and a template `http`'s.
+    'schema/formats': 21_300,
     // With the withholder, which takes credentials and JWTs out of another service's words, the
     // JWT by the one rule the crate writes, and cuts an excerpt of them once they are withheld, and
     // known secrets taken out of a text, the longest first; its count is held to be one by `bytes`.
