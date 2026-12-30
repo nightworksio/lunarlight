@@ -26,8 +26,15 @@ lunarlight = { git = "https://github.com/nightworksio/lunarlight", default-featu
 crate under its short name. The toolchain is Rust 1.98 or later, edition
 2024.
 
-For tests, take `lunarlight-testkit` as a dev-dependency: it has a fake
-for every port. [Testing](../components/testing.md) shows them.
+Once 0.1.0 is released, every crate is on crates.io:
+
+```sh
+cargo add lunarlight-redact lunarlight-secret
+cargo add lunarlight --no-default-features --features redact,webhook
+```
+
+For tests, take `lunarlight-testkit` from git as a dev-dependency: it has
+a fake for every port, and it is never on crates.io. [Testing](../components/testing.md) shows them.
 
 ## A first program
 

@@ -20,8 +20,9 @@ the Rust crate's answers.
 per engine, so a Worker carries only what it uses. The TypeScript
 packages of those engines hand their work to it where it is loaded.
 
-Nothing is published yet. Until 0.1.0, build it from a clone with the engines you name; it prints
-where it wrote the module:
+Each release attaches the default build, every engine, as
+`lunarlight-wasm-<tag>.tar.gz`. A build with the engines you name comes
+from a clone; it prints where it wrote the module:
 
 ```sh
 just wasm redact,webhook
@@ -80,7 +81,14 @@ def test_a_log_record_shows_the_redaction(caplog: pytest.LogCaptureFixture) -> N
     assert caplog.text.count("[REDACTED") == 2 * len(every())
 ```
 
-Until 0.1.0, `just python` builds the extension and runs every package's
+Once 0.1.0 is released, PyPI holds `lunarlight-native` and a package per
+component, which brings the extension with it:
+
+```sh
+pip install lunarlight-redact
+```
+
+Until then, `just python` builds the extension and runs every package's
 tests in the uv workspace. See
 [bindings/python](../../bindings/python/README.md) and each package's
 README, such as [redact](../../packages/python/redact/README.md).
