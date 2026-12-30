@@ -31,7 +31,7 @@ credential crosses to the engine as a secret and never as text.
 - A `Recorder` sends each request through your `Client` and records it
   with its answer; `Cassette` hands over what it recorded, scrubbed, and
   refuses it, as `leak`, while a secret it sent or was told of is still in
-  it, in any of redact's spellings.
+  it, escaped or in any of redact's spellings.
 - `Scrubbed` scrubs a cassette recorded elsewhere by the same rules, which
   are redact's `Keys` and `Shape`s.
 
