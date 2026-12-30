@@ -48,15 +48,17 @@ assert_eq!(times, expected);
 
 What is here:
 
-- `Cron`: a five-field expression, or `@hourly`, `@daily`, `@weekly`
-  or `@monthly`, read within `MOST_BYTES`. Each field takes numbers,
-  `*`, ranges `a-b`, steps `/n` after `*`, a range or a number, and
-  lists joined by `,`; Sunday is both `0` and `7`. Where both the day of
-  the month and the day of the week are narrowed, either is enough, and a
-  field that starts with `*` is not narrowed, as Vixie cron reads it.
-  Names of months and days, `L`, `W`, `#` and `?`, other shortcuts and a
-  sixth field are refused, each with its own `Error`, and so is an
-  expression that names only days its months never have.
+- `Cron`: a five-field expression, or one of `SHORTCUTS` (`@hourly`,
+  `@daily`, `@midnight`, `@weekly`, `@monthly`, `@yearly` and
+  `@annually`), read within `MOST_BYTES`. Each field takes numbers,
+  `*`, ranges `a-b`, steps `/n` after `*` or a range, and lists joined
+  by `,`; Sunday is both `0` and `7`. Where both the day of the month and
+  the day of the week are narrowed, either is enough, and a field that
+  starts with `*` is not narrowed, as Vixie cron reads it. Names of
+  months and days, `L`, `W`, `#` and `?`, a step after a single number,
+  other shortcuts and a sixth field are refused, each with its own
+  `Error`, and so is an expression that names only days its months
+  never have.
 - `Schedule`: a `Cron` in a zone, with the next instant it fires at
   after another, after a `Clock`'s now, and
   every one after an instant, in order.

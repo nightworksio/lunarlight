@@ -41,7 +41,7 @@ arguments.found = { kind = "whole", shown = "public" }
 
 [kind.shortcut]
 note = "A cron expression says when something runs, in five fields apart by spaces. A shortcut is a word that stands for one, and what starts with `@` stays as it is."
-message = "the shortcut is none of @hourly, @daily, @weekly and @monthly"
+message = "the shortcut is none of @hourly, @daily, @midnight, @weekly, @monthly, @yearly and @annually"
 
 [kind.name]
 note = "A cron expression says when something runs, in five fields apart by spaces. The field is one of the messages under `field`."
@@ -72,7 +72,7 @@ arguments.field = { kind = "message", shown = "public" }
 
 [kind.step]
 note = "A cron expression says when something runs, in five fields apart by spaces. The field is one of the messages under `field`. A step says that only one in so many counts."
-message = "{$field} holds a step that is not 1 to {$high :integer useGrouping=never}"
+message = "{$field} holds a step that is not 1 to {$high :integer useGrouping=never}, or one after a single number"
 arguments.field = { kind = "message", shown = "public" }
 arguments.high = { kind = "whole", shown = "public" }
 
@@ -153,7 +153,7 @@ message = "The schedule is longer than any schedule needs."
 
 [explained.too_long.todo]
 note = "A cron expression says when something runs, in five fields apart by spaces. What starts with `@` stays as it is."
-message = "Write five fields, or one of @hourly, @daily, @weekly and @monthly."
+message = "Write five fields, or one of @hourly, @daily, @midnight, @weekly, @monthly, @yearly and @annually."
 
 [explained.never.what]
 note = "A schedule says when something runs."
@@ -169,4 +169,4 @@ message = "The schedule cannot be read."
 
 [explained.unread.todo]
 note = "A cron expression says when something runs, in five fields apart by spaces. What starts with `@` stays as it is."
-message = "Write five fields of numbers, *, ranges, steps and lists, or one of @hourly, @daily, @weekly and @monthly."
+message = "Write five fields of numbers, *, ranges, steps and lists, or one of @hourly, @daily, @midnight, @weekly, @monthly, @yearly and @annually."

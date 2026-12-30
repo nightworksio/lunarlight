@@ -23,8 +23,8 @@ fn a_five_field_expression_fires_in_the_minutes_it_names() {
     assert!(fires("*/15 9-17 * * 1-5", monday(9, 45)));
     assert!(!fires("*/15 9-17 * * 1-5", monday(18, 0)));
     assert!(fires("5,35 * * 3 *", monday(12, 35)));
-    assert!(fires("10/20 * * * *", monday(0, 50)));
-    assert!(!fires("10/20 * * * *", monday(0, 0)));
+    assert!(fires("10-59/20 * * * *", monday(0, 50)));
+    assert!(!fires("10-59/20 * * * *", monday(0, 0)));
     assert!(fires("0-10/5 * * * *", monday(1, 10)));
     assert!(!fires("0-10/5 * * * *", monday(1, 15)));
     assert!(!fires("* * * 4 *", monday(1, 15)));
@@ -45,6 +45,15 @@ fn each_shortcut_fires_as_the_expression_it_stands_for() {
     assert!(!fires("@weekly", monday(0, 0)));
     assert!(!fires("@monthly", monday(0, 0)));
     assert!(fires(" \t@daily\t ", monday(0, 0)));
+    assert!(fires("@midnight", monday(0, 0)));
+    assert!(!fires("@midnight", monday(0, 1)));
+    let new_year = date(2026, 1, 1).at(0, 0, 0, 0);
+    assert!(fires("@yearly", new_year));
+    assert!(fires("@annually", new_year));
+    assert!(!fires("@yearly", date(2026, 2, 1).at(0, 0, 0, 0)));
+    assert_eq!(Cron::parse("@yearly"), Cron::parse("0 0 1 1 *"));
+    assert_eq!(Cron::parse("@annually"), Cron::parse("0 0 1 1 *"));
+    assert_eq!(Cron::parse("@midnight"), Cron::parse("0 0 * * *"));
 }
 
 #[test]
@@ -105,7 +114,7 @@ fn each_way_a_text_is_no_schedule_has_its_reason() {
         ("   ", Error::Fields { found: 0 }),
         ("* * * *", Error::Fields { found: 4 }),
         ("* * * * * *", Error::Fields { found: 6 }),
-        ("@yearly", Error::Shortcut),
+        ("@Yearly", Error::Shortcut),
         ("@reboot", Error::Shortcut),
         ("@Daily", Error::Shortcut),
         ("60 * * * *", Error::OutOfBounds { field: Minute }),
@@ -115,7 +124,12 @@ fn each_way_a_text_is_no_schedule_has_its_reason() {
         ("* * * * 8", Error::OutOfBounds { field: Weekday }),
         ("99999999999 * * * *", Error::OutOfBounds { field: Minute }),
         ("60-1 * * * *", Error::OutOfBounds { field: Minute }),
-        ("70/5 * * * *", Error::OutOfBounds { field: Minute }),
+        ("70-80/5 * * * *", Error::OutOfBounds { field: Minute }),
+        ("70/5 * * * *", Error::Step { field: Minute }),
+        ("10/20 * * * *", Error::Step { field: Minute }),
+        ("5/1 * * * *", Error::Step { field: Minute }),
+        ("0 0 1/2 * *", Error::Step { field: Day }),
+        ("*/2,5/2 * * * *", Error::Step { field: Minute }),
         ("* * 0-5 * *", Error::OutOfBounds { field: Day }),
         ("*/0 * * * *", Error::Step { field: Minute }),
         ("*/60 * * * *", Error::Step { field: Minute }),
