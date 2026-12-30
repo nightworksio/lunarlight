@@ -103,3 +103,11 @@
 "&#0;"
 "<noembed>"
 "-->"
+# A quote in a regular expression or in JSX text, and a line comment ended
+# by a carriage return, in an import or export.
+"= /'/"
+"return /"
+"<p>don't</p>"
+"</>"
+"/>"
+"// \x0d"
