@@ -105,7 +105,7 @@ test('an argument declared as an input is the same argument after it', () => {
 
 test('a message of the longest length is read, and one longer is too long', () => {
     expect(Message.parse('a'.repeat(65_536)).syntax).toBe('mf2');
-    expect(() => Message.parse('a'.repeat(65_537))).toThrow('the message is too long (at byte 0)');
+    expect(() => Message.parse('a'.repeat(65_537))).toThrow('line 1: the message is too long');
 });
 
 test('a count may be zero', () => {

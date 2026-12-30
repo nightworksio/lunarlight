@@ -20,12 +20,13 @@ new Formatter('en').format(message, { name: 'Ana', count: 3 }).toString();
 ```
 
 - `Message.parse` reads `mf2` or `mf1` and throws an `Unreadable` with every
-  error, each its kind and its place in bytes of UTF-8, as the Rust crate
-  counts them. A message has its `arguments`, by name in the order of their
-  bytes, what to `check` for a locale (a plural category without a variant,
-  one the language has not, markup that is not paired) and what to `compare`
-  with the source it translates (an argument or markup one has and the other
-  has not).
+  error, each its kind, its `Place` of `@nightworksio/lunarlight-lines` (its
+  first byte of UTF-8 and the line that byte is on) and the byte after its
+  last, as the Rust crate counts them. A message has its `arguments`, by name
+  in the order of their bytes, what to `check` for a locale (a plural category
+  without a variant, one the language has not, markup that is not paired) and
+  what to `compare` with the source it translates (an argument or markup one
+  has and the other has not).
 - A `Formatter` always answers: what could not be written is its source in
   braces, and the `Formatted` has its text, its parts and its errors. A
   `number`, a `bigint` or a `MessageNumber` is a number, a string is text, and

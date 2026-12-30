@@ -26,21 +26,21 @@ function read(text: string): string | string[] {
 
 test('each refusal says what should be there', () => {
     const refused: [string, string][] = [
-        ['{a+b}', ', or } should be here (at byte 2)'],
-        ['{a-b}', ', or } should be here (at byte 2)'],
-        ['{a.b}', ', or } should be here (at byte 2)'],
-        ['{a b}', ', or } should be here (at byte 3)'],
-        ['{}', 'the name of an argument should be here (at byte 1)'],
-        ['{a,}', 'a type should be here (at byte 3)'],
-        ['{a, plural {}', ', and the cases should be here (at byte 11)'],
-        ['{a, plural, offset:x other{}}', 'a number under 100 should be here (at byte 19)'],
-        ['{a, plural, offset:100 other{}}', 'a number under 100 should be here (at byte 19)'],
-        ['{a, plural, =x {}}', 'a number should be here (at byte 13)'],
-        ['{a, plural, one}', 'a message in { and } should be here (at byte 15)'],
-        ['{a, plural, other {x}', 'a case, or } should be here (at byte 21)'],
-        ['{a, plural, other {x', '} should be here (at byte 20)'],
-        ['{a, number', ', or } should be here (at byte 10)'],
-        ['{a, number, x', ', or } should be here (at byte 13)'],
+        ['{a+b}', 'line 1: , or } should be here'],
+        ['{a-b}', 'line 1: , or } should be here'],
+        ['{a.b}', 'line 1: , or } should be here'],
+        ['{a b}', 'line 1: , or } should be here'],
+        ['{}', 'line 1: the name of an argument should be here'],
+        ['{a,}', 'line 1: a type should be here'],
+        ['{a, plural {}', 'line 1: , and the cases should be here'],
+        ['{a, plural, offset:x other{}}', 'line 1: a number under 100 should be here'],
+        ['{a, plural, offset:100 other{}}', 'line 1: a number under 100 should be here'],
+        ['{a, plural, =x {}}', 'line 1: a number should be here'],
+        ['{a, plural, one}', 'line 1: a message in { and } should be here'],
+        ['{a, plural, other {x}', 'line 1: a case, or } should be here'],
+        ['{a, plural, other {x', 'line 1: } should be here'],
+        ['{a, number', 'line 1: , or } should be here'],
+        ['{a, number, x', 'line 1: , or } should be here'],
     ];
     expect(refused.map(([text]) => [text, read(text)])).toEqual(
         refused.map(([text, said]) => [text, [said]]),
@@ -116,7 +116,7 @@ test('a brace that closes nothing is text, but within a case', () => {
     const formatter = new Formatter('en');
     expect(formatter.format(Message.parse('a}b', 'mf1'), {}).toString()).toBe('a}b');
     expect(read('{a, select, other {a}b}}')).toEqual([
-        'a message in { and } should be here (at byte 22)',
+        'line 1: a message in { and } should be here',
     ]);
 });
 

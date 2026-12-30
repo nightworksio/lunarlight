@@ -1,4 +1,5 @@
 // What the vectors do not ask of a message: its API, its refusals, and the corners of reading it.
+import { Place } from '@nightworksio/lunarlight-lines';
 import { TagError } from '@nightworksio/lunarlight-locale';
 import { codes } from '@nightworksio/lunarlight-problem';
 import { expect, test } from 'vitest';
@@ -68,7 +69,7 @@ test('a message too long is unreadable', () => {
     expect(error.errors.map(({ kind, start, end }) => [kind, start, end])).toEqual([
         ['too_long', 0, Message.MOST_BYTES + 1],
     ]);
-    expect(error.message).toBe('the message is too long (at byte 0)');
+    expect(error.message).toBe('line 1: the message is too long');
 });
 
 test('the arguments are by name in order', () => {
@@ -172,7 +173,7 @@ test('MF1 refuses choice, and an offset of 100 or more', () => {
         kind: 'syntax_error',
         start: 4,
         end: 10,
-        message: 'plural or select, which replaced choice, should be here (at byte 4)',
+        message: 'line 1: plural or select, which replaced choice, should be here',
     });
     expect(unreadable('{n, plural, offset:100 other {x}}', 'mf1').kind).toBe('syntax_error');
     expect(unreadable('{n, plural, offset: other {x}}', 'mf1').kind).toBe('syntax_error');
@@ -219,10 +220,13 @@ test('each error explains itself as a problem', () => {
         too_many_calls: more,
     };
     for (const [kind, means] of Object.entries(kinds)) {
-        expect(said(new MessageError(kind as ErrorKind, 0, 1, 'name'))).toEqual([kind, ...means]);
+        expect(said(new MessageError(kind as ErrorKind, new Place(0, 1), 1, 'name'))).toEqual([
+            kind,
+            ...means,
+        ]);
     }
-    expect(new MessageError('syntax_error', 3, 4, 'name').toString()).toBe(
-        'a name should be here (at byte 3)',
+    expect(new MessageError('syntax_error', new Place(3, 1), 4, 'name').toString()).toBe(
+        'line 1: a name should be here',
     );
     const error = unreadable('{');
     expect(error.explain(CODES.BAD_MESSAGE).what).toBe('Something is wrong with the message.');

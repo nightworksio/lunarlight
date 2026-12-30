@@ -187,12 +187,6 @@ test.each([
         { most: 3 },
     ],
     [
-        messages.at(within, 3),
-        'within (at byte 3)',
-        'messageformat.at',
-        { what: { id: 'acme.within', arguments: {} }, at: 3 },
-    ],
-    [
         messages.pluralFormsExpectedFieldName(),
         'a field name',
         'messageformat.plural_forms.expected.field_name',

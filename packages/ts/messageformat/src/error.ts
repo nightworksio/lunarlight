@@ -1,5 +1,6 @@
 // What is wrong with a message or a `Plural-Forms` header, and where; and why an expression has no
 // value for a count.
+import { onLine, type Place } from '@nightworksio/lunarlight-lines';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 import type { Message, Said, Says, Sentence } from '@nightworksio/lunarlight-said';
 
@@ -184,17 +185,20 @@ function explained(kind: ErrorKind): readonly [Sentence, Sentence] {
 }
 
 /**
- * Something that is wrong with a message, and where it is in its text: the first byte it is about
- * in UTF-8, and the one after the last. It never quotes the message, which may hold anything.
+ * Something that is wrong with a message, and where it is in its text: the {@link Place} of the
+ * first byte it is about in UTF-8, which is the byte and its line, and the byte after the last. A
+ * line ends at `\n`, `\r\n` or a lone `\r`. It never quotes the message, which may hold anything.
  */
 export class MessageError implements Explain, Says {
     /** What is wrong, by the name it has in every language. */
     readonly kind: ErrorKind;
+    /** The first byte it is about, and the line that byte is on. */
+    readonly place: Place;
     /** The first byte it is about. */
     readonly start: number;
     /** The byte after the last it is about. */
     readonly end: number;
-    /** What it says, with the byte it is at. */
+    /** What it says, after the line it is on: `line 3: `. */
     readonly message: string;
     /** What it says, in no language. */
     readonly said: Said;
@@ -203,16 +207,17 @@ export class MessageError implements Explain, Says {
     readonly #message: Message;
 
     /** @internal */
-    constructor(kind: ErrorKind, start: number, end: number, expected?: Expected) {
+    constructor(kind: ErrorKind, place: Place, end: number, expected?: Expected) {
         this.kind = kind;
-        this.start = start;
+        this.place = place;
+        this.start = place.offset;
         this.end = end;
         this.expected = expected;
         const reason =
             expected === undefined
                 ? SAID[kind as Exclude<ErrorKind, 'syntax_error'>]()
                 : messages.kindSyntaxError(EXPECTED[expected]());
-        this.#message = messages.at(reason, start);
+        this.#message = onLine(place.line, reason);
         this.message = this.#message.english;
         this.said = this.#message.said;
     }
@@ -283,10 +288,18 @@ const FORMS_SAID: Readonly<Record<Exclude<FormsErrorKind, 'syntax_error'>, () =>
     missing_plural: messages.pluralFormsMissingPlural,
 };
 
-/** Something that is wrong with a `Plural-Forms` header, and where: what is missing has the empty place after the last byte. */
+/**
+ * Something that is wrong with a `Plural-Forms` header, and where: the {@link Place} of its first
+ * byte, whose line ends at `\n` or `\r\n` as gettext splits a header into its fields, and the byte
+ * after the last. What is missing has the empty place after the last byte.
+ */
 export interface FormsError {
     readonly kind: FormsErrorKind;
+    /** The first byte it is about, and the line that byte is on. */
+    readonly place: Place;
+    /** The first byte it is about. */
     readonly start: number;
+    /** The byte after the last it is about. */
     readonly end: number;
     /** What should be here, for a syntax error. */
     readonly expected?: PluralFormsExpected | undefined;
@@ -303,8 +316,9 @@ export class Unreadable extends Error implements Explain, Says {
     /** The kind of the first error. */
     readonly kind: ErrorKind | FormsErrorKind;
     /**
-     * Every error, in the order they are written, each its kind and its place: the first byte it
-     * is about in UTF-8, and the one after the last. A header has one.
+     * Every error, in the order they are written, each its kind, its place, which is the first
+     * byte it is about in UTF-8 and the line that byte is on, and the byte after the last. A header
+     * has one.
      */
     readonly errors: readonly (MessageError | FormsError)[];
     /** What is wrong with a header, and nothing where it is a message. */
@@ -341,7 +355,7 @@ function formsMessage(error: FormsError): Message {
         error.expected === undefined
             ? FORMS_SAID[error.kind as Exclude<FormsErrorKind, 'syntax_error'>]()
             : messages.pluralFormsSyntaxError(FORMS_EXPECTED[error.expected]());
-    return messages.at(reason, error.start);
+    return onLine(error.place.line, reason);
 }
 
 /** Why a `Plural-Forms` expression has no value for a count, by the name it has in every language. */
