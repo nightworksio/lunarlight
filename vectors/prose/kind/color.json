@@ -1,0 +1,24 @@
+{
+  "component": "prose",
+  "case": "kind/color",
+  "input": {
+    "texts": [
+      "#fff",
+      "#FFFA",
+      "#ff8800",
+      "#Ff880080",
+      "#000",
+      "#1234"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "#fff": "color",
+      "#FFFA": "color",
+      "#ff8800": "color",
+      "#Ff880080": "color",
+      "#000": "color",
+      "#1234": "color"
+    }
+  }
+}
