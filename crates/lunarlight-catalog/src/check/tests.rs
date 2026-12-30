@@ -323,7 +323,8 @@ fn a_sentence_has_no_private_argument() {
 fn a_group_no_message_is_in_is_found_under_each_key() {
     let settings = "sentences = [\"a.b\", \"a\"]\n\
                     [features]\n\"a.bc\" = [\"x\"]\nab = [\"x\"]\n\
-                    [[written]]\nlanguage = \"rust\"\nfile = \"a.rs\"\ngroups = [\"a\", \"c\"]\n";
+                    [[written]]\nlanguage = \"rust\"\nfile = \"a.rs\"\ngroups = [\"a\", \"c\"]\n\
+                    without = [\"a.bc\", \"d\"]\n";
     let text = "[a.bc]\nnote = \"n\"\nmessage = \"m\"\n";
     let none = |key: &str, group: &str| {
         format!(
@@ -335,7 +336,8 @@ fn a_group_no_message_is_in_is_found_under_each_key() {
         [
             none("sentences", "a.b"),
             none("features", "ab"),
-            none("written.groups", "c")
+            none("written.groups", "c"),
+            none("written.without", "d")
         ]
     );
 }
