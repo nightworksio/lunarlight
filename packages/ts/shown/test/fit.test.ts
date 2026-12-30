@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { source, tables } from '../../tools/files.ts';
-import { WIDTH } from '../src/data.ts';
+import { tables } from '../../tools/files.ts';
 import {
     columns,
     ELLIPSIS,
@@ -14,8 +13,7 @@ import {
 
 const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text);
 
-test('the table and the constants are the Rust crate’s', () => {
-    expect(WIDTH).toBe(source('crates/lunarlight-unicode/data/width.txt'));
+test('the constants are the Rust crate’s', () => {
     const rust = tables('shown');
     expect([rust['ELLIPSIS'], rust['LEAST_COLUMNS']]).toEqual([ELLIPSIS, LEAST_COLUMNS]);
 });

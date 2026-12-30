@@ -508,9 +508,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // mark for the help, near 900 of it. Raised for what the number pad's signs and the keys a
     // keyboard of the United States has not write.
     shortcuts: 6_100,
-    // Text written so a terminal shows what it is. Raised for text held to a terminal's width: the
-    // table of how many columns a character takes, near 2,400 of it, and the cut and the wrapping.
-    shown: 4_300,
+    // Text written so a terminal shows what it is. Raised for text held to a terminal's width, the
+    // cut and the wrapping; how many columns a character takes and the clusters are `unicode`'s.
+    shown: 2_600,
     // A WebSocket's frames read and written as the Rust crate does, with UTF-8 checked as a text
     // arrives, where a handshake's URL leads, a dial and what a handshake cannot send; a header is
     // judged by `http`'s request, and addresses are `ip`'s. Raised for a handshake and a dial held

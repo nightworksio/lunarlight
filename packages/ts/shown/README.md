@@ -41,7 +41,9 @@ name backwards, so that it reads as another than it is.
   and `wrapped` breaks text of several lines into lines of a width, at a space
   where it can. Both escape first and count what the terminal is sent, and
   break no grapheme cluster or escape but one wider than a line. `columns` is
-  how many columns a text takes, for a table lined up.
+  how many columns a text takes, for a table lined up. The columns and the
+  clusters are `@nightworksio/lunarlight-unicode`'s, by the Rust crate's
+  tables, never the runtime's `Intl.Segmenter`.
 - `isFormat` says whether a character is one of the format characters of
   Unicode, and `isInvisible` whether it is one of them, one of the two
   separators that end a line without being a line feed, or a blank that is
