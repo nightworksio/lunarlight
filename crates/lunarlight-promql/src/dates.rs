@@ -1,7 +1,7 @@
 //! The parts of a date, in UTC.
 
 use lunarlight_calendar::{civil, days, days_in, weekday};
-use lunarlight_exposition::number::double;
+use lunarlight_number::double;
 
 use crate::function::DatePart;
 
