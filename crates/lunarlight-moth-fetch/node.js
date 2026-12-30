@@ -39,6 +39,14 @@ const requested = (incoming) => {
   });
 };
 
+// Answers a request that is no `Request` of Fetch, as one of a method Fetch
+// forbids, `TRACE` or `CONNECT`, or of a target or a `Host` no URL is made of:
+// `400`, and the connection closed, as what follows its head is not read.
+const refused = (outgoing) => {
+  outgoing.writeHead(400, { connection: "close", "content-length": "0" });
+  outgoing.end();
+};
+
 // Writes `response` to `outgoing`, each part once the client took the one
 // before, until it ends, its client goes, or it breaks off, when the
 // connection is broken off so that no client takes a part for the whole.
@@ -70,15 +78,21 @@ const written = async (response, outgoing) => {
 // `served`, within its limits; answers the server once it listens.
 export const listen = async (served, options = {}) => {
   const limits = await served.limits();
-  const server = createServer({ requestTimeout: limits.read, headersTimeout: limits.read }, (incoming, outgoing) => {
+  const server = createServer({ requestTimeout: limits.read, headersTimeout: limits.read }, async (incoming, outgoing) => {
     const client = incoming.socket.remoteAddress;
-    served
-      .fetch(requested(incoming), { client })
-      .then((response) => written(response, outgoing))
-      .catch((error) => {
-        console.error("lunarlight-moth-fetch: a request was not answered", error);
-        outgoing.destroy();
-      });
+    let request;
+    try {
+      request = requested(incoming);
+    } catch {
+      refused(outgoing);
+      return;
+    }
+    try {
+      await written(await served.fetch(request, { client }), outgoing);
+    } catch (error) {
+      console.error("lunarlight-moth-fetch: a request was not answered", error);
+      outgoing.destroy();
+    }
   });
   server.maxConnections = limits.connections;
   server.keepAliveTimeout = Math.min(limits.held, 5_000);
