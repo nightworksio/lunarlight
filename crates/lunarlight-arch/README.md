@@ -9,7 +9,7 @@ empty, and names each place when it is not.
 | Module      | What it holds                                                                                                                                                                  |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `graph`     | Every crate placed, no edge to a higher layer or to its own layer but at a lower rank or where the row lists it, each rank the one its crate's dependencies give it but those its row's `tested_over` lists as dev-dependencies, no adapter a core crate names but for its tests or where its row lists it, no crate of a framework named from outside it, no runtime reached by a core crate, no outside crate a layer or a row's own list does not list, refused, dev-only and optional-only crates, publishing. |
-| `manifests` | Every dependency declared in `[workspace.dependencies]`, and a crate's own `clippy.toml` only where its row allows one, less exactly the bans it lifts.                        |
+| `manifests` | Every dependency declared in `[workspace.dependencies]`, and a crate's own `clippy.toml` only where its row allows one, as `clippy` writes it: the workspace's less exactly the bans the row lifts, under the crate's own reason. |
 | `source`    | No `#[allow]` or `#[expect]`, no `unwrap(`, `expect(`, `panic!` or `todo!` outside `#[cfg(test)]`, `unsafe` only where the row allows it, no derive that prints a credential, and no `serde_json::from_str`, `from_slice` or `from_reader` in a crate of the kit but those `READ_PAST_JSON` lists with why (`strangers`). |
 | `shape`     | Every core crate's root denies `clippy::arithmetic_side_effects`; every public error enum and kind is `#[non_exhaustive]` but `SecretError`, whose variants are all there can be, every public error answers `kind()` and every kind `name()`, an error's reasons are answered by `reason()` and its fields are not public; every port is declared in `port!`, and no crate but the port crate boxes a future of its own; no error's code outside the secret crate calls `withheld_text`; a public fixed bound is `MOST_<WHAT>`, never `MAX_…` or `…_LIMIT`; a public `Limits` keeps its bounds private, has `new()` and `Default`, and sets each count by a method named after it that a `most_` of that name answers; outside `http`, no header that carries a credential is given a value built from a raw secret rather than from a `Credential`; a public error or answer names the wait a service asked for `retry_after`, never `wait`, `after` or `delay`, and answers what the service said as an `Option<&Quoted>`, but for `moth`'s `Refusal`, which a server answers a request with; a crate of the framework hands on no component, but a host an adapter it is built on, and any other crate but a carrier hands on of a component only what its own public API names, listed once in its `lib.rs` under one comment, and never `lunarlight_port::Boxed`, which `port!` names in full. |
 | `vectors`   | Shared test vectors under `vectors/<component>/`, in one format.                                                                                                              |
@@ -34,6 +34,11 @@ binary prints from it for the build steps:
   under `standalone/`, which CI gates one job each.
 - `cargo run -p lunarlight-arch -- readme <crate directory>` prints the
   README a crate's doc gives, which is what its `README.md` is held to.
+- `cargo run -p lunarlight-arch -- clippy --write` writes every crate's
+  own `clippy.toml` from the workspace's and the crate's row, keeping the
+  comment at its top that says why the crate lifts what it lifts, and
+  prints each file it wrote. Without `--write` it writes nothing, and
+  fails naming each file that is not what it would write.
 - `cargo run -p lunarlight-arch -- vector-schema <component>` prints the
   schema of a component's vectors its row in `vectors/README.md` gives,
   which is what `schemas/vectors/<component>.schema.json` is held to.
@@ -182,8 +187,8 @@ What each field of a row and of the table means is written on it, in
   own layer, and `spec` asks for a heading of its own.
 - A host crate, `Role::Host`, reaches its host for itself and carries out
   no port: no carrier carries it.
-- `manifests` holds a crate's own `clippy.toml` against the one at the
-  workspace's root, which must exist.
+- `manifests` holds a crate's own `clippy.toml` to what `clippy::written`
+  makes of the one at the workspace's root, which must exist.
 - `vectors` and `runners` assume Lunarlight's layout of shared vectors,
   and `twins` its packages in other languages; a workspace without them
   does not call them.
