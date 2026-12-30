@@ -61,10 +61,11 @@
 //!   the text or the JSON alone, such as a service answering its
 //!   readiness, turns the default off and builds none of them, nor the
 //!   CI's escapes, the digest and the URL encoder they are written with.
-//! - [`Shown`] and [`ShownLines`], the rule [`Text`] writes every value by,
-//!   for a tool that prints names or output it did not write itself: a
-//!   control character, or one that shows as nothing, is written as its
-//!   escape, so text from elsewhere can neither act on the terminal nor
+//! - `lunarlight-shown`'s [`Shown`](lunarlight_shown::Shown) and
+//!   [`ShownLines`](lunarlight_shown::ShownLines), the rule [`Text`] writes
+//!   every value by, for a tool that prints names or output it did not write
+//!   itself: a control character, or one that shows as nothing, is written as
+//!   its escape, so text from elsewhere can neither act on the terminal nor
 //!   read as other text than it is.
 //! - No checks. What is worth checking is a project's own business, and a
 //!   check that ships here would be one project's decision made for all.
@@ -138,8 +139,6 @@ pub use check::{Check, DynCheck};
 pub use evidence::Evidence;
 pub use finding::Finding;
 pub use location::Location;
-pub use lunarlight_port::Boxed;
-pub use lunarlight_shown::{Shown, ShownLines};
 #[cfg(feature = "ci")]
 pub use render::{Annotated, CodeQuality, Github, Markdown, Placed, Sarif};
 pub use render::{Json, Text, VERSION};
