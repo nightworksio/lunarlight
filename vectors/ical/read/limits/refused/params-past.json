@@ -9,6 +9,7 @@
   },
   "expect": {
     "error": "too_many_params",
+    "at": 73,
     "line": 5
   }
 }

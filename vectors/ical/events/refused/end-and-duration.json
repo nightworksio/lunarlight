@@ -6,6 +6,7 @@
   },
   "expect": {
     "error": "end_and_duration",
+    "at": 126,
     "line": 9
   }
 }

@@ -6,6 +6,7 @@
   },
   "expect": {
     "error": "outside",
+    "at": 32,
     "line": 3
   }
 }

@@ -6,6 +6,7 @@
   },
   "expect": {
     "error": "value",
+    "at": 76,
     "line": 5
   }
 }
