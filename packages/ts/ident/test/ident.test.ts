@@ -4,11 +4,13 @@ import { utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { tables } from '../../tools/files.ts';
 import {
+    ATEXT,
     COUNTRIES,
     Dialling,
     EXIT,
     GTIN_LENGTHS,
     Gtin,
+    HIDDEN,
     IBAN_LENGTHS,
     Iban,
     IdentError,
@@ -67,9 +69,11 @@ function refused(read: (text: string) => unknown, text: string): string {
 
 test('the tables are the Rust crate’s', () => {
     expect(tables('ident')).toEqual({
+        ATEXT,
         COUNTRIES,
         EXIT,
         GTIN_LENGTHS,
+        HIDDEN,
         IBAN_LENGTHS,
         KINDS,
         LEAST_PHONE_DIGITS,
