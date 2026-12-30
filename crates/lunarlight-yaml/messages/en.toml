@@ -98,6 +98,10 @@ message = "a key would be added to a flow mapping"
 note = "An item is one of a list in the file."
 message = "the item cannot be added or taken out with the rest as it is"
 
+[kind.long_key]
+note = "A key is the name of a setting. A line holds a key of at most 1024 characters."
+message = "a key to add is too long to be read back as one"
+
 # In three sentences: what happened, what it means and what to do.
 
 [explained.what.syntax]
@@ -131,6 +135,10 @@ message = "The setting would be added inside braces."
 [explained.what.layout]
 note = "A comment is a note in the file that begins with #."
 message = "The list cannot be changed with its comments as they are."
+
+[explained.what.long_key]
+note = "YAML is a way to write settings as text. A key is the name of a setting."
+message = "The setting's name is too long for YAML to read it as a key."
 
 [explained.todo.empty]
 note = "A comment is a note in the file that begins with #."
@@ -179,3 +187,7 @@ message = "Write the mapping as a block, a key on each line, or add the setting 
 [explained.todo.layout]
 note = "A comment is a note in the file that begins with #."
 message = "Move the comment beside the item to a line of its own, or change the list by hand."
+
+[explained.todo.long_key]
+note = "A key is the name of a setting."
+message = "Choose a shorter name for the setting."

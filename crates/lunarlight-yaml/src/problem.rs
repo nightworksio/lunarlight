@@ -85,6 +85,11 @@ impl Explain for Kind {
                 said::unchanged(),
                 messages::explained_todo_layout(),
             ),
+            Kind::LongKey => (
+                messages::explained_what_long_key(),
+                said::unchanged(),
+                messages::explained_todo_long_key(),
+            ),
         };
         Problem::saying(code, &what, &means, &todo).detailed(self)
     }
@@ -306,6 +311,26 @@ mod tests {
         assert_eq!(
             problem.todo(),
             "Move the comment beside the item to a line of its own, or change the list by hand."
+        );
+    }
+
+    #[test]
+    fn a_key_too_long_to_add_says_to_choose_a_shorter_name() {
+        let mut file = crate::Yaml::read("a: 1\n", &Options::new()).expect("it is read");
+        let long = "k".repeat(crate::edit::LONGEST_KEY + 1);
+        let error = file
+            .put(&[long.as_str()], crate::Scalar::Null)
+            .expect_err("the key is longer than a reader takes");
+        assert_eq!(error.kind(), "long_key");
+        assert_eq!(file.text(), "a: 1\n");
+        let problem = error.explain(NO_FILE);
+        assert_eq!(
+            (problem.what(), problem.means(), problem.todo()),
+            (
+                "The setting's name is too long for YAML to read it as a key.",
+                UNCHANGED,
+                "Choose a shorter name for the setting.",
+            )
         );
     }
 

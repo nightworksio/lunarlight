@@ -126,6 +126,11 @@ pub(crate) const fn kind_layout() -> Message<'static> {
     Message::plain("yaml.kind.layout", "the item cannot be added or taken out with the rest as it is")
 }
 
+/// A key is the name of a setting. A line holds a key of at most 1024 characters.
+pub(crate) const fn kind_long_key() -> Message<'static> {
+    Message::plain("yaml.kind.long_key", "a key to add is too long to be read back as one")
+}
+
 /// YAML is a way to write settings as text.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_what_syntax() -> Sentence<'static> {
@@ -172,6 +177,12 @@ pub(crate) const fn explained_what_flow() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_what_layout() -> Sentence<'static> {
     Sentence::plain("yaml.explained.what.layout", "The list cannot be changed with its comments as they are.")
+}
+
+/// YAML is a way to write settings as text. A key is the name of a setting.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_what_long_key() -> Sentence<'static> {
+    Sentence::plain("yaml.explained.what.long_key", "The setting's name is too long for YAML to read it as a key.")
 }
 
 /// A comment is a note in the file that begins with #.
@@ -244,4 +255,10 @@ pub(crate) const fn explained_todo_flow() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_todo_layout() -> Sentence<'static> {
     Sentence::plain("yaml.explained.todo.layout", "Move the comment beside the item to a line of its own, or change the list by hand.")
+}
+
+/// A key is the name of a setting.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_todo_long_key() -> Sentence<'static> {
+    Sentence::plain("yaml.explained.todo.long_key", "Choose a shorter name for the setting.")
 }

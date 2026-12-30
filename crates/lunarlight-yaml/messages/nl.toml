@@ -108,6 +108,11 @@ message = "het item kan niet worden toegevoegd of weggehaald terwijl de rest bli
 state = "reviewed"
 source = "2b109f547103cde8"
 
+[kind.long_key]
+message = "een sleutel om toe te voegen is te lang om als een sleutel teruggelezen te worden"
+state = "draft"
+source = "5ae7278fe86189eb"
+
 [explained.what.syntax]
 message = "De YAML kan niet worden gelezen."
 state = "reviewed"
@@ -147,6 +152,11 @@ source = "c1226049bdf39e5c"
 message = "De lijst kan niet worden gewijzigd terwijl de opmerkingen blijven zoals ze zijn."
 state = "reviewed"
 source = "a6564a01897403ea"
+
+[explained.what.long_key]
+message = "De naam van de instelling is te lang voor YAML om als sleutel te lezen."
+state = "draft"
+source = "e2bf1c0a3ba75b9b"
 
 [explained.todo.empty]
 message = "Controleer of het het bestand is dat je bedoelde: het is leeg, of bevat alleen opmerkingen."
@@ -207,3 +217,8 @@ source = "1dc2c4ac7403a9e6"
 message = "Zet de opmerking naast het item op een eigen regel, of wijzig de lijst met de hand."
 state = "reviewed"
 source = "3f82e8cd98322c81"
+
+[explained.todo.long_key]
+message = "Kies een kortere naam voor de instelling."
+state = "draft"
+source = "8a2c2b1a041f01c8"

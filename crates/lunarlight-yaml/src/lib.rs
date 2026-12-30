@@ -163,6 +163,7 @@
 //! | would add an item to what is no sequence | [`Kind::Mismatch`] |
 //! | takes out an item with an anchor in it | [`Kind::Shared`] |
 //! | cannot be edited with every other value as it is, as where a comment left behind would be read as a block's text | [`Kind::Layout`] |
+//! | would add a key written in more than 1024 characters, which a reader takes for no key on its line | [`Kind::LongKey`] |
 //!
 //! ```
 //! use lunarlight_yaml::{Options, Scalar, Yaml};
