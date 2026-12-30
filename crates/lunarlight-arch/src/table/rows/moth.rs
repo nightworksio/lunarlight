@@ -21,9 +21,10 @@ pub(super) const MOTH: &[Component] = &[
     // request's headers and writes its answer's in the `http` crate's
     // types, as the core does, and otel reads a request's `traceparent`
     // so, hands each attribute to the redactor as a `serde_json` value,
-    // and reads a collector's answer as one.
+    // and reads a collector's answer as one; sql names the `http` crate's
+    // status of an answer its remote route cannot send.
     Component {
-        outside: Some(&[]),
+        outside: Some(&["http"]),
         ..core("lunarlight-moth-sql", Layer::MothFeatures)
     },
     Component {
