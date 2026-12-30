@@ -7,6 +7,7 @@ use lunarlight_http::{Base, Plain};
 use lunarlight_secret::{REDACTED, SecretText};
 
 use crate::error::{Error, Kind};
+use crate::service::PushService;
 
 /// What the path of an endpoint is named where it is redacted: a browser
 /// handed it over, and it names that browser to its push service.
@@ -26,9 +27,12 @@ pub const MOST_ENDPOINT_BYTES: usize = 2048;
 /// login, which a client would send on as a credential, and without a
 /// fragment, which no server is sent, of at most [`MOST_ENDPOINT_BYTES`]
 /// printable ASCII characters, as `http`'s [`Base`] reads an endpoint.
-/// Which push services an application posts to is the application's own
-/// rule, and [`host`](Self::host) is what it is checked by; what a request
-/// may reach on the network is the egress policy's.
+/// [`service`](Self::service) says which of the push services browsers
+/// subscribe through it is at, if any, and
+/// [`Subscription::known`](crate::Subscription::known) refuses one at none
+/// of them, so that a stranger cannot have the application post to a host
+/// of their choosing; what a request may reach on the network is the
+/// egress policy's.
 ///
 /// Anyone who holds an endpoint that is not restricted to a VAPID key can
 /// push to that browser, and every endpoint tells one person's browser from
@@ -73,6 +77,17 @@ impl Endpoint {
             Some((literal, _)) => format!("{literal}]"),
             None => authority.split(':').next().unwrap_or(authority).to_owned(),
         }
+    }
+
+    /// The push service it is at, by its host, at the port of `https`: one
+    /// of [`PUSH_SERVICES`](crate::PUSH_SERVICES), or none.
+    #[must_use]
+    pub fn service(&self) -> Option<PushService> {
+        let host = self.host();
+        let origin = self.origin();
+        // A service's endpoint names no port of its own.
+        let unported = origin.strip_prefix("https://") == Some(host.as_str());
+        unported.then(|| PushService::at(&host)).flatten()
     }
 
     /// The endpoint as it was given, to store or to send to.

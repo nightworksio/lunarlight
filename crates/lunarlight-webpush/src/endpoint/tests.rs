@@ -69,3 +69,23 @@ fn it_shows_its_origin_and_not_the_path_that_names_the_browser() {
     );
     assert_eq!(url.expose().as_str(), MOZILLA);
 }
+
+#[test]
+fn an_endpoint_says_which_push_service_it_is_at() {
+    for (text, service) in [
+        (FCM, Some(PushService::Fcm)),
+        (MOZILLA, Some(PushService::Mozilla)),
+        (APPLE, Some(PushService::Apple)),
+        (WINDOWS, Some(PushService::Windows)),
+        (
+            "https://FCM.googleapis.com:443/fcm/send/a",
+            Some(PushService::Fcm),
+        ),
+        // A port of its own is no service's.
+        ("https://fcm.googleapis.com:8443/fcm/send/a", None),
+        ("https://push.example.net/push/abc", None),
+        ("https://[::1]:8443/push", None),
+    ] {
+        assert_eq!(Endpoint::new(text).unwrap().service(), service, "{text}");
+    }
+}

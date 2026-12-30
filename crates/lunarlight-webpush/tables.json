@@ -3,5 +3,19 @@
   "MOST_ENDPOINT_BYTES": 2048,
   "MOST_SUBSCRIPTION_BYTES": 4096,
   "MOST_TOPIC_CHARS": 32,
-  "MOST_TTL": 2147483648
+  "MOST_TTL": 2147483648,
+  "PUSH_SERVICES": {
+    "apple": [
+      "web.push.apple.com"
+    ],
+    "fcm": [
+      "fcm.googleapis.com"
+    ],
+    "mozilla": [
+      "updates.push.services.mozilla.com"
+    ],
+    "windows": [
+      "*.notify.windows.com"
+    ]
+  }
 }
