@@ -108,7 +108,9 @@ fn reach<'m>(
             }
         }
         Shape::Alias(Type::Named(other)) => reach(model, plan, other, seen, found)?,
-        Shape::Alias(_) => return None,
+        // An alias of no named type, or a shape this generator does not
+        // know, is no object.
+        _ => return None,
     }
     Some(())
 }

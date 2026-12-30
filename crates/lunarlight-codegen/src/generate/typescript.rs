@@ -329,6 +329,8 @@ fn constant(value: &Constant) -> String {
         Constant::Bool(false) => "false".to_owned(),
         Constant::Number(written) => number(written),
         Constant::String(text) => literal(text),
+        // A constant of a kind this generator does not know is any value.
+        _ => "unknown".to_owned(),
     }
 }
 
