@@ -22,6 +22,9 @@ lunarlight-calendar.workspace = true
 # percent-escapes of its fragment read; and, for the formats asserted, a
 # reference split into its parts, a host name and a UUID read.
 lunarlight-http.workspace = true
+# The dot-atom of a mailbox's local part, and the characters past ASCII it
+# may hold, as every component reads an address.
+lunarlight-ident.workspace = true
 # A U-label, an A-label and the Bidi rule of the `hostname`, `idn-hostname`
 # and `idn-email` formats, read as IDNA2008 reads them.
 lunarlight-idna.workspace = true
