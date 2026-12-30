@@ -5,6 +5,8 @@
 // a control character but the tab is refused. A text is escaped when its property is made, so none
 // of its own reaches here.
 
+import { append } from '@nightworksio/lunarlight-shared';
+
 import { IcalError } from './error.ts';
 import { isName } from './read.ts';
 import { controlled, fold, paramWritten } from './text.ts';
@@ -72,7 +74,8 @@ export function written(component: Component): string {
         for (const property of step.properties()) {
             out += fold(line(property)) + '\r\n';
         }
-        steps.push(name, ...[...step.components()].reverse());
+        steps.push(name);
+        append(steps, [...step.components()].reverse());
     }
     return out;
 }

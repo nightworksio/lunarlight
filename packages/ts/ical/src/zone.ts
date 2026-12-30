@@ -2,7 +2,14 @@
 // caller's lookup answers for it, as the Rust crate reads it. Wall clocks are seconds from 1970 as
 // if they were UTC's, and instants seconds from 1970.
 
-import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, upper } from '@nightworksio/lunarlight-shared';
+import {
+    EARLIEST_TIMESTAMP,
+    LATEST_TIMESTAMP,
+    append,
+    largest,
+    smallest,
+    upper,
+} from '@nightworksio/lunarlight-shared';
 import { fromSeconds, instant, seconds, wallOf } from '@nightworksio/lunarlight-schedule';
 
 import { IcalError } from './error.ts';
@@ -49,11 +56,7 @@ export interface Zone {
 
 /** The least and the greatest of `offsets`, of which there is at least one, however many there are. */
 function bounds(offsets: readonly number[]): readonly [number, number] {
-    let [least, greatest] = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
-    for (const offset of offsets) {
-        [least, greatest] = [Math.min(least, offset), Math.max(greatest, offset)];
-    }
-    return [least, greatest];
+    return [smallest(offsets), largest(offsets)];
 }
 
 /** A zone of the IANA database, by its name, read through `Intl` with `schedule`'s arithmetic. */
@@ -424,9 +427,7 @@ export class Zones {
             };
             const walked = walk(rule, first, ends, budget);
             this.cutShort ||= walked.cutShort;
-            for (const time of walked.times) {
-                transitions.push(onset(time));
-            }
+            append(transitions, walked.times.map(onset));
         }
     }
 }
