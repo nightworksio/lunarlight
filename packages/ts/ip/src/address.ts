@@ -2,7 +2,7 @@
 // one, with the IPv4 address it carries, the special-purpose blocks that hold it, and whether it is
 // public.
 
-import { byUnits, cut, longerThan } from '@nightworksio/lunarlight-shared';
+import { byUnits, cut, fromPoints, longerThan } from '@nightworksio/lunarlight-shared';
 
 import { IpError } from './error.ts';
 import { parseAddress, parseIpv6 } from './parser.ts';
@@ -459,7 +459,7 @@ function bits(address: Address): number {
 
 /** `address` as a text that sorts as addresses do, IPv4's first: a unit for its family and each byte. */
 function placed(address: Address): string {
-    return String.fromCodePoint(address.version(), ...address.bytes());
+    return fromPoints([address.version(), ...address.bytes()]);
 }
 
 /** A block read from the registries. */
