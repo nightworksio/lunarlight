@@ -5,6 +5,7 @@
 //! and tests/workerd.mjs inside workerd.
 
 use std::future::Future;
+use std::marker::PhantomData;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::time::SystemTime;
@@ -14,8 +15,8 @@ use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_egress_fetch::FetchTimer;
 use lunarlight_moth::{Hold, Log as _, StartError, Then, Wake, note_panics};
 use lunarlight_moth_fetch_handler::{
-    Answered, Answering, Carried, Console, Gate, Given, Over, Ports, Unserved, Voice, answered,
-    head_of, instant, millis, respond, span_millis, woke,
+    Answered, Answering, Build, Carried, Console, Gate, Given, Over, Ports, Unserved, Voice,
+    answered, head_of, instant, millis, respond, span_millis, woke,
 };
 use wasm_bindgen::JsValue;
 use web_sys::Request;
@@ -55,25 +56,63 @@ fn at_or_now(at: &JsValue) -> Result<SystemTime, JsValue> {
     at.ok_or_else(|| VOICE.thrown(&UNTIMED))
 }
 
+/// Why the application is not started.
+enum Unstarted {
+    /// The function `serve!` was handed answered an error.
+    Unbuilt,
+    /// A start step failed.
+    Failed(StartError),
+}
+
 /// A start under way, its context's type forgotten.
-type Starting = Pin<Box<dyn Future<Output = Result<Host, StartError>>>>;
+type Starting<'a> = Pin<Box<dyn Future<Output = Result<Host, Unstarted>> + 'a>>;
 
-/// What builds the application with the ports handed in and starts it: no
-/// start where it could not be built.
-type Build = dyn Fn(&Ports) -> Option<Starting>;
+/// What builds the application with the ports handed in and starts it, its
+/// context's type forgotten.
+trait Starts {
+    /// The application built with `ports` and started.
+    fn starting<'a>(&'a self, ports: &'a Ports) -> Starting<'a>;
+}
 
-/// `build`, its context's type forgotten.
-fn erased<C, K, E, F>(build: F) -> Rc<Build>
+/// A build of `Fetch<C, K>`, of the kind `M`, as [`Starts`].
+struct Erased<B, C, K, M> {
+    build: B,
+    kind: PhantomData<fn() -> (C, K, M)>,
+}
+
+impl<B, C, K, M> Starts for Erased<B, C, K, M>
 where
+    B: Build<Ports, Fetch<C, K>, M>,
     C: Send + Sync + 'static,
     K: Hold,
-    F: Fn(&Ports) -> Result<Fetch<C, K>, E> + 'static,
+    M: 'static,
 {
-    Rc::new(move |ports: &Ports| {
-        let fetch = build(ports).ok()?;
-        let noting = fetch.start_noting(ports.packs(), |line| Console.write(line));
-        let starting: Starting = Box::pin(noting);
-        Some(starting)
+    fn starting<'a>(&'a self, ports: &'a Ports) -> Starting<'a> {
+        Box::pin(async move {
+            let fetch = self
+                .build
+                .build(ports)
+                .await
+                .map_err(|_| Unstarted::Unbuilt)?;
+            fetch
+                .start_noting(ports.packs(), |line| Console.write(line))
+                .await
+                .map_err(Unstarted::Failed)
+        })
+    }
+}
+
+/// `build`, its context's type forgotten.
+fn erased<B, C, K, M>(build: B) -> Rc<dyn Starts>
+where
+    B: Build<Ports, Fetch<C, K>, M>,
+    C: Send + Sync + 'static,
+    K: Hold,
+    M: 'static,
+{
+    Rc::new(Erased {
+        build,
+        kind: PhantomData,
     })
 }
 
@@ -98,18 +137,18 @@ thread_local! {
 /// A build's error is not written: its words may quote whatever a port
 /// answered. A start's names its step and not its error, as Moth's own
 /// explanation of a start withholds it.
-async fn started(ports: &Ports, build: &Build) -> Option<Rc<Host>> {
+async fn started(ports: &Ports, build: &dyn Starts) -> Option<Rc<Host>> {
     let gate = STARTED.with(Rc::clone);
     gate.started(|| async {
         // The application's own redactor takes this over once it started.
         note_panics(|line| Console.write(line));
-        let Some(starting) = build(ports) else {
-            VOICE.said(None, "the application could not be built");
-            return None;
-        };
-        match starting.await {
+        match build.starting(ports).await {
             Ok(host) => Some(Rc::new(host)),
-            Err(failed) => {
+            Err(Unstarted::Unbuilt) => {
+                VOICE.said(None, "the application could not be built");
+                None
+            }
+            Err(Unstarted::Failed(failed)) => {
                 VOICE.said(
                     None,
                     format_args!("the application did not start: {failed}"),
@@ -126,11 +165,12 @@ async fn started(ports: &Ports, build: &Build) -> Option<Rc<Host>> {
 /// # Errors
 ///
 /// An error saying it did not start.
-async fn host_of<C, K, E, F>(build: F, ports: JsValue) -> Result<Rc<Host>, JsValue>
+async fn host_of<C, K, M, F>(build: F, ports: JsValue) -> Result<Rc<Host>, JsValue>
 where
     C: Send + Sync + 'static,
     K: Hold,
-    F: Fn(&Ports) -> Result<Fetch<C, K>, E> + 'static,
+    M: 'static,
+    F: Build<Ports, Fetch<C, K>, M>,
 {
     let ports = Ports::new(ports);
     started(&ports, &*erased(build))
@@ -146,7 +186,7 @@ where
 /// # Errors
 ///
 /// What the runtime threw as the response was made.
-pub async fn fetch<C, K, E, F>(
+pub async fn fetch<C, K, M, F>(
     build: F,
     request: &Request,
     ports: JsValue,
@@ -155,7 +195,8 @@ pub async fn fetch<C, K, E, F>(
 where
     C: Send + Sync + 'static,
     K: Hold,
-    F: Fn(&Ports) -> Result<Fetch<C, K>, E> + 'static,
+    M: 'static,
+    F: Build<Ports, Fetch<C, K>, M>,
 {
     let given = Given::new(given);
     let ports = Ports::new(ports);
@@ -220,7 +261,7 @@ fn woken(host: &Rc<Host>, given: &Given, wake: Wake, over: Over<FetchTimer, Port
 /// An error saying the application did not start, that `due` is no instant,
 /// or that the job is none of the application's or failed, naming it; the
 /// application logged what failed.
-pub async fn run<C, K, E, F>(
+pub async fn run<C, K, M, F>(
     build: F,
     ports: JsValue,
     job: &str,
@@ -230,7 +271,8 @@ pub async fn run<C, K, E, F>(
 where
     C: Send + Sync + 'static,
     K: Hold,
-    F: Fn(&Ports) -> Result<Fetch<C, K>, E> + 'static,
+    M: 'static,
+    F: Build<Ports, Fetch<C, K>, M>,
 {
     let host = host_of(build, ports).await?;
     let due = at_or_now(&due)?;
@@ -247,11 +289,12 @@ where
 /// # Errors
 ///
 /// An error saying the application did not start.
-pub async fn jobs<C, K, E, F>(build: F, ports: JsValue) -> Result<JsValue, JsValue>
+pub async fn jobs<C, K, M, F>(build: F, ports: JsValue) -> Result<JsValue, JsValue>
 where
     C: Send + Sync + 'static,
     K: Hold,
-    F: Fn(&Ports) -> Result<Fetch<C, K>, E> + 'static,
+    M: 'static,
+    F: Build<Ports, Fetch<C, K>, M>,
 {
     let host = host_of(build, ports).await?;
     let jobs = host.app.jobs().into_iter().map(|job| {
@@ -272,7 +315,7 @@ where
 ///
 /// An error saying the application did not start, or that `after` is no
 /// instant.
-pub async fn next_due<C, K, E, F>(
+pub async fn next_due<C, K, M, F>(
     build: F,
     ports: JsValue,
     after: JsValue,
@@ -280,7 +323,8 @@ pub async fn next_due<C, K, E, F>(
 where
     C: Send + Sync + 'static,
     K: Hold,
-    F: Fn(&Ports) -> Result<Fetch<C, K>, E> + 'static,
+    M: 'static,
+    F: Build<Ports, Fetch<C, K>, M>,
 {
     let host = host_of(build, ports).await?;
     let after = at_or_now(&after)?;
@@ -298,11 +342,12 @@ where
 /// # Errors
 ///
 /// An error saying the application did not start.
-pub async fn limits<C, K, E, F>(build: F, ports: JsValue) -> Result<JsValue, JsValue>
+pub async fn limits<C, K, M, F>(build: F, ports: JsValue) -> Result<JsValue, JsValue>
 where
     C: Send + Sync + 'static,
     K: Hold,
-    F: Fn(&Ports) -> Result<Fetch<C, K>, E> + 'static,
+    M: 'static,
+    F: Build<Ports, Fetch<C, K>, M>,
 {
     let host = host_of(build, ports).await?;
     let limits = host.limits();

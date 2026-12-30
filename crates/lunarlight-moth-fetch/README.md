@@ -91,6 +91,26 @@ Deno, Node and Bun hand in neither.
 On a Worker the application is told who sent a request by
 `CF-Connecting-IP`, which the Worker names with `Fetch::trusting`.
 
+## A build that waits
+
+A build may have to ask before the application can be built, as one
+that signs in through OpenID Connect reads its provider's metadata
+first. Such a build is an `async fn`, and `serve!` takes it as it takes
+one that answers at once:
+
+```rust
+async fn build(ports: &Ports) -> Result<Fetch<Context>, Box<dyn Error>> {
+    let provider = discovered(ports).await?;
+    let app = App::new(Context { provider }).log(Console).get("/", home)?;
+    Ok(Fetch::new(app))
+}
+
+serve!(build);
+```
+
+The events that arrive while it waits wait with it, as they wait for a
+start.
+
 ## One application for each isolate or process
 
 A runtime takes one event after another, and several at once while one

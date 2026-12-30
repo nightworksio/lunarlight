@@ -11,6 +11,10 @@
 //! them. It reads a body within five seconds rather than the minute the
 //! shared application gives one, so that the test of a body that trickles in
 //! past that time ends soon.
+//!
+//! Its build is `async`, and waits a turn before it answers, as one that asks
+//! a provider for its metadata first waits for the answer: so each test
+//! serves a module whose build waited.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod module {
@@ -20,8 +24,10 @@ mod module {
     use lunarlight_moth::conformance;
     use lunarlight_moth_fetch::{Console, Fetch, Ports, SystemClock, SystemRandom, serve};
     use lunarlight_store::{Limiter, MemoryKv, Once};
+    use lunarlight_testkit::a_turn;
 
-    fn build(ports: &Ports) -> Result<Fetch<()>, Box<dyn Error>> {
+    async fn build(ports: &Ports) -> Result<Fetch<()>, Box<dyn Error>> {
+        a_turn().await;
         let limits = vec!["limits".to_owned()];
         let limiter = Limiter::new(MemoryKv::new(), SystemClock, limits);
         let receipts = vec!["receipts".to_owned()];
