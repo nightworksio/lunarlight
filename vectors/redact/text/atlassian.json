@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/atlassian",
+  "input": {
+    "text": "refused AT<>BB0123456789<>abcdefghij0123456789ab and ATA<>TT3xFfGF0<>abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789 again"
+  },
+  "expect": {
+    "ok": {
+      "text": "refused [REDACTED] and [REDACTED] again",
+      "report": {
+        "shape:atlassian": 2
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/gitlab-other-kinds",
+  "input": {
+    "text": "job gl<>cbt-0123456789<>_abcdefgh-j and runner gl<>rt-0123456789<>_abcdefgh-j rejected"
+  },
+  "expect": {
+    "ok": {
+      "text": "job [REDACTED] and runner [REDACTED] rejected",
+      "report": {
+        "shape:gitlab": 2
+      }
+    }
+  }
+}
