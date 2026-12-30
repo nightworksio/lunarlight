@@ -26,9 +26,11 @@ public struct Withholder: Sendable, Hashable {
     public static let keyLength = 20
 
     /// A JWT, as a pattern every language's reader reads alike: what may
-    /// stand before it, then the token itself as the first group.
+    /// stand before it, a name of up to three words glued to it by `_` or
+    /// `-`, then the token itself as the first group.
     public static let jwt =
-        #"(?:^|[^A-Za-z0-9_-]|\\[nrt]|%[0-9A-Fa-f]{2})"#
+        #"(?:^|\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9_-])"#
+        + #"(?:[A-Za-z0-9]*[_-]){0,3}?"#
         + #"(eyJ[A-Za-z0-9_-]{11,}\.(?:[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"#
         + #"|eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*))"#
 
@@ -417,6 +419,10 @@ private let opening = Array("eyJ".utf8)
 /// The fewest characters a token's header is written in.
 private let shortestHeader = 14
 
+/// The most words, each closed by `_` or `-`, a token may be glued behind:
+/// the `{0,3}` of `Withholder.jwt`.
+private let mostGlued = 3
+
 /// Whether base64url writes a byte.
 private func isWritten(_ byte: UInt8) -> Bool {
     isASCIIAlphanumeric(byte) || byte == UInt8(ascii: "-") || byte == UInt8(ascii: "_")
@@ -428,31 +434,55 @@ private func run(_ text: [UInt8], _ at: Int) -> Int { text[at...].firstIndex { !
 private func isDot(_ text: [UInt8], _ at: Int) -> Bool { at < text.count && text[at] == UInt8(ascii: ".") }
 
 /// Whether a token may begin at `at`: at the start, after a character
-/// base64url does not write, or after an escape whose last characters are its
-/// own.
+/// base64url does not write, after an escape whose last characters are its
+/// own, or behind a name glued to it.
 private func begins(_ text: [UInt8], _ at: Int) -> Bool {
     guard at > 0, isWritten(text[at - 1]) else { return true }
     let last = text[at - 1]
+    if last == UInt8(ascii: "_") || last == UInt8(ascii: "-") { return glued(text, at) }
     let escaped = at >= 2 && text[at - 2] == UInt8(ascii: "\\") && Array("nrt".utf8).contains(last)
     let encoded = at >= 3 && text[at - 3] == UInt8(ascii: "%") && isHex(text[at - 2]) && isHex(last)
-    return escaped || encoded
+    let jsonEscaped =
+        at >= 6 && text[at - 6] == UInt8(ascii: "\\") && text[at - 5] == UInt8(ascii: "u")
+        && text[(at - 4)..<at].allSatisfy(isHex)
+    return escaped || encoded || jsonEscaped
+}
+
+/// Whether what is glued in front of a token at `at`, back to where its run
+/// of base64url begins, is no more than `mostGlued` words, each closed by `_`
+/// or `-`. It looks no further back than the word past them.
+private func glued(_ text: [UInt8], _ at: Int) -> Bool {
+    var joints = 0
+    var back = at - 1
+    while back >= 0, isWritten(text[back]) {
+        if text[back] == UInt8(ascii: "_") || text[back] == UInt8(ascii: "-") {
+            joints += 1
+            if joints > mostGlued { return false }
+        }
+        back -= 1
+    }
+    return true
 }
 
 /// Where the first JWT in `text` from `from` on is: a header, and then the
 /// four parts of an encrypted token or the payload and signature of a signed
-/// one.
+/// one. Where a start that may begin one is no token, no later start in its
+/// run is either, as each reads to where the run ends: the run is passed
+/// over, and read once.
 private func tokenIn(_ text: [UInt8], from: Int) -> Range<Int>? {
     var from = from
     while let at = find(opening, in: text, from: from) {
-        if begins(text, at) {
-            let header = run(text, at)
-            if header - at >= shortestHeader, isDot(text, header),
-                let end = encrypted(text, header + 1) ?? signed(text, header + 1)
-            {
-                return at..<end
-            }
+        guard begins(text, at) else {
+            from = at + opening.count
+            continue
         }
-        from = at + 1
+        let header = run(text, at)
+        if header - at >= shortestHeader, isDot(text, header),
+            let end = encrypted(text, header + 1) ?? signed(text, header + 1)
+        {
+            return at..<end
+        }
+        from = header
     }
     return nil
 }
