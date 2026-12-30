@@ -25,6 +25,9 @@ lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
+# A sitemap's own URL and an address it lists, read as a browser reads them,
+# to say whether the address is within the sitemap's site.
+lunarlight-url.workspace = true
 # A sitemap's XML, read an element at a time with no document type and no
 # entity it declares, and its text escaped as it is written.
 lunarlight-xml.workspace = true

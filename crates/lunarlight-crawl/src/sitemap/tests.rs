@@ -288,3 +288,44 @@ fn a_sitemap_past_the_protocol_s_bytes_is_not_written() {
         })
     );
 }
+
+#[test]
+fn an_address_is_told_whether_it_is_within_the_sitemap_s_site() {
+    let url = "https://shop.example/catalog/sitemap.xml?v=2";
+    let pages = Sitemap::urls(Vec::new());
+    let index = Sitemap::index(Vec::new());
+    for (loc, page, listed) in [
+        ("https://shop.example/catalog/", true, true),
+        ("https://shop.example/catalog/a?x=1", true, true),
+        ("HTTPS://SHOP.example:443/catalog/b", true, true),
+        // Out of the directory, whichever way it is written.
+        ("https://shop.example/catalogue", false, true),
+        ("https://shop.example/catalog/../cart", false, true),
+        ("https://shop.example/", false, true),
+        // Another site: a scheme, a host or a port of its own.
+        ("http://shop.example/catalog/a", false, false),
+        ("https://www.shop.example/catalog/a", false, false),
+        ("https://shop.example:8443/catalog/a", false, false),
+        ("https://10.0.0.7/catalog/a", false, false),
+        // A blob's origin is that of the URL it holds, which is no page.
+        ("blob:https://shop.example/catalog/a", false, false),
+        // No URL, or one with no site.
+        ("/catalog/a", false, false),
+        ("file:///catalog/a", false, false),
+    ] {
+        let entry = Entry::new(loc);
+        assert_eq!(pages.within(url, &entry), page, "{loc}");
+        assert_eq!(index.within(url, &entry), listed, "{loc} in an index");
+    }
+    let entry = Entry::new("https://shop.example/catalog/a");
+    assert!(!pages.within("not a url", &entry));
+    assert!(!index.within(
+        "file:///catalog/sitemap.xml",
+        &Entry::new("file:///catalog/a")
+    ));
+    // A sitemap at the root lists the whole site.
+    assert!(pages.within(
+        "https://shop.example/sitemap.xml",
+        &Entry::new("https://shop.example/x/y")
+    ));
+}
