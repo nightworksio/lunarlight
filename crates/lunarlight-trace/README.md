@@ -71,7 +71,9 @@ assert!(!sent.contains("hunter2"));
   request's `traceparent` and `tracestate` with
   `SpanContext::received`, and carried on to a request it sends with
   `SpanContext::carried_by`, as W3C Trace Context has it; each read on
-  its own with `read_traceparent` and `TraceState::read`, and their
+  its own with `http`'s
+  `read_traceparent`
+  and `TraceState::read`, and their
   ids a `TraceId` and a `SpanId`. They are values of `http`'s, which
   a message that carries a trace without making one reads too, and a
   span names them as its own. `Carrying` wraps any client of
@@ -122,7 +124,9 @@ assert!(!sent.contains("hunter2"));
   tracer's spans are.
 
 With the `problem` feature, which is off by default, an
-`ExportError`, a `TraceparentError` and a `TraceStateError` each
+`ExportError`, and `http`'s
+`TraceparentError` and
+`TraceStateError` each
 explain themselves as a `lunarlight_problem::Problem`.
 
 ## Sending what is held

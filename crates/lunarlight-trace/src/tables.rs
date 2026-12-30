@@ -4,15 +4,15 @@
 //! and numbers OTLP writes, the field numbers of its protobuf, and the
 //! paths and statuses of its gRPC services.
 
+use lunarlight_http::trace_context::{MOST_MEMBERS, TRACEPARENT, TRACESTATE};
 use lunarlight_testkit::tables::Tables;
 use serde_json::{Map, Value as Json, json};
 
 use crate::otlp::proto::field;
 use crate::queue::{ATTRIBUTE_BYTES, ITEM_BYTES, RECORD_BYTES};
 use crate::{
-    DEFAULT_BOUNDS, Encoding, Kind, Limits, MOST_ANSWER, MOST_MEMBERS, OVERFLOW, PROTO_VERSION,
-    SECONDS_BOUNDS, Severity, Signal, Status, TRACEPARENT, TRACESTATE, Temporality, grpc, otlp,
-    prometheus,
+    DEFAULT_BOUNDS, Encoding, Kind, Limits, MOST_ANSWER, OVERFLOW, PROTO_VERSION, SECONDS_BOUNDS,
+    Severity, Signal, Status, Temporality, grpc, otlp, prometheus,
 };
 
 /// Each of `named`, by its name.

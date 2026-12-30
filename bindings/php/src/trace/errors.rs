@@ -30,7 +30,7 @@ pub struct TraceparentError {
     /// The crate's refusal, which none is where PHP made the exception with
     /// no constructor, which PHP never does of a final class of an
     /// extension.
-    refusal: Option<lunarlight_trace::TraceparentError>,
+    refusal: Option<lunarlight_http::TraceparentError>,
 }
 
 #[php_impl]
@@ -41,7 +41,7 @@ impl TraceparentError {
     #[php(getter)]
     pub fn get_reason(&self) -> &'static str {
         self.refusal
-            .map_or_else(Default::default, lunarlight_trace::TraceparentError::kind)
+            .map_or_else(Default::default, lunarlight_http::TraceparentError::kind)
     }
 
     /// The same name, which every refusal answers as its kind.
@@ -52,7 +52,7 @@ impl TraceparentError {
 
 impl TraceparentError {
     /// The crate's `refusal`, in its words, to be thrown.
-    pub(super) fn thrown(refusal: lunarlight_trace::TraceparentError) -> PhpException {
+    pub(super) fn thrown(refusal: lunarlight_http::TraceparentError) -> PhpException {
         let refused = Self {
             refusal: Some(refusal),
         };
@@ -84,7 +84,7 @@ impl Explain for TraceparentError {
 pub struct TraceStateError {
     /// The crate's refusal, which none is where PHP made the exception with
     /// no constructor.
-    refusal: Option<lunarlight_trace::TraceStateError>,
+    refusal: Option<lunarlight_http::TraceStateError>,
 }
 
 #[php_impl]
@@ -94,7 +94,7 @@ impl TraceStateError {
     #[php(getter)]
     pub fn get_reason(&self) -> &'static str {
         self.refusal
-            .map_or_else(Default::default, lunarlight_trace::TraceStateError::kind)
+            .map_or_else(Default::default, lunarlight_http::TraceStateError::kind)
     }
 
     /// The same name, which every refusal answers as its kind.
@@ -105,7 +105,7 @@ impl TraceStateError {
 
 impl TraceStateError {
     /// The crate's `refusal`, in its words, to be thrown.
-    pub(super) fn thrown(refusal: lunarlight_trace::TraceStateError) -> PhpException {
+    pub(super) fn thrown(refusal: lunarlight_http::TraceStateError) -> PhpException {
         let refused = Self {
             refusal: Some(refusal),
         };

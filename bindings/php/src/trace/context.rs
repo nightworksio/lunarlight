@@ -13,7 +13,7 @@ use super::{TraceStateError, TraceparentError};
 #[php_class]
 #[php(name = "Lunarlight\\Trace\\TraceState")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-pub struct TraceState(lunarlight_trace::TraceState);
+pub struct TraceState(lunarlight_http::TraceState);
 
 #[php_impl]
 impl TraceState {
@@ -28,7 +28,7 @@ impl TraceState {
     /// twice, or there are more than `MOST_MEMBERS`.
     pub fn read(values: Vec<String>) -> Result<Self, PhpException> {
         let values = values.into_boxed_slice();
-        let read = lunarlight_trace::TraceState::read(values.iter().map(String::as_str));
+        let read = lunarlight_http::TraceState::read(values.iter().map(String::as_str));
         read.map(Self).map_err(TraceStateError::thrown)
     }
 
@@ -44,7 +44,7 @@ impl TraceState {
 }
 
 /// Each member of `state`, `[$key, $value]`, in order.
-fn members(state: &lunarlight_trace::TraceState) -> Vec<Vec<String>> {
+fn members(state: &lunarlight_http::TraceState) -> Vec<Vec<String>> {
     state
         .members()
         .map(|(key, value)| vec![key.to_owned(), value.to_owned()])
@@ -62,11 +62,11 @@ pub struct SpanContext(lunarlight_trace::SpanContext);
 #[php_impl]
 impl SpanContext {
     /// The header a trace is carried on in.
-    const TRACEPARENT: &str = lunarlight_trace::TRACEPARENT;
+    const TRACEPARENT: &str = lunarlight_http::TRACEPARENT;
 
     /// The header that carries what the services of a trace keep of their
     /// own.
-    const TRACESTATE: &str = lunarlight_trace::TRACESTATE;
+    const TRACESTATE: &str = lunarlight_http::TRACESTATE;
 
     /// The context a `traceparent` says, another service's: the space and
     /// the tab around it are passed over.
@@ -78,7 +78,7 @@ impl SpanContext {
     /// `00` with more after its flags, or names a trace or a parent that
     /// is all zero.
     pub fn read(traceparent: &str) -> Result<Self, PhpException> {
-        let read = lunarlight_trace::read_traceparent(traceparent);
+        let read = lunarlight_http::read_traceparent(traceparent);
         read.map(Self).map_err(TraceparentError::thrown)
     }
 
@@ -138,12 +138,12 @@ impl SpanContext {
     /// it holds a member.
     pub fn carried(&self) -> Vec<Vec<String>> {
         let mut headers = vec![vec![
-            lunarlight_trace::TRACEPARENT.to_owned(),
+            lunarlight_http::TRACEPARENT.to_owned(),
             self.0.traceparent(),
         ]];
         if !self.0.state().is_empty() {
             headers.push(vec![
-                lunarlight_trace::TRACESTATE.to_owned(),
+                lunarlight_http::TRACESTATE.to_owned(),
                 self.0.state().to_string(),
             ]);
         }

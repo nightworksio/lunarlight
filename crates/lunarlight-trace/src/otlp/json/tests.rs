@@ -10,7 +10,7 @@ fn spans_are_written_as_one_export_of_one_resource_and_scope() {
     let (tracer, _) = started(tracing().resource("deployment.environment", "test"), random);
     let parent = read_traceparent("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
         .unwrap()
-        .with_state(crate::TraceState::read(["congo=\"t61\""]).unwrap());
+        .with_state(lunarlight_http::trace_context::TraceState::read(["congo=\"t61\""]).unwrap());
     let root = tracer.begin("root", Kind::Internal, None).unwrap();
     let mut child = tracer
         .begin("child", Kind::Client, Some(root.context()))
