@@ -1,0 +1,15 @@
+{
+  "component": "aws",
+  "case": "region/both-empty",
+  "input": {
+    "region": {
+      "variables": {
+        "AWS_REGION": "",
+        "AWS_DEFAULT_REGION": ""
+      }
+    }
+  },
+  "expect": {
+    "error": "no_region"
+  }
+}

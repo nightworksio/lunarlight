@@ -1,0 +1,12 @@
+{
+  "component": "aws",
+  "case": "region/none",
+  "input": {
+    "region": {
+      "variables": {}
+    }
+  },
+  "expect": {
+    "error": "no_region"
+  }
+}
