@@ -80,9 +80,10 @@
 //!   "column", "path" } }`, the column from 1 in characters on its line,
 //!   and `path` the key path of the setting it is about, as `path/get/…`
 //!   names one, or `null` where it is about none; a TOML file's holds an
-//!   item of an array as its index from `0`. A YAML file's lines end at
-//!   `\n`, `\r\n` and a lone `\r`; the other formats' at `\n`, a `\r`
-//!   before it part of the end.
+//!   item of an array as its index from `0`. A YAML and a JSON file's
+//!   lines end at `\n`, `\r\n` and a lone `\r`, and are counted so for
+//!   their bound too; the other formats' at `\n`, a `\r` before it part of
+//!   the end.
 
 #[cfg(test)]
 mod runner {

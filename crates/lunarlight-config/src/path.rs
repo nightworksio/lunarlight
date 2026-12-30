@@ -29,9 +29,11 @@
 //!
 //! In every other format an empty step names nothing.
 
+use lunarlight_lines::Ends;
 use lunarlight_yaml::{Node, Scalar, Value};
 
 use crate::ini::Value as IniValue;
+use crate::lined::within;
 use crate::php::Value as PhpValue;
 use crate::toml::Value as TomlValue;
 use crate::{Dotenv, Error, Ini, Kind, Limits, Php, Toml, json, xml};
@@ -102,7 +104,10 @@ pub fn dotted(path: &str) -> Result<Vec<String>, Error> {
 /// [`Kind::Path`] for a path with an empty step, but in TOML, PHP and JSON,
 /// or with a number of steps the format has no place for, and in XML for an
 /// attribute that has no name, is no last step or is in no element; whatever
-/// the format's reader refuses the file for, within `limits`.
+/// the format's reader refuses the file for, within `limits`. Its bytes and
+/// its lines are held to `limits` in every format before it is read, a YAML
+/// file's too, on the lines it has, and only then is it read, a YAML file
+/// within `limits`' YAML options.
 pub fn get(
     format: Format,
     text: &str,
@@ -137,6 +142,7 @@ fn got(
             }))
         }
         Format::Yaml => {
+            within(text, *limits, Ends::All)?;
             let file = lunarlight_yaml::Yaml::read(text, limits.yaml_options())
                 .map_err(|error| Error::yaml(&error, text))?;
             Ok(file.get(path).and_then(|node| match node.value() {
@@ -259,12 +265,15 @@ fn written(
             Ok(file.text().to_owned())
         }
         Format::Yaml => {
+            within(text, *limits, Ends::All)?;
             let refused = |error: lunarlight_yaml::Error| Error::yaml(&error, text);
             let mut file =
                 lunarlight_yaml::Yaml::read(text, limits.yaml_options()).map_err(refused)?;
             let scalar = kept(&file, path, value);
             file.put(path, scalar).map_err(refused)?;
-            Ok(file.text().to_owned())
+            let written = file.text().to_owned();
+            within(&written, *limits, Ends::All)?;
+            Ok(written)
         }
         Format::Toml => {
             let mut file = Toml::read(text, *limits)?;
