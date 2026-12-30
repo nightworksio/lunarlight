@@ -2,7 +2,7 @@
 // says it in.
 
 import type { IdnaError } from '@nightworksio/lunarlight-idna';
-import { type Message, type Said, type Says, messageOf } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message, messageOf } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -61,12 +61,8 @@ export const KINDS: readonly Kind[] = [
  * `cause`. It holds nothing of the text, which may hold a password, so it may be printed wherever
  * the text may not.
  */
-export class UrlError extends Error implements Says {
+export class UrlError extends KindedError<Kind> {
     override readonly name = 'UrlError';
-    /** What it says, in no language. */
-    readonly said: Said;
-    /** The kind's name, the same in every language. */
-    readonly kind: Kind;
 
     /** @internal */
     constructor(kind: Plain);
@@ -75,8 +71,6 @@ export class UrlError extends Error implements Says {
     constructor(kind: Kind, fault?: IdnaError) {
         const message =
             fault === undefined ? SAID[kind as Plain]() : messages.kindDomain(messageOf(fault));
-        super(message.english, fault === undefined ? undefined : { cause: fault });
-        this.said = message.said;
-        this.kind = kind;
+        super(kind, message, fault === undefined ? undefined : { cause: fault });
     }
 }
