@@ -64,9 +64,14 @@ FUNCTION_ERROR_KINDS: Final = (
 
 
 class Error(NamedTuple):
-    """Something wrong with a message, by its kind and its place."""
+    """Something wrong with a message, by its kind and its place: the line
+    its first byte is on, from 1, and its bytes of UTF-8 from ``start`` to
+    ``end``. A message's lines end at ``\\n``, ``\\r\\n`` and a lone ``\\r``,
+    and a ``Plural-Forms`` header's at ``\\n`` and ``\\r\\n``, as gettext
+    splits it."""
 
     kind: str
+    line: int
     start: int
     end: int
 
@@ -134,7 +139,7 @@ class PseudoRefused(Refusal, ValueError):
 
 
 def _errors(written: Sequence[Mapping[str, Any]]) -> list[Error]:
-    return [Error(one["kind"], one["start"], one["end"]) for one in written]
+    return [Error(one["kind"], one["line"], one["start"], one["end"]) for one in written]
 
 
 def _unreadable(said: Failed) -> Unreadable:
