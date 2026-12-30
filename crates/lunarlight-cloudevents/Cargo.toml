@@ -19,11 +19,15 @@ problem = ["dep:lunarlight-problem"]
 [dependencies]
 # When an event happened, as a moment.
 jiff.workspace = true
+# Whether a text is a moment as RFC 3339 writes one.
+lunarlight-calendar.workspace = true
 # The base64 binary data is written in as JSON, and the escapes of a
 # header's value.
 lunarlight-encoding.workspace = true
-# The headers and the media type of a message that carries an event, and the
-# request it is sent as.
+# The headers and the media type of a message that carries an event, the
+# request it is sent as, whether a text is a URI or a reference of RFC
+# 3986, and the context of the span an event was made in, which it carries
+# as the extension CloudEvents documents for it.
 lunarlight-http.workspace = true
 # A stranger's document read within bounds, each name once, with the bytes
 # its data stands at, and the one way a string is quoted.
@@ -31,12 +35,6 @@ lunarlight-json.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
-# Whether a text is a moment of RFC 3339, or a URI or a reference of RFC
-# 3986.
-lunarlight-schema.workspace = true
-# The context of the span an event was made in, which it carries as the
-# extension CloudEvents documents for it.
-lunarlight-trace.workspace = true
 
 [dev-dependencies]
 # The address and the headers of a request that carries an event.

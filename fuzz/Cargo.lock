@@ -981,12 +981,11 @@ name = "lunarlight-cloudevents"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-calendar",
  "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-said",
- "lunarlight-schema",
- "lunarlight-trace",
 ]
 
 [[package]]
