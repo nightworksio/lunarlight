@@ -309,6 +309,32 @@ describe('a refusal', () => {
         ]);
     });
 
+    test('of a path of the file a section is taken from says which file it is about', () => {
+        const file = Toml.read('a = 1\n');
+        const missing = thrown(() => {
+            file.splice(['t'], Toml.read('[t]\nk = 1\n'), ['t', 'u']);
+        });
+        expect([missing.reason, missing.kind, missing.at, missing.line, missing.column]).toEqual([
+            'no_source',
+            'no_source',
+            1,
+            1,
+            2,
+        ]);
+        expect(missing.message).toBe(
+            'line 1, column 2: the path in the file to take from names no value',
+        );
+        const into = thrown(() => {
+            file.splice(['t'], Toml.read('x = 1\n'), ['x', 'y']);
+        });
+        expect([into.reason, into.kind, into.message]).toEqual([
+            'source_mismatch',
+            'source_mismatch',
+            'line 1, column 1: the path in the file to take from steps into a value of another kind',
+        ]);
+        expect(file.text).toBe('a = 1\n');
+    });
+
     test('of a file a TOML reader refuses carries its reason and its fix', () => {
         const error = thrown(() => Toml.read('a = 1\na = 2\n'));
         expect([error.reason, error.kind, error.at, error.line, error.column]).toEqual([

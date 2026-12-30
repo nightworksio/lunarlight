@@ -21,11 +21,21 @@ import {
  * write at no place; `no_path` for a path that names no value,
  * `mismatch` for one that steps into a value of another kind or sets an item of an array of
  * tables, and `key_exists` for a key added to a table that has it, each at the first byte that
- * names what is in the way; and `refused` for what a TOML reader or the program refuses the file
- * for, whose own name is its `TomlReason`.
+ * names what is in the way; `no_source` and `source_mismatch` for a path of the file a section is
+ * spliced from, as `no_path` and `mismatch` are for one of this file, at a byte of that file's
+ * text, so that a caller knows which of the two to open; and `refused` for what a TOML reader or
+ * the program refuses the file for, whose own name is its `TomlReason`.
  */
 export type Kind =
-    'too_large' | 'too_many_lines' | 'too_deep' | 'no_path' | 'mismatch' | 'key_exists' | 'refused';
+    | 'too_large'
+    | 'too_many_lines'
+    | 'too_deep'
+    | 'no_path'
+    | 'mismatch'
+    | 'key_exists'
+    | 'no_source'
+    | 'source_mismatch'
+    | 'refused';
 
 /** The name of a refusal, the same in every language: its kind's, or its reason's for `refused`. */
 export type Name = Exclude<Kind, 'refused'> | TomlReason;
@@ -38,6 +48,8 @@ const SAID: Readonly<Record<Name, (limit: number) => Message>> = {
     no_path: () => messages.kindNoPath(),
     mismatch: () => messages.kindMismatch(),
     key_exists: () => messages.kindKeyExists(),
+    no_source: () => messages.kindNoSource(),
+    source_mismatch: () => messages.kindSourceMismatch(),
     toml: () => messages.reasonToml(),
     refused_setting: () => messages.reasonRefusedSetting(),
     duplicate_key: () => messages.reasonDuplicateKey(),

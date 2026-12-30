@@ -47,6 +47,18 @@ test.each([
         {},
     ],
     [messages.kindKeyExists(), 'the table has that key already', 'toml.kind.key_exists', {}],
+    [
+        messages.kindNoSource(),
+        'the path in the file to take from names no value',
+        'toml.kind.no_source',
+        {},
+    ],
+    [
+        messages.kindSourceMismatch(),
+        'the path in the file to take from steps into a value of another kind',
+        'toml.kind.source_mismatch',
+        {},
+    ],
     [messages.reasonToml(), 'the TOML reader refuses the file', 'toml.reason.toml', {}],
     [
         messages.reasonRefusedSetting(),
