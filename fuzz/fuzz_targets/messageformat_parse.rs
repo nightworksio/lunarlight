@@ -3,7 +3,8 @@
 //!
 //! The first byte of the input says which syntax the rest is read as and
 //! which language it is written for. A text that is refused says where, in
-//! spans that lie within the text on the boundaries of its characters. A
+//! spans that lie within the text on the boundaries of its characters, each
+//! on the line of its first byte as `lunarlight-lines` counts it. A
 //! message that is read is asked for its arguments, checked in its language,
 //! compared with itself, which finds nothing, and written twice with a value
 //! for each argument of the kind the message takes it for, which gives the
@@ -12,6 +13,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
+use lunarlight_lines::{Ends, line_of};
 use lunarlight_locale::Tag;
 use lunarlight_messageformat::{
     ArgumentKind, Arguments, Formatter, Message, MessageError, Span, Syntax,
@@ -82,10 +84,13 @@ fuzz_target!(|data: &[u8]| {
     }
 });
 
-/// Every error is about bytes of the text.
+/// Every error is about bytes of the text, on the line its first byte is
+/// on, where a line ends at `\n`, `\r\n` or a lone `\r`.
 fn placed(text: &str, errors: &[MessageError]) {
     for error in errors {
         within(text, &error.span());
+        let line = line_of(text, Ends::All, error.place().offset());
+        assert_eq!(error.place().line(), line, "{:?}", error.span());
         assert!(!error.kind().is_empty());
         let _ = error.to_string();
     }
