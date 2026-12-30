@@ -17,12 +17,15 @@ use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use SensitiveParameter;
+use Throwable;
 
 /**
  * Lets a delivery through once it is verified, with its {@see Verified} as the request's attribute
  * of that name.
  *
- * Every other request gets the same empty 401, so it says nothing to whoever is guessing.
+ * Every other request gets the same empty 401, so it says nothing to whoever is guessing: one the
+ * verifier refuses, and one it throws anything else for, so a request it cannot read is never let
+ * through and never answered otherwise.
  */
 final readonly class VerifyWebhook implements MiddlewareInterface
 {
@@ -36,6 +39,7 @@ final readonly class VerifyWebhook implements MiddlewareInterface
      * @param string|Secret|null $url the address the vendor was given, without a query, for a vendor
      *                                that signs it
      * @param ?Closure(Refused): mixed $refused told why a delivery is refused, such as to log it
+     * @param ?Closure(Throwable): mixed $failed told what else the verifier threw, such as to log it
      */
     public function __construct(
         private Verifier $verifier,
@@ -44,6 +48,7 @@ final readonly class VerifyWebhook implements MiddlewareInterface
         #[SensitiveParameter]
         string|Secret|null $url = null,
         private ?Closure $refused = null,
+        private ?Closure $failed = null,
     ) {
         $this->url = \is_string($url) ? new Secret($url) : $url;
     }
@@ -55,6 +60,10 @@ final readonly class VerifyWebhook implements MiddlewareInterface
             $verified = $this->verifier->verify($request->getHeaders(), $body, $this->sent($request));
         } catch (Refused $refused) {
             $this->refused?->__invoke($refused);
+
+            return $this->responses->createResponse(401);
+        } catch (Throwable $failed) {
+            $this->failed?->__invoke($failed);
 
             return $this->responses->createResponse(401);
         }

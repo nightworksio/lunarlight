@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Package\Tests\Webhook;
 
 use Closure;
+use Error;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Webhook\Psr\VerifyWebhook;
 use Lunarlight\Webhook\Reason;
@@ -20,6 +21,8 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use stdClass;
+use Throwable;
 
 /** The PSR-15 middleware of webhook, over the extension's verifier. */
 final class VerifyWebhookTest extends TestCase implements RequestHandlerInterface
@@ -58,6 +61,35 @@ final class VerifyWebhookTest extends TestCase implements RequestHandlerInterfac
         self::assertSame([Reason::WrongSignature, Reason::Missing], $reasons);
         $stripe = $this->process(new Verifier(Vendor::Stripe), new ServerRequest('POST', '/'));
         self::assertSame(401, $stripe->getStatusCode());
+    }
+
+    /** A request the verifier throws for, as one with a header it cannot read, is refused the same. */
+    public function testARequestTheVerifierThrowsForIsRefusedTheSame(): void
+    {
+        $request = $this->createStub(ServerRequestInterface::class);
+        $request->method('getHeaders')->willReturn(['X-Acme' => [new stdClass()]]);
+        $request->method('getBody')->willReturn(new Psr17Factory()->createStream('body'));
+        $thrown = [];
+        $refused = [];
+        $answer = $this->process(
+            new Verifier(Scheme::token('X-Acme'), 'token'),
+            $request,
+            refused: static function (Refused $refusal) use (&$refused): void {
+                $refused[] = $refusal;
+            },
+            failed: static function (Throwable $failure) use (&$thrown): void {
+                $thrown[] = $failure;
+            },
+        );
+
+        self::assertSame(401, $answer->getStatusCode());
+        self::assertSame('', (string) $answer->getBody());
+        self::assertNull($this->handled);
+        self::assertSame([], $refused);
+        self::assertCount(1, $thrown);
+        self::assertInstanceOf(Error::class, $thrown[0]);
+        $silent = $this->process(new Verifier(Scheme::token('X-Acme'), 'token'), $request);
+        self::assertSame(401, $silent->getStatusCode());
     }
 
     /** The address in the request is written by whoever sends it, and behind a proxy it is another. */
@@ -102,15 +134,19 @@ final class VerifyWebhookTest extends TestCase implements RequestHandlerInterfac
         return new Response(204);
     }
 
-    /** @param ?Closure(Refused): void $refused */
+    /**
+     * @param ?Closure(Refused): void $refused
+     * @param ?Closure(Throwable): void $failed
+     */
     private function process(
         Verifier $verifier,
         ServerRequestInterface $request,
         ?string $url = null,
         ?Closure $refused = null,
+        ?Closure $failed = null,
     ): ResponseInterface {
         $factory = new Psr17Factory();
 
-        return new VerifyWebhook($verifier, $factory, $factory, $url, $refused)->process($request, $this);
+        return new VerifyWebhook($verifier, $factory, $factory, $url, $refused, $failed)->process($request, $this);
     }
 }
