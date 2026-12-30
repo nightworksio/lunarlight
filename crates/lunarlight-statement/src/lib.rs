@@ -104,6 +104,12 @@ pub use limit::{Limits, NoSuchLimit, NotALimit, Options, YearOutOfReach};
 pub use model::{Account, Balance, Counterparty, Direction, Entry, Period, Remark, Statement};
 pub use money::{Currency, Money};
 
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own: what separates
+// the cells of a profile's export, one a spreadsheet writes and
+// `lunarlight-csv` reads.
+pub use lunarlight_csv::Delimiter;
+
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
 /// a refused file into its reader's language.
