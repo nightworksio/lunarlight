@@ -6,6 +6,8 @@ mod tests;
 
 use std::ops::Range;
 
+use lunarlight_bytes::{decimal, digits};
+
 pub use agent::{Agent, Grouping, Verdict};
 
 use crate::limits::Limits;
@@ -306,26 +308,19 @@ fn lines(text: &str) -> impl Iterator<Item = &str> {
 /// millisecond. Anything else is no delay.
 fn delay(value: &str) -> Option<u64> {
     let (whole, fraction) = value.split_once('.').unwrap_or((value, "1"));
-    let digits = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
     if !digits(whole) || !digits(fraction) {
         return None;
     }
-    let seconds = whole.bytes().fold(0, |seconds: u64, byte| {
-        seconds
-            .saturating_mul(10)
-            .saturating_add(u64::from(byte.saturating_sub(b'0')))
-            .min(MOST_CRAWL_DELAY_SECONDS)
-    });
+    let seconds = decimal(whole, MOST_CRAWL_DELAY_SECONDS).unwrap_or(MOST_CRAWL_DELAY_SECONDS);
     let millis = if value.contains('.') && seconds < MOST_CRAWL_DELAY_SECONDS {
-        fraction
-            .bytes()
-            .chain([b'0'; 3])
-            .take(3)
-            .fold(0, |millis: u64, byte| {
-                millis
-                    .saturating_mul(10)
-                    .saturating_add(u64::from(byte.saturating_sub(b'0')))
-            })
+        // The first three digits of the fraction, zeros after them where it
+        // has fewer.
+        let mut first = [b'0'; 3];
+        first
+            .iter_mut()
+            .zip(fraction.bytes())
+            .for_each(|(slot, byte)| *slot = byte);
+        decimal(first, 999).unwrap_or_default()
     } else {
         0
     };
