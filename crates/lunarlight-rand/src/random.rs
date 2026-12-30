@@ -9,6 +9,7 @@
 use std::fmt;
 
 use lunarlight_said::Message;
+use lunarlight_withheld::Quoted;
 
 use crate::messages;
 
@@ -63,18 +64,21 @@ pub enum RandomError {
     /// The host had no random bytes to give: it has no source, or the
     /// source failed.
     Unavailable {
-        /// What the host said, for the person reading the log. It names
-        /// the failure and never a byte that was drawn.
-        detail: String,
+        /// What the host said, for the person reading the log, with every
+        /// credential in it withheld, as every error that quotes another
+        /// system holds its words. It names the failure and never a byte
+        /// that was drawn.
+        detail: Quoted,
     },
 }
 
 impl RandomError {
-    /// The host had no random bytes to give, for the reason `said`.
+    /// The host had no random bytes to give, for the reason `said`, held
+    /// as a [`Quoted`], with every credential in it withheld.
     #[must_use]
     pub fn unavailable(said: impl fmt::Display) -> Self {
         Self::Unavailable {
-            detail: said.to_string(),
+            detail: Quoted::new(said),
         }
     }
 
@@ -91,7 +95,7 @@ impl RandomError {
 impl RandomError {
     fn message(&self) -> Message<'_> {
         match self {
-            Self::Unavailable { detail } => messages::unavailable(detail),
+            Self::Unavailable { detail } => messages::unavailable(detail.as_str()),
         }
     }
 }
@@ -218,5 +222,18 @@ mod tests {
         );
         let error: Box<dyn std::error::Error> = Box::new(nothing());
         assert!(error.source().is_none());
+    }
+
+    #[test]
+    fn a_credential_the_host_repeats_is_withheld_before_it_is_kept() {
+        let refused = RandomError::unavailable("vault said password=hunter2");
+        assert_eq!(
+            refused,
+            RandomError::Unavailable {
+                detail: Quoted::new("vault said password=hunter2"),
+            }
+        );
+        assert!(!refused.to_string().contains("hunter2"), "{refused}");
+        assert!(!format!("{refused:?}").contains("hunter2"), "{refused:?}");
     }
 }

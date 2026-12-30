@@ -259,9 +259,9 @@ Every editor of a structured text names its edits and refusals as
 ```
 L0 base      .0 port · backoff · named · bytes · calendar · unicode
                 encoding · lock · said
-             .1 withheld · clock · rand · lines · units · idna · glob · ip
-                cbor · textmark
-             .2 secret · shown · places
+             .1 withheld · clock · lines · units · idna · glob · ip · cbor
+                textmark
+             .2 secret · rand · shown · places
 L1 values    .0 problem · directive
              .1 http · locale · xml · json · yaml · toml · version · schedule
                 csv · ident · gitconfig · re2 · tar · gzip · url · merge
@@ -326,6 +326,7 @@ What stands above another in its own layer, and why:
   `secret` say why they refuse what they are given through `said`. `shown` ends a line where
   `lines` ends it. `units` finds a unit by its symbol, and the symbol a
   misspelt one meant, through `named`.
+- **L0, over `withheld`.** `rand` holds what a host said as its `Quoted`.
 - **L0, over `ip`.** `places` counts a client by the range `ip` says it is.
 - **L0, over `unicode`.** `idna` reads each character by `unicode`'s
   tables, and `withheld` a word by its classes. `secret` holds a host it

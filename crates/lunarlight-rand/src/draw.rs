@@ -29,9 +29,7 @@ mod tests {
         fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
             let mut held = self.0.lock().unwrap();
             if held.len() < bytes.len() {
-                return Err(RandomError::Unavailable {
-                    detail: "spent".to_owned(),
-                });
+                return Err(RandomError::unavailable("spent"));
             }
             let rest = held.split_off(bytes.len());
             bytes.copy_from_slice(&held);

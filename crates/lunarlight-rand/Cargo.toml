@@ -29,6 +29,9 @@ js = ["system"]
 lunarlight-port.workspace = true
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
+# What the host said, held as a `Quoted`, with every credential in it
+# withheld.
+lunarlight-withheld.workspace = true
 
 [target.'cfg(not(all(target_family = "wasm", target_os = "unknown")))'.dependencies]
 getrandom = { workspace = true, optional = true }
