@@ -444,7 +444,7 @@ fn what_a_collector_refuses_or_a_cut_send_loses_is_counted_as_failed() {
     let http = lunarlight_testkit::ScriptedHttp::default()
         .silent(lunarlight_http::Method::Post, crate::testing::COLLECTOR);
     let mut flushing = Box::pin(meter.flush(&endpoint, &http));
-    assert!(lunarlight_testkit::poll_once(flushing.as_mut()).is_pending());
+    assert!(lunarlight_port::poll_once(flushing.as_mut()).is_pending());
     drop(flushing);
     http.finish().unwrap();
     assert_eq!(meter.counts().failed, 2);

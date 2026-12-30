@@ -240,7 +240,7 @@ fn a_send_cut_before_the_collector_answered_counts_its_spans_as_failed() {
     }
     let http = ScriptedHttp::default().silent(Method::Post, COLLECTOR);
     let mut flushing = Box::pin(tracer.flush(&http));
-    assert!(lunarlight_testkit::poll_once(flushing.as_mut()).is_pending());
+    assert!(lunarlight_port::poll_once(flushing.as_mut()).is_pending());
     drop(flushing);
     http.finish().unwrap();
     let counts = tracer.counts();

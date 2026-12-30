@@ -205,7 +205,8 @@ mod tests {
 
     use super::*;
     use crate::testing::finished;
-    use crate::{StoppedClock, answered, poll_once};
+    use crate::{StoppedClock, answered};
+    use lunarlight_port::poll_once;
 
     fn up(job: &str) -> Labels {
         Labels::new([("__name__", "up"), ("job", job)])

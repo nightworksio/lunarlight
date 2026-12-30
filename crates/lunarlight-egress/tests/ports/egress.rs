@@ -6,10 +6,9 @@ use std::time::Duration;
 
 use lunarlight_egress::{Egress, Hosts, NoResolver, Outward, Pin, Policy, Unkept};
 use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind, UnconnectedKind};
+use lunarlight_port::poll_once;
 use lunarlight_secret::{Secret, SecretText};
-use lunarlight_testkit::{
-    FakeResolver, ScriptedHttp, StoppedClock, StoppedTimer, answered, poll_once,
-};
+use lunarlight_testkit::{FakeResolver, ScriptedHttp, StoppedClock, StoppedTimer, answered};
 
 use crate::shared::{OUT_V4, OUT_V6, answering, at, get, ip, moved, ok};
 

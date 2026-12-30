@@ -42,7 +42,7 @@ pub(super) fn vapid_token(input: &Value) -> Result<Value, &'static str> {
     )
     .map_err(VapidError::kind)?;
     let pure = seeded();
-    let token = match lunarlight_testkit::poll_once(vapid::token(&pure, &key, &claims)) {
+    let token = match lunarlight_port::poll_once(vapid::token(&pure, &key, &claims)) {
         std::task::Poll::Ready(token) => token.map_err(|error| error.kind())?,
         std::task::Poll::Pending => panic!("the implementation answers at once"),
     };

@@ -548,6 +548,7 @@ version = "0.0.0"
 dependencies = [
  "fastly",
  "lunarlight-encoding",
+ "lunarlight-port",
  "lunarlight-rand",
  "lunarlight-store",
  "lunarlight-testkit",

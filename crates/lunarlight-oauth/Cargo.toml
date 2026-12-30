@@ -64,6 +64,8 @@ lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519
 # twins read written into `tables.json`.
 lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "tables", "vectors"] }
 serde_json.workspace = true
+# A future polled once, with no runtime.
+lunarlight-port.workspace = true
 
 [lints]
 workspace = true

@@ -5,8 +5,9 @@ use lunarlight_clock::Timer as _;
 use lunarlight_secret::Secret;
 
 use super::*;
+use crate::StoppedClock;
 use crate::testing::finished;
-use crate::{StoppedClock, poll_once};
+use lunarlight_port::poll_once;
 
 fn submission() -> Dial {
     Dial::plain("mail.example", 587).unwrap()

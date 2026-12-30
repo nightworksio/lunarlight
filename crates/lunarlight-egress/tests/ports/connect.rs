@@ -7,13 +7,14 @@ use std::time::Duration;
 use lunarlight_egress::outward::Inward;
 use lunarlight_egress::{Egress, Hosts, Outward, Policy};
 use lunarlight_http::{UnansweredKind, UnconnectedKind};
+use lunarlight_port::poll_once;
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_socket::{
     Dial, Dialer as _, Handshake, Received, Stream as _, WebSocket as _, WebSockets as _,
 };
 use lunarlight_testkit::{
     FakeResolver, ScriptedDialer, ScriptedStream, ScriptedWebSocket, ScriptedWebSockets,
-    StoppedClock, StoppedTimer, answered, poll_once,
+    StoppedClock, StoppedTimer, answered,
 };
 
 use crate::shared::{OUT_V4, OUT_V6, at, ip};

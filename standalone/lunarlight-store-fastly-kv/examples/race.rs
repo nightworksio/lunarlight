@@ -6,10 +6,10 @@ mod service {
     use std::task::Poll;
 
     use fastly::{Request, Response};
+    use lunarlight_port::poll_once;
     use lunarlight_rand::SystemRandom;
     use lunarlight_store::{Kv as _, Versionstamp};
     use lunarlight_store_fastly_kv::{Fastly, FastlyKv};
-    use lunarlight_testkit::poll_once;
 
     /// `/<key>/<writer>` makes the key, and `/<key>/<writer>/<versionstamp>` replaces
     /// its value. The answer is `won` and the new versionstamp, `lost`, or the error.

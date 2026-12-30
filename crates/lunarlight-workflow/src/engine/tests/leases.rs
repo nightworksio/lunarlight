@@ -274,7 +274,7 @@ fn an_instance_whose_runners_kept_stopping_fails() {
 /// a run left under way, as by a runner still at work, or dropped, as by
 /// one that stopped half way.
 fn polled<T>(run: &mut std::pin::Pin<Box<impl Future<Output = T>>>) -> Option<T> {
-    match lunarlight_testkit::poll_once(run.as_mut()) {
+    match lunarlight_port::poll_once(run.as_mut()) {
         std::task::Poll::Ready(came) => Some(came),
         std::task::Poll::Pending => None,
     }

@@ -4,7 +4,8 @@ use std::task::Poll;
 use lunarlight_doctor::{Check, DynCheck, Finding};
 
 use super::FakeCheck;
-use crate::{poll_once, sendable};
+use crate::sendable;
+use lunarlight_port::poll_once;
 
 /// What a doctor generic over the port reads of `check`.
 async fn asked(check: &(impl Check + ?Sized)) -> (String, String, Finding) {

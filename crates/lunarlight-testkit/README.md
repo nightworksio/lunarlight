@@ -81,14 +81,14 @@ What is here:
   answers scripted in turn (`exchange::driven`), and
   `exchange::Each`, a flow that asks for pages in turn, for the test of
   what wraps a flow.
-- `answered` and `poll_once`, which poll a future once with a waker
-  that does nothing: a future made of fakes answers at once, so a test needs
-  no runtime. `poll_with` polls one with a waker of the test's, such as
-  a `Counted` one, which says how often a wait woke it. `a_turn`
-  gives every other future a turn, so calls to a fake that waits one
-  before it answers take turns. And `sendable`, which lets a future
-  through only where it may move to another thread, as a port's futures
-  may.
+- `answered`, and `lunarlight-port`'s
+  `poll_once`, which poll a future once with a
+  waker that does nothing: a future made of fakes answers at once, so a test
+  needs no runtime. `poll_with` polls one with a waker of the test's, such
+  as a `Counted` one, which says how often a wait woke it. `a_turn`
+  gives every other future a turn, so calls to a fake that waits one before
+  it answers take turns. And `sendable`, which lets a future through only
+  where it may move to another thread, as a port's futures may.
 - `hosted`, a suite run inside a host such as workerd, wasmtime or
   Spin: `conforms_in_node!` has `node` run a script of the crate's that
   starts the host and runs the suite there, and answers whether it wrote

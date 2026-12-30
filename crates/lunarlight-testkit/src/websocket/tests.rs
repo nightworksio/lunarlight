@@ -4,8 +4,9 @@ use std::task::Poll;
 use lunarlight_secret::Secret;
 
 use super::*;
+use crate::StoppedClock;
 use crate::testing::finished;
-use crate::{StoppedClock, poll_once};
+use lunarlight_port::poll_once;
 
 const GATEWAY: &str = "wss://gateway.example/?v=10";
 

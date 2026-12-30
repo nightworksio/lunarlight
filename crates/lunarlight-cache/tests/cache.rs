@@ -19,9 +19,10 @@ mod cache {
         Cache, Everyone, How, Kept, Key, Kind, Lifetimes, Limits, Look, Refreshed, Subject, Swept,
     };
     use lunarlight_lock::MOST_KEYS;
+    use lunarlight_port::poll_once;
     use lunarlight_store::{Kv, Lease, PageSize, Record, StoreError, Unfit};
     use lunarlight_testkit::{
-        FakeKv, FakeRandom, LaggingKv, StoppedClock, StoppedTimer, answered, poll_once, sendable,
+        FakeKv, FakeRandom, LaggingKv, StoppedClock, StoppedTimer, answered, sendable,
     };
 
     use crate::store::{Trouble, Troubled};

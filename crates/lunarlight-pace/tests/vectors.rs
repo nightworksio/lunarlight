@@ -115,9 +115,10 @@ mod runner {
         Allowance, Backoff, Budget, Currency, Failure, Heard, Hint, Jitter, Outcome, Pace, Rate,
         Reserved, Retry, Retrying, Tries, outcome,
     };
+    use lunarlight_port::poll_once;
     use lunarlight_secret::SecretText;
     use lunarlight_testkit::vectors::Vector;
-    use lunarlight_testkit::{FakeRandom, ScriptedHttp, StoppedClock, StoppedTimer, poll_once};
+    use lunarlight_testkit::{FakeRandom, ScriptedHttp, StoppedClock, StoppedTimer};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 

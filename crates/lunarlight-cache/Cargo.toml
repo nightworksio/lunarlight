@@ -42,6 +42,8 @@ lunarlight-store = { workspace = true, features = ["lease"] }
 # The key-value store in memory, and the clock, the timer and the draws a
 # test chooses.
 lunarlight-testkit = { workspace = true, features = ["clock", "rand", "store"] }
+# A future polled once, with no runtime.
+lunarlight-port.workspace = true
 
 [lints]
 workspace = true
