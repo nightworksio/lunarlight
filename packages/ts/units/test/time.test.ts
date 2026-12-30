@@ -3,8 +3,8 @@
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
-import { quick } from '../../tools/quick.ts';
 import {
+    MOST_DECIMAL_BYTES,
     MOST_MILLISECONDS,
     MOST_TEXT_BYTES,
     Rate,
@@ -22,6 +22,7 @@ import {
 test("the bound, the units and each kind's words are the Rust crate's", () => {
     expect(tables('units')['TIME']).toEqual({
         KINDS: TIME_KINDS,
+        MOST_DECIMAL_BYTES,
         MOST_MILLISECONDS,
         UNITS: TIME_UNITS.map((unit) => [unit, millisecondsOf(unit)]),
     });
@@ -129,12 +130,18 @@ test('a number of a unit is read in decimal exactly as it is written, to the nan
     expect(readDecimalDuration('1e99999999999999999999999999999999999999999', 's')).toBeUndefined();
 });
 
-test('a number of millions of digits is bounded by where its first digit stands, at once', () => {
-    // A tenth as many where every mutant runs the tests: there the reader is instrumented, and
-    // several times slower.
-    const digits = quick(4_000_000, 400_000);
+test('a text of the most bytes is read, and a longer one is not', () => {
+    const most = `${'0'.repeat(MOST_DECIMAL_BYTES - 1)}1`;
+    expect(readDecimalDuration(most, 'ms')).toBe(1_000_000n);
+    expect(readDecimalDuration(`0${most}`, 'ms')).toBeUndefined();
+    // Millions of digits are refused before anything is read of them, though they count a
+    // nanosecond and are read as one within the bound.
+    expect(readDecimalDuration(`0.${'0'.repeat(4_000_000)}1`, 'w')).toBeUndefined();
+});
+
+test('a number is bounded by where its first digit stands, and carried from far below', () => {
+    const digits = 60;
     const many = '0'.repeat(digits);
-    const started = Date.now();
     expect(readDecimalDuration(`1${many}`, 's')).toBeUndefined();
     expect(readDecimalDuration(`0.${many}1`, 'w')).toBe(1n);
     expect(readDecimalDuration(`1.${many}1`, 's')).toBe(1_000_000_001n);
@@ -148,6 +155,4 @@ test('a number of millions of digits is bounded by where its first digit stands,
     const sixtieth = `0.00000000001${'6'.repeat(60)}`;
     expect(readDecimalDuration(`${sixtieth}7`, 'm')).toBe(2n);
     expect(readDecimalDuration(`${sixtieth}6`, 'm')).toBe(1n);
-    // Linear, as the crate is: what built the whole number first took seconds.
-    expect(Date.now() - started).toBeLessThan(5_000);
 });
