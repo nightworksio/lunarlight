@@ -4,11 +4,12 @@
 import { CryptoError, KeyError, x509 } from '@nightworksio/lunarlight-crypto';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 import {
+    KindedError,
     type Message,
-    type Said,
-    type Says,
     type Sentence,
+    kindsOf,
     messageOf,
+    saysOf,
 } from '@nightworksio/lunarlight-said';
 
 import * as explained from './explained.ts';
@@ -89,12 +90,10 @@ const SAID = {
 export type Kind = keyof typeof SAID;
 
 /** Every kind, in the order a ceremony is checked in, as Rust declares them. */
-export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
+export const KINDS: readonly Kind[] = kindsOf(SAID);
 
 /** What `kind` means, as the crate says it. */
-export function says(kind: Kind): string {
-    return SAID[kind]().english;
-}
+export const says: (kind: Kind) => string = saysOf(SAID);
 
 /** What happened, what it means and what to do. */
 type Explained = readonly [what: Sentence, means: Sentence, todo: Sentence];
@@ -224,10 +223,8 @@ type Cause = KeyError | CryptoError | x509.X509Error | x509.ChainError;
  * The kinds are for the caller's logs: a person is shown one refusal whatever the kind, since one
  * that tells a wrong origin from a wrong challenge from a wrong signature answers whoever probes it.
  */
-export class WebAuthnError extends Error implements Explain, Says {
+export class WebAuthnError extends KindedError<Kind> implements Explain {
     override readonly name = 'WebAuthnError';
-    /** What went wrong, the same in every language. */
-    readonly kind: Kind;
     /** The refusal of the passkey's key, where that is why. */
     readonly key: KeyError | undefined;
     /** The refusal of the verifier, where that is why. */
@@ -240,18 +237,11 @@ export class WebAuthnError extends Error implements Explain, Says {
      */
     readonly chain: x509.ChainError | undefined;
 
-    /** What it says in no language, the refusal it passes on private in it. */
-    readonly said: Said;
-    readonly #message: Message;
-
-    /** @internal */
+    /** @internal The refusal it passes on, `cause`, is private in what it says. */
     constructor(kind: Kind, cause?: Cause) {
         const what = SAID[kind]();
         const message = cause === undefined ? what : messages.because(what, messageOf(cause));
-        super(message.english, { cause });
-        this.said = message.said;
-        this.#message = message;
-        this.kind = kind;
+        super(kind, message, { cause });
         this.key = cause instanceof KeyError ? cause : undefined;
         this.crypto = cause instanceof CryptoError ? cause : undefined;
         this.certificate = cause instanceof x509.X509Error ? cause : undefined;
@@ -264,7 +254,7 @@ export class WebAuthnError extends Error implements Explain, Says {
             explained.explainedRefused(),
             explained.explainedProbedTodo(),
         ];
-        return Problem.saying(code, what, means, todo).withDetail(this.#message);
+        return Problem.saying(code, what, means, todo).withDetail(this.told);
     }
 }
 
