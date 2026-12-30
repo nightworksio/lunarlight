@@ -451,11 +451,6 @@ export function explainedPseudoShorten(): said.Sentence {
     return new said.Sentence('messageformat.explained.pseudo.shorten', 'Lengthen it by a smaller share, or make several messages of it.');
 }
 
-/** The message is a text in which a program puts values. */
-export function explainedPseudoCorrect(): said.Sentence {
-    return new said.Sentence('messageformat.explained.pseudo.correct', 'Correct the message.');
-}
-
 /** The ranges are parts of the text that stay as they are, each from one byte to another. */
 export function explainedPseudoOrder(): said.Sentence {
     return new said.Sentence('messageformat.explained.pseudo.order', 'Give the ranges in order, as bytes of the text, each around whole characters.');
