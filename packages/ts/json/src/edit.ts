@@ -10,7 +10,7 @@
 // as the edits before left it. So what an edit does is said once, here: the document answers the
 // bytes it replaces, and the session makes it.
 
-import { utf8 } from '@nightworksio/lunarlight-shared';
+import { append, utf8 } from '@nightworksio/lunarlight-shared';
 
 import { Edits } from './edits.ts';
 import { JsonError, type Reason } from './error.ts';
@@ -447,9 +447,10 @@ function measure(value: NewValue): { depth: number; raw: [string, number][] } {
         } else if (held.kind === 'array' || held.kind === 'object') {
             measured.depth = Math.max(measured.depth, depth + 1);
             const inner = held.kind === 'array' ? held.items : held.members.map(([, item]) => item);
-            for (const item of inner) {
-                pending.push([item, depth + 1]);
-            }
+            append(
+                pending,
+                inner.map((item): [NewValue, number] => [item, depth + 1]),
+            );
         }
     }
     return measured;
