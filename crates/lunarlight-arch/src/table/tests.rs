@@ -236,6 +236,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "lunarlight-python",
             "lunarlight-wasm",
             "lunarlight-wit",
+            "lunarlight-wit-component",
             "lunarlight",
             "lunarlight-fuzz",
             "lunarlight-redact-probe",
@@ -273,8 +274,8 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
         .collect();
     assert_eq!(
         unsafe_allowed,
-        ["lunarlight-php", "lunarlight-c"],
-        "SPEC 2.1 allows `unsafe` in the PHP extension and the C ABI alone"
+        ["lunarlight-php", "lunarlight-c", "lunarlight-wit-component"],
+        "SPEC 2.1 allows `unsafe` in the PHP extension, the C ABI and the WIT component's export alone"
     );
     assert!(
         COMPONENTS
@@ -591,7 +592,14 @@ fn every_rank_above_the_engines_is_the_one_spec_2_2_writes() {
     assert_eq!(ranked(Layer::MothFeatures), []);
     assert_eq!(
         ranked(Layer::Bindings),
-        [("php", 1), ("c", 1), ("python", 1), ("wasm", 1), ("wit", 1)]
+        [
+            ("php", 1),
+            ("c", 1),
+            ("python", 1),
+            ("wasm", 1),
+            ("wit", 1),
+            ("wit-component", 2)
+        ]
     );
     let elsewhere: Vec<&str> = COMPONENTS
         .iter()
