@@ -364,8 +364,7 @@ fn bot_framework_token(text: &str, cloud: BotFramework, app: &str) -> IdToken {
     let token = written.strip_prefix("Bearer ").unwrap();
     let set = input["bot_framework"]["jwks"].to_string();
     let keys = BotFramework::endorsed(set.as_bytes(), TEAMS_CHANNEL).unwrap();
-    let verifier =
-        RustCrypto::verifying().taking_rsa_from(lunarlight_webhook::openid::FEWEST_RSA_BITS);
+    let verifier = RustCrypto::verifying().taking_rsa_from(lunarlight_openid::FEWEST_RSA_BITS);
     let clock = StoppedClock::at("2027-01-15T08:00:00Z".parse::<Timestamp>().unwrap());
     answered(cloud.rules(app).check(&verifier, token, &keys, &clock))
         .unwrap()
