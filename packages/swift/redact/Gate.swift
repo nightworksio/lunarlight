@@ -109,10 +109,11 @@ public struct Alike: Sendable, CustomStringConvertible {
 }
 
 extension Secret {
-    /// The secret in every spelling, as a URL, a form, a JSON string and
-    /// Base64 write it, each text once and each a secret of the same name to
-    /// hand a redactor; each also in lower case and in upper case where
-    /// `inEitherCase`. A blank value has none.
+    /// The secret in every spelling, as written and as Base64 writes it,
+    /// each text once and each a secret of the same name to hand a
+    /// redactor; each also in lower case and in upper case where
+    /// `inEitherCase`. A blank value has none. A redactor reads a URL's, a
+    /// form's and JSON's escapes itself.
     public func spellings(inEitherCase: Bool = false) throws -> [Secret] {
         var given = Array(expose().utf8)
         defer { wipe(&given) }
@@ -123,8 +124,8 @@ extension Secret {
         return try texts(read).map { Secret($0, named: name) }
     }
 
-    /// The secret in the spelling `spelling`: `url`, `form`, `json`, `base64`
-    /// and the others the engine knows.
+    /// The secret in the spelling `spelling`: `written`, `base64` and the
+    /// other Base64 alphabets the engine knows.
     ///
     /// - Throws: ``EngineError`` for a spelling there is not, naming the one
     ///   it most likely meant.

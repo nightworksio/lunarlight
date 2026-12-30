@@ -319,8 +319,8 @@ final class RedactTests: XCTestCase {
     }
 
     func testASecretIsSpelledAsOneSpellingAsked() throws {
-        XCTAssertEqual(try Secret("a b").spelled("url").expose(), "a%20b")
-        XCTAssertThrowsError(try Secret("a b").spelled("urls"))
+        XCTAssertEqual(try Secret("a b").spelled("base64").expose(), "YSBi")
+        XCTAssertThrowsError(try Secret("a b").spelled("url"))
     }
 
     func testAValueKeepsItsShape() throws {
