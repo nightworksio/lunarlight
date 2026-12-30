@@ -14,6 +14,8 @@ authors.workspace = true
 publish = false
 
 [dependencies]
+# A project's cassettes, read as a test reads them, for the cassettes tier.
+lunarlight-cassette.workspace = true
 # The project's messages, checked, and the code written of them.
 lunarlight-catalog = { workspace = true, features = ["generate"] }
 # Where the job's CI wants the step's summary, and whether it reads
@@ -24,12 +26,15 @@ lunarlight-crypto.workspace = true
 # One report of every check, written as text, annotations, the step's
 # summary and SARIF, the last three its renderers for a CI.
 lunarlight-doctor = { workspace = true, features = ["ci"] }
+# The headers that carry a credential, and how one is masked.
+lunarlight-http.workspace = true
 # A tier or an option there is not is refused with the one it meant.
 lunarlight-named.workspace = true
 # What a tool wrote is shown with every credential in it withheld, by the
-# rules every crate withholds by.
+# rules every crate withholds by, and a cassette read through the leak gate.
 lunarlight-redact.workspace = true
-# The marker shown where the rules cannot be made.
+# The marker shown where the rules cannot be made, and a secret the leak
+# gate looks for.
 lunarlight-secret.workspace = true
 # The manifest of the tools' pins is JSON.
 serde_json.workspace = true

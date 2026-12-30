@@ -3,6 +3,8 @@
 //! the run ends with.
 
 #[cfg(test)]
+mod cassettes;
+#[cfg(test)]
 mod coverage;
 #[cfg(test)]
 mod fuzz;
