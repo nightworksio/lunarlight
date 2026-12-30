@@ -23,6 +23,8 @@
 //! - its context's type is forgotten as an [`Answering`], which the code
 //!   that takes an event asks, as the runtime calls that code by a name of
 //!   its own;
+//! - a [`Build`] is the function it is built with, one that answers at once
+//!   or one whose answer waits, which a host's `serve!` takes alike;
 //! - a [`Gate`] starts it once for the isolate or the process, the events
 //!   that come while it starts waiting for that start;
 //! - `head_of` reads a request's head, with the client the runtime names or
@@ -104,6 +106,7 @@
 mod answering;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod asked;
+mod build;
 mod gate;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod given;
@@ -121,6 +124,7 @@ mod written;
 pub use crate::answering::{Admits, Answering, Job, runs};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::asked::Asked;
+pub use crate::build::{Build, Building, Now, Waits};
 pub use crate::gate::Gate;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::given::Given;

@@ -25,6 +25,8 @@ is served with this crate, as each host here is:
 - its context's type is forgotten as an `Answering`, which the code
   that takes an event asks, as the runtime calls that code by a name of
   its own;
+- a `Build` is the function it is built with, one that answers at once
+  or one whose answer waits, which a host's `serve!` takes alike;
 - a `Gate` starts it once for the isolate or the process, the events
   that come while it starts waiting for that start;
 - `head_of` reads a request's head, with the client the runtime names or
