@@ -36,12 +36,14 @@ the tables of Unicode. The rest of the layer is in [L0 base](l0.md).
   `unicode`'s), by `unicode`'s tables: IDNA2008's derived property, the
   joining types, the Bidi classes and the compositions of NFC, and
   UTS #46's mapping table, its statuses without STD3's.
-- The TypeScript package holds the checks and no mapping: `uLabel`,
-  `aLabel`, `bidiDomain` and `keptAsAscii`, whether `to_ascii` by
-  `Options::new()` gives a host name of ASCII back as it is written,
-  which is all `secret` asks of a host on a list. It holds its copies of
-  `unicode`'s `idna.txt` and of `uts46.txt` without its `mapped` line to
-  the files, and `schema`'s and `secret`'s packages read through it.
+- The TypeScript package holds the checks and the mapping: `toAscii`
+  and `toUnicode` by `OPTIONS` (`Options::new()`) or `STRICT`, refusing
+  a name as an `IdnaError` of the crate's kinds; `uLabel`, `aLabel`,
+  `bidiDomain`; and `keptAsAscii`, whether `to_ascii` by `Options::new()`
+  gives a host name of ASCII back as it is written, which is all
+  `secret` asks of a host on a list. It holds its copies of `unicode`'s
+  `idna.txt` and `uts46.txt` to the files, and `schema`'s, `secret`'s
+  and `url`'s packages read through it.
 - A refusal is an `Error` of one kind (`disallowed`, `punycode`,
   `hyphen`, `mark`, `normalization`, `joiner`, `bidi`, `std3`,
   `length`, `too_long`) and quotes nothing of the name. A label is held

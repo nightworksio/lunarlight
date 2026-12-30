@@ -200,10 +200,9 @@ The other written forms are in [L1 formats](l1-formats.md).
   web-platform-tests' `urltestdata.json`, `toascii.json` and
   `IdnaTestV2.json` converted by `wpt/convert.py` at a pinned commit
   under their BSD-3 licence, and `shown/`, a URL as its `Display`
-  writes it. The TypeScript package `@nightworksio/lunarlight-url` reads
-  through the platform's own `URL` and answers the same vectors, but
-  where a platform reads an ASCII host with an `xn--` label
-  through UTS #46, which the standard does not: there it passes the case
-  over and says why.
+  writes it. The TypeScript package `@nightworksio/lunarlight-url`
+  carries the crate's parser, state for state, with `Position`, `Origin`
+  and the error's kinds, and answers every one of the same vectors; it
+  reads a host past ASCII through the `idna` package's `toAscii`.
 - What each refusal says is a message of the crate's catalog, and
   `said()` its id with its arguments.

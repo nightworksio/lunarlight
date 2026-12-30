@@ -209,7 +209,8 @@ assert_eq!(a_label("xn--abc-"), None);
 ```
 
 `http`'s `HostName` and `url` read names through it. The TypeScript
-package holds the checks of a label and no mapping. See the
+package holds the checks of a label and UTS #46's mapping, which `url`
+reads a host past ASCII by. See the
 [crate README](../../crates/lunarlight-idna/README.md) and
 [the spec](../spec/l0-text.md).
 
