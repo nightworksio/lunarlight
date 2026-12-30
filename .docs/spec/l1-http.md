@@ -431,7 +431,11 @@ request opens. The other values are in [L1 values](l1.md).
   the headers of one connection: `Connection`, `Keep-Alive`,
   `Proxy-Connection`, `TE`, `Transfer-Encoding`, `Upgrade`, `Trailer`,
   the proxy's credential and challenge, and every header `Connection`
-  lists. In TypeScript too. Vectors under `vectors/http/proxy/`.
+  lists but those `proxy::END_TO_END` names, which a server decides by
+  (`Authorization`, `Cookie`, `Host`, `Forwarded`, the `X-Forwarded-`
+  headers, `X-Real-IP` and the `Content-` headers of the body): no client
+  strips them by listing them. In TypeScript too. Vectors under
+  `vectors/http/proxy/`.
 - `local::Listening` guards an API on this machine against a page that rebinds
   a name to it: `admits` holds a request's one `Host`, and its `Origin` where
   it has one (`http` or `https` and an authority alone, never `null`), to the
