@@ -82,7 +82,7 @@
 //!
 //! # A client written from a contract
 //!
-//! `lunarlight-moth-contract` writes a client of an application's own
+//! `lunarlight-contract` writes a client of an application's own
 //! contract, over a transport of the caller's. A [`Client`] is an `Http`
 //! itself, so it is that transport in a few lines, and what it adds to a
 //! request it adds to that client's too. The two say the same of an answer
