@@ -48,6 +48,11 @@ const SAYS: Readonly<Record<Kind, string>> = {
 /** Every kind, in the order Rust lists them. */
 export const KINDS: readonly Kind[] = Object.keys(SAYS) as Kind[];
 
+/** What `kind` means, as a sentence without its full stop. */
+export function says(kind: Kind): string {
+    return SAYS[kind];
+}
+
 /** What an error holds beside its kind, each where it is part of it. */
 export interface Context {
     /** The byte of the frame where it is wrong, where a frame was read. */
