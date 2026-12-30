@@ -3,16 +3,17 @@
 // refusal a response is, the length a response announces for its body, a structured field's
 // dictionary, a host name, a base a credential may be sent below and the GraphQL endpoint beside a
 // REST API, a reference resolved against a base and whether a text is a URI, an IRI, a reference to
-// either or a URI Template, the links a response points onward with and an RFC
-// 3339 timestamp; the `Authorization` a request carries, and a credential checked once so that a
-// header carries it as it is written; a header held to what can be written as one header; its
-// target held to its normal form; cookies read and written, and kept in a jar by origin or by host,
-// with the Public Suffix List it refuses a cookie for a public suffix by;
-// a JSON call sent and read; an idempotency key made, carried and read, and a UUID's text; how a
-// request went unanswered; a media type read; whether a text is a token of RFC 9110; percent-
-// encoding written and read; the content coding an answer is sent in, chosen by a request's
-// `Accept-Encoding`, with its `Vary` and its weak `ETag`; a form's fields read within bounds, and a form posted in parts; a
-// listing read back by a poll to where the poll before stopped; byte ranges read, written and answered; the client a request came
+// either or a URI Template, the links a response points onward with and an RFC 3339 timestamp; W3C
+// Trace Context's `traceparent` and `tracestate`, read and written; the `Authorization` a request
+// carries, and a credential checked once so that a header carries it as it is written; a header
+// held to what can be written as one header; its target held to its normal form; cookies read and
+// written, and kept in a jar by origin or by host, with the Public Suffix List it refuses a cookie
+// for a public suffix by; a JSON call sent and read; an idempotency key made, carried and read, and
+// a UUID's text; how a request went unanswered; a media type read; whether a text is a token of RFC
+// 9110; percent-encoding written and read; the content coding an answer is sent in, chosen by a
+// request's `Accept-Encoding`, with its `Vary` and its weak `ETag`; a form's fields read within
+// bounds, and a form posted in parts; a listing read back by a poll to where the poll before
+// stopped; byte ranges read, written and answered; the client a request came
 // from as the proxies a server trusts name it, and the headers a proxy drops; a request held to
 // where a local API listens; a conversation with a service held as values, which sends nothing
 // itself; and a session with a service, carried on each request of one and opened again where it is
@@ -263,6 +264,20 @@ export {
     unsent,
 } from './unanswered.ts';
 export { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, timestamp } from './timestamp.ts';
+export {
+    MOST_MEMBERS,
+    type ReceivedHeader,
+    SpanContext,
+    TRACEPARENT,
+    TRACESTATE,
+    TraceState,
+    TraceStateError,
+    type TraceStateKind,
+    TraceparentError,
+    type TraceparentKind,
+    readTraceparent,
+} from './trace-context.ts';
+export { SpanId, TraceId } from './trace-id.ts';
 export {
     ADDRESS_HEADERS,
     ADDRESS_LAST_WORDS,

@@ -129,3 +129,53 @@ export function answerStatus(fault: said.Message, status: number | bigint): said
         said.publicly('status', said.whole(status)),
     ]);
 }
+
+/** A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it. */
+export function traceparentMalformed(): said.Message {
+    return new said.Message('http.traceparent.malformed', 'the traceparent is not of the form W3C Trace Context writes');
+}
+
+/** A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it. */
+export function traceparentForbiddenVersion(): said.Message {
+    return new said.Message('http.traceparent.forbidden_version', 'the traceparent is of the version ff, which is none');
+}
+
+/** A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it. The flags are its last field. */
+export function traceparentTrailing(): said.Message {
+    return new said.Message('http.traceparent.trailing', 'the traceparent of version 00 has more after its flags');
+}
+
+/** A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it. */
+export function traceparentZeroTraceId(): said.Message {
+    return new said.Message('http.traceparent.zero_trace_id', 'the traceparent names a trace that is all zero');
+}
+
+/** A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it. The parent is the part of the trace the request was made in. */
+export function traceparentZeroParentId(): said.Message {
+    return new said.Message('http.traceparent.zero_parent_id', 'the traceparent names a parent that is all zero');
+}
+
+/** A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it. */
+export function tracestateMember(): said.Message {
+    return new said.Message('http.tracestate.member', 'a member of the tracestate has no `=`');
+}
+
+/** A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it. */
+export function tracestateKey(): said.Message {
+    return new said.Message('http.tracestate.key', 'a key of the tracestate is not of the form W3C Trace Context writes');
+}
+
+/** A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it. */
+export function tracestateValue(): said.Message {
+    return new said.Message('http.tracestate.value', 'a value of the tracestate is not of the form W3C Trace Context writes');
+}
+
+/** A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it. */
+export function tracestateRepeated(): said.Message {
+    return new said.Message('http.tracestate.repeated', 'a key of the tracestate is given twice');
+}
+
+/** A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it. */
+export function tracestateTooMany(): said.Message {
+    return new said.Message('http.tracestate.too_many', 'the tracestate holds more than 32 members');
+}
