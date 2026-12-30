@@ -3,11 +3,12 @@
 import { CryptoError } from '@nightworksio/lunarlight-crypto';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 import {
+    KindedError,
     type Message,
-    type Said,
-    type Says,
     type Sentence,
+    kindsOf,
     messageOf,
+    saysOf,
 } from '@nightworksio/lunarlight-said';
 
 import {
@@ -107,7 +108,7 @@ const SAID: Readonly<Record<Kind, (because?: Thrown) => Message>> = {
 };
 
 /** Every kind, in the order Rust declares them. */
-export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
+export const KINDS: readonly Kind[] = kindsOf(SAID);
 
 /** The kinds that refuse a presented token, which its holder is told of. */
 const REFUSALS: ReadonlySet<Kind> = new Set(KINDS.slice(0, 10));
@@ -154,9 +155,7 @@ function explained(kind: Kind): readonly [what: Sentence, todo: Sentence] {
 }
 
 /** What `kind` means, as a sentence without its full stop. */
-export function says(kind: Kind): string {
-    return SAID[kind]().english;
-}
+export const says: (kind: Kind) => string = saysOf(SAID);
 
 /**
  * Whether `kind` refuses a presented token, which its holder is told of, rather than the caller's
@@ -170,22 +169,12 @@ export function refused(kind: Kind): boolean {
  * Why a token is refused, or could not be made. It never holds the token, nor says which part of
  * a forged one was wrong beyond its kind.
  */
-export class TokenError extends Error implements Explain, Says {
+export class TokenError extends KindedError<Kind> implements Explain {
     override readonly name = 'TokenError';
-    /** What went wrong, the same in every language. */
-    readonly kind: Kind;
 
-    /** What it says in no language, what the host's means said private in it. */
-    readonly said: Said;
-    readonly #message: Message;
-
-    /** @internal */
+    /** @internal What the host's means said, `cause`, is private in what it says. */
     constructor(kind: Kind, cause?: Thrown) {
-        const message = SAID[kind](cause);
-        super(message.english);
-        this.kind = kind;
-        this.said = message.said;
-        this.#message = message;
+        super(kind, SAID[kind](cause));
     }
 
     explain(code: Code): Problem {
@@ -193,7 +182,7 @@ export class TokenError extends Error implements Explain, Says {
         const means = refused(this.kind)
             ? messages.explainedRefusedMeans()
             : messages.explainedUnmade();
-        return Problem.saying(code, what, means, todo).withDetail(this.#message);
+        return Problem.saying(code, what, means, todo).withDetail(this.told);
     }
 }
 
