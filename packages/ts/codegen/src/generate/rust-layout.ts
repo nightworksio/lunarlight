@@ -10,7 +10,7 @@
 // counted in characters, which is what rustfmt counts for every character
 // a terminal shows one column wide.
 
-import { byUnits } from '@nightworksio/lunarlight-shared';
+import { append, byUnits } from '@nightworksio/lunarlight-shared';
 
 import { width } from './layout.ts';
 
@@ -153,8 +153,9 @@ export class Layout {
         const deeper = indent + STEP;
         const lines = [opened];
         for (const part of partsOf(within)) {
-            lines.push(
-                ...led(spaces(deeper), this.#lines(part, deeper, this.#depth + deeper, ',')),
+            append(
+                lines,
+                led(spaces(deeper), this.#lines(part, deeper, this.#depth + deeper, ',')),
             );
         }
         lines.push(`${spaces(indent)}${closed}${suffix}`);

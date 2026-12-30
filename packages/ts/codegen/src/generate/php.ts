@@ -5,7 +5,7 @@
 // in `#[_Json(…)]`, an attribute `_Json.php` declares, so that a reader or a writer of the JSON
 // finds it by reflection.
 
-import { byBytes } from '@nightworksio/lunarlight-shared';
+import { append, byBytes } from '@nightworksio/lunarlight-shared';
 import type { Constant } from '@nightworksio/lunarlight-schema';
 
 import { literal } from '../literal.ts';
@@ -209,7 +209,10 @@ function classOf(
         });
     }
     const optional = fields.fields.filter((field) => !field.required);
-    parameters.push(...optional.map((field) => parameter(field)));
+    append(
+        parameters,
+        optional.map((field) => parameter(field)),
+    );
     if (fields.rest.kind === 'typed') {
         parameters.push({
             doc: undefined,

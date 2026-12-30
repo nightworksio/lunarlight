@@ -30,7 +30,7 @@
 // type, the field of the generator's own that holds a struct's other members, and the type of a
 // value a union was not generated with, which yields to every type.
 
-import { lower } from '@nightworksio/lunarlight-shared';
+import { append, lower } from '@nightworksio/lunarlight-shared';
 import { type Casing, cased } from '@nightworksio/lunarlight-named';
 import type { Constant, Model, Shape, Struct, Type } from '@nightworksio/lunarlight-schema';
 
@@ -249,7 +249,10 @@ export function refers(body: Body, into: Item[]): void {
             }
             break;
         case 'tagged':
-            into.push(...body.variants.map((choice) => choice.item));
+            append(
+                into,
+                body.variants.map((choice) => choice.item),
+            );
             if (body.other !== undefined) {
                 into.push(body.other);
             }
