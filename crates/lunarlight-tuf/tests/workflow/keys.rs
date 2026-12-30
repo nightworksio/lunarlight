@@ -9,7 +9,7 @@ use lunarlight_tuf::{Client, Error, File, Kind, Repository};
 use serde_json::{Value as Json, json};
 
 use crate::made::{
-    METADATA, NOW, Repo, TARGETS, at, file, id, listed, refused, signature, trusted,
+    METADATA, NOW, Repo, TARGETS, at, delegated, file, id, listed, refused, signature, trusted,
 };
 
 /// The next root, in which `keys` sign for the root, `threshold` of them,
@@ -164,13 +164,107 @@ fn a_key_with_a_member_nobody_reads_signs_as_any() {
     assert_eq!(repo.renew(FakeKv::default()), Ok(()));
 }
 
+/// A key id is a name that is unique in its file (TAP 12): a key signs
+/// under any, and a client held to the older rule refuses the file.
 #[test]
-fn a_key_under_an_id_that_is_not_its_hash_spoils_the_root() {
+fn a_key_under_an_id_that_is_not_its_hash_signs_unless_ids_are_hashed() {
+    for (ids_hashed, expected) in [(false, None), (true, Some((File::Root, Kind::KeyId)))] {
+        let mut repo = Repo::new();
+        repo.ids_hashed = ids_hashed;
+        let root = repo.role("root");
+        root["keys"]["a name"] = listed(12);
+        root["roles"]["timestamp"] = json!({ "keyids": ["a name"], "threshold": 1 });
+        repo.publish(&["root", "timestamp"]);
+        let said = repo.roles["timestamp"].clone();
+        let mut by = signature(12, &said);
+        by["keyid"] = json!("a name");
+        let signed = json!({ "signed": said, "signatures": [by] });
+        repo.site
+            .serves(&repo.address("timestamp"), signed.to_string());
+        let refusal = refused(repo.renew(FakeKv::default()));
+        assert_eq!(refusal, expected, "{ids_hashed}");
+    }
+}
+
+/// A key that cannot be read is held to the rule as one that can.
+#[test]
+fn a_key_that_cannot_be_read_is_held_to_its_id_where_ids_are_hashed() {
+    for (ids_hashed, expected) in [(false, None), (true, Some((File::Root, Kind::KeyId)))] {
+        let mut repo = Repo::new();
+        repo.ids_hashed = ids_hashed;
+        repo.role("root")["keys"]["0".repeat(64)] = json!({
+            "keytype": "sphincs",
+            "scheme": "sphincs",
+            "keyval": { "public": "ab" },
+        });
+        repo.publish(&["root"]);
+        let refusal = refused(repo.renew(FakeKv::default()));
+        assert_eq!(refusal, expected, "{ids_hashed}");
+    }
+}
+
+/// Every key a repository lists under its hash is taken by a client held
+/// to the rule, and a first root that breaks it is refused as it is handed
+/// in.
+#[test]
+fn a_repository_of_hashed_ids_is_followed_where_ids_are_hashed() {
     let mut repo = Repo::new();
-    repo.role("root")["keys"]["0".repeat(64)] = listed(12);
-    repo.publish(&["root"]);
-    let refusal = refused(repo.renew(FakeKv::default()));
+    repo.ids_hashed = true;
+    repo.trusts("targets", delegated("team", 5, &["team/*"], false), 5);
+    repo.has("team", "team/b.txt", b"the second");
+    repo.publish(&["team", "targets", "snapshot", "timestamp"]);
+    assert_eq!(
+        repo.target(FakeKv::default(), "team/b.txt"),
+        Ok(b"the second".to_vec())
+    );
+
+    let mut broken = Repo::new();
+    broken.role("root")["keys"]["a name"] = listed(12);
+    broken.publish(&["root"]);
+    let first = broken.served(&format!("{METADATA}/2.root.json"));
+    let refusal = refused(
+        Repository::new(METADATA, TARGETS, &first).and_then(Repository::only_hashed_key_ids),
+    );
     assert_eq!(refusal, Some((File::Root, Kind::KeyId)));
+    assert!(Repository::new(METADATA, TARGETS, &first).is_ok());
+}
+
+/// The keys a targets file trusts other roles with are held to the rule
+/// as the root's are.
+#[test]
+fn a_targets_file_with_a_key_under_another_id_is_refused_where_ids_are_hashed() {
+    for (ids_hashed, expected) in [(false, None), (true, Some((File::Targets, Kind::KeyId)))] {
+        let mut repo = Repo::new();
+        repo.ids_hashed = ids_hashed;
+        repo.trusts("targets", delegated("team", 5, &["team/*"], false), 5);
+        repo.role("targets")["delegations"]["keys"]["a name"] = listed(13);
+        repo.publish(&["targets", "snapshot", "timestamp"]);
+        let refusal = refused(repo.renew(FakeKv::default()));
+        assert_eq!(refusal, expected, "{ids_hashed}");
+    }
+}
+
+/// A file that was kept by a client that takes any id is not trusted from
+/// the store by one held to the rule: it is read again, and refused.
+#[test]
+fn a_kept_file_is_held_to_the_rule_of_the_client_that_reads_it() {
+    let mut repo = Repo::new();
+    repo.role("root")["keys"]["a name"] = listed(12);
+    repo.publish(&["root"]);
+    let store = FakeKv::default();
+    assert_eq!(repo.renew(&store), Ok(()));
+    repo.ids_hashed = true;
+    assert_eq!(refused(repo.renew(&store)), Some((File::Root, Kind::KeyId)));
+
+    let mut repo = Repo::new();
+    repo.trusts("targets", delegated("team", 5, &["team/*"], false), 5);
+    repo.role("targets")["delegations"]["keys"]["a name"] = listed(13);
+    repo.publish(&["targets", "snapshot", "timestamp"]);
+    let store = FakeKv::default();
+    assert_eq!(repo.renew(&store), Ok(()));
+    repo.ids_hashed = true;
+    let refusal = refused(repo.renew(&store));
+    assert_eq!(refusal, Some((File::Targets, Kind::KeyId)));
 }
 
 /// A key that is not one of the type it says, or of no type that is known,

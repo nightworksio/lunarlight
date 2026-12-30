@@ -17,6 +17,8 @@ use crate::signed::{Role, version};
 pub(crate) struct Root {
     /// Every key of the four roles.
     pub(crate) keys: Keys,
+    /// Whether a key is listed under an id that is not its hash.
+    unhashed: bool,
     /// Who signs a root, this one and the next.
     pub(crate) own: Signers,
     /// Who signs the timestamp.
@@ -46,14 +48,20 @@ impl Role for Root {
                 _ => return Err(Kind::Malformed),
             },
         };
+        let (keys, unhashed) = keys(&signed.get("keys".into()).ok_or(Kind::Malformed)?)?;
         Ok(Self {
-            keys: keys(&signed.get("keys".into()).ok_or(Kind::Malformed)?)?,
+            keys,
+            unhashed,
             own: signers(File::Root)?,
             timestamp: signers(File::Timestamp)?,
             snapshot: signers(File::Snapshot)?,
             targets: signers(File::Targets)?,
             consistent,
         })
+    }
+
+    fn unhashed(&self) -> bool {
+        self.unhashed
     }
 }
 
@@ -248,6 +256,10 @@ impl Role for Targets {
                 Some(delegations) => Delegations::of(&delegations)?,
             }),
         })
+    }
+
+    fn unhashed(&self) -> bool {
+        self.delegations.unhashed
     }
 }
 

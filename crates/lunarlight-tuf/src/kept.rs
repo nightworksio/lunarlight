@@ -220,7 +220,7 @@ impl<H: Http, K: Kv + Current, V: Verifier> Client<H, K, V> {
         let Some((root, bytes)) = era.of(&stamped.value) else {
             return Ok(held);
         };
-        let Ok(file) = Signed::<T>::read(bytes) else {
+        let Ok(file) = Signed::<T>::read(bytes, self.repository.ids) else {
             return Ok(held);
         };
         let checked = match file.verify(&self.verifier, keys, signers).await {

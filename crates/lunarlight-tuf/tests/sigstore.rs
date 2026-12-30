@@ -58,10 +58,21 @@ mod recorded {
         assert!(http.finish().is_err(), "nothing after it is asked for");
     }
 
+    /// The eleventh lists a key under an id that is not its hash, which the
+    /// specification takes (TAP 12), and a repository held to the older
+    /// rule does not.
     #[test]
-    fn a_root_before_the_twelfth_is_refused_for_a_keys_id() {
-        let error = repository(ELEVENTH).unwrap_err();
+    fn a_root_before_the_twelfth_is_refused_for_a_keys_id_where_ids_are_hashed() {
+        assert!(repository(ELEVENTH).is_ok());
+        let error = repository(ELEVENTH)
+            .and_then(Repository::only_hashed_key_ids)
+            .unwrap_err();
         assert_eq!(error.file(), Some(File::Root));
         assert_eq!(error.reason(), Kind::KeyId);
+        assert!(
+            repository(FIRST)
+                .and_then(Repository::only_hashed_key_ids)
+                .is_ok()
+        );
     }
 }
