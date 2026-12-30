@@ -88,10 +88,11 @@ class WithholderTest {
     @Test
     void aTextWhoseReadEndsInWhiteSpaceOrThatEndsThereKeepsItsLastWord() {
         for (String space : List.of(" ", "\u3000")) {
-            String read = "refused https://ana:" + "x".repeat(990) + "@host.example" + space;
+            String read = "refused https://ana:" + "x".repeat(986) + "@host.example and" + space;
             assertEquals(1024, read.codePointCount(0, read.length()));
+            // A line with a credential in it is written again without the space at its end.
             assertEquals(
-                    "refused https://" + Secret.REDACTED + "@host.example" + space,
+                    "refused https://" + Secret.REDACTED + "@host.example and",
                     Withholder.STANDARD.excerpt(read + "tail", 256));
         }
         String ended = "refused https://ana:" + "x".repeat(900) + "@host.example tail";
