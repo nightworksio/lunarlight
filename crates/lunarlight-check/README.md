@@ -1,4 +1,4 @@
-# lunarlight-check
+# .
 
 The quality baseline a project that builds on Lunarlight runs in its CI,
 as one command: `lunarlight-check <tier>`, each tier the one of the
@@ -158,6 +158,30 @@ retired. The checkout has to hold that commit.
 
 It names each catalog a check of its own, and needs git alone.
 
+## cassettes
+
+```text
+lunarlight-check cassettes [--secret-from <variable>...] -- <directory>...
+```
+
+No secret of the job, and no credential in a header, in a recording a
+test replays: every `.cassette` and `.json` file git knows below each
+directory named after `--` is read as a `lunarlight-cassette` file, of
+16 MiB at most.
+
+The job hands the tier its secrets as variables, and names each with
+`--secret-from`, never its value. Each cassette is read whole through
+`lunarlight-redact`'s leak gate for the value of each, as it is written
+and as JSON, a URL, a form, XML, HTML, Base64 and hexadecimal write one.
+Every header that carries a credential, as `lunarlight-http` knows
+them, holds it masked. A place names the file, the variable, the
+exchange and the header, and never a value.
+
+A variable named that holds nothing is a warning, as a job of a fork
+that is not handed the secret cannot look for it. A file that is no
+cassette fails. Each directory is a check of its own, and it needs git
+alone.
+
 ## install
 
 ```text
@@ -263,9 +287,10 @@ could not look, or could not write what it found: an argument it cannot
 read, a manifest it cannot read, or a summary or log it cannot write.
 
 It is a program above every layer of components, and names `ci`,
-`doctor`, `catalog`, `redact` and `secret`. Reaching the host is its purpose: it reads its arguments, its
-environment and the manifest, starts the tools, each with the PATH it
-was found on, and writes the summary and the log.
+`doctor`, `catalog`, `cassette`, `http`, `redact` and `secret`. Reaching
+the host is its purpose: it reads its arguments, its environment, the
+manifest and the cassettes, starts the tools, each with the PATH it was
+found on, and writes the summary and the log.
 
 ## Lunarlight
 

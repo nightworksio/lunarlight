@@ -2,7 +2,7 @@
 
 use lunarlight_named::{Budget, nearest};
 
-use crate::{Coverage, Fuzz, History, Install, Messages, Mutants, Smoke, Test, Vectors};
+use crate::{Cassettes, Coverage, Fuzz, History, Install, Messages, Mutants, Smoke, Test, Vectors};
 
 /// How the command is written: the options every tier takes, then each
 /// tier's own.
@@ -17,10 +17,11 @@ pub const USAGE: &str =
   secrets [--log-opts <options>]
   vectors --runner <command> [--directory <directory>] -- <component>...
   messages [--write] [--strict] [--since <commit>] [-- <directory>...]
+  cassettes [--secret-from <variable>...] -- <directory>...
   install -- <tool>...";
 
 /// The tiers this checks.
-const TIERS: [&str; 10] = [
+const TIERS: [&str; 11] = [
     "smoke",
     "test",
     "coverage",
@@ -30,6 +31,7 @@ const TIERS: [&str; 10] = [
     "secrets",
     "vectors",
     "messages",
+    "cassettes",
     "install",
 ];
 
@@ -74,6 +76,8 @@ pub enum Tier {
     Vectors(Vectors),
     /// What the project says to people, held to its catalogs.
     Messages(Messages),
+    /// No secret of the job, and no credential in a header, in a cassette.
+    Cassettes(Cassettes),
     /// No tier: the tools the tiers run, installed at their pins.
     Install(Install),
 }
@@ -95,6 +99,7 @@ impl Tier {
             "secrets" => Some(Self::History(History::default())),
             "vectors" => Some(Self::Vectors(Vectors::default())),
             "messages" => Some(Self::Messages(Messages::default())),
+            "cassettes" => Some(Self::Cassettes(Cassettes::default())),
             "install" => Some(Self::Install(Install { tools: Vec::new() })),
             _ => None,
         }
@@ -113,6 +118,7 @@ impl Tier {
             Self::History(_) => "secrets",
             Self::Vectors(_) => "vectors",
             Self::Messages(_) => "messages",
+            Self::Cassettes(_) => "cassettes",
             Self::Install(_) => "install",
         }
     }
@@ -129,6 +135,7 @@ impl Tier {
             Self::History(_) => &["--log-opts"],
             Self::Vectors(_) => &["--runner", "--directory", "--"],
             Self::Messages(_) => &["--write", "--strict", "--since", "--"],
+            Self::Cassettes(_) => &["--secret-from", "--"],
         }
     }
 
@@ -170,6 +177,9 @@ impl Tier {
             (Self::Messages(messages), "--since") => {
                 messages.since = Some(commit(option, words.next())?);
             }
+            (Self::Cassettes(cassettes), "--secret-from") => {
+                cassettes.secret_from.push(variable(words.next())?);
+            }
             (Self::Fuzz(fuzz), "--seconds") => fuzz.seconds = seconds(words.next())?,
             (Self::Fuzz(fuzz), "--base") => fuzz.base = Some(commit(option, words.next())?),
             (Self::Mutants(mutants), "--base") => {
@@ -201,6 +211,7 @@ impl Tier {
             Self::Mutants(mutants) => mutants.command = rest,
             Self::Vectors(vectors) => vectors.components = rest,
             Self::Messages(messages) => messages.directories = rest,
+            Self::Cassettes(cassettes) => cassettes.directories = rest,
             Self::Install(install) => install.tools = rest,
         }
         Ok(())
@@ -211,11 +222,13 @@ impl Tier {
 /// or why they cannot be read, the usage with it. The first is the tier.
 /// Every word after `--` is the tier's: for `smoke`, `test` and `coverage`,
 /// each is one of the project's own commands, and for `mutants` they are
-/// the words of the one command, for `vectors` each is a component, and
-/// for `messages` each is the directory of a catalog.
+/// the words of the one command, for `vectors` each is a component, for
+/// `messages` each is the directory of a catalog, and for `cassettes` each
+/// is a directory of cassettes.
 ///
-/// `vectors` is handed its runner and at least one component, and
-/// `install` at least one tool, each a word after `--`. A tier or an option
+/// `vectors` is handed its runner and at least one component, `cassettes`
+/// at least one directory, and `install` at least one tool, each a word
+/// after `--`. A tier or an option
 /// there is not is refused with the one it most likely meant, where one is
 /// near it.
 ///
@@ -257,6 +270,11 @@ pub fn options<S: AsRef<str>>(arguments: &[S]) -> Result<Options, String> {
             ));
         }
     }
+    if matches!(&options.tier, Tier::Cassettes(cassettes) if cassettes.directories.is_empty()) {
+        return Err(format!(
+            "`cassettes` is handed no directory after `--`\n{USAGE}"
+        ));
+    }
     if matches!(&options.tier, Tier::Install(install) if install.tools.is_empty()) {
         return Err(format!("`install` is handed no tool after `--`\n{USAGE}"));
     }
@@ -297,6 +315,28 @@ fn commit(option: &str, named: Option<&str>) -> Result<String, String> {
             "`{named}` is no commit: a commit's name does not start with `-`\n{USAGE}"
         )),
         Some(named) => Ok(named.to_owned()),
+    }
+}
+
+/// The variable `--secret-from` names, by the name a shell gives one: a
+/// letter or `_` first, then letters, digits and `_`. A value is never
+/// written on the command line, where a log and a listing of processes
+/// show it.
+fn variable(named: Option<&str>) -> Result<String, String> {
+    let named = named.ok_or_else(|| format!("--secret-from names no variable\n{USAGE}"))?;
+    let mut characters = named.chars();
+    let first = characters
+        .next()
+        .is_some_and(|first| first.is_ascii_alphabetic() || first == '_');
+    if first && characters.all(|rest| rest.is_ascii_alphanumeric() || rest == '_') {
+        Ok(named.to_owned())
+    } else {
+        // The word is not quoted: where it is no name, it may be the
+        // secret itself.
+        Err(format!(
+            "--secret-from names no variable: a name is a letter or `_`, then letters, digits \
+             and `_`; the secret is handed to the job, and its variable named here\n{USAGE}"
+        ))
     }
 }
 

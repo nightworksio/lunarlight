@@ -25,7 +25,10 @@
 #       - lunarlight-check vectors --runner "<runner>" --code-quality gl-code-quality.json -- <component>...
 #
 # So is the messages tier, of a project that keeps catalogs of its messages,
-# whose script is `lunarlight-check messages`.
+# whose script is `lunarlight-check messages`, and the cassettes tier, of a
+# project that records its exchanges, whose script is `lunarlight-check
+# cassettes --secret-from <VARIABLE> -- <directory>...`, each variable a
+# masked CI/CD variable that holds a secret the cassettes must not hold.
 #
 # The jobs run in a merge request's pipeline, and in a branch's where no
 # merge request is open for it, so a push to a branch with one runs them

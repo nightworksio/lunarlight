@@ -2280,10 +2280,12 @@ dependencies = [
 name = "lunarlight-check"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-cassette",
  "lunarlight-catalog",
  "lunarlight-ci",
  "lunarlight-crypto",
  "lunarlight-doctor",
+ "lunarlight-http",
  "lunarlight-named",
  "lunarlight-redact",
  "lunarlight-secret",

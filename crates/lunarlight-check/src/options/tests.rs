@@ -407,3 +407,62 @@ fn the_fuzz_tier_reads_its_seconds_and_base() {
         })
     );
 }
+
+#[test]
+fn the_cassettes_tier_reads_the_variables_of_its_secrets_and_its_directories() {
+    let read = options(&[
+        "cassettes",
+        "--secret-from",
+        "API_TOKEN",
+        "--secret-from",
+        "_KEY2",
+        "--",
+        "tests/cassettes",
+        "fixtures",
+    ])
+    .unwrap();
+    assert_eq!(read.tier.name(), "cassettes");
+    assert_eq!(
+        read.tier,
+        Tier::Cassettes(Cassettes {
+            secret_from: vec!["API_TOKEN".to_owned(), "_KEY2".to_owned()],
+            directories: vec!["tests/cassettes".to_owned(), "fixtures".to_owned()],
+        })
+    );
+    assert_eq!(
+        options(&["cassettes", "--", "tests"]).map(|read| read.tier),
+        Ok(Tier::Cassettes(Cassettes {
+            secret_from: Vec::new(),
+            directories: vec!["tests".to_owned()],
+        }))
+    );
+    let no_name = "--secret-from names no variable: a name is a letter or `_`, then letters, \
+                   digits and `_`; the secret is handed to the job, and its variable named here";
+    for (arguments, why) in [
+        (
+            &["cassettes"][..],
+            "`cassettes` is handed no directory after `--`",
+        ),
+        (
+            &["cassettes", "--secret-from", "TOKEN"],
+            "`cassettes` is handed no directory after `--`",
+        ),
+        (&["cassettes", "--"], "`--` hands `cassettes` no command"),
+        (
+            &["cassettes", "--secret-from"],
+            "--secret-from names no variable",
+        ),
+        (&["cassettes", "--secret-from", ""], no_name),
+        (&["cassettes", "--secret-from", "1TOKEN"], no_name),
+        (&["cassettes", "--secret-from", "TO-KEN"], no_name),
+        (&["cassettes", "--secret-from", "ghp_a+b/c="], no_name),
+        (
+            &["cassettes", "--secret-form", "TOKEN"],
+            "`--secret-form` is no option of `cassettes`; did you mean `--secret-from`?",
+        ),
+    ] {
+        let refused = options(arguments).unwrap_err();
+        assert_eq!(refused, format!("{why}\n{USAGE}"), "{arguments:?}");
+        assert!(!refused.contains("a+b"), "the word is not quoted");
+    }
+}
