@@ -117,10 +117,11 @@ mod tests {
 
     #[test]
     fn a_text_that_ends_where_reading_does_or_whose_read_ends_in_a_space_keeps_its_last_word() {
-        // 1023 characters before the space, and 1024 with it: all that is read.
-        let read = format!("refused https://ana:{}@host.example ", "x".repeat(990));
+        // 1023 characters before the space, and 1024 with it: all that is read. A line
+        // with a credential in it is written again without the space at its end.
+        let read = format!("refused https://ana:{}@host.example and ", "x".repeat(986));
         assert_eq!(read.chars().count(), 1024);
-        let shown = format!("refused https://{REDACTED}@host.example ");
+        let shown = format!("refused https://{REDACTED}@host.example and");
         assert_eq!(Quoted::excerpt(&format!("{read}tail"), 256).as_str(), shown);
         let ended = format!("refused https://ana:{}@host.example tail", "x".repeat(900));
         assert_eq!(
