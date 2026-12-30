@@ -8,10 +8,11 @@ mod tools {
     use std::sync::Arc;
 
     use lunarlight_http::{Headers, Listening, Method, Response};
+    use lunarlight_mcp::typed::About;
     use lunarlight_mcp::{Info, Limits};
     use lunarlight_moth::App;
     use lunarlight_moth_auth::{AccessToken, ApiAccess, AppAuth as _, Scopes};
-    use lunarlight_moth_mcp::{About, AppMcp as _, Mcp};
+    use lunarlight_moth_mcp::{AppMcp as _, Mcp};
     use lunarlight_moth_tokio::Server;
     use lunarlight_oauth::{Client, Introspector, ProtectedResource};
     use lunarlight_secret::Secret;
