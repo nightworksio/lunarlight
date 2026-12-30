@@ -21,7 +21,7 @@ hyper-util = { workspace = true, features = ["tokio"] }
 # The port a request is sent through, and the request and the answer.
 lunarlight-http.workspace = true
 # The TLS every native adapter speaks.
-lunarlight-native.workspace = true
+lunarlight-native = { workspace = true, features = ["tls"] }
 lunarlight-secret.workspace = true
 # The configuration of TLS, told to offer HTTP/2 alone.
 rustls.workspace = true

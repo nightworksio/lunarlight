@@ -12,11 +12,25 @@ keywords = ["tls", "rustls", "proxy", "dns", "resolver"]
 categories = ["network-programming"]
 
 [features]
+default = ["tls"]
+# The TLS a client and a server speak, over rustls and aws-lc with
+# Mozilla's roots built in. On by default, as every adapter that connects
+# speaks it; a host that only counts what its clients hold, such as a
+# server behind a proxy that ends TLS, leaves it out and builds none of it.
+tls = [
+  "dep:aws-lc-rs",
+  "dep:jiff",
+  "dep:lunarlight-said",
+  "dep:lunarlight-secret",
+  "dep:rustls",
+  "dep:webpki-roots",
+]
 # What an adapter of the egress policy takes from it: the TLS the policy
 # asks for, its proxies and the tunnel through one, and the system resolver
 # as its `Resolver`. Off by default, so that an adapter that connects where
 # no policy holds it brings in none of it.
 policy = [
+  "tls",
   "dep:lunarlight-clock",
   "dep:lunarlight-egress",
   "dep:lunarlight-http",
@@ -32,10 +46,10 @@ policy = [
 problem = ["policy", "dep:lunarlight-problem"]
 
 [dependencies]
-aws-lc-rs.workspace = true
+aws-lc-rs = { workspace = true, optional = true }
 # The days and the seconds of a pinned certificate's dates, counted from
 # the Unix epoch.
-jiff.workspace = true
+jiff = { workspace = true, optional = true }
 # This machine's clock, which a lookup is timed on.
 lunarlight-clock = { workspace = true, optional = true }
 # The reader of DER a pinned certificate's dates are found by, as every
@@ -49,13 +63,13 @@ lunarlight-http = { workspace = true, optional = true }
 lunarlight-ip = { workspace = true, optional = true }
 lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
-lunarlight-said.workspace = true
-lunarlight-secret.workspace = true
-rustls.workspace = true
+lunarlight-said = { workspace = true, optional = true }
+lunarlight-secret = { workspace = true, optional = true }
+rustls = { workspace = true, optional = true }
 tokio = { workspace = true, optional = true }
 # TLS with a proxy reached over TLS, and with a host over a link.
 tokio-rustls = { workspace = true, optional = true }
-webpki-roots.workspace = true
+webpki-roots = { workspace = true, optional = true }
 # What a proxy is asked and what it answers are wiped.
 zeroize = { workspace = true, optional = true }
 

@@ -16,7 +16,7 @@ bytes.workspace = true
 # The timeout every wait is held to, under the ceiling Postgres holds.
 lunarlight-clock.workspace = true
 # The TLS every native adapter speaks.
-lunarlight-native.workspace = true
+lunarlight-native = { workspace = true, features = ["tls"] }
 lunarlight-secret.workspace = true
 lunarlight-store.workspace = true
 lunarlight-store-postgres-dialect.workspace = true

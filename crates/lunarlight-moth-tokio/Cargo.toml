@@ -110,7 +110,7 @@ jiff.workspace = true
 # Where the guards' test listens.
 lunarlight-http.workspace = true
 # The certificate a test makes, and the client that checks it.
-lunarlight-native.workspace = true
+lunarlight-native = { workspace = true, features = ["tls"] }
 rcgen.workspace = true
 tokio-rustls.workspace = true
 # The lines a host says, kept, and the errands the tests' queues carry,

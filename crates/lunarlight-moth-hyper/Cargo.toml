@@ -19,7 +19,13 @@ host = ["dep:lunarlight-egress-tokio", "dep:lunarlight-store"]
 # TLS the process ends itself, for one clients reach with no proxy in front.
 # Off by default, so that a process behind a proxy, which ends it there,
 # builds nothing of it.
-tls = ["dep:lunarlight-encoding", "dep:lunarlight-native", "dep:tokio-rustls", "tokio/fs"]
+tls = [
+  "dep:lunarlight-encoding",
+  "dep:lunarlight-native",
+  "dep:tokio-rustls",
+  "lunarlight-native/tls",
+  "tokio/fs",
+]
 # What the tests of a host built over this crate share with its own: the
 # lines a host says, kept, and the errands of the tests' queues.
 testing = ["dep:lunarlight-json"]
@@ -93,7 +99,7 @@ jiff.workspace = true
 # The PEM of the certificates the tests make, and the client that checks
 # them.
 lunarlight-encoding.workspace = true
-lunarlight-native.workspace = true
+lunarlight-native = { workspace = true, features = ["tls"] }
 rcgen.workspace = true
 tokio-rustls.workspace = true
 # The errands the tests' queues carry.
