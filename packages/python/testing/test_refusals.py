@@ -23,6 +23,7 @@ PACKAGES = (
     "redact",
     "schedule",
     "secret",
+    "session",
     "statement",
     "trace",
     "webhook",
