@@ -7,6 +7,7 @@ const ROWS: &[Row<u8>] = &[
     Row::new("ll-port", 0, Role::Core),
     Row::new("ll-core", 0, Role::Core),
     Row::new("ll-adapter", 0, Role::Adapter { of: "ll-core" }),
+    Row::new("ll-backend", 0, Role::Backend { of: "ll-core" }),
     Row::new("ll-other", 0, Role::Core),
     Row::new("ll-moth", 1, Role::Core),
     Row::new("ll-host", 1, Role::Host),
@@ -87,7 +88,7 @@ fn every_leaf_of_a_use_tree_is_a_name_handed_on() {
 /// The sentence the framework's rule says of `path` of `component`.
 fn handed_by_the_framework(at: &str, path: &str, component: &str) -> String {
     format!(
-        "{at}: hands on `{path}` of `{component}`, a component; a crate of the framework hands on none, so that its caller names `{component}` itself and a type has one name, and only a host hands on an adapter it is built on"
+        "{at}: hands on `{path}` of `{component}`, a component; a crate of the framework hands on none, so that its caller names `{component}` itself and a type has one name, and only a host hands on an adapter or a backend it is built on"
     )
 }
 
@@ -113,6 +114,7 @@ fn a_crate_of_the_framework_hands_on_no_component_but_a_host_its_adapters() {
         "crates/ll-host/src/lib.rs",
         "pub use ll_adapter as fast;\n\
          pub use ll_adapter::{Fast, Faster};\n\
+         pub use ll_backend as kept;\n\
          pub use ll_core::Thing;\n",
     );
     scratch.write("crates/ll-core/src/lib.rs", "pub use ll_adapter::Fast;\n");
@@ -130,7 +132,7 @@ fn a_crate_of_the_framework_hands_on_no_component_but_a_host_its_adapters() {
             ),
             handed_by_the_framework("crates/ll-moth/src/own.rs:1", "ll_core::Deep", "ll-core"),
             handed_by_the_framework("crates/ll-moth/src/own.rs:1", "ll_core::More", "ll-core"),
-            handed_by_the_framework("crates/ll-host/src/lib.rs:3", "ll_core::Thing", "ll-core"),
+            handed_by_the_framework("crates/ll-host/src/lib.rs:4", "ll_core::Thing", "ll-core"),
         ],
         "a crate of the kit, or one the table does not place, is not asked"
     );

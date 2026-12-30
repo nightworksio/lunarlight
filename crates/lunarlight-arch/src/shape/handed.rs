@@ -4,8 +4,9 @@
 //! caller that meets both cannot tell that they are one. So a crate of the
 //! framework hands on no component: its caller names the engine's own
 //! crate (ADR-0012, decision 8). A host is the one exception, and only for
-//! an adapter, a crate whose row is [`Role::Adapter`]: an application on
-//! that host then names one crate for the backends it is built on.
+//! what carries out a port, a crate whose row is [`Role::Adapter`] or
+//! [`Role::Backend`]: an application on that host then names one crate for
+//! the backends it is built on.
 //!
 //! Any other crate but tooling and a carrier, which carries components by
 //! design (ADR-0011), hands on an item of a component only where its own
@@ -172,13 +173,13 @@ fn framework(table: &Facts, row: &Fact, items: &[Item]) -> Vec<Finding> {
             let Some(from) = component(table, &handed) else {
                 continue;
             };
-            if row.role == Role::Host && matches!(from.role, Role::Adapter { .. }) {
+            if row.role == Role::Host && from.role.of().is_some() {
                 continue;
             }
             let path = handed.path.join("::");
             let component = from.name;
             found.push(item.finding(Rule::Framework, format!(
-                "hands on `{path}` of `{component}`, a component; a crate of the framework hands on none, so that its caller names `{component}` itself and a type has one name, and only a host hands on an adapter it is built on"
+                "hands on `{path}` of `{component}`, a component; a crate of the framework hands on none, so that its caller names `{component}` itself and a type has one name, and only a host hands on an adapter or a backend it is built on"
             )));
         }
     }
