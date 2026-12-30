@@ -139,11 +139,9 @@ What is here:
 With the `problem` feature, which is off by default, an
 `Inward`, a tunnel's `Refused`, an `Unresolved`,
 a `NotAHost`, a `NotAnOrigin`, a `NotAProxy`, a `NotAPinList`,
-a `NotALogin` and a `NoTimeout` each explain themselves as a
-`lunarlight_problem::Problem`.
-
-The last does so with that crate's own `clock` feature, as the errors of
-`lunarlight-clock`, below it, are explained there.
+and a `NotALogin` each explain themselves as a
+`lunarlight_problem::Problem`, and `lunarlight-clock`'s `NoTimeout`, below
+it, is explained with that crate's own `clock` feature.
 
 This crate decides, and neither sends nor connects. A runtime adapter
 does: `lunarlight-egress-reqwest`, `-fetch` and `-spin` send, and

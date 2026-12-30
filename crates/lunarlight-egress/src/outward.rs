@@ -52,7 +52,6 @@ mod literal;
 
 pub use classes::{ends_at, internal, internal_ranges};
 pub use literal::literal;
-pub use lunarlight_ip::Range;
 
 /// Why a host is not one to reach.
 #[derive(Clone, PartialEq, Eq)]
