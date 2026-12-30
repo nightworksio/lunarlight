@@ -133,8 +133,14 @@ namespace Lunarlight\Ical {
     /** The instants a calendar's alarms fire at within a window. */
     final class Alarms
     {
-        /** The most firings one answer lists; past them it is cut short. */
+        /** The most firings one answer lists, the earliest; past them it is cut short. */
         public const int MOST_FIRINGS = 10_000;
+
+        /**
+         * The most instants one answer works out for its alarms, in the window or not, before it is
+         * cut short.
+         */
+        public const int MOST_FIRINGS_TRIED = 1_000_000;
 
         /** Whether the bound of the work was met, so that firings are missing. */
         public readonly bool $cutShort;

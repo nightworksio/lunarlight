@@ -245,8 +245,13 @@ pub struct Alarms(pub(super) lunarlight_ical::Alarms);
 
 #[php_impl]
 impl Alarms {
-    /// The most firings one answer lists; past them it is cut short.
+    /// The most firings one answer lists, the earliest; past them it is cut
+    /// short.
     const MOST_FIRINGS: i64 = 10_000;
+
+    /// The most instants one answer works out for its alarms, in the window
+    /// or not, before it is cut short.
+    const MOST_FIRINGS_TRIED: i64 = 1_000_000;
 
     /// Refuses to make one: only the extension does (see `never_made`).
     ///
