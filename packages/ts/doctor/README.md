@@ -41,6 +41,9 @@ process.exitCode = report.exitCode(FAILURES);
 - `Report.run` runs the checks one after another, so a check that changes what
   the next one sees behaves the same on every run. A doctor that wants them at
   once runs them itself and adds each finding with `push`.
+- `Report.runWithin` gives each check a time to answer within, by a `Timer`
+  such as the one of `@nightworksio/lunarlight-clock`; a check that has not
+  answered by then fails, saying so, and the next one runs.
 - `text()` is for a person, `json()` follows the report format of
   `schemas/doctor-report.schema.json`, and `github()` writes an annotation for
   each check that did not simply hold. Nothing here prints: where the output

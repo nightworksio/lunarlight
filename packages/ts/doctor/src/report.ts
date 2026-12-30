@@ -2,7 +2,7 @@ import { utf8 } from '@nightworksio/lunarlight-shared';
 import { parseObject } from '@nightworksio/lunarlight-json';
 
 import { type Annotated, annotated, annotations } from './annotated.ts';
-import { type Finding, type Status, worst } from './finding.ts';
+import { Finding, type Status, worst } from './finding.ts';
 import { STEP_SUMMARY, codeQuality, markdown, sarif, unplacedChecks } from './ci.ts';
 import { github, text } from './render.ts';
 
@@ -26,6 +26,33 @@ export interface Check {
 export interface SecretGate {
     /** Answers where `text` holds none of the secrets it looks for, and throws where it holds one. */
     check(text: string): unknown;
+}
+
+/**
+ * What waits for a while: the `Timer` of `@nightworksio/lunarlight-clock` is one, its
+ * `systemTimer` and its `StoppedTimer` for a test, and this package needs nothing else of it.
+ */
+export interface Timer {
+    /** Answers once `milliseconds` have passed. */
+    sleep(milliseconds: number): Promise<void>;
+}
+
+/**
+ * What a check that gave no answer in time is found to be: its `what`, with `{ms}` for how many
+ * whole milliseconds it was given, its `means` and its `todo`, as the Rust crate's tables say.
+ */
+export const LATE: readonly [string, string, string] = Object.freeze([
+    'The check gave no answer within {ms} ms.',
+    'What it looks at may wait on a service that does not answer, ' +
+        'so what it would have found is not known.',
+    'Find out what it waits on, or give it more time.',
+] as const);
+
+/** The finding of a check that gave no answer within `milliseconds`. */
+function late(milliseconds: number): Finding {
+    const [what, means, todo] = LATE;
+    const whole = String(Math.max(Math.trunc(milliseconds), 0));
+    return Finding.fail(what.replace('{ms}', whole), means, todo);
 }
 
 /** One line of a report: a check, named, and what it found. */
@@ -90,6 +117,32 @@ export class Report {
         const report = new Report(name);
         for (const check of checks) {
             report.push(check.id, check.title, await check.run());
+        }
+        return report;
+    }
+
+    /**
+     * Runs each of `checks` as {@link Report.run} does, and gives each `milliseconds` to answer, as
+     * `timer` counts them.
+     *
+     * A doctor is run when something is wrong, which is when a service does not answer, so a check
+     * that waits on one must not hang the doctor. A check that has not answered once the time has
+     * passed is reported as failed, saying it gave no answer within that many milliseconds, and the
+     * next check runs; what it answers later is not read. A promise cannot be called off, so the
+     * check and the timer's wait run on until they end, which a doctor that ends its process with
+     * its report's exit code does not wait for.
+     */
+    static async runWithin(
+        name: string,
+        checks: Iterable<Check>,
+        timer: Timer,
+        milliseconds: number,
+    ): Promise<Report> {
+        const report = new Report(name);
+        for (const check of checks) {
+            const passed = timer.sleep(milliseconds).then(() => undefined);
+            const finding = await Promise.race([check.run(), passed]);
+            report.push(check.id, check.title, finding ?? late(milliseconds));
         }
         return report;
     }
