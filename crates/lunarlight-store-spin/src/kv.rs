@@ -5,7 +5,8 @@ use std::future::ready;
 
 use lunarlight_rand::Random;
 use lunarlight_store::{
-    Current, Cursor, Kv, Page, PageSize, Pair, Stamped, StoreError, Versionstamp, names,
+    Current, Cursor, Kv, MOST_KEY_BYTES, Page, PageSize, Pair, Stamped, StoreError, Versionstamp,
+    key_held, names,
 };
 
 use crate::bucket::Bucket;
@@ -112,6 +113,7 @@ impl<B: Bucket, R: Random> SpinKv<B, R> {
         value: &[u8],
         expected: Option<&Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
+        key_held(key, MOST_KEY_BYTES)?;
         let name = names::name(key)?;
         let held = match expected {
             None => Some(self.begun(&name)?),
@@ -139,6 +141,7 @@ impl<B: Bucket, R: Random> SpinKv<B, R> {
     /// The cell stays, as that of a key without a value: the host has no delete
     /// that names what it deletes, and a cell is made once.
     fn delete(&self, key: &[String], expected: &Versionstamp) -> Result<bool, StoreError> {
+        key_held(key, MOST_KEY_BYTES)?;
         let name = names::name(key)?;
         let Some((Some(there), held)) = self.held(&name)? else {
             return Ok(false);
@@ -236,7 +239,8 @@ impl<B: Current, R> Current for SpinKv<B, R> {}
 /// is done the first time it is asked.
 impl<B: Bucket, R: Random> Kv for SpinKv<B, R> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
-        ready(names::name(key).and_then(|name| self.value(&name))).await
+        let name = key_held(key, MOST_KEY_BYTES).and_then(|()| names::name(key));
+        ready(name.and_then(|name| self.value(&name))).await
     }
 
     async fn set_if(

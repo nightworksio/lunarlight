@@ -199,6 +199,22 @@ fn the_logic_passes_the_suite() {
 }
 
 #[test]
+fn a_key_longer_than_every_store_keeps_is_refused_and_no_row_is_touched() {
+    let memory = Memory::default();
+    let kv = over(&memory);
+    let longer = vec!["k".repeat(lunarlight_store::MOST_KEY_BYTES)];
+    let expected = lunarlight_store::key_held(&longer, lunarlight_store::MOST_KEY_BYTES).err();
+    let stamp = Versionstamp("0".repeat(16));
+    assert_eq!(done(kv.get(&longer)).err(), expected);
+    assert_eq!(
+        done(kv.set_if(&longer, b"v".to_vec(), None)).err(),
+        expected
+    );
+    assert_eq!(done(kv.delete_if(&longer, stamp)).err(), expected);
+    assert!(memory.rows().is_empty());
+}
+
+#[test]
 fn a_lease_over_the_logic_passes_its_suite() {
     done(lease_conformance().run(&over(&Memory::default()))).unwrap();
 }
