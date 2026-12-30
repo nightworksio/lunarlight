@@ -35,6 +35,7 @@
     "@nightworksio/lunarlight-bytes": "workspace:^",
     "@nightworksio/lunarlight-calendar": "workspace:^",
     "@nightworksio/lunarlight-http": "workspace:^",
+    "@nightworksio/lunarlight-ident": "workspace:^",
     "@nightworksio/lunarlight-idna": "workspace:^",
     "@nightworksio/lunarlight-ip": "workspace:^",
     "@nightworksio/lunarlight-json": "workspace:^",
