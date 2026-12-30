@@ -22,43 +22,22 @@ pub mod google;
 #[cfg(test)]
 mod tables;
 
-/// What a vendor's word for a refusal means, whichever client reads it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum Meaning {
-    /// The account has spent what it may, or pays for nothing: a wait
-    /// does not cure it.
-    Quota,
-    /// The key or the token was refused, or may not do what was asked.
-    Unauthorized,
-    /// A rate limit was reached: a wait cures it.
-    RateLimited,
-    /// The service is overloaded for now.
-    Overloaded,
-    /// The service failed on its side.
-    Failed,
-}
-
-impl Meaning {
-    /// Every meaning, in this order.
-    pub const ALL: [Self; 5] = [
-        Self::Quota,
-        Self::Unauthorized,
-        Self::RateLimited,
-        Self::Overloaded,
-        Self::Failed,
-    ];
-
-    /// Its name, as the tables write it.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Quota => "quota",
-            Self::Unauthorized => "unauthorized",
-            Self::RateLimited => "rate_limited",
-            Self::Overloaded => "overloaded",
-            Self::Failed => "failed",
-        }
+lunarlight_named::set! {
+    /// What a vendor's word for a refusal means, whichever client reads it.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    #[non_exhaustive]
+    pub enum Meaning {
+        /// The account has spent what it may, or pays for nothing: a wait
+        /// does not cure it.
+        Quota = "quota",
+        /// The key or the token was refused, or may not do what was asked.
+        Unauthorized = "unauthorized",
+        /// A rate limit was reached: a wait cures it.
+        RateLimited = "rate_limited",
+        /// The service is overloaded for now.
+        Overloaded = "overloaded",
+        /// The service failed on its side.
+        Failed = "failed",
     }
 }
 

@@ -4884,6 +4884,7 @@ dependencies = [
 name = "lunarlight-vendors"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-named",
  "lunarlight-testkit",
  "serde_json",
 ]
