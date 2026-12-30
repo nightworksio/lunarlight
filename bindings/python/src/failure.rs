@@ -25,6 +25,7 @@ pub(crate) use said::told;
     feature = "messageformat",
     feature = "problem",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "statement",
     feature = "webhook"
@@ -54,6 +55,7 @@ pub(crate) use raising::answered;
     feature = "messageformat",
     feature = "problem",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "statement",
     feature = "webhook"

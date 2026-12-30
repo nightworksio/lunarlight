@@ -610,6 +610,7 @@ checksum = "9d5393684dfd5427b4d4082e58d89fcbf1d7ed781ccb099fa4abd2274a77c2ec"
 dependencies = [
  "jiff-core",
  "jiff-static",
+ "jiff-tzdb",
  "log",
  "portable-atomic",
  "portable-atomic-util",
@@ -636,6 +637,12 @@ dependencies = [
  "quote",
  "syn 3.0.10",
 ]
+
+[[package]]
+name = "jiff-tzdb"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "12e71a1b68a875a44a33bb7a1dd84392cb77145a3367a552a3cfe6a4f5cf3afc"
 
 [[package]]
 name = "libc"
@@ -690,6 +697,7 @@ dependencies = [
  "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-said",
+ "lunarlight-schedule",
  "lunarlight-secret",
  "lunarlight-socket",
  "lunarlight-statement",
@@ -1031,6 +1039,15 @@ dependencies = [
 [[package]]
 name = "lunarlight-said"
 version = "0.0.0"
+
+[[package]]
+name = "lunarlight-schedule"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-said",
+]
 
 [[package]]
 name = "lunarlight-schema"

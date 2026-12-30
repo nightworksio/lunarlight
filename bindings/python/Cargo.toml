@@ -75,11 +75,12 @@ default = [
   "messageformat-numbers",
   "webhook-id-token",
   "webhook-sign",
+  "zones",
 ]
 base = ["secret"]
 proof = ["cassette", "doctor"]
 edges = ["egress"]
-values = ["cloudevents", "http", "locale", "problem", "trace"]
+values = ["cloudevents", "http", "locale", "problem", "schedule", "trace"]
 engines = ["messageformat", "redact", "statement", "webhook"]
 # The rules of a scrub are those of `redact`.
 cassette = ["redact", "lunarlight-bridge/cassette"]
@@ -95,6 +96,7 @@ messageformat-lists = ["messageformat", "lunarlight-bridge/messageformat-lists"]
 messageformat-numbers = ["messageformat", "lunarlight-bridge/messageformat-numbers"]
 problem = ["lunarlight-bridge/problem"]
 redact = ["lunarlight-bridge/redact"]
+schedule = ["lunarlight-bridge/schedule"]
 # The hosts a secret is bound to, read as the engine reads them: a secret
 # itself is a value of Python's own, which no feature carries.
 secret = ["lunarlight-bridge/secret"]
@@ -104,6 +106,10 @@ trace = ["redact", "lunarlight-bridge/trace"]
 webhook = ["lunarlight-bridge/webhook"]
 webhook-id-token = ["webhook", "lunarlight-bridge/webhook-id-token"]
 webhook-sign = ["webhook", "lunarlight-bridge/webhook-sign"]
+# A zone by its name, from the time zone database the bridge bundles, about
+# 230 KB: a host that has the database hands a zone's file over, and leaves
+# this out.
+zones = ["schedule", "lunarlight-bridge/zones"]
 
 [dependencies]
 # The surface every engine is reached through, with the components each
