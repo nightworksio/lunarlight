@@ -20,6 +20,11 @@ pub(crate) const LONGEST_SHOWN_NAME: usize = 64;
 /// digits: none that ends a marker, begins another, or breaks a line.
 pub(crate) const SHOWN_NAME_SIGNS: &str = "-._";
 
+/// The fewest bytes a marker has. A shorter one is a sign text is full of,
+/// `*` or `-`, which a known value holds more often than not, and a reader
+/// searching a log for it finds everywhere.
+pub(crate) const SHORTEST_MARKER: usize = 3;
+
 /// Whether a known value of `name` is shown by it in its marker: a name of
 /// one to [`LONGEST_SHOWN_NAME`] ASCII letters, digits and
 /// [`SHOWN_NAME_SIGNS`]. Any other is written as no name, since a name that
@@ -188,6 +193,11 @@ impl Marked {
                         }
                     }
                     last.range.end = marked.covered;
+                    // A known value that holds a marker from its first
+                    // byte is what the mark is written and counted for.
+                    if taken && !last.taken {
+                        last.order = order;
+                    }
                     last.taken |= taken;
                     marked.joined |= joins;
                     if !marked.joined {
@@ -311,11 +321,13 @@ pub(super) fn apart(mut markers: Vec<Span>) -> Vec<Span> {
     apart
 }
 
-/// Whether `marker` can be told from what is around it: one line, not blank,
-/// and not ending the way it begins. `***` beside an asterisk could be found in
-/// two places, and a second pass would read another text than the first wrote.
+/// Whether `marker` can be told from what is around it: one line of at least
+/// [`SHORTEST_MARKER`] bytes, not blank, and not ending the way it begins.
+/// `***` beside an asterisk could be found in two places, and a second pass
+/// would read another text than the first wrote.
 pub(super) fn stands_alone(marker: &str) -> bool {
-    !marker.trim().is_empty()
+    marker.len() >= SHORTEST_MARKER
+        && !marker.trim().is_empty()
         && line_end(marker.as_bytes()).is_none()
         && !begins_within(marker, marker)
 }

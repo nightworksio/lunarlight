@@ -413,9 +413,11 @@ impl Rules {
             })
             .partition(|span| span.order == MARKER);
         // A marker of one's own may share text with a named one. Where two
-        // walls do, they are one.
+        // walls do, they are one. A known value that holds a marker whole
+        // goes with it, or a secret with the marker in it would be shown;
+        // one that holds a part of one is a value the wall cuts.
         markers = apart(markers);
-        spans.retain(|span| span.range.start < until && !overlaps(&markers, &span.range));
+        spans.retain(|span| span.range.start < until && holds_whole(&markers, &span.range));
         // What starts at `until` or later is answered for with what follows it.
         let later = until..;
         let next = markers.iter().map(start).find(|at| later.contains(at));
@@ -875,13 +877,22 @@ fn within(lines: &[Range<usize>], at: usize) -> bool {
         .is_some_and(|line| line.contains(&at))
 }
 
-/// Whether one of `markers`, which are in order and apart, shares text with
-/// `range`.
-fn overlaps(markers: &[Span], range: &Range<usize>) -> bool {
+/// Whether `range` holds whole each of `markers`, which are in order and
+/// apart, that it shares text with, and is none of them. It is written as
+/// one marker with those it holds, in which no reading after finds it again;
+/// one that is a marker itself would be found by every reading.
+fn holds_whole(markers: &[Span], range: &Range<usize>) -> bool {
     let next = markers.partition_point(|marker| marker.range.end <= range.start);
     markers
-        .get(next)
-        .is_some_and(|marker| marker.range.start < range.end)
+        .get(next..)
+        .unwrap_or_default()
+        .iter()
+        .take_while(|marker| marker.range.start < range.end)
+        .all(|marker| {
+            range.start <= marker.range.start
+                && marker.range.end <= range.end
+                && marker.range != *range
+        })
 }
 
 #[cfg(test)]

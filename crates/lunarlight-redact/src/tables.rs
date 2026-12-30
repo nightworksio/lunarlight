@@ -4,10 +4,10 @@
 //! what a segment of a URL's path is written with, the parts of a private
 //! key's block, the bounds of a line, what a line is made of to slow a
 //! rule down, how long values learned are held and how many are many,
-//! which names a marker shows, how a drawn marker begins, how many bytes it
-//! writes and the shortest key it is drawn with, what a reference's name is
-//! and what goes on a value handed, and which JSON scalars after a quoted
-//! key are left or written between quotes.
+//! which names a marker shows and how short a marker may be, how a drawn
+//! marker begins, how many bytes it writes and the shortest key it is drawn
+//! with, what a reference's name is and what goes on a value handed, and
+//! which JSON scalars after a quoted key are left or written between quotes.
 
 use std::str;
 
@@ -26,7 +26,7 @@ use crate::fields::{
 use crate::keys::{ACCOUNTS, CREDENTIALS, PRIVATE_CONTENT, RESULTS, UNITS};
 use crate::reference;
 use crate::rules::READINGS;
-use crate::rules::marked::{LONGEST_SHOWN_NAME, SHOWN_NAME_SIGNS};
+use crate::rules::marked::{LONGEST_SHOWN_NAME, SHORTEST_MARKER, SHOWN_NAME_SIGNS};
 use crate::scan::LOOK;
 use crate::shape::{ESCAPED, RANDOM, SEGMENT, SHAPES, SLASH};
 use crate::spared::{GLUED, GLUED_AFTER, NAMED_MARKER};
@@ -96,6 +96,7 @@ fn the_tables_are_the_constants() {
             ]))
             .collect::<Vec<_>>(),
         "SHORTEST_KEY": SHORTEST_KEY,
+        "SHORTEST_MARKER": SHORTEST_MARKER,
         "SHORTEST_MARKER_KEY": MarkerKey::SHORTEST,
         "SHORTEST_PASSWORD": SHORTEST_PASSWORD,
         "SHOWN_NAME_SIGNS": SHOWN_NAME_SIGNS,
