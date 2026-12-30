@@ -119,10 +119,50 @@ test('a host and an origin are each asked on their own', () => {
     expect(asked([origin, origin])).toEqual(['host', 'origin']);
 });
 
+test('a request with no Origin is held to its Sec-Fetch-Site', () => {
+    const here = Listening.here(8080);
+    const site = (sites: readonly string[]) =>
+        refused(here, [
+            ['Host', 'localhost:8080'],
+            ...sites.map((value) => ['Sec-Fetch-Site', value] as const),
+        ]);
+    for (const crossed of [
+        ['cross-site'],
+        ['Cross-Site'],
+        [' cross-site\t'],
+        ['same-origin, cross-site'],
+        ['none', 'cross-site'],
+    ]) {
+        expect(site(crossed), crossed.join('|')).toBe('origin');
+    }
+    for (const kept of [
+        [],
+        ['same-origin'],
+        ['same-site'],
+        ['none'],
+        ['cross-sites'],
+        ['cross-site-ish, x'],
+        [''],
+    ]) {
+        expect(site(kept), kept.join('|')).toBeUndefined();
+    }
+    // Where there is an `Origin`, it is what is held, and its own names may be of two sites.
+    const named = here.named(HostName.of('box.home.example'));
+    expect(
+        refused(named, [
+            ['Host', 'box.home.example:8080'],
+            ['Origin', 'http://localhost:8080'],
+            ['Sec-Fetch-Site', 'cross-site'],
+        ]),
+    ).toBeUndefined();
+});
+
 test('a refusal says what named elsewhere, and holds no header', () => {
     const error = new NotHere('origin');
     expect([error.name, error.kind]).toEqual(['NotHere', 'origin']);
-    expect(error.message).toBe("the request's Origin names no origin this listens at");
+    expect(error.message).toBe(
+        "the request's Origin, or its Sec-Fetch-Site, names no origin this listens at",
+    );
 });
 
 test('a port is any of 16 bits, and the refusal says which was none', () => {

@@ -9,7 +9,7 @@
 // is held to the names the API answers to: its `Host`, and its `Origin` where it has one, each at
 // the port the API listens on.
 
-import { cut, lower } from '@nightworksio/lunarlight-bytes';
+import { cut, lower, trimmed } from '@nightworksio/lunarlight-bytes';
 import { Address } from '@nightworksio/lunarlight-ip';
 
 import { agreed, hostAndPort } from './base.ts';
@@ -33,7 +33,7 @@ export type NotHereKind = 'host' | 'origin';
 
 const SAYS: Readonly<Record<NotHereKind, string>> = {
     host: "the request's Host names no host this listens as, at its port",
-    origin: "the request's Origin names no origin this listens at",
+    origin: "the request's Origin, or its Sec-Fetch-Site, names no origin this listens at",
 };
 
 /**
@@ -59,8 +59,13 @@ export class NotHere extends Error {
  * On this machine alone it answers to loopback's names, `localhost` and any name under it (RFC 6761
  * §6.3), and to any loopback address; offered past this machine, to any address written as one too,
  * which cannot be made to resolve anywhere. Each name the caller gives besides is answered to on
- * either. A request with no `Origin` is let through: a script is entitled to say nothing of where it
- * is, and it is the browser this exists to catch, which always names it.
+ * either.
+ *
+ * A browser sends no `Origin` with a `GET` it navigates to or loads an image by, so a page of another
+ * site reaches the API through those. Such a request carries `Sec-Fetch-Site` (Fetch Metadata), and
+ * one that says `cross-site` is refused. A request with neither header is let through: a script is
+ * entitled to say nothing of where it is, and it is the browser this exists to catch, and a browser
+ * that names neither is one too old to send either.
  */
 export class Listening {
     readonly #port: number;
@@ -150,12 +155,21 @@ export class Listening {
      * stops no name rebound to this machine, whose pages name themselves in both, so what stands
      * before the server has to hold the `Host`.
      *
-     * @throws {NotHere} `origin` where the `Origin` is sent twice, cannot be read or names elsewhere
+     * A request with no `Origin` is held to its `Sec-Fetch-Site`, where it has one: a browser that
+     * sends it for a navigation or an image of a page of another site says `cross-site`. A request
+     * with neither is let through.
+     *
+     * @throws {NotHere} `origin` where the `Origin` is sent twice, cannot be read or names elsewhere,
+     *   or where there is none and a `Sec-Fetch-Site` says `cross-site`
      */
     admitsOrigin(headers: Headers): void {
         const origins = headerValues(headers, 'origin');
         const [origin] = origins;
-        if (origin !== undefined && (origins.length > 1 || !this.#answersOrigin(origin))) {
+        const refused =
+            origin === undefined
+                ? headerValues(headers, 'sec-fetch-site').some(isCrossSite)
+                : origins.length > 1 || !this.#answersOrigin(origin);
+        if (refused) {
             throw new NotHere('origin');
         }
     }
@@ -256,4 +270,13 @@ function isLoopback(address: Address): boolean {
     return unmapped.version() === 4
         ? bytes[0] === 127
         : bytes.every((byte, at) => byte === (at === 15 ? 1 : 0));
+}
+
+/**
+ * Whether a `Sec-Fetch-Site` says `cross-site`, in any case, or lists it among what it says: a field
+ * sent twice is one list, and a request that says it came from another site anywhere in it is held
+ * to that.
+ */
+function isCrossSite(site: string): boolean {
+    return site.split(',').some((said) => lower(trimmed(said, ' \t')) === 'cross-site');
 }
