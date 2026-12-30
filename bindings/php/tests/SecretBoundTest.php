@@ -140,6 +140,17 @@ final class SecretBoundTest extends TestCase
                     . 'the host name has an empty label, at byte 2',
                 $error->getMessage(),
             );
+            self::assertSame(
+                [
+                    'id' => 'secret.bound.not_a_host',
+                    'arguments' => [
+                        'place' => 2,
+                        'fault' => ['id' => 'idna.host.empty_label', 'arguments' => []],
+                        'at' => 2,
+                    ],
+                ],
+                $error->said(),
+            );
         }
     }
 

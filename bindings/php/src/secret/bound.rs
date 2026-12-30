@@ -157,7 +157,7 @@ impl BoundError {
                 reason,
                 at: number::whole(error.at()),
             };
-            Made::new(fields, error.to_string())
+            Made::of(fields, &error)
         });
         made.map_or(unknown, Made::thrown)
     }

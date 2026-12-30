@@ -156,6 +156,7 @@ impl<T: RegisteredClass> Made<T> {
         feature = "glob",
         feature = "ident",
         feature = "ip",
+        feature = "secret",
         feature = "sse",
         feature = "units"
     ))]
