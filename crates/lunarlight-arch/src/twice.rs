@@ -964,11 +964,19 @@ pub(crate) fn files(package: &Package) -> Result<Vec<PathBuf>, ReadError> {
 
 /// Every `.rs` file under `directory`, but in a `target/`, and in a
 /// directory with a manifest of its own, which is a package to itself.
+///
+/// So is a project `moth new` writes, which a host's tests build from
+/// `tests/starter/`: its manifest is kept there as `Cargo.toml.txt`, so
+/// that cargo packs it with the host's crate. Its application is the same
+/// file in the project of every host, as `moth new` writes it, and
+/// `lunarlight-moth-cli`'s tests hold each copy to the one template, so no
+/// copy drifts from another.
 fn collect(directory: &Path, files: &mut Vec<PathBuf>) -> Result<(), ReadError> {
     for path in entries(directory)? {
         if path.is_dir() {
             let apart = path.file_name().is_some_and(|name| name == "target")
-                || path.join("Cargo.toml").is_file();
+                || path.join("Cargo.toml").is_file()
+                || path.join("Cargo.toml.txt").is_file();
             if !apart {
                 collect(&path, files)?;
             }
