@@ -365,6 +365,9 @@ pub use lunarlight_egress as egress;
 #[cfg(feature = "files")]
 pub use lunarlight_files as files;
 
+#[cfg(feature = "ledger")]
+pub use lunarlight_ledger as ledger;
+
 #[cfg(feature = "pace")]
 pub use lunarlight_pace as pace;
 

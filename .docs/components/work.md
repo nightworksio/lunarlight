@@ -12,6 +12,7 @@ bytes, and starts no task of its own.
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
 | [`queue`](#queue) | messages of a type of yours, tried again and set aside | yes | | |
+| [`ledger`](#ledger) | a scheduled job run once, however many processes find it due | yes | | |
 | [`workflow`](#workflow) | work in steps, each recorded before the next | yes | | |
 | [`mailer`](#mailer) | mail over an SMTP server or a provider's API | yes | | |
 | [`signin`](#signin) | who a request is from: sessions and every sign-in | yes | | |
@@ -62,6 +63,29 @@ polls each as a `Backlog`.
 A message is never printed: a delivery's `Debug` shows its length. See
 Moth's [queues page](../moth/queues.md), the
 [crate README](../../crates/lunarlight-queue/README.md) and
+[the spec](../spec/l3-work.md).
+
+## `ledger`
+
+Several processes, or each instance of a platform's cron, find the same
+job due. The ledger keeps in a table of any `Sql` the instant each job was
+read up to, and the one that moves it on runs the job:
+
+<!-- from: crates/lunarlight-ledger/src/tests.rs -->
+
+```rust
+let (one, other) = (ledger.read().await.unwrap(), ledger.read().await.unwrap());
+let first = ledger.take(&one, "sweep", &when, at(70)).await.unwrap();
+let second = ledger.take(&other, "sweep", &when, at(71)).await.unwrap();
+assert_eq!((first, second), (Taken::Run(at(60)), Taken::Elsewhere));
+```
+
+- A job that fell behind runs once, for the last instant it missed.
+- A job the table does not know is met, and runs from its next instant on.
+- An instant from a clock that is ahead is not due until now reaches it.
+
+Moth's native and Spin hosts run their jobs by it. See the
+[crate README](../../crates/lunarlight-ledger/README.md) and
 [the spec](../spec/l3-work.md).
 
 ## `workflow`

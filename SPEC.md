@@ -291,7 +291,7 @@ L3 edges     .0 egress · pace · store · files · open · stop-tokio · prompt
                 store-postgres · store-spin · store-sqlite · signin-mailer
                 claim-std · daemon-std
              .3 store-d1 · store-deno-kv · store-durable-object · queue
-                sql
+                sql · ledger
              .4 webhook-sender
 L4 proof     testkit · cassette · doctor
 moth core    moth
@@ -402,8 +402,11 @@ What stands above another in its own layer, and why:
 - **L3, over `queue`.** `webhook-sender` keeps each subscriber's webhooks
   in a queue of `queue`'s table, sends each through `egress` and signs it
   by `webhook`.
+- **L3, over `store` and `schedule`.** `ledger` keeps which run of a
+  scheduled job is due in a table of `store`'s SQL, and reads each job's
+  instants from `schedule`.
 - **L3, over an adapter, for its tests.** A rank counts a crate's tests:
-  those of `queue` and `sql` are run over `store-sqlite`.
+  those of `queue`, `sql` and `ledger` are run over `store-sqlite`.
 - **L2, over a page.** `dom` reads a page's events for `shortcuts`,
   and its places, heights, focus and clipboard for `parts`. `leptos` holds both for
   as long as a part of a page lives.
@@ -515,7 +518,7 @@ Each layer's components are described in a file of their own:
   `store-js`, `store-postgres-dialect`, `store-sqlite-dialect`, `audit`, `files`,
   `files-std`, `files-s3`, `files-r2`, `files-forge`, `claim`, `claim-std`,
   `daemon`, `daemon-std`, `queue`,
-  `sql`, `workflow`, `mailer`, `signin`,
+  `sql`, `ledger`, `workflow`, `mailer`, `signin`,
   `signin-mailer`, `tuf`, `webhook-sender`.
 - [L4 proof](.docs/spec/l4.md): `testkit`, `cassette`, `doctor`.
 

@@ -165,6 +165,8 @@ the areas.
   over any store of samples.
 - [`queue`](components/work.md#queue): messages tried again and set
   aside.
+- [`ledger`](components/work.md#ledger): a scheduled job run once,
+  however many processes find it due.
 - [`workflow`](components/work.md#workflow): steps that survive a
   restart.
 - [`mailer`](components/work.md#mailer): mail sent over SMTP or a

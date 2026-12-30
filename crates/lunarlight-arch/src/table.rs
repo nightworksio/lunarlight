@@ -71,8 +71,8 @@ pub enum Layer {
     /// glue of the backends behind a JavaScript binding, `trace-grpc`, the
     /// native client `trace` sends gRPC through, and `signin-mailer`, over
     /// `signin` and `mailer`; and above those the three backends written
-    /// with `store-js`, and `queue` and `sql`, which are tested over
-    /// SQLite; and above all of them `webhook-sender`, over `queue`.
+    /// with `store-js`, and `queue`, `sql` and `ledger`, which are tested
+    /// over SQLite; and above all of them `webhook-sender`, over `queue`.
     Edges,
     /// L4: `testkit`, `cassette`, `doctor`.
     Proof,

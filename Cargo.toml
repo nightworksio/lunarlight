@@ -97,6 +97,7 @@ lunarlight-idna = { path = "crates/lunarlight-idna", version = "0.0.0" }
 lunarlight-ip = { path = "crates/lunarlight-ip", version = "0.0.0" }
 lunarlight-json = { path = "crates/lunarlight-json", version = "0.0.0" }
 lunarlight-jsonld = { path = "crates/lunarlight-jsonld", version = "0.0.0" }
+lunarlight-ledger = { path = "crates/lunarlight-ledger", version = "0.0.0" }
 lunarlight-leptos = { path = "crates/lunarlight-leptos", version = "0.0.0" }
 lunarlight-lines = { path = "crates/lunarlight-lines", version = "0.0.0" }
 lunarlight-llm = { path = "crates/lunarlight-llm", version = "0.0.0" }
