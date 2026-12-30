@@ -772,7 +772,14 @@ binding, package, vector and tool lives.
   `ext-lunarlight`'s own code is held to the same floor in `php.yml`, the
   lines its PHP suite runs through the library `cargo llvm-cov` built
   (`php-ext.sh coverage`); the crates it reaches are measured where they
-  are.
+  are. `lunarlight-native` is held so in `python.yml` (`python.sh
+  native-coverage`). The other languages' own code is held to the same
+  floor by a tool of each: the PHP package's adapters by PHPUnit
+  (`php.yml`, the kit's PHP tiers), the Python packages by coverage.py
+  (`python.sh coverage`), the Go module's statements by `go test`
+  (`go.sh coverage`, its tests' reader of the vectors aside), and the JVM
+  packages by JaCoCo over every project's tests at once (the build's
+  `coverage`, an engine's module aside, which is the Rust code compiled).
 - Mutation testing: `cargo-mutants` over every crate, the architecture
   tooling included, with no surviving mutant. CI mutates what a pull
   request changed against its base, and the whole workspace, with every
@@ -785,6 +792,14 @@ binding, package, vector and tool lives.
   library built again and its PHP suite run with it, a push's through the
   ledger `extension-mutants-ledger` and every one over a week of nights;
   its skips are in `bindings/php/.cargo/mutants.toml`.
+  `lunarlight-native` is mutated so in `python.yml`, each mutant the
+  library built again and every Python package's tests run with it; its
+  skips are in `bindings/python/.cargo/mutants.toml`. The other languages
+  are mutated by a tool of each, with no surviving mutant: the PHP
+  package's adapters by Infection, every one on each run (`php.yml`); the
+  Python packages by Cosmic Ray (`python.yml`), the Go module by gremlins
+  and the JVM packages by PIT (`mutants.yml`), a change's in shards and
+  every one over a week of nights (`whole.yml`).
 - Code behind an optional feature is held to every gate: the suite, clippy,
   coverage and the mutants run with all features.
 - The arch tests hold every workspace to 2.1, its manifests, the vector
