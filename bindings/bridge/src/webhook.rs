@@ -28,11 +28,12 @@
 //! delivery was sent to, for a vendor that signs them too. A pushed token
 //! is described as `{ "headers", "jwks", "audience", "email", "issuers",
 //! "now" }`, with the issuer's keys as it publishes them, and `issuers` the
-//! names the issuer calls itself by, Google's where it is left out. An ID
-//! token is checked by [`check_id_token`], and screened with no key by
-//! [`screen_id_token`], and the token Microsoft's Bot Framework sends with
-//! an activity by [`check_bot_framework`], in a build with
-//! `webhook-id-token`.
+//! names the issuer calls itself by, Google's where it is left out. The
+//! token Microsoft's Bot Framework sends with an activity is checked by
+//! [`check_bot_framework`] under `openid`'s rules, in a build with
+//! `webhook-id-token`, which carries `openid` too: there an ID token that
+//! module checked is made a delivery by its `verified`, and accepted once
+//! as any other is.
 //!
 //! A [`Verified`] delivery is accepted once by [`Verified::once`], which
 //! asks the host's store whether it has seen the delivery, through the
@@ -76,8 +77,6 @@
 #![cfg_attr(
     not(feature = "webhook-id-token"),
     doc = "",
-    doc = "[`check_id_token`]: crate#the-surface",
-    doc = "[`screen_id_token`]: crate#the-surface",
     doc = "[`check_bot_framework`]: crate#the-surface"
 )]
 #![cfg_attr(
@@ -87,16 +86,12 @@
 )]
 
 #[cfg(feature = "webhook-id-token")]
-mod id_token;
-mod rfc3339;
+mod bot_framework;
 #[cfg(feature = "webhook-sign")]
 mod sign;
 
 #[cfg(feature = "webhook-id-token")]
-pub use id_token::{
-    IdToken, bot_framework_cloud, bot_framework_endorsement, check_bot_framework, check_id_token,
-    is_token_algorithm, screen_id_token,
-};
+pub use bot_framework::{bot_framework_cloud, bot_framework_endorsement, check_bot_framework};
 #[cfg(feature = "webhook-sign")]
 pub use sign::{check_private_key, refused_to_sign, sign};
 
@@ -105,7 +100,6 @@ use std::future::Future;
 use std::sync::Arc;
 
 use jiff::{SignedDuration, Timestamp};
-use lunarlight_clock::Clock;
 use lunarlight_crypto::JwkSet;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
@@ -118,6 +112,7 @@ use serde_json::{Value, json};
 
 use crate::failure::{Failure, at_once, read, written};
 use crate::given::never_null;
+use crate::rfc3339::{self, At, UNWRITTEN};
 use crate::secret::{Secret, Written, text, whole};
 use crate::task::{Desk, Step, suspended};
 
@@ -126,29 +121,6 @@ use crate::task::{Desk, Step, suspended};
 /// engine takes one.
 pub(crate) fn verifier() -> RustCrypto<()> {
     RustCrypto::verifying().taking_rsa_from(openid::FEWEST_RSA_BITS)
-}
-
-/// What a request is refused with where a time it names is not an instant.
-const UNWRITTEN: &str = "the time is not written in RFC 3339";
-
-/// The instant a request names, as a check reads the time: a host hands
-/// over the time it read from its own clock.
-pub(crate) struct At(pub(crate) Timestamp);
-
-/// An instant is read from its text as `rfc3339` reads it.
-impl<'de> Deserialize<'de> for At {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let text = String::deserialize(deserializer)?;
-        rfc3339::read(&text)
-            .map(Self)
-            .ok_or_else(|| serde::de::Error::custom(UNWRITTEN))
-    }
-}
-
-impl Clock for At {
-    fn now(&self) -> Timestamp {
-        self.0
-    }
 }
 
 /// A delivery, as JSON describes it.
@@ -424,7 +396,7 @@ pub fn check_jwks(jwks: &[u8]) -> Result<(), Failure> {
 
 /// A delivery that is its vendor's.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Verified(lunarlight_webhook::Verified);
+pub struct Verified(pub(crate) lunarlight_webhook::Verified);
 
 impl Verified {
     /// What was proven, as JSON: `{ "scheme", "proof": "signed" |

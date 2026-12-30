@@ -49,6 +49,9 @@ binding carries the components it chooses:
   `messageformat-dates`, `messageformat-lists` and
   `messageformat-numbers`, how a locale writes each, which a binding may
   leave out;
+- `openid`: an OpenID Connect ID token, or a bearer token, checked
+  against the rules a caller states, or screened against them with no
+  key, and what a token that was checked says;
 - `problem`: a problem's document and exit code, problems said once
   with how often they came, whether a code's declaration explains it,
   and how long a retry waits;
@@ -86,9 +89,10 @@ binding carries the components it chooses:
   against the ceremony it began;
 - `webhook`: verifying a delivery or a pushed token, and accepting either
   once;
-- `webhook-id-token`: `webhook`, and checking an ID token against the
-  rules a caller states, which a binding that verifies vendors'
-  deliveries leaves out;
+- `webhook-id-token`: `webhook` and `openid`, the token Microsoft's Bot
+  Framework sends with an activity checked under `openid`'s rules, and an
+  ID token taken once as a delivery is, which a binding that verifies
+  vendors' deliveries leaves out;
 - `webhook-sign`: `webhook`, and signing a delivery as its vendor would,
   which a binding that only verifies leaves out.
 

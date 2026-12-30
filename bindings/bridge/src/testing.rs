@@ -5,6 +5,7 @@
     feature = "cassette",
     feature = "egress",
     feature = "messageformat",
+    feature = "openid",
     feature = "redact",
     feature = "session",
     feature = "token",
@@ -17,7 +18,14 @@
     feature = "messageformat",
     feature = "webhook"
 ))]
-use crate::{Failure, Step, Task};
+use crate::Failure;
+#[cfg(any(
+    feature = "cassette",
+    feature = "egress",
+    feature = "messageformat",
+    feature = "webhook"
+))]
+use crate::{Step, Task};
 
 /// The JSON of `answer`, each `{ "secret": n }` in it the text of the
 /// secret at that place: what a test compares with what it expects.
@@ -86,7 +94,7 @@ pub(crate) fn done<T>(step: Step<T>) -> Result<T, Failure> {
 /// `presented`, a request of an ID token whose credentials are written as
 /// text, as a binding hands it over: each lent as a secret handle, and the
 /// request naming its place.
-#[cfg(feature = "webhook-id-token")]
+#[cfg(feature = "openid")]
 fn lent(presented: &serde_json::Value) -> (String, Vec<crate::secret::Secret>) {
     let mut request = presented.clone();
     let mut secrets = Vec::new();
@@ -101,17 +109,17 @@ fn lent(presented: &serde_json::Value) -> (String, Vec<crate::secret::Secret>) {
 }
 
 /// The ID token `presented` checked, its credentials lent as handles.
-#[cfg(feature = "webhook-id-token")]
-pub(crate) fn checked(presented: &serde_json::Value) -> Result<crate::webhook::IdToken, Failure> {
+#[cfg(feature = "openid")]
+pub(crate) fn checked(presented: &serde_json::Value) -> Result<crate::openid::IdToken, Failure> {
     let (request, secrets) = lent(presented);
-    crate::webhook::check_id_token(&request, &secrets.iter().collect::<Vec<_>>())
+    crate::openid::check(&request, &secrets.iter().collect::<Vec<_>>())
 }
 
 /// The ID token `presented` screened, its credentials lent as handles.
-#[cfg(feature = "webhook-id-token")]
+#[cfg(feature = "openid")]
 pub(crate) fn screened(presented: &serde_json::Value) -> Result<String, Failure> {
     let (request, secrets) = lent(presented);
-    crate::webhook::screen_id_token(&request, &secrets.iter().collect::<Vec<_>>())
+    crate::openid::screen(&request, &secrets.iter().collect::<Vec<_>>())
 }
 
 #[cfg(all(

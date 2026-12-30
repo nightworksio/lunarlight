@@ -33,7 +33,17 @@ default = [
 ]
 base = ["secret"]
 edges = ["egress"]
-engines = ["hls", "messageformat", "redact", "session", "statement", "token", "webauthn", "webhook"]
+engines = [
+  "hls",
+  "messageformat",
+  "openid",
+  "redact",
+  "session",
+  "statement",
+  "token",
+  "webauthn",
+  "webhook",
+]
 proof = ["cassette", "doctor"]
 values = ["cloudevents", "http", "locale", "problem", "schedule", "trace"]
 cassette = [
@@ -86,6 +96,26 @@ messageformat = ["dep:lunarlight-locale", "dep:lunarlight-messageformat"]
 messageformat-dates = ["messageformat", "lunarlight-messageformat/dates"]
 messageformat-lists = ["messageformat", "lunarlight-messageformat/lists"]
 messageformat-numbers = ["messageformat", "lunarlight-messageformat/numbers"]
+# An ID token, or a bearer token, checked against the rules a caller
+# states, the token and what was issued with it secret handles.
+openid = [
+  "secret",
+  # The instant a request names, as a check reads the time.
+  "dep:jiff",
+  "dep:lunarlight-clock",
+  # The issuer's keys, read as a JWK set, and the algorithms the rules name.
+  "dep:lunarlight-crypto",
+  # What every signature is checked with: the pure implementation, which
+  # answers at once. A token may be signed with ECDSA, which no vendor of
+  # webhook's catalogue signs with, so only the check of a token carries
+  # its arithmetic.
+  "dep:lunarlight-crypto-rustcrypto",
+  "lunarlight-crypto-rustcrypto/ecdsa",
+  "dep:lunarlight-openid",
+  # How the engine's future is polled once.
+  "dep:lunarlight-port",
+  "dep:lunarlight-secret",
+]
 redact = [
   # A value it is told of, known, kept or sent, is a secret handle.
   "secret",
@@ -166,8 +196,7 @@ webhook = [
   "dep:jiff",
   # The instant a request names, as a check reads the time.
   "dep:lunarlight-clock",
-  # The keys a token is checked with, read as a JWK set, and the algorithms
-  # an ID token's rules name.
+  # The keys a pushed token is checked with, read as a JWK set.
   "dep:lunarlight-crypto",
   # What every signature is checked with: the engine takes the port, and the
   # bridge hands it the pure implementation.
@@ -179,16 +208,11 @@ webhook = [
   "dep:lunarlight-secret",
   "dep:lunarlight-webhook",
 ]
-# The check of an ID token, or of a bearer token, against the rules a caller
-# states. A binding that verifies vendors' deliveries alone leaves it out,
-# and carries no rules, no claim patterns and no reader of them.
-webhook-id-token = [
-  "webhook",
-  # A token may be signed with ECDSA, which no vendor of the catalogue
-  # signs with, so only the check of a token carries its arithmetic.
-  "lunarlight-crypto-rustcrypto/ecdsa",
-  "lunarlight-webhook/id-token",
-]
+# The token Microsoft's Bot Framework sends with an activity, checked under
+# `openid`'s rules, and an ID token taken once as a delivery is. A binding
+# that verifies vendors' deliveries alone leaves it out, and carries no
+# rules, no claim patterns and no reader of them.
+webhook-id-token = ["webhook", "openid", "lunarlight-webhook/id-token"]
 # The sending side of webhook, so a sender signs with the engine as a
 # receiver verifies with it. A binding that only verifies leaves it out, and
 # carries no signer and no reader of private keys.
@@ -223,6 +247,7 @@ lunarlight-hls = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-locale = { workspace = true, optional = true }
 lunarlight-messageformat = { workspace = true, optional = true }
+lunarlight-openid = { workspace = true, optional = true }
 lunarlight-port = { workspace = true, optional = true }
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }

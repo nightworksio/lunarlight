@@ -5,8 +5,10 @@
 //! is accepted once through the question loop, of a store this test keeps.
 //! In a build without `webhook-id-token` the vectors of an ID token and of
 //! the Bot Framework's are passed over, as a package then checks a token
-//! with its own code. A token whose vector says `screen` is screened first,
-//! with no keys, and refused by the screen where it would be. The Bot
+//! with its own code. An ID token is checked through the surface's `openid`
+//! module and taken once as the delivery its `verified` makes; one whose
+//! vector says `screen` is screened first, with no keys, and refused by the
+//! screen where it would be. The Bot
 //! Framework's key set of an `endorsement` vector is sorted by the channel
 //! its keys are endorsed for, and answers the ids of each kind.
 //! In a build with `webhook-sign`, every delivery a vector accepts as
@@ -25,12 +27,12 @@
 
 use std::collections::BTreeSet;
 
+#[cfg(feature = "webhook-id-token")]
+use crate::surface::openid;
 use crate::surface::secret::Secret;
 use crate::surface::webhook::{Verified, verify, verify_token};
 #[cfg(feature = "webhook-id-token")]
-use crate::surface::webhook::{
-    bot_framework_endorsement, check_bot_framework, check_id_token, screen_id_token,
-};
+use crate::surface::webhook::{bot_framework_endorsement, check_bot_framework};
 use crate::surface::{Failure, Step};
 use lunarlight_testkit::vectors::{answer_every, described};
 use serde_json::{Map, Value, json};
@@ -178,9 +180,9 @@ fn answer(input: &Value) -> Result<Verified, Failure> {
         if fields.remove("screen") == Some(json!(true)) {
             let mut keyless = fields.clone();
             keyless.remove("jwks");
-            screen_id_token(&Value::Object(keyless).to_string(), &lent.handles())?;
+            openid::screen(&Value::Object(keyless).to_string(), &lent.handles())?;
         }
-        let token = check_id_token(&presented.to_string(), &lent.handles())?;
+        let token = openid::check(&presented.to_string(), &lent.handles())?;
         return once(input, token.verified());
     }
     #[cfg(feature = "webhook-id-token")]

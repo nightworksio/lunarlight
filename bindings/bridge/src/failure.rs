@@ -159,6 +159,7 @@ pub(crate) trait Kinded: fmt::Display {
     feature = "http",
     feature = "locale",
     feature = "messageformat",
+    feature = "openid",
     feature = "problem",
     feature = "redact",
     feature = "schedule",
@@ -202,6 +203,7 @@ pub(crate) fn tag(error: &lunarlight_locale::TagError) -> Failure {
 /// of kind `unanswered`, where the future waits.
 #[cfg(any(
     feature = "cassette",
+    feature = "openid",
     feature = "token",
     feature = "webauthn",
     feature = "webhook"
@@ -231,6 +233,7 @@ mod tests {
 
     #[cfg(any(
         feature = "cassette",
+        feature = "openid",
         feature = "token",
         feature = "webauthn",
         feature = "webhook"
@@ -269,6 +272,7 @@ mod tests {
             feature = "http",
             feature = "locale",
             feature = "messageformat",
+            feature = "openid",
             feature = "problem",
             feature = "redact",
             feature = "schedule",

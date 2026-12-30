@@ -6,10 +6,39 @@
 //! most of the size the time takes, and a host writes an instant in one
 //! format only. jiff keeps the calendar: it says which days there are and
 //! where on the time line each falls.
+//!
+//! A webhook's delivery and an ID token are each checked at the instant
+//! their request names, which is [`At`]: a host hands over the time it read
+//! from its own clock.
 
 use jiff::Timestamp;
 use jiff::civil::{Date, Time};
 use jiff::tz::Offset;
+use lunarlight_clock::Clock;
+use serde::Deserialize;
+
+/// What a request is refused with where a time it names is not an instant.
+pub(crate) const UNWRITTEN: &str = "the time is not written in RFC 3339";
+
+/// The instant a request names, as a check reads the time: a host hands
+/// over the time it read from its own clock.
+pub(crate) struct At(pub(crate) Timestamp);
+
+/// An instant is read from its text as [`read`] reads it.
+impl<'de> Deserialize<'de> for At {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        read(&text)
+            .map(Self)
+            .ok_or_else(|| serde::de::Error::custom(UNWRITTEN))
+    }
+}
+
+impl Clock for At {
+    fn now(&self) -> Timestamp {
+        self.0
+    }
+}
 
 /// The instant `text` writes in RFC 3339: a date, `T`, a time to the
 /// second with a fraction of up to nine digits, and `Z` or an offset of
@@ -19,7 +48,7 @@ use jiff::tz::Offset;
 /// the second before it, as a timestamp holds none. Anything else is none,
 /// and so is a day the calendar does not have or an instant past those a
 /// timestamp holds.
-pub(super) fn read(text: &str) -> Option<Timestamp> {
+pub(crate) fn read(text: &str) -> Option<Timestamp> {
     let (year, rest) = match text.as_bytes() {
         [sign @ (b'+' | b'-'), y1, y2, y3, y4, y5, y6, rest @ ..] => {
             let year = i16::try_from(number([y1, y2, y3, y4, y5, y6])?).ok()?;

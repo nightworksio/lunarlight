@@ -2101,6 +2101,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-locale",
  "lunarlight-messageformat",
+ "lunarlight-openid",
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-rand",

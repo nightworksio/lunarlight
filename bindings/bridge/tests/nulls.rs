@@ -10,6 +10,7 @@
     feature = "egress",
     feature = "hls",
     feature = "messageformat",
+    feature = "openid",
     feature = "problem",
     feature = "redact",
     feature = "session",
@@ -22,8 +23,8 @@
 
 use lunarlight_bridge::secret::Secret;
 use lunarlight_bridge::{
-    Failure, Step, cassette, cloudevents, egress, hls, messageformat, problem, redact, session,
-    statement, token, trace, webhook,
+    Failure, Step, cassette, cloudevents, egress, hls, messageformat, openid, problem, redact,
+    session, statement, token, trace, webhook,
 };
 use serde_json::{Value, json};
 
@@ -76,11 +77,11 @@ fn a_rule_of_a_token_or_a_delivery_is_never_null() {
         "fewest_rsa_bits",
         "claims",
     ];
-    never_null("check_id_token", &rules, &members, |request| {
-        webhook::check_id_token(request, &secrets).map(drop)
+    never_null("openid::check", &rules, &members, |request| {
+        openid::check(request, &secrets).map(drop)
     });
-    never_null("screen_id_token", &rules, &members, |request| {
-        webhook::screen_id_token(request, &secrets).map(drop)
+    never_null("openid::screen", &rules, &members, |request| {
+        openid::screen(request, &secrets).map(drop)
     });
     let framed = json!({ "headers": [], "app_id": "app", "channel": "msteams", "now": NOW });
     never_null("check_bot_framework", &framed, &["cloud"], |request| {
