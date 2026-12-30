@@ -36,7 +36,9 @@ pub(crate) const LONGEST: usize = 64 * 1024;
 /// **What it holds back.**
 ///
 /// - With known values alone, and neither keys nor shapes: as many bytes as the
-///   longest of them and the marker have together.
+///   longest of them escaped, six for each of its own, the longest escape and
+///   the marker have together. It lets go between two escapes, so that what
+///   is after reads alone as it does in the whole.
 /// - With keys or shapes as well: the line that has not ended. A pattern has no
 ///   length, so no number of bytes would do, but none matches across a line
 ///   break. Where a known value itself spans lines, the lines within its
