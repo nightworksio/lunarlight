@@ -84,7 +84,7 @@ fn all(text: &str, is: impl Fn(char) -> bool) -> bool {
 
 /// Whether `text` is at least one decimal digit, and nothing else.
 fn digits(text: &str) -> bool {
-    all(text, |digit| digit.is_ascii_digit())
+    lunarlight_bytes::digits(text)
 }
 
 /// Whether `unsigned` is a float as the schema spells one, after its sign:

@@ -5064,6 +5064,7 @@ dependencies = [
 name = "lunarlight-yaml"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-bytes",
  "lunarlight-lines",
  "lunarlight-named",
  "lunarlight-problem",

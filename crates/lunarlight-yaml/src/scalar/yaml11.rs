@@ -85,9 +85,10 @@ fn sixtieth(text: &str) -> bool {
     }
 }
 
-/// Whether `text` is decimal digits alone, and as many as `count` holds.
+/// Whether `text` is decimal digits alone, and as many as `count` holds,
+/// which is one at least.
 fn digits(text: &str, count: RangeInclusive<usize>) -> bool {
-    count.contains(&text.len()) && text.bytes().all(|each| each.is_ascii_digit())
+    count.contains(&text.len()) && lunarlight_bytes::digits(text)
 }
 
 /// Whether `text` is a date, or a date and a time of day.
