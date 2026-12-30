@@ -44,12 +44,12 @@ impl Scrub {
     ) -> Result<Self, PhpException> {
         let mut rules = Map::new();
         if let Some(keys) = keys {
-            rules.insert("keys".to_owned(), json!(keys.0));
+            rules.insert("keys".to_owned(), json!(keys.written));
         }
         if let Some(shapes) = shapes {
             let shapes = shapes.values().map(|shape| {
                 let shape = shape.extract::<ClassRef<Shape>>();
-                let shape = shape.map(|shape| shape.rule.clone());
+                let shape = shape.map(|shape| shape.written.clone());
                 shape.ok_or_else(|| failure::type_error("a Shape was expected"))
             });
             rules.insert("shapes".to_owned(), shapes.collect::<Result<_, _>>()?);

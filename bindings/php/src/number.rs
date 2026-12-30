@@ -161,7 +161,7 @@ pub(crate) fn limit<T: TryFrom<i64>>(given: i64) -> Result<T, ext_php_rs::except
     count(given, "a limit")
 }
 
-#[cfg(feature = "redact")]
+#[cfg(feature = "cassette")]
 /// `instant` in milliseconds since the Unix epoch, as the bridge reads one.
 pub(crate) fn millis(instant: jiff::Timestamp) -> f64 {
     instant.as_duration().as_secs_f64() * 1000.0

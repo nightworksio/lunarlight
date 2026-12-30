@@ -9,13 +9,13 @@ use ext_php_rs::{
     convert::IntoZval,
     types::{ZendHashTable, Zval},
 };
-#[cfg(feature = "redact")]
+#[cfg(feature = "cassette")]
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::failure;
 
-#[cfg(feature = "redact")]
+#[cfg(feature = "cassette")]
 /// The JSON the bridge answered, or that it checked, read as the shape it
 /// writes.
 ///
@@ -29,7 +29,7 @@ pub(crate) fn typed<T: DeserializeOwned>(answer: impl AsRef<[u8]>) -> Result<T, 
         .map_err(failure::unmet)
 }
 
-#[cfg(feature = "redact")]
+#[cfg(feature = "cassette")]
 /// What an answer of the bridge that cannot be read is refused with.
 const UNREAD: &str = "the bridge's answer cannot be read";
 

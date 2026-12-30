@@ -1,5 +1,5 @@
-//! `Lunarlight\Redact\Rules`: a redactor's rules, written by the bridge's
-//! `Writing` from what PHP hands, each value held as a secret.
+//! `Lunarlight\Redact\Rules`: a redactor's rules, the crate's keys and
+//! shapes and each value from what PHP hands, held as the crate's secret.
 
 use std::borrow::Cow;
 
@@ -8,9 +8,8 @@ use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ArrayKey, ZendHashTable, Zval};
-use lunarlight_bridge::redact::MARKER;
-use lunarlight_bridge::redact::written::{Writing, Written};
-use serde_json::json;
+use lunarlight_redact::{Builder, MarkerKey, RuleError};
+use lunarlight_secret::{REDACTED as MARKER, Secret};
 
 use super::{Keys, Shape};
 use crate::php;
@@ -23,6 +22,24 @@ use crate::php;
 #[php(name = "Lunarlight\\Redact\\Rules")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Rules(Written);
+
+/// Rules written value by value, as they are read from PHP's arguments: the
+/// marker, the keys and the shapes, each known value and value handed, and
+/// the key markers are drawn with. An empty value is left out, as it stands
+/// for every place; one that is not UTF-8 is refused, as the engine looks
+/// for text, and read lossily it would be looked for as another value and
+/// never found, so the credential would stay in every line.
+#[derive(Clone)]
+pub(super) struct Written {
+    marker: String,
+    named_known: bool,
+    keys: Option<lunarlight_redact::Keys>,
+    shapes: Option<Vec<lunarlight_redact::Shape>>,
+    references: Option<lunarlight_redact::Keys>,
+    known: Vec<Secret<String>>,
+    handed: Vec<Secret<String>>,
+    marker_key: Option<Secret<Vec<u8>>>,
+}
 
 #[php_impl]
 impl Rules {
@@ -53,16 +70,12 @@ impl Rules {
         references: Option<&Keys>,
         handed: Option<&ZendHashTable>,
     ) -> Result<Self, PhpException> {
-        let mut writing = Writing::new(marker, named_known);
-        if let Some(keys) = keys {
-            writing.keys(json!(keys.0));
-        }
+        let mut writing = Written::new(marker, named_known);
+        writing.keys = keys.map(|keys| keys.engine().clone());
         if let Some(shapes) = shapes {
-            writing.shapes(shapes.values().map(shape).collect::<Result<_, _>>()?);
+            writing.shapes = Some(shapes.values().map(shape).collect::<Result<_, _>>()?);
         }
-        if let Some(keys) = references {
-            writing.references(json!(keys.0));
-        }
+        writing.references = references.map(|keys| keys.engine().clone());
         for (key, given) in known.into_iter().flat_map(ZendHashTable::iter) {
             // A list is every value of one name, and the key is that name
             // whatever it is: PHP keys an array by `7` where it is given the
@@ -73,17 +86,15 @@ impl Rules {
                 None => (vec![given], Some(name_of(&key)?)),
             };
             for value in values {
-                writing
-                    .known(&text(value)?, name.as_deref())
-                    .map_err(|_| not_text("a known value"))?;
+                let value = held(&text(value)?, name.as_deref(), "a known value")?;
+                writing.known.extend(value);
             }
         }
         for given in handed.into_iter().flat_map(ZendHashTable::values) {
-            writing
-                .handed(&text(given)?)
-                .map_err(|_| not_text("a value handed"))?;
+            let value = held(&text(given)?, None, "a value handed")?;
+            writing.handed.extend(value);
         }
-        Ok(Self(writing.written()))
+        Ok(Self(writing))
     }
 
     /// The same rules, each marker drawn from its value with `key`, of any
@@ -91,7 +102,11 @@ impl Rules {
     /// redactor is made of them, as an `InvalidRule`.
     #[php(sensitive(key))]
     pub fn with_marker_key(&self, key: BinarySlice<u8>) -> Self {
-        Self(self.0.with_marker_key(key.into()))
+        let key: &[u8] = key.into();
+        Self(Written {
+            marker_key: Some(Secret::new(key.to_vec())),
+            ..self.0.clone()
+        })
     }
 
     /// What a dump shows of them: the marker, and how many known values
@@ -103,8 +118,8 @@ impl Rules {
     pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = ZendHashTable::new();
         shown.insert("marker", self.0.marker())?;
-        shown.insert("known", crate::number::whole(self.0.known()))?;
-        shown.insert("handed", crate::number::whole(self.0.handed()))?;
+        shown.insert("known", crate::number::whole(self.0.known.len()))?;
+        shown.insert("handed", crate::number::whole(self.0.handed.len()))?;
         Ok(shown)
     }
 }
@@ -122,16 +137,101 @@ impl Rules {
     ) -> Result<T, PhpException> {
         match rules {
             Some(rules) => make(&rules.0),
-            None => make(&Written::shipped()),
+            None => make(&Written::new(MARKER, false)),
         }
     }
 }
 
-/// The rule `shape` is, or a `TypeError` where it is no `Shape`.
-fn shape(shape: &Zval) -> Result<serde_json::Value, PhpException> {
+impl Written {
+    /// Rules writing `marker`, each known value by its name where
+    /// `named_known` says, and of every key and shape that ships until they
+    /// are given.
+    fn new(marker: &str, named_known: bool) -> Self {
+        Self {
+            marker: marker.to_owned(),
+            named_known,
+            keys: None,
+            shapes: None,
+            references: None,
+            known: Vec::new(),
+            handed: Vec::new(),
+            marker_key: None,
+        }
+    }
+
+    /// What a redactor of them writes in place of what it removes.
+    pub(super) fn marker(&self) -> &str {
+        &self.marker
+    }
+
+    /// Whether they hand a value, which is a redactor's alone.
+    pub(super) const fn hands(&self) -> bool {
+        !self.handed.is_empty()
+    }
+
+    /// The crate's builder of them, before a redactor is made of it: a
+    /// marker it cannot have is refused only then.
+    ///
+    /// # Errors
+    ///
+    /// A `RuleError` of kind `marker_key` for a key too short to draw
+    /// markers with.
+    pub(super) fn builder(&self) -> Result<Builder, RuleError> {
+        let mut builder = lunarlight_redact::Redactor::builder()
+            .named_known(self.named_known)
+            .marker(&self.marker);
+        if let Some(keys) = &self.keys {
+            builder = builder.keys(keys.clone());
+        }
+        if let Some(references) = &self.references {
+            builder = builder.references(references.clone());
+        }
+        if let Some(shapes) = &self.shapes {
+            builder = builder.shapes(shapes.clone());
+        }
+        if let Some(key) = &self.marker_key {
+            builder = builder.marker_key(MarkerKey::new(key.clone())?);
+        }
+        Ok(builder.known(self.known.clone()))
+    }
+
+    /// The redactor of them, which leaves each value handed where it
+    /// stands alone.
+    ///
+    /// # Errors
+    ///
+    /// A `RuleError` of the kind of the rule that cannot be made.
+    pub(super) fn redactor(&self) -> Result<lunarlight_redact::Redactor, RuleError> {
+        self.builder()?.build()?.handing(&self.handed)
+    }
+}
+
+/// The crate's shape `shape` holds, or a `TypeError` where it is no
+/// `Shape`.
+fn shape(shape: &Zval) -> Result<lunarlight_redact::Shape, PhpException> {
     let shape = shape.extract::<ClassRef<Shape>>();
     let shape = shape.ok_or_else(|| crate::failure::type_error("a shape was expected"))?;
-    Ok(shape.rule.clone())
+    Ok(shape.engine().clone())
+}
+
+/// `value` as a secret named `name`, or none where it is empty, which
+/// stands for every place.
+///
+/// # Errors
+///
+/// A `TypeError` that names `what` where it is not UTF-8.
+fn held(
+    value: &[u8],
+    name: Option<&str>,
+    what: &str,
+) -> Result<Option<Secret<String>>, PhpException> {
+    if value.is_empty() {
+        return Ok(None);
+    }
+    // The bytes are copied only once they are known to be text, straight
+    // into the secret that holds them.
+    let text = std::str::from_utf8(value).map_err(|_| not_text(what))?;
+    Ok(Some(Secret::named_if(name, text)))
 }
 
 /// The name of a known value, its key, or a `TypeError` where that is not

@@ -300,7 +300,10 @@ final class TraceClassesTest extends TestCase
         $refusals = [
             static fn(): Limits => new Limits(records: 0),
             static fn(): Limits => new Limits(batch: 0),
+            static fn(): Limits => new Limits(records: -1),
             static fn(): Limits => new Limits(attributes: -1),
+            static fn(): Limits => new Limits(value: -1),
+            static fn(): Limits => new Limits(wait_ms: -1),
             static fn(): Limits => new Limits(series: -1),
             static fn(): Limits => new Limits(bytes: -1),
         ];
@@ -310,6 +313,32 @@ final class TraceClassesTest extends TestCase
                 self::fail('a limit below none, or no records or batch held, is refused');
             } catch (ValueError) {
             }
+        }
+    }
+
+    public function testAnAnswerNoClientGivesIsRefusedAndAGrpcStatusIsSaid(): void
+    {
+        $endpoint = Endpoint::json(new Secret('https://collector.example/v1/traces'));
+        $tracer = new Tracer('notes', $endpoint, new Redactor());
+        $tracer->begin('work')?->end();
+        $export = $tracer->take();
+        self::assertNotNull($export);
+        foreach ([Answer::of(65536), Answer::of(-1), Answer::unanswered('lost')] as $answer) {
+            try {
+                $tracer->settle($export, $answer);
+                self::fail('an answer no client gives is refused');
+            } catch (ValueError) {
+            }
+        }
+        $meter = new Meter('notes', new Redactor(), 'delta');
+        $meter->counter('requests')->add(1);
+        $endpoint = Endpoint::grpc(new Secret('https://collector.example:4317'), 'metrics');
+        $unavailable = static fn(Export $export): Answer => Answer::of(200, ['grpc-status' => '14']);
+        try {
+            $meter->flush($endpoint, $unavailable);
+            self::fail('a gRPC status other than OK is refused');
+        } catch (ExportError $failed) {
+            self::assertSame(['failed', 14], [$failed->kind, $failed->status]);
         }
     }
 

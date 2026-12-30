@@ -4,34 +4,23 @@
 //! The engine reads JSON, and a PHP value is more than JSON: a list and a
 //! map, an array and an object, a date, a case of an enum, an exception. So
 //! the value is walked here, with PHP's own functions where PHP has one for
-//! it, as for an object written as JSON, and the engine is asked, through
-//! the bridge, what it answers for each string and for each field. A field
-//! is asked of the engine on its own, as an object of one field, so the
-//! engine decides whether its key is a rule, and how its value reads under
-//! that key.
+//! it, as for an object written as JSON, and the crate's redactor is asked
+//! what it answers for each string and for each field. A field is asked of
+//! it on its own, as an object of one field, so the engine decides whether
+//! its key is a rule, and how its value reads under that key.
 
 use ext_php_rs::convert::IntoZval;
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::types::{ArrayKey, ZendHashTable, ZendObject, ZendStr, Zval};
 use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
-use lunarlight_bridge::redact::{MOST_VALUES, Redactor};
-use serde::Deserialize;
+use lunarlight_redact::{MOST_VALUES, Redactor};
 use serde_json::{Map, Number, Value};
 
+use super::Report;
 use super::TooMany;
 use super::redactor::{redacted, text};
-use super::{Fired, Report};
 use crate::keys::key_bytes;
 use crate::{bridged, failure, php};
-
-/// What the bridge answers of a value of one field, `{ "value", "report" }`.
-#[derive(Deserialize)]
-struct Valued {
-    /// The field, as the rules left it.
-    value: Map<String, Value>,
-    /// What fired.
-    report: Fired,
-}
 
 /// How deep a value is read. What is deeper is removed.
 const DEEPEST: usize = 256;
@@ -97,7 +86,7 @@ impl<'a> Walk<'a> {
         // write through to the caller's variable.
         let value = value.dereference();
         if let Some(text) = php::bytes(value) {
-            return php::string(redacted(self.engine, text, self.report)?);
+            return php::string(redacted(self.engine, text, self.report));
         }
         if value.is_null()
             || value.bool().is_some()
@@ -163,7 +152,7 @@ impl<'a> Walk<'a> {
         let mut answer = ZendHashTable::new();
         for (name, value) in fields {
             let name = key_bytes(&name);
-            let shown = redacted(self.engine, &name, self.report)?;
+            let shown = redacted(self.engine, &name, self.report);
             let value = self.field(&name, value, depth)?;
             let shown = ZendStr::new(shown, false);
             let key = ArrayKey::from(&shown);
@@ -184,10 +173,9 @@ impl<'a> Walk<'a> {
         let asked = scalar
             .clone()
             .unwrap_or_else(|| Value::String(String::new()));
-        let (_, alone) = text(self.engine, &name)?;
-        let field = Value::Object(Map::from_iter([(name.clone(), asked)]));
+        let (_, alone) = text(self.engine, &name);
         // One field of one value is fewer than the engine reads.
-        let (answered, fired) = self.asked(&field)?;
+        let (answered, fired) = self.asked(&name, asked)?;
         let marked = answered
             .as_str()
             .is_some_and(|text| self.engine.is_marker(text));
@@ -215,31 +203,41 @@ impl<'a> Walk<'a> {
             // or nothing.
             return Ok(true);
         };
-        if *answered != text(self.engine, written)?.0 {
+        if *answered != text(self.engine, written).0 {
             return Ok(true);
         }
         // The text is the marker with or without a key, so the key is asked
         // about a value it removes whatever it holds.
-        let field = Value::Object(Map::from_iter([(name.to_owned(), Value::Array(vec![]))]));
         Ok(self
-            .asked(&field)
+            .asked(name, Value::Array(vec![]))
             .is_ok_and(|(answered, _)| answered.as_str() == Some(self.marker)))
     }
 
-    /// What the engine answers for `field`, an object of one field: what
-    /// stands under it, and what fired.
+    /// What the engine answers for `value` under `name`, as an object of
+    /// that one field: what stands under it, and what fired.
     ///
     /// # Errors
     ///
     /// An `Error` where the engine refuses it, which it does for no value
-    /// of one field: the failure is the bridge's own.
-    fn asked(&self, field: &Value) -> Result<(Value, Fired), PhpException> {
-        let answer = self.engine.value(&field.to_string()).ok();
-        let answer = answer.ok_or(("a value cannot be redacted", REFUSED));
-        let answer = answer.map_err(failure::unmet)?;
-        // The engine answers an object of one field for one.
-        let Valued { value, report } = bridged::typed(answer)?;
-        Ok((value.into_values().next().unwrap_or_default(), report))
+    /// of one field.
+    fn asked(
+        &self,
+        name: &str,
+        value: Value,
+    ) -> Result<(Value, lunarlight_redact::Report), PhpException> {
+        let mut field = Value::Object(Map::from_iter([(name.to_owned(), value)]));
+        let mut fired = lunarlight_redact::Report::default();
+        self.engine
+            .value_reported(&mut field, &mut fired)
+            .ok()
+            .ok_or(("a value cannot be redacted", REFUSED))
+            .map_err(failure::unmet)?;
+        // The engine answers an object of one field for one, its key the
+        // name as the rules left it.
+        let answered = field
+            .as_object_mut()
+            .and_then(|fields| fields.values_mut().next());
+        Ok((answered.map(std::mem::take).unwrap_or_default(), fired))
     }
 
     /// The marker of a value that could not be read to its end.

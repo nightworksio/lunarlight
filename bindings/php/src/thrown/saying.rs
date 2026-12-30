@@ -115,6 +115,7 @@ impl<T: RegisteredClass> Made<T> {
         feature = "sse",
         feature = "statement",
         feature = "toml",
+        feature = "trace",
         feature = "units",
         feature = "webhook",
         feature = "yaml"
