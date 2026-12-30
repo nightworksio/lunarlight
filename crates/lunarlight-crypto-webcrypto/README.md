@@ -6,7 +6,7 @@ The ports of `lunarlight-crypto` carried out with the host's WebCrypto,
 `WebCrypto` signs, verifies, seals, agrees secrets and seals push
 messages as every implementation of the ports does, byte for byte where
 the port writes out its bytes: the same signature where an algorithm
-draws nothing, and the same sealed value for the same nonce.
+draws nothing, and the same sealed value for the same salt and nonce.
 
 The work is the host's, done in its own native code, so a Worker carries
 no AES, no RSA and no ECDSA of its own, and its module stays small: what
@@ -59,8 +59,8 @@ made on, which in a Worker is the only one.
   private value as a JavaScript string, which nothing zeroes, so such a
   key is best written with its public key in it.
 - A value sealed with AES-256-GCM under the key HKDF-SHA256 derives, both
-  WebCrypto's, as the port writes it, its nonce drawn from the
-  `Random` the implementation is made with.
+  WebCrypto's, as the port writes it, its salt and its nonce drawn
+  from the `Random` the implementation is made with.
 - A secret agreed on P-256 by ECDH, and a push message and a coded body
   sealed in RFC 8188's `aes128gcm` as RFC 8291 has them, each with
   WebCrypto's ECDH, HKDF and AES-128-GCM. A public point is checked
