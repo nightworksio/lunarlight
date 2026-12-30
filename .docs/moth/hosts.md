@@ -11,6 +11,7 @@ On any other runtime, write [a host of your own](own-host.md).
 | Host | Store | SQL | Queue | Scheduled job | Connection held |
 |---|---|---|---|---|---|
 | a native process, `moth-tokio` | Postgres or SQLite | Postgres, SQLite | a table in the database | a timer | yes |
+| Fetch, `moth-fetch`: Workers, Deno, Node, Bun | what the JavaScript hands in | what the JavaScript hands in | none | the JavaScript's timer, or a Worker's cron trigger | no |
 | Cloudflare Workers, `moth-workers` | D1, a Durable Object | D1 | Workers Queues | a cron trigger | in the isolate, and in a Durable Object |
 | any host of `wasi:http`, `moth-wasi` | none | none | none | none | no |
 | Spin, `moth-spin` | Spin's key-value store | Spin's SQLite, or Postgres | a table, polled at each cron tick | Spin's cron trigger | no |
@@ -214,6 +215,69 @@ A header from any other address is never read. The proxy must add to the
 header or replace it, and pass the client's `Host` on: the host it names is
 not taken, so tell `App::listening`, `Csrf` and your callbacks the address
 your clients reach.
+
+## Fetch: Workers, Deno, Node and Bun
+
+[`lunarlight-moth-fetch`](../../crates/lunarlight-moth-fetch/README.md)
+builds one wasm module that each runtime of Fetch serves. It imports
+nothing of any runtime's: every port is a member of the object the
+JavaScript hands in, `fetch`, `secret(name)`, `vars`, `sql(kind)`,
+`kv(kind)`, `ai`, `streams` and `connect`.
+
+<!-- from: crates/lunarlight-moth-fetch/src/lib.rs -->
+
+```rust
+use std::error::Error;
+
+use lunarlight_moth::App;
+use lunarlight_moth_fetch::{Console, Fetch, Ports, serve};
+
+/// What the application's handlers use, as this host gives it.
+struct Context {
+    region: String,
+}
+
+async fn home() -> &'static str {
+    "hello"
+}
+
+fn build(ports: &Ports) -> Result<Fetch<Context>, Box<dyn Error>> {
+    let context = Context { region: ports.var("REGION")? };
+    let app = App::new(context).log(Console).get("/", home)?;
+    Ok(Fetch::new(app))
+}
+
+serve!(build);
+```
+
+The crate's `fetch.js` is imported by the runtime's main module, and its
+`node.js` serves the module in Node:
+
+```text
+import { readFileSync } from "node:fs";
+
+import * as app from "./app.js";
+import { host, every } from "./fetch.js";
+import { listen } from "./node.js";
+
+app.initSync({ module: readFileSync("./app_bg.wasm") });
+const served = host(app, { vars: process.env, secret: (name) => process.env[name], fetch });
+await listen(served, { port: 8080 });
+every(served);
+```
+
+Each request is handed in with `given`: `client`, who sent it,
+`waitUntil(promise)`, which the work after its answer is handed to, and
+`wake(job, at)`, which a job the answer wakes is handed to. Where no
+`waitUntil` is handed in, one that logs what the work threw is; where no
+`wake` is, the job runs at its instant within `waitUntil`.
+
+The runtime has no cron of the application's own: `jobs()` names each
+job with its period, `run(job, at)` runs one, and `every(served)` runs
+them all by `setTimeout`. `limits()` reads the body limit, the
+connections, the time a request has to arrive and the time a connection
+is held, which `node.js` keeps to: thirty seconds and five minutes
+unless you set them, as a native host gives a request and a connection.
 
 ## Cloudflare Workers
 

@@ -6,6 +6,7 @@ is made of; this part says each host it runs on, and what each gives it.
 | Host | Crate | A request arrives through | Store | SQL | Queue | Scheduled job | Connection held |
 |------|-------|---------------------------|-------|-----|-------|---------------|-----------------|
 | A native process | `moth-tokio` | `hyper` | `store-postgres`, `store-sqlite` | postgres, sqlite | a table in the SQL store | a timer | yes |
+| Fetch: Workers, Deno, Node, Bun | `moth-fetch` | a `Request` of Fetch, handed in from JavaScript | what the JavaScript hands in | what the JavaScript hands in | none | the JavaScript's timer, by `run(job, at)` | no |
 | Cloudflare Workers | `moth-workers` | `worker` | `store-d1`, `store-durable-object` | D1 | Workers Queues | a cron trigger | in the isolate, and in a Durable Object |
 | Any host of `wasi:http` | `moth-wasi` | `wasip2`'s wasi-http | none | none | none | none | no |
 | Spin | `moth-spin` | `wasip2`'s wasi-http | `store-spin` | Spin's SQLite, or a Postgres server Spin reaches | a table in the SQL store, polled at each tick of the cron trigger | Spin's cron trigger | no |
@@ -74,6 +75,7 @@ and Spin on `wasm32-wasip2`, and Fastly Compute on `wasm32-wasip1`.
 |---|---|
 | A native process | the application |
 | Cloudflare Workers | Cloudflare's edge, by its own rules, so the application packs none |
+| A runtime of Fetch, `moth-fetch` | the application, unless the runtime says it `packs` |
 | A host of `wasi:http` | the application |
 | Spin | the application |
 | Fastly Compute | the application: Fastly packs what a service sends only where it asks, with `X-Compress-Hint` |
@@ -163,7 +165,7 @@ instants EventBridge counts from the rule and not from the epoch.
 
 ## A host of an application's own
 
-The kit has a host for the six platforms above and no other. On another
+The kit has a host for the seven platforms above and no other. On another
 runtime an application serves itself, through the core's `handover`, which
 `moth-workers`, `moth-wasi`, `moth-spin` and `moth-lambda` are written over
 too. `hyper` and Fastly hand over the `http` crate's own types, and need none
@@ -376,6 +378,55 @@ each is the application's code to set and no variable of the environment.
   before a request costs this process anything, and it alone bounds how
   slowly a client reads. An address the application does not know for a
   proxy's would hold all of its clients to one's places.
+
+## Fetch
+
+`moth-fetch` runs an application as one module of
+`wasm32-unknown-unknown` that Cloudflare Workers, Deno, Node and Bun each
+serve, through `web-sys`'s `Request`, `Response` and streams. It names
+nothing of any runtime's, and is `moth-fetch-handler` with every port handed
+in from JavaScript.
+
+- **Ports handed in.** The JavaScript hands in one object of ports, and
+  the module reads each by a member: `fetch` and `connect` for egress,
+  held to a policy; `vars` and `secret(name)`; `sql(kind)` and `kv(kind)`,
+  of which the application makes the adapter of that kind; `ai`,
+  `streams` and any other by its name. A port that is not handed in is
+  `Unbound`, which names it and no value.
+- **One application for each isolate or process.** The first event builds
+  the application from the ports and starts it; the events that arrive
+  while it starts wait for that start, and one that fails leaves nothing
+  started, so that the next event tries again.
+- **Requests.** As on a Worker: a request's method, URL and headers become
+  an `http` crate `Request`, and a body is read as far as the application
+  reads one, one byte past its limit at most. `given.client` is who sent
+  it, where the runtime says; a Worker trusts `CF-Connecting-IP` instead.
+  A WebSocket is answered `500`, `Unserved::Unheld`, as Fetch has no way
+  to hold one.
+- **How the runtime serves.** An edge that does more than Fetch asks says
+  so by two more members of the ports. `packs: true` is one that packs
+  what it sends by the client's `Accept-Encoding` and rewrites that header
+  first, as workerd does, so the application packs nothing. `pipe(length)`
+  makes a pipe that sends a body of that length with its `Content-Length`,
+  as workerd's `FixedLengthStream` does, for an edge that sends a stream
+  of no length of its own in chunks. Without either, the application
+  packs its own answers and a body goes through Fetch's `TransformStream`.
+- **Work after an answer.** It is handed to `given.waitUntil`, and where
+  none is handed in to one that writes what the work threw to the
+  console.
+- **A job an answer wakes.** A handler's answer carries a `Wake`, a job's
+  name and an instant. It is handed to `given.wake(job, at)`, and where
+  none is handed in the job runs at its instant within `waitUntil`.
+- **Scheduled jobs.** `jobs()` names each job with its period in
+  milliseconds where it has one, `next(after)` the one due first,
+  `run(job, at)` runs one for its instant and then the work after it,
+  and `every()` of `fetch.js` runs each at its instant by `setTimeout`.
+- **Limits.** `limits()` answers `{ body, connections, read, held }`, the
+  body limit in bytes and the times in milliseconds, which the
+  JavaScript keeps to as `node.js` does. A request has thirty seconds to
+  arrive and a connection is held five minutes at most unless the host is
+  told otherwise, as a native process gives each and as `StreamBounds`
+  holds a body that goes by in pieces, so no client holds one for ever.
 
 ## Cloudflare Workers
 

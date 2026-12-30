@@ -162,12 +162,22 @@ files = [
 [[crate]]
 package = "lunarlight-moth-fetch-handler"
 tests = "workerd"
+test-packages = ["lunarlight-moth-fetch"]
 files = [
     "crates/lunarlight-moth-fetch-handler/src/asked.rs",
     "crates/lunarlight-moth-fetch-handler/src/given.rs",
     "crates/lunarlight-moth-fetch-handler/src/ports.rs",
     "crates/lunarlight-moth-fetch-handler/src/voice.rs",
     "crates/lunarlight-moth-fetch-handler/src/written.rs",
+]
+
+# Moth over Fetch: the entry points, which its example module exercises in
+# Node and inside workerd.
+[[crate]]
+package = "lunarlight-moth-fetch"
+tests = "workerd"
+files = [
+    "crates/lunarlight-moth-fetch/src/entry.rs",
 ]
 
 # Moth served by a Spin component, and the host it reaches through Spin.

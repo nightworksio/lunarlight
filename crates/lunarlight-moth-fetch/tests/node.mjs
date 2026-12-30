@@ -1,0 +1,127 @@
+// Builds the example `conformance_fetch`, the application every host is held to, into
+// one module, serves it in Node through this crate's fetch.js and node.js, and asks it
+// the shared suite of vectors/moth/hosts/ over HTTP; then what this host adds: the ports
+// handed in, the limits it reads, its jobs run by their names, and a job an answer wakes,
+// handed to the `wake` handed in and else run within `waitUntil`. Prints that it
+// conforms, or each answer that was not the one its case expects.
+import { execFileSync } from "node:child_process";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+import { conform, leaving, listening, overHttp, said } from "../../lunarlight-moth/tests/hosts.mjs";
+
+const crate = join(import.meta.dirname, "..");
+const built = execFileSync(
+  "cargo",
+  ["build", "--locked", "--example", "conformance_fetch", "--target", "wasm32-unknown-unknown", "--message-format", "json"],
+  { cwd: crate, encoding: "utf8", maxBuffer: 2 ** 30, stdio: ["ignore", "pipe", "inherit"] },
+);
+const wasm = JSON.parse(built.match(/"[^"]*conformance_fetch\.wasm"/)[0]);
+
+// What the application and the host wrote to the console, each line as the text
+// of what it was handed, kept for the suite and written to the standard error, so
+// that the standard output holds what this script says alone.
+let log = "";
+for (const level of ["debug", "info", "warn", "error"]) {
+  console[level] = (...parts) => {
+    const line = parts.map((part) => (typeof part === "string" ? part : JSON.stringify(part))).join(" ");
+    log += `${line}\n`;
+    process.stderr.write(`${line}\n`);
+  };
+}
+
+// The ports the application is built with: a variable, a secret, and the runtime's own
+// `fetch`.
+const ports = {
+  vars: { REGION: "eu-west" },
+  secret: (name) => (name === "TOKEN" ? "hunter2" : undefined),
+  fetch: (request) => fetch(request),
+};
+
+const out = mkdtempSync(join(tmpdir(), "lunarlight-"));
+const failures = [];
+const check = (what, held) => {
+  if (!held) failures.push(what);
+};
+try {
+  execFileSync("wasm-bindgen", ["--target", "web", "--out-dir", out, "--out-name", "app", wasm]);
+  copyFileSync(join(crate, "fetch.js"), join(out, "fetch.js"));
+  copyFileSync(join(crate, "node.js"), join(out, "node.js"));
+  const app = await import(join(out, "app.js"));
+  app.initSync({ module: readFileSync(join(out, "app_bg.wasm")) });
+  const { host, every } = await import(join(out, "fetch.js"));
+  const { listen } = await import(join(out, "node.js"));
+
+  const served = host(app, ports);
+  const server = await listen(served, { hostname: "127.0.0.1" });
+  const { port } = server.address();
+  try {
+    const send = overHttp(port);
+    await listening(send);
+    // A panic traps, and Node answers nothing in the application's place.
+    failures.push(...(await conform(send, { unwinds: false, files: false, leave: leaving(port, () => log) })));
+
+    // The ports handed in.
+    const get = (path) => send({ method: "GET", path, headers: [["host", "localhost"]], body: "" });
+    const region = await get("/region");
+    check(`the variable handed in: ${region.status} ${region.body}`, region.status === 200 && region.body === "eu-west");
+    const token = await get("/token");
+    check(`the secret handed in: ${token.status} ${token.body}`, token.status === 200 && token.body === "7");
+
+    // The limits the host keeps to.
+    const limits = await served.limits();
+    const kept = JSON.stringify(limits);
+    check(`the limits: ${kept}`, kept === JSON.stringify({ body: 16, connections: 512, read: 30_000, held: 60_000 }));
+
+    // The jobs, run by their names.
+    const jobs = JSON.stringify(await served.jobs());
+    check(`the jobs: ${jobs}`, jobs === JSON.stringify([{ name: "tick", every: 3_600_000 }]));
+    const now = Date.now();
+    const next = await served.next(now);
+    const hour = 3_600_000;
+    check(`the job due first: ${JSON.stringify(next)}`, next?.name === "tick" && next.at > now && next.at <= now + hour);
+    const before = log.length;
+    await served.run("tick", next?.at);
+    check("a job run by its name says it ran", log.slice(before).includes("ticked"));
+    const unknown = await served.run("tock").then(
+      () => "ran",
+      (error) => String(error),
+    );
+    check(`a job of no name the application has: ${unknown}`, unknown.includes("lunarlight-moth-fetch") && unknown !== "ran");
+    const untimed = await served.run("tick", 1.5).then(
+      () => "ran",
+      (error) => String(error),
+    );
+    check(`a job for no instant: ${untimed}`, untimed.includes("no whole number"));
+
+    // A job an answer wakes, handed to the `wake` handed in.
+    const woken = [];
+    const at = Date.now() + 200;
+    const asked = new Request(`http://localhost/wake?at=${at}`, { method: "POST" });
+    const answer = await served.fetch(asked, { wake: (job, when) => woken.push([job, when]) });
+    check(`an answer that wakes a job: ${answer.status}`, answer.status === 200 && (await answer.text()) === "woken");
+    check(`the job it wakes is handed to wake: ${JSON.stringify(woken)}`, JSON.stringify(woken) === JSON.stringify([["tick", at]]));
+
+    // And, where none is handed in, run at its instant within `waitUntil`.
+    const waited = [];
+    const ticked = log.length;
+    const late = new Request(`http://localhost/wake?at=${Date.now() + 200}`, { method: "POST" });
+    await served.fetch(late, { waitUntil: (work) => waited.push(work) });
+    check(`the job it wakes waits within waitUntil: ${waited.length}`, waited.length === 1);
+    await Promise.all(waited);
+    check("the job it wakes runs at its instant", log.slice(ticked).includes("ticked"));
+
+    // The jobs run each at its instant until they are stopped.
+    const stop = every(served);
+    await sleep(100);
+    stop();
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
+} finally {
+  rmSync(out, { recursive: true });
+}
+said(failures);

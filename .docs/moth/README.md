@@ -9,6 +9,7 @@ and commands, and a host crate runs it.
 | Host | Crate | Runs on |
 |---|---|---|
 | a native process | [`lunarlight-moth-tokio`](../../crates/lunarlight-moth-tokio/README.md) | `hyper` over `tokio`, Postgres or SQLite |
+| Fetch: Workers, Deno, Node, Bun | [`lunarlight-moth-fetch`](../../crates/lunarlight-moth-fetch/README.md) | one wasm module, every port handed in from JavaScript |
 | Cloudflare Workers | [`lunarlight-moth-workers`](../../crates/lunarlight-moth-workers/README.md) | D1, KV, R2, Queues, Workflows, Durable Objects |
 | any host of `wasi:http` | [`lunarlight-moth-wasi`](../../crates/lunarlight-moth-wasi/README.md) | its incoming handler alone, as `wasmtime serve` runs one |
 | Spin | [`lunarlight-moth-spin`](../../crates/lunarlight-moth-spin/README.md) | Spin's HTTP and cron triggers, its SQLite and key-value |

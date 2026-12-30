@@ -1,0 +1,336 @@
+//! What the JavaScript in front of the application hands its events to: a
+//! request, a job run by its name, and what it reads of the application
+//! before it serves it. This file compiles only for wasm32-unknown-unknown,
+//! and is proved by the example module, which tests/node.mjs serves in Node
+//! and tests/workerd.mjs inside workerd.
+
+use std::future::Future;
+use std::pin::Pin;
+use std::rc::Rc;
+use std::time::SystemTime;
+
+use js_sys::{Array, Object, Reflect};
+use lunarlight_clock::{Clock as _, SystemClock};
+use lunarlight_egress_fetch::FetchTimer;
+use lunarlight_moth::{Hold, Log as _, StartError, Then, Wake, note_panics};
+use lunarlight_moth_fetch_handler::{
+    Answered, Answering, Carried, Console, Gate, Given, Over, Ports, Unserved, Voice, answered,
+    head_of, instant, millis, respond, span_millis, woke,
+};
+use wasm_bindgen::JsValue;
+use web_sys::Request;
+
+use crate::host::{Fetch, Host};
+
+/// Who speaks for this host.
+const VOICE: Voice = Voice::of("lunarlight-moth-fetch");
+
+/// What this host writes its answers with, of the ports handed in: the
+/// runtime's `setTimeout`, and the pipe the ports make, the runtime's own
+/// where they hand one in and Fetch's otherwise.
+fn over(ports: &Ports) -> Over<FetchTimer, Ports> {
+    Over {
+        voice: VOICE,
+        timer: FetchTimer,
+        pipe: ports.clone(),
+    }
+}
+
+/// What is thrown where an instant handed in is no time.
+const UNTIMED: &str =
+    "an instant was handed in that is no whole number of milliseconds since the epoch";
+
+/// The instant `at` names in milliseconds since the epoch, or now where it
+/// names none.
+///
+/// # Errors
+///
+/// What is thrown where `at` is no whole number of milliseconds since the
+/// epoch; the clock tells no instant that is none.
+fn at_or_now(at: &JsValue) -> Result<SystemTime, JsValue> {
+    let at = match at.as_f64() {
+        Some(at) => instant(at),
+        None => SystemTime::try_from(SystemClock.now()).ok(),
+    };
+    at.ok_or_else(|| VOICE.thrown(&UNTIMED))
+}
+
+/// A start under way, its context's type forgotten.
+type Starting = Pin<Box<dyn Future<Output = Result<Host, StartError>>>>;
+
+/// What builds the application with the ports handed in and starts it: no
+/// start where it could not be built.
+type Build = dyn Fn(&Ports) -> Option<Starting>;
+
+/// `build`, its context's type forgotten.
+fn erased<C, K, E, F>(build: F) -> Rc<Build>
+where
+    C: Send + Sync + 'static,
+    K: Hold,
+    F: Fn(&Ports) -> Result<Fetch<C, K>, E> + 'static,
+{
+    Rc::new(move |ports: &Ports| {
+        let fetch = build(ports).ok()?;
+        let noting = fetch.start_noting(ports.packs(), |line| Console.write(line));
+        let starting: Starting = Box::pin(noting);
+        Some(starting)
+    })
+}
+
+thread_local! {
+    /// The application this isolate or process serves, once it started.
+    ///
+    /// It is the one state of the process in Moth, and the runtime forces
+    /// it: the JavaScript hands each event to a function the module exports,
+    /// and nothing of one event to the next, so what is to outlive an event
+    /// is kept by the module or built again for each. It is read by
+    /// [`started`] alone, which hands the application on as a value; no other
+    /// code finds it here. JavaScript runs on one thread, so a state of the
+    /// thread is a state of the isolate or the process.
+    static STARTED: Rc<Gate<Rc<Host>>> = Rc::new(Gate::new());
+}
+
+/// The application this isolate or process serves, built with `ports` and
+/// started by the first event that finds none, as `Gate` says; `None` where
+/// it could not be built or did not start, which the event that tried
+/// logged.
+///
+/// A build's error is not written: its words may quote whatever a port
+/// answered. A start's names its step and not its error, as Moth's own
+/// explanation of a start withholds it.
+async fn started(ports: &Ports, build: &Build) -> Option<Rc<Host>> {
+    let gate = STARTED.with(Rc::clone);
+    gate.started(|| async {
+        // The application's own redactor takes this over once it started.
+        note_panics(|line| Console.write(line));
+        let Some(starting) = build(ports) else {
+            VOICE.said(None, "the application could not be built");
+            return None;
+        };
+        match starting.await {
+            Ok(host) => Some(Rc::new(host)),
+            Err(failed) => {
+                VOICE.said(
+                    None,
+                    format_args!("the application did not start: {failed}"),
+                );
+                None
+            }
+        }
+    })
+    .await
+}
+
+/// The application `build` makes, started with `ports`.
+///
+/// # Errors
+///
+/// An error saying it did not start.
+async fn host_of<C, K, E, F>(build: F, ports: JsValue) -> Result<Rc<Host>, JsValue>
+where
+    C: Send + Sync + 'static,
+    K: Hold,
+    F: Fn(&Ports) -> Result<Fetch<C, K>, E> + 'static,
+{
+    let ports = Ports::new(ports);
+    started(&ports, &*erased(build))
+        .await
+        .ok_or_else(|| VOICE.thrown(&Unserved::Unstarted))
+}
+
+/// A request: `request`, answered by the application that `build` makes
+/// with `ports`. The work the application does once it has answered is
+/// handed to the `waitUntil` of `given`, and a job its answer wakes to the
+/// `wake` of `given`, as [`Given`] says.
+///
+/// # Errors
+///
+/// What the runtime threw as the response was made.
+pub async fn fetch<C, K, E, F>(
+    build: F,
+    request: &Request,
+    ports: JsValue,
+    given: JsValue,
+) -> Answered
+where
+    C: Send + Sync + 'static,
+    K: Hold,
+    F: Fn(&Ports) -> Result<Fetch<C, K>, E> + 'static,
+{
+    let given = Given::new(given);
+    let ports = Ports::new(ports);
+    let Some(host) = started(&ports, &*erased(build)).await else {
+        return unserved(None, &Unserved::Unstarted);
+    };
+    let app = host.app.as_ref();
+    let head = match head_of(request, &host.trusted, given.client()) {
+        Ok(head) => head,
+        Err(unreceived) => return unserved(Some(app), &Unserved::Head(unreceived)),
+    };
+    let mut wake = None;
+    let seen = |answer: &mut lunarlight_moth::Response| wake = Wake::taken(answer);
+    let over = over(&ports);
+    let carried = answered(&over, app, head, request, None, seen, |_| {}).await;
+    let answer = match carried {
+        Carried::Sent(answer) => answer,
+        Carried::Socket { .. } => unserved(Some(app), &Unserved::Unheld),
+    };
+    afterwards(app, &given);
+    if let Some(wake) = wake {
+        woken(&host, &given, wake, over);
+    }
+    answer
+}
+
+/// Hands the work `app` does once it has answered to `given`'s `waitUntil`,
+/// which keeps the runtime going until it is done.
+fn afterwards(app: &dyn Answering, given: &Given) {
+    if let Some(work) = app.afterwards(Then::Stops) {
+        given.wait_until(work);
+    }
+}
+
+/// Hands `wake` to `given`'s `wake`, or, where it has none, waits until its
+/// instant within `given`'s `waitUntil` and fires the job then, and the work
+/// after it, as `over` writes what the host says.
+fn woken(host: &Rc<Host>, given: &Given, wake: Wake, over: Over<FetchTimer, Ports>) {
+    if given.woken(&wake) {
+        return;
+    }
+    let host = Rc::clone(host);
+    let after = given.clone();
+    given.wait_until(Box::pin(send_wrapper::SendWrapper::new(async move {
+        let app = host.app.as_ref();
+        woke(&over, app, &wake).await;
+        afterwards(app, &after);
+    })));
+}
+
+/// A job run: `job` of the application that `build` makes with `ports`, for
+/// the instant `due` names in milliseconds since the epoch, or for now where
+/// it names none; and then the work the application does once it has run,
+/// handed to the `waitUntil` of `given`.
+///
+/// It is what a timer of the JavaScript's own calls at each instant a job is
+/// due, as `setInterval` runs a job of a period and a Worker's `scheduled`
+/// one of a cron trigger.
+///
+/// # Errors
+///
+/// An error saying the application did not start, that `due` is no instant,
+/// or that the job is none of the application's or failed, naming it; the
+/// application logged what failed.
+pub async fn run<C, K, E, F>(
+    build: F,
+    ports: JsValue,
+    job: &str,
+    due: JsValue,
+    given: JsValue,
+) -> Result<(), JsValue>
+where
+    C: Send + Sync + 'static,
+    K: Hold,
+    F: Fn(&Ports) -> Result<Fetch<C, K>, E> + 'static,
+{
+    let host = host_of(build, ports).await?;
+    let due = at_or_now(&due)?;
+    let app = host.app.as_ref();
+    let ran = app.fire(job, due).await;
+    afterwards(app, &Given::new(given));
+    ran.map_err(|failed| VOICE.thrown(&failed))
+}
+
+/// The jobs of the application that `build` makes with `ports`: an array of
+/// `{ name, every }`, `every` the milliseconds between two of its instants
+/// where it fires every so many minutes, and `undefined` otherwise.
+///
+/// # Errors
+///
+/// An error saying the application did not start.
+pub async fn jobs<C, K, E, F>(build: F, ports: JsValue) -> Result<JsValue, JsValue>
+where
+    C: Send + Sync + 'static,
+    K: Hold,
+    F: Fn(&Ports) -> Result<Fetch<C, K>, E> + 'static,
+{
+    let host = host_of(build, ports).await?;
+    let jobs = host.app.jobs().into_iter().map(|job| {
+        let every = job
+            .every
+            .map_or(JsValue::UNDEFINED, |every| span_millis(every).into());
+        object(&[("name", job.name.into()), ("every", every)])
+    });
+    Ok(jobs.collect::<Array>().into())
+}
+
+/// The job of the application that `build` makes with `ports` that is due
+/// first after `after`, milliseconds since the epoch, or after now where it
+/// names none: `{ name, at }`, `at` in milliseconds since the epoch, or
+/// `undefined` where none is due.
+///
+/// # Errors
+///
+/// An error saying the application did not start, or that `after` is no
+/// instant.
+pub async fn next_due<C, K, E, F>(
+    build: F,
+    ports: JsValue,
+    after: JsValue,
+) -> Result<JsValue, JsValue>
+where
+    C: Send + Sync + 'static,
+    K: Hold,
+    F: Fn(&Ports) -> Result<Fetch<C, K>, E> + 'static,
+{
+    let host = host_of(build, ports).await?;
+    let after = at_or_now(&after)?;
+    let Some((name, at)) = host.app.next_due(after) else {
+        return Ok(JsValue::UNDEFINED);
+    };
+    Ok(object(&[("name", name.into()), ("at", millis(at).into())]))
+}
+
+/// The limits the application that `build` makes with `ports` is served
+/// within: `{ body, connections, read, held }`, `body` the most bytes of a
+/// body it reads, `undefined` where it reads any, `read` and `held` in
+/// milliseconds, as [`HostLimits`](crate::HostLimits) says of each.
+///
+/// # Errors
+///
+/// An error saying the application did not start.
+pub async fn limits<C, K, E, F>(build: F, ports: JsValue) -> Result<JsValue, JsValue>
+where
+    C: Send + Sync + 'static,
+    K: Hold,
+    F: Fn(&Ports) -> Result<Fetch<C, K>, E> + 'static,
+{
+    let host = host_of(build, ports).await?;
+    let limits = host.limits();
+    let body = limits.body.map_or(JsValue::UNDEFINED, |body| {
+        let body = u32::try_from(body).unwrap_or(u32::MAX);
+        JsValue::from(body)
+    });
+    Ok(object(&[
+        ("body", body),
+        ("connections", limits.connections.into()),
+        ("read", span_millis(limits.read).into()),
+        ("held", span_millis(limits.held).into()),
+    ]))
+}
+
+/// An object of `members`.
+fn object(members: &[(&str, JsValue)]) -> JsValue {
+    let made = Object::new();
+    for (name, value) in members {
+        // An object made here takes every member it is given.
+        let _set = Reflect::set(&made, &(*name).into(), value);
+    }
+    made.into()
+}
+
+/// The host's own answer, `unserved` says why, with a line on the console
+/// through `app`'s redactor, where the host holds an application.
+fn unserved(app: Option<&dyn Answering>, unserved: &Unserved) -> Answered {
+    VOICE.said(app, unserved);
+    respond(&unserved.sent())
+}

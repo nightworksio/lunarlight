@@ -1,8 +1,9 @@
 # A host of your own
 
-Five hosts are built: [tokio, Workers, Spin, Fastly and Lambda](hosts.md). To
-serve an application on another runtime, write the host yourself: Deno, Node,
-Bun, a plain `wasi:http` server, or whatever hands you a request.
+Six hosts are built: [tokio, Fetch for Workers, Deno, Node and Bun, Workers,
+Spin, Fastly and Lambda](hosts.md). To serve an application on another
+runtime, write the host yourself: a plain `wasi:http` server, or whatever
+hands you a request.
 
 `lunarlight_moth::handover` is what lies between the two. `Received` takes a
 request as plain texts and bytes, and `Sent` gives an answer back as such. The

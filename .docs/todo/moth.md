@@ -281,6 +281,22 @@ P9.96 and P9.100. Before P10.18: P9.97.
       body. `moth-workers`, `moth-spin` and `moth-lambda` are written over it.
       A guide's page has a host of one's own whole, which the core's tests ask
       the hosts' suite. It adds no host crate and no dependency.
+- [ ] **P10.104 One module for every runtime of Fetch.** (L) `moth-fetch`
+      serves an application on Workers, Deno, Node and Bun from one wasm
+      module that imports nothing of any runtime's. Every port is handed in
+      from JavaScript: `fetch`, `secret(name)`, `vars`, `sql(kind)`,
+      `kv(kind)`, `ai`, `streams`, and a socket opener, `connect`, as the
+      kit's socket port takes one. Each request is handed `waitUntil`, a
+      function of a promise (a Worker's `ctx.waitUntil`, elsewhere one that
+      catches and logs), which each answer's work after it goes to. An
+      answer may carry a `Wake`, a job and an instant, handed to `wake` or,
+      where none is, run within `waitUntil`. The host names each job with
+      its period and runs one by its name, which Node and Deno call by a
+      timer; a Worker's cron of one job is P10.100. `limits()` reads the
+      body limit, the connections, the read time and the hold time.
+      It stands on `moth-fetch-handler`, P10.102, as `moth-workers` does,
+      and neither names the other; `node.js` serves it in Node. The shared
+      suite runs it in Node and inside workerd.
 - [ ] **P10.105 A plain `wasi:http` host.** (M) `moth-wasi`: a component of
       `wasi:http`'s proxy world that imports its incoming handler, its
       outgoing handler, `wasi:cli`'s environment and `wasi:filesystem`'s

@@ -1,0 +1,76 @@
+// The module in front of an application served by lunarlight-moth-fetch: the
+// application's glue, as `wasm-bindgen --target web --out-name app` writes it,
+// once instantiated, served with the ports handed in. It imports nothing, so a
+// Worker, Deno, Node and Bun each load it as it is.
+//
+// `host(app, ports)` is the application: `app` the glue's exports, `ports` the
+// object of ports the application is built with. Each event is handed on with
+// `given`, what the runtime has beside it: `waitUntil(promise)`, which keeps it
+// going until the work after an answer is done, `wake(job, at)`, where a job an
+// answer woke is left, and `client`, who sent the request.
+//
+// Two more members of `ports` say how a runtime that does more than Fetch asks
+// serves it: `packs: true`, where it packs what it sends by the client's
+// `Accept-Encoding` itself, and `pipe(length)`, a pipe of `{ writable, readable }`
+// that sends a body of `length` bytes with that `Content-Length`, where it sends a
+// stream of no length of its own in chunks.
+
+// Where nothing waits for the work after an answer, as a process that goes on
+// needs nothing to, the work runs by itself, and what it threw is written.
+export const logged = (work) => {
+  work.catch((error) => console.error("lunarlight-moth-fetch: the work after an answer threw", error));
+};
+
+// `given`, with a `waitUntil` that writes what the work threw where it has none.
+const completed = (given = {}) => ({ waitUntil: logged, ...given });
+
+// The application the glue `app` serves, built with `ports` by the first event
+// it is handed.
+export const host = (app, ports) => ({
+  // The answer to `request`, a `Request` of Fetch.
+  fetch: (request, given) => app.mothFetch(request, ports, completed(given)),
+  // The job `job` run for the instant `at`, in milliseconds since the epoch, or
+  // for now.
+  run: (job, at, given) => app.mothRun(ports, job, at, completed(given)),
+  // Each job, `{ name, every }`, `every` its period in milliseconds where it
+  // has one.
+  jobs: () => app.mothJobs(ports),
+  // The job due first after `after`, or after now: `{ name, at }`, or nothing.
+  next: (after) => app.mothNext(ports, after),
+  // What the host keeps to: `{ body, connections, read, held }`.
+  limits: () => app.mothLimits(ports),
+});
+
+// The longest `setTimeout` waits at once; a longer wait is made of several.
+const LONGEST = 2 ** 31 - 1;
+
+// Runs each job of `served` at each of its instants, by `setTimeout`, until the
+// function it answers is called: for Deno, Node and Bun, which keep a process
+// running. What a run threw is written, and the next is waited for all the
+// same. A Worker has its `scheduled` call `run` instead.
+export const every = (served, given) => {
+  let timer;
+  let stopped = false;
+  const next = async (after) => {
+    if (stopped) return;
+    const due = await served.next(after);
+    if (stopped || !due) return;
+    const wait = () => {
+      const left = due.at - Date.now();
+      if (left > 0) {
+        timer = setTimeout(wait, Math.min(left, LONGEST));
+        return;
+      }
+      served
+        .run(due.name, due.at, given)
+        .catch((error) => console.error(`lunarlight-moth-fetch: the job \`${due.name}\` threw`, error))
+        .finally(() => next(due.at));
+    };
+    wait();
+  };
+  next(undefined).catch((error) => console.error("lunarlight-moth-fetch: the jobs could not be read", error));
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+  };
+};

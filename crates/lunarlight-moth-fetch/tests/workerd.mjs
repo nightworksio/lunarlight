@@ -1,0 +1,112 @@
+// Builds the example `conformance_fetch`, the application every host is held to, into
+// one module, serves it as a Worker inside workerd through this crate's fetch.js, the
+// same module Node serves, and asks it the shared suite of vectors/moth/hosts/ over
+// HTTP, then for the ports a Worker hands in; prints that it conforms, or each answer
+// that was not the one its case expects.
+//
+// Miniflare is found in the directory LUNARLIGHT_MINIFLARE names, as
+// lunarlight-moth-workers' tests find it.
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { conform, leaving, listening, Lost, onFreePort, overHttp, said } from "../../lunarlight-moth/tests/hosts.mjs";
+
+const { Miniflare } = createRequire(join(process.env.LUNARLIGHT_MINIFLARE, "from.js"))("miniflare");
+
+const crate = join(import.meta.dirname, "..");
+const built = execFileSync(
+  "cargo",
+  ["build", "--locked", "--example", "conformance_fetch", "--target", "wasm32-unknown-unknown", "--message-format", "json"],
+  { cwd: crate, encoding: "utf8", maxBuffer: 2 ** 30, stdio: ["ignore", "pipe", "inherit"] },
+);
+const wasm = JSON.parse(built.match(/"[^"]*conformance_fetch\.wasm"/)[0]);
+
+// The Worker's main module: the glue instantiated once for the isolate, and each
+// request handed to fetch.js with the ports the Worker's `env` holds, its client as
+// Cloudflare's edge names it, and the event's `waitUntil`. The ports say how a Worker
+// serves: it packs what it sends itself, and sends a body of a known length through a
+// FixedLengthStream, as moth-workers' tests hold a Worker to.
+const main = `import * as app from "./app.js";
+import module from "./app_bg.wasm";
+import { host } from "./fetch.js";
+
+app.initSync({ module });
+
+const portsOf = (env) => ({
+  vars: env,
+  secret: (name) => env[name],
+  fetch: (request) => fetch(request),
+  packs: true,
+  pipe: (length) => new FixedLengthStream(length),
+});
+
+export default {
+  fetch: (request, env, ctx) =>
+    host(app, portsOf(env)).fetch(request, {
+      waitUntil: (work) => ctx.waitUntil(work),
+      client: request.headers.get("cf-connecting-ip") ?? undefined,
+    }),
+};
+`;
+
+const out = mkdtempSync(join(tmpdir(), "lunarlight-"));
+try {
+  execFileSync("wasm-bindgen", ["--target", "web", "--out-dir", out, "--out-name", "app", wasm]);
+  // The JavaScript a crate writes inline is a module of its own under snippets/,
+  // which app.js imports.
+  const snippets = existsSync(join(out, "snippets"))
+    ? readdirSync(join(out, "snippets"), { recursive: true })
+        .filter((path) => path.endsWith(".js"))
+        .map((path) => join("snippets", path))
+    : [];
+  let log = "";
+  const { port, worker } = await onFreePort(async (port) => {
+    const worker = new Miniflare({
+      host: "127.0.0.1",
+      port,
+      modules: [
+        { type: "ESModule", path: "main.js", contents: main },
+        { type: "ESModule", path: "fetch.js", contents: readFileSync(join(crate, "fetch.js"), "utf8") },
+        { type: "ESModule", path: "app.js", contents: readFileSync(join(out, "app.js"), "utf8") },
+        { type: "CompiledWasm", path: "app_bg.wasm", contents: readFileSync(join(out, "app_bg.wasm")) },
+        ...snippets.map((path) => ({ type: "ESModule", path, contents: readFileSync(join(out, path), "utf8") })),
+      ],
+      bindings: { REGION: "eu-west", TOKEN: "hunter2" },
+      compatibilityDate: "2026-07-01",
+      cf: false,
+      handleRuntimeStdio(...outputs) {
+        for (const output of outputs) {
+          output.pipe(process.stderr);
+          output.on("data", (part) => {
+            log += part;
+          });
+        }
+      },
+    });
+    try {
+      await worker.ready;
+    } catch (error) {
+      await worker.dispose().catch(() => {});
+      throw new Lost(String(error));
+    }
+    return { port, worker };
+  });
+  try {
+    const send = overHttp(port);
+    await listening(send);
+    const failures = await conform(send, { unwinds: false, packs: false, files: false, leave: leaving(port, () => log) });
+    const get = (path) => send({ method: "GET", path, headers: [["host", "localhost"]], body: "" });
+    const region = await get("/region");
+    if (region.body !== "eu-west") failures.push(`the variable a Worker hands in: ${region.status} ${region.body}`);
+    const token = await get("/token");
+    if (token.body !== "7") failures.push(`the secret a Worker hands in: ${token.status} ${token.body}`);
+    said(failures);
+  } finally {
+    await worker.dispose();
+  }
+} finally {
+  rmSync(out, { recursive: true });
+}

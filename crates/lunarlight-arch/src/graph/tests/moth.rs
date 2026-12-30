@@ -196,6 +196,7 @@ fn a_crate_of_moth_names_only_the_outside_crates_its_row_lists() {
         ("lunarlight-moth-tokio", "http"),
         ("lunarlight-moth-tokio", "hyper"),
         ("lunarlight-moth-tokio", "tokio"),
+        ("lunarlight-moth-fetch", "web-sys"),
         ("lunarlight-moth-workers", "worker"),
         ("lunarlight-moth-wasi", "wasip2"),
         ("lunarlight-moth-spin", "wasip2"),
@@ -212,6 +213,7 @@ fn a_crate_of_moth_names_only_the_outside_crates_its_row_lists() {
             ("lunarlight-moth-sql", "http"),
             ("lunarlight-moth-cli", "tokio"),
             ("lunarlight-moth-tokio", "worker"),
+            ("lunarlight-moth-fetch", "worker"),
             ("lunarlight-moth-workers", "tokio"),
             ("lunarlight-moth-lambda", "lambda_runtime"),
         ] {

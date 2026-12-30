@@ -1,0 +1,54 @@
+[package]
+name = "lunarlight-moth-fetch"
+description = "Moth over Fetch: one wasm module that serves an application on Cloudflare Workers, Deno, Node and Bun, its ports handed in from JavaScript"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# What the tests serve in Node and inside workerd: the application every host
+# is held to, as one module.
+[[example]]
+name = "conformance_fetch"
+crate-type = ["cdylib"]
+
+[dependencies]
+# The time and random bytes the application is handed, which each request's
+# id is drawn from as well; on wasm each reaches the JavaScript host.
+lunarlight-clock.workspace = true
+lunarlight-rand = { workspace = true, features = ["system"] }
+# The application, its scheduled jobs and the job an answer wakes.
+lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }
+# What every host over Fetch does alike: the application started once, a
+# request read into it and its answer written back, and the ports handed in.
+lunarlight-moth-fetch-handler.workspace = true
+
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+lunarlight-clock = { workspace = true, features = ["js"] }
+lunarlight-rand = { workspace = true, features = ["js"] }
+# The runtime's `setTimeout`, which a job an answer woke waits on.
+lunarlight-egress-fetch.workspace = true
+# The runtime's values, its request and its response, which the functions
+# `serve!` writes take and answer.
+js-sys.workspace = true
+send_wrapper.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+web-sys = { workspace = true, features = ["Request", "Response"] }
+
+[dev-dependencies]
+# The headers the tests trust.
+http.workspace = true
+# The example's application, the one every host is held to, with its rate
+# limit and its `Idempotency-Key`, kept in memory.
+lunarlight-moth = { workspace = true, features = ["compression", "idempotency", "limit"] }
+# The period of the example's job.
+lunarlight-schedule.workspace = true
+lunarlight-store.workspace = true
+lunarlight-testkit.workspace = true
+
+[lints]
+workspace = true

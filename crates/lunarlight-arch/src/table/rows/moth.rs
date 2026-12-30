@@ -114,6 +114,22 @@ pub(super) const MOTH: &[Component] = &[
         outside: Some(&["http", "hyper", "hyper-util", "tokio", "tokio-rustls"]),
         ..Row::new("lunarlight-moth-tokio", Layer::MothHosts, Role::Host)
     },
+    // One wasm module for every runtime of Fetch, Workers, Deno, Node and
+    // Bun, over `moth-fetch-handler`, which every host over Fetch shares:
+    // the functions the runtime calls take and answer `web-sys`'s `Request`
+    // and `Response`, through `js-sys`, `wasm-bindgen` and its futures, and
+    // `send_wrapper`'s claim that a value is used on the thread it was made
+    // on. It names nothing of any one runtime's, so the module loads on each.
+    Component {
+        outside: Some(&[
+            "js-sys",
+            "send_wrapper",
+            "wasm-bindgen",
+            "wasm-bindgen-futures",
+            "web-sys",
+        ]),
+        ..Row::new("lunarlight-moth-fetch", Layer::MothHosts, Role::Host)
+    },
     // A Worker, through `worker`, and through the crates the kit's Workers
     // adapters reach the runtime with: `js-sys`, `wasm-bindgen` and its
     // futures, and `send_wrapper`'s claim that a value is used on the

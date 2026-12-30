@@ -113,6 +113,7 @@ lunarlight-messageformat = { path = "crates/lunarlight-messageformat" }
 lunarlight-moth = { path = "crates/lunarlight-moth", default-features = false }
 lunarlight-moth-auth = { path = "crates/lunarlight-moth-auth" }
 lunarlight-moth-contract = { path = "crates/lunarlight-moth-contract" }
+lunarlight-moth-fetch = { path = "crates/lunarlight-moth-fetch" }
 lunarlight-moth-fetch-handler = { path = "crates/lunarlight-moth-fetch-handler" }
 lunarlight-moth-files = { path = "crates/lunarlight-moth-files" }
 lunarlight-moth-mcp = { path = "crates/lunarlight-moth-mcp" }
