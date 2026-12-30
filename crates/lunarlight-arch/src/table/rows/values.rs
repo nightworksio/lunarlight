@@ -107,6 +107,12 @@ pub(super) const VALUES: &[Component] = &[
     // and a moment to the formats of `schema`, and carries a span's context
     // as `trace` writes one, a rank below it.
     at(4, core("lunarlight-cloudevents", Layer::Values)),
+    // A program's log lines, each part passed through a redactor that
+    // `trace` names by a trait of its own, a rank below it, so that `redact`,
+    // above the layer, is one; written as words or as JSON lines, each text
+    // quoted as `json` quotes one and each character that shows as nothing
+    // escaped as `shown` names it. It has no error, and names nothing else.
+    at(4, core("lunarlight-log", Layer::Values)),
     // JSON Schema: a document checked against a schema, the schema read
     // into a model of types, and two models compared. It converts its error
     // behind the same feature, reads every document through `json`, and

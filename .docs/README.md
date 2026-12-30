@@ -90,6 +90,8 @@ the areas.
 - [`problem`](components/observing.md#problem),
   [`trace`](components/observing.md#trace): errors that explain, and
   OpenTelemetry.
+- [`log`](components/observing.md#log): a program's log lines, scrubbed,
+  as words or JSON lines.
 - [`exposition`](components/observing.md#exposition): metrics in the texts
   Prometheus scrapes.
 

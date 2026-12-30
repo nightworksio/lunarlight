@@ -1,0 +1,34 @@
+[package]
+name = "lunarlight-log"
+description = "A program's log lines, each part passed through a redactor before it is kept, written for a person as words or for a machine as JSON lines"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The instant a line was written at.
+lunarlight-clock.workspace = true
+# The one way a string is quoted in JSON, which a line for a machine and a
+# field's text for a person are written with.
+lunarlight-json.workspace = true
+# The characters that show as nothing, which a line for a person writes as
+# their escapes.
+lunarlight-shown.workspace = true
+# What each part of a line passes through, by a trait of its own so that a
+# redactor, above this crate, is one; the kinds of value a field has, the
+# severity a collector is told, and the span a line belongs to.
+lunarlight-trace.workspace = true
+
+[dev-dependencies]
+# The marker a credential that was taken out is written as.
+lunarlight-secret.workspace = true
+# A redactor that takes a credential out as the rules that ship do, so the
+# tests need none of the layer above.
+lunarlight-testkit = { workspace = true, features = ["trace"] }
+
+[lints]
+workspace = true

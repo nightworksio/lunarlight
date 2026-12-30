@@ -1879,6 +1879,7 @@ dependencies = [
  "lunarlight-llm-workers",
  "lunarlight-locale",
  "lunarlight-lock",
+ "lunarlight-log",
  "lunarlight-mail",
  "lunarlight-mailer",
  "lunarlight-markdown",
@@ -3122,6 +3123,18 @@ name = "lunarlight-lock"
 version = "0.0.0"
 dependencies = [
  "lunarlight-testkit",
+]
+
+[[package]]
+name = "lunarlight-log"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-clock",
+ "lunarlight-json",
+ "lunarlight-secret",
+ "lunarlight-shown",
+ "lunarlight-testkit",
+ "lunarlight-trace",
 ]
 
 [[package]]

@@ -27,7 +27,7 @@ in it.
 | [Keeping state](storage.md) | `store` and its backends · `cache` · `sql` · `files` and its backends · `claim` |
 | [Work in the background](work.md) | `queue` · `workflow` · `mailer` · `signin` · `signin-mailer` · `webhook-sender` · `daemon` · `stop-tokio` |
 | [Code and repositories](code.md) | `facts` · `directive` · `codeowners` · `ci` · `version` · `check` |
-| [Errors, health and traces](observing.md) | `problem` · `doctor` · `trace` · `trace-grpc` · `exposition` · `promql` |
+| [Errors, health and traces](observing.md) | `problem` · `doctor` · `trace` · `trace-grpc` · `log` · `exposition` · `promql` |
 | [Testing](testing.md) | `testkit` · `cassette` · the vectors |
 
 [components.md](../components.md) lists every component by layer, and

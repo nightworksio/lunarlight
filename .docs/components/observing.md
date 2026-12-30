@@ -9,6 +9,7 @@ sound, and where its time went, each with no secret in it.
 | [`doctor`](#doctor) | a report of checks, written as text, JSON, SARIF or CI annotations | yes | yes | yes |
 | [`trace`](#trace) | OpenTelemetry traces, metrics and logs, scrubbed and sent over OTLP/HTTP | yes | yes | yes |
 | [`trace-grpc`](#trace) | the same, over OTLP/gRPC, for native hosts | yes | | |
+| [`log`](#log) | a program's log lines, scrubbed, written as words or JSON lines | yes | | |
 | [`exposition`](#exposition) | metrics in the texts Prometheus scrapes, read and written | yes | | |
 | [`promql`](#promql) | PromQL and Prometheus' HTTP API, over samples a port hands in | yes | | |
 
@@ -170,6 +171,30 @@ same over gRPC. Moth's [observing page](../moth/observing.md) shows a
 whole application traced. See the
 [crate README](../../crates/lunarlight-trace/README.md),
 [the spec](../spec/l1.md) and [`vectors/trace`](../../vectors/trace).
+
+## `log`
+
+A program's log lines, each part through its redactor before it is kept,
+written for a person as words or for a machine as JSON lines:
+
+<!-- from: crates/lunarlight-log/src/lib.rs -->
+
+```rust
+let scribe = Scribe::new(FakeScrub::shipped(), "shop");
+let fields = [field("order.id", "o-17"), field("order.lines", 3)];
+let told = Told::new(Level::Info, "paid with password=hunter2").with(&fields);
+let line = scribe.line(&told);
+assert_eq!(
+    line.written(LogForm::Text),
+    "info paid with password=[REDACTED] order.id=o-17 order.lines=3"
+);
+```
+
+A field whose name is none, past the most or too long is left out or cut,
+and the line says so under the program's namespace. `LogLines` writes each
+line to any output. Moth writes every line of an application through it.
+See the [crate README](../../crates/lunarlight-log/README.md) and
+[the spec](../spec/l1.md#l1-lunarlight-log-rust-only).
 
 ## `exposition`
 
