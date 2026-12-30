@@ -914,6 +914,7 @@ dependencies = [
  "lunarlight-contract",
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
+ "lunarlight-doctor",
  "lunarlight-egress",
  "lunarlight-egress-fastly",
  "lunarlight-files-s3",

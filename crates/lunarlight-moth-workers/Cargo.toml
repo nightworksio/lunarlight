@@ -125,6 +125,8 @@ jiff.workspace = true
 # and the rate limit and the `Idempotency-Key` of the application every host
 # is held to.
 lunarlight-moth = { workspace = true, features = ["compression", "health", "idempotency", "limit"] }
+# The checks of doctor's report, the example's own among them.
+lunarlight-doctor.workspace = true
 # The example's bearer tokens and sessions: doctor's report and a private
 # room past an operator's token, checked in HMAC, and a session kept in D1.
 lunarlight-crypto.workspace = true

@@ -21,10 +21,10 @@ mod component {
     use lunarlight_clock::SystemClock;
     use lunarlight_crypto::SharedKey;
     use lunarlight_crypto_rustcrypto::RustCrypto;
+    use lunarlight_doctor::{Check, Finding};
     use lunarlight_egress::{NoResolver, Outward, Policy};
     use lunarlight_egress_wasi::WasiHttp;
     use lunarlight_json::{New, Node};
-    use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{
         After, AnswerStream, App, Body, Fired, Health, Holds, Limits, Param, Parameter, Pieces,
         StreamBounds, Then,

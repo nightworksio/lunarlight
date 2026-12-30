@@ -217,7 +217,7 @@ fn a_handler_that_panics_is_answered_and_the_function_goes_on() {
 /// Whether the table answers: here, never.
 struct Table;
 
-impl lunarlight_moth::doctor::Check for Table {
+impl lunarlight_doctor::Check for Table {
     fn id(&self) -> &'static str {
         "table.reachable"
     }
@@ -226,8 +226,8 @@ impl lunarlight_moth::doctor::Check for Table {
         "The table"
     }
 
-    fn run(&self) -> impl Future<Output = lunarlight_moth::doctor::Finding> + Send {
-        std::future::ready(lunarlight_moth::doctor::Finding::fail(
+    fn run(&self) -> impl Future<Output = lunarlight_doctor::Finding> + Send {
+        std::future::ready(lunarlight_doctor::Finding::fail(
             "The table does not answer.",
             "Nothing the function keeps can be read or written.",
             "Grant the function's role the table.",

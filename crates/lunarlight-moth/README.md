@@ -527,15 +527,16 @@ Format for HTTP APIs" has a check answer, `HEALTH_JSON` with a
 `status` of `pass`, `warn` or `fail`, `200` for the first two and `503`
 for the last. They name no check, as they are open.
 
-Each check is a `lunarlight-doctor` `Check`, re-exported as `doctor`,
-so one written for a command-line doctor serves the routes as well, and
-its evidence is written with every credential withheld. No answer of the
+Each check is a `lunarlight-doctor` `Check`, which an application names
+from that crate, so one written for a command-line doctor serves the
+routes as well, and its evidence is written with every credential
+withheld. No answer of the
 three is kept by a cache.
 
 ```rust
 use std::task::Poll;
 
-use lunarlight_moth::doctor::{Check, Finding};
+use lunarlight_doctor::{Check, Finding};
 use lunarlight_moth::{App, Health};
 
 /// Whether the store answers: here, always.

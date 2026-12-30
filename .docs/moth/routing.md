@@ -740,7 +740,7 @@ past a guard you choose.
 ```rust
 use std::task::Poll;
 
-use lunarlight_moth::doctor::{Check, Finding};
+use lunarlight_doctor::{Check, Finding};
 use lunarlight_moth::{App, Health};
 
 /// Whether the store answers: here, always.
