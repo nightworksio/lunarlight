@@ -274,3 +274,20 @@ fn an_origin_is_a_tuple_or_opaque() {
     let opaque = url("data:,x").origin();
     assert!(!opaque.is_tuple() && !opaque.same_origin(&opaque) && !a.same_origin(&opaque));
 }
+
+#[test]
+fn a_text_with_a_login_is_held_as_a_secret_and_one_without_as_it_is() {
+    let held = |input: &str| matches!(url(input).serialization, Text::Login(_));
+    assert!(held("https://user@example.com/"));
+    assert!(held("https://:pa55@example.com/"));
+    assert!(held("https://user:pa55@example.com/"));
+    assert!(!held("https://example.com/?user:pa55@"));
+    assert!(!held("mailto:user@example.com"));
+    // A login taken off by a join leaves a text held as it is.
+    let joined = url("https://user:pa55@example.com/").join("//example.org/");
+    assert!(!matches!(joined.unwrap().serialization, Text::Login(_)));
+    assert_eq!(
+        url("https://user:pa55@example.com/").expose_href(),
+        "https://user:pa55@example.com/"
+    );
+}
