@@ -62,6 +62,13 @@ crate-type = ["cdylib"]
 name = "conformance_component"
 crate-type = ["cdylib"]
 
+# The project `moth new --host spin` writes, `tests/starter/`, built into
+# the component it is.
+[[example]]
+name = "starter"
+path = "tests/starter/field-notes/src/lib.rs"
+crate-type = ["cdylib"]
+
 [dev-dependencies]
 # The instants the tests tick at, and the zone their schedules are read in.
 jiff.workspace = true
@@ -93,10 +100,18 @@ lunarlight-schedule.workspace = true
 # The fakes: a clock a test sets, a queue that fails as it is told, a
 # database that answers what a test scripted, and the script that runs the component in Spin.
 lunarlight-testkit = { workspace = true, features = ["clock", "queue", "schedule"] }
+# The contract of the starter project, `tests/starter/`, the body it holds
+# to a type, the types it reads a body into and answers with, and the JSON
+# its tests send and expect.
+lunarlight-contract.workspace = true
+lunarlight-moth-contract.workspace = true
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
 
 # What a real database keeps of the table's statements, which no fake of
 # one can stand in for; it runs each transaction on one of tokio's blocking
-# threads. Not where the component is built, which has no C compiler.
+# threads. tokio is the runtime the starter project's tests run on, too.
+# Not where the component is built, which has no C compiler.
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 lunarlight-store-sqlite.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
