@@ -76,8 +76,11 @@ mod testing;
 use lunarlight_egress::{Egress, Policy};
 
 pub use http::ReqwestHttp;
-pub use lunarlight_native::{BuildError, SystemResolver};
 pub use tls::pin;
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_native::{BuildError, SystemResolver};
 
 /// A client that sends what `policy` allows and nothing else, looking names
 /// up as this machine does.
