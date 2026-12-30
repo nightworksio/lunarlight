@@ -83,7 +83,7 @@ type Walk =
       }
     | { readonly kind: 'blocked'; readonly item: Item };
 
-/** What `node` holds. */
+/** What `node` holds. @internal */
 export function nodeValue(node: Node): PhpValue {
     if (node.kind === 'text') {
         return PhpValue.text(node.said);
@@ -91,7 +91,10 @@ export function nodeValue(node: Node): PhpValue {
     return node.kind === 'array' ? arrayValue(node.array) : PhpValue.expression();
 }
 
-/** What `array` holds, as PHP holds it: a key written twice at its first place, with its last value. */
+/**
+ * What `array` holds, as PHP holds it: a key written twice at its first place, with its last value.
+ * @internal
+ */
 export function arrayValue(array: PhpArray): PhpValue {
     const entries: [string | undefined, PhpValue][] = [];
     const places = new Map<string, number>();
