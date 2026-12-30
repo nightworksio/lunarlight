@@ -203,22 +203,67 @@ public final class Secret {
 
     /**
      * {@code text} with what {@code standIn} answers for a secret in place of its value, wherever
-     * that stands. The longest goes first, so a secret that holds another is taken out whole.
+     * that stands. A secret whose value is empty is passed over.
+     *
+     * <p>Where values overlap in the text, two secrets or one secret twice, the run they cover
+     * together is taken out whole as one stand-in, so no end of either is left in clear. It is the
+     * stand-in of the longest of them, counted in bytes of UTF-8, and of two as long the one handed
+     * over first. Values that only touch are each taken out on their own. The text is read once, a
+     * code point at a time, and a stand-in is never read again.
      */
     public static String without(
             String text, List<Secret> secrets, Function<Secret, String> standIn) {
         Given.here(text, "text");
         Given.here(secrets, "secrets");
         Given.here(standIn, "standIn");
-        Secret[] held = secrets.toArray(new Secret[0]);
+        Secret[] held =
+                secrets.stream().filter(secret -> secret.length() > 0).toArray(Secret[]::new);
         Arrays.sort(held, Comparator.comparingInt(Secret::length).reversed());
-        String safe = text;
-        for (Secret secret : held) {
-            if (secret.length() > 0) {
-                safe = safe.replace(secret.exposeText(), standIn.apply(secret));
+        String[] values = new String[held.length];
+        for (int place = 0; place < held.length; place++) {
+            values[place] = held[place].exposeText();
+        }
+        StringBuilder said = new StringBuilder(text.length());
+        // The run being taken out: the place it ends before, or -1 where there is none, and the
+        // place in held of the secret it is written as.
+        int end = -1;
+        int rank = 0;
+        for (int at = 0; at < text.length(); ) {
+            if (end >= 0 && at >= end) {
+                said.append(standIn.apply(held[rank]));
+                end = -1;
+            }
+            int next = text.offsetByCodePoints(at, 1);
+            // Sorted longest first, the first value that starts here reaches furthest and is the
+            // one to name.
+            int found = firstAt(values, text, at);
+            if (found < 0) {
+                if (end < 0) {
+                    said.append(text, at, next);
+                }
+            } else if (end < 0) {
+                end = at + values[found].length();
+                rank = found;
+            } else {
+                end = Math.max(end, at + values[found].length());
+                rank = Math.min(rank, found);
+            }
+            at = next;
+        }
+        if (end >= 0) {
+            said.append(standIn.apply(held[rank]));
+        }
+        return said.toString();
+    }
+
+    /** The place of the first of {@code values} that starts at {@code at} in the text, or -1. */
+    private static int firstAt(String[] values, String text, int at) {
+        for (int place = 0; place < values.length; place++) {
+            if (text.startsWith(values[place], at)) {
+                return place;
             }
         }
-        return safe;
+        return -1;
     }
 
     /** Whether the other has the same name, expiry, hosts and value, compared as matches does. */
