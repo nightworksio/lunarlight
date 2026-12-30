@@ -11,7 +11,7 @@ import (
 // components is every component this module has a package for.
 var components = []string{
 	"cassette", "cloudevents", "doctor", "egress", "hls", "http", "locale", "messageformat",
-	"problem", "redact", "secret", "session", "statement", "token", "trace", "webauthn", "webhook",
+	"problem", "redact", "schedule", "secret", "session", "statement", "token", "trace", "webauthn", "webhook",
 }
 
 func TestTheEngineCarriesEveryComponentAtThisVersion(t *testing.T) {
