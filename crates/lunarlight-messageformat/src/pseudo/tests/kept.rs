@@ -104,6 +104,96 @@ fn a_range_to_keep_is_in_its_place() {
 }
 
 #[test]
+fn a_message_is_written_around_what_it_keeps_within_its_texts() {
+    let expanded = Pseudo::preset(PseudoPreset::Expanded);
+    let cases: [(&str, Syntax, &[&str], &str); 6] = [
+        (
+            "Hi &amp; {name}",
+            Syntax::One,
+            &["&amp;"],
+            "[Ĥí~ &amp; {name}]",
+        ),
+        (
+            "Hi &amp; {$name}",
+            Syntax::Two,
+            &["&amp;"],
+            "[Ĥí~ &amp; {$name}]",
+        ),
+        // What is kept is written with the escapes of its syntax.
+        ("a '{b}' c", Syntax::One, &["'{b}'"], "[á '{'b'}' ç~]"),
+        ("a \\{x\\} b", Syntax::Two, &["\\{x\\}"], "[á \\{x\\} ƀ~]"),
+        // A range may reach over an argument, which is written as it is.
+        ("a {n} b", Syntax::One, &["a {n} b"], "[a {n} b]"),
+        ("a {n} b", Syntax::One, &[], "[á~ {n} ƀ~]"),
+    ];
+    for (text, syntax, kept, expected) in cases {
+        let written = expanded.write_keeping(text, syntax, &ranges(text, kept));
+        assert_eq!(written.as_deref(), Ok(expected), "{text}");
+        assert!(Message::parse(expected, syntax).is_ok(), "{expected}");
+    }
+    let each = ".input {$n :number} .match $n one {{a &x; b}} * {{&x; c}}";
+    let keep = placed(&[(38, 41), (50, 53)]);
+    assert_eq!(
+        expanded.write_keeping(each, Syntax::Two, &keep).as_deref(),
+        Ok(".input {$n :number} .match $n one {{[á &x; ƀ~]}} * {{[&x; ç~]}}")
+    );
+    assert_eq!(
+        expanded.write("Hi {name}", Syntax::One),
+        expanded.write_keeping("Hi {name}", Syntax::One, &[])
+    );
+}
+
+#[test]
+fn a_plain_message_of_laravel_is_written_around_what_it_keeps() {
+    let expanded = Pseudo::preset(PseudoPreset::Expanded);
+    let cases: [(&str, &[(usize, usize)], &str); 4] = [
+        ("Hi %s, :name", &[(3, 5)], "[Ĥí %s,~~ :name]"),
+        (
+            "{0} None|[1,*] %d items",
+            &[(15, 17)],
+            "{0} [Ñöñé~~]|[1,*] [%d íţéɱš~~]",
+        ),
+        // A range may reach over a `|` and a condition.
+        (
+            "{0} None|[1,*] Some",
+            &[(7, 10)],
+            "{0} [Ñöñ~~e]|[1,*] [Šöɱé~~]",
+        ),
+        (" a ", &[(0, 3)], " [a] "),
+    ];
+    for (text, keep, expected) in cases {
+        let written = expanded.laravel_keeping(text, &placed(keep));
+        assert_eq!(written.as_deref(), Ok(expected), "{text}");
+    }
+    assert_eq!(
+        expanded.laravel("Hi :name"),
+        expanded.laravel_keeping("Hi :name", &[])
+    );
+}
+
+#[test]
+fn a_range_a_message_keeps_is_in_its_place_once_it_is_read() {
+    for keep in [&[(2, 3)][..], &[(1, 1), (0, 1)], &[(0, 1), (0, 1)]] {
+        let written = plain().write_keeping("a", Syntax::One, &placed(keep));
+        assert_eq!(written, Err(PseudoError::KeepOutOfPlace), "{keep:?}");
+        let written = plain().laravel_keeping("a", &placed(keep));
+        assert_eq!(written, Err(PseudoError::KeepOutOfPlace), "{keep:?}");
+    }
+    // `é` is two bytes.
+    let within = plain().write_keeping("é", Syntax::Two, &placed(&[(1, 2)]));
+    assert_eq!(within, Err(PseudoError::KeepOutOfPlace));
+    // A message that cannot be read is refused before its ranges.
+    let unread = plain().write_keeping("{", Syntax::One, &placed(&[(5, 6)]));
+    assert!(
+        matches!(unread, Err(PseudoError::Unreadable(_))),
+        "{unread:?}"
+    );
+    let past = "a".repeat(Message::MOST_BYTES + 1);
+    let refused = plain().laravel_keeping(&past, &placed(&[(2, 1)]));
+    assert_eq!(refused, Err(PseudoError::PseudoTooLong));
+}
+
+#[test]
 fn a_text_with_what_it_keeps_is_within_the_longest_that_is_read() {
     let most = Message::MOST_BYTES;
     let whole = "a".repeat(most);

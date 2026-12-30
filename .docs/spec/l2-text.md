@@ -123,6 +123,13 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   tags as they are, and the brackets go around the whole. A range out of
   order, past the end or within a character is refused as
   `keep_out_of_place`; two may touch.
+- `Pseudo::write_keeping` and `Pseudo::laravel_keeping` write a message of
+  MF1 or MF2, or of Laravel, around the ranges its caller found in its
+  texts, as an entity of HTML: what is in them is written as it is, with
+  the escapes of its syntax, and counts for no length. A character is in
+  a range by the byte the source writes it at, after an escape's `\` or
+  the first of two apostrophes, and a range may reach over what is
+  written as it is in any case.
 - In PHP the extension's classes answer as the crate does. A TypeScript
   package answers the same; the module does not carry it, so in TypeScript
   the package is the engine on its own.

@@ -264,11 +264,54 @@ impl Pseudo {
     /// A message [`Message::parse`] refuses, and one that would be written
     /// longer than [`Message::MOST_BYTES`].
     pub fn write(&self, text: &str, syntax: Syntax) -> Result<String, PseudoError> {
+        self.write_keeping(text, syntax, &[])
+    }
+
+    /// `text`, a message in `syntax`, written as [`write`] writes it but for
+    /// the characters of its texts within the ranges of its bytes to `keep`:
+    /// what its caller found that neither MF1 nor MF2 reads, as an entity
+    /// of HTML or a placeholder of another syntax inside the text.
+    ///
+    /// - What is kept is written as it is read, with the escapes of the
+    ///   syntax, and is not lengthened for.
+    /// - A character is kept where a range holds the byte the source writes
+    ///   it at: after the `\` that escapes it in MF2, and the first of two
+    ///   apostrophes in MF1. A range may reach over arguments and markup,
+    ///   which are written as they are in any case.
+    ///
+    /// Two ranges may touch, and an empty one keeps nothing.
+    ///
+    /// ```
+    /// use lunarlight_messageformat::{Pseudo, PseudoPreset, Syntax};
+    ///
+    /// let pseudo = Pseudo::preset(PseudoPreset::Expanded);
+    /// let text = "Hi &amp; {name}";
+    /// let written = pseudo.write_keeping(text, Syntax::One, &[3..8])?;
+    /// assert_eq!(written, "[Ĥí~ &amp; {name}]");
+    /// # Ok::<(), lunarlight_messageformat::PseudoError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// A message [`Message::parse`] refuses; then a range that is out of
+    /// order, past the end of the text or within one of its characters; and
+    /// then a message that would be written longer than
+    /// [`Message::MOST_BYTES`].
+    ///
+    /// [`write`]: Self::write
+    pub fn write_keeping(
+        &self,
+        text: &str,
+        syntax: Syntax,
+        keep: &[Range<usize>],
+    ) -> Result<String, PseudoError> {
         let message = Message::parse(text, syntax).map_err(PseudoError::Unreadable)?;
+        placed(text, keep)?;
         let mut writer = Writer {
             options: self,
             syntax,
             source: text,
+            keep,
             written: String::new(),
             at: 0,
         };
@@ -310,9 +353,46 @@ impl Pseudo {
     ///
     /// [`write`]: Self::write
     pub fn laravel(&self, text: &str) -> Result<String, PseudoError> {
+        self.laravel_keeping(text, &[])
+    }
+
+    /// `text`, a plain message of Laravel, written as [`laravel`] writes it
+    /// but for the ranges of its bytes to `keep`: what its caller found that
+    /// Laravel does not read, as an entity of HTML or a placeholder of
+    /// another syntax inside a segment.
+    ///
+    /// What is kept of what a segment says is written as it is, and is not
+    /// lengthened for. The brackets go where [`laravel`] puts them. A range
+    /// may reach over a condition or a `|`, which are written as they are in
+    /// any case.
+    ///
+    /// Two ranges may touch, and an empty one keeps nothing.
+    ///
+    /// ```
+    /// use lunarlight_messageformat::{Pseudo, PseudoPreset};
+    ///
+    /// let pseudo = Pseudo::preset(PseudoPreset::Expanded);
+    /// let written = pseudo.laravel_keeping("Hi %s, :name", &[3..5])?;
+    /// assert_eq!(written, "[Ĥí %s,~~ :name]");
+    /// # Ok::<(), lunarlight_messageformat::PseudoError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// A message longer than [`Message::MOST_BYTES`]; then a range that is
+    /// out of order, past the end of the text or within one of its
+    /// characters; and then a message that would be written longer.
+    ///
+    /// [`laravel`]: Self::laravel
+    pub fn laravel_keeping(
+        &self,
+        text: &str,
+        keep: &[Range<usize>],
+    ) -> Result<String, PseudoError> {
         if text.len() > Message::MOST_BYTES {
             return Err(PseudoError::PseudoTooLong);
         }
+        placed(text, keep)?;
         let mut written = String::new();
         for segment in Choice::parse(text).segments() {
             // A segment starts after the `|` that ends the one before it.
@@ -322,7 +402,9 @@ impl Pseudo {
             let condition = text.get(segment.span.start..segment.text.start);
             written.push_str(condition.unwrap_or_default());
             let said = text.get(segment.text.clone()).unwrap_or_default();
-            written.push_str(&self.segment(said, segment.condition == Condition::Bare));
+            let bare = segment.condition == Condition::Bare;
+            let within = within(keep, segment.text.clone());
+            written.push_str(&self.segment(said, bare, &within));
         }
         bounded(written)
     }
@@ -389,10 +471,11 @@ impl Pseudo {
         bounded(format!("{}{body}{}", self.open, self.close))
     }
 
-    /// What a segment of Laravel says, as it is written. `bare` is whether
-    /// it begins with no condition, so that what it is written as may not
-    /// begin with one either.
-    fn segment(&self, text: &str, bare: bool) -> String {
+    /// What a segment of Laravel says, as it is written, but for the ranges
+    /// of its bytes to `keep`. `bare` is whether it begins with no
+    /// condition, so that what it is written as may not begin with one
+    /// either.
+    fn segment(&self, text: &str, bare: bool, keep: &[Range<usize>]) -> String {
         let rest = text.trim_start_matches(space);
         let said = rest.trim_end_matches(space);
         // Both are ends of `text`.
@@ -417,7 +500,17 @@ impl Pseudo {
         } else {
             self.close.as_str()
         };
-        let kept: Vec<_> = tags.into_iter().map(|(_, tag)| tag).chain(names).collect();
+        // What is kept of the segment that lies in what it says.
+        let kept = keep.iter().map(|kept| {
+            let start = kept.start.saturating_sub(before).min(said.len());
+            start..kept.end.saturating_sub(before).min(said.len())
+        });
+        let kept: Vec<_> = tags
+            .into_iter()
+            .map(|(_, tag)| tag)
+            .chain(names)
+            .chain(kept)
+            .collect();
         let body = lengthened(self, said, kept);
         let within = format!("{lead}{open}{body}{close}{tail}");
         let conditional = |text: &str| {
@@ -430,6 +523,55 @@ impl Pseudo {
         }
         within
     }
+}
+
+/// Whether each range of `keep` is in its place in `text`: after the one
+/// before it, within the text and at the edges of its characters.
+fn placed(text: &str, keep: &[Range<usize>]) -> Result<(), PseudoError> {
+    let mut at = 0;
+    for range in keep {
+        // No text is where a range is out of order, past the end or within
+        // a character.
+        if text.get(at..range.start).is_none() || text.get(range.clone()).is_none() {
+            return Err(PseudoError::KeepOutOfPlace);
+        }
+        at = range.end;
+    }
+    Ok(())
+}
+
+/// The ranges of `keep`, which are in order, that lie in `part` of the
+/// text, cut to it and from its start.
+fn within(keep: &[Range<usize>], part: Range<usize>) -> Vec<Range<usize>> {
+    let first = keep.partition_point(|kept| kept.end <= part.start);
+    let rest = keep.get(first..).unwrap_or_default();
+    let inside = rest.iter().take_while(|kept| kept.start < part.end);
+    let cut = |kept: &Range<usize>| {
+        let start = kept.start.max(part.start).saturating_sub(part.start);
+        start..kept.end.min(part.end).saturating_sub(part.start)
+    };
+    inside.map(cut).collect()
+}
+
+/// The bytes of `text`, a text a pattern holds, whose characters the source
+/// writes within the ranges of `keep`, where `written` is what the source
+/// writes `text` as, with its escapes: each character at the first byte of
+/// `written` from the one before that holds it. The ranges are in order, so
+/// they are read beside the characters, once.
+fn kept_in(text: &str, written: &str, keep: &[Range<usize>]) -> Vec<Range<usize>> {
+    let mut source = written.char_indices();
+    let mut ranges = keep.iter().peekable();
+    let mut kept = Vec::new();
+    for (at, character) in text.char_indices() {
+        let Some((place, _)) = source.find(|(_, written)| *written == character) else {
+            break;
+        };
+        while ranges.next_if(|range| range.end <= place).is_some() {}
+        if ranges.peek().is_some_and(|range| range.contains(&place)) {
+            kept.push(at..at.saturating_add(character.len_utf8()));
+        }
+    }
+    kept
 }
 
 /// What was written, where it is no longer than a message that is read.
@@ -605,6 +747,8 @@ struct Writer<'a> {
     options: &'a Pseudo,
     syntax: Syntax,
     source: &'a str,
+    /// The ranges of the source's bytes whose characters are kept.
+    keep: &'a [Range<usize>],
     written: String,
     at: usize,
 }
@@ -639,7 +783,12 @@ impl Writer<'_> {
             match part {
                 Part::Text(text) => {
                     let tags = tags.iter().filter(|(part, _)| *part == at);
-                    let tags: Vec<_> = tags.map(|(_, tag)| tag.clone()).collect();
+                    let mut tags: Vec<_> = tags.map(|(_, tag)| tag.clone()).collect();
+                    let keep = within(self.keep, text.span.clone());
+                    if !keep.is_empty() {
+                        let source = self.source.get(text.span.clone()).unwrap_or_default();
+                        tags.extend(kept_in(&text.text, source, &keep));
+                    }
                     let written = self.text(&text.text, hash, tags);
                     self.keep(text.span.start);
                     self.written.push_str(&written);

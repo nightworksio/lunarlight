@@ -25,7 +25,8 @@ Unicode `MessageFormat` 2 (MF2), through one syntax tree.
   argument, variant and markup as it was. A plain message of Laravel it
   writes segment by segment, with its conditions and names as they were.
   A text in another syntax it writes around the ranges its caller says to
-  keep.
+  keep, and a message of any of them around those its caller found in its
+  texts.
   `Message::said_in` is where in a message what it says at once is.
 - `placeholder` reads the placeholders of the other syntaxes catalogs
   write messages in (Laravel, Mustache, i18next, vue-i18n, `printf`,
