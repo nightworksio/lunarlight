@@ -97,6 +97,40 @@ fn a_directory_made_holds_its_marker_alone_and_one_named_otherwise_where_told() 
 }
 
 #[test]
+fn a_directory_is_taken_away_by_its_marker_where_it_holds_nothing_else() {
+    for forge in FORGES {
+        let stand = Stand::new(forge);
+        let files = files(&stand);
+        let remove = |at: &str| driven(files.remove_directory(&below(at)));
+        assert!(driven(files.make_directory(&below("made/deep"), Kept::PRIVATE)).unwrap());
+        driven(files.write(&below("made/kept"), b"1".to_vec(), Kept::PRIVATE)).unwrap();
+        assert_eq!(reason(remove("made")), FilesErrorKind::Refused, "{forge:?}");
+        assert_eq!(
+            reason(remove("made/kept")),
+            FilesErrorKind::Escaped,
+            "{forge:?}"
+        );
+        // The directory above holds no marker of its own, and is given one
+        // in the commit that takes the one below away.
+        assert_eq!(stand.file("made/.gitkeep"), None, "{forge:?}");
+        let before = stand.messages().len();
+        assert_eq!(remove("made/deep"), Ok(true), "{forge:?}");
+        assert_eq!(stand.messages().len(), before + 1, "{forge:?}");
+        assert_eq!(stand.file("made/deep/.gitkeep"), None, "{forge:?}");
+        assert_eq!(stand.file("made/.gitkeep"), Some(Vec::new()), "{forge:?}");
+        assert_eq!(remove("made/deep"), Ok(false), "{forge:?}");
+        assert_eq!(remove("never/there"), Ok(false), "{forge:?}");
+        // Once its file is gone it holds its marker alone, and the root,
+        // which is always there, is given none.
+        assert!(driven(files.remove(&below("made/kept"))).unwrap());
+        assert_eq!(remove("made"), Ok(true), "{forge:?}");
+        assert!(!driven(files.exists(&below("made"))).unwrap(), "{forge:?}");
+        assert_eq!(stand.file(".gitkeep"), None, "{forge:?}");
+        assert_eq!(stand.strays(), Vec::<String>::new(), "{forge:?}");
+    }
+}
+
+#[test]
 fn a_name_the_handle_keeps_is_refused_before_anything_is_asked() {
     for forge in FORGES {
         let stand = Stand::new(forge);
@@ -116,11 +150,12 @@ fn a_name_the_handle_keeps_is_refused_before_anything_is_asked() {
                 ))),
                 reason(driven(files.exists(kept))),
                 reason(driven(files.make_directory(kept, Kept::PRIVATE))),
+                reason(driven(files.remove_directory(kept))),
                 reason(driven(files.list(Place::Below(kept), 8))),
                 reason(driven(files.modified(kept))),
                 reason(driven(files.held(kept, 8))),
             ];
-            assert_eq!(refused, [FilesErrorKind::Refused; 11], "{forge:?} {kept}");
+            assert_eq!(refused, [FilesErrorKind::Refused; 12], "{forge:?} {kept}");
         }
         assert_eq!(stand.asked(), Vec::<String>::new(), "{forge:?}");
     }
@@ -142,6 +177,7 @@ fn a_link_or_a_submodule_is_never_followed_replaced_or_taken_away() {
                 reason(driven(files.remove(&at))),
                 reason(driven(files.exists(&at))),
                 reason(driven(files.make_directory(&at, Kept::PRIVATE))),
+                reason(driven(files.remove_directory(&at))),
                 reason(driven(files.list(Place::Below(&at), 8))),
                 reason(driven(files.modified(&at))),
                 reason(driven(files.rename(
@@ -157,7 +193,7 @@ fn a_link_or_a_submodule_is_never_followed_replaced_or_taken_away() {
                     Kept::PRIVATE,
                 ))),
             ];
-            assert_eq!(escaped, [FilesErrorKind::Escaped; 10], "{forge:?} {name}");
+            assert_eq!(escaped, [FilesErrorKind::Escaped; 11], "{forge:?} {name}");
             // A name that is taken is not made at, whatever takes it.
             assert!(!driven(files.create(&at, Vec::new(), Kept::PRIVATE)).unwrap());
             assert!(!driven(files.rename(&below("README.md"), &at, Kept::PRIVATE)).unwrap());
@@ -491,6 +527,7 @@ fn every_call_that_writes_gives_up_after_as_many_conflicts() {
     for forge in FORGES {
         let stand = Stand::new(forge);
         stand.put("held", b"1");
+        stand.put("hollow/.gitkeep", b"");
         let stood = (stand.head(), stand.paths());
         let files = files(&stand);
         // As many conflicts as a call tries, and how many times the request
@@ -514,11 +551,15 @@ fn every_call_that_writes_gives_up_after_as_many_conflicts() {
         let before = conflicts(several_of(forge));
         let moved = driven(files.rename(&below("held"), &below("moved"), Kept::PRIVATE));
         assert_eq!(tried(several_of(forge), before), MOST_TRIES, "{forge:?}");
+        let before = conflicts(removal_of(forge));
+        let unmade = driven(files.remove_directory(&below("hollow")));
+        assert_eq!(tried(removal_of(forge), before), MOST_TRIES, "{forge:?}");
         let refusals = [
             (written.unwrap_err(), "fresh"),
             (made.unwrap_err(), "made"),
             (removed.unwrap_err(), "held"),
             (moved.unwrap_err(), "held"),
+            (unmade.unwrap_err(), "hollow"),
         ];
         for (refused, path) in refusals {
             assert_eq!(refused.reason(), FilesErrorKind::Refused, "{forge:?}");

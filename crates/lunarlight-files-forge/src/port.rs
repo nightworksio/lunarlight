@@ -328,6 +328,67 @@ impl<H: Http> BranchFiles<H> {
         let change = self.change(&self.message).create(&marker, Vec::new());
         Ok(self.committed(&at, change, place).await?.map(|_| true))
     }
+
+    /// One try of taking an empty directory away: nothing where the forge
+    /// refused its commit as a conflict.
+    async fn remove_directory_once(&self, path: &Below) -> Result<Option<bool>, FilesError> {
+        let place = Place::Below(path);
+        let Some(at) = self.at(place).await? else {
+            return Ok(Some(false));
+        };
+        match self.seen(&at, path).await?.standing {
+            Standing::Nothing => return Ok(Some(false)),
+            Standing::Directory => {}
+            Standing::File { .. } | Standing::Other => {
+                return Err(FilesError::new(
+                    FilesErrorKind::Escaped,
+                    path,
+                    "a file or a link stands at its name, and is no directory",
+                ));
+            }
+        }
+        // A tree git holds is never empty, so a directory the port reads as
+        // holding nothing holds its marker alone.
+        let marker = self.marker_of(path.segments());
+        let full = self.full(path.segments());
+        let listed = self.entries(&at, Some(full.as_str()), place).await?;
+        let Some([held]) = listed.as_deref() else {
+            return Err(holds_something(path));
+        };
+        if held.path() != marker {
+            return Err(holds_something(path));
+        }
+        let revision = self
+            .revision(&at, &marker, held.sha().to_owned(), place)
+            .await?;
+        let change = Change::new(&self.message).delete(&marker, revision);
+        let change = self.keeping(change, path, self.above_marked(&at, path).await?);
+        Ok(self.committed(&at, change, place).await?.map(|_| true))
+    }
+
+    /// Whether the directory `path` is in is the root, or holds its
+    /// marker at the commit `at`: taking `path` away then leaves it there.
+    async fn above_marked(&self, at: &str, path: &Below) -> Result<bool, FilesError> {
+        let above = path.parents();
+        if above.is_empty() {
+            return Ok(true);
+        }
+        let full = self.full(above);
+        let listed = self
+            .entries(at, Some(full.as_str()), Place::Below(path))
+            .await?;
+        let marker = self.marker_of(above);
+        Ok(listed.is_some_and(|entries| entries.iter().any(|entry| entry.path() == marker)))
+    }
+}
+
+/// `path` refused, as the directory holds more than its marker.
+fn holds_something(path: &Below) -> FilesError {
+    FilesError::new(
+        FilesErrorKind::Refused,
+        path,
+        "the directory holds something, and only an empty one is taken away",
+    )
 }
 
 /// A branch as files below a directory. What each call is on a forge:
@@ -346,6 +407,9 @@ impl<H: Http> BranchFiles<H> {
 ///   marker, and a removal or a move that takes a file out of a directory
 ///   makes the marker in the same commit, so the directory outlives its
 ///   files. A listing leaves the markers out.
+/// - A directory is taken away where it holds its marker alone, by the
+///   commit that deletes the marker and makes the one of the directory
+///   above where that holds none, so the directory above stays.
 /// - A walk is of one commit: its first page reads the branch's head and
 ///   writes the commit's id in its cursor, and every page after is read
 ///   at that commit. Where the forge holds the commit no more, the page
@@ -360,9 +424,9 @@ impl<H: Http> BranchFiles<H> {
 /// - A link or a submodule is named as what is neither a file nor a
 ///   directory; a marker and the branch's guard are not named.
 /// - A write, a removal, a file made only where none is, a move of a
-///   plain file and a directory made are each one commit, which the forge
-///   takes only where the branch holds what the call read: a reader sees
-///   the branch before it or after it.
+///   plain file, a directory made and one taken away are each one commit,
+///   which the forge takes only where the branch holds what the call read:
+///   a reader sees the branch before it or after it.
 /// - A move of a directory, or of an executable file, is
 ///   [`Unsupported`](FilesErrorKind::Unsupported).
 /// - When a path was last changed is when the last commit that changed
@@ -435,6 +499,16 @@ impl<H: Http> Files for BranchFiles<H> {
         for _ in 0..MOST_TRIES {
             if let Some(made) = self.make_directory_once(path, kept).await? {
                 return Ok(made);
+            }
+        }
+        Err(exhausted(Place::Below(path)))
+    }
+
+    async fn remove_directory(&self, path: &Below) -> Result<bool, FilesError> {
+        self.open(path)?;
+        for _ in 0..MOST_TRIES {
+            if let Some(removed) = self.remove_directory_once(path).await? {
+                return Ok(removed);
             }
         }
         Err(exhausted(Place::Below(path)))
