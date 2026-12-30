@@ -250,7 +250,9 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   it has one, to those names at that port, and throws a `NotHere` of the
   kind `host` or `origin` otherwise, so a page that rebinds a name to the
   API is refused: loopback's names and addresses answer, any address
-  answers beyond this machine, and a port left out is the scheme's.
+  answers beyond this machine, and a port left out is the scheme's. A
+  request with no `Origin` is refused as `origin` where its
+  `Sec-Fetch-Site` says `cross-site`.
   `admitsHost` and `admitsOrigin` ask for one of the two alone, for a
   caller to whom the other is somebody else's to hold.
 - `SecurityHeaders.strict()` is the security headers of an answer: a
