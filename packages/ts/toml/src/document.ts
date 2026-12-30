@@ -19,6 +19,7 @@
 // goes wrong ends at once rather than turning on the same character for ever; arrays and inline
 // tables nested in one another are read on a stack of their own, at most `MOST_DEPTH` deep.
 
+
 import { Cursor, Refusal, refused, type Scalar, type Step, STRICT, utf16 } from './lex.ts';
 import { Document } from './walk.ts';
 
