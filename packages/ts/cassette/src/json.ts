@@ -9,7 +9,7 @@ import {
     trimmedWhiteStart,
 } from '@nightworksio/lunarlight-shared';
 
-import { carries } from './credentials.ts';
+import { withholds } from './credentials.ts';
 import { REDACTED, alone } from './marker.ts';
 import { parsed } from './parse.ts';
 
@@ -140,7 +140,7 @@ function items(inner: string, by: Rewrite): string {
         held !== undefined &&
         more.length === 0 &&
         header !== undefined &&
-        carries(header) &&
+        withholds(header) &&
         string(held) !== undefined
     ) {
         return `${name},${taken(held)}`;

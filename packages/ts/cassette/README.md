@@ -35,9 +35,11 @@ replay.finish(); // throws Strayed where a request was not recorded, or a record
 - `Scrub` says what is kept and what is replaced: the redactor's rules
   (`redacting`, the options of `@nightworksio/lunarlight-redact`), secrets the
   process knows (`knowing`), names to write otherwise (`replacing`), ids to
-  renumber (`renumbering` with `Ids`), response headers to keep (`keeping`) and
+  renumber (`renumbering` with `Ids`), response headers to keep (`keeping`),
+  headers named for a credential whose values a test keeps (`showing`) and
   the longest body (`atMost`). `scrubbed` also scrubs a cassette that was
-  recorded elsewhere.
+  recorded elsewhere. A compressed body is left out whole, as the crate
+  leaves one out.
 - `Replay` is a `fetch` that answers from a cassette: each exchange once, in
   turn, or the last one again with `repeating()`, and only in the order they
   were recorded with `inOrder()`. With `straysAnswered()`, a request the

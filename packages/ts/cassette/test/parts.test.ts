@@ -5,6 +5,7 @@ import {
     fromBase64,
     fromLenientBase64,
 } from '@nightworksio/lunarlight-encoding';
+import { carriesCredential } from '@nightworksio/lunarlight-http';
 
 import { expect, test } from 'vitest';
 
@@ -151,14 +152,25 @@ test('a marker covers any text', () => {
     }
 });
 
+test('a header a word of whose name says so carries a credential, unless it is shown', () => {
+    for (const name of ['Authorization', 'X-Csrf-Token', 'X-Session-Id', 'X-Hub-Signature']) {
+        expect(carries(name, []), name).toBe(true);
+    }
+    for (const name of ['Accept', 'Idempotency-Key', 'X-Request-Id']) {
+        expect(carries(name, []), name).toBe(false);
+    }
+    expect(carries('X-Hub-Signature', ['x-hub-signature'])).toBe(false);
+    expect(carries('X-Hub-Signature', ['x-hub'])).toBe(true);
+});
+
 test('a header is known however it is spelled, and only its credential goes', () => {
     for (const name of ['Authorization', 'X_API_KEY', ' set-cookie ', `${at(0x85)}cookie`]) {
-        expect(carries(name), name).toBe(true);
+        expect(carriesCredential(name), name).toBe(true);
     }
-    expect(carries('accept')).toBe(false);
-    expect(carries('x-api-keys')).toBe(false);
-    expect(carries(`${at(0x212a)}ookie`.replace(at(0x212a), 'C'))).toBe(true);
-    expect(carries(`set-${at(0x212a)}`)).toBe(false);
+    expect(carriesCredential('accept')).toBe(false);
+    expect(carriesCredential('x-api-keys')).toBe(false);
+    expect(carriesCredential(`${at(0x212a)}ookie`.replace(at(0x212a), 'C'))).toBe(true);
+    expect(carriesCredential(`set-${at(0x212a)}`)).toBe(false);
     const cases: [string, string, string][] = [
         ['Authorization', 'Bearer a b', 'Bearer [REDACTED]'],
         ['proxy-authorization', 'a', '[REDACTED]'],

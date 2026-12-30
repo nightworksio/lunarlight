@@ -22,7 +22,9 @@ import {
 } from '../src/index.ts';
 import { thrown } from '../../tools/thrown.ts';
 import { type Rewrite, rewritten } from '../src/json.ts';
+import { bytesOf } from '../src/body.ts';
 import { leaks } from '../src/leak.ts';
+import { COMPRESSED_MAGIC, COMPRESSED_TYPES } from '../src/scrub.ts';
 import { answered, answeredWith, asked, askedWith, exchange, exposed, headers } from './make.ts';
 
 const URL = 'https://api.example/';
@@ -362,6 +364,59 @@ test('the headers that say something of the answer are kept', () => {
     expect(typeof made?.answer === 'object' && made.answer.headers).toEqual(
         headers('content-type: text/plain', 'X-Page: 2', 'Set-Cookie: a=[REDACTED]; Path=/'),
     );
+});
+
+test('a compressed body is left out by its first bytes or its type', () => {
+    const made = (header: string, body: Uint8Array) => {
+        const response = answeredWith(answered(200, '', headers(header)), {
+            body: new Held(body),
+        });
+        const answer = new Scrub().scrubbed(new Cassette([exchange(asked(URL), response)]))
+            .exchanges[0]?.answer;
+        return exposed(typeof answer === 'object' ? answer.body : undefined);
+    };
+    const secret = exposed({ omitted: 'secret' as const });
+    const kept = (body: Uint8Array) => exposed(new Held(body));
+    for (const magic of COMPRESSED_MAGIC) {
+        const bytes = Uint8Array.from(magic.match(/../gu) ?? [], (pair) =>
+            Number.parseInt(pair, 16),
+        );
+        const body = Uint8Array.of(...bytes, 0xff);
+        expect(made('Content-Type: application/octet-stream', body), magic).toEqual(secret);
+        // Too short to be the container, it is what it is.
+        const short = Uint8Array.of(...bytes.slice(0, -1), 0xff);
+        expect(made('X-A: b', short), magic).toEqual(kept(short));
+    }
+    // A text that opens as a container does is text, which the gate reads.
+    expect(made('X-A: b', utf8('BZh text'))).toEqual(kept(utf8('BZh text')));
+    for (const media of COMPRESSED_TYPES) {
+        const header = `content-type: ${media.toUpperCase()} ; charset=x`;
+        expect(made(header, utf8('a')), media).toEqual(secret);
+        expect(made(`X-Type: ${media}`, utf8('a')), media).toEqual(kept(utf8('a')));
+    }
+    expect(made('Content-Type: text/plain', utf8('a'))).toEqual(kept(utf8('a')));
+    expect(made('Content-Type: application/gzip', new Uint8Array())).toEqual(
+        kept(new Uint8Array()),
+    );
+});
+
+test('a header named for a credential is withheld unless a test shows it', () => {
+    const value = 'sha1=0123456789abcdef0';
+    const recording = new Cassette([
+        exchange(asked(URL, headers(`X-Hub-Signature: ${value}`)), answered(200, value)),
+    ]);
+    const parts = (scrub: Scrub) => {
+        const [made] = scrub.scrubbed(recording).exchanges;
+        const answer = made?.answer;
+        return [
+            made?.request.headers[0]?.[1],
+            typeof answer === 'object'
+                ? textOf(bytesOf(answer.body) ?? new Uint8Array())
+                : undefined,
+        ];
+    };
+    expect(parts(new Scrub())).toEqual(['[REDACTED]', '[REDACTED]']);
+    expect(parts(new Scrub().showing('x-hub-signature'))).toEqual([value, value]);
 });
 
 test('a credential of a header is removed where it is repeated', () => {
