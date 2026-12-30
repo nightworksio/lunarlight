@@ -6,6 +6,11 @@
  *
  * Every package that holds a date to the calendar asks here, so that none counts a leap year
  * apart.
+ *
+ * A date the year does not have, such as month 13 or 31 February, counts to `undefined`, as the
+ * crate answers `None`. A count is a double, so the years counted are those within 24 trillion of
+ * the year 0, every day of which is counted below 2^53, and a year or a count past them is refused
+ * with a `RangeError`, where the crate counts on in an `i64`.
  */
 
 export { civil, days, daysIn, ERA, leap, weekday } from './calendar.ts';

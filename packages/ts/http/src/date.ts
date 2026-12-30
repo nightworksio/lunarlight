@@ -8,7 +8,7 @@
 // copy examples that name the wrong one.
 
 import { LATEST_TIMESTAMP, cut, longerThan, lower, trimmed } from '@nightworksio/lunarlight-bytes';
-import { days, daysIn } from '@nightworksio/lunarlight-calendar';
+import { days } from '@nightworksio/lunarlight-calendar';
 
 /** The longest date read: the form a sender writes is 29 bytes, and anything far longer is not a date. */
 const MOST = 64;
@@ -120,17 +120,12 @@ function read(text: string): number | undefined {
     const year = yearOf(written);
     const [d, h, m] = [day, hour, minute].map(Number) as [number, number, number];
     const s = second === undefined ? 0 : Number(second);
-    if (
-        offset === undefined ||
-        d < 1 ||
-        d > daysIn(year, months + 1) ||
-        h > 23 ||
-        m > 59 ||
-        s > 60
-    ) {
+    // A month there is not, or a day past its last, is no date, and counts to nothing.
+    const count = days(year, months + 1, d);
+    if (offset === undefined || count === undefined || h > 23 || m > 59 || s > 60) {
         return undefined;
     }
-    const at = days(year, months + 1, d) * 86_400 + h * 3600 + m * 60 + Math.min(s, 59) - offset;
+    const at = count * 86_400 + h * 3600 + m * 60 + Math.min(s, 59) - offset;
     return at <= LATEST_TIMESTAMP ? at : undefined;
 }
 

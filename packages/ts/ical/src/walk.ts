@@ -117,6 +117,11 @@ function yearLength(year: number): number {
     return leap(year) ? 366 : 365;
 }
 
+/** The first day of `month`, from 1 to 12, of `year`: a day every year has, so it always counts. */
+function firstOf(year: number, month: number): number {
+    return fromCivil(year, month, 1) ?? 0;
+}
+
 /** The `BY` parts about days, with the defaults from the start. */
 class Filter {
     readonly yearly: boolean;
@@ -151,9 +156,9 @@ class Filter {
     /** Whether the day `day` passes every part. */
     passes(day: number): boolean {
         const [year, month, date] = civil(day);
-        const monthFirst = fromCivil(year, month, 1);
+        const monthFirst = firstOf(year, month);
         const monthLast = monthFirst + daysIn(year, month) - 1;
-        const yearFirst = fromCivil(year, 1, 1);
+        const yearFirst = firstOf(year, 1);
         const yearDay = day - yearFirst + 1;
         if (this.months.length > 0 && !this.months.includes(month)) {
             return false;
@@ -191,7 +196,7 @@ class Filter {
 
     /** The first day of week 1 of `year`: the week, starting on the week's first day, that holds the 4th of January. */
     #weekOne(year: number): number {
-        const fourth = fromCivil(year, 1, 4);
+        const fourth = firstOf(year, 1) + 3;
         return fourth - ((weekday(fourth) - this.weekStart + 7) % 7);
     }
 
@@ -422,10 +427,10 @@ function periods(
     const period = (index: number): [number, number] => {
         switch (rule.frequency) {
             case 'YEARLY':
-                return [fromCivil(index, 1, 1), yearLength(index)];
+                return [firstOf(index, 1), yearLength(index)];
             case 'MONTHLY': {
                 const [year, month] = [Math.floor(index / 12), (((index % 12) + 12) % 12) + 1];
-                return [fromCivil(year, month, 1), daysIn(year, month)];
+                return [firstOf(year, month), daysIn(year, month)];
             }
             case 'WEEKLY':
                 return [index * 7 + weekOffset, 7];

@@ -298,6 +298,14 @@ describe('the calendar and the zones', () => {
         ]);
     });
 
+    test('a date the calendar does not have is refused, not counted as another', () => {
+        expect(() => weekday(2023, 2, 29)).toThrow('2023 2 29 is no date');
+        expect(() => weekday(2024, 13, 1)).toThrow(RangeError);
+        const wall = { year: 2024, month: 4, day: 31, hour: 0, minute: 0 };
+        expect(() => seconds(wall)).toThrow('2024 4 31 is no date');
+        expect(seconds({ ...wall, day: 30 })).toBe(19_843 * 86_400);
+    });
+
     test('a wall clock is read before the common era and stays in the years jiff holds', () => {
         expect(wallOf('UTC', utc('-000001-12-31T23:59:30Z'))).toEqual({
             year: -1,

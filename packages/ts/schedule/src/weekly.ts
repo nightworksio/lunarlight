@@ -7,10 +7,10 @@
 // are skipped.
 
 import { cut, longerThan, lower, trimmed } from '@nightworksio/lunarlight-bytes';
-import { days, weekday } from '@nightworksio/lunarlight-calendar';
+import { weekday } from '@nightworksio/lunarlight-calendar';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 
-import { type Wall, at, fromSeconds, seconds } from './calendar.ts';
+import { type Wall, at, dayOf, fromSeconds, seconds } from './calendar.ts';
 import { MOST_BYTES, ScheduleError } from './error.ts';
 import { DAY, Stretch, clock, hours } from './quiet.ts';
 import { formatter, instant, wallOf } from './zone.ts';
@@ -53,7 +53,7 @@ function offset(name: string): number {
 
 /** The day of the week of `wall`, from Monday as 0. */
 function fromMonday(wall: Wall): number {
-    return weekday(days(wall.year, wall.month, wall.day));
+    return weekday(dayOf(wall.year, wall.month, wall.day));
 }
 
 /** The bit of `day`, a day of the week with Sunday as 0. */
