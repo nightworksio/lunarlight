@@ -15,21 +15,21 @@ const learnedValue = "tok_gH5gH5gH5gH5gH5gH5gH5gH5gH5gH5gH5gH5"
 // held until a time long past.
 func redactedAfter(t *testing.T, set func(*redact.Learned) (*redact.Learned, error)) string {
 	t.Helper()
-	learned, err := redact.NewLearned(8)
+	learned, err := redact.NewLearned(t.Context(), 8)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if learned, err = set(learned); err != nil {
 		t.Fatal(err)
 	}
-	if err := learned.KeepUntil(secret.New(learnedValue), time.Unix(0, 0)); err != nil {
+	if err := learned.KeepUntil(t.Context(), secret.New(learnedValue), time.Unix(0, 0)); err != nil {
 		t.Fatal(err)
 	}
-	redactor, err := learned.Redactor()
+	redactor, err := learned.Redactor(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	said, err := redactor.Text(learnedValue, nil)
+	said, err := redactor.Text(t.Context(), learnedValue, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestForGoodIsSharedByTheValuesMadeOfIt(t *testing.T) {
 	// The clock is turned off on the values a setting answered, and the
 	// values it was set on read the same.
 	shared := func(l *redact.Learned) (*redact.Learned, error) {
-		margin, err := l.Margin(0)
+		margin, err := l.Margin(t.Context(), 0)
 		if err != nil {
 			return nil, err
 		}
@@ -68,7 +68,7 @@ func TestForGoodIsSharedByTheValuesMadeOfIt(t *testing.T) {
 
 func TestATimedClockReplacesTheDefault(t *testing.T) {
 	early := func(l *redact.Learned) (*redact.Learned, error) {
-		return l.Timed(func() time.Time { return time.Unix(0, 0) })
+		return l.Timed(t.Context(), func() time.Time { return time.Unix(0, 0) })
 	}
 	if said := redactedAfter(t, early); said != "[REDACTED]" {
 		t.Errorf("a value is let go before its time by the given clock: %q", said)

@@ -1,6 +1,7 @@
 package problem_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -111,7 +112,7 @@ func retried(given map[string]any) (any, error) {
 		held := uint64(drawn)
 		draw = &held
 	}
-	wait, err := retry.After(uint32(attempt), draw)
+	wait, err := retry.After(context.Background(), uint32(attempt), draw)
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +131,7 @@ func answer(name string, given map[string]any) (any, error) {
 	kind, _, _ := strings.Cut(name, "/")
 	switch kind {
 	case "document":
-		documented, err := problem.Document(written(vectors.Object(given["problem"])))
+		documented, err := problem.Document(context.Background(), written(vectors.Object(given["problem"])))
 		if err != nil {
 			return nil, err
 		}
@@ -142,7 +143,7 @@ func answer(name string, given map[string]any) (any, error) {
 		for _, one := range listed {
 			problems = append(problems, written(vectors.Object(one)))
 		}
-		said, err := problem.Folded(problems)
+		said, err := problem.Folded(context.Background(), problems)
 		answers := make([]any, 0, len(said))
 		for _, one := range said {
 			var words any
@@ -153,7 +154,7 @@ func answer(name string, given map[string]any) (any, error) {
 		}
 		return answers, err
 	case "declared":
-		return problem.Explained(declared(given))
+		return problem.Explained(context.Background(), declared(given))
 	case "retry":
 		return retried(given)
 	default:

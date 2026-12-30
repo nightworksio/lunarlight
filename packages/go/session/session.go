@@ -1,6 +1,7 @@
 package session
 
 import (
+	"context"
 	"errors"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
@@ -66,8 +67,8 @@ type drawnRead struct {
 
 // Draw is a new session's id, drawn from 32 of random, and its key. It
 // refuses fewer with an [*Error] of kind `unrandom`.
-func Draw(random []byte) (Drawn, error) {
-	drawn, err := native.Run(component, func(f *native.Frame) (Drawn, error) {
+func Draw(ctx context.Context, random []byte) (Drawn, error) {
+	drawn, err := native.Run(ctx, component, func(f *native.Frame) (Drawn, error) {
 		if _, err := f.Call("lunarlight_session_draw", f.Bytes(random), f.OutBuffer(), f.OutHandle()); err != nil {
 			return Drawn{}, err
 		}
@@ -91,8 +92,8 @@ func Draw(random []byte) (Drawn, error) {
 
 // keyed is the key the engine answers request with, each of secrets lent
 // by its place.
-func keyed(request map[string]any, secrets []secret.Secret) (string, error) {
-	key, err := native.Run(component, func(f *native.Frame) (string, error) {
+func keyed(ctx context.Context, request map[string]any, secrets []secret.Secret) (string, error) {
+	key, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
 		if _, err := f.Call("lunarlight_session_key", f.JSON(request), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
 			return "", err
 		}
@@ -107,15 +108,15 @@ func keyed(request map[string]any, secrets []secret.Secret) (string, error) {
 
 // Key is the key the store keeps the session of id under, whatever the
 // cookie presented: one the store does not hold is found missing.
-func Key(id secret.Secret) (string, error) {
+func Key(ctx context.Context, id secret.Secret) (string, error) {
 	var secrets []secret.Secret
-	return keyed(map[string]any{"presented": map[string]any{"secret": lend.Place(id, &secrets)}}, secrets)
+	return keyed(ctx, map[string]any{"presented": map[string]any{"secret": lend.Place(id, &secrets)}}, secrets)
 }
 
 // ReadKey is the key written, read back only as it is written. It refuses
 // one that is not with an [*Error] of kind `bad_key`.
-func ReadKey(written string) (string, error) {
-	return keyed(map[string]any{"written": written}, nil)
+func ReadKey(ctx context.Context, written string) (string, error) {
+	return keyed(ctx, map[string]any{"written": written}, nil)
 }
 
 // Stands is where a session stands against its limits.
@@ -150,7 +151,7 @@ type Limits struct {
 // StandingOf is where a session signed in to at created and last written
 // as used at seen stands at now, each in whole seconds since the Unix
 // epoch, against limits.
-func StandingOf(created, seen, now int64, limits Limits) (Standing, error) {
+func StandingOf(ctx context.Context, created, seen, now int64, limits Limits) (Standing, error) {
 	request := map[string]any{"created": created, "seen": seen, "now": now}
 	if limits.Idle != 0 {
 		request["idle"] = limits.Idle
@@ -158,7 +159,7 @@ func StandingOf(created, seen, now int64, limits Limits) (Standing, error) {
 	if limits.Absolute != 0 {
 		request["absolute"] = limits.Absolute
 	}
-	standing, err := native.Run(component, func(f *native.Frame) (Standing, error) {
+	standing, err := native.Run(ctx, component, func(f *native.Frame) (Standing, error) {
 		if _, err := f.Call("lunarlight_session_standing", f.JSON(request), f.OutBuffer()); err != nil {
 			return Standing{}, err
 		}
@@ -224,7 +225,7 @@ type Request struct {
 // application's own origins. It refuses a request that was not sent by the
 // application's own pages with an [*Error] of kind `cross_origin` or
 // `form_token`, and an origin that is none with one of kind `bad_origin`.
-func Check(origins []string, request Request) (Sent, error) {
+func Check(ctx context.Context, origins []string, request Request) (Sent, error) {
 	var secrets []secret.Secret
 	asked := map[string]any{
 		"origins": origins, "method": request.Method,
@@ -240,7 +241,7 @@ func Check(origins []string, request Request) (Sent, error) {
 		}
 		asked["form"] = form
 	}
-	sent, err := native.Run(component, func(f *native.Frame) (Sent, error) {
+	sent, err := native.Run(ctx, component, func(f *native.Frame) (Sent, error) {
 		if _, err := f.Call("lunarlight_session_check", f.JSON(asked), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
 			return "", err
 		}

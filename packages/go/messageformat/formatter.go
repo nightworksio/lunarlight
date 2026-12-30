@@ -1,6 +1,7 @@
 package messageformat
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -154,7 +155,7 @@ func value(given any) (any, error) {
 // encoding/json writes it, so that one whose spelling matters, such as
 // `1.0`, is a Number. It refuses a locale that is no language tag with an
 // error of kind [lunarlight.Request].
-func (f *Formatter) Format(message *Message, arguments map[string]any) (Formatted, error) {
+func (f *Formatter) Format(ctx context.Context, message *Message, arguments map[string]any) (Formatted, error) {
 	values := map[string]any{}
 	for name, given := range arguments {
 		held, err := value(given)
@@ -171,7 +172,7 @@ func (f *Formatter) Format(message *Message, arguments map[string]any) (Formatte
 	if f.isolate != nil {
 		request["isolate"] = *f.isolate
 	}
-	formatted, err := native.Run(component, func(frame *native.Frame) (Formatted, error) {
+	formatted, err := native.Run(ctx, component, func(frame *native.Frame) (Formatted, error) {
 		var formatted Formatted
 		status, err := frame.Call("lunarlight_message_format", frame.Handle(message.handle), frame.JSON(request), frame.OutBuffer(), frame.OutTask())
 		if err != nil {

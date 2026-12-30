@@ -7,11 +7,11 @@ embedded in the module `github.com/nightworksio/lunarlight-go`.
 ```go
 import "github.com/nightworksio/lunarlight-go/schedule"
 
-zone, err := schedule.NamedZone("Europe/Amsterdam")
+zone, err := schedule.NamedZone(ctx, "Europe/Amsterdam")
 defer zone.Close()
-fired, err := zone.Fires("30 2 * * *", "2026-03-28T00:00:00Z", 3)
-stretches, err := zone.Quiet("22:00-07:00", []string{"2026-03-29T01:30:00Z"})
-instant, there, err := zone.Instant("2026-03-29T02:30:00", schedule.Jump)
+fired, err := zone.Fires(ctx, "30 2 * * *", "2026-03-28T00:00:00Z", 3)
+stretches, err := zone.Quiet(ctx, "22:00-07:00", []string{"2026-03-29T01:30:00Z"})
+instant, there, err := zone.Instant(ctx, "2026-03-29T02:30:00", schedule.Jump)
 ```
 
 `ReadCron` reads a cron expression, and `Interval` the instants an interval

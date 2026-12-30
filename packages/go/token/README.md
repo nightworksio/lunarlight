@@ -8,12 +8,12 @@ engine of the Rust crate `lunarlight-token`, embedded in the module
 import "github.com/nightworksio/lunarlight-go/token"
 
 key := token.JWK("k1", secret.New(jwk))
-minted, err := token.MintToken(key, token.Mint{Purpose: "invite", Lasts: 86400}, time.Now(), nonce)
-claims, err := token.Read(minted.Token, []token.Key{key}, token.Expect{Purpose: "invite"}, time.Now())
+minted, err := token.MintToken(ctx, key, token.Mint{Purpose: "invite", Lasts: 86400}, time.Now(), nonce)
+claims, err := token.Read(ctx, minted.Token, []token.Key{key}, token.Expect{Purpose: "invite"}, time.Now())
 
-sent, err := token.NewCodes(secret.New(codeKey), 0).Mint("sign-in", "ada", drawn)
-totp, err := token.FromBase32(shared)
-step, held, err := totp.Check(time.Now(), typed, &lastStep)
+sent, err := token.NewCodes(secret.New(codeKey), 0).Mint(ctx, "sign-in", "ada", drawn)
+totp, err := token.FromBase32(ctx, shared)
+step, held, err := totp.Check(ctx, time.Now(), typed, &lastStep)
 ```
 
 `MintToken` signs a token for one purpose under a key of HMAC or Ed25519,

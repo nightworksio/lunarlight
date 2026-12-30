@@ -1,6 +1,7 @@
 package secret_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -146,7 +147,7 @@ func boundRead(given map[string]any) (any, error) {
 	if !ok {
 		return nil, fmt.Errorf("hosts are no texts")
 	}
-	bound, err := secret.NewBound(hosts...)
+	bound, err := secret.NewBound(context.Background(), hosts...)
 	var refused *secret.BoundError
 	if errors.As(err, &refused) {
 		return map[string]any{"error": refused.Kind(), "place": refused.Place, "reason": string(refused.Reason), "at": refused.At}, nil
@@ -191,7 +192,7 @@ func binding(one any) (secret.Bound, error) {
 	if !ok {
 		return secret.Bound{}, fmt.Errorf("hosts are no texts")
 	}
-	bound, err := secret.NewBound(hosts...)
+	bound, err := secret.NewBound(context.Background(), hosts...)
 	if err != nil {
 		return secret.Bound{}, err
 	}
@@ -368,7 +369,7 @@ func boundSent(given map[string]any) (any, error) {
 	shown := renderings(held, &held, bound, carried)
 	var told any
 	var refused *secret.Misdirected
-	if err := held.Misdirected(host, secure); errors.As(err, &refused) {
+	if err := held.Misdirected(context.Background(), host, secure); errors.As(err, &refused) {
 		told = map[string]any{"kind": refused.Kind(), "secret": optional(refused.Secret()), "host": optional(refused.Host())}
 		shown = append(shown, renderings(refused, *refused)...)
 		shown = append(shown, refused.Error())

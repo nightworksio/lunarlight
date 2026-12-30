@@ -1,6 +1,7 @@
 package schedule_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -28,7 +29,7 @@ func whole(given map[string]any, name string) int64 {
 
 // zoned is a case of a zone answered.
 func zoned(kind string, given map[string]any) (any, error) {
-	zone, err := schedule.NamedZone(text(given, "zone"))
+	zone, err := schedule.NamedZone(context.Background(), text(given, "zone"))
 	if err != nil {
 		return nil, err
 	}
@@ -36,13 +37,13 @@ func zoned(kind string, given map[string]any) (any, error) {
 	at, _ := vectors.Texts(given["at"])
 	switch kind {
 	case "fires":
-		return zone.Fires(text(given, "cron"), text(given, "after"), whole(given, "count"))
+		return zone.Fires(context.Background(), text(given, "cron"), text(given, "after"), whole(given, "count"))
 	case "quiet":
-		return zone.Quiet(text(given, "window"), at)
+		return zone.Quiet(context.Background(), text(given, "window"), at)
 	case "weekly":
-		return zone.Weekly(text(given, "window"), at)
+		return zone.Weekly(context.Background(), text(given, "window"), at)
 	case "instant":
-		instant, there, err := zone.Instant(text(given, "wall"), schedule.Gap(text(given, "gap")))
+		instant, there, err := zone.Instant(context.Background(), text(given, "wall"), schedule.Gap(text(given, "gap")))
 		if !there {
 			return nil, err
 		}
@@ -57,9 +58,9 @@ func zoned(kind string, given map[string]any) (any, error) {
 func answer(name string, given map[string]any) (any, error) {
 	switch kind := strings.Split(name, "/")[0]; kind {
 	case "cron":
-		return schedule.ReadCron(text(given, "text"))
+		return schedule.ReadCron(context.Background(), text(given, "text"))
 	case "interval":
-		return schedule.Interval(whole(given, "minutes"), text(given, "after"), whole(given, "count"))
+		return schedule.Interval(context.Background(), whole(given, "minutes"), text(given, "after"), whole(given, "count"))
 	default:
 		return zoned(kind, given)
 	}

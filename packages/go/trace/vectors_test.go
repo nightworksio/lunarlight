@@ -2,6 +2,7 @@ package trace_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -51,9 +52,9 @@ func moment(nanos any) (time.Time, error) {
 // endpoint is the endpoint of the encoding a case's directory names.
 func endpoint(name string) (*trace.Endpoint, error) {
 	if strings.Contains(name, "/protobuf/") {
-		return trace.ProtobufEndpoint(secret.New(collector))
+		return trace.ProtobufEndpoint(context.Background(), secret.New(collector))
 	}
-	return trace.JSONEndpoint(secret.New(collector))
+	return trace.JSONEndpoint(context.Background(), secret.New(collector))
 }
 
 // written is what sent carries, as a vector writes it.
@@ -174,12 +175,12 @@ func doubleOf(given any) (float64, error) {
 // context is the context a vector says a span or a record was received in.
 func context(told map[string]any) (*trace.SpanContext, error) {
 	parent, _ := told["traceparent"].(string)
-	read, err := trace.ReadTraceparent(parent)
+	read, err := trace.ReadTraceparent(context.Background(), parent)
 	if err != nil {
 		return nil, err
 	}
 	if state, ok := told["tracestate"].(string); ok {
-		if read.State, err = trace.ReadTraceState(state); err != nil {
+		if read.State, err = trace.ReadTraceState(context.Background(), state); err != nil {
 			return nil, err
 		}
 	}
@@ -255,7 +256,7 @@ func spanned(tracer *trace.Tracer, at *clock, span map[string]any, parent *trace
 	}
 	name, _ := span["name"].(string)
 	kind, _ := span["kind"].(string)
-	made, err := tracer.Begin(name, trace.Kind(kind), parent)
+	made, err := tracer.Begin(context.Background(), name, trace.Kind(kind), parent)
 	if err != nil {
 		return trace.SpanContext{}, err
 	}
@@ -266,22 +267,22 @@ func spanned(tracer *trace.Tracer, at *clock, span map[string]any, parent *trace
 	if err != nil {
 		return trace.SpanContext{}, err
 	}
-	if err := made.Set(told...); err != nil {
+	if err := made.Set(context.Background(), told...); err != nil {
 		return trace.SpanContext{}, err
 	}
 	if status, ok := settled(span); ok {
-		if err := made.SetStatus(status); err != nil {
+		if err := made.SetStatus(context.Background(), status); err != nil {
 			return trace.SpanContext{}, err
 		}
 	}
-	stands, err := made.Context()
+	stands, err := made.Context(context.Background())
 	if err != nil {
 		return trace.SpanContext{}, err
 	}
 	if at.at, err = moment(span["end"]); err != nil {
 		return trace.SpanContext{}, err
 	}
-	return stands, made.End()
+	return stands, made.End(context.Background())
 }
 
 func traces(name string, given map[string]any) (any, error) {
@@ -304,7 +305,7 @@ func traces(name string, given map[string]any) (any, error) {
 	if most, ok := vectors.Int(given["bytes"]); ok {
 		options.Limits.Bytes = int(most)
 	}
-	tracer, err := trace.NewTracer(service, sending, redactor(), options)
+	tracer, err := trace.NewTracer(context.Background(), service, sending, redactor(), options)
 	if err != nil {
 		return nil, err
 	}
@@ -321,7 +322,7 @@ func traces(name string, given map[string]any) (any, error) {
 		}
 		begun = append(begun, stands)
 	}
-	sent, err := tracer.Take()
+	sent, err := tracer.Take(context.Background())
 	if err != nil {
 		return nil, err
 	}
@@ -355,14 +356,14 @@ func instrumented(meter *trace.Meter, instrument map[string]any) (string, error)
 	unit, _ := instrument["unit"].(string)
 	kind, _ := instrument["kind"].(string)
 	if kind == "counter" {
-		_, err := meter.Counter(named, description, unit)
+		_, err := meter.Counter(context.Background(), named, description, unit)
 		return kind, err
 	}
 	bounds, err := bounded(instrument)
 	if err != nil {
 		return kind, err
 	}
-	_, err = meter.Histogram(named, description, unit, bounds)
+	_, err = meter.Histogram(context.Background(), named, description, unit, bounds)
 	return kind, err
 }
 
@@ -371,10 +372,10 @@ func instrumented(meter *trace.Meter, instrument map[string]any) (string, error)
 // takes for sending, as a vector writes it.
 func held(name string, meter *trace.Meter, sending *trace.Endpoint) (any, error) {
 	if strings.Contains(name, "/prometheus/") {
-		text, err := meter.Prometheus()
+		text, err := meter.Prometheus(context.Background())
 		return text, err
 	}
-	sent, err := meter.Take(sending)
+	sent, err := meter.Take(context.Background(), sending)
 	if err != nil {
 		return nil, err
 	}
@@ -393,7 +394,7 @@ func metrics(name string, given map[string]any) (any, error) {
 	}
 	service, _ := given["service"].(string)
 	temporality, _ := given["temporality"].(string)
-	meter, err := trace.NewMeter(service, redactor(), trace.Temporality(temporality), options)
+	meter, err := trace.NewMeter(context.Background(), service, redactor(), trace.Temporality(temporality), options)
 	if err != nil {
 		return nil, err
 	}
@@ -445,17 +446,17 @@ func measured(meter *trace.Meter, kinds map[string]string, record map[string]any
 		return err
 	}
 	if kinds[named] == "counter" {
-		counter, err := meter.Counter(named, "", "")
+		counter, err := meter.Counter(context.Background(), named, "", "")
 		if err != nil {
 			return err
 		}
-		return counter.Add(uint64(value), told...)
+		return counter.Add(context.Background(), uint64(value), told...)
 	}
-	histogram, err := meter.Histogram(named, "", "", nil)
+	histogram, err := meter.Histogram(context.Background(), named, "", "", nil)
 	if err != nil {
 		return err
 	}
-	return histogram.Record(value, told...)
+	return histogram.Record(context.Background(), value, told...)
 }
 
 func logs(name string, given map[string]any) (any, error) {
@@ -465,7 +466,7 @@ func logs(name string, given map[string]any) (any, error) {
 	}
 	at := &clock{}
 	service, _ := given["service"].(string)
-	logger, err := trace.NewLogger(service, sending, redactor(), trace.Options{Clock: at.now})
+	logger, err := trace.NewLogger(context.Background(), service, sending, redactor(), trace.Options{Clock: at.now})
 	if err != nil {
 		return nil, err
 	}
@@ -487,11 +488,11 @@ func logs(name string, given map[string]any) (any, error) {
 		}
 		severity, _ := record["severity"].(string)
 		body, _ := record["body"].(string)
-		if err := logger.Emit(trace.Severity(severity), body, within, told...); err != nil {
+		if err := logger.Emit(context.Background(), trace.Severity(severity), body, within, told...); err != nil {
 			return nil, err
 		}
 	}
-	sent, err := logger.Take()
+	sent, err := logger.Take(context.Background())
 	if err != nil {
 		return nil, err
 	}
@@ -508,7 +509,7 @@ func answers(given map[string]any) (any, error) {
 		Headers: []trace.Header{{Name: "content-type", Value: "application/json"}},
 		Body:    []byte(body),
 	}
-	sending, err := trace.JSONEndpoint(secret.New(collector))
+	sending, err := trace.JSONEndpoint(context.Background(), secret.New(collector))
 	if err != nil {
 		return nil, err
 	}
@@ -526,74 +527,74 @@ func answers(given map[string]any) (any, error) {
 func answeredTraces(records int64, sending *trace.Endpoint, answer trace.Sent) (any, error) {
 	at := &clock{}
 	random := bytes.NewReader(bytes.Repeat([]byte{1}, drawnEach*int(records)))
-	tracer, err := trace.NewTracer("answered", sending, redactor(), trace.Options{Clock: at.now, Random: random})
+	tracer, err := trace.NewTracer(context.Background(), "answered", sending, redactor(), trace.Options{Clock: at.now, Random: random})
 	if err != nil {
 		return nil, err
 	}
 	for range records {
-		made, err := tracer.Begin("sent", trace.Kind("internal"), nil)
+		made, err := tracer.Begin(context.Background(), "sent", trace.Kind("internal"), nil)
 		if err != nil {
 			return nil, err
 		}
 		if made == nil {
 			return nil, errors.New("a span was not begun")
 		}
-		if err := made.End(); err != nil {
+		if err := made.End(context.Background()); err != nil {
 			return nil, err
 		}
 	}
-	sent, err := tracer.Take()
+	sent, err := tracer.Take(context.Background())
 	if err != nil {
 		return nil, err
 	}
-	return tracer.Settle(sent, answer, nil)
+	return tracer.Settle(context.Background(), sent, answer, nil)
 }
 
 // answeredMetrics is what answer says of an export of as many series as records.
 func answeredMetrics(records int64, sending *trace.Endpoint, answer trace.Sent) (any, error) {
 	at := &clock{}
-	meter, err := trace.NewMeter("answered", redactor(), trace.Temporality("cumulative"), trace.Options{Clock: at.now})
+	meter, err := trace.NewMeter(context.Background(), "answered", redactor(), trace.Temporality("cumulative"), trace.Options{Clock: at.now})
 	if err != nil {
 		return nil, err
 	}
-	counter, err := meter.Counter("sent", "", "")
+	counter, err := meter.Counter(context.Background(), "sent", "", "")
 	if err != nil {
 		return nil, err
 	}
 	for record := range records {
-		if err := counter.Add(1, trace.Int("record", record)); err != nil {
+		if err := counter.Add(context.Background(), 1, trace.Int("record", record)); err != nil {
 			return nil, err
 		}
 	}
-	sent, err := meter.Take(sending)
+	sent, err := meter.Take(context.Background(), sending)
 	if err != nil {
 		return nil, err
 	}
-	return meter.Settle(sent, answer, nil)
+	return meter.Settle(context.Background(), sent, answer, nil)
 }
 
 // answeredLogs is what answer says of an export of as many logs as records.
 func answeredLogs(records int64, sending *trace.Endpoint, answer trace.Sent) (any, error) {
 	at := &clock{}
-	logger, err := trace.NewLogger("answered", sending, redactor(), trace.Options{Clock: at.now})
+	logger, err := trace.NewLogger(context.Background(), "answered", sending, redactor(), trace.Options{Clock: at.now})
 	if err != nil {
 		return nil, err
 	}
 	for range records {
-		if err := logger.Emit(trace.Severity("info"), "sent", nil); err != nil {
+		if err := logger.Emit(context.Background(), trace.Severity("info"), "sent", nil); err != nil {
 			return nil, err
 		}
 	}
-	sent, err := logger.Take()
+	sent, err := logger.Take(context.Background())
 	if err != nil {
 		return nil, err
 	}
-	return logger.Settle(sent, answer, nil)
+	return logger.Settle(context.Background(), sent, answer, nil)
 }
 
 // redactor is a redactor of the rules that ship.
 func redactor() *redact.Redactor {
-	made, err := redact.New()
+	made, err := redact.New(context.Background())
 	if err != nil {
 		panic(err)
 	}
@@ -609,7 +610,7 @@ func secretOf(value string, bound any) (secret.Secret, error) {
 	}
 	name, _ := given["name"].(string)
 	listed, _ := vectors.Texts(given["hosts"])
-	hosts, err := secret.NewBound(listed...)
+	hosts, err := secret.NewBound(context.Background(), listed...)
 	if err != nil {
 		return secret.Secret{}, err
 	}
@@ -635,12 +636,12 @@ func endpointOf(given map[string]any) (any, error) {
 	var made *trace.Endpoint
 	switch encoding, _ := given["encoding"].(string); encoding {
 	case "json":
-		made, err = trace.JSONEndpoint(url, header)
+		made, err = trace.JSONEndpoint(context.Background(), url, header)
 	case "protobuf":
-		made, err = trace.ProtobufEndpoint(url, header)
+		made, err = trace.ProtobufEndpoint(context.Background(), url, header)
 	case "grpc":
 		signal, _ := given["signal"].(string)
-		made, err = trace.GRPCEndpoint(url, trace.Signal(signal), header)
+		made, err = trace.GRPCEndpoint(context.Background(), url, trace.Signal(signal), header)
 	default:
 		return nil, fmt.Errorf("no encoding %s", encoding)
 	}
@@ -680,7 +681,7 @@ func received(given map[string]any) (any, error) {
 		}
 		headers = append(headers, trace.Header{Name: pair[0], Value: pair[1]})
 	}
-	read, err := trace.Received(headers)
+	read, err := trace.Received(context.Background(), headers)
 	if err != nil {
 		return nil, err
 	}
@@ -700,7 +701,7 @@ func answer(name string, given map[string]any) (any, error) {
 	switch kind {
 	case "traceparent":
 		text, _ := given["traceparent"].(string)
-		read, err := trace.ReadTraceparent(text)
+		read, err := trace.ReadTraceparent(context.Background(), text)
 		if why, ok := refused(err); ok {
 			return map[string]any{"error": why}, nil
 		}
@@ -712,7 +713,7 @@ func answer(name string, given map[string]any) (any, error) {
 		}}, nil
 	case "tracestate":
 		values, _ := vectors.Texts(given["tracestate"])
-		state, err := trace.ReadTraceState(values...)
+		state, err := trace.ReadTraceState(context.Background(), values...)
 		if why, ok := refused(err); ok {
 			return map[string]any{"error": why}, nil
 		}

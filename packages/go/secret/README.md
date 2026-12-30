@@ -59,9 +59,9 @@ whoever answers there. So the code that reads a secret says where it may
 go, and the secret carries that with it:
 
 ```go
-key, err := secret.NewNamed("API_KEY", read).OnlyTo("api.example")
-key.Misdirected("api.example", true) // nil: it may be sent
-err = key.Misdirected("api.evil.example", true)
+key, err := secret.NewNamed("API_KEY", read).OnlyTo(ctx, "api.example")
+key.Misdirected(ctx, "api.example", true) // nil: it may be sent
+err = key.Misdirected(ctx, "api.evil.example", true)
 var refused *secret.Misdirected
 errors.As(err, &refused) // refused.Kind() is "unlisted"
 ```

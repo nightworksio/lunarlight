@@ -35,7 +35,7 @@ const (
 // boundTo is the hosts hosts, which are read.
 func boundTo(t *testing.T, hosts ...string) secret.Bound {
 	t.Helper()
-	read, err := secret.NewBound(hosts...)
+	read, err := secret.NewBound(t.Context(), hosts...)
 	if err != nil {
 		t.Fatalf("the hosts %v are refused: %v", hosts, err)
 	}
@@ -83,7 +83,7 @@ func TestAListOfHostsIsReadEachOnceNamesBeforeAddresses(t *testing.T) {
 // for reason at the byte at, by a list and by a secret alike.
 func refusedEntry(t *testing.T, hosts []string, place int, reason secret.HostFault, at int) {
 	t.Helper()
-	_, err := secret.NewBound(hosts...)
+	_, err := secret.NewBound(t.Context(), hosts...)
 	var refused *secret.BoundError
 	if !errors.As(err, &refused) {
 		t.Fatalf("a list with a %s answers %v", reason, err)
@@ -99,7 +99,7 @@ func refusedEntry(t *testing.T, hosts []string, place int, reason secret.HostFau
 	if said := refused.Error(); !strings.HasPrefix(said, opening) || !strings.HasSuffix(said, closing) {
 		t.Fatalf("a %s is refused in the words %q", reason, said)
 	}
-	held, err := secret.NewNamed("API_KEY", value).OnlyTo(hosts...)
+	held, err := secret.NewNamed("API_KEY", value).OnlyTo(t.Context(), hosts...)
 	var again *secret.BoundError
 	if !errors.As(err, &again) || *again != *refused {
 		t.Fatalf("a secret bound to a %s answers %v", reason, err)
@@ -133,7 +133,7 @@ func TestAnEntryThatIsNoHostIsRefusedByItsPlace(t *testing.T) {
 }
 
 func TestARefusedEntryIsNeverQuoted(t *testing.T) {
-	_, err := secret.NewBound(loginURL)
+	_, err := secret.NewBound(t.Context(), loginURL)
 	var refused *secret.BoundError
 	if !errors.As(err, &refused) {
 		t.Fatalf("a URL with a login is taken for a host: %v", err)
@@ -148,11 +148,11 @@ func TestARefusedEntryIsNeverQuoted(t *testing.T) {
 func TestABoundSecretGoesToItsHostsOverHTTPSAlone(t *testing.T) {
 	held := apiKey(t)
 	for _, host := range []string{apiHost, "API.Example.", "api.example."} {
-		if err := held.Misdirected(host, true); err != nil {
+		if err := held.Misdirected(t.Context(), host, true); err != nil {
 			t.Fatalf("a secret is not sent to %s, which it is bound to: %v", host, err)
 		}
 	}
-	unlisted := refusal(t, held.Misdirected("Evil.Example", true))
+	unlisted := refusal(t, held.Misdirected(t.Context(), "Evil.Example", true))
 	if unlisted.Reason() != secret.Unlisted || unlisted.Kind() != "unlisted" {
 		t.Fatalf("another host is refused as %s", unlisted.Kind())
 	}
@@ -170,11 +170,11 @@ func TestABoundSecretGoesToItsHostsOverHTTPSAlone(t *testing.T) {
 func TestABoundSecretGoesToNoHostThatIsNearItsOwnNorOverPlainHTTP(t *testing.T) {
 	held := apiKey(t)
 	for _, near := range []string{"www.api.example", "example", "api.example.evil.example", "evilapi.example"} {
-		if refused := refusal(t, held.Misdirected(near, true)); refused.Reason() != secret.Unlisted {
+		if refused := refusal(t, held.Misdirected(t.Context(), near, true)); refused.Reason() != secret.Unlisted {
 			t.Fatalf("%s is refused as %s", near, refused.Kind())
 		}
 	}
-	plain := refusal(t, held.Misdirected(apiHost, false))
+	plain := refusal(t, held.Misdirected(t.Context(), apiHost, false))
 	if plain.Reason() != secret.PlainHTTP || plain.Kind() != "plain" {
 		t.Fatalf("plain http is refused as %s", plain.Kind())
 	}
@@ -184,7 +184,7 @@ func TestABoundSecretGoesToNoHostThatIsNearItsOwnNorOverPlainHTTP(t *testing.T) 
 	if said := plain.Error(); said != "a secret bound to hosts goes over https alone, and the request to api.example is plain http, in the secret API_KEY" {
 		t.Fatalf("plain http is refused in the words %q", said)
 	}
-	if refused := refusal(t, held.Misdirected(evilHost, false)); refused.Reason() != secret.Unlisted {
+	if refused := refusal(t, held.Misdirected(t.Context(), evilHost, false)); refused.Reason() != secret.Unlisted {
 		t.Fatalf("plain http to another host is refused as %s, and the host is read first", refused.Kind())
 	}
 }
@@ -192,7 +192,7 @@ func TestABoundSecretGoesToNoHostThatIsNearItsOwnNorOverPlainHTTP(t *testing.T) 
 func TestABoundSecretGoesToNoURLWithoutAHost(t *testing.T) {
 	held := apiKey(t)
 	for _, host := range []string{"", "api.example:443", "https://api.example", "a..b", "xn--a.example", "api\xff.example"} {
-		hostless := refusal(t, held.Misdirected(host, true))
+		hostless := refusal(t, held.Misdirected(t.Context(), host, true))
 		if hostless.Reason() != secret.Hostless || hostless.Kind() != "hostless" {
 			t.Fatalf("%q is refused as %s", host, hostless.Kind())
 		}
@@ -217,7 +217,7 @@ func TestARefusalOfASecretWithNoNameNamesNone(t *testing.T) {
 		{apiHost, false, "a secret bound to hosts goes over https alone, and the request to api.example is plain http"},
 	}
 	for _, one := range words {
-		refused := refusal(t, held.Misdirected(one.host, one.secure))
+		refused := refusal(t, held.Misdirected(t.Context(), one.host, one.secure))
 		if name, named := refused.Secret(); name != "" || named {
 			t.Fatalf("a secret with no name is named %q", name)
 		}
@@ -233,20 +233,20 @@ func TestABindingThatTakesPlainHTTPSaysSo(t *testing.T) {
 		t.Fatalf("a binding over plain http is %v", plain)
 	}
 	held := secret.New(value).BoundTo(plain)
-	if err := held.Misdirected("localhost", false); err != nil {
+	if err := held.Misdirected(t.Context(), "localhost", false); err != nil {
 		t.Fatalf("a binding that takes plain http refuses it: %v", err)
 	}
-	if err := held.Misdirected("localhost", true); err != nil {
+	if err := held.Misdirected(t.Context(), "localhost", true); err != nil {
 		t.Fatalf("a binding that takes plain http refuses https: %v", err)
 	}
-	if refused := refusal(t, held.Misdirected(evilHost, false)); refused.Reason() != secret.Unlisted {
+	if refused := refusal(t, held.Misdirected(t.Context(), evilHost, false)); refused.Reason() != secret.Unlisted {
 		t.Fatalf("another host over plain http is refused as %s", refused.Kind())
 	}
-	if !plain.Admits("LOCALHOST", false) || plain.Admits(evilHost, true) || plain.Admits("", true) {
+	if !plain.Admits(t.Context(), "LOCALHOST", false) || plain.Admits(t.Context(), evilHost, true) || plain.Admits(t.Context(), "", true) {
 		t.Fatal("a binding over plain http admits what it should not, or not what it should")
 	}
 	strict := boundTo(t, "localhost")
-	if strict.Admits("localhost", false) || !strict.Admits("localhost", true) {
+	if strict.Admits(t.Context(), "localhost", false) || !strict.Admits(t.Context(), "localhost", true) {
 		t.Fatal("a binding admits plain http, or refuses https")
 	}
 }
@@ -259,10 +259,10 @@ func TestASecretBoundToNoHostsGoesAnywhereAndOneBoundToNoneNowhere(t *testing.T)
 	if _, carried := free.Carried(); carried {
 		t.Fatal("a secret bound to nothing is carried")
 	}
-	if free.Misdirected(evilHost, false) != nil || free.Misdirected("", false) != nil {
+	if free.Misdirected(t.Context(), evilHost, false) != nil || free.Misdirected(t.Context(), "", false) != nil {
 		t.Fatal("a secret bound to nothing is refused")
 	}
-	nowhere, err := free.OnlyTo()
+	nowhere, err := free.OnlyTo(t.Context())
 	if err != nil {
 		t.Fatalf("a secret is not bound to no hosts: %v", err)
 	}
@@ -270,10 +270,10 @@ func TestASecretBoundToNoHostsGoesAnywhereAndOneBoundToNoneNowhere(t *testing.T)
 	if !isBound || !listed.Equal(secret.Bound{}) || len(listed.Hosts()) != 0 {
 		t.Fatalf("a secret bound to no hosts is %v", listed)
 	}
-	if refused := refusal(t, nowhere.Misdirected(apiHost, true)); refused.Reason() != secret.Unlisted {
+	if refused := refusal(t, nowhere.Misdirected(t.Context(), apiHost, true)); refused.Reason() != secret.Unlisted {
 		t.Fatalf("a secret bound to no hosts is refused as %s", refused.Kind())
 	}
-	if (secret.Bound{}).Admits(apiHost, true) {
+	if (secret.Bound{}).Admits(t.Context(), apiHost, true) {
 		t.Fatal("the zero binding admits a host")
 	}
 }
@@ -299,14 +299,14 @@ func TestASecretBoundTwiceIsNarrowedAndNeverWidened(t *testing.T) {
 			t.Fatalf("bindings that take plain http as %v are narrowed to one that takes it otherwise", one)
 		}
 	}
-	held, err := secret.NewNamed("API_KEY", value).BoundTo(first).OnlyTo(hostB, "d.example")
+	held, err := secret.NewNamed("API_KEY", value).BoundTo(first).OnlyTo(t.Context(), hostB, "d.example")
 	if err != nil {
 		t.Fatalf("a bound secret is not bound again: %v", err)
 	}
 	if narrowed, _ := held.Bound(); !narrowed.Equal(boundTo(t, hostB)) {
 		t.Fatalf("a secret bound twice is bound to %v", narrowed)
 	}
-	if held.Misdirected(hostB, true) != nil || held.Misdirected("d.example", true) == nil || held.Misdirected(hostA, true) == nil {
+	if held.Misdirected(t.Context(), hostB, true) != nil || held.Misdirected(t.Context(), "d.example", true) == nil || held.Misdirected(t.Context(), hostA, true) == nil {
 		t.Fatal("a secret bound twice goes where one binding alone lets it")
 	}
 	if nothing := boundTo(t, hostA).Narrowed(boundTo(t, hostB)); nothing.Hosts() == nil || len(nothing.Hosts()) != 0 {
@@ -368,7 +368,7 @@ func TestWhatIsMadeFromABoundSecretKeepsItsNameAndItsHosts(t *testing.T) {
 	if _, timed := made.Expires(); timed {
 		t.Fatal("what is made from a secret keeps its expiry")
 	}
-	if refused := refusal(t, made.Misdirected(evilHost, true)); refused.Reason() != secret.Unlisted {
+	if refused := refusal(t, made.Misdirected(t.Context(), evilHost, true)); refused.Reason() != secret.Unlisted {
 		t.Fatalf("what is made from a bound secret is refused as %s", refused.Kind())
 	}
 	free := secret.New(value).Derived("other")
@@ -408,10 +408,10 @@ func TestARequestKeepsTheNameAndTheHostsOfABoundSecret(t *testing.T) {
 	if !carried.Bound().Equal(boundTo(t, apiHost)) {
 		t.Fatalf("what is carried is %v", carried.Bound())
 	}
-	if err := carried.Misdirected(apiHost, true); err != nil {
+	if err := carried.Misdirected(t.Context(), apiHost, true); err != nil {
 		t.Fatalf("what is carried is not sent to its host: %v", err)
 	}
-	refused := refusal(t, carried.Misdirected(apiHost, false))
+	refused := refusal(t, carried.Misdirected(t.Context(), apiHost, false))
 	if name, named := refused.Secret(); refused.Reason() != secret.PlainHTTP || name != "API_KEY" || !named {
 		t.Fatalf("what is carried is refused as %s, in the secret %q", refused.Kind(), name)
 	}
@@ -419,7 +419,7 @@ func TestARequestKeepsTheNameAndTheHostsOfABoundSecret(t *testing.T) {
 	if name, named := unnamed.Name(); name != "" || named {
 		t.Fatalf("what is carried of a secret with no name is named %q", name)
 	}
-	if _, named := refusal(t, unnamed.Misdirected(evilHost, true)).Secret(); named {
+	if _, named := refusal(t, unnamed.Misdirected(t.Context(), evilHost, true)).Secret(); named {
 		t.Fatal("a refusal of what is carried with no name names one")
 	}
 }
@@ -457,9 +457,9 @@ func TestNothingPrintsABoundSecret(t *testing.T) {
 	held := apiKey(t)
 	listed, _ := held.Bound()
 	carried, _ := held.Carried()
-	unlisted := refusal(t, held.Misdirected(evilHost, true))
-	hostless := refusal(t, held.Misdirected("", true))
-	plain := refusal(t, held.Misdirected(apiHost, false))
+	unlisted := refusal(t, held.Misdirected(t.Context(), evilHost, true))
+	hostless := refusal(t, held.Misdirected(t.Context(), "", true))
+	plain := refusal(t, held.Misdirected(t.Context(), apiHost, false))
 	text := secret.TextOf(secret.Plain("Bearer ")).AndSecret(held)
 	every := map[string]any{
 		"a bound secret":            held,

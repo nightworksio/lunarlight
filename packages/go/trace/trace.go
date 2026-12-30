@@ -1,6 +1,7 @@
 package trace
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"math"
@@ -360,9 +361,9 @@ func NewTraceState(members ...[2]string) TraceState {
 // ReadTraceState is the state the values of each tracestate header say,
 // in order. It refuses with a [*TraceStateError] a member that cannot be
 // read, a key given twice, or more than [MostMembers].
-func ReadTraceState(values ...string) (TraceState, error) {
+func ReadTraceState(ctx context.Context, values ...string) (TraceState, error) {
 	listed := append([]string{}, values...)
-	read, err := native.Run(component, func(f *native.Frame) (stateRead, error) {
+	read, err := native.Run(ctx, component, func(f *native.Frame) (stateRead, error) {
 		var read stateRead
 		if _, err := f.Call("lunarlight_trace_tracestate", f.JSON(listed), f.OutBuffer()); err != nil {
 			return read, err
@@ -428,9 +429,9 @@ func (c SpanContext) handed() map[string]any {
 
 // Carried is the headers a request carries it on to the service it is
 // sent to in: its traceparent, and its tracestate where it holds a member.
-func (c SpanContext) Carried() ([]Header, error) {
+func (c SpanContext) Carried(ctx context.Context) ([]Header, error) {
 	handed := c.handed()
-	written, err := native.Run(component, func(f *native.Frame) ([][2]string, error) {
+	written, err := native.Run(ctx, component, func(f *native.Frame) ([][2]string, error) {
 		var written [][2]string
 		if _, err := f.Call("lunarlight_trace_carried", f.JSON(handed), f.OutBuffer()); err != nil {
 			return nil, err
@@ -469,13 +470,13 @@ func (read shown) context() SpanContext {
 // [*TraceparentError] one not of the form W3C Trace Context writes it in,
 // of the version ff, of version 00 with more after its flags, or naming a
 // trace or a parent that is all zero.
-func ReadTraceparent(text string) (SpanContext, error) {
+func ReadTraceparent(ctx context.Context, text string) (SpanContext, error) {
 	type read struct {
 		TraceID  string `json:"trace_id"`
 		ParentID string `json:"parent_id"`
 		Sampled  bool   `json:"sampled"`
 	}
-	said, err := native.Run(component, func(f *native.Frame) (read, error) {
+	said, err := native.Run(ctx, component, func(f *native.Frame) (read, error) {
 		var said read
 		if _, err := f.Call("lunarlight_trace_traceparent", f.Text(text), f.OutBuffer()); err != nil {
 			return said, err
@@ -491,9 +492,9 @@ func ReadTraceparent(text string) (SpanContext, error) {
 // Received is the context a request was sent with, its headers in the order
 // they came: nil where it carries no traceparent, more than one, or one
 // that cannot be read.
-func Received(headers []Header) (*SpanContext, error) {
+func Received(ctx context.Context, headers []Header) (*SpanContext, error) {
 	written := writtenHeaders(headers)
-	read, err := native.Run(component, func(f *native.Frame) (*shown, error) {
+	read, err := native.Run(ctx, component, func(f *native.Frame) (*shown, error) {
 		var read *shown
 		if _, err := f.Call("lunarlight_trace_received", f.JSON(written), f.OutBuffer()); err != nil {
 			return nil, err
@@ -503,6 +504,6 @@ func Received(headers []Header) (*SpanContext, error) {
 	if err != nil || read == nil {
 		return nil, raised(err)
 	}
-	context := read.context()
-	return &context, nil
+	carried := read.context()
+	return &carried, nil
 }

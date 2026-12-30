@@ -1,6 +1,7 @@
 package http_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strconv"
@@ -44,14 +45,14 @@ func refused(err error) (any, error) {
 
 // read is a Range read, and written again from the ranges it was read as.
 func read(field string) (any, error) {
-	found, err := http.ReadRange(field)
+	found, err := http.ReadRange(context.Background(), field)
 	if err != nil {
 		return refused(err)
 	}
 	// A suffix of no bytes is read, as a server may be sent one, and never
 	// written, as it asks for nothing.
 	if field != "bytes=-0" {
-		again, err := http.WriteRange(found.Ranges)
+		again, err := http.WriteRange(context.Background(), found.Ranges)
 		if err != nil || again != found.Written {
 			return nil, fmt.Errorf("%v written again as %q: %v", found.Ranges, again, err)
 		}
@@ -87,7 +88,7 @@ func answer(name string, given map[string]any) (any, error) {
 	case "read":
 		return read(field)
 	case "content":
-		found, err := http.ReadContentRange(field)
+		found, err := http.ReadContentRange(context.Background(), field)
 		if err != nil {
 			return refused(err)
 		}
@@ -99,7 +100,7 @@ func answer(name string, given map[string]any) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		answered, err := http.AnswerRange(method, headers(given), length)
+		answered, err := http.AnswerRange(context.Background(), method, headers(given), length)
 		if err != nil {
 			return nil, err
 		}
@@ -119,14 +120,14 @@ func answer(name string, given map[string]any) (any, error) {
 	case "received":
 		var asked *http.ByteRange
 		if sent, ok := vectors.Text(given["asked"]); ok {
-			found, err := http.ReadRange("bytes=" + sent)
+			found, err := http.ReadRange(context.Background(), "bytes="+sent)
 			if err != nil {
 				return nil, err
 			}
 			asked = &found.Ranges[0]
 		}
 		status, _ := vectors.Int(given["status"])
-		came, err := http.ReceivedRange(asked, uint16(status), headers(given))
+		came, err := http.ReceivedRange(context.Background(), asked, uint16(status), headers(given))
 		var wrong *http.PartError
 		if errors.As(err, &wrong) {
 			return map[string]any{"error": wrong.Kind()}, nil

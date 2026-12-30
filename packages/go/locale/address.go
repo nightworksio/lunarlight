@@ -1,6 +1,10 @@
 package locale
 
-import "github.com/nightworksio/lunarlight-go/internal/native"
+import (
+	"context"
+
+	"github.com/nightworksio/lunarlight-go/internal/native"
+)
 
 // Addressing is what is known of how a language addresses its reader.
 type Addressing string
@@ -110,8 +114,8 @@ type AddressMarks struct {
 // Addressing is what is known of how the language addresses its reader,
 // and its words where it has them. The words are its language's, and its
 // region's where usage differs there, as `você` is formal in `pt-PT` alone.
-func (t *Tag) Addressing() (AddressWords, error) {
-	words, err := native.Run(component, func(f *native.Frame) (AddressWords, error) {
+func (t *Tag) Addressing(ctx context.Context) (AddressWords, error) {
+	words, err := native.Run(ctx, component, func(f *native.Frame) (AddressWords, error) {
 		var words AddressWords
 		if _, err := f.Call("lunarlight_tag_addressing", f.Handle(t.handle), f.OutBuffer()); err != nil {
 			return words, err
@@ -128,8 +132,8 @@ func (t *Tag) Addressing() (AddressWords, error) {
 // where it is and whether it is ambiguous, and nothing of what they add up
 // to. A word is found whole, and the text is read as it is, so compose it
 // (NFC) first. A text that is not UTF-8 is refused as a request.
-func (t *Tag) AddressMarks(text string) (AddressMarks, error) {
-	marks, err := native.Run(component, func(f *native.Frame) (AddressMarks, error) {
+func (t *Tag) AddressMarks(ctx context.Context, text string) (AddressMarks, error) {
+	marks, err := native.Run(ctx, component, func(f *native.Frame) (AddressMarks, error) {
 		var marks AddressMarks
 		if _, err := f.Call("lunarlight_tag_address_marks", f.Handle(t.handle), f.Text(text), f.OutBuffer()); err != nil {
 			return marks, err

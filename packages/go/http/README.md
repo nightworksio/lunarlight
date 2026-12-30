@@ -8,10 +8,10 @@ in every language.
 ```go
 import "github.com/nightworksio/lunarlight-go/http"
 
-field, err := http.WriteRange([]http.ByteRange{http.Span(0, 99), http.From(200)}) // "bytes=0-99, 200-"
-read, err := http.ReadRange("bytes=0-99")
-answer, err := http.AnswerRange("GET", []http.Header{{Name: "Range", Value: field}}, 1000)
-part, err := http.ReceivedRange(&read.Ranges[0], 206, headers) // nil for the whole
+field, err := http.WriteRange(ctx, []http.ByteRange{http.Span(0, 99), http.From(200)}) // "bytes=0-99, 200-"
+read, err := http.ReadRange(ctx, "bytes=0-99")
+answer, err := http.AnswerRange(ctx, "GET", []http.Header{{Name: "Range", Value: field}}, 1000)
+part, err := http.ReceivedRange(ctx, &read.Ranges[0], 206, headers) // nil for the whole
 ```
 
 `WriteRange` writes the value of a `Range` and `ReadRange` reads one,

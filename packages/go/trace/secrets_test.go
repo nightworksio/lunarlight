@@ -2,6 +2,7 @@ package trace_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/gob"
 	"encoding/json"
 	"fmt"
@@ -65,7 +66,7 @@ func exposed(headers []trace.ExportHeader, name string) string {
 }
 
 func TestAnEndpointAndAnExportShowTheirHostAlone(t *testing.T) {
-	endpoint, err := trace.JSONEndpoint(
+	endpoint, err := trace.JSONEndpoint(context.Background(), 
 		secret.New(address),
 		trace.SecretHeader{Name: "authorization", Value: secret.New("Bearer " + token)},
 	)
@@ -81,19 +82,19 @@ func TestAnEndpointAndAnExportShowTheirHostAlone(t *testing.T) {
 		t.Errorf("the endpoint is shown as %q, without its host", shown)
 	}
 
-	tracer, err := trace.NewTracer("notes", endpoint, redactor(), trace.Options{})
+	tracer, err := trace.NewTracer(context.Background(), "notes", endpoint, redactor(), trace.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer tracer.Close()
-	span, err := tracer.Begin("GET /notes", trace.Server, nil)
+	span, err := tracer.Begin(context.Background(), "GET /notes", trace.Server, nil)
 	if err != nil || span == nil {
 		t.Fatalf("no span was begun: %v", err)
 	}
-	if err := span.End(); err != nil {
+	if err := span.End(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	export, err := tracer.Take()
+	export, err := tracer.Take(context.Background())
 	if err != nil || export == nil {
 		t.Fatalf("nothing was taken: %v", err)
 	}
@@ -120,33 +121,33 @@ func TestAnEndpointAndAnExportShowTheirHostAlone(t *testing.T) {
 
 // Go's own client sends the export, and may be led elsewhere by its answer.
 func TestAnExportHandsItsSecretsOverUnderTheirNamesAndBoundToTheirHosts(t *testing.T) {
-	url, err := secret.NewNamed("COLLECTOR_URL", address).OnlyTo(host)
+	url, err := secret.NewNamed("COLLECTOR_URL", address).OnlyTo(context.Background(), host)
 	if err != nil {
 		t.Fatal(err)
 	}
-	hosts, err := secret.NewBound(host, "cdn.example")
+	hosts, err := secret.NewBound(context.Background(), host, "cdn.example")
 	if err != nil {
 		t.Fatal(err)
 	}
 	key := secret.NewNamed("COLLECTOR_KEY", "Bearer "+token).BoundTo(hosts.OverPlain())
-	endpoint, err := trace.JSONEndpoint(url, trace.SecretHeader{Name: "authorization", Value: key})
+	endpoint, err := trace.JSONEndpoint(context.Background(), url, trace.SecretHeader{Name: "authorization", Value: key})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer endpoint.Close()
-	tracer, err := trace.NewTracer("notes", endpoint, redactor(), trace.Options{})
+	tracer, err := trace.NewTracer(context.Background(), "notes", endpoint, redactor(), trace.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer tracer.Close()
-	span, err := tracer.Begin("GET /notes", trace.Server, nil)
+	span, err := tracer.Begin(context.Background(), "GET /notes", trace.Server, nil)
 	if err != nil || span == nil {
 		t.Fatalf("no span was begun: %v", err)
 	}
-	if err := span.End(); err != nil {
+	if err := span.End(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	export, err := tracer.Take()
+	export, err := tracer.Take(context.Background())
 	if err != nil || export == nil {
 		t.Fatalf("nothing was taken: %v", err)
 	}

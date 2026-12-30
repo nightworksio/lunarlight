@@ -1,6 +1,7 @@
 package token
 
 import (
+	"context"
 	"errors"
 	"strconv"
 	"time"
@@ -60,8 +61,8 @@ func at(seconds int64) time.Time {
 // made is the JSON the engine's function name answers request with, read
 // into v, and the secret it names at where among those it hands over: the
 // call is handed random bytes, and lent secrets, which request names.
-func made(name string, request map[string]any, random []byte, secrets []secret.Secret, v any, where func() place) (secret.Secret, error) {
-	value, err := native.Run(component, func(f *native.Frame) (string, error) {
+func made(ctx context.Context, name string, request map[string]any, random []byte, secrets []secret.Secret, v any, where func() place) (secret.Secret, error) {
+	value, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
 		if _, err := f.Call(name, f.JSON(request), f.Bytes(random), lend.Secrets(f, secrets), f.OutBuffer(), f.OutHandle()); err != nil {
 			return "", err
 		}
@@ -85,8 +86,8 @@ func made(name string, request map[string]any, random []byte, secrets []secret.S
 
 // asked is the JSON the engine's function name answers request with, each
 // of secrets lent by its place, read into v.
-func asked(name string, request map[string]any, secrets []secret.Secret, v any) error {
-	_, err := native.Run(component, func(f *native.Frame) (struct{}, error) {
+func asked(ctx context.Context, name string, request map[string]any, secrets []secret.Secret, v any) error {
+	_, err := native.Run(ctx, component, func(f *native.Frame) (struct{}, error) {
 		if _, err := f.Call(name, f.JSON(request), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
 			return struct{}{}, err
 		}
@@ -156,7 +157,7 @@ func optional(request map[string]any, named map[string]*string) {
 
 // MintToken is the token asked signed under signing at now, its id drawn
 // from random.
-func MintToken(signing Key, asked Mint, now time.Time, random []byte) (Minted, error) {
+func MintToken(ctx context.Context, signing Key, asked Mint, now time.Time, random []byte) (Minted, error) {
 	var secrets []secret.Secret
 	request := map[string]any{
 		"signing": signing.lent(&secrets), "purpose": asked.Purpose, "lasts": asked.Lasts, "now": now.UnixMilli(),
@@ -168,7 +169,7 @@ func MintToken(signing Key, asked Mint, now time.Time, random []byte) (Minted, e
 		Issued  int64  `json:"issued"`
 		Expires int64  `json:"expires"`
 	}
-	token, err := made("lunarlight_token_mint", request, random, secrets, &read, func() place { return read.Token })
+	token, err := made(ctx, "lunarlight_token_mint", request, random, secrets, &read, func() place { return read.Token })
 	if err != nil {
 		return Minted{}, err
 	}
@@ -217,7 +218,7 @@ type claimsRead struct {
 }
 
 // Read is the claims of token, held to keys and expect at now.
-func Read(token secret.Secret, keys []Key, expect Expect, now time.Time) (Claims, error) {
+func Read(ctx context.Context, token secret.Secret, keys []Key, expect Expect, now time.Time) (Claims, error) {
 	var secrets []secret.Secret
 	ring := make([]map[string]any, 0, len(keys))
 	for _, key := range keys {
@@ -233,7 +234,7 @@ func Read(token secret.Secret, keys []Key, expect Expect, now time.Time) (Claims
 	}
 	optional(request, map[string]*string{"issuer": expect.Issuer, "audience": expect.Audience})
 	var read claimsRead
-	if err := asked("lunarlight_token_read", request, secrets, &read); err != nil {
+	if err := asked(ctx, "lunarlight_token_read", request, secrets, &read); err != nil {
 		return Claims{}, err
 	}
 	return Claims{
@@ -250,12 +251,12 @@ type Drawn struct {
 
 // Random is a token of 32 of random alone, and its hash. It refuses fewer
 // with an [*Error] of kind `unrandom`.
-func Random(random []byte) (Drawn, error) {
+func Random(ctx context.Context, random []byte) (Drawn, error) {
 	var read struct {
 		Token place  `json:"token"`
 		Hash  string `json:"hash"`
 	}
-	drawn, err := native.Run(component, func(f *native.Frame) (Drawn, error) {
+	drawn, err := native.Run(ctx, component, func(f *native.Frame) (Drawn, error) {
 		if _, err := f.Call("lunarlight_token_random", f.Bytes(random), f.OutBuffer(), f.OutHandle()); err != nil {
 			return Drawn{}, err
 		}
@@ -275,21 +276,21 @@ func Random(random []byte) (Drawn, error) {
 }
 
 // HashOf is the hash token is kept by.
-func HashOf(token secret.Secret) (string, error) {
+func HashOf(ctx context.Context, token secret.Secret) (string, error) {
 	var secrets []secret.Secret
 	request := map[string]any{"token": place{Secret: lend.Place(token, &secrets)}}
 	var hash string
-	err := asked("lunarlight_token_hash", request, secrets, &hash)
+	err := asked(ctx, "lunarlight_token_hash", request, secrets, &hash)
 	return hash, err
 }
 
 // HashHolds is whether token is the one the hash written is of. It refuses
 // a hash that is not written as one with an [*Error] of kind `bad_hash`.
-func HashHolds(token secret.Secret, written string) (bool, error) {
+func HashHolds(ctx context.Context, token secret.Secret, written string) (bool, error) {
 	var secrets []secret.Secret
 	request := map[string]any{"token": place{Secret: lend.Place(token, &secrets)}, "written": written}
 	var holds bool
-	err := asked("lunarlight_token_hash", request, secrets, &holds)
+	err := asked(ctx, "lunarlight_token_hash", request, secrets, &holds)
 	return holds, err
 }
 
@@ -329,14 +330,14 @@ type MintedCode struct {
 }
 
 // Mint is a code for purpose and subject, drawn from random.
-func (c Codes) Mint(purpose, subject string, random []byte) (MintedCode, error) {
+func (c Codes) Mint(ctx context.Context, purpose, subject string, random []byte) (MintedCode, error) {
 	var secrets []secret.Secret
 	request := c.request(purpose, subject, &secrets)
 	var read struct {
 		Code place  `json:"code"`
 		Kept string `json:"kept"`
 	}
-	code, err := made("lunarlight_token_code_mint", request, random, secrets, &read, func() place { return read.Code })
+	code, err := made(ctx, "lunarlight_token_code_mint", request, random, secrets, &read, func() place { return read.Code })
 	if err != nil {
 		return MintedCode{}, err
 	}
@@ -344,22 +345,22 @@ func (c Codes) Mint(purpose, subject string, random []byte) (MintedCode, error) 
 }
 
 // Kept is the kept form of code for purpose and subject.
-func (c Codes) Kept(purpose, subject string, code secret.Secret) (string, error) {
+func (c Codes) Kept(ctx context.Context, purpose, subject string, code secret.Secret) (string, error) {
 	var secrets []secret.Secret
 	request := c.request(purpose, subject, &secrets)
 	request["code"] = place{Secret: lend.Place(code, &secrets)}
 	var kept string
-	err := asked("lunarlight_token_code_kept", request, secrets, &kept)
+	err := asked(ctx, "lunarlight_token_code_kept", request, secrets, &kept)
 	return kept, err
 }
 
 // Holds is whether presented is the code kept for purpose and subject.
-func (c Codes) Holds(kept, purpose, subject string, presented secret.Secret) (bool, error) {
+func (c Codes) Holds(ctx context.Context, kept, purpose, subject string, presented secret.Secret) (bool, error) {
 	var secrets []secret.Secret
 	request := c.request(purpose, subject, &secrets)
 	request["kept"] = kept
 	request["presented"] = place{Secret: lend.Place(presented, &secrets)}
 	var holds bool
-	err := asked("lunarlight_token_code_holds", request, secrets, &holds)
+	err := asked(ctx, "lunarlight_token_code_holds", request, secrets, &holds)
 	return holds, err
 }

@@ -11,16 +11,16 @@ import (
 	"github.com/nightworksio/lunarlight-go/webhook"
 )
 
-verified, err := webhook.Verify(webhook.Delivery{
+verified, err := webhook.Verify(ctx, webhook.Delivery{
 	Body:    body,
 	Headers: webhook.HeadersOf(request.Header),
 	Keys:    []webhook.Key{webhook.NewKey(secret.NewNamed("STRIPE_WEBHOOK", signingSecret))},
 	Vendor:  "stripe",
 })
-verified, err = verified.Once(store, time.Now().Add(24*time.Hour))
+verified, err = verified.Once(ctx, store, time.Now().Add(24*time.Hour))
 ```
 
-`Verify` holds a delivery to its vendor's scheme, one of `Vendors()` or a
+`Verify` holds a delivery to its vendor's scheme, one of `Vendors(ctx)` or a
 `Scheme` of your own (`BodyScheme`, `StampedScheme`, `TokenScheme`), with
 the key it is signed with, and answers what is `Verified`.
 
@@ -32,7 +32,8 @@ delivery at the time it chooses.
 
 - `Verified.Once` accepts it once, asking your `Seen` store whether it has
   seen it, in one step, and `Verified.Release` asks it to forget one whose
-  handling failed, so its sender's retry is accepted.
+  handling failed, so its sender's retry is accepted. The store is handed
+  the context of the call that asks it.
 - A `Delivery`'s `Tolerance` narrows or widens how far its signed time is
   accepted from what the clock tells, to at most `MostTolerance` (20 minutes).
 - Its `MostSignatures` refuses one that carries more signatures than it as

@@ -26,10 +26,11 @@ const MemoryPages = 4096
 // MemoryPages, which a test of an input past it lowers.
 var memoryPages uint32 = MemoryPages
 
-// configured is the runtime's configuration: the memory's ceiling, and
-// the machine code's cache where one is named.
+// configured is the runtime's configuration: the memory's ceiling, a call
+// ended where its context is done, and the machine code's cache where one
+// is named.
 func configured(cache wazero.CompilationCache) wazero.RuntimeConfig {
-	config := wazero.NewRuntimeConfig().WithMemoryLimitPages(memoryPages)
+	config := wazero.NewRuntimeConfig().WithMemoryLimitPages(memoryPages).WithCloseOnContextDone(true)
 	if cache != nil {
 		config = config.WithCompilationCache(cache)
 	}

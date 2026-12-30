@@ -1,6 +1,7 @@
 package messageformat
 
 import (
+	"context"
 	"errors"
 	"slices"
 
@@ -183,8 +184,8 @@ func raised(err error) error {
 
 // IsFunctionError answers whether kind names an error an application's
 // function may answer with.
-func IsFunctionError(kind string) (bool, error) {
-	is, err := native.Run(component, func(f *native.Frame) (bool, error) {
+func IsFunctionError(ctx context.Context, kind string) (bool, error) {
+	is, err := native.Run(ctx, component, func(f *native.Frame) (bool, error) {
 		if _, err := f.Call("lunarlight_messageformat_is_function_error", f.Text(kind), f.OutBool()); err != nil {
 			return false, err
 		}
@@ -202,8 +203,8 @@ type Number struct {
 // ParseNumber is the number text writes. It refuses, with an error of kind
 // [lunarlight.Request], a text that writes no number, or one with more
 // digits than a message takes.
-func ParseNumber(text string) (Number, error) {
-	written, err := native.Run(component, func(f *native.Frame) (string, error) {
+func ParseNumber(ctx context.Context, text string) (Number, error) {
+	written, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
 		if _, err := f.Call("lunarlight_messageformat_number", f.Text(text), f.OutBuffer()); err != nil {
 			return "", err
 		}
@@ -237,8 +238,8 @@ type Message struct {
 // Parse is the message text writes, in syntax. It refuses a message that
 // has something wrong with it with an [*UnreadableError] that lists every
 // problem, and another syntax with an error of kind [lunarlight.Request].
-func Parse(text string, syntax Syntax) (*Message, error) {
-	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
+func Parse(ctx context.Context, text string, syntax Syntax) (*Message, error) {
+	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
 		if _, err := f.Call("lunarlight_message_parse", f.Text(text), f.Text(string(syntax)), f.OutHandle()); err != nil {
 			return nil, err
 		}
@@ -254,8 +255,8 @@ func Parse(text string, syntax Syntax) (*Message, error) {
 func (m *Message) Close() { m.handle.Close() }
 
 // Arguments is its arguments, by name.
-func (m *Message) Arguments() (map[string]Argument, error) {
-	arguments, err := native.Run(component, func(f *native.Frame) (map[string]Argument, error) {
+func (m *Message) Arguments(ctx context.Context) (map[string]Argument, error) {
+	arguments, err := native.Run(ctx, component, func(f *native.Frame) (map[string]Argument, error) {
 		if _, err := f.Call("lunarlight_message_arguments", f.Handle(m.handle), f.OutBuffer()); err != nil {
 			return nil, err
 		}
@@ -274,8 +275,8 @@ func findings(f *native.Frame) ([]Finding, error) {
 // Check is what someone should look at in it, written for locale. It
 // refuses a locale that is no language tag with an error of kind
 // [lunarlight.Request].
-func (m *Message) Check(locale string) ([]Finding, error) {
-	found, err := native.Run(component, func(f *native.Frame) ([]Finding, error) {
+func (m *Message) Check(ctx context.Context, locale string) ([]Finding, error) {
+	found, err := native.Run(ctx, component, func(f *native.Frame) ([]Finding, error) {
 		if _, err := f.Call("lunarlight_message_check", f.Handle(m.handle), f.Text(locale), f.OutBuffer()); err != nil {
 			return nil, err
 		}
@@ -286,8 +287,8 @@ func (m *Message) Check(locale string) ([]Finding, error) {
 
 // Compare is what someone should look at in it, as a translation of
 // source.
-func (m *Message) Compare(source *Message) ([]Finding, error) {
-	found, err := native.Run(component, func(f *native.Frame) ([]Finding, error) {
+func (m *Message) Compare(ctx context.Context, source *Message) ([]Finding, error) {
+	found, err := native.Run(ctx, component, func(f *native.Frame) ([]Finding, error) {
 		if _, err := f.Call("lunarlight_message_compare", f.Handle(m.handle), f.Handle(source.handle), f.OutBuffer()); err != nil {
 			return nil, err
 		}

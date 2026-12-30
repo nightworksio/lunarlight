@@ -21,7 +21,8 @@
 // [github.com/nightworksio/lunarlight-go/redact.RuleError], whose Kind is
 // the name every language shares. What no component names is an [*Error]
 // of one of three kinds: [Request], what was handed over cannot be read;
-// [Unanswered], the engine waited for an answer nobody is asked for; and
+// [Unanswered], the engine waited for an answer nobody is asked for, or the
+// call's context was given up, whose error it matches as well; and
 // [Fault], the engine broke off, which no input should make it do. A fault
 // is never the caller's: it is reported, and the package goes on with an
 // engine started afresh.
@@ -32,5 +33,7 @@
 // call at a time: what it holds, such as a redactor, lives in its memory,
 // and every call reaches it there. A handle that holds such a thing is
 // freed when the garbage collector finds it unreachable, or at once by its
-// Close.
+// Close. Every call takes a context: one given up while the engine works
+// breaks the engine off, as a fault does, and the next call starts it
+// afresh.
 package lunarlight

@@ -1,6 +1,7 @@
 package redact
 
 import (
+	"context"
 	"errors"
 	"slices"
 
@@ -164,8 +165,8 @@ func (k Keys) And(others Keys) Keys {
 // Holds answers whether one of these keys is name: whether that name alone
 // says that what is under it is to be removed, compared as a redactor of
 // them compares a key. The value is not asked.
-func (k Keys) Holds(name string) (bool, error) {
-	is, err := native.Run(component, func(f *native.Frame) (bool, error) {
+func (k Keys) Holds(ctx context.Context, name string) (bool, error) {
+	is, err := native.Run(ctx, component, func(f *native.Frame) (bool, error) {
 		if _, err := f.Call("lunarlight_redact_holds", f.JSON(k.written()), f.Text(name), f.OutBool()); err != nil {
 			return false, err
 		}
@@ -193,8 +194,8 @@ type Shape struct {
 }
 
 // checked is the shape written, where the engine can make it.
-func checked(name string, written map[string]any) (Shape, error) {
-	_, err := native.Run(component, func(f *native.Frame) (struct{}, error) {
+func checked(ctx context.Context, name string, written map[string]any) (Shape, error) {
+	_, err := native.Run(ctx, component, func(f *native.Frame) (struct{}, error) {
 		_, err := f.Call("lunarlight_redact_check_shape", f.JSON(written))
 		return struct{}{}, err
 	})
@@ -208,7 +209,7 @@ func checked(name string, written map[string]any) (Shape, error) {
 // find, so a pattern that finds nothing is refused rather than left to let
 // everything through, and a checksum is asked of what it finds: an empty
 // proof or checksum is none.
-func NewShape(name, pattern, proof string, checksum Checksum) (Shape, error) {
+func NewShape(ctx context.Context, name, pattern, proof string, checksum Checksum) (Shape, error) {
 	written := map[string]any{"name": name, "pattern": pattern}
 	if proof != "" {
 		written["proof"] = proof
@@ -216,19 +217,19 @@ func NewShape(name, pattern, proof string, checksum Checksum) (Shape, error) {
 	if checksum != "" {
 		written["checksum"] = string(checksum)
 	}
-	return checked(name, written)
+	return checked(ctx, name, written)
 }
 
 // SegmentAfter is the segment of a URL's path after prefix, as a service
 // puts a key there.
-func SegmentAfter(name, prefix string) (Shape, error) {
-	return checked(name, map[string]any{"name": name, "after": prefix})
+func SegmentAfter(ctx context.Context, name, prefix string) (Shape, error) {
+	return checked(ctx, name, map[string]any{"name": name, "after": prefix})
 }
 
 // Standard is the shapes that ship, in their order: a list that adds to
 // them or leaves some out starts from these.
-func Standard() ([]Shape, error) {
-	names, err := native.Run(component, func(f *native.Frame) ([]string, error) {
+func Standard(ctx context.Context) ([]Shape, error) {
+	names, err := native.Run(ctx, component, func(f *native.Frame) ([]string, error) {
 		if _, err := f.Call("lunarlight_redact_standard", f.OutBuffer()); err != nil {
 			return nil, err
 		}

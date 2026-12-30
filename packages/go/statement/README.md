@@ -8,16 +8,16 @@ embedded in the module `github.com/nightworksio/lunarlight-go`.
 import "github.com/nightworksio/lunarlight-go/statement"
 
 data, _ := os.ReadFile("export.sta")
-format, found, err := statement.Detect(data) // "mt940", true
-options, err := statement.NewOptions(2026, nil, "")
-read, err := statement.Read(data, options)
+format, found, err := statement.Detect(ctx, data) // "mt940", true
+options, err := statement.NewOptions(ctx, 2026, nil, "")
+read, err := statement.Read(ctx, data, options)
 for at, one := range read.Statements {
 	fmt.Println(one["account"], read.Checks[at])
 }
 ```
 
 `Detect` tells the format of a file from its bytes without reading all of
-it, and `Formats()` names every format in the order it tries them.
+it, and `Formats(ctx)` names every format in the order it tries them.
 
 `Read` reads every statement of a file as the format `Options` names, or
 as the one it is detected to be, with the check of each: `"balanced"`,
@@ -28,7 +28,7 @@ statement that does not add up is read all the same.
 Each statement is the JSON the engine writes, read into maps and slices,
 each number a `json.Number`.
 
-`NewOptions(year, limits, format)` holds the year a file is read in, which
+`NewOptions(ctx, year, limits, format)` holds the year a file is read in, which
 settles a two-digit year, since a component reads no clock, the limits on
 its size, lines and fields that are lowered or raised, and the format it is
 read as; `OptionsFromJSON` reads them as a configuration writes them.

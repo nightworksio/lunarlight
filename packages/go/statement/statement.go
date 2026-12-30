@@ -1,6 +1,7 @@
 package statement
 
 import (
+	"context"
 	"errors"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
@@ -45,12 +46,12 @@ func raised(err error) error {
 
 // Detect is the format data is in, by its name, without reading the whole
 // file, and false where it is in none.
-func Detect(data []byte) (string, bool, error) {
+func Detect(ctx context.Context, data []byte) (string, bool, error) {
 	type detected struct {
 		name  string
 		found bool
 	}
-	found, err := native.Run(component, func(f *native.Frame) (detected, error) {
+	found, err := native.Run(ctx, component, func(f *native.Frame) (detected, error) {
 		if _, err := f.Call("lunarlight_statement_detect", f.Bytes(data), f.OutBuffer()); err != nil {
 			return detected{}, err
 		}
@@ -61,8 +62,8 @@ func Detect(data []byte) (string, bool, error) {
 }
 
 // Formats is the name of every format, in the order [Detect] tries them.
-func Formats() ([]string, error) {
-	names, err := native.Run(component, func(f *native.Frame) ([]string, error) {
+func Formats(ctx context.Context) ([]string, error) {
+	names, err := native.Run(ctx, component, func(f *native.Frame) ([]string, error) {
 		if _, err := f.Call("lunarlight_statement_formats", f.OutBuffer()); err != nil {
 			return nil, err
 		}
@@ -75,8 +76,8 @@ func Formats() ([]string, error) {
 // Format is the format name names, by the name it has in every language.
 // It refuses a format there is not with an error of kind
 // [lunarlight.Request], in the words the crate refuses it in.
-func Format(name string) (string, error) {
-	format, err := native.Run(component, func(f *native.Frame) (string, error) {
+func Format(ctx context.Context, name string) (string, error) {
+	format, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
 		if _, err := f.Call("lunarlight_statement_format", f.Text(name), f.OutBuffer()); err != nil {
 			return "", err
 		}
@@ -101,7 +102,7 @@ type Options struct {
 // format, which is detected where it is empty. It refuses, with an error of
 // kind [lunarlight.Request] in the words the crate refuses them in, a year
 // no reader reads in and a limit or a format there is not.
-func NewOptions(year int, limits Limits, format string) (Options, error) {
+func NewOptions(ctx context.Context, year int, limits Limits, format string) (Options, error) {
 	written := map[string]any{"year": year}
 	if limits != nil {
 		written["limits"] = limits
@@ -113,15 +114,15 @@ func NewOptions(year int, limits Limits, format string) (Options, error) {
 	if err != nil {
 		return Options{}, err
 	}
-	return OptionsFromJSON(given)
+	return OptionsFromJSON(ctx, given)
 }
 
 // OptionsFromJSON is the options written as JSON, as a configuration
 // writes them: `{ "year", "limits", "format" }`. It refuses what
 // [NewOptions] refuses, and a limit that is no whole number of zero or
 // more.
-func OptionsFromJSON(written []byte) (Options, error) {
-	_, err := native.Run(component, func(f *native.Frame) (struct{}, error) {
+func OptionsFromJSON(ctx context.Context, written []byte) (Options, error) {
+	_, err := native.Run(ctx, component, func(f *native.Frame) (struct{}, error) {
 		_, err := f.Call("lunarlight_statement_check_options", f.Bytes(written))
 		return struct{}{}, err
 	})
@@ -157,8 +158,8 @@ type Statements struct {
 // Read is every statement of data, read as the format options names or as
 // the one it is detected to be. It refuses a file that cannot be read with
 // an [*UnreadableError].
-func Read(data []byte, options Options) (Statements, error) {
-	read, err := native.Run(component, func(f *native.Frame) (Statements, error) {
+func Read(ctx context.Context, data []byte, options Options) (Statements, error) {
+	read, err := native.Run(ctx, component, func(f *native.Frame) (Statements, error) {
 		var read Statements
 		if _, err := f.Call("lunarlight_statement_read", f.Bytes(data), f.Bytes(options.json()), f.OutBuffer()); err != nil {
 			return read, err

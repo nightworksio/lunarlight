@@ -13,11 +13,11 @@ shipped := problem.Declared{
 	Code: "ACME_E0001", Status: 409, Title: "The order has already shipped",
 	Docs: "Return it instead.", Index: "https://acme.example/errors",
 }
-documented, err := problem.Document(problem.Problem{
+documented, err := problem.Document(ctx, problem.Problem{
 	Declared: shipped, What: "Order 7 shipped.", Means: "It can no longer change.", Todo: "Return it.",
 })
 // documented.Document is the JSON to answer with, documented.Exit the exit code
-wait, err := problem.Retry{Attempts: 3}.After(1, nil) // wait.Millis is 200
+wait, err := problem.Retry{Attempts: 3}.After(ctx, 1, nil) // wait.Millis is 200
 ```
 
 `Document` writes a `Problem` as RFC 9457's document, with the members the

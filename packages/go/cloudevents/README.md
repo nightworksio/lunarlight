@@ -8,13 +8,13 @@ batch in JSON and over HTTP, with the engine of the Rust crate
 ```go
 import "github.com/nightworksio/lunarlight-go/cloudevents"
 
-event, err := cloudevents.New("7f3a", "/orders", "com.example.order.placed",
+event, err := cloudevents.New(ctx, "7f3a", "/orders", "com.example.order.placed",
 	cloudevents.WithTime("2026-12-26T09:30:00Z"),
 	cloudevents.WithExtension("tenant", "acme"),
 	cloudevents.WithJSON([]byte(`{"total":1250}`)))
-message, err := cloudevents.Binary(event) // message.Header, message.Body
+message, err := cloudevents.Binary(ctx, event) // message.Header, message.Body
 
-received, err := cloudevents.Read(request.Header, body, cloudevents.DefaultLimits())
+received, err := cloudevents.Read(ctx, request.Header, body, cloudevents.DefaultLimits())
 received.Events[0].Data().Bytes() // {"total":1250}
 ```
 

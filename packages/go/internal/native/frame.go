@@ -2,6 +2,7 @@ package native
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -21,6 +22,7 @@ import (
 // call as one line.
 type Frame struct {
 	inst    *instance
+	ctx     context.Context
 	lent    []lent
 	owned   []owned
 	handles []*Handle
@@ -75,9 +77,20 @@ func (f *Frame) fail(err error) {
 	}
 }
 
-// call calls the library's function name with params, and answers its
-// results. A trap closes the instance, and is a fault.
+// call calls the library's function name with params, in the frame's
+// context, and answers its results. A trap closes the instance, and is a
+// fault; a context done while the engine works closes it too, and is the
+// call given up.
 func (f *Frame) call(name string, params ...uint64) ([]uint64, error) {
+	ctx := f.ctx
+	if ctx == nil {
+		ctx = background
+	}
+	return f.callIn(ctx, name, params...)
+}
+
+// callIn is call, in ctx.
+func (f *Frame) callIn(ctx context.Context, name string, params ...uint64) ([]uint64, error) {
 	if f.inst != engine.current {
 		return nil, gone()
 	}
@@ -88,17 +101,21 @@ func (f *Frame) call(name string, params ...uint64) ([]uint64, error) {
 	if want := len(function.Definition().ParamTypes()); want != len(params) {
 		return nil, fault(fmt.Sprintf("the engine's %s takes %d parameters, and is handed %d", name, want, len(params)))
 	}
-	results, err := function.Call(background, params...)
+	results, err := function.Call(ctx, params...)
 	if err != nil {
 		broke()
+		if ctx.Err() != nil {
+			return nil, givenUp(ctx)
+		}
 		return nil, fault(lunarlight.FaultSaid)
 	}
 	return results, nil
 }
 
-// release calls a function of the library that frees, and answers nothing.
+// release calls a function of the library that frees, and answers nothing:
+// what a call lent is freed whether or not its caller gave it up.
 func (f *Frame) release(name string, params ...uint64) {
-	_, _ = f.call(name, params...)
+	_, _ = f.callIn(background, name, params...)
 }
 
 // Call calls the library's function name with args, and with the failure

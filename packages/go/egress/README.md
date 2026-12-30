@@ -7,9 +7,9 @@ module `github.com/nightworksio/lunarlight-go`.
 ```go
 import "github.com/nightworksio/lunarlight-go/egress"
 
-policy, err := egress.New(egress.Policy{Hosts: egress.OnlyTo("api.example")})
-passed, err := policy.Dialing(egress.Dial{Host: "api.example", Port: 443, TLS: true},
-	func(host string) ([]string, error) { return lookup(host) })
+policy, err := egress.New(ctx, egress.Policy{Hosts: egress.OnlyTo("api.example")})
+passed, err := policy.Dialing(ctx, egress.Dial{Host: "api.example", Port: 443, TLS: true},
+	net.DefaultResolver.LookupHost)
 // connect to one of passed.Addresses, and to nothing else
 ```
 
@@ -25,7 +25,7 @@ lost, it lets a connection lead to none, and never to any.
 
 `Dialing` judges a dial and `Opening` a WebSocket's handshake, whose URL
 and headers are `secret.Text`s, asking your `Resolver` for each name it
-looks up. Both answer what `Passed`: the host or the URL as the connection
+looks up, in the context of the call that asks. Both answer what `Passed`: the host or the URL as the connection
 is made to it, holding each secret the handshake's did, and the addresses
 it may be made to and nothing else.
 

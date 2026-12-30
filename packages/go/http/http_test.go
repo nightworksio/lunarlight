@@ -1,6 +1,7 @@
 package http_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"testing"
@@ -24,7 +25,7 @@ func TestARangeIsWrittenAsARangeWritesIt(t *testing.T) {
 			t.Errorf("%#v is written %q, not %q", each.asked, got, each.written)
 		}
 	}
-	written, err := http.WriteRange([]http.ByteRange{http.Span(0, 99), http.From(200)})
+	written, err := http.WriteRange(context.Background(), []http.ByteRange{http.Span(0, 99), http.From(200)})
 	if err != nil || written != "bytes=0-99, 200-" {
 		t.Fatalf("two ranges are written %q: %v", written, err)
 	}
@@ -32,23 +33,23 @@ func TestARangeIsWrittenAsARangeWritesIt(t *testing.T) {
 
 func TestWhatAsksForNothingIsRefusedAsARequest(t *testing.T) {
 	for _, asked := range [][]http.ByteRange{nil, {http.Suffix(0)}, {http.Span(2, 1)}} {
-		_, err := http.WriteRange(asked)
+		_, err := http.WriteRange(context.Background(), asked)
 		if !errors.Is(err, lunarlight.ErrRequest) {
 			t.Errorf("%v is refused with %v", asked, err)
 		}
 	}
-	if _, err := http.ReceivedRange(&[]http.ByteRange{http.Suffix(0)}[0], 206, nil); !errors.Is(err, lunarlight.ErrRequest) {
+	if _, err := http.ReceivedRange(context.Background(), &[]http.ByteRange{http.Suffix(0)}[0], 206, nil); !errors.Is(err, lunarlight.ErrRequest) {
 		t.Errorf("the last 0 bytes asked for are refused with %v", err)
 	}
 }
 
 func TestAnErrorSaysItsKindAndTheEnginesFailure(t *testing.T) {
-	_, err := http.ReadRange("items=0-1")
+	_, err := http.ReadRange(context.Background(), "items=0-1")
 	var unread *http.RangeError
 	if !errors.As(err, &unread) || unread.Kind() != "unit" || unread.Error() == "" || unread.Unwrap() == nil {
 		t.Fatalf("a range of another unit is refused with %v", err)
 	}
-	_, err = http.ReceivedRange(nil, 206, []http.Header{{Name: "Content-Range", Value: "bytes 0-1/2"}})
+	_, err = http.ReceivedRange(context.Background(), nil, 206, []http.Header{{Name: "Content-Range", Value: "bytes 0-1/2"}})
 	var wrong *http.PartError
 	if !errors.As(err, &wrong) || wrong.Kind() == "" || wrong.Error() == "" || wrong.Unwrap() == nil {
 		t.Fatalf("a part where the whole was asked for is refused with %v", err)

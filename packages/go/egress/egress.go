@@ -1,6 +1,7 @@
 package egress
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -121,7 +122,7 @@ type Egress struct {
 
 // New is the policy, as the engine holds it. It refuses, with an error of
 // kind [lunarlight.Request], an address of Own that is no address.
-func New(policy Policy) (*Egress, error) {
+func New(ctx context.Context, policy Policy) (*Egress, error) {
 	written := map[string]any{
 		"one_label": append([]string{}, policy.OneLabel...),
 		"own":       append([]string{}, policy.Own...),
@@ -135,7 +136,7 @@ func New(policy Policy) (*Egress, error) {
 	if policy.SpecialUse != "" {
 		written["special_use"] = string(policy.SpecialUse)
 	}
-	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
+	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
 		if _, err := f.Call("lunarlight_egress_new", f.JSON(written), f.OutHandle()); err != nil {
 			return nil, err
 		}
@@ -152,8 +153,8 @@ func New(policy Policy) (*Egress, error) {
 // list you show. An address is judged by [Egress.Dialing] and not by this
 // list, as an IPv6 address that carries an IPv4 one is judged by the IPv4
 // one.
-func InternalRanges() ([]string, error) {
-	return native.Run(component, func(f *native.Frame) ([]string, error) {
+func InternalRanges(ctx context.Context) ([]string, error) {
+	return native.Run(ctx, component, func(f *native.Frame) ([]string, error) {
 		if _, err := f.Call("lunarlight_egress_ranges", f.OutBuffer()); err != nil {
 			return nil, err
 		}
@@ -170,8 +171,9 @@ func (e *Egress) Close() { e.handle.Close() }
 
 // Resolver answers every address host stands for, none where it stands for
 // nothing, or an error where it could not be looked up, which refuses the
-// connection as `unresolved`. It may call this package itself.
-type Resolver func(host string) ([]string, error)
+// connection as `unresolved`. It is handed the context of the call that
+// asks, for its deadline, and may call this package itself.
+type Resolver func(ctx context.Context, host string) ([]string, error)
 
 // Passed is a connection the policy lets be made: the Host or the URL as
 // the connection is made to it, so every client reads the same host in it,
@@ -317,9 +319,9 @@ func (h Handshake) MarshalJSON() ([]byte, error) { return json.Marshal(h.String(
 // LogValue is String.
 func (h Handshake) LogValue() slog.Value { return slog.StringValue(h.String()) }
 
-// lookedUp is what the call name comes to, with every name it looks up
-// answered by resolve.
-func (e *Egress) lookedUp(name string, request any, secrets []secret.Secret, resolve Resolver) (Passed, error) {
+// lookedUp is what the call name comes to in ctx, with every name it looks
+// up answered by resolve in ctx.
+func (e *Egress) lookedUp(ctx context.Context, name string, request any, secrets []secret.Secret, resolve Resolver) (Passed, error) {
 	var failed error
 	ask := func(question []byte) ([]byte, error) {
 		var asked struct {
@@ -336,14 +338,14 @@ func (e *Egress) lookedUp(name string, request any, secrets []secret.Secret, res
 		if resolve == nil {
 			return native.Marshal(map[string][]string{"ok": {}})
 		}
-		addresses, err := resolve(asked.Host)
+		addresses, err := resolve(ctx, asked.Host)
 		if err != nil {
 			failed = err
 			return native.Marshal(map[string]string{"error": "unresolved"})
 		}
 		return native.Marshal(map[string][]string{"ok": append([]string{}, addresses...)})
 	}
-	passed, err := native.Run(component, func(f *native.Frame) (Passed, error) {
+	passed, err := native.Run(ctx, component, func(f *native.Frame) (Passed, error) {
 		status, err := f.Call(name, f.Handle(e.handle), f.JSON(request), lend.Secrets(f, secrets), f.OutBuffer(), f.OutTask())
 		if err != nil {
 			return Passed{}, err
@@ -359,23 +361,23 @@ func (e *Egress) lookedUp(name string, request any, secrets []secret.Secret, res
 	return passed, nil
 }
 
-// Dialing is the dial, as the policy lets it be made, with every name it
-// looks up answered by resolve. It refuses one the policy does not let be
+// Dialing is the dial, as the policy lets it be made in ctx, with every
+// name it looks up answered by resolve, which is handed ctx. It refuses one the policy does not let be
 // made, and one that would take a secret it writes where the secret is not
 // bound to, with a [*RefusedError].
-func (e *Egress) Dialing(dial Dial, resolve Resolver) (Passed, error) {
+func (e *Egress) Dialing(ctx context.Context, dial Dial, resolve Resolver) (Passed, error) {
 	request := map[string]any{"host": dial.Host, "port": dial.Port, "tls": dial.TLS, "cleartext": dial.Cleartext}
 	if dial.Held != nil {
 		request["held"] = dial.Held
 	}
-	return e.lookedUp("lunarlight_egress_dialing", request, dial.Writes, resolve)
+	return e.lookedUp(ctx, "lunarlight_egress_dialing", request, dial.Writes, resolve)
 }
 
-// Opening is the handshake, as the policy lets it be sent, with every name
-// it looks up answered by resolve. It refuses one the policy does not let
+// Opening is the handshake, as the policy lets it be sent in ctx, with
+// every name it looks up answered by resolve, which is handed ctx. It refuses one the policy does not let
 // be sent, and one that carries a secret bound to other hosts, with a
 // [*RefusedError].
-func (e *Egress) Opening(handshake Handshake, resolve Resolver) (Passed, error) {
+func (e *Egress) Opening(ctx context.Context, handshake Handshake, resolve Resolver) (Passed, error) {
 	secrets := []secret.Secret{}
 	headers := make([][2]any, 0, len(handshake.Headers))
 	for _, header := range handshake.Headers {
@@ -386,5 +388,5 @@ func (e *Egress) Opening(handshake Handshake, resolve Resolver) (Passed, error) 
 	if handshake.Held != nil {
 		request["held"] = handshake.Held
 	}
-	return e.lookedUp("lunarlight_egress_opening", request, secrets, resolve)
+	return e.lookedUp(ctx, "lunarlight_egress_opening", request, secrets, resolve)
 }

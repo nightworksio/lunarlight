@@ -9,8 +9,8 @@ written again with addresses replaced and every other byte as it was.
 import "github.com/nightworksio/lunarlight-go/hls"
 
 address := secret.TextOf(secret.Plain("https://media.example/show/main.m3u8?token="), secret.Of(signature))
-playlist, err := hls.Read(data, hls.Options{Address: &address})
-written, err := hls.Rewrite(data, hls.Options{Address: &address}, replace) // nil keeps an address
+playlist, err := hls.Read(ctx, data, hls.Options{Address: &address})
+written, err := hls.Rewrite(ctx, data, hls.Options{Address: &address}, replace) // nil keeps an address
 ```
 
 `Read` answers a playlist's kind, version, tags, addresses, skipped lines

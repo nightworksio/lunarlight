@@ -1,6 +1,7 @@
 package hls
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strconv"
@@ -110,10 +111,10 @@ type Playlist struct {
 
 // Read is the playlist data is, read with options. It refuses a playlist
 // the reader does not read with an [*Error].
-func Read(data []byte, options Options) (Playlist, error) {
+func Read(ctx context.Context, data []byte, options Options) (Playlist, error) {
 	var secrets []secret.Secret
 	asked := options.written(&secrets)
-	read, err := native.Run(component, func(f *native.Frame) (Playlist, error) {
+	read, err := native.Run(ctx, component, func(f *native.Frame) (Playlist, error) {
 		var read Playlist
 		if _, err := f.Call("lunarlight_hls_read", f.Bytes(data), f.JSON(asked), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
 			return read, err
@@ -130,7 +131,7 @@ func Read(data []byte, options Options) (Playlist, error) {
 // [*Error] a playlist the reader does not read and an address that would
 // not read back as itself, and with an error of kind [lunarlight.Request]
 // a replace that is not as long as the addresses are many.
-func Rewrite(data []byte, options Options, replace []*secret.Text) (string, error) {
+func Rewrite(ctx context.Context, data []byte, options Options, replace []*secret.Text) (string, error) {
 	var secrets []secret.Secret
 	asked := options.written(&secrets)
 	replaced := make([]any, 0, len(replace))
@@ -141,7 +142,7 @@ func Rewrite(data []byte, options Options, replace []*secret.Text) (string, erro
 			replaced = append(replaced, lend.Pieces(*address, &secrets))
 		}
 	}
-	written, err := native.Run(component, func(f *native.Frame) (string, error) {
+	written, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
 		if _, err := f.Call("lunarlight_hls_rewrite", f.Bytes(data), f.JSON(asked), f.JSON(replaced), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
 			return "", err
 		}
@@ -154,8 +155,8 @@ func Rewrite(data []byte, options Options, replace []*secret.Text) (string, erro
 // `quoted`, `list`, `enumerated`, `integer`, `hex`, `hex_bytes`, `float`,
 // `signed_float` and `resolution`, each nil where it is not of that type;
 // and false where it is no attribute's value.
-func Value(written string) (map[string]any, bool, error) {
-	read, err := native.Run(component, func(f *native.Frame) (any, error) {
+func Value(ctx context.Context, written string) (map[string]any, bool, error) {
+	read, err := native.Run(ctx, component, func(f *native.Frame) (any, error) {
 		if _, err := f.Call("lunarlight_hls_value", f.Text(written), f.OutBuffer()); err != nil {
 			return nil, err
 		}

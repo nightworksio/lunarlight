@@ -1,6 +1,7 @@
 package token
 
 import (
+	"context"
 	"strconv"
 	"strings"
 	"time"
@@ -38,8 +39,8 @@ type Totp struct {
 // it or a person types it: letters in either case, spaces anywhere, and
 // `=` only at its end. It refuses with an [*Error] of kind `bad_secret`
 // what is no base32 of a secret of 16 to 64 bytes.
-func FromBase32(text string) (Totp, error) {
-	if _, err := (Totp{secret: secret.New(text)}).Code(0); err != nil {
+func FromBase32(ctx context.Context, text string) (Totp, error) {
+	if _, err := (Totp{secret: secret.New(text)}).Code(ctx, 0); err != nil {
 		return Totp{}, err
 	}
 	// What the engine read is whole bytes, so the text written as base32
@@ -50,9 +51,9 @@ func FromBase32(text string) (Totp, error) {
 
 // Digits is the same secret, its codes of digits digits. It refuses with
 // an [*Error] of kind `bad_digits` a number outside 6 to 8.
-func (t Totp) Digits(digits int) (Totp, error) {
+func (t Totp) Digits(ctx context.Context, digits int) (Totp, error) {
 	asked := Totp{secret: t.secret, digits: digits}
-	if _, err := asked.Code(0); err != nil {
+	if _, err := asked.Code(ctx, 0); err != nil {
 		return Totp{}, err
 	}
 	return asked, nil
@@ -129,11 +130,11 @@ func (t Totp) request(secrets *[]secret.Secret) map[string]any {
 // Code is the code of step, written in decimal with its leading zeros. It
 // refuses with an [*Error] of kind `bad_step` a step below 0 or past the
 // most a step is.
-func (t Totp) Code(step int64) (secret.Secret, error) {
+func (t Totp) Code(ctx context.Context, step int64) (secret.Secret, error) {
 	var secrets []secret.Secret
 	request := t.request(&secrets)
 	request["step"] = step
-	code, err := native.Run(component, func(f *native.Frame) (string, error) {
+	code, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
 		if _, err := f.Call("lunarlight_token_totp_code", f.JSON(request), lend.Secrets(f, secrets), f.OutHandle()); err != nil {
 			return "", err
 		}
@@ -151,7 +152,7 @@ func (t Totp) Code(step int64) (secret.Secret, error) {
 // not as many digits as a code is holds nothing. It refuses with an
 // [*Error] of kind `bad_step` an after below 0 or past the most a step is,
 // before any code is worked out.
-func (t Totp) Check(now time.Time, presented string, after *int64) (int64, bool, error) {
+func (t Totp) Check(ctx context.Context, now time.Time, presented string, after *int64) (int64, bool, error) {
 	var secrets []secret.Secret
 	request := t.request(&secrets)
 	request["now"] = now.UnixMilli()
@@ -160,7 +161,7 @@ func (t Totp) Check(now time.Time, presented string, after *int64) (int64, bool,
 		request["after"] = *after
 	}
 	var held *int64
-	if err := asked("lunarlight_token_totp_check", request, secrets, &held); err != nil {
+	if err := asked(ctx, "lunarlight_token_totp_check", request, secrets, &held); err != nil {
 		return 0, false, err
 	}
 	if held == nil {
