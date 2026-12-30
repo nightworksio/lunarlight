@@ -3167,6 +3167,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-encoding",
  "lunarlight-http",
+ "lunarlight-ident",
  "lunarlight-idna",
  "lunarlight-json",
  "lunarlight-port",

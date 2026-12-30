@@ -34,6 +34,10 @@ lunarlight-encoding.workspace = true
 # provider's request in `vendors` is one of its requests, read back as one
 # of its responses.
 lunarlight-http.workspace = true
+# The grammar of a local part, a dot-atom of `atext` and of the characters
+# beyond ASCII that hide nothing, which every component reads an address
+# by; and what hides or reorders text, which no attachment's name holds.
+lunarlight-ident.workspace = true
 # The grammar a domain, a server's host and the name a client greets with
 # are held to, which every component holds a host's name to.
 lunarlight-idna.workspace = true

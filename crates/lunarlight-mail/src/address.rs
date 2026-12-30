@@ -3,6 +3,7 @@
 
 use std::fmt;
 
+pub(crate) use lunarlight_ident::email::{Characters, dot_atom};
 pub use lunarlight_idna::host::is_host_name;
 
 use crate::error::{Error, Kind};
@@ -21,20 +22,6 @@ pub const MOST_DOMAIN: usize = lunarlight_idna::host::MOST_BYTES;
 pub const MOST_ADDRESS: usize = 254;
 /// The most bytes of a display name.
 pub const MOST_NAME: usize = 256;
-
-/// The printable ASCII an atom holds besides letters and digits
-/// (RFC 5322 §3.2.3, `atext`).
-pub(crate) const ATEXT: &str = "!#$%&'*+-/=?^_`{|}~";
-
-/// Which characters a local part may hold.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Characters {
-    /// `atext` alone.
-    Ascii,
-    /// `atext` and any character beyond ASCII but those that hide or
-    /// reorder text (RFC 6532 §3.2).
-    Utf8,
-}
 
 /// An address, `local@domain`, as it is written in a header and in an
 /// envelope: a dot-atom local part (RFC 5322 §3.4.1), never the quoted form
@@ -123,48 +110,6 @@ impl fmt::Display for Address {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}@{}", self.local, self.domain)
     }
-}
-
-/// Whether `text` is a dot-atom: runs of `atext`, and where `characters`
-/// says so of characters beyond ASCII, joined by single dots (RFC 5322
-/// §3.2.3, RFC 6532 §3.2).
-pub(crate) fn dot_atom(text: &str, characters: Characters) -> bool {
-    text.split('.').all(|run| {
-        !run.is_empty()
-            && run.chars().all(|character| {
-                character.is_ascii_alphanumeric()
-                    || ATEXT.contains(character)
-                    || (characters == Characters::Utf8 && beyond_ascii(character))
-            })
-    })
-}
-
-/// Whether `character` is beyond ASCII and written in a local part: no
-/// control, space, or format character that hides or reorders text, so an
-/// address reads as what it is.
-fn beyond_ascii(character: char) -> bool {
-    !character.is_ascii()
-        && !character.is_control()
-        && !character.is_whitespace()
-        && !hides(character)
-}
-
-/// Whether `character` is a format character that hides or reorders text,
-/// so that what is written reads as something it is not, such as a right-
-/// to-left override that shows `gpj.exe` as `exe.jpg`.
-pub(crate) const fn hides(character: char) -> bool {
-    matches!(
-        character,
-        '\u{00ad}'
-                | '\u{061c}'
-                | '\u{180e}'
-                | '\u{200b}'..='\u{200f}'
-                | '\u{202a}'..='\u{202e}'
-                | '\u{2060}'..='\u{206f}'
-                | '\u{feff}'
-                | '\u{fff9}'..='\u{fffb}'
-            | '\u{e0000}'..='\u{e007f}'
-    )
 }
 
 /// A mailbox: an address and the display name it is shown by, if any.

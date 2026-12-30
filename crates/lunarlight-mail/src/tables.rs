@@ -10,10 +10,10 @@
 
 #![cfg(feature = "vendors")]
 
+use lunarlight_ident::email::ATEXT;
 use lunarlight_testkit::tables::Tables;
 use serde_json::{Map, Value, json};
 
-use crate::address::ATEXT;
 use crate::error::tests::KINDS;
 use crate::{
     BOUNDARY, Error, MIXED_BOUNDARY, MOST_ADDRESS, MOST_ATTACHMENTS, MOST_BASE64_LINE, MOST_DOMAIN,
