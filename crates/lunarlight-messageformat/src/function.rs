@@ -12,9 +12,9 @@ use crate::{FunctionErrorKind, Value, localize, numeric};
 /// Options by name, each a value as a function is given one.
 pub type Options = BTreeMap<String, Input>;
 
-/// Which way something is read: `locale`'s, which says it of a language
-/// as well.
-pub use lunarlight_locale::Direction;
+// Which way something is read: `locale`'s, which says it of a language as
+// well.
+pub(crate) use lunarlight_locale::Direction;
 
 /// One of the functions an application has beside the ones every message
 /// can use. A [`Formatter`](crate::Formatter) has each by its name.
