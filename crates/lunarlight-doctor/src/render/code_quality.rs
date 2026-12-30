@@ -40,7 +40,9 @@ use crate::status::Status;
 /// GitLab takes an issue only with a file and a line, so an issue is
 /// located at the line its finding points at, or at line 1 of the file
 /// where the finding is about the whole file. A finding that points at no
-/// file is no issue, unless [`unplaced_at`](Self::unplaced_at) names a file
+/// file, or at one not written from the root
+/// ([`Location::is_within_root`](crate::Location::is_within_root)), is no
+/// issue, unless [`unplaced_at`](Self::unplaced_at) names a file
 /// to put it at; each such check is one of [`unplaced`](Self::unplaced),
 /// for the caller to say elsewhere, such as in the job's log, so that
 /// every check of the report either holds, is an issue or is named there,
@@ -157,7 +159,7 @@ const fn severity(status: Status) -> Option<&'static str> {
 /// Where the issue of `checked` is: the line its finding points at, line
 /// 1 of its file, or line 1 of `unplaced`.
 fn place<'a>(checked: &'a Checked, unplaced: Option<&'a str>) -> Option<Place<'a>> {
-    let location = checked.finding().location();
+    let location = super::placed(checked);
     Some(Place {
         path: location.map(crate::location::Location::file).or(unplaced)?,
         lines: Lines {

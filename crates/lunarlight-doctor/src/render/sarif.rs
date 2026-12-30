@@ -50,7 +50,9 @@ const ROOT: &str = "%SRCROOT%";
 /// each credential redacted. A finding that points at a file has its
 /// location there, written from the root as `%SRCROOT%`, with the line and
 /// the column where it knows them; a column is counted in characters, as
-/// the run's `columnKind` says. A finding that points at no file has no
+/// the run's `columnKind` says. A finding that points at no file, or at one
+/// not written from the root
+/// ([`Location::is_within_root`](crate::Location::is_within_root)), has no
 /// location, which SARIF allows and GitHub's code scanning refuses: a
 /// doctor that uploads there names a file for them with
 /// [`unplaced_at`](Self::unplaced_at).
@@ -335,7 +337,7 @@ const fn graded(status: Status) -> Option<(&'static str, &'static str)> {
 /// Where the result of `checked` is: where its finding points, or the
 /// whole of `unplaced`, or nowhere.
 fn place(checked: &Checked, unplaced: Option<&str>) -> Option<Place> {
-    let location = checked.finding().location();
+    let location = super::placed(checked);
     let file = location.map(crate::location::Location::file).or(unplaced)?;
     let region = location.and_then(|location| {
         location.line().map(|line| Region {
