@@ -13,6 +13,8 @@ export function answer(input: Fields): unknown {
             return JSON.stringify(saidOf(fields(rest, ['said'])['said']));
         case 'open':
             return saidOf(fields(rest, ['said'])['said']).isOpen();
+        case 'fields':
+            return saidOf(fields(rest, ['said'])['said']).fields();
         case 'english':
             return list(fields(rest, ['arguments'])['arguments']).map(english);
         default:

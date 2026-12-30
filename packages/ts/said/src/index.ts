@@ -29,6 +29,7 @@ export {
     whole,
 } from './argument.ts';
 export {
+    type Field,
     type Given,
     Message,
     Said,

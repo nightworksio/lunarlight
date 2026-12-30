@@ -53,6 +53,21 @@ test('what is shown holds no private argument, however deep', () => {
     expect(JSON.stringify(again)).toBe('{"id":"acme.again","arguments":{"path":null}}');
 });
 
+test('what was said is a field for its id and each public argument, however deep', () => {
+    expect(outer.fields()).toEqual([
+        ['message.id', 'acme.outer'],
+        ['message.arguments.most', 3],
+        ['message.arguments.because.id', 'acme.inner'],
+        ['message.arguments.because.arguments.kind', 'plain'],
+    ]);
+    const hidden = new Said('acme.hidden', [
+        privately('because', nested(inner)),
+        publicly('gone', { kind: 'withheld' }),
+    ]);
+    expect(hidden.fields()).toEqual([['message.id', 'acme.hidden']]);
+    expect(outer.shown().fields()).toEqual(outer.fields());
+});
+
 test('an inspector lists no argument', () => {
     expect(inspect(outer)).toBe("Said { id: 'acme.outer' }");
 });

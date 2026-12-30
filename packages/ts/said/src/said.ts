@@ -125,6 +125,45 @@ export class Said {
         ]);
         return { id: this.id, arguments: Object.fromEntries(written) };
     }
+
+    /**
+     * What was said as the fields of a line of a log, or the attributes of a span, for whoever
+     * reads the message: `message.id`, and each public argument as `message.arguments.` and its
+     * name, in the order they were given. A message within it is written the same way under its own
+     * name, as `message.arguments.fault.id`. A private argument is left out, and so is one that is
+     * withheld, so that a field never stands for a value a reader may not see.
+     */
+    fields(): [string, Field][] {
+        const fields: [string, Field][] = [];
+        gather(this, ROOT, fields);
+        return fields;
+    }
+}
+
+/**
+ * The value of a field of a line of a log, or of an attribute of a span, written as the JSON of what
+ * was said writes the argument it is of: a text, a whole number every reader holds exactly, or a
+ * list of texts.
+ */
+export type Field = string | number | readonly string[];
+
+/** Where every field of what was said stands, under the name a problem's document gives the same. */
+const ROOT = 'message.';
+
+/** Each field of `said` under `under`, into `into`: its id, then each public argument. */
+function gather(said: Said, under: string, into: [string, Field][]): void {
+    into.push([`${under}id`, said.id]);
+    for (const { name, marking, argument } of said.given) {
+        if (marking === 'private' || argument.kind === 'withheld') {
+            continue;
+        }
+        const key = `${under}arguments.${name}`;
+        if (argument.kind === 'said') {
+            gather(argument.value, `${key}.`, into);
+        } else {
+            into.push([key, fieldOf(argument)]);
+        }
+    }
 }
 
 /** `argument`, a message in it as its reader may see it. */
@@ -135,6 +174,22 @@ function shownArgument(argument: Argument): Argument {
 /** `argument` as the value JSON writes. */
 function valueOf(argument: Argument): unknown {
     switch (argument.kind) {
+        case 'withheld':
+            return null;
+        case 'said':
+            return argument.value;
+        default:
+            return fieldOf(argument);
+    }
+}
+
+/**
+ * `argument`, which is no message and is not withheld, as the value JSON writes and a field holds: a
+ * whole number past what every reader holds exactly as its digits, and a length of time as ISO 8601
+ * writes it in seconds.
+ */
+function fieldOf(argument: Exclude<Argument, { kind: 'said' } | { kind: 'withheld' }>): Field {
+    switch (argument.kind) {
         case 'whole':
         case 'bytes': {
             const near = Number(argument.value);
@@ -142,8 +197,6 @@ function valueOf(argument: Argument): unknown {
         }
         case 'lasting':
             return `PT${argument.value / 1000}S`;
-        case 'withheld':
-            return null;
         default:
             return argument.value;
     }

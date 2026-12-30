@@ -24,6 +24,9 @@ shown in any, and whoever shows it decides last.
 - `Said` is an id with its arguments, in no language. As JSON it is what a
   problem document holds beside its texts, each private argument `null`, and
   `shown()` is the same for a reader the private ones are not for.
+- `fields()` is what was said as the fields of a line of a log and the
+  attributes of a span: `message.id` and each public argument, each `Field`
+  as the JSON writes it. A private one is left out.
 - An `Argument` is of a closed set, each made by the function of its kind:
   `text`, `whole`, `decimal`, `instant`, `lasting`, `bytes`, `list`, `name`
   and `nested`, another message. None is made of whatever has a `toString`,
