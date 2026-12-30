@@ -2,7 +2,7 @@
 // words the Rust crate says it in.
 
 import { onLine, type Place } from '@nightworksio/lunarlight-lines';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message, kindsOf, saysOf } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -56,12 +56,10 @@ const SAID: Readonly<Record<Kind, () => Message>> = {
 };
 
 /** Every kind, in the order the Rust crate declares them. */
-export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
+export const KINDS: readonly Kind[] = kindsOf(SAID);
 
 /** What `kind` says, without where or how much. */
-export function says(kind: Kind): string {
-    return SAID[kind]().english;
-}
+export const says: (kind: Kind) => string = saysOf(SAID);
 
 /** The message that says how many of what is read, where a limit counts no bytes. */
 const COUNTED: Readonly<Partial<Record<Kind, (what: Message, most: number) => Message>>> = {
@@ -80,10 +78,8 @@ function within(what: Message, kind: Kind, most: number | undefined): Message {
  * Why a calendar was refused, and where. It holds nothing of the file: a value may be anything its
  * author wrote, a credential included, and an error is the thing most often printed.
  */
-export class IcalError extends Error implements Says {
+export class IcalError extends KindedError<Kind> {
     override readonly name = 'IcalError';
-    /** The kind's name, the same in every language. */
-    readonly kind: Kind;
     /**
      * Where it is: the first byte of the content line that is refused, counted from the start of
      * the file, a byte order mark among them, and the line that content line starts on, before its
@@ -98,19 +94,15 @@ export class IcalError extends Error implements Says {
     readonly line: number | undefined;
     /** The limit the file passed, for a kind that is one. */
     readonly most: number | undefined;
-    /** What it says, in no language. */
-    readonly said: Said;
 
     /** @internal */
     constructor(kind: Kind, place?: Place, most?: number) {
         const fault = within(SAID[kind](), kind, most);
         const message = place === undefined ? fault : onLine(place.line, fault);
-        super(message.english);
-        this.kind = kind;
+        super(kind, message);
         this.place = place;
         this.at = place?.offset;
         this.line = place?.line;
         this.most = most;
-        this.said = message.said;
     }
 }
