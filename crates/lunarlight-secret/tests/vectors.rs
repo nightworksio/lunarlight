@@ -41,8 +41,10 @@
 //!   its name left out where it has none, and whether each is written as it
 //!   redacts itself, by its name where it has one, or as the bare marker.
 //!   `expect` is `{ "ok": <text> }`, what `without_secrets` makes of it:
-//!   the longest value, counted in UTF-8 bytes, taken out first, of two as
-//!   long the first in the list, and an empty one passed over.
+//!   values that overlap taken out as one run, named by the longest of
+//!   them, counted in UTF-8 bytes, of two as long the first in the list,
+//!   values that only touch each on its own, a stand-in never read again,
+//!   and an empty value passed over.
 //! - `whole/…`: `input` is `{ "pieces" }`, the pieces of a text in their
 //!   order: `{ "plain" }`, or a secret as `{ "value", "name", "bound" }`, its
 //!   name left out where it has none, bound in turn to each of `bound` as

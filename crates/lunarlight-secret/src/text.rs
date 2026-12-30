@@ -1,7 +1,7 @@
 //! A text that may carry secrets, kept in pieces so the secret ones are never
 //! shown.
 
-use std::cmp::Reverse;
+use std::cmp::{Reverse, min_by_key};
 use std::fmt;
 
 use serde::{Serialize, Serializer};
@@ -268,12 +268,20 @@ impl SecretText {
 /// It is for a text that was never held in pieces, such as a client's
 /// account of a failure that quotes the URL it failed on, or a recording of
 /// what was sent: the secrets known to be in it are found again by their
-/// values. The longest is taken out first, counted in bytes, so a secret
-/// that holds another is taken out whole, and not left in pieces around the
-/// shorter one; of two as long, the one handed over first. A secret whose
-/// value is empty stands everywhere and in nothing, and is passed over.
-/// What `stand_in` answers is written as it is, as
-/// [`SecretText::redacted_with`] writes it.
+/// values. A secret whose value is empty stands everywhere and in nothing,
+/// and is passed over.
+///
+/// Where values overlap in the text, two secrets or one secret twice, the
+/// run they cover together is taken out whole as one stand-in, so no end of
+/// either is left in clear. It is the stand-in of the longest of them,
+/// counted in bytes, so a secret that holds another is named as itself; of
+/// two as long, the one handed over first. Values that only touch are each
+/// taken out on their own.
+///
+/// The text is read once, and what `stand_in` answers is written as it is
+/// and never read again: a value that stands in a stand-in, such as `E` in
+/// `[REDACTED]`, is not taken out of it. Nothing but the answer holds the
+/// text as it is read, so no copy with a value still in it is left behind.
 #[must_use]
 pub fn without_secrets<'s, S: AsRef<str>>(
     text: &str,
@@ -285,9 +293,46 @@ pub fn without_secrets<'s, S: AsRef<str>>(
         .filter(|secret| !secret.expose().is_empty())
         .collect();
     secrets.sort_by_key(|secret| Reverse(secret.expose().len()));
-    secrets.into_iter().fold(text.to_owned(), |text, secret| {
-        text.replace(secret.expose().as_str(), stand_in(secret).as_ref())
-    })
+    let mut said = String::with_capacity(text.len());
+    // The run being taken out: how much of the text is left after it, and
+    // the place in `secrets` of the one it stands in for, with that secret.
+    let mut open: Option<(usize, usize, &Secret<String>)> = None;
+    let mut chars = text.chars();
+    loop {
+        let rest = chars.as_str();
+        if let Some((after, _, secret)) = open
+            && rest.len() == after
+        {
+            said.push_str(stand_in(secret).as_ref());
+            open = None;
+        }
+        let Some(character) = chars.next() else {
+            break;
+        };
+        // Sorted longest first, the first value that starts here reaches
+        // furthest and is the one to name.
+        let found = secrets
+            .iter()
+            .enumerate()
+            .find(|(_, secret)| rest.starts_with(secret.expose().as_str()));
+        open = match (open, found) {
+            (None, None) => {
+                said.push(character);
+                None
+            }
+            (Some(run), None) => Some(run),
+            (None, Some((rank, secret))) => {
+                Some((rest.len() - secret.expose().len(), rank, *secret))
+            }
+            (Some((after, open_rank, open_secret)), Some((rank, secret))) => {
+                let after = after.min(rest.len() - secret.expose().len());
+                let (rank, secret) =
+                    min_by_key((open_rank, open_secret), (rank, *secret), |&(rank, _)| rank);
+                Some((after, rank, secret))
+            }
+        };
+    }
+    said
 }
 
 /// The redacted text, so a URL written into a message with `{}` shows where
