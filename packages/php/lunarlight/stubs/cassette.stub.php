@@ -18,6 +18,7 @@ namespace Lunarlight\Cassette {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Redact\Keys;
     use Lunarlight\Redact\Shape;
     use Lunarlight\Secret\Secret;
@@ -29,15 +30,20 @@ namespace Lunarlight\Cassette {
     use ValueError;
 
     /** A text that is no cassette. Only the extension makes one. */
-    final class ReadError extends UnexpectedValueException implements Explain
+    final class ReadError extends UnexpectedValueException implements Explain, Refusal
     {
         /** The name of the refusal in every language: `not_json`, `too_long`, `version`, `invalid`. */
-        public readonly string $kind;
+        public readonly string $reason;
 
         /** The name of the format a misspelt one most likely meant, where that is what is wrong. */
         public readonly ?string $meant;
 
         private function __construct()
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
         {
         }
 
@@ -61,13 +67,13 @@ namespace Lunarlight\Cassette {
      * A scrub that hands nothing over. Neither it nor its message says the credential. Only the
      * extension makes one.
      */
-    final class Refused extends RuntimeException implements Explain
+    final class Refused extends RuntimeException implements Explain, Refusal
     {
         /**
          * The name of the refusal in every language: `leak` where a credential is still in the
          * cassette, and any other where the rules make no redactor or it cannot be written.
          */
-        public readonly string $kind;
+        public readonly string $reason;
 
         /**
          * Where a credential still is, and nothing where that is not why.
@@ -77,6 +83,11 @@ namespace Lunarlight\Cassette {
         public readonly array $places;
 
         private function __construct()
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
         {
         }
 
@@ -114,7 +125,7 @@ namespace Lunarlight\Cassette {
      * A replay that strayed from its cassette. It names each request and exchange without its
      * credentials. Only the extension makes one.
      */
-    final class Strayed extends RuntimeException implements Explain
+    final class Strayed extends RuntimeException implements Explain, Refusal
     {
         /**
          * Each request the cassette holds no answer to, in a line, in the order they were sent.
@@ -131,6 +142,11 @@ namespace Lunarlight\Cassette {
         public readonly array $unused;
 
         private function __construct()
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
         {
         }
 

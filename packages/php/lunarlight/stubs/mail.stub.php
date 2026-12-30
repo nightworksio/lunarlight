@@ -16,6 +16,7 @@ namespace Lunarlight\Mail {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use SensitiveParameter;
     use TypeError;
@@ -180,7 +181,7 @@ namespace Lunarlight\Mail {
      * codes, the recipient's place and the sizes that did not fit where they are part of it; never the
      * server's words, which may repeat what the client said.
      */
-    final class MailError extends RuntimeException implements Explain
+    final class MailError extends RuntimeException implements Explain, Refusal
     {
         /** What went wrong. */
         public readonly Reason $reason;

@@ -422,7 +422,7 @@ namespace Lunarlight\Http {
     }
 
     /** A route's retirement that cannot be said: why. */
-    final class RetirementError extends InvalidArgumentException implements Problem\Explain
+    final class RetirementError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly RetirementFault $reason;

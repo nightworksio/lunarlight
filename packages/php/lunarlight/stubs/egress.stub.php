@@ -15,6 +15,7 @@ namespace Lunarlight\Egress {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Secret\Secret;
     use Lunarlight\Secret\SecretText;
     use SensitiveParameter;
@@ -67,7 +68,7 @@ namespace Lunarlight\Egress {
      * byte it is at, and never what it says, which may be a whole URL with a credential in it. Only
      * the extension makes one.
      */
-    final class NotAHost extends InvalidArgumentException implements Explain
+    final class NotAHost extends InvalidArgumentException implements Explain, Refusal
     {
         /** Where the entry stands in the list, the first being 1. */
         public readonly int $place;
@@ -79,7 +80,7 @@ namespace Lunarlight\Egress {
          * What is wrong with the entry, in `snake_case`: a host name's fault, `address`, `unreached`, or
          * `labels` where a list of hosts of one label names one with more.
          */
-        public readonly string $fault;
+        public readonly string $reason;
 
         private function __construct()
         {
@@ -110,10 +111,10 @@ namespace Lunarlight\Egress {
      * A list of pins that cannot be read: what is wrong and the line it is on, and never what the
      * list says, as a line that is no pin may be a key pasted there. Only the extension makes one.
      */
-    final class NotAPinList extends InvalidArgumentException implements Explain
+    final class NotAPinList extends InvalidArgumentException implements Explain, Refusal
     {
         /** What is wrong, in `snake_case`: `too_large`, `not_a_pin`, `duplicate`, `too_many` or `empty`. */
-        public readonly string $fault;
+        public readonly string $reason;
 
         /**
          * The line of the list the fault is on, the first being 1, or `null` where the whole list is
@@ -150,7 +151,7 @@ namespace Lunarlight\Egress {
      * A proxy's URL no connection goes through: what is wrong, and never what the URL says, which
      * may carry a password. Only the extension makes one.
      */
-    final class NotAProxy extends InvalidArgumentException implements Explain
+    final class NotAProxy extends InvalidArgumentException implements Explain, Refusal
     {
         /** What is wrong with the URL. */
         public readonly ProxyFault $reason;

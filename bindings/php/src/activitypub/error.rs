@@ -125,6 +125,10 @@ pub enum Reason {
 /// the status a server answered or the most bytes of an answer read, where
 /// either is the reason.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\ActivityPub\\ActivityPubError")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]

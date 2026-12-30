@@ -21,6 +21,7 @@ namespace Lunarlight\OAuth {
     use Lunarlight\Http\Response;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Secret\Secret;
     use RuntimeException;
     use SensitiveParameter;
@@ -103,7 +104,7 @@ namespace Lunarlight\OAuth {
      * service named a refusal by. Where a sender or a randomizer threw, what it threw is the
      * throwable before it.
      */
-    final class OAuthError extends RuntimeException implements Explain
+    final class OAuthError extends RuntimeException implements Explain, Refusal
     {
         /** What was wrong. */
         public readonly Reason $reason;
@@ -256,10 +257,10 @@ namespace Lunarlight\OAuth {
      * it was is for the API's log. One that could not be checked has the `OAuthError` that says why
      * before it.
      */
-    final class Refused extends RuntimeException implements Explain
+    final class Refused extends RuntimeException implements Explain, Refusal
     {
         /** Why it is not taken. */
-        public readonly RefusedKind $kind;
+        public readonly RefusedKind $reason;
 
         /**
          * What the API's challenge names as wrong (RFC 6750, section 3.1): nothing for a token that

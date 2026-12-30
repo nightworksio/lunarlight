@@ -15,6 +15,7 @@ namespace Lunarlight\Crypto {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Secret\Secret;
     use Lunarlight\Secret\SecretText;
     use SensitiveParameter;
@@ -205,7 +206,7 @@ namespace Lunarlight\Crypto {
      * and never the value. Only the extension makes one. Where the extension carries `problem`, it
      * explains itself as the problem its caller sees.
      */
-    final class VapidError extends InvalidArgumentException implements Explain
+    final class VapidError extends InvalidArgumentException implements Explain, Refusal
     {
         /** Why it is not one a token is signed with. */
         public readonly VapidReason $reason;

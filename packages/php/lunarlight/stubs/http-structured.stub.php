@@ -148,7 +148,7 @@ namespace Lunarlight\Http {
      * A structured field that is not read, and the byte where reading stopped, or a value that is
      * not written. It never quotes the field.
      */
-    final class StructuredError extends InvalidArgumentException implements Problem\Explain
+    final class StructuredError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly StructuredFault $reason;

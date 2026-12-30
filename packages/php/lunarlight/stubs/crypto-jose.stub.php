@@ -13,6 +13,7 @@ namespace Lunarlight\Crypto {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Secret\Secret;
     use RuntimeException;
     use SensitiveParameter;
@@ -505,7 +506,7 @@ namespace Lunarlight\Crypto {
      * extension makes one. Where the extension carries `problem`, it explains itself as the problem
      * its caller sees.
      */
-    final class JwsError extends RuntimeException implements Explain
+    final class JwsError extends RuntimeException implements Explain, Refusal
     {
         /** Why the token was refused. */
         public readonly JwsReason $reason;

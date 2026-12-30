@@ -48,6 +48,10 @@ pub enum Reason {
 /// Why a file was not read: the reason, the byte of the file and its line,
 /// and the limit passed. It holds nothing of the file.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Csv\\CsvError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]

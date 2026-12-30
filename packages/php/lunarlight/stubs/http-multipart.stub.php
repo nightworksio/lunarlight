@@ -285,7 +285,7 @@ namespace Lunarlight\Http {
      * A body that is not read as a form's parts, or one part of a name that more than one part has:
      * why, the byte of the body the fault is at and the part it is in, and nothing of the body.
      */
-    final class MultipartError extends InvalidArgumentException implements Problem\Explain
+    final class MultipartError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly MultipartKind $reason;

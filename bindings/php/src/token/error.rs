@@ -116,6 +116,10 @@ pub enum Reason {
 /// Why a token or a code is refused, or could not be made. Where the source
 /// of random bytes threw, what it threw is the throwable before it.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Token\\TokenError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]

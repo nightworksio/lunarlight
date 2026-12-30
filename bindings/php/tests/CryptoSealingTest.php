@@ -113,8 +113,8 @@ final class CryptoSealingTest extends TestCase
                 null,
             ],
             [
-                $refused->failure,
-                $refused->failure(),
+                $refused->reason,
+                $refused->reason(),
                 $refused->kind(),
                 $refused->name,
                 $refused->getMessage(),
@@ -132,7 +132,7 @@ final class CryptoSealingTest extends TestCase
         ));
 
         self::assertInstanceOf(CryptoError::class, $refused);
-        self::assertSame([Failure::Unsealable, null], [$refused->failure, $refused->name]);
+        self::assertSame([Failure::Unsealable, null], [$refused->reason, $refused->name]);
         self::assertSame('no bytes are left to draw', $refused->getPrevious()?->getMessage());
     }
 
@@ -224,7 +224,7 @@ final class CryptoSealingTest extends TestCase
             self::assertInstanceOf(CryptoError::class, $refused);
             self::assertSame(
                 [Failure::Uncodable, null, null],
-                [$refused->failure, $refused->name, $refused->getPrevious()],
+                [$refused->reason, $refused->name, $refused->getPrevious()],
             );
         }
     }
@@ -252,10 +252,10 @@ final class CryptoSealingTest extends TestCase
         $other = new BoxPrivateKey(str_repeat("\x08", 32), 'OTHER');
         $refused = self::thrown(static fn(): Secret => $other->open($sealed));
         self::assertInstanceOf(CryptoError::class, $refused);
-        self::assertSame([Failure::Unsealed, 'OTHER'], [$refused->failure, $refused->name]);
+        self::assertSame([Failure::Unsealed, 'OTHER'], [$refused->reason, $refused->name]);
         $small = self::thrown(static fn(): string => new BoxPublicKey(str_repeat("\0", 32))->seal('v'));
         self::assertInstanceOf(CryptoError::class, $small);
-        self::assertSame([Failure::Refused, null], [$small->failure, $small->name]);
+        self::assertSame([Failure::Refused, null], [$small->reason, $small->name]);
         $short = self::thrown(static fn(): BoxPrivateKey => BoxPrivateKey::of(new Secret('short', 'BOX_KEY')));
         self::assertInstanceOf(KeyError::class, $short);
         self::assertSame([Reason::Invalid, 'BOX_KEY'], [$short->reason, $short->name]);
@@ -312,12 +312,12 @@ final class CryptoSealingTest extends TestCase
                 ),
             );
             self::assertInstanceOf(CryptoError::class, $refused);
-            self::assertSame([Failure::TooLong, 'too_long'], [$refused->failure, $refused->kind()], (string) $padding);
+            self::assertSame([Failure::TooLong, 'too_long'], [$refused->reason, $refused->kind()], (string) $padding);
         }
         $scalar = new AgreementPrivateKey(str_repeat("\0", 32), 'ZERO');
         $zero = self::thrown(static fn(): AgreementPublicKey => $scalar->public());
         self::assertInstanceOf(CryptoError::class, $zero);
-        self::assertSame([Failure::Refused, 'ZERO'], [$zero->failure, $zero->name]);
+        self::assertSame([Failure::Refused, 'ZERO'], [$zero->reason, $zero->name]);
     }
 
     /** @return array<string, array{Closure(): mixed, Reason, ?string}> */

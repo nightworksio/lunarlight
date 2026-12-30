@@ -18,12 +18,17 @@ use crate::thrown::{Made, thrown_by_factories};
 /// A message that cannot be read. Its message names the first error, and
 /// its `errors` every one. Only the extension makes one.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\MessageFormat\\Unreadable")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct Unreadable {
+    kind: &'static str,
     errors: Json,
     explanation: Explanation,
 }
@@ -40,6 +45,12 @@ impl Unreadable {
     #[php(getter)]
     pub fn get_errors(&self) -> Result<Zval, PhpException> {
         bridged::php(&self.errors)
+    }
+
+    /// The kind of the first error, in `snake_case`: the name it has in
+    /// every language, which every refusal answers.
+    pub fn kind(&self) -> &'static str {
+        self.kind
     }
 }
 
@@ -61,6 +72,7 @@ pub(super) fn unreadable(failure: &Failure) -> PhpException {
         return refused(failure);
     };
     let fields = Unreadable {
+        kind: failure.kind,
         errors: errors.clone(),
         explanation: Explanation::of(failure),
     };

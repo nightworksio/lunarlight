@@ -12,6 +12,7 @@ namespace Lunarlight\Codeowners {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use Stringable;
     use ValueError;
@@ -244,7 +245,7 @@ namespace Lunarlight\Codeowners {
      * Why a file is refused whole, or a path's owners are not looked for: the reason, how much
      * there was and the limit it passed. It holds nothing of the file or of the path.
      */
-    final class CodeownersError extends RuntimeException implements Explain
+    final class CodeownersError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly Reason $reason;

@@ -96,6 +96,10 @@ pub enum Reason {
 /// reason, and what the service named a refusal by. Where a sender or a
 /// randomizer threw, what it threw is the throwable before it.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\OAuth\\OAuthError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]

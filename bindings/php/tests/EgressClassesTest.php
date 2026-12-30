@@ -149,13 +149,13 @@ final class EgressClassesTest extends TestCase
 
         self::assertInstanceOf(NotAHost::class, $refused);
         self::assertSame([2, 2, 'not_a_host'], [$refused->place, $refused->at, $refused->kind()]);
-        self::assertIsString($refused->fault);
+        self::assertIsString($refused->reason);
         self::assertStringStartsWith('host number 2 on the list', $refused->getMessage());
         $said = $refused->said();
         self::assertSame(['egress.listed.host', 2], [$said['id'] ?? null, $said['arguments']['place'] ?? null]);
         $address = Printing::thrown(static fn(): mixed => new Policy()->only(['1.2.3.04']));
         self::assertInstanceOf(NotAHost::class, $address);
-        self::assertSame('address', $address->fault);
+        self::assertSame('address', $address->reason);
         self::assertExplained($refused, 'Host number 2 on the list is not a name or an address on its own.');
     }
 
@@ -164,7 +164,7 @@ final class EgressClassesTest extends TestCase
         $refused = Printing::thrown(static fn(): mixed => new Policy()->oneLabel(['db', 'api.example']));
 
         self::assertInstanceOf(NotAHost::class, $refused);
-        self::assertSame([2, 3, 'labels'], [$refused->place, $refused->at, $refused->fault]);
+        self::assertSame([2, 3, 'labels'], [$refused->place, $refused->at, $refused->reason]);
         self::assertExplained($refused, 'Host number 2 on the list is not a name of one label.');
     }
 
@@ -173,13 +173,13 @@ final class EgressClassesTest extends TestCase
         $refused = Printing::thrown(static fn(): mixed => new Policy()->pins(self::PIN . "\n" . self::PIN . "\n"));
 
         self::assertInstanceOf(NotAPinList::class, $refused);
-        self::assertSame(['duplicate', 'duplicate', 2], [$refused->fault, $refused->kind(), $refused->listLine]);
+        self::assertSame(['duplicate', 'duplicate', 2], [$refused->reason, $refused->kind(), $refused->listLine]);
         self::assertSame('line 2: the pin is listed on an earlier line already', $refused->getMessage());
         self::assertExplained($refused, 'The pins are not read: the pin is listed on an earlier line already.');
 
         $long = Printing::thrown(static fn(): mixed => new Policy()->pins(str_repeat('#', 1 << 20)));
         self::assertInstanceOf(NotAPinList::class, $long);
-        self::assertSame(['too_large', null], [$long->fault, $long->listLine]);
+        self::assertSame(['too_large', null], [$long->reason, $long->listLine]);
     }
 
     /** @return iterable<string, array{Closure(): mixed, class-string<Throwable>, string}> */

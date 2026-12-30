@@ -68,9 +68,9 @@ final class CassetteVectorsTest extends VectorsTestCase
                 default => self::holds($cassette),
             }];
         } catch (ReadError $unread) {
-            return ['error' => $unread->kind, ...($unread->meant === null ? [] : ['meant' => $unread->meant])];
+            return ['error' => $unread->reason, ...($unread->meant === null ? [] : ['meant' => $unread->meant])];
         } catch (Refused $refused) {
-            return ['error' => $refused->kind];
+            return ['error' => $refused->reason];
         } catch (TemplateError $template) {
             // It is refused before a request is asked, so the runner reads none.
             $input->any('requests');

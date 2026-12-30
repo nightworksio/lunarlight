@@ -87,7 +87,7 @@ final class RedactVectorsTest extends VectorsTestCase
                 default => self::redacted($input),
             };
         } catch (InvalidRule $refused) {
-            return ['error' => $refused->kind];
+            return ['error' => $refused->reason];
         }
     }
 

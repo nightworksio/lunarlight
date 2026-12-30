@@ -16,6 +16,7 @@ namespace Lunarlight\Ci {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Secret\Secret;
     use RuntimeException;
     use SensitiveParameter;
@@ -106,7 +107,7 @@ namespace Lunarlight\Ci {
      * Why the run's ID token is not had. It holds no token and no address: a variable is named, and
      * never its value.
      */
-    final class IdTokenError extends RuntimeException implements Explain
+    final class IdTokenError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly IdTokenReason $reason;

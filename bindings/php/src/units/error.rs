@@ -89,6 +89,10 @@ enumeration::enumeration!(Reason, "Lunarlight\\Units\\Reason", [
 /// most likely meant. It holds nothing of the text, so it may be printed
 /// wherever the text may not.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Units\\UnitsError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -236,6 +240,10 @@ enumeration::enumeration!(TimeReason, "Lunarlight\\Units\\TimeReason", [
 /// the unit a slip of one most likely meant. It holds nothing of the text,
 /// so it may be printed wherever the text may not.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Units\\TimeError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]

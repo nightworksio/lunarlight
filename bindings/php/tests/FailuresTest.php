@@ -205,7 +205,7 @@ final class FailuresTest extends TestCase
         $refused = $callable();
         // @phpstan-ignore staticMethod.alreadyNarrowedType (the extension is held to what the stub declares)
         self::assertInstanceOf(InvalidRule::class, $refused);
-        self::assertSame('known', $refused->kind);
+        self::assertSame('known', $refused->reason);
         self::assertSame('the known values are too many or too long to be looked for at once', $refused->getMessage());
     }
 
@@ -429,7 +429,7 @@ final class FailuresTest extends TestCase
             $forms->evaluate('2');
             self::fail('it has a value');
         } catch (Unevaluable $none) {
-            self::assertSame('division_by_zero', $none->kind);
+            self::assertSame('division_by_zero', $none->reason);
         }
         try {
             $forms->categories('not a tag');

@@ -73,7 +73,7 @@ final class ConfigClassesTest extends TestCase
         });
         self::assertInstanceOf(ConfigError::class, $refused);
         self::assertSame(['key_exists', 4, 2, 1], [
-            $refused->kind, $refused->at, $refused->fileLine, $refused->column,
+            $refused->reason, $refused->at, $refused->fileLine, $refused->column,
         ]);
         self::assertSame("A=1\nB=2\n", $file->text());
         $file->remove('A');
@@ -147,7 +147,7 @@ final class ConfigClassesTest extends TestCase
             $file->set(['locale'], PhpValue::expression());
         });
         self::assertInstanceOf(ConfigError::class, $refused);
-        self::assertSame('php_expression', $refused->kind);
+        self::assertSame('php_expression', $refused->reason);
         self::assertSame(PhpKind::Array, PhpValue::array([[null, PhpValue::text('a')]])->kind);
     }
 
@@ -165,13 +165,13 @@ final class ConfigClassesTest extends TestCase
         self::assertSame(PhpKind::Array, $deepest->kind);
         $refused = Printing::thrown(static fn(): mixed => PhpValue::array([['k', $deepest]]));
         self::assertInstanceOf(ConfigError::class, $refused);
-        self::assertSame(['too_deep', null, null], [$refused->kind, $refused->at, $refused->path()]);
+        self::assertSame(['too_deep', null, null], [$refused->reason, $refused->at, $refused->path()]);
         self::assertTrue($refused->isBound());
         $refused = Printing::thrown(static function () use ($deepest): void {
             Php::read('<?php return [];')->insert([], 'k', $deepest);
         });
         self::assertInstanceOf(ConfigError::class, $refused);
-        self::assertSame(['too_deep', ['k']], [$refused->kind, $refused->path()]);
+        self::assertSame(['too_deep', ['k']], [$refused->reason, $refused->path()]);
     }
 
     public function testAValueIsSetAtAPathInAnyFormat(): void
@@ -199,7 +199,7 @@ final class ConfigClassesTest extends TestCase
         );
         $refused = Printing::thrown(static fn(): mixed => new Regions('# app', '# app'));
         self::assertInstanceOf(ConfigError::class, $refused);
-        self::assertSame('marks', $refused->kind);
+        self::assertSame('marks', $refused->reason);
     }
 
     public function testAFileSomebodyChangedIsToldFromOneNobodyDid(): void
@@ -220,7 +220,7 @@ final class ConfigClassesTest extends TestCase
         self::assertInstanceOf(ConfigError::class, $refused);
         self::assertSame(RuntimeException::class, get_parent_class($refused));
         self::assertSame(['path', null, null, null, null], [
-            $refused->kind, $refused->at, $refused->fileLine, $refused->column, $refused->fix,
+            $refused->reason, $refused->at, $refused->fileLine, $refused->column, $refused->fix,
         ]);
         self::assertSame(['A', 'B'], $refused->path());
         self::assertFalse($refused->isBound());

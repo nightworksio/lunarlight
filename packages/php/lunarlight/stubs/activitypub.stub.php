@@ -19,6 +19,7 @@ namespace Lunarlight\ActivityPub {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use ValueError;
 
     /** Why a document, a delivery or an answer was refused, by the name each has in every language. */
@@ -142,7 +143,7 @@ namespace Lunarlight\ActivityPub {
      * answered or the most bytes of an answer read, where either is the reason. It holds no part of
      * a document, a key, a signature or a header.
      */
-    final class ActivityPubError extends InvalidArgumentException implements Explain
+    final class ActivityPubError extends InvalidArgumentException implements Explain, Refusal
     {
         /** What went wrong. */
         public readonly Reason $reason;

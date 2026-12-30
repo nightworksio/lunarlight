@@ -105,7 +105,7 @@ final class MessageFormatPseudoTest extends TestCase
                         'keep_out_of_place',
                         'the ranges to keep are in order, within the text and between its characters',
                     ],
-                    [$refused->kind, $refused->getMessage()],
+                    [$refused->reason, $refused->getMessage()],
                 );
             }
         }
@@ -129,7 +129,7 @@ final class MessageFormatPseudoTest extends TestCase
                     $written();
                     self::fail('the message was written');
                 } catch (PseudoRefused $refused) {
-                    self::assertSame('keep_out_of_place', $refused->kind);
+                    self::assertSame('keep_out_of_place', $refused->reason);
                 }
             }
         }
@@ -198,7 +198,7 @@ final class MessageFormatPseudoTest extends TestCase
             new Pseudo(true, $share, $open, $close);
             self::fail('the options were taken');
         } catch (PseudoRefused $refused) {
-            self::assertSame([$kind, $said], [$refused->kind, $refused->getMessage()]);
+            self::assertSame([$kind, $said], [$refused->reason, $refused->getMessage()]);
             self::assertContains("messageformat.pseudo.{$kind}", Said::ids($refused->said()));
         }
     }
@@ -254,7 +254,7 @@ final class MessageFormatPseudoTest extends TestCase
         } catch (PseudoRefused $refused) {
             self::assertSame(
                 ['pseudo_too_long', "the pseudo-localised message is longer than {$most} bytes"],
-                [$refused->kind, $refused->getMessage()],
+                [$refused->reason, $refused->getMessage()],
             );
         }
         self::assertSame($most, \strlen($accented->laravel(str_repeat('a', $half))));
@@ -262,7 +262,7 @@ final class MessageFormatPseudoTest extends TestCase
             $accented->laravel(str_repeat('a', $half + 1));
             self::fail('the message was written');
         } catch (PseudoRefused $refused) {
-            self::assertSame('pseudo_too_long', $refused->kind);
+            self::assertSame('pseudo_too_long', $refused->reason);
         }
     }
 }

@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 namespace Lunarlight\Ip {
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use SensitiveParameter;
     use Stringable;
@@ -32,7 +33,7 @@ namespace Lunarlight\Ip {
      * Why a text is not an address or a range: the kind of fault and nothing else. It holds nothing
      * of the text, so it may be printed wherever the text may not. Only the extension makes one.
      */
-    final class IpError extends RuntimeException
+    final class IpError extends RuntimeException implements Refusal
     {
         /** What is wrong. */
         public readonly Reason $reason;

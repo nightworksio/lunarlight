@@ -160,6 +160,10 @@ enumeration::enumeration!(Reason, "Lunarlight\\Ical\\Reason", [
 /// the limit it passed. It holds nothing of the calendar, as a value in
 /// one may be anything its author wrote.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Ical\\IcalError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]

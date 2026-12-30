@@ -11,6 +11,7 @@ namespace Lunarlight\Merge {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use SensitiveParameter;
     use TypeError;
@@ -67,7 +68,7 @@ namespace Lunarlight\Merge {
      * holds nothing of a text. Only the extension makes one. Where the extension carries `problem`,
      * it explains itself as the problem its reader sees.
      */
-    final class MergeError extends RuntimeException implements Explain
+    final class MergeError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly Reason $reason;

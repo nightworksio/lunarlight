@@ -249,7 +249,7 @@ final class CryptoKeysTest extends TestCase
         $unpaired = PrivateKey::ec(Curve::P384, new Secret($scalar, 'EC_KEY'), substr($other, -97));
         $refused = self::thrown(static fn(): PublicKey => $unpaired->public());
         self::assertInstanceOf(CryptoError::class, $refused);
-        self::assertSame([Failure::Refused, 'EC_KEY'], [$refused->failure, $refused->name]);
+        self::assertSame([Failure::Refused, 'EC_KEY'], [$refused->reason, $refused->name]);
     }
 
     public function testAKeyIsReadForTheAlgorithmItSignsUnder(): void
@@ -358,7 +358,7 @@ final class CryptoKeysTest extends TestCase
         $refused = self::thrown($call);
         self::assertInstanceOf(CryptoError::class, $refused);
 
-        self::assertSame([$failure, $failure->value, $name], [$refused->failure, $refused->kind(), $refused->name]);
+        self::assertSame([$failure, $failure->value, $name], [$refused->reason, $refused->kind(), $refused->name]);
     }
 
     public function testAKeyThatCannotBeReadIsUnreadAsTheCrateExplainsIt(): void

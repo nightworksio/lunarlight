@@ -324,7 +324,7 @@ final class CryptoX509Test extends TestCase
         );
         $signing = self::thrown(static fn(): mixed => $asked->sign($unpaired));
         self::assertInstanceOf(CryptoError::class, $signing);
-        self::assertSame([Failure::Refused, 'EC_KEY'], [$signing->failure, $signing->name]);
+        self::assertSame([Failure::Refused, 'EC_KEY'], [$signing->reason, $signing->name]);
 
         self::assertInstanceOf(ValueError::class, self::thrown(static fn(): mixed => Named::address('one')));
         // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)

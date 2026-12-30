@@ -79,6 +79,7 @@ macro_rules! refusal {
     ) => {
         $(#[$doc])*
         #[::ext_php_rs::prelude::php_class]
+        #[cfg_attr(feature = "problem", php(implements($crate::problem::PhpInterfaceRefusal)))]
         #[php(name = $php)]
         #[php(extends(ce = $base, stub = $stub))]
         #[php(flags = ::ext_php_rs::flags::ClassFlags::Final

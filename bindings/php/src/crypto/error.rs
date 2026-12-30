@@ -50,6 +50,10 @@ pub enum Reason {
 /// read from, where it has one. It holds nothing of the key, so it may be
 /// printed.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Crypto\\KeyError")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -197,6 +201,10 @@ impl Failure {
 /// the source of random bytes threw, what it threw is the throwable
 /// before it.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Crypto\\CryptoError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -221,7 +229,7 @@ impl Default for CryptoError {
 impl CryptoError {
     /// Why it could not be done.
     #[php(getter)]
-    pub fn get_failure(&self) -> Failure {
+    pub fn get_reason(&self) -> Failure {
         self.failure
     }
 
@@ -245,7 +253,7 @@ impl CryptoError {
     }
 
     /// Why it could not be done.
-    pub fn failure(&self) -> Failure {
+    pub fn reason(&self) -> Failure {
         self.failure
     }
 

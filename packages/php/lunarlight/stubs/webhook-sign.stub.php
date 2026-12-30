@@ -14,6 +14,7 @@ namespace Lunarlight\Webhook {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use SensitiveParameter;
 
@@ -38,11 +39,16 @@ namespace Lunarlight\Webhook {
     }
 
     /** Why a delivery cannot be signed. */
-    final class Unsigned extends RuntimeException implements Explain
+    final class Unsigned extends RuntimeException implements Explain, Refusal
     {
         public readonly UnsignedReason $reason;
 
         public function __construct(UnsignedReason $reason)
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
         {
         }
 

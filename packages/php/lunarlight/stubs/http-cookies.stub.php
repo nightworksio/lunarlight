@@ -212,7 +212,7 @@ namespace Lunarlight\Http {
     }
 
     /** A cookie that is not written, as it would not read back. */
-    final class CookieError extends InvalidArgumentException implements Problem\Explain
+    final class CookieError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly CookieKind $reason;
@@ -370,7 +370,7 @@ namespace Lunarlight\Http {
     }
 
     /** A cookie a jar does not keep: why. It names nothing of the cookie. */
-    final class JarError extends RuntimeException implements Problem\Explain
+    final class JarError extends RuntimeException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly JarKind $reason;

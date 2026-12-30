@@ -12,6 +12,7 @@ namespace Lunarlight\Secret {
     use DateTimeImmutable;
     use DateTimeInterface;
     use JsonSerializable;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use SensitiveParameter;
     use Stringable;
@@ -69,7 +70,7 @@ namespace Lunarlight\Secret {
      * fault is at. It holds nothing of the text, which may be a URL with a credential in it. Only
      * the extension makes one.
      */
-    final class BoundError extends RuntimeException
+    final class BoundError extends RuntimeException implements Refusal
     {
         /** Where the host stands in the list, the first being 1. */
         public readonly int $place;

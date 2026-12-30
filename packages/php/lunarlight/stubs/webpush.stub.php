@@ -20,6 +20,7 @@ namespace Lunarlight\WebPush {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Secret\Secret;
     use Psr\Clock\ClockInterface;
     use Random\Randomizer;
@@ -115,7 +116,7 @@ namespace Lunarlight\WebPush {
      * Why a request to a push service was not written. It holds no part of a subscription, a payload
      * or a key. Where the source of random bytes threw, what it threw is the throwable before it.
      */
-    final class WebPushError extends InvalidArgumentException implements Explain
+    final class WebPushError extends InvalidArgumentException implements Explain, Refusal
     {
         /** What was wrong. */
         public readonly Reason $reason;

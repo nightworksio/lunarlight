@@ -11,6 +11,7 @@ namespace Lunarlight\Crawl {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use TypeError;
     use ValueError;
@@ -122,7 +123,7 @@ namespace Lunarlight\Crawl {
      * passed. It holds nothing of the sitemap. Only the extension makes one. Where the extension
      * carries `problem`, it explains itself as the problem its reader sees.
      */
-    final class SitemapError extends RuntimeException implements Explain
+    final class SitemapError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly Reason $reason;
@@ -174,7 +175,7 @@ namespace Lunarlight\Crawl {
      * limit passed. It holds nothing of the entry. Only the extension makes one. Where the extension
      * carries `problem`, it explains itself as the problem its reader sees.
      */
-    final class WriteError extends RuntimeException implements Explain
+    final class WriteError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly WriteReason $reason;

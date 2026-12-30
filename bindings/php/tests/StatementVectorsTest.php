@@ -52,7 +52,7 @@ final class StatementVectorsTest extends VectorsTestCase
         try {
             $statements = Reader::read($bytes, new Options($year, $limits), $named);
         } catch (Unreadable $error) {
-            return ['error' => $error->kind];
+            return ['error' => $error->reason];
         }
         if ($named !== null) {
             self::assertSame($named, Format::detect($bytes), "a file that reads as {$format} is detected as it");

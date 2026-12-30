@@ -101,7 +101,7 @@ final class StatementAnswersTest extends TestCase
             self::read('entry-before-account.mt940');
             self::fail('it was taken');
         } catch (Unreadable $refusal) {
-            self::assertSame('no_account', $refusal->kind);
+            self::assertSame('no_account', $refusal->reason);
             self::assertNotSame('', $refusal->getMessage());
             self::assertStringNotContainsString(':61:', $refusal->getMessage());
         }

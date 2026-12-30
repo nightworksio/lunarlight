@@ -15,6 +15,7 @@ namespace Lunarlight\Redact {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Secret\Secret;
     use OverflowException;
     use RuntimeException;
@@ -23,11 +24,16 @@ namespace Lunarlight\Redact {
     use TypeError;
 
     /** Why a value was not redacted: it holds more values than a redactor reads. */
-    final class TooMany extends OverflowException implements Explain
+    final class TooMany extends OverflowException implements Explain, Refusal
     {
         public const string KIND = 'too_many';
 
         public function __construct()
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
         {
         }
 
@@ -48,10 +54,10 @@ namespace Lunarlight\Redact {
     }
 
     /** Why a redactor could not be made from the rules it was given. */
-    final class InvalidRule extends InvalidArgumentException implements Explain
+    final class InvalidRule extends InvalidArgumentException implements Explain, Refusal
     {
         /** `marker`, `pattern`, `known` or `marker_key`. */
-        public readonly string $kind;
+        public readonly string $reason;
 
         private function __construct()
         {
@@ -73,6 +79,11 @@ namespace Lunarlight\Redact {
         {
         }
 
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
+        {
+        }
+
         /** This error, explained as the engine explains it, as the problem `code`. */
         public function explain(Code $code): Problem
         {
@@ -90,11 +101,16 @@ namespace Lunarlight\Redact {
     }
 
     /** Why a text is not {@see Checked}: the gate found a secret in it, and says neither which nor where. */
-    final class Leak extends RuntimeException implements Explain
+    final class Leak extends RuntimeException implements Explain, Refusal
     {
         public const string KIND = 'leak';
 
         public function __construct()
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
         {
         }
 

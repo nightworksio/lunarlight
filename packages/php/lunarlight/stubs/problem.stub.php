@@ -78,6 +78,16 @@ namespace Lunarlight\Problem {
     }
 
     /**
+     * What every refusal of the extension is, whichever component threw it: one handler matches on
+     * `kind()` for any of them. A refusal that has a reason of its own holds it as `$reason`.
+     */
+    interface Refusal
+    {
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string;
+    }
+
+    /**
      * A kind of problem, with everything published about it: its status, its severity, what a
      * process that ends on it exits with, its title, its docs and the index that explains it. Only
      * {@see Code::declare()} makes one, and the extension keeps each declaration once for the life of

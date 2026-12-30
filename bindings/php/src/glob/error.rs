@@ -105,6 +105,10 @@ enumeration::enumeration!(Reason, "Lunarlight\\Glob\\Reason", [
 /// a glob cannot write a path back: the reason, and the numbers the crate
 /// says it with. It holds nothing of the glob or the path.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Glob\\GlobError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]

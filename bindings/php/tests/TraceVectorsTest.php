@@ -72,7 +72,7 @@ final class TraceVectorsTest extends VectorsTestCase
                 default => throw new RuntimeException("{$this->case} is no kind of case trace answers"),
             };
         } catch (TraceparentError|TraceStateError $refused) {
-            return ['error' => $refused->kind];
+            return ['error' => $refused->reason];
         }
     }
 

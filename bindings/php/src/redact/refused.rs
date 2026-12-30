@@ -52,6 +52,10 @@ fn said<T: RegisteredClass>(
 /// Why a value was not redacted: it holds more values than a redactor
 /// reads. It carries nothing of the value.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Redact\\TooMany")]
 #[php(extends(ce = entries::overflow_exception, stub = "\\OverflowException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -66,6 +70,12 @@ impl TooMany {
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language.
     const KIND: &str = "too_many";
+
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, which every refusal answers.
+    pub fn kind(&self) -> &'static str {
+        self.kind
+    }
 }
 
 impl TooMany {
@@ -110,6 +120,10 @@ extern "C" fn construct_too_many(call: &mut ExecuteData, _: &mut Zval) {
 /// read once, when the redactor is made, so this is the only moment
 /// anything fails: redacting has no error.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Redact\\InvalidRule")]
 #[php(extends(ce = entries::invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -125,7 +139,12 @@ impl InvalidRule {
     /// The name of the error in every language: `marker`, `pattern`,
     /// `known` or `marker_key`.
     #[php(getter)]
-    pub fn get_kind(&self) -> String {
+    pub fn get_reason(&self) -> String {
+        self.kind.clone()
+    }
+
+    /// The same name, which every refusal answers.
+    pub fn kind(&self) -> String {
         self.kind.clone()
     }
 
@@ -215,6 +234,10 @@ impl Explain for InvalidRule {
 /// neither which nor where, so that passing it on tells nobody what the
 /// secret is.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Redact\\Leak")]
 #[php(extends(ce = entries::runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -229,6 +252,12 @@ impl Leak {
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language.
     const KIND: &str = "leak";
+
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, which every refusal answers.
+    pub fn kind(&self) -> &'static str {
+        self.kind
+    }
 }
 
 impl Leak {

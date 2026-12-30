@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
+use Lunarlight\Problem\Refusal;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionExtension;
@@ -96,7 +97,8 @@ final class StubTest extends TestCase
     /**
      * What the stubs declare that the build carries: each class of a stub of a component or a part
      * it registers, which implements an interface of a component it leaves out, and that interface's
-     * methods, only where it carries that component too.
+     * methods, only where it carries that component too. A refusal's `kind()` is its own in every
+     * build, so `Refusal` takes none of its methods away with it.
      *
      * @param array<mixed> $all
      *
@@ -122,6 +124,9 @@ final class StubTest extends TestCase
                     continue;
                 }
                 unset($declaration['implements'][$at]);
+                if ($interface === Refusal::class) {
+                    continue;
+                }
                 self::assertIsArray($of[1]);
                 self::assertIsArray($of[1]['methods']);
                 $declaration['methods'] = array_diff_key($declaration['methods'], $of[1]['methods']);

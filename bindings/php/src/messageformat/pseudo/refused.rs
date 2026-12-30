@@ -18,6 +18,10 @@ use crate::thrown::{Made, thrown_by_factories};
 /// a range to keep out of its place.
 /// Its message says why. Only the extension makes one.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\MessageFormat\\PseudoRefused")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -34,7 +38,12 @@ impl PseudoRefused {
     /// `bracket_too_long`, `bracket_character`, `pseudo_too_long` or
     /// `keep_out_of_place`.
     #[php(getter)]
-    pub fn get_kind(&self) -> &'static str {
+    pub fn get_reason(&self) -> &'static str {
+        self.kind
+    }
+
+    /// The same name, which every refusal answers as its kind.
+    pub fn kind(&self) -> &'static str {
         self.kind
     }
 }

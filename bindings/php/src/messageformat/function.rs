@@ -74,6 +74,10 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
 /// the message is written with the error, as it is for a function of the
 /// engine's own.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\MessageFormat\\FunctionError")]
 #[php(extends(ce = ce::exception, stub = "\\Exception"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -87,7 +91,12 @@ pub struct FunctionError {
 impl FunctionError {
     /// The kind, in `snake_case`: the name it has in every language.
     #[php(getter)]
-    pub fn get_kind(&self) -> String {
+    pub fn get_reason(&self) -> String {
+        self.kind.clone()
+    }
+
+    /// The same name, which every refusal answers as its kind.
+    pub fn kind(&self) -> String {
         self.kind.clone()
     }
 }
@@ -102,10 +111,10 @@ fn constructor(class: ClassBuilder) -> ClassBuilder {
 
 /// The parameter of `FunctionError`'s constructor.
 fn parameter() -> Arg<'static> {
-    Arg::new("kind", DataType::String)
+    Arg::new("reason", DataType::String)
 }
 
-/// `new FunctionError(string $kind)`, which says its kind.
+/// `new FunctionError(string $reason)`, which says its kind.
 extern "C" fn construct(call: &mut ExecuteData, _: &mut Zval) {
     crate::fault::caught(|| {
         let mut kind = parameter();

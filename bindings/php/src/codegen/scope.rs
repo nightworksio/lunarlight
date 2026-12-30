@@ -220,6 +220,10 @@ impl Named {
 /// A source a `Scope` gives no name, and why, by its kind: `empty`, `taken`,
 /// `reserved`, `malformed`, `long` or `full`.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Codegen\\Unnamed")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]

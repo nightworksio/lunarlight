@@ -19,6 +19,10 @@ use crate::thrown::{Made, made_by_factories, thrown_by_factories};
 /// `version` or `invalid`, with the name of the format it most likely meant
 /// where one is misspelt.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Cassette\\ReadError")]
 #[php(extends(ce = unexpected_value_exception, stub = "\\UnexpectedValueException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -34,7 +38,12 @@ pub struct ReadError {
 impl ReadError {
     /// The name of the refusal in every language, such as `invalid`.
     #[php(getter)]
-    pub fn get_kind(&self) -> &'static str {
+    pub fn get_reason(&self) -> &'static str {
+        self.kind
+    }
+
+    /// The same name, which every refusal answers as its kind.
+    pub fn kind(&self) -> &'static str {
         self.kind
     }
 
@@ -79,6 +88,10 @@ impl Explain for ReadError {
 /// the rules make no redactor or what is left cannot be written. Neither it
 /// nor its message says the credential.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Cassette\\Refused")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -94,7 +107,12 @@ pub struct Refused {
 impl Refused {
     /// The name of the refusal in every language, such as `leak`.
     #[php(getter)]
-    pub fn get_kind(&self) -> &'static str {
+    pub fn get_reason(&self) -> &'static str {
+        self.kind
+    }
+
+    /// The same name, which every refusal answers as its kind.
+    pub fn kind(&self) -> &'static str {
         self.kind
     }
 
@@ -165,6 +183,10 @@ impl Unused {
 /// holds, or an exchange that had to be asked for and was not. It names
 /// each without its credentials.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Cassette\\Strayed")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -189,6 +211,12 @@ impl Strayed {
     #[php(getter)]
     pub fn get_unused(&self) -> Vec<Unused> {
         self.unused.clone()
+    }
+
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, which every refusal answers.
+    pub fn kind(&self) -> &'static str {
+        self.kind
     }
 }
 

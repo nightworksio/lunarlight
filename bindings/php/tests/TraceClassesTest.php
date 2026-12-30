@@ -215,7 +215,7 @@ final class TraceClassesTest extends TestCase
         } catch (ExportError $failed) {
             self::assertSame(
                 ['unanswered', 2, true, null],
-                [$failed->kind, $failed->records, $failed->mayPass, $failed->status],
+                [$failed->reason, $failed->records, $failed->mayPass, $failed->status],
             );
         }
         try {
@@ -231,7 +231,7 @@ final class TraceClassesTest extends TestCase
             $logger->flush(static fn(Export $export): Answer => Answer::of(503));
             self::fail('a collector that refused is refused');
         } catch (ExportError $refused) {
-            self::assertSame(['refused', 503, true], [$refused->kind, $refused->status, $refused->mayPass]);
+            self::assertSame(['refused', 503, true], [$refused->reason, $refused->status, $refused->mayPass]);
             self::assertSame('trace.export.refused', $refused->said()['id'] ?? null);
             self::assertContains('trace.lost.logs', Said::ids($refused->said()));
         }
@@ -240,7 +240,7 @@ final class TraceClassesTest extends TestCase
             $logger->flush(static fn(Export $export): Answer => Answer::of(400));
             self::fail('a collector that refused what it was sent is refused');
         } catch (ExportError $refused) {
-            self::assertSame(['refused', 400, false], [$refused->kind, $refused->status, $refused->mayPass]);
+            self::assertSame(['refused', 400, false], [$refused->reason, $refused->status, $refused->mayPass]);
         }
         $this->expectException(TypeError::class);
         $logger->emit('info', 'y');

@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace Lunarlight\Backoff {
     use JsonSerializable;
     use Lunarlight\Clock\Clock;
+    use Lunarlight\Problem\Refusal;
     use Psr\Clock\ClockInterface;
     use SensitiveParameter;
     use TypeError;
@@ -483,7 +484,7 @@ namespace Lunarlight\Backoff {
      * range a breaker holds. Its kind is `unreadable` in every language. Only the extension makes
      * one.
      */
-    final class UnreadableBreaker extends UnexpectedValueException
+    final class UnreadableBreaker extends UnexpectedValueException implements Refusal
     {
         private function __construct()
         {
@@ -696,7 +697,7 @@ namespace Lunarlight\Backoff {
      * range a bucket holds. Its kind is `unreadable` in every language. Only the extension makes
      * one.
      */
-    final class UnreadableBucket extends UnexpectedValueException
+    final class UnreadableBucket extends UnexpectedValueException implements Refusal
     {
         private function __construct()
         {

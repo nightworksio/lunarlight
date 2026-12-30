@@ -78,6 +78,10 @@ pub enum RefusedKind {
 /// `$fault` says; which kind it was is for the API's log. One that could
 /// not be checked has the `OAuthError` that says why before it.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\OAuth\\Refused")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -94,7 +98,7 @@ pub struct Refused {
 impl Refused {
     /// Why it is not taken.
     #[php(getter)]
-    pub fn get_kind(&self) -> RefusedKind {
+    pub fn get_reason(&self) -> RefusedKind {
         self.kind
     }
 

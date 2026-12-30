@@ -20,6 +20,10 @@ use crate::thrown::{self, Made};
 
 /// Why a delivery cannot be signed.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Webhook\\Unsigned")]
 #[php(extends(ce = entries::runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -36,6 +40,12 @@ impl Unsigned {
     #[php(getter)]
     pub fn get_reason(&self) -> UnsignedReason {
         self.reason
+    }
+
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, which every refusal answers.
+    pub fn kind(&self) -> &'static str {
+        self.reason.into()
     }
 }
 

@@ -29,7 +29,7 @@ namespace Lunarlight\Http {
     }
 
     /** Directives that are no `CacheControl`: why. */
-    final class CacheControlError extends InvalidArgumentException implements Problem\Explain
+    final class CacheControlError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly CacheControlFault $reason;
