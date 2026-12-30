@@ -20,11 +20,14 @@ func TestOnlyARefusalOfAnEntryIsABoundError(t *testing.T) {
 	}
 	detail := map[string]any{"place": json.Number("2"), "reason": "hyphen", "at": json.Number("7")}
 	refused := lunarlight.NewError(NotAHost, "said", detail)
-	want := BoundError{said: "said", Place: 2, Reason: HostHyphen, At: 7}
+	want := BoundError{said: refused, Place: 2, Reason: HostHyphen, At: 7}
 	for _, err := range []error{refused, fmt.Errorf("not bound: %w", refused)} {
 		var bound *BoundError
 		if !errors.As(unlisted(err), &bound) || *bound != want {
 			t.Fatalf("a refusal of an entry is answered as %v", unlisted(err))
+		}
+		if bound.Error() != "said" || !errors.Is(bound, refused) || bound.Kind() != NotAHost {
+			t.Fatalf("a refusal of an entry says %q of kind %q", bound.Error(), bound.Kind())
 		}
 	}
 }

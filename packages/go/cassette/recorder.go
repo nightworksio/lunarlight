@@ -159,8 +159,8 @@ func (r *Recorder) answer(request Request) (map[string]any, error) {
 }
 
 // Cassette is what was recorded, scrubbed: what a test writes to its file
-// with [Cassette.Written]. It refuses one a credential is still in with an
-// error of kind `leak`, whose detail names the places it is at.
+// with [Cassette.Written]. It refuses one a credential is still in with a
+// [*LeakError].
 func (r *Recorder) Cassette() (*Cassette, error) {
 	now := millis(r.clock)
 	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
@@ -173,7 +173,7 @@ func (r *Recorder) Cassette() (*Cassette, error) {
 		return f.TakeHandle("lunarlight_cassette_free")
 	})
 	if err != nil {
-		return nil, err
+		return nil, leaked(err)
 	}
 	return &Cassette{handle: handle}, nil
 }

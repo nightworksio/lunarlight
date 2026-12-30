@@ -464,6 +464,9 @@ type UnansweredError struct {
 	Why Unanswered
 }
 
+// Kind is the way it went unanswered.
+func (e *UnansweredError) Kind() string { return string(e.Why) }
+
 // Error says the collector did not answer, and how.
 func (e *UnansweredError) Error() string {
 	return "the collector did not answer (" + string(e.Why) + ")"

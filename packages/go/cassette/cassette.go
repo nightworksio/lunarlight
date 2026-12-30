@@ -37,6 +37,39 @@ func (e *ReadError) Error() string { return e.said.Error() }
 // Unwrap is the engine's failure the error is read from.
 func (e *ReadError) Unwrap() error { return e.said }
 
+// LeakError is a cassette a credential is still in, by the places it is
+// at, each named without the credential. Its kind is `leak`.
+type LeakError struct {
+	said *lunarlight.Error
+	// Places is where each credential is, such as `exchange 0, in the URL`.
+	Places []string
+}
+
+// Kind is `leak`, the engine's name for the refusal.
+func (e *LeakError) Kind() string { return e.said.Kind() }
+
+// Error is the message.
+func (e *LeakError) Error() string { return e.said.Error() }
+
+// Unwrap is the engine's failure the error is read from.
+func (e *LeakError) Unwrap() error { return e.said }
+
+// leaked is err as a [*LeakError] where the engine refused a cassette a
+// credential is still in, and as it is otherwise.
+func leaked(err error) error {
+	held, ok := said(err)
+	if !ok || held.Kind() != "leak" {
+		return err
+	}
+	listed, _ := held.Detail()["places"].([]any)
+	places := make([]string, 0, len(listed))
+	for _, place := range listed {
+		named, _ := place.(string)
+		places = append(places, named)
+	}
+	return &LeakError{said: held, Places: places}
+}
+
 // UnansweredError is a request that went unanswered, by the way it went:
 // `unsendable`, `refused`, `unconnected`, `broken` or `timed_out`. A
 // client of a recorder answers one to say how a request went unanswered.
@@ -209,8 +242,8 @@ func (s Scrub) written(secrets *[]secret.Secret) map[string]any {
 
 // Scrubbed is the cassette, scrubbed by scrub: for one that was recorded
 // elsewhere, or before these rules. It refuses one a credential is still
-// in with an error of kind `leak`, whose detail names the places it is at,
-// and rules that make no redactor with an error of their kind.
+// in with a [*LeakError], and rules that make no redactor with an error of
+// their kind.
 func (c *Cassette) Scrubbed(scrub Scrub) (*Cassette, error) {
 	var secrets []secret.Secret
 	written := scrub.written(&secrets)
@@ -221,7 +254,7 @@ func (c *Cassette) Scrubbed(scrub Scrub) (*Cassette, error) {
 		return f.TakeHandle("lunarlight_cassette_free")
 	})
 	if err != nil {
-		return nil, err
+		return nil, leaked(err)
 	}
 	return &Cassette{handle: handle}, nil
 }
