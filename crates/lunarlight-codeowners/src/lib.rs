@@ -25,7 +25,7 @@
 //!   rules and owners.
 //! - [`places`] says where each forge looks for the file.
 //!
-//! A [`Forge`] is `lunarlight_gitconfig`'s, the one value every component
+//! A [`Forge`] is `lunarlight_forges`'s, the one value every component
 //! names a forge by, so a forge read for one is the forge of each.
 //!
 //! # As each forge reads it
@@ -128,7 +128,7 @@ pub use error::Error;
 pub use file::{Codeowners, Ownership, Rule, Section};
 pub use forge::places;
 pub use limits::Limits;
-pub use lunarlight_gitconfig::Forge;
+pub use lunarlight_forges::Forge;
 pub use owner::Owner;
 pub use skipped::{Reason, Skipped};
 

@@ -27,7 +27,7 @@ or it names owners the forge does not ask. `Codeowners` does, for each
   rules and owners.
 - `places` says where each forge looks for the file.
 
-A `Forge` is `lunarlight_gitconfig`'s, the one value every component
+A `Forge` is `lunarlight_forges`'s, the one value every component
 names a forge by, so a forge read for one is the forge of each.
 
 ## As each forge reads it
