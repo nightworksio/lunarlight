@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-native"
-description = "What the native adapters share: the TLS a client and a server speak, a client's proxies and the system resolver"
+description = "What the native adapters share: the places each client of a server holds, the TLS a client and a server speak, a client's proxies and the system resolver"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,8 +15,8 @@ categories = ["network-programming"]
 default = ["tls"]
 # The TLS a client and a server speak, over rustls and aws-lc with
 # Mozilla's roots built in. On by default, as every adapter that connects
-# speaks it; a host that only counts what its clients hold, such as a
-# server behind a proxy that ends TLS, leaves it out and builds none of it.
+# speaks it; a server that only counts what its clients hold, behind a
+# proxy that ends TLS, leaves it out and builds none of it.
 tls = [
   "dep:aws-lc-rs",
   "dep:jiff",
@@ -34,7 +34,6 @@ policy = [
   "dep:lunarlight-clock",
   "dep:lunarlight-egress",
   "dep:lunarlight-http",
-  "dep:lunarlight-ip",
   "dep:tokio-rustls",
   "dep:zeroize",
   "tokio/io-util",
@@ -58,9 +57,9 @@ lunarlight-crypto.workspace = true
 lunarlight-egress = { workspace = true, optional = true }
 # A proxy's user written as HTTP Basic, and its URL's escapes read.
 lunarlight-http = { workspace = true, optional = true }
-# The addresses and ranges `NO_PROXY` lists, read as every component reads
-# them.
-lunarlight-ip = { workspace = true, optional = true }
+# A client's address, the network an IPv6 client is counted by, and the
+# addresses and ranges `NO_PROXY` lists, read as every component reads them.
+lunarlight-ip.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said = { workspace = true, optional = true }
