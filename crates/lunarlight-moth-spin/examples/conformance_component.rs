@@ -31,6 +31,7 @@ mod component {
         let receipts = vec!["receipts".to_owned()];
         let once = Once::new(host.kv("default")?, SystemClock, SystemRandom, receipts);
         let app = conformance::streaming(conformance::application(limiter, once)?)?;
+        let app = conformance::later(app)?;
         let given = wasip2::cli::environment::get_environment();
         let var = |name: &str| {
             let given = given.iter().find(|(named, _)| named == name);
