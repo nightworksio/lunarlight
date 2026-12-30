@@ -295,7 +295,11 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   author wrote it. CommonMark, with GFM and MDX each an option, over
   `markdown-rs`, whose tree is handed on as it is.
 - The parser stops the process on some documents rather than refuse them,
-  and wasm cannot catch that, so each is refused before the parser sees it:
+  and wasm cannot catch that, so each is refused before the parser sees it.
+  Behind the guards, where a panic unwinds (a native target by default),
+  one the guards do not know of is caught and the text refused as
+  `syntax` at its start; on wasm and with `panic = "abort"` the guards
+  stand alone. The ones known:
   front matter is found here and read as blank lines; a list item that
   starts where a code block or a raw HTML block of another list's item is
   still open is refused (`open_block`), and so is a line of `=` or `-` that
@@ -304,7 +308,11 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   container straight after a table and starts with what the parser reads
   on past the line's end for (`unended_table`); and an MDX document in which
   a JSX element and a link's bracket cross, or in which an element is still
-  open where a heading ends, is refused. A fuzz target over every
+  open where a heading ends, is refused. Where an MDX import or export
+  ends is found by its brackets and where its strings, comments, regular
+  expressions and JSX start and end, so a quote in a regular expression or
+  in an element's text is a character; it is read once however many blank
+  lines it holds. A fuzz target over every
   combination of the options holds it to that.
 - The size and the depth of what is read are bounded, 256 KiB and 128 by
   default, because the parser's time grows faster than the text for some
@@ -398,7 +406,11 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   one, is written as a space in every form and every element, as a
   browser shows it, and a NUL is left out, as a browser leaves it out:
   Markdown would read the one as a line's end, in a fence or a code span
-  too, and the other as U+FFFD. The chat profiles keep their
+  too, and the other as U+FFFD. Plain text, of `html::text`, `line`
+  and `text_flattened`, leaves out every other C0 and C1 control a
+  terminal acts on, an escape or a bell, and keeps a tab and a line feed;
+  a form feed is a space. The controls of direction are kept, as a text
+  in Arabic or Hebrew needs them. The chat profiles keep their
   broader rule, which their dialects need, and read each run of letters,
   digits and `#` once. Time and memory are
   linear in the text times the depth. `html::text_flattened` reads a
