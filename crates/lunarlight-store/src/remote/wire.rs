@@ -12,6 +12,10 @@
 //! numbers are doubles reads each exactly, and each has one spelling: a
 //! `+`, a leading zero or a `-0` is no integer. An object holds the
 //! members it is written with and no other, and none twice.
+//!
+//! It is public because it is the contract between the two halves, which
+//! a client or a server in another language keeps to the same bytes:
+//! `vectors/store/remote/` holds each writer and reader to it.
 
 use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_json::{
@@ -31,7 +35,8 @@ const DEPTH: usize = 8;
 const ERROR: [&str; 5] = ["kind", "reason", "sqlstate", "sqlite_code", "constraint"];
 
 /// The body of a request for `statements`, each its name and its values.
-pub(super) fn request<'s>(statements: impl IntoIterator<Item = (&'s str, &'s [Value])>) -> String {
+#[must_use]
+pub fn request<'s>(statements: impl IntoIterator<Item = (&'s str, &'s [Value])>) -> String {
     let mut out = String::from("{\"statements\":[");
     for (place, (name, values)) in statements.into_iter().enumerate() {
         if place > 0 {
@@ -48,7 +53,8 @@ pub(super) fn request<'s>(statements: impl IntoIterator<Item = (&'s str, &'s [Va
 }
 
 /// The body of an answer of `answers`.
-pub(super) fn answers(answers: &[Answer]) -> String {
+#[must_use]
+pub fn answers(answers: &[Answer]) -> String {
     let mut out = String::from("{\"answers\":[");
     for (place, answer) in answers.iter().enumerate() {
         if place > 0 {
@@ -80,7 +86,8 @@ pub(super) fn answers(answers: &[Answer]) -> String {
 /// and the codes and the constraint of what the database said, which are
 /// about the statement and the table alone. What the database wrote, which
 /// may quote a value, stays on the host that holds it.
-pub(super) fn error(error: &StoreError) -> String {
+#[must_use]
+pub fn error(error: &StoreError) -> String {
     let mut out = String::from("{\"error\":{\"kind\":");
     quote_into(&mut out, error.kind());
     out.push_str(",\"reason\":");
@@ -141,7 +148,7 @@ fn values_into(out: &mut String, values: &[Value]) {
 /// Refused where the body is not a request within `bounds`, names a
 /// statement the catalog does not hold, or hands one another number of
 /// values than it names parameters.
-pub(super) fn read_request(
+pub fn read_request(
     body: &[u8],
     catalog: &Catalog,
     bounds: &Bounds,
@@ -200,7 +207,8 @@ pub(super) fn read_request(
 /// The answers `body` gives, one to each statement `asked` describes, as
 /// each was asked for; or nothing, where it is no answer to them within
 /// `most` bytes.
-pub(super) fn read_answers(body: &[u8], asked: &[Answers], most: usize) -> Option<Vec<Answer>> {
+#[must_use]
+pub fn read_answers(body: &[u8], asked: &[Answers], most: usize) -> Option<Vec<Answer>> {
     let document = document(body, most).ok()?;
     let [answers] = exactly(&document.root(), ["answers"])?;
     let Json::Array(answers) = answers.value() else {
@@ -236,7 +244,8 @@ fn answer(node: &Node<'_>, asked: Answers) -> Option<Answer> {
 
 /// The error `body` says the remote database failed with, or nothing
 /// where it says none within `most` bytes.
-pub(super) fn read_error(body: &[u8], most: usize) -> Option<StoreError> {
+#[must_use]
+pub fn read_error(body: &[u8], most: usize) -> Option<StoreError> {
     let document = document(body, most).ok()?;
     let [error] = exactly(&document.root(), ["error"])?;
     let Json::Object(error) = error.value() else {

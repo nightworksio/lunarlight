@@ -537,6 +537,10 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   `{"integer":"…"}`, `{"text":…}` or `{"bytes":…}` in padded base64,
   and an integer, a count and a code are decimal text in one spelling,
   so a reader whose numbers are doubles reads each exactly.
+  `remote::wire` writes and reads each body, and is public, so a half in
+  another language keeps to the same bytes. `vectors/store/remote/`
+  holds each writer and each reader to them: what a request, an answer
+  and an error are written as, and what a reader refuses.
 - What each refusal says is a message of the crate's catalog. The words of
   a driver or a record are private in it. `StoreError::said` is what the
   driver said, and `lunarlight_said::Says` what the error says.

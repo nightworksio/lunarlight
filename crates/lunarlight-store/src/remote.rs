@@ -15,7 +15,8 @@
 //! by its text and sends its name and its values; the server runs the text
 //! its own catalog holds under that name. So a request that was forged,
 //! or a client that was taken over, runs nothing the application did not
-//! write, and binds values to it as parameters alone.
+//! write, and binds values to it as parameters alone. [`wire`] writes and
+//! reads each body, as JSON whose every number is text.
 //!
 //! # Who may ask
 //!
@@ -49,7 +50,7 @@ mod client;
 mod seen;
 mod server;
 mod signed;
-mod wire;
+pub mod wire;
 
 pub use client::Client;
 pub use seen::KvSeen;
