@@ -118,8 +118,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   cut; a stream of events ends, and a WebSocket is closed with `1001`,
   which its work hears as it next receives. What the application keeps
   to do once it has answered, such as a mail or spans to send, is done
-  after, for what is left of the grace and five seconds more: a process
-  takes up to its grace and five seconds to stop.
+  after, for what is left of the grace and five seconds more. The work a
+  handler leaves through a `Leave` starts as soon as it is left, and each
+  piece the stop leaves undone is named in the notes and told so, within
+  five seconds more: a process takes up to its grace and ten seconds to
+  stop.
 - **It keeps files below a directory**, through `lunarlight-files-std`,
   which follows no link on the way and lands each write whole. Each call
   is done on tokio's threads for blocking work, so a disk's wait holds no

@@ -29,6 +29,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let once = Once::new(kv, host.clock(), SystemRandom, receipts);
     let root = stdin().lines().next().ok_or("no directory is named")??;
     let app = conformance::streaming(conformance::application(limiter, once)?)?;
+    let app = conformance::later(app)?;
     let app = serving(app, host.files(root))?
         .starting("the store's table", async move { laid.lay_out().await });
     let listener = TcpListener::bind("127.0.0.1:0").await?;

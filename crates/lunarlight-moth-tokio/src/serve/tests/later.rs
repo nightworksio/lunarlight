@@ -1,0 +1,84 @@
+//! The work a handler leaves, started as it is left, and named where the
+//! stop leaves it undone.
+
+use lunarlight_moth::{Later, Leave, Refusal, Undone};
+
+use super::*;
+
+/// A request for `/leave`, after which the connection closes.
+const LEAVING: &[u8] =
+    b"POST /leave HTTP/1.1\r\nHost: notes.example\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+
+/// An application whose `/leave` leaves `work`, named `stuck`, its undone
+/// call sending why down `undone`.
+fn leaving<W>(
+    work: impl Fn() -> W + Send + Sync + 'static,
+    undone: mpsc::UnboundedSender<Undone>,
+) -> App<()>
+where
+    W: Future<Output = ()> + Send + 'static,
+{
+    let work = Arc::new(work);
+    App::new(())
+        .later(Later::new(std::num::NonZeroUsize::MIN))
+        .post("/leave", move |leave: Leave| {
+            let (work, undone) = (Arc::clone(&work), undone.clone());
+            async move {
+                leave
+                    .place()?
+                    .leave("stuck", work(), move |why| async move {
+                        undone.send(why).ok();
+                    });
+                Ok::<_, Refusal>("left")
+            }
+        })
+        .unwrap()
+}
+
+#[tokio::test(start_paused = true)]
+async fn work_a_handler_left_starts_as_soon_as_it_is_left() {
+    let (ran, mut running) = mpsc::unbounded_channel();
+    let (undone, mut told) = mpsc::unbounded_channel();
+    let began = tokio::time::Instant::now();
+    let app = leaving(
+        move || {
+            let ran = ran.clone();
+            async move {
+                ran.send(began.elapsed()).ok();
+            }
+        },
+        undone,
+    );
+    let (client, server) = connected(LEAVING).await;
+    let listener = Given(VecDeque::from([Ok(server)]));
+    let asking = async {
+        let answered = answer(client).await;
+        let started = running.recv().await.unwrap();
+        (answered, started)
+    };
+    let ((answered, started), said) = asked(app, listener, within(SECOND), asking).await;
+    assert!(answered.ends_with("\r\n\r\nleft"), "{answered}");
+    assert!(started < AFTERWARDS, "it waits for no round: {started:?}");
+    assert!(told.try_recv().is_err(), "work done is not undone");
+    assert!(
+        !said.iter().any(|line| line.contains("not done")),
+        "{said:?}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_stop_names_the_work_a_handler_left_that_is_not_done_and_tells_it() {
+    let (undone, mut told) = mpsc::unbounded_channel();
+    let app = leaving(std::future::pending, undone);
+    let (client, server) = connected(LEAVING).await;
+    let listener = Given(VecDeque::from([Ok(server)]));
+    let grace = Duration::from_millis(100);
+    let (answered, said) = asked(app, listener, within(grace), answer(client)).await;
+    assert!(answered.ends_with("\r\n\r\nleft"), "{answered}");
+    assert_eq!(told.try_recv().ok(), Some(Undone::Stopped));
+    assert!(
+        said.iter()
+            .any(|line| line.contains("the work `stuck` a handler left was not done")),
+        "{said:?}"
+    );
+}

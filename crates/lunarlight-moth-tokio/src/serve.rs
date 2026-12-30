@@ -110,7 +110,9 @@ pub(crate) async fn listening<C: Send + Sync + 'static, K: Hold>(
 /// The work `app` does once it has answered is done each second, beside
 /// the connections, and once more as the process stops, for all that is
 /// held: after the work under way is done or its grace is spent, for what is
-/// left of the grace and [`LAST`].
+/// left of the grace and [`LAST`]. The work a handler leaves is started as
+/// soon as it is left, and each piece the stop leaves undone is named in
+/// the process's notes and told so, within [`LAST`] again.
 pub(crate) async fn serve<C, K, L>(
     app: Arc<App<C, K>>,
     doors: Vec<Door<L>>,
@@ -132,6 +134,11 @@ pub(crate) async fn serve<C, K, L>(
     ));
     let mut after = JoinSet::new();
     after.spawn(afterwards(
+        Arc::clone(&app),
+        background.stopping.subscribe(),
+        notes.clone(),
+    ));
+    after.spawn(leftovers(
         Arc::clone(&app),
         background.stopping.subscribe(),
         notes.clone(),
@@ -193,6 +200,32 @@ pub(crate) async fn serve<C, K, L>(
             &format!(
                 "the work after the answers was cut after {} ms",
                 left.as_millis()
+            ),
+        );
+    }
+    unfinished(&app, notes).await;
+}
+
+/// Names each piece of work a handler of `app` left that the stop leaves
+/// undone, and tells each so, within [`LAST`]: whatever gives the work back,
+/// a delivery let go of, is done before the process ends.
+async fn unfinished<C: Send + Sync + 'static, K: Hold>(app: &App<C, K>, notes: &Notes) {
+    let unfinished = app.undone();
+    for name in unfinished.names() {
+        notes.write(
+            Level::Warning,
+            &format!("the work `{name}` a handler left was not done"),
+        );
+    }
+    let Some(telling) = unfinished.telling() else {
+        return;
+    };
+    if let Raced::Other(()) = first(telling, tokio::time::sleep(LAST)).await {
+        notes.write(
+            Level::Warning,
+            &format!(
+                "telling the work handlers left that it was not done was cut after {} ms",
+                LAST.as_millis()
             ),
         );
     }
@@ -287,6 +320,37 @@ async fn afterwards<C: Send + Sync + 'static, K: Hold>(
         }
     }
     while rounds.join_next().await.is_some() {}
+}
+
+/// Starts the work the handlers of `app` leave as soon as each is left,
+/// rather than at the next [`AFTERWARDS`], until `told` says the process
+/// stops: it is what a request was answered for, and is bounded by the
+/// places of the application's `Later`, not by [`ROUNDS`]. Each start is a
+/// task of its own, so a piece that panics ends that task alone, and is
+/// noted. Those under way as the process stops are finished within its
+/// grace, and cut with this.
+async fn leftovers<C: Send + Sync + 'static, K: Hold>(
+    app: Arc<App<C, K>>,
+    told: watch::Receiver<bool>,
+    notes: Notes,
+) {
+    let mut stop = pin!(stopped(told));
+    let mut started = JoinSet::new();
+    loop {
+        if let Raced::One(()) = first(stop.as_mut(), app.left()).await {
+            break;
+        }
+        while started.try_join_next().is_some() {}
+        if let Some(work) = app.leftover() {
+            let notes = notes.clone();
+            started.spawn(async move {
+                if isolated(work).await.is_none() {
+                    notes.write(Level::Error, "the work a handler left stopped with a panic");
+                }
+            });
+        }
+    }
+    while started.join_next().await.is_some() {}
 }
 
 /// Does the work `app` does once it has answered, `then` saying whether the
