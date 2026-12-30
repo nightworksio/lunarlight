@@ -85,6 +85,13 @@ lunarlight-store = { workspace = true, features = ["limit", "once"] }
 # The scripted clients, the fixed clock, the store in memory, the resolver
 # and the subscribers the tests run over.
 lunarlight-testkit = { workspace = true, features = ["clock", "egress", "http", "store", "webhook-sender"] }
+# The contract of the starter project, `tests/starter/`, the body it holds
+# to a type, the types it reads a body into and answers with, and the JSON
+# its tests send and expect.
+lunarlight-contract.workspace = true
+lunarlight-moth-contract.workspace = true
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
 
 [lints]
 workspace = true
