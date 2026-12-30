@@ -57,6 +57,9 @@ pub(super) const BASE: &[Component] = &[
     // it, through one declarative macro, and a name split into its words
     // and written in a case. It names nothing.
     core("lunarlight-named", Layer::Base),
+    // The forges a repository is kept on, one value every component names a
+    // forge by, found by its name through `named`, a rank below it.
+    at(1, core("lunarlight-forges", Layer::Base)),
     // Addresses and the ranges they are listed in, read and written one
     // way, and IANA's special-purpose blocks. Why a text is none it says
     // through `said`, a rank below it.
