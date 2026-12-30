@@ -147,7 +147,7 @@ Cargo workspace the table lists as well as the root's:
 |------|---------|
 | Every dependency is declared in its workspace's `[workspace.dependencies]`, and a crate names it with `workspace = true` | `lunarlight-arch`, over every manifest |
 | A core crate names an outside crate only where its layer's list in the table has it | `lunarlight-arch`, over `cargo metadata` |
-| Only a crate the table allows carries a `clippy.toml` of its own, and a core crate's is the workspace's file less the bans the table lifts for it | `lunarlight-arch`, over every `clippy.toml` |
+| Only a crate the table allows carries a `clippy.toml` of its own, and it is the workspace's file less the bans the table lifts for it, under the crate's own reason | `lunarlight-arch`, over every `clippy.toml`; `cargo run -p lunarlight-arch -- clippy --write` writes them |
 | A core crate's `js` feature builds for `wasm32-unknown-unknown` without a warning | `just wasm`, which asks `lunarlight-arch` which crates declare one |
 | A component's Rust runner answers every vector in its directory, one that was just added among them | `lunarlight-arch`, over each `tests/vectors.rs` and the `build.rs` beside it |
 | Every version written by hand is the root manifest's | `lunarlight-arch`, over the other workspaces' manifests, every `package.json` and `composer.json`, a `composer.json`'s requirement of the extension, and every engine-version constant of a TypeScript package |
