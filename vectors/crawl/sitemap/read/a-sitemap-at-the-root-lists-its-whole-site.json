@@ -1,0 +1,32 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/a-sitemap-at-the-root-lists-its-whole-site",
+  "input": {
+    "text": "<urlset><url><loc>https://shop.example/a/b/c</loc></url><url><loc>https://shop.example.evil.example/a</loc></url></urlset>",
+    "url": "https://shop.example/sitemap.xml"
+  },
+  "expect": {
+    "ok": {
+      "index": false,
+      "skipped": 0,
+      "entries": [
+        {
+          "loc": "https://shop.example/a/b/c",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": [],
+          "within": true
+        },
+        {
+          "loc": "https://shop.example.evil.example/a",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": [],
+          "within": false
+        }
+      ]
+    }
+  }
+}
