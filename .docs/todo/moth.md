@@ -310,6 +310,10 @@ P9.96 and P9.100. Before P10.18: P9.97.
       it shares with `moth-spin` is `moth-wasi-http`, a shared host crate below
       both, so that no host names another, and its outbound HTTP is
       `egress-wasi`'s, which has nothing of Spin's.
+- [ ] **P10.106 A native process fires a job an answer wakes.** (S)
+      `moth-tokio` takes the `Wake` off an answer and runs its job at its
+      instant on the runtime, as the Fetch hosts do within `waitUntil`, and
+      a shutdown waits for it as for the work after an answer.
 
 ## Adoption
 

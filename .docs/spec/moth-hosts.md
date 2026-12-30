@@ -163,6 +163,27 @@ On Lambda the EventBridge rule of the job's name has the schedule, and the
 application's own is not read: an interval is written there as a rate, whose
 instants EventBridge counts from the rule and not from the epoch.
 
+## A job an answer wakes
+
+A handler's answer may carry a `Wake`, the name of a job and the instant it is
+to run at. The host takes it off the answer and fires the job then, where it
+can wait; one that cannot leaves it, and says so in its documentation.
+
+| Host | A `Wake` |
+|---|---|
+| Fetch, `moth-fetch` | handed to `wake(job, at)`; where none is, run at its instant within `waitUntil` |
+| Cloudflare Workers | run at its instant within the request's `waitUntil` |
+| Any host of `wasi:http` | left: the component waits for no instant past its answer |
+| A native process | left: P10.106 |
+| Spin | left: the component waits for no instant past its answer |
+| Fastly Compute | left: a program ends once its answer is sent, and has no timer |
+| AWS Lambda | left: an invocation is frozen once it is answered |
+
+A runtime keeps an isolate going for a bounded time after its answer, so a
+job whose instant is further off than that is cut with no word. One that
+must run then is set where the platform keeps it: a Durable Object's alarm, or
+a job of the schedule.
+
 ## A host of an application's own
 
 The kit has a host for the seven platforms above and no other. On another
