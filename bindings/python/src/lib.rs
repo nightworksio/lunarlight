@@ -25,6 +25,9 @@
 //! - `egress`: a dial and a WebSocket's handshake judged by a policy of
 //!   where a connection may lead, every name looked up by the host's own
 //!   resolver, asked through the question loop;
+//! - `http`: byte ranges alone, a `Range` written and read, a
+//!   `Content-Range` read, how a server answers a range, and what came back
+//!   held to what was asked;
 //! - `locale`: language tags, the ranges someone asks for,
 //!   `Accept-Language`, and how systems spell a language;
 //! - `messageformat`: reading, checking and writing translated messages,
@@ -141,6 +144,8 @@ mod doctor;
 #[cfg(feature = "egress")]
 mod egress;
 mod failure;
+#[cfg(feature = "http")]
+mod http;
 #[cfg(feature = "locale")]
 mod locale;
 #[cfg(feature = "messageformat")]
@@ -199,6 +204,8 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     doctor::register(module)?;
     #[cfg(feature = "egress")]
     egress::register(module)?;
+    #[cfg(feature = "http")]
+    http::register(module)?;
     #[cfg(feature = "locale")]
     locale::register(module)?;
     #[cfg(feature = "messageformat")]
