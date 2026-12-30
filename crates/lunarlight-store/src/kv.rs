@@ -6,6 +6,7 @@ use lunarlight_secret::REDACTED;
 
 use crate::error::StoreError;
 use crate::page::{Cursor, Page, PageSize};
+use crate::together::{Together, Write};
 
 /// The version a key-value store keeps beside a value.
 ///
@@ -197,6 +198,51 @@ lunarlight_port::port! {
         /// store or is told to do without the promise.
         fn one_wins(&self) -> bool => one_wins_erased {
             true
+        }
+
+        /// How many writes [`write_together`](Kv::write_together) makes at
+        /// once at most: none where the store makes no two writes together.
+        ///
+        /// A store that writes keys together does so in one step of its
+        /// host's, a transaction or one atomic call, and says how many writes
+        /// that step takes. One whose host has no such step says none. It is
+        /// never made to seem to by writes made one after another: a reader
+        /// between two of them would find the first made and the second not,
+        /// and a writer that stopped between them would leave them so.
+        ///
+        /// What keeps one thing over several keys asks this as it is made,
+        /// and refuses a store that says fewer than it writes, or is told to
+        /// write them in an order a later run can finish.
+        fn together(&self) -> usize => together_erased {
+            0
+        }
+
+        /// Makes every one of `writes` or none of them, each held to the
+        /// versionstamp it expects as [`set_if`](Kv::set_if) and
+        /// [`delete_if`](Kv::delete_if) hold one write. Answers the
+        /// versionstamp each set gave its key, or the write whose key was not
+        /// at what it expected, as [`Together`] says.
+        ///
+        /// Of any number of batches that expect the same of one key, one is
+        /// written. A batch of no writes is written with nothing asked of the
+        /// store.
+        ///
+        /// A store with no way of its own refuses every batch that holds a
+        /// write, as this does.
+        ///
+        /// # Errors
+        ///
+        /// Refused, with nothing written, where the batch holds more writes
+        /// than [`together`](Kv::together) says, or a key twice, as
+        /// [`Write::checked`] tells. Otherwise as [`set_if`](Kv::set_if) is:
+        /// a store that became unreachable may have kept every write all the
+        /// same, and reading them again tells.
+        fn write_together(
+            &self,
+            writes: Vec<Write>,
+        ) -> impl Future<Output = Result<Together, StoreError>> + Send => write_together_boxed {
+            let none = Write::checked(&writes, 0);
+            std::future::ready(none.map(|()| Together::Written(Vec::new())))
         }
     }
 

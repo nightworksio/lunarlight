@@ -7,6 +7,7 @@ use crate::error::StoreError;
 use crate::kv::{DynKv, Kv, Pair, Stamped, Versionstamp};
 use crate::page::{Cursor, Page, PageSize};
 use crate::sql::{Answer, Dialect, DynSql, Sql, Statement};
+use crate::together::{Together, Write};
 
 /// A store or a database whose reads are current: a read sees every write
 /// that was answered before it, whoever made the write.
@@ -109,6 +110,14 @@ impl Kv for CurrentKv {
 
     fn one_wins(&self) -> bool {
         self.0.one_wins()
+    }
+
+    fn together(&self) -> usize {
+        self.0.together()
+    }
+
+    async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
+        self.0.write_together(writes).await
     }
 }
 

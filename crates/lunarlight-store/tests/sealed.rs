@@ -9,8 +9,8 @@ mod sealed {
     use lunarlight_crypto::{CryptoError, Sealer, Sealing, SharedKey};
     use lunarlight_secret::Secret;
     use lunarlight_store::{
-        Change, Cursor, FailedKind, Kv, Page, PageSize, Pair, Record, Records, Sealed, Stamped,
-        StoreError, Versionstamp,
+        Change, Cursor, FailedKind, Kv, MemoryKv, Page, PageSize, Pair, Record, Records, Sealed,
+        Stamped, StoreError, Together, Versionstamp, Write,
     };
     use lunarlight_testkit::conformance::kv_conformance;
     use lunarlight_testkit::{FakeCrypto, FakeKv, answered};
@@ -388,5 +388,35 @@ mod sealed {
         assert_eq!(raw(&kv, &key()).len(), 12 + 1 + 16);
         assert_eq!(done(records.remove(&key())), Ok(true));
         assert_eq!(done(kv.get(&key())), Ok(None));
+    }
+
+    #[test]
+    fn a_batch_reaches_the_store_sealed_each_value_for_its_key() {
+        let kv = MemoryKv::new();
+        let store = Sealed::new(&kv, FakeCrypto::new(), shared(7), PURPOSE);
+        assert_eq!(store.together(), kv.together());
+        let other = vec!["sessions".to_owned(), "b".to_owned()];
+        let made = done(store.set_if(&other, b"gone".to_vec(), None)).unwrap();
+        let batch = vec![
+            Write::Set {
+                key: key(),
+                value: PLAIN.to_vec(),
+                expected: None,
+            },
+            Write::Delete {
+                key: other.clone(),
+                expected: made.unwrap(),
+            },
+        ];
+        let Together::Written(written) = done(store.write_together(batch)).unwrap() else {
+            panic!("the batch was not written");
+        };
+        let beneath = done(kv.get(&key())).unwrap().unwrap();
+        assert_eq!(written, [Some(beneath.versionstamp.clone()), None]);
+        assert_eq!(beneath.value.len(), 12 + PLAIN.len() + 16);
+        let sealing = Sealing::new(PURPOSE, BOUND);
+        let opened = done(FakeCrypto::new().open(&shared(7), sealing, &beneath.value)).unwrap();
+        assert_eq!(opened.expose(), PLAIN);
+        assert_eq!(done(store.get(&other)), Ok(None));
     }
 }

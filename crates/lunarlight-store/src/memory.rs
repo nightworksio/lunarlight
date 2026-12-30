@@ -9,6 +9,7 @@ use crate::current::Current;
 use crate::error::StoreError;
 use crate::kv::{Kv, Pair, Stamped, Versionstamp};
 use crate::page::{Cursor, Page, PageSize};
+use crate::together::{Together, Write};
 
 /// A [`Kv`] in this process's memory, for a program that has no store of its
 /// own.
@@ -32,6 +33,14 @@ struct Rows {
     writes: u64,
     bytes: usize,
     pairs: BTreeMap<Vec<String>, Stamped>,
+}
+
+/// The refusal of a write a store that holds at most `most` bytes has no
+/// room for: for `what` it would keep.
+fn full(most: usize, what: &str) -> StoreError {
+    StoreError::unavailable(format!(
+        "a store in memory holds at most {most} bytes, and has no room for {what}"
+    ))
 }
 
 /// How many bytes `value` counts for at `key`.
@@ -61,14 +70,24 @@ impl Rows {
         if self.versionstamp(key) != expected {
             return Ok(None);
         }
-        let kept = self.bytes.saturating_sub(self.at(key));
-        let bytes = kept.saturating_add(size(key, &value));
+        let bytes = self.after(self.bytes, key, Some(&value));
         if bytes > most {
-            return Err(StoreError::unavailable(format!(
-                "a store in memory holds at most {most} bytes, and has no room for the value"
-            )));
+            return Err(full(most, "the value"));
         }
         self.bytes = bytes;
+        Ok(Some(self.put(key, value)))
+    }
+
+    /// How many bytes are held once `key` holds `value`, or nothing where
+    /// it is `None`, of `bytes` held before.
+    fn after(&self, bytes: usize, key: &[String], value: Option<&[u8]>) -> usize {
+        let kept = bytes.saturating_sub(self.at(key));
+        kept.saturating_add(value.map_or(0, |value| size(key, value)))
+    }
+
+    /// Puts `value` at `key`, with the versionstamp of the next write, which
+    /// it answers. Its bytes are counted by the caller.
+    fn put(&mut self, key: &[String], value: Vec<u8>) -> Versionstamp {
         self.writes = self.writes.saturating_add(1);
         let versionstamp = Versionstamp(self.writes.to_string());
         let stamped = Stamped {
@@ -76,7 +95,38 @@ impl Rows {
             versionstamp: versionstamp.clone(),
         };
         self.pairs.insert(key.to_vec(), stamped);
-        Ok(Some(versionstamp))
+        versionstamp
+    }
+
+    /// Makes every one of `writes` or none, under the one lock the caller
+    /// holds: each is checked, and the room for all of them counted, before
+    /// any is made.
+    fn together(&mut self, writes: Vec<Write>, most: usize) -> Result<Together, StoreError> {
+        Write::checked(&writes, usize::MAX)?;
+        let moved = writes
+            .iter()
+            .position(|write| self.versionstamp(write.key()) != write.expected());
+        if let Some(moved) = moved.and_then(|place| Together::moved(&writes, place)) {
+            return Ok(moved);
+        }
+        // Each key is written once, so what each holds before is what the
+        // others leave it.
+        let bytes = writes.iter().fold(self.bytes, |bytes, write| match write {
+            Write::Set { key, value, .. } => self.after(bytes, key, Some(value)),
+            Write::Delete { key, .. } => self.after(bytes, key, None),
+        });
+        if bytes > most {
+            return Err(full(most, "the values"));
+        }
+        self.bytes = bytes;
+        let written = writes.into_iter().map(|write| match write {
+            Write::Set { key, value, .. } => Some(self.put(&key, value)),
+            Write::Delete { key, .. } => {
+                self.pairs.remove(&key);
+                None
+            }
+        });
+        Ok(Together::Written(written.collect()))
     }
 
     fn delete_if(&mut self, key: &[String], expected: &Versionstamp) -> bool {
@@ -192,6 +242,17 @@ impl Kv for MemoryKv {
         std::future::ready(Ok(keys)).await
     }
 
+    /// Every batch it is given, as many writes as it holds, under one lock,
+    /// so no reader sees one write of it made and another not.
+    fn together(&self) -> usize {
+        usize::MAX
+    }
+
+    async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
+        let written = self.rows().together(writes, self.most);
+        std::future::ready(written).await
+    }
+
     /// A page is read from the map where the cursor stands, and no key before
     /// it or past the page is. The order is that of the keys' parts, each
     /// compared byte by byte.
@@ -264,6 +325,49 @@ mod tests {
         let kv = MemoryKv::holding(3);
         set(&kv, "a", "1", None).unwrap();
         assert_eq!(set(&kv, "a", "12345", None), None);
+    }
+
+    #[test]
+    fn a_batch_there_is_no_room_for_writes_none_of_it() {
+        // Two bytes of a key and three of a value, twice.
+        let kv = MemoryKv::holding(10);
+        let a = set(&kv, "a", "123", None).unwrap();
+        let grown = vec![
+            Write::Set {
+                key: at("a"),
+                value: b"1234".to_vec(),
+                expected: Some(a.clone()),
+            },
+            Write::Set {
+                key: at("b"),
+                value: b"123".to_vec(),
+                expected: None,
+            },
+        ];
+        let full = now(kv.write_together(grown)).unwrap_err();
+        assert_eq!(full.failed(), crate::FailedKind::Unavailable);
+        assert!(full.reason().contains("no room for the values"), "{full}");
+        assert_eq!(now(kv.get(&at("b"))).unwrap(), None);
+        // What a delete of the batch frees is room for its other writes.
+        let swapped = vec![
+            Write::Delete {
+                key: at("a"),
+                expected: a,
+            },
+            Write::Set {
+                key: at("b"),
+                value: b"123456".to_vec(),
+                expected: None,
+            },
+        ];
+        let written = now(kv.write_together(swapped)).unwrap();
+        let Together::Written(stamps) = written else {
+            panic!("the batch was not written: {written:?}");
+        };
+        assert_eq!(stamps.len(), 2);
+        assert_eq!(stamps.first(), Some(&None));
+        assert_eq!(now(kv.get(&at("a"))).unwrap(), None);
+        assert_eq!(kv.together(), usize::MAX);
     }
 
     #[test]

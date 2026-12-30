@@ -25,6 +25,15 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   expect the same, one wins. Every store says so but `store-fastly-kv`, whose
   host does not promise it, and `Sealed` and `Pieced` say what the store
   beneath them does. A queue whose messages are claimed asks it as it is made.
+- `Kv`'s `write_together` makes a batch of `Write`s, sets and deletes each
+  held to the versionstamp it read, all or none, and answers `Together`:
+  each set's new versionstamp, or the first write whose key had moved. A
+  key is written once in a batch. `together` says how many writes a store
+  makes in one step of its host's, and is none where the host has no such
+  step: that store refuses every batch, and none writes one in turn.
+  `MemoryKv` makes a batch under its lock. `Sealed` and `Pieced` say what
+  the store beneath them does; Spin's store and a forge's branch write
+  nothing together.
 - `MemoryKv` is a `Kv` in the process's memory, for a program with no store. A
   stop empties it, and a write past its bytes, 64 MiB unless told, is not made.
 - `Kv`'s `page` answers at most a `PageSize` of the keys under a prefix,

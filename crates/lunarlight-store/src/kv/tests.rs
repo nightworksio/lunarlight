@@ -350,3 +350,44 @@ fn neither_a_key_nor_a_value_is_printed() {
         "Pair { key: [REDACTED], value: [REDACTED] }"
     );
 }
+
+/// A batch of one write, which makes `["notes", "1"]`.
+fn one_made() -> Vec<crate::Write> {
+    vec![crate::Write::Set {
+        key: key(&["notes", "1"]),
+        value: b"one".to_vec(),
+        expected: None,
+    }]
+}
+
+#[test]
+fn a_store_that_writes_nothing_together_refuses_every_batch_that_holds_a_write() {
+    let kv = Noted::default();
+    assert_eq!(kv.together(), 0);
+    let refused = now(kv.write_together(one_made())).unwrap_err();
+    assert_eq!(refused.failed(), crate::FailedKind::Refused);
+    assert_eq!(refused.reason(), "the store writes no keys together");
+    let erased: Box<dyn DynKv + Send + '_> = Box::new(&kv);
+    assert_eq!(erased.together(), 0);
+    assert!(now(sendable(erased.write_together(one_made()))).is_err());
+    let none = now(kv.write_together(Vec::new())).unwrap();
+    assert_eq!(none, crate::Together::Written(Vec::new()));
+    assert!(kv.asked().is_empty(), "a store was asked to write");
+}
+
+#[test]
+fn a_store_writes_together_through_whatever_holds_it() {
+    let memory = Arc::new(crate::MemoryKv::new());
+    let erased: Box<dyn DynKv + Send + '_> = Box::new(Arc::clone(&memory));
+    assert_eq!(erased.together(), usize::MAX);
+    let written = now(sendable(erased.write_together(one_made()))).unwrap();
+    let crate::Together::Written(stamps) = written else {
+        panic!("the batch was not written: {written:?}");
+    };
+    let made = now(memory.get(&key(&["notes", "1"]))).unwrap().unwrap();
+    assert_eq!(stamps, [Some(made.versionstamp)]);
+    let current = CurrentKv::new(Arc::clone(&memory));
+    assert_eq!(current.together(), usize::MAX);
+    let again = now(current.write_together(one_made())).unwrap();
+    assert_eq!(again, crate::Together::moved(&one_made(), 0).unwrap());
+}

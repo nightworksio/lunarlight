@@ -37,10 +37,11 @@ use lunarlight_bytes::Reader;
 use lunarlight_rand::Random;
 
 use crate::current::Current;
-use crate::error::StoreError;
+use crate::error::{FailedKind, StoreError};
 use crate::kv::{Kv, Pair, Stamped, Versionstamp};
 use crate::messages;
 use crate::page::{Cursor, Page, PageSize};
+use crate::together::{Together, Write};
 
 /// The last part of the key a head is kept at.
 const HEAD: &str = "0";
@@ -320,6 +321,65 @@ impl<K: Kv, R: Random> Pieced<K, R> {
 /// A head to swap in, and the pieces written for it.
 type Written = (Vec<u8>, Vec<(Vec<String>, Versionstamp)>);
 
+impl<K: Kv, R: Random> Pieced<K, R> {
+    /// The heads of the keys of `writes`, each read and held to what its
+    /// write expects, or the write whose head is not.
+    async fn heads(
+        &self,
+        writes: &[Write],
+    ) -> Result<Result<Vec<Option<Stamped>>, Together>, StoreError> {
+        let mut heads = Vec::with_capacity(writes.len());
+        for (place, write) in writes.iter().enumerate() {
+            let held = self.kv.get(&head(write.key())).await?;
+            if held.as_ref().map(|held| &held.versionstamp) != write.expected() {
+                let key = write.key().to_vec();
+                return Ok(Err(Together::Moved { place, key }));
+            }
+            heads.push(held);
+        }
+        Ok(Ok(heads))
+    }
+
+    /// The writes of the heads beneath that make `writes`, with the pieces
+    /// of each written first, and those pieces, which nothing reads until
+    /// a head names them. Where one could not be written, the pieces of the
+    /// others are deleted.
+    async fn swaps(&self, writes: Vec<Write>) -> Result<(Vec<Write>, Pieces), StoreError> {
+        let mut swaps = Vec::with_capacity(writes.len());
+        let mut pieces = Vec::new();
+        for write in writes {
+            match write {
+                Write::Set {
+                    key,
+                    value,
+                    expected,
+                } => match self.written(&key, value).await {
+                    Ok((value, written)) => {
+                        pieces.extend(written);
+                        swaps.push(Write::Set {
+                            key: head(&key),
+                            value,
+                            expected,
+                        });
+                    }
+                    Err(error) => {
+                        self.dropped(pieces).await;
+                        return Err(error);
+                    }
+                },
+                Write::Delete { key, expected } => swaps.push(Write::Delete {
+                    key: head(&key),
+                    expected,
+                }),
+            }
+        }
+        Ok((swaps, pieces))
+    }
+}
+
+/// The pieces written for the values of a batch, with their versionstamps.
+type Pieces = Vec<(Vec<String>, Versionstamp)>;
+
 /// As current as the store beneath: a value's pieces are never written over,
 /// so its head, read as it is, names pieces that are all there.
 impl<K: Current, R> Current for Pieced<K, R> {}
@@ -359,6 +419,50 @@ impl<K: Kv, R: Random> Kv for Pieced<K, R> {
     /// its own.
     fn one_wins(&self) -> bool {
         self.kv.one_wins()
+    }
+
+    /// The store beneath says it, as a batch is one of its heads.
+    fn together(&self) -> usize {
+        self.kv.together()
+    }
+
+    /// Each head is read first, so a batch that cannot be taken writes no
+    /// pieces. The pieces of every value are written next, under
+    /// generations nothing reads yet, and the heads are swapped together,
+    /// in one batch of the store beneath. So a reader finds every value of
+    /// the batch or none, and the pieces of the values replaced are deleted
+    /// after.
+    async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
+        Write::checked(&writes, self.kv.together())?;
+        let held = match self.heads(&writes).await? {
+            Ok(held) => held,
+            Err(moved) => return Ok(moved),
+        };
+        let keys: Vec<Vec<String>> = writes.iter().map(|write| write.key().to_vec()).collect();
+        let (swaps, pieces) = self.swaps(writes).await?;
+        let written = match self.kv.write_together(swaps).await {
+            Ok(Together::Written(written)) => written,
+            // A batch the store did not answer may have been kept all the
+            // same, and its pieces with it, so they are left where they are.
+            Err(error) if error.failed() == FailedKind::Unavailable => return Err(error),
+            Err(error) => {
+                self.dropped(pieces).await;
+                return Err(error);
+            }
+            Ok(Together::Moved { place, .. }) => {
+                self.dropped(pieces).await;
+                let key = keys.into_iter().nth(place).ok_or_else(|| {
+                    StoreError::refused("the store beneath moved at a write it was not given")
+                })?;
+                return Ok(Together::Moved { place, key });
+            }
+        };
+        for (key, held) in keys.iter().zip(held) {
+            if let Some(held) = held {
+                self.cleared(key, &held.value).await;
+            }
+        }
+        Ok(Together::Written(written))
     }
 
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {

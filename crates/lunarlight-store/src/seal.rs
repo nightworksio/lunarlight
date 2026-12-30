@@ -28,6 +28,7 @@ use crate::current::Current;
 use crate::error::StoreError;
 use crate::kv::{Kv, Pair, Stamped, Versionstamp};
 use crate::page::{Cursor, Page, PageSize};
+use crate::together::{Together, Write};
 
 /// A [`Kv`] that keeps every value sealed in the store beneath it.
 ///
@@ -82,6 +83,19 @@ fn bound(key: &[String]) -> Vec<u8> {
 }
 
 impl<K: Kv, S: Sealer> Sealed<K, S> {
+    /// `value` sealed for the store, bound to `key`.
+    async fn sealed(&self, key: &[String], value: Vec<u8>) -> Result<Vec<u8>, StoreError> {
+        // Held as a secret so that the plain value is zeroed once it is
+        // sealed, whatever the sealer answers.
+        let plain = Secret::<Vec<u8>>::new(value);
+        let bound = bound(key);
+        let sealing = Sealing::new(&self.purpose, &bound);
+        self.sealer
+            .seal(&self.key, sealing, plain.expose())
+            .await
+            .map_err(StoreError::refused)
+    }
+
     /// What `sealed`, the value the store holds under `key`, was sealed
     /// from.
     async fn opened(&self, key: &[String], sealed: &[u8]) -> Result<Vec<u8>, StoreError> {
@@ -118,16 +132,7 @@ impl<K: Kv, S: Sealer> Kv for Sealed<K, S> {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
-        // Held as a secret so that the plain value is zeroed once it is
-        // sealed, whatever the sealer answers.
-        let plain = Secret::<Vec<u8>>::new(value);
-        let bound = bound(key);
-        let sealing = Sealing::new(&self.purpose, &bound);
-        let sealed = self
-            .sealer
-            .seal(&self.key, sealing, plain.expose())
-            .await
-            .map_err(StoreError::refused)?;
+        let sealed = self.sealed(key, value).await?;
         self.kv.set_if(key, sealed, expected).await
     }
 
@@ -135,6 +140,35 @@ impl<K: Kv, S: Sealer> Kv for Sealed<K, S> {
     /// its own.
     fn one_wins(&self) -> bool {
         self.kv.one_wins()
+    }
+
+    /// The store beneath says it, as a batch is that store's own.
+    fn together(&self) -> usize {
+        self.kv.together()
+    }
+
+    /// Each value is sealed for its key before any is handed on, so a batch
+    /// whose value does not seal reaches the store beneath not at all.
+    async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
+        let mut sealed = Vec::with_capacity(writes.len());
+        for write in writes {
+            sealed.push(match write {
+                Write::Set {
+                    key,
+                    value,
+                    expected,
+                } => {
+                    let value = self.sealed(&key, value).await?;
+                    Write::Set {
+                        key,
+                        value,
+                        expected,
+                    }
+                }
+                deleted @ Write::Delete { .. } => deleted,
+            });
+        }
+        self.kv.write_together(sealed).await
     }
 
     /// A key is deleted without its value being opened, so one that does

@@ -25,6 +25,11 @@ two ports:
 - `Sql`, a database that runs `Statement`s in one transaction and
   answers each, its rows with the names of their columns.
 
+A `Kv` that can makes several writes together or none of them with
+`write_together`, each held to the versionstamp it read, and says by
+`together` how many it makes at once; one whose host cannot says none,
+and refuses every batch.
+
 On them stand `SqlKv` (a `Kv` in one table of any `Sql`), `Records`
 (typed values, each change made at the version it read, and tried again
 where another writer came first), and `migrate`, which brings a

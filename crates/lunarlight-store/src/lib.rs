@@ -11,6 +11,12 @@
 //! - [`Kv`], a key-value store whose versionstamps make a write conditional
 //!   on what was read, with [`DynKv`] for the caller that needs it as a trait
 //!   object.
+//! - [`Kv::write_together`], several [`Write`]s made together or none of
+//!   them, each held to the versionstamp it read, and answered as
+//!   [`Together`]: the versionstamp each set gave, or the write whose key
+//!   had moved. A store says by [`Kv::together`] how many it makes in one
+//!   step of its host's, and one whose host has none says none and refuses
+//!   every batch: none is made to seem written together by writes in turn.
 //! - [`Current`], which a store or a database has whose reads are never old,
 //!   and which a component asks for that acts on what it read, as a sign-in
 //!   does, with [`CurrentKv`] and [`CurrentSql`] for a caller that keeps such a
@@ -156,6 +162,7 @@ pub mod scan;
 mod seal;
 mod sql;
 mod sql_kv;
+mod together;
 
 #[cfg(test)]
 mod testing;
@@ -185,6 +192,7 @@ pub use said::{Column, Said, Unreadable};
 pub use seal::Sealed;
 pub use sql::{Answer, Answers, Dialect, DynSql, EXACT_INTEGER, Sql, Statement, Value};
 pub use sql_kv::SqlKv;
+pub use together::{Together, Write};
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
