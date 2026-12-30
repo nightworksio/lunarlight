@@ -53,16 +53,15 @@ const ORDER: [Status; 4] = [Status::Fail, Status::Warn, Status::Skip, Status::Ok
 ///
 /// # No text of the report is markup
 ///
-/// A doctor quotes what it was handed, and a summary is rendered as
-/// Markdown, where a name could add a heading, a link, an image that loads
-/// from anywhere, a mention or HTML of its own. So every text of the
-/// report is written as `lunarlight_ci::Inline` writes it: each character
-/// Markdown or HTML reads as syntax as the character reference that shows
-/// it, `www.` with its dot as `&#46;`, a control character or one that
-/// shows as nothing as its escape, as [`Shown`](crate::Shown) writes it,
-/// and a value of several lines joined by `<br>`, so no line of the
-/// summary begins with text of the report and none can start a list, a
-/// heading or a block of code.
+/// A doctor quotes what it was handed, and a summary is rendered as Markdown,
+/// where a name could add a heading, a link, an image that loads from anywhere,
+/// a mention or HTML of its own. So every text of the report is written as
+/// `lunarlight_ci::Inline` writes it: each character Markdown or HTML reads as
+/// syntax as the character reference that shows it, `www.` with its dot as
+/// `&#46;`, a control character or one that shows as nothing as its escape, as
+/// [`Shown`](lunarlight_shown::Shown) writes it, and a value of several lines
+/// joined by `<br>`, so no line of the summary begins with text of the report
+/// and none can start a list, a heading or a block of code.
 ///
 /// Every line of the summary begins with text this renderer chose.
 #[derive(Debug, Clone, Copy)]

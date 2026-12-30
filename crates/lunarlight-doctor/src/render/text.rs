@@ -43,7 +43,7 @@ const CONTINUED: &str = "  | ";
 /// # No character goes unseen
 ///
 /// Each line of a value is written as [`Shown`] writes it, and its lines
-/// are those [`ShownLines`](crate::ShownLines) keeps. So a control
+/// are those [`ShownLines`](lunarlight_shown::ShownLines) keeps. So a control
 /// character is written as its escape, such as `\u{1b}`, and a value cannot
 /// move the cursor or recolour the terminal; and a character that shows as
 /// nothing but turns the direction of the text or joins two names into one
@@ -166,7 +166,7 @@ fn tag(status: Status) -> String {
 
 /// Writes `text` after `lead`, each further line of it after
 /// [`CONTINUED`], and every control and invisible character in it as its
-/// escape, as [`ShownLines`](crate::ShownLines) writes it.
+/// escape, as [`ShownLines`](lunarlight_shown::ShownLines) writes it.
 fn lines_after(out: &mut fmt::Formatter<'_>, lead: &str, text: &str) -> fmt::Result {
     let mut lead = lead;
     for line in ShownLines::lines_of(text) {
