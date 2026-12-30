@@ -38,6 +38,8 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
+use lunarlight_bytes::decimal;
+
 use crate::Dialect;
 
 /// The words that begin or end a transaction, or a part of one.
@@ -365,12 +367,9 @@ fn question(text: &str) -> (Lexeme<'_>, &str) {
 /// The number `digits` writes, or the largest there is where it is past
 /// that, which names a parameter no statement is given.
 fn number(digits: &str) -> usize {
-    let mut number: usize = 0;
-    for digit in digits.bytes() {
-        let value = usize::from(digit.saturating_sub(b'0'));
-        number = number.saturating_mul(10).saturating_add(value);
-    }
-    number
+    decimal(digits, u64::MAX)
+        .and_then(|number| usize::try_from(number).ok())
+        .unwrap_or(usize::MAX)
 }
 
 /// The statements of `text`, each without the `;` that ends it and

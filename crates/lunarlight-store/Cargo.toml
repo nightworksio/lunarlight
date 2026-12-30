@@ -42,7 +42,7 @@ once = ["dep:lunarlight-clock", "dep:lunarlight-crypto", "dep:lunarlight-rand"]
 # another whose values are small, each generation of pieces drawn through
 # the `Random` port. Off by default, so that a store whose values fit draws
 # nothing.
-pieces = ["dep:lunarlight-bytes", "dep:lunarlight-rand"]
+pieces = ["dep:lunarlight-rand"]
 # `remote`, a `Sql` over HTTP to a database another host of the same
 # application holds, and the server that answers it there: each request
 # and each answer signed as Standard Webhooks signs a delivery, every
@@ -65,8 +65,9 @@ remote = [
 jiff.workspace = true
 # The token bucket each limit keeps for a subject, with its rate.
 lunarlight-backoff = { workspace = true, optional = true }
-# The head of a value kept in pieces, read as a byte, a u64 and a u32.
-lunarlight-bytes = { workspace = true, optional = true }
+# The head of a value kept in pieces, read as a byte, a u64 and a u32; and
+# the number a statement's parameter is named by.
+lunarlight-bytes.workspace = true
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
 # The bytes of a value sent to a remote database, written in base64.
