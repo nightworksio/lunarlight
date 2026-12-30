@@ -13,7 +13,11 @@
 //
 // A model with neither an AAGUID nor a key's identifier, as one of FIDO's older UAF protocol is, is
 // passed over, and so is a status not read here, as section 3.1.4 asks, and a root that is no
-// certificate read here, to which no chain then leads.
+// certificate read here, to which no chain then leads. Each report keeps the day it took effect
+// (`effectiveDate`), which the model is judged by as `Models` says; one whose day is not written as
+// ISO 8601 writes one is kept as one of no day, in force for as long as it is listed.
+//
+// The service's root is held to its dates, as every root of a chain is.
 
 import { jsonMembers, jsonUnique, lower, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
@@ -41,8 +45,8 @@ import { MetadataError } from './metadataError.ts';
 import {
     MODEL_STATUSES,
     Model,
-    type ModelStatus,
     Models,
+    type Report,
     U32,
     day,
     keyIdentifiers,
@@ -353,7 +357,7 @@ function modelOf(entry: unknown, certificates: Map<string, x509.Certificate | un
         aaguid: aaguid === undefined ? undefined : identifier(aaguid),
         keys: keys === undefined ? [] : (keyIdentifiers(keys) ?? contentsRefused()),
         roots,
-        statuses: listed(statusReports).flatMap(reported),
+        reports: listed(statusReports).flatMap(reported),
         description,
     });
 }
@@ -368,12 +372,22 @@ function listed(value: unknown): readonly unknown[] {
     return Array.isArray(value) ? value : contentsRefused();
 }
 
-/** The status `report` tells, where it is one read here. */
-function reported(report: unknown): readonly ModelStatus[] {
-    const status = jsonMembers(report)?.['status'];
-    return typeof status === 'string'
-        ? MODEL_STATUSES.filter((known) => known === status)
-        : contentsRefused();
+/**
+ * The report `report` is, where its status is one read here, with the day it took effect where
+ * that is written as ISO 8601 writes one: one written otherwise is kept as one of no day, in force
+ * for as long as it is listed.
+ */
+function reported(report: unknown): readonly Report[] {
+    const members = jsonMembers(report);
+    const status = members?.['status'];
+    if (typeof status !== 'string') {
+        return contentsRefused();
+    }
+    const effective = members?.['effectiveDate'];
+    return MODEL_STATUSES.filter((known) => known === status).map((known) => ({
+        status: known,
+        effective: typeof effective === 'string' ? day(effective) : undefined,
+    }));
 }
 
 /** The roots and the description the metadata statement `value` gives, where there is one. */

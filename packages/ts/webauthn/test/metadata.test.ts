@@ -137,6 +137,28 @@ test('metadata lists the most models and no more, a root of several read once', 
     expect(one?.roots[0]).toBe(other?.roots[0]);
 });
 
+test('each report keeps the day it took effect, where it is written as one', () => {
+    const entry = JSON.stringify({
+        aaguid: '30313233-3435-3637-3839-616263646566',
+        statusReports: [
+            { status: 'FIDO_CERTIFIED_L1', effectiveDate: '2026-03-01' },
+            { status: 'USER_VERIFICATION_BYPASS', effectiveDate: '2026-01-01' },
+            { status: 'UPDATE_AVAILABLE', effectiveDate: '2026-1-5' },
+            { status: 'REVOKED' },
+            { status: 'FIDO_CERTIFIED_L9', effectiveDate: '2026-01-01' },
+            { status: 'REVOKED', effectiveDate: 7 },
+        ],
+    });
+    const payload = utf8(`{"no":1,"nextUpdate":"2027-01-15","entries":[${entry}]}`);
+    const [model] = contents(payload, undefined, new Date(1_800_000_000_000)).models;
+    expect(model?.reports).toEqual([
+        { status: 'UPDATE_AVAILABLE', effective: undefined },
+        { status: 'REVOKED', effective: undefined },
+        { status: 'USER_VERIFICATION_BYPASS', effective: '2026-01-01' },
+        { status: 'FIDO_CERTIFIED_L1', effective: '2026-03-01' },
+    ]);
+});
+
 test('metadata held is asked for only where it is newer', async () => {
     const { service, metadata, root, own, now } = served('of-one-model');
     const unchanged = scripted({ [URL]: answer(304) });
