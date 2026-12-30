@@ -15,6 +15,7 @@ import {
     MOST_EXTENSIONS,
     MOST_NAME_BYTES,
     SPEC_VERSION,
+    says,
 } from '../src/index.ts';
 
 test("the constants are the crate's", () => {
@@ -22,7 +23,7 @@ test("the constants are the crate's", () => {
         BATCH_JSON,
         EVENT_JSON,
         HEADER_PREFIX,
-        KINDS,
+        KINDS: KINDS.map((kind) => [kind, says(kind)]),
         MODES,
         MOST_BYTES,
         MOST_DEPTH,

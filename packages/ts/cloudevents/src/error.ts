@@ -58,10 +58,13 @@ const SAID: Readonly<Record<Kind, () => Message>> = {
     charset: messages.kindCharset,
 };
 
-/** Every kind, in the order the Rust crate declares them, with what it says. */
-export const KINDS: readonly (readonly [Kind, string])[] = (Object.keys(SAID) as Kind[]).map(
-    (kind) => [kind, SAID[kind]().english],
-);
+/** Every kind, in the order the Rust crate declares them. */
+export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
+
+/** What `kind` says, without where. */
+export function says(kind: Kind): string {
+    return SAID[kind]().english;
+}
 
 /**
  * Why an event was not read or not made, the attribute it is about where it is about one, and in a
