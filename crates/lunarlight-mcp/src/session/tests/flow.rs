@@ -415,7 +415,7 @@ fn a_value_the_schema_reader_cannot_read_is_refused() {
     let given = Outcome::Tool(ToolResult::new(Vec::new()).structured(&sum));
     assert_eq!(
         kind(session.answer(&server, Ticket::of(1), &given)),
-        ("off_schema", Some("json"))
+        ("off_schema", Some("too_large"))
     );
     assert_eq!(session.pending(), 1);
 }
