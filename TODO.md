@@ -206,9 +206,17 @@ another language asks.
       tools' configs, a Renovate preset); fixture projects, with failing
       twins, that a workflow runs every wrapper over. The owner's choices:
       it is named `lunarlight-check` and versioned `check-vX` with the
-      releases, and it is built from what Q14 proves on Lunarlight first.
-      Every tier is a subcommand, and the GitHub, Forgejo and GitLab
-      wrappers and the presets are in the tree. Left: the leak gate over
+      releases, and it is built from what Q14 proves on Lunarlight first;
+      the cassettes tier looks for the secrets of the variables a job
+      names with `--secret-from`, beside the credential headers, in the
+      directories named after `--` (CHECK-A); the presets are an npm and
+      a Composer package of each release from 0.1.0 (CHECK-B); the text
+      report is made inert in `lunarlight-check`, and doctor's `Text` is
+      left as it is (TOOL-052); and its own words go into a catalog of
+      its own (TOOL-100). Every tier is a subcommand, and the GitHub,
+      Forgejo and GitLab wrappers, the presets and their packing are in
+      the tree. Left: the catalog of the command's own words (TOOL-100),
+      written with `lunarlight-check messages --write`; the leak gate over
       a project's cassettes, a tier that waits for the owner's choice of
       the secrets it looks for; the first `check-vX` tag, which publishes
       the command with its pins packed inside it, and that release's
