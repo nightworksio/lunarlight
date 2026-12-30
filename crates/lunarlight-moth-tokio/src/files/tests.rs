@@ -56,6 +56,12 @@ async fn the_rest_of_the_port_is_done_as_the_directory_does_it() {
     assert_eq!(files.make_directory(&deeper, Kept::OWNER).await, Ok(false));
     let inside = files.list(Place::Below(&below("moved")), 2).await;
     assert_eq!(names(inside.unwrap().unwrap()), ["deeper", "kept.json"]);
+    let held = files.remove_directory(&below("moved")).await.unwrap_err();
+    assert_eq!(held.reason(), FilesErrorKind::Refused);
+    let emptied = below("moved/emptied");
+    assert_eq!(files.make_directory(&emptied, Kept::OWNER).await, Ok(true));
+    assert_eq!(files.remove_directory(&emptied).await, Ok(true));
+    assert_eq!(files.remove_directory(&emptied).await, Ok(false));
     let root = files.list(Place::Root, 8).await;
     assert_eq!(names(root.unwrap().unwrap()), ["moved", "state"]);
     let over = files.list(Place::Root, 1).await.unwrap_err();

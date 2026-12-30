@@ -161,6 +161,16 @@ impl Files for TokioFiles {
         })
     }
 
+    fn remove_directory(
+        &self,
+        path: &Below,
+    ) -> impl Future<Output = Result<bool, FilesError>> + Send {
+        let directory = Arc::clone(&self.directory);
+        blocking(path.clone(), move |path| {
+            directory.remove_directory_blocking(path)
+        })
+    }
+
     fn list(
         &self,
         directory: Place<'_>,
