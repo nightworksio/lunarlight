@@ -205,3 +205,39 @@ fn a_route_described_without_the_refusal_before_it_does_not_start() {
         "the application's contract does not name the refusal of whom it admits first: GET /notes/{id}, GET /mine"
     );
 }
+
+/// What a handler takes of the contract an application keeps.
+struct Read;
+
+impl<C> crate::Extract<C> for Read {
+    type Refused = std::convert::Infallible;
+
+    fn wiring() -> crate::Wiring {
+        crate::Wiring::of(crate::Need::kept::<Contract>(
+            "its contract",
+            "keeping a `Contract`",
+        ))
+    }
+
+    fn extract(_: &crate::Incoming, _: &std::sync::Arc<C>) -> Result<Self, Self::Refused> {
+        Ok(Self)
+    }
+}
+
+#[test]
+fn a_part_an_application_keeps_meets_what_a_handler_needs_of_it() {
+    let app = || App::new(()).get("/contract", |_: Read| async { "read" });
+    let unkept = lunarlight_testkit::answered(app().unwrap().start(Runs::everything()))
+        .unwrap()
+        .err()
+        .unwrap();
+    assert_eq!(unkept.kind(), "unwired");
+    assert_eq!(
+        unkept.to_string(),
+        "the application lacks what its routes take: \
+         GET /contract takes its contract, which keeping a `Contract` gives"
+    );
+    let kept = app().unwrap().keep(Contract(3));
+    let started = lunarlight_testkit::answered(kept.start(Runs::everything())).unwrap();
+    assert!(started.is_ok());
+}

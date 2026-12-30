@@ -133,6 +133,19 @@ impl Need {
         Self(Asked::Fault(fault.into()))
     }
 
+    /// `what`, which the application has where it keeps a part of the type
+    /// `F`, as [`App::keep`](crate::App::keep) keeps one, and which `by`
+    /// names: what a feature crate's extractor needs of the part its
+    /// extension trait keeps, and finds elsewhere, in the context say.
+    ///
+    /// The part is the application's, and nothing is put beside a request
+    /// for it: a route that takes what it stands for costs the others
+    /// nothing.
+    #[must_use]
+    pub fn kept<F: crate::Feature>(what: &'static str, by: &'static str) -> Self {
+        Self::given::<F>(what, by)
+    }
+
     /// `what`, which the type `T` stands for and the way its route was added,
     /// which `by` names, puts beside each request: what a feature crate's own
     /// route gives, as it says with [`Wiring::giving`].
@@ -789,6 +802,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         let readers = self.pipeline.readers.as_ref().map(|(kind, _)| *kind);
         let leaves = self.later.is_some().then(TypeId::of::<Leave>);
         let later = self.middleware.kinds().chain(readers).chain(leaves);
+        let later = later.chain(self.features.kinds());
         let given: Vec<TypeId> = first
             .iter()
             .copied()
