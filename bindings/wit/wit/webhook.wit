@@ -137,6 +137,12 @@ interface webhook {
     proof: proof,
     id: option<string>,
     until: option<string>,
+    /// The id of the key that held, where it has one.
+    key: option<string>,
+    /// The SHA-256 of the body it was checked with, in lower-case hex: a
+    /// reader holds what it reads to it. None for a token, which covers no
+    /// body.
+    digest: option<string>,
   }
 
   /// What accepting a delivery once comes to: it is done, or it asks the

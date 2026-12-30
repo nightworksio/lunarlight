@@ -407,6 +407,9 @@ fn a_delivery_with_no_id_is_neither_kept_nor_released() {
     let proven = verified.proven().unwrap();
     assert!(matches!(proven.proof, webhook::Proof::Presented));
     assert_eq!(proven.id, None);
+    // The SHA-256 of `{}`, the body it was checked with.
+    let digest = "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a";
+    assert_eq!(proven.digest.as_deref(), Some(digest));
     // Nothing tells one from the next, so neither asks the store.
     let webhook::Once::Done(Err(refused)) = verified.once("2026-03-02T12:00:00Z") else {
         unreachable!("there is no id to ask of");
