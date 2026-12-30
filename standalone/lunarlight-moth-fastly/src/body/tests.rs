@@ -202,6 +202,22 @@ fn a_body_is_read_a_part_at_a_time_as_it_is_asked_for() {
 }
 
 #[test]
+fn a_body_whose_time_ran_out_is_late_and_one_that_failed_otherwise_broken() {
+    let mut asked = Asked(Box::new(Failing::new(io::ErrorKind::TimedOut, b"abc")));
+    assert_eq!(next(&mut asked), Some(Err(Unread::Late)));
+    let whole = |kind| {
+        let given = Given(Box::new(Failing::new(kind, b"abc")));
+        poll_once(given.whole(Taken::new(None, &HeaderMap::new())))
+    };
+    assert_eq!(
+        whole(io::ErrorKind::TimedOut),
+        Poll::Ready(Err(Unread::Late))
+    );
+    let broken = whole(io::ErrorKind::ConnectionReset);
+    assert_eq!(broken, Poll::Ready(Err(Unread::Broken)));
+}
+
+#[test]
 fn a_body_given_whole_is_read_as_far_as_the_application_reads_one() {
     let given = Given(Box::new(&b"abcdefgh"[..]));
     let read = poll_once(given.whole(Taken::new(Some(4), &HeaderMap::new())));

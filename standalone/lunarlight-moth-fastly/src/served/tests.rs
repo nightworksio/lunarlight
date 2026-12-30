@@ -251,6 +251,30 @@ fn a_body_that_breaks_off_is_refused_by_the_application_with_a_line_of_the_host_
     assert!(done.load(Ordering::SeqCst));
 }
 
+/// A body whose time runs out when it is read, as Compute says of one whose
+/// client sends nothing more.
+struct TimedOut;
+
+impl Read for TimedOut {
+    fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+        Err(io::Error::from(io::ErrorKind::TimedOut))
+    }
+}
+
+#[test]
+fn a_body_whose_time_ran_out_is_refused_as_late_with_a_line_of_the_host_s() {
+    let url = "https://notes.example/echo";
+    let sent = received(&Method::POST, url, &[], TimedOut);
+    let answered = respond(app(), SystemRandom, sent).unwrap();
+    assert_eq!(answered.response.status(), 408);
+    let line = answered.line.as_ref().unwrap();
+    assert_eq!(line.level(), Level::Error);
+    assert_eq!(
+        line.text(),
+        "lunarlight-moth-fastly: the request's body did not arrive in time"
+    );
+}
+
 #[test]
 fn an_answer_that_waits_is_answered_in_the_application_s_place() {
     let waited = answered(app(), &Method::GET, "/waits", &[], NONE).unwrap_err();

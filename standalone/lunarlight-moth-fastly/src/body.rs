@@ -22,11 +22,21 @@ impl HostBody for Given {
     fn whole(mut self, taken: Taken) -> impl Future<Output = Result<Vec<u8>, Unread>> + Send {
         // A read waits in the host, so the body is read here, and what is
         // handed back is ready when it is first polled.
-        std::future::ready(read(self.0.as_mut(), taken).map_err(|_| Unread::Broken))
+        std::future::ready(read(self.0.as_mut(), taken).map_err(|fault| unread(&fault)))
     }
 
     fn pieces(self) -> Asked {
         Asked(self.0)
+    }
+}
+
+/// Why a body whose read failed with `fault` was not read: late where Compute
+/// says its time was up, and broken however else it failed.
+fn unread(fault: &io::Error) -> Unread {
+    if fault.kind() == ErrorKind::TimedOut {
+        Unread::Late
+    } else {
+        Unread::Broken
     }
 }
 
@@ -83,7 +93,7 @@ impl BodySource for Asked {
                 part.truncate(size);
                 Some(Ok(part))
             }
-            Err(_) => Some(Err(Unread::Broken)),
+            Err(fault) => Some(Err(unread(&fault))),
         })
     }
 }

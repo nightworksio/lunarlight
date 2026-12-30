@@ -6,7 +6,7 @@ use std::fmt;
 use http::{HeaderName, HeaderValue};
 use lunarlight_clock::SystemClock;
 use lunarlight_moth::{
-    App, Level, Line, Pieces, PolledTimer, Response, Runs, Then, host_line, run,
+    App, Level, Line, Pieces, PolledTimer, Response, Runs, Then, Unread, host_line, run,
 };
 use lunarlight_moth_queue::{AppQueues as _, Consumers};
 use lunarlight_queue::Queues;
@@ -123,8 +123,9 @@ fn runs(queue: Option<&Kept>) -> Runs {
 /// Its start is awaited before the request is read, so a request is never
 /// read for an application that will not answer it; then the request is
 /// read as far as the application reads one, or handed over unread where its
-/// handler takes it piece by piece, and answered; one whose body broke off is
-/// the application's to refuse, with a line of the host's beside the answer.
+/// handler takes it piece by piece, and answered; one whose body broke off, or
+/// did not arrive in the time Compute gives it, is the application's to
+/// refuse, with a line of the host's beside the answer.
 ///
 /// The start and the answer are each run as `lunarlight_moth::run` runs a
 /// future: a Compute service has no executor, and whatever its host is asked
@@ -168,9 +169,15 @@ where
     let body = body::Given(body);
     match run(app.answer_from(head, body, PolledTimer(SystemClock), None)) {
         Ok(handed) => {
-            let line = handed.unread.map(|_| {
-                let broke = said("the request's body broke off before it was read");
-                app.host_line(Level::Error, &broke)
+            let line = handed.unread.map(|unread| {
+                let why = match unread {
+                    Unread::Late => "did not arrive in time",
+                    _ => "broke off before it was read",
+                };
+                app.host_line(
+                    Level::Error,
+                    &said(format_args!("the request's body {why}")),
+                )
             });
             let response = handed.response;
             let pieces = Pieces::held_by(&response);
