@@ -8,13 +8,7 @@ import {
     HttpError,
 } from '@nightworksio/lunarlight-http';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
-import {
-    type Message,
-    messageOf,
-    type Said,
-    type Says,
-    type Sentence,
-} from '@nightworksio/lunarlight-said';
+import { KindedError, type Message, messageOf, type Sentence } from '@nightworksio/lunarlight-said';
 
 import {
     AZURE_ACCESS_TOKEN,
@@ -65,13 +59,8 @@ export const ID_TOKEN_KINDS: readonly IdTokenKind[] = [
  * refusal the status and what the CI said, withheld, as the Rust crate's `IdTokenError` says it. It
  * quotes no token, no request token and no URL.
  */
-export class IdTokenError extends Error implements Explain, Says {
+export class IdTokenError extends KindedError<IdTokenKind> implements Explain {
     override readonly name = 'IdTokenError';
-    /** What it says, in no language. */
-    readonly said: Said;
-    readonly #message: Message;
-    /** Why, the same in every language. */
-    readonly kind: IdTokenKind;
     /** The CI the job runs in, where one runs it. */
     readonly ci: Ci | undefined;
     /**
@@ -92,11 +81,7 @@ export class IdTokenError extends Error implements Explain, Says {
     /** @internal */
     constructor(kind: IdTokenKind, ci?: Ci, cause?: BaseError | CallError | HttpError) {
         const call = cause !== undefined && 'status' in cause ? cause : undefined;
-        const message = says(kind, ci, call, cause);
-        super(message.english, { cause });
-        this.said = message.said;
-        this.#message = message;
-        this.kind = kind;
+        super(kind, says(kind, ci, call, cause), { cause });
         this.ci = ci;
         this.fault = cause instanceof BaseError ? cause.kind : undefined;
         this.status = call?.status;
@@ -107,14 +92,14 @@ export class IdTokenError extends Error implements Explain, Says {
     explain(code: Code): Problem {
         if (this.kind === 'bad_token') {
             // A request token is refused as every package refuses a credential.
-            return Problem.saying(code, ...Credential.explained()).withDetail(this.#message);
+            return Problem.saying(code, ...Credential.explained()).withDetail(this.told);
         }
         return Problem.saying(
             code,
             messages.explainedIdTokenWhat(),
             messages.explainedIdTokenMeans(),
             todo(this.kind),
-        ).withDetail(this.#message);
+        ).withDetail(this.told);
     }
 }
 
