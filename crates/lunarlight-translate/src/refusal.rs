@@ -12,9 +12,12 @@
 //! `http`'s [`Refusal`] reads them for every client of a service.
 //!
 //! A language a service does not translate has no word of its own at
-//! DeepL and at a LibreTranslate server, only a sentence, so it is told by
-//! the sentences each writes. That is the one part read from a message, and
-//! a service that words it otherwise reads as [`Kind::Rejected`], which
+//! DeepL, at Google and at a LibreTranslate server, only a sentence, so it
+//! is told by the sentences each writes. Google writes that a target or a
+//! source language "is invalid", and its Basic API `Invalid Value` of its
+//! `target` or `source`, the only values of its request a caller's choice
+//! can make invalid. That is the one part read from a message, and a
+//! service that words it otherwise reads as [`Kind::Rejected`], which
 //! still says what the service said.
 
 use lunarlight_http::{Refusal, Response};
@@ -52,6 +55,18 @@ fn word(written: &str) -> Option<Kind> {
 /// `value for 'target_lang' not supported`, or for `source_lang`.
 const DEEPL_UNSUPPORTED: &str = "_lang' not supported";
 
+/// What Google writes, in lower case, of a language it does not translate,
+/// to or from.
+const GOOGLE_UNSUPPORTED: [&str; 2] = ["target language is invalid", "source language is invalid"];
+
+/// What Google's Basic API writes, in lower case, of a value of its request
+/// it does not take, the language among them.
+const GOOGLE_BASIC_INVALID: &str = "invalid value";
+
+/// The values of a Basic request that name a language, as Google writes
+/// the `location` of what it refused.
+const GOOGLE_BASIC_LANGUAGES: [&str; 2] = ["target", "source"];
+
 /// What a LibreTranslate server writes, in lower case, at the end of its
 /// refusal of a language it does not translate: "xx is not supported".
 const LIBRE_UNSUPPORTED: &str = " is not supported";
@@ -67,13 +82,15 @@ const DEEPL_QUOTA: u16 = 456;
 const TOO_MANY_REQUESTS: u16 = 529;
 
 /// What a refusal's body says of itself: its message, the kinds its words
-/// name, each as [`word`] reads it and in the order they are written, and
-/// Azure's code.
+/// name, each as [`word`] reads it and in the order they are written,
+/// Azure's code, and the `location` of each of the Basic API's `errors`
+/// that names one.
 #[derive(Debug, Default)]
 struct Told {
     message: Option<String>,
     named: Vec<Kind>,
     code: Option<u64>,
+    located: Vec<String>,
 }
 
 /// What `body` says, in any of the services' shapes.
@@ -99,6 +116,9 @@ fn told(body: &Value) -> Told {
         {
             if let Some(reason) = detail.get("reason").and_then(Value::as_str) {
                 told.named.extend(word(reason));
+            }
+            if let Some(location) = detail.get("location").and_then(Value::as_str) {
+                told.located.push(location.to_owned());
             }
         }
     }
@@ -154,6 +174,16 @@ pub(crate) fn refused(response: &Response, service: Service, limits: &Limits) ->
     let language = (400..500).contains(&code)
         && match service {
             Service::DeepL => message.contains(DEEPL_UNSUPPORTED),
+            Service::Google => GOOGLE_UNSUPPORTED
+                .iter()
+                .any(|sentence| message.contains(sentence)),
+            Service::GoogleBasic => {
+                message == GOOGLE_BASIC_INVALID
+                    && told
+                        .located
+                        .iter()
+                        .all(|location| GOOGLE_BASIC_LANGUAGES.contains(&location.as_str()))
+            }
             Service::LibreTranslate => {
                 message.ends_with(LIBRE_UNSUPPORTED) || message.contains(LIBRE_UNAVAILABLE)
             }

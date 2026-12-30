@@ -78,13 +78,16 @@ fn azure_parts_by_script_where_it_translates_them_apart() {
 }
 
 #[test]
-fn libretranslate_parts_chinese_and_brazilian_portuguese() {
+fn libretranslate_parts_chinese_and_brazilian_portuguese_and_writes_norwegian_as_bokmal() {
     assert_eq!(to(Service::LibreTranslate, "zh-Hant"), "zh-Hant");
     assert_eq!(to(Service::LibreTranslate, "zh-CN"), "zh-Hans");
     assert_eq!(to(Service::LibreTranslate, "pt-BR"), "pt-BR");
     assert_eq!(to(Service::LibreTranslate, "pt"), "pt");
     assert_eq!(to(Service::LibreTranslate, "sr-Latn"), "sr");
-    assert_eq!(to(Service::LibreTranslate, "no"), "no");
+    assert_eq!(to(Service::LibreTranslate, "no"), "nb");
+    assert_eq!(from(Service::LibreTranslate, "no"), "nb");
+    assert_eq!(to(Service::LibreTranslate, "nb"), "nb");
+    assert_eq!(to(Service::LibreTranslate, "nn"), "nn");
     assert_eq!(to(Service::LibreTranslate, "fr-CA"), "fr");
 }
 
