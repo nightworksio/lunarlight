@@ -3,6 +3,8 @@
 //!
 //! `DurableObject` is a [`Sql`](lunarlight_store::Sql) over the SQLite
 //! database an object has to itself, for the code that runs in the object.
+//! It keeps a row of up to 2 MB, `MOST_ROW`, which `most_bytes` says, so a
+//! key-value store over it keeps a value of that less the rest of its row.
 //!
 //! `Reached` is one over the same database, for a Worker: each transaction
 //! makes a stub of the object and calls a method of its class, `METHOD`
@@ -65,3 +67,9 @@ mod wire;
 pub use reached::{METHOD, Reached};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use storage::DurableObject;
+
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+/// The most bytes of a row an object's SQLite storage keeps, and of a text
+/// or bytes in one: a key-value store over it keeps a value of this less
+/// the rest of its row.
+pub const MOST_ROW: usize = 2_000_000;

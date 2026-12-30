@@ -116,6 +116,12 @@ impl Sql for DurableObject {
         Dialect::Sqlite
     }
 
+    /// An object's SQLite storage holds a row, a text or bytes of up to
+    /// 2 MB.
+    fn most_bytes(&self) -> usize {
+        crate::MOST_ROW
+    }
+
     fn transaction(
         &self,
         statements: Vec<Statement>,
