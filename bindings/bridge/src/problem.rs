@@ -266,7 +266,7 @@ impl Written {
         for (name, value) in &self.members {
             problem = problem
                 .with_member(name, value)
-                .map_err(|refused| Failure::new(refused.kind(), refused))?;
+                .map_err(|refused| Failure::new(refused.kind(), &refused).said_by(&refused))?;
         }
         Ok(problem)
     }

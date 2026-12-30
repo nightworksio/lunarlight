@@ -153,9 +153,8 @@ pub fn failed(
         _ => Map::new(),
     };
     Failure {
-        kind: name.leak(),
-        message,
         detail,
+        ..Failure::new(name.leak(), message)
     }
 }
 

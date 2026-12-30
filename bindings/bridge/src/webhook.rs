@@ -555,7 +555,9 @@ fn unanswered() -> SeenError {
 /// value that was presented.
 #[must_use]
 fn refusal(refused: &Refused) -> Failure {
-    let failure = Failure::new(refused.kind(), refused).explained_by(refused);
+    let failure = Failure::new(refused.kind(), refused)
+        .explained_by(refused)
+        .said_by(refused);
     match refused {
         Refused::Missing { what }
         | Refused::Repeated { what }

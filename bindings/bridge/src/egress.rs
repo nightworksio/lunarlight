@@ -213,7 +213,9 @@ impl Egress {
         };
         let mut dial = match made {
             Ok(dial) => dial,
-            Err(refused) => return Step::Done(Err(Failure::new(refused.kind(), refused))),
+            Err(refused) => {
+                return Step::Done(Err(Failure::new(refused.kind(), &refused).said_by(&refused)));
+            }
         };
         dial.addresses = given.held;
         if given.cleartext {
@@ -274,7 +276,7 @@ impl Egress {
 fn refused(why: &Inward) -> Failure {
     match why {
         Inward::Misdirected(refusal) => misdirected(refusal),
-        _ => Failure::new(why.kind(), why),
+        _ => Failure::new(why.kind(), why).said_by(why),
     }
 }
 
@@ -282,6 +284,7 @@ fn refused(why: &Inward) -> Failure {
 /// it stands, what is wrong with it and the byte it is at.
 fn misnamed(refused: NotAHost) -> Failure {
     Failure::new(refused.kind(), refused)
+        .said_by(&refused)
         .with("place", refused.place())
         .with("reason", refused.reason().name())
         .with("at", refused.at())

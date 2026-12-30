@@ -276,7 +276,9 @@ fn scrubbing(given: Scrubbing, secrets: &[&Secret]) -> Result<Scrub, Failure> {
 
 /// Why a cassette could not be read or written, as the host is told it.
 fn unread(error: &lunarlight_cassette::ReadError) -> Failure {
-    let failure = Failure::new(error.kind(), error).explained_by(error);
+    let failure = Failure::new(error.kind(), error)
+        .explained_by(error)
+        .said_by(error);
     match error.meant() {
         Some(meant) => failure.with("meant", meant),
         None => failure,
@@ -286,7 +288,7 @@ fn unread(error: &lunarlight_cassette::ReadError) -> Failure {
 /// Why a recording is not handed over, as the host is told it: the places
 /// a credential is still at, and never the credential.
 fn refused(why: &Refused) -> Failure {
-    let failure = Failure::new(why.kind(), why).explained_by(why);
+    let failure = Failure::new(why.kind(), why).explained_by(why).said_by(why);
     match why {
         Refused::Leak(leaks) => failure.with("places", leaks.places()),
         _ => failure,
@@ -358,7 +360,7 @@ fn answered(response: &Response) -> String {
 /// How a request went unanswered, as the host is told it: its URL without
 /// a credential, and why.
 fn unanswered(error: &HttpError) -> Failure {
-    Failure::new(error.unanswered().name(), error)
+    Failure::new(error.unanswered().name(), error).said_by(error)
 }
 
 /// A replay's rules, as a host writes them.
@@ -482,6 +484,7 @@ impl Replay {
                 .collect();
             Failure::new(strayed.kind(), &strayed)
                 .explained_by(&strayed)
+                .said_by(&strayed)
                 .with("unmatched", strayed.unmatched())
                 .with("unused", unused)
         })

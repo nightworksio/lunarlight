@@ -295,6 +295,7 @@ pub fn hosts<S: AsRef<str>>(hosts: &[S]) -> Result<Vec<String>, Failure> {
 fn bound<S: AsRef<str>>(hosts: &[S]) -> Result<lunarlight_secret::Bound, Failure> {
     lunarlight_secret::Bound::new(hosts).map_err(|error| {
         Failure::new(error.kind(), error)
+            .said_by(&error)
             .with("place", error.place())
             .with("reason", error.reason().name())
             .with("at", error.at())
@@ -306,6 +307,7 @@ fn bound<S: AsRef<str>>(hosts: &[S]) -> Result<lunarlight_secret::Bound, Failure
 #[cfg(any(feature = "egress", feature = "trace"))]
 pub(crate) fn misdirected(refusal: &lunarlight_secret::Misdirected) -> Failure {
     Failure::new("misdirected", refusal)
+        .said_by(refusal)
         .with("reason", refusal.kind())
         .with("secret", refusal.secret())
         .with("host", refusal.host())

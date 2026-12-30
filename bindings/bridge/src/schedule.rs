@@ -266,7 +266,7 @@ fn instant(text: &str) -> Result<Timestamp, Failure> {
 
 /// A refusal of the crate's, as a host is told it.
 fn refused(error: Error) -> Failure {
-    let failure = Failure::new(error.kind(), error);
+    let failure = Failure::new(error.kind(), error).said_by(&error);
     match error.field() {
         Some(field) => failure.with("field", field.name()),
         None => failure,

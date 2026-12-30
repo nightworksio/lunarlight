@@ -116,8 +116,11 @@ pub const MOST_DRAWN: usize = 24;
 /// A [`Failure`] of its kind, `malformed`, `forbidden_version`,
 /// `trailing`, `zero_trace_id` or `zero_parent_id`.
 pub fn traceparent(text: &str) -> Result<String, Failure> {
-    let read = read_traceparent(text)
-        .map_err(|error| Failure::new(error.kind(), error).explained_by(&error))?;
+    let read = read_traceparent(text).map_err(|error| {
+        Failure::new(error.kind(), error)
+            .explained_by(&error)
+            .said_by(&error)
+    })?;
     Ok(written(&json!({
         "trace_id": read.trace_id().to_string(),
         "parent_id": read.span_id().to_string(),
@@ -180,8 +183,11 @@ pub fn carried(context: &str) -> Result<String, Failure> {
 
 /// The state the header's values `values` say.
 fn state(values: &[String]) -> Result<TraceState, Failure> {
-    TraceState::read(values.iter().map(String::as_str))
-        .map_err(|error| Failure::new(error.kind(), error).explained_by(&error))
+    TraceState::read(values.iter().map(String::as_str)).map_err(|error| {
+        Failure::new(error.kind(), error)
+            .explained_by(&error)
+            .said_by(&error)
+    })
 }
 
 /// Each member of `state`, `[key, value]`, in order.
@@ -220,8 +226,11 @@ const fn remote() -> bool {
 
 /// The context `handed` stands for.
 fn context(handed: Handed) -> Result<SpanContext, Failure> {
-    let read = read_traceparent(&handed.traceparent)
-        .map_err(|error| Failure::new(error.kind(), error).explained_by(&error))?;
+    let read = read_traceparent(&handed.traceparent).map_err(|error| {
+        Failure::new(error.kind(), error)
+            .explained_by(&error)
+            .said_by(&error)
+    })?;
     let state = state(&[handed.tracestate])?;
     let context = if handed.remote {
         read
@@ -558,6 +567,7 @@ fn answer(answer: &str, body: &[u8]) -> Result<Result<Response, HttpError>, Fail
 fn refused(error: &ExportError) -> Failure {
     let failure = Failure::new(error.kind(), error)
         .explained_by(error)
+        .said_by(error)
         .with("records", error.records())
         .with("may_pass", error.may_pass());
     match error {

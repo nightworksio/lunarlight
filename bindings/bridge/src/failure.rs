@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use lunarlight_said::{Said, Says};
 use serde_json::{Map, Value, json};
 
 /// Why an engine did not answer, as a host is told it.
@@ -12,7 +13,8 @@ use serde_json::{Map, Value, json};
 /// was given. `detail` holds what else an engine's error says, by name, for
 /// a package that builds its own error from it: the subtag a tag is refused
 /// for, or every error of a message that cannot be read. It is empty for
-/// most.
+/// most. `said` is the message of its engine's catalog the error is said
+/// by, for a binding that hands it on as data of its own.
 #[derive(Debug, Clone)]
 pub struct Failure {
     /// The name of the kind in every language.
@@ -21,6 +23,12 @@ pub struct Failure {
     pub message: String,
     /// What else the error says, by name.
     pub detail: Map<String, Value>,
+    /// What the engine's error said in no language: the id of its message
+    /// and the arguments it is given, each private one marked so. It is in
+    /// no JSON of the failure, and none where the engine says it in words
+    /// alone. It is boxed so that a failure stays small enough to be
+    /// returned by value.
+    pub said: Option<Box<Said<'static>>>,
     /// The engine's own error, where one is why, which explains itself. It
     /// is in no JSON of the failure.
     #[cfg(feature = "explain")]
@@ -146,8 +154,20 @@ impl Failure {
             kind,
             message: message.to_string(),
             detail: Map::new(),
+            said: None,
             #[cfg(feature = "explain")]
             explained: None,
+        }
+    }
+
+    /// The same, saying what `error`, the engine's own, said of itself by
+    /// a message of its catalog, for a binding that hands that on rather
+    /// than the words alone.
+    #[must_use]
+    pub fn said_by(self, error: &impl Says) -> Self {
+        Self {
+            said: Some(Box::new(error.said().into_owned())),
+            ..self
         }
     }
 
@@ -224,9 +244,9 @@ impl Failure {
 }
 
 /// Two failures are told apart by their kind, their words and their detail,
-/// which are written from the engine's error, so the error adds nothing to
-/// compare: a failure a host is handed back, which carries none, is the one
-/// the engine answered.
+/// which are written from the engine's error, so neither the error nor what
+/// it said adds anything to compare: a failure a host is handed back, which
+/// carries neither, is the one the engine answered.
 impl PartialEq for Failure {
     fn eq(&self, other: &Self) -> bool {
         (self.kind, &self.message, &self.detail) == (other.kind, &other.message, &other.detail)
@@ -286,7 +306,9 @@ pub(crate) fn read<'a, T: serde::Deserialize<'a>>(json: &'a str) -> Result<T, Fa
 #[cfg(any(feature = "locale", feature = "messageformat"))]
 pub(crate) fn tag(error: &lunarlight_locale::TagError) -> Failure {
     use lunarlight_locale::TagError;
-    let failure = Failure::new(error.kind(), error).explained_by(error);
+    let failure = Failure::new(error.kind(), error)
+        .explained_by(error)
+        .said_by(error);
     match error {
         TagError::Malformed { subtag }
         | TagError::Repeated { subtag }
@@ -408,5 +430,23 @@ mod tests {
         );
         let error: &dyn std::error::Error = &failure;
         assert_eq!(error.to_string(), "malformed: the subtag is malformed");
+    }
+
+    #[test]
+    fn a_failure_carries_what_its_error_said_and_writes_none_of_it() {
+        let error = lunarlight_said::Message::new("form.field", "the field is wrong".to_owned())
+            .public("field", "name")
+            .private("given", "hunter2");
+        let plain = Failure::new("malformed", &error);
+        let said = plain.clone().said_by(&error);
+        assert_eq!(plain.said, None);
+        assert_eq!(said.said.as_deref().map(Said::id), Some("form.field"));
+        assert_eq!(
+            said.said.as_deref().map(Said::json),
+            Some(error.said().json())
+        );
+        assert_eq!(said, plain);
+        assert_eq!(said.json(), plain.json());
+        assert!(!format!("{said:?}").contains("hunter2"));
     }
 }

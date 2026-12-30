@@ -199,7 +199,9 @@ impl Message {
                 let unnamed = Failure::new("syntax_error", "");
                 first
                     .map_or(unnamed, |first| {
-                        Failure::new(first.kind(), first).explained_by(first)
+                        Failure::new(first.kind(), first)
+                            .explained_by(first)
+                            .said_by(first)
                     })
                     .with("errors", errors(&found))
             })
@@ -749,13 +751,14 @@ fn unreadable(error: &lunarlight_messageformat::PluralFormsError) -> Failure {
     }]);
     Failure::new(error.kind(), error)
         .explained_by(error)
+        .said_by(error)
         .with("errors", errors)
 }
 
 /// The count `text` writes.
 fn count(text: &str) -> Result<u64, Failure> {
     lunarlight_messageformat::PluralForms::count(text)
-        .map_err(|refused| Failure::new(refused.kind(), refused))
+        .map_err(|refused| Failure::new(refused.kind(), &refused).said_by(&refused))
 }
 
 fn names(categories: &[Category]) -> Vec<&'static str> {
@@ -806,7 +809,11 @@ impl PluralForms {
         self.0
             .evaluate(self::count(count)?)
             .map(|value| value.to_string())
-            .map_err(|error| Failure::new(error.kind(), error).explained_by(&error))
+            .map_err(|error| {
+                Failure::new(error.kind(), error)
+                    .explained_by(&error)
+                    .said_by(&error)
+            })
     }
 
     /// The form gettext takes for `count`, in decimal: the value of the

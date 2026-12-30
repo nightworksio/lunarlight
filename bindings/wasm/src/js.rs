@@ -27,11 +27,14 @@ pub fn versions() -> String {
 /// `detail` that holds each text the failure says more by its name, as
 /// `timing` names which time of a delivery is refused. The detail is an
 /// object of its own, so no name of it stands in for one of the error's.
+/// What the engine's error said in no language is not handed to a host of
+/// the module, which has its words.
 fn thrown(
     Failure {
         kind,
         message,
         detail,
+        ..
     }: Failure,
 ) -> JsValue {
     let error = Error::new(&message);
