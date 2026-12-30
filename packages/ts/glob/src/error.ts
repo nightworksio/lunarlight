@@ -1,7 +1,7 @@
 // Why a glob is refused, why a path does not stay below its root, or why a glob cannot write a path
 // back, by the name each kind has in every language, and the words the Rust crate says it in.
 
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -47,10 +47,8 @@ const SAID: Readonly<Record<Kind, (first: number, most: number) => Message>> = {
  * Why a glob is refused, why a path does not stay below its root, or why a glob cannot write a path
  * back. It holds a number at most and nothing of the text, so it may be printed anywhere.
  */
-export class GlobError extends Error implements Says {
+export class GlobError extends KindedError<Kind> {
     override readonly name = 'GlobError';
-    /** The kind, the same in every language: what a caller matches on, and a vector expects. */
-    readonly kind: Kind;
     /**
      * Of a glob that is `too_long`, or a slot's text that is `slot_too_long`, how long it is in
      * bytes of UTF-8; otherwise `undefined`.
@@ -60,8 +58,6 @@ export class GlobError extends Error implements Says {
     readonly most: number | undefined;
     /** Of `unknown_form`, where the slot's `{` is in the glob, in bytes; otherwise `undefined`. */
     readonly at: number | undefined;
-    /** What it says, in no language. */
-    readonly said: Said;
 
     /** @internal */
     constructor(kind: Exclude<Kind, Measured | 'unknown_form'>);
@@ -70,10 +66,7 @@ export class GlobError extends Error implements Says {
     /** @internal */
     constructor(kind: Measured, length: number, most: number);
     constructor(kind: Kind, first?: number, most?: number) {
-        const message = SAID[kind](first ?? 0, most ?? 0);
-        super(message.english);
-        this.said = message.said;
-        this.kind = kind;
+        super(kind, SAID[kind](first ?? 0, most ?? 0));
         this.length = kind === 'unknown_form' ? undefined : first;
         this.most = most;
         this.at = kind === 'unknown_form' ? first : undefined;
