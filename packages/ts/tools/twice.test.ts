@@ -654,7 +654,7 @@ const CONTROL_TELLER = 'packages/ts/bytes/src/text.ts:isControl';
 const CONTROL_OTHERS: Readonly<Record<string, string>> = {
     'packages/ts/bytes/src/text.ts:ESCAPED':
         "it is the set Rust's `escape_debug` escapes, of which `Cc` is one category among several, read in one pattern over a text",
-    'packages/ts/jsonld/src/html/decode.ts:character':
+    'packages/ts/xml/src/decode.ts:character':
         'it is the range of a numeric reference that HTML reads as Windows-1252, which is no question of a control',
     'packages/ts/yaml/src/spell.ts:escaped':
         "it chooses YAML's `\\x` escape of two digits, which reaches U+009F, over `\\u` of four",
