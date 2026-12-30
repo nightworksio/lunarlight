@@ -10,7 +10,8 @@ use super::{ConfigError, Limits, never_made};
 use crate::thrown::made_by_factories;
 
 /// A value of an environment file, which may be a credential: a dump shows
-/// whether it refers to another, and never what it says.
+/// whether it refers to another and whether it inherits, and never what it
+/// says.
 #[php_class]
 #[php(name = "Lunarlight\\Config\\DotenvValue")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -19,6 +20,7 @@ use crate::thrown::made_by_factories;
 pub struct DotenvValue {
     text: String,
     refers: bool,
+    inherits: bool,
 }
 
 #[php_impl]
@@ -34,6 +36,13 @@ impl DotenvValue {
     pub fn get_refers(&self) -> bool {
         self.refers
     }
+
+    /// Whether the file names the key alone, so Compose takes its value
+    /// from the environment it runs in; its text is then empty.
+    #[php(getter)]
+    pub fn get_inherits(&self) -> bool {
+        self.inherits
+    }
 }
 
 impl DotenvValue {
@@ -42,6 +51,7 @@ impl DotenvValue {
         Self {
             text: value.text().to_owned(),
             refers: value.refers(),
+            inherits: value.inherits(),
         }
     }
 }

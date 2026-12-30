@@ -59,7 +59,9 @@ final class ConfigClassesTest extends TestCase
         self::assertSame(['APP_ENV', 'APP_KEY', 'URL', 'MAIL_FROM'], $file->keys());
         self::assertSame(['a$b', false], [$file->get('APP_KEY')?->text(), $file->get('APP_KEY')?->refers]);
         self::assertTrue($file->get('URL')?->refers);
+        self::assertFalse($file->get('URL')->inherits);
         self::assertNull($file->get('NONE'));
+        self::assertTrue(Dotenv::read("TOKEN\n")->get('TOKEN')?->inherits);
         self::assertSame(['APP_ENV', 'production'], [$file->settings()[0][0], $file->settings()[0][1]->text()]);
     }
 
