@@ -331,7 +331,7 @@ fn the_faults_are_found_in_the_order_a_head_is_read() {
 fn each_refusal_has_its_kind_and_status() {
     let address = IpAddr::from([10, 0, 0, 7]);
     let Err(NotADial::Host(host)) = Dial::plain("a_b", 1) else {
-        unreachable!("a_b is no host name")
+        panic!("a_b is no host name")
     };
     for (refusal, kind, status) in [
         (Refused::Head, "head", 400),
@@ -545,7 +545,7 @@ fn each_refusal_says_what_is_wrong_and_never_what_the_head_says() {
     let host = refused("CONNECT a_secret.out-there:443 HTTP/1.0\r\n\r\n");
     assert_eq!(host, "host");
     let Err(why) = read("CONNECT a_secret.out-there:443 HTTP/1.0\r\n\r\n") else {
-        unreachable!()
+        panic!()
     };
     let said = why.to_string();
     assert!(
