@@ -125,6 +125,9 @@ pub(super) fn chain(input: &Value) -> Result<Value, &'static str> {
     if input.get("keys_dates") == Some(&Value::Bool(false)) {
         check = check.ignoring_the_keys_dates();
     }
+    if input.get("roots_dates") == Some(&Value::Bool(false)) {
+        check = check.ignoring_the_roots_dates();
+    }
     let lists: Option<Vec<RevocationList>> = input.get("lists").map(|lists| {
         let lists = lists.as_array().unwrap().iter();
         lists
@@ -254,7 +257,9 @@ pub(super) fn issue(input: &Value, expected: &Value) -> Result<Value, &'static s
     assert_eq!(made.key(), &certified);
     let now = jiff::Timestamp::from_second(made.not_before()).unwrap();
     let verifier = RustCrypto::verifying();
-    let check = Check::new(&roots, now);
+    // It is checked at its own first second, which may be before the
+    // authority's.
+    let check = Check::new(&roots, now).ignoring_the_roots_dates();
     let checked =
         lunarlight_testkit::poll_once(check.verify(&verifier, std::slice::from_ref(&made)));
     assert_eq!(checked, std::task::Poll::Ready(Ok(())));

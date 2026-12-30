@@ -44,7 +44,10 @@
 //! 5. The last is signed, under its issuer's name, by one of the roots,
 //!    whether it is a certificate the root issued or an issue of the root
 //!    itself. The key's own certificate is never its own anchor: one that
-//!    has a root's name and key is that root, and vouches for no key.
+//!    has a root's name and key is that root, and vouches for no key. That
+//!    root holds at the moment of checking, unless the caller sets the
+//!    roots' dates aside ([`Check::ignoring_the_roots_dates`]); where
+//!    several roots signed it, one that holds is enough.
 //! 6. Each certificate bears only names the authorities above it, that root
 //!    among them, may vouch for, as [`NameConstraints`] says, marked
 //!    critical or not. A certificate issued under its own name, an
@@ -57,10 +60,13 @@
 //!    back, as [`RevocationList`] says. A certificate nobody answers for is
 //!    refused.
 //!
-//! The roots are held to no dates. A root is a trust anchor the caller
-//! chose, a name and a key, and not a certificate the chain relies on for
-//! its validity (RFC 5280, section 6.1.1, takes the anchor's name and key
-//! alone), so one past its own dates still anchors a chain.
+//! A root is held to its dates though RFC 5280 (section 6.1.1) takes a
+//! trust anchor's name and key alone and leaves the rest to whoever trusts
+//! it: roots often come from a file that is rarely refreshed, a vendor's
+//! list or a pinned authority, and expiry is the one way a root is retired
+//! that needs nobody to change that file. A root's other fields, whether
+//! it says it is an authority and how long a path it allows, are not read:
+//! the caller chose it.
 //!
 //! Nothing here asks anybody anything: the caller fetches each revocation
 //! list from where [`Certificate::revocation_points`] says it is, and the

@@ -93,9 +93,11 @@ What is here:
   another.
 - `x509`, an X.509 certificate read whole within bounds, and a chain
   of them checked through `Verifier` to roots the caller gives, at the
-  moment the caller's clock gives: each authority one by its
-  constraints, each link signed under an algorithm the caller accepts
-  (RSA over SHA-1 only where it says so), and a critical extension not
+  moment the caller's clock gives: each certificate and the root held
+  to its dates (the key's own and the root's set aside where the caller
+  says so), each authority one by its constraints, each link signed
+  under an algorithm the caller accepts (RSA over SHA-1 only where it
+  says so), and a critical extension not
   understood refused, each certificate bearing only names the
   authorities above it may vouch for by their name constraints
   (`x509::NameConstraints`). A JWS that carries its key's certificates in

@@ -63,14 +63,15 @@ enum Dated {
 }
 
 /// How a chain is checked: to which roots, at what moment, under which
-/// algorithms, whether the key's own certificate is held to its dates, and
-/// against which revocation lists.
+/// algorithms, whether the key's own certificate and the root are held to
+/// their dates, and against which revocation lists.
 #[derive(Debug, Clone, Copy)]
 pub struct Check<'a> {
     roots: &'a [Certificate],
     now: Timestamp,
     accepted: &'a [Algorithm],
     dated: Dated,
+    roots_dated: bool,
     lists: Option<&'a [RevocationList]>,
 }
 
@@ -93,7 +94,13 @@ pub const ACCEPTED: [Algorithm; 11] = [
 
 impl<'a> Check<'a> {
     /// A check to `roots` at `now`, under [`ACCEPTED`], with every
-    /// certificate held to its dates.
+    /// certificate held to its dates, the root that ends the chain too.
+    ///
+    /// RFC 5280 leaves a root's dates to whoever trusts it. They are read
+    /// here, since a root that was retired by letting it expire would
+    /// otherwise keep vouching for as long as a list of roots is not
+    /// changed by hand, and expiry is the one retirement that comes by
+    /// itself.
     #[must_use]
     pub const fn new(roots: &'a [Certificate], now: Timestamp) -> Self {
         Self {
@@ -101,6 +108,7 @@ impl<'a> Check<'a> {
             now,
             accepted: &ACCEPTED,
             dated: Dated::Every,
+            roots_dated: true,
             lists: None,
         }
     }
@@ -118,6 +126,17 @@ impl<'a> Check<'a> {
     pub const fn ignoring_the_keys_dates(self) -> Self {
         Self {
             dated: Dated::ButTheKeys,
+            ..self
+        }
+    }
+
+    /// The same check, with the dates of the roots set aside: for a caller
+    /// that holds each root to dates of its own, as one that keeps when an
+    /// authority was trusted does.
+    #[must_use]
+    pub const fn ignoring_the_roots_dates(self) -> Self {
+        Self {
+            roots_dated: false,
             ..self
         }
     }
@@ -207,6 +226,11 @@ impl<'a> Check<'a> {
                     .await
                     .is_ok()
             {
+                // Another issue of the root may still hold.
+                if self.roots_dated && !root.holds_at(self.now) {
+                    refused = ChainError::RootOutOfDate;
+                    continue;
+                }
                 // Another issue of the root may constrain nothing.
                 if let Err(outside) = constrained(chain, root) {
                     refused = outside;

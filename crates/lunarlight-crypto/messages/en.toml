@@ -304,6 +304,10 @@ message = "a certificate of the chain is not signed by its issuer"
 note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
 message = "the chain does not end in a certificate one of the roots signed"
 
+[chain.root_out_of_date]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
+message = "the root that signed the chain does not hold at this moment"
+
 [chain.unreadable_constraints]
 note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. Name constraints are the names an authority may vouch for."
 message = "the name constraints of an authority of the chain are not ones that are read here"
@@ -762,6 +766,10 @@ message = "Check the clock; otherwise a certificate has expired, and the key has
 [explained.chain.no_root]
 note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
 message = "Give the roots of whoever certifies these keys; a chain to no root given is never trusted."
+
+[explained.chain.root_out_of_date]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
+message = "Give the root's newer issue in place of the one that expired; a root past its dates is trusted only where the caller sets them aside."
 
 [explained.chain.revoked]
 note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."

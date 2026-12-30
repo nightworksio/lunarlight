@@ -177,6 +177,65 @@ fn certificates_out_of_date_are_refused_and_the_keys_own_dates_can_be_set_aside(
 }
 
 #[test]
+fn a_root_out_of_date_anchors_nothing_unless_its_dates_are_set_aside() {
+    let root = Authority::root("root", 1);
+    let own = root.certify(Vec::new());
+    let chain = [own.clone()];
+    let mut draft = Draft::new("root", &root.key, "root").with(vec![authority(None)]);
+    draft.not_after = utc("260101000000Z");
+    let expired = draft.certificate(&root.key);
+    let roots = [expired.clone()];
+    let check = Check::new(&roots, moment());
+    assert_eq!(
+        ready(check.verify(&Fake, &chain)),
+        Err(ChainError::RootOutOfDate)
+    );
+    let lenient = check.ignoring_the_roots_dates();
+    assert_eq!(ready(lenient.verify(&Fake, &chain)), Ok(()));
+    // Its dates are its own: the keys' set aside, it is still held to them.
+    let keys = check.ignoring_the_keys_dates();
+    assert_eq!(
+        ready(keys.verify(&Fake, &chain)),
+        Err(ChainError::RootOutOfDate)
+    );
+    // Another issue of the root that holds is enough, in either order.
+    let both = [expired.clone(), root.certificate.clone()];
+    assert_eq!(
+        ready(Check::new(&both, moment()).verify(&Fake, &chain)),
+        Ok(())
+    );
+    let both = [root.certificate.clone(), expired];
+    assert_eq!(
+        ready(Check::new(&both, moment()).verify(&Fake, &chain)),
+        Ok(())
+    );
+    // A root of the name that signed nothing is no root of it, whatever
+    // its dates.
+    let forged = Authority::root("root", 9).certify(Vec::new());
+    assert_eq!(
+        ready(check.verify(&Fake, &[forged])),
+        Err(ChainError::NoRoot)
+    );
+    // A root not yet in force is out of date too, and one in force from
+    // its first second to its last holds.
+    let mut draft = Draft::new("root", &root.key, "root").with(vec![authority(None)]);
+    draft.not_before = utc("260601000001Z");
+    let early = [draft.certificate(&root.key)];
+    assert_eq!(
+        ready(Check::new(&early, moment()).verify(&Fake, &chain)),
+        Err(ChainError::RootOutOfDate)
+    );
+    let mut draft = Draft::new("root", &root.key, "root").with(vec![authority(None)]);
+    draft.not_before = utc("260601000000Z");
+    draft.not_after = utc("260601000000Z");
+    let instant = [draft.certificate(&root.key)];
+    assert_eq!(
+        ready(Check::new(&instant, moment()).verify(&Fake, &chain)),
+        Ok(())
+    );
+}
+
+#[test]
 fn a_certificate_holds_from_its_first_moment_to_its_last() {
     let certificate = Draft::new("own", &key(7), "root").certificate(&key(1));
     let first: Timestamp = "2025-01-01T00:00:00Z".parse().unwrap();

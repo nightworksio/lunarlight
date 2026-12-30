@@ -103,6 +103,9 @@ pub enum ChainError {
     Unsigned,
     /// The last certificate is signed by none of the roots.
     NoRoot,
+    /// The root that signed the last certificate does not hold at the
+    /// moment of checking, and no other root that holds signed it.
+    RootOutOfDate,
     /// An authority's name constraints are not ones that are read here.
     UnreadableConstraints,
     /// A certificate bears a name of a kind its authority constrains that
@@ -135,6 +138,7 @@ impl ChainError {
             Self::UnacceptedAlgorithm => "unaccepted_algorithm",
             Self::Unsigned => "unsigned",
             Self::NoRoot => "no_root",
+            Self::RootOutOfDate => "root_out_of_date",
             Self::UnreadableConstraints => "unreadable_constraints",
             Self::UncomparedName => "uncompared_name",
             Self::OutsideConstraints => "outside_constraints",
@@ -157,6 +161,7 @@ impl ChainError {
             Self::UnacceptedAlgorithm => messages::chain_unaccepted_algorithm(),
             Self::Unsigned => messages::chain_unsigned(),
             Self::NoRoot => messages::chain_no_root(),
+            Self::RootOutOfDate => messages::chain_root_out_of_date(),
             Self::UnreadableConstraints => messages::chain_unreadable_constraints(),
             Self::UncomparedName => messages::chain_uncompared_name(),
             Self::OutsideConstraints => messages::chain_outside_constraints(),
