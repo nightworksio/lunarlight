@@ -20,10 +20,12 @@
 //!   `"spent"`, and `rule` the rule that decided as `{ "allow", "pattern",
 //!   "line" }`, or `null`.
 //! - `sitemap/read/…`: `input` is `{ "text" }` or `{ "base64" }`, where the
-//!   bytes are not UTF-8, with `"limits"`, which may be left out. `expect`
-//!   is `{ "ok": { "index", "skipped", "entries" } }`, each entry `{ "loc",
-//!   "lastmod", "changefreq", "priority", "images" }`, a text it does not
-//!   say `null`; or the kind of the refusal: `too_large`, `encoding`,
+//!   bytes are not UTF-8, with `"limits"`, which may be left out, and
+//!   `"url"`, the URL the sitemap was read from, which may be left out too.
+//!   `expect` is `{ "ok": { "index", "skipped", "entries" } }`, each entry
+//!   `{ "loc", "lastmod", "changefreq", "priority", "images" }`, a text it
+//!   does not say `null`, and with a `url`, `"within"`, whether its address
+//!   is within the sitemap's site; or the kind of the refusal: `too_large`, `encoding`,
 //!   `xml`, `too_deep`, `not_a_sitemap` or `too_many`, with `"line"`, the
 //!   line its byte is on, for every kind but `xml`, whose byte each reader
 //!   says for itself.
@@ -126,6 +128,7 @@ mod runner {
         base64: Option<String>,
         #[serde(default)]
         limits: Bounds,
+        url: Option<String>,
     }
 
     /// An entry as a vector writes it.
@@ -207,11 +210,20 @@ mod runner {
             _ => panic!("a sitemap is a text or base64"),
         };
         match Sitemap::read(&bytes, fetched.limits.limits()) {
-            Ok(sitemap) => json!({ "ok": {
-                "index": sitemap.is_index(),
-                "skipped": sitemap.skipped(),
-                "entries": sitemap.entries().iter().map(entry).collect::<Vec<_>>(),
-            } }),
+            Ok(sitemap) => {
+                let entries = sitemap.entries().iter().map(|listed| {
+                    let mut said = entry(listed);
+                    if let (Some(url), Json::Object(fields)) = (&fetched.url, &mut said) {
+                        fields.insert("within".to_owned(), json!(sitemap.within(url, listed)));
+                    }
+                    said
+                });
+                json!({ "ok": {
+                    "index": sitemap.is_index(),
+                    "skipped": sitemap.skipped(),
+                    "entries": entries.collect::<Vec<_>>(),
+                } })
+            }
             Err(error) => {
                 error_on_line(error.kind(), (error.kind() != "xml").then(|| error.line()))
             }
