@@ -364,6 +364,12 @@ test.each([
         {},
     ],
     [
+        messages.chainRootOutOfDate(),
+        'the root that signed the chain does not hold at this moment',
+        'crypto.chain.root_out_of_date',
+        {},
+    ],
+    [
         messages.chainUnreadableConstraints(),
         'the name constraints of an authority of the chain are not ones that are read here',
         'crypto.chain.unreadable_constraints',

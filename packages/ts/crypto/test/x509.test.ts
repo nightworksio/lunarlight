@@ -84,8 +84,21 @@ test('a check made into another leaves the one it was made from as it was', asyn
     });
     await check.verify(verify, [own, ROOT]);
     const late = new Check([ROOT], new Date('2040-01-01T00:00:00Z'));
-    await expect(late.ignoringTheKeysDates().verify(verify, [own])).resolves.toBeUndefined();
     await expect(late.verify(verify, [own])).rejects.toMatchObject({ kind: 'out_of_date' });
+    // The root is held to its dates as well, unless they are set aside too.
+    await expect(late.ignoringTheKeysDates().verify(verify, [own])).rejects.toMatchObject({
+        kind: 'root_out_of_date',
+    });
+    const lenient = late.ignoringTheKeysDates().ignoringTheRootsDates();
+    await expect(lenient.verify(verify, [own])).resolves.toBeUndefined();
+    const either = late.ignoringTheRootsDates().ignoringTheKeysDates().accepting(['Ed25519']);
+    await expect(either.verify(verify, [own])).resolves.toBeUndefined();
+    await expect(late.ignoringTheRootsDates().verify(verify, [own])).rejects.toMatchObject({
+        kind: 'out_of_date',
+    });
+    await expect(narrow.ignoringTheRootsDates().verify(verify, [own, ROOT])).rejects.toMatchObject({
+        kind: 'unaccepted_algorithm',
+    });
     expect(x509.ACCEPTED).not.toContain('RsaPkcs1Sha1');
     expect(x509.ACCEPTED).toHaveLength(11);
 });
