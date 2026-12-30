@@ -5,7 +5,7 @@
     "under": "YSBrZXkgZXZlcnkgaW1wbGVtZW50YXRpb24gc2VhbHMgdGhlc2UgdW5kZXI=",
     "purpose": "token",
     "bound": "aW5zdGFsbGF0aW9uOjQy",
-    "sealed": "AAECAwQFBgcICQoLk155FQ5fwU6zgoRf+gTAkA=="
+    "sealed": "EBESExQVFhcYGRobHB0eHwABAgMEBQYHCAkKC0yLDfQC9lu29BnNYa1ToXA="
   },
   "expect": {
     "ok": ""

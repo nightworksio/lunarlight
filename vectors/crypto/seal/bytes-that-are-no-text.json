@@ -6,9 +6,9 @@
     "purpose": "blob",
     "bound": "AP+A",
     "plain": "AAEC/f7/",
-    "nonce": "000102030405060708090a0b"
+    "drawn": "101112131415161718191a1b1c1d1e1f000102030405060708090a0b"
   },
   "expect": {
-    "ok": "AAECAwQFBgcICQoLKeOrRcXKPYDMWxCyYs0IwSFUeh+3Hw=="
+    "ok": "EBESExQVFhcYGRobHB0eHwABAgMEBQYHCAkKC4MnIYbuQ8Xb1L5HVNnK7vGuC3vYfbo="
   }
 }

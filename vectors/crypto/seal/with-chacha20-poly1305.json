@@ -6,10 +6,10 @@
     "purpose": "token",
     "bound": "aW5zdGFsbGF0aW9uOjQy",
     "plain": "YSB0b2tlbiB0aGF0IHdhcyBtaW50ZWQ=",
-    "nonce": "000102030405060708090a0b",
+    "drawn": "101112131415161718191a1b1c1d1e1f000102030405060708090a0b",
     "cipher": "ChaCha20-Poly1305"
   },
   "expect": {
-    "ok": "AAECAwQFBgcICQoLvCawK6P87bs6/lEbfhyXyDMbspKZwqHay55lXaDBdK9JP6o0lZoL"
+    "ok": "EBESExQVFhcYGRobHB0eHwABAgMEBQYHCAkKCxIYXP4yfRTsJUYT59F4G+btYNnHaSaEvA81JiBbjjivuyfN5h+XiQ=="
   }
 }
