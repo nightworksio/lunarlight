@@ -75,6 +75,8 @@ final class Webhooks {
             Map<String, @Nullable Object> shown =
                     Vectors.field("proof", Word.of(accepted.proof()));
             shown.put("id", accepted.id());
+            shown.put("key", accepted.key());
+            shown.put("digest", accepted.digest());
             return shown;
         }
     }
