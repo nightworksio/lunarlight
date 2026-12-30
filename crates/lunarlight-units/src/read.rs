@@ -155,8 +155,8 @@ fn digits(number: &str) -> Result<(&str, &str), Error> {
         Some(_) => return Err(Error::Number),
         None => (number, ""),
     };
-    let decimal = |part: &str| part.bytes().all(|digit| digit.is_ascii_digit());
-    if whole.is_empty() || !decimal(whole) || !decimal(fraction) {
+    let fractional = fraction.is_empty() || lunarlight_bytes::digits(fraction);
+    if !lunarlight_bytes::digits(whole) || !fractional {
         return Err(Error::Number);
     }
     Ok((whole, fraction))
@@ -169,16 +169,9 @@ fn digits(number: &str) -> Result<(&str, &str), Error> {
 /// 2⁶⁰ bytes, so their product is less than 2¹²⁰; the whole number is held
 /// to 64 bits as it is read, and times a unit less than 2¹²⁴.
 fn bytes(whole: &str, fraction: &str, unit: u64) -> Option<u64> {
-    let whole = whole.bytes().try_fold(0_u64, |number, digit| {
-        number
-            .checked_mul(10)?
-            .checked_add(u64::from(digit.saturating_sub(b'0')))
-    })?;
-    let part = fraction.bytes().fold(0_u128, |number, digit| {
-        number
-            .saturating_mul(10)
-            .saturating_add(u128::from(digit.saturating_sub(b'0')))
-    });
+    let whole = lunarlight_bytes::decimal(whole, u64::MAX)?;
+    // No fraction is none, and one of at most 18 digits is less than 10¹⁸.
+    let part = u128::from(lunarlight_bytes::decimal(fraction, u64::MAX).unwrap_or_default());
     let unit = u128::from(unit);
     let scale = 10_u128.pow(u32::try_from(fraction.len()).ok()?);
     // To the nearest byte, a half up: ⌊(2 × part × unit + scale) ÷ 2 × scale⌋.

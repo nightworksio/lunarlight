@@ -343,7 +343,7 @@ fn counted(text: &str) -> Result<(&str, Unit), Error> {
 ///
 /// [`Error::Number`] where it is anything else.
 fn digits(number: &str) -> Result<&str, Error> {
-    if number.is_empty() || !number.bytes().all(|digit| digit.is_ascii_digit()) {
+    if !lunarlight_bytes::digits(number) {
         return Err(Error::Number);
     }
     Ok(number)
@@ -351,11 +351,7 @@ fn digits(number: &str) -> Result<&str, Error> {
 
 /// The whole number decimal `digits` write, where 64 bits hold it.
 fn value(digits: &str) -> Option<u64> {
-    digits.bytes().try_fold(0_u64, |number, digit| {
-        number
-            .checked_mul(10)?
-            .checked_add(u64::from(digit.saturating_sub(b'0')))
-    })
+    lunarlight_bytes::decimal(digits, u64::MAX)
 }
 
 #[cfg(test)]
