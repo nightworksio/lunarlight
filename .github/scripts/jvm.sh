@@ -42,7 +42,7 @@ packages=packages/jvm
 phone=hls,http,schedule,secret
 full=cassette,cloudevents,doctor,egress,locale
 full+=,messageformat,messageformat-dates,messageformat-lists,messageformat-numbers
-full+=,problem,redact,secret,statement,trace
+full+=,openid,problem,redact,secret,statement,trace
 full+=,webhook,webhook-id-token,webhook-sign
 # The bytes of a jar are nothing beside a log read three times faster.
 full+=,fast-patterns
