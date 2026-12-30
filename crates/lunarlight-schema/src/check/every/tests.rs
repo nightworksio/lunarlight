@@ -89,7 +89,7 @@ fn a_place_shows_its_failure_and_never_the_keys_of_the_value() {
 /// or the kind it is refused by.
 fn spent(schema: &str, value: &str, work: u64) -> Result<usize, &'static str> {
     let limits = Limits::new().work(work);
-    let schema = Schema::read_all("", &[("", schema)], &limits).unwrap();
+    let schema = Schema::read_all("", &[("", schema)], limits).unwrap();
     schema
         .check_every(value, 16)
         .map(|every| every.places().len())
@@ -401,7 +401,7 @@ fn a_walk_agrees_with_a_check_on_whether_a_value_holds() {
 
 /// A schema of each item's own, read within `limits`.
 fn read(limits: Limits) -> Schema {
-    Schema::read_all("", &[("", r#"{"items": {}}"#)], &limits).unwrap()
+    Schema::read_all("", &[("", r#"{"items": {}}"#)], limits).unwrap()
 }
 
 #[test]

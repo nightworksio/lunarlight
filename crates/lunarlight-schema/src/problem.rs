@@ -116,7 +116,7 @@ mod tests {
     #[test]
     fn each_kind_says_what_it_means_and_what_to_do() {
         let tight = Limits::new().nesting(1);
-        let deep = Schema::read_all("", &[("", r#"{"items": {"items": {}}}"#)], &tight).unwrap();
+        let deep = Schema::read_all("", &[("", r#"{"items": {"items": {}}}"#)], tight).unwrap();
         let cases = [
             (refused("{"), "The schema cannot be read.", UNREAD),
             (
@@ -165,7 +165,7 @@ mod tests {
                 UNTAKEN,
             ),
             (
-                Schema::read_all("", &[("", "{}")], &Limits::new().schemas(0)).unwrap_err(),
+                Schema::read_all("", &[("", "{}")], Limits::new().schemas(0)).unwrap_err(),
                 "The schema is larger than this application takes.",
                 LARGER,
             ),
@@ -175,7 +175,7 @@ mod tests {
                 UNFINISHED,
             ),
             (
-                Schema::read_all("", &[("", "{}")], &Limits::new().bytes(2))
+                Schema::read_all("", &[("", "{}")], Limits::new().bytes(2))
                     .unwrap()
                     .check("[1]")
                     .unwrap_err(),
@@ -183,7 +183,7 @@ mod tests {
                 LARGER,
             ),
             (
-                Schema::read_all("", &[("", "{}")], &Limits::new().depth(0)).unwrap_err(),
+                Schema::read_all("", &[("", "{}")], Limits::new().depth(0)).unwrap_err(),
                 "The schema is larger than this application takes.",
                 LARGER,
             ),

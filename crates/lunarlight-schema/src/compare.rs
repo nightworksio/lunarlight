@@ -36,6 +36,7 @@ use crate::number::Decimal;
 
 /// How a part of a contract changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum What {
     /// It is new: a type, a field or a variant.
     Added,
@@ -91,6 +92,7 @@ impl What {
 
 /// One change, where it is, and whom it breaks.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Change {
     /// Where it is, as a client addresses it: a type's name, `.` and a
     /// field's, `[]` for a list's items, `{}` for a map's values, `[n]` for

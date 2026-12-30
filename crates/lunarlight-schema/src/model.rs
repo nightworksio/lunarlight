@@ -66,6 +66,7 @@ impl Model {
 
 /// A named type.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Definition {
     /// Its name: its key in `$defs`, or its document's.
     pub name: String,
@@ -77,6 +78,7 @@ pub struct Definition {
 
 /// What a type is made of.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Shape {
     /// Fields by name.
     Struct(Struct),
@@ -91,6 +93,7 @@ pub enum Shape {
 
 /// Fields by name, and what other members an object may have.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Struct {
     /// The fields, in the order they are written.
     pub fields: Vec<Field>,
@@ -100,6 +103,7 @@ pub struct Struct {
 
 /// What members an object may have beside its fields.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Rest {
     /// None: `additionalProperties` is `false`.
     Closed,
@@ -111,6 +115,7 @@ pub enum Rest {
 
 /// A field of a struct.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Field {
     /// Its name, as the JSON writes it.
     pub name: String,
@@ -124,6 +129,7 @@ pub struct Field {
 
 /// A union told apart by the constant under one name.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Tagged {
     /// The name the constant is under.
     pub tag: String,
@@ -133,6 +139,7 @@ pub struct Tagged {
 
 /// One variant of a tagged union.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Variant {
     /// The constant its tag holds.
     pub value: String,
@@ -144,6 +151,7 @@ pub struct Variant {
 
 /// A type.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Type {
     /// Any value: a schema that says nothing of it.
     Any,
@@ -175,6 +183,7 @@ pub enum Type {
 
 /// A value of a closed set.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Constant {
     /// `null`.
     Null,
@@ -184,6 +193,28 @@ pub enum Constant {
     Number(String),
     /// A string.
     String(String),
+}
+
+impl Struct {
+    /// The fields `fields`, in their order, with the other members `rest`
+    /// says, as a caller builds one to compare or write.
+    #[must_use]
+    pub const fn new(fields: Vec<Field>, rest: Rest) -> Self {
+        Self { fields, rest }
+    }
+}
+
+impl Field {
+    /// The field `name` of the type `ty`, `required` or not, with no doc.
+    #[must_use]
+    pub const fn new(name: String, ty: Type, required: bool) -> Self {
+        Self {
+            name,
+            ty,
+            required,
+            doc: None,
+        }
+    }
 }
 
 impl Constant {

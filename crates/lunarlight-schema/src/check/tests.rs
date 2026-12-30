@@ -287,7 +287,7 @@ fn a_condition_chooses_the_schema_applied() {
 
 #[test]
 fn a_check_is_held_to_the_work_and_nesting_the_limits_take() {
-    let read = |limits: Limits| Schema::read_all("", &[("", r#"{"items": {}}"#)], &limits).unwrap();
+    let read = |limits: Limits| Schema::read_all("", &[("", r#"{"items": {}}"#)], limits).unwrap();
     let error = read(Limits::new().work(2)).check("[1, 2]").unwrap_err();
     assert_eq!(error.kind(), "too_much");
     assert_eq!(
@@ -311,7 +311,7 @@ fn a_check_is_held_to_the_work_and_nesting_the_limits_take() {
     // One for the schema, and the pattern's two instructions for each
     // character and one.
     let pattern =
-        Schema::read_all("", &[("", r#"{"pattern": "a"}"#)], &Limits::new().work(5)).unwrap();
+        Schema::read_all("", &[("", r#"{"pattern": "a"}"#)], Limits::new().work(5)).unwrap();
     assert!(pattern.check(r#""a""#).unwrap().is_none());
     assert_eq!(pattern.check(r#""aaaa""#).unwrap_err().kind(), "too_much");
     // One for the schema, and one for a string looked up among the strings
@@ -320,7 +320,7 @@ fn a_check_is_held_to_the_work_and_nesting_the_limits_take() {
     let listed = Schema::read_all(
         "",
         &[("", r#"{"enum": [1, null, "a", "b", "c", "d"]}"#)],
-        &Limits::new().work(2),
+        Limits::new().work(2),
     )
     .unwrap();
     assert!(listed.check(r#""d""#).unwrap().is_none());
@@ -336,7 +336,7 @@ fn a_check_is_held_to_the_work_and_nesting_the_limits_take() {
     // One for the schema, and one for each member looked up, by a name of
     // the schema or, under `additionalProperties`, among its names.
     let looked = |schema: &str, work: u64| {
-        Schema::read_all("", &[("", schema)], &Limits::new().work(work)).unwrap()
+        Schema::read_all("", &[("", schema)], Limits::new().work(work)).unwrap()
     };
     let required = r#"{"required": ["a", "b", "c"]}"#;
     let value = r#"{"a": 1, "b": 2, "c": 3}"#;
@@ -363,7 +363,7 @@ fn a_check_is_held_to_the_work_and_nesting_the_limits_take() {
 /// What `value` held to `schema` answers with `work` to spend: the keyword
 /// it is first off by, or the kind it is refused by.
 fn within(schema: &str, value: &str, work: u64) -> Result<Option<&'static str>, &'static str> {
-    Schema::read_all("", &[("", schema)], &Limits::new().work(work))
+    Schema::read_all("", &[("", schema)], Limits::new().work(work))
         .unwrap()
         .check(value)
         .map(|failure| failure.map(|failure| failure.keyword()))
@@ -462,7 +462,7 @@ fn a_value_that_is_not_json_is_named_by_its_line_and_byte() {
     assert_eq!(error.kind(), "end");
     assert_eq!(error.document(), None);
     assert_eq!((error.line(), error.offset()), (Some(1), Some(3)));
-    let deep = Schema::read_all("", &[("", "{}")], &Limits::new().depth(1)).unwrap();
+    let deep = Schema::read_all("", &[("", "{}")], Limits::new().depth(1)).unwrap();
     let error = deep.check("[[]]").unwrap_err();
     assert_eq!(
         (error.reason(), error.offset()),
