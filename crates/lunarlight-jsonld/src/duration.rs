@@ -9,7 +9,7 @@
 use std::time::Duration;
 
 use lunarlight_said::Message;
-use lunarlight_units::time::{Unit, decimal};
+use lunarlight_units::time::{Unit, decimal, iso8601};
 
 use crate::messages;
 
@@ -126,110 +126,45 @@ pub fn read_duration(text: &str) -> Result<Duration, DurationError> {
 
 /// The parts of `text`, each its number, with a `.` before any fraction,
 /// and what it counts; `None` where it is not written as a duration.
+///
+/// `units` walks the parts; each letter here is one of the date's before
+/// the `T` and of the time's after it, in their order and each at most
+/// once, and only the last part has a fraction.
 fn parts(text: &str) -> Option<Vec<(String, Counts)>> {
-    let bytes = text.as_bytes();
-    let rest = bytes
-        .strip_prefix(b"P")
-        .or_else(|| bytes.strip_prefix(b"p"))?;
-    let (date, time) = match rest
-        .iter()
-        .position(|byte| byte.eq_ignore_ascii_case(&b'T'))
-    {
-        Some(at) => (rest.get(..at)?, Some(rest.get(at.checked_add(1)?..)?)),
-        None => (rest, None),
-    };
-    let mut parts = Vec::new();
-    read_parts(date, &DATE, &mut parts)?;
-    if let Some(time) = time {
-        // A `T` is followed by at least one part of the time.
-        let before = parts.len();
-        read_parts(time, &TIME, &mut parts)?;
-        if parts.len() == before {
-            return None;
-        }
+    let walked = iso8601::parts(text)?;
+    let mut parts = Vec::with_capacity(walked.len());
+    let (mut date, mut time): (&[(u8, Counts)], &[(u8, Counts)]) = (&DATE, &TIME);
+    for part in &walked {
+        let letters = if part.timed() { &mut time } else { &mut date };
+        let left = *letters;
+        let found = left
+            .iter()
+            .position(|(listed, _)| char::from(*listed) == part.letter())?;
+        let &(_, counts) = left.get(found)?;
+        *letters = left.get(found.checked_add(1)?..)?;
+        let number = match part.fraction() {
+            Some(fraction) => format!("{}.{fraction}", part.whole()),
+            None => part.whole().to_owned(),
+        };
+        parts.push((number, counts));
     }
-    // At least one part is given, and only the last may have a fraction.
-    let (_, before) = parts.split_last()?;
-    if before.iter().any(|(number, _)| number.contains('.')) {
+    let (_, before) = walked.split_last()?;
+    if before.iter().any(|part| part.fraction().is_some()) {
         return None;
     }
     Some(parts)
 }
 
-/// The parts `written` holds, each a number and one of `letters`, the
-/// letters in their order and each at most once, added to `parts`.
-fn read_parts(
-    written: &[u8],
-    letters: &[(u8, Counts)],
-    parts: &mut Vec<(String, Counts)>,
-) -> Option<()> {
-    let mut rest = written;
-    let mut next = 0_usize;
-    while !rest.is_empty() {
-        let length = rest.iter().position(u8::is_ascii_alphabetic)?;
-        let (number, after) = rest.split_at_checked(length)?;
-        let (&letter, after) = after.split_first()?;
-        let found = letters
-            .get(next..)?
-            .iter()
-            .position(|(listed, _)| listed.eq_ignore_ascii_case(&letter))?;
-        let (_, counts) = letters.get(next.checked_add(found)?)?;
-        next = next.checked_add(found)?.checked_add(1)?;
-        parts.push((number_of(number)?, *counts));
-        rest = after;
-    }
-    Some(())
-}
-
-/// The number `written`, decimal digits with a fraction after a `.` or a
-/// `,`, with its fraction after a `.`; `None` where it is not one.
-fn number_of(written: &[u8]) -> Option<String> {
-    let digits = |part: &[u8]| !part.is_empty() && part.iter().all(u8::is_ascii_digit);
-    let (whole, fraction) = match written.iter().position(|byte| matches!(byte, b'.' | b',')) {
-        Some(at) => (written.get(..at)?, Some(written.get(at.checked_add(1)?..)?)),
-        None => (written, None),
-    };
-    if !digits(whole) || !fraction.is_none_or(digits) {
-        return None;
-    }
-    let mut number = String::from_utf8(whole.to_vec()).ok()?;
-    if let Some(fraction) = fraction {
-        number.push('.');
-        number.push_str(std::str::from_utf8(fraction).ok()?);
-    }
-    Some(number)
-}
-
-/// `duration` as ISO 8601 writes it: `PT`, then its hours, minutes and
-/// seconds, each left out where it is none, and `PT0S` for no time at all.
-/// Seconds have their fraction after a `.`, to the nanosecond and without
-/// zeros after its last digit: `PT1H2M3S`, `PT1H30M`, `PT0.25S`. A length
-/// of a day or more is written in hours, `PT36H`, since what reads it as
-/// days on a calendar may count a day as other than 24 hours.
+/// `duration` as ISO 8601 writes it, as `units` writes one: `PT`, then
+/// its hours, minutes and seconds, each left out where it is none, and
+/// `PT0S` for no time at all. Seconds have their fraction after a `.`, to
+/// the nanosecond and without zeros after its last digit: `PT1H2M3S`,
+/// `PT1H30M`, `PT0.25S`. A length of a day or more is written in hours,
+/// `PT36H`, since what reads it as days on a calendar may count a day as
+/// other than 24 hours.
 #[must_use]
 pub fn write_duration(duration: Duration) -> String {
-    let seconds = duration.as_secs();
-    let nanoseconds = duration.subsec_nanos();
-    let (hours, minutes, seconds) = (seconds / 3600, seconds % 3600 / 60, seconds % 60);
-    let mut written = String::from("PT");
-    if hours != 0 {
-        written.push_str(&hours.to_string());
-        written.push('H');
-    }
-    if minutes != 0 {
-        written.push_str(&minutes.to_string());
-        written.push('M');
-    }
-    if seconds != 0 || nanoseconds != 0 || (hours == 0 && minutes == 0) {
-        written.push_str(&seconds.to_string());
-        if nanoseconds != 0 {
-            let fraction = format!("{nanoseconds:09}");
-            written.push('.');
-            written.push_str(fraction.trim_end_matches('0'));
-        }
-        written.push('S');
-    }
-    written
+    iso8601::write(duration)
 }
 
 #[cfg(test)]
