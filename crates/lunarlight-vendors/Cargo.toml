@@ -9,6 +9,11 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[dependencies]
+# The set of meanings written whole, each with its name, and found again by
+# it.
+lunarlight-named.workspace = true
+
 [dev-dependencies]
 # The tables the twins read, written.
 lunarlight-testkit = { workspace = true, features = ["tables"] }
