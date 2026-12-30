@@ -1,8 +1,9 @@
 //! The constants the twins in other languages hold themselves to, written
 //! into `tables.json` for their tests to read: the version of the format,
 //! the ways to go unanswered it names, the headers a recording keeps and
-//! those that carry a credential, the members of a JSON body that name a
-//! value, the bounds of a scrub, and what each part of a file has to be.
+//! those that carry a credential, what tells a compressed body, the members
+//! of a JSON body that name a value, the bounds of a scrub, and what each
+//! part of a file has to be.
 
 use lunarlight_http::UnansweredKind;
 use lunarlight_http::withheld::HEADERS;
@@ -13,13 +14,18 @@ use crate::cassette::FAILURES;
 use crate::credentials::TELLING;
 use crate::json::{NAMED, NAMING};
 use crate::marker::MOST_MARKER_CHARS;
-use crate::scrub::{KEPT, MOST_BODY_BYTES, SHORTEST_FROM_URL};
+use crate::scrub::{COMPRESSED_MAGIC, COMPRESSED_TYPES, KEPT, MOST_BODY_BYTES, SHORTEST_FROM_URL};
 use crate::{Limits, VERSION, Wanted};
 
 #[test]
 fn the_tables_are_the_constants() {
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
+            "COMPRESSED_MAGIC": COMPRESSED_MAGIC
+                .iter()
+                .map(|magic| magic.iter().map(|byte| format!("{byte:02x}")).collect::<String>())
+                .collect::<Vec<_>>(),
+            "COMPRESSED_TYPES": COMPRESSED_TYPES,
             "FAILURES": FAILURES.map(UnansweredKind::name),
             "HEADERS": HEADERS,
             "KEPT": KEPT,
