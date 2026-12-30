@@ -193,7 +193,7 @@ impl Budget {
     fn spend(&mut self, cost: u64) -> Result<(), Error> {
         self.work = self.work.saturating_add(cost);
         if self.work > self.most {
-            return Err(Error::unfinished(Kind::TooMuch));
+            return Err(Error::unfinished(Kind::TooMuch { limit: self.most }));
         }
         Ok(())
     }
@@ -319,7 +319,7 @@ impl<'s> Reader<'s> {
         let start = self.visiting.len();
         let most = self.schema.limits.most_nesting();
         if start >= most {
-            return Err(self.schema.error(Kind::TooDeep, id, None));
+            return Err(self.schema.error(self.schema.limits.too_deep(), id, None));
         }
         // What reads in place without a fault reads the same wherever it is
         // reached, but for how deep it reaches: one reached where it would

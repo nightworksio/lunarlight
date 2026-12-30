@@ -16,7 +16,7 @@ impl Explain for Error {
         // The value is neither taken nor refused by the schema.
         let unfinished = messages::explained_unfinished();
         let (what, means, todo) = match self.reason() {
-            Kind::Json => {
+            Kind::Json(_) => {
                 let what = if self.document().is_none() {
                     messages::explained_json_value()
                 } else {
@@ -59,16 +59,30 @@ impl Explain for Error {
                 unchecked,
                 messages::explained_cycle_todo(),
             ),
-            Kind::TooLarge => (
-                messages::explained_too_large_what(),
-                said::larger(Held::Read),
-                said::split(),
-            ),
-            Kind::TooDeep | Kind::TooMuch => (
-                messages::explained_too_much_what(),
-                unfinished,
-                messages::explained_too_much_todo(),
-            ),
+            // A schema past a limit is larger than is read; the value
+            // checked is larger than is read where the JSON reader refused
+            // it, and the check unfinished where the check stopped.
+            Kind::TooLarge { .. } | Kind::TooDeep { .. } | Kind::TooMuch { .. } => {
+                if self.document().is_some() {
+                    (
+                        messages::explained_too_large_what(),
+                        said::larger(Held::Read),
+                        said::split(),
+                    )
+                } else if self.offset().is_some() {
+                    (
+                        messages::explained_too_much_what(),
+                        said::larger(Held::Read),
+                        messages::explained_too_much_todo(),
+                    )
+                } else {
+                    (
+                        messages::explained_too_much_what(),
+                        unfinished,
+                        messages::explained_too_much_todo(),
+                    )
+                }
+            }
             Kind::Unmodelled => (
                 messages::explained_unmodelled_what(),
                 messages::explained_untyped(),
@@ -161,6 +175,19 @@ mod tests {
                 UNFINISHED,
             ),
             (
+                Schema::read_all("", &[("", "{}")], &Limits::new().bytes(2))
+                    .unwrap()
+                    .check("[1]")
+                    .unwrap_err(),
+                "The value is larger than this application checks.",
+                LARGER,
+            ),
+            (
+                Schema::read_all("", &[("", "{}")], &Limits::new().depth(0)).unwrap_err(),
+                "The schema is larger than this application takes.",
+                LARGER,
+            ),
+            (
                 Schema::read(r#"{"not": {}}"#).unwrap().model().unwrap_err(),
                 "The schema has no model of types.",
                 UNMODELLED,
@@ -176,7 +203,7 @@ mod tests {
             // the schema's own and not every file's.
             let said = problem.said().unwrap();
             if let Some(group) = said.what().id().strip_suffix(".what")
-                && error.reason() != Kind::TooLarge
+                && !(error.reason().is_bound() && error.document().is_some())
             {
                 assert_eq!(said.todo().id(), format!("{group}.todo"));
             }

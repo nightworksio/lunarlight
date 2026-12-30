@@ -46,15 +46,20 @@
 //!   and `writer` whether the change breaks a client that reads or writes
 //!   values of that type.
 //!
-//! An error is `{ "error": kind, "document"?, "at"?, "keyword"? }`, each
-//! place it names that is not empty: no `document` where it is about the
-//! value checked or the document named `""`, no `at` where it is about a
-//! document's own value, and no `keyword` where it is about a whole schema.
+//! An error is `{ "error": kind, "document"?, "at"?, "keyword"?, "line"?,
+//! "offset"?, "what"?, "limit"? }`, each place it names that is not empty:
+//! no `document` where it is about the value checked or the document named
+//! `""`, no `at` where it is about a document's own value, and no `keyword`
+//! where it is about a whole schema. A text the JSON reader refuses names
+//! the `line` and the byte, `offset`, it is refused at, and its `kind` is
+//! the reader's own name but for its bounds; a limit passed names `what`
+//! limit it is, but for the work, and the `limit` it is set to.
 
 #[cfg(test)]
 mod runner {
     use lunarlight_schema::{
-        Constant, Error, Failure, Field, Limits, Model, Rest, Schema, Shape, Struct, Type, compare,
+        Constant, Error, Failure, Field, Kind, Limits, Model, Rest, Schema, Shape, Struct, Type,
+        compare,
     };
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Map, Value as Json, json};
@@ -209,6 +214,20 @@ mod runner {
             if let Some(place) = place.filter(|place| !place.is_empty()) {
                 written.insert(key.to_owned(), json!(place));
             }
+        }
+        if let (Some(line), Some(offset)) = (error.line(), error.offset()) {
+            written.insert("line".to_owned(), json!(line));
+            written.insert("offset".to_owned(), json!(offset));
+        }
+        match error.reason() {
+            Kind::TooLarge { what, limit } | Kind::TooDeep { what, limit } => {
+                written.insert("what".to_owned(), json!(what.name()));
+                written.insert("limit".to_owned(), json!(limit));
+            }
+            Kind::TooMuch { limit } => {
+                written.insert("limit".to_owned(), json!(limit));
+            }
+            _ => {}
         }
         Json::Object(written)
     }

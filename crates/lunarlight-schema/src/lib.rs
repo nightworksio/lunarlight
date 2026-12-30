@@ -124,7 +124,7 @@ mod value;
 pub use check::{Every, Failure, Unmet};
 pub use compare::{Change, What, compare};
 pub use compile::Schema;
-pub use error::{Error, Kind};
+pub use error::{Bound, Error, Kind};
 pub use format::{FORMATS, is_date_time, is_uri, is_uri_reference};
 pub use keyword::{DIALECT, KEYWORDS};
 pub use limits::Limits;

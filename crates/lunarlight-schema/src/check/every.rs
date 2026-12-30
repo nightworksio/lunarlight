@@ -25,7 +25,7 @@ use lunarlight_json::Pointer;
 
 use super::{Failure, Found, Outcome, Run, off, sized};
 use crate::compile::{Compiled, Keywords, Schema};
-use crate::error::{Error, Kind};
+use crate::error::Error;
 use crate::value::{Json, Member, Value};
 
 /// A place of a value that is off its schema: where it is in the value, as
@@ -233,7 +233,7 @@ impl Walk<'_> {
     fn gather(&mut self, id: usize, value: &Json, place: &Place<'_>, depth: usize) -> Walked {
         self.run.spend(1)?;
         if depth > self.run.schema.limits.most_nesting() {
-            return Err(Error::unfinished(Kind::TooDeep).into());
+            return Err(Error::unfinished(self.run.schema.limits.too_deep()).into());
         }
         let schema = self.run.schema;
         let keywords = match schema.compiled.get(id) {
