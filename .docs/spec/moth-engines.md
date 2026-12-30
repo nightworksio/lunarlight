@@ -11,7 +11,7 @@ Moth, and a feature crate joins it to an application
 |---|---|---|---|
 | `pace` | L3, rank 0 | `Failure`, why a piece of work was not done, and the rule that says whether and when it is tried again | none: `queue`, `workflow` and `mailer` answer with it |
 | `queue` | L3, rank 3 | messages, consumers, tries, dead letters, the marks of work done and the queue in a table | `moth-queue`: `AppQueues`, an application's consumers |
-| `sql` | L3, rank 3 | typed statements, rows, pages, cursors, factories and the runner of migrations | `moth-sql`: `AppSql`, migrations run as an application starts |
+| `sql` | L3, rank 3 | typed statements, rows, pages, cursors, factories and the runner of migrations | `moth-sql`: `AppSql`, migrations run as an application starts, and `AppRemoteSql`, the database answered to the application's other hosts |
 | `workflow` | L3, rank 1 | steps, their journal, the port of instances and the engine over a store | `moth-workflow`: `AppWorkflows`, an application's workflows and their job |
 | `mailer` | L3, rank 1 | the mailer, its transports, its errors and the wording of a notice | none: an application holds a `Mailer` in its context |
 | `signin` | L3, rank 1 | sessions, bearer tokens, access keys and their scopes, sign-in by a password, a link, a provider or a passkey, a second factor, the check of a request's origin, policies and every refusal | `moth-auth`: `AppAuth`, which admits a request's session, token and access key, and sends its outbox once it was answered, and the arguments of a handler |

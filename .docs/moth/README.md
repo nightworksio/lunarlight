@@ -96,7 +96,7 @@ assert_eq!(response.body(), b"Buy milk");
 | Crate | What it adds |
 |---|---|
 | [`lunarlight-moth`](../../crates/lunarlight-moth/README.md) | the router, extractors, the pipeline, guards, health, jobs, webhooks, streams and sockets, the audit log, `TestHost` |
-| [`lunarlight-moth-sql`](../../crates/lunarlight-moth-sql/README.md) | migrations run as an application starts, over [`lunarlight-sql`](../../crates/lunarlight-sql/README.md) |
+| [`lunarlight-moth-sql`](../../crates/lunarlight-moth-sql/README.md) | migrations run as an application starts, over [`lunarlight-sql`](../../crates/lunarlight-sql/README.md), and the database answered to the application's other hosts |
 | [`lunarlight-moth-queue`](../../crates/lunarlight-moth-queue/README.md) | the consumers of an application's queues, over [`lunarlight-queue`](../../crates/lunarlight-queue/README.md) |
 | [`lunarlight-moth-workflow`](../../crates/lunarlight-moth-workflow/README.md) | an application's workflows, kept for its host, over [`lunarlight-workflow`](../../crates/lunarlight-workflow/README.md) |
 | [`lunarlight-moth-webhook`](../../crates/lunarlight-moth-webhook/README.md) | the webhooks an application sends, over [`lunarlight-webhook-sender`](../../crates/lunarlight-webhook-sender/README.md) |

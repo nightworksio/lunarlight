@@ -298,5 +298,33 @@ starting the application: `migrate run`, `migrate status` and
 `migrate repair VERSION --done` or `--undone`. [Commands](commands.md)
 shows the program.
 
+## A database another host holds
+
+An application that runs in a Worker and on a native host, or in a
+Worker beside a Durable Object, keeps one database on one of them. The
+others reach it over HTTP with `lunarlight-store`'s `remote` feature: a
+`remote::Client` is a `Sql`, so `Database` and the migrations run over it
+unchanged.
+
+The host that holds the database answers them with `moth-sql`'s
+`remote` feature:
+
+```text
+let catalog = Catalog::new(Dialect::Sqlite)
+    .query("notes.all", "SELECT id, body FROM notes")?
+    .change("notes.add", "INSERT INTO notes (id, body) VALUES (?1, ?2)")?;
+let terms = Terms::new(catalog, Shared::new(key)?);
+let seen = KvSeen::new(kv, clock.clone(), vec!["sql".to_owned()])?;
+let server = Server::new(sql, terms, verifier, clock, seen)?;
+let app = App::new(context).answer_remote_sql("/sql", server)?;
+```
+
+No SQL crosses the wire. Both sides hold the same catalog, and a request
+names a statement in it with its values. Each request and each answer is
+signed under a key both hold. `KvSeen` keeps the ids the server took,
+so a replay is refused by every host. Never compress the route: its
+answer is signed byte for byte.
+
 The specification is [l3-work.md](../spec/l3-work.md), and what an
 application adds is in [moth.md](../spec/moth.md#sql-and-migrations).
+The remote database is in [l3-storage.md](../spec/l3-storage.md).
