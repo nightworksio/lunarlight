@@ -222,7 +222,7 @@ impl YamlError {
         let unknown = failure::uncased(refusal.kind());
         let made = Reason::of(refusal.kind()).map(|reason| {
             let fields = Self { reason, refusal };
-            Made::new(fields, refusal.to_string())
+            Made::of(fields, &refusal)
         });
         made.map_or(unknown, Made::thrown)
     }

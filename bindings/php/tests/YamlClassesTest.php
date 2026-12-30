@@ -230,6 +230,13 @@ final class YamlClassesTest extends TestCase
         self::assertSame(Reason::Syntax, $refused->reason());
         self::assertSame('line 2: the text is not YAML', $refused->getMessage());
         self::assertSame(
+            [
+                'id' => 'lines.on_line',
+                'arguments' => ['line' => 2, 'fault' => ['id' => 'yaml.kind.syntax', 'arguments' => []]],
+            ],
+            $refused->said(),
+        );
+        self::assertSame(
             'syntax',
             self::refused(static fn(): mixed => Edit::set("\xFF", ['a'], 1))->kind(),
         );
