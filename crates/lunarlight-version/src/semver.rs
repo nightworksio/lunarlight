@@ -3,6 +3,8 @@
 use std::cmp::Ordering;
 use std::fmt;
 
+use lunarlight_bytes::digits;
+
 use crate::number::{UNSIGNED, number};
 use crate::{Error, Limits, Standing, Step};
 
@@ -185,7 +187,7 @@ impl fmt::Display for SemVer {
 /// A numeric identifier of the version core: `0`, or digits that do not
 /// start with `0`.
 fn numeric(part: &str, at: usize) -> Result<u64, Error> {
-    if part.is_empty() || !part.bytes().all(|byte| byte.is_ascii_digit()) {
+    if !digits(part) {
         let wrong = part
             .bytes()
             .position(|byte| !byte.is_ascii_digit())
@@ -214,8 +216,7 @@ fn identifiers(text: &str, start: usize, pre: bool) -> Result<Vec<String>, Error
                 at: at.saturating_add(wrong.unwrap_or_default()),
             });
         }
-        let digits = identifier.bytes().all(|byte| byte.is_ascii_digit());
-        if pre && digits && identifier.len() > 1 && identifier.starts_with('0') {
+        if pre && digits(identifier) && identifier.len() > 1 && identifier.starts_with('0') {
             return Err(Error::LeadingZero { at });
         }
         found.push(identifier.to_owned());
@@ -228,8 +229,7 @@ fn identifiers(text: &str, start: usize, pre: bool) -> Result<Vec<String>, Error
 /// leading zero is by length and then by digit, below words, which are in
 /// ASCII order.
 fn identifier(one: &str, two: &str) -> Ordering {
-    let number = |text: &str| text.bytes().all(|byte| byte.is_ascii_digit());
-    match (number(one), number(two)) {
+    match (digits(one), digits(two)) {
         (true, true) => one.len().cmp(&two.len()).then_with(|| one.cmp(two)),
         (true, false) => Ordering::Less,
         (false, true) => Ordering::Greater,

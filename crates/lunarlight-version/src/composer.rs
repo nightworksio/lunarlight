@@ -3,7 +3,9 @@
 use std::cmp::Ordering;
 use std::fmt;
 
-use crate::number::{SIGNED, digits, number};
+use lunarlight_bytes::leading_digits;
+
+use crate::number::{SIGNED, number};
 use crate::{Error, Limits, Standing, Step};
 
 /// The words of a stability, in the order Composer's pattern tries them.
@@ -287,7 +289,7 @@ fn without_flag(version: &str) -> &str {
 /// written as up to four numbers, the first of no more than five digits.
 fn classical(version: &str) -> Option<Read> {
     let rest = without_v(version);
-    let first = digits(rest).min(5);
+    let first = leading_digits(rest).min(5);
     if first == 0 {
         return None;
     }
@@ -297,7 +299,7 @@ fn classical(version: &str) -> Option<Read> {
         let Some(after) = rest.strip_prefix('.') else {
             break;
         };
-        let length = digits(after);
+        let length = leading_digits(after);
         if length == 0 {
             break;
         }
@@ -321,7 +323,7 @@ fn classical(version: &str) -> Option<Read> {
 fn dated(version: &str) -> Option<Read> {
     let rest = without_v(version);
     let mut ends = Vec::new();
-    if digits(rest) >= 4 {
+    if leading_digits(rest) >= 4 {
         date_ends(rest, 4, 0, 0, &mut ends);
     }
     ends.sort_unstable();
@@ -351,7 +353,7 @@ fn date_ends(text: &str, at: usize, pairs: usize, tails: usize, ends: &mut Vec<u
     // separator itself, the part would start with no digit.
     let rest = text.get(at..).unwrap_or_default();
     let skip = usize::from(rest.starts_with(['.', ':', '-']));
-    let run = digits(rest.get(skip..).unwrap_or_default());
+    let run = leading_digits(rest.get(skip..).unwrap_or_default());
     let start = at.saturating_add(skip);
     if tails == 0 && pairs < 6 && run >= 2 {
         date_ends(
@@ -383,7 +385,7 @@ fn numbered_branch(version: &str) -> Option<Read> {
     let name = before.strip_suffix(['.', '-']).unwrap_or(before);
     let name = version.get(..name.len())?;
     let rest = without_v(name);
-    let first = digits(rest);
+    let first = leading_digits(rest);
     if first == 0 {
         return None;
     }
@@ -391,7 +393,7 @@ fn numbered_branch(version: &str) -> Option<Read> {
     let mut rest = rest.get(first..)?;
     while !rest.is_empty() && release.len() < 4 {
         let after = rest.strip_prefix('.')?;
-        let length = digits(after);
+        let length = leading_digits(after);
         let part = if length > 0 {
             after.get(..length)?
         } else if after.starts_with(['x', 'X', '*']) {
@@ -447,7 +449,7 @@ fn stability_numbers(text: &str) -> usize {
     loop {
         let rest = text.get(length..).unwrap_or_default();
         let skip = usize::from(rest.starts_with(['.', '-']));
-        let run = digits(rest.get(skip..).unwrap_or_default());
+        let run = leading_digits(rest.get(skip..).unwrap_or_default());
         if run == 0 {
             return length;
         }
@@ -519,7 +521,7 @@ fn canonical(normalized: &str, offset: usize) -> Result<Vec<Piece>, Error> {
     parts
         .iter()
         .map(|part| {
-            if digits(part) == part.len() {
+            if leading_digits(part) == part.len() {
                 number(part, offset, SIGNED).map(Piece::Number)
             } else {
                 Ok(Piece::Word(rank(part)))

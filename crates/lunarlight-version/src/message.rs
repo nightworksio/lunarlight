@@ -82,6 +82,8 @@
 use std::collections::BTreeSet;
 use std::iter::Peekable;
 
+use lunarlight_bytes::{decimal, digits};
+
 use crate::title::{find, named_package, opened, starts, version};
 use crate::{Bump, Step};
 
@@ -665,13 +667,8 @@ fn without_number(subject: &str) -> &str {
     subject
         .strip_suffix(')')
         .and_then(|subject| subject.rsplit_once(" (#"))
-        .filter(|(_, number)| is_number(number))
+        .filter(|(_, number)| digits(number))
         .map_or(subject, |(subject, _)| subject)
-}
-
-/// Whether `text` is one or more digits.
-fn is_number(text: &str) -> bool {
-    !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 /// Whether `tail`, what a subject says after the packages it names, is
@@ -696,7 +693,7 @@ fn is_tail(tail: &str) -> bool {
             "across",
             count,
             "directory" | "directories",
-        ] => is_number(count),
+        ] => digits(count),
         _ => false,
     }
 }
@@ -730,8 +727,12 @@ fn declared_by(line: &str) -> Option<u32> {
 /// one whose updates are not all kept, as [`Bumps::complete`] tells, rather
 /// than one that declares none.
 fn counted(count: &str) -> Option<u32> {
-    let digits = count.strip_prefix('+').unwrap_or(count);
-    is_number(digits).then(|| digits.parse().unwrap_or(u32::MAX))
+    let written = count.strip_prefix('+').unwrap_or(count);
+    digits(written).then(|| {
+        decimal(written, u32::MAX.into())
+            .and_then(|count| u32::try_from(count).ok())
+            .unwrap_or(u32::MAX)
+    })
 }
 
 /// What a line of the body says in the sentence of a single update or the
