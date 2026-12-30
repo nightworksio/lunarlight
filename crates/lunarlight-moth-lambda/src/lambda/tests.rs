@@ -11,7 +11,7 @@ use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_egress::{Egress, Policy};
 use lunarlight_http::Headers;
 use lunarlight_http::Method::{Get, Post};
-use lunarlight_moth::{Fired, Peer, Text};
+use lunarlight_moth::{Fired, Holds, Peer, Text};
 use lunarlight_moth_auth::{AppAuth, Bearer};
 use lunarlight_moth_queue::AppQueues as _;
 use lunarlight_moth_webhook::{AppWebhooks as _, JOB, Sending};
@@ -584,6 +584,22 @@ fn hooks<S: Sql + Clone>(sql: S, http: &Arc<ScriptedHttp>) -> Arc<Hooks<S>> {
 /// What an application that brings a database holds.
 struct Shop {
     sql: Arc<Sqlite>,
+    hooks: Arc<Hooks<Arc<Sqlite>>>,
+}
+
+impl Holds<Arc<Hooks<Arc<Sqlite>>>> for Shop {
+    fn part(&self) -> Arc<Hooks<Arc<Sqlite>>> {
+        Arc::clone(&self.hooks)
+    }
+}
+
+/// What an application whose database is away holds: its webhooks alone.
+struct Unbrought(Arc<Hooks<Away>>);
+
+impl Holds<Arc<Hooks<Away>>> for Unbrought {
+    fn part(&self) -> Arc<Hooks<Away>> {
+        Arc::clone(&self.0)
+    }
 }
 
 /// Writes a webhook in the application's database.
@@ -601,8 +617,12 @@ async fn webhooks_in_a_database_the_application_brings_are_sent_by_their_rule() 
     let taken = Response::new(200, Headers::new(), "");
     let http = Arc::new(ScriptedHttp::default().answering(Post, HOOK, taken));
     let hooks = hooks(Arc::clone(&sql), &http);
-    let app = App::new(Shop { sql }).post("/orders", tell).unwrap();
-    let app = app.run_webhooks(Arc::clone(&hooks), nightly()).unwrap();
+    let shop = Shop {
+        sql,
+        hooks: Arc::clone(&hooks),
+    };
+    let app = App::new(shop).post("/orders", tell).unwrap();
+    let app = app.run_webhooks::<Hooks<Arc<Sqlite>>>(nightly()).unwrap();
     let function = Lambda::new(app).unwrap().rules("notes-").unwrap();
     assert_eq!(
         function.rule_names().collect::<Vec<_>>(),
@@ -623,7 +643,9 @@ async fn webhooks_in_a_database_the_application_brings_are_sent_by_their_rule() 
 #[test]
 fn an_application_that_writes_webhooks_and_has_no_database_for_them_is_not_started() {
     let sql = Arc::new(Sqlite::in_memory().unwrap());
-    let app = App::new(Shop { sql }).post("/orders", tell).unwrap();
+    let http = Arc::new(ScriptedHttp::default());
+    let hooks = hooks(Arc::clone(&sql), &http);
+    let app = App::new(Shop { sql, hooks }).post("/orders", tell).unwrap();
     let refused = answered(Lambda::new(app).unwrap().start()).unwrap();
     let refused = refused.unwrap_err();
     assert_eq!(refused.kind(), "unwired");
@@ -631,6 +653,7 @@ fn an_application_that_writes_webhooks_and_has_no_database_for_them_is_not_start
         refused.to_string().contains("the webhooks it sends"),
         "{refused}"
     );
+    http.finish().unwrap();
 }
 
 /// A database that is not there.
@@ -653,7 +676,7 @@ impl Sql for Away {
 #[test]
 fn an_application_whose_webhooks_database_is_away_is_not_started() {
     let http = Arc::new(ScriptedHttp::default());
-    let app = App::new(()).run_webhooks(hooks(Away, &http), nightly());
+    let app = App::new(Unbrought(hooks(Away, &http))).run_webhooks::<Hooks<Away>>(nightly());
     let refused = answered(Lambda::new(app.unwrap()).unwrap().start()).unwrap();
     assert_eq!(refused.unwrap_err().step(), Some(JOB));
     http.finish().unwrap();

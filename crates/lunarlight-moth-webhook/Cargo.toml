@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-moth-webhook"
-description = "The webhooks a Moth application sends: handed to its handlers, and sent from a scheduled job"
+description = "The webhooks of a Moth application: those it sends, handed to its handlers and sent from a scheduled job, and those it is sent, verified"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -18,26 +18,39 @@ default = ["problem"]
 problem = ["lunarlight-moth/problem", "lunarlight-webhook-sender/problem"]
 
 [dependencies]
-# The request the webhooks are put beside, for a handler to take.
+# The method of a webhook's route.
 http.workspace = true
-# The time a delivery is due and is signed at.
+# The time a delivery is due and is signed at, and the clock a delivery an
+# application is sent is judged by.
 lunarlight-clock.workspace = true
+# The port the signature of a delivery an application is sent is checked
+# through.
+lunarlight-crypto.workspace = true
 # The resolver a webhook's address is judged by.
 lunarlight-egress.workspace = true
-# The client a webhook leaves through.
+# The client a webhook leaves through, and the headers of a delivery.
 lunarlight-http.workspace = true
 # The application, its start, its jobs and what a handler takes.
 lunarlight-moth = { workspace = true, features = ["schedule"] }
 # The draws that spread a wait.
 lunarlight-rand.workspace = true
+# The words a refused delivery is answered in.
+lunarlight-said.workspace = true
 # When the job that sends the webhooks fires.
 lunarlight-schedule.workspace = true
 # The database the webhooks are kept in.
 lunarlight-store.workspace = true
+# A delivery an application is sent, verified by its vendor's scheme, and a
+# replay refused.
+lunarlight-webhook.workspace = true
 # The engine: the webhooks, their subscribers, and the runs that send them.
 lunarlight-webhook-sender.workspace = true
 
 [dev-dependencies]
+# The time the tests' deliveries are judged at.
+jiff.workspace = true
+# The verifier of the tests' deliveries, which answers at once.
+lunarlight-crypto-rustcrypto.workspace = true
 # The event a test's handler sends.
 lunarlight-json.workspace = true
 lunarlight-queue.workspace = true
@@ -46,9 +59,9 @@ lunarlight-secret.workspace = true
 # SQLite in memory, which runs each transaction on one of tokio's blocking
 # threads.
 lunarlight-store-sqlite.workspace = true
-# The fakes: a client, a resolver, a clock, a schedule on UTC's wall clock
-# and the subscribers.
-lunarlight-testkit = { workspace = true, features = ["clock", "egress", "http", "schedule", "webhook-sender"] }
+# The fakes: a client, a resolver, a clock, a schedule on UTC's wall clock,
+# the subscribers and a store of deliveries that remembers them on the clock.
+lunarlight-testkit = { workspace = true, features = ["clock", "egress", "http", "schedule", "webhook", "webhook-sender"] }
 tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]

@@ -37,8 +37,8 @@ mod worker {
     use lunarlight_json::{New, Node, Step};
     use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{
-        App, EventStream, Events, Extract, Fired, Health, Held, Limits, Logger, Param, Parameter,
-        Refusal, Response, RouteError, Text, Upgrade, Upgraded, Wiring,
+        App, EventStream, Events, Extract, Fired, Health, Held, Holds, Limits, Logger, Param,
+        Parameter, Refusal, Response, RouteError, Text, Upgrade, Upgraded, Wiring,
     };
     use lunarlight_moth_auth::{AppAuth, AuthRefusal, Bearer, Session};
     use lunarlight_moth_queue::AppQueues;
@@ -94,7 +94,15 @@ mod worker {
         kv: SessionKv,
         counted: Counter,
         analytics: Analytics,
+        hooks: Arc<Hooks>,
         shown: Arc<OnceLock<String>>,
+    }
+
+    /// The webhooks it sends, which a handler takes as `Sending`.
+    impl Holds<Arc<Hooks>> for Notes {
+        fn part(&self) -> Arc<Hooks> {
+            Arc::clone(&self.hooks)
+        }
     }
 
     /// A word on a queue.
@@ -733,13 +741,18 @@ mod worker {
     /// The Worker's webhooks, kept in D1 and sent through `fetch`.
     type Hooks = Webhooks<Subscribed, FetchHttp, Timed<FetchTimer>, Arc<D1>, SystemClock, Undrawn>;
 
-    /// `app`, sending its webhooks every five minutes.
-    fn hooked(app: App<Notes>, db: &Arc<D1>) -> Result<App<Notes>, Box<dyn Error>> {
+    /// The Worker's webhooks, kept in `db`.
+    fn hooks(db: &Arc<D1>) -> Result<Arc<Hooks>, Box<dyn Error>> {
         let policy = Policy::STANDARD.outward(Outward::NamesUnchecked);
         let client = lunarlight_egress_fetch::client(policy)?;
         let hooks: Hooks = Webhooks::new(Subscribed, client, Arc::clone(db), SystemClock, Undrawn)?;
+        Ok(Arc::new(hooks))
+    }
+
+    /// `app`, sending the webhooks its context holds every five minutes.
+    fn hooked(app: App<Notes>) -> Result<App<Notes>, Box<dyn Error>> {
         let every_five = Schedule::new(Cron::parse("*/5 * * * *")?, TimeZone::UTC);
-        let app = app.run_webhooks(Arc::new(hooks), every_five)?;
+        let app = app.run_webhooks::<Hooks>(every_five)?;
         Ok(app.post("/hooks/{word}", tell)?.get("/hooks", hooks_kept)?)
     }
 
@@ -883,6 +896,7 @@ mod worker {
             kv: Arc::clone(&kv),
             counted,
             analytics: analytics.clone(),
+            hooks: hooks(&db)?,
             shown: Arc::clone(&shown),
         };
         let worked = {
@@ -920,7 +934,7 @@ mod worker {
         let every_five = Schedule::new(Cron::parse("*/5 * * * *")?, TimeZone::UTC);
         let (app, table) = polled(App::new(context), &db)?;
         let app = signed_in(routed(app, env)?, bearers, sessions, &kv)?;
-        let app = outboxed(hooked(checked(app, &db)?, &db)?, outbox, receivers)?
+        let app = outboxed(hooked(checked(app, &db)?)?, outbox, receivers)?
             .log(Console)
             .listening(Listening::here(env.var("PORT")?.parse()?))
             .limits(Limits::new().body(16))
