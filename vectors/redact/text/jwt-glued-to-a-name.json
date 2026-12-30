@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/jwt-glued-to-a-name",
+  "input": {
+    "text": "cookie session-ey<>JhbGciOiJIUzI1<>NiJ9.ey<>JzdWIiOiJub2Jv<>ZHkifQ.c2lnbmF0<>dXJlLWZvci1u<>b2JvZHk file my_app-session_ey<>JhbGciOiJIUzI1<>NiJ9.ey<>JzdWIiOiJub2Jv<>ZHkifQ.c2lnbmF0<>dXJlLWZvci1u<>b2JvZHk and a_b-c_d-ey<>JhbGciOiJIUzI1<>NiJ9.ey<>JzdWIiOiJub2Jv<>ZHkifQ.c2lnbmF0<>dXJlLWZvci1u<>b2JvZHk or xey<>JhbGciOiJIUzI1<>NiJ9.ey<>JzdWIiOiJub2Jv<>ZHkifQ.c2lnbmF0<>dXJlLWZvci1u<>b2JvZHk"
+  },
+  "expect": {
+    "ok": {
+      "text": "cookie session-[REDACTED] file my_app-session_[REDACTED] and a_b-c_d-eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJub2JvZHkifQ.c2lnbmF0dXJlLWZvci1ub2JvZHk or xeyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJub2JvZHkifQ.c2lnbmF0dXJlLWZvci1ub2JvZHk",
+      "report": {
+        "shape:jwt": 2
+      }
+    }
+  }
+}
