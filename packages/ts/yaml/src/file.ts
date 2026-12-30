@@ -127,9 +127,11 @@ export class Yaml {
      * @throws {YamlError} as {@link Yaml.set}, but for a key that is not there, and for a file that
      * holds no document, which is refused only for the empty path; `flow` where the key would be
      * added to a flow mapping, `no_path` where an index is not there, and `too_deep` where the path
-     * has more steps than the depth of the options, before anything is written, at the end of the
-     * mapping the keys would be added to; and `layout` there where the text that would be written
-     * says anything else but the keys added
+     * has more steps than the depth of the options, and `long_key` where a key added would be
+     * written in more than 1024 characters, its quotes among them, which a reader takes for no key
+     * on its line, before anything is written, at the end of the mapping the keys would be added
+     * to; and `layout` there where the text that would be written says anything else but the keys
+     * added
      */
     put(path: readonly string[], value: Scalar): void {
         const held = this.#document !== undefined;

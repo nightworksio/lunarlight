@@ -9,8 +9,10 @@ import * as messages from './messages.ts';
  * Why a text is not read, by the name it has in every language: `syntax`, `empty`, `documents`,
  * `tag`, `merge_key`, `key`, `duplicate_key`, `alias`, `overflow`, and `too_large`, `too_deep`,
  * `too_many` and `too_long` for a text that passes a bound; and `no_path`, `mismatch`,
- * `not_scalar`, `shared` and `flow` for an edit whose path cannot be followed, and `layout` for an
- * item that cannot be added or taken out with every other value as it is.
+ * `not_scalar`, `shared` and `flow` for an edit whose path cannot be followed, `layout` for an
+ * item that cannot be added or taken out with every other value as it is, and `long_key` for a key
+ * added that would be written in more than 1024 characters, which a reader takes for no key on its
+ * line.
  */
 export type Reason =
     | 'syntax'
@@ -31,7 +33,8 @@ export type Reason =
     | 'not_scalar'
     | 'shared'
     | 'flow'
-    | 'layout';
+    | 'layout'
+    | 'long_key';
 
 /** What each reason says, with the limit it went past where it has one. */
 const SAID: Readonly<Record<Reason, (limit: number) => Message>> = {
@@ -54,6 +57,7 @@ const SAID: Readonly<Record<Reason, (limit: number) => Message>> = {
     shared: () => messages.kindShared(),
     flow: () => messages.kindFlow(),
     layout: () => messages.kindLayout(),
+    long_key: () => messages.kindLongKey(),
 };
 
 /**

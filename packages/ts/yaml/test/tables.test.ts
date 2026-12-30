@@ -4,6 +4,7 @@
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
+import { LONGEST_KEY } from '../src/edit.ts';
 import { BYTES, DEPTH, Limits, MERGE_KEYS, QUOTING, VALUES } from '../src/index.ts';
 
 test('the default limits are the Rust crate’s', () => {
@@ -22,4 +23,8 @@ test('the ways a plain `<<` key is read are the Rust crate’s, by its names', (
 
 test('the readers a text is quoted for are the Rust crate’s, by its names', () => {
     expect(tables('yaml')['QUOTING']).toEqual(QUOTING);
+});
+
+test('the most characters a key added is written in is the Rust crate’s', () => {
+    expect(tables('yaml')['LONGEST_KEY']).toBe(LONGEST_KEY);
 });

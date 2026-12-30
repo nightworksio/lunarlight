@@ -82,6 +82,12 @@ test.each([
         'yaml.kind.layout',
         {},
     ],
+    [
+        messages.kindLongKey(),
+        'a key to add is too long to be read back as one',
+        'yaml.kind.long_key',
+        {},
+    ],
 ])('%s', (message, english, id, given) => {
     expect(message.english).toBe(english);
     expect(JSON.stringify(message.said)).toBe(JSON.stringify({ id, arguments: given }));
