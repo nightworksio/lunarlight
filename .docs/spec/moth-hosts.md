@@ -378,7 +378,8 @@ over `hyper` on `tokio`.
   that a probe is answered in a full process. One that cannot be listened on
   ends the start.
 - **TLS of its own.** Behind the `tls` feature, off by default, for a process
-  with no proxy in front: `Tls`, over `native`'s server and its aws-lc. The
+  with no proxy in front: `Tls`, over `native`'s server and its aws-lc,
+  which a build without the feature leaves out of `native`. The
   certificate and its key are read from two files, again each minute, or
   handed over, and another is shown from the next handshake on. Files that
   changed are shown once two readings a second apart agree. One that cannot
@@ -506,9 +507,9 @@ each is the application's code to set and no variable of the environment.
 - **A line for each bound, once a minute at most.** Accepts that failed,
   a full process and streams refused are each said with a count where it
   tells more, as a client could otherwise fill the log.
-- **A limit for each client, off by default.** `PerClient`, `places`'s, says
-  how many places one may hold. A client is an IPv4 address, or a network of IPv6, a
-  `/64` unless its length is set. What it holds is its connections, those of
+- **A limit for each client, off by default.** `PerClient`, of
+  `native::clients`, says how many places one may hold. A client is an IPv4
+  address, or a network of IPv6, a `/64` unless its length is set. What it holds is its connections, those of
   a stream and a WebSocket among them. One more is closed as it is accepted,
   before a byte is read or TLS begins.
 - **Behind a trusted proxy a request takes the place.** A connection of a

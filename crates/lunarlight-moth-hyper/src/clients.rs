@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use lunarlight_moth::{Level, Peer};
-use lunarlight_places::{PerClient, Seat};
+use lunarlight_native::clients::{PerClient, Seat};
 use tokio::time::Instant;
 
 use crate::notes::Notes;
@@ -15,7 +15,7 @@ pub(crate) struct Crowding;
 
 /// The clients that hold a place, and how many each holds.
 pub(crate) struct Clients {
-    places: Arc<lunarlight_places::Clients>,
+    places: Arc<lunarlight_native::clients::Clients>,
     /// The moment the time of a line is counted from.
     began: Instant,
 }
@@ -24,7 +24,7 @@ impl Clients {
     /// No client yet, each to be held to `bounds`.
     pub(crate) fn new(bounds: PerClient) -> Self {
         Self {
-            places: Arc::new(lunarlight_places::Clients::new(bounds)),
+            places: Arc::new(lunarlight_native::clients::Clients::new(bounds)),
             began: Instant::now(),
         }
     }
@@ -46,7 +46,7 @@ impl Clients {
 mod tests {
     use std::num::NonZeroU32;
 
-    use lunarlight_places::Seldom;
+    use lunarlight_native::clients::Seldom;
 
     use super::*;
     use crate::testing::{redacted, said};

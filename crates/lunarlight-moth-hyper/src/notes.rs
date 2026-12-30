@@ -72,7 +72,7 @@ impl Default for Notes {
 /// up at will, written once a minute at most, by tokio's clock: a log it fills
 /// would hide every other line.
 pub(crate) struct Seldom {
-    line: lunarlight_places::Seldom,
+    line: lunarlight_native::clients::Seldom,
     /// The moment its time is counted from.
     began: Instant,
 }
@@ -80,7 +80,7 @@ pub(crate) struct Seldom {
 impl Default for Seldom {
     fn default() -> Self {
         Self {
-            line: lunarlight_places::Seldom::default(),
+            line: lunarlight_native::clients::Seldom::default(),
             began: Instant::now(),
         }
     }
