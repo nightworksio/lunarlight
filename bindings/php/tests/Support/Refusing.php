@@ -6,7 +6,6 @@ namespace Lunarlight\Tests\Support;
 
 use Closure;
 use PHPUnit\Framework\Assert;
-use Throwable;
 
 /**
  * How the tests that no trace shows a credential read a refusal (AGENTS.md rule 3): its message,
@@ -26,26 +25,27 @@ final class Refusing
      */
     public static function showsNothing(Closure $refused, string $secret, string $shown): void
     {
+        // A trace keeps its frames' arguments as they were when it was thrown, so the setting is
+        // put back before the trace is read. The failure of a call that is not refused is raised
+        // outside the catch, where no `catch (Throwable)` can take it for a refusal.
         $previous = ini_set('zend.exception_ignore_args', '0');
         try {
-            $refused();
-            Assert::fail('it was not refused');
-        } catch (Throwable $thrown) {
-            for ($exception = $thrown; $exception !== null; $exception = $exception->getPrevious()) {
-                if ($exception->getMessage() === $secret) {
-                    // The exception the caller handed as the one before, which is the caller's own.
-                    continue;
-                }
-                Assert::assertStringNotContainsString($shown, $exception->getMessage());
-                Assert::assertStringNotContainsString($shown, $exception->getTraceAsString());
-                foreach ($exception->getTrace() as $frame) {
-                    if (str_starts_with($frame['class'] ?? '', 'Lunarlight\\')) {
-                        Assert::assertStringNotContainsString($shown, print_r($frame['args'] ?? [], true));
-                    }
-                }
-            }
+            $thrown = Printing::thrown($refused);
         } finally {
             ini_set('zend.exception_ignore_args', (string) $previous);
+        }
+        for ($exception = $thrown; $exception !== null; $exception = $exception->getPrevious()) {
+            if ($exception->getMessage() === $secret) {
+                // The exception the caller handed as the one before, which is the caller's own.
+                continue;
+            }
+            Assert::assertStringNotContainsString($shown, $exception->getMessage());
+            Assert::assertStringNotContainsString($shown, $exception->getTraceAsString());
+            foreach ($exception->getTrace() as $frame) {
+                if (str_starts_with($frame['class'] ?? '', 'Lunarlight\\')) {
+                    Assert::assertStringNotContainsString($shown, print_r($frame['args'] ?? [], true));
+                }
+            }
         }
     }
 }
