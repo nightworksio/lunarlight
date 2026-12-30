@@ -78,6 +78,9 @@ namespace Lunarlight\Json {
 
         /** The value of bytes read as one object is no object. */
         case NotAnObject = 'not_an_object';
+
+        /** An indent is wider than {@see Layout::MOST_INDENT} spaces. */
+        case TooWide = 'too_wide';
     }
 
     /** What makes a text no JSON Pointer. */
@@ -132,7 +135,7 @@ namespace Lunarlight\Json {
         /** The line of the text {@see JsonError::$at} is on, counted from 1. */
         public readonly int $textLine;
 
-        /** The limit passed, for a text too large or too deep. */
+        /** The limit passed, for a text too large or too deep, or an indent too wide. */
         public readonly ?int $limit;
 
         private function __construct()
@@ -259,6 +262,9 @@ namespace Lunarlight\Json {
     /** The layout of what is added to a document that shows none of its own. */
     final class Layout
     {
+        /** The most spaces an indent is. */
+        public const int MOST_INDENT = 16;
+
         /** What each level is indented by: a number of spaces, or `'tab'`. */
         public readonly int|string $indent;
 
@@ -269,6 +275,7 @@ namespace Lunarlight\Json {
          * Each level indented by `indent`, a number of spaces or `'tab'`, and each line ended by
          * `line_end`.
          *
+         * @throws JsonError of {@see Reason::TooWide} for more than {@see Layout::MOST_INDENT} spaces
          * @throws ValueError for a number below 0 or a text other than `'tab'`
          */
         public function __construct(int|string|null $indent = 2, ?LineEnd $line_end = LineEnd::Lf)
@@ -575,6 +582,7 @@ namespace Lunarlight\Json {
     /** A number, as it is written. */
     final class JsonNumber
     {
+        /** @throws JsonError of {@see Reason::Spelling} where JSON does not spell a number so */
         public function __construct(#[SensitiveParameter] string $written)
         {
         }

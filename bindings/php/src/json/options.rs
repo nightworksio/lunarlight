@@ -7,6 +7,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
 use lunarlight_json::{Error, Indent, Kind, Options};
 
+use super::JsonError;
 use crate::failure;
 use crate::number::{count, limit, whole};
 
@@ -142,14 +143,20 @@ pub struct Layout {
 
 #[php_impl]
 impl Layout {
+    /// The most spaces an indent is: what a level of a file kept by hand
+    /// is indented by is two, four or eight, and an indent read from a
+    /// settings file or an editor's options is refused past it.
+    const MOST_INDENT: i64 = 16;
+
     /// Each level indented by `indent`, a number of spaces or `'tab'`, two
     /// spaces where it is left out, and each line ended by `lineEnd`, `\n`
     /// where it is left out.
     ///
     /// # Errors
     ///
-    /// A `ValueError` for a number below 0 or a text other than `'tab'`,
-    /// and a `TypeError` for a value that is neither.
+    /// A `JsonError` of `Reason::TooWide` for more than `MOST_INDENT`
+    /// spaces, a `ValueError` for a number below 0 or a text other than
+    /// `'tab'`, and a `TypeError` for a value that is neither.
     pub fn __construct(
         indent: Option<&Zval>,
         line_end: Option<LineEnd>,
@@ -164,9 +171,9 @@ impl Layout {
     #[php(getter)]
     pub fn get_indent(&self) -> Result<Zval, PhpException> {
         let mut indent = Zval::new();
-        match self.indent {
-            Indent::Spaces(spaces) => indent.set_long(whole(spaces)),
-            Indent::Tab => indent.set_string(TAB, false)?,
+        match self.indent.width() {
+            Some(spaces) => indent.set_long(whole(spaces)),
+            None => indent.set_string(TAB, false)?,
         }
         Ok(indent)
     }
@@ -186,17 +193,20 @@ const TAB: &str = "tab";
 ///
 /// # Errors
 ///
-/// A `ValueError` for a number below 0 or a text other than `'tab'`, and a
-/// `TypeError` for a value that is neither.
+/// A `JsonError` of `Reason::TooWide` for more than `MOST_INDENT` spaces,
+/// as the crate's `Indent::spaces` refuses them, a `ValueError` for a
+/// number below 0 or a text other than `'tab'`, and a `TypeError` for a
+/// value that is neither.
 pub(super) fn indented(given: Option<&Zval>) -> Result<Indent, PhpException> {
     let Some(given) = given.filter(|given| !given.is_null()) else {
         return Ok(Indent::default());
     };
     if let Some(spaces) = given.long() {
-        return count(spaces, "an indent in spaces").map(Indent::Spaces);
+        let spaces = count(spaces, "an indent in spaces")?;
+        return Indent::spaces(spaces).map_err(JsonError::thrown);
     }
     match given.str() {
-        Some(TAB) => Ok(Indent::Tab),
+        Some(TAB) => Ok(Indent::TAB),
         Some(_) => Err(failure::value_error("an indent written as a text is 'tab'")),
         None => Err(failure::type_error(
             "an indent is a number of spaces or 'tab'",

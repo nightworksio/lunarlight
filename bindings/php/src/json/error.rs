@@ -86,6 +86,9 @@ pub enum Reason {
     /// The value of bytes read as one object is no object.
     #[php(value = "not_an_object")]
     NotAnObject,
+    /// An indent is wider than `Layout::MOST_INDENT` spaces.
+    #[php(value = "too_wide")]
+    TooWide,
 }
 
 /// Why a text is not JSON, or an edit or a canonical form not made: the
@@ -138,12 +141,14 @@ impl JsonError {
         whole(self.refusal.line())
     }
 
-    /// The limit passed: for `Reason::TooLarge` and `Reason::TooDeep`
-    /// alone.
+    /// The limit passed: for `Reason::TooLarge`, `Reason::TooDeep` and
+    /// `Reason::TooWide` alone.
     #[php(getter)]
     pub fn get_limit(&self) -> Option<i64> {
         match self.refusal.reason() {
-            Kind::TooLarge { limit } | Kind::TooDeep { limit } => Some(whole(limit)),
+            Kind::TooLarge { limit } | Kind::TooDeep { limit } | Kind::TooWide { limit } => {
+                Some(whole(limit))
+            }
             _ => None,
         }
     }
