@@ -10,8 +10,9 @@ was cut; and twice the text is twice the work, whatever is in it.
 
 Beside the redactor are :class:`Gate`, which checks a text once more for
 the secrets the caller holds before it is written and hands back a
-:class:`Checked` text; :func:`spellings`, a known value as a URL, a form, a
-JSON string and Base64 write it; :class:`Learned`, the values learned while
+:class:`Checked` text; :func:`spellings`, a known value as Base64 writes
+it, where the redactor reads a URL's, a form's and JSON's escapes itself;
+:class:`Learned`, the values learned while
 the process runs, each held until it can no longer be valid; and
 :class:`Alike`, whether a recorded value holds what is taken again, where a
 service makes some values afresh on every run.
@@ -763,8 +764,8 @@ class Learned:
 
 
 def spelled(value: str, spelling: str) -> str:
-    """``value`` in the spelling named ``spelling``: ``url``, ``form``,
-    ``json``, ``base64`` and the others the engine knows.
+    """``value`` in the spelling named ``spelling``: ``written``,
+    ``base64`` and the other Base64 alphabets the engine knows.
 
     :raises ValueError: for a spelling there is not, naming the one it most
         likely meant.

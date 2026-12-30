@@ -55,8 +55,9 @@ Beside the redactor:
 - `Gate(secrets)` checks a text once more, for the secrets you hold,
   before it is written, and hands back a `Checked` text or raises `Leak`.
   It shares no code with the redactor.
-- `spellings(secret)` is a known value as a URL, a form, a JSON string and
-  Base64 write it, each a secret to hand a redactor.
+- `spellings(secret)` is a known value as written and as Base64 writes it,
+  each a secret to hand a redactor. A redactor finds a value a URL, a form
+  or JSON escaped by itself.
 - `Keys.holds(name)` answers whether a name alone says that what is under it
   is to be removed, before there is a value: `Keys.credentials().holds("DB_PASSWORD")`.
 - `is_reference(name)` answers whether a name is one a redactor leaves as a

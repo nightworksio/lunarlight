@@ -7,8 +7,8 @@ answers each :class:`Request` with what was recorded for the request it
 matches, and :meth:`Replay.finish` says where a test strayed. A
 :class:`Recorder` sends each request through the caller's :data:`Client`,
 records it with its :class:`Response`, and hands over what it recorded
-scrubbed: a recording that still holds a secret it sent or was told of, in
-any of redact's spellings, is :class:`Refused` as a ``leak``.
+scrubbed: a recording that still holds a secret it sent or was told of,
+escaped or in any of redact's spellings, is :class:`Refused` as a ``leak``.
 
 A request's URL and headers may be a :class:`~lunarlight.secret.Secret` or a
 :class:`~lunarlight.secret.SecretText`, so a credential crosses to the

@@ -69,5 +69,5 @@ def test_half_of_a_character_beside_a_secret_is_read_as_the_twins_read_it() -> N
         gate.check(text)
     assert gate.redacted(redactor, text).text == f"\ufffd {MARKER}"
     assert Alike().difference_json('"\udcff"', '"\ufffd"') is None
-    assert spelled("\udcff", "url") == "%EF%BF%BD"
+    assert spelled("\udcff", "base64") == "77+9"
     assert not is_reference("API_TOKEN\udcff")
