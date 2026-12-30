@@ -571,7 +571,10 @@ The other engines that speak to a service are in
   character in a string as its `\uXXXX` escape, so no runner reads a
   command in it and every JSON reader reads back the same value; every
   other token, each number among them, is kept as it is written, so the
-  TypeScript package, which carries it, writes the same line. Nothing here prints.
+  TypeScript package, which carries it, writes the same line. The package
+  carries the rest of these too, each a string worked out for each line,
+  and its doctor writes its annotations and its summary with them.
+  Nothing here prints.
 - `id_token` gives the run's own OIDC ID token from the job's variables:
   held on GitLab CI, in the variable its `id_tokens` names, which the
   caller names, on CircleCI, its second version first, and on Bitbucket
