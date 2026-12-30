@@ -11,7 +11,12 @@
 
 #[cfg(any(feature = "egress", feature = "trace"))]
 pub(crate) use bounds::{Bounds, bound};
-#[cfg(any(feature = "hls", feature = "redact", feature = "webhook"))]
+#[cfg(any(
+    feature = "hls",
+    feature = "redact",
+    feature = "session",
+    feature = "webhook"
+))]
 pub(crate) use lunarlight_bridge::secret::held;
 pub(crate) use lunarlight_bridge::secret::lent;
 #[cfg(any(feature = "doctor", feature = "redact"))]
@@ -20,7 +25,7 @@ pub(crate) use names::named;
 /// The text each of `secrets` holds, in their order, as Python takes it: a
 /// credential the bridge made is handed to the package's own `Secret`, which
 /// holds it from there.
-#[cfg(feature = "redact")]
+#[cfg(any(feature = "redact", feature = "session"))]
 pub(crate) fn texts(secrets: &[lunarlight_bridge::secret::Secret]) -> Vec<String> {
     secrets
         .iter()
