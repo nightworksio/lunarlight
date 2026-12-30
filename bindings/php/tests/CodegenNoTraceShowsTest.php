@@ -31,6 +31,9 @@ final class CodegenNoTraceShowsTest extends TestCase
             'documents that are no schema' => [
                 static fn(): mixed => new Codegen\Generator(Codegen\Language::Php)->files(['' => self::SECRET]),
             ],
+            'a model of documents that are no schema' => [
+                static fn(): mixed => new Codegen\Model(['' => self::SECRET]),
+            ],
             'a file of a schema not read back' => [
                 static fn(): mixed => new Codegen\Generator(Codegen\Language::Php)->kept(
                     ['' => '{"type": "object", "description": "' . self::SECRET . '", "properties": {"a": {}}}'],
