@@ -85,7 +85,8 @@ class Workflow(unittest.TestCase):
         named = re.search(r"(?m)^      registries: (.+)$", (ROOT / ".github/workflows/train.yml").read_text()).group(1)
         jobs = set(re.findall(r"inputs\.registries\), ' (\w+) '\)", RELEASE))
         self.assertEqual(jobs, {"crates", "npm", "packagist", "pypi", "go", "swift", "maven"})
-        self.assertEqual(named.split(), ["swift", "maven"])
+        # The owner's answer of 2026-12-31: a release publishes to every one.
+        self.assertEqual(sorted(named.split()), sorted(jobs))
 
     def test_each_registry_s_job_publishes_only_past_its_gate_and_in_its_environment(self):
         jobs = dict(re.findall(r"(?m)^  ([a-z-]+):\n((?:    .*\n|\n)*)", RELEASE.split("\njobs:\n", 1)[1]))
