@@ -279,6 +279,12 @@ final class ScheduleClassesTest extends TestCase
                 Field::Hour,
             ],
             'an expression of four fields' => [static fn(): Cron => Cron::parse('* * * *'), Reason::Fields, null],
+            'a step after a single number' => [
+                static fn(): Cron => Cron::parse('10/20 * * * *'),
+                Reason::Step,
+                Field::Minute,
+            ],
+            'a shortcut that names no time' => [static fn(): Cron => Cron::parse('@reboot'), Reason::Shortcut, null],
             'an interval of no minute' => [static fn(): Interval => new Interval(0), Reason::Interval, null],
             'an interval below none' => [static fn(): Interval => new Interval(-1), Reason::Interval, null],
             'an interval past a year' => [

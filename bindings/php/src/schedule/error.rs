@@ -58,7 +58,7 @@ pub enum Reason {
     TooLong,
     /// The expression does not have five fields.
     Fields,
-    /// The text starts with `@` and is none of the four shortcuts.
+    /// The text starts with `@` and is none of the shortcuts.
     Shortcut,
     /// A field names a month or a day by a word: only numbers are read.
     Name,
@@ -71,7 +71,8 @@ pub enum Reason {
     OutOfBounds,
     /// A range starts after it ends.
     Backwards,
-    /// A step is zero, or larger than the field's most value.
+    /// A step is zero, or larger than the field's most value, or follows a
+    /// single number.
     Step,
     /// The expression names only days its months never have.
     Never,

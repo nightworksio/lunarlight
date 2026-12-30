@@ -11,12 +11,12 @@ use crate::failure;
 /// A schedule, as the minutes, hours, days of the month, months and days
 /// of the week it fires in, read as the crate reads it.
 ///
-/// Each field takes numbers, `*`, ranges `a-b`, steps `/n` after `*`, a
-/// range or a number, and lists joined by `,`; Sunday is both `0` and `7`.
+/// Each field takes numbers, `*`, ranges `a-b`, steps `/n` after `*` or a
+/// range, and lists joined by `,`; Sunday is both `0` and `7`.
 /// Where both the day of the month and the day of the week are narrowed,
 /// either is enough, and a field that starts with `*` is not narrowed, as
 /// Vixie cron reads it. Anything a dialect adds on top is refused with its
-/// reason. Only `parse()` makes one.
+/// reason, and so is a step after a single number. Only `parse()` makes one.
 #[php_class]
 #[php(name = "Lunarlight\\Schedule\\Cron")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
