@@ -1,5 +1,5 @@
 //! `Lunarlight\Locale\TagError`: why a text is not a language tag, or not
-//! one that can be used, in the engine's words.
+//! one that can be used, in the crate's words.
 //!
 //! It may hold a part of the text, which can be anything: the message
 //! quotes it as Rust's `{:?}` does, so that it reads the same in every
@@ -14,17 +14,15 @@ use ext_php_rs::flags::{ClassFlags, DataType, MethodFlags};
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
 use ext_php_rs::zend::ExecuteData;
-use lunarlight_bridge::Failure;
-use lunarlight_bridge::locale as bridge;
-use serde_json::json;
+use lunarlight_locale::TagError as Refused;
+use lunarlight_said::Says as _;
 
 use super::Fault;
+use crate::cases;
 use crate::entries;
-use crate::explanation::Explanation;
 #[cfg(feature = "problem")]
-use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
 use crate::thrown::{self, Made};
-use crate::{cases, failure};
 
 /// Why a text is not a language tag, or not one that can be used.
 #[php_class]
@@ -36,11 +34,22 @@ use crate::{cases, failure};
 #[php(extends(ce = entries::invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = constructor)]
-#[derive(Default)]
 pub struct TagError {
     fault: Fault,
     subtag: Option<String>,
-    explanation: Explanation,
+    refusal: Refused,
+}
+
+/// A tag too long, which PHP never makes of a final class of an extension
+/// with no constructor.
+impl Default for TagError {
+    fn default() -> Self {
+        Self {
+            fault: Fault::default(),
+            subtag: None,
+            refusal: Refused::TooLong,
+        }
+    }
 }
 
 #[php_impl]
@@ -68,46 +77,52 @@ impl TagError {
 }
 
 impl TagError {
-    /// The refusal of `fault`, about `subtag`, in the words of the `failure`
-    /// the bridge gave it as.
-    fn made(fault: Fault, subtag: Option<String>, failure: Failure) -> Made<Self> {
+    /// The refusal of `fault`, about `subtag`, in the words of the crate's
+    /// `refusal` and by the id of its message.
+    fn made(fault: Fault, subtag: Option<String>, refusal: Refused) -> Made<Self> {
+        let message = refusal.to_string();
+        let said = refusal.said().into_owned();
         let fields = Self {
             fault,
             subtag,
-            explanation: Explanation::of(&failure),
+            refusal,
         };
         Made {
-            said: failure.said.map(|said| *said),
-            ..Made::new(fields, failure.message)
+            said: Some(said),
+            ..Made::new(fields, message)
         }
     }
 
     /// The same, to be thrown.
-    pub(crate) fn thrown(fault: Fault, subtag: Option<String>, failure: Failure) -> PhpException {
-        Self::made(fault, subtag, failure).thrown()
+    pub(crate) fn thrown(fault: Fault, subtag: Option<String>, refusal: Refused) -> PhpException {
+        Self::made(fault, subtag, refusal).thrown()
     }
 }
 
 /// The refusal turns into the problem its reader sees, under the code the
-/// caller gives it, as the engine explains it.
+/// caller gives it, as the crate explains it.
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for TagError {
     fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
-        self.explanation.under(code)
+        Ok(explained(&self.refusal, code))
     }
 }
 
-/// The refusal of `fault` about `subtag`, as the engine tells it.
-///
-/// # Errors
-///
-/// An `Error` that names the fault where the bridge knows no such refusal,
-/// which no case of `Fault` is.
-fn refusal(fault: Fault, subtag: Option<&str>) -> Result<Failure, PhpException> {
-    let kind: &str = fault.into();
-    let about = json!({ "subtag": subtag.unwrap_or_default() });
-    failure::known(kind, bridge::refused(kind, &about.to_string()))
+/// The crate's refusal of `fault` about `subtag`, as the crate tells it.
+/// One that names a part of the tag names an empty one where it is given
+/// none.
+fn refusal(fault: Fault, subtag: Option<&str>) -> Refused {
+    let subtag = subtag.unwrap_or_default().to_owned();
+    match fault {
+        Fault::TooLong => Refused::TooLong,
+        Fault::NotUtf8 => Refused::NotUtf8,
+        Fault::Malformed => Refused::Malformed { subtag },
+        Fault::Repeated => Refused::Repeated { subtag },
+        Fault::Unregistered => Refused::Unregistered { subtag },
+        Fault::Unspellable => Refused::Unspellable { part: subtag },
+        Fault::NoLikelySubtags => Refused::NoLikelySubtags { language: subtag },
+    }
 }
 
 /// Adds `TagError`'s constructor to its class, and `said()`.
@@ -136,7 +151,7 @@ fn parameters() -> [Arg<'static>; 2] {
 }
 
 /// `new TagError(Fault $reason, ?string $subtag = null)`, which says what the
-/// engine says of the fault.
+/// crate says of the fault.
 extern "C" fn construct(call: &mut ExecuteData, _: &mut Zval) {
     crate::fault::caught(|| {
         let [mut fault, mut subtag] = parameters();
@@ -151,10 +166,10 @@ extern "C" fn construct(call: &mut ExecuteData, _: &mut Zval) {
             return;
         }
         let made = (|| {
-            let fault = cases::given::<Fault>(&mut fault, "fault")?;
+            let fault = cases::given::<Fault>(&mut fault, "reason")?;
             let subtag = cases::maybe::<String>(&mut subtag, "subtag")?;
-            let failure = refusal(fault, subtag.as_deref())?;
-            Ok(TagError::made(fault, subtag, failure))
+            let refused = refusal(fault, subtag.as_deref());
+            Ok(TagError::made(fault, subtag, refused))
         })();
         thrown::construct(call, made);
     });

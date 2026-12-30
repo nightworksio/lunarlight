@@ -1904,6 +1904,7 @@ dependencies = [
  "lunarlight-ip",
  "lunarlight-json",
  "lunarlight-jsonld",
+ "lunarlight-locale",
  "lunarlight-mail",
  "lunarlight-merge",
  "lunarlight-named",

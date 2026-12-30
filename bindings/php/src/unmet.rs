@@ -88,6 +88,7 @@ fn shared() -> Vec<PhpException> {
             feature = "ident",
             feature = "ip",
             feature = "json",
+            feature = "locale",
             feature = "merge",
             feature = "schedule",
             feature = "secret",

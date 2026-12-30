@@ -37,6 +37,7 @@ use crate::failure;
     feature = "ical",
     feature = "json",
     feature = "jsonld",
+    feature = "locale",
     feature = "merge",
     feature = "named",
     feature = "problem",
