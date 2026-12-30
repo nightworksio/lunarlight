@@ -156,7 +156,8 @@ fn workspace(umbrella: Package, binding: Package) -> Workspace {
     Workspace {
         root: PathBuf::from("/root"),
         packages: vec![
-            member("x-a", "/root", &[]),
+            // A crate with a default, which the umbrella names without it.
+            member("x-a", "/root", &[("default", &[])]),
             member("x-b", "/root", &[("problem", &[]), ("extra", &[])]),
             member("x-b-host", "/root", &[("problem", &[])]),
             member("x-fake", "/root", &[("problem", &[])]),
@@ -383,9 +384,9 @@ fn a_binding_carries_the_components_it_has_a_feature_for() {
 
 #[test]
 fn a_whole_carrier_has_a_part_for_every_feature_a_component_s_crate_makes_optional() {
-    let scratch = Scratch::new("every-part");
-    let library = scratch.library(LIBRARY);
-    let judged = |umbrella: Package, declared: &[(&str, &[&str])]| {
+    /// What the rules find of `umbrella` where `x-b` declares `declared`
+    /// too.
+    fn judged(umbrella: Package, declared: &[(&str, &[&str])]) -> Vec<String> {
         let mut tree = workspace(umbrella, binding());
         for package in &mut tree.packages {
             if package.name == "x-b" {
@@ -393,7 +394,9 @@ fn a_whole_carrier_has_a_part_for_every_feature_a_component_s_crate_makes_option
             }
         }
         findings(&TABLE, &tree, &CARRIERS).expect("the library is read")
-    };
+    }
+    let scratch = Scratch::new("every-part");
+    let library = scratch.library(LIBRARY);
     let mut partless = umbrella(Some(library.clone()));
     partless.features.remove("b-extra");
     partless.features.insert(
@@ -786,7 +789,7 @@ b-extra = [
 b-host = ["dep:x-b-host"]
 
 [dependencies]
-x-a = { workspace = true, optional = true }
+x-a = { workspace = true, optional = true, default-features = false }
 x-b = { workspace = true, optional = true }
 
 # The components that reach a runtime or a C library no wasm32 target has,
@@ -965,4 +968,54 @@ fn what_was_written_is_said_a_file_to_a_line_or_that_none_was() {
         written::said(&[]),
         "nothing to write: every whole carrier's manifest and library are as written\n"
     );
+}
+
+/// [`ROWS`] with the adapter of `x-b` before it, so the table's order is
+/// not the order of the short names.
+const SHUFFLED_ROWS: &[Row<u8>] = &[
+    Row::new("x-a", 0, Role::Core),
+    Row::new("x-b-host", 1, Role::Adapter { of: "x-b" }),
+    Row::new("x-b", 1, Role::Core),
+    Row::new("x-fake", 1, Role::Core),
+    Row::new("x-far", 1, Role::Core),
+    Row::new("x", 2, Role::Host),
+    Row::new("x-peer", 2, Role::Core),
+    Row::new("x-bind", 3, Role::Host),
+    Row::new("x-over", 3, Role::Host),
+    Row::new("x-tool", 4, Role::Tooling),
+];
+
+#[test]
+fn the_lists_are_written_by_short_name_and_a_component_reaches_not_itself() {
+    let scratch = Scratch::new("shuffled");
+    let manifest = as_written(PACKAGE, written::MANIFEST, MANIFEST_BELOW);
+    let library = as_written(DOC, written::LIBRARY, LIBRARY_BELOW);
+    let shuffled = Table {
+        rows: SHUFFLED_ROWS,
+        ..TABLE
+    };
+    let tree = written_at(&scratch, &manifest, &library);
+    assert_eq!(
+        written::stale(&shuffled, &tree, &CARRIERS).expect("the files are read"),
+        Vec::new()
+    );
+
+    // `b` is a feature that reaches across, and the component of that name
+    // declares it: its feature turns on its crate and no feature of it.
+    let carriers = Carriers {
+        across: &["problem", "b"],
+        ..CARRIERS
+    };
+    let mut tree = written_at(&scratch, PACKAGE, DOC);
+    for package in &mut tree.packages {
+        if package.name == "x-b" {
+            package.features.insert("b".to_owned(), Vec::new());
+        }
+    }
+    let stale = written::stale(&shuffled, &tree, &carriers).expect("the files are read");
+    let written = stale
+        .first()
+        .map(|(_, text)| text.as_str())
+        .unwrap_or_default();
+    assert!(written.contains("\nb = [\"dep:x-b\"]\n"), "{written}");
 }
