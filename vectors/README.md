@@ -140,15 +140,17 @@ names which a key takes:
   answer is within ±(2⁵³ − 1), so a reader that holds every number as a
   double holds each as it is written. An input holds an integer past
   ±2⁵³, such as 2⁵³ or 2⁶³ themselves, only to ask that a number past what
-  a component takes is refused. A number with a fraction or an
+  a component takes is refused, or, in a vector the crate alone answers,
+  where a crate meets the bounds of its own integers, as `calendar`'s
+  `days/past-a-double/saturating` does. A number with a fraction or an
   exponent is the double its JSON text reads as, in an answer where a
   component's shape names one (`activitypub`'s `retry_after`, in seconds) or
   where an input's number is handed back as it was given (`redact`'s
   `value` cases). Where an answer holds an integer beyond that bound or a
   float whose text matters, its component writes it as a tagged string, as
-  `yaml` writes `{ "$integer": "<decimal>" }` and `{ "$float": "<text>" }`,
-  and an input that hands a component such a number to work with writes it
-  as a string.
+  `yaml` writes `{ "$integer": "<decimal>" }` and `{ "$float": "<text>" }`
+  (and `calendar` a count past 2⁵³ as the first), and an input that hands
+  a component such a number to work with writes it as a string.
 - `-0.0` in an input is negative zero, and a reader keeps its sign, as the
   JSON readers of Rust, PHP, JavaScript and Python do. No answer holds
   `-0`: a component whose answer tells it apart from `0` writes it as text,
@@ -221,7 +223,7 @@ validator, and is written from the row.
 | `claim` | the head of `crates/lunarlight-claim/tests/vectors.rs` | the directory: `read/` or `silence/` |
 | `client` | the head of `crates/lunarlight-client/tests/vectors.rs` | the directory: `answer/` |
 | `cloudevents` | the head of `crates/lunarlight-cloudevents/tests/vectors.rs` | the directories: `json/read/`, `json/batch/`, `json/write/`, `http/read/` or `http/write/` |
-| `codegen` | the head of `crates/lunarlight-codegen/tests/vectors.rs` | the directory: `reserved/`, `unreserved/`, `identifier/`, `literal/`, `property/`, `doc/`, `scope/`, `writer/` or `generate/` |
+| `codegen` | the head of `crates/lunarlight-codegen/tests/vectors.rs` | the directory: `reserved/`, `unreserved/`, `identifier/`, `literal/`, `property/`, `doc/`, `scope/`, `writer/`, `generate/`, `objects/`, `names/` or `opened/` |
 | `codeowners` | [`codeowners/README.md`](codeowners/README.md) | the directory: `read/`, `compiled/`, `owners/` or `write/` |
 | `config` | the head of `crates/lunarlight-config/tests/vectors.rs` | the directories: `dotenv/read/`, `dotenv/set/`, `dotenv/put/`, `dotenv/insert/`, `dotenv/remove/`, `dotenv/rename/`, `ini/read/`, `ini/set/`, `ini/put/`, `ini/insert/`, `ini/remove/`, `ini/rename/`, `path/dotted/`, `path/get/`, `path/set/`, `region/put/`, `region/within/`, `region/without/`, `region/carried/`, `region/owners/`, `ours/mark/`, `ours/check/`, `php/get/`, `php/set/`, `php/put/`, `php/insert/`, `php/insert_at/`, `php/remove/` or `php/rename/`, or any of them below `where/`, which asks for the refusal in full |
 | `crawl` | the head of `crates/lunarlight-crawl/tests/vectors.rs` | the directories: `robots/`, `sitemap/read/` or `sitemap/write/` |
