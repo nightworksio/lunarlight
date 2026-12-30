@@ -332,9 +332,10 @@ The configurations of the tools, for a project to extend, are in
   `.forgejo/workflows/` too, and raises `LUNARLIGHT_CHECK_VERSION` in a
   wrapper with each `check-v` release.
 
-They are no package, since npm and Composer install none from a
-directory of a repository: a project takes a file from the commit of
-Lunarlight it pins, as the presets' README shows.
+From 0.1.0 each `check-v` release carries them as an npm package and a
+Composer package, `lunarlight-check-presets`, which a project installs
+from the release's address. A project may instead take a file from the
+commit of Lunarlight it pins, as the presets' README shows.
 
 The `check-wrappers` workflow runs every job of both wrappers over the
 kit's Rust project in `examples/ci`, as a branch's first push, and the
