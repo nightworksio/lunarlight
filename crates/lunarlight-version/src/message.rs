@@ -131,26 +131,14 @@ impl Evidence {
     }
 }
 
-/// One package a message bumps.
+/// One package a message bumps, answered by a method for each part.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-#[non_exhaustive]
 pub struct Update {
-    /// The package and its versions, as [`Bump`] holds them. Where only
-    /// the metadata block names the package, `from` is `None`, and so is
-    /// `to` where the block says no version that reads; both are `None`
-    /// for a sentence of the text that does not read. The
-    /// package is kept rather than left out, so that a caller judging what
-    /// moves sees it, and refuses a move whose size it cannot tell.
-    pub bump: Bump,
-    /// The block's `dependency-type`: `direct:production`, `indirect`, …
-    pub dependency_type: Option<String>,
-    /// The block's `update-type`: `version-update:semver-minor`, …, as
-    /// the block writes it; [`Update::semver_step`] reads it.
-    pub update_type: Option<String>,
-    /// The block's `dependency-group`.
-    pub group: Option<String>,
-    /// Which part of the message says it.
-    pub evidence: Evidence,
+    pub(crate) bump: Bump,
+    pub(crate) dependency_type: Option<String>,
+    pub(crate) step_type: Option<String>,
+    pub(crate) group: Option<String>,
+    pub(crate) evidence: Evidence,
 }
 
 /// The `update-type` the metadata block writes for each step it names.
@@ -182,7 +170,7 @@ impl Update {
     /// the block writes it; [`Update::semver_step`] reads it.
     #[must_use]
     pub fn update_type(&self) -> Option<&str> {
-        self.update_type.as_deref()
+        self.step_type.as_deref()
     }
 
     /// The block's `dependency-group`.
@@ -208,43 +196,21 @@ impl Update {
     /// the move from them, and a caller that trusts neither alone asks both.
     #[must_use]
     pub fn semver_step(&self) -> Option<Step> {
-        let written = self.update_type.as_deref()?;
+        let written = self.step_type.as_deref()?;
         SEMVER_STEPS
             .into_iter()
             .find_map(|(name, step)| (name == written).then_some(step))
     }
 }
 
-/// What a dependency bot's commit message proposes.
+/// What a dependency bot's commit message proposes, answered by a method
+/// for each part, so that what [`Bumps::complete`] tells of it holds.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-#[non_exhaustive]
 pub struct Bumps {
-    /// The group the subject names, `cargo` for `Bump the cargo group …`.
-    pub group: Option<String>,
-    /// The number of updates the message says there are, held to
-    /// `u32::MAX`: the greatest of the subject's and of each line of the
-    /// body that counts a group's (`Bumps the x group with 2 updates`), a
-    /// directory at a time where it moves in more than one. `None` where
-    /// neither says. A message cut short, or past [`MOST_UPDATES`], holds
-    /// fewer, which [`Bumps::complete`] tells.
-    pub declared: Option<u32>,
-    /// The packages, in the order the text names them, then the title's
-    /// where the text does not say it, those only the metadata block names,
-    /// and those of the text's sentences that do not read. A package may
-    /// be missing from it: ask
-    /// [`Bumps::complete`] before judging the message by it.
-    pub updates: Vec<Update>,
-    /// How many entries of the metadata block and sentences of the text
-    /// name a package that `updates` does not hold: an entry with no name,
-    /// an entry or a sentence whose name is no package's (empty, two words,
-    /// a comma, past [`MOST_FIELD_BYTES`]), a second name in one entry, a
-    /// name outside every entry or every block, and every entry, sentence
-    /// or title past [`MOST_UPDATES`]. Each entry and each line counts
-    /// once, so a package two of them name counts twice.
-    ///
-    /// A package only a line in no sentence's form names counts too, once
-    /// however many such lines name it.
-    pub left_out: usize,
+    pub(crate) group: Option<String>,
+    pub(crate) declared: Option<u32>,
+    pub(crate) updates: Vec<Update>,
+    pub(crate) left_out: usize,
 }
 
 /// What the block says of one package.
@@ -489,7 +455,7 @@ impl Bumps {
                     to: entry.version.and_then(|to| version(&to, false)),
                 },
                 dependency_type: entry.dependency_type,
-                update_type: entry.update_type,
+                step_type: entry.update_type,
                 group: entry.group,
                 evidence: Evidence::Metadata,
             };
@@ -505,7 +471,7 @@ impl Bumps {
                     to: None,
                 },
                 dependency_type: None,
-                update_type: None,
+                step_type: None,
                 group: None,
                 evidence: Evidence::Text,
             };
@@ -625,7 +591,7 @@ fn merged(bump: Bump, entries: &mut [Entry]) -> Update {
         return Update {
             bump,
             dependency_type: None,
-            update_type: None,
+            step_type: None,
             group: None,
             evidence: Evidence::Text,
         };
@@ -634,7 +600,7 @@ fn merged(bump: Bump, entries: &mut [Entry]) -> Update {
     Update {
         bump,
         dependency_type: entry.dependency_type.take(),
-        update_type: entry.update_type.take(),
+        step_type: entry.update_type.take(),
         group: entry.group.take(),
         evidence,
     }
