@@ -111,11 +111,16 @@ final class ConfigVectorsTest extends VectorsTestCase
     /**
      * @param array{string, DotenvValue} $setting
      *
-     * @return array{key: string, value: string, refers: bool}
+     * @return array{key: string, value: string, refers: bool, inherits: bool}
      */
     private static function setting(array $setting): array
     {
-        return ['key' => $setting[0], 'value' => $setting[1]->text(), 'refers' => $setting[1]->refers];
+        return [
+            'key' => $setting[0],
+            'value' => $setting[1]->text(),
+            'refers' => $setting[1]->refers,
+            'inherits' => $setting[1]->inherits,
+        ];
     }
 
     private static function ini(string $how, Input $input): mixed

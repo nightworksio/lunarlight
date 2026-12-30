@@ -160,12 +160,18 @@ namespace Lunarlight\Config {
 
     /**
      * A value of an environment file, which may be a credential: a dump shows whether it refers to
-     * another, and never what it says.
+     * another and whether it inherits, and never what it says.
      */
     final class DotenvValue
     {
         /** Whether Compose expands a reference in it. */
         public readonly bool $refers;
+
+        /**
+         * Whether the file names the key alone, so Compose takes its value from the environment it
+         * runs in; its text is then empty.
+         */
+        public readonly bool $inherits;
 
         private function __construct()
         {
