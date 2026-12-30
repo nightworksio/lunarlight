@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "duration/write/a-millisecond-past-the-most",
+  "input": {
+    "milliseconds": 9007199254740992
+  },
+  "expect": {
+    "ok": null
+  }
+}
