@@ -1,0 +1,23 @@
+{
+  "component": "config",
+  "case": "where/path/get/yaml-past-the-bytes",
+  "input": {
+    "format": "yaml",
+    "text": "a: 1\nb: 2\n",
+    "path": [
+      "a"
+    ],
+    "limits": {
+      "bytes": 6
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 6,
+      "column": 2,
+      "error": "too_large",
+      "line": 2,
+      "path": null
+    }
+  }
+}

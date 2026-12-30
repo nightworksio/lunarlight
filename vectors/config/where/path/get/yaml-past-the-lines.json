@@ -1,0 +1,23 @@
+{
+  "component": "config",
+  "case": "where/path/get/yaml-past-the-lines",
+  "input": {
+    "format": "yaml",
+    "text": "a: 1\rb: 2\r",
+    "path": [
+      "a"
+    ],
+    "limits": {
+      "lines": 1
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 5,
+      "column": 1,
+      "error": "too_many_lines",
+      "line": 2,
+      "path": null
+    }
+  }
+}

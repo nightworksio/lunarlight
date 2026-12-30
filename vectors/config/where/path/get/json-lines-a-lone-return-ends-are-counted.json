@@ -1,0 +1,23 @@
+{
+  "component": "config",
+  "case": "where/path/get/json-lines-a-lone-return-ends-are-counted",
+  "input": {
+    "format": "json",
+    "text": "{\r\"a\": 1}",
+    "path": [
+      "a"
+    ],
+    "limits": {
+      "lines": 1
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 2,
+      "column": 1,
+      "error": "too_many_lines",
+      "line": 2,
+      "path": null
+    }
+  }
+}
