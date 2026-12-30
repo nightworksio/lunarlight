@@ -1,0 +1,51 @@
+package native
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	lunarlight "github.com/nightworksio/lunarlight-go"
+)
+
+// lending is what lending b in an operation of secret comes to.
+func lending(b []byte) error {
+	_, err := Run("secret", func(f *Frame) (struct{}, error) {
+		f.Bytes(b)
+		return struct{}{}, f.err
+	})
+	return err
+}
+
+func TestAnInputPastTheMemorysCeilingIsAFault(t *testing.T) {
+	engine.mu.Lock()
+	made, err := started()
+	var size uint32
+	if err == nil {
+		size = made.memory.Size()
+	}
+	engine.mu.Unlock()
+	if err != nil {
+		t.Fatalf("the engine cannot be started: %v", err)
+	}
+	unstarted(t)
+	ceiling := memoryPages
+	t.Cleanup(func() { memoryPages = ceiling })
+	// A ceiling a little above what the engine starts with, so a test need
+	// not hand it hundreds of megabytes.
+	memoryPages = size/page + 16
+	err = lending(make([]byte, 32*page))
+	if !errors.Is(err, lunarlight.ErrFault) || !strings.Contains(err.Error(), "does not fit the engine's memory") {
+		t.Fatalf("an input past the ceiling answers %v", err)
+	}
+	if err := lending([]byte("small")); err != nil {
+		t.Fatalf("the engine does not answer after an input past its ceiling: %v", err)
+	}
+}
+
+func TestTheCeilingIsMemoryPages(t *testing.T) {
+	// The ceiling README.md names.
+	if memoryPages != MemoryPages || MemoryPages*page != 256<<20 {
+		t.Fatalf("the ceiling is %d pages", memoryPages)
+	}
+}

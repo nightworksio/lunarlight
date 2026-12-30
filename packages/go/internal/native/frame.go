@@ -2,6 +2,7 @@ package native
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"math"
 	"runtime"
@@ -243,6 +244,12 @@ func (f *Frame) lend(b []byte) (uint32, error) {
 	}
 	size := uint32(len(b))
 	status, err := f.Call("lunarlight_buffer_new", Arg{uint64(size)}, f.OutBuffer())
+	if errors.Is(err, lunarlight.ErrRequest) {
+		// The engine's memory is at its ceiling: what is handed over is
+		// past what the engine is let hold, which is the engine's own
+		// bound and no fault of the request's shape.
+		return 0, fault(fmt.Sprintf("what is handed over does not fit the engine's memory, of at most %d MiB", uint64(memoryPages)*page>>20))
+	}
 	if err != nil {
 		return 0, err
 	}
