@@ -12,9 +12,10 @@ name: python
 
 on:
   pull_request:
-  # A batch is pushed to main, and this runs on each push.
+  # A batch is pushed to main, and this runs on each push, and on a push to
+  # a preflight/* branch, held as a pull request against main (ci.yml).
   push:
-    branches: [main]
+    branches: [main, "preflight/**"]
   # Every suite, nightly: a pull request runs those its change reaches, and
   # the push that lands it asks nothing again (landed.py).
   schedule:
@@ -28,7 +29,7 @@ permissions:
 # and a push to main the run of the push before it, whose commits the next
 # run's base reaches.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && 'push' || github.run_id }}
+  group: ${{ github.workflow }}-${{ (github.event_name == 'pull_request' || github.ref != 'refs/heads/main' && github.event_name == 'push') && github.ref || github.event_name == 'push' && 'push' || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -51,26 +52,31 @@ jobs:
       actions: read
     outputs:
       suites: ${{ steps.reach.outputs.run-suites }}
+      preflight: ${{ steps.preflight.outputs.base }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - if: ${{ github.event_name == 'pull_request' }}
+      # A preflight branch's merge base with main, which it is held against.
+      - id: preflight
+        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/preflight/') }}
+        run: echo "base=$(git merge-base origin/main HEAD)" >> "$GITHUB_OUTPUT"
+      - if: ${{ github.event_name == 'pull_request' || steps.preflight.outputs.base != '' }}
         uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           kind: test
       - id: landed
         env:
-          EVENT: ${{ github.event_name }}
+          EVENT: ${{ steps.preflight.outputs.base && 'pull_request' || github.event_name }}
           BEFORE: ${{ github.event.before }}
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/landed.py python.yml >> "$GITHUB_OUTPUT"
       - id: reach
         env:
           AGAIN: ${{ steps.landed.outputs.again }}
-          BASE: ${{ github.event.pull_request.base.sha || steps.landed.outputs.commit }}
+          BASE: ${{ github.event.pull_request.base.sha || steps.preflight.outputs.base || steps.landed.outputs.commit }}
         run: .github/scripts/affected.py run ${BASE:+"$BASE"}
       # What landed.py reads once this commit has landed on main. GitHub can
       # name a base older than the one it merged with, and then nothing is

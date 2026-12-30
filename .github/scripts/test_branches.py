@@ -1,7 +1,8 @@
 """Where work lands: every batch is pushed to main, so every workflow a push
 or another workflow's run starts runs on main, Dependabot's updates are
 made against it, and the justfile's checks of what is not pushed yet read
-from origin/main: python3 -m unittest discover .github/scripts"""
+from origin/main. A preflight/* branch runs the workflows a pull request
+does, held as one against main: python3 -m unittest discover .github/scripts"""
 import pathlib
 import re
 import tomllib
@@ -11,6 +12,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 WORKFLOWS = sorted((ROOT / ".github/workflows").glob("*.yml"))
 # The workflows every push to main runs, whatever it changes.
 EVERY = ["ci", "codeql", "php", "python", "scorecard", "security", "sonar"]
+# Those a push to a preflight/* branch runs too, as its pull request would.
+PREFLIGHT = ["ci", "php", "python"]
 # Those a push to main runs only where it changes their paths.
 PATHS = ["check-release", "check-wrappers", "fuzz", "kit", "mutants", "swift"]
 # Those a pushed tag of theirs starts, and no push to a branch.
@@ -42,7 +45,7 @@ class Branches(unittest.TestCase):
         self.assertEqual(sorted(pushed), sorted(EVERY + PATHS))
         for workflow, found in pushed.items():
             with self.subTest(workflow=workflow):
-                self.assertEqual(found, ["main"])
+                self.assertEqual(found, ["main", '"preflight/**"'] if workflow in PREFLIGHT else ["main"])
 
     def test_a_workflow_a_tag_starts_is_started_by_its_own_tags_alone(self):
         for path in WORKFLOWS:
@@ -97,6 +100,71 @@ class Branches(unittest.TestCase):
         defaults = re.findall(r"(?m)^[a-z-]+ .*\bBASE='([^']*)'", text)
         self.assertGreaterEqual(len(defaults), 3)
         self.assertEqual(set(defaults), {"origin/main"})
+
+
+class Preflight(unittest.TestCase):
+    """A preflight branch's run is a pull request's against main, from the
+    one definition: each workflow finds the merge base, holds its suites and
+    the kit's tiers against it, and is grouped by its branch."""
+
+    def text(self, workflow: str) -> str:
+        return (ROOT / f".github/workflows/{workflow}.yml").read_text()
+
+    def test_each_workflow_finds_the_merge_base_with_main_on_a_preflight_push_alone(self):
+        for workflow in PREFLIGHT:
+            with self.subTest(workflow=workflow):
+                self.assertIn("      - id: preflight\n        if: ${{ github.event_name == 'push' && "
+                              "startsWith(github.ref, 'refs/heads/preflight/') }}\n"
+                              '        run: echo "base=$(git merge-base origin/main HEAD)" >> "$GITHUB_OUTPUT"\n',
+                              self.text(workflow))
+
+    def test_a_preflight_run_is_held_as_a_pull_request_and_never_as_a_landing(self):
+        for workflow in PREFLIGHT:
+            text = self.text(workflow)
+            with self.subTest(workflow=workflow):
+                landed = re.search(r"(?m)^          EVENT: (.*)\n.*\n.*\n        run: python3 "
+                                   r"\.github/scripts/landed\.py", text)
+                self.assertEqual(landed.group(1),
+                                 "${{ steps.preflight.outputs.base && 'pull_request' || github.event_name }}")
+                self.assertRegex(text, r"BASE: \$\{\{ github\.event\.pull_request\.base\.sha \|\| "
+                                       r"(needs\.bases|steps)\.(outputs\.)?preflight")
+
+    def test_every_tier_of_the_kit_a_preflight_workflow_calls_takes_the_merge_base(self):
+        jobs = []
+        for workflow in PREFLIGHT:
+            text = self.text(workflow)
+            calls = re.findall(r"(?m)^  ([a-z-]+):\n(?:    .*\n)*?    uses: \./\.github/workflows/kit-[a-z]+\.yml.*"
+                               r"\n    with:\n((?:      .*\n|\n)*)", text)
+            jobs += [f"{workflow}.{job}" for job, _ in calls]
+            for job, inputs in calls:
+                with self.subTest(workflow=workflow, job=job):
+                    self.assertRegex(inputs, r"(?m)^      pull-request-base: \$\{\{ needs\.(bases|reach)\.outputs"
+                                             r"\.preflight \}\}$")
+        self.assertEqual(jobs, ["ci.rust", "ci.ts", "php.extension"])
+
+    def test_the_kit_holds_its_tiers_to_the_event_its_kit_job_names(self):
+        for kit in ["kit-rust", "kit-ts"]:
+            text = self.text(kit)
+            jobs = text.split("\n  bases:\n", 1)[1]
+            with self.subTest(kit=kit):
+                self.assertIn("      event: ${{ inputs.pull-request-base && 'pull_request' || github.event_name }}\n"
+                              "      base: ${{ inputs.pull-request-base || github.event.pull_request.base.sha }}\n",
+                              text)
+                self.assertNotIn("github.event.pull_request.base.sha", jobs)
+                # What GitHub's merge of a pull request is, only a pull request's own run has.
+                self.assertEqual(re.findall(r"github\.event_name == '([a-z_]+)'", jobs),
+                                 ["pull_request"] if kit == "kit-rust" else [])
+
+    def test_a_preflight_branch_is_grouped_by_itself_and_keeps_going(self):
+        for workflow in PREFLIGHT:
+            with self.subTest(workflow=workflow):
+                self.assertIn("(github.event_name == 'pull_request' || github.ref != 'refs/heads/main' && "
+                              "github.event_name == 'push') && github.ref", self.text(workflow))
+        text = self.text("ci")
+        self.assertIn("  KEEP_GOING: ${{ inputs.keep-going || startsWith(github.ref, 'refs/heads/preflight/') }}\n",
+                      text)
+        kept = text.count("      - if: ${{ !cancelled() && (env.KEEP_GOING == 'true' || success()) }}\n")
+        self.assertEqual(kept, 5)
 
 
 def carried(crate: str) -> set[str]:
