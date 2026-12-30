@@ -118,7 +118,8 @@ Each request and each answer is signed under a key the two share, as
 Standard Webhooks signs a delivery, so the server runs what the
 application's own client asked, once, and the client takes rows from
 that server alone. Every size is bounded, a request's before its
-signature is read.
+signature is read. `remote::KvSeen` keeps the ids a server took in a
+`Kv` every host that answers shares.
 
 `MemoryKv` is a `Kv` in the process's own memory, for a program that
 has no store: a stop empties it.

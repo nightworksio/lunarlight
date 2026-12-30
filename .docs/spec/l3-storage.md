@@ -502,6 +502,14 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   failed. `Shared::also` takes a second key, so a key is replaced with no
   request refused. The key is a link's own and never a webhook's, so a
   delivery signed for that is no request here.
+- **Where the ids are kept.** `KvSeen` is a `Seen` over a `Kv` every
+  host that answers shares, since a replay goes to whichever host did
+  not take the first. An id is taken through the store's conditional
+  write alone, so of two copies that arrive together one is new, and a
+  store that does not promise one writer wins is refused. An id is kept
+  at the SHA-256 of it under a prefix of the seen's own, up to and
+  including its end. `KvSeen::sweep` takes away those past their end, a
+  page at a time, and leaves a value that is no id's.
 - **Who answers.** Every answer to a request the server took is signed the
   same way, over the request's id, a refusal of the database's among
   them. The client takes one signed under a key it holds, for the id it

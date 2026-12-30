@@ -18,13 +18,16 @@ mod remote {
     use lunarlight_encoding::encode_base64;
     use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
     use lunarlight_secret::{Secret, SecretText};
-    use lunarlight_store::remote::{Bounds, Catalog, Client, Server, Shared, Terms};
-    use lunarlight_store::{Answer, Dialect, FailedKind, Said, Sql, Statement, StoreError, Value};
+    use lunarlight_store::remote::{Bounds, Catalog, Client, KvSeen, Server, Shared, Terms};
+    use lunarlight_store::{
+        Answer, Dialect, FailedKind, Kv, MemoryKv, PageSize, Pair, Said, Sql, Stamped, Statement,
+        StoreError, Value, Versionstamp,
+    };
     use lunarlight_testkit::{
         FakeClock, FakeRandom, FakeSeen, ScriptedHttp, ScriptedSql, answered,
     };
     use lunarlight_webhook::vendors::STANDARD_WEBHOOKS;
-    use lunarlight_webhook::{Key, Outgoing, SeenError, SendingKey, sign};
+    use lunarlight_webhook::{Key, Outgoing, Seen, SeenError, SendingKey, sign};
 
     const URL: &str = "https://db.example/sql";
     const ADD: &str = "INSERT INTO notes (id, body) VALUES (?1, ?2)";
@@ -590,5 +593,179 @@ mod remote {
         let shown = format!("{:?}", server(&sql, &seen, terms(1), &clock));
         assert!(!shown.contains(&written), "{shown}");
         assert!(shown.starts_with("Server"), "{shown}");
+    }
+
+    /// The ids a `KvSeen` keeps, at `seconds` past the clock's start.
+    fn after(seconds: i64) -> Timestamp {
+        Timestamp::from_second(1_800_000_000_i64.saturating_add(seconds)).unwrap()
+    }
+
+    fn seen_over<K: Kv>(kv: K, clock: &FakeClock) -> KvSeen<K, FakeClock> {
+        KvSeen::new(kv, clock.clone(), vec!["seen".to_owned()]).unwrap()
+    }
+
+    #[test]
+    fn an_id_is_taken_once_until_its_end_and_again_after_it() {
+        let (clock, kv) = (clock(), MemoryKv::new());
+        let seen = seen_over(&kv, &clock);
+        assert_eq!(done(seen.insert("msg_1", after(60))), Ok(true));
+        assert_eq!(done(seen.insert("msg_1", after(600))), Ok(false));
+        assert_eq!(done(seen.insert("msg_2", after(60))), Ok(true));
+        // Kept up to and including its end, and not past it.
+        clock.advance(Duration::from_secs(60));
+        assert_eq!(done(seen.insert("msg_1", after(120))), Ok(false));
+        clock.advance(Duration::from_secs(1));
+        assert_eq!(done(seen.insert("msg_1", after(120))), Ok(true));
+        // One forgotten is new again, and one never kept is forgotten too.
+        assert_eq!(done(seen.release("msg_1")), Ok(()));
+        assert_eq!(done(seen.release("msg_9")), Ok(()));
+        assert_eq!(done(seen.insert("msg_1", after(120))), Ok(true));
+        // No id is a key as it was sent, so none is kept in the sender's words.
+        let keys = done(kv.keys(&["seen".to_owned()])).unwrap();
+        assert_eq!(keys.len(), 2);
+        assert!(keys.iter().all(|key| key.len() == 2 && key[1].len() == 64));
+        assert_eq!(format!("{seen:?}"), "KvSeen { .. }");
+    }
+
+    #[test]
+    fn a_sweep_takes_away_the_ids_past_their_end_alone() {
+        let (clock, kv) = (clock(), MemoryKv::new());
+        let seen = seen_over(&kv, &clock);
+        for (id, end) in [("a", 10), ("b", 20), ("c", 30)] {
+            assert_eq!(done(seen.insert(id, after(end))), Ok(true));
+        }
+        let prefix = ["seen".to_owned()];
+        let foreign = [prefix[0].clone(), "foreign".to_owned()];
+        assert!(
+            done(kv.set_if(&foreign, b"no id".to_vec(), None))
+                .unwrap()
+                .is_some()
+        );
+        clock.advance(Duration::from_secs(20));
+        let one = PageSize::new(1).unwrap();
+        let (mut removed, mut after_page, mut pages) = (0, None, 0);
+        loop {
+            let swept = done(seen.sweep(after_page, one)).unwrap();
+            removed = swept.removed.saturating_add(removed);
+            pages = 1_usize.saturating_add(pages);
+            match swept.next {
+                Some(next) => after_page = Some(next),
+                None => break,
+            }
+        }
+        // `a` is past its end; `b` ends now, and is kept.
+        assert_eq!(removed, 1);
+        assert!(pages >= 4, "{pages}");
+        assert_eq!(done(kv.keys(&prefix)).unwrap().len(), 3);
+        assert_eq!(done(seen.insert("a", after(60))), Ok(true));
+        assert_eq!(done(seen.insert("b", after(60))), Ok(false));
+    }
+
+    #[test]
+    fn a_value_at_an_ids_key_that_is_no_ids_is_not_taken_over() {
+        let (clock, kv) = (clock(), MemoryKv::new());
+        let seen = seen_over(&kv, &clock);
+        assert_eq!(done(seen.insert("msg_1", after(60))), Ok(true));
+        let at = done(kv.keys(&["seen".to_owned()])).unwrap().remove(0);
+        let stamped = done(kv.get(&at)).unwrap().unwrap();
+        let written = done(kv.set_if(&at, b"no id".to_vec(), Some(stamped.versionstamp)));
+        assert!(written.unwrap().is_some());
+        clock.advance(Duration::from_secs(600));
+        let refused = done(seen.insert("msg_1", after(660))).unwrap_err();
+        assert_eq!(refused.kind(), "unkept");
+        let swept = done(seen.sweep(None, PageSize::new(10).unwrap())).unwrap();
+        assert_eq!(swept.removed, 0);
+        assert!(done(kv.get(&at)).unwrap().is_some());
+    }
+
+    /// A store whose answers are those of `MemoryKv`, but that it promises
+    /// no writer wins where `one_wins` is false, and reads nothing where
+    /// `down` is true.
+    struct Kept<'k> {
+        kv: &'k MemoryKv,
+        one_wins: bool,
+        down: bool,
+    }
+
+    impl Kv for Kept<'_> {
+        async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+            if self.down {
+                return Err(StoreError::unavailable("the store is down"));
+            }
+            self.kv.get(key).await
+        }
+
+        async fn set_if(
+            &self,
+            key: &[String],
+            value: Vec<u8>,
+            expected: Option<Versionstamp>,
+        ) -> Result<Option<Versionstamp>, StoreError> {
+            self.kv.set_if(key, value, expected).await
+        }
+
+        async fn delete_if(
+            &self,
+            key: &[String],
+            expected: Versionstamp,
+        ) -> Result<bool, StoreError> {
+            self.kv.delete_if(key, expected).await
+        }
+
+        async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+            self.kv.list(prefix).await
+        }
+
+        fn one_wins(&self) -> bool {
+            self.one_wins
+        }
+    }
+
+    #[test]
+    fn a_store_that_cannot_keep_an_id_once_or_at_all_takes_none() {
+        let (clock, kv) = (clock(), MemoryKv::new());
+        let lagging = Kept {
+            kv: &kv,
+            one_wins: false,
+            down: false,
+        };
+        let refused = KvSeen::new(lagging, clock.clone(), vec!["seen".to_owned()]);
+        assert_eq!(refused.unwrap_err().failed(), FailedKind::Refused);
+        let down = seen_over(
+            Kept {
+                kv: &kv,
+                one_wins: true,
+                down: true,
+            },
+            &clock,
+        );
+        let unkept = done(down.insert("msg_1", after(60))).unwrap_err();
+        assert_eq!(unkept.kind(), "unkept");
+        assert!(unkept.to_string().contains("the store is down"), "{unkept}");
+        assert!(done(down.release("msg_1")).is_err());
+    }
+
+    #[test]
+    fn a_replay_sent_to_another_host_is_refused_through_the_store_they_share() {
+        let clock = clock();
+        let sql = ScriptedSql::new(Dialect::Sqlite).answering([(ALL, Answer::rows(vec![]))]);
+        let first = FakeSeen::new(&clock);
+        let server = server(&sql, &first, terms(1), &clock);
+        let http = Loop::to(&server);
+        assert!(done(client(&http, terms(1), &clock).transaction(vec![all()])).is_ok());
+        let request = &http.requests()[0];
+        let kv = MemoryKv::new();
+        let (here, there) = (seen_over(&kv, &clock), seen_over(&kv, &clock));
+        let one = ScriptedSql::new(Dialect::Sqlite).answering([(ALL, Answer::rows(vec![]))]);
+        let other = ScriptedSql::new(Dialect::Sqlite);
+        let verifier = RustCrypto::verifying;
+        let near = Server::new(&one, terms(1), verifier(), clock.clone(), &here).unwrap();
+        let far = Server::new(&other, terms(1), verifier(), clock.clone(), &there).unwrap();
+        let (method, headers, body) = (request.method, &request.headers, &request.body);
+        assert_eq!(done(near.answer(method, headers, body)).status, 200);
+        assert_eq!(done(far.answer(method, headers, body)).status, 401);
+        for scripted in [&sql, &one, &other] {
+            scripted.finish().unwrap();
+        }
     }
 }

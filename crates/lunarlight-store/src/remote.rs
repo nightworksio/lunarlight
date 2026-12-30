@@ -23,7 +23,9 @@
 //! HMAC-SHA256 under a key both halves hold, over an id the client draws,
 //! the time and the body. The server refuses one signed under no key it
 //! holds, one whose time is further from its own than the [`Bounds`]
-//! allow, and one whose id it took before, which it asks of a `Seen`.
+//! allow, and one whose id it took before, which it asks of a `Seen`:
+//! [`KvSeen`] keeps them in a key-value store every host that answers
+//! shares.
 //!
 //! Each answer is signed the same way, over the id of the request it
 //! answers. So the client takes rows from the host that holds the key, for
@@ -44,11 +46,13 @@ use crate::scan::{self, Lexeme, Tokens};
 use crate::sql::{Answers, Dialect, Statement};
 
 mod client;
+mod seen;
 mod server;
 mod signed;
 mod wire;
 
 pub use client::Client;
+pub use seen::KvSeen;
 pub use server::Server;
 
 /// The most bytes of a statement's name. A name is a word of the
