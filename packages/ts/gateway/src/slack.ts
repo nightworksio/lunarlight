@@ -781,14 +781,14 @@ function notOpened(answer: HttpResponse, root: Node): Opened {
     const code = named !== undefined && isCode(named) ? named : undefined;
     const { status } = answer;
     if (code !== undefined && REFUSED.has(code)) {
-        return { stop: new GatewayError('refused', { status, said: code }) };
+        return { stop: new GatewayError('refused', { status, answered: code }) };
     }
     return {
         again: code === 'ratelimited' ? retryAfter(answer) : undefined,
         cause:
             code === undefined
                 ? { kind: 'unaddressed', status }
-                : { kind: 'unaddressed', status, said: code },
+                : { kind: 'unaddressed', status, answered: code },
     };
 }
 
