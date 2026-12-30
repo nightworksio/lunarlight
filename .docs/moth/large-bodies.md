@@ -57,6 +57,17 @@ async fn numbers(answer: AnswerStream) -> Pieces {
 The head is sent before the first piece, so check what may be refused before
 you make the answer.
 
+## Answer from memory
+
+A file you keep in memory is answered from where it is kept.
+`answer.whole(piece)` sends one `Piece` and says its length. A
+`Piece::shared(bytes, range)` shares an `Arc<[u8]>`, so no request copies it.
+
+Take `Option<AnswerStream>` to serve on every host. It is `Some` where the
+host sends an answer as it is written. It is `None` on AWS Lambda and on a
+route whose answer is kept for an `Idempotency-Key`, so answer whole there.
+`lunarlight-moth-spa` serves a built app's files this way.
+
 ## The bounds
 
 Each way has a most and a time: 64 MiB in five minutes unless you say.
