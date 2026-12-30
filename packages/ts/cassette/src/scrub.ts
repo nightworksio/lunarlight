@@ -292,8 +292,9 @@ function ruled<Made>(make: () => Made): Made {
 }
 
 /**
- * A redactor of `rules` that also removes each of `secrets` as it may be written in a text, in each
- * of redact's spellings. What is written in another way is for the gate to find.
+ * A redactor of `rules` that also removes each of `secrets` as it may be written in a text: as it is,
+ * escaped as a URL, a form or JSON escapes it, and in each of redact's spellings. What is written in
+ * another way is for the gate to find.
  */
 function knowing(rules: Options, secrets: readonly string[]): Redactor {
     const known = secrets.flatMap(spelled).map((value) => ({ value }));
@@ -324,8 +325,8 @@ function ofTheWire([name, value]: Header): boolean {
 }
 
 /**
- * `secret` as it may be written in a text, in each of redact's spellings. What is written in another
- * way is for the gate to find.
+ * `secret` in each of redact's spellings, which a redactor looks for beside its escapes. What is
+ * written in another way is for the gate to find.
  */
 function spelled(secret: string): string[] {
     return spellings(new Secret(secret)).map((spelling) => spelling.expose());
