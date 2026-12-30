@@ -1,4 +1,4 @@
-//! `Lunarlight\Locale\…`: the component, over the bridge's `locale`.
+//! `Lunarlight\Locale\…`: the component, over its crate.
 //!
 //! `Tag`, `Range`, `Languages` and `AcceptLanguage` are its classes, and a
 //! choice among tags answers with the very objects it was handed. A case of
@@ -12,23 +12,23 @@ mod fault;
 mod spelling;
 mod tag_error;
 
-use std::convert::identity;
+use std::ptr;
 
 use ext_php_rs::binary_slice::BinarySlice;
+use ext_php_rs::boxed::ZBox;
 use ext_php_rs::builders::ModuleBuilder;
+use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use lunarlight_bridge::Failure;
-use lunarlight_bridge::locale as bridge;
-use serde_json::Value as Json;
+use lunarlight_locale::{Address, AddressWords};
 
 pub(crate) use fault::{Direction, Fault};
 pub(crate) use spelling::startup;
 pub(crate) use tag_error::TagError;
 
 use crate::identity::Classes;
-use crate::{bridged, failure};
+use crate::{failure, number};
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -42,52 +42,47 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .identity_class::<AcceptLanguage>()
 }
 
-/// The `TagError` for `failure`, with the part of the tag it names where
-/// it names one, in the engine's words.
+/// The `TagError` the crate refused with, with the part of the tag it
+/// names where it names one, in the crate's words.
 ///
-/// What the bridge reads of a tag is what the extension wrote, a list of
-/// texts or a case of `Spelling`, so a failure of a kind PHP knows no fault
-/// of is an `Error` that names it, as `failure::case` says.
-fn refusal(failure: Failure) -> PhpException {
+/// The extension's `Fault` is declared from the crate's kinds, so an error
+/// of a kind it has no case for is an `Error` that names it, which no build
+/// of the extension's own crate makes.
+fn refusal(error: lunarlight_locale::TagError) -> PhpException {
+    use lunarlight_locale::TagError as Refused;
+    let kind = error.kind();
+    let fault = Fault::try_from(kind).ok();
     // A fault that names no part of the tag, as a tag that is too long, has
     // no subtag to give.
-    let subtag = failure.detail.get("subtag").and_then(Json::as_str);
-    let subtag = subtag.map(str::to_owned);
-    let fault = Fault::try_from(failure.kind).ok();
-    let why = "the engine refused a tag for no fault PHP knows";
-    let fault = failure::case(&failure, why, fault);
-    fault.map_or_else(identity, |fault| TagError::thrown(fault, subtag, failure))
-}
-
-/// The texts of a JSON list the bridge answered.
-fn texts(answer: &str) -> Result<Vec<String>, PhpException> {
-    bridged::typed(answer)
-}
-
-/// The position the bridge answered, or nothing.
-fn position(answer: &str) -> Result<Option<usize>, PhpException> {
-    bridged::typed(answer)
+    let subtag = match &error {
+        Refused::Malformed { subtag }
+        | Refused::Repeated { subtag }
+        | Refused::Unregistered { subtag }
+        | Refused::Unspellable { part: subtag }
+        | Refused::NoLikelySubtags { language: subtag } => Some(subtag.clone()),
+        _ => None,
+    };
+    fault
+        .map(|fault| TagError::thrown(fault, subtag, error))
+        .ok_or(kind)
+        .unwrap_or_else(failure::uncased)
 }
 
 /// A well-formed language tag (RFC 5646), such as `nl-BE` or `zh-Hant-TW`.
 #[php_class]
 #[php(name = "Lunarlight\\Locale\\Tag")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-pub struct Tag(bridge::Tag);
+pub struct Tag(lunarlight_locale::Tag);
 
 impl Tag {
-    /// The tag the bridge wrote, which it reads again as it wrote it.
-    fn written(text: &str) -> Result<Self, PhpException> {
-        let tag = bridge::Tag::parse(text.as_bytes()).ok();
-        tag.map(Self)
-            .ok_or(("the bridge's tag cannot be read", text))
-            .map_err(failure::unmet)
-    }
-
-    /// The part `name` of the tag, where it has one.
-    fn part(&self, name: &str) -> Option<String> {
-        let parts = bridged::read(&self.0.parts()).ok()?;
-        parts.get(name)?.as_str().map(str::to_owned)
+    /// What is known of how the language addresses its reader, as the
+    /// array every question of it starts with, and its words where it has
+    /// them.
+    fn known(&self) -> Result<(ZBox<ZendHashTable>, Option<AddressWords>), PhpException> {
+        let addressing = self.0.addressing();
+        let mut answer = ZendHashTable::new();
+        answer.insert("addressing", addressing.name())?;
+        Ok((answer, addressing.words()))
     }
 }
 
@@ -104,50 +99,49 @@ impl Tag {
     /// A `TagError` where `text` is not a language tag.
     #[php(sensitive(text))]
     pub fn parse(text: BinarySlice<u8>) -> Result<Self, PhpException> {
-        bridge::Tag::parse(text.into()).map(Self).map_err(refusal)
+        lunarlight_locale::Tag::from_bytes(text.into())
+            .map(Self)
+            .map_err(refusal)
     }
 
     /// The tag, as it is written.
     pub fn __to_string(&self) -> String {
-        self.0.text()
+        self.0.as_str().to_owned()
     }
 
     /// The primary language: `nl` of `nl-BE`.
     pub fn language(&self) -> Option<String> {
-        self.part("language")
+        self.0.language().map(str::to_owned)
     }
 
     /// The extended language: `yue` of `zh-yue`.
     pub fn extlang(&self) -> Option<String> {
-        self.part("extlang")
+        self.0.extlang().map(str::to_owned)
     }
 
     /// The script: `Hant` of `zh-Hant-TW`.
     pub fn script(&self) -> Option<String> {
-        self.part("script")
+        self.0.script().map(str::to_owned)
     }
 
     /// The region: `BE` of `nl-BE`, `419` of `es-419`.
     pub fn region(&self) -> Option<String> {
-        self.part("region")
+        self.0.region().map(str::to_owned)
     }
 
     /// The variants: `1996` of `de-1996`.
     pub fn variants(&self) -> Vec<String> {
-        bridged::read(&self.0.parts())
-            .ok()
-            .and_then(|parts| serde_json::from_value(parts.get("variants")?.clone()).ok())
-            .unwrap_or_default()
+        self.0.variants().map(str::to_owned).collect()
     }
 
     /// The extensions, as they are written.
     pub fn extensions(&self) -> Option<String> {
-        self.part("extensions")
+        self.0.extensions().map(str::to_owned)
     }
 
     /// What is for private use, with its `x`.
     pub fn private_use(&self) -> Option<String> {
-        self.part("private_use")
+        self.0.private_use().map(str::to_owned)
     }
 
     /// The one form of the tags that mean the same (RFC 5646, 4.5).
@@ -187,12 +181,12 @@ impl Tag {
 
     /// What CLDR calls the language in English.
     pub fn english_name(&self) -> Option<String> {
-        self.0.english_name()
+        self.0.english_name().map(str::to_owned)
     }
 
     /// What CLDR calls the language in that language.
     pub fn own_name(&self) -> Option<String> {
-        self.0.own_name()
+        self.0.own_name().map(str::to_owned)
     }
 
     /// The language the bytes of `name` are the English or the own name
@@ -200,7 +194,8 @@ impl Tag {
     /// none.
     #[php(sensitive(name))]
     pub fn named(name: BinarySlice<u8>) -> Option<Self> {
-        bridge::Tag::named(name.into()).map(Self)
+        let name = std::str::from_utf8(name.into()).ok()?;
+        lunarlight_locale::Tag::named(name).map(Self)
     }
 
     /// Which way the language is written.
@@ -210,7 +205,7 @@ impl Tag {
     /// An `Error` that names the direction where no case is, which no
     /// direction of the engine's own is.
     pub fn direction(&self) -> Result<Direction, PhpException> {
-        let written = self.0.direction();
+        let written = self.0.direction().name();
         let direction = Direction::try_from(written).ok();
         direction
             .ok_or(("a direction", written))
@@ -224,9 +219,24 @@ impl Tag {
     ///
     /// # Errors
     ///
-    /// None in practice: the bridge answers JSON an array is made of.
+    /// None in practice: memory for the arrays.
     pub fn addressing(&self) -> Result<Zval, PhpException> {
-        bridged::answer(&self.0.addressing())
+        let (mut answer, words) = self.known()?;
+        if let Some(words) = words {
+            for address in [Address::Formal, Address::Informal] {
+                let mut listed = ZendHashTable::new();
+                for word in words.words().filter(|word| word.address() == address) {
+                    let mut described = ZendHashTable::new();
+                    described.insert("word", word.as_str())?;
+                    described.insert("exact", word.is_exact())?;
+                    described.insert("ambiguous", word.is_ambiguous())?;
+                    described.insert("ambiguous_at_start", word.is_ambiguous_at_start())?;
+                    listed.push(described)?;
+                }
+                answer.insert(address.name(), listed)?;
+            }
+        }
+        answer.into_zval(false).map_err(PhpException::from)
     }
 
     /// The words of `text` that address its reader: `addressing`, and with
@@ -236,10 +246,25 @@ impl Tag {
     ///
     /// # Errors
     ///
-    /// None in practice: the bridge answers JSON an array is made of.
+    /// None in practice: memory for the arrays.
     #[php(sensitive(text))]
     pub fn address_marks(&self, text: &str) -> Result<Zval, PhpException> {
-        bridged::answer(&self.0.address_marks(text))
+        let (mut answer, words) = self.known()?;
+        if let Some(words) = words {
+            let mut marks = ZendHashTable::new();
+            for mark in words.marks(text) {
+                let range = mark.range();
+                let mut described = ZendHashTable::new();
+                described.insert("address", mark.address().name())?;
+                described.insert("word", mark.word().as_str())?;
+                described.insert("ambiguous", mark.is_ambiguous())?;
+                described.insert("start", number::whole(range.start))?;
+                described.insert("end", number::whole(range.end))?;
+                marks.push(described)?;
+            }
+            answer.insert("marks", marks)?;
+        }
+        answer.into_zval(false).map_err(PhpException::from)
     }
 }
 
@@ -247,26 +272,12 @@ impl Tag {
 #[php_class]
 #[php(name = "Lunarlight\\Locale\\Range")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-pub struct Range(bridge::Range);
-
-/// Why a range the bridge answered is not read.
-const UNREAD_RANGE: &str = "the bridge's range cannot be read";
+pub struct Range(lunarlight_locale::Range);
 
 impl Range {
-    /// The ranges of a JSON list of texts the bridge answered, which it
-    /// reads again as it wrote them.
-    fn written(answer: &str) -> Result<Vec<Self>, PhpException> {
-        texts(answer)?
-            .iter()
-            .map(|text| {
-                // The bridge wrote the range, so it reads it again.
-                let range = bridge::Range::parse(text.as_bytes()).ok();
-                range
-                    .map(Self)
-                    .ok_or((UNREAD_RANGE, text))
-                    .map_err(failure::unmet)
-            })
-            .collect()
+    /// `ranges`, each as a `Range` of its own.
+    fn each(ranges: &[lunarlight_locale::Range]) -> Vec<Self> {
+        ranges.iter().cloned().map(Self).collect()
     }
 }
 
@@ -279,17 +290,19 @@ impl Range {
     /// A `TagError` where `text` is no range.
     #[php(sensitive(text))]
     pub fn parse(text: BinarySlice<u8>) -> Result<Self, PhpException> {
-        bridge::Range::parse(text.into()).map(Self).map_err(refusal)
+        lunarlight_locale::Range::from_bytes(text.into())
+            .map(Self)
+            .map_err(refusal)
     }
 
     /// The range that asks for `tag` and what is more specific than it.
     pub fn of(tag: &Tag) -> Self {
-        Self(bridge::Range::of(&tag.0))
+        Self(lunarlight_locale::Range::from(&tag.0))
     }
 
     /// The range, as it is written.
     pub fn __to_string(&self) -> String {
-        self.0.text()
+        self.0.as_str().to_owned()
     }
 
     /// Whether the range matches a tag, by extended filtering (RFC 4647,
@@ -299,38 +312,42 @@ impl Range {
     }
 }
 
-/// The tags of `given`, as the JSON list of their texts the bridge reads,
-/// and the values they came as, so that a choice answers with the object
-/// it was handed.
-fn tags(given: &ZendHashTable) -> Result<(String, Vec<Zval>), PhpException> {
-    let mut texts = Vec::with_capacity(given.len());
+/// The tags of `given`, and the values they came as, so that a choice
+/// answers with the object it was handed.
+fn tags(given: &ZendHashTable) -> Result<(Vec<lunarlight_locale::Tag>, Vec<Zval>), PhpException> {
+    let mut tags = Vec::with_capacity(given.len());
     let mut values = Vec::with_capacity(given.len());
     for value in given.values() {
         let tag = value
             .extract::<ClassRef<Tag>>()
             .ok_or_else(|| failure::type_error("a Tag was expected"))?;
-        texts.push(tag.0.text());
+        tags.push(tag.0.clone());
         values.push(value.shallow_clone());
     }
-    Ok((serde_json::Value::from(texts).to_string(), values))
+    Ok((tags, values))
 }
 
-/// The ranges of `given`, as the JSON list of their texts the bridge reads.
-fn ranges(given: &ZendHashTable) -> Result<String, PhpException> {
-    let texts = given
+/// The ranges of `given`.
+fn ranges(given: &ZendHashTable) -> Result<Vec<lunarlight_locale::Range>, PhpException> {
+    given
         .values()
         .map(|value| {
             value
                 .extract::<ClassRef<Range>>()
-                .map(|range| range.0.text())
+                .map(|range| range.0.clone())
                 .ok_or_else(|| failure::type_error("a Range was expected"))
         })
-        .collect::<Result<Vec<_>, PhpException>>()?;
-    Ok(serde_json::Value::from(texts).to_string())
+        .collect()
 }
 
-/// The value at `position` of `given`, which the bridge chose.
-fn handed(position: usize, given: &[Zval]) -> Option<Zval> {
+/// The value `given` holds for `chosen`, which is one of `available`, the
+/// tags made of it in its order.
+fn handed(
+    chosen: &lunarlight_locale::Tag,
+    available: &[lunarlight_locale::Tag],
+    given: &[Zval],
+) -> Option<Zval> {
+    let position = available.iter().position(|tag| ptr::eq(tag, chosen))?;
     given.get(position).map(Zval::shallow_clone)
 }
 
@@ -347,19 +364,18 @@ impl Languages {
     #[php(name = "isIso6391")]
     #[php(sensitive(code))]
     pub fn is_iso_639_1(code: BinarySlice<u8>) -> bool {
-        bridge::is_iso_639_1(code.into())
+        std::str::from_utf8(code.into()).is_ok_and(lunarlight_locale::is_iso_639_1)
     }
 
     /// `text`, and what is left of it each time a subtag is dropped from its
     /// end, longest first, as the engine gives them. The text is taken as it
     /// is given, and is UTF-8.
     ///
-    /// # Errors
-    ///
-    /// None in practice: the bridge answers a list of texts.
     #[php(sensitive(text))]
-    pub fn shortened(text: &str) -> Result<Vec<String>, PhpException> {
-        texts(&bridge::shortened(text))
+    pub fn shortened(text: &str) -> Vec<String> {
+        lunarlight_locale::shortened(text)
+            .map(str::to_owned)
+            .collect()
     }
 
     /// The available tags that any of the ranges matches, in the order of
@@ -375,11 +391,10 @@ impl Languages {
     ) -> Result<Vec<Zval>, PhpException> {
         let ranges = self::ranges(ranges)?;
         let (available, given) = tags(available)?;
-        let chosen = bridge::filter(&ranges, &available).map_err(refusal)?;
-        let chosen: Vec<usize> = bridged::typed(chosen)?;
+        let chosen = lunarlight_locale::filter(&ranges, &available);
         Ok(chosen
             .into_iter()
-            .filter_map(|chosen| handed(chosen, &given))
+            .filter_map(|chosen| handed(chosen, &available, &given))
             .collect())
     }
 
@@ -396,8 +411,8 @@ impl Languages {
     ) -> Result<Option<Zval>, PhpException> {
         let ranges = self::ranges(ranges)?;
         let (available, given) = tags(available)?;
-        let chosen = position(&bridge::lookup(&ranges, &available).map_err(refusal)?)?;
-        Ok(chosen.and_then(|chosen| handed(chosen, &given)))
+        let chosen = lunarlight_locale::lookup(&ranges, &available);
+        Ok(chosen.and_then(|chosen| handed(chosen, &available, &given)))
     }
 
     /// The tags to look for, most specific first.
@@ -408,11 +423,8 @@ impl Languages {
     #[php(sensitive(tags))]
     pub fn fallbacks(tags: &ZendHashTable) -> Result<Vec<Tag>, PhpException> {
         let (tags, _) = self::tags(tags)?;
-        let fallbacks = bridge::fallbacks(&tags).map_err(refusal)?;
-        texts(&fallbacks)?
-            .iter()
-            .map(|text| Tag::written(text))
-            .collect()
+        let fallbacks = lunarlight_locale::fallbacks(&tags);
+        Ok(fallbacks.into_iter().map(Tag).collect())
     }
 }
 
@@ -420,7 +432,7 @@ impl Languages {
 #[php_class]
 #[php(name = "Lunarlight\\Locale\\AcceptLanguage")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-pub struct AcceptLanguage(bridge::AcceptLanguage);
+pub struct AcceptLanguage(lunarlight_locale::AcceptLanguage);
 
 #[php_impl]
 impl AcceptLanguage {
@@ -432,25 +444,17 @@ impl AcceptLanguage {
     /// say who someone is, so no trace shows it.
     #[php(sensitive(header))]
     pub fn read(header: BinarySlice<u8>) -> Self {
-        Self(bridge::AcceptLanguage::read(header.into()))
+        Self(lunarlight_locale::AcceptLanguage::read_bytes(header.into()))
     }
 
     /// The ranges that are asked for, the most wanted first.
-    ///
-    /// # Errors
-    ///
-    /// None in practice: the bridge answers the texts of ranges.
-    pub fn ranges(&self) -> Result<Vec<Range>, PhpException> {
-        Range::written(&self.0.ranges())
+    pub fn ranges(&self) -> Vec<Range> {
+        Range::each(self.0.ranges())
     }
 
     /// The ranges that are not acceptable, which have a weight of zero.
-    ///
-    /// # Errors
-    ///
-    /// None in practice: the bridge answers the texts of ranges.
-    pub fn refused(&self) -> Result<Vec<Range>, PhpException> {
-        Range::written(&self.0.refused())
+    pub fn refused(&self) -> Vec<Range> {
+        Range::each(self.0.refused())
     }
 
     /// The one available tag that is best, among those that are not refused.
@@ -461,8 +465,7 @@ impl AcceptLanguage {
     #[php(sensitive(available))]
     pub fn lookup(&self, available: &ZendHashTable) -> Result<Option<Zval>, PhpException> {
         let (available, given) = tags(available)?;
-        let chosen = self.0.lookup(&available).map_err(refusal)?;
-        let chosen = position(&chosen)?;
-        Ok(chosen.and_then(|chosen| handed(chosen, &given)))
+        let chosen = self.0.lookup(&available);
+        Ok(chosen.and_then(|chosen| handed(chosen, &available, &given)))
     }
 }

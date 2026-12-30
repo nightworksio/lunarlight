@@ -70,12 +70,7 @@ use ext_php_rs::zend::ce;
     feature = "webhook"
 ))]
 use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
-#[cfg(any(
-    feature = "locale",
-    feature = "messageformat",
-    feature = "redact",
-    feature = "webhook"
-))]
+#[cfg(any(feature = "messageformat", feature = "redact", feature = "webhook"))]
 use lunarlight_bridge::Failure;
 
 #[cfg(any(
@@ -245,6 +240,7 @@ pub(crate) fn no_case((what, name): (&str, &str)) -> PhpException {
     feature = "ident",
     feature = "ip",
     feature = "json",
+    feature = "locale",
     feature = "merge",
     feature = "schedule",
     feature = "secret",
@@ -371,7 +367,7 @@ pub(crate) fn refused(failure: &Failure) -> PhpException {
     value_error(failure.message.clone())
 }
 
-#[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
+#[cfg(any(feature = "redact", feature = "webhook"))]
 /// What a component of the bridge `answered` when asked what the engine
 /// says of `kind`: a refusal, or the words for a time a refusal names.
 ///
@@ -386,7 +382,7 @@ pub(crate) fn known<T>(kind: &str, answered: Result<T, Failure>) -> Result<T, Ph
         .map_err(unmet)
 }
 
-#[cfg(any(feature = "locale", feature = "webhook"))]
+#[cfg(feature = "webhook")]
 /// `case`, what the extension's own enums call the kind of `failure`, or,
 /// where they call it nothing, an `Error` that says `why` and names the
 /// failure.
