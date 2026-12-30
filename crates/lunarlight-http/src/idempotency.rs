@@ -116,6 +116,17 @@ impl fmt::Display for IdempotencyKey {
     }
 }
 
+/// Whether each request to a route names itself by an `Idempotency-Key`,
+/// where the route is one whose work is done once for each key: what a
+/// server says of the route, and what a description of it tells a client.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Keyed {
+    /// Each does: one that names no key is refused.
+    Required,
+    /// Each may: one that names no key is carried out each time it is sent.
+    Optional,
+}
+
 /// Whether `text` is a UUID (or GUID) in its hyphenated form: five groups
 /// of 8, 4, 4, 4 and 12 hexadecimal digits, in either case. It checks the
 /// shape alone, as services that mint their ids as UUIDs write them, and no

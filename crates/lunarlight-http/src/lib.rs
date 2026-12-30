@@ -38,7 +38,9 @@
 //!   runtime that holds text, and [`isomorphic_bytes`] reads them back.
 //! - An [`IdempotencyKey`], the name of one attempt at a change, which
 //!   [`Request::idempotent`] carries so that a service carries out a
-//!   request it receives twice once, and which a service reads.
+//!   request it receives twice once, and which a service reads; and
+//!   whether a route is [`Keyed`], asking each request for one or letting
+//!   it name one.
 //! - What a response says of itself beside its body: when it was sent, how
 //!   long to wait, whether it refuses for a rate limit, how many requests
 //!   the limit has left and when it resets, when what it answers for is deprecated or ends, and the
@@ -288,7 +290,7 @@ pub use flow::{Flow, Step, run};
 pub use form::{Form, FormError, FormKind};
 pub use headers::{HeaderError, HeaderKind, Headers, isomorphic, isomorphic_bytes};
 pub use host::{HostName, HostNameError};
-pub use idempotency::{IdempotencyKey, IdempotencyKeyError, IdempotencyKeyKind};
+pub use idempotency::{IdempotencyKey, IdempotencyKeyError, IdempotencyKeyKind, Keyed};
 pub use jar::{Jar, JarError, JarKind, Scope};
 pub use link::{Link, LinkError, NextPage, NextPageError, Untaken, WrittenLink};
 pub use local::{Listening, NotHere, NotHereKind};
