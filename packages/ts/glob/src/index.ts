@@ -21,7 +21,8 @@
  *   on the product of their lengths, past which it says they do, the cautious answer; and
  *   {@link Glob.literalCharacters} how many characters every path a glob matches holds.
  * - {@link Glob.couldMatch} says whether some path that begins as a text does could match, so that a
- *   walk passes over a directory that leads to none.
+ *   walk passes over a directory that leads to none. The package reads no directory itself: a walker
+ *   asks it of each directory before it enters it.
  * - {@link Glob.captures} says what each wildcard took of a path it matches, each taking as little
  *   as the rest of the glob lets it, the first first, and {@link Glob.capturesWith} holds each named
  *   slot, such as the `{locale}` of `lang/{locale}/*.php`, to a predicate the caller gives.

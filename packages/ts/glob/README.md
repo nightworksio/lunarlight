@@ -47,6 +47,8 @@ path's.
 - `couldMatch` says whether some path that begins as a text does could
   match, so that a walk passes over a directory that leads to none:
   `src/**/*.rs` could match past `src/glob/`, and not past `tests/`.
+  The package reads no directory itself: a walker asks `couldMatch` of
+  each directory before it enters it.
 - `captures` says what each wildcard took of a path it matches, each
   taking as little as the rest of the glob lets it, the first first, and
   `capturesWith` holds each named slot to a predicate the caller gives,
