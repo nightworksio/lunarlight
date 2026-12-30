@@ -119,6 +119,7 @@ final class GlobClassesTest extends TestCase
             self::assertSame($kind, $refusal->kind());
             self::assertSame($kind, $refusal->reason->value);
             self::assertSame($refusal->reason, $refusal->reason());
+            self::assertSame('glob.kind.' . $kind, $refusal->said()['id'] ?? null);
         }
     }
 
@@ -132,6 +133,11 @@ final class GlobClassesTest extends TestCase
         self::assertSame([300, 255, null], $numbers(self::refused($refusals['slot_too_long'])));
         self::assertSame([null, null, 4], $numbers(self::refused($refusals['unknown_form'])));
         self::assertSame([null, null, null], $numbers(self::refused($refusals['absolute'])));
+        $said = static fn(string $kind): mixed => self::refused($refusals[$kind])->said()['arguments'] ?? null;
+        self::assertSame(['length' => 5000, 'most' => 4096], $said('too_long'));
+        self::assertSame(['length' => 300, 'most' => 255], $said('slot_too_long'));
+        self::assertSame(['at' => 4], $said('unknown_form'));
+        self::assertSame([], $said('absolute'));
         self::assertSame(RuntimeException::class, get_parent_class(self::refused($refusals['parent'])));
     }
 
