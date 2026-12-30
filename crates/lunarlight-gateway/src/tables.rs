@@ -46,7 +46,7 @@ fn the_tables_are_the_constants() {
                 "UNRESUMABLE": discord::UNRESUMABLE,
             },
             "slack": {
-                "API": slack::API,
+                "API": lunarlight_slack::API,
                 "CLOSE": slack::CLOSE,
                 "DOMAIN": slack::DOMAIN,
                 "HELLO_WITHIN": millis(slack::HELLO_WITHIN),
