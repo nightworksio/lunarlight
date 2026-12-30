@@ -6,8 +6,8 @@ use std::fmt;
 
 use jiff::Timestamp;
 use lunarlight_http::MediaType;
+use lunarlight_http::trace_context::{SpanContext, TRACEPARENT, TRACESTATE};
 use lunarlight_json::parse_unique;
-use lunarlight_trace::{SpanContext, TRACEPARENT, TRACESTATE};
 
 use crate::value::{self, Value};
 use crate::{Error, Kind, Limits};

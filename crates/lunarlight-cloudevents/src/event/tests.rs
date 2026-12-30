@@ -1,4 +1,4 @@
-use lunarlight_trace::{SpanId, TraceId, TraceState};
+use lunarlight_http::trace_context::{SpanId, TraceId, TraceState};
 
 use super::*;
 use crate::testing::{about, refused};
