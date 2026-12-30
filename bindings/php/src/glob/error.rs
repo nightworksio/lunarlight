@@ -159,12 +159,11 @@ impl GlobError {
 }
 
 impl GlobError {
-    /// The crate's refusal, to be thrown. One of a kind PHP has no case for
-    /// yet is an `Error` that names it, which no build of the extension's
-    /// own crate makes: it is made before it is known to be needed, as a
-    /// closure for it would be code no refusal runs.
+    /// The crate's refusal, to be thrown. One of a kind PHP has no case for yet
+    /// is an `Error` that names it, which no build of the extension's own crate
+    /// makes.
     pub(crate) fn thrown(error: Error) -> PhpException {
-        let unknown = failure::uncased(error.kind());
+        let unknown = error.kind();
         let (length, most, at) = match error {
             Error::TooLong { length, most } | Error::SlotTooLong { length, most } => {
                 (Some(whole(length)), Some(whole(most)), None)
@@ -181,6 +180,8 @@ impl GlobError {
             };
             Made::of(fields, &error)
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }

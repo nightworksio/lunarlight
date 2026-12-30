@@ -147,8 +147,9 @@ impl Tree {
     ///
     /// An `Error` where it is not read, which a text read once always is.
     pub(super) fn read(&self) -> Result<Read<'_>, PhpException> {
-        let unread = failure::failed("a text read once is read again", "the crate refused it");
-        lunarlight_json::parse(&self.text, &self.options).or(Err(unread))
+        let read = lunarlight_json::parse(&self.text, &self.options).ok();
+        read.ok_or(("a text read once is read again", "the crate refused it"))
+            .map_err(failure::unmet)
     }
 
     /// The options the text was read with.
@@ -429,12 +430,10 @@ impl Node {
     pub fn canonical(&self, integers: Option<Integers>) -> Result<String, PhpException> {
         let document = self.tree.read()?;
         let start = self.tree.span(self.at).start;
-        // Made before it is known to be needed, as the text read again has
-        // every value it had, and a closure for it would be code no call
-        // runs.
-        let missing = failure::failed("a value of a text read again", "it is not there");
+        // The text read again has every value it had.
         let node = document.nodes().find(|node| node.span().start == start);
-        node.ok_or(missing)?
+        node.ok_or(("a value of a text read again", "it is not there"))
+            .map_err(failure::unmet)?
             .canonical(Integers::or_exact(integers))
             .map_err(JsonError::thrown)
     }

@@ -227,11 +227,10 @@ impl Jar {
     /// # Errors
     ///
     /// An `Error` where PHP made it with no constructor, which it never
-    /// does: it is made before it is known to be needed, as a closure for
-    /// it would be code nothing runs.
+    /// does.
     fn kept(&self) -> Result<Ref<'_, jar::Jar<Told>>, PhpException> {
-        let unmade = crate::thrown::unmade_object();
-        Ref::filter_map(self.kept.borrow(), |kept| kept.as_ref().map(Keeping::jar)).or(Err(unmade))
+        let kept = Ref::filter_map(self.kept.borrow(), |kept| kept.as_ref().map(Keeping::jar));
+        kept.ok().ok_or_else(crate::thrown::unmade_object)
     }
 
     /// The session `open` opens over the crate's jar, which is the
@@ -241,15 +240,14 @@ impl Jar {
     ///
     /// A `ValueError` where the jar is a session's already, and an `Error`
     /// where PHP made it with no constructor. A jar is never read while
-    /// PHP runs, as its clock is told before it is borrowed, so the
-    /// refusal of one being read is made before it is known to be needed,
-    /// as a closure for it would be code nothing runs.
+    /// PHP runs, as its clock is told before it is borrowed.
     pub(crate) fn opened(
         &self,
         open: impl FnOnce(jar::Jar<Told>) -> lunarlight_http::Session<Told>,
     ) -> Result<(Rc<lunarlight_http::Session<Told>>, Option<Zval>), PhpException> {
-        let read = failure::value_error("a jar that is being read opens no session");
-        let mut kept = self.kept.try_borrow_mut().or(Err(read))?;
+        let kept = self.kept.try_borrow_mut().ok();
+        let read = "a jar that is being read opens no session";
+        let mut kept = kept.ok_or(read).map_err(failure::value_error)?;
         let session = match kept.take().ok_or_else(crate::thrown::unmade_object)? {
             Keeping::Own(jar) => Rc::new(open(jar)),
             Keeping::Session(session) => {

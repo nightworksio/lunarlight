@@ -307,13 +307,12 @@ impl MailError {
     /// # Errors
     ///
     /// An `Error` that names a reason or a stage PHP has no case for yet,
-    /// which no build of the extension's own crate makes: each is made
-    /// before it is known to be needed, as a closure for it would be code
-    /// no refusal runs.
+    /// which no build of the extension's own crate makes.
     fn made(refusal: Error) -> Result<Made<Self>, PhpException> {
         let name = refusal.kind();
-        let unknown = failure::uncased(name);
-        let reason = Reason::of(refusal.reason()).ok_or(unknown)?;
+        let reason = Reason::of(refusal.reason())
+            .ok_or(name)
+            .map_err(failure::uncased)?;
         let stage = refusal.stage().map(staged).transpose()?;
         let message = refusal.to_string();
         let said = Some(refusal.said().into_owned());
@@ -336,8 +335,7 @@ impl MailError {
 ///
 /// An `Error` that names a stage PHP has no case for yet, as `made` says.
 fn staged(stage: lunarlight_mail::Stage) -> Result<Stage, PhpException> {
-    let unknown = failure::uncased(stage.name());
-    Stage::try_from(stage.name()).or(Err(unknown))
+    failure::cased(stage.name())
 }
 
 /// A refusal turns into the problem its reader sees, under the code the

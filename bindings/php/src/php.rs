@@ -81,10 +81,10 @@ pub(crate) fn text(value: &Zval) -> Result<Vec<u8>, PhpException> {
         return Ok(bytes.to_vec());
     }
     let written = failure::call("strval", vec![value])?;
-    // Made before it is known to be needed, as `strval` answers a string
-    // or throws, and a closure for it would be code no call runs.
-    let none = failure::type_error("the value has no text");
-    bytes(&written).map(<[u8]>::to_vec).ok_or(none)
+    // `strval` answers a string or throws.
+    let text = bytes(&written).map(<[u8]>::to_vec);
+    text.ok_or("the value has no text")
+        .map_err(failure::type_error)
 }
 
 #[cfg(any(feature = "http", feature = "redact"))]

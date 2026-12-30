@@ -178,9 +178,9 @@ impl Dial {
 ///
 /// A `ValueError` where it is not from 0 to 65535.
 fn port_of(port: i64) -> Result<u16, PhpException> {
-    u16::try_from(port).or(Err(failure::value_error(
-        "a port is a whole number from 0 to 65535",
-    )))
+    let port = u16::try_from(port).ok();
+    port.ok_or("a port is a whole number from 0 to 65535")
+        .map_err(failure::value_error)
 }
 
 impl Dial {

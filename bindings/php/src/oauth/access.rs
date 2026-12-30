@@ -10,11 +10,13 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_crypto_native::AwsLc;
 
+use super::error::WAITED;
 use super::keys::Recipe;
 use super::sending::sending;
 use super::{OAuthError, ProviderKeys, Refused, seconds};
 use crate::at::At;
 use crate::crypto::{Algorithm, at_once};
+use crate::failure;
 use crate::secret::Secret;
 use crate::steps::Steps;
 use crate::thrown::never_made;
@@ -326,15 +328,15 @@ impl AccessTokens {
 
 /// The `Refused` a check answered, with what the sender threw before it;
 /// or the failure of a check that did not end at once, which no port of
-/// the extension's makes. That failure is made before it is known to be
-/// needed, as `OAuthError::after` makes its own, since a branch for it
-/// would be code no check runs.
+/// the extension's makes.
 pub(super) fn refused(
     refused: Option<lunarlight_oauth::Refused>,
     previous: Option<Zval>,
 ) -> PhpException {
-    let waited = OAuthError::after(None, None);
-    refused.map_or(waited, |refused| Refused::thrown(refused, previous))
+    refused
+        .map(|refused| Refused::thrown(refused, previous))
+        .ok_or(WAITED)
+        .unwrap_or_else(failure::unmet)
 }
 
 /// What an access token that was taken says: who it is of and for, what

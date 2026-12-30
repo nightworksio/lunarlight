@@ -13,6 +13,7 @@ use crate::failure;
 /// A `ValueError` where it names none. It quotes no name, as it quotes
 /// nothing PHP handed over.
 pub(crate) fn zoned(name: &str) -> Result<TimeZone, PhpException> {
-    let none = failure::value_error("the time zone database names no such zone");
-    TimeZone::get(name).or(Err(none))
+    let zone = TimeZone::get(name).ok();
+    zone.ok_or("the time zone database names no such zone")
+        .map_err(failure::value_error)
 }

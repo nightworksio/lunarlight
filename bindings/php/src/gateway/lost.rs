@@ -129,12 +129,10 @@ impl Lost {
     ///
     /// # Errors
     ///
-    /// An `Error` that names a kind PHP has no case for yet, which no build
-    /// of the extension's own crate makes: it is made before it is known to
-    /// be needed, as a closure for it would be code no loss runs.
+    /// An `Error` that names a kind PHP has no case for yet, which no build of
+    /// the extension's own crate makes.
     pub(super) fn of(cause: lunarlight_gateway::Lost) -> Result<Self, PhpException> {
-        let unknown = failure::uncased(cause.kind());
-        let kind = LostKind::try_from(cause.kind()).or(Err(unknown))?;
+        let kind = failure::cased(cause.kind())?;
         Ok(Self { kind, cause })
     }
 }

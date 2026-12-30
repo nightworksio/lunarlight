@@ -77,14 +77,11 @@ pub struct Tag(bridge::Tag);
 
 impl Tag {
     /// The tag the bridge wrote, which it reads again as it wrote it.
-    ///
-    /// The `Error` for one it does not is made before it is known to be
-    /// needed, as a closure for it would be code no tag runs.
     fn written(text: &str) -> Result<Self, PhpException> {
-        let unread = failure::failed("the bridge's tag cannot be read", text);
-        bridge::Tag::parse(text.as_bytes())
-            .map(Self)
-            .or(Err(unread))
+        let tag = bridge::Tag::parse(text.as_bytes()).ok();
+        tag.map(Self)
+            .ok_or(("the bridge's tag cannot be read", text))
+            .map_err(failure::unmet)
     }
 
     /// The part `name` of the tag, where it has one.
@@ -211,12 +208,13 @@ impl Tag {
     /// # Errors
     ///
     /// An `Error` that names the direction where no case is, which no
-    /// direction of the engine's own is. It is made before it is known to be
-    /// needed, as a closure for it would be code no tag runs.
+    /// direction of the engine's own is.
     pub fn direction(&self) -> Result<Direction, PhpException> {
         let written = self.0.direction();
-        let unknown = failure::failed("a direction", format_args!("no case is {written:?}"));
-        Direction::try_from(written).or(Err(unknown))
+        let direction = Direction::try_from(written).ok();
+        direction
+            .ok_or(("a direction", written))
+            .map_err(failure::no_case)
     }
 
     /// What is known of how the language addresses its reader:
@@ -261,13 +259,12 @@ impl Range {
         texts(answer)?
             .iter()
             .map(|text| {
-                // The bridge wrote the range, so it reads it again, and the
-                // `Error` for one it does not is made before it is known to
-                // be needed, as a closure for it would be code no range runs.
-                let unread = failure::failed(UNREAD_RANGE, text);
-                bridge::Range::parse(text.as_bytes())
+                // The bridge wrote the range, so it reads it again.
+                let range = bridge::Range::parse(text.as_bytes()).ok();
+                range
                     .map(Self)
-                    .or(Err(unread))
+                    .ok_or((UNREAD_RANGE, text))
+                    .map_err(failure::unmet)
             })
             .collect()
     }

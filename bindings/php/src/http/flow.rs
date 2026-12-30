@@ -178,13 +178,10 @@ impl<'a> Asked<'a> {
     ///
     /// What `start()` threw, and a `TypeError` where it answered no
     /// `Request`. A `Flow` has the method, so the call is made, and what it
-    /// throws is PHP's to throw: the refusal of a call not made is made
-    /// before it is known to be needed, as a closure for it would be code
-    /// nothing runs.
+    /// throws is PHP's to throw.
     fn started(&self) -> Result<lunarlight_http::Request, PhpException> {
-        let unmade = failure::thrown();
-        let started = self.flow.0.try_call_method("start", vec![]);
-        let started = started.or(Err(unmade))?;
+        let started = self.flow.0.try_call_method("start", vec![]).ok();
+        let started = started.ok_or_else(failure::thrown)?;
         held_by(
             &started,
             "a flow starts with a Request",
@@ -214,9 +211,8 @@ impl lunarlight_http::Flow for Asked<'_> {
             .into_zval(false)
             .map_err(PhpException::from)?;
         // As in `started()`.
-        let unmade = failure::thrown();
-        let answered = self.flow.0.try_call_method("answer", vec![&response]);
-        let answered = answered.or(Err(unmade))?;
+        let answered = self.flow.0.try_call_method("answer", vec![&response]).ok();
+        let answered = answered.ok_or_else(failure::thrown)?;
         let step = answered.extract::<ClassRef<Step>>();
         let step = step.ok_or_else(|| failure::type_error("a flow answers a Step"))?;
         Ok(match held(step.0.as_ref())? {

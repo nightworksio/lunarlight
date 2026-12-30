@@ -255,7 +255,10 @@ impl Frame {
         key: BinarySlice<u8>,
     ) -> Result<Option<Binary<u8>>, PhpException> {
         let key: &[u8] = key.into();
-        let key = <[u8; 4]>::try_from(key).or(Err(failure::value_error("a key is four bytes")))?;
+        let key = <[u8; 4]>::try_from(key).ok();
+        let key = key
+            .ok_or("a key is four bytes")
+            .map_err(failure::value_error)?;
         Ok(written(frame::frame(opcode.read(), payload.into(), key)))
     }
 

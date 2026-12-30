@@ -119,8 +119,11 @@ impl Glob {
     ) -> Result<String, PhpException> {
         let mut given = Vec::new();
         for (name, value) in values.into_iter().flat_map(ZendHashTable::iter) {
-            let unwritten = failure::type_error("the value of a slot is a string");
-            given.push((name.to_string(), value.str().ok_or(unwritten)?.to_owned()));
+            let written = value.str().ok_or("the value of a slot is a string");
+            given.push((
+                name.to_string(),
+                written.map_err(failure::type_error)?.to_owned(),
+            ));
         }
         let given: Vec<(&str, &str)> = given
             .iter()

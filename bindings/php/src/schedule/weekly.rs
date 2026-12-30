@@ -18,11 +18,18 @@ use crate::{failure, time};
 ///
 /// A `ValueError` where it is not from 0 to 6.
 fn weekday(day: i64) -> Result<Weekday, PhpException> {
-    let none = failure::value_error(format!("{day} is no day of the week"));
     i8::try_from(day)
         .ok()
         .and_then(|day| Weekday::from_sunday_zero_offset(day).ok())
-        .ok_or(none)
+        .ok_or(day)
+        .map_err(no_weekday)
+}
+
+/// The `ValueError` of `day`, which names no day of the week. It is cold
+/// and passed by its name, so a day that is one makes nothing of it.
+#[cold]
+pub(crate) fn no_weekday(day: i64) -> PhpException {
+    failure::value_error(format!("{day} is no day of the week"))
 }
 
 /// A set of the days of the week, as the crate's `Days`: written as

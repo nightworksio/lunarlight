@@ -147,12 +147,12 @@ impl Algorithm {
     ///
     /// # Errors
     ///
-    /// An `Error` that names an algorithm PHP has no case for, which no
-    /// build of the extension's own crate makes: it is made before it is
-    /// known to be needed, as a closure for it would be code nothing runs.
+    /// An `Error` that names an algorithm PHP has no case for, which no build
+    /// of the extension's own crate makes.
     pub(crate) fn of_crate(algorithm: lunarlight_crypto::Algorithm) -> Result<Self, PhpException> {
-        let uncased = failure::uncased(format!("{algorithm:?}"));
-        Self::of(algorithm).ok_or(uncased)
+        Self::of(algorithm)
+            .ok_or(algorithm)
+            .map_err(uncased_algorithm)
     }
 
     /// The crate's algorithms `list` holds, in its order.
@@ -172,6 +172,14 @@ impl Algorithm {
             })
             .collect()
     }
+}
+
+/// The `Error` of an algorithm of the crate PHP has no case for, named as
+/// the crate's `Debug` writes it. It is cold and passed by its name, so an
+/// algorithm that has its case makes nothing of it.
+#[cold]
+pub(crate) fn uncased_algorithm(algorithm: lunarlight_crypto::Algorithm) -> PhpException {
+    failure::uncased(format!("{algorithm:?}"))
 }
 
 /// The kind of key a signature is made or checked with, by its name in
@@ -227,9 +235,8 @@ impl KeyKind {
     ///
     /// # Errors
     ///
-    /// An `Error` that names a kind PHP has no case for, which no build of
-    /// the extension's own crate makes: it is made before it is known to
-    /// be needed, as a closure for it would be code nothing runs.
+    /// An `Error` that names a kind PHP has no case for, which no build of the
+    /// extension's own crate makes.
     pub(crate) fn of(kind: lunarlight_crypto::KeyKind) -> Result<Self, PhpException> {
         failure::cased(kind.name())
     }

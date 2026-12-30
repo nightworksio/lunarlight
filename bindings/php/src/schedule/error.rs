@@ -217,11 +217,10 @@ impl ScheduleError {
 
 impl ScheduleError {
     /// The crate's refusal, to be thrown. One of a kind or about a field PHP
-    /// has no case for yet is an `Error` that names it, which no build of
-    /// the extension's own crate makes: it is made before it is known to be
-    /// needed, as a closure for it would be code no refusal runs.
+    /// has no case for yet is an `Error` that names it, which no build of the
+    /// extension's own crate makes.
     pub(crate) fn thrown(refusal: Error) -> PhpException {
-        let unknown = failure::uncased(refusal.kind());
+        let unknown = refusal.kind();
         let field = refusal
             .field()
             .map(|field| Field::try_from(field.name()).ok());
@@ -235,7 +234,9 @@ impl ScheduleError {
                 };
                 Made::of(fields, &refusal)
             });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }
 

@@ -204,13 +204,11 @@ impl TomlError {
         Self::made(refusal).map_or_else(std::convert::identity, Made::thrown)
     }
 
-    /// The crate's refusal as an exception. One of a kind PHP has no case
-    /// for yet is an `Error` that names it, which no build of the
-    /// extension's own crate makes: it is made before it is known to be
-    /// needed, as a closure for it would be code no refusal runs.
+    /// The crate's refusal as an exception. One of a kind PHP has no case for
+    /// yet is an `Error` that names it, which no build of the extension's own
+    /// crate makes.
     fn made(refusal: Error) -> Result<Made<Self>, PhpException> {
-        let unknown = failure::uncased(refusal.kind());
-        let reason = Reason::try_from(refusal.kind()).or(Err(unknown))?;
+        let reason = failure::cased(refusal.kind())?;
         let mut made = Made::of(
             Self {
                 reason,

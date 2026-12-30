@@ -107,6 +107,6 @@ impl Authority {
 impl Authority {
     /// What it holds.
     fn held(&self) -> Result<&Held, PhpException> {
-        self.0.as_ref().ok_or(unmade_object())
+        self.0.as_ref().ok_or_else(unmade_object)
     }
 }

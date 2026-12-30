@@ -56,10 +56,9 @@ impl Alike {
     ) -> Result<Option<Difference>, PhpException> {
         let held = self::json(held, 0)?.to_string();
         let taken = self::json(taken, 0)?.to_string();
-        // JSON no deeper than the bridge reads is refused by none, so the
-        // refusal is made first: a closure for it would be code nothing runs.
-        let refused = unread();
-        let pointers = self.0.difference(&held, &taken).or(Err(refused))?;
+        // JSON no deeper than the bridge reads is refused by none.
+        let pointers = self.0.difference(&held, &taken).ok();
+        let pointers = pointers.ok_or_else(unread)?;
         let pointers: Option<Vec<String>> = bridged::typed(pointers)?;
         Ok(pointers.map(Difference))
     }
@@ -145,6 +144,7 @@ fn object(fields: &ZendHashTable, depth: usize) -> Result<Value, PhpException> {
 }
 
 /// That a value is no JSON the engine reads.
+#[cold]
 fn unread() -> PhpException {
     failure::type_error("the value is no JSON the engine reads")
 }

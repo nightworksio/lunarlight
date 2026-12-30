@@ -177,19 +177,22 @@ impl Captures {
     /// # Errors
     ///
     /// What `then` fails with, and an `Error` where the captures were made
-    /// by no glob, which only reflection reaches: it is made before it is
-    /// known to be needed, as a closure for it would be code no call runs.
+    /// by no glob, which only reflection reaches.
     pub(super) fn again<T>(
         &self,
         then: impl FnOnce(&lunarlight_glob::Captures<'_>) -> Result<T, PhpException>,
     ) -> Result<T, PhpException> {
-        let unmade = failure::failed("the captures are of no glob", "only a glob makes them");
         let mut answers = self.answers.iter().copied();
         let found = self
             .glob
             .as_ref()
             .and_then(|glob| glob.captures_with(&self.path, |_| answers.next().unwrap_or(true)));
-        found.as_ref().ok_or(unmade).and_then(then)
+        let unmade = ("the captures are of no glob", "only a glob makes them");
+        found
+            .as_ref()
+            .ok_or(unmade)
+            .map_err(failure::unmet)
+            .and_then(then)
     }
 }
 

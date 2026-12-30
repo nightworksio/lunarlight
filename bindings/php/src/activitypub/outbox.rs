@@ -178,15 +178,12 @@ impl Outbox {
     ///
     /// # Errors
     ///
-    /// An `Error` where the response was not made by the extension, which
-    /// PHP never makes of a final class of it, or the crate answers an
-    /// outcome PHP has no case for yet, which no build of the extension's
-    /// own crate does: it is made before it is known to be needed, as a
-    /// closure for it would be code no answer runs.
+    /// An `Error` where the response was not made by the extension, which PHP
+    /// never makes of a final class of it, or the crate answers an outcome PHP
+    /// has no case for yet, which no build of the extension's own crate does.
     pub fn outcome(response: &Response) -> Result<Outcome, PhpException> {
         let read = outbox::outcome(held(response.0.as_ref())?);
-        let unknown = failure::uncased(read.name());
-        let kind = OutcomeKind::try_from(read.name()).or(Err(unknown))?;
+        let kind = failure::cased(read.name())?;
         Ok(Outcome { kind, read })
     }
 }

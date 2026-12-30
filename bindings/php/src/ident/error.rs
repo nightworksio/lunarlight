@@ -186,16 +186,17 @@ impl IdentError {
 }
 
 impl IdentError {
-    /// The crate's refusal, to be thrown, saying `not an IBAN: its check
-    /// digits do not hold`. One of a scheme or a kind PHP has no case for
-    /// yet is an `Error` that names it, which no build of the extension's
-    /// own crate makes: it is made before it is known to be needed, as a
-    /// closure for it would be code no refusal runs.
+    /// The crate's refusal, to be thrown, saying `not an IBAN: its check digits
+    /// do not hold`. One of a scheme or a kind PHP has no case for yet is an
+    /// `Error` that names it, which no build of the extension's own crate
+    /// makes.
     pub(crate) fn thrown(error: Error) -> PhpException {
-        let unknown = failure::uncased(error.kind());
+        let unknown = error.kind();
         let cased = Scheme::of(error.scheme()).zip(Reason::of(error.reason()));
         let made = cased.map(|(scheme, reason)| Made::of(Self { scheme, reason }, &error));
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }
 

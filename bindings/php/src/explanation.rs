@@ -14,7 +14,7 @@ use ext_php_rs::exception::PhpException;
 use lunarlight_bridge::Failure;
 
 #[cfg(feature = "problem")]
-use crate::failure::failed;
+use crate::failure::unmet;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Problem, explained};
 #[cfg(any(feature = "statement", feature = "trace"))]
@@ -49,13 +49,14 @@ impl Explanation {
     ///
     /// # Errors
     ///
-    /// An `Error` where it holds none. It is made before it is known to be
-    /// needed, as a closure for it would be code no exception runs.
+    /// An `Error` where it holds none.
     #[cfg(feature = "problem")]
     pub(crate) fn under(&self, code: &Code) -> Result<Problem, PhpException> {
-        let unexplained = failed("the engine explained nothing", "the error is no engine's");
         let error = self.error.as_ref();
-        error.map(|error| explained(error, code)).ok_or(unexplained)
+        let explained = error.map(|error| explained(error, code));
+        explained
+            .ok_or(("the engine explained nothing", "the error is no engine's"))
+            .map_err(unmet)
     }
 }
 

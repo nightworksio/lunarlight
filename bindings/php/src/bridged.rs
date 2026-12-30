@@ -57,10 +57,9 @@ pub(crate) fn read(answer: &str) -> Result<Value, PhpException> {
 /// An `Error` where it is not JSON of that shape, which the bridge never
 /// answers.
 pub(crate) fn typed<T: DeserializeOwned>(answer: impl AsRef<[u8]>) -> Result<T, PhpException> {
-    // Made before it is known to be needed, as the bridge answers the
-    // shapes it writes, and a closure for it would be code no answer runs.
-    let unread = failure::failed(UNREAD, "it is not JSON of the shape the bridge writes");
-    serde_json::from_slice(answer.as_ref()).or(Err(unread))
+    let read = serde_json::from_slice(answer.as_ref()).ok();
+    read.ok_or((UNREAD, "it is not JSON of the shape the bridge writes"))
+        .map_err(failure::unmet)
 }
 
 #[cfg(any(
@@ -103,14 +102,14 @@ pub(crate) fn php(value: &Value) -> Result<Zval, PhpException> {
         Value::Bool(flag) => answer.set_bool(*flag),
         Value::Number(number) => {
             // A number that is no whole number PHP holds is a float to
-            // serde_json, which reads none of arbitrary precision here. So
-            // the refusal is made before it is known to be needed, as a
-            // closure for it would be code no number runs.
+            // serde_json, which reads none of arbitrary precision here.
             if let Some(whole) = number.as_i64() {
                 answer.set_long(whole);
             } else {
-                let unheld = failure::failed("a number cannot be given to PHP", number);
-                answer.set_double(number.as_f64().ok_or(unheld)?);
+                let float = number
+                    .as_f64()
+                    .ok_or(("a number cannot be given to PHP", number));
+                answer.set_double(float.map_err(failure::unmet)?);
             }
         }
         Value::String(text) => answer.set_string(text, false)?,

@@ -73,12 +73,11 @@ impl DurationError {
 }
 
 impl DurationError {
-    /// The crate's refusal, to be thrown. One of a kind PHP has no case for
-    /// yet is an `Error` that names it, which no build of the extension's
-    /// own crate makes: it is made before it is known to be needed, as a
-    /// closure for it would be code no refusal runs.
+    /// The crate's refusal, to be thrown. One of a kind PHP has no case for yet
+    /// is an `Error` that names it, which no build of the extension's own crate
+    /// makes.
     fn thrown(error: lunarlight_jsonld::DurationError) -> PhpException {
-        let unknown = failure::uncased(error.kind());
+        let unknown = error.kind();
         let made = DurationReason::try_from(error.kind()).ok().map(|reason| {
             let fields = Self {
                 reason,
@@ -86,7 +85,9 @@ impl DurationError {
             };
             Made::of(fields, &error)
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }
 
@@ -122,16 +123,13 @@ impl Duration {
     /// A `ValueError` where `seconds` is below 0, or `nanoseconds` is not
     /// from 0 to 999 999 999.
     pub fn __construct(seconds: i64, nanoseconds: Option<i64>) -> Result<Self, PhpException> {
-        let below = failure::value_error(format!("seconds are a count from 0, not {seconds}"));
-        let seconds = u64::try_from(seconds).or(Err(below))?;
+        let counted = u64::try_from(seconds).ok();
+        let seconds = counted.ok_or(seconds).map_err(seconds_below)?;
         let nanoseconds = nanoseconds.unwrap_or(0);
-        let past = failure::value_error(format!(
-            "nanoseconds past a second are from 0 to 999999999, not {nanoseconds}"
-        ));
-        let nanoseconds = u32::try_from(nanoseconds)
+        let counted = u32::try_from(nanoseconds)
             .ok()
-            .filter(|nanoseconds| *nanoseconds < 1_000_000_000)
-            .ok_or(past)?;
+            .filter(|nanoseconds| *nanoseconds < 1_000_000_000);
+        let nanoseconds = counted.ok_or(nanoseconds).map_err(nanoseconds_past)?;
         Ok(Self(std::time::Duration::new(seconds, nanoseconds)))
     }
 
@@ -176,4 +174,20 @@ impl Duration {
     pub fn write(&self) -> String {
         lunarlight_jsonld::write_duration(self.0)
     }
+}
+
+/// The `ValueError` of `seconds` below 0. It is cold and passed by its
+/// name, so seconds that are a count make nothing of it.
+#[cold]
+pub(crate) fn seconds_below(seconds: i64) -> PhpException {
+    failure::value_error(format!("seconds are a count from 0, not {seconds}"))
+}
+
+/// The `ValueError` of `nanoseconds` that are not from 0 to 999 999 999.
+/// It is cold and passed by its name, as `seconds_below` is.
+#[cold]
+pub(crate) fn nanoseconds_past(nanoseconds: i64) -> PhpException {
+    failure::value_error(format!(
+        "nanoseconds past a second are from 0 to 999999999, not {nanoseconds}"
+    ))
 }

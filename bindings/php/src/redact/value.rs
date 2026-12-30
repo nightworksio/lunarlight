@@ -232,12 +232,11 @@ impl<'a> Walk<'a> {
     /// # Errors
     ///
     /// An `Error` where the engine refuses it, which it does for no value
-    /// of one field: the failure is the bridge's own. It is made before it
-    /// is known to be needed, as a closure for it would be code no field
-    /// runs.
+    /// of one field: the failure is the bridge's own.
     fn asked(&self, field: &Value) -> Result<(Value, Fired), PhpException> {
-        let refused = failure::failed("a value cannot be redacted", REFUSED);
-        let answer = self.engine.value(&field.to_string()).or(Err(refused))?;
+        let answer = self.engine.value(&field.to_string()).ok();
+        let answer = answer.ok_or(("a value cannot be redacted", REFUSED));
+        let answer = answer.map_err(failure::unmet)?;
         // The engine answers an object of one field for one.
         let Valued { value, report } = bridged::typed(answer)?;
         Ok((value.into_values().next().unwrap_or_default(), report))
@@ -277,14 +276,12 @@ pub(super) fn scalar(value: &Zval) -> Option<Value> {
 /// The engine answers a scalar for a scalar, so a list or a map here is the
 /// engine having answered another question, and is an `Error`.
 ///
-/// The `Error` is made before it is known to be needed, as a closure for it
-/// would be code no value runs. A list and a map are one pattern rather than
-/// two checks: no answer of the engine is either, so none could tell two
-/// checks of them apart.
+/// A list and a map are one pattern rather than two checks: no answer of
+/// the engine is either, so none could tell two checks of them apart.
 fn php_of(value: &Value) -> Result<Zval, PhpException> {
-    let other = failure::failed("a value cannot be redacted", ANOTHER);
     let scalar = Some(value).filter(|value| !matches!(value, Value::Array(_) | Value::Object(_)));
-    scalar.ok_or(other).and_then(bridged::php)
+    let scalar = scalar.ok_or(("a value cannot be redacted", ANOTHER));
+    scalar.map_err(failure::unmet).and_then(bridged::php)
 }
 
 /// Why a scalar is not redacted where the engine answers a list or a map.

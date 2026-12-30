@@ -159,15 +159,13 @@ impl Refused {
     ///
     /// # Errors
     ///
-    /// An `Error` that names a kind PHP has no case for yet, which no build
-    /// of the extension's own crate makes: it is made before it is known to
-    /// be needed, as a closure for it would be code no refusal runs.
+    /// An `Error` that names a kind PHP has no case for yet, which no build of
+    /// the extension's own crate makes.
     fn made(
         refused: lunarlight_oauth::Refused,
         previous: Option<Zval>,
     ) -> Result<Made<Self>, PhpException> {
-        let unknown = failure::uncased(refused.kind());
-        let kind = RefusedKind::try_from(refused.kind()).or(Err(unknown))?;
+        let kind = failure::cased(refused.kind())?;
         let unchecked = refused.unchecked().cloned();
         let before = unchecked
             .map(|error| OAuthError::object(error, previous))

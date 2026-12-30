@@ -72,18 +72,15 @@ impl Code {
         severity: Option<Severity>,
         exit: i64,
     ) -> Result<Self, PhpException> {
-        let refused = failure::value_error(format!(
-            "{code:?} explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, its exit code from 1 to 125, and its title and docs are not blank"
-        ));
         let status = u16::try_from(status).ok();
         let exit = u8::try_from(exit).ok();
         let (Some(status), Some(exit)) = (status, exit) else {
-            return Err(refused);
+            return Err(unexplained(code));
         };
         if !lunarlight_problem::explained(code, status, title, docs)
             || !lunarlight_problem::exits_with(exit)
         {
-            return Err(refused);
+            return Err(unexplained(code));
         }
         let declared = Declared {
             code,
@@ -237,6 +234,15 @@ impl Code {
     pub fn __to_string(&self) -> &'static str {
         self.0.as_str()
     }
+}
+
+/// The `ValueError` of `code`, a declaration that explains nothing. It is
+/// cold, so a declaration that explains makes nothing of it.
+#[cold]
+pub(crate) fn unexplained(code: &str) -> PhpException {
+    failure::value_error(format!(
+        "{code:?} explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, its exit code from 1 to 125, and its title and docs are not blank"
+    ))
 }
 
 #[cfg(any(

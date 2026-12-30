@@ -246,15 +246,13 @@ impl SlackEffect {
     ///
     /// # Errors
     ///
-    /// An `Error` that names an act PHP has no case for yet, which no build
-    /// of the extension's own crate makes: it is made before it is known to
-    /// be needed, as a closure for it would be code no effect runs.
+    /// An `Error` that names an act PHP has no case for yet, which no build of
+    /// the extension's own crate makes.
     pub(super) fn all(effects: Vec<slack::Effect>) -> Result<Vec<Self>, PhpException> {
         effects
             .into_iter()
             .map(|effect| {
-                let unknown = failure::uncased(effect.act());
-                let act = SlackAct::try_from(effect.act()).or(Err(unknown))?;
+                let act = failure::cased(effect.act())?;
                 Ok(Self { act, effect })
             })
             .collect()

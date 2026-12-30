@@ -174,18 +174,17 @@ impl Generator {
 }
 
 /// Why no file is kept, to be thrown. A reason PHP has no class for is an
-/// `Error` that names it, which no build of the extension's own crate
-/// makes: it is made before it is known to be needed, as an arm for it
-/// would be code no refusal runs.
+/// `Error` that names it, which no build of the extension's own crate makes.
 fn unkept(unkept: Unkept) -> PhpException {
-    let mut thrown = failure::uncased(unkept.kind());
+    let kind = unkept.kind();
+    let mut thrown = None;
     if let Unkept::Unread(unread) = &unkept {
-        thrown = super::thrown(unread.clone(), Unread);
+        thrown = Some(super::thrown(unread.clone(), Unread));
     }
     if let Unkept::Collided(collided) = unkept {
-        thrown = Collided::thrown(collided);
+        thrown = Some(Collided::thrown(collided));
     }
-    thrown
+    thrown.ok_or(kind).unwrap_or_else(failure::uncased)
 }
 
 /// What a grammar said of a file. Once anything failed as it was asked,

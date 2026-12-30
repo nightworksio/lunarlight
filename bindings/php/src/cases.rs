@@ -142,13 +142,11 @@ pub(crate) fn register_with<T: RegisteredEnum + RegisteredClass>(
 /// An `Error` where `$this` is no case of `T`, which PHP never calls a
 /// method of a case with.
 pub(crate) fn this<T: RegisteredEnum>(call: &mut ExecuteData) -> Result<T, PhpException> {
-    // Made before it is known to be needed, as PHP calls a method of a case
-    // on a case, and a closure for it would be code no call runs.
-    let none = crate::failure::failed("a method of a case", "it was called on none");
     let case = call
         .get_self()
         .and_then(|case| T::from_zend_object(case).ok());
-    case.ok_or(none)
+    case.ok_or(("a method of a case", "it was called on none"))
+        .map_err(crate::failure::unmet)
 }
 
 #[cfg(any(feature = "crypto", feature = "statement"))]

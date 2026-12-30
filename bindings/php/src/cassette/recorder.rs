@@ -110,9 +110,9 @@ impl Recorder {
         let (given, lent) = sent(request)?;
         self.tell()?;
         let mut step = self.engine.send(&given, &lent.all());
-        // Each is made before it is known to be needed: the engine asks the
-        // client of every request it is sent, and records what it answers.
-        let mut went = Err(failure::failed(UNRECORDED, "its client was not asked"));
+        // The engine asks the client of every request it is sent, and
+        // records what it answers.
+        let mut went = Err((UNRECORDED, "its client was not asked"));
         loop {
             match step {
                 Step::Asks(task) => {
@@ -122,14 +122,14 @@ impl Recorder {
                     went = Ok(asked);
                 }
                 Step::Done(done) => {
-                    // This one too is made before it is known to be needed:
-                    // the engine records every answer a `Response` holds.
-                    let unkept = failure::failed(UNRECORDED, "its answer was not read");
-                    return match went? {
+                    return match went.map_err(failure::unmet)? {
                         Went::Unanswered(_, error) => Err(failure::throw(error)),
-                        Went::Answered(response) => {
-                            done.map(|_| Response(Some(response))).or(Err(unkept))
-                        }
+                        // The engine records every answer a `Response` holds.
+                        Went::Answered(response) => done
+                            .ok()
+                            .map(|_| Response(Some(response)))
+                            .ok_or((UNRECORDED, "its answer was not read"))
+                            .map_err(failure::unmet),
                     };
                 }
             }

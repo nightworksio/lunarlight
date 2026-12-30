@@ -191,15 +191,13 @@ impl InvalidRule {
     /// of a kind no `InvalidRule` has is the bridge's own, which no caller
     /// can have caused: an `Error` that names it.
     pub(crate) fn thrown(failure: Failure) -> PhpException {
-        // Made before it is known to be needed, as a refusal is rare and a
-        // closure for it would be code no refusal runs.
-        let unknown = failure::failed("the redaction rules cannot be made", &failure);
         let kind = Self::KINDS.into_iter().find(|kind| *kind == failure.kind);
+        let Some(kind) = kind else {
+            return failure::unmet(("the redaction rules cannot be made", &failure));
+        };
         let explanation = Explanation::of(&failure);
-        kind.map_or(unknown, |kind| {
-            let kind = kind.to_owned();
-            Made::new(Self { kind, explanation }, failure.message).thrown()
-        })
+        let kind = kind.to_owned();
+        Made::new(Self { kind, explanation }, failure.message).thrown()
     }
 }
 

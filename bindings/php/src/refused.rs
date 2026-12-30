@@ -59,8 +59,7 @@ impl Refusal for lunarlight_webpush::Error {
 /// `error`, to be thrown: the exception of the fields `held` makes of its
 /// reason, saying what it says. One of a kind PHP has no case for yet is an
 /// `Error` that names it, which no build of the extension's own crate
-/// makes: it is made before it is known to be needed, as a closure for it
-/// would be code no refusal runs.
+/// makes.
 #[cfg(any(
     feature = "codeowners",
     feature = "csv",
@@ -72,11 +71,12 @@ pub(crate) fn refused<T: RegisteredClass, R: TryFrom<&'static str>>(
     held: impl FnOnce(R) -> T,
 ) -> PhpException {
     let kind = error.kind();
-    let unknown = failure::uncased(kind);
     let made = R::try_from(kind)
         .ok()
         .map(|reason| Made::of(held(reason), error));
-    made.map_or(unknown, Made::thrown)
+    made.map(Made::thrown)
+        .ok_or(kind)
+        .unwrap_or_else(failure::uncased)
 }
 
 /// `error`, to be thrown as `refused` throws one, with `previous` before
@@ -89,12 +89,13 @@ pub(crate) fn refused_after<T: RegisteredClass, R: TryFrom<&'static str>, E: Ref
     held: impl FnOnce(R, E) -> T,
 ) -> PhpException {
     let kind = error.kind();
-    let unknown = failure::uncased(kind);
     let made = R::try_from(kind).ok().map(|reason| Made {
         message: error.to_string(),
         said: Some(lunarlight_said::Says::said(&error).into_owned()),
         fields: held(reason, error),
         previous,
     });
-    made.map_or(unknown, Made::thrown)
+    made.map(Made::thrown)
+        .ok_or(kind)
+        .unwrap_or_else(failure::uncased)
 }

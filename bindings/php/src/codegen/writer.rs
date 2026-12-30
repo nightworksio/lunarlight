@@ -35,8 +35,8 @@ impl Indent {
     ///
     /// A `ValueError` where `spaces` is not from 0 to 255.
     pub fn spaces(spaces: i64) -> Result<Self, PhpException> {
-        let refused = failure::value_error(format!("an indent is 0 to 255 spaces, not {spaces}"));
-        let spaces = u8::try_from(spaces).or(Err(refused))?;
+        let indent = u8::try_from(spaces).ok();
+        let spaces = indent.ok_or(spaces).map_err(no_indent)?;
         Ok(Self(lunarlight_codegen::Indent::Spaces(spaces)))
     }
 
@@ -53,6 +53,13 @@ impl Indent {
             lunarlight_codegen::Indent::Tab => None,
         }
     }
+}
+
+/// The `ValueError` of `spaces`, which are not from 0 to 255. It is cold
+/// and passed by its name, so an indent that holds makes nothing of it.
+#[cold]
+pub(crate) fn no_indent(spaces: i64) -> PhpException {
+    failure::value_error(format!("an indent is 0 to 255 spaces, not {spaces}"))
 }
 
 /// A file of one language written a line at a time, each at the depth it

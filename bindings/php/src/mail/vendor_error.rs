@@ -60,9 +60,7 @@ impl Provider {
     /// # Errors
     ///
     /// An `Error` that names a provider PHP has no case for yet, which no
-    /// build of the extension's own crate makes: it is made before it is
-    /// known to be needed, as a closure for it would be code no provider
-    /// runs.
+    /// build of the extension's own crate makes.
     pub(super) fn of(provider: lunarlight_mail::vendors::Provider) -> Result<Self, PhpException> {
         failure::cased(provider.name())
     }
@@ -298,14 +296,11 @@ impl VendorError {
     ///
     /// # Errors
     ///
-    /// An `Error` that names a reason or a provider PHP has no case for
-    /// yet, which no build of the extension's own crate makes: it is made
-    /// before it is known to be needed, as a closure for it would be code
-    /// no refusal runs.
+    /// An `Error` that names a reason or a provider PHP has no case for yet,
+    /// which no build of the extension's own crate makes.
     fn made(refusal: Error) -> Result<Made<Self>, PhpException> {
         let name = refusal.kind();
-        let unknown = failure::uncased(name);
-        let reason = Reason::try_from(name).or(Err(unknown))?;
+        let reason = failure::cased(name)?;
         let provider = Provider::of(refusal.provider())?;
         let before = refusal.unanswered_by().cloned();
         let previous = before.map(HttpError::object).transpose()?;

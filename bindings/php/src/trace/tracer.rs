@@ -216,10 +216,9 @@ impl Span {
     /// An `Error` where the context cannot be read, which the bridge never
     /// writes.
     pub fn context(&self) -> Result<SpanContext, PhpException> {
-        // Made before it is known to be needed, as a span always has its
-        // context, and a closure for it would be code no span runs.
-        let none = failure::failed("the span", "it has no context");
-        context(&self.0.context())?.ok_or(none)
+        // A span always has its context.
+        let read = context(&self.0.context())?.ok_or(("the span", "it has no context"));
+        read.map_err(failure::unmet)
     }
 
     /// Whether what it is told is kept: it has not ended, and its trace is

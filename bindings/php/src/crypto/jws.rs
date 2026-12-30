@@ -308,15 +308,15 @@ impl Compact {
     /// no constructor does, and PHP makes none of a final class of the
     /// extension.
     fn token(&self) -> Result<jws::Compact<'_>, PhpException> {
-        let token = self.0.as_ref().ok_or(unmade_object())?;
+        let token = self.0.as_ref().ok_or_else(unmade_object)?;
         jws::Compact::read_within(token.expose(), usize::MAX).map_err(JwsError::thrown)
     }
 }
 
 /// What `future` answers when it is polled once. The native backend
 /// answers every question at once, so a future that waits would wait for
-/// ever; it is answered as `waiting`, a refusal made before it is known to
-/// be needed, as a branch for it would be code nothing runs.
+/// ever; it is answered as `waiting`, a refusal the caller names by a value
+/// of the crate's that costs nothing to hold.
 ///
 /// # Errors
 ///

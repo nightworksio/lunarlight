@@ -323,7 +323,7 @@ impl Certificate {
     /// An `Error` where it holds none, which only an object PHP made with
     /// no constructor does.
     pub(crate) fn held(&self) -> Result<&x509::Certificate, PhpException> {
-        self.0.as_ref().ok_or(unmade_object())
+        self.0.as_ref().ok_or_else(unmade_object)
     }
 }
 
@@ -414,7 +414,7 @@ impl Name {
 
     /// The name it holds.
     fn held(&self) -> Result<&x509::Name, PhpException> {
-        self.0.as_ref().ok_or(unmade_object())
+        self.0.as_ref().ok_or_else(unmade_object)
     }
 }
 
@@ -469,7 +469,7 @@ impl Attribute {
 impl Attribute {
     /// The attribute it holds.
     fn held(&self) -> Result<&x509::Attribute, PhpException> {
-        self.0.as_ref().ok_or(unmade_object())
+        self.0.as_ref().ok_or_else(unmade_object)
     }
 }
 
@@ -515,7 +515,7 @@ impl Extension {
 impl Extension {
     /// The extension it holds.
     fn held(&self) -> Result<&x509::Extension, PhpException> {
-        self.0.as_ref().ok_or(unmade_object())
+        self.0.as_ref().ok_or_else(unmade_object)
     }
 }
 

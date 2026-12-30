@@ -108,25 +108,25 @@ impl Country {
     ///
     /// # Errors
     ///
-    /// An `Error` where the crate has no country of the prefix, which no
-    /// case is declared without: it is made before it is known to be
-    /// needed, as a closure for it would be code no case runs.
+    /// An `Error` where the crate has no country of the prefix, which no case
+    /// is declared without.
     pub(super) fn read(self) -> Result<lunarlight_ident::Country, PhpException> {
         let prefix: &str = self.into();
-        let unknown = failure::failed("the crate has no country of the prefix", prefix);
-        lunarlight_ident::Country::of_prefix(prefix).ok_or(unknown)
+        let country = lunarlight_ident::Country::of_prefix(prefix);
+        country
+            .ok_or(("the crate has no country of the prefix", prefix))
+            .map_err(failure::unmet)
     }
 
     /// The case the crate's country is, by its prefix.
     ///
     /// # Errors
     ///
-    /// An `Error` where PHP has no case for it yet: the crate's countries
-    /// may grow. It is made before it is known to be needed, as a closure
-    /// for it would be code no read runs.
+    /// An `Error` where PHP has no case for it yet: the crate's countries may
+    /// grow.
     fn of(country: lunarlight_ident::Country) -> Result<Self, PhpException> {
-        let uncased = failure::uncased(country.prefix());
-        Self::try_from(country.prefix()).or(Err(uncased))
+        let cased = Self::try_from(country.prefix()).ok();
+        cased.ok_or(country.prefix()).map_err(failure::uncased)
     }
 }
 

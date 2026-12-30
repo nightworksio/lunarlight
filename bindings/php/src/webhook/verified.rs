@@ -56,13 +56,13 @@ impl Verified {
     /// # Errors
     ///
     /// An `Error` where the bridge names a proof there is none of, which it
-    /// never does, so it is made before it is known to be needed, as a
-    /// closure for it would be code no proof runs.
+    /// never does.
     #[php(getter)]
     pub fn get_proof(&self) -> Result<Proof, PhpException> {
         let proof = self.proven("proof")?.unwrap_or_default();
-        let unread = failure::failed("the bridge's proof cannot be read", &proof);
-        Proof::try_from(proof.as_str()).or(Err(unread))
+        let read = Proof::try_from(proof.as_str()).ok();
+        read.ok_or(("the bridge's proof cannot be read", &proof))
+            .map_err(failure::unmet)
     }
 
     /// Which delivery it is, with its vendor's name in front. Nothing where
@@ -82,15 +82,14 @@ impl Verified {
     /// # Errors
     ///
     /// Whatever PHP throws while it makes the date, and an `Error` where the
-    /// bridge's time cannot be read, which it always can: that one is made
-    /// before it is known to be needed, as a closure for it would be code no
-    /// time runs.
+    /// bridge's time cannot be read, which it always can.
     #[php(getter)]
     pub fn get_until(&self) -> Result<Option<Zval>, PhpException> {
         self.proven("until")?
             .map(|until| {
-                let unread = failure::failed("the bridge's time cannot be read", &until);
-                let until: Timestamp = until.parse().or(Err(unread))?;
+                let read: Option<Timestamp> = until.parse().ok();
+                let read = read.ok_or(("the bridge's time cannot be read", &until));
+                let until = read.map_err(failure::unmet)?;
                 time::date(until)
             })
             .transpose()

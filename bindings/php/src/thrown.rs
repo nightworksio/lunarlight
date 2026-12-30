@@ -161,6 +161,16 @@ mod constructed;
     feature = "webhook"
 ))]
 pub(crate) use constructed::construct;
+#[cfg(all(
+    debug_assertions,
+    any(
+        feature = "locale",
+        feature = "messageformat",
+        feature = "redact",
+        feature = "webhook"
+    )
+))]
+pub(crate) use constructed::no_object;
 
 /// An exception: its fields, its message, what it said in no language,
 /// and the throwable before it.

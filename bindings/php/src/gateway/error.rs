@@ -184,14 +184,11 @@ impl GatewayError {
     ///
     /// # Errors
     ///
-    /// An `Error` that names a reason PHP has no case for yet, which no
-    /// build of the extension's own crate makes: it is made before it is
-    /// known to be needed, as a closure for it would be code no refusal
-    /// runs.
+    /// An `Error` that names a reason PHP has no case for yet, which no build
+    /// of the extension's own crate makes.
     fn made(refusal: Error, previous: Option<Zval>) -> Result<Made<Self>, PhpException> {
         let name = refusal.kind();
-        let unknown = failure::uncased(name);
-        let reason = Reason::try_from(name).or(Err(unknown))?;
+        let reason = failure::cased(name)?;
         Ok(Made {
             message: refusal.to_string(),
             fields: Self {

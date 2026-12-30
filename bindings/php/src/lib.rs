@@ -353,6 +353,8 @@ mod toml;
 mod trace;
 #[cfg(feature = "units")]
 mod units;
+#[cfg(debug_assertions)]
+mod unmet;
 mod version;
 #[cfg(feature = "webhook")]
 mod webhook;
