@@ -96,6 +96,7 @@ final class CiClassesTest extends TestCase
         $none = Printing::thrown(static fn(): mixed => IdToken::find([]));
         self::assertInstanceOf(IdTokenError::class, $none);
         self::assertSame([IdTokenReason::NoCi, null], [$none->reason, $none->ci]);
+        self::assertSame(['id' => 'ci.id_token.no_ci', 'arguments' => []], $none->said());
     }
 
     public function testARefusalHoldsWhatTheCiAnswered(): void
@@ -117,6 +118,18 @@ final class CiClassesTest extends TestCase
         self::assertStringStartsWith(
             'GitHub Actions refused the request for an ID token with 403',
             $refused->getMessage(),
+        );
+        $refusal = ['id' => 'ci.id_token.refused', 'arguments' => ['ci' => 'GitHub Actions']];
+        self::assertSame(
+            [
+                'id' => 'ci.part.said',
+                'arguments' => [
+                    'what' => ['id' => 'ci.part.status', 'arguments' => ['what' => $refusal, 'status' => 403]],
+                    'answer' => null,
+                ],
+            ],
+            $refused->said(),
+            'what the CI answered is private, and null',
         );
         $code = Code::declare('CI-1', 401, 'No token', 'Grant the job its token.', 'https://acme.example/errors');
         $problem = $refused->explain($code);

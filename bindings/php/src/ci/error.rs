@@ -3,6 +3,7 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use lunarlight_ci::IdTokenError as Refusal;
+use lunarlight_said::Says;
 
 use super::Ci;
 use crate::entries::runtime_exception;
@@ -145,11 +146,14 @@ impl IdTokenError {
         let before = refusal.unanswered_by().cloned();
         let previous = before.map(HttpError::object).transpose()?;
         let message = refusal.to_string();
+        // The error has a `said` of its own, what the answer said; this is
+        // what the error says, in no language.
+        let said = Some(Says::said(&refusal).into_owned());
         let refusal = Some(refusal);
         Ok(Made {
             fields: Self { reason, refusal },
             message,
-            said: None,
+            said,
             previous,
         })
     }
