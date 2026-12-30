@@ -17,6 +17,8 @@ problem = ["dep:lunarlight-problem"]
 [dependencies]
 # Days, wall-clock times and moments, which an event is placed by.
 jiff.workspace = true
+# Digits read as a number within a bound, as every component reads one.
+lunarlight-bytes.workspace = true
 # A date counted in days from 1970 and back, and a month's days.
 lunarlight-calendar.workspace = true
 # A line a fault is on, named as every reader names one.

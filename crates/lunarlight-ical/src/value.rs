@@ -5,6 +5,7 @@ use std::fmt;
 use jiff::Timestamp;
 use jiff::civil::{Date, DateTime};
 use jiff::tz::Offset;
+use lunarlight_bytes::decimal;
 use lunarlight_units::time::iso8601;
 
 use crate::tree::{Param, Property};
@@ -244,15 +245,10 @@ fn written_date(day: Date) -> Option<String> {
         .then(|| format!("{:04}{:02}{:02}", day.year(), day.month(), day.day()))
 }
 
-/// The number `digits` writes, ASCII digits alone, at least one.
+/// The number `digits` writes, ASCII digits alone, at least one, and no
+/// more than a `u32` counts, as `bytes` reads every count.
 pub(crate) fn number(digits: &str) -> Option<u32> {
-    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
-        return None;
-    }
-    digits.bytes().try_fold(0_u32, |sum, digit| {
-        sum.checked_mul(10)?
-            .checked_add(u32::from(digit.saturating_sub(b'0')))
-    })
+    decimal(digits, u32::MAX.into()).and_then(|value| u32::try_from(value).ok())
 }
 
 /// The day eight digits write: `20261224`.
