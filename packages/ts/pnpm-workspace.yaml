@@ -2,9 +2,18 @@ packages:
   - '*'
 
 # A release waits seven days, in minutes, so a version pulled shortly after it
-# was published is one somebody else has already run.
+# was published is one somebody else has already run. A fix of an advisory
+# waits for nothing: the version that fixes it, and what that requires that
+# is as young, are let through here, each by its name and version, until
+# they are seven days old and their lines can go (package-age.py takes the
+# same).
 minimumReleaseAge: 10080
 minimumReleaseAgeStrict: true
+minimumReleaseAgeExclude:
+  # GHSA-p9q2-3w37-w9wr, fixed in minimatch 11.0.25 (overrides, below),
+  # and what 11.0.25 requires that is no older.
+  - minimatch@11.0.25
+  - '@isaacs/nonrecursive-glob-match@1.1.13'
 # No package runs a script when it is installed.
 ignoreScripts: true
 strictDepBuilds: false
@@ -15,10 +24,10 @@ overrides:
   # GHSA-6pq8-jhm2-2vcw and three more, which reach qs 6.15 through
   # @stryker-mutator/core and typed-rest-client.
   qs: ^6.16.2
-  # GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 and the proto key that bypasses
-  # the matcher cache's weighting, which reach minimatch 10 and 11.0.9
-  # through @stryker-mutator/core and eslint.
-  minimatch: ^11.0.10
+  # GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4, the proto key that bypasses
+  # the matcher cache's weighting and GHSA-p9q2-3w37-w9wr, which reach
+  # minimatch 10 and 11.0.24 through @stryker-mutator/core and eslint.
+  minimatch: ^11.0.25
   # GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f, which
   # reach cross-spawn 7.0 through execa, which @stryker-mutator/core brings.
   cross-spawn: ^7.1.1
