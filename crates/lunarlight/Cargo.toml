@@ -60,6 +60,7 @@ base = [
   "cbor",
   "clock",
   "encoding",
+  "forges",
   "glob",
   "idna",
   "ip",
@@ -241,6 +242,7 @@ exposition = ["dep:lunarlight-exposition"]
 facts = ["dep:lunarlight-facts"]
 feed = ["dep:lunarlight-feed"]
 forge = ["dep:lunarlight-forge", "lunarlight-doctor?/forge"]
+forges = ["dep:lunarlight-forges"]
 # With the links to a directory a signed route serves.
 files = ["dep:lunarlight-files", "lunarlight-files/grants"]
 files-std = ["dep:lunarlight-files-std"]
@@ -515,6 +517,7 @@ lunarlight-exposition = { workspace = true, optional = true }
 lunarlight-facts = { workspace = true, optional = true }
 lunarlight-feed = { workspace = true, optional = true }
 lunarlight-forge = { workspace = true, optional = true }
+lunarlight-forges = { workspace = true, optional = true }
 lunarlight-files = { workspace = true, optional = true }
 lunarlight-files-std = { workspace = true, optional = true }
 lunarlight-files-s3 = { workspace = true, optional = true }
