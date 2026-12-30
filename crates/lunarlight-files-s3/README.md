@@ -1,6 +1,6 @@
 # lunarlight-files-s3
 
-Layer 3, edges, adapter: the files port over a bucket of S3's, or of
+Layer 3, edges, backend: the files port over a bucket of S3's, or of
 any service that speaks its API.
 
 `S3Objects` is `lunarlight-files`' `Objects` over a bucket, reached

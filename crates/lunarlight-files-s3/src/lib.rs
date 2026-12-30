@@ -1,4 +1,4 @@
-//! Layer 3, edges, adapter: the files port over a bucket of S3's, or of
+//! Layer 3, edges, backend: the files port over a bucket of S3's, or of
 //! any service that speaks its API.
 //!
 //! [`S3Objects`] is `lunarlight-files`' [`Objects`] over a bucket, reached
@@ -135,6 +135,9 @@
 //! a sweep `s3:ListBucketMultipartUploads` on the bucket.
 
 #![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
 
 use std::fmt;
 use std::time::SystemTime;
