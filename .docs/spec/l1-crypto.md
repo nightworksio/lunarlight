@@ -24,20 +24,13 @@ and its implementations; the other values are in [L1 values](l1.md) and
   vectors, RFC 4231's and RFC 2202's. So is a
   password's hash, which has one answer too, bcrypt's Blowfish with it,
   behind the `password` feature, below.
-  `encode_base64url` writes base64url without padding, and
-  `decode_base64url` reads it in that one spelling alone; the TypeScript
-  package's `base64url` and `fromBase64url` are their twins.
-  `encode_base64` and `decode_base64` write and read standard base64 with
-  its padding, and `encode_hex` and `decode_hex` lower-case hex, read in
-  either case, each in its one spelling; the package's `base64`,
-  `fromBase64`, `hex` and `fromHex` are their twins. `decode_base64_into`
-  and `decode_base64url_into` read each base64 as strictly into the
-  caller's buffer, and answer how many bytes they wrote, or nothing where
-  the text is refused or they do not fit; the package's `fromBase64Into`
-  and `fromBase64urlInto` take a `Uint8Array`, and PHP, whose strings are
-  values and no buffer a caller lends, has `fromBase64` alone. Each is
-  `lunarlight-encoding`'s, handed on, and its vectors are
-  `vectors/encoding/`'s.
+  A key, a signature and a digest are written in base64url, standard
+  base64 and hexadecimal as `lunarlight-encoding` writes them, each in its
+  one spelling, and a caller names those functions from `encoding`, in
+  Rust and in TypeScript; its vectors are `vectors/encoding/`'s. PHP's
+  `Lunarlight\Crypto\Encoding` carries `base64`, `fromBase64`,
+  `base64url`, `fromBase64url`, `hex`, `fromHex` and `isLowerHex` from
+  those crates.
 - What each refusal says is a message of the crate's catalog, and
   `said()` its id with its arguments, which an error of another crate says
   within its own.
