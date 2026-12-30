@@ -1,32 +1,20 @@
 use lunarlight_encoding::{
     encode_base64, encode_base64_unpadded, encode_base64url, encode_base64url_padded,
 };
+use lunarlight_http::percent::{self, Kept};
 use lunarlight_secret::Secret;
 use lunarlight_testkit::exposed;
 
 use super::{Spelling, spellings, spellings_in_either_case};
 use crate::Redactor;
 
-/// A value with every sign some spelling writes otherwise.
+/// A value with every sign some carrier writes otherwise.
 const VALUE: &str = "Ab/c+d=e f\"g*~\\\n\u{1}é";
 
 #[test]
 fn each_spelling_writes_the_value_as_its_carrier_does() {
     let bytes = VALUE.as_bytes();
     assert_eq!(Spelling::Written.of(VALUE), VALUE);
-    assert_eq!(
-        Spelling::Url.of(VALUE),
-        "Ab%2Fc%2Bd%3De%20f%22g%2A~%5C%0A%01%C3%A9"
-    );
-    assert_eq!(
-        Spelling::Form.of(VALUE),
-        "Ab%2Fc%2Bd%3De+f%22g*%7E%5C%0A%01%C3%A9"
-    );
-    assert_eq!(
-        Spelling::FormSpaced.of(VALUE),
-        "Ab%2Fc%2Bd%3De%20f%22g*%7E%5C%0A%01%C3%A9"
-    );
-    assert_eq!(Spelling::Json.of(VALUE), "Ab/c+d=e f\\\"g*~\\\\\\n\\u0001é");
     assert_eq!(Spelling::Base64.of(VALUE), encode_base64(bytes));
     assert_eq!(
         Spelling::Base64Unpadded.of(VALUE),
@@ -40,9 +28,6 @@ fn each_spelling_writes_the_value_as_its_carrier_does() {
         Spelling::Base64UrlUnpadded.of(VALUE),
         encode_base64url(bytes)
     );
-    assert_eq!(Spelling::Url.of("-._~az09AZ"), "-._~az09AZ");
-    assert_eq!(Spelling::Form.of("  -._*"), "++-._*");
-    assert_eq!(Spelling::FormSpaced.of("  -._*~"), "%20%20-._*%7E");
 }
 
 #[test]
@@ -52,10 +37,6 @@ fn each_spelling_has_a_name_of_its_own() {
         names,
         [
             "written",
-            "url",
-            "form",
-            "form_spaced",
-            "json",
             "base64",
             "base64_unpadded",
             "base64url",
@@ -70,7 +51,7 @@ fn a_value_is_spelled_every_way_once_each_and_keeps_its_name() {
     assert_eq!(
         exposed(&spelled),
         ["token", "dG9rZW4=", "dG9rZW4"],
-        "a value with no sign to escape is the same in four of them"
+        "the Base64 of a URL is the same in two of them"
     );
     assert!(
         spelled
@@ -80,7 +61,7 @@ fn a_value_is_spelled_every_way_once_each_and_keeps_its_name() {
     let unnamed = spellings(&Secret::new("a b"));
     assert_eq!(
         exposed(&unnamed),
-        ["a b", "a%20b", "a+b", "YSBi"],
+        ["a b", "YSBi"],
         "the padded and unpadded Base64 of three bytes are one text"
     );
     assert!(unnamed.iter().all(|secret| secret.name().is_none()));
@@ -98,20 +79,10 @@ fn either_case_follows_each_spelling_with_its_lower_and_upper_case() {
     assert_eq!(
         exposed(&spellings_in_either_case(&Secret::new("aB/é"))),
         [
-            "aB/é",
-            "ab/é",
-            "AB/é",
-            "aB%2F%C3%A9",
-            "ab%2f%c3%a9",
-            "AB%2F%C3%A9",
-            "YUIvw6k=",
-            "yuivw6k=",
-            "YUIVW6K=",
-            "YUIvw6k",
-            "yuivw6k",
+            "aB/é", "ab/é", "AB/é", "YUIvw6k=", "yuivw6k=", "YUIVW6K=", "YUIvw6k", "yuivw6k",
             "YUIVW6K",
         ],
-        "the form, the JSON and the URL's Base64 are spellings already given"
+        "the URL's Base64 is a spelling already given"
     );
 }
 
@@ -132,11 +103,47 @@ fn a_redactor_given_the_spellings_removes_the_value_in_each() {
     }
 }
 
+/// What the spellings leave out a redactor reads by itself: the value in a
+/// URL or a form, however an encoder escaped it, and in a JSON string.
 #[test]
-fn a_url_and_a_form_escape_in_upper_case_and_keep_what_each_keeps() {
-    assert_eq!(Spelling::Url.of("a~*\u{1f} é"), "a~%2A%1F%20%C3%A9");
-    assert_eq!(Spelling::FormSpaced.of("a~*\u{1f} é"), "a%7E*%1F%20%C3%A9");
-    assert_eq!(Spelling::Form.of("a~*\u{1f} é"), "a%7E*%1F+%C3%A9");
+fn a_redactor_given_the_spellings_removes_the_value_however_it_is_escaped() {
+    let redactor = Redactor::builder()
+        .known(spellings(&Secret::new(VALUE)))
+        .build()
+        .unwrap();
+    let bytes = VALUE.as_bytes();
+    let url = percent::encode(bytes, Kept::UNRESERVED);
+    let json = serde_json::Value::from(VALUE).to_string();
+    for written in [
+        url.clone(),
+        lower_digits(&url),
+        percent::form(bytes),
+        percent::encode(bytes, Kept::FORM),
+        json.trim_matches('"').to_owned(),
+        json.trim_matches('"').replace('/', "\\/"),
+    ] {
+        assert_eq!(
+            redactor.text(&format!("before {written} after")),
+            "before [REDACTED] after",
+            "{written}"
+        );
+    }
+}
+
+/// `url` with the digits of each escape in lower case, as .NET writes them.
+fn lower_digits(url: &str) -> String {
+    let mut out = String::new();
+    let mut digits = 0;
+    for character in url.chars() {
+        if digits > 0 {
+            digits = u8::saturating_sub(digits, 1);
+            out.push(character.to_ascii_lowercase());
+        } else {
+            digits = if character == '%' { 2 } else { 0 };
+            out.push(character);
+        }
+    }
+    out
 }
 
 #[test]
@@ -145,4 +152,5 @@ fn every_spelling_is_found_by_its_name() {
         assert_eq!(Spelling::named(spelling.name()), Some(spelling));
     }
     assert_eq!(Spelling::named("Base64"), None);
+    assert_eq!(Spelling::named("url"), None);
 }
