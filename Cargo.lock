@@ -4426,6 +4426,7 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-locale",
  "lunarlight-oauth",
+ "lunarlight-openid",
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-rand",
@@ -4436,7 +4437,6 @@ dependencies = [
  "lunarlight-testkit",
  "lunarlight-token",
  "lunarlight-webauthn",
- "lunarlight-webhook",
 ]
 
 [[package]]

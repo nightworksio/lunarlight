@@ -14,8 +14,8 @@ use std::fmt;
 use lunarlight_http::{Base, Credential, Http, Method, Plain, Request, Response, media};
 use lunarlight_json::{Limits, Node, Options, Step, Value, parse_object};
 use lunarlight_oauth as oauth;
+use lunarlight_openid::IdToken;
 use lunarlight_secret::{REDACTED, Secret, SecretText};
-use lunarlight_webhook::openid::IdToken;
 
 use crate::refused::SignInRefusal;
 
