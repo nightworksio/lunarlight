@@ -33,7 +33,8 @@ lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
-# The `Signature` and `Digest` headers of the draft every server signs by.
+# A delivery's signature by RFC 9421, and the `Signature` and `Digest`
+# headers of the draft every server signs by.
 lunarlight-signature.workspace = true
 # An id read as every server's URL parser reads it.
 lunarlight-url.workspace = true

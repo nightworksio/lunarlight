@@ -1,9 +1,11 @@
 //! Why a document, a delivery or an answer was refused.
 
+use std::fmt;
+
 use lunarlight_http::TooLong;
-use lunarlight_said::Message;
-use lunarlight_signature::cavage::{Refused, SignatureError};
+use lunarlight_said::{Message, Said, Says};
 use lunarlight_signature::digest::Unnamed;
+use lunarlight_signature::{cavage, message};
 
 use crate::messages;
 
@@ -65,11 +67,15 @@ pub enum Kind {
     Digest(Unnamed),
     /// A delivery's signature is not the key's.
     Forged,
+    /// A delivery's signature names no key, so no key can be fetched to
+    /// check it.
+    Keyless,
     /// An activity names another actor than the owner of the key that
     /// signed it, or has its own id on another origin than that actor.
     Impersonated,
-    /// A delivery's signature is refused by the draft it is written by, or
-    /// could not be made or checked: [`Error::signature`] says why.
+    /// A delivery's signature is refused by RFC 9421 or the draft it is
+    /// written by, or could not be made or checked: [`Error::signature`]
+    /// says why.
     Signature,
     /// A `WebFinger` resource is neither an account nor a URL that is read.
     BadResource,
@@ -109,6 +115,7 @@ impl Kind {
             Self::Digest(Unnamed::TooLong { .. }) => "digest_too_long",
             Self::Digest(_) => "digest_malformed",
             Self::Forged => "forged",
+            Self::Keyless => "keyless",
             Self::Impersonated => "impersonated",
             Self::Signature => "signature",
             Self::BadResource => "bad_resource",
@@ -142,6 +149,7 @@ impl Kind {
             Self::Algorithm => messages::kind_algorithm(),
             Self::Digest(unnamed) => messages::kind_digest(unnamed),
             Self::Forged => messages::kind_forged(),
+            Self::Keyless => messages::kind_keyless(),
             Self::Impersonated => messages::kind_impersonated(),
             Self::Signature => messages::kind_signature(),
             Self::BadResource => messages::kind_bad_resource(),
@@ -153,6 +161,65 @@ impl Kind {
 
 lunarlight_said::says!(Kind);
 
+/// Why a delivery's signature was refused, or could not be made or
+/// checked, as `lunarlight-signature` says it of the scheme it is written
+/// by.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Refusal {
+    /// By the draft RFC 9421 came of, a `Signature` header alone.
+    Draft(cavage::SignatureError),
+    /// By RFC 9421, before the signature's bytes are checked.
+    Shown(message::Refused),
+    /// By RFC 9421, as the signature was made or checked.
+    Message(message::SignatureError),
+}
+
+impl Refusal {
+    /// The kind the refusal names, in `snake_case`, such as `stale`,
+    /// `uncovered` or `unsigned`.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Draft(error) => error.kind(),
+            Self::Shown(refused) => refused.kind(),
+            Self::Message(error) => error.kind(),
+        }
+    }
+
+    /// The refusal, as the error of its scheme.
+    fn error(&self) -> &(dyn std::error::Error + 'static) {
+        match self {
+            Self::Draft(error) => error,
+            Self::Shown(refused) => refused,
+            Self::Message(error) => error,
+        }
+    }
+}
+
+/// The refusal as its scheme words it.
+impl fmt::Display for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self.error(), f)
+    }
+}
+
+impl Says for Refusal {
+    fn said(&self) -> Said<'_> {
+        match self {
+            Self::Draft(error) => error.said(),
+            Self::Shown(refused) => refused.said(),
+            Self::Message(error) => error.said(),
+        }
+    }
+}
+
+impl std::error::Error for Refusal {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(self.error())
+    }
+}
+
 /// Why something was refused: its [`Kind`], with the status a server
 /// answered, or the signature's own refusal, where either is the reason.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -160,7 +227,7 @@ pub struct Error {
     kind: Kind,
     status: Option<u16>,
     long: Option<TooLong>,
-    signature: Option<SignatureError>,
+    signature: Option<Refusal>,
 }
 
 impl Error {
@@ -217,8 +284,18 @@ impl Error {
     /// Why the signature was refused, or could not be made or checked,
     /// where that is the reason.
     #[must_use]
-    pub const fn signature(&self) -> Option<&SignatureError> {
+    pub const fn signature(&self) -> Option<&Refusal> {
         self.signature.as_ref()
+    }
+}
+
+/// A signature refused, or not made or checked, for `refusal`.
+impl From<Refusal> for Error {
+    fn from(refusal: Refusal) -> Self {
+        Self {
+            signature: Some(refusal),
+            ..Self::new(Kind::Signature)
+        }
     }
 }
 
@@ -230,21 +307,40 @@ impl From<Kind> for Error {
 
 /// A signature that does not hold is a forged delivery, which its kind
 /// says whole; any other reason is the signature's.
-impl From<SignatureError> for Error {
-    fn from(error: SignatureError) -> Self {
+impl From<cavage::SignatureError> for Error {
+    fn from(error: cavage::SignatureError) -> Self {
         match error {
-            SignatureError::Forged => Self::new(Kind::Forged),
-            error => Self {
-                signature: Some(error),
-                ..Self::new(Kind::Signature)
-            },
+            cavage::SignatureError::Forged => Self::new(Kind::Forged),
+            error => Refusal::Draft(error).into(),
         }
     }
 }
 
-impl From<Refused> for Error {
-    fn from(refused: Refused) -> Self {
-        SignatureError::Refused(refused).into()
+impl From<cavage::Refused> for Error {
+    fn from(refused: cavage::Refused) -> Self {
+        cavage::SignatureError::Refused(refused).into()
+    }
+}
+
+/// As the draft's: a signature that does not hold is a forged delivery.
+impl From<message::SignatureError> for Error {
+    fn from(error: message::SignatureError) -> Self {
+        match error {
+            message::SignatureError::Forged => Self::new(Kind::Forged),
+            error => Refusal::Message(error).into(),
+        }
+    }
+}
+
+impl From<message::Refused> for Error {
+    fn from(refused: message::Refused) -> Self {
+        Refusal::Shown(refused).into()
+    }
+}
+
+impl From<message::BaseError> for Error {
+    fn from(error: message::BaseError) -> Self {
+        message::SignatureError::Base(error).into()
     }
 }
 
@@ -280,9 +376,7 @@ lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        self.signature
-            .as_ref()
-            .map(|signature| signature as &(dyn std::error::Error + 'static))
+        self.signature.as_ref().map(Refusal::error)
     }
 }
 
@@ -290,8 +384,10 @@ impl std::error::Error for Error {
 mod tests {
     use std::error::Error as _;
 
-    use lunarlight_said::Says as _;
+    use lunarlight_crypto::Algorithm;
+    use lunarlight_signature::cavage::{Refused, SignatureError};
     use lunarlight_signature::digest::Hash;
+    use lunarlight_signature::message::BaseError;
 
     use super::*;
 
@@ -328,6 +424,7 @@ mod tests {
             ),
             (Kind::Digest(Unnamed::Malformed), "digest_malformed"),
             (Kind::Forged, "forged"),
+            (Kind::Keyless, "keyless"),
             (Kind::Impersonated, "impersonated"),
             (Kind::Signature, "signature"),
             (Kind::BadResource, "bad_resource"),
@@ -374,7 +471,7 @@ mod tests {
         assert!(refused.source().is_some());
         assert_eq!(
             refused.signature(),
-            Some(&SignatureError::Refused(Refused::Stale))
+            Some(&Refusal::Draft(SignatureError::Refused(Refused::Stale)))
         );
         assert!(refused.to_string().starts_with(
             "the delivery's signature is refused: the signature was made too long ago"
@@ -393,6 +490,54 @@ mod tests {
         assert_eq!(forged.signature(), None);
         assert!(forged.source().is_none());
         assert_eq!(forged, Error::from(Kind::Forged));
+        assert_eq!(
+            Error::from(message::SignatureError::Forged),
+            Error::from(Kind::Forged)
+        );
+    }
+
+    #[test]
+    fn each_scheme_s_refusal_names_its_kind_and_says_itself() {
+        let refusals = [
+            (
+                Error::from(Refused::Stale),
+                "stale",
+                "signature.draft.stale",
+            ),
+            (
+                Error::from(message::Refused::Lasting),
+                "lasting",
+                "signature.shown.lasting",
+            ),
+            (
+                Error::from(BaseError::Missing {
+                    component: "@path".to_owned(),
+                }),
+                "missing",
+                "signature.base.missing",
+            ),
+            (
+                Error::from(message::SignatureError::Algorithm {
+                    used: Algorithm::Ed25519,
+                }),
+                "algorithm",
+                "signature.algorithm.parameter",
+            ),
+        ];
+        for (error, kind, id) in refusals {
+            assert_eq!(error.reason(), Kind::Signature);
+            assert_eq!(error.kind(), kind);
+            let refusal = error.signature().unwrap();
+            assert_eq!(refusal.kind(), kind);
+            assert_eq!(refusal.said().id(), id);
+            let words = refusal.to_string();
+            assert!(
+                error.to_string().ends_with(&format!(": {words}")),
+                "{error}"
+            );
+            assert_eq!(error.source().map(ToString::to_string), Some(words.clone()));
+            assert_eq!(refusal.source().map(ToString::to_string), Some(words));
+        }
     }
 
     #[test]

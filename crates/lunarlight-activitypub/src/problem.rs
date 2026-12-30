@@ -12,6 +12,7 @@ impl Explain for Error {
             | Kind::Algorithm
             | Kind::Digest(_)
             | Kind::Forged
+            | Kind::Keyless
             | Kind::Impersonated => (
                 messages::explained_unsigned_what(),
                 messages::explained_undelivered(),

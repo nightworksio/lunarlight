@@ -114,6 +114,11 @@ pub(crate) const fn kind_forged() -> Message<'static> {
     Message::plain("activitypub.kind.forged", "the delivery's signature is not the key's")
 }
 
+/// A delivery is a request that brings an activity to an inbox, signed by its sender. The key is what the sender signs with.
+pub(crate) const fn kind_keyless() -> Message<'static> {
+    Message::plain("activitypub.kind.keyless", "the delivery's signature names no key")
+}
+
 /// An activity is what an actor, somebody with an account, did. An origin is the scheme, host and port of an address.
 pub(crate) const fn kind_impersonated() -> Message<'static> {
     Message::plain("activitypub.kind.impersonated", "the activity names an actor other than the owner of the key that signed it, or has its id on another origin")

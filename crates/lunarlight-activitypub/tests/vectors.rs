@@ -40,7 +40,8 @@
 //!   `expect` is `{ "ok": { "actor", "key_id", "type", "name" } }`: the
 //!   sender, the key it signed with, its activity's type, and the
 //!   delivery's name in hexadecimal. The cases of `inbox/named/` are one
-//!   delivery each, or two that hold for the same signing string.
+//!   delivery each, or two that hold for the same signing string. Those of
+//!   `inbox/rfc9421/` are signed by RFC 9421.
 //! - `webfinger/request/…`: `input` is `{ "resource", "rels" }`, and may
 //!   have `agent`, who the request says sends it, `vectors` where it is
 //!   left out. `expect` is `{ "ok": { "url" } }`, the URL asked.
@@ -77,9 +78,11 @@
 //!   `{ "ok": { "method", "url", "headers", "held" } }`, the request as it is
 //!   sent, `headers` a list of `[name, value]` in order, and `held` the
 //!   names of those whose value a log does not show, as it is a secret.
+//!   It may have `message`, `true` where it is signed by RFC 9421 and
+//!   `false` where it is left out, signed by the draft.
 //! - `outbox/fetch/…`: the document `id` names, fetched by `agent` and
 //!   signed as a delivery is. `input` is `{ "id", "key_id", "key", "now",
-//!   "agent" }`, and `expect` as for a delivery.
+//!   "agent" }`, and may have `message`, and `expect` as for a delivery.
 //! - `outbox/sign/…`: a `POST` of `body` to `url`, a URL of any scheme,
 //!   with no header, signed as a delivery is. `input` is `{ "url", "body",
 //!   "key_id", "key", "now" }`, and `expect` as for a delivery.
@@ -256,6 +259,8 @@ mod runner {
         agent: String,
         #[serde(default)]
         rules: Ruled,
+        #[serde(default)]
+        message: bool,
     }
 
     #[derive(Deserialize)]
@@ -544,15 +549,16 @@ mod runner {
         }
     }
 
-    fn signed(request: Request, key_id: &str, key: &Json, now: &str) -> Answer {
+    fn signed(request: Request, key_id: &str, key: &Json, now: &str, message: bool) -> Answer {
         let key = Jwk::read(key.to_string().as_bytes()).unwrap();
-        let signed = answered(outbox::sign(
-            request,
-            key_id,
-            &RustCrypto::new(FakeRandom::seeded(7)),
-            key.private().unwrap(),
-            &StoppedClock::at(now.parse::<Timestamp>().unwrap()),
-        ))
+        let crypto = RustCrypto::new(FakeRandom::seeded(7));
+        let clock = StoppedClock::at(now.parse::<Timestamp>().unwrap());
+        let key = key.private().unwrap();
+        let signed = if message {
+            answered(outbox::sign_message(request, key_id, &crypto, key, &clock))
+        } else {
+            answered(outbox::sign(request, key_id, &crypto, key, &clock))
+        }
         .expect("a signature through the library is made at once")?;
         let headers: Vec<Json> = signed
             .headers
@@ -596,7 +602,7 @@ mod runner {
             let input: Unchecked = serde_json::from_value(input).unwrap();
             let request = Request::new(Method::Post, SecretText::plain(input.url))
                 .body(input.body.into_bytes());
-            return signed(request, &input.key_id, &input.key, &input.now);
+            return signed(request, &input.key_id, &input.key, &input.now, false);
         }
         let input: Signing = serde_json::from_value(input).unwrap();
         let rules = input.rules.rules();
@@ -615,6 +621,7 @@ mod runner {
             &input.key_id,
             &input.key,
             &input.now,
+            input.message,
         )
     }
 

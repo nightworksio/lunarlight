@@ -3,6 +3,7 @@
     "bytes": 262144,
     "depth": 32
   },
+  "LABEL": "sig1",
   "MOST_ANSWER_BYTES": 65536,
   "MOST_COUNT": 9007199254740991,
   "MOST_DIGEST": 1024,
