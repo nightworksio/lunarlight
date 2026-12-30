@@ -106,14 +106,15 @@ public struct Recorder: Sendable, CustomStringConvertible {
     /// What was recorded, scrubbed: what a test writes to its file with
     /// ``Cassette/written()``.
     ///
-    /// - Throws: ``EngineError`` of kind `leak`, whose detail names the
-    ///   places, where a credential is still in it.
+    /// - Throws: ``Leak`` where a credential is still in it.
     public func cassette() throws -> Cassette {
         let now = Instant.millis(clock())
         return Cassette(
-            try engine.made(handle, told, freedBy: lunarlight_cassette_free) { frame in
-                try frame.done(lunarlight_told_set(frame.lend(told), now, &frame.failure))
-                return lunarlight_recorder_cassette(frame.lend(handle), &frame.handle, &frame.failure)
+            try scrubbing {
+                try engine.made(handle, told, freedBy: lunarlight_cassette_free) { frame in
+                    try frame.done(lunarlight_told_set(frame.lend(told), now, &frame.failure))
+                    return lunarlight_recorder_cassette(frame.lend(handle), &frame.handle, &frame.failure)
+                }
             })
     }
 

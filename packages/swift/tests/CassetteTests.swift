@@ -15,9 +15,28 @@ final class CassetteTests: XCTestCase {
             } catch let refused as CassetteError {
                 guard let meant = refused.meant else { return .error(refused.kind) }
                 return ["error": .text(refused.kind), "meant": .text(meant)]
-            } catch let said as EngineError {
-                return .error(said.kind)
+            } catch let refused as any Refusal {
+                return .error(refused.kind)
             }
+        }
+    }
+
+    func testACassetteAScrubFindsACredentialInIsALeakByItsPlaces() throws {
+        let token = "not-a-real-" + "one-of-this-test"
+        let hex = token.utf8.map { String(format: "%02x", $0) }.joined()
+        let text = #"{"version":1,"exchanges":[{"request":{"method":"GET","url":"https://api.example/"#
+            + hex + #"","headers":[],"body":{"text":[]}},"failure":"broken"}]}"#
+        var scrub = Scrub()
+        scrub.knowing = [Secret(token)]
+        do {
+            _ = try Cassette(text).scrubbed(scrub)
+            XCTFail("a cassette a credential is in is scrubbed")
+        } catch let leak as Leak {
+            XCTAssertEqual(leak.kind, "leak")
+            XCTAssertEqual(leak.places, ["exchange 0, in the URL"])
+            XCTAssertFalse(leak.message.contains(token))
+            let refusal: any Refusal = leak
+            XCTAssertEqual(refusal.description, leak.message)
         }
     }
 
