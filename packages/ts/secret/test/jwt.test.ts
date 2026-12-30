@@ -36,11 +36,11 @@ function marked(rule: string, text: string): [string, number] {
 
 /** Every text of up to four of `pieces`. */
 function nearMisses(pieces: readonly string[]): string[] {
-    const texts = [''];
+    let texts = [''];
     let last = [''];
     for (let length = 0; length < 4; length++) {
         last = last.flatMap((text) => pieces.map((piece) => text + piece));
-        texts.push(...last);
+        texts = texts.concat(last);
     }
     return texts;
 }
@@ -53,9 +53,10 @@ test('the withholder finds what the Rust crate’s pattern finds', () => {
         vectorsOf(component).flatMap((vector) => strings(vector.input)),
     );
     const vectors = corpus.length;
-    corpus.push(...nearMisses(rust['JWT_PIECES'] as string[]));
+    // Of twenty pieces, four make 160 000 near misses: too many to spread into one call.
+    const texts = corpus.concat(nearMisses(rust['JWT_PIECES'] as string[]));
     let tokens = 0;
-    for (const text of corpus) {
+    for (const text of texts) {
         const [shown, found] = marked(rule, text);
         expect(withoutJwts(text, MARKER), text).toBe(shown);
         tokens += found;
