@@ -241,6 +241,16 @@ mod workflow;
 pub use engine::{Came, Engine, LIFETIME, MOST_LAPSES, Ran};
 pub use instances::{DynInstances, InstanceError, InstanceErrorKind, Instances, Started, Status};
 pub use journal::{DynJournal, Journal, Work};
+pub use name::{
+    InstanceId, MOST_ID_BYTES, MOST_NAME_BYTES, MOST_STEP_BYTES, Misnamed, WorkflowName,
+};
+pub use steps::{Attempt, Steps};
+pub use stop::{Stop, StopKind};
+pub use tries::STANDARD_TRIES;
+pub use workflow::{Body, Doubled, Flow, Running, Workflow, Workflows};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
 pub use lunarlight_backoff::Backoff;
 /// Why a workflow's name, an instance's id or a step's name was refused:
 /// `lunarlight-named`'s, which every component holds a name it keeps to,
@@ -252,13 +262,6 @@ pub use lunarlight_pace::Failure;
 /// configures. [`STANDARD_TRIES`] are a step's own.
 pub use lunarlight_pace::Tries;
 pub use lunarlight_store::{Record, Unfit};
-pub use name::{
-    InstanceId, MOST_ID_BYTES, MOST_NAME_BYTES, MOST_STEP_BYTES, Misnamed, WorkflowName,
-};
-pub use steps::{Attempt, Steps};
-pub use stop::{Stop, StopKind};
-pub use tries::STANDARD_TRIES;
-pub use workflow::{Body, Doubled, Flow, Running, Workflow, Workflows};
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
