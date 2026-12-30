@@ -1,7 +1,8 @@
 //! Layer 3, edges, host: what the native adapters share, so it is written
 //! once.
 //!
-//! A native adapter that speaks TLS has to decide which certificates it
+//! A native server has to bound what each of its clients holds, and a
+//! native adapter that speaks TLS has to decide which certificates it
 //! accepts and which it shows, and one that holds a connection to a policy
 //! has to look names up as this machine does. Each adapter that wrote these
 //! for itself would write them a little differently, and a difference in
@@ -10,6 +11,10 @@
 //!
 //! What is here:
 //!
+//! - [`clients`], the places each client of a server may hold at a time,
+//!   counted by its address, and whether an accept failed as its own
+//!   client gave up on it. It needs neither TLS nor a runtime, so it is
+//!   behind no feature, and a server that ends no TLS takes it alone.
 //! - Behind the `tls` feature, which is on by default, [`client`], the
 //!   TLS a client speaks, made from plain inputs: an [`Accepting`] says
 //!   which certificate authorities are trusted beside Mozilla's
@@ -50,6 +55,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod clients;
 #[cfg(feature = "policy")]
 mod error;
 #[cfg(feature = "policy")]
