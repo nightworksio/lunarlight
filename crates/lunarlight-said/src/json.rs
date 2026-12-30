@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use crate::{Argument, Marking, Said, Whole};
 
 /// The greatest whole number every reader of JSON holds exactly, 2^53 − 1.
-const EXACT: u128 = 9_007_199_254_740_991;
+pub(crate) const EXACT: u128 = 9_007_199_254_740_991;
 
 impl Said<'_> {
     /// What was said as JSON on one line, for whoever reads the message:

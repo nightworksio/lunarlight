@@ -21,12 +21,20 @@
 //! - `open/…`: `input` is `{ "said" }`, a message. `expect` is
 //!   `{ "ok": <bool> }`, whether whoever reads it may see all of it, so
 //!   that it can leave in English.
+//! - `fields/…`: `input` is `{ "said" }`, a message. `expect` is
+//!   `{ "ok": [[<key>, <value>], …] }`, the fields of a line of a log it is,
+//!   in order: `message.id` and each public argument under
+//!   `message.arguments.`, a message within it under its name the same way,
+//!   each value a string, a number or a list of strings, as the JSON writes
+//!   it.
 
 #[cfg(test)]
 mod runner {
     use std::time::Duration;
 
-    use lunarlight_said::{Argument, ByteSize, Decimal, Instant, Lasting, List, Name, Said, Whole};
+    use lunarlight_said::{
+        Argument, ByteSize, Decimal, Field, Instant, Lasting, List, Name, Said, Whole,
+    };
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Value as Json, json};
 
@@ -104,6 +112,15 @@ mod runner {
         }
     }
 
+    /// A field's value, as the JSON of a vector holds it.
+    fn field(value: Field) -> Json {
+        match value {
+            Field::Text(text) => json!(text),
+            Field::Whole(number) => json!(number),
+            Field::Texts(texts) => json!(texts),
+        }
+    }
+
     fn answer(case: &str, input: &Json) -> Json {
         if case.starts_with("json/") {
             json!({ "ok": said(&input["said"]).json() })
@@ -112,6 +129,12 @@ mod runner {
             json!({ "ok": given.iter().map(english).collect::<Vec<_>>() })
         } else if case.starts_with("open/") {
             json!({ "ok": said(&input["said"]).is_open() })
+        } else if case.starts_with("fields/") {
+            let fields = said(&input["said"]).fields().into_iter();
+            let fields: Vec<Json> = fields
+                .map(|(key, value)| json!([key, field(value)]))
+                .collect();
+            json!({ "ok": fields })
         } else {
             panic!("{case}: no such kind of case")
         }

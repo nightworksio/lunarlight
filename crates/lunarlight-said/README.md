@@ -18,6 +18,9 @@ language last.
 - `Marking` says of each argument whether it is public. A private one
   leaves neither in `Said::json` nor in a `Debug`: a null stands in its
   place, or `[withheld]`.
+- `Said::fields` is what was said as the fields of a line of a log and
+  the attributes of a span, `message.id` and each public argument, each a
+  `Field` written as the JSON writes it. A private one is left out.
 - `Message` is a `Said` with its English, which its `Display` writes.
 - `Sentence` is a `Message` with no private argument, for what leaves
   the program in English.
