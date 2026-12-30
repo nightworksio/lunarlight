@@ -123,7 +123,8 @@ export interface Node {
      * `1e3`. It is in nanoseconds, a bigint, as a double would round it, and is read as `units`
      * reads a number of a unit in decimal, as it is written, a part of a nanosecond taken as a
      * whole one, as the Rust crate's `Node::duration` reads it. Nothing for any other value, a
-     * number below nothing, or one longer than the Rust crate's `Duration` holds.
+     * number of more than `MOST_DECIMAL_BYTES`, one below nothing, or one longer than the Rust
+     * crate's `Duration` holds.
      */
     nanoseconds(unit: TimeUnit): bigint | undefined;
 }
