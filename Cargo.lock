@@ -3714,6 +3714,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-http",
  "lunarlight-moth",
+ "lunarlight-port",
  "lunarlight-redact",
  "lunarlight-testkit",
  "lunarlight-trace",

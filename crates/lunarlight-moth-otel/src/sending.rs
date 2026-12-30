@@ -6,8 +6,9 @@ use std::future::Future;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use lunarlight_http::{Boxed, Http};
+use lunarlight_http::Http;
 use lunarlight_moth::{After, Then};
+use lunarlight_port::Boxed;
 use lunarlight_trace::{Logger, Tracer};
 
 /// What holds records in a queue of a bounded length until they are sent.

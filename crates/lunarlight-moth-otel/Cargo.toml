@@ -29,6 +29,8 @@ lunarlight-http.workspace = true
 # The application traced, the watch it tells of each request and job, and
 # the extractor a handler takes its trace by.
 lunarlight-moth.workspace = true
+# The future the work after an answer sends what is held in.
+lunarlight-port.workspace = true
 # What every text of a span and every attribute of a point passes through
 # before it is kept: a redactor is `trace`'s scrubber.
 lunarlight-redact = { workspace = true, features = ["trace"] }
