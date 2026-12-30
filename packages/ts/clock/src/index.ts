@@ -11,6 +11,9 @@
  * - {@link Timer}, what a component that waits is handed, apart from the clock as in Rust;
  *   {@link systemTimer}, the host's `setTimeout`; and {@link StoppedTimer}, which waits no real
  *   time and moves a stopped clock on by each wait instead.
+ *
+ * The two that stand still are here, in the package itself, as there is no TypeScript testkit; the
+ * Rust crate keeps its own, of the same names, in `lunarlight-testkit`.
  */
 
 export { type Clock, StoppedClock, systemClock } from './clock.ts';
