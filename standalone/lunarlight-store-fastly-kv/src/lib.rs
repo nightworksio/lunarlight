@@ -22,6 +22,8 @@
 //!   try again. Nothing here tries again for you.
 //!
 //! `tests/service.rs` checks the promise on a real service, and says how to run it.
+//! CI runs it in Viceroy, its writers one at a time: that proves what the adapter does
+//! against a store, and not the race.
 //!
 //! # What is here
 //!
