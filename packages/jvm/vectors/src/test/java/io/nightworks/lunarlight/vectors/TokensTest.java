@@ -10,6 +10,8 @@ import io.nightworks.lunarlight.openid.IdToken;
 import io.nightworks.lunarlight.openid.Jwks;
 import io.nightworks.lunarlight.openid.Rules;
 import io.nightworks.lunarlight.secret.Secret;
+import io.nightworks.lunarlight.webhook.PushedToken;
+import io.nightworks.lunarlight.webhook.Verified;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -24,7 +26,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * What no vector asks of a token: whom it is about, its claims, until when it is accepted, what
- * the screen names, and what it is shown as.
+ * the screen names, what it is shown as, and what a closed one proves.
  */
 class TokensTest {
     private static final String ISSUER = "https://token.actions.example";
@@ -105,5 +107,26 @@ class TokensTest {
         IdToken token = checked("accepted");
         token.close();
         assertThrows(LunarlightException.class, () -> token.claim("sub"));
+    }
+
+    @Test
+    void keysThatAreNoSetAreRefusedWhereTheyAreRead() {
+        assertEquals(
+                "unusable_key",
+                assertThrows(LunarlightException.class, () -> PushedToken.check(Jwks.read("[]")))
+                        .kind());
+        PushedToken.check(Jwks.read("{\"keys\":[]}"));
+    }
+
+    @Test
+    void aClosedTokenProvesNothing() throws IOException {
+        IdToken token = checked("accepted");
+        try (Verified proved = Verified.of(token)) {
+            assertEquals(token.id(), proved.id());
+            assertEquals(token.until(), proved.until());
+            assertEquals("openid", proved.scheme());
+        }
+        token.close();
+        assertThrows(LunarlightException.class, () -> Verified.of(token));
     }
 }
