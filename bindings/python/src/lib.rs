@@ -79,9 +79,11 @@
 //! where it is said in words alone. The exception's `said` reads it, and
 //! `failed()` reads both.
 //!
-//! Each package's exception of an engine's failure is a `Refusal`, whose
-//! `said` is its failure's, given by `error()`. One the caller's own code
-//! raised says `None`.
+//! Every error a package builds derives from `lunarlight_native.Refusal`,
+//! whose `kind` is that shared name, so one `except Refusal` handler catches
+//! any component's and matches on it. `Fault` is one, of kind `fault`.
+//! Its `said` is its failure's, given by `error()`, and `None` for one the
+//! caller's own code raised.
 //!
 //! The bridge's kinds `request`, of what was handed in wrong, and
 //! `unanswered` are joined by `fault`, of a call that broke off where the

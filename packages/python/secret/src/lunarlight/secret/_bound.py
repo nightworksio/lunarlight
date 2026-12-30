@@ -62,10 +62,8 @@ class BoundError(Refusal, ValueError):
     message says the entry, which may be a URL that carries a
     credential."""
 
-    kind = "not_a_host"
-
     def __init__(self, place: int, reason: HostFault, at: int, message: str) -> None:
-        super().__init__(message)
+        super().__init__("not_a_host", message)
         self.place = place
         self.reason = reason
         self.at = at

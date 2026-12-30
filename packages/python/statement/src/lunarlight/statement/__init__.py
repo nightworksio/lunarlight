@@ -39,8 +39,7 @@ class Unreadable(Refusal):
     limit and never content of the file."""
 
     def __init__(self, kind: str, message: str) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
 
 
 def _raised(failure: Failure) -> Unreadable | Fault | ValueError:

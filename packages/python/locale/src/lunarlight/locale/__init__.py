@@ -57,8 +57,7 @@ class TagError(Refusal, ValueError):
     names one, and empty otherwise."""
 
     def __init__(self, kind: str, message: str, subtag: str = "") -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
         self.subtag = subtag
 
 

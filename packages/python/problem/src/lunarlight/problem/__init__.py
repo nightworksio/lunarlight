@@ -89,14 +89,15 @@ class MemberError(Refusal, ValueError):
     ``too_deep`` or ``json``."""
 
     def __init__(self, kind: str, message: str) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
 
 
 class OutOfRange(Refusal, ValueError):
-    """A draw past the 16 bits a jittered wait is spread by."""
+    """A draw past the 16 bits a jittered wait is spread by. Its kind is
+    ``out_of_range``."""
 
-    kind: Final = "out_of_range"
+    def __init__(self, message: str) -> None:
+        super().__init__("out_of_range", message)
 
 
 class Severity(StrEnum):

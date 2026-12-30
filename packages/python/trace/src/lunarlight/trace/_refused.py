@@ -16,8 +16,7 @@ class TraceparentError(Refusal, ValueError):
     ``zero_parent_id``."""
 
     def __init__(self, kind: str, message: str) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
 
 
 class TraceStateError(Refusal, ValueError):
@@ -25,8 +24,7 @@ class TraceStateError(Refusal, ValueError):
     ``key``, ``value``, ``repeated`` or ``too_many``."""
 
     def __init__(self, kind: str, message: str) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
 
 
 class ExportError(Refusal):
@@ -37,21 +35,19 @@ class ExportError(Refusal):
     collector's address."""
 
     def __init__(self, kind: str, message: str, records: int, may_pass: bool, status: int | None) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
         self.records = records
         self.may_pass = may_pass
         self.status = status
 
 
-class Unanswered(Exception):
+class Unanswered(Refusal):
     """What a sender raises where the collector did not answer, by the way
     it went unanswered: ``unsendable``, ``refused``, ``unconnected``,
     ``broken`` or ``timed_out``."""
 
     def __init__(self, kind: str) -> None:
-        super().__init__(f"the collector did not answer ({kind})")
-        self.kind = kind
+        super().__init__(kind, f"the collector did not answer ({kind})")
 
 
 _TRACEPARENT_KINDS: Final = ("malformed", "forbidden_version", "trailing", "zero_trace_id", "zero_parent_id")
