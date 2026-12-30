@@ -15,6 +15,7 @@ import {
     type Step,
     run,
 } from '@nightworksio/lunarlight-http';
+import { append } from '@nightworksio/lunarlight-shared';
 
 import type { Listing } from './listing.ts';
 
@@ -118,7 +119,7 @@ export class Until<T> implements Flow<Sought<T> | undefined> {
             return { act: 'done', found: undefined };
         }
         const stopped = this.#rule(page.items) === 'stop';
-        this.#found.push(...page.items);
+        append(this.#found, page.items);
         const next = this.#listing.after(response, page.end, page.listed);
         if (next === 'end' || next === 'unfollowed') {
             return this.#done(next === 'end', stopped);
