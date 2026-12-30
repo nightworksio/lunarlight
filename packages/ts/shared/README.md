@@ -110,7 +110,10 @@ of the crate `lunarlight-bytes`:
   a message of every language quotes what it refuses, such as a name there is
   not. A value written for a log or a terminal is `shown` of
   `@nightworksio/lunarlight-shown`, Rust's `escape_default`, unquoted and by
-  other rules.
+  other rules. Which characters are escaped is the table `escaped.txt` of
+  the crate `lunarlight-unicode`, at Unicode 17.0.0, whose copy this
+  package holds, since it reads no other: a crate writes `{:?}` by the
+  Unicode of its toolchain, the runtime's `\p{…}` by the engine's.
 - `XmlReader`: an XML document read an event at a time, as the Rust crate
   `lunarlight-xml` reads it, an element read whole with `complete` once it
   starts, and `xmlChild`, `xmlChildren`, `xmlPath` and `xmlOwnText` to
