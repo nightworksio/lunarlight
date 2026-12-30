@@ -5,9 +5,9 @@ use std::borrow::Cow;
 use std::ops::Deref;
 
 use lunarlight_bridge::secret::Secret;
-#[cfg(any(feature = "cassette", feature = "doctor"))]
+#[cfg(feature = "cassette")]
 use lunarlight_secret::Segment;
-#[cfg(any(feature = "cassette", feature = "doctor"))]
+#[cfg(feature = "cassette")]
 use serde_json::{Value, json};
 
 /// The secrets a request names by their places, the first being 0, in the
@@ -33,7 +33,7 @@ impl<'a> Lent<'a> {
 
     /// `text` as a request writes a text that may hold a secret: its pieces,
     /// a plain one as its text and a secret as its place.
-    #[cfg(any(feature = "cassette", feature = "doctor"))]
+    #[cfg(feature = "cassette")]
     pub(crate) fn pieces(&mut self, text: &lunarlight_secret::SecretText) -> Value {
         let pieces = text.segments().iter().map(|segment| match segment {
             Segment::Plain(plain) => json!({ "plain": plain }),

@@ -35,6 +35,7 @@ lunarlight-crypto = { path = "../../crates/lunarlight-crypto" }
 lunarlight-crypto-native = { path = "../../crates/lunarlight-crypto-native", default-features = false }
 lunarlight-crypto-rustcrypto = { path = "../../crates/lunarlight-crypto-rustcrypto", default-features = false }
 lunarlight-csv = { path = "../../crates/lunarlight-csv" }
+lunarlight-doctor = { path = "../../crates/lunarlight-doctor" }
 lunarlight-egress = { path = "../../crates/lunarlight-egress" }
 lunarlight-egress-tokio = { path = "../../crates/lunarlight-egress-tokio" }
 lunarlight-encoding = { path = "../../crates/lunarlight-encoding" }
@@ -190,9 +191,9 @@ crypto-rustcrypto = [
 # A file a person uploads or downloads, read and written as the crate
 # reads and writes it, within its bounds.
 csv = ["dep:lunarlight-csv"]
-# A doctor's report over the bridge, what a check saw held as `secret`'s
-# texts and lent beside it.
-doctor = ["lunarlight-bridge/doctor", "dep:serde_json", "secret"]
+# A doctor's report as the crate makes and renders it, what a check saw
+# held as `secret`'s texts.
+doctor = ["dep:lunarlight-doctor", "secret"]
 # The policy every connection is held to, over `http`'s addresses and
 # `ip`'s ranges.
 egress = ["dep:lunarlight-egress", "http", "ip"]
@@ -394,6 +395,7 @@ lunarlight-crypto-native = { workspace = true, optional = true, features = ["aws
 # P-256 a push message is sealed with.
 lunarlight-crypto-rustcrypto = { workspace = true, optional = true, features = ["push", "sealed-box"] }
 lunarlight-csv = { workspace = true, optional = true }
+lunarlight-doctor = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
 lunarlight-egress-tokio = { workspace = true, optional = true }
 lunarlight-encoding = { workspace = true, optional = true }

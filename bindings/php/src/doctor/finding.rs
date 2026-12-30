@@ -6,10 +6,8 @@ use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use serde_json::{Value, json};
 
 use super::{Status, text};
-use crate::lent::Lent;
 use crate::number::count;
 use crate::php;
 use crate::secret::SecretText;
@@ -239,26 +237,33 @@ impl Check {
 }
 
 impl Check {
-    /// The check as the bridge reads one, each secret of its evidence added
-    /// to `lent`.
-    pub(super) fn given(&self, lent: &mut Lent<'_>) -> Value {
-        let location = self
-            .location
-            .as_ref()
-            .map(|at| json!({ "file": at.file, "line": at.line, "column": at.column }));
-        let evidence = self.evidence.iter().map(|seen| {
-            let value = seen.value.as_ref().map(|value| lent.pieces(value));
-            json!({ "name": seen.name, "value": value })
-        });
-        json!({
-            "id": self.id,
-            "title": self.title,
-            "status": <&str>::from(self.status),
-            "what": self.what,
-            "means": self.means,
-            "todo": self.todo,
-            "location": location,
-            "evidence": evidence.collect::<Vec<_>>(),
-        })
+    /// Its id, its title and what it found, as the crate's report is
+    /// handed them.
+    pub(super) fn finding(&self) -> (String, String, lunarlight_doctor::Finding) {
+        let status = match self.status {
+            Status::Fail => lunarlight_doctor::Status::Fail,
+            Status::Warn => lunarlight_doctor::Status::Warn,
+            Status::Ok => lunarlight_doctor::Status::Ok,
+            Status::Skip => lunarlight_doctor::Status::Skip,
+        };
+        let mut finding = lunarlight_doctor::Finding::said(status, self.what.clone());
+        if let Some(means) = &self.means {
+            finding = finding.with_means(means.clone());
+        }
+        if let Some(todo) = &self.todo {
+            finding = finding.with_todo(todo.clone());
+        }
+        if let Some(at) = &self.location {
+            let (line, column) = (at.line.unwrap_or(0), at.column.unwrap_or(0));
+            let location = lunarlight_doctor::Location::at_column(at.file.clone(), line, column);
+            finding = finding.at(location);
+        }
+        for seen in &self.evidence {
+            finding = finding.with(match &seen.value {
+                Some(value) => lunarlight_doctor::Evidence::shown(seen.name.clone(), value.clone()),
+                None => lunarlight_doctor::Evidence::withheld(seen.name.clone()),
+            });
+        }
+        (self.id.clone(), self.title.clone(), finding)
     }
 }
