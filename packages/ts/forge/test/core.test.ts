@@ -347,7 +347,7 @@ test('an act on what is not there keeps what the forge said', () => {
             removal.answer({ status: 404, headers: [], body });
         } catch (error) {
             const refused = error as ForgeError;
-            return [refused.kind, refused.status, refused.said];
+            return [refused.kind, refused.status, refused.answered];
         }
         throw new Error('a 404 is refused');
     };

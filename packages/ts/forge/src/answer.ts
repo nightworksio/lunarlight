@@ -73,7 +73,7 @@ export function written(forge: Forge, response: HttpResponse): string {
     if (kind === undefined) {
         return checked(forge, response);
     }
-    throw new ForgeError(kind, { status, said: saidIn(response) });
+    throw new ForgeError(kind, { status, answered: saidIn(response) });
 }
 
 /**
@@ -88,7 +88,7 @@ export function refused(forge: Forge, response: HttpResponse): ForgeError {
         return new ForgeError('rate_limited', {
             status,
             retryAfter: rateLimitWait(response),
-            said,
+            answered: said,
         });
     }
     let kind: Kind = 'answered';
@@ -97,7 +97,7 @@ export function refused(forge: Forge, response: HttpResponse): ForgeError {
     } else if (status === 403) {
         kind = 'forbidden';
     }
-    return new ForgeError(kind, { status, said });
+    return new ForgeError(kind, { status, answered: said });
 }
 
 /**
@@ -132,7 +132,7 @@ export function limitedInBody(response: HttpResponse, text: string): ForgeError 
     return new ForgeError('rate_limited', {
         status: response.status,
         retryAfter: rateLimitWait(response),
-        said: kept(text),
+        answered: kept(text),
     });
 }
 
@@ -183,5 +183,5 @@ export function kept(text: string): string | undefined {
  * `declined`, what it said kept as a refusal's is.
  */
 export function declined(status: number, text: string): ForgeError {
-    return new ForgeError('declined', { status, said: kept(text) });
+    return new ForgeError('declined', { status, answered: kept(text) });
 }

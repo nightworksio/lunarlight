@@ -343,7 +343,7 @@ export class Writing implements Flow<string[]> {
         ) {
             return new ForgeError('conflict', {
                 status: error.status,
-                said: error.said,
+                answered: error.answered,
                 path: only.path,
             });
         }

@@ -73,12 +73,12 @@ export const places: Places = (error) => {
     if (error instanceof Detailed) {
         return { ...places(error.refused), detail: error.refused.detail ?? NO_MEMBER };
     }
-    const { path, said } = error as { readonly path?: string; readonly said?: string };
+    const { path, answered } = error as { readonly path?: string; readonly answered?: string };
     return {
         ...headerPlaces(error),
         ...mostBytesPlaces(error),
         ...(path === undefined ? {} : { path }),
-        ...(said === undefined ? {} : { said }),
+        ...(answered === undefined ? {} : { said: answered }),
     };
 };
 

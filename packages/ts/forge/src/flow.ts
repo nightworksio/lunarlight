@@ -153,7 +153,10 @@ export class Acting implements Flow<undefined> {
      */
     answer(response: HttpResponse): Step<undefined> {
         if (response.status === 404) {
-            throw new ForgeError('missing', { status: response.status, said: saidIn(response) });
+            throw new ForgeError('missing', {
+                status: response.status,
+                answered: saidIn(response),
+            });
         }
         checkedBody(this.#forge, response);
         return { act: 'done', found: undefined };

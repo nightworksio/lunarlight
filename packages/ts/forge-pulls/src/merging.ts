@@ -112,7 +112,10 @@ export class Merged {
 
 /** An error of `kind`, of the status `response` answered, with what the forge said of it. */
 function reasoned(kind: Kind, forge: Forge, response: HttpResponse): ForgeError {
-    return new ForgeError(kind, { status: response.status, said: refused(forge, response).said });
+    return new ForgeError(kind, {
+        status: response.status,
+        answered: refused(forge, response).answered,
+    });
 }
 
 /** The status each forge answers where the head has moved on from the one named. */
@@ -240,7 +243,7 @@ export class Updating implements Flow<undefined> {
             (forge === 'forgejo' && status === CONFLICT) ||
             (forge === 'github' &&
                 status === UNPROCESSABLE &&
-                conflicting(refused(forge, response).said));
+                conflicting(refused(forge, response).answered));
         if (conflict) {
             throw reasoned('conflict', forge, response);
         }

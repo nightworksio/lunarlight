@@ -90,7 +90,7 @@ function refusal(flow: Flow<unknown>, answers: readonly HttpResponse[]): unknown
     if (!(failed instanceof ForgeError)) {
         throw new Error('it was not refused');
     }
-    return [failed.kind, failed.status, failed.said];
+    return [failed.kind, failed.status, failed.answered];
 }
 
 describe('a status set on a commit', () => {
@@ -639,7 +639,7 @@ describe('a check run changed', () => {
         expect(refused.name).toBe('AnnotateError');
         expect(refused.cause).toBeInstanceOf(ForgeError);
         const cause = refused.cause as ForgeError;
-        expect([cause.kind, cause.status, cause.said]).toEqual(['forbidden', 403, 'no']);
+        expect([cause.kind, cause.status, cause.answered]).toEqual(['forbidden', 403, 'no']);
         expect(refused.message).toBe(`${cause.message}, after 50 annotations were sent`);
         // What a caller's own client threw is no refusal of the forge's.
         const hung = new Error('hung up');

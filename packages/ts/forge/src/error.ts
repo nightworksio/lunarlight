@@ -89,8 +89,8 @@ export interface Context {
      * How long the forge asked to be left alone, in nanoseconds, where its rate limit was reached.
      */
     readonly retryAfter?: bigint | undefined;
-    /** What the forge said of a refusal. */
-    readonly said?: string | undefined;
+    /** What the forge answered of a refusal. */
+    readonly answered?: string | undefined;
     /** The most bytes of an answer that were read, where it was longer and a limit held. */
     readonly mostBytes?: number | undefined;
     /** Why nothing answered, where nothing did. */
@@ -242,10 +242,11 @@ export class ForgeError extends Error implements Explain {
      */
     readonly retryAfter: bigint | undefined;
     /**
-     * What the forge said of a refusal, with anything that reads as a credential withheld: a reason
-     * a person can act on, such as that a pull request for the branch is open already.
+     * What the forge answered of a refusal, with anything that reads as a credential withheld: a
+     * reason a person can act on, such as that a pull request for the branch is open already. It is
+     * `answered` in every client, as `said` is what an error says.
      */
-    readonly said: string | undefined;
+    readonly answered: string | undefined;
     /**
      * The most bytes of an answer that were read, where it was longer: the limit that held as the
      * client read it, which may be less than the request asked for where an egress policy reads
@@ -258,11 +259,10 @@ export class ForgeError extends Error implements Explain {
     readonly crypto: unknown;
 
     /**
-     * @internal `context.said` is withheld already: an excerpt the withholder cut, as the Rust
+     * @internal `context.answered` is withheld already: an excerpt the withholder cut, as the Rust
      * crate's error takes a `Quoted`, which only withholding makes.
      */
     constructor(kind: Kind, context: Context = {}) {
-        const { said } = context;
         super(sentence(kind, context));
         this.kind = kind;
         this.status = context.status;
@@ -270,7 +270,7 @@ export class ForgeError extends Error implements Explain {
         this.path = context.path;
         this.detail = context.detail;
         this.retryAfter = context.retryAfter;
-        this.said = said;
+        this.answered = context.answered;
         this.mostBytes = context.mostBytes;
         this.unanswered = context.unanswered;
         this.crypto = context.crypto;
@@ -305,11 +305,11 @@ export class ForgeError extends Error implements Explain {
 
 /**
  * The kind's sentence, then the most bytes that were read, the member that did not read, the status,
- * the origin, the wait and what the forge said, where there are any.
+ * the origin, the wait and what the forge answered, where there are any.
  */
 function sentence(
     kind: Kind,
-    { status, origin, detail, retryAfter, said, mostBytes, unanswered, crypto }: Context,
+    { status, origin, detail, retryAfter, answered, mostBytes, unanswered, crypto }: Context,
 ): string {
     let says = SAYS[kind];
     if (unanswered !== undefined) {
@@ -331,8 +331,8 @@ function sentence(
     if (retryAfter !== undefined) {
         says += `; it resets in ${String(wholeSeconds(retryAfter))}s`;
     }
-    if (said !== undefined) {
-        says += `: ${said}`;
+    if (answered !== undefined) {
+        says += `: ${answered}`;
     }
     return says;
 }

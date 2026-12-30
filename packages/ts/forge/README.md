@@ -222,8 +222,9 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
 - A refusal is a `ForgeError` with the `kind` it has in every language: a
   rate limit reached is told from a token refused, with how long to wait
   where the forge says, by its `Retry-After`, its reset, or on GitHub its
-  message, and what the forge said is kept, a sentence or two, with anything
-  that reads as a credential withheld. `explain()` makes it a `Problem`.
+  message, and what the forge answered is kept as `answered`, a sentence or
+  two, with anything that reads as a credential withheld. `explain()` makes
+  it a `Problem`.
 
 Every answer is read as strictly as the Rust crate reads it: a member it
 reads written twice, of another type, or `null` where none may be, is
