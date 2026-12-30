@@ -560,6 +560,11 @@ class Recorder:
     answer, dated by ``clock``. :meth:`cassette` hands over what it recorded,
     scrubbed by ``scrub``. It may be shared by threads.
 
+    The clock is read before each call that may need the time, and once the
+    client has answered, while nothing of the recorder is locked, so a clock
+    may call back into it. A clock that raises, or tells no instant, is not
+    raised: what it dates is dated at the first instant there is.
+
     With ``timing`` it keeps how long each answer took, which is another time
     in every recording. With ``naming`` it writes the name of each secret in
     a URL or a header, ``[REDACTED:API_TOKEN]``, so a replay tells one token
@@ -610,6 +615,10 @@ class Recorder:
                 return {"ok": self._client(request)._written()}
             except Unanswered as went:
                 return {"error": went.kind}
+            finally:
+                # How long the answer took is read now, before the engine
+                # takes it.
+                self._native.read_clock()
 
         lent = Lent()
         written = request._written(lent)
