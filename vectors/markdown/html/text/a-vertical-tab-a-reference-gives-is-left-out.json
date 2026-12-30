@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/text/a-vertical-tab-a-reference-gives-is-left-out",
+  "input": {
+    "text": " &#11+&#11"
+  },
+  "expect": {
+    "ok": "+"
+  }
+}
