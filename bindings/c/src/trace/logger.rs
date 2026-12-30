@@ -140,9 +140,8 @@ pub unsafe extern "C" fn lunarlight_trace_logger_settle(
     }
 }
 
-/// Frees `logger`, and every record it holds that was not taken. A null
-/// `logger` is nothing to free.
+/// Frees `_logger`, and every record it holds that was not taken. A null
+/// `_logger` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_trace_logger_free(logger: Option<Box<LunarlightLogger>>) {
-    drop(logger);
-}
+pub extern "C" fn lunarlight_trace_logger_free(_logger: Option<Box<LunarlightLogger>>) {}

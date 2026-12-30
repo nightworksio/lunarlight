@@ -12,7 +12,8 @@
 #           functions of its own runs it.
 #   miri    runs the crate's tests under Miri, on the nightly nightly.sh
 #           pins, which finds undefined behaviour in what its unsafe
-#           blocks read and free.
+#           blocks read and free, and fails where a test leaks: a `_free`
+#           that gave nothing back is told apart from one that did.
 #   apple   builds it as a static library for each of Apple's platforms, in
 #           target/apple/<platform>, which swift.sh packs. It needs a Mac.
 #   linux   builds it as a static library for Linux on x86_64 and aarch64,
@@ -177,7 +178,7 @@ miri() {
   toolchain="$(.github/scripts/nightly.sh)"
   .github/scripts/nightly.sh --install miri
   cargo "+${toolchain}" miri setup
-  cargo "+${toolchain}" miri test --locked -p lunarlight-c --lib --test calls --test panic_hook
+  cargo "+${toolchain}" miri test --locked -p lunarlight-c --lib --test calls --test panic_hook --test freed
 }
 
 steps=("$@")

@@ -252,12 +252,11 @@ pub unsafe extern "C" fn lunarlight_secret_host(
     })
 }
 
-/// Frees `secret`, writing 0 over its value. A null `secret` is nothing to
+/// Frees `_secret`, writing 0 over its value. A null `_secret` is nothing to
 /// free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_secret_free(secret: Option<Box<LunarlightSecret>>) {
-    drop(secret);
-}
+pub extern "C" fn lunarlight_secret_free(_secret: Option<Box<LunarlightSecret>>) {}
 
 /// How many secrets the list holds.
 #[unsafe(no_mangle)]
@@ -295,9 +294,8 @@ fn nowhere(place: usize) -> lunarlight_bridge::Failure {
     )
 }
 
-/// Frees `list` and each secret it holds, writing 0 over each value. A
-/// null `list` is nothing to free.
+/// Frees `_list` and each secret it holds, writing 0 over each value. A
+/// null `_list` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_secret_list_free(list: Option<Box<LunarlightSecretList>>) {
-    drop(list);
-}
+pub extern "C" fn lunarlight_secret_list_free(_list: Option<Box<LunarlightSecretList>>) {}

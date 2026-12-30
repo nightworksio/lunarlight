@@ -170,11 +170,10 @@ pub extern "C" fn lunarlight_verified_release(
     })
 }
 
-/// Frees `verified`. A null `verified` is nothing to free.
+/// Frees `_verified`. A null `_verified` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_verified_free(verified: Option<Box<LunarlightVerified>>) {
-    drop(verified);
-}
+pub extern "C" fn lunarlight_verified_free(_verified: Option<Box<LunarlightVerified>>) {}
 
 /// The refusal of the kind named at `kind` about what the JSON at `about`
 /// describes, `{ "what", "timing" }`, as the engine tells it, written into

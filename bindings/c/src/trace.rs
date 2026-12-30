@@ -177,11 +177,10 @@ pub extern "C" fn lunarlight_trace_endpoint_host(
     })
 }
 
-/// Frees `endpoint`. A null `endpoint` is nothing to free.
+/// Frees `_endpoint`. A null `_endpoint` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_trace_endpoint_free(endpoint: Option<Box<LunarlightTraceEndpoint>>) {
-    drop(endpoint);
-}
+pub extern "C" fn lunarlight_trace_endpoint_free(_endpoint: Option<Box<LunarlightTraceEndpoint>>) {}
 
 /// What it sends, `traces`, `metrics` or `logs`, which the library keeps.
 #[unsafe(no_mangle)]
@@ -276,11 +275,10 @@ pub extern "C" fn lunarlight_trace_export_body(
     })
 }
 
-/// Frees `export`. A null `export` is nothing to free.
+/// Frees `_export`. A null `_export` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_trace_export_free(export: Option<Box<LunarlightTraceExport>>) {
-    drop(export);
-}
+pub extern "C" fn lunarlight_trace_export_free(_export: Option<Box<LunarlightTraceExport>>) {}
 
 /// Writes `taken` where `out` points: its handle, or null where nothing
 /// was taken.
@@ -462,12 +460,11 @@ pub unsafe extern "C" fn lunarlight_trace_tracer_settle(
     }
 }
 
-/// Frees `tracer`, and every span it holds that was not taken. A null
-/// `tracer` is nothing to free.
+/// Frees `_tracer`, and every span it holds that was not taken. A null
+/// `_tracer` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_trace_tracer_free(tracer: Option<Box<LunarlightTracer>>) {
-    drop(tracer);
-}
+pub extern "C" fn lunarlight_trace_tracer_free(_tracer: Option<Box<LunarlightTracer>>) {}
 
 /// Its context, as JSON.
 #[unsafe(no_mangle)]
@@ -563,9 +560,8 @@ pub extern "C" fn lunarlight_trace_span_end(
     })
 }
 
-/// Frees `span`. One that has not ended is not kept. A null `span` is
+/// Frees `_span`. One that has not ended is not kept. A null `_span` is
 /// nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_trace_span_free(span: Option<Box<LunarlightSpan>>) {
-    drop(span);
-}
+pub extern "C" fn lunarlight_trace_span_free(_span: Option<Box<LunarlightSpan>>) {}

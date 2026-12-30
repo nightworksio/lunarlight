@@ -56,11 +56,10 @@ pub unsafe extern "C" fn lunarlight_zone_tzif(
     })
 }
 
-/// Frees `zone`. A null `zone` is nothing to free.
+/// Frees `_zone`. A null `_zone` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_zone_free(zone: Option<Box<LunarlightZone>>) {
-    drop(zone);
-}
+pub extern "C" fn lunarlight_zone_free(_zone: Option<Box<LunarlightZone>>) {}
 
 /// The expression the text at `expression` is, read: the values of each field
 /// by its name, and `either_day`.

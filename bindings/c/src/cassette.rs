@@ -109,11 +109,10 @@ pub unsafe extern "C" fn lunarlight_cassette_scrubbed(
     })
 }
 
-/// Frees `cassette`. A null `cassette` is nothing to free.
+/// Frees `_cassette`. A null `_cassette` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_cassette_free(cassette: Option<Box<LunarlightCassette>>) {
-    drop(cassette);
-}
+pub extern "C" fn lunarlight_cassette_free(_cassette: Option<Box<LunarlightCassette>>) {}
 
 /// A replay of `cassette` by the rules the JSON at `rules` writes. The
 /// cassette is lent and not given: it is still the host's after.
@@ -171,11 +170,10 @@ pub extern "C" fn lunarlight_replay_finish(
     })
 }
 
-/// Frees `replay`. A null `replay` is nothing to free.
+/// Frees `_replay`. A null `_replay` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_replay_free(replay: Option<Box<LunarlightReplay>>) {
-    drop(replay);
-}
+pub extern "C" fn lunarlight_replay_free(_replay: Option<Box<LunarlightReplay>>) {}
 
 /// A recorder of what the JSON at `recording` writes, each secret its
 /// scrub names the one at its place among the handles of `secrets`, which
@@ -241,9 +239,8 @@ pub extern "C" fn lunarlight_recorder_cassette(
     })
 }
 
-/// Frees `recorder`, and what it recorded. A null `recorder` is nothing to
+/// Frees `_recorder`, and what it recorded. A null `_recorder` is nothing to
 /// free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_recorder_free(recorder: Option<Box<LunarlightRecorder>>) {
-    drop(recorder);
-}
+pub extern "C" fn lunarlight_recorder_free(_recorder: Option<Box<LunarlightRecorder>>) {}

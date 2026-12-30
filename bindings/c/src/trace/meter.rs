@@ -177,12 +177,11 @@ pub extern "C" fn lunarlight_trace_meter_prometheus(
     })
 }
 
-/// Frees `meter`. Its counters and histograms count on, for no one. A null
-/// `meter` is nothing to free.
+/// Frees `_meter`. Its counters and histograms count on, for no one. A null
+/// `_meter` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_trace_meter_free(meter: Option<Box<LunarlightMeter>>) {
-    drop(meter);
-}
+pub extern "C" fn lunarlight_trace_meter_free(_meter: Option<Box<LunarlightMeter>>) {}
 
 /// Adds `value` to the sum of the set of attributes, the JSON list at
 /// `attributes`.
@@ -204,12 +203,11 @@ pub unsafe extern "C" fn lunarlight_trace_counter_add(
     })
 }
 
-/// Frees `counter`. The meter keeps its sums. A null `counter` is nothing
+/// Frees `_counter`. The meter keeps its sums. A null `_counter` is nothing
 /// to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_trace_counter_free(counter: Option<Box<LunarlightCounter>>) {
-    drop(counter);
-}
+pub extern "C" fn lunarlight_trace_counter_free(_counter: Option<Box<LunarlightCounter>>) {}
 
 /// Counts `value` in the buckets of the set of attributes, the JSON list
 /// at `attributes`. A value that is no number, or is infinite, is passed
@@ -232,9 +230,8 @@ pub unsafe extern "C" fn lunarlight_trace_histogram_record(
     })
 }
 
-/// Frees `histogram`. The meter keeps its buckets. A null `histogram` is
+/// Frees `_histogram`. The meter keeps its buckets. A null `_histogram` is
 /// nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_trace_histogram_free(histogram: Option<Box<LunarlightHistogram>>) {
-    drop(histogram);
-}
+pub extern "C" fn lunarlight_trace_histogram_free(_histogram: Option<Box<LunarlightHistogram>>) {}
