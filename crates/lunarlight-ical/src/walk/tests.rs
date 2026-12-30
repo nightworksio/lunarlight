@@ -377,6 +377,21 @@ fn a_period_past_the_until_is_examined_and_ends_the_walk() {
 }
 
 #[test]
+fn a_count_reached_in_a_period_counted_from_its_shape_ends_the_walk_there() {
+    // The 9th 29th of February from 1980 is 2012's, whose year is of
+    // 1984's shape: it is counted in one step and the walk ends there,
+    // with no year after it taken.
+    let (steps, walked) = stepped(
+        "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29;COUNT=9",
+        date(1980, 2, 29).at(0, 0, 0, 0),
+        &ends((2100, 12, 31), Some(date(2100, 1, 1).at(0, 0, 0, 0))),
+    );
+    assert_eq!(walked.times, []);
+    assert!(!walked.cut_short);
+    assert_eq!((steps, walked.checked), (10_598, 10_593));
+}
+
+#[test]
 fn a_count_reached_by_division_names_what_a_walk_from_the_start_names() {
     // Each rule from its start to 2030, and from the 10th of June 2013 on:
     // the second names what the first does from that day, whether its
