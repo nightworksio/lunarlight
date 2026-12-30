@@ -18,6 +18,9 @@
 //! - Rust reads `a**`, `x{2}{3}`, `\<` and the flags `x`, `u` and `R`, which
 //!   Go refuses, so they are refused here too, as is `(a{40}){40}`, whose
 //!   repetitions within one another make more than a thousand;
+//! - Go takes a group's name that starts with a digit, and one name given
+//!   to two groups, which Rust refuses, so every group is written as a
+//!   plain `(`, its name answered beside the text by [`written`];
 //! - Go repeats the item before flags set alone, as `a(?i)*`, and Rust
 //!   repeats nothing after them, so such flags are written after the
 //!   repetition that follows them.
@@ -90,16 +93,31 @@ enum Last {
 
 /// The Rust expression that matches what Go's `expression` matches.
 ///
+/// Every group that captures is written as a plain `(`, a named one too, so
+/// the groups are numbered as Go numbers them; [`written`] also answers the
+/// names Go gives them.
+///
 /// # Errors
 ///
 /// What Go says is wrong with it, in Go's words, where Go refuses it, and
 /// where it holds a Unicode class, which is not read.
 pub fn rust(expression: &str) -> Result<String, Error> {
+    written(expression).map(Written::into_text)
+}
+
+/// The Rust expression that matches what Go's `expression` matches, with the
+/// name Go gives each of its groups.
+///
+/// # Errors
+///
+/// As [`rust`]'s.
+pub fn written(expression: &str) -> Result<Written, Error> {
     let characters: Vec<char> = expression.chars().collect();
     let mut parser = Parser {
         characters: &characters,
         at: 0,
         out: String::with_capacity(expression.len().saturating_mul(2)),
+        names: vec![None],
         open: Vec::new(),
         last: Last::Nothing,
         times: 1,
@@ -108,7 +126,45 @@ pub fn rust(expression: &str) -> Result<String, Error> {
         held: String::new(),
     };
     parser.parse()?;
-    Ok(parser.out)
+    Ok(Written {
+        text: parser.out,
+        names: parser.names,
+    })
+}
+
+/// A Rust expression written from one of Go's, and the names of its groups.
+///
+/// A name changes nothing about what matches, and Go takes names the `regex`
+/// crate refuses: one that starts with a digit, and one name given to two
+/// groups. So no name is written into the text, and a caller that fills in
+/// `$name`, as Go's `Expand` does, looks it up here.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Written {
+    text: String,
+    names: Vec<Option<String>>,
+}
+
+impl Written {
+    /// The Rust expression.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// The Rust expression, taken out.
+    #[must_use]
+    pub fn into_text(self) -> String {
+        self.text
+    }
+
+    /// The name of each group, in the order the groups open, as Go's
+    /// `SubexpNames` lists them: the first is the whole match's, which has
+    /// none, so a group's number is its place here. A group with no name
+    /// has `None`.
+    #[must_use]
+    pub fn names(&self) -> &[Option<String>] {
+        &self.names
+    }
 }
 
 /// Why an expression is not RE2's, in Go's words, or is not read here.
@@ -189,6 +245,8 @@ struct Parser<'text> {
     characters: &'text [char],
     at: usize,
     out: String,
+    /// The name of each group that captures, the whole match's first.
+    names: Vec<Option<String>>,
     /// The groups that are open, each with what `most` was before it.
     open: Vec<u32>,
     last: Last,
@@ -407,6 +465,7 @@ impl Parser<'_> {
         let from = self.at;
         if self.get(from.saturating_add(1)) != Some('?') {
             self.out.push('(');
+            self.names.push(None);
             self.enter();
             self.at = from.saturating_add(1);
             return Ok(());
@@ -443,7 +502,8 @@ impl Parser<'_> {
         {
             return Err(Error::of(Why::Capture, self.quoted(self.at, end)));
         }
-        let _ = write!(self.out, "(?P<{name}>");
+        self.out.push('(');
+        self.names.push(Some(name));
         self.enter();
         self.at = end;
         Ok(())
