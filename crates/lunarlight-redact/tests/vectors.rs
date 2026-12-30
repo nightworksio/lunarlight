@@ -186,7 +186,16 @@ mod runner {
         let shortest = usize::try_from(given["shortest"].as_u64().unwrap()).unwrap();
         let rules = builder(&input["rules"]).map_err(|error| error.kind())?;
         let mut learned = Learned::new(rules, NonZeroUsize::new(shortest).unwrap());
-        let clock = given.get("timed").map(|now| StoppedClock::at(instant(now)));
+        // A `timed` of `system` is the clock every language's values are
+        // made with; the crate has no default, so it is handed here.
+        let system = given["timed"].as_str() == Some("system");
+        if system {
+            learned = learned.timed(lunarlight_clock::SystemClock);
+        }
+        let clock = given
+            .get("timed")
+            .filter(|_| !system)
+            .map(|now| StoppedClock::at(instant(now)));
         if let Some(clock) = &clock {
             learned = learned.timed(clock.clone());
         }
