@@ -370,10 +370,10 @@ namespace Lunarlight\Crypto {
         }
 
         /**
-         * `plain` sealed under the key as `sealing` says: a nonce drawn for it from `random`, PHP's
-         * own where it is left out, then the ciphertext and the tag, under the key HKDF-SHA256
-         * derives for the sealing's purpose and cipher, bound to its data. It opens with
-         * {@see SharedKey::open()} in every language.
+         * `plain` sealed under the key as `sealing` says: a salt and a nonce drawn for it from
+         * `random`, PHP's own where it is left out, then the ciphertext and the tag, under the key
+         * HKDF-SHA256 derives with that salt for the sealing's purpose and cipher, bound to its
+         * data. It opens with {@see SharedKey::open()} in every language.
          *
          * @throws CryptoError of {@see Failure::Unsealable} where the randomizer gives no bytes, with
          *                     what it threw before it
