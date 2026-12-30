@@ -15,6 +15,7 @@ pub(crate) use bounds::{Bounds, bound};
     feature = "hls",
     feature = "redact",
     feature = "session",
+    feature = "token",
     feature = "webhook"
 ))]
 pub(crate) use lunarlight_bridge::secret::held;
@@ -22,15 +23,17 @@ pub(crate) use lunarlight_bridge::secret::lent;
 #[cfg(any(feature = "doctor", feature = "redact"))]
 pub(crate) use names::named;
 
-/// The text each of `secrets` holds, in their order, as Python takes it: a
-/// credential the bridge made is handed to the package's own `Secret`, which
-/// holds it from there.
-#[cfg(any(feature = "redact", feature = "session"))]
+/// The text `secret` holds, as Python takes it: a credential the bridge made
+/// is handed to the package's own `Secret`, which holds it from there.
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
+pub(crate) fn text(secret: &lunarlight_bridge::secret::Secret) -> String {
+    String::from_utf8_lossy(secret.expose()).into_owned()
+}
+
+/// The text each of `secrets` holds, in their order, as [`text`] reads it.
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
 pub(crate) fn texts(secrets: &[lunarlight_bridge::secret::Secret]) -> Vec<String> {
-    secrets
-        .iter()
-        .map(|secret| String::from_utf8_lossy(secret.expose()).into_owned())
-        .collect()
+    secrets.iter().map(text).collect()
 }
 
 /// The secrets a package hands with their names, for the calls that show a

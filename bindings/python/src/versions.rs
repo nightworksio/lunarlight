@@ -45,6 +45,8 @@ pub(crate) fn versions() -> String {
         "session",
         #[cfg(feature = "statement")]
         "statement",
+        #[cfg(feature = "token")]
+        "token",
         #[cfg(feature = "trace")]
         "trace",
         #[cfg(feature = "webhook")]

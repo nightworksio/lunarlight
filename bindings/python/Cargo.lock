@@ -703,6 +703,7 @@ dependencies = [
  "lunarlight-session",
  "lunarlight-socket",
  "lunarlight-statement",
+ "lunarlight-token",
  "lunarlight-trace",
  "lunarlight-webhook",
  "serde",
@@ -1131,6 +1132,20 @@ dependencies = [
  "lunarlight-said",
  "lunarlight-xml",
  "serde",
+]
+
+[[package]]
+name = "lunarlight-token"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-encoding",
+ "lunarlight-rand",
+ "lunarlight-said",
+ "lunarlight-secret",
+ "serde_json",
 ]
 
 [[package]]
