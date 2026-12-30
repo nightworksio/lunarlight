@@ -38,6 +38,15 @@ fn record(id: &str, chore: &str, attempt: u32, queue: &str) -> Record {
         body: crate::testing::event(id, chore),
         attempt,
         source: Source::read(&arn).unwrap(),
+        group: None,
+    }
+}
+
+/// The same, sent in the group `group` of a FIFO queue.
+fn grouped(record: Record, group: &str) -> Record {
+    Record {
+        group: Some(group.to_owned()),
+        ..record
     }
 }
 
@@ -153,6 +162,31 @@ fn a_fifo_batch_after_its_first_failure_is_left_unhandled() {
     ];
     let answer = answered(deliveries(&http).delivered(batch)).unwrap();
     assert_eq!(answer, failures(&[]));
+    http.finish().unwrap();
+}
+
+#[test]
+fn a_fifo_batch_fails_the_later_messages_of_a_failed_message_s_group_alone() {
+    let fifo = "https://sqs.eu-west-1.amazonaws.com/123456789012/app-mail.fifo";
+    let http = Arc::new(ScriptedHttp::default().answering(Method::Post, SQS, answer("{}")));
+    let batch = vec![
+        grouped(record("m-1", "done", 1, "app-mail.fifo"), "a"),
+        grouped(record("m-2", "again", 2, "app-mail.fifo"), "b"),
+        grouped(record("m-3", "done", 1, "app-mail.fifo"), "c"),
+        grouped(record("m-4", "done", 1, "app-mail.fifo"), "b"),
+        grouped(record("m-5", "done", 1, "app-mail.fifo"), "a"),
+    ];
+    let answer = answered(deliveries(&http).delivered(batch)).unwrap();
+    assert_eq!(answer, failures(&["sqs-m-2", "sqs-m-4"]));
+    assert_eq!(
+        asked(&http),
+        [(
+            "AmazonSQS.ChangeMessageVisibility".to_owned(),
+            format!(
+                r#"{{"QueueUrl":"{fifo}","ReceiptHandle":"handle-m-2","VisibilityTimeout":60}}"#
+            )
+        )]
+    );
     http.finish().unwrap();
 }
 

@@ -43,6 +43,9 @@ pub(crate) struct Record {
     pub(crate) attempt: u32,
     /// The queue it came from.
     pub(crate) source: Source,
+    /// The group of a FIFO queue it was sent in, SQS's `MessageGroupId`:
+    /// what its order is kept within.
+    pub(crate) group: Option<String>,
 }
 
 /// The body is the application's, so it is shown by its length alone, and
@@ -190,12 +193,17 @@ fn batch<'a>(root: &Node<'a>) -> Option<Vec<Node<'a>>> {
 /// The message `node` holds, where each part of it is as SQS writes it.
 fn record(node: &Node<'_>) -> Option<Record> {
     let text = |name: &str| node.get(Step::Key(name)).and_then(|found| found.as_str());
-    let attempt = match node
-        .get(Step::Key("attributes"))
-        .and_then(|attributes| attributes.get(Step::Key("ApproximateReceiveCount")))
-    {
+    let attribute = |name: &str| {
+        node.get(Step::Key("attributes"))
+            .and_then(|attributes| attributes.get(Step::Key(name)))
+    };
+    let attempt = match attribute("ApproximateReceiveCount") {
         None => 1,
         Some(count) => count.as_str()?.parse().ok()?,
+    };
+    let group = match attribute("MessageGroupId") {
+        None => None,
+        Some(group) => Some(group.as_str()?.to_owned()),
     };
     Some(Record {
         message_id: text("messageId")?.to_owned(),
@@ -203,6 +211,7 @@ fn record(node: &Node<'_>) -> Option<Record> {
         body: text("body")?.to_owned(),
         attempt,
         source: Source::read(text("eventSourceARN")?)?,
+        group,
     })
 }
 

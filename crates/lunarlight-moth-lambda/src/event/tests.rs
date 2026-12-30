@@ -46,6 +46,7 @@ fn a_batch_of_sqs_messages_is_read_with_each_ones_try_and_queue() {
                 body: r#"{"id":"m-1"}"#.to_owned(),
                 attempt: 3,
                 source: source("app-notes"),
+                group: None,
             },
             Record {
                 message_id: "m-2".to_owned(),
@@ -56,6 +57,7 @@ fn a_batch_of_sqs_messages_is_read_with_each_ones_try_and_queue() {
                     account: "210987654321".to_owned(),
                     name: "jobs.fifo".to_owned(),
                 },
+                group: None,
             },
         ]
     );
@@ -234,4 +236,19 @@ fn an_event_that_is_no_json_or_names_a_member_twice_is_unreadable() {
         read(br#"{"source":"aws.events","source":"elsewhere"}"#),
         Event::Unreadable("the event names a member twice")
     );
+}
+
+#[test]
+fn a_message_of_a_fifo_queue_is_read_with_its_group() {
+    let grouped = |group: &str| {
+        let attributes = format!(r#""attributes":{{"MessageGroupId":{group}}},"#);
+        format!(
+            r#"{{"messageId":"m-1","receiptHandle":"handle-m-1","body":"{{}}",{attributes}"eventSource":"aws:sqs","eventSourceARN":"{NOTES}.fifo"}}"#
+        )
+    };
+    let Event::Sqs(records) = read(&batch(&[grouped(r#""m-1""#)])) else {
+        panic!("a batch is read as one");
+    };
+    assert_eq!(records[0].group.as_deref(), Some("m-1"));
+    assert!(!matches!(read(&batch(&[grouped("7")])), Event::Sqs(_)));
 }

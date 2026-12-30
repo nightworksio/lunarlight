@@ -124,11 +124,23 @@ impl<H: Http + Send + 'static, K: Clock + Send + 'static> Deliveries<H, K> {
 
     /// The answer to `records`, a batch from one queue: Lambda's partial
     /// batch response, naming each message that is left in the queue.
+    ///
+    /// A FIFO queue keeps the order of the messages of a group, so a
+    /// message after one of its group that failed is left unhandled, and
+    /// named as failed too. One of another group goes on: Moth sends each
+    /// message in a group of its own, and one that waits holds no other
+    /// back. A message that names no group is of the one group of them all.
     pub(crate) async fn delivered(&self, records: Vec<Record>) -> String {
         let mut failed: Vec<String> = Vec::new();
+        let mut stopped: Vec<Option<String>> = Vec::new();
         for record in records {
-            let ordered = record.source.fifo() && !failed.is_empty();
+            // Only a FIFO record stops its group, so a standard queue's
+            // records are each tried.
+            let ordered = stopped.contains(&record.group);
             if ordered || !self.settled(&record).await {
+                if record.source.fifo() {
+                    stopped.push(record.group);
+                }
                 failed.push(record.message_id);
             }
         }
