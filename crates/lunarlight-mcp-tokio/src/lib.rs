@@ -1,4 +1,4 @@
-//! Layer 3, edges, host: a server of the Model Context Protocol on a
+//! Layer 3, edges, runtime adapter: a server of the Model Context Protocol on a
 //! program's standard input and output, over tokio.
 //!
 //! A client of the protocol, most often a language model's host, starts a
@@ -142,4 +142,4 @@ pub use error::ServeError;
 pub use note::Note;
 pub use serve::{Ended, Serve};
 #[cfg(feature = "typed")]
-pub use tools::{Call, Tools};
+pub use tools::{Call, Calling, Tools};

@@ -242,3 +242,9 @@ fn a_tool_that_is_not_listed_is_refused_and_the_names_of_the_others_are_shown() 
     let twice = tools.tool(About::adds("a", ""), || ready(()));
     assert_eq!(twice.unwrap_err().kind(), "unlisted");
 }
+
+#[test]
+fn a_call_under_way_shows_nothing_of_what_it_does() {
+    let calling = Calling::new(std::future::pending());
+    assert_eq!(format!("{calling:?}"), "Calling { .. }");
+}
