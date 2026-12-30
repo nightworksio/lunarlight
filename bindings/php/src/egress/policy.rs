@@ -354,11 +354,11 @@ fn millis(timeout: Timeout) -> i64 {
 ///
 /// A `ValueError` where it is not above 0.
 fn timeout(milliseconds: i64) -> Result<Timeout, PhpException> {
-    let refused = failure::value_error("a timeout is a count of milliseconds from 1");
     let timeout = u64::try_from(milliseconds).ok().map(Duration::from_millis);
     timeout
         .and_then(|timeout| Timeout::new(timeout).ok())
-        .ok_or(refused)
+        .ok_or("a timeout is a count of milliseconds from 1")
+        .map_err(failure::value_error)
 }
 
 /// A proxy as a policy reaches it: where it is, whether over TLS, and who

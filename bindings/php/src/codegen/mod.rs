@@ -28,6 +28,11 @@ mod model;
 mod scope;
 mod writer;
 
+#[cfg(debug_assertions)]
+pub(crate) use scope::no_bound;
+#[cfg(debug_assertions)]
+pub(crate) use writer::no_indent;
+
 use std::fmt::Display;
 
 use ext_php_rs::builders::ModuleBuilder;

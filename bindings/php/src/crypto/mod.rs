@@ -63,6 +63,11 @@ mod vapid;
 mod x509;
 mod x509_error;
 
+#[cfg(debug_assertions)]
+pub(crate) use algorithm::uncased_algorithm;
+#[cfg(debug_assertions)]
+pub(crate) use drawn::ungiven;
+
 use ext_php_rs::builders::ModuleBuilder;
 
 use crate::identity::Classes;

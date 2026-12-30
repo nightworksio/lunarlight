@@ -13,13 +13,11 @@ use crate::thrown::unmade_object;
 ///
 /// # Errors
 ///
-/// That the object was not made, where it holds no error. It is made
-/// before it is known to be needed, as a closure for it would be code no
-/// exception runs.
+/// That the object was not made, where it holds no error.
 pub(crate) fn explained_if_made(
     error: Option<&impl lunarlight_problem::Explain>,
     code: &Code,
 ) -> Result<Problem, PhpException> {
-    let unmade = unmade_object();
-    error.map(|error| explained(error, code)).ok_or(unmade)
+    let explained = error.map(|error| explained(error, code));
+    explained.ok_or_else(unmade_object)
 }

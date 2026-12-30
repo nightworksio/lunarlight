@@ -24,6 +24,11 @@ mod interval;
 mod quiet;
 mod weekly;
 
+#[cfg(debug_assertions)]
+pub(crate) use cron::no_time;
+#[cfg(debug_assertions)]
+pub(crate) use weekly::no_weekday;
+
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::prelude::*;
 

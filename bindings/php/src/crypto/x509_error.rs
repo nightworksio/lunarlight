@@ -98,12 +98,11 @@ impl X509Error {
 }
 
 impl X509Error {
-    /// The crate's refusal, to be thrown. One of a kind PHP has no case for
-    /// yet is an `Error` that names it, which no build of the extension's
-    /// own crate makes: it is made before it is known to be needed, as a
-    /// closure for it would be code no refusal runs.
+    /// The crate's refusal, to be thrown. One of a kind PHP has no case for yet
+    /// is an `Error` that names it, which no build of the extension's own crate
+    /// makes.
     pub(crate) fn thrown(error: x509::X509Error) -> PhpException {
-        let unknown = failure::uncased(error.kind());
+        let unknown = error.kind();
         let made = X509Reason::try_from(error.kind()).ok().map(|reason| {
             Made::of(
                 Self {
@@ -113,7 +112,9 @@ impl X509Error {
                 &error,
             )
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }
 
@@ -233,7 +234,7 @@ impl ChainError {
 impl ChainError {
     /// The crate's refusal, to be thrown, as `X509Error::thrown` throws one.
     pub(crate) fn thrown(error: x509::ChainError) -> PhpException {
-        let unknown = failure::uncased(error.kind());
+        let unknown = error.kind();
         let made = ChainReason::try_from(error.kind()).ok().map(|reason| {
             Made::of(
                 Self {
@@ -243,7 +244,9 @@ impl ChainError {
                 &error,
             )
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }
 
@@ -356,7 +359,7 @@ impl MadeError {
             x509::MadeError::Signing(refused) => return CryptoError::thrown(refused, previous),
             _ => {}
         }
-        let unknown = failure::uncased(kind);
+        let unknown = kind;
         let made = MadeReason::try_from(kind).ok().map(|reason| {
             let message = error.to_string();
             Made {
@@ -370,7 +373,9 @@ impl MadeError {
                 )
             }
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }
 

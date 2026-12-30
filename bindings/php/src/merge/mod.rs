@@ -12,6 +12,9 @@ mod error;
 mod keyed;
 mod text;
 
+#[cfg(debug_assertions)]
+pub(crate) use keyed::apart;
+
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::prelude::*;
 use lunarlight_merge::ConflictKind;
@@ -95,13 +98,15 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// The case the crate's kind is, by the name both have. A kind PHP has
-    /// no case for yet is an `Error` that names it, which no build of the
-    /// extension's own crate makes: it is made before it is known to be
-    /// needed, as a closure for it would be code no conflict runs.
+    /// The case the crate's kind is, by the name both have. A kind PHP has no
+    /// case for yet is an `Error` that names it, which no build of the
+    /// extension's own crate makes.
     pub(crate) fn of(kind: ConflictKind) -> Result<Self, PhpException> {
-        let unknown = failure::uncased(kind.name());
-        Self::try_from(kind.name()).ok().ok_or(unknown)
+        let unknown = kind.name();
+        Self::try_from(kind.name())
+            .ok()
+            .ok_or(unknown)
+            .map_err(failure::uncased)
     }
 }
 

@@ -64,6 +64,6 @@ impl CoseKey {
     /// An `Error` where it holds none, which only an object PHP made with
     /// no constructor does.
     fn read(&self) -> Result<&lunarlight_crypto::CoseKey, PhpException> {
-        self.0.as_ref().ok_or(unmade_object())
+        self.0.as_ref().ok_or_else(unmade_object)
     }
 }

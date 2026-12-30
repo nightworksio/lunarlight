@@ -48,20 +48,18 @@ impl AdmissionKind {
         }
     }
 
-    /// The case the crate's kind is. The crate's kinds may grow, and one
-    /// PHP has no case for yet is an `Error` that names it, which no build
-    /// of the extension's own crate makes: no other case is said in its
-    /// place, as that would be right for another admission. It is made
-    /// before it is known to be needed, as a closure for it would be code
-    /// no admission runs.
+    /// The case the crate's kind is. The crate's kinds may grow, and one PHP
+    /// has no case for yet is an `Error` that names it, which no build of the
+    /// extension's own crate makes: no other case is said in its place, as that
+    /// would be right for another admission.
     ///
     /// # Errors
     ///
     /// That `Error`.
     fn of(kind: lunarlight_backoff::AdmissionKind) -> Result<Self, PhpException> {
-        let unknown = failure::failed("the crate named a kind PHP has no case for", kind.name());
         let case = Self::ALL.into_iter().find(|case| case.read() == kind);
-        case.ok_or(unknown)
+        let unknown = ("the crate named a kind PHP has no case for", kind.name());
+        case.ok_or(unknown).map_err(failure::unmet)
     }
 }
 

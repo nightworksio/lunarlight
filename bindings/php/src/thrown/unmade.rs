@@ -62,6 +62,7 @@ pub(crate) fn never_made<T>() -> Result<T, PhpException> {
 /// That an object of a class only the extension makes was not made by
 /// it: what PHP's `new` meets, and what a private constructor answers
 /// where reflection reaches it.
+#[cold]
 pub(crate) fn unmade_object() -> PhpException {
     crate::failure::failed("the object is not made", "only the extension makes one")
 }

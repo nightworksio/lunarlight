@@ -200,6 +200,14 @@ impl Judge<Key, Vec<u8>, Digested> for ByDigest {
     }
 }
 
+/// The `ValueError` of `side`, whose digests are not of the keys it holds.
+/// It is cold, so a side whose keys are the same makes nothing of it.
+#[cold]
+pub(crate) fn apart(side: &str) -> PhpException {
+    let apart = format!("{side} has a digest for each key it holds, and no other");
+    failure::value_error(apart)
+}
+
 /// What `side` is said to hold for each key, by `values`, with the digest
 /// `digests` holds for it.
 ///
@@ -213,16 +221,14 @@ fn digested(
     digests: &ZendHashTable,
 ) -> Result<BTreeMap<Key, Digested>, PhpException> {
     let mut read = digests_of(digests)?;
-    let apart = format!("{side} has a digest for each key it holds, and no other");
-    let apart = failure::value_error(apart);
     if read.len() != values.len() {
-        return Err(apart);
+        return Err(apart(side));
     }
     let mut held = BTreeMap::new();
     for (key, value) in values {
         let key = key_bytes(&key);
         let Some(digest) = read.remove(&key) else {
-            return Err(apart);
+            return Err(apart(side));
         };
         let value = Seen::read(value, 0)?;
         held.insert(key, Digested { digest, value });

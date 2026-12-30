@@ -14,6 +14,9 @@ mod breaker;
 mod bucket;
 mod kept;
 
+#[cfg(debug_assertions)]
+pub(crate) use kept::unread;
+
 use std::time::Duration;
 
 use ext_php_rs::binary_slice::BinarySlice;

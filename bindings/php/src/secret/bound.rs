@@ -144,12 +144,11 @@ impl BoundError {
 }
 
 impl BoundError {
-    /// The crate's refusal, to be thrown. One of a fault PHP has no case
-    /// for yet is an `Error` that names it, which no build of the
-    /// extension's own crate makes: it is made before it is known to be
-    /// needed, as a closure for it would be code no refusal runs.
+    /// The crate's refusal, to be thrown. One of a fault PHP has no case for
+    /// yet is an `Error` that names it, which no build of the extension's own
+    /// crate makes.
     pub(crate) fn thrown(error: lunarlight_secret::BoundError) -> PhpException {
-        let unknown = failure::uncased(error.reason().name());
+        let unknown = error.reason().name();
         let made = HostFault::of(error.reason()).map(|reason| {
             let fields = Self {
                 kind: error.kind(),
@@ -159,7 +158,9 @@ impl BoundError {
             };
             Made::of(fields, &error)
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }
 
@@ -362,8 +363,10 @@ impl Misdirected {
     #[php(getter)]
     pub fn get_reason(&self) -> Result<MisdirectedKind, PhpException> {
         let kind = held(self.0.as_ref())?.kind();
-        let unknown = failure::uncased(kind);
-        MisdirectedKind::try_from(kind).or(Err(unknown))
+        let unknown = kind;
+        MisdirectedKind::try_from(kind)
+            .or(Err(unknown))
+            .map_err(failure::uncased)
     }
 
     /// The name of the secret, or nothing where it has none.

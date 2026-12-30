@@ -263,6 +263,6 @@ impl Jwk {
     /// no constructor does, and PHP makes none of a final class of the
     /// extension.
     pub(crate) fn jwk(&self) -> Result<&lunarlight_crypto::Jwk, PhpException> {
-        self.0.as_ref().ok_or(unmade_object())
+        self.0.as_ref().ok_or_else(unmade_object)
     }
 }

@@ -166,12 +166,10 @@ impl TokenError {
 
 impl TokenError {
     /// The crate's refusal, to be thrown, with `previous` before it: what the
-    /// source of random bytes threw. One of a kind PHP has no case for yet
-    /// is an `Error` that names it, which nothing PHP reaches makes: it is
-    /// made before it is known to be needed, as a closure for it would be
-    /// code no refusal runs.
+    /// source of random bytes threw. One of a kind PHP has no case for yet is
+    /// an `Error` that names it, which nothing PHP reaches makes.
     pub(super) fn after(refusal: Error, previous: Option<Zval>) -> PhpException {
-        let unknown = failure::uncased(refusal.kind());
+        let unknown = refusal.kind();
         let made = Reason::try_from(refusal.kind()).ok().map(|reason| Made {
             message: refusal.to_string(),
             said: Some(refusal.said().into_owned()),
@@ -181,7 +179,9 @@ impl TokenError {
             },
             previous,
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 
     /// The same, with nothing before it.

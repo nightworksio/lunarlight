@@ -171,13 +171,13 @@ impl JsonError {
     ///
     /// # Errors
     ///
-    /// One of a kind PHP has no case for yet is an `Error` that names it,
-    /// which no build of the extension's own crate makes: it is made before
-    /// it is known to be needed, as a closure for it would be code no
-    /// refusal runs.
+    /// One of a kind PHP has no case for yet is an `Error` that names it, which
+    /// no build of the extension's own crate makes.
     pub(crate) fn read(error: &Error) -> Result<Self, PhpException> {
-        let unknown = failure::uncased(error.kind());
-        let reason = Reason::try_from(error.kind()).or(Err(unknown))?;
+        let unknown = error.kind();
+        let reason = Reason::try_from(error.kind())
+            .or(Err(unknown))
+            .map_err(failure::uncased)?;
         Ok(Self {
             reason,
             refusal: *error,
@@ -277,7 +277,7 @@ impl PointerError {
     /// The crate's refusal, to be thrown, as `JsonError::thrown` throws
     /// one.
     pub(crate) fn thrown(error: lunarlight_json::PointerError) -> PhpException {
-        let unknown = failure::uncased(error.kind());
+        let unknown = error.kind();
         let made = PointerKind::try_from(error.kind()).ok().map(|reason| {
             let fields = Self {
                 reason,
@@ -285,7 +285,9 @@ impl PointerError {
             };
             Made::of(fields, &error)
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }
 

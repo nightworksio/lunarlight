@@ -130,7 +130,7 @@ impl RevocationList {
 impl RevocationList {
     /// The list it holds.
     fn held(&self) -> Result<&x509::RevocationList, PhpException> {
-        self.0.as_ref().ok_or(unmade_object())
+        self.0.as_ref().ok_or_else(unmade_object)
     }
 
     /// The lists `list` holds, in its order.

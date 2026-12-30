@@ -117,7 +117,7 @@ impl SelfSigned {
                 let found = given.extract::<ClassRef<Named>>();
                 let found = found
                     .ok_or_else(|| failure::type_error("a name is a Lunarlight\\Crypto\\Named"));
-                found?.0.clone().ok_or(unmade_object())
+                found?.0.clone().ok_or_else(unmade_object)
             })
             .collect::<Result<Vec<_>, PhpException>>()?;
         Self::made(x509::SelfSigned::new(names))
@@ -223,6 +223,6 @@ impl SelfSigned {
     ///
     /// An `Error` where it was not made by the extension.
     pub(super) fn asked(&self) -> Result<x509::SelfSigned, PhpException> {
-        self.0.clone().ok_or(unmade_object())
+        self.0.clone().ok_or_else(unmade_object)
     }
 }

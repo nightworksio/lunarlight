@@ -63,11 +63,18 @@ impl Random for Drawn {
             .as_ref()
             .and_then(php::bytes)
             .filter(|drawn| drawn.len() == bytes.len());
-        // Made before it is known to be needed, as a closure for it would be
-        // code no draw that answers runs.
-        let none = RandomError::unavailable("the randomizer gave no bytes");
-        drawn.map(|drawn| bytes.copy_from_slice(drawn)).ok_or(none)
+        drawn
+            .map(|drawn| bytes.copy_from_slice(drawn))
+            .ok_or_else(ungiven)
     }
+}
+
+/// That the randomizer gave no bytes: what a draw that answers never
+/// meets. It is cold and passed by its name, so a draw that answers makes
+/// nothing of it.
+#[cold]
+pub(crate) fn ungiven() -> RandomError {
+    RandomError::unavailable("the randomizer gave no bytes")
 }
 
 /// What `work` answers, drawing from `random`, a `Random\Randomizer`, or

@@ -143,7 +143,7 @@ impl Unbundling {
 impl Unbundling {
     /// What it holds.
     fn held(&self) -> Result<&Held, PhpException> {
-        self.0.as_ref().ok_or(unmade_object())
+        self.0.as_ref().ok_or_else(unmade_object)
     }
 
     /// What `bundle` holds, read as this says.
@@ -214,7 +214,7 @@ impl Unbundled {
 impl Unbundled {
     /// What it holds.
     fn held(&self) -> Result<&rustcrypto::Unbundled, PhpException> {
-        self.0.as_ref().ok_or(unmade_object())
+        self.0.as_ref().ok_or_else(unmade_object)
     }
 }
 
@@ -311,10 +311,12 @@ impl UnbundleError {
             }
             refused => refused,
         };
-        let unknown = failure::uncased(refused.kind());
+        let unknown = refused.kind();
         let made = UnbundleReason::try_from(refused.kind())
             .ok()
             .map(|reason| Made::new(Self { reason }, refused.to_string()));
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }

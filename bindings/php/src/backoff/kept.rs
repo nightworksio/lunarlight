@@ -56,10 +56,10 @@ impl Members {
             };
             read.insert(name.to_owned(), number);
         }
-        // Made before it is known to be needed: each member is read as the
-        // crate writes it, so the crate reads what they make.
-        let unread = format!("a kept {what} is one the crate reads");
-        serde_json::from_value(Value::Object(read)).or(Err(unread))
+        // Each member is read as the crate writes it, so the crate reads
+        // what they make.
+        let kept = serde_json::from_value(Value::Object(read)).ok();
+        kept.ok_or(what).map_err(unread)
     }
 }
 
@@ -74,6 +74,14 @@ impl Members {
             _ => names.concat(),
         }
     }
+}
+
+/// That a kept `what` the members of which each hold is one the crate
+/// cannot read, which it always can. It is cold and passed by its name, so
+/// a value that is read makes nothing of it.
+#[cold]
+pub(crate) fn unread(what: &str) -> String {
+    format!("a kept {what} is one the crate reads")
 }
 
 /// What a refusal says a member was: a number, a truth or `null` as JSON
@@ -104,13 +112,12 @@ fn shown(value: &Zval) -> String {
 /// An `Error` where the crate writes no object of numbers, which it never
 /// does.
 pub(super) fn written(value: &impl Serialize) -> Result<Zval, PhpException> {
-    // Made before it is known to be needed, as the crate writes an object
-    // of numbers, and a closure for it would be code no value runs.
-    let unwritten = failure::failed(
+    // The crate writes an object of numbers.
+    let members = numbers(value).ok_or((
         "a kept value cannot be written",
         "it is no object of numbers",
-    );
-    let members = numbers(value).ok_or(unwritten)?;
+    ));
+    let members = members.map_err(failure::unmet)?;
     let mut table = ZendHashTable::new();
     for (name, member) in members {
         table.insert(name.as_str(), member)?;

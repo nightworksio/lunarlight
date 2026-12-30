@@ -214,8 +214,10 @@ impl NotAProxy {
     #[php(getter)]
     pub fn get_reason(&self) -> Result<ProxyFault, PhpException> {
         let fault = held(self.0.as_ref())?.reason().name();
-        let unknown = crate::failure::uncased(fault);
-        ProxyFault::of(fault).ok_or(unknown)
+        let unknown = fault;
+        ProxyFault::of(fault)
+            .ok_or(unknown)
+            .map_err(crate::failure::uncased)
     }
 
     /// What is wrong with the URL.

@@ -278,7 +278,7 @@ impl PublicKey {
     /// no constructor does, and PHP makes none of a final class of the
     /// extension.
     pub(crate) fn key(&self) -> Result<&lunarlight_crypto::PublicKey, PhpException> {
-        self.0.as_ref().ok_or(unmade_object())
+        self.0.as_ref().ok_or_else(unmade_object)
     }
 
     /// The object of `key`.

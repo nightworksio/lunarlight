@@ -185,8 +185,9 @@ impl IniValue {
 ///
 /// A `ValueError` where it is past what 32 bits hold.
 fn within(number: i64) -> Result<i32, PhpException> {
-    let past = failure::value_error("a number of an INI value has 32 bits");
-    i32::try_from(number).or(Err(past))
+    let held = i32::try_from(number).ok();
+    held.ok_or("a number of an INI value has 32 bits")
+        .map_err(failure::value_error)
 }
 
 /// An INI file as Qt's settings read it, edited a value at a time, with every

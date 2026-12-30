@@ -24,15 +24,17 @@ pub(crate) trait Refusal: Sized + ext_php_rs::class::RegisteredClass {
 
     /// The name the crate gives the kind of `error`, the same in every
     /// language.
-    fn named(error: &Self::Error) -> &str;
+    fn named(error: &Self::Error) -> &'static str;
 
-    /// The crate's refusal, to be thrown. One of a kind PHP has no case
-    /// for yet is an `Error` that names it, which no build of the
-    /// extension's own crate makes: it is made before it is known to be
-    /// needed, as a closure for it would be code no refusal runs.
+    /// The crate's refusal, to be thrown. One of a kind PHP has no case for yet
+    /// is an `Error` that names it, which no build of the extension's own crate
+    /// makes.
     fn thrown(error: Self::Error) -> ext_php_rs::exception::PhpException {
-        let unknown = crate::failure::uncased(Self::named(&error));
-        Self::made(error).map_or(unknown, crate::thrown::Made::thrown)
+        let unknown = Self::named(&error);
+        Self::made(error)
+            .map(crate::thrown::Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(crate::failure::uncased)
     }
 }
 
@@ -49,8 +51,10 @@ pub(crate) fn object<R: Refusal>(
     let Some(error) = error else {
         return Ok(ext_php_rs::types::Zval::new());
     };
-    let unknown = crate::failure::uncased(R::named(&error));
-    let made = R::made(error).ok_or(unknown)?;
+    let unknown = R::named(&error);
+    let made = R::made(error)
+        .ok_or(unknown)
+        .map_err(crate::failure::uncased)?;
     let object = made.object()?;
     Ok(object.into_zval(false)?)
 }
@@ -122,7 +126,7 @@ macro_rules! refusal {
         impl $crate::http::refusal::Refusal for $class {
             type Error = $error;
 
-            fn named(error: &$error) -> &str {
+            fn named(error: &$error) -> &'static str {
                 error.kind()
             }
 

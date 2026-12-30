@@ -19,6 +19,9 @@ mod page;
 mod script;
 mod stop;
 
+#[cfg(debug_assertions)]
+pub(crate) use duration::{nanoseconds_past, seconds_below};
+
 use ext_php_rs::builders::ModuleBuilder;
 
 use crate::identity::Classes;

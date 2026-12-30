@@ -66,13 +66,13 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
 ///
 /// An `Error` past it, which the crate answers none of.
 fn whole(count: impl TryInto<i64>) -> Result<i64, PhpException> {
-    // Made before it is known to be needed, as no count is past it, and a
-    // closure for it would be code no call runs.
-    let past = failure::failed(
+    // No count is past it.
+    let held = count.try_into().ok();
+    held.ok_or((
         "a count PHP's integer holds",
         "the crate answered one past it",
-    );
-    count.try_into().or(Err(past))
+    ))
+    .map_err(failure::unmet)
 }
 
 /// `Reason::says()`: what the reason means, in the crate's words.

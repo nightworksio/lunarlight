@@ -51,14 +51,13 @@ impl Dialling {
     /// # Errors
     ///
     /// An `Error` where the crate reads no plan of it, which it reads of
-    /// every one the extension made: it is made before it is known to be
-    /// needed, as a closure for it would be code no plan runs.
+    /// every one the extension made.
     fn plan(&self) -> Result<lunarlight_ident::Dialling, PhpException> {
-        let unread = failure::failed("the crate reads no plan of it", self.code);
         lunarlight_ident::Dialling::new(self.code)
             .and_then(|plan| plan.trunk(&self.trunk))
             .and_then(|plan| plan.exit(&self.exit))
-            .ok_or(unread)
+            .ok_or(("the crate reads no plan of it", self.code))
+            .map_err(failure::unmet)
     }
 }
 

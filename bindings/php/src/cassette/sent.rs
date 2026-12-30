@@ -108,12 +108,14 @@ pub(super) fn replied(answered: &str, request: &Request) -> Result<Response, Php
 /// its credentials and the reason, which stands last, so the reason is what
 /// follows the same sentence made with none.
 pub(super) fn unanswered(failure: &Failure, request: &Request) -> PhpException {
-    let unknown = failure::failed("the request cannot be answered", failure);
-    UnansweredKind::of(failure.kind).map_or(unknown, |kind| {
+    let thrown = UnansweredKind::of(failure.kind).map(|kind| {
         let error =
             |reason: &str| lunarlight_http::HttpError::new(kind.read(), &request.url, reason);
         let before = error("").to_string();
         let reason = failure.message.strip_prefix(&before);
         HttpError::thrown(error(reason.unwrap_or(&failure.message)))
-    })
+    });
+    thrown
+        .ok_or(("the request cannot be answered", failure))
+        .unwrap_or_else(failure::unmet)
 }

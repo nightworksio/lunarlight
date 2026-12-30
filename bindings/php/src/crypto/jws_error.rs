@@ -110,12 +110,11 @@ impl JwsError {
 }
 
 impl JwsError {
-    /// The crate's refusal, to be thrown. One of a kind PHP has no case
-    /// for yet is an `Error` that names it, which no build of the
-    /// extension's own crate makes: it is made before it is known to be
-    /// needed, as a closure for it would be code no refusal runs.
+    /// The crate's refusal, to be thrown. One of a kind PHP has no case for yet
+    /// is an `Error` that names it, which no build of the extension's own crate
+    /// makes.
     pub(crate) fn thrown(error: jws::JwsError) -> ext_php_rs::exception::PhpException {
-        let unknown = failure::uncased(error.kind());
+        let unknown = error.kind();
         let reason = match error {
             jws::JwsError::Chain(chain) => {
                 ChainReason::try_from(chain.kind()).map(|_| JwsReason::Chain)
@@ -131,7 +130,9 @@ impl JwsError {
                 &error,
             )
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }
 

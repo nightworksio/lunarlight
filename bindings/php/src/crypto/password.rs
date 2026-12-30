@@ -490,7 +490,7 @@ impl PasswordHash {
 impl PasswordHash {
     /// The hash it holds.
     fn held(&self) -> Result<&password::PasswordHash, PhpException> {
-        self.0.as_ref().ok_or(crate::thrown::unmade_object())
+        self.0.as_ref().ok_or_else(crate::thrown::unmade_object)
     }
 }
 
@@ -573,13 +573,12 @@ impl PasswordError {
 }
 
 impl PasswordError {
-    /// The crate's refusal, to be thrown, with `previous` before it: what
-    /// the source of random bytes threw. One of a kind PHP has no case for
-    /// yet is an `Error` that names it, which no build of the extension's
-    /// own crate makes: it is made before it is known to be needed, as a
-    /// closure for it would be code no refusal runs.
+    /// The crate's refusal, to be thrown, with `previous` before it: what the
+    /// source of random bytes threw. One of a kind PHP has no case for yet is
+    /// an `Error` that names it, which no build of the extension's own crate
+    /// makes.
     fn thrown(error: password::PasswordError, previous: Option<Zval>) -> PhpException {
-        let unknown = failure::uncased(error.kind());
+        let unknown = error.kind();
         let made = PasswordReason::try_from(error.kind())
             .ok()
             .map(|reason| Made {
@@ -591,7 +590,9 @@ impl PasswordError {
                 said: Some(error.said().into_owned()),
                 previous,
             });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }
 

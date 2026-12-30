@@ -112,18 +112,14 @@ impl Explain for Refused {
 /// # Errors
 ///
 /// A `TypeError` where `failed` is no `Throwable`. Its `getMessage()` is
-/// final and throws nothing, so the `Error` for a call of it that fails is
-/// made before it is known to be needed, as a closure for it would be code
-/// no refusal runs.
+/// final and throws nothing.
 pub(crate) fn unkept(failed: &ZendObject) -> Result<Made<Refused>, PhpException> {
     if !failed.instance_of(ce::throwable()) {
         return Err(failure::type_error("what failed is a Throwable"));
     }
     let class = failed.get_class_name().map_err(PhpException::from)?;
-    let unread = failure::thrown();
-    let message = failed
-        .try_call_method("getMessage", vec![])
-        .or(Err(unread))?;
+    let message = failed.try_call_method("getMessage", vec![]).ok();
+    let message = message.ok_or_else(failure::thrown)?;
     let message = message.str().unwrap_or_default();
     let said = withheld_text(&format!("{class}: {message}"));
     let previous = failure::new("RuntimeException", vec![&said])?;

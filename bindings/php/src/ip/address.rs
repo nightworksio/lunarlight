@@ -103,7 +103,8 @@ impl Address {
         }
         <[u8; 16]>::try_from(bytes)
             .map(|sixteen| Self(IpAddr::V6(Ipv6Addr::from(sixteen))))
-            .or(Err(IpError::thrown(lunarlight_ip::Error::Address)))
+            .or(Err(lunarlight_ip::Error::Address))
+            .map_err(IpError::thrown)
     }
 
     /// 4 or 6.
@@ -219,8 +220,9 @@ impl Carried {
     ///
     /// As `Address::carried()`.
     fn of(carried: lunarlight_ip::Carried) -> Result<Self, PhpException> {
-        let unknown = failure::failed("the crate named a form PHP has no case for", carried.name());
-        let form = Form::try_from(carried.name()).or(Err(unknown))?;
+        let form = Form::try_from(carried.name()).ok();
+        let unknown = ("the crate named a form PHP has no case for", carried.name());
+        let form = form.ok_or(unknown).map_err(failure::unmet)?;
         Ok(Self {
             form,
             ipv4: carried.ipv4(),

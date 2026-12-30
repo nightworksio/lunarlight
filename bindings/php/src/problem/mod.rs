@@ -34,6 +34,8 @@ use crate::identity::Classes;
 
 pub(crate) use beside::{Came, Remedy, State, Step};
 pub(crate) use code::Code;
+#[cfg(debug_assertions)]
+pub(crate) use code::unexplained;
 pub(crate) use raised::{Problem, Repeated};
 pub(crate) use retry::Retry;
 

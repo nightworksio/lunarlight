@@ -112,10 +112,9 @@ fn now(clock: Option<&Zval>) -> Result<f64, PhpException> {
     let halves = i32::try_from(second >> 32)
         .ok()
         .zip(u32::try_from(second & 0xFFFF_FFFF).ok());
-    // Made before it is known to be needed, as each half of an i64 is held,
-    // and a closure for it would be code no instant runs.
-    let unheld = failure::failed("the clock told an instant that cannot be read", second);
-    let (high, low) = halves.ok_or(unheld)?;
+    // Each half of an i64 is held.
+    let halves = halves.ok_or(("the clock told an instant that cannot be read", second));
+    let (high, low) = halves.map_err(failure::unmet)?;
     let seconds = f64::from(high) * 4_294_967_296.0 + f64::from(low);
     Ok(seconds * 1000.0 + f64::from(instant.subsec_microsecond()) / 1000.0)
 }
@@ -434,9 +433,9 @@ fn shown(fields: &[(&str, String)]) -> Result<ZBox<ZendHashTable>, PhpException>
 
 /// The bytes of `value`, a string a randomizer answered.
 fn drawn(value: &Zval) -> Result<Vec<u8>, PhpException> {
-    // Made before it is known to be needed, as `getBytes()` and
-    // `random_bytes()` answer a string or throw, and a closure for it would
-    // be code no call runs.
-    let none = failure::type_error("the randomizer answered no bytes");
-    php::bytes(value).map(<[u8]>::to_vec).ok_or(none)
+    // `getBytes()` and `random_bytes()` answer a string or throw.
+    let drawn = php::bytes(value).map(<[u8]>::to_vec);
+    drawn
+        .ok_or("the randomizer answered no bytes")
+        .map_err(failure::type_error)
 }

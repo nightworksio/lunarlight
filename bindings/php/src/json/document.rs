@@ -162,12 +162,11 @@ impl Document {
     pub fn value(&self) -> Result<Zval, PhpException> {
         if !self.tree.duplicates().is_empty() {
             let document = self.tree.read()?;
-            // Made before it is known to be needed, as the crate refuses
-            // every text with a key twice, and a closure for it would be
-            // code no text runs.
-            let unrefused = failure::failed("a text with a key twice is refused", "it was read");
+            // The crate refuses every text with a key twice.
             let unique = lunarlight_json::parse_unique(document.text(), self.tree.options());
-            return Err(unique.err().map_or(unrefused, JsonError::thrown));
+            let refused = unique.err().map(JsonError::thrown);
+            let unrefused = ("a text with a key twice is refused", "it was read");
+            return Err(refused.ok_or(unrefused).unwrap_or_else(failure::unmet));
         }
         value::of(&self.tree, 0)
     }

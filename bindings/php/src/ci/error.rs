@@ -132,17 +132,18 @@ impl IdTokenError {
 
 impl IdTokenError {
     /// The crate's refusal as an exception, with what the client said of an
-    /// answer that never came before it. One of a kind PHP has no case for
-    /// yet is an `Error` that names it, which no build of the extension's own
-    /// crate makes: it is made before it is known to be needed, as a closure
-    /// for it would be code no refusal runs.
+    /// answer that never came before it. One of a kind PHP has no case for yet
+    /// is an `Error` that names it, which no build of the extension's own crate
+    /// makes.
     ///
     /// # Errors
     ///
     /// That `Error`, and memory for the exception before it.
     pub(super) fn made(refusal: Refusal) -> Result<Made<Self>, PhpException> {
-        let unknown = failure::uncased(refusal.kind());
-        let reason = IdTokenReason::try_from(refusal.kind()).or(Err(unknown))?;
+        let unknown = refusal.kind();
+        let reason = IdTokenReason::try_from(refusal.kind())
+            .or(Err(unknown))
+            .map_err(failure::uncased)?;
         let before = refusal.unanswered_by().cloned();
         let previous = before.map(HttpError::object).transpose()?;
         let message = refusal.to_string();

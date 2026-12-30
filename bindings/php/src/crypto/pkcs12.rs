@@ -156,7 +156,7 @@ impl Bundling {
 impl Bundling {
     /// What it holds.
     fn held(&self) -> Result<&Held, PhpException> {
-        self.0.as_ref().ok_or(unmade_object())
+        self.0.as_ref().ok_or_else(unmade_object)
     }
 }
 
@@ -307,12 +307,10 @@ impl BundleError {
 }
 
 impl BundleError {
-    /// The crate's refusal, to be thrown, with `previous` before it: what
-    /// the source of random bytes threw. One of the key or of drawing is
-    /// the `CryptoError` it is. One of a kind PHP has no case for yet is an
-    /// `Error` that names it, which no build of the extension's own crate
-    /// makes: it is made before it is known to be needed, as a closure for
-    /// it would be code no refusal runs.
+    /// The crate's refusal, to be thrown, with `previous` before it: what the
+    /// source of random bytes threw. One of the key or of drawing is the
+    /// `CryptoError` it is. One of a kind PHP has no case for yet is an `Error`
+    /// that names it, which no build of the extension's own crate makes.
     fn thrown(error: rustcrypto::BundleError, previous: Option<Zval>) -> PhpException {
         let refused = match error {
             rustcrypto::BundleError::Crypto(refused) => {
@@ -320,10 +318,12 @@ impl BundleError {
             }
             refused => refused,
         };
-        let unknown = failure::uncased(refused.kind());
+        let unknown = refused.kind();
         let made = BundleReason::try_from(refused.kind())
             .ok()
             .map(|reason| Made::new(Self { reason }, refused.to_string()));
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }

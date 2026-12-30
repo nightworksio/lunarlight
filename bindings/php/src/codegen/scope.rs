@@ -161,8 +161,15 @@ impl Scope {
 ///
 /// A `ValueError` where it is below zero.
 fn bound(bound: i64) -> Result<usize, PhpException> {
-    let refused = failure::value_error(format!("a bound is a whole number from 0, not {bound}"));
-    usize::try_from(bound).or(Err(refused))
+    let counted = usize::try_from(bound).ok();
+    counted.ok_or(bound).map_err(no_bound)
+}
+
+/// The `ValueError` of `bound`, which is below zero. It is cold and passed
+/// by its name, so a bound that holds makes nothing of it.
+#[cold]
+pub(crate) fn no_bound(bound: i64) -> PhpException {
+    failure::value_error(format!("a bound is a whole number from 0, not {bound}"))
 }
 
 /// A name a `Scope` took, and what it yielded to where it was numbered.

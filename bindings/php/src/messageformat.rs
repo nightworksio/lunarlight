@@ -314,12 +314,10 @@ impl Formatter {
         loop {
             match step {
                 // A request the extension wrote, of a locale it read and of
-                // values it checked, is one the bridge writes. So the
-                // `Error` is made before it is known to be needed, as a
-                // closure for it would be code no message runs.
+                // values it checked, is one the bridge writes.
                 Step::Done(done) => {
-                    let unwritten = failure::failed(UNWRITTEN, REFUSED);
-                    let answer = done.or(Err(unwritten))?;
+                    let answer = done.ok().ok_or((UNWRITTEN, REFUSED));
+                    let answer = answer.map_err(failure::unmet)?;
                     return Formatted::read(&answer);
                 }
                 Step::Asks(task) => {
@@ -343,11 +341,9 @@ impl Formatter {
     fn answer(&self, question: &str) -> Result<String, PhpException> {
         let question = bridged::read(question)?;
         let name = question.get("name").and_then(Json::as_str).unwrap_or("");
-        // The bridge asks only of the names the request lists, so the
-        // `Error` is made before it is known to be needed, as a closure for
-        // it would be code no question runs.
-        let unasked = failure::failed(UNWRITTEN, UNASKED);
-        let function = self.functions.get(name).ok_or(unasked)?;
+        // The bridge asks only of the names the request lists.
+        let function = self.functions.get(name).ok_or((UNWRITTEN, UNASKED));
+        let function = function.map_err(failure::unmet)?;
         function::answer(function, &question)
     }
 }

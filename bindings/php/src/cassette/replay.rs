@@ -117,11 +117,10 @@ impl Replay {
             "in_order": in_order,
             "strays_answered": strays_answered,
         });
-        // Made before it is known to be needed, as the bridge reads the rules
-        // written here, and a closure for it would be code no replay runs.
-        let unmade = failure::failed("the replay cannot be made", "its rules were not read");
-        let replay = bridge::Replay::new(&cassette.0, &rules.to_string());
-        replay.map(Self).or(Err(unmade))
+        // The bridge reads the rules written here.
+        let replay = bridge::Replay::new(&cassette.0, &rules.to_string()).ok();
+        let replay = replay.ok_or(("the replay cannot be made", "its rules were not read"));
+        replay.map(Self).map_err(failure::unmet)
     }
 
     /// What `request` was answered with when it was recorded.

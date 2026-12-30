@@ -89,14 +89,41 @@ pub(crate) fn ms(wait: std::time::Duration) -> i64 {
 /// # Errors
 ///
 /// A `ValueError` that names `what` where it is below zero, which no count
-/// is. It is made before it is known to be needed, as a closure for it
-/// would be code no count PHP sets well runs.
+/// is.
 pub(crate) fn count<T: TryFrom<i64>>(
     given: i64,
     what: &str,
 ) -> Result<T, ext_php_rs::exception::PhpException> {
-    let below = failure::value_error(format!("{what} is a count from 0, not {given}"));
-    T::try_from(given).or(Err(below))
+    let counted = T::try_from(given).ok();
+    counted.ok_or((what, given)).map_err(below)
+}
+
+#[cfg(any(
+    feature = "cbor",
+    feature = "codeowners",
+    feature = "crawl",
+    feature = "crypto",
+    feature = "csv",
+    feature = "glob",
+    feature = "http",
+    feature = "ical",
+    feature = "json",
+    feature = "jsonld",
+    feature = "merge",
+    feature = "named",
+    feature = "problem",
+    feature = "secret",
+    feature = "shown",
+    feature = "sse",
+    feature = "units",
+    feature = "yaml"
+))]
+/// The `ValueError` of a count of `what` PHP set below zero, `given`. It is
+/// cold and passed to the call by its name, so a count that holds makes
+/// nothing of it.
+#[cold]
+pub(crate) fn below((what, given): (&str, i64)) -> ext_php_rs::exception::PhpException {
+    failure::value_error(format!("{what} is a count from 0, not {given}"))
 }
 
 #[cfg(any(feature = "prose", feature = "redact"))]
