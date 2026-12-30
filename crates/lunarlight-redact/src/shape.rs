@@ -123,8 +123,10 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
     ),
     // Discord's webhooks, `discord.com/api/webhooks/` and the webhook's id,
     // with or without a version of the API, end in its token, and so does
-    // the URL an interaction is answered at, with the application's id and
-    // the interaction's token. The id is left.
+    // the URL an interaction is followed up at, with the application's id and
+    // the interaction's token. The URL an interaction is answered at,
+    // `interactions/`, the interaction's id and its token, is written so too,
+    // with `/callback` after it. The id is left.
     (
         "discord_webhook",
         concat!(
@@ -134,11 +136,36 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
             slash!(),
             "(?:v[0-9]+",
             slash!(),
-            ")?webhooks",
+            ")?(?:webhooks|interactions)",
             slash!(),
             "[0-9]+",
             slash!(),
             "([A-Za-z0-9._-]{20,})"
+        ),
+        None,
+        None,
+    ),
+    // Microsoft Teams' incoming webhooks, on a tenant's host of
+    // `webhook.office.com`: `webhookb2/`, the group's and the tenant's ids
+    // with an `@` between them, `IncomingWebhook/`, and then the webhook's
+    // own id, its owner's and, in those made later, a signature. What
+    // follows `IncomingWebhook/` goes; the group and the tenant are left.
+    (
+        "teams_webhook",
+        concat!(
+            r"\.webhook\.office\.com",
+            slash!(),
+            "webhookb2",
+            slash!(),
+            "[0-9A-Fa-f-]{36}(?:@|%40)[0-9A-Fa-f-]{36}",
+            slash!(),
+            "IncomingWebhook",
+            slash!(),
+            "([0-9A-Fa-f]{32}",
+            slash!(),
+            "[0-9A-Fa-f-]{36}(?:",
+            slash!(),
+            "[A-Za-z0-9_-]{20,})?)"
         ),
         None,
         None,
@@ -185,19 +212,64 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
         None,
         None,
     ),
-    ("gitlab", r"glpat-[A-Za-z0-9._-]{20,}", None, None),
+    // GitLab's tokens, by the prefixes its documentation of them names: of an
+    // agent, a CI/CD job (the `CI_JOB_TOKEN` a pipeline carries), a deploy
+    // token, a feed, an incoming mail, an OAuth application's secret, a
+    // personal or project access token, a pipeline trigger, a runner and a
+    // service account.
+    (
+        "gitlab",
+        r"gl(?:agent|cbt|dt|ft|imt|oas|pat|ptt|rt|soat)-[A-Za-z0-9._-]{20,}",
+        None,
+        None,
+    ),
+    // Atlassian's API tokens, `ATATT`, a digit and some 180 characters, and
+    // Bitbucket's app passwords, `ATBB` and 32 or more.
+    (
+        "atlassian",
+        r"ATATT[0-9][A-Za-z0-9_=-]{40,}|ATBB[A-Za-z0-9]{24,}",
+        None,
+        None,
+    ),
     (
         "google",
         r"ya29\.[A-Za-z0-9._-]{10,}|GOCSPX-[A-Za-z0-9_-]{10,}|AIza[A-Za-z0-9_-]{30,}",
         None,
         None,
     ),
-    // Slack's tokens, and `xapp-` for an app's, whose first piece is a version: without
-    // it, `xapp-` and a word are the name of a component.
+    // Slack's tokens, `xoxc-` and `xoxd-` of a browser's session among them, and
+    // `xapp-` for an app's, whose first piece is a version: without it, `xapp-` and a
+    // word are the name of a component.
     (
         "slack",
-        r"xox[abeoprs]-[A-Za-z0-9-]{10,}|xapp-[0-9]-[A-Za-z0-9-]{8,}",
+        r"xox[abcdeoprs]-[A-Za-z0-9-]{10,}|xapp-[0-9]-[A-Za-z0-9-]{8,}",
         None,
+        None,
+    ),
+    // A Discord bot's token: the bot's id in Base64, which opens with `M`, `N` or
+    // `O` as the id's first digit is written, a `.`, six characters of a time and
+    // a `.`, and the secret. It opens as words do, so what is before it is asked
+    // for as before an OpenAI key, and it is told from a dotted name by its proof.
+    (
+        "discord_bot",
+        concat!(
+            r"(?:^|[^A-Za-z0-9_-]|\\[nrt]|%[0-9A-Fa-f]{2})",
+            r"([MNO][A-Za-z0-9_-]{23,25}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,})"
+        ),
+        Some(RANDOM),
+        None,
+    ),
+    // Matrix's access tokens: Synapse's `syt_`, and the Matrix Authentication
+    // Service's `mat_`, `mct_` and `mcr_` for an access, a compatibility and a
+    // refresh token. `mat_` ends `format_`, so what is before it is asked for,
+    // and a name of words is told from a token by its proof.
+    (
+        "matrix",
+        concat!(
+            r"(?:^|[^A-Za-z0-9_-]|\\[nrt]|%[0-9A-Fa-f]{2})",
+            r"((?:syt|mat|mct|mcr)_[A-Za-z0-9_]{20,})"
+        ),
+        Some(RANDOM),
         None,
     ),
     (

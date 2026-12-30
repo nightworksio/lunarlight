@@ -214,6 +214,20 @@ fn a_vendors_key_is_taken_by_its_prefix_and_its_length() {
         ("digitalocean", joined("do<>r_v1_") + &body(64)),
         ("huggingface", joined("h<>f_") + &body(34)),
         ("pypi", joined("py<>pi-AgEI") + &body(61)),
+        ("gitlab", joined("gl<>cbt-") + &body(20)),
+        ("gitlab", joined("gl<>rt-") + &body(20)),
+        ("gitlab", joined("gl<>soat-") + &body(20)),
+        ("gitlab", joined("gl<>agent-") + &body(50)),
+        ("atlassian", joined("ATA<>TT3x") + &body(180)),
+        ("atlassian", joined("AT<>BB") + &body(32)),
+        ("slack", joined("xo<>xc-") + &body(40)),
+        ("slack", joined("xo<>xd-") + &body(40)),
+        (
+            "discord_bot",
+            "M".to_owned() + &body(23) + "." + &body(6) + "." + &body(38),
+        ),
+        ("matrix", joined("sy<>t_") + &body(30)),
+        ("matrix", joined("ma<>t_") + &body(36)),
     ];
     for (name, key) in keys {
         let shape = standard(name);
@@ -282,6 +296,22 @@ fn what_only_starts_like_a_vendors_key_is_left() {
         ("huggingface", joined("h<>f_") + &body(33)),
         ("pypi", "a pypi-server and its pypi-AgEI".to_owned()),
         ("pypi", joined("py<>pi-AgEI") + &body(60)),
+        ("gitlab", joined("gl<>rt-") + &body(19)),
+        ("gitlab", joined("gl<>xyz-") + &body(20)),
+        ("atlassian", joined("AT<>BB") + &body(23)),
+        (
+            "discord_bot",
+            "x".to_owned() + "M" + &body(23) + "." + &body(6) + "." + &body(27),
+        ),
+        (
+            "discord_bot",
+            "M".to_owned() + &"a".repeat(23) + ".abcdef." + &"a".repeat(27),
+        ),
+        (
+            "matrix",
+            "a format_specification_for_numbers_and_dates".to_owned(),
+        ),
+        ("matrix", "mat_transform_matrix_values_here".to_owned()),
     ];
     for (name, line) in near {
         assert_eq!(found(&standard(name), &line), none(), "{name} in {line}");
@@ -420,6 +450,13 @@ fn a_webhooks_secret_is_taken_from_its_path() {
             secret.clone(),
         ),
         (
+            "discord_webhook",
+            joined("https://disc<>ord.com/api/v10/interactions/123456789012345678/")
+                + &secret
+                + "/callback",
+            secret.clone(),
+        ),
+        (
             "telegram_bot",
             joined("https://api.tele<>gram.org/bot123456789:") + &secret + &body(3) + "/getMe",
             joined("123456789:") + &secret + &body(3),
@@ -451,6 +488,31 @@ fn a_webhooks_secret_is_taken_from_its_path() {
             assert_eq!(found(&shape, &line), [taken], "{name} in {line}");
         }
     }
+}
+
+#[test]
+fn a_teams_webhook_loses_what_follows_incoming_webhook() {
+    let id = "8c1f3a2e-4b5d-4e6f-9a0b-1c2d3e4f5a6b";
+    let hook = "0123456789abcdef0123456789abcdef";
+    let signed = joined("V2n0tAr3al<>Sig") + &body(30);
+    for tail in [String::new(), format!("/{signed}")] {
+        let taken = format!("{hook}/{id}{tail}");
+        let url = joined("https://contoso.webhook.off<>ice.com/webhookb2/")
+            + &format!("{id}@{id}/IncomingWebhook/{taken}");
+        for line in written_ways(&url) {
+            let slash = if line.contains("%2F") {
+                "%2F"
+            } else if line.contains(r"\/") {
+                r"\/"
+            } else {
+                "/"
+            };
+            let taken = taken.replace('/', slash);
+            assert_eq!(found(&standard("teams_webhook"), &line), [taken], "{line}");
+        }
+    }
+    let near = joined("https://contoso.webhook.off<>ice.com/webhookb2/") + "{group}@{tenant}";
+    assert_eq!(found(&standard("teams_webhook"), &near), none());
 }
 
 #[test]
@@ -742,6 +804,10 @@ const WITHOUT_A_ROW: &[(&str, &str)] = &[
         "a URL of one host, whose token is told by its letters",
     ),
     (
+        "teams_webhook",
+        "a URL of one host, whose ids are told by their letters",
+    ),
+    (
         "telegram_bot",
         "a number is what the token opens with, so it is told by its letters",
     ),
@@ -751,6 +817,10 @@ const WITHOUT_A_ROW: &[(&str, &str)] = &[
     ),
     ("netrc", "a line of a file"),
     ("jwt", "that rule looks for one by this same pattern"),
+    (
+        "discord_bot",
+        "a token that opens with a capital alone, as words do, told by its three parts",
+    ),
     ("iban", "an account's number, which is no credential"),
     ("bsn", "a person's number, which is no credential"),
 ];
