@@ -12,10 +12,10 @@ import "github.com/nightworksio/lunarlight-go/session"
 
 random := make([]byte, 32)
 _, _ = rand.Read(random)
-drawn, err := session.Draw(random) // set drawn.ID.Expose() as the cookie, keep the session under drawn.Key
-key, err := session.Key(secret.New(cookie))
-standing, err := session.StandingOf(created, seen, now, session.Limits{})
-sent, err := session.Check([]string{"https://notes.example"}, session.Request{Method: "POST", Site: session.Header{site}})
+drawn, err := session.Draw(ctx, random) // set drawn.ID.Expose() as the cookie, keep the session under drawn.Key
+key, err := session.Key(ctx, secret.New(cookie))
+standing, err := session.StandingOf(ctx, created, seen, now, session.Limits{})
+sent, err := session.Check(ctx, []string{"https://notes.example"}, session.Request{Method: "POST", Site: session.Header{site}})
 ```
 
 `Draw` draws an id from random bytes the caller hands, as a component

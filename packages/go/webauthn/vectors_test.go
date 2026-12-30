@@ -1,6 +1,7 @@
 package webauthn_test
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -58,11 +59,11 @@ func answer(name string, given map[string]any) (any, error) {
 	kind := strings.Split(name, "/")[0]
 	switch kind {
 	case "record":
-		return webauthn.Record(text(given, "record"))
+		return webauthn.Record(context.Background(), text(given, "record"))
 	case "ceremony":
-		return webauthn.Ceremony(text(given, "ceremony"))
+		return webauthn.Ceremony(context.Background(), text(given, "ceremony"))
 	}
-	party, err := webauthn.NewRelyingParty(text(given, "configuration"))
+	party, err := webauthn.NewRelyingParty(context.Background(), text(given, "configuration"))
 	if err != nil {
 		return nil, err
 	}
@@ -78,15 +79,15 @@ func answer(name string, given map[string]any) (any, error) {
 		}
 		user := webauthn.User{ID: id, Name: text(person, "name"), DisplayName: text(person, "display_name")}
 		excluded, _ := vectors.Texts(given["excluded"])
-		return shown(party.BeginRegistration(user, at(given), random, excluded))
+		return shown(party.BeginRegistration(context.Background(), user, at(given), random, excluded))
 	case "authentication-options":
 		allowed, _ := vectors.Texts(given["allowed"])
-		return shown(party.BeginAuthentication(at(given), random, allowed))
+		return shown(party.BeginAuthentication(context.Background(), at(given), random, allowed))
 	case "registration":
-		done, err := party.FinishRegistration(text(given, "ceremony"), text(given, "response"), at(given))
+		done, err := party.FinishRegistration(context.Background(), text(given, "ceremony"), text(given, "response"), at(given))
 		return map[string]any{"record": done.Record, "user_verified": done.UserVerified, "extensions": hexed(done.Extensions)}, err
 	case "authentication":
-		done, err := party.FinishAuthentication(text(given, "ceremony"), text(given, "response"), text(given, "record"), at(given))
+		done, err := party.FinishAuthentication(context.Background(), text(given, "ceremony"), text(given, "response"), text(given, "record"), at(given))
 		return map[string]any{
 			"record": done.Record, "user_verified": done.UserVerified,
 			"counter_regressed": done.CounterRegressed, "extensions": hexed(done.Extensions),

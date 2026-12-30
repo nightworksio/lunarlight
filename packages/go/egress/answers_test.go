@@ -1,6 +1,7 @@
 package egress
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -45,14 +46,33 @@ func TestOnlyNullHoldsAConnectionToNoAddress(t *testing.T) {
 func TestAListThatWasLostLetsNoHostThrough(t *testing.T) {
 	var lost []string
 	for name, hosts := range map[string]Hosts{"nil": OnlyTo(lost...), "empty": OnlyTo()} {
-		policy, err := New(Policy{Hosts: hosts, Outward: InternalAllowed})
+		policy, err := New(t.Context(), Policy{Hosts: hosts, Outward: InternalAllowed})
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = policy.Dialing(Dial{Host: "192.0.2.1", Port: 443, TLS: true}, nil)
+		_, err = policy.Dialing(t.Context(), Dial{Host: "192.0.2.1", Port: 443, TLS: true}, nil)
 		var refused *RefusedError
 		if !errors.As(err, &refused) {
 			t.Errorf("%s hosts let a connection through: %v", name, err)
 		}
+	}
+}
+
+func TestTheResolverIsHandedTheContextOfTheCallThatAsks(t *testing.T) {
+	type key struct{}
+	ctx := context.WithValue(t.Context(), key{}, "the call's")
+	policy, err := New(ctx, Policy{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer policy.Close()
+	var handed any
+	resolve := func(asked context.Context, host string) ([]string, error) {
+		handed = asked.Value(key{})
+		return []string{"93.184.216.34"}, nil
+	}
+	passed, err := policy.Dialing(ctx, Dial{Host: "api.example", Port: 443, TLS: true}, resolve)
+	if err != nil || handed != "the call's" {
+		t.Fatalf("the resolver is handed %v, and the dial answers %v, %v", handed, passed, err)
 	}
 }

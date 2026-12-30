@@ -2,6 +2,7 @@ package trace
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -42,20 +43,20 @@ type Endpoint struct {
 
 // JSONEndpoint is the collector at url, the whole address what is held is
 // posted to as OTLP in JSON, each request carrying headers.
-func JSONEndpoint(url secret.Secret, headers ...SecretHeader) (*Endpoint, error) {
-	return newEndpoint(JSON, url, "", headers)
+func JSONEndpoint(ctx context.Context, url secret.Secret, headers ...SecretHeader) (*Endpoint, error) {
+	return newEndpoint(ctx, JSON, url, "", headers)
 }
 
 // ProtobufEndpoint is the collector at url, posted to as OTLP in binary
 // protobuf, each request carrying headers.
-func ProtobufEndpoint(url secret.Secret, headers ...SecretHeader) (*Endpoint, error) {
-	return newEndpoint(Protobuf, url, "", headers)
+func ProtobufEndpoint(ctx context.Context, url secret.Secret, headers ...SecretHeader) (*Endpoint, error) {
+	return newEndpoint(ctx, Protobuf, url, "", headers)
 }
 
 // GRPCEndpoint is the collector at origin, sent signal over gRPC to the
 // path of its service, each request carrying headers.
-func GRPCEndpoint(origin secret.Secret, signal Signal, headers ...SecretHeader) (*Endpoint, error) {
-	return newEndpoint(GRPC, origin, signal, headers)
+func GRPCEndpoint(ctx context.Context, origin secret.Secret, signal Signal, headers ...SecretHeader) (*Endpoint, error) {
+	return newEndpoint(ctx, GRPC, origin, signal, headers)
 }
 
 // made is an endpoint as the engine made it.
@@ -66,7 +67,7 @@ type made struct {
 
 // newEndpoint is the endpoint of encoding at url, for signal where it is
 // sent over gRPC, its address and each header lent as a secret's handle.
-func newEndpoint(encoding Encoding, url secret.Secret, signal Signal, headers []SecretHeader) (*Endpoint, error) {
+func newEndpoint(ctx context.Context, encoding Encoding, url secret.Secret, signal Signal, headers []SecretHeader) (*Endpoint, error) {
 	var secrets []secret.Secret
 	given := map[string]any{"encoding": string(encoding)}
 	given["url"] = []map[string]any{{"secret": lend.Place(url, &secrets)}}
@@ -78,7 +79,7 @@ func newEndpoint(encoding Encoding, url secret.Secret, signal Signal, headers []
 	if signal != "" {
 		given["signal"] = string(signal)
 	}
-	held, err := native.Run(component, func(f *native.Frame) (made, error) {
+	held, err := native.Run(ctx, component, func(f *native.Frame) (made, error) {
 		if _, err := f.Call("lunarlight_trace_endpoint_new", f.JSON(given), lend.Secrets(f, secrets), f.OutHandle()); err != nil {
 			return made{}, err
 		}
@@ -186,10 +187,10 @@ type handedOver struct {
 // bound to the hosts it was: whoever sends it may be led elsewhere by its
 // answer. A list of hosts is read by the engine, so it is made once the
 // call that took the export has ended.
-func (h *handedOver) made() (*Export, error) {
+func (h *handedOver) made(ctx context.Context) (*Export, error) {
 	secrets := make([]secret.Secret, 0, len(h.secrets))
 	for _, one := range h.secrets {
-		held, err := one.secret()
+		held, err := one.secret(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -213,7 +214,7 @@ type hostsOf struct {
 }
 
 // secret is the secret, with its name and its hosts.
-func (c crossed) secret() (secret.Secret, error) {
+func (c crossed) secret(ctx context.Context) (secret.Secret, error) {
 	held := secret.New(c.value)
 	if c.named {
 		held = secret.NewNamed(c.name, c.value)
@@ -221,7 +222,7 @@ func (c crossed) secret() (secret.Secret, error) {
 	if c.bound == nil {
 		return held, nil
 	}
-	hosts, err := secret.NewBound(c.bound.Hosts...)
+	hosts, err := secret.NewBound(ctx, c.bound.Hosts...)
 	if err != nil {
 		return secret.Secret{}, err
 	}
@@ -472,9 +473,10 @@ func (e *UnansweredError) Error() string {
 	return "the collector did not answer (" + string(e.Why) + ")"
 }
 
-// Send is a client: it sends an export's request, and answers what the
-// collector answered, or an [*UnansweredError] where it did not answer.
-type Send func(export *Export) (Sent, error)
+// Send is a client: it sends an export's request in ctx, the context of
+// the call that flushes, and answers what the collector answered, or an
+// [*UnansweredError] where it did not answer.
+type Send func(ctx context.Context, export *Export) (Sent, error)
 
 // answer is what a sender answered, as the engine reads it, and its body.
 // An error that is no [*UnansweredError] is a request that broke.
@@ -492,13 +494,13 @@ func answer(sent Sent, err error) (map[string]any, []byte) {
 
 // settle counts, by the engine's function named, what a sender answered
 // of export, and gives how many records the collector took.
-func settle(function string, handle *native.Handle, export *Export, sent Sent, err error) (int, error) {
+func settle(ctx context.Context, function string, handle *native.Handle, export *Export, sent Sent, err error) (int, error) {
 	written, body := answer(sent, err)
 	records := uint32(0)
 	if export != nil {
 		records = uint32(export.records)
 	}
-	taken, failed := native.Run(component, func(f *native.Frame) (uint32, error) {
+	taken, failed := native.Run(ctx, component, func(f *native.Frame) (uint32, error) {
 		if _, err := f.Call(function, f.Handle(handle), f.U32(records), f.JSON(written), f.Bytes(body), f.OutSize()); err != nil {
 			return 0, err
 		}
@@ -510,24 +512,30 @@ func settle(function string, handle *native.Handle, export *Export, sent Sent, e
 	return int(taken), nil
 }
 
-// flush takes what take takes and sends it through send, at most rounds
-// times, settling each answer, and gives how many records the collector
-// took. An error of send that is no [*UnansweredError] is answered as it
-// is, the records it was sending counted as failed.
-func flush(rounds int, take func() (*Export, error), settled func(*Export, Sent, error) (int, error), send Send) (int, error) {
+// flush takes what take takes and sends it through send in ctx, at most
+// rounds times, settling each answer, and gives how many records the
+// collector took. An error of send that is no [*UnansweredError] is
+// answered as it is, the records it was sending counted as failed. An
+// answer is settled whether or not ctx was given up while it was sent, so
+// what was taken is counted either way.
+func flush(
+	ctx context.Context, rounds int, take func(context.Context) (*Export, error),
+	settled func(context.Context, *Export, Sent, error) (int, error), send Send,
+) (int, error) {
 	total := 0
+	settling := context.WithoutCancel(ctx)
 	for range rounds {
-		export, err := take()
+		export, err := take(ctx)
 		if err != nil || export == nil {
 			return total, err
 		}
-		sent, err := send(export)
+		sent, err := send(ctx, export)
 		var unanswered *UnansweredError
 		if err != nil && !errors.As(err, &unanswered) {
-			_, _ = settled(export, Sent{}, err)
+			_, _ = settled(settling, export, Sent{}, err)
 			return total, err
 		}
-		taken, err := settled(export, sent, err)
+		taken, err := settled(settling, export, sent, err)
 		total += taken
 		if err != nil {
 			return total, err

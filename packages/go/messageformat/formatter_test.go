@@ -12,7 +12,7 @@ import (
 // Text is refused, whatever more it has, as an answer with no value is in
 // every language.
 func TestAnAnswerWithNoValueIsItsTextAlone(t *testing.T) {
-	message, err := messageformat.Parse("{|x| :own}", messageformat.MF2)
+	message, err := messageformat.Parse(t.Context(), "{|x| :own}", messageformat.MF2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -20,7 +20,7 @@ func TestAnAnswerWithNoValueIsItsTextAlone(t *testing.T) {
 		own := messageformat.FormatFunction(func(messageformat.Call) (messageformat.Resolved, error) {
 			return answered, nil
 		})
-		return messageformat.NewFormatter("en").WithIsolate(false).WithFunction("own", own).Format(message, nil)
+		return messageformat.NewFormatter("en").WithIsolate(false).WithFunction("own", own).Format(t.Context(), message, nil)
 	}
 	written, err := format(messageformat.Resolved{Text: "y"})
 	if err != nil || written.Text != "y" {

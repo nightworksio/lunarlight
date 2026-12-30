@@ -8,11 +8,11 @@ in the module `github.com/nightworksio/lunarlight-go`.
 ```go
 import "github.com/nightworksio/lunarlight-go/locale"
 
-tag, err := locale.ParseTag("nl-be")    // nl-BE
-most, err := tag.Maximize()             // nl-Latn-BE
-posix, err := tag.Spelled(locale.POSIX) // nl_BE.UTF-8
-accept, err := locale.ReadAcceptLanguage("fr;q=0.5, nl-BE")
-best, err := accept.Lookup(available)   // one of available, or nil
+tag, err := locale.ParseTag(ctx, "nl-be")    // nl-BE
+most, err := tag.Maximize(ctx)              // nl-Latn-BE
+posix, err := tag.Spelled(ctx, locale.POSIX) // nl_BE.UTF-8
+accept, err := locale.ReadAcceptLanguage(ctx, "fr;q=0.5, nl-BE")
+best, err := accept.Lookup(ctx, available)   // one of available, or nil
 ```
 
 A `Tag` and a `Range` are read from their text, which may be any bytes, as

@@ -1,6 +1,7 @@
 package hls_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -52,7 +53,7 @@ func options(given map[string]any) (hls.Options, error) {
 // and read back: every address is where it was, and is the one it was
 // replaced with.
 func rewritten(data []byte, read hls.Options, given map[string]any) (any, error) {
-	before, err := hls.Read(data, read)
+	before, err := hls.Read(context.Background(), data, read)
 	if err != nil {
 		return nil, err
 	}
@@ -67,11 +68,11 @@ func rewritten(data []byte, read hls.Options, given map[string]any) (any, error)
 		}
 		replace = append(replace, replaced)
 	}
-	written, err := hls.Rewrite(data, read, replace)
+	written, err := hls.Rewrite(context.Background(), data, read, replace)
 	if err != nil {
 		return nil, err
 	}
-	after, err := hls.Read([]byte(written), read)
+	after, err := hls.Read(context.Background(), []byte(written), read)
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +97,7 @@ func answer(name string, given map[string]any) (any, error) {
 	kind := strings.Split(name, "/")[0]
 	if kind == "value" {
 		written, _ := vectors.Text(given["value"])
-		value, ok, err := hls.Value(written)
+		value, ok, err := hls.Value(context.Background(), written)
 		if !ok {
 			return nil, err
 		}
@@ -112,7 +113,7 @@ func answer(name string, given map[string]any) (any, error) {
 	}
 	switch kind {
 	case "read":
-		return hls.Read(data, read)
+		return hls.Read(context.Background(), data, read)
 	case "rewrite":
 		return rewritten(data, read, given)
 	default:

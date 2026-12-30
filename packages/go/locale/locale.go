@@ -1,6 +1,7 @@
 package locale
 
 import (
+	"context"
 	"errors"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
@@ -99,8 +100,8 @@ func tagged(f *native.Frame) (*Tag, error) {
 }
 
 // tagOf is the tag the call name answers of args.
-func tagOf(name string, args func(f *native.Frame) []native.Arg) (*Tag, error) {
-	tag, err := native.Run(component, func(f *native.Frame) (*Tag, error) {
+func tagOf(ctx context.Context, name string, args func(f *native.Frame) []native.Arg) (*Tag, error) {
+	tag, err := native.Run(ctx, component, func(f *native.Frame) (*Tag, error) {
 		if _, err := f.Call(name, append(args(f), f.OutHandle())...); err != nil {
 			return nil, err
 		}
@@ -111,36 +112,36 @@ func tagOf(name string, args func(f *native.Frame) []native.Arg) (*Tag, error) {
 
 // ParseTag is the tag text writes. It refuses text with a [*TagError] of
 // kind `too_long`, `not_utf8`, `malformed` or `repeated`.
-func ParseTag(text string) (*Tag, error) {
-	return tagOf("lunarlight_tag_parse", func(f *native.Frame) []native.Arg {
+func ParseTag(ctx context.Context, text string) (*Tag, error) {
+	return tagOf(ctx, "lunarlight_tag_parse", func(f *native.Frame) []native.Arg {
 		return []native.Arg{f.Text(text)}
 	})
 }
 
 // Named is the language name is the English or the own name of, matched
 // without case or accents, and false where it is none.
-func Named(name string) (*Tag, bool, error) {
-	tag, err := tagOf("lunarlight_tag_named", func(f *native.Frame) []native.Arg {
+func Named(ctx context.Context, name string) (*Tag, bool, error) {
+	tag, err := tagOf(ctx, "lunarlight_tag_named", func(f *native.Frame) []native.Arg {
 		return []native.Arg{f.Text(name)}
 	})
 	return tag, tag != nil, err
 }
 
 // ReadSpelled is the language text spells in the system spelling.
-func ReadSpelled(spelling Spelling, text string) (*Tag, error) {
-	return tagOf("lunarlight_locale_read_spelled", func(f *native.Frame) []native.Arg {
+func ReadSpelled(ctx context.Context, spelling Spelling, text string) (*Tag, error) {
+	return tagOf(ctx, "lunarlight_locale_read_spelled", func(f *native.Frame) []native.Arg {
 		return []native.Arg{f.Text(string(spelling)), f.Text(text)}
 	})
 }
 
 // ReadAnySpelled is the language text spells in whichever system wrote it,
 // and that system, told from the marks only it makes.
-func ReadAnySpelled(text string) (*Tag, Spelling, error) {
+func ReadAnySpelled(ctx context.Context, text string) (*Tag, Spelling, error) {
 	type read struct {
 		tag      *Tag
 		spelling Spelling
 	}
-	found, err := native.Run(component, func(f *native.Frame) (read, error) {
+	found, err := native.Run(ctx, component, func(f *native.Frame) (read, error) {
 		if _, err := f.Call("lunarlight_locale_read_any_spelled", f.Text(text), f.OutHandle(), f.OutStr()); err != nil {
 			return read{}, err
 		}
@@ -169,8 +170,8 @@ func (t *Tag) Close() { t.handle.Close() }
 // Parts is its parts: `tag`, the whole, and `language`, `extlang`,
 // `script`, `region`, `variants` (a list), `extensions` and `private_use`
 // where it has them.
-func (t *Tag) Parts() (map[string]any, error) {
-	parts, err := native.Run(component, func(f *native.Frame) (map[string]any, error) {
+func (t *Tag) Parts(ctx context.Context) (map[string]any, error) {
+	parts, err := native.Run(ctx, component, func(f *native.Frame) (map[string]any, error) {
 		if _, err := f.Call("lunarlight_tag_parts", f.Handle(t.handle), f.OutBuffer()); err != nil {
 			return nil, err
 		}
@@ -181,29 +182,29 @@ func (t *Tag) Parts() (map[string]any, error) {
 }
 
 // derived is the tag the call name answers of this one.
-func (t *Tag) derived(name string) (*Tag, error) {
-	return tagOf(name, func(f *native.Frame) []native.Arg {
+func (t *Tag) derived(ctx context.Context, name string) (*Tag, error) {
+	return tagOf(ctx, name, func(f *native.Frame) []native.Arg {
 		return []native.Arg{f.Handle(t.handle)}
 	})
 }
 
 // Canonical is the one form of the tags that mean the same (RFC 5646,
 // 4.5).
-func (t *Tag) Canonical() (*Tag, error) { return t.derived("lunarlight_tag_canonical") }
+func (t *Tag) Canonical(ctx context.Context) (*Tag, error) { return t.derived(ctx, "lunarlight_tag_canonical") }
 
 // Maximize is the tag with the script and region it leaves out, as CLDR
 // finds them likely. It refuses with a [*TagError] of kind
 // `no_likely_subtags` a language CLDR knows nothing of.
-func (t *Tag) Maximize() (*Tag, error) { return t.derived("lunarlight_tag_maximize") }
+func (t *Tag) Maximize(ctx context.Context) (*Tag, error) { return t.derived(ctx, "lunarlight_tag_maximize") }
 
 // Minimize is the shortest tag that [Tag.Maximize] gives the same tag for.
-func (t *Tag) Minimize() (*Tag, error) { return t.derived("lunarlight_tag_minimize") }
+func (t *Tag) Minimize(ctx context.Context) (*Tag, error) { return t.derived(ctx, "lunarlight_tag_minimize") }
 
 // Validate asks the IANA registry whether each subtag exists. It refuses
 // with a [*TagError] of kind `unregistered`, with the first subtag that
 // does not exist.
-func (t *Tag) Validate() error {
-	_, err := native.Run(component, func(f *native.Frame) (struct{}, error) {
+func (t *Tag) Validate(ctx context.Context) error {
+	_, err := native.Run(ctx, component, func(f *native.Frame) (struct{}, error) {
 		_, err := f.Call("lunarlight_tag_validate", f.Handle(t.handle))
 		return struct{}{}, err
 	})
@@ -211,12 +212,12 @@ func (t *Tag) Validate() error {
 }
 
 // name is what the call name answers of the tag, and whether it answers.
-func (t *Tag) name(name string) (string, bool, error) {
+func (t *Tag) name(ctx context.Context, name string) (string, bool, error) {
 	type said struct {
 		text  string
 		found bool
 	}
-	found, err := native.Run(component, func(f *native.Frame) (said, error) {
+	found, err := native.Run(ctx, component, func(f *native.Frame) (said, error) {
 		if _, err := f.Call(name, f.Handle(t.handle), f.OutBuffer()); err != nil {
 			return said{}, err
 		}
@@ -228,15 +229,15 @@ func (t *Tag) name(name string) (string, bool, error) {
 
 // EnglishName is what CLDR calls the language in English, and false where
 // it calls it nothing.
-func (t *Tag) EnglishName() (string, bool, error) { return t.name("lunarlight_tag_english_name") }
+func (t *Tag) EnglishName(ctx context.Context) (string, bool, error) { return t.name(ctx, "lunarlight_tag_english_name") }
 
 // OwnName is what CLDR calls the language in that language, and false
 // where it calls it nothing.
-func (t *Tag) OwnName() (string, bool, error) { return t.name("lunarlight_tag_own_name") }
+func (t *Tag) OwnName(ctx context.Context) (string, bool, error) { return t.name(ctx, "lunarlight_tag_own_name") }
 
 // Direction is which way the language is written.
-func (t *Tag) Direction() (Direction, error) {
-	direction, err := native.Run(component, func(f *native.Frame) (Direction, error) {
+func (t *Tag) Direction(ctx context.Context) (Direction, error) {
+	direction, err := native.Run(ctx, component, func(f *native.Frame) (Direction, error) {
 		if _, err := f.Call("lunarlight_tag_direction", f.Handle(t.handle), f.OutStr()); err != nil {
 			return "", err
 		}
@@ -248,8 +249,8 @@ func (t *Tag) Direction() (Direction, error) {
 
 // Spelled is the tag as the system spelling spells it. It refuses with a
 // [*TagError] of kind `unspellable`, with the part that cannot be said.
-func (t *Tag) Spelled(spelling Spelling) (string, error) {
-	text, err := native.Run(component, func(f *native.Frame) (string, error) {
+func (t *Tag) Spelled(ctx context.Context, spelling Spelling) (string, error) {
+	text, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
 		if _, err := f.Call("lunarlight_locale_write_spelled", f.Text(string(spelling)), f.Handle(t.handle), f.OutBuffer()); err != nil {
 			return "", err
 		}

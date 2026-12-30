@@ -10,7 +10,7 @@ import (
 )
 
 func TestARefusalSaysItsMessageByIdAndWithholdsWhatIsPrivate(t *testing.T) {
-	_, err := locale.ParseTag("en-$")
+	_, err := locale.ParseTag(t.Context(), "en-$")
 	var said *lunarlight.Error
 	if !errors.As(err, &said) {
 		t.Fatalf("a malformed tag is refused by the engine, not as %v", err)

@@ -2,6 +2,7 @@ package cloudevents_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -23,7 +24,7 @@ const ticket = "tkt_n0t-a-real-one-7c"
 // made is the event id with options, which are to their rules.
 func made(t *testing.T, id string, options ...cloudevents.Option) cloudevents.Event {
 	t.Helper()
-	event, err := cloudevents.New(id, "/s", "t", options...)
+	event, err := cloudevents.New(context.Background(), id, "/s", "t", options...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,11 +128,11 @@ func TestNothingPrintedShowsAValue(t *testing.T) {
 	event := made(t, "1",
 		cloudevents.WithSubject(ticket), cloudevents.WithExtension("key", ticket),
 		cloudevents.WithJSON([]byte(`"`+ticket+`"`)))
-	message, err := cloudevents.Binary(event)
+	message, err := cloudevents.Binary(context.Background(), event)
 	if err != nil {
 		t.Fatal(err)
 	}
-	received, err := cloudevents.Read(message.Header, message.Body, cloudevents.DefaultLimits())
+	received, err := cloudevents.Read(context.Background(), message.Header, message.Body, cloudevents.DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +169,7 @@ func TestNothingPrintedShowsAValue(t *testing.T) {
 }
 
 func TestARefusalNamesItsAttributeAndItsEvent(t *testing.T) {
-	_, err := cloudevents.New("1", "/s", "t", cloudevents.WithSubject(ticket+"\n"))
+	_, err := cloudevents.New(context.Background(), "1", "/s", "t", cloudevents.WithSubject(ticket+"\n"))
 	refused := refusal(t, err)
 	if refused.Kind() != cloudevents.KindCharacters || refused.Attribute != "subject" || refused.Event != -1 {
 		t.Errorf("it is refused for %s, %q, %d", refused.Kind(), refused.Attribute, refused.Event)
@@ -177,7 +178,7 @@ func TestARefusalNamesItsAttributeAndItsEvent(t *testing.T) {
 		t.Errorf("it says %v", err)
 	}
 	batch := `[{"specversion":"1.0","id":"1","source":"/s","type":"t"},{}]`
-	_, err = cloudevents.ReadBatch([]byte(batch), cloudevents.DefaultLimits())
+	_, err = cloudevents.ReadBatch(context.Background(), []byte(batch), cloudevents.DefaultLimits())
 	refused = refusal(t, err)
 	if refused.Attribute != "specversion" || refused.Event != 1 {
 		t.Errorf("it is refused about %q of event %d", refused.Attribute, refused.Event)
@@ -210,7 +211,7 @@ func TestAnAttributeThatIsNoUTF8IsRefusedAndNeverChanged(t *testing.T) {
 		"dataschema": cloudevents.WithSchema(broken), "datacontenttype": cloudevents.WithContentType(broken),
 		"x": cloudevents.WithExtension("x", broken),
 	} {
-		_, err := cloudevents.New("1", "/s", "t", option)
+		_, err := cloudevents.New(context.Background(), "1", "/s", "t", option)
 		refused := refusal(t, err)
 		if refused.Kind() != cloudevents.KindCharacters || refused.Attribute != attribute {
 			t.Errorf("%s is refused for %s, %q", attribute, refused.Kind(), refused.Attribute)
@@ -223,7 +224,7 @@ func TestAnAttributeThatIsNoUTF8IsRefusedAndNeverChanged(t *testing.T) {
 
 func TestARequiredAttributeThatIsNoUTF8IsRefused(t *testing.T) {
 	for _, parts := range [][3]string{{broken, "/s", "t"}, {"1", broken, "t"}, {"1", "/s", broken}} {
-		_, err := cloudevents.New(parts[0], parts[1], parts[2])
+		_, err := cloudevents.New(context.Background(), parts[0], parts[1], parts[2])
 		if refusal(t, err).Kind() != cloudevents.KindCharacters {
 			t.Errorf("it is refused with %v", err)
 		}
@@ -235,7 +236,7 @@ func TestDataThatIsNoUTF8IsRefusedAndNeverChanged(t *testing.T) {
 	for _, option := range []cloudevents.Option{
 		cloudevents.WithJSON([]byte(`"` + broken + `"`)), cloudevents.WithText(broken),
 	} {
-		_, err := cloudevents.New("1", "/s", "t", option)
+		_, err := cloudevents.New(context.Background(), "1", "/s", "t", option)
 		refused := refusal(t, err)
 		if refused.Kind() != cloudevents.KindData || refused.Attribute != "data" || refused.Event != -1 {
 			t.Errorf("data is refused for %s, %q", refused.Kind(), refused.Attribute)
@@ -251,7 +252,7 @@ type tenant string
 
 func TestAnExtensionOfNoTypeIsRefused(t *testing.T) {
 	for _, value := range []any{1.5, 5.0, nil, int64(1) << 31, []int{1}, []byte("x"), tenant("x")} {
-		_, err := cloudevents.New("1", "/s", "t", cloudevents.WithExtension("a", value))
+		_, err := cloudevents.New(context.Background(), "1", "/s", "t", cloudevents.WithExtension("a", value))
 		if refused := refusal(t, err); refused.Kind() != cloudevents.KindType || refused.Attribute != "a" {
 			t.Errorf("%v is refused for %s, %q", value, refused.Kind(), refused.Attribute)
 		}
@@ -263,11 +264,11 @@ func TestAnEventReadToAGreaterDepthIsWrittenAgain(t *testing.T) {
 		strings.Repeat("[", 200) + strings.Repeat("]", 200) + `}`
 	// Limits past what the engine counts are the most it does.
 	limits := cloudevents.Limits{Bytes: math.MaxInt, Depth: math.MaxInt, Extensions: math.MaxInt, Events: math.MaxInt}
-	event, err := cloudevents.ReadJSON([]byte(document), limits)
+	event, err := cloudevents.ReadJSON(context.Background(), []byte(document), limits)
 	if err != nil {
 		t.Fatal(err)
 	}
-	written, err := cloudevents.WriteJSON(event)
+	written, err := cloudevents.WriteJSON(context.Background(), event)
 	if err != nil || string(written) != document {
 		t.Errorf("it is written as %s, %v", written, err)
 	}
@@ -308,7 +309,7 @@ func TestALimitLeftZeroIsTheDefaultAndOneBelowTakesNone(t *testing.T) {
 		{event(""), cloudevents.Limits{Bytes: none.Bytes}, cloudevents.KindTooLarge},
 		{event(""), cloudevents.Limits{Depth: none.Depth}, cloudevents.KindTooDeep},
 	} {
-		_, err := cloudevents.ReadJSON([]byte(one.document), one.limits)
+		_, err := cloudevents.ReadJSON(context.Background(), []byte(one.document), one.limits)
 		kind := ""
 		if err != nil {
 			kind = refusal(t, err).Kind()
@@ -320,39 +321,39 @@ func TestALimitLeftZeroIsTheDefaultAndOneBelowTakesNone(t *testing.T) {
 	batch := func(count int) []byte {
 		return []byte("[" + strings.TrimSuffix(strings.Repeat(event("")+",", count), ",") + "]")
 	}
-	if events, err := cloudevents.ReadBatch(batch(defaults.Events), cloudevents.Limits{}); err != nil || len(events) != defaults.Events {
+	if events, err := cloudevents.ReadBatch(context.Background(), batch(defaults.Events), cloudevents.Limits{}); err != nil || len(events) != defaults.Events {
 		t.Errorf("as many events as the default are read as %d, %v", len(events), err)
 	}
-	_, err := cloudevents.ReadBatch(batch(defaults.Events+1), cloudevents.Limits{})
+	_, err := cloudevents.ReadBatch(context.Background(), batch(defaults.Events+1), cloudevents.Limits{})
 	if refusal(t, err).Kind() != cloudevents.KindTooManyEvents {
 		t.Errorf("one event more than the default is refused with %v", err)
 	}
-	_, err = cloudevents.ReadBatch(batch(1), cloudevents.Limits{Events: none.Events})
+	_, err = cloudevents.ReadBatch(context.Background(), batch(1), cloudevents.Limits{Events: none.Events})
 	if refusal(t, err).Kind() != cloudevents.KindTooManyEvents {
 		t.Errorf("an event past none is refused with %v", err)
 	}
 }
 
 func TestABatchIsWrittenAndReadInItsOrder(t *testing.T) {
-	batch, err := cloudevents.WriteBatch([]cloudevents.Event{made(t, "1"), made(t, "2")})
+	batch, err := cloudevents.WriteBatch(context.Background(), []cloudevents.Event{made(t, "1"), made(t, "2")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	events, err := cloudevents.ReadBatch(batch, cloudevents.DefaultLimits())
+	events, err := cloudevents.ReadBatch(context.Background(), batch, cloudevents.DefaultLimits())
 	if err != nil || len(events) != 2 || events[0].ID() != "1" || events[1].ID() != "2" {
 		t.Errorf("the batch is read as %v, %v", events, err)
 	}
 }
 
 func TestAHeaderThatIsNoEventsIsPassedOver(t *testing.T) {
-	message, err := cloudevents.Binary(made(t, "1", cloudevents.WithExtension("tenant", "acme")))
+	message, err := cloudevents.Binary(context.Background(), made(t, "1", cloudevents.WithExtension("tenant", "acme")))
 	if err != nil {
 		t.Fatal(err)
 	}
 	header := message.Header.Clone()
 	header.Set("Authorization", "Bearer "+ticket)
 	header.Set("Cex", "x")
-	received, err := cloudevents.Read(header, message.Body, cloudevents.DefaultLimits())
+	received, err := cloudevents.Read(context.Background(), header, message.Body, cloudevents.DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -365,10 +366,10 @@ func TestAHeaderThatIsNoEventsIsPassedOver(t *testing.T) {
 	// The limit counts the headers of the event alone.
 	limits := cloudevents.DefaultLimits()
 	limits.Bytes = len("specversion1.0id1source/stypettenantacme")
-	if _, err := cloudevents.Read(header, message.Body, limits); err != nil {
+	if _, err := cloudevents.Read(context.Background(), header, message.Body, limits); err != nil {
 		t.Errorf("the headers of the event are counted with others: %v", err)
 	}
-	_, err = cloudevents.Read(http.Header{}, nil, limits)
+	_, err = cloudevents.Read(context.Background(), http.Header{}, nil, limits)
 	if refusal(t, err).Kind() != cloudevents.KindMissing {
 		t.Errorf("a message that is no event is refused with %v", err)
 	}

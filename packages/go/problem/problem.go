@@ -1,6 +1,7 @@
 package problem
 
 import (
+	"context"
 	"encoding/json"
 	"math"
 	"time"
@@ -268,8 +269,8 @@ type Documented struct {
 // names no index, and one past the codes the engine keeps, and a member
 // the document does not take with [ErrName], [ErrReserved], [ErrRepeated],
 // [ErrTooMany], [ErrTooLong], [ErrTooDeep] or [ErrJSON].
-func Document(p Problem) (Documented, error) {
-	return native.Run(component, func(f *native.Frame) (Documented, error) {
+func Document(ctx context.Context, p Problem) (Documented, error) {
+	return native.Run(ctx, component, func(f *native.Frame) (Documented, error) {
 		var documented Documented
 		if _, err := f.Call("lunarlight_problem_document", f.JSON(p.written()), f.OutBuffer()); err != nil {
 			return documented, err
@@ -290,12 +291,12 @@ type Said struct {
 // Folded is problems, each said once, in the order they first came, with
 // how often it came. Two are the same where their code and what happened
 // are. It refuses what [Document] refuses.
-func Folded(problems []Problem) ([]Said, error) {
+func Folded(ctx context.Context, problems []Problem) ([]Said, error) {
 	written := make([]map[string]any, 0, len(problems))
 	for _, one := range problems {
 		written = append(written, one.written())
 	}
-	return native.Run(component, func(f *native.Frame) ([]Said, error) {
+	return native.Run(ctx, component, func(f *native.Frame) ([]Said, error) {
 		if _, err := f.Call("lunarlight_problem_folded", f.JSON(written), f.OutBuffer()); err != nil {
 			return nil, err
 		}
@@ -324,8 +325,8 @@ func Folded(problems []Problem) ([]Said, error) {
 // the index it is in, explains it, and whether its exit is a failure's. It
 // refuses a declaration that names an index with an error of kind
 // [lunarlight.Request].
-func Explained(declared Declared) (bool, error) {
-	return native.Run(component, func(f *native.Frame) (bool, error) {
+func Explained(ctx context.Context, declared Declared) (bool, error) {
+	return native.Run(ctx, component, func(f *native.Frame) (bool, error) {
 		if _, err := f.Call("lunarlight_problem_explained", f.JSON(declared.written()), f.OutBool()); err != nil {
 			return false, err
 		}
@@ -370,7 +371,7 @@ func (w Wait) Duration() time.Duration {
 // After is what the retry comes to after attempt attempts, with draw, the
 // two random bytes read big-endian that spread a jittered wait, where it
 // is not nil. It refuses a draw past 16 bits with [ErrOutOfRange].
-func (r Retry) After(attempt uint32, draw *uint64) (Wait, error) {
+func (r Retry) After(ctx context.Context, attempt uint32, draw *uint64) (Wait, error) {
 	tries := map[string]any{"attempts": r.Attempts}
 	if r.Backoff != nil {
 		tries["backoff"] = map[string]any{
@@ -383,7 +384,7 @@ func (r Retry) After(attempt uint32, draw *uint64) (Wait, error) {
 	if draw != nil {
 		request["draw"] = *draw
 	}
-	return native.Run(component, func(f *native.Frame) (Wait, error) {
+	return native.Run(ctx, component, func(f *native.Frame) (Wait, error) {
 		if _, err := f.Call("lunarlight_problem_retry", f.JSON(request), f.OutBuffer()); err != nil {
 			return Wait{}, err
 		}

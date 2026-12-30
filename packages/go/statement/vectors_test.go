@@ -1,6 +1,7 @@
 package statement_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"path"
@@ -46,12 +47,12 @@ func options(given map[string]any) (statement.Options, error) {
 		if err != nil {
 			return statement.Options{}, err
 		}
-		return statement.OptionsFromJSON(text)
+		return statement.OptionsFromJSON(context.Background(), text)
 	}
 	if given["limits"] == nil {
 		limits = nil
 	}
-	return statement.NewOptions(int(year), limits, format)
+	return statement.NewOptions(context.Background(), int(year), limits, format)
 }
 
 // answer is the answer this package gives given about data, in the shape of
@@ -60,7 +61,7 @@ func answer(given map[string]any, data []byte) (any, error) {
 	op, _ := given["op"].(string)
 	switch op {
 	case "detect":
-		name, found, err := statement.Detect(data)
+		name, found, err := statement.Detect(context.Background(), data)
 		if !found {
 			return map[string]any{"ok": nil}, err
 		}
@@ -72,7 +73,7 @@ func answer(given map[string]any, data []byte) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		_, err = statement.OptionsFromJSON(text)
+		_, err = statement.OptionsFromJSON(context.Background(), text)
 		if errors.Is(err, lunarlight.ErrRequest) {
 			return map[string]any{"ok": err.Error()}, nil
 		}
@@ -82,7 +83,7 @@ func answer(given map[string]any, data []byte) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	read, err := statement.Read(data, held)
+	read, err := statement.Read(context.Background(), data, held)
 	var unreadable *statement.UnreadableError
 	if errors.As(err, &unreadable) {
 		return map[string]any{"error": unreadable.Kind()}, nil
@@ -91,7 +92,7 @@ func answer(given map[string]any, data []byte) (any, error) {
 		return nil, err
 	}
 	if format, ok := given["format"].(string); ok {
-		detected, _, err := statement.Detect(data)
+		detected, _, err := statement.Detect(context.Background(), data)
 		if read.Format != format || detected != format || err != nil {
 			return nil, fmt.Errorf("read as %s and detected as %s, not %s", read.Format, detected, format)
 		}

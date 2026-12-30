@@ -1,6 +1,7 @@
 package cloudevents
 
 import (
+	"context"
 	"encoding/base64"
 	"fmt"
 	"io"
@@ -67,23 +68,29 @@ func (m Message) LogValue() slog.Value { return slog.StringValue(m.String()) }
 // [KindMode] data whose media type is an event format's, which would be read
 // as the event, and of [KindCharset] data that is a text whose media type
 // names a character encoding other than UTF-8.
-func Binary(event Event) (Message, error) { return messageOf(BinaryMode, event) }
+func Binary(ctx context.Context, event Event) (Message, error) {
+	return messageOf(ctx, BinaryMode, event)
+}
 
 // Structured is event in the structured mode: the document it writes in the
 // body.
-func Structured(event Event) (Message, error) { return messageOf(StructuredMode, event) }
+func Structured(ctx context.Context, event Event) (Message, error) {
+	return messageOf(ctx, StructuredMode, event)
+}
 
 // Batched is events in the batched mode, which is sent only to a receiver
 // that asked for batches.
-func Batched(events []Event) (Message, error) { return messageOf(BatchedMode, events...) }
+func Batched(ctx context.Context, events []Event) (Message, error) {
+	return messageOf(ctx, BatchedMode, events...)
+}
 
 // messageOf is the message of mode that carries events.
-func messageOf(mode Mode, events ...Event) (Message, error) {
+func messageOf(ctx context.Context, mode Mode, events ...Event) (Message, error) {
 	written := make([]parts, 0, len(events))
 	for _, event := range events {
 		written = append(written, event.parts())
 	}
-	message, err := native.Run(component, func(f *native.Frame) (Message, error) {
+	message, err := native.Run(ctx, component, func(f *native.Frame) (Message, error) {
 		_, err := f.Call("lunarlight_cloudevents_message", f.Text(string(mode)), f.JSON(written), f.OutBuffer())
 		if err != nil {
 			return Message{}, err
@@ -109,14 +116,14 @@ func messageOf(mode Mode, events ...Event) (Message, error) {
 }
 
 // WriteJSON is event as a JSON document, compact.
-func WriteJSON(event Event) ([]byte, error) {
-	message, err := Structured(event)
+func WriteJSON(ctx context.Context, event Event) ([]byte, error) {
+	message, err := Structured(ctx, event)
 	return message.Body, err
 }
 
 // WriteBatch is events as the JSON document of a batch.
-func WriteBatch(events []Event) ([]byte, error) {
-	message, err := Batched(events)
+func WriteBatch(ctx context.Context, events []Event) ([]byte, error) {
+	message, err := Batched(ctx, events)
 	return message.Body, err
 }
 
@@ -134,7 +141,7 @@ type Received struct {
 //
 // A header that is none of an event's is passed over and never handed to the
 // engine, since it may hold a credential.
-func Read(header http.Header, body []byte, limits Limits) (Received, error) {
+func Read(ctx context.Context, header http.Header, body []byte, limits Limits) (Received, error) {
 	own := [][2]string{}
 	for _, name := range slices.Sorted(maps.Keys(header)) {
 		lower := strings.ToLower(name)
@@ -145,7 +152,7 @@ func Read(header http.Header, body []byte, limits Limits) (Received, error) {
 			own = append(own, [2]string{name, value})
 		}
 	}
-	received, err := native.Run(component, func(f *native.Frame) (Received, error) {
+	received, err := native.Run(ctx, component, func(f *native.Frame) (Received, error) {
 		_, err := f.Call("lunarlight_cloudevents_received", f.JSON(own), f.Bytes(body), f.JSON(limits.bounded()), f.OutBuffer())
 		if err != nil {
 			return Received{}, err
@@ -168,8 +175,8 @@ func Read(header http.Header, body []byte, limits Limits) (Received, error) {
 
 // ReadJSON is the event document writes in JSON, read within limits. It
 // refuses as [Read].
-func ReadJSON(document []byte, limits Limits) (Event, error) {
-	received, err := Read(http.Header{"Content-Type": {EventJSON}}, document, limits)
+func ReadJSON(ctx context.Context, document []byte, limits Limits) (Event, error) {
+	received, err := Read(ctx, http.Header{"Content-Type": {EventJSON}}, document, limits)
 	if err != nil {
 		return Event{}, err
 	}
@@ -178,7 +185,7 @@ func ReadJSON(document []byte, limits Limits) (Event, error) {
 
 // ReadBatch is the events of the batch document writes in JSON, in their
 // order, read within limits, whole or not at all. It refuses as [Read].
-func ReadBatch(document []byte, limits Limits) ([]Event, error) {
-	received, err := Read(http.Header{"Content-Type": {BatchJSON}}, document, limits)
+func ReadBatch(ctx context.Context, document []byte, limits Limits) ([]Event, error) {
+	received, err := Read(ctx, http.Header{"Content-Type": {BatchJSON}}, document, limits)
 	return received.Events, err
 }

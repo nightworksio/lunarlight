@@ -7,12 +7,12 @@ Passkeys on the server in Go, with the engine of the Rust crate
 ```go
 import "github.com/nightworksio/lunarlight-go/webauthn"
 
-party, err := webauthn.NewRelyingParty(configuration)
+party, err := webauthn.NewRelyingParty(ctx, configuration)
 random := make([]byte, 32)
 _, _ = rand.Read(random)
-begun, err := party.BeginRegistration(webauthn.User{ID: handle, Name: "ada@example.org", DisplayName: "Ada"}, time.Now(), random, nil)
+begun, err := party.BeginRegistration(ctx, webauthn.User{ID: handle, Name: "ada@example.org", DisplayName: "Ada"}, time.Now(), random, nil)
 // Hand begun.Options to the browser, keep begun.Ceremony until it answers.
-registered, err := party.FinishRegistration(begun.Ceremony, response, time.Now())
+registered, err := party.FinishRegistration(ctx, begun.Ceremony, response, time.Now())
 // Keep registered.Record; sign in later with BeginAuthentication and
 // FinishAuthentication, and keep the record it answers in its place.
 ```

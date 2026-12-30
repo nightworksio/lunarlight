@@ -1,6 +1,7 @@
 package native
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,7 +21,7 @@ type answering = func(question []byte) ([]byte, error)
 // parse is a message that asks the host to write its one function, own,
 // as the engine holds it.
 func parse() (*Handle, error) {
-	return Run("messageformat", func(f *Frame) (*Handle, error) {
+	return Run(context.Background(), "messageformat", func(f *Frame) (*Handle, error) {
 		if _, err := f.Call("lunarlight_message_parse", f.Text("{|x| :own}"), f.Text("mf2"), f.OutHandle()); err != nil {
 			return nil, err
 		}
@@ -40,7 +41,7 @@ func parsed(t *testing.T) *Handle {
 
 // formatted is what message writes, its function own answered by ask.
 func formatted(message *Handle, ask answering) (string, error) {
-	return Run("messageformat", func(f *Frame) (string, error) {
+	return Run(context.Background(), "messageformat", func(f *Frame) (string, error) {
 		request := map[string]any{"locale": "en", "arguments": map[string]any{}, "functions": []string{"own"}, "isolate": false}
 		status, err := f.Call("lunarlight_message_format", f.Handle(message), f.JSON(request), f.OutBuffer(), f.OutTask())
 		if err != nil {
@@ -73,7 +74,7 @@ func answers(text string) answering {
 // trapped has the engine write its answer past the end of its memory,
 // which traps, as a call of an unsound engine would.
 func trapped() error {
-	_, err := Run("messageformat", func(f *Frame) (struct{}, error) {
+	_, err := Run(context.Background(), "messageformat", func(f *Frame) (struct{}, error) {
 		_, err := f.Call("lunarlight_versions", Arg{math.MaxUint32 - 7})
 		return struct{}{}, err
 	})
@@ -163,7 +164,7 @@ func TestAFunctionTheEngineLacksLosesNothing(t *testing.T) {
 	message := parsed(t)
 	defer message.Close()
 	before := current()
-	_, err := Run("messageformat", func(f *Frame) (Status, error) {
+	_, err := Run(context.Background(), "messageformat", func(f *Frame) (Status, error) {
 		return f.Call("lunarlight_nothing", f.OutBuffer())
 	})
 	said(t, err, lunarlight.Fault, "the engine has no function lunarlight_nothing")

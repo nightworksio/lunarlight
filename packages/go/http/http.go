@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strconv"
@@ -157,8 +158,8 @@ func unread(err error) error {
 
 // called is the JSON text the engine's function name answers request, a
 // text lent as its bytes.
-func called(name, request string) ([]byte, error) {
-	return native.Run(component, func(f *native.Frame) ([]byte, error) {
+func called(ctx context.Context, name, request string) ([]byte, error) {
+	return native.Run(ctx, component, func(f *native.Frame) ([]byte, error) {
 		if _, err := f.Call(name, f.Text(request), f.OutBuffer()); err != nil {
 			return nil, err
 		}
@@ -182,7 +183,7 @@ func number(digits *string) (uint64, bool, error) {
 // 200-`. It refuses with an error of kind [lunarlight.Request] none, more
 // than [MostRanges], a range that ends before it starts, and the last 0
 // bytes, which asks for nothing.
-func WriteRange(ranges []ByteRange) (string, error) {
+func WriteRange(ctx context.Context, ranges []ByteRange) (string, error) {
 	written := make([]map[string]string, 0, len(ranges))
 	for _, asked := range ranges {
 		written = append(written, asked.written())
@@ -191,7 +192,7 @@ func WriteRange(ranges []ByteRange) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	answer, err := called("lunarlight_http_write_range", string(given))
+	answer, err := called(ctx, "lunarlight_http_write_range", string(given))
 	return string(answer), unread(err)
 }
 
@@ -204,8 +205,8 @@ type RangeRead struct {
 
 // ReadRange is the ranges the value field of a Range asks for. It refuses a
 // field that cannot be read with a [*RangeError].
-func ReadRange(field string) (RangeRead, error) {
-	answer, err := called("lunarlight_http_read_range", field)
+func ReadRange(ctx context.Context, field string) (RangeRead, error) {
+	answer, err := called(ctx, "lunarlight_http_read_range", field)
 	if err != nil {
 		return RangeRead{}, unread(err)
 	}
@@ -313,8 +314,8 @@ func content(read contentRead) (ContentRange, error) {
 
 // ReadContentRange is the value field of a Content-Range, read. It refuses
 // a field that cannot be read with a [*RangeError].
-func ReadContentRange(field string) (ContentRange, error) {
-	answer, err := called("lunarlight_http_read_content_range", field)
+func ReadContentRange(ctx context.Context, field string) (ContentRange, error) {
+	answer, err := called(ctx, "lunarlight_http_read_content_range", field)
 	if err != nil {
 		return ContentRange{}, unread(err)
 	}
@@ -376,7 +377,7 @@ type answerRead struct {
 // a whole of length bytes: a range is answered for GET alone, and the
 // whole otherwise, or where the Range cannot be read. An If-Range is the
 // caller's to weigh first.
-func AnswerRange(method string, headers []Header, length uint64) (RangeAnswer, error) {
+func AnswerRange(ctx context.Context, method string, headers []Header, length uint64) (RangeAnswer, error) {
 	request := map[string]any{
 		"method": method, "headers": named("range", headers), "length": strconv.FormatUint(length, 10),
 	}
@@ -384,7 +385,7 @@ func AnswerRange(method string, headers []Header, length uint64) (RangeAnswer, e
 	if err != nil {
 		return RangeAnswer{}, err
 	}
-	answer, err := called("lunarlight_http_answer_range", string(given))
+	answer, err := called(ctx, "lunarlight_http_answer_range", string(given))
 	if err != nil {
 		return RangeAnswer{}, err
 	}
@@ -420,7 +421,7 @@ func AnswerRange(method string, headers []Header, length uint64) (RangeAnswer, e
 // It refuses what is not what was asked for with a [*PartError], whatever
 // its body, and a range no Range reads with an error of kind
 // [lunarlight.Request].
-func ReceivedRange(asked *ByteRange, status uint16, headers []Header) (*ContentRange, error) {
+func ReceivedRange(ctx context.Context, asked *ByteRange, status uint16, headers []Header) (*ContentRange, error) {
 	var sent any
 	if asked != nil {
 		sent = "bytes=" + asked.String()
@@ -430,7 +431,7 @@ func ReceivedRange(asked *ByteRange, status uint16, headers []Header) (*ContentR
 	if err != nil {
 		return nil, err
 	}
-	answer, err := called("lunarlight_http_received_range", string(given))
+	answer, err := called(ctx, "lunarlight_http_received_range", string(given))
 	if err != nil {
 		if said, ok := own(err); ok {
 			return nil, &PartError{said: said}

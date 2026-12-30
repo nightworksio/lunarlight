@@ -96,7 +96,7 @@ func TestADocumentHoldsWhatAProblemDoesNotShow(t *testing.T) {
 	made := held()
 	made.Declared.Index, made.Cause = "https://acme.example/errors", nil
 	made.Members, made.Steps = made.Members[:1], made.Steps[:1]
-	documented, err := problem.Document(made)
+	documented, err := problem.Document(t.Context(), made)
 	if err != nil {
 		t.Fatal(err)
 	}

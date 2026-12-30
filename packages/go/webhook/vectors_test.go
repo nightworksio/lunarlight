@@ -1,6 +1,7 @@
 package webhook_test
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -59,7 +60,7 @@ func pem(t *testing.T) string {
 type store map[string]bool
 
 // Insert remembers id, and answers whether it is new.
-func (s store) Insert(id string, _ time.Time) (bool, error) {
+func (s store) Insert(_ context.Context, id string, _ time.Time) (bool, error) {
 	if s[id] {
 		return false, nil
 	}
@@ -68,7 +69,7 @@ func (s store) Insert(id string, _ time.Time) (bool, error) {
 }
 
 // Release forgets id.
-func (s store) Release(id string) error {
+func (s store) Release(_ context.Context, id string) error {
 	delete(s, id)
 	return nil
 }
@@ -137,7 +138,7 @@ func key(given any) webhook.Key {
 }
 
 // once is the delivery, accepted once where the input lists what was seen.
-func once(given map[string]any, verified *webhook.Verified, err error) (*webhook.Verified, error) {
+func once(ctx context.Context, given map[string]any, verified *webhook.Verified, err error) (*webhook.Verified, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +154,7 @@ func once(given map[string]any, verified *webhook.Verified, err error) (*webhook
 	if err != nil {
 		return nil, err
 	}
-	return verified.Once(held, now)
+	return verified.Once(ctx, held, now)
 }
 
 // seconds is whole seconds a vector writes, as a duration.
@@ -263,7 +264,7 @@ func rules(given map[string]any) (webhook.IDTokenRules, error) {
 
 // delivered is the delivery a vector writes, verified by a clock stopped
 // at its now.
-func delivered(given map[string]any) (*webhook.Verified, error) {
+func delivered(ctx context.Context, given map[string]any) (*webhook.Verified, error) {
 	now, err := moment(given["now"])
 	if err != nil {
 		return nil, err
@@ -274,7 +275,7 @@ func delivered(given map[string]any) (*webhook.Verified, error) {
 		if err != nil {
 			return nil, err
 		}
-		return webhook.VerifyToken(webhook.PushedToken{
+		return webhook.VerifyToken(ctx, webhook.PushedToken{
 			Headers: headers(given["headers"]), JWKS: keys,
 			Audience: text(held, "audience"), Email: text(held, "email"), Clock: clock,
 		})
@@ -286,7 +287,7 @@ func delivered(given map[string]any) (*webhook.Verified, error) {
 		}
 		token := secret.New(text(held, "token"))
 		if held["screen"] == true {
-			if _, err := webhook.ScreenIDToken(token, made, clock); err != nil {
+			if _, err := webhook.ScreenIDToken(ctx, token, made, clock); err != nil {
 				return nil, err
 			}
 		}
@@ -294,27 +295,27 @@ func delivered(given map[string]any) (*webhook.Verified, error) {
 		if err != nil {
 			return nil, err
 		}
-		checked, err := webhook.CheckIDToken(token, keys, made, clock)
+		checked, err := webhook.CheckIDToken(ctx, token, keys, made, clock)
 		if err != nil {
 			return nil, err
 		}
-		verified, err := checked.Verified()
-		return once(given, verified, err)
+		verified, err := checked.Verified(ctx)
+		return once(ctx, given, verified, err)
 	}
 	if held, ok := given["bot_framework"].(map[string]any); ok {
 		keys, err := jwks(held["jwks"])
 		if err != nil {
 			return nil, err
 		}
-		framed, err := webhook.CheckBotFramework(webhook.Activity{
+		framed, err := webhook.CheckBotFramework(ctx, webhook.Activity{
 			Headers: headers(given["headers"]), JWKS: keys,
 			AppID: text(held, "app_id"), Channel: text(held, "channel"), Clock: clock, Cloud: text(held, "cloud"),
 		})
 		if err != nil {
 			return nil, err
 		}
-		verified, err := framed.Verified()
-		return once(given, verified, err)
+		verified, err := framed.Verified(ctx)
+		return once(ctx, given, verified, err)
 	}
 	body, ok := vectors.Body(given, "body")
 	if !ok {
@@ -335,8 +336,8 @@ func delivered(given map[string]any) (*webhook.Verified, error) {
 			return nil, err
 		}
 	}
-	verified, err := webhook.Verify(delivery)
-	return once(given, verified, err)
+	verified, err := webhook.Verify(ctx, delivery)
+	return once(ctx, given, verified, err)
 }
 
 // proven is what proved a delivery, as a vector writes it.
@@ -362,7 +363,7 @@ func signer(given any) webhook.Signer {
 }
 
 // signing is the headers a vector of sign/ is signed with.
-func signing(given map[string]any) ([]webhook.Header, error) {
+func signing(ctx context.Context, given map[string]any) ([]webhook.Header, error) {
 	body, ok := vectors.Body(given, "body")
 	if !ok {
 		return nil, fmt.Errorf("the delivery has no body")
@@ -380,7 +381,7 @@ func signing(given map[string]any) ([]webhook.Header, error) {
 			return nil, err
 		}
 	}
-	return webhook.Sign(made)
+	return webhook.Sign(ctx, made)
 }
 
 // pairs is headers as a vector writes them.
@@ -394,12 +395,12 @@ func pairs(headers []webhook.Header) [][]string {
 
 // endorsement is the keys of the set an `endorsement` vector writes,
 // endorsed for its channel and passed over, or the kind of the refusal.
-func endorsement(given map[string]any) (any, error) {
+func endorsement(ctx context.Context, given map[string]any) (any, error) {
 	keys, err := jwks(given["jwks"])
 	if err != nil {
 		return nil, err
 	}
-	sorted, err := webhook.BotFrameworkEndorsement(keys, text(given, "channel"))
+	sorted, err := webhook.BotFrameworkEndorsement(ctx, keys, text(given, "channel"))
 	var refused *webhook.RefusedError
 	if errors.As(err, &refused) {
 		return map[string]any{"error": refused.Kind()}, nil
@@ -429,12 +430,12 @@ func endorsement(given map[string]any) (any, error) {
 }
 
 // answer is what this package answers for given.
-func answer(given map[string]any) (any, error) {
+func answer(ctx context.Context, given map[string]any) (any, error) {
 	if held, ok := given["endorsement"].(map[string]any); ok {
-		return endorsement(held)
+		return endorsement(ctx, held)
 	}
 	if held, ok := given["sign"].(map[string]any); ok {
-		signed, err := signing(held)
+		signed, err := signing(ctx, held)
 		var refused *webhook.UnsignedError
 		if errors.As(err, &refused) {
 			return map[string]any{"error": refused.Kind()}, nil
@@ -444,7 +445,7 @@ func answer(given map[string]any) (any, error) {
 		}
 		return map[string]any{"ok": pairs(signed)}, nil
 	}
-	verified, err := delivered(given)
+	verified, err := delivered(ctx, given)
 	var refused *webhook.RefusedError
 	if errors.As(err, &refused) {
 		if refused.Timing == "" {
@@ -479,7 +480,7 @@ func TestEveryVectorIsAnsweredAsItExpects(t *testing.T) {
 		if err != nil {
 			return nil, nil, err
 		}
-		answered, err := answer(given)
+		answered, err := answer(t.Context(), given)
 		return expected, answered, err
 	})
 }
@@ -541,7 +542,7 @@ func signedAgain(t *testing.T, given map[string]any) ([][2]any, error) {
 	if slices.Contains(ed25519, made.Vendor) {
 		return signedByRFC8032(t, made, keys)
 	}
-	return signedByEach(made, keys)
+	return signedByEach(t.Context(), made, keys)
 }
 
 // resigning is how the delivery of given is signed again, but for its
@@ -591,7 +592,7 @@ func signedByRFC8032(t *testing.T, made webhook.Signing, keys []any) ([][2]any, 
 		}
 	}
 	made.Key = private
-	written, err := webhook.Sign(made)
+	written, err := webhook.Sign(t.Context(), made)
 	if err != nil {
 		return nil, err
 	}
@@ -605,11 +606,11 @@ func signedByRFC8032(t *testing.T, made webhook.Signing, keys []any) ([][2]any, 
 
 // signedByEach is made signed with each of keys that signs it, and keys,
 // which verify each.
-func signedByEach(made webhook.Signing, keys []any) ([][2]any, error) {
+func signedByEach(ctx context.Context, made webhook.Signing, keys []any) ([][2]any, error) {
 	var again [][2]any
 	for _, one := range keys {
 		made.Key = key(one)
-		written, err := webhook.Sign(made)
+		written, err := webhook.Sign(ctx, made)
 		var refused *webhook.UnsignedError
 		if errors.As(err, &refused) && refused.Kind() == "unusable_key" {
 			continue
@@ -633,8 +634,12 @@ func TestEverySignedDeliveryIsSignedAgainToTheSameAnswer(t *testing.T) {
 			resigned(t, one.Name, given, expected, signed, reproduced)
 		}
 	}
-	for _, name := range webhook.Vendors() {
-		if signsNothing(name) {
+	named, err := webhook.Vendors(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range named {
+		if signsNothing(t.Context(), name) {
 			continue
 		}
 		if signed[name] == 0 {
@@ -673,7 +678,7 @@ func resigned(t *testing.T, name string, given map[string]any, expected any, sig
 	}
 	for _, pair := range again {
 		written := pair[0].([][]string)
-		answered, err := answer(resent(given, written, pair[1]))
+		answered, err := answer(t.Context(), resent(given, written, pair[1]))
 		normal, errNormal := vectors.Normal(answered)
 		if err != nil || errNormal != nil || !vectors.Equal(normal, expected) {
 			t.Fatalf("%s: signed again, it is answered %v: %v", name, answered, err)
@@ -715,16 +720,17 @@ func carries(carried, written [][]string) bool {
 
 // signsNothing answers whether the scheme of vendor signs nothing, which
 // it tells by refusing a key as presented.
-func signsNothing(vendor string) bool {
-	_, err := webhook.Sign(webhook.Signing{Key: webhook.NewKey(secret.New("x")), At: time.Unix(0, 0).UTC(), Vendor: vendor})
+func signsNothing(ctx context.Context, vendor string) bool {
+	_, err := webhook.Sign(ctx, webhook.Signing{Key: webhook.NewKey(secret.New("x")), At: time.Unix(0, 0).UTC(), Vendor: vendor})
 	var refused *webhook.UnsignedError
 	return errors.As(err, &refused) && refused.Kind() == "presented"
 }
 
 func TestTheConstantsAreTheCrates(t *testing.T) {
 	tables := vectors.Tables(t, "webhook")
-	if held, ok := vectors.Texts(tables["VENDORS"]); !ok || !slices.Equal(held, webhook.Vendors()) {
-		t.Fatalf("the vendors are %v, and the crate's %v", webhook.Vendors(), tables["VENDORS"])
+	named, err := webhook.Vendors(t.Context())
+	if held, ok := vectors.Texts(tables["VENDORS"]); err != nil || !ok || !slices.Equal(held, named) {
+		t.Fatalf("the vendors are %v, and the crate's %v: %v", named, tables["VENDORS"], err)
 	}
 	first := func(key string) []string {
 		rows, _ := tables[key].([]any)
@@ -810,5 +816,18 @@ func TestWhatAReasonSaysIsWhatTheCratesCatalogDoes(t *testing.T) {
 		if said := documented(t, one.typed); !slices.Equal(said, held) {
 			t.Fatalf("the comments of %s say %q, and the crate %q", one.typed, said, held)
 		}
+	}
+}
+
+func TestTheVendorsAreAskedOnceAndEachCallerHoldsItsOwnList(t *testing.T) {
+	first, err := webhook.Vendors(t.Context())
+	if err != nil || len(first) == 0 {
+		t.Fatalf("the engine names the vendors %v: %v", first, err)
+	}
+	kept := slices.Clone(first)
+	first[0] = "changed by a caller"
+	again, err := webhook.Vendors(t.Context())
+	if err != nil || !slices.Equal(again, kept) {
+		t.Fatalf("the vendors are %v the second time, and %v the first: %v", again, kept, err)
 	}
 }

@@ -11,17 +11,17 @@ import (
 // A spelling is made from the secret it spells, so it goes where the
 // secret may, for as long as it may, and is named as it is.
 func TestASpellingGoesWhereItsSecretMayForAsLongAsItMay(t *testing.T) {
-	bound, err := secret.NewNamed("PIN", "a b").OnlyTo("api.example.com")
+	bound, err := secret.NewNamed("PIN", "a b").OnlyTo(t.Context(), "api.example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
 	expires := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
 	held := bound.WithExpires(expires)
-	plain, err := redact.Spellings(held)
+	plain, err := redact.Spellings(t.Context(), held)
 	if err != nil {
 		t.Fatal(err)
 	}
-	either, err := redact.SpellingsInEitherCase(held)
+	either, err := redact.SpellingsInEitherCase(t.Context(), held)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestASpellingGoesWhereItsSecretMayForAsLongAsItMay(t *testing.T) {
 			t.Errorf("a spelling is bound to %v, not %v", got, hosts)
 		}
 	}
-	spelled, err := redact.Spelled("a b", "url")
+	spelled, err := redact.Spelled(t.Context(), "a b", "url")
 	if err != nil || spelled != "a%20b" {
 		t.Errorf("a b spelled url is %q, %v", spelled, err)
 	}

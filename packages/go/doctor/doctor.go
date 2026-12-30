@@ -1,6 +1,8 @@
 package doctor
 
 import (
+	"context"
+
 	"github.com/nightworksio/lunarlight-go/internal/lend"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/secret"
@@ -69,7 +71,7 @@ type Report struct {
 // refuses, with an error of kind `request`, an extension that is not one
 // JSON object with each key once, and quotes nothing of what it was
 // handed.
-func NewReport(name string, checks []Check, extension string) (*Report, error) {
+func NewReport(ctx context.Context, name string, checks []Check, extension string) (*Report, error) {
 	var secrets []secret.Secret
 	written := make([]map[string]any, 0, len(checks))
 	for _, check := range checks {
@@ -98,7 +100,7 @@ func NewReport(name string, checks []Check, extension string) (*Report, error) {
 	if extension != "" {
 		report["extension"] = extension
 	}
-	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
+	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
 		if _, err := f.Call("lunarlight_report_new", f.JSON(report), lend.Secrets(f, secrets), f.OutHandle()); err != nil {
 			return nil, err
 		}
@@ -115,8 +117,8 @@ func (r *Report) Close() { r.handle.Close() }
 
 // Status is its status, the worst of its checks': [OK], [Warn], [Fail], or
 // [Skip] where it has no check or every one was skipped.
-func (r *Report) Status() (Status, error) {
-	return native.Run(component, func(f *native.Frame) (Status, error) {
+func (r *Report) Status(ctx context.Context) (Status, error) {
+	return native.Run(ctx, component, func(f *native.Frame) (Status, error) {
 		if _, err := f.Call("lunarlight_report_status", f.Handle(r.handle), f.OutStr()); err != nil {
 			return "", err
 		}
@@ -127,8 +129,8 @@ func (r *Report) Status() (Status, error) {
 
 // ExitCode is the exit code it calls for, where a warning exits with warn
 // and a failure with fail: 0 where it holds or was skipped.
-func (r *Report) ExitCode(warn, fail uint8) (uint8, error) {
-	return native.Run(component, func(f *native.Frame) (uint8, error) {
+func (r *Report) ExitCode(ctx context.Context, warn, fail uint8) (uint8, error) {
+	return native.Run(ctx, component, func(f *native.Frame) (uint8, error) {
 		if _, err := f.Call("lunarlight_report_exit_code", f.Handle(r.handle), f.U32(uint32(warn)), f.U32(uint32(fail)), f.OutBool()); err != nil {
 			return 0, err
 		}
@@ -138,8 +140,8 @@ func (r *Report) ExitCode(warn, fail uint8) (uint8, error) {
 }
 
 // rendering is what the call name writes of the report, after args.
-func (r *Report) rendering(name string, args func(f *native.Frame) []native.Arg) (string, error) {
-	return native.Run(component, func(f *native.Frame) (string, error) {
+func (r *Report) rendering(ctx context.Context, name string, args func(f *native.Frame) []native.Arg) (string, error) {
+	return native.Run(ctx, component, func(f *native.Frame) (string, error) {
 		given := append([]native.Arg{f.Handle(r.handle)}, args(f)...)
 		if _, err := f.Call(name, append(given, f.OutBuffer())...); err != nil {
 			return "", err
@@ -152,19 +154,25 @@ func (r *Report) rendering(name string, args func(f *native.Frame) []native.Arg)
 func none(*native.Frame) []native.Arg { return nil }
 
 // Text is the report as lines for a person to read.
-func (r *Report) Text() (string, error) { return r.rendering("lunarlight_report_text", none) }
+func (r *Report) Text(ctx context.Context) (string, error) {
+	return r.rendering(ctx, "lunarlight_report_text", none)
+}
 
 // JSON is the report as JSON, in the format
 // schemas/doctor-report.schema.json describes.
-func (r *Report) JSON() (string, error) { return r.rendering("lunarlight_report_json", none) }
+func (r *Report) JSON(ctx context.Context) (string, error) {
+	return r.rendering(ctx, "lunarlight_report_json", none)
+}
 
 // GitHub is the report as annotations on a GitHub Actions run.
-func (r *Report) GitHub() (string, error) { return r.rendering("lunarlight_report_github", none) }
+func (r *Report) GitHub(ctx context.Context) (string, error) {
+	return r.rendering(ctx, "lunarlight_report_github", none)
+}
 
 // Markdown is the report as the Markdown of a step's summary, within
 // within bytes: [StepSummary] for a summary as a runner takes one.
-func (r *Report) Markdown(within uint32) (string, error) {
-	return r.rendering("lunarlight_report_markdown", func(f *native.Frame) []native.Arg {
+func (r *Report) Markdown(ctx context.Context, within uint32) (string, error) {
+	return r.rendering(ctx, "lunarlight_report_markdown", func(f *native.Frame) []native.Arg {
 		return []native.Arg{f.U32(within)}
 	})
 }
@@ -172,8 +180,8 @@ func (r *Report) Markdown(within uint32) (string, error) {
 // SARIF is the report as a SARIF 2.1.0 log, with a finding that points at
 // no file put at unplaced where it is not empty, and every file written
 // from the directory root where it is not empty.
-func (r *Report) SARIF(unplaced, root string) (string, error) {
-	return r.rendering("lunarlight_report_sarif", func(f *native.Frame) []native.Arg {
+func (r *Report) SARIF(ctx context.Context, unplaced, root string) (string, error) {
+	return r.rendering(ctx, "lunarlight_report_sarif", func(f *native.Frame) []native.Arg {
 		// An empty text is lent as none, which the engine reads as unset.
 		return []native.Arg{f.Text(unplaced), f.Text(root)}
 	})
@@ -181,8 +189,8 @@ func (r *Report) SARIF(unplaced, root string) (string, error) {
 
 // CodeQuality is the report as GitLab's Code Quality, with a finding that
 // points at no file put at unplaced where it is not empty.
-func (r *Report) CodeQuality(unplaced string) (string, error) {
-	return r.rendering("lunarlight_report_code_quality", func(f *native.Frame) []native.Arg {
+func (r *Report) CodeQuality(ctx context.Context, unplaced string) (string, error) {
+	return r.rendering(ctx, "lunarlight_report_code_quality", func(f *native.Frame) []native.Arg {
 		return []native.Arg{f.Text(unplaced)}
 	})
 }
@@ -191,8 +199,8 @@ func (r *Report) CodeQuality(unplaced string) (string, error) {
 // each check that is one, with its path, line, column, level, title and
 // message, and the id of each that is none, with a finding that points at
 // no file put at unplaced where it is not empty.
-func (r *Report) Annotations(unplaced string) (string, error) {
-	return r.rendering("lunarlight_report_annotations", func(f *native.Frame) []native.Arg {
+func (r *Report) Annotations(ctx context.Context, unplaced string) (string, error) {
+	return r.rendering(ctx, "lunarlight_report_annotations", func(f *native.Frame) []native.Arg {
 		return []native.Arg{f.Text(unplaced)}
 	})
 }

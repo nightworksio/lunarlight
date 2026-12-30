@@ -9,12 +9,12 @@ and gettext's `Plural-Forms`, with the engine of the Rust crate
 ```go
 import "github.com/nightworksio/lunarlight-go/messageformat"
 
-message, err := messageformat.Parse("{You have {$count} files}", messageformat.MF2)
-written, err := messageformat.NewFormatter("en").Format(message, map[string]any{"count": 3})
+message, err := messageformat.Parse(ctx, "{You have {$count} files}", messageformat.MF2)
+written, err := messageformat.NewFormatter("en").Format(ctx, message, map[string]any{"count": 3})
 // written.Text is "You have 3 files"
-findings, err := message.Check("nl")
-rules, err := messageformat.Cardinal("nl")
-category, err := rules.Category("1") // "one"
+findings, err := message.Check(ctx, "nl")
+rules, err := messageformat.Cardinal(ctx, "nl")
+category, err := rules.Category(ctx, "1") // "one"
 ```
 
 A `Message` is read once and then asked about: its `Arguments`, what a

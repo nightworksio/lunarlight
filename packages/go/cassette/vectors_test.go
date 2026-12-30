@@ -1,6 +1,7 @@
 package cassette_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -58,9 +59,9 @@ func rules(given map[string]any) cassette.Rules {
 }
 
 // unmatched is how many requests the replay held no answer to so far.
-func unmatched(replay *cassette.Replay) int {
+func unmatched(ctx context.Context, replay *cassette.Replay) int {
 	var strayed *cassette.StrayedError
-	if errors.As(replay.Finish(), &strayed) {
+	if errors.As(replay.Finish(ctx), &strayed) {
 		return len(strayed.Unmatched)
 	}
 	return 0
@@ -96,8 +97,8 @@ func request(asked map[string]any) cassette.Request {
 
 // replayed is what a replay of held answers the requests of given, as the
 // vectors write it, or the error of a path template it cannot read.
-func replayed(given map[string]any, held *cassette.Cassette) (any, error) {
-	replay, err := cassette.NewReplay(held, rules(given))
+func replayed(ctx context.Context, given map[string]any, held *cassette.Cassette) (any, error) {
+	replay, err := cassette.NewReplay(ctx, held, rules(given))
 	if found, ok := kind(err); ok {
 		return map[string]any{"error": found}, nil
 	}
@@ -109,8 +110,8 @@ func replayed(given map[string]any, held *cassette.Cassette) (any, error) {
 	before := 0
 	asked, _ := given["requests"].([]any)
 	for _, one := range asked {
-		response, err := replay.Send(request(vectors.Object(one)))
-		now := unmatched(replay)
+		response, err := replay.Send(ctx, request(vectors.Object(one)))
+		now := unmatched(ctx, replay)
 		var went *cassette.UnansweredError
 		switch {
 		case err == nil:
@@ -130,7 +131,7 @@ func replayed(given map[string]any, held *cassette.Cassette) (any, error) {
 	}
 	unused := []any{}
 	var strayed *cassette.StrayedError
-	if errors.As(replay.Finish(), &strayed) {
+	if errors.As(replay.Finish(ctx), &strayed) {
 		for _, one := range strayed.Unused {
 			unused = append(unused, one.Place)
 		}
@@ -140,8 +141,8 @@ func replayed(given map[string]any, held *cassette.Cassette) (any, error) {
 
 // scrubbed is what a scrub of the rules given makes of held: the shapes it
 // names beside those that ship, and the secrets it knows.
-func scrubbed(given map[string]any, held *cassette.Cassette) (any, error) {
-	shapes, err := redact.Standard()
+func scrubbed(ctx context.Context, given map[string]any, held *cassette.Cassette) (any, error) {
+	shapes, err := redact.Standard(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -151,10 +152,10 @@ func scrubbed(given map[string]any, held *cassette.Cassette) (any, error) {
 		name, _ := shape["name"].(string)
 		var made redact.Shape
 		if after, ok := shape["after"].(string); ok {
-			made, err = redact.SegmentAfter(name, after)
+			made, err = redact.SegmentAfter(ctx, name, after)
 		} else {
 			pattern, _ := shape["pattern"].(string)
-			made, err = redact.NewShape(name, pattern, "", "")
+			made, err = redact.NewShape(ctx, name, pattern, "", "")
 		}
 		if err != nil {
 			return nil, err
@@ -166,7 +167,7 @@ func scrubbed(given map[string]any, held *cassette.Cassette) (any, error) {
 	for _, value := range known {
 		knowing = append(knowing, secret.New(value))
 	}
-	scrubbed, err := held.Scrubbed(cassette.Scrub{Shapes: shapes, Knowing: knowing})
+	scrubbed, err := held.Scrubbed(ctx, cassette.Scrub{Shapes: shapes, Knowing: knowing})
 	if found, ok := kind(err); ok {
 		return map[string]any{"error": found}, nil
 	}
@@ -174,7 +175,7 @@ func scrubbed(given map[string]any, held *cassette.Cassette) (any, error) {
 		return nil, err
 	}
 	defer scrubbed.Close()
-	exchanges, err := scrubbed.Exchanges()
+	exchanges, err := scrubbed.Exchanges(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -183,7 +184,7 @@ func scrubbed(given map[string]any, held *cassette.Cassette) (any, error) {
 }
 
 // answer is what this package answers given, in the shape of its expect.
-func (held files) answer(name string, given map[string]any) (any, error) {
+func (held files) answer(ctx context.Context, name string, given map[string]any) (any, error) {
 	text, isFile, err := held.text(given)
 	if err != nil {
 		return nil, err
@@ -191,9 +192,9 @@ func (held files) answer(name string, given map[string]any) (any, error) {
 	limits := vectors.Object(given["limits"])
 	var read *cassette.Cassette
 	if bytes, ok := vectors.Int(limits["bytes"]); ok {
-		read, err = cassette.ReadWithin(text, uint64(bytes))
+		read, err = cassette.ReadWithin(ctx, text, uint64(bytes))
 	} else {
-		read, err = cassette.Read(text)
+		read, err = cassette.Read(ctx, text)
 	}
 	var unread *cassette.ReadError
 	if errors.As(err, &unread) {
@@ -210,7 +211,7 @@ func (held files) answer(name string, given map[string]any) (any, error) {
 	}
 	defer read.Close()
 	if _, limited := given["limits"]; isFile && !limited {
-		written, err := read.Written()
+		written, err := read.Written(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -219,12 +220,12 @@ func (held files) answer(name string, given map[string]any) (any, error) {
 		}
 	}
 	if _, ok := given["requests"].([]any); ok {
-		return replayed(given, read)
+		return replayed(ctx, given, read)
 	}
 	if scrub, ok := given["scrub"].(map[string]any); ok {
-		return scrubbed(scrub, read)
+		return scrubbed(ctx, scrub, read)
 	}
-	exchanges, err := read.Exchanges()
+	exchanges, err := read.Exchanges(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -242,7 +243,7 @@ func TestEveryVectorIsAnsweredAsItExpects(t *testing.T) {
 		if err != nil {
 			return nil, nil, err
 		}
-		answered, err := held.answer(one.Name, given)
+		answered, err := held.answer(t.Context(), one.Name, given)
 		return expected, answered, err
 	})
 	if ran <= 50 {

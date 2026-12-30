@@ -1,6 +1,7 @@
 package webauthn
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -127,8 +128,8 @@ type RelyingParty struct {
 
 // NewRelyingParty is the relying party configuration describes. It refuses
 // a setting that cannot hold with an [*Error] of its kind.
-func NewRelyingParty(configuration string) (*RelyingParty, error) {
-	_, err := native.Run(component, func(f *native.Frame) (struct{}, error) {
+func NewRelyingParty(ctx context.Context, configuration string) (*RelyingParty, error) {
+	_, err := native.Run(ctx, component, func(f *native.Frame) (struct{}, error) {
 		_, err := f.Call("lunarlight_webauthn_configuration", f.Text(configuration))
 		return struct{}{}, err
 	})
@@ -145,8 +146,8 @@ func (p *RelyingParty) String() string {
 
 // begun is the ceremony the engine's function name begins as request asks,
 // its challenge drawn from random.
-func begun(name string, request map[string]any, random []byte) (Begun, error) {
-	made, err := native.Run(component, func(f *native.Frame) (Begun, error) {
+func begun(ctx context.Context, name string, request map[string]any, random []byte) (Begun, error) {
+	made, err := native.Run(ctx, component, func(f *native.Frame) (Begun, error) {
 		if _, err := f.Call(name, f.JSON(request), f.Bytes(random), f.OutBuffer()); err != nil {
 			return Begun{}, err
 		}
@@ -160,28 +161,28 @@ func begun(name string, request map[string]any, random []byte) (Begun, error) {
 // BeginRegistration is a registration of a passkey for user begun at now,
 // its challenge drawn from random, the records excluded named so that no
 // authenticator registers twice.
-func (p *RelyingParty) BeginRegistration(user User, now time.Time, random []byte, excluded []string) (Begun, error) {
+func (p *RelyingParty) BeginRegistration(ctx context.Context, user User, now time.Time, random []byte, excluded []string) (Begun, error) {
 	request := map[string]any{
 		"configuration": p.configuration,
 		"now":           millis(now),
 		"user":          map[string]any{"id": bytesOf(user.ID), "name": user.Name, "display_name": user.DisplayName},
 		"excluded":      texts(excluded),
 	}
-	return begun("lunarlight_webauthn_begin_registration", request, random)
+	return begun(ctx, "lunarlight_webauthn_begin_registration", request, random)
 }
 
 // BeginAuthentication is an authentication begun at now, its challenge
 // drawn from random, with the passkeys of the records allowed, or any
 // passkey the browser holds where it names none.
-func (p *RelyingParty) BeginAuthentication(now time.Time, random []byte, allowed []string) (Begun, error) {
+func (p *RelyingParty) BeginAuthentication(ctx context.Context, now time.Time, random []byte, allowed []string) (Begun, error) {
 	request := map[string]any{"configuration": p.configuration, "now": millis(now), "allowed": texts(allowed)}
-	return begun("lunarlight_webauthn_begin_authentication", request, random)
+	return begun(ctx, "lunarlight_webauthn_begin_authentication", request, random)
 }
 
 // finish is the ceremony the engine's function name finishes as request
 // asks.
-func finish(name string, request map[string]any) (finished, error) {
-	done, err := native.Run(component, func(f *native.Frame) (finished, error) {
+func finish(ctx context.Context, name string, request map[string]any) (finished, error) {
+	done, err := native.Run(ctx, component, func(f *native.Frame) (finished, error) {
 		if _, err := f.Call(name, f.JSON(request), f.OutBuffer()); err != nil {
 			return finished{}, err
 		}
@@ -194,11 +195,11 @@ func finish(name string, request map[string]any) (finished, error) {
 
 // FinishRegistration is the browser's response to a registration, checked
 // against the ceremony it answers at now.
-func (p *RelyingParty) FinishRegistration(ceremony, response string, now time.Time) (Registered, error) {
+func (p *RelyingParty) FinishRegistration(ctx context.Context, ceremony, response string, now time.Time) (Registered, error) {
 	request := map[string]any{
 		"configuration": p.configuration, "ceremony": ceremony, "response": response, "now": millis(now),
 	}
-	done, err := finish("lunarlight_webauthn_finish_registration", request)
+	done, err := finish(ctx, "lunarlight_webauthn_finish_registration", request)
 	if err != nil {
 		return Registered{}, err
 	}
@@ -208,12 +209,12 @@ func (p *RelyingParty) FinishRegistration(ceremony, response string, now time.Ti
 // FinishAuthentication is the browser's response to an authentication,
 // checked against the ceremony it answers at now with the passkey of
 // record.
-func (p *RelyingParty) FinishAuthentication(ceremony, response, record string, now time.Time) (Authenticated, error) {
+func (p *RelyingParty) FinishAuthentication(ctx context.Context, ceremony, response, record string, now time.Time) (Authenticated, error) {
 	request := map[string]any{
 		"configuration": p.configuration, "ceremony": ceremony, "response": response,
 		"record": record, "now": millis(now),
 	}
-	done, err := finish("lunarlight_webauthn_finish_authentication", request)
+	done, err := finish(ctx, "lunarlight_webauthn_finish_authentication", request)
 	if err != nil {
 		return Authenticated{}, err
 	}
@@ -225,8 +226,8 @@ func (p *RelyingParty) FinishAuthentication(ceremony, response, record string, n
 
 // again is the JSON text written read by the engine's function name and
 // written again as the crate writes it.
-func again(name, written string) (string, error) {
-	text, err := native.Run(component, func(f *native.Frame) (string, error) {
+func again(ctx context.Context, name, written string) (string, error) {
+	text, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
 		if _, err := f.Call(name, f.Text(written), f.OutBuffer()); err != nil {
 			return "", err
 		}
@@ -237,12 +238,12 @@ func again(name, written string) (string, error) {
 
 // Record is the credential record written, written again as the crate
 // writes it. It refuses one that is not with an [*Error] of kind `record`.
-func Record(written string) (string, error) {
-	return again("lunarlight_webauthn_record", written)
+func Record(ctx context.Context, written string) (string, error) {
+	return again(ctx, "lunarlight_webauthn_record", written)
 }
 
 // Ceremony is the ceremony written, written again as the crate writes it.
 // It refuses one that is not with an [*Error] of kind `ceremony`.
-func Ceremony(written string) (string, error) {
-	return again("lunarlight_webauthn_ceremony", written)
+func Ceremony(ctx context.Context, written string) (string, error) {
+	return again(ctx, "lunarlight_webauthn_ceremony", written)
 }

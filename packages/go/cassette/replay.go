@@ -1,6 +1,7 @@
 package cassette
 
 import (
+	"context"
 	"encoding/json"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
@@ -55,8 +56,8 @@ type Replay struct {
 // still the caller's after. It refuses a path template that cannot be
 // read with an error of the template's own kind, whose detail holds its
 // place.
-func NewReplay(cassette *Cassette, rules Rules) (*Replay, error) {
-	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
+func NewReplay(ctx context.Context, cassette *Cassette, rules Rules) (*Replay, error) {
+	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
 		if _, err := f.Call("lunarlight_replay_new", f.Handle(cassette.handle), f.JSON(rules.written()), f.OutHandle()); err != nil {
 			return nil, err
 		}
@@ -74,10 +75,10 @@ func (r *Replay) Close() { r.handle.Close() }
 // Send is the answer to request. A request the cassette holds no answer to
 // is an [*UnansweredError] of kind `refused`, and one that was recorded as
 // unanswered one of the way it was.
-func (r *Replay) Send(request Request) (Response, error) {
+func (r *Replay) Send(ctx context.Context, request Request) (Response, error) {
 	var secrets []secret.Secret
 	written := request.written(&secrets)
-	answered, err := native.Run(component, func(f *native.Frame) (response, error) {
+	answered, err := native.Run(ctx, component, func(f *native.Frame) (response, error) {
 		if _, err := f.Call("lunarlight_replay_send", f.Handle(r.handle), f.JSON(written), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
 			return response{}, err
 		}
@@ -119,8 +120,8 @@ func (e *StrayedError) Unwrap() error { return e.said }
 // Finish is whether each request was one the cassette holds, and each
 // exchange that had to be asked for was: nil where they were, and a
 // [*StrayedError] where not.
-func (r *Replay) Finish() error {
-	_, err := native.Run(component, func(f *native.Frame) (struct{}, error) {
+func (r *Replay) Finish(ctx context.Context) error {
+	_, err := native.Run(ctx, component, func(f *native.Frame) (struct{}, error) {
 		_, err := f.Call("lunarlight_replay_finish", f.Handle(r.handle))
 		return struct{}{}, err
 	})

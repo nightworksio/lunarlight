@@ -1,6 +1,7 @@
 package token_test
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -39,11 +40,11 @@ func pem(t *testing.T) secret.Secret {
 
 func TestAPrivateKeySignsFromItsPEMAndItsPublicHalfReads(t *testing.T) {
 	subject := "ada"
-	minted, err := token.MintToken(token.PEM("e1", pem(t)), token.Mint{Purpose: "invite", Lasts: 60, Subject: &subject}, now, make([]byte, 16))
+	minted, err := token.MintToken(context.Background(), token.PEM("e1", pem(t)), token.Mint{Purpose: "invite", Lasts: 60, Subject: &subject}, now, make([]byte, 16))
 	if err != nil {
 		t.Fatal(err)
 	}
-	claims, err := token.Read(minted.Token, []token.Key{token.JWK("e1", secret.New(public))}, token.Expect{Purpose: "invite"}, now)
+	claims, err := token.Read(context.Background(), minted.Token, []token.Key{token.JWK("e1", secret.New(public))}, token.Expect{Purpose: "invite"}, now)
 	if err != nil || claims.KeyID != "e1" || claims.Subject == nil || *claims.Subject != "ada" || claims.Hash != minted.Hash ||
 		!claims.Expires.Equal(now.Add(time.Minute)) {
 		t.Fatalf("a token signed from a PEM is read as %+v: %v", claims, err)
@@ -54,11 +55,11 @@ func TestAPrivateKeySignsFromItsPEMAndItsPublicHalfReads(t *testing.T) {
 }
 
 func TestNothingHeldPrintsItsSecret(t *testing.T) {
-	totp, err := token.FromBase32(strings.ToLower(shared))
+	totp, err := token.FromBase32(context.Background(), strings.ToLower(shared))
 	if err != nil {
 		t.Fatal(err)
 	}
-	seven, err := totp.Digits(7)
+	seven, err := totp.Digits(context.Background(), 7)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,23 +76,23 @@ func TestNothingHeldPrintsItsSecret(t *testing.T) {
 }
 
 func TestWhatIsWrittenWrongIsRefused(t *testing.T) {
-	totp, err := token.FromBase32(shared)
+	totp, err := token.FromBase32(context.Background(), shared)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, fromBase32 := token.FromBase32("not base32")
-	_, digits := totp.Digits(9)
+	_, fromBase32 := token.FromBase32(context.Background(), "not base32")
+	_, digits := totp.Digits(context.Background(), 9)
 	_, issuer := totp.URI("No:tes", "ada")
 	_, account := totp.URI("Notes", "")
-	_, code := totp.Code(-1)
-	_, random := token.Random(make([]byte, 31))
+	_, code := totp.Code(context.Background(), -1)
+	_, random := token.Random(context.Background(), make([]byte, 31))
 	for _, refused := range []error{fromBase32, digits, issuer, account, code, random} {
 		var said *token.Error
 		if !errors.As(refused, &said) || said.Kind() == "" || said.Error() == "" || said.Unwrap() == nil {
 			t.Errorf("a request written wrong is refused with %v", refused)
 		}
 	}
-	if _, held, err := totp.Check(now, "no code", nil); held || err != nil {
+	if _, held, err := totp.Check(context.Background(), now, "no code", nil); held || err != nil {
 		t.Fatalf("what is no code holds: %v", err)
 	}
 }

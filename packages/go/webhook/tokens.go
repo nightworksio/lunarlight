@@ -1,6 +1,7 @@
 package webhook
 
 import (
+	"context"
 	"encoding/json"
 	"maps"
 	"slices"
@@ -36,7 +37,7 @@ type PushedToken struct {
 
 // VerifyToken is the token, checked. It refuses one that is not accepted
 // with a [*RefusedError].
-func VerifyToken(token PushedToken) (*Verified, error) {
+func VerifyToken(ctx context.Context, token PushedToken) (*Verified, error) {
 	var secrets []secret.Secret
 	request := map[string]any{
 		"headers":  written(token.Headers, &secrets),
@@ -48,7 +49,7 @@ func VerifyToken(token PushedToken) (*Verified, error) {
 	if token.Issuers != nil {
 		request["issuers"] = token.Issuers
 	}
-	made, err := native.Run(component, func(f *native.Frame) (*Verified, error) {
+	made, err := native.Run(ctx, component, func(f *native.Frame) (*Verified, error) {
 		if _, err := f.Call("lunarlight_webhook_verify_token", f.JSON(request), lend.Secrets(f, secrets), f.OutHandle()); err != nil {
 			return nil, err
 		}
@@ -62,8 +63,8 @@ func VerifyToken(token PushedToken) (*Verified, error) {
 
 // CheckJWKS checks an issuer's keys where they are read, before they are
 // used. It refuses keys that cannot be used with a [*RefusedError].
-func CheckJWKS(jwks []byte) error {
-	_, err := native.Run(component, func(f *native.Frame) (struct{}, error) {
+func CheckJWKS(ctx context.Context, jwks []byte) error {
+	_, err := native.Run(ctx, component, func(f *native.Frame) (struct{}, error) {
 		_, err := f.Call("lunarlight_webhook_check_jwks", f.Bytes(jwks))
 		return struct{}{}, err
 	})
@@ -72,8 +73,8 @@ func CheckJWKS(jwks []byte) error {
 
 // IsTokenAlgorithm answers whether name names an algorithm an ID token is
 // checked with, as JWS names it.
-func IsTokenAlgorithm(name string) (bool, error) {
-	is, err := native.Run(component, func(f *native.Frame) (bool, error) {
+func IsTokenAlgorithm(ctx context.Context, name string) (bool, error) {
+	is, err := native.Run(ctx, component, func(f *native.Frame) (bool, error) {
 		if _, err := f.Call("lunarlight_webhook_is_token_algorithm", f.Text(name), f.OutBool()); err != nil {
 			return false, err
 		}
@@ -254,8 +255,8 @@ func (t *IDToken) String() string { return "IDToken(issuer=" + t.issuer + ")" }
 func (t *IDToken) Close() { t.handle.Close() }
 
 // Verified is what was proven, which [Verified.Once] accepts once.
-func (t *IDToken) Verified() (*Verified, error) {
-	made, err := native.Run(component, func(f *native.Frame) (*Verified, error) {
+func (t *IDToken) Verified(ctx context.Context) (*Verified, error) {
+	made, err := native.Run(ctx, component, func(f *native.Frame) (*Verified, error) {
 		if _, err := f.Call("lunarlight_id_token_verified", f.Handle(t.handle), f.OutHandle()); err != nil {
 			return nil, err
 		}
@@ -265,12 +266,12 @@ func (t *IDToken) Verified() (*Verified, error) {
 }
 
 // Claim is its claim name as text, where it carries one a pattern reads.
-func (t *IDToken) Claim(name string) (string, bool, error) {
+func (t *IDToken) Claim(ctx context.Context, name string) (string, bool, error) {
 	type claimed struct {
 		text  string
 		found bool
 	}
-	found, err := native.Run(component, func(f *native.Frame) (claimed, error) {
+	found, err := native.Run(ctx, component, func(f *native.Frame) (claimed, error) {
 		if _, err := f.Call("lunarlight_id_token_claim", f.Handle(t.handle), f.Text(name), f.OutBuffer()); err != nil {
 			return claimed{}, err
 		}
@@ -282,8 +283,8 @@ func (t *IDToken) Claim(name string) (string, bool, error) {
 
 // checkedBy is the token the call name answers of request, whose
 // credentials are secrets.
-func checkedBy(name string, request map[string]any, secrets []secret.Secret) (*IDToken, error) {
-	token, err := native.Run(component, func(f *native.Frame) (*IDToken, error) {
+func checkedBy(ctx context.Context, name string, request map[string]any, secrets []secret.Secret) (*IDToken, error) {
+	token, err := native.Run(ctx, component, func(f *native.Frame) (*IDToken, error) {
 		if _, err := f.Call(name, f.JSON(request), lend.Secrets(f, secrets), f.OutHandle()); err != nil {
 			return nil, err
 		}
@@ -299,13 +300,13 @@ func checkedBy(name string, request map[string]any, secrets []secret.Secret) (*I
 // as it publishes them, against rules, at the instant clock tells: the
 // host's clock, where it is nil. It refuses one that is not accepted with a
 // [*RefusedError].
-func CheckIDToken(token secret.Secret, jwks []byte, rules IDTokenRules, clock func() time.Time) (*IDToken, error) {
+func CheckIDToken(ctx context.Context, token secret.Secret, jwks []byte, rules IDTokenRules, clock func() time.Time) (*IDToken, error) {
 	var secrets []secret.Secret
 	request := presented(token, rules, clock, &secrets)
 	if jwks != nil {
 		request["jwks"] = keys(jwks)
 	}
-	return checkedBy("lunarlight_webhook_check_id_token", request, secrets)
+	return checkedBy(ctx, "lunarlight_webhook_check_id_token", request, secrets)
 }
 
 // Screened is a token the screen passed: its Issuer, and the KeyID it
@@ -322,10 +323,10 @@ type Screened struct {
 // names. Nothing is proven: a token the screen passes is checked whole,
 // its signature first. It refuses one that is not accepted with a
 // [*RefusedError].
-func ScreenIDToken(token secret.Secret, rules IDTokenRules, clock func() time.Time) (Screened, error) {
+func ScreenIDToken(ctx context.Context, token secret.Secret, rules IDTokenRules, clock func() time.Time) (Screened, error) {
 	var secrets []secret.Secret
 	request := presented(token, rules, clock, &secrets)
-	screened, err := native.Run(component, func(f *native.Frame) (Screened, error) {
+	screened, err := native.Run(ctx, component, func(f *native.Frame) (Screened, error) {
 		if _, err := f.Call("lunarlight_webhook_screen_id_token", f.JSON(request), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
 			return Screened{}, err
 		}
@@ -371,7 +372,7 @@ type Activity struct {
 // nothing signs the body: whoever has seen the token writes any `id` they
 // like for as long as it lasts. It refuses a token that is not accepted with
 // a [*RefusedError].
-func CheckBotFramework(activity Activity) (*IDToken, error) {
+func CheckBotFramework(ctx context.Context, activity Activity) (*IDToken, error) {
 	var secrets []secret.Secret
 	request := map[string]any{
 		"headers": written(activity.Headers, &secrets),
@@ -383,7 +384,7 @@ func CheckBotFramework(activity Activity) (*IDToken, error) {
 	if activity.Cloud != "" {
 		request["cloud"] = activity.Cloud
 	}
-	return checkedBy("lunarlight_webhook_check_bot_framework", request, secrets)
+	return checkedBy(ctx, "lunarlight_webhook_check_bot_framework", request, secrets)
 }
 
 // Endorsement is the keys of the Bot Framework's set endorsed for a
@@ -409,8 +410,8 @@ func (e Endorsement) PassesOver(keyID string) bool {
 // over, so a caller tells a token signed by a key the framework does not
 // publish from one signed by a key it publishes for another channel. It
 // refuses a set that is not one as [UnusableKey], with a [*RefusedError].
-func BotFrameworkEndorsement(jwks []byte, channel string) (Endorsement, error) {
-	endorsement, err := native.Run(component, func(f *native.Frame) (Endorsement, error) {
+func BotFrameworkEndorsement(ctx context.Context, jwks []byte, channel string) (Endorsement, error) {
+	endorsement, err := native.Run(ctx, component, func(f *native.Frame) (Endorsement, error) {
 		if _, err := f.Call("lunarlight_webhook_bot_framework_endorsement", f.Bytes(jwks), f.Text(channel), f.OutBuffer()); err != nil {
 			return Endorsement{}, err
 		}

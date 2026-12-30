@@ -1,6 +1,7 @@
 package session_test
 
 import (
+	"context"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -53,7 +54,7 @@ func checked(given map[string]any) (any, error) {
 			request.Form.Presented = &held
 		}
 	}
-	sent, err := session.Check(origins, request)
+	sent, err := session.Check(context.Background(), origins, request)
 	return map[string]any{"sent": string(sent)}, err
 }
 
@@ -66,20 +67,20 @@ func answer(name string, given map[string]any) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		drawn, err := session.Draw(random)
+		drawn, err := session.Draw(context.Background(), random)
 		return map[string]any{"id": drawn.ID.Expose(), "key": drawn.Key}, err
 	case "key":
 		if presented, ok := vectors.Text(given["presented"]); ok {
-			key, err := session.Key(secret.New(presented))
+			key, err := session.Key(context.Background(), secret.New(presented))
 			return map[string]any{"key": key}, err
 		}
-		key, err := session.ReadKey(text(given, "written"))
+		key, err := session.ReadKey(context.Background(), text(given, "written"))
 		return map[string]any{"key": key}, err
 	case "standing":
 		idle, _ := vectors.Int(given["idle"])
 		absolute, _ := vectors.Int(given["absolute"])
 		limits := session.Limits{Idle: uint64(idle), Absolute: uint64(absolute)}
-		standing, err := session.StandingOf(whole(given, "created"), whole(given, "seen"), whole(given, "now"), limits)
+		standing, err := session.StandingOf(context.Background(), whole(given, "created"), whole(given, "seen"), whole(given, "now"), limits)
 		var left any = standing.Left
 		if standing.Left >= largest {
 			left = map[string]any{"$integer": strconv.FormatUint(standing.Left, 10)}

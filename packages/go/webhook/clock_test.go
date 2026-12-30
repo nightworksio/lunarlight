@@ -38,7 +38,7 @@ func signedDelivery(t *testing.T, moment time.Time, clock func() time.Time) webh
 	t.Helper()
 	key := webhook.NewKey(secret.New(madeUpKey))
 	body := []byte(`{"event":"order.paid"}`)
-	written, err := webhook.Sign(webhook.Signing{Body: body, Key: key, At: moment, Vendor: "standard_webhooks", ID: "msg_1"})
+	written, err := webhook.Sign(t.Context(), webhook.Signing{Body: body, Key: key, At: moment, Vendor: "standard_webhooks", ID: "msg_1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func signedDelivery(t *testing.T, moment time.Time, clock func() time.Time) webh
 // refusedFor is which time of the delivery signed at moment clock refuses.
 func refusedFor(t *testing.T, moment time.Time, clock func() time.Time) webhook.Timing {
 	t.Helper()
-	_, err := webhook.Verify(signedDelivery(t, moment, clock))
+	_, err := webhook.Verify(t.Context(), signedDelivery(t, moment, clock))
 	var refused *webhook.RefusedError
 	if !errors.As(err, &refused) || refused.Reason != webhook.OutsideTolerance {
 		t.Fatalf("a delivery outside its tolerance is %v", err)
@@ -58,7 +58,7 @@ func refusedFor(t *testing.T, moment time.Time, clock func() time.Time) webhook.
 
 func TestADeliveryIsJudgedAtTheTimeItsClockTells(t *testing.T) {
 	asked := 0
-	if _, err := webhook.Verify(signedDelivery(t, at, counted(at, &asked))); err != nil {
+	if _, err := webhook.Verify(t.Context(), signedDelivery(t, at, counted(at, &asked))); err != nil {
 		t.Fatalf("a delivery judged when it was signed is %v", err)
 	}
 	if asked != 1 {
@@ -73,7 +73,7 @@ func TestADeliveryIsJudgedAtTheTimeItsClockTells(t *testing.T) {
 }
 
 func TestTheHostsClockIsReadWhereNoneIsHanded(t *testing.T) {
-	if _, err := webhook.Verify(signedDelivery(t, time.Now(), nil)); err != nil {
+	if _, err := webhook.Verify(t.Context(), signedDelivery(t, time.Now(), nil)); err != nil {
 		t.Fatalf("a delivery signed this second is %v", err)
 	}
 	if timing := refusedFor(t, time.Now().Add(-day), nil); timing != webhook.Expired {
@@ -103,21 +103,21 @@ func TestEveryCheckOfATokenAsksItsClockOnce(t *testing.T) {
 	carried := []webhook.Header{{Name: "Authorization", Value: "Bearer " + token}}
 	stated := webhook.IDTokenRules{Issuers: []string{"https://issuer.example"}, Audiences: []string{"app"}}
 	askedOnce(t, "VerifyToken", func(clock func() time.Time) error {
-		_, err := webhook.VerifyToken(webhook.PushedToken{
+		_, err := webhook.VerifyToken(t.Context(), webhook.PushedToken{
 			Headers: carried, JWKS: []byte(noKeys), Audience: "app", Email: "it@example.com", Clock: clock,
 		})
 		return err
 	})
 	askedOnce(t, "CheckIDToken", func(clock func() time.Time) error {
-		_, err := webhook.CheckIDToken(secret.New(token), []byte(noKeys), stated, clock)
+		_, err := webhook.CheckIDToken(t.Context(), secret.New(token), []byte(noKeys), stated, clock)
 		return err
 	})
 	askedOnce(t, "ScreenIDToken", func(clock func() time.Time) error {
-		_, err := webhook.ScreenIDToken(secret.New(token), stated, clock)
+		_, err := webhook.ScreenIDToken(t.Context(), secret.New(token), stated, clock)
 		return err
 	})
 	askedOnce(t, "CheckBotFramework", func(clock func() time.Time) error {
-		_, err := webhook.CheckBotFramework(webhook.Activity{
+		_, err := webhook.CheckBotFramework(t.Context(), webhook.Activity{
 			Headers: carried, JWKS: []byte(noKeys), AppID: "app", Channel: "msteams", Clock: clock,
 		})
 		return err

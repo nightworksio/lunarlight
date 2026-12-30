@@ -1,6 +1,7 @@
 package egress_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -50,7 +51,7 @@ func policy(given map[string]any) egress.Policy {
 // for a name it does not hold, and a failure for one it fails. A name
 // carries no case, so it is looked up whatever case the host is asked in.
 func resolver(names map[string]any) egress.Resolver {
-	return func(host string) ([]string, error) {
+	return func(_ context.Context, host string) ([]string, error) {
 		var found any
 		for name, answer := range names {
 			if strings.EqualFold(name, host) {
@@ -71,12 +72,12 @@ func resolver(names map[string]any) egress.Resolver {
 
 // token is the secret a connection carries, under the name and bound to the
 // hosts bound says, or under none and to nothing where it is nil.
-func token(bound map[string]any) (secret.Secret, error) {
+func token(ctx context.Context, bound map[string]any) (secret.Secret, error) {
 	if bound == nil {
 		return secret.New("tok-4f9a"), nil
 	}
 	name, _ := bound["name"].(string)
-	hosts, err := secret.NewBound(texts(bound["hosts"])...)
+	hosts, err := secret.NewBound(ctx, texts(bound["hosts"])...)
 	if err != nil {
 		return secret.Secret{}, err
 	}
@@ -101,13 +102,13 @@ func refusal(kind string, err error, bound map[string]any) (any, error) {
 }
 
 // answer is what this package answers for the vector of name.
-func answer(name string, given map[string]any) (any, error) {
+func answer(ctx context.Context, name string, given map[string]any) (any, error) {
 	kind, _, _ := strings.Cut(name, "/")
 	if kind == "ranges" {
-		ranges, err := egress.InternalRanges()
+		ranges, err := egress.InternalRanges(ctx)
 		return map[string]any{"ok": ranges}, err
 	}
-	judge, err := egress.New(policy(vectors.Object(given["policy"])))
+	judge, err := egress.New(ctx, policy(vectors.Object(given["policy"])))
 	if err != nil {
 		return nil, err
 	}
@@ -115,7 +116,7 @@ func answer(name string, given map[string]any) (any, error) {
 	resolve := resolver(vectors.Object(given["names"]))
 	held := texts(given["held"])
 	bound, _ := given["bound"].(map[string]any)
-	carried, err := token(bound)
+	carried, err := token(ctx, bound)
 	if err != nil {
 		return nil, err
 	}
@@ -125,7 +126,7 @@ func answer(name string, given map[string]any) (any, error) {
 		host, _ := given["host"].(string)
 		port, _ := vectors.Int(given["port"])
 		tls, _ := given["tls"].(bool)
-		passed, err = judge.Dialing(egress.Dial{Host: host, Port: uint16(port), TLS: tls, Cleartext: given["cleartext"] == true, Writes: []secret.Secret{carried}, Held: held}, resolve)
+		passed, err = judge.Dialing(ctx, egress.Dial{Host: host, Port: uint16(port), TLS: tls, Cleartext: given["cleartext"] == true, Writes: []secret.Secret{carried}, Held: held}, resolve)
 	case "handshake":
 		url, _ := given["url"].(string)
 		cleartext, _ := given["cleartext"].(bool)
@@ -134,7 +135,7 @@ func answer(name string, given map[string]any) (any, error) {
 			headers = append(headers, egress.Header{Name: "authorization", Value: secret.TextOf(secret.Of(carried))})
 		}
 		handshake := egress.Handshake{URL: secret.TextOf(secret.Plain(url)), Headers: headers, Cleartext: cleartext, Held: held}
-		passed, err = judge.Opening(handshake, resolve)
+		passed, err = judge.Opening(ctx, handshake, resolve)
 	default:
 		return nil, fmt.Errorf("%s is no kind of case the engine answers", name)
 	}
@@ -163,7 +164,7 @@ func TestEveryDialHandshakeAndRangeIsAnsweredAsItExpects(t *testing.T) {
 		if err != nil {
 			return nil, nil, err
 		}
-		answered, err := answer(one.Name, given)
+		answered, err := answer(t.Context(), one.Name, given)
 		return expected, answered, err
 	})
 }

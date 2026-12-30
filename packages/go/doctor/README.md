@@ -15,14 +15,14 @@ import (
 url := secret.TextOf(secret.Plain("redis://cache:")).
 	AndSecret(secret.NewNamed("CACHE_PASSWORD", password)).
 	And("@cache.example:6379")
-report, err := doctor.NewReport("acme doctor", []doctor.Check{{
+report, err := doctor.NewReport(ctx, "acme doctor", []doctor.Check{{
 	ID: "cache.url", Title: "The cache's address", Status: doctor.Warn,
 	What: "The cache is reached without TLS.", Means: "Its password crosses the network in the clear.",
 	Todo:     "Use rediss:// in cache.url.",
 	Evidence: []doctor.Evidence{{Name: "cache.url", Value: &url}},
 }}, `{"zone":"eu-west"}`)
-text, err := report.Text()   // the password is written as [REDACTED:CACHE_PASSWORD]
-code, err := report.ExitCode(1, 2)
+text, err := report.Text(ctx) // the password is written as [REDACTED:CACHE_PASSWORD]
+code, err := report.ExitCode(ctx, 1, 2)
 ```
 
 A `Check` says how it came out, `OK`, `Warn`, `Fail` or `Skip`, what it

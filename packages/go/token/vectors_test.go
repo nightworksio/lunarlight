@@ -1,6 +1,7 @@
 package token_test
 
 import (
+	"context"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -63,12 +64,12 @@ func codes(given map[string]any) (token.Codes, error) {
 
 // totp is the TOTP secret the case names, of the digits it names.
 func totp(given map[string]any) (token.Totp, error) {
-	read, err := token.FromBase32(text(given, "secret"))
+	read, err := token.FromBase32(context.Background(), text(given, "secret"))
 	if err != nil {
 		return token.Totp{}, err
 	}
 	if digits, ok := vectors.Int(given["digits"]); ok {
-		return read.Digits(int(digits))
+		return read.Digits(context.Background(), int(digits))
 	}
 	return read, nil
 }
@@ -108,7 +109,7 @@ func minted(given map[string]any) (any, error) {
 		Purpose: text(given, "purpose"), Lasts: uint64(lasts),
 		Subject: optional(given, "subject"), Issuer: optional(given, "issuer"), Audience: optional(given, "audience"),
 	}
-	made, err := token.MintToken(signing, asked, now, nonce)
+	made, err := token.MintToken(context.Background(), signing, asked, now, nonce)
 	return map[string]any{
 		"token": made.Token.Expose(), "hash": made.Hash, "issued": shown(made.Issued), "expires": shown(made.Expires),
 	}, err
@@ -137,7 +138,7 @@ func read(given map[string]any) (any, error) {
 	if written, ok := given["written"].(bool); ok {
 		expect.Written = &written
 	}
-	claims, err := token.Read(secret.New(text(given, "token")), keys, expect, now)
+	claims, err := token.Read(context.Background(), secret.New(text(given, "token")), keys, expect, now)
 	return map[string]any{
 		"key_id": claims.KeyID, "purpose": claims.Purpose, "issued": shown(claims.Issued), "expires": shown(claims.Expires),
 		"subject": claims.Subject, "issuer": claims.Issuer, "hash": claims.Hash, "until": shown(claims.Until),
@@ -152,18 +153,18 @@ func coded(name string, given map[string]any) (any, error) {
 	}
 	purpose, subject := text(given, "purpose"), text(given, "subject")
 	if !strings.HasPrefix(name, "code/mint/") {
-		return held.Holds(text(given, "kept"), purpose, subject, secret.New(text(given, "presented")))
+		return held.Holds(context.Background(), text(given, "kept"), purpose, subject, secret.New(text(given, "presented")))
 	}
 	drawn, err := hex.DecodeString(text(given, "drawn"))
 	if err != nil {
 		return nil, err
 	}
-	code, err := held.Mint(purpose, subject, drawn)
+	code, err := held.Mint(context.Background(), purpose, subject, drawn)
 	if err != nil {
 		return nil, err
 	}
 	// The code minted is kept as the keeping of it writes it.
-	if kept, err := held.Kept(purpose, subject, code.Code); err != nil || kept != code.Kept {
+	if kept, err := held.Kept(context.Background(), purpose, subject, code.Code); err != nil || kept != code.Kept {
 		return nil, fmt.Errorf("the code minted is kept as %q, not %q: %v", kept, code.Kept, err)
 	}
 	return map[string]any{"code": code.Code.Expose(), "kept": code.Kept}, nil
@@ -180,7 +181,7 @@ func checked(held token.Totp, given map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	at, holds, err := held.Check(now, text(given, "presented"), after)
+	at, holds, err := held.Check(context.Background(), now, text(given, "presented"), after)
 	if err != nil || !holds {
 		return nil, err
 	}
@@ -202,12 +203,12 @@ func totped(name string, given map[string]any) (any, error) {
 	case strings.HasPrefix(name, "totp/base32/"):
 		// A secret as it is written works out the same code as the
 		// spelling that was read.
-		again, err := token.FromBase32(held.Base32().Expose())
+		again, err := token.FromBase32(context.Background(), held.Base32().Expose())
 		if err != nil {
 			return nil, err
 		}
-		first, _ := held.Code(0)
-		second, _ := again.Code(0)
+		first, _ := held.Code(context.Background(), 0)
+		second, _ := again.Code(context.Background(), 0)
 		if first.Expose() != second.Expose() {
 			return nil, errors.New("a secret written again works out another code")
 		}
@@ -221,7 +222,7 @@ func totped(name string, given map[string]any) (any, error) {
 	if asked != nil {
 		at = *asked
 	}
-	code, err := held.Code(at)
+	code, err := held.Code(context.Background(), at)
 	return code.Expose(), err
 }
 
@@ -236,15 +237,15 @@ func answer(name string, given map[string]any) (any, error) {
 	case "hash":
 		held := secret.New(text(given, "token"))
 		if strings.HasPrefix(name, "hash/read/") {
-			return token.HashHolds(held, text(given, "written"))
+			return token.HashHolds(context.Background(), held, text(given, "written"))
 		}
-		return token.HashOf(held)
+		return token.HashOf(context.Background(), held)
 	case "random":
 		drawn, err := hex.DecodeString(text(given, "drawn"))
 		if err != nil {
 			return nil, err
 		}
-		made, err := token.Random(drawn)
+		made, err := token.Random(context.Background(), drawn)
 		return map[string]any{"token": made.Token.Expose(), "hash": made.Hash}, err
 	case "code":
 		return coded(name, given)

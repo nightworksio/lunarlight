@@ -1,6 +1,7 @@
 package cassette
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -108,8 +109,8 @@ type Cassette struct {
 }
 
 // read is the cassette text holds, within the limits written.
-func read(text string, limits map[string]any) (*Cassette, error) {
-	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
+func read(ctx context.Context, text string, limits map[string]any) (*Cassette, error) {
+	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
 		if _, err := f.Call("lunarlight_cassette_read", f.Text(text), f.JSON(limits), f.OutHandle()); err != nil {
 			return nil, err
 		}
@@ -127,13 +128,13 @@ func read(text string, limits map[string]any) (*Cassette, error) {
 
 // Read is the cassette the text of a file holds, within the reader's
 // limits. It refuses one that cannot be read with a [*ReadError].
-func Read(text string) (*Cassette, error) {
-	return read(text, map[string]any{})
+func Read(ctx context.Context, text string) (*Cassette, error) {
+	return read(ctx, text, map[string]any{})
 }
 
 // ReadWithin is [Read] of a file of at most bytes.
-func ReadWithin(text string, bytes uint64) (*Cassette, error) {
-	return read(text, map[string]any{"bytes": bytes})
+func ReadWithin(ctx context.Context, text string, bytes uint64) (*Cassette, error) {
+	return read(ctx, text, map[string]any{"bytes": bytes})
 }
 
 // Close frees the cassette now, rather than when it is no longer reached.
@@ -151,8 +152,8 @@ func (c *Cassette) Close() { c.handle.Close() }
 // `{ "base64": "…", "scrubbed": false }` where it is not UTF-8, or
 // `{ "omitted": "too_long" | "secret" }`, and what the file does not hold
 // is null.
-func (c *Cassette) Exchanges() (json.RawMessage, error) {
-	return native.Run(component, func(f *native.Frame) (json.RawMessage, error) {
+func (c *Cassette) Exchanges(ctx context.Context) (json.RawMessage, error) {
+	return native.Run(ctx, component, func(f *native.Frame) (json.RawMessage, error) {
 		if _, err := f.Call("lunarlight_cassette_exchanges", f.Handle(c.handle), f.OutBuffer()); err != nil {
 			return nil, err
 		}
@@ -164,8 +165,8 @@ func (c *Cassette) Exchanges() (json.RawMessage, error) {
 // Written is the text of its file, as every implementation writes it. It
 // refuses, with a [*ReadError], a cassette that holds what no file can: a
 // request no client sends.
-func (c *Cassette) Written() (string, error) {
-	text, err := native.Run(component, func(f *native.Frame) (string, error) {
+func (c *Cassette) Written(ctx context.Context) (string, error) {
+	text, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
 		if _, err := f.Call("lunarlight_cassette_written", f.Handle(c.handle), f.OutBuffer()); err != nil {
 			return "", err
 		}
@@ -244,10 +245,10 @@ func (s Scrub) written(secrets *[]secret.Secret) map[string]any {
 // elsewhere, or before these rules. It refuses one a credential is still
 // in with a [*LeakError], and rules that make no redactor with an error of
 // their kind.
-func (c *Cassette) Scrubbed(scrub Scrub) (*Cassette, error) {
+func (c *Cassette) Scrubbed(ctx context.Context, scrub Scrub) (*Cassette, error) {
 	var secrets []secret.Secret
 	written := scrub.written(&secrets)
-	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
+	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
 		if _, err := f.Call("lunarlight_cassette_scrubbed", f.Handle(c.handle), f.JSON(written), lend.Secrets(f, secrets), f.OutHandle()); err != nil {
 			return nil, err
 		}

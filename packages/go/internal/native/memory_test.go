@@ -1,6 +1,7 @@
 package native
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -10,7 +11,7 @@ import (
 
 // lending is what lending b in an operation of secret comes to.
 func lending(b []byte) error {
-	_, err := Run("secret", func(f *Frame) (struct{}, error) {
+	_, err := Run(context.Background(), "secret", func(f *Frame) (struct{}, error) {
 		f.Bytes(b)
 		return struct{}{}, f.err
 	})

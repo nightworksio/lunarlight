@@ -1,6 +1,8 @@
 package redact
 
 import (
+	"context"
+
 	"github.com/nightworksio/lunarlight-go/internal/lend"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/secret"
@@ -30,8 +32,8 @@ type Gate struct {
 
 // NewGate is the gate of secrets. It refuses with a [*RuleError] of kind
 // [KindKnown] secrets too many, or too long, to be looked for at once.
-func NewGate(secrets []secret.Secret) (*Gate, error) {
-	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
+func NewGate(ctx context.Context, secrets []secret.Secret) (*Gate, error) {
+	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
 		if _, err := f.Call("lunarlight_gate_new", lend.Secrets(f, secrets), f.OutHandle()); err != nil {
 			return nil, err
 		}
@@ -47,8 +49,8 @@ func NewGate(secrets []secret.Secret) (*Gate, error) {
 func (g *Gate) Close() { g.handle.Close() }
 
 // Finds answers whether text holds a secret, however it is written in it.
-func (g *Gate) Finds(text []byte) (bool, error) {
-	found, err := native.Run(component, func(f *native.Frame) (bool, error) {
+func (g *Gate) Finds(ctx context.Context, text []byte) (bool, error) {
+	found, err := native.Run(ctx, component, func(f *native.Frame) (bool, error) {
 		if _, err := f.Call("lunarlight_gate_finds", f.Handle(g.handle), f.Bytes(text), f.OutBool()); err != nil {
 			return false, err
 		}
@@ -58,8 +60,8 @@ func (g *Gate) Finds(text []byte) (bool, error) {
 }
 
 // checkedBy is the text the call name answers, as a Checked.
-func checkedBy(work func(f *native.Frame) (string, error)) (Checked, error) {
-	text, err := native.Run(component, work)
+func checkedBy(ctx context.Context, work func(f *native.Frame) (string, error)) (Checked, error) {
+	text, err := native.Run(ctx, component, work)
 	if err != nil {
 		return Checked{}, raised(err)
 	}
@@ -68,8 +70,8 @@ func checkedBy(work func(f *native.Frame) (string, error)) (Checked, error) {
 
 // Check is text, where it holds no secret. It refuses with [ErrLeak] one
 // that holds one.
-func (g *Gate) Check(text string) (Checked, error) {
-	return checkedBy(func(f *native.Frame) (string, error) {
+func (g *Gate) Check(ctx context.Context, text string) (Checked, error) {
+	return checkedBy(ctx, func(f *native.Frame) (string, error) {
 		if _, err := f.Call("lunarlight_gate_check", f.Handle(g.handle), f.Text(text), f.OutBuffer()); err != nil {
 			return "", err
 		}
@@ -79,8 +81,8 @@ func (g *Gate) Check(text string) (Checked, error) {
 
 // Redacted is text redacted by redactor, where what is left holds no
 // secret. It refuses with [ErrLeak] one that holds one all the same.
-func (g *Gate) Redacted(redactor *Redactor, text string) (Checked, error) {
-	return checkedBy(func(f *native.Frame) (string, error) {
+func (g *Gate) Redacted(ctx context.Context, redactor *Redactor, text string) (Checked, error) {
+	return checkedBy(ctx, func(f *native.Frame) (string, error) {
 		if _, err := f.Call("lunarlight_gate_redacted", f.Handle(g.handle), f.Handle(redactor.handle), f.Text(text), f.OutBuffer()); err != nil {
 			return "", err
 		}
@@ -113,8 +115,8 @@ type Alike struct {
 
 // NewAlike is the comparison that holds the values fresh names to their
 // shape.
-func NewAlike(fresh Fresh) (*Alike, error) {
-	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
+func NewAlike(ctx context.Context, fresh Fresh) (*Alike, error) {
+	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
 		if _, err := f.Call("lunarlight_alike_new", f.Bool(fresh.UUIDs), f.Numbers(fresh.Hex), f.Bool(fresh.Moments), f.OutHandle()); err != nil {
 			return nil, err
 		}
@@ -132,7 +134,7 @@ func (a *Alike) Close() { a.handle.Close() }
 
 // Difference is the JSON Pointers of the first difference of taken from
 // held, each as encoding/json writes it, or nil where they are alike.
-func (a *Alike) Difference(held, taken any) ([]string, error) {
+func (a *Alike) Difference(ctx context.Context, held, taken any) ([]string, error) {
 	heldJSON, err := native.Marshal(held)
 	if err != nil {
 		return nil, err
@@ -141,12 +143,12 @@ func (a *Alike) Difference(held, taken any) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return a.DifferenceJSON(heldJSON, takenJSON)
+	return a.DifferenceJSON(ctx, heldJSON, takenJSON)
 }
 
 // DifferenceJSON is [Alike.Difference] of two values written as JSON.
-func (a *Alike) DifferenceJSON(held, taken []byte) ([]string, error) {
-	pointers, err := native.Run(component, func(f *native.Frame) (*[]string, error) {
+func (a *Alike) DifferenceJSON(ctx context.Context, held, taken []byte) ([]string, error) {
+	pointers, err := native.Run(ctx, component, func(f *native.Frame) (*[]string, error) {
 		if _, err := f.Call("lunarlight_alike_difference", f.Handle(a.handle), f.Bytes(held), f.Bytes(taken), f.OutBuffer()); err != nil {
 			return nil, err
 		}
@@ -163,8 +165,8 @@ func (a *Alike) DifferenceJSON(held, taken []byte) ([]string, error) {
 // Spelled is value in the spelling named spelling: written, base64 and the
 // other Base64 alphabets the engine knows. It refuses a spelling there is not,
 // naming the one it most likely meant.
-func Spelled(value, spelling string) (string, error) {
-	text, err := native.Run(component, func(f *native.Frame) (string, error) {
+func Spelled(ctx context.Context, value, spelling string) (string, error) {
+	text, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
 		// The value is lent as a secret, and its spelling handed back as one.
 		if _, err := f.Call("lunarlight_redact_spelled", f.Text(spelling), lend.Secret(f, secret.New(value)), f.OutHandle()); err != nil {
 			return "", err
@@ -180,8 +182,8 @@ func Spelled(value, spelling string) (string, error) {
 // spelledAll is held in every spelling, and in either case where
 // eitherCase, each made from held: of its name, bound to its hosts and
 // expiring when it does, so a spelling goes nowhere held may not.
-func spelledAll(held secret.Secret, eitherCase bool) ([]secret.Secret, error) {
-	values, err := native.Run(component, func(f *native.Frame) ([]string, error) {
+func spelledAll(ctx context.Context, held secret.Secret, eitherCase bool) ([]secret.Secret, error) {
+	values, err := native.Run(ctx, component, func(f *native.Frame) ([]string, error) {
 		if _, err := f.Call("lunarlight_redact_spellings", lend.Secret(f, held), f.Bool(eitherCase), f.OutHandle()); err != nil {
 			return nil, err
 		}
@@ -205,12 +207,12 @@ func spelledAll(held secret.Secret, eitherCase bool) ([]secret.Secret, error) {
 // Spellings is held in every spelling, each text once, each a secret made
 // from held to hand a redactor: of the same name, bound to the same hosts
 // and expiring when it does. A blank value has none.
-func Spellings(held secret.Secret) ([]secret.Secret, error) {
-	return spelledAll(held, false)
+func Spellings(ctx context.Context, held secret.Secret) ([]secret.Secret, error) {
+	return spelledAll(ctx, held, false)
 }
 
 // SpellingsInEitherCase is [Spellings], each also in lower case and in
 // upper case.
-func SpellingsInEitherCase(held secret.Secret) ([]secret.Secret, error) {
-	return spelledAll(held, true)
+func SpellingsInEitherCase(ctx context.Context, held secret.Secret) ([]secret.Secret, error) {
+	return spelledAll(ctx, held, true)
 }

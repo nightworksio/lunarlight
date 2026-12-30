@@ -12,24 +12,24 @@ import (
 	"github.com/nightworksio/lunarlight-go/trace"
 )
 
-endpoint, err := trace.ProtobufEndpoint(secret.New(os.Getenv("COLLECTOR_URL")))
-redactor, err := redact.New()
-tracer, err := trace.NewTracer("notes", endpoint, redactor, trace.Options{
+endpoint, err := trace.ProtobufEndpoint(ctx, secret.New(os.Getenv("COLLECTOR_URL")))
+redactor, err := redact.New(ctx)
+tracer, err := trace.NewTracer(ctx, "notes", endpoint, redactor, trace.Options{
 	Resource: []trace.Attribute{trace.Text("service.version", "1.4.0")},
 })
 
-parent, err := tracer.CarriedOn(headers) // headers of the request, in order
-span, err := tracer.Begin("GET /notes", trace.Server, parent)
-span.Set(trace.Int("http.response.status_code", 200))
-span.SetStatus(trace.StatusOK)
-span.End()
+parent, err := tracer.CarriedOn(ctx, headers) // headers of the request, in order
+span, err := tracer.Begin(ctx, "GET /notes", trace.Server, parent)
+span.Set(ctx, trace.Int("http.response.status_code", 200))
+span.SetStatus(ctx, trace.StatusOK)
+span.End(ctx)
 
-sent, err := tracer.Flush(send) // send(export) answers trace.Sent{Status, Headers, Body}
+sent, err := tracer.Flush(ctx, send) // send(ctx, export) answers trace.Sent{Status, Headers, Body}
 
-meter, err := trace.NewMeter("notes", redactor, trace.Cumulative, trace.Options{})
-requests, err := meter.Counter("http.server.requests", "", "")
-requests.Add(1, trace.Text("http.route", "/notes"))
-text, err := meter.Prometheus() // "# TYPE http_server_requests_total counter\n..."
+meter, err := trace.NewMeter(ctx, "notes", redactor, trace.Cumulative, trace.Options{})
+requests, err := meter.Counter(ctx, "http.server.requests", "", "")
+requests.Add(ctx, 1, trace.Text("http.route", "/notes"))
+text, err := meter.Prometheus(ctx) // "# TYPE http_server_requests_total counter\n..."
 ```
 
 - `ReadTraceparent`, `ReadTraceState` and `Received` read W3C Trace
@@ -48,8 +48,9 @@ text, err := meter.Prometheus() // "# TYPE http_server_requests_total counter\n.
 - `Take` writes what is held as an `Export`, the request that sends it,
   OTLP over HTTP in JSON or in binary protobuf, or over gRPC; the caller's
   client sends it, and `Settle` counts what its `Sent` answer says came of
-  it. `Flush` does both through a `Send`, which answers an
-  `*UnansweredError` where the collector did not answer. A collector that
+  it. `Flush` does both through a `Send`, handed the flush's context,
+  which answers an `*UnansweredError` where the collector did not answer.
+  What was sent is settled even where that context was given up. A collector that
   did not take what was sent is an `*ExportError`, which says whether the
   next request may fare better.
 

@@ -1,6 +1,7 @@
 package native_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -24,14 +25,14 @@ func TestTheEngineCarriesEveryComponentAtThisVersion(t *testing.T) {
 }
 
 func TestAComponentTheEngineIsBuiltWithoutIsAFault(t *testing.T) {
-	_, err := native.Run("nothing", func(*native.Frame) (struct{}, error) { return struct{}{}, nil })
+	_, err := native.Run(context.Background(), "nothing", func(*native.Frame) (struct{}, error) { return struct{}{}, nil })
 	if !errors.Is(err, lunarlight.ErrFault) {
 		t.Fatalf("a component that is not carried answers %v", err)
 	}
 }
 
 func TestAFunctionOfAnotherShapeIsAFault(t *testing.T) {
-	_, err := native.Run("secret", func(f *native.Frame) (struct{}, error) {
+	_, err := native.Run(context.Background(), "secret", func(f *native.Frame) (struct{}, error) {
 		_, err := f.Call("lunarlight_secret_new")
 		return struct{}{}, err
 	})
