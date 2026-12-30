@@ -358,8 +358,10 @@ class Seen(Protocol):
 class Verified:
     """A delivery that is its vendor's: the ``scheme`` it was checked under,
     what proved it, ``signed`` or ``presented``, the delivery's ``id`` where
-    something signed says which it is, and the instant ``until`` which its
-    signed time is accepted."""
+    something signed says which it is, the instant ``until`` which its
+    signed time is accepted, the id of the ``key`` that held, and the
+    ``digest`` of the body it was checked with, which a reader holds what it
+    reads to."""
 
     __slots__ = ("_native", "_proven")
 
@@ -401,6 +403,22 @@ class Verified:
         """Until when its signed time is accepted, or ``None`` where nothing
         signed a time."""
         return _read_instant(self._proven["until"])
+
+    @property
+    def key(self) -> str | None:
+        """The id of the key that held, or ``None`` where it has none. An
+        application that takes one service's deliveries for several of its
+        accounts tells them apart by it."""
+        found = self._proven["key"]
+        return None if found is None else str(found)
+
+    @property
+    def digest(self) -> str | None:
+        """The SHA-256 of the body it was checked with, in lower-case hex, or
+        ``None`` for a token, which covers no body. A reader holds the bytes
+        it reads to it, so that what it reads is what was checked."""
+        found = self._proven["digest"]
+        return None if found is None else str(found)
 
     @shown
     def __repr__(self) -> str:
