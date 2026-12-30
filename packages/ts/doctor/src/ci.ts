@@ -7,7 +7,7 @@ import { shownLines } from '@nightworksio/lunarlight-shown';
 
 import type { Status } from './finding.ts';
 import type { Checked, Report } from './report.ts';
-import { message } from './render.ts';
+import { message, placed } from './render.ts';
 
 /** The most bytes one step's summary may hold on GitHub Actions. */
 export const STEP_SUMMARY = 1_048_576;
@@ -151,20 +151,20 @@ function uri(file: string): string {
 
 /**
  * Each check of `report` that did not simply hold and that a rendering for a CI places at no file,
- * as it points at none and `unplaced` names none, in the order of the report: the checks no Code
- * Quality issue and no annotation of a check run is of.
+ * as it points at none written from the root and `unplaced` names none, in the order of the
+ * report: the checks no Code Quality issue and no annotation of a check run is of.
  */
 export function unplacedChecks(report: Report, unplaced: string | undefined): Checked[] {
     return unplaced === undefined
         ? report.checks.filter(
-              ({ finding }) => finding.status !== 'ok' && finding.location === undefined,
+              (checked) => checked.finding.status !== 'ok' && placed(checked) === undefined,
           )
         : [];
 }
 
 /** Where the result or the issue of `checked` is: its finding's file, or `unplaced`. */
-function fileOf({ finding }: Checked, unplaced: string | undefined): string | undefined {
-    return finding.location?.file ?? unplaced;
+function fileOf(checked: Checked, unplaced: string | undefined): string | undefined {
+    return placed(checked)?.file ?? unplaced;
 }
 
 /**
@@ -194,12 +194,13 @@ export function sarif(
             return [];
         }
         const file = fileOf(checked, unplaced);
-        const line = finding.location?.line;
+        const location = placed(checked);
+        const line = location?.line;
         // A column of none is left out, as JSON leaves out what is undefined.
         const region =
             line === undefined
                 ? {}
-                : { region: { startLine: line, startColumn: finding.location?.column } };
+                : { region: { startLine: line, startColumn: location?.column } };
         const locations =
             file === undefined
                 ? {}
@@ -292,7 +293,7 @@ export function codeQuality(
                       check_name: checked.id,
                       fingerprint: printed[at],
                       severity,
-                      location: { path, lines: { begin: checked.finding.location?.line ?? 1 } },
+                      location: { path, lines: { begin: placed(checked)?.line ?? 1 } },
                   },
               ];
     });

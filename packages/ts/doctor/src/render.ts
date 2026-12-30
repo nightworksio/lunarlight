@@ -3,7 +3,7 @@
 import { isControl } from '@nightworksio/lunarlight-shared';
 import { isFormat, shownLines } from '@nightworksio/lunarlight-shown';
 
-import type { Status } from './finding.ts';
+import type { Location, Status } from './finding.ts';
 import type { Checked, Report } from './report.ts';
 
 /** What a line begins with when it continues the value of the line above. */
@@ -87,8 +87,9 @@ export function github(report: Report): string {
 }
 
 /** The title of the annotation of `checked`, and where it points. */
-function properties(name: string, { title, finding: { location } }: Checked): string {
-    const titled = `${name}: ${title}`;
+function properties(name: string, checked: Checked): string {
+    const location = placed(checked);
+    const titled = `${name}: ${checked.title}`;
     let properties = `title=${property(titled)}`;
     if (location !== undefined) {
         properties += `,file=${property(location.file)}`;
@@ -100,6 +101,16 @@ function properties(name: string, { title, finding: { location } }: Checked): st
         }
     }
     return properties;
+}
+
+/**
+ * Where a rendering for a CI places `checked`: where its finding points, where that is a file
+ * written from the root. A finding whose file is absolute, on a drive or climbs out by `..` is
+ * placed as one that points at no file, so that nothing publishes the path of a machine or is put
+ * where nothing is shown.
+ */
+export function placed({ finding: { location } }: Checked): Location | undefined {
+    return location?.isWithinRoot() === true ? location : undefined;
 }
 
 /**
