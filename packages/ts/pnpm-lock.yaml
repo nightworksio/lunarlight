@@ -532,6 +532,9 @@ importers:
       '@nightworksio/lunarlight-bytes':
         specifier: workspace:^
         version: link:../bytes
+      '@nightworksio/lunarlight-ci':
+        specifier: workspace:^
+        version: link:../ci
       '@nightworksio/lunarlight-crypto':
         specifier: workspace:^
         version: link:../crypto

@@ -46,14 +46,17 @@ process.exitCode = report.exitCode(FAILURES);
   answered by then fails, saying so, and the next one runs.
 - `text()` is for a person, `json()` follows the report format of
   `schemas/doctor-report.schema.json`, and `github()` writes an annotation for
-  each check that did not simply hold. Nothing here prints: where the output
-  goes is the application's choice.
+  each check that did not simply hold, as `annotation` of
+  `@nightworksio/lunarlight-ci` writes one. Nothing here prints: where the
+  output goes is the application's choice.
 - `markdown()` is the summary of a CI step, such as the file
   `$GITHUB_STEP_SUMMARY` names: failures first, and never more bytes than a
   step takes (`STEP_SUMMARY`, 1 MiB, or the limit it is given), with a last
-  line that says how many checks it left out. Every text in it is inert: what
-  Markdown or HTML reads as syntax is written as a character reference, so a
-  value adds no markup, HTML, link or mention.
+  line that says how many checks it left out, as `summary` of
+  `@nightworksio/lunarlight-ci` keeps one. Every text in it is quoted as that
+  package's `inline` quotes it: what Markdown or HTML reads as syntax is
+  written as a character reference, so a value adds no markup, HTML, link or
+  mention.
 - `sarif()` is a SARIF 2.1.0 log for code scanning, and `codeQuality()` is
   GitLab's Code Quality report. Each finding has the same fingerprint in
   both, made of the doctor's name, the check's id, its file and what it
@@ -90,7 +93,7 @@ not write itself, such as the names of directories in a repository it
 scanned. An annotation drops the format characters of that package's list
 instead, as a CI's log does.
 
-It depends on `@nightworksio/lunarlight-secret` and
-`@nightworksio/lunarlight-shown`. A doctor that reports a `Problem` of
+It depends on `@nightworksio/lunarlight-secret`,
+`@nightworksio/lunarlight-shown` and `@nightworksio/lunarlight-ci`. A doctor that reports a `Problem` of
 `@nightworksio/lunarlight-problem` makes the finding from its `what`, `means`
 and `todo`.
