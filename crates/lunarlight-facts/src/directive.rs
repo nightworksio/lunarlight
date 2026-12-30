@@ -60,7 +60,10 @@ impl Facts {
     /// Every directive is answered, one that covers nothing too.
     ///
     /// A comment trails code where something but blanks is before it on
-    /// its line, and a directive in it then covers that line.
+    /// its line, and a directive in it then covers that line. Between its
+    /// elements JSX has no comment but one in braces, `{/* … */}`, so a
+    /// comment whose braces are all its line holds besides blanks is
+    /// alone on it, and covers the next.
     ///
     /// ```
     /// use lunarlight_facts::{Covers, Fact, php};
@@ -78,14 +81,20 @@ impl Facts {
         let handed = self.comments.iter().map(|comment| {
             let at = comment.at;
             let first = at.position.line;
+            let last = lines.line_of(at.end.saturating_sub(1).max(at.start));
             let before = lines
                 .line(first)
-                .and_then(|line| source.get(line.whole.start..at.start.max(line.whole.start)));
+                .and_then(|line| source.get(line.whole.start..at.start.max(line.whole.start)))
+                .unwrap_or_default();
+            let after = lines
+                .line(last)
+                .and_then(|line| source.get(at.end.min(line.whole.end)..line.whole.end))
+                .unwrap_or_default();
             Handed {
                 text: &comment.text,
                 first,
-                last: lines.line_of(at.end.saturating_sub(1).max(at.start)),
-                trailing: before.is_some_and(|before| !before.trim().is_empty()),
+                last,
+                trailing: !before.trim().is_empty() && !braced(before, after),
             }
         });
         let reaches = resolve(tool, handed, lines.count());
@@ -142,6 +151,13 @@ impl Facts {
         }
         starts
     }
+}
+
+/// Whether a comment with `before` it on its first line and `after` it on
+/// its last is all that a pair of braces holds, and they are all the line
+/// holds besides blanks: JSX's `{/* … */}`.
+fn braced(before: &str, after: &str) -> bool {
+    before.trim() == "{" && after.trim() == "}"
 }
 
 #[cfg(test)]

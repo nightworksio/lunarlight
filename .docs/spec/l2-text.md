@@ -240,7 +240,9 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
 - The directives of a tool in the comments, `<tool>-ignore-next-line` and
   a region from `<tool>-disable` to its enable among them, through
   `lunarlight-directive`: what each covers and the outermost fact on its
-  first line. One that covers nothing is answered as such.
+  first line. One that covers nothing is answered as such. A comment
+  after code covers its own line, and JSX's `{/* … */}` alone on its line
+  is no comment after code.
 - Lookups over the facts of one source, each put in order once so that a
   lookup takes the logarithm of their number: the call a value is, the
   literals inside a value, the declarations around a fact from the

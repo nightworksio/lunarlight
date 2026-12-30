@@ -115,3 +115,37 @@ fn every_list_of_facts_is_looked_at() {
         )]
     );
 }
+
+#[test]
+fn a_comment_in_braces_alone_on_its_line_covers_the_next() {
+    let read = |source: &str| crate::script::read(source, crate::script::Dialect::Tsx);
+    let source = "const a = (\n  <div>\n    {/* lint-ignore-next-line */}\n    {t('a')}\n    {t('b')} {/* lint-ignore */}\n    { /* lint-ignore */ } <b />\n  </div>\n);\n";
+    let found = directed(read, source);
+    let covers: Vec<_> = found
+        .iter()
+        .map(|(comment, form, covers, _)| (*comment, *form, covers.clone()))
+        .collect();
+    assert_eq!(
+        covers,
+        [
+            (0, Form::IgnoreNextLine, lines(4, 4)),
+            (1, Form::Ignore, lines(5, 5)),
+            (2, Form::Ignore, lines(6, 6)),
+        ]
+    );
+    let facts = read(source);
+    let Some(Fact::Call(call)) = found[0].3 else {
+        panic!("{:?}", found[0].3);
+    };
+    assert_eq!(facts.calls[call].at.text(source), Some("t('a')"));
+}
+
+#[test]
+fn braces_are_a_comment_s_own_only_where_they_are_all_its_line_holds() {
+    assert!(braced("  {", " }\n"));
+    assert!(braced("{", "}"));
+    assert!(!braced("{", "} <b />"));
+    assert!(!braced("a {", "}"));
+    assert!(!braced("", "}"));
+    assert!(!braced("{", ""));
+}
