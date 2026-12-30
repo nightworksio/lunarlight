@@ -37,7 +37,7 @@
 //! { "rules": { "shapes": [{ "standard": 0 }, { "name": "acme", "pattern": "acme_[a-z]{8}" }] },
 //!   "knowing": [0], "replacing": [[1, "acct-1"]],
 //!   "renumbering": { "digits": [6, 8], "first": 100000 },
-//!   "keeping": ["x-request-id"], "at_most": 65536 }
+//!   "keeping": ["x-request-id"], "showing": ["x-hub-signature"], "at_most": 65536 }
 //! ```
 //!
 //! `rules` are the redactor's, as `redact` writes them, without values it
@@ -46,7 +46,8 @@
 //! by its place wherever it is: an account or a name that is not to be
 //! written, held as a secret for that reason. `renumbering` renumbers ids
 //! of as many digits from `first`, `keeping` keeps response headers beside
-//! those that ship, and `at_most` is the longest body kept, in bytes.
+//! those that ship, `showing` keeps the value of a header whose name says it
+//! carries a credential, and `at_most` is the longest body kept, in bytes.
 //!
 //! A cassette's credentials never cross as text: every secret a request
 //! carries is a handle, and what a recorder hands over is scrubbed and
@@ -224,6 +225,8 @@ struct Scrubbing {
     renumbering: Option<Renumbering>,
     #[serde(default)]
     keeping: Vec<String>,
+    #[serde(default)]
+    showing: Vec<String>,
     #[serde(default, deserialize_with = "never_null")]
     at_most: Option<usize>,
 }
@@ -267,6 +270,9 @@ fn scrubbing(given: Scrubbing, secrets: &[&Secret]) -> Result<Scrub, Failure> {
     }
     for name in given.keeping {
         scrub = scrub.keeping(&name);
+    }
+    for name in given.showing {
+        scrub = scrub.showing(&name);
     }
     if let Some(bytes) = given.at_most {
         scrub = scrub.at_most(bytes);
