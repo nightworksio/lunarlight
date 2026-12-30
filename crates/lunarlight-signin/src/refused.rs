@@ -119,6 +119,13 @@ pub enum SignInRefusal {
     Exchange {
         /// Why `lunarlight-oauth` read no token.
         reason: lunarlight_oauth::Reason,
+        /// The code a refusal was named by, where it named one OAuth
+        /// writes: a short word of lower-case letters and `_`, such as
+        /// `invalid_grant`. It tells a client secret that is wrong from a
+        /// code that ran out, in the application's log; like a denial's,
+        /// it is in neither its sentence nor its `Debug`, which say what
+        /// this crate says and nothing a provider wrote.
+        code: Option<String>,
     },
     /// The `OpenID` provider's published keys could not be read, and none
     /// that is kept is the ID token's: a refusal, an answer that is no key
@@ -393,7 +400,7 @@ impl SignInRefusal {
             #[cfg(feature = "access-key")]
             Self::Unmade { reason } => Some(reason.name()),
             #[cfg(feature = "oauth")]
-            Self::Callback { reason } | Self::Exchange { reason } | Self::Keys { reason } => {
+            Self::Callback { reason } | Self::Exchange { reason, .. } | Self::Keys { reason } => {
                 Some(reason.name())
             }
             #[cfg(feature = "oauth")]
@@ -439,6 +446,17 @@ impl std::error::Error for SignInRefusal {}
 fn challenged(challenge: BearerChallenge, scopes: &[&str]) -> Option<Cow<'static, str>> {
     let challenge = scopes.iter().fold(challenge, |all, scope| all.scope(scope));
     challenge.header().ok().map(Cow::Owned)
+}
+
+/// A token endpoint that gave no token, as a refusal: why, and the code
+/// its refusal was named by, which `lunarlight-oauth` keeps only where it
+/// is one OAuth writes.
+#[cfg(feature = "oauth")]
+pub(crate) fn exchanged(error: &lunarlight_oauth::Error) -> SignInRefusal {
+    SignInRefusal::Exchange {
+        reason: error.reason(),
+        code: error.code().map(str::to_owned),
+    }
 }
 
 /// A store that failed, as a refusal: the side it failed on, and none of

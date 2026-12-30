@@ -185,8 +185,8 @@ fn an_answer_sent_again_asks_the_provider_again_which_refuses_its_code() {
     );
     assert!(finished(&ports, &provider, &http, &returned(&begun)).is_ok());
     let again = finished(&ports, &provider, &http, &returned(&begun));
-    let reason = oauth::Reason::Refused;
-    assert_eq!(again.unwrap_err(), SignInRefusal::Exchange { reason });
+    let (reason, code) = (oauth::Reason::Refused, Some("invalid_grant".to_owned()));
+    assert_eq!(again.unwrap_err(), SignInRefusal::Exchange { reason, code });
     http.finish().unwrap();
 }
 

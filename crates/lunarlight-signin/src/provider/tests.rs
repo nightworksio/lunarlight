@@ -524,12 +524,14 @@ fn a_token_endpoint_that_gives_no_token_is_refused_and_ends_the_sign_in() {
             answer(400, r#"{"error":"invalid_grant"}"#),
             SignInRefusal::Exchange {
                 reason: oauth::Reason::Refused,
+                code: Some("invalid_grant".to_owned()),
             },
         ),
         (
             answer(200, r#"{"token_type":"Bearer"}"#),
             SignInRefusal::Exchange {
                 reason: oauth::Reason::Tokenless,
+                code: None,
             },
         ),
         (granted(None), SignInRefusal::NoIdToken),
@@ -739,7 +741,8 @@ fn a_token_is_revoked_at_the_providers_endpoint() {
     assert_eq!(
         run(provider.revoke(&http, &refresh, None)).unwrap_err(),
         SignInRefusal::Exchange {
-            reason: oauth::Reason::Refused
+            reason: oauth::Reason::Refused,
+            code: Some("unsupported_token_type".to_owned()),
         }
     );
     http.finish().unwrap();

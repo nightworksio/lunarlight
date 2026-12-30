@@ -322,7 +322,8 @@ fn a_person_who_refuses_or_codes_that_run_out_end_the_sign_in() {
     assert_eq!(
         polled(&ports, &provider, &http, &begun).unwrap_err(),
         SignInRefusal::Exchange {
-            reason: oauth::Reason::Malformed
+            reason: oauth::Reason::Malformed,
+            code: None,
         }
     );
     assert_eq!(
@@ -464,7 +465,8 @@ fn no_device_is_begun_without_an_endpoint_codes_or_random_bytes() {
     assert_eq!(
         begin(&device(), &refused, &ports.random),
         SignInRefusal::Exchange {
-            reason: oauth::Reason::Refused
+            reason: oauth::Reason::Refused,
+            code: Some("invalid_client".to_owned()),
         }
     );
     refused.finish().unwrap();

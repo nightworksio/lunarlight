@@ -46,6 +46,7 @@ pub(crate) fn every() -> Vec<SignInRefusal> {
         },
         SignInRefusal::Exchange {
             reason: lunarlight_oauth::Reason::Refused,
+            code: Some("invalid_grant".to_owned()),
         },
         SignInRefusal::Keys {
             reason: lunarlight_oauth::Reason::Busy,
@@ -373,6 +374,38 @@ fn a_refusal_shows_its_kind_and_its_cause_alone() {
     assert!(
         shown.starts_with("SignInRefusal { kind: \"bearer\", cause: Some("),
         "{shown}"
+    );
+}
+
+#[test]
+fn a_code_a_provider_wrote_is_in_neither_a_refusals_sentence_nor_its_debug() {
+    let coded = [
+        SignInRefusal::Denied {
+            code: Some("access_denied".to_owned()),
+        },
+        SignInRefusal::Exchange {
+            reason: lunarlight_oauth::Reason::Refused,
+            code: Some("incorrect_client_credentials".to_owned()),
+        },
+    ];
+    for refusal in coded {
+        let shown = [refusal.to_string(), format!("{refusal:?}")];
+        for written in shown {
+            assert!(!written.contains("access_denied"), "{written}");
+            assert!(!written.contains("incorrect_client"), "{written}");
+        }
+    }
+}
+
+#[test]
+fn a_refusal_of_a_token_endpoint_that_named_no_code_reads_as_none() {
+    let refused = lunarlight_oauth::Error::from(lunarlight_oauth::Reason::Refused);
+    assert_eq!(
+        exchanged(&refused),
+        SignInRefusal::Exchange {
+            reason: lunarlight_oauth::Reason::Refused,
+            code: None,
+        }
     );
 }
 

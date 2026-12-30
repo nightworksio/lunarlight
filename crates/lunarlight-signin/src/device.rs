@@ -28,7 +28,7 @@ use lunarlight_store::{Current, Kv};
 use crate::flow::Flow;
 use crate::kept::Record;
 use crate::provider::{Provider, SignedIn};
-use crate::refused::SignInRefusal;
+use crate::refused::{SignInRefusal, exchanged};
 
 /// The cookie that names a device's sign-in in its page unless the
 /// application names another.
@@ -268,9 +268,7 @@ impl Provider {
             .send(request)
             .await
             .map_err(|_| SignInRefusal::Unreachable)?;
-        let device = oauth::Device::read(response).map_err(|error| SignInRefusal::Exchange {
-            reason: error.reason(),
-        })?;
+        let device = oauth::Device::read(response).map_err(|error| exchanged(&error))?;
         let interval = whole_seconds(device.interval());
         let asking = Asking {
             code: device.device_code().clone(),
@@ -313,7 +311,7 @@ impl Provider {
                     oauth::Reason::Refused => SignInRefusal::Denied {
                         code: error.code().map(str::to_owned),
                     },
-                    reason => SignInRefusal::Exchange { reason },
+                    _ => exchanged(&error),
                 });
             }
         };

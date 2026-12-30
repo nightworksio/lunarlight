@@ -32,7 +32,7 @@ use crate::cookie;
 use crate::flow::Flow;
 use crate::kept::Record;
 use crate::kind;
-use crate::refused::SignInRefusal;
+use crate::refused::{SignInRefusal, exchanged};
 
 /// The cookie that names a sign-in in the browser unless the application
 /// names another.
@@ -465,9 +465,7 @@ impl Provider {
             .send(request)
             .await
             .map_err(|_| SignInRefusal::Unreachable)?;
-        oauth::Revocation::read(response).map_err(|error| SignInRefusal::Exchange {
-            reason: error.reason(),
-        })
+        oauth::Revocation::read(response).map_err(|error| exchanged(&error))
     }
 
     /// The scope a sign-in asks for: the application's, with `openid`
@@ -490,9 +488,7 @@ impl Provider {
         grant: &oauth::Grant,
     ) -> Result<oauth::Token, SignInRefusal> {
         let response = self.sent(http, grant).await?;
-        oauth::Token::read(response).map_err(|error| SignInRefusal::Exchange {
-            reason: error.reason(),
-        })
+        oauth::Token::read(response).map_err(|error| exchanged(&error))
     }
 
     /// The token endpoint's answer to `grant`, through `http`.
