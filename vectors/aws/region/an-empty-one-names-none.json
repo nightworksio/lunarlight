@@ -1,0 +1,15 @@
+{
+  "component": "aws",
+  "case": "region/an-empty-one-names-none",
+  "input": {
+    "region": {
+      "variables": {
+        "AWS_REGION": "",
+        "AWS_DEFAULT_REGION": "ap-south-1"
+      }
+    }
+  },
+  "expect": {
+    "ok": "ap-south-1"
+  }
+}

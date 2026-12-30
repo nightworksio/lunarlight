@@ -1,0 +1,14 @@
+{
+  "component": "aws",
+  "case": "region/not-read-further",
+  "input": {
+    "region": {
+      "variables": {
+        "AWS_REGION": "EU West"
+      }
+    }
+  },
+  "expect": {
+    "ok": "EU West"
+  }
+}
