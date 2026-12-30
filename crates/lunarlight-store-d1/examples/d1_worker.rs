@@ -1,9 +1,9 @@
 //! The suites of every SQL database and of a key-value store kept in a
 //! table of one, as a module for a Worker, which `workerd.rs` runs inside
-//! workerd.
+//! workerd, and `node.rs` runs in Node over a fake of D1.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod worker {
+pub(crate) mod worker {
     use lunarlight_store::Sql as _;
     use lunarlight_store_d1::D1;
     use lunarlight_testkit::conformance::{sql_conformance, sql_kv_conformance};
