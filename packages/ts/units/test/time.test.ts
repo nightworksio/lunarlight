@@ -38,7 +38,7 @@ test('a length is written in its largest whole unit and read back', () => {
 });
 
 test('a length this cannot write is refused', () => {
-    for (const asked of [-1, Number.NaN, Number.POSITIVE_INFINITY, MOST_MILLISECONDS + 2]) {
+    for (const asked of [-1, Number.NaN, Number.POSITIVE_INFINITY, MOST_MILLISECONDS + 1]) {
         expect(() => writeDuration(asked)).toThrow(RangeError);
     }
     expect(() => writeDuration(-1)).toThrow('-1 is no length this writes');

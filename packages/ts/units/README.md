@@ -62,7 +62,9 @@ Rate.read('120/m').exceeds(Rate.read('3/s')); // false
   and a length of more than `MOST_MILLISECONDS`, 2⁵³ − 1, are refused;
   a slip of a symbol is refused with the symbol it meant.
 - `writeDuration` writes a whole number of milliseconds in the largest
-  unit that holds it whole, so `readDuration` reads it back.
+  unit that holds it whole, so `readDuration` reads it back, and throws
+  a `RangeError` for one below zero or past `MOST_MILLISECONDS`, as the
+  crate's `time::write` answers nothing past it.
 - `Rate.read` takes a count from 1 to 2³² − 1, a slash and a unit, and
   `toString` writes it as it was read, `120/m` and not `2/s`; `exceeds`
   says whether it allows more than another over any length of time.
