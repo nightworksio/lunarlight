@@ -140,6 +140,7 @@ fn a_sign_in_with_a_second_factor_opens_nothing_until_its_code_holds() {
     let app = App::new(desk)
         .outbox(outbox.clone())
         .sessions(Sessions::new(), kv, clock.clone())
+        .unwrap()
         .post("/password", password)
         .unwrap()
         .post("/code", code)

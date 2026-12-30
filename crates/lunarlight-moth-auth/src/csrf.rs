@@ -140,7 +140,7 @@ impl<C: Holds<Csrf>> Extract<C> for SameOriginHeader {
 /// }
 ///
 /// let app = App::new(())
-///     .sessions(Sessions::new(), Arc::new(FakeKv::default()), FakeClock::default())
+///     .sessions(Sessions::new(), Arc::new(FakeKv::default()), FakeClock::default())?
 ///     .post("/ping", ping)?;
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```

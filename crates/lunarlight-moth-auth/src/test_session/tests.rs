@@ -19,7 +19,9 @@ async fn who(MaybeSession(session): MaybeSession) -> String {
 /// `/who` for anyone.
 fn host(ports: &Ports, sessions: Sessions) -> TestHost<()> {
     let me = |session: crate::Session| async move { session.subject().to_owned() };
-    let app = App::new(()).sessions(sessions, Arc::clone(&ports.kv), ports.clock.clone());
+    let app = App::new(())
+        .sessions(sessions, Arc::clone(&ports.kv), ports.clock.clone())
+        .unwrap();
     let app = app.get("/me", me).unwrap().get("/who", who).unwrap();
     run(TestHost::start(app)).unwrap()
 }

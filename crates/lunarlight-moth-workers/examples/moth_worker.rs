@@ -800,15 +800,17 @@ mod worker {
         bearers: Bearers,
         sessions: Sessions,
         kv: &SessionKv,
-    ) -> Result<App<Notes>, RouteError> {
+    ) -> Result<App<Notes>, Box<dyn Error>> {
         let laid = Arc::clone(kv);
         let (verifier, held) = (RustCrypto::new(Undrawn), sessions.clone());
-        app.bearers(bearers, verifier, SystemClock, held, Arc::clone(kv))
-            .sessions(sessions, Arc::clone(kv), SystemClock)
+        let app = app
+            .bearers(bearers, verifier, SystemClock, held, Arc::clone(kv))?
+            .sessions(sessions, Arc::clone(kv), SystemClock)?
             .starting("sessions", async move { laid.lay_out().await })
             .post("/sign-in/{subject}", sign_in)?
             .get("/me", me)?
-            .get("/whoami", whoami)
+            .get("/whoami", whoami)?;
+        Ok(app)
     }
 
     /// The application's tables, laid out in `db` as it starts.

@@ -261,6 +261,7 @@ fn health_is_answered_as_payload_2_0() {
             RustCrypto::new(Undrawn),
             SystemClock,
         )
+        .unwrap()
         .doctor::<Bearer>("/doctor", &health)
         .unwrap();
     let function = Lambda::new(app).unwrap().function();

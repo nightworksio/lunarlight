@@ -40,7 +40,7 @@ use lunarlight_store::{Current, Kv};
 ///
 /// let (kv, clock) = (Arc::new(FakeKv::default()), StoppedClock::default());
 /// let app = App::new(())
-///     .sessions(Sessions::new(), Arc::clone(&kv), clock.clone())
+///     .sessions(Sessions::new(), Arc::clone(&kv), clock.clone())?
 ///     .get("/me", me)?;
 /// let host = answered(TestHost::start(app))??;
 ///

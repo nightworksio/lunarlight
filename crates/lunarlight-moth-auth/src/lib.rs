@@ -129,9 +129,9 @@ mod test_session;
 pub use access::{AccessRefused, AccessToken, ApiAccess};
 #[cfg(feature = "access-key")]
 pub use access_key::AccessKey;
-pub use app::AppAuth;
 #[cfg(feature = "schedule")]
 pub use app::SWEEP_JOB;
+pub use app::{AdmitError, AppAuth};
 pub use bearer::Bearer;
 pub use csrf::{SameOrigin, SameOriginHeader, Unchecked};
 pub use magic::Followed;

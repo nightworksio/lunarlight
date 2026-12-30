@@ -25,6 +25,7 @@ fn app(ports: &Ports) -> App<Context> {
     let csrf = Csrf::new(["https://notes.example"]).unwrap();
     App::new(Context { csrf })
         .sessions(Sessions::new(), Arc::clone(&ports.kv), ports.clock.clone())
+        .unwrap()
         .post("/notes", |_: SameOrigin, session: Session| async move {
             (StatusCode::CREATED, session.subject().to_owned())
         })

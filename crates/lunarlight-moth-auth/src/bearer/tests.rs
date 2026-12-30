@@ -14,6 +14,7 @@ fn a_handler_takes_the_bearer_a_request_was_admitted_with() {
     let (clock, kv) = (ports.clock.clone(), Arc::clone(&ports.kv));
     let app = App::new(())
         .bearers(bearers("api"), crypto(), clock, Sessions::new(), kv)
+        .unwrap()
         .get("/me", |bearer: Bearer| async move {
             bearer.subject().unwrap_or_default().to_owned()
         })
