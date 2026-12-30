@@ -1,0 +1,84 @@
+{
+  "component": "forge",
+  "case": "flow/github-move-branch-from-failed-at-the-move-that-was-made",
+  "input": {
+    "forge": "github",
+    "call": {
+      "move_branch_from": {
+        "name": "state",
+        "from": "1111111111111111111111111111111111111111",
+        "to": "2222222222222222222222222222222222222222"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"id\": \"R_1\", \"ref\": {\"target\": {\"oid\": \"1111111111111111111111111111111111111111\"}}}}}"
+      },
+      {
+        "status": 502,
+        "headers": [],
+        "body": "{\"message\": \"Bad Gateway\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"id\": \"R_1\", \"ref\": {\"target\": {\"oid\": \"2222222222222222222222222222222222222222\"}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "commit": "2222222222222222222222222222222222222222"
+      },
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "query($owner: String!, $name: String!, $ref: String!) { repository(owner: $owner, name: $name) { id ref(qualifiedName: $ref) { target { oid } } } }",
+            "variables": {
+              "owner": "acme",
+              "name": "app",
+              "ref": "refs/heads/state"
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "mutation($input: UpdateRefsInput!) { updateRefs(input: $input) { clientMutationId } }",
+            "variables": {
+              "input": {
+                "repositoryId": "R_1",
+                "refUpdates": [
+                  {
+                    "name": "refs/heads/state",
+                    "beforeOid": "1111111111111111111111111111111111111111",
+                    "afterOid": "2222222222222222222222222222222222222222",
+                    "force": true
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "query($owner: String!, $name: String!, $ref: String!) { repository(owner: $owner, name: $name) { id ref(qualifiedName: $ref) { target { oid } } } }",
+            "variables": {
+              "owner": "acme",
+              "name": "app",
+              "ref": "refs/heads/state"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

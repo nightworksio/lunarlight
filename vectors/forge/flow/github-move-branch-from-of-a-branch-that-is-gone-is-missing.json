@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "flow/github-move-branch-from-of-a-branch-that-is-gone-is-missing",
+  "input": {
+    "forge": "github",
+    "call": {
+      "move_branch_from": {
+        "name": "state",
+        "from": "1111111111111111111111111111111111111111",
+        "to": "2222222222222222222222222222222222222222"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"id\": \"R_1\", \"ref\": null}}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

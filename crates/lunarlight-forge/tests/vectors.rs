@@ -109,7 +109,8 @@
 //!   `branch` and `delete_branch`: a name;
 //!   `create_branch` `{ "name", "from" }`; `move_branch` `{ "name", "to",
 //!   "force" }`, `force` `true` where the branch is moved wherever it is,
-//!   which may be left out; `tree` `{ "reference", "path" }`, `path` left
+//!   which may be left out; `move_branch_from` `{ "name", "from", "to" }`,
+//!   finding the commit as `commit_files` does; `tree` `{ "reference", "path" }`, `path` left
 //!   out for the root.
 //! - `commit_files` `{ "branch", "message", "files", "author", "committer"
 //!   }`, the last two `{ "name", "email" }` where the commit names one, each file `{

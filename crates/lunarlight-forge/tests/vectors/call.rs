@@ -135,6 +135,14 @@ pub(crate) struct Moving {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+pub(crate) struct Swapping {
+    name: String,
+    from: String,
+    to: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct Treed {
     reference: String,
     path: Option<String>,
@@ -377,6 +385,7 @@ pub(crate) enum Call {
     CreateBranch(Branching),
     DeleteBranch(String),
     MoveBranch(Moving),
+    MoveBranchFrom(Swapping),
     Tree(Treed),
     Checks(String),
     RequiredChecks(String),
@@ -775,6 +784,10 @@ fn files_flow(repository: &Repository, call: Call) -> Result<Made, Error> {
         Call::MoveBranch(moving) => made(
             repository.move_branch(&moving.name, &moving.to, moving.force)?,
             branch,
+        ),
+        Call::MoveBranchFrom(moving) => made(
+            repository.move_branch_from(&moving.name, &moving.from, &moving.to)?,
+            committed,
         ),
         Call::Tree(treed) => listed(
             repository.tree(&treed.reference, treed.path.as_deref())?,

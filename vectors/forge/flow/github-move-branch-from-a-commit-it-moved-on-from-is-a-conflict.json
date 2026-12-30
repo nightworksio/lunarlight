@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "flow/github-move-branch-from-a-commit-it-moved-on-from-is-a-conflict",
+  "input": {
+    "forge": "github",
+    "call": {
+      "move_branch_from": {
+        "name": "state",
+        "from": "1111111111111111111111111111111111111111",
+        "to": "2222222222222222222222222222222222222222"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"id\": \"R_1\", \"ref\": {\"target\": {\"oid\": \"3333333333333333333333333333333333333333\"}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "conflict"
+  }
+}
