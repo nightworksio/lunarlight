@@ -230,7 +230,10 @@ fn gmail_names_its_refusal_by_the_reason_of_its_first_error() {
     for (status, reason, kind) in [
         (400, "badRequest", Kind::Refused),
         (401, "authError", Kind::AuthFailed),
-        (403, "dailyLimitExceeded", Kind::RateLimited),
+        (403, "dailyLimitExceeded", Kind::Refused),
+        (403, "PERMISSION_DENIED", Kind::AuthFailed),
+        (400, "keyInvalid", Kind::AuthFailed),
+        (400, "UNAVAILABLE", Kind::ProviderDown),
         (403, "domainPolicy", Kind::AuthFailed),
         (403, "rateLimitExceeded", Kind::RateLimited),
         (403, "userRateLimitExceeded", Kind::RateLimited),
