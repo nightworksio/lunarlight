@@ -295,6 +295,22 @@ test('a period past the until is examined and ends the walk', () => {
     ]);
 });
 
+test('a count reached in a period counted from its shape ends the walk there', () => {
+    // The 9th 29th of February from 1980 is 2012's, whose year is of 1984's shape: it is counted
+    // in one step and the walk ends there, with no year after it taken.
+    const [steps, walked] = stepped(
+        'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29;COUNT=9',
+        wall(1980, 2, 29),
+        ends([2100, 12, 31], wall(2100, 1, 1)),
+    );
+    expect([walked.times, walked.cutShort, steps, walked.checked]).toEqual([
+        [],
+        false,
+        10_598,
+        10_593,
+    ]);
+});
+
 test('a count reached by division names what a walk from the start names', () => {
     // Each rule from its start to 2030, and from the 10th of June 2013 on: the second names what
     // the first does from that day, whether its periods each hold as many times or not.
