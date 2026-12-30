@@ -153,10 +153,96 @@ describe('a text written as a string', () => {
         expect(quoted(kept)).toBe(`"${kept}"`);
     });
 
+    test('holds half a character as the U+FFFD its UTF-8 holds in its place', () => {
+        expect(quoted('a\uD800b\uDC00')).toBe('"a\uFFFDb\uFFFD"');
+        // A pair is one character, and kept.
+        expect(quoted('\uD83D\uDE00')).toBe('"\uD83D\uDE00"');
+        expect(Value.text('\uD800').said()).toBe('\uFFFD');
+        const one = Value.integer(1n);
+        expect(Value.table([['\uDC00', one]]).equals(Value.table([['\uFFFD', one]]))).toBe(true);
+        expect(Value.inline([['\uDC00', one]]).entries()).toEqual([['\uFFFD', one]]);
+    });
+
     test('reads back as the text it was written from', () => {
         const text = 'a"\\\b\t\n\f\r\u0000\u001F\u007F\u0085é😀';
         const file = Toml.read(`k = ${quoted(text)}\n`);
         expect(file.get(['k'])?.said()).toBe(text);
+    });
+});
+
+describe('half a character in a step, a key or a comment', () => {
+    /** A file with a key, an array and a table whose names hold U+FFFD. */
+    const TEXT = '"a\uFFFD" = [1]\n\n["t\uFFFD"]\n"k\uFFFD" = 1\n';
+    /** Each way a file is asked about or edited by a name holding `half`, and what it answers. */
+    const asked: ((file: Toml, half: string) => unknown)[] = [
+        (file, half) => file.get([`a${half}`])?.items().length,
+        (file, half) => file.keys([`t${half}`]),
+        (file, half) => file.len([`a${half}`]),
+        (file, half) => file.span([`t${half}`, `k${half}`]),
+        (file, half) => file.sectioned([`t${half}`]),
+        (file, half) => {
+            file.set([`t${half}`, `k${half}`], Value.text(`v${half}`));
+            return file.text;
+        },
+        (file, half) => {
+            file.put([`t${half}`, `n${half}`], Value.integer(2n));
+            return file.text;
+        },
+        (file, half) => {
+            file.insert([`t${half}`], `i${half}`, Value.table([[`x${half}`, Value.bool(true)]]));
+            return file.text;
+        },
+        (file, half) => {
+            file.insertAt(
+                [`t${half}`],
+                0,
+                `i${half}`,
+                Value.inline([[`x${half}`, Value.bool(true)]]),
+            );
+            return file.text;
+        },
+        (file, half) => {
+            file.remove([`t${half}`, `k${half}`]);
+            return file.text;
+        },
+        (file, half) => {
+            file.rename([`t${half}`, `k${half}`], `r${half}`);
+            return file.text;
+        },
+        (file, half) => {
+            file.clear([`t${half}`]);
+            return file.text;
+        },
+        (file, half) => {
+            file.push([`a${half}`], Value.integer(2n));
+            return file.text;
+        },
+        (file, half) => {
+            file.comment([`t${half}`, `k${half}`], `c${half}`);
+            return file.text;
+        },
+        (file, half) => {
+            file.splice([`s${half}`], Toml.read(TEXT), [`t${half}`]);
+            return file.text;
+        },
+    ];
+
+    test.each(asked.map((ask, index) => [index, ask] as const))(
+        'is the U+FFFD the file holds in its place, as #%i asks',
+        (_, ask) => {
+            const whole = ask(Toml.read(TEXT), '\uFFFD');
+            expect(whole).toBeDefined();
+            expect(ask(Toml.read(TEXT), '\uD800')).toEqual(whole);
+            expect(ask(Toml.read(TEXT), '\uDC00')).toEqual(whole);
+        },
+    );
+
+    test('is written as U+FFFD where a step names nothing yet', () => {
+        const file = Toml.read('');
+        file.put(['k\uD800'], Value.text('v\uDC00'));
+        expect(file.text).toBe('"k\uFFFD" = "v\uFFFD"\n');
+        file.comment(['k\uD800'], 'c\uD800');
+        expect(file.text).toBe('# c\uFFFD\n"k\uFFFD" = "v\uFFFD"\n');
     });
 });
 

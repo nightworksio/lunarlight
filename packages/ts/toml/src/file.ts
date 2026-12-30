@@ -9,6 +9,7 @@ import {
     placed,
     spliced,
     utf8,
+    wellFormed,
 } from '@nightworksio/lunarlight-bytes';
 import { without } from '@nightworksio/lunarlight-lines';
 
@@ -34,6 +35,14 @@ const PATH: Missed = ['no_path', 'mismatch'];
 const SOURCE: Missed = ['no_source', 'source_mismatch'];
 
 /**
+ * The steps of `path` as the file's UTF-8 holds them: half a character, which a string of
+ * JavaScript may hold and no UTF-8 can, as U+FFFD.
+ */
+function sound(path: readonly string[]): string[] {
+    return path.map((step) => wellFormed(step));
+}
+
+/**
  * A TOML file: its text, and the tables, keys and values in it, edited one edit after another,
  * each made on the file as the ones before it left it.
  *
@@ -50,6 +59,10 @@ const SOURCE: Missed = ['no_source', 'source_mismatch'];
  * `0`. A value set over one the file has is written in its place, and every other character stays:
  * its key, the spaces around its `=`, a comment after it, and every other line. A value that
  * already says what the new one says, however it is written, is left as it is.
+ *
+ * A string of JavaScript may hold half a character, which no UTF-8 can: in a step, a key or a
+ * comment, as in a {@link TomlValue}, it is U+FFFD, the character the file's UTF-8 holds in its
+ * place.
  *
  * A `table` {@link TomlValue} is a table, and a list of tables an array of tables: where a header
  * can open it, set or added as a section of its own, and in braces anywhere else, as
@@ -130,6 +143,7 @@ export class Toml {
      * nested more than `MOST_DEPTH` deep, and a path that names nothing.
      */
     get(path: readonly string[]): TomlValue | undefined {
+        path = sound(path);
         const walk = this.#document.walk(path);
         return 'found' in walk ? this.#document.valueOf(this.#text, walk.found) : undefined;
     }
@@ -148,6 +162,7 @@ export class Toml {
      * of an array of tables. Nothing for a path that names no table.
      */
     keys(path: readonly string[]): string[] | undefined {
+        path = sound(path);
         const walk = this.#document.walk(path);
         const table = 'found' in walk ? this.#document.table(walk.found) : undefined;
         return table === undefined ? undefined : [...table.keys.keys()];
@@ -158,6 +173,7 @@ export class Toml {
      * names neither: a caller reaches each item by its index, from `0`, as a step.
      */
     len(path: readonly string[]): number | undefined {
+        path = sound(path);
         const walk = this.#document.walk(path);
         if (!('found' in walk)) {
             return undefined;
@@ -174,6 +190,7 @@ export class Toml {
      * table the empty span at its start. Nothing for a path that names nothing.
      */
     span(path: readonly string[]): { start: number; end: number } | undefined {
+        path = sound(path);
         const walk = this.#document.walk(path);
         if (!('found' in walk)) {
             return undefined;
@@ -232,6 +249,7 @@ export class Toml {
      * at its place in that text.
      */
     set(path: readonly string[], value: TomlValue): void {
+        path = sound(path);
         const index = this.#found(path);
         this.#unique(path, value);
         this.#written(index, path, value);
@@ -245,6 +263,7 @@ export class Toml {
      * added to an array.
      */
     put(path: readonly string[], value: TomlValue): void {
+        path = sound(path);
         this.#unique(path, value);
         const walk = this.#document.walk(path);
         if ('missing' in walk) {
@@ -262,6 +281,8 @@ export class Toml {
      * `key_exists` where that table has `key`.
      */
     insert(path: readonly string[], key: string, value: TomlValue): void {
+        path = sound(path);
+        key = wellFormed(key);
         const table = this.#tableNamed(path);
         const steps = [...path, key];
         const keys = this.#document.table(table)?.keys;
@@ -292,6 +313,8 @@ export class Toml {
      * before. At the first character that names the member in the way.
      */
     insertAt(path: readonly string[], index: number, key: string, value: TomlValue): void {
+        path = sound(path);
+        key = wellFormed(key);
         const document = this.#document;
         const table = this.#tableNamed(path);
         const steps = [...path, key];
@@ -402,6 +425,7 @@ export class Toml {
      * @throws {TomlError} `no_path` and `mismatch` as for {@link Toml.set}
      */
     remove(path: readonly string[]): void {
+        path = sound(path);
         this.#cut([this.#found(path)]);
     }
 
@@ -413,6 +437,8 @@ export class Toml {
      * of an array, which has no key, and `key_exists` where its table has `key` for another.
      */
     rename(path: readonly string[], key: string): void {
+        path = sound(path);
+        key = wellFormed(key);
         const document = this.#document;
         const index = this.#found(path);
         const held = document.node(index);
@@ -453,6 +479,7 @@ export class Toml {
      * value at `path`, and `mismatch` where what it names is no table.
      */
     clear(path: readonly string[]): void {
+        path = sound(path);
         const document = this.#document;
         const index = this.#tableNamed(path);
         const how = document.table(index)?.how;
@@ -484,6 +511,7 @@ export class Toml {
      * no `table`, an `inline` one among them, which no array of tables holds.
      */
     push(path: readonly string[], value: TomlValue): void {
+        path = sound(path);
         const document = this.#document;
         if ('missing' in document.walk(path)) {
             this.put(path, TomlValue.list([value]));
@@ -524,6 +552,8 @@ export class Toml {
      * comment among it, at its place in that text.
      */
     comment(path: readonly string[], comment: string): void {
+        path = sound(path);
+        comment = wellFormed(comment);
         const index = this.#found(path);
         if (this.#braced(index)) {
             throw this.#refusal('mismatch', index, path);
@@ -565,6 +595,7 @@ export class Toml {
      * takes a section {@link Toml.splice}d onto it.
      */
     sectioned(path: readonly string[]): boolean | undefined {
+        path = sound(path);
         const walk = this.#document.walk(path);
         if (!('found' in walk) || path.length === 0) {
             return undefined;
@@ -670,6 +701,8 @@ export class Toml {
      * that text.
      */
     splice(path: readonly string[], from: Toml, fromPath: readonly string[]): void {
+        path = sound(path);
+        fromPath = sound(fromPath);
         const source = from.#found(fromPath, SOURCE);
         const fromHow = from.#document.table(source)?.how;
         if (fromHow !== 'header' && fromHow !== 'item') {

@@ -1,7 +1,7 @@
 // A value of a TOML file, read from what the file writes and written so that a TOML reader reads
 // back exactly it, as the Rust crate's `toml::Value` is.
 
-import { LEAST_I64, MOST_I64, pairs, upperHex } from '@nightworksio/lunarlight-bytes';
+import { LEAST_I64, MOST_I64, pairs, upperHex, wellFormed } from '@nightworksio/lunarlight-bytes';
 import type { Scalar } from './document.ts';
 
 /** The bytes a value written for no file may take: as many as it needs. */
@@ -44,9 +44,12 @@ export class TomlValue {
         this.#entries = entries;
     }
 
-    /** Text, of any of TOML's four kinds of string. */
+    /**
+     * Text, of any of TOML's four kinds of string. Half a character, which a string of JavaScript
+     * may hold and no UTF-8 can, is U+FFFD, the character a file's UTF-8 holds in its place.
+     */
     static text(text: string): TomlValue {
-        return new TomlValue('text', text);
+        return new TomlValue('text', wellFormed(text));
     }
 
     /**
@@ -71,12 +74,15 @@ export class TomlValue {
         return new TomlValue('list', [...items]);
     }
 
-    /** A table, each key with its value, in the order they are written. */
+    /**
+     * A table, each key with its value, in the order they are written. Half a character in a key is
+     * U+FFFD, as in text.
+     */
     static table(entries: readonly (readonly [string, TomlValue])[]): TomlValue {
         return new TomlValue(
             'table',
             [],
-            entries.map(([key, value]) => [key, value] as const),
+            entries.map(([key, value]) => [wellFormed(key), value] as const),
         );
     }
 
@@ -95,7 +101,7 @@ export class TomlValue {
         return new TomlValue(
             'inline',
             [],
-            entries.map(([key, value]) => [key, value] as const),
+            entries.map(([key, value]) => [wellFormed(key), value] as const),
         );
     }
 
@@ -316,10 +322,12 @@ const SHORT: Readonly<Record<string, string>> = {
 
 /**
  * `text` in double quotes, a `"`, a `\` and every control character escaped: by its short escape
- * where TOML 1.0 has one, and by its code otherwise, which every TOML reader reads.
+ * where TOML 1.0 has one, and by its code otherwise, which every TOML reader reads. Half a
+ * character, which a string of JavaScript may hold and no UTF-8 can, is written as U+FFFD, the
+ * character the file's UTF-8 holds in its place.
  */
 export function quoted(text: string): string {
-    return `"${text.replace(/["\\\0-\u001F\u007F]/gu, escaped)}"`;
+    return `"${wellFormed(text).replace(/["\\\0-\u001F\u007F]/gu, escaped)}"`;
 }
 
 /** `character` as a basic string holds it: by its escape where it needs one, as {@link quoted} says. */
