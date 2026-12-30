@@ -7,13 +7,32 @@ import { connect } from "node:net";
 import { said } from "../../lunarlight-moth/tests/hosts.mjs";
 import { listen } from "../node.js";
 
-// The application: it answers each request with its URL, and keeps each.
+const waited = (time) => new Promise((done) => setTimeout(done, time));
+
+// What publishes the answer to `/late`, a part every 20 milliseconds, and whether it
+// was told its client went.
+const publisher = { parts: 0, gone: false };
+
+// The application: it answers each request with its URL, and keeps each; and `/late`,
+// once its client may have gone, with a stream that does not end by itself.
 const asked = [];
 const served = {
   limits: async () => ({ body: 16, connections: 8, read: 5_000, held: 10_000 }),
   fetch: async (request) => {
     asked.push(request);
-    return new Response(request.url);
+    if (new URL(request.url).pathname !== "/late") return new Response(request.url);
+    await waited(300);
+    const body = new ReadableStream({
+      async pull(controller) {
+        await waited(20);
+        publisher.parts += 1;
+        controller.enqueue(new TextEncoder().encode("part\n"));
+      },
+      cancel() {
+        publisher.gone = true;
+      },
+    });
+    return new Response(body);
   },
 };
 
@@ -72,6 +91,22 @@ try {
     const other = await sent(port, `GET ${target} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n`);
     check(`a target ${target}: ${other.status}`, other.status === 400 && asked.length === before);
   }
+
+  // A client that goes before its answer begins: what publishes the answer is told so,
+  // and publishes no more.
+  const late = connect(port, "127.0.0.1");
+  late.on("error", () => {});
+  late.write("GET /late HTTP/1.1\r\nHost: localhost\r\n\r\n");
+  await waited(50);
+  late.destroy();
+  const began = Date.now();
+  while (!publisher.gone && Date.now() - began < 3_000) await waited(50);
+  const parts = publisher.parts;
+  await waited(200);
+  check(
+    `a client that went before its answer: gone ${publisher.gone}, ${publisher.parts} parts`,
+    publisher.gone && publisher.parts === parts,
+  );
 } finally {
   server.close();
   server.closeAllConnections();

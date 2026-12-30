@@ -61,30 +61,53 @@ const refused = (outgoing) => {
   outgoing.end();
 };
 
+// Whether the client of `outgoing` went, or its connection was broken off.
+const gone = (outgoing) => outgoing.destroyed || Boolean(outgoing.socket?.destroyed);
+
 // Writes `response` to `outgoing`, each part once the client took the one
 // before, until it ends, its client goes, or it breaks off, when the
 // connection is broken off so that no client takes a part for the whole.
+//
+// Where the client goes, its body is cancelled, and so whatever writes it, a
+// stream of events or a handler's pieces, is told so and ends.
 const written = async (response, outgoing) => {
+  const body = response.body;
+  if (gone(outgoing)) {
+    await body?.cancel().catch(() => {});
+    return;
+  }
   const headers = [];
   for (const [name, value] of response.headers) headers.push(name, value);
   outgoing.writeHead(response.status, headers);
-  if (!response.body) {
+  if (!body) {
     outgoing.end();
     return;
   }
-  const reader = response.body.getReader();
-  outgoing.on("close", () => reader.cancel().catch(() => {}));
+  const reader = body.getReader();
+  const cancel = () => reader.cancel().catch(() => {});
+  outgoing.once("close", cancel);
   try {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      if (!outgoing.write(value)) {
-        await new Promise((drained) => outgoing.once("drain", drained).once("close", drained));
+      if (gone(outgoing)) return;
+      if (!outgoing.write(value) && !gone(outgoing)) {
+        await new Promise((drained) => {
+          const on = () => {
+            outgoing.off("drain", on).off("close", on);
+            drained();
+          };
+          outgoing.once("drain", on).once("close", on);
+        });
       }
+      if (gone(outgoing)) return;
     }
     outgoing.end();
   } catch {
     outgoing.destroy();
+  } finally {
+    outgoing.off("close", cancel);
+    await cancel();
   }
 };
 
