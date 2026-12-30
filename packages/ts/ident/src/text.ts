@@ -1,7 +1,7 @@
 // What every identifier is read through: its spaces and separators left out, its letters made
 // capitals, and the sums its check digits are worked with.
 
-import { longerThan, upper } from '@nightworksio/lunarlight-shared';
+import { fromPoints, longerThan, upper } from '@nightworksio/lunarlight-shared';
 import { daysIn } from '@nightworksio/lunarlight-calendar';
 
 import { IdentError, type Scheme } from './error.ts';
@@ -146,7 +146,7 @@ export function elevenTest(digits: Uint8Array): boolean {
     return (
         digits.length === ELEVEN_TEST.length &&
         digits.every((byte) => byte >= 0x30 && byte <= 0x39) &&
-        weighted(String.fromCodePoint(...digits), ELEVEN_TEST) % 11 === 0
+        weighted(fromPoints(digits), ELEVEN_TEST) % 11 === 0
     );
 }
 
