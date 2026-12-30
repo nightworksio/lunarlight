@@ -11,6 +11,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
 use lunarlight_mail::vendors::Error;
+use lunarlight_said::Says;
 
 use super::{counted, most};
 use crate::entries::runtime_exception;
@@ -309,6 +310,9 @@ impl VendorError {
         let before = refusal.unanswered_by().cloned();
         let previous = before.map(HttpError::object).transpose()?;
         let message = refusal.to_string();
+        // The error has a `said` of its own, what the answer said; this is
+        // what the error says, in no language.
+        let said = Some(Says::said(&refusal).into_owned());
         let fields = Self {
             reason,
             kind: name,
@@ -318,7 +322,7 @@ impl VendorError {
         Ok(Made {
             fields,
             message,
-            said: None,
+            said,
             previous,
         })
     }

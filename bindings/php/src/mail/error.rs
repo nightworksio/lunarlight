@@ -10,6 +10,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
 use lunarlight_mail::{Error, Kind};
+use lunarlight_said::Says as _;
 
 use super::{counted, most};
 use crate::entries::runtime_exception;
@@ -393,13 +394,17 @@ impl MailError {
         let reason = Reason::of(refusal.reason()).ok_or(unknown)?;
         let stage = refusal.stage().map(staged).transpose()?;
         let message = refusal.to_string();
+        let said = Some(refusal.said().into_owned());
         let fields = Self {
             reason,
             kind: name,
             stage,
             refusal: Some(refusal),
         };
-        Ok(Made::new(fields, message))
+        Ok(Made {
+            said,
+            ..Made::new(fields, message)
+        })
     }
 }
 

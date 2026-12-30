@@ -32,6 +32,7 @@ use Lunarlight\Mail\Vendors;
 use Lunarlight\Problem\Code;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Printing;
+use Lunarlight\Tests\Support\Said;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -470,6 +471,7 @@ final class MailClassesTest extends TestCase
         $said = $kinds[$kind] ?? null;
         self::assertIsString($said);
         self::assertStringContainsString($said, $refused->getMessage());
+        self::assertContains('mail.kind.' . $kind, Said::ids($refused->said()));
         $code = Code::declare('ACME-1', 422, 'Not sent', 'Fix the message.', 'https://acme.example/errors');
         self::assertSame($refused->getMessage(), $refused->explain($code)->detail());
     }
@@ -532,6 +534,7 @@ final class MailClassesTest extends TestCase
         $said = $vendors['KINDS'][$kind] ?? null;
         self::assertIsString($said);
         self::assertStringContainsString($said, $refused->getMessage());
+        self::assertSame('mail.vendors.of', $refused->said()['id'] ?? null);
         $code = Code::declare('ACME-2', 502, 'Not sent', 'Try another provider.', 'https://acme.example/errors');
         self::assertSame($refused->getMessage(), $refused->explain($code)->detail());
     }
