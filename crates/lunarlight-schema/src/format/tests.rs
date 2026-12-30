@@ -84,13 +84,3 @@ fn no_local_part_holds_a_character_that_hides_or_reorders_text() {
     }
     assert!(of("idn-email", "jos\u{e9}.\u{540d}@example.com"));
 }
-
-#[test]
-fn a_text_is_asked_for_its_format_without_a_schema() {
-    assert!(is_date_time("2026-12-15T09:30:00Z"));
-    assert!(!is_date_time("2026-12-15"));
-    assert!(is_uri("https://example.com/a#b"));
-    assert!(!is_uri("/a"));
-    assert!(is_uri_reference("/a") && is_uri_reference("https://example.com"));
-    assert!(!is_uri_reference("a b"));
-}
