@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "without/a-range-that-starts-inside-a-character",
+  "input": {
+    "text": "aéb",
+    "ends": "all",
+    "ranges": [[2, 4]]
+  },
+  "expect": {
+    "error": "inside_character"
+  }
+}

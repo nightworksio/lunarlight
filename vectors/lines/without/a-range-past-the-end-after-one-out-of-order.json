@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "without/a-range-past-the-end-after-one-out-of-order",
+  "input": {
+    "text": "abc",
+    "ends": "all",
+    "ranges": [[2, 3], [1, 9]]
+  },
+  "expect": {
+    "error": "out_of_order"
+  }
+}

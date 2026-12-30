@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "without/a-range-that-ends-before-it-starts",
+  "input": {
+    "text": "abc",
+    "ends": "all",
+    "ranges": [[2, 1]]
+  },
+  "expect": {
+    "error": "out_of_order"
+  }
+}

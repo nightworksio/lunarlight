@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "without/ranges-out-of-order",
+  "input": {
+    "text": "a\nb\nc\n",
+    "ends": "all",
+    "ranges": [[4, 6], [0, 2]]
+  },
+  "expect": {
+    "error": "out_of_order"
+  }
+}
