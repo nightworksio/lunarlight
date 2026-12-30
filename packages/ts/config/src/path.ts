@@ -10,6 +10,7 @@ import { ConfigError } from './error.ts';
 import { Ini } from './ini.ts';
 import { gotJson, setJson } from './json.ts';
 import { Limits } from './limits.ts';
+import { within } from './lines.ts';
 import { Php } from './php.ts';
 import { PhpValue } from './php-value.ts';
 import { IniValue } from './qt.ts';
@@ -156,6 +157,7 @@ function gotToml(text: string, path: readonly string[], limits: Limits): string 
  * file holds none.
  */
 function gotYaml(text: string, path: readonly string[], limits: Limits): string | undefined {
+    within(text, limits, 'all');
     const value = yaml(text, limits).get(path)?.value();
     if (typeof value === 'string') {
         return value;
@@ -260,13 +262,17 @@ function written(
     if (format === 'xml') {
         return setXml(text, path, value, limits);
     }
+    within(text, limits, 'all');
+    let written: string;
     try {
         const file = Yaml.read(text, limits.yamlOptions());
         file.put(path, kept(file, path, value));
-        return file.text;
+        written = file.text;
     } catch (error) {
         throw error instanceof YamlError ? ConfigError.read('yaml', error, text) : error;
     }
+    within(written, limits, 'all');
+    return written;
 }
 
 /**
