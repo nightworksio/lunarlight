@@ -20,7 +20,7 @@ use crate::link::{self, LinkError};
 use crate::local::NotHereKind;
 use crate::multipart::{self, MultipartKind};
 use crate::percent::PercentKind;
-use crate::proxy::Forwarding;
+use crate::proxy::{self, Forwarding};
 use crate::quota;
 use crate::range::{self, ByteRangeKind, PartKind};
 use crate::security::{self, Referrer, SecurityPart};
@@ -117,6 +117,10 @@ fn the_tables_are_the_constants() {
             "NEXT_PAGE": next_page(),
             "NOT_HERE_KINDS": not_here,
             "PERCENT_KINDS": percent,
+            "PROXY": {
+                "END_TO_END": proxy::END_TO_END,
+                "HOP_BY_HOP": proxy::HOP_BY_HOP,
+            },
             "QUOTA": quota(),
             "RANGE": range(),
             "REFUSALS": refusals,
