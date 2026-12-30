@@ -55,9 +55,10 @@ categories = ["web-programming::http-server", "wasm"]
 http = "1"
 # The application a request is answered by.
 lunarlight-moth = { path = "../../crates/lunarlight-moth", version = "0.0.0" }
-# What the host hands the application: the time, its random bytes, which each
-# request's id is drawn from as well, its egress and its KV store. The two
-# adapters are workspaces of their own beside this one.
+# What the host works with and hands the application: the time and its random
+# bytes, which each request's id is drawn from as well, named from their own
+# crates; and its egress and its KV store, adapters it hands on, which are
+# workspaces of their own beside this one.
 lunarlight-clock = { path = "../../crates/lunarlight-clock", version = "0.0.0" }
 lunarlight-egress-fastly = { path = "../lunarlight-egress-fastly", version = "0.0.0" }
 # The files port in a bucket of S3's, reached through the egress client.

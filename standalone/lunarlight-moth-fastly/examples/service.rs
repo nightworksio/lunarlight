@@ -31,13 +31,13 @@ mod service {
     use lunarlight_moth::{App, Body, Health, Limits, Param, Parameter};
     use lunarlight_moth_auth::{AppAuth, Bearer};
     use lunarlight_moth_fastly::kv::{Fastly, FastlyKv};
-    use lunarlight_moth_fastly::{Service as Served, Stores, SystemRandom, Unopened, serve};
+    use lunarlight_moth_fastly::{Service as Served, Stores, Unopened, serve};
     use lunarlight_moth_queue::AppQueues as _;
     use lunarlight_port::poll_once;
     use lunarlight_queue::{
         Consumer, Envelope, Failure, KvQueue, Message, MessageId, Queue, QueueName, Received, Unfit,
     };
-    use lunarlight_rand::Undrawn;
+    use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_secret::{Secret, Secrets as _};
     use lunarlight_settings::Reader;
     use lunarlight_signin::Bearers;

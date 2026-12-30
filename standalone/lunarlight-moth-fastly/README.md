@@ -21,11 +21,13 @@ It exists where a Compute service runs (`wasm32-wasip1`), through the
 application, and nothing a program can call.
 
 ```rust
+use lunarlight_clock::SystemClock;
 use lunarlight_egress::{Egress, NoResolver, Outward, Policy};
 use lunarlight_moth::App;
 use lunarlight_moth_fastly::egress::FastlyHttp;
 use lunarlight_moth_fastly::kv::{Fastly, FastlyKv};
-use lunarlight_moth_fastly::{SystemClock, SystemRandom, egress, serve};
+use lunarlight_moth_fastly::{egress, serve};
+use lunarlight_rand::SystemRandom;
 
 /// What the application's handlers use, as this host gives it.
 struct Context {
@@ -73,7 +75,9 @@ fn main() {
   port in a bucket of S3's, or of a service that speaks its API, such as
   Fastly's Object Storage, sent through a client of `egress`: Compute
   has no store of files a service keeps.
-- **The time**, `SystemClock`, and **random bytes**, `SystemRandom`,
+- **The time**, `lunarlight-clock`'s
+  `SystemClock`, and **random bytes**,
+  `lunarlight-rand`'s `SystemRandom`,
   which `serve` also draws each request's id from.
 - **Its settings**: `Stores`, Fastly's Config Store and Secret Store read
   as one through `lunarlight_settings`' `Reader`, each setting a secret. One
