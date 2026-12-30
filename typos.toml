@@ -25,8 +25,8 @@ extend-exclude = [
     "packages/ts/locale/src/unicode.ts",
     # HTML's named character references, which are abbreviations, not words.
     "crates/lunarlight-xml/src/html/entities.rs",
-    # The TS copy of the same references, which jsonld reads a page by.
-    "packages/ts/jsonld/src/html/entities.ts",
+    # The TS package's copy of the same references, the twin of the crate's HTML reader.
+    "packages/ts/xml/src/entities.ts",
     # The TS package's copy of CLDR's locales, whose codes read as misspelled words.
     "packages/ts/messageformat/src/data.ts",
     # Unicode's tables, which regenerate.py writes, and the TS package's copy
