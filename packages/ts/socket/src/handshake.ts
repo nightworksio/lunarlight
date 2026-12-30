@@ -44,7 +44,7 @@ const OWN: ReadonlySet<string> = new Set([
  */
 const METHOD = 'GET' satisfies 'GET';
 
-/** The parts a handshake is made of. @internal */
+/** The parts a handshake is made of, which a handshake changed is made of again. */
 export interface Parts {
     readonly url: SecretText;
     readonly headers: readonly (readonly [string, SecretText])[];
