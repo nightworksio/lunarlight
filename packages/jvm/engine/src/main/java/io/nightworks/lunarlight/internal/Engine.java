@@ -31,9 +31,18 @@ public final class Engine {
     private static final String FULL_SAID =
             "the process has no room for what the engine was asked";
 
+    /**
+     * The most memory an instance is let keep, in pages of 64 KiB: 256 MiB, as in Go, so one large
+     * untrusted input cannot leave the process holding what it grew to. An input longer than what it
+     * leaves above the memory an instance starts with is a fault, and an instance past it is ended
+     * after its call where no handle made in it is still reached, so the next call starts afresh.
+     */
+    static final int MEMORY_PAGES = 4096;
+
     private final ReentrantLock lock = new ReentrantLock();
     private final Supplier<Instance> starts;
     private final IntSupplier level;
+    private final int ceiling;
 
     /** What it made and has not freed. */
     final Handles handles = new Handles(this);
@@ -45,6 +54,8 @@ public final class Engine {
     // What the module carries, each component with its version: the same in every instance of it,
     // so it is asked once.
     private @Nullable Map<String, String> carried;
+    // The pages the instance there is started with, its page for answers included.
+    private int startedWith;
 
     /** The engine that {@code starts} starts an instance of. */
     public Engine(Supplier<Instance> starts) {
@@ -53,8 +64,32 @@ public final class Engine {
 
     /** The same, on the level of Android {@code level} says. */
     Engine(Supplier<Instance> starts, IntSupplier level) {
+        this(starts, level, MEMORY_PAGES);
+    }
+
+    /** The same, keeping at most {@code ceiling} pages of memory, which a test lowers. */
+    Engine(Supplier<Instance> starts, IntSupplier level, int ceiling) {
         this.starts = starts;
         this.level = level;
+        this.ceiling = ceiling;
+    }
+
+    /** An engine of the same module that keeps at most {@code pages} pages, for a test. */
+    Engine within(int pages) {
+        return new Engine(starts, level, pages);
+    }
+
+    /**
+     * The most bytes one input may be: what the ceiling leaves above the memory the instance there
+     * is started with. The lock is held.
+     */
+    long room() {
+        return ((long) ceiling - startedWith) * Memory.PAGE_SIZE;
+    }
+
+    /** The ceiling, in MiB, as a fault names it. */
+    long ceilingMiB() {
+        return ((long) ceiling * Memory.PAGE_SIZE) >> 20;
     }
 
     /**
@@ -84,6 +119,7 @@ public final class Engine {
                             return work.apply(frame);
                         } finally {
                             frame.end();
+                            shrunk();
                         }
                     } catch (OutOfMemoryError full) {
                         if (frame != null && frame.isHosts(full)) {
@@ -93,6 +129,17 @@ public final class Engine {
                     }
                     throw new LunarlightException(LunarlightException.FAULT, FULL_SAID);
                 });
+    }
+
+    /**
+     * Ends the instance there is where its memory grew past the ceiling and nothing made in it is
+     * still reached, so the memory it grew to is let go of: Endive's memory never shrinks.
+     */
+    private void shrunk() {
+        Instance instance = current;
+        if (instance != null && instance.memory().pages() > ceiling && handles.count() == 0) {
+            breakOff();
+        }
     }
 
     /** Ends the instance there is: what it held is lost, and the next call starts another. */
@@ -148,6 +195,7 @@ public final class Engine {
                     LunarlightException.FAULT, "the engine's memory cannot grow by a page");
         }
         scratch = page * Memory.PAGE_SIZE;
+        startedWith = made.memory().pages();
         current = made;
         if (carried == null) {
             carried = versions(made);
