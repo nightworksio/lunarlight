@@ -104,6 +104,9 @@ use crate::value::{Bound, values};
 
 pub use crate::timeout::Timeout;
 pub use crate::value::Columns;
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
 pub use lunarlight_clock::NoTimeout;
 pub use lunarlight_store_postgres_dialect::Quoting;
 
