@@ -24,6 +24,7 @@ final class ProseClassesTest extends TestCase
         'identifier' => 'user_id',
         'css_classes' => 'btn-a btn-b',
         'number' => '100%',
+        'color' => '#ff8800',
         'pattern' => 'yyyy-MM-dd',
         'mime' => 'image/logo.png',
         'regex' => '^.*$',

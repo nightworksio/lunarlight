@@ -34,9 +34,9 @@ namespace Lunarlight\Prose {
         public const float LEAST_LETTER_SHARE = 0.5;
 
         /**
-         * The name of what `text` is: `blank`, `url`, `email`, `mime`, `path`, `number`, `pattern`,
-         * `regex`, `css_classes`, `identifier` or `symbol`, the first of them it fits in that
-         * order, or `prose` where it fits none and meets the thresholds, or `other`.
+         * The name of what `text` is: `blank`, `url`, `email`, `mime`, `path`, `number`, `color`,
+         * `pattern`, `regex`, `css_classes`, `identifier` or `symbol`, the first of them it fits in
+         * that order, or `prose` where it fits none and meets the thresholds, or `other`.
          *
          * A threshold left out is the class's constant. A text is prose where it has
          * `least_letters` letters, of any script, `least_words` words that hold a letter, and

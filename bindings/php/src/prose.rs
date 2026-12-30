@@ -44,7 +44,7 @@ impl Prose {
     const LEAST_LETTER_SHARE: f64 = Thresholds::new().least_letter_share;
 
     /// The name of what `text` is: `blank`, `url`, `email`, `mime`, `path`,
-    /// `number`, `pattern`, `regex`, `css_classes`, `identifier` or
+    /// `number`, `color`, `pattern`, `regex`, `css_classes`, `identifier` or
     /// `symbol`, the first of them it fits in that order, or `prose` where
     /// it fits none and meets the thresholds, or `other`.
     ///
