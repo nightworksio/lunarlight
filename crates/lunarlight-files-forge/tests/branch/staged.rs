@@ -3,7 +3,7 @@
 
 use lunarlight_files::{Files as _, FilesErrorKind, Kept};
 use lunarlight_files_forge::{BranchFiles, Error, Expect, MOST_TRIES};
-use lunarlight_forge::{Forge, Revision};
+use lunarlight_forge::{Author, Forge, Revision};
 
 use super::stand::{BRANCH, COMPARING_MOVE, Stand, several_of};
 use super::{FORGES, below, driven, files};
@@ -261,5 +261,37 @@ fn a_stage_refused_as_a_conflict_by_the_forge_is_tried_so_many_times() {
         // What the port writes is unchanged by a stage beside it.
         driven(files.write(&below("a"), b"3".to_vec(), Kept::PRIVATE)).unwrap();
         assert_eq!(stand.file("a"), Some(b"3".to_vec()));
+    }
+}
+
+#[test]
+fn each_commit_names_the_author_and_the_committer_its_files_name() {
+    let (ada, bea) = (
+        Author::new("Ada", "ada@example.com"),
+        Author::new("Bea", "bea@example.com"),
+    );
+    for forge in FORGES {
+        let stand = Stand::new(forge);
+        let files = files(&stand).by(ada.clone());
+        driven(files.write(&below("a"), b"1".to_vec(), Kept::PRIVATE)).unwrap();
+        let stage = files
+            .stage()
+            .by(bea.clone())
+            .put(&below("b"), b"2".to_vec(), Expect::Absent)
+            .put(&below("c"), b"3".to_vec(), Expect::Absent);
+        driven(stage.commit()).unwrap();
+        assert_eq!(stand.authors(), ["Ada", "Bea"], "{forge:?}");
+        assert_eq!(stand.committers(), Vec::<String>::new(), "{forge:?}");
+        let committed = files.committed_by(bea.clone());
+        let written = driven(committed.write(&below("d"), b"4".to_vec(), Kept::PRIVATE));
+        if forge == Forge::GitLab {
+            // GitLab commits as the token's account, and names no other.
+            assert_eq!(written.unwrap_err().reason(), FilesErrorKind::Refused);
+            assert_eq!(stand.file("d"), None);
+        } else {
+            written.unwrap();
+            assert_eq!(stand.committers(), ["Bea"], "{forge:?}");
+        }
+        assert_eq!(stand.strays(), Vec::<String>::new(), "{forge:?}");
     }
 }

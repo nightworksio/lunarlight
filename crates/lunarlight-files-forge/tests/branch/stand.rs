@@ -103,6 +103,11 @@ struct State {
     asked: Vec<String>,
     strays: Vec<String>,
     messages: Vec<String>,
+    /// The author each write named, by name, as GitHub, Forgejo and GitLab
+    /// each take one.
+    authors: Vec<String>,
+    /// The committer each write named, by name.
+    committers: Vec<String>,
     /// How many entries GitHub answers of a tree listed however deep,
     /// before it cuts it short.
     cut: Option<usize>,
@@ -521,6 +526,16 @@ impl Stand {
         self.state().strays.clone()
     }
 
+    /// The name of the author each write named, the first one first.
+    pub fn authors(&self) -> Vec<String> {
+        self.state().authors.clone()
+    }
+
+    /// The name of the committer each write named, the first one first.
+    pub fn committers(&self) -> Vec<String> {
+        self.state().committers.clone()
+    }
+
     /// The message of each commit, the first one first.
     pub fn messages(&self) -> Vec<String> {
         self.state().messages.clone()
@@ -554,6 +569,13 @@ impl Stand {
                 return Err(HttpError::new(broken, &request.url, "the stand-in hung up"));
             }
             None => {}
+        }
+        let named = |pointer: &str| body.pointer(pointer).and_then(Value::as_str);
+        if let Some(author) = named("/author/name").or_else(|| named("/author_name")) {
+            state.authors.push(author.to_owned());
+        }
+        if let Some(committer) = named("/committer/name") {
+            state.committers.push(committer.to_owned());
         }
         let (path, query) = below.split_once('?').unwrap_or((below, ""));
         let query = fields(query);

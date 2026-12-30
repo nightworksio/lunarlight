@@ -5,10 +5,10 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use lunarlight_files::{Below, FilesError, FilesErrorKind, Place};
-use lunarlight_forge::{Change, Revision};
+use lunarlight_forge::{Author, Change, Revision};
 use lunarlight_http::Http;
 
-use crate::branch::{BranchFiles, MOST_TRIES, Standing, exhausted, no_branch};
+use crate::branch::{BranchFiles, MOST_TRIES, Standing, exhausted, no_branch, signed};
 use crate::error::Error;
 
 /// What a stage expects the branch to hold at a path it writes.
@@ -80,6 +80,8 @@ impl Landed {
 pub struct Stage<'a, H> {
     files: &'a BranchFiles<H>,
     message: String,
+    author: Option<Author>,
+    committer: Option<Author>,
     staged: Vec<Staged>,
 }
 
@@ -89,6 +91,8 @@ impl<'a, H> Stage<'a, H> {
         Self {
             files,
             message: message.to_owned(),
+            author: files.author.clone(),
+            committer: files.committer.clone(),
             staged: Vec::new(),
         }
     }
@@ -113,6 +117,23 @@ impl<'a, H> Stage<'a, H> {
             path: path.clone(),
             at,
         });
+        self
+    }
+
+    /// The same stage, its commit saying `author` wrote it, in place of the
+    /// one its files name, or of the token's account, as
+    /// [`BranchFiles::by`] says.
+    #[must_use]
+    pub fn by(mut self, author: Author) -> Self {
+        self.author = Some(author);
+        self
+    }
+
+    /// The same stage, its commit saying `committer` committed it, in place
+    /// of the one its files name, as [`BranchFiles::committed_by`] says.
+    #[must_use]
+    pub fn committed_by(mut self, committer: Author) -> Self {
+        self.committer = Some(committer);
         self
     }
 
@@ -196,7 +217,11 @@ impl<H: Http> Stage<'_, H> {
         let Some(at) = files.at(Place::Root).await? else {
             return Err(Error::Refused(no_branch(Place::Root)));
         };
-        let mut change = Change::new(&self.message);
+        let mut change = signed(
+            Change::new(&self.message),
+            self.author.as_ref(),
+            self.committer.as_ref(),
+        );
         let mut broken = Vec::new();
         let mut markers = BTreeSet::new();
         for staged in &self.staged {

@@ -142,7 +142,7 @@ impl<H: Http> BranchFiles<H> {
         };
         let seen = self.seen(&at, path).await?;
         let full = self.full(path.segments());
-        let change = Change::new(&self.message);
+        let change = self.change(&self.message);
         let change = match seen.standing {
             Standing::Nothing if !seen.way && !kept.makes() => return Err(unmade(path)),
             Standing::Nothing => change.create(&full, contents),
@@ -183,7 +183,7 @@ impl<H: Http> BranchFiles<H> {
         };
         let full = self.full(path.segments());
         let revision = self.revision(&at, &full, sha, place).await?;
-        let change = Change::new(&self.message).delete(&full, revision);
+        let change = self.change(&self.message).delete(&full, revision);
         let change = self.keeping(change, path, marked);
         Ok(self.committed(&at, change, place).await?.map(|_| true))
     }
@@ -224,7 +224,7 @@ impl<H: Http> BranchFiles<H> {
             return Err(unmade(path));
         }
         let full = self.full(path.segments());
-        let change = Change::new(&self.message).create(&full, contents);
+        let change = self.change(&self.message).create(&full, contents);
         Ok(self.committed(&at, change, place).await?.map(|_| true))
     }
 
@@ -290,7 +290,8 @@ impl<H: Http> BranchFiles<H> {
             return Ok(None);
         };
         let revision = file.revision().clone();
-        let change = Change::new(&self.message)
+        let change = self
+            .change(&self.message)
             .create(&self.full(to.segments()), file.into_content())
             .delete(&source, revision);
         let change = self.keeping(change, from, marked);
@@ -324,7 +325,7 @@ impl<H: Http> BranchFiles<H> {
             return Err(unmade(path));
         }
         let marker = self.marker_of(path.segments());
-        let change = Change::new(&self.message).create(&marker, Vec::new());
+        let change = self.change(&self.message).create(&marker, Vec::new());
         Ok(self.committed(&at, change, place).await?.map(|_| true))
     }
 }

@@ -4,7 +4,7 @@ use std::fmt;
 
 use lunarlight_files::{Below, Entry, EntryKind, FilesError, FilesErrorKind, Names, Place};
 use lunarlight_forge::{
-    Change, Entry as Listed, EntryKind as Git, Error as ForgeError, Flow, Forge, Kind,
+    Author, Change, Entry as Listed, EntryKind as Git, Error as ForgeError, Flow, Forge, Kind,
     Listed as Found, Repository, Revision, run,
 };
 use lunarlight_http::Http;
@@ -81,6 +81,8 @@ pub struct BranchFiles<H> {
     branch: String,
     root: Vec<String>,
     pub(crate) message: String,
+    pub(crate) author: Option<Author>,
+    pub(crate) committer: Option<Author>,
     marker: String,
     guard: String,
     pub(crate) http: H,
@@ -109,6 +111,8 @@ impl<H> BranchFiles<H> {
             branch: branch.to_owned(),
             root: Vec::new(),
             message: MESSAGE.to_owned(),
+            author: None,
+            committer: None,
             marker: MARKER.to_owned(),
             guard: GUARD.to_owned(),
             http,
@@ -145,6 +149,36 @@ impl<H> BranchFiles<H> {
         }
         message.clone_into(&mut self.message);
         Ok(self)
+    }
+
+    /// The same files, each of their commits saying `author` wrote it, in
+    /// place of the token's account, as `lunarlight_forge`'s `Change::by`
+    /// says: on GitHub, GitLab and Forgejo. A write whose forge refuses the
+    /// author is refused as the forge refuses it.
+    #[must_use]
+    pub fn by(mut self, author: Author) -> Self {
+        self.author = Some(author);
+        self
+    }
+
+    /// The same files, each of their commits saying `committer` committed
+    /// it, as `lunarlight_forge`'s `Change::committed_by` says: on GitHub
+    /// and Forgejo. GitLab commits as the token's account, and a write
+    /// there is refused.
+    #[must_use]
+    pub fn committed_by(mut self, committer: Author) -> Self {
+        self.committer = Some(committer);
+        self
+    }
+
+    /// A change of no files yet, committed with `message` and naming whom
+    /// these files' commits name.
+    pub(crate) fn change(&self, message: &str) -> Change {
+        signed(
+            Change::new(message),
+            self.author.as_ref(),
+            self.committer.as_ref(),
+        )
     }
 
     /// The same files, a directory kept there by a file named `name` in
@@ -523,6 +557,22 @@ impl<H> fmt::Debug for BranchFiles<H> {
             .field("branch", &self.branch)
             .field("root", &self.root.join("/"))
             .finish_non_exhaustive()
+    }
+}
+
+/// `change`, naming `author` and `committer` where they are named.
+pub(crate) fn signed(
+    change: Change,
+    author: Option<&Author>,
+    committer: Option<&Author>,
+) -> Change {
+    let change = match author {
+        Some(author) => change.by(author.clone()),
+        None => change,
+    };
+    match committer {
+        Some(committer) => change.committed_by(committer.clone()),
+        None => change,
     }
 }
 

@@ -26,6 +26,10 @@ Where it does not, the call reads again, up to `MOST_TRIES` times.
 Nothing is done in two commits that a failure between could leave half
 done.
 
+A commit names the token's account as its author and its committer,
+or whom `BranchFiles::by` and `BranchFiles::committed_by` name
+where the forge takes them.
+
 What a forge has no one commit for is refused as
 `FilesErrorKind::Unsupported`: a move of a directory, which would
 leave behind a file written into it meanwhile, and a move of an
