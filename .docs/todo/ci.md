@@ -33,28 +33,27 @@ says what holds.
       `kit-zizmor.sh` asks GitHub where a change touches what zizmor reads,
       and on the nightly `ci` run. Ticked once `rust / smoke` has read a
       push offline and the night after has asked GitHub.
-- [ ] **Q14.25 One nightly compiler, pinned.** (S) Miri and the fuzz targets
+- [x] **Q14.25 One nightly compiler, pinned.** (S) Miri and the fuzz targets
       build on the day `.github/tools.json` pins (`nightly.sh`), and
       `pins.py` fails once it is six weeks old. Ticked once the nightly `ci`
-      and `fuzz` runs have passed on it. Left: `fuzz`.
-- [ ] **Q14.26 CodeQL's alerts of `main` alone.** (S) Runs 51196090837 and
+      and `fuzz` runs have passed on it.
+- [x] **Q14.26 CodeQL's alerts of `main` alone.** (S) Runs 51196090837 and
       51375989101. A push fails for the alerts it opened, and the weekly
       `codeql` run for every one (`codeql.py`). Ticked once a push has been
-      held against the last that passed and the weekly run has passed. Left:
-      the weekly run.
+      held against the last that passed and the weekly run has passed.
 - [x] **Q14.27 A landed push runs no kit again.** (S) `landed.py` answers for
       `kit.yml`, whose weekly run asks all of it. Ticked once a push that
       changes the kit's paths has passed its calls over.
-- [ ] **Q14.28 A schedule that is new is not late.** (S) A workflow no
+- [x] **Q14.28 A schedule that is new is not late.** (S) A workflow no
       scheduled run has answered is late once its window has passed since the
       commit that gave it the schedule (`red.py`). Ticked once the hourly
       `red` run has passed on it.
-- [ ] **Q14.29 A CodeQL query added on a day of its own.** (S) A pull request
+- [x] **Q14.29 A CodeQL query added on a day of its own.** (S) A pull request
       and a push fail for an alert in a file the change touches or of a query
       the base was asked, by the rules its analysis lists, and the weekly run
       for all (`codeql.py`). Ticked once a pull request's and a push's
       `alerts` job have passed on it.
-- [ ] **Q14.31 A night of fuzzing ends within its time.** (S) Runs 52096686350
+- [x] **Q14.31 A night of fuzzing ends within its time.** (S) Runs 52096686350
       and 52295255721 were cancelled at the job's limit, which lost the
       night's corpus and hid a find in `toml_edit`. Six shards run their
       targets within a deadline, a night that misses one is red, and each
