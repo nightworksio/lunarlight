@@ -410,7 +410,10 @@ final class RedactVectorsTest extends VectorsTestCase
         $given = $input->object('learned');
         $learned = new Learned($given->number('shortest'), self::rules($input->object('rules')));
         $clock = null;
-        if ($given->has('timed')) {
+        if (!$given->has('timed')) {
+            self::assertSame($learned, $learned->forGood());
+        } elseif ($given->text('timed') !== 'system') {
+            // A timed of system leaves the clock the values are made with.
             $clock = Moving::at($given->text('timed'));
             self::assertSame($learned, $learned->timed($clock));
         }

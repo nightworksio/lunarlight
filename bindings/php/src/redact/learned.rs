@@ -6,11 +6,11 @@
 //! needed. A `Learned` holds them as they come and hands out a redactor of
 //! its rules and every value it holds, and a gate for them.
 //!
-//! It is told the time by the clock it was given, the extension's own or
-//! PSR-20's, which an object of PHP's is and the engine cannot call: the
-//! clock is asked before each call that may let a value go, and the clock
-//! the engine reads, `Told`, tells it that moment. Without a clock it lets
-//! nothing go.
+//! It is told the time by PHP's clock, or the clock it was given, the
+//! extension's own or PSR-20's, which an object of PHP's is and the engine
+//! cannot call: the clock is asked before each call that may let a value go,
+//! and the clock the engine reads, `Told`, tells it that moment. Held for
+//! good, it is told the first instant there is, at which nothing is let go.
 
 use std::num::NonZeroUsize;
 
@@ -18,7 +18,7 @@ use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, ZendHashTable, Zval};
-use jiff::SignedDuration;
+use jiff::{SignedDuration, Timestamp};
 
 use super::rules::not_text;
 use super::{Gate, Redactor, Rules, invalid};
@@ -44,8 +44,11 @@ pub struct Learned {
     marker: String,
     /// The fewest characters of a value it removes, as it was given.
     shortest: i64,
-    /// The clock it is told the time by, where it was given one.
+    /// The clock it is told the time by, where it was given one, and PHP's
+    /// where it was not.
     clock: Option<Zval>,
+    /// Whether it is held for good, told no time by any clock.
+    for_good: bool,
     /// The moment its clock told last, which the engine reads.
     told: Told,
 }
@@ -67,7 +70,9 @@ impl Learned {
     /// ships where they are left out, as a `Redactor` is made of them, none
     /// of them yet, each left alone where it is shorter than `shortest`
     /// characters: a short value stands for every place its characters
-    /// are. It lets go of no value until it is given a clock.
+    /// are. It lets go of a value by PHP's clock once it can no longer be
+    /// valid, as in every language, unless it is given another clock, or
+    /// none by `forGood()`.
     ///
     /// # Errors
     ///
@@ -85,12 +90,14 @@ impl Learned {
             let builder = rules
                 .builder()
                 .map_err(|refusal| failure::value_error(refusal.to_string()))?;
+            let told = Told::default();
             Ok(Self {
-                engine: lunarlight_redact::Learned::new(builder, least),
+                engine: lunarlight_redact::Learned::new(builder, least).timed(told.clone()),
                 marker: rules.marker().to_owned(),
                 shortest,
                 clock: None,
-                told: Told::default(),
+                for_good: false,
+                told,
             })
         })
     }
@@ -104,7 +111,7 @@ impl Learned {
         let mut shown = ZendHashTable::new();
         shown.insert("shortest", self.shortest)?;
         shown.insert("many", self.many())?;
-        shown.insert("timed", self.clock.is_some())?;
+        shown.insert("timed", !self.for_good)?;
         Ok(shown)
     }
 
@@ -124,8 +131,22 @@ impl Learned {
         // the first value it would let go.
         time::told(Some(clock))?;
         let mut learned = self_.try_borrow_mut()?;
-        learned.engine = learned.engine.clone().timed(learned.told.clone());
         learned.clock = Some(clock.shallow_clone());
+        learned.for_good = false;
+        Ok(self_)
+    }
+
+    /// It, without a clock, so no value is let go, whenever it expires.
+    ///
+    /// # Errors
+    ///
+    /// None but one PHP makes of a borrow it cannot give.
+    pub fn for_good(
+        self_: &ZendClassObject<Learned>,
+    ) -> Result<&ZendClassObject<Learned>, PhpException> {
+        let mut learned = self_.try_borrow_mut()?;
+        learned.clock = None;
+        learned.for_good = true;
         Ok(self_)
     }
 
@@ -281,16 +302,19 @@ impl Learned {
 }
 
 impl Learned {
-    /// Tells the engine the moment its clock tells, where it has one.
+    /// Tells the engine the moment its clock tells, PHP's where it was
+    /// given none, and no moment where it is held for good.
     ///
     /// # Errors
     ///
     /// What the clock throws, and a `TypeError` for what it answers that is
     /// no date.
     fn tell(&self) -> Result<(), PhpException> {
-        if let Some(clock) = &self.clock {
-            self.told.set(time::told(Some(clock))?);
-        }
+        self.told.set(if self.for_good {
+            Timestamp::MIN
+        } else {
+            time::told(self.clock.as_ref())?
+        });
         Ok(())
     }
 }
