@@ -192,6 +192,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/gateway/mod.rs", 200),
     ("bindings/php/src/gateway/slack.rs", 350),
     ("bindings/php/src/gateway/slack_effect.rs", 300),
+    ("bindings/php/src/fault/entries.rs", 150),
     ("bindings/php/src/glob/captures.rs", 350),
     ("bindings/php/src/glob/error.rs", 250),
     ("bindings/php/src/glob/mod.rs", 100),
