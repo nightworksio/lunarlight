@@ -310,13 +310,11 @@ L3 edges     .0 egress · pace · store · files · open · stop-tokio · prompt
                 store-dynamodb · store-forge · store-fastly-kv · files-std
                 files-s3 · files-r2 · files-forge · workflow
                 claim · daemon
-                mailer · signin · tuf
+                mailer · signin · tuf · queue · sql · ledger
              .2 egress-reqwest · egress-tokio · trace-grpc · store-js
                 store-postgres · store-spin · store-sqlite · signin-mailer
-                claim-std · daemon-std
-             .3 store-d1 · store-deno-kv · store-durable-object · queue
-                sql · ledger
-             .4 webhook-sender
+                claim-std · daemon-std · webhook-sender
+             .3 store-d1 · store-deno-kv · store-durable-object
 L4 proof     testkit · cassette · doctor
 moth core    moth
 moth features .0 moth-sql · moth-queue · moth-workflow · moth-webhook
@@ -340,7 +338,8 @@ layer at a lower rank. It uses nothing at its own rank or above it.
 A rank is written `.0`, `.1` and so on, and it is no choice. A component
 that uses none of its own layer is at rank 0. Any other is one rank above
 the highest it uses there, whatever kind of dependency it is, a test's
-too. The architecture test fails a row whose rank is another. So what is
+too, but for the adapters its tests run over that its row lists (below).
+The architecture test fails a row whose rank is another. So what is
 at rank 0 brings nothing of its layer with it: an engine at rank 0 brings
 no other engine.
 
@@ -434,8 +433,12 @@ What stands above another in its own layer, and why:
 - **L3, over `store` and `schedule`.** `ledger` keeps which run of a
   scheduled job is due in a table of `store`'s SQL, and reads each job's
   instants from `schedule`.
-- **L3, over an adapter, for its tests.** A rank counts a crate's tests:
-  those of `queue`, `sql` and `ledger` are run over `store-sqlite`.
+- **Not over what its tests run over.** A rank counts a crate's tests,
+  except where its row lists an adapter of its layer in `tested_over`: a
+  dev-dependency on that adapter does not raise it, as what a test runs a
+  crate over is no part of what it ships. The tests of `queue` run over
+  `store-sqlite` and `store-spin`, and those of `sql`, `ledger` and
+  `webhook-sender` over `store-sqlite`. A normal or a build dependency on one is counted.
 - **L2, over a page.** `dom` reads a page's events for `shortcuts`,
   and its places, heights, focus and clipboard for `parts`. `leptos` holds both for
   as long as a part of a page lives.
