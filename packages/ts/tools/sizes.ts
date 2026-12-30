@@ -340,8 +340,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Raised for JSON-RPC: a call and a reply written in either version, and each envelope of a
     // request or an answer read strictly, with its flaw, where it is and the id a reply repeats.
     json: 13_600,
-    // A page's JSON-LD found through an HTML reader that follows the `xml` crate's, near 5,000
-    // of it, the names HTML gives characters, near 13,000, its durations and its scripts; JSON,
+    // A page's JSON-LD found through `xml`'s HTML reader, its durations and its scripts; JSON,
     // UTF-8 and the units of time are `json`'s, `bytes`' and `units`'.
     jsonld: 22_400,
     // The index of a text's lines with its counts in steps, the line ends of either choice, the
@@ -380,8 +379,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // names of a plain message of Laravel. Raised by 300 for a text written around the ranges it
     // keeps: each held to the characters it is between, and the tags of what is between them.
     // Raised for the id and the arguments of what each refusal says and is explained by, and of what
-    // should be where a syntax error is.
-    messageformat: 25_400,
+    // should be where a syntax error is. Raised for how each locale writes a number and a list,
+    // which locales.txt carries from ICU4X's data, the dates Intl writes, and the line each error
+    // is on: where a message's lines start, counted once.
+    messageformat: 34_300,
     // The distance of two names counted by code point and the budget it is held to, and a name
     // split into its words and joined in each casing; ASCII's case and half a character are
     // `bytes`'. Raised near 40 for a budget whose share of the length adds to its fewest.
@@ -581,6 +582,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // and the JSON is read by `bytes`. Raised for the id and the arguments of what each refusal says
     // and is explained by.
     webpush: 3_800,
+    // HTML read as the `xml` crate's HTML reader reads it, near 5,000, the names HTML gives
+    // characters, near 13,000, and HtmlEscape; UTF-8 and the refusal are `bytes`' and `lines`'.
+    xml: 20_500,
     // The scanner and the parser of the whole syntax, written again so that every text is read and
     // refused as the Rust crate's parser reads it, the reader of the core schema's values, and the
     // edit that writes one scalar at a path, a literal block as a block, and a key added after a
