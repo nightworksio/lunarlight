@@ -8,7 +8,7 @@ use std::time::Duration;
 use futures_util::{SinkExt as _, StreamExt as _};
 use lunarlight_egress::{Pin, Policy, Timeout};
 use lunarlight_egress_tokio::Native;
-use lunarlight_socket::Boxed;
+use lunarlight_port::Boxed;
 use lunarlight_socket::{Dial, Handshake, Received};
 use lunarlight_testkit::conformance::{
     Acts, Failure, Said, SocketPeer, StreamPeer, stream_conformance, websocket_conformance,

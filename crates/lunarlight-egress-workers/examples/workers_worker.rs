@@ -15,9 +15,10 @@ mod worker {
     use js_sys::{Error, Function, Object, Promise, Reflect};
     use lunarlight_egress::{Egress, NoResolver, Outward, Policy, Unkept};
     use lunarlight_egress_workers::{Workers, client};
+    use lunarlight_port::Boxed;
     use lunarlight_port::poll_once;
     use lunarlight_socket::{
-        Boxed, Dial, Dialer as _, Handshake, Received, Stream as _, WebSocket as _, WebSockets as _,
+        Dial, Dialer as _, Handshake, Received, Stream as _, WebSocket as _, WebSockets as _,
     };
     use lunarlight_testkit::conformance::{
         Acts, Failure, Said, SocketPeer, StreamPeer, stream_conformance, websocket_conformance,

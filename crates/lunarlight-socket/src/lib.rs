@@ -132,7 +132,7 @@ pub use guard::Guarded;
 pub use handshake::Handshake;
 pub use place::{NotASocket, Place};
 pub use port::{
-    Boxed, Dialer, DynDialer, DynStream, DynWebSocket, DynWebSockets, Stream, WebSocket, WebSockets,
+    Dialer, DynDialer, DynStream, DynWebSocket, DynWebSockets, Stream, WebSocket, WebSockets,
 };
 pub use received::Received;
 
