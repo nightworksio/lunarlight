@@ -54,9 +54,9 @@ pub const MOST_ANSWER_BYTES: usize = 8 << 20;
 // A forge whose API is asked: GitHub, a GitHub Enterprise Server or a
 // GHE.com tenant; GitLab.com or a self-managed GitLab; Forgejo, such as
 // Codeberg, or Gitea, whose API is the same for what is asked here. It is
-// `lunarlight_gitconfig`'s, the one value every component names a forge
+// `lunarlight_forges`'s, the one value every component names a forge
 // by, so a forge read for a CODEOWNERS file is the forge asked here.
-pub use lunarlight_gitconfig::Forge;
+pub use lunarlight_forges::Forge;
 
 /// The API of `forge`'s public instance.
 #[must_use]
