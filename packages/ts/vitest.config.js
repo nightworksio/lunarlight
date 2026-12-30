@@ -22,7 +22,7 @@ export default defineConfig({
                 find: '@nightworksio/lunarlight-openid/token',
                 replacement: fileURLToPath(new URL('./openid/src/token.ts', import.meta.url)),
             },
-            // Schema's entry of formats, which `cloudevents` asks for a URI and a moment.
+            // Schema's entry of formats, which a caller that asserts them imports.
             {
                 find: '@nightworksio/lunarlight-schema/formats',
                 replacement: fileURLToPath(new URL('./schema/src/formats.ts', import.meta.url)),

@@ -51,8 +51,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     ci: 4_000,
     clock: 400,
     // An event, its data and its message, the JSON format and its batch, and the HTTP binding with
-    // the words of each refusal, near 700 of it; JSON is `json`'s, a media type `http`'s, a URI and
-    // a moment `schema`'s and a span's context `trace`'s.
+    // the words of each refusal, near 700 of it; JSON is `json`'s, a media type, a URI and a span's
+    // context `http`'s and a moment `calendar`'s.
     cloudevents: 5_000,
     // A `.env` and an INI reader and editor, Qt's escapes and typed values with them, regions, the
     // marker, dotted paths, the check that a value set reads back, an error's column and key path,
