@@ -4200,6 +4200,7 @@ dependencies = [
 name = "lunarlight-schema"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-bytes",
  "lunarlight-calendar",
  "lunarlight-http",
  "lunarlight-ident",
