@@ -114,8 +114,9 @@ Where no block can hold it there, it is quoted.
 
 A path that names no value is `no_path`, one that steps into a scalar
 `mismatch`, one that names a collection `not_scalar`, one that reaches its
-value through an alias or an anchor `shared`, and a key that would go into a
-flow mapping `flow`.
+value through an alias or an anchor `shared`, a key that would go into a
+flow mapping `flow`, and a key added that would be written in more than 1024
+characters, which a reader takes for no key on its line, `long_key`.
 
 ## An item of a sequence added or taken out
 

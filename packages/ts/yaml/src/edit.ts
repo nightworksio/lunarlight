@@ -57,6 +57,7 @@ export function edited(
         } else if (adds && found.place) {
             within(chars, path, found, options);
             const rest = path.slice(found.depth);
+            short(chars, rest, found, quoting);
             written = added(chars, found, rest, value, options);
             const fresh = (events: readonly Event[]) => keyed(events, rest, value, quoting);
             change = { from: found.close, to: found.close, at: found.end, fresh };
@@ -66,6 +67,7 @@ export function edited(
     } else {
         const empty = { column: 0, step: STEP, end: chars.length };
         within(chars, path, empty, options);
+        short(chars, path, empty, quoting);
         written = added(chars, empty, path, value, options);
         const fresh = (events: readonly Event[]) => documented(events, path, value, quoting);
         change = { from: -1, to: -1, at: chars.length, fresh };
@@ -244,6 +246,31 @@ function within(
     const limit = options.limits().mostDepth();
     if (path.length > limit) {
         throw refusal('too_deep', chars, place.end, limit);
+    }
+}
+
+/**
+ * @internal The most characters a key added is written in, its quotes among them. A reader takes a
+ * key on one line for one only where it is no longer, as YAML lets it, and reads a longer one as no
+ * YAML.
+ */
+export const LONGEST_KEY = 1024;
+
+/**
+ * Refuses the keys `keys` added at `place` where one of them would be written, quoted for the
+ * readers `quoting` names where it must be, in more than `LONGEST_KEY` characters.
+ *
+ * A reader refuses such a line as no YAML, which the caller's text is, so the edit is refused
+ * before anything is written, where the keys would be added. @throws {YamlError} `long_key`
+ */
+function short(
+    chars: readonly string[],
+    keys: readonly string[],
+    place: Place,
+    quoting: Quoting,
+): void {
+    if (keys.some((name) => Array.from(key(name, quoting)).length > LONGEST_KEY)) {
+        throw refusal('long_key', chars, place.end);
     }
 }
 

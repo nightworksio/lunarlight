@@ -119,3 +119,8 @@ export function kindFlow(): said.Message {
 export function kindLayout(): said.Message {
     return new said.Message('yaml.kind.layout', 'the item cannot be added or taken out with the rest as it is');
 }
+
+/** A key is the name of a setting. A line holds a key of at most 1024 characters. */
+export function kindLongKey(): said.Message {
+    return new said.Message('yaml.kind.long_key', 'a key to add is too long to be read back as one');
+}

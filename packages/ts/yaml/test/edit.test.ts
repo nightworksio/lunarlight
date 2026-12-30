@@ -11,6 +11,7 @@ import {
     holds,
     keyed,
     lineEnd,
+    LONGEST_KEY,
 } from '../src/edit.ts';
 import { Limits, Options, read, type Scalar, YamlError } from '../src/index.ts';
 import { own, properties } from '../src/properties.ts';
@@ -472,6 +473,48 @@ describe('keys put past the depth', () => {
             const error = refused(text, far, true, null);
             expect([error.kind, error.limit]).toEqual(['too_deep', limit]);
         }
+    });
+
+    test('are refused before they are written where one is longer than a reader takes', () => {
+        const kind = (text: string, path: readonly string[], options = new Options()) => {
+            try {
+                return put(text, path, 1n, options);
+            } catch (error) {
+                if (error instanceof YamlError) {
+                    return [error.kind, error.at];
+                }
+                throw error;
+            }
+        };
+        const longest = 'k'.repeat(LONGEST_KEY);
+        const longer = 'k'.repeat(LONGEST_KEY + 1);
+        // As long as a reader takes on its line, the key is written and read back; one character
+        // more, and the edit is refused.
+        expect(kind('a: 1\n', [longest])).toBe(`a: 1\n${longest}: 1\n`);
+        expect(kind('a: 1\n', [longer])[0]).toBe('long_key');
+        // A key on the way is held to it as the last is.
+        expect(kind('a: 1\n', [longer, 'b'])[0]).toBe('long_key');
+        // Its quotes count: an indicator first makes the key quoted.
+        const quoted = `-${'k'.repeat(LONGEST_KEY - 2)}`;
+        expect(kind('a: 1\n', [quoted])).toBe(`a: 1\n'${quoted}': 1\n`);
+        expect(kind('a: 1\n', [`-${'k'.repeat(LONGEST_KEY - 1)}`])[0]).toBe('long_key');
+        // Characters are counted, not code units.
+        expect(kind('a: 1\n', ['😀'.repeat(LONGEST_KEY)])).toBe(
+            `a: 1\n${'😀'.repeat(LONGEST_KEY)}: 1\n`,
+        );
+        // So do the quotes a key is given for the readers the options name: a number to YAML 1.1
+        // is text to the core schema.
+        const number = `1${'_1'.repeat((LONGEST_KEY - 2) / 2)}`;
+        expect(number.length).toBe(LONGEST_KEY - 1);
+        expect(kind('a: 1\n', [number])).toBe(`a: 1\n${number}: 1\n`);
+        const yaml11 = new Options({ quoting: 'yaml_1_1' });
+        expect(kind('a: 1\n', [number], yaml11)[0]).toBe('long_key');
+        // Only the keys added are written: one the text has, however long, is stepped through.
+        const explicit = `? ${longer}\n:\n  x: 1\n`;
+        expect(typeof kind(explicit, [longer, 'y'])).toBe('string');
+        // Into a text that holds no document, at its end.
+        expect(kind('# c\n', [longer])).toEqual(['long_key', 4]);
+        expect(kind('# c\n', [longest])).toBe(`# c\n${longest}: 1\n`);
     });
 
     test('under a wide indentation stop at the bytes', () => {
