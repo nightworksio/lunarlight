@@ -829,11 +829,10 @@ fn a_batch_of_more_than_a_page_looks_at_more_marks_than_a_page() {
 #[test]
 fn a_sending_that_fails_has_sent_those_before_it() {
     let clock = StoppedClock::default();
-    // Room for a message and its entry, each counted with what a key costs
-    // besides its bytes, and for none as long as the whole.
-    let most = 4_096;
-    let queue = KvQueue::new(MemoryKv::holding(most), clock, HELD_FOR).unwrap();
-    let (mail_queue, long) = (mail_queue(), "x".repeat(most));
+    // The second message fits the store alone, and not beside the first,
+    // each counted with what a key costs besides its bytes.
+    let queue = KvQueue::new(MemoryKv::holding(4_096), clock, HELD_FOR).unwrap();
+    let (mail_queue, long) = (mail_queue(), "x".repeat(3_200));
     let messages = [("a", "a"), ("b", long.as_str())];
     let messages = messages.map(|(one, text)| mail_queue.outgoing(id(one), &note(text)).unwrap());
     let failed = now(queue.send(mail_queue.name(), messages.to_vec())).unwrap_err();
