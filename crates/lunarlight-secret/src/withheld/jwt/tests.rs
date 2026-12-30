@@ -86,6 +86,15 @@ fn a_signed_and_an_encrypted_token_are_found_whole() {
         (format!("\"{wrapped}\""), wrapped.as_str()),
         (format!("a\\n{signed}"), signed.as_str()),
         (format!("t=%3D{signed}"), signed.as_str()),
+        (
+            format!("{{\\u0022jwt\\u0022:\\u0022{signed}\\u0022}}"),
+            signed.as_str(),
+        ),
+        (format!("session-{signed}"), signed.as_str()),
+        (format!("tok_{signed}"), signed.as_str()),
+        (format!("my_app-session_{signed}"), signed.as_str()),
+        (format!("_{signed}"), signed.as_str()),
+        (format!("a b-{signed}"), signed.as_str()),
     ] {
         let found: Vec<&str> = scanned(&text)
             .into_iter()
@@ -102,6 +111,13 @@ fn a_signed_and_an_encrypted_token_are_found_whole() {
         "\\xeyJhbGciOiIifQ.eyJ4.c2ln",
         "%0eyJhbGciOiIifQ.eyJ4.c2ln",
         "%0zeyJhbGciOiIifQ.eyJ4.c2ln",
+        "\\u002eyJhbGciOiIifQ.eyJ4.c2ln",
+        "\\v0022eyJhbGciOiIifQ.eyJ4.c2ln",
+        "u0022eyJhbGciOiIifQ.eyJ4.c2ln",
+        "x1234eyJhbGciOiIifQ.eyJ4.c2ln",
+        "a_b-c_d-eyJhbGciOiIifQ.eyJ4.c2ln",
+        "a-eyJhbGciOiIifQ-b",
+        "-eyJhbGciOiIifQ.c2ln.c2ln",
     ] {
         assert_eq!(scanned(kept), Vec::<Range<usize>>::new(), "{kept}");
     }
@@ -117,4 +133,12 @@ fn many_starts_of_a_token_are_read_in_time_linear_in_the_text() {
     assert_eq!(scanned(&unfinished), Vec::<Range<usize>>::new());
     let finished = "eyJhbGciOiIifQ.eyJ.%0A".repeat(50_000);
     assert_eq!(scanned(&finished).len(), 50_000);
+    // Each start glued to the one before by `-` or `_` may begin a token, and
+    // the run is still read once.
+    let glued = "-eyJ_eyJ".repeat(100_000);
+    assert_eq!(scanned(&glued), Vec::<Range<usize>>::new());
+    let named = format!("{}.eyJ", "a-eyJhbGciOiIifQ".repeat(50_000));
+    assert_eq!(scanned(&named), Vec::<Range<usize>>::new());
+    let words = format!("{}eyJhbGciOiIifQ.eyJ.", "a_".repeat(200_000));
+    assert_eq!(scanned(&words), Vec::<Range<usize>>::new());
 }

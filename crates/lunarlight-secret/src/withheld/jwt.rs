@@ -38,23 +38,37 @@ use std::ops::Range;
 ///   are what tell one. It is tried first, so that a token of five parts is
 ///   never taken as the three of a signed one with two left showing.
 /// - **What stands before it** is the start, or a byte base64url does not
-///   write, or an escape, `\n`, `\r`, `\t` or a percent-encoded byte such as
-///   `%0A`: a token logged inside a JSON string or a URL follows one, and the
-///   escape's last characters are base64url's own. A token glued to a word is
-///   the word's tail, and a search that tried each `eyJ` in a run of them
-///   would read the run once for every one.
+///   write, or an escape, `\n`, `\r`, `\t`, JSON's `\u0022` or a
+///   percent-encoded byte such as `%0A`: a token logged inside a JSON string
+///   or a URL follows one, and the escape's last characters are base64url's
+///   own. A token glued to a word is the word's tail, and is not taken.
+/// - **A name may be glued to it** by `_` or `-`, as a cookie's value or a
+///   file's name glues `session-` or `tok_` to a token: up to three words,
+///   each closed by one of the two, from where the run of base64url begins.
+///   The two dots a token needs keep a run of `eyJ` out. The words are
+///   counted, so a search tries at most four starts in a run, and the first
+///   that fails reads to where the run ends, as every later one would.
 /// - **It ends** at its last part. A full stop after it is the sentence's.
 ///
-/// Each place a search may start reads at most five parts, so it reads in
-/// time linear in the text in every engine, also where PCRE and JavaScript
-/// go back to try another way.
-pub const JWT: &str = r"(?:^|[^A-Za-z0-9_-]|\\[nrt]|%[0-9A-Fa-f]{2})(eyJ[A-Za-z0-9_-]{11,}\.(?:[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*))";
+/// Each place a search may start tries at most four starts of a token, and
+/// each reads at most five parts, so it reads in time linear in the text in
+/// every engine, also where PCRE and JavaScript go back to try another way.
+pub const JWT: &str = concat!(
+    r"(?:^|\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9_-])",
+    r"(?:[A-Za-z0-9]*[_-]){0,3}?",
+    r"(eyJ[A-Za-z0-9_-]{11,}\.(?:[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+",
+    r"|eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*))"
+);
 
 /// What a token starts with, a JSON object's `{"`.
 const OPENING: &str = "eyJ";
 
 /// The fewest characters of a header, `{"alg":""}` in base64url.
 const SHORTEST_HEADER: usize = 14;
+
+/// The most words, each closed by `_` or `-`, a token may be glued behind: the
+/// `{0,3}` of [`JWT`].
+const MOST_GLUED: usize = 3;
 
 /// The fewest bytes of a token: a header, and a signed one's payload and signature at
 /// their shortest.
@@ -64,39 +78,64 @@ const SHORTEST_TOKEN: usize = SHORTEST_HEADER.saturating_add(".eyJ.".len());
 /// group finds it.
 pub(crate) fn jwt_in(text: &str, from: usize) -> Option<Range<usize>> {
     let bytes = text.as_bytes();
-    // A start that runs on from a word is passed over before its run is read,
-    // so that a long run of `eyJ` is read once, and not again from each of
-    // its starts.
-    text.get(from..)
-        .filter(|rest| rest.len() >= SHORTEST_TOKEN)?
-        .match_indices(OPENING)
-        .filter_map(|(at, _)| from.checked_add(at))
-        .filter(|&start| begins(bytes, start))
-        .find_map(|start| {
-            let length = token(text.get(start..)?)?;
-            Some(start..start.checked_add(length)?)
-        })
+    if text.get(from..)?.len() < SHORTEST_TOKEN {
+        return None;
+    }
+    let mut at = from;
+    loop {
+        let start = at.checked_add(text.get(at..)?.find(OPENING)?)?;
+        let rest = text.get(start..)?;
+        // A start that runs on from a word is passed over before its run is
+        // read. Where a start that may begin one is no token, no later start
+        // in its run is either: each reads to where the run ends and finds
+        // the same after it, with a shorter header. So the run is read once,
+        // and not again from each `eyJ` in it.
+        at = if begins(bytes, start) {
+            if let Some(length) = token(rest) {
+                return Some(start..start.checked_add(length)?);
+            }
+            start.checked_add(base64url_run(rest))?
+        } else {
+            start.checked_add(OPENING.len())?
+        };
+    }
 }
 
 /// Whether a token may begin at `at`: at the start, after a byte base64url
-/// does not write, or after an escape whose last characters are its own.
+/// does not write, after an escape whose last characters are its own, or
+/// behind a name glued to it.
 fn begins(bytes: &[u8], at: usize) -> bool {
     let back = |by: usize| {
         at.checked_sub(by)
             .and_then(|before| bytes.get(before))
             .copied()
     };
+    let hex = |by: usize| back(by).is_some_and(|byte| byte.is_ascii_hexdigit());
     match back(1) {
         None => true,
         Some(byte) if !is_base64url(byte) => true,
+        Some(b'_' | b'-') => glued(bytes, at),
         Some(byte) => {
             let escaped = matches!(byte, b'n' | b'r' | b't') && back(2) == Some(b'\\');
-            let encoded = byte.is_ascii_hexdigit()
-                && back(2).is_some_and(|byte| byte.is_ascii_hexdigit())
-                && back(3) == Some(b'%');
-            escaped || encoded
+            let encoded = hex(1) && hex(2) && back(3) == Some(b'%');
+            let unicode = (1..=4).all(hex) && back(5) == Some(b'u') && back(6) == Some(b'\\');
+            escaped || encoded || unicode
         }
     }
+}
+
+/// Whether what is glued in front of a token at `at`, back to where its run
+/// of base64url begins, is no more than [`MOST_GLUED`] words, each closed by
+/// `_` or `-`. It looks no further back than the word past them.
+fn glued(bytes: &[u8], at: usize) -> bool {
+    bytes
+        .iter()
+        .take(at)
+        .rev()
+        .take_while(|&&byte| is_base64url(byte))
+        .filter(|&&byte| matches!(byte, b'_' | b'-'))
+        .nth(MOST_GLUED)
+        .is_none()
 }
 
 /// How long the token `text` starts with is, where it starts one: a header
