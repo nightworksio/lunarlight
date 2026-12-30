@@ -30,7 +30,7 @@ impl Api {
     ///     call.request().url.expose().as_str(),
     ///     "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:generateContent"
     /// );
-    /// // `lunarlight_llm::run(call, &client).await` sends it and reads the answer.
+    /// // `lunarlight_http::run(call, &client).await` sends it and reads the answer.
     /// # Ok::<(), lunarlight_llm::Error>(())
     /// ```
     ///
@@ -78,7 +78,7 @@ enum Reader {
 /// One question to one model, held as values: the request to send, and the
 /// reading of the answer to it.
 ///
-/// It is a [`Flow`] of one request, so [`run`](crate::run) sends it
+/// It is a [`Flow`] of one request, so [`run`](lunarlight_http::run) sends it
 /// through any client. A request to Bedrock with no key is signed by its
 /// caller before it is sent: take it with [`request`](Self::request), sign
 /// it, send it, and hand the answer to [`read`](Self::read).
