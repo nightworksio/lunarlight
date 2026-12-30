@@ -2,6 +2,9 @@
 
 import { firstLineEnd, joined, lineAt, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 
+import { LinesError } from './error.ts';
+import { continues } from './position.ts';
+
 /**
  * Which line ends a text's lines end at.
  *
@@ -169,12 +172,20 @@ export function lineOf(text: string, ends: Ends, offset: number): number {
  * end, the line end before it goes too, and no empty line is left at the end: that line end is the
  * one what is left ends in, as `ends` ends lines, however many lines taken out come after it. A
  * text that ends in a line end keeps the one before what is taken, which is its own from then on.
+ *
+ * @throws {LinesError} where a range names no part of the text, and nothing is taken out:
+ *     `out_of_order` where it ends before it starts or starts before the one before it, `past_end`
+ *     where it ends past the end of the text, and `inside_character` where it starts or ends inside
+ *     a character, which would leave a part of it
  */
 export function without(text: string, ranges: readonly Range[], ends: Ends = 'all'): string {
     const bytes = utf8(text);
     const kept: Uint8Array[] = [];
     let at = 0;
+    let after = 0;
     for (const [start, end] of ranges) {
+        named(bytes, start, end, after);
+        after = start;
         kept.push(bytes.subarray(at, start));
         at = Math.max(at, end);
     }
@@ -184,4 +195,29 @@ export function without(text: string, ranges: readonly Range[], ends: Ends = 'al
     const bare = rest.length === 0 && contentEnd(ends, bytes, 0, bytes.length) === bytes.length;
     const cut = bare ? contentEnd(ends, left, 0, left.length) : left.length;
     return lossy(joined([left.subarray(0, cut), rest]));
+}
+
+/**
+ * Throws where `start` to `end` names no part of `bytes` of whole characters starting at or after
+ * `after`, where the range before it starts.
+ */
+function named(bytes: Uint8Array, start: number, end: number, after: number): void {
+    if (end < start) {
+        throw LinesError.outOfOrder(end, start);
+    }
+    if (start < after) {
+        throw LinesError.outOfOrder(start, after);
+    }
+    if (end > bytes.length) {
+        throw LinesError.pastEnd(end, bytes.length);
+    }
+    for (const at of [start, end]) {
+        if (continues(bytes[at])) {
+            let character = at;
+            while (continues(bytes[character])) {
+                character--;
+            }
+            throw LinesError.insideCharacter(character);
+        }
+    }
 }
