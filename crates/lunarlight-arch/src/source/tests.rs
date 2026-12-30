@@ -177,6 +177,10 @@ fn a(b: Wrapped) -> u8 {
     process::{id, Command};
     let code: process::ExitCode = d;
     use core::assert_eq;
+    let e: expect = f;
+    match g {
+        process => exit(),
+    }
     unwrap + expect
 }
 ";
