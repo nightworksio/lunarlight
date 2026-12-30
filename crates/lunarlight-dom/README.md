@@ -53,6 +53,8 @@ For the parts:
   and `replace` puts one in place of the address that is there.
 - `copy` puts a text on the clipboard and answers why where it did not, with
   a field's text selected for the person to copy, which `select` does alone.
+- `storage`, `keep`, `kept`, `forget` and `names` hold the values of a
+  `Shelf` in the browser's storage, and answer why where they cannot.
 
 What only a browser does, such as moving the focus by Tab, is asked of
 one: `.github/scripts/page.sh` opens the page in `examples/` in Chrome. A

@@ -143,4 +143,42 @@
             getSelection: () => selection,
         };
     },
+    // A storage that holds `kept`, an object of keys and their values. Where `throws` is given,
+    // whatever it is asked throws an error of that name.
+    storage({ kept, throws }) {
+        const held = new Map(Object.entries(kept ?? {}));
+        const asked = (then) => {
+            if (throws) {
+                throw new DOMException('refused', throws);
+            }
+            return then();
+        };
+        return {
+            get length() {
+                return asked(() => held.size);
+            },
+            key: (index) => asked(() => [...held.keys()][index] ?? null),
+            getItem: (key) => asked(() => held.get(key) ?? null),
+            setItem: (key, value) => asked(() => held.set(key, value)),
+            removeItem: (key) => asked(() => held.delete(key)),
+        };
+    },
+    // A window whose storages are `local` and `session`, none where either is not given, or which
+    // throws an error named `refuses` as either is asked for.
+    stored({ local, session, refuses }) {
+        const asked = (storage) => {
+            if (refuses) {
+                throw new DOMException('refused', refuses);
+            }
+            return storage ?? null;
+        };
+        return {
+            get localStorage() {
+                return asked(local);
+            },
+            get sessionStorage() {
+                return asked(session);
+            },
+        };
+    },
 })

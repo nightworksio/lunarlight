@@ -17,18 +17,20 @@ use std::rc::Rc;
 
 use js_sys::{Function, Object, Reflect};
 use lunarlight_dom::{
-    Listener, NotCopied, Timer, Waited, ask_before_closing, closed, copy, direction, dress, height,
-    listen, mark_of, mark_value, open, platform, press, pressed, push, replace, say, scroll,
-    select, settle, settle_drawn, stay, view,
+    Listener, NotCopied, Timer, Waited, ask_before_closing, closed, copy, direction, dress, forget,
+    height, keep, kept, listen, mark_of, mark_value, names, open, platform, press, pressed, push,
+    replace, say, scroll, select, settle, settle_drawn, stay, storage, view,
 };
 use lunarlight_parts::{
-    Attribute, Dialog, Direction, Key, List, Mark, Name, Notices, Plan, Pressed, Role, Uncopied,
-    View,
+    Area, Attribute, Dialog, Direction, Key, List, Mark, Name, Notices, Plan, Pressed, Role, Shelf,
+    Uncopied, Unkept, View,
 };
 use lunarlight_shortcuts::{Answer, Input, Modifier, Platform, Press};
 use wasm_bindgen::{JsCast as _, JsValue};
 use wasm_bindgen_test::wasm_bindgen_test;
-use web_sys::{Document, Element, Event, EventTarget, History, HtmlElement, KeyboardEvent, Window};
+use web_sys::{
+    Document, Element, Event, EventTarget, History, HtmlElement, KeyboardEvent, Storage, Window,
+};
 
 /// The object `members` names, each as its name and its value.
 fn object(members: &[(&str, JsValue)]) -> JsValue {
@@ -600,4 +602,85 @@ fn a_field_is_selected_where_it_has_the_focus_and_a_text() {
     let page = |selected| (selected, "contents CODE".to_owned());
     assert_eq!(selects("CODE", &[]), page(true));
     assert_eq!(selects("CODE", &[("selects", false.into())]), page(false));
+}
+
+/// A storage that holds `held`, a key and its value each. Where `throws` is
+/// not empty, whatever it is asked throws an error of that name.
+fn stored(held: &[(&str, &str)], throws: &str) -> Storage {
+    let held: Vec<(&str, JsValue)> = held
+        .iter()
+        .map(|(key, value)| (*key, (*value).into()))
+        .collect();
+    made(
+        "storage",
+        &[("kept", object(&held)), ("throws", throws.into())],
+    )
+    .unchecked_into()
+}
+
+/// The shelf of the tests.
+fn editor() -> Shelf {
+    Shelf::new("editor").unwrap()
+}
+
+#[wasm_bindgen_test]
+fn a_value_is_kept_read_listed_and_forgotten_on_its_shelf() {
+    let theirs = ("other:draft", "theirs");
+    let older = ("editor:api-token", "an older page wrote it");
+    let storage = stored(&[theirs, older], "");
+    let shelf = editor();
+    assert_eq!(keep(&storage, &shelf, "draft", "Dear all,"), Ok(()));
+    let read = kept(&storage, &shelf, "draft");
+    assert_eq!(read, Ok(Some("Dear all,".to_owned())));
+    assert_eq!(kept(&storage, &shelf, "title"), Ok(None));
+    assert_eq!(names(&storage, &shelf), ["draft"]);
+    assert_eq!(forget(&storage, &shelf, "draft"), Ok(()));
+    assert_eq!(kept(&storage, &shelf, "draft"), Ok(None));
+    assert_eq!(names(&storage, &shelf), Vec::<String>::new());
+    let left = storage.get_item("other:draft").unwrap();
+    assert_eq!(left.as_deref(), Some("theirs"));
+}
+
+#[wasm_bindgen_test]
+fn nothing_is_kept_by_the_name_of_a_credential_or_where_the_browser_throws() {
+    let shelf = editor();
+    let storage = stored(&[], "");
+    assert_eq!(
+        keep(&storage, &shelf, "api-token", "x"),
+        Err(Unkept::Secret)
+    );
+    let long = "x".repeat(1_048_577);
+    assert_eq!(keep(&storage, &shelf, "draft", &long), Err(Unkept::Long));
+    assert_eq!(kept(&storage, &shelf, "password"), Err(Unkept::Secret));
+    assert_eq!(forget(&storage, &shelf, "a b"), Err(Unkept::Name));
+    assert_eq!(storage.length().unwrap(), 0);
+    for (throws, why) in [
+        ("QuotaExceededError", Unkept::Full),
+        ("SecurityError", Unkept::Refused),
+        ("TypeError", Unkept::Failed),
+    ] {
+        let storage = stored(&[("editor:draft", "kept")], throws);
+        assert_eq!(keep(&storage, &shelf, "draft", "x"), Err(why));
+        assert_eq!(kept(&storage, &shelf, "draft"), Err(why));
+        assert_eq!(forget(&storage, &shelf, "draft"), Err(why));
+        assert_eq!(names(&storage, &shelf), Vec::<String>::new());
+    }
+}
+
+#[wasm_bindgen_test]
+fn a_window_answers_its_storage_or_why_it_has_none() {
+    let (local, session) = (stored(&[], ""), stored(&[], ""));
+    let window =
+        |members: &[(&str, JsValue)]| -> Window { made("stored", members).unchecked_into() };
+    let both = window(&[
+        ("local", local.clone().into()),
+        ("session", session.clone().into()),
+    ]);
+    assert_eq!(storage(&both, Area::Local), Ok(local));
+    assert_eq!(storage(&both, Area::Session), Ok(session));
+    assert_eq!(storage(&window(&[]), Area::Local), Err(Unkept::Missing));
+    assert_eq!(storage(&window(&[]), Area::Session), Err(Unkept::Missing));
+    let refusing = window(&[("refuses", "SecurityError".into())]);
+    assert_eq!(storage(&refusing, Area::Local), Err(Unkept::Refused));
+    assert_eq!(storage(&refusing, Area::Session), Err(Unkept::Refused));
 }
