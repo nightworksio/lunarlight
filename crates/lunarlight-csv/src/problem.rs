@@ -3,11 +3,14 @@
 use lunarlight_problem::file::{Held, said};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind, messages};
+use crate::{Kind, messages};
 
-impl Explain for Error {
+/// A file refused for this reason, explained without the place: what an
+/// [`Error`](crate::Error) is explained as, with the line it names as the
+/// detail.
+impl Explain for Kind {
     fn explain(&self, code: Code) -> Problem {
-        let (means, todo) = match self.reason() {
+        let (means, todo) = match self {
             Kind::NotText => (said::unread(), messages::explained_todo_not_text()),
             Kind::TooLarge { .. }
             | Kind::TooManyRows { .. }
@@ -17,7 +20,7 @@ impl Explain for Error {
             | Kind::CellTooLong { .. } => (said::larger(Held::Read), said::split()),
             Kind::Unclosed => (said::unread(), said::repair()),
         };
-        Problem::saying(code, &messages::explained_what(), &means, &todo).detailed(self)
+        Problem::saying(code, &messages::explained_what(), &means, &todo)
     }
 }
 
@@ -59,6 +62,7 @@ mod tests {
             assert_eq!(problem.means(), means);
             assert_eq!(problem.todo(), todo);
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert_eq!(error.reason().explain(NO_CSV).detail(), None);
         }
     }
 }

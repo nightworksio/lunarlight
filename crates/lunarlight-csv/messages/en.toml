@@ -37,12 +37,6 @@ message = "a cell is longer than is read"
 
 # What is said after it, each part a sentence that begins with the one before.
 
-[part.at]
-note = "What is one of the messages under `kind`. The bytes are those of the file, counted from 0."
-message = "{$what}, at byte {$at :integer useGrouping=never}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.at = { kind = "whole", shown = "public" }
-
 [part.bytes]
 note = "What is one of the messages under `kind`. The number is the most that is read."
 message = """

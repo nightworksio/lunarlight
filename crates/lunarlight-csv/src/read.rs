@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::fmt;
 
-use lunarlight_lines::{Decoded, Decoding, Encoding, Ends};
+use lunarlight_lines::{DecodeError, Decoded, Decoding, Encoding, Ends, Place};
 
 use crate::error::{Error, Kind};
 use crate::limits::Limits;
@@ -82,10 +82,14 @@ impl Reading {
     /// # Errors
     ///
     /// What [`decode`](Self::decode) refuses, and what
-    /// [`text`](Self::text) refuses.
+    /// [`text`](Self::text) refuses, each at the byte of `bytes` the row
+    /// was read from.
     pub fn read(&self, bytes: &[u8]) -> Result<Table, Error> {
         let decoded = self.decoded(bytes)?;
-        let (rows, delimiter) = self.cut(decoded.text())?;
+        let (rows, delimiter) = self.cut(decoded.text()).map_err(|(kind, place)| {
+            let at = decoded.source_offset(place.offset());
+            Error::on(kind, Place::at(at, place.line()))
+        })?;
         Ok(Table {
             rows,
             delimiter,
@@ -101,8 +105,8 @@ impl Reading {
     /// # Errors
     ///
     /// [`Kind::TooLarge`] for more bytes than are read, counted before they
-    /// are decoded, and [`Kind::NotText`] with its byte and line for bytes
-    /// that are not text.
+    /// are decoded, at the limit, and [`Kind::NotText`] at the first byte
+    /// that is not text.
     pub fn decode<'b>(&self, bytes: &'b [u8]) -> Result<Cow<'b, str>, Error> {
         self.decoded(bytes).map(Decoded::into_text)
     }
@@ -118,7 +122,7 @@ impl Reading {
         };
         decoding
             .decode(bytes)
-            .map_err(|error| Error::decoded(error, most))
+            .map_err(|error| refused(&error, bytes, most))
     }
 
     /// The rows of `text`, read already, its byte order mark left out as
@@ -126,17 +130,29 @@ impl Reading {
     ///
     /// # Errors
     ///
-    /// [`Kind::TooLarge`] for a text of more bytes than are read,
-    /// [`Kind::Unclosed`] for a quoted cell that never closes, on the line
-    /// its row starts on, and the kind of each other limit the text passes,
-    /// on the line of the row that passes it where it is about a row.
+    /// [`Kind::TooLarge`] for a text of more bytes than are read, at the
+    /// limit; [`Kind::Unclosed`] for a quoted cell that never closes, at
+    /// the start of its row; and the kind of each other limit the text
+    /// passes, at the start of the row that passes it, which for
+    /// [`Kind::TooManyRows`] is the first row past the limit. A byte is one
+    /// of `text`, its byte order mark counted.
     pub fn text(&self, text: &str) -> Result<Table, Error> {
         let most = self.limits.most_bytes();
         if text.len() > most {
-            return Err(Error::whole(Kind::TooLarge { most }));
+            return Err(Error::new(Kind::TooLarge { most }, text, most));
         }
         let unmarked = text.strip_prefix(MARK);
-        let (rows, delimiter) = self.cut(unmarked.unwrap_or(text))?;
+        let mark = if unmarked.is_some() {
+            MARK.len_utf8()
+        } else {
+            0
+        };
+        let (rows, delimiter) = self
+            .cut(unmarked.unwrap_or(text))
+            .map_err(|(kind, place)| {
+                let at = place.offset().saturating_add(mark);
+                Error::on(kind, Place::at(at, place.line()))
+            })?;
         Ok(Table {
             rows,
             delimiter,
@@ -146,7 +162,7 @@ impl Reading {
     }
 
     /// The rows of `text`, and the delimiter they were cut at.
-    fn cut(&self, text: &str) -> Result<(Vec<Row>, Delimiter), Error> {
+    fn cut(&self, text: &str) -> Result<(Vec<Row>, Delimiter), Fault> {
         let delimiter = self.delimiter.unwrap_or_else(|| self.found(text));
         Ok((cut(text, delimiter.char(), self.limits, false)?, delimiter))
     }
@@ -189,6 +205,85 @@ impl Default for Reading {
     }
 }
 
+/// The refusal of `bytes` that a decoding that reads at most `most` of
+/// them refused: at the byte that is not text, or at the limit of a file
+/// of more bytes than that.
+fn refused(error: &DecodeError, bytes: &[u8], most: usize) -> Error {
+    match error.place() {
+        Some(place) => Error::on(Kind::NotText, place),
+        None => Error::in_bytes(Kind::TooLarge { most }, bytes, most),
+    }
+}
+
+/// Why a text was not cut, and where: the byte of the text the row starts
+/// at, and its line. A reader of bytes says which byte of them that was.
+type Fault = (Kind, Place);
+
+/// What a cut has read so far.
+struct Cutting {
+    /// The rows found.
+    rows: Vec<Row>,
+    /// Where the last row found starts: the row that passes the limit of
+    /// rows, where one does.
+    last: Place,
+    /// The row it is in, and the byte of the text that row starts at.
+    row: Row,
+    start: usize,
+    /// The bytes of the row so far, its line end not counted.
+    length: usize,
+    /// The cells of the rows found, which the file is held to with this
+    /// row's.
+    done: usize,
+}
+
+impl Cutting {
+    /// Where the row it is in starts.
+    const fn here(&self) -> Place {
+        Place::at(self.start, self.row.line)
+    }
+
+    /// Refuses what is read so far where it passes a limit: the rows, the
+    /// bytes of the row and of `cell`, the cell so far, the cells of the
+    /// row, and the cells of the file, those of the rows found and the
+    /// row's own, in that order. A `\r` held aside, where `ending` says
+    /// so, is not counted.
+    fn held(&self, cell: &str, limits: Limits, ending: bool) -> Result<(), Fault> {
+        let aside = usize::from(ending);
+        if self.rows.len() > limits.most_rows() {
+            let most = limits.most_rows();
+            return Err((Kind::TooManyRows { most }, self.last));
+        }
+        if self.length.saturating_sub(aside) > limits.most_row_bytes() {
+            let most = limits.most_row_bytes();
+            return Err((Kind::RowTooLong { most }, self.here()));
+        }
+        if cell.len().saturating_sub(aside) > limits.most_cell_bytes() {
+            let most = limits.most_cell_bytes();
+            return Err((Kind::CellTooLong { most }, self.here()));
+        }
+        if self.row.cells.len() > limits.most_cells() {
+            let most = limits.most_cells();
+            return Err((Kind::TooManyCells { most }, self.here()));
+        }
+        if self.done.saturating_add(self.row.cells.len()) > limits.most_file_cells() {
+            let most = limits.most_file_cells();
+            return Err((Kind::TooManyFileCells { most }, self.here()));
+        }
+        Ok(())
+    }
+
+    /// Takes the row it is in as found, and starts the next at `start`, on
+    /// `line`.
+    fn found(&mut self, start: usize, line: usize) {
+        // No more cells than the text's bytes, which a `usize` holds.
+        self.done = self.done.saturating_add(self.row.cells.len());
+        self.last = self.here();
+        let row = std::mem::replace(&mut self.row, Row::starting(line));
+        self.rows.push(row);
+        self.start = start;
+    }
+}
+
 /// Every row of `text`, cut at `delimiter` within `limits`, or the first
 /// alone where `first` says so.
 ///
@@ -196,28 +291,31 @@ impl Default for Reading {
 /// is no character of the cell and counts toward neither bound; until the
 /// `\n` comes it is held aside, and a `\r` that no `\n` follows is a
 /// character of its cell after all. A `\r` inside quotes is always one.
-fn cut(text: &str, delimiter: char, limits: Limits, first: bool) -> Result<Vec<Row>, Error> {
-    let mut rows = Vec::new();
-    let mut row = Row::starting(1);
+fn cut(text: &str, delimiter: char, limits: Limits, first: bool) -> Result<Vec<Row>, Fault> {
+    let mut cutting = Cutting {
+        rows: Vec::new(),
+        last: Place::at(0, 1),
+        row: Row::starting(1),
+        start: 0,
+        length: 0,
+        done: 0,
+    };
     let mut cell = String::new();
     // Whether the reader is inside quotes, whether this cell opened with
     // one, and whether the cell ends in a `\r` outside quotes, which a
     // `\n` would make the row's line end.
     let (mut quoted, mut opened, mut ending) = (false, false, false);
-    let (mut line, mut length) = (1usize, 0usize);
-    // The cells of the rows read before this one, which the file is held to
-    // with this one's.
-    let mut done = 0usize;
-    let mut characters = text.chars().peekable();
-    while let Some(found) = characters.next() {
+    let mut line = 1usize;
+    let mut characters = text.char_indices().peekable();
+    while let Some((at, found)) = characters.next() {
         // Both count what the text holds, which is less than `usize::MAX`.
-        length = length.saturating_add(found.len_utf8());
+        cutting.length = cutting.length.saturating_add(found.len_utf8());
         if found == '\n' {
             line = line.saturating_add(1);
         }
         if quoted {
             match found {
-                '"' if characters.next_if_eq(&'"').is_some() => cell.push('"'),
+                '"' if characters.next_if(|(_, next)| *next == '"').is_some() => cell.push('"'),
                 '"' => quoted = false,
                 _ => cell.push(found),
             }
@@ -228,81 +326,41 @@ fn cut(text: &str, delimiter: char, limits: Limits, first: bool) -> Result<Vec<R
             if found == '\n' && ending {
                 cell.pop();
             }
-            row.cells.push(std::mem::take(&mut cell));
+            cutting.row.cells.push(std::mem::take(&mut cell));
             (opened, ending) = (false, false);
             if found == '\n' {
                 // The line end counts toward no row: the row it ends is held
-                // to its cells, and the next starts with none of its bytes.
-                length = 0;
-                held(&rows, &row, length, "", limits, false, done)?;
-                // No more cells than the text's bytes, which a `usize` holds.
-                done = done.saturating_add(row.cells.len());
-                rows.push(std::mem::replace(&mut row, Row::starting(line)));
+                // to its cells, and the next starts with none of its bytes,
+                // at the byte after it.
+                cutting.length = 0;
+                cutting.held("", limits, false)?;
+                cutting.found(at.saturating_add(1), line);
                 if first {
-                    return Ok(rows);
+                    return Ok(cutting.rows);
                 }
             }
         } else {
             cell.push(found);
             ending = found == '\r';
         }
-        held(&rows, &row, length, &cell, limits, ending, done)?;
+        cutting.held(&cell, limits, ending)?;
     }
     if quoted {
-        return Err(Error::on(Kind::Unclosed, row.line));
+        return Err((Kind::Unclosed, cutting.here()));
     }
     // A `\r` that ends the text is a character of its cell.
-    held(&rows, &row, length, &cell, limits, false, done)?;
-    if !cell.is_empty() || !row.cells.is_empty() || opened {
-        row.cells.push(cell);
-        held(&rows, &row, length, "", limits, false, done)?;
-        rows.push(row);
+    cutting.held(&cell, limits, false)?;
+    if !cell.is_empty() || !cutting.row.cells.is_empty() || opened {
+        cutting.row.cells.push(cell);
+        cutting.held("", limits, false)?;
+        cutting.last = cutting.here();
+        cutting.rows.push(cutting.row);
     }
-    if rows.len() > limits.most_rows() {
-        return Err(Error::whole(Kind::TooManyRows {
-            most: limits.most_rows(),
-        }));
+    if cutting.rows.len() > limits.most_rows() {
+        let most = limits.most_rows();
+        return Err((Kind::TooManyRows { most }, cutting.last));
     }
-    Ok(rows)
-}
-
-/// Refuses what is read so far where it passes a limit: the rows, the
-/// bytes of the row, `length`, and of the cell, the cells of the row, and
-/// the cells of the file, `done` of the rows before it and the row's own,
-/// in that order. A `\r` held aside, where `ending` says so, is not
-/// counted.
-fn held(
-    rows: &[Row],
-    row: &Row,
-    length: usize,
-    cell: &str,
-    limits: Limits,
-    ending: bool,
-    done: usize,
-) -> Result<(), Error> {
-    let aside = usize::from(ending);
-    if rows.len() > limits.most_rows() {
-        return Err(Error::whole(Kind::TooManyRows {
-            most: limits.most_rows(),
-        }));
-    }
-    if length.saturating_sub(aside) > limits.most_row_bytes() {
-        let most = limits.most_row_bytes();
-        return Err(Error::on(Kind::RowTooLong { most }, row.line));
-    }
-    if cell.len().saturating_sub(aside) > limits.most_cell_bytes() {
-        let most = limits.most_cell_bytes();
-        return Err(Error::on(Kind::CellTooLong { most }, row.line));
-    }
-    if row.cells.len() > limits.most_cells() {
-        let most = limits.most_cells();
-        return Err(Error::on(Kind::TooManyCells { most }, row.line));
-    }
-    if done.saturating_add(row.cells.len()) > limits.most_file_cells() {
-        let most = limits.most_file_cells();
-        return Err(Error::whole(Kind::TooManyFileCells { most }));
-    }
-    Ok(())
+    Ok(cutting.rows)
 }
 
 /// The rows of a file, with the delimiter they were cut at and the

@@ -38,11 +38,6 @@ message = "een cel is langer dan wordt gelezen"
 state = "reviewed"
 source = "963e8196ed32c7f3"
 
-[part.at]
-message = "{$what}, bij byte {$at :integer useGrouping=never}"
-state = "reviewed"
-source = "ca046a349a963f43"
-
 [part.bytes]
 message = """
 .input {$most :integer useGrouping=never}
