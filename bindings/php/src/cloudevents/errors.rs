@@ -69,7 +69,7 @@ refusal!(
     /// holds no value of an attribute and nothing of the data, so it may be
     /// printed.
     CloudEventError = "Lunarlight\\CloudEvents\\CloudEventError" extends runtime_exception "\\RuntimeException",
-    of lunarlight_cloudevents::Error, reason Reason, with {
+    told lunarlight_cloudevents::Error, reason Reason, with {
         /// The attribute it is about, where it is about one whose name can
         /// be given: a name that is no attribute's is not quoted.
         #[php(getter)]

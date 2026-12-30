@@ -16,6 +16,7 @@ use Lunarlight\CloudEvents\Received;
 use Lunarlight\Http\Headers;
 use Lunarlight\Http\Method;
 use Lunarlight\Http\Request;
+use Lunarlight\Tests\Support\Said;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -220,6 +221,7 @@ final class CloudEventsClassesTest extends TestCase
         $refused = self::refused(static fn(): mixed => Message::binary($event));
 
         self::assertSame([Reason::Mode, 'datacontenttype'], [$refused->reason, $refused->attribute]);
+        self::assertContains('cloudevents.kind.mode', Said::ids($refused->said()));
     }
 
     public function testABatchIsWrittenAndReadInItsOrder(): void
