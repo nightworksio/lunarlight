@@ -1,0 +1,31 @@
+{
+  "component": "http",
+  "case": "local/origin/here-and-a-site-of-another",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "names": [
+        "box.home.example"
+      ]
+    },
+    "headers": [
+      [
+        "Host",
+        "box.home.example:8080"
+      ],
+      [
+        "Origin",
+        "http://localhost:8080"
+      ],
+      [
+        "Sec-Fetch-Site",
+        "cross-site"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": true
+  }
+}
