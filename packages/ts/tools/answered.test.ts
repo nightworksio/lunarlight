@@ -83,9 +83,11 @@ test('a said that is text, or answered words that are not, are found where an er
             said(): string { return ''; }
         }
         export class Gone extends Error { readonly said: string }
+        export class OtherError extends Error { readonly said = 'written'; }
     `;
     expect(misnamed('a.ts', text)).toEqual([
         'a.ts: AcmeError.said: string',
+        'a.ts: OtherError.said: ',
         'a.ts: Context.said: string',
         'a.ts: ServiceAnswer.answered: Said',
     ]);
