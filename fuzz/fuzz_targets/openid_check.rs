@@ -1,4 +1,4 @@
-//! `lunarlight_webhook::openid::Rules::check` holds a token its issuer
+//! `lunarlight_openid::Rules::check` holds a token its issuer
 //! signed to every rule, and never stops the process.
 //!
 //! The fuzzer writes the token's header and its claims, the rules and the
@@ -7,7 +7,7 @@
 //! at its signature. What the check answers is held to what it was asked:
 //!
 //! - a token it takes is the issuer's, for the audience, signed with an
-//!   algorithm the rules accept, accepted until no earlier than now, and
+//!   algorithm the rules accept, accepted until later than now, and
 //!   named by `openid:` and the SHA-256 of what it signs, in lower-case hex;
 //! - where the rules name a nonce, an access token or a code, a token it
 //!   takes carries the nonce, and its `at_hash` and `c_hash`, where it
@@ -33,10 +33,9 @@ use lunarlight_crypto::{
     Algorithm, Hash, JwkSet, Material, PrivateKey, SigningKey, encode_base64url, encode_hex,
 };
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_openid::{ALGORITHMS, Rules};
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeRandom, StoppedClock, answered};
-use lunarlight_webhook::ProofKind;
-use lunarlight_webhook::openid::{ALGORITHMS, Rules};
 use serde_json::{Map, Value, json};
 
 const ISSUER: &str = "https://token.actions.example";
@@ -380,19 +379,14 @@ fuzz_target!(|token: Token| {
         "the screen refused a token the check takes"
     );
     assert_eq!(checked.issuer(), ISSUER);
-    let verified = checked.verified();
-    assert_eq!(verified.proof(), ProofKind::Presented);
     let input = compact.rsplit_once('.').map_or("", |(input, _)| input);
     let digest = Hash::Sha256.digest(input.as_bytes());
     assert_eq!(
-        verified.id(),
-        Some(format!("openid:{}", encode_hex(&digest)).as_str()),
+        checked.id(),
+        format!("openid:{}", encode_hex(&digest)),
         "a token is named by the SHA-256 of what it signs"
     );
-    assert!(
-        verified.until().is_some_and(|until| until >= at),
-        "a token taken is accepted until now at least"
-    );
+    assert!(checked.until() > at, "a token taken is accepted past now");
     if let Some(algorithms) = token.asked.algorithms() {
         assert!(
             algorithms.contains(&Algorithm::Ed25519),

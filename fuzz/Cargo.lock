@@ -928,6 +928,7 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-markdown",
  "lunarlight-oauth",
+ "lunarlight-openid",
  "lunarlight-secret",
  "lunarlight-slack",
  "lunarlight-webhook",
@@ -1239,6 +1240,7 @@ dependencies = [
  "lunarlight-messageformat",
  "lunarlight-oauth",
  "lunarlight-oci",
+ "lunarlight-openid",
  "lunarlight-port",
  "lunarlight-promql",
  "lunarlight-prose",
@@ -1547,6 +1549,21 @@ dependencies = [
  "lunarlight-url",
  "lunarlight-version",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-openid"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-encoding",
+ "lunarlight-glob",
+ "lunarlight-json",
+ "lunarlight-said",
+ "lunarlight-secret",
  "serde_json",
 ]
 
@@ -1912,10 +1929,10 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-encoding",
- "lunarlight-glob",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-named",
+ "lunarlight-openid",
  "lunarlight-port",
  "lunarlight-said",
  "lunarlight-secret",
