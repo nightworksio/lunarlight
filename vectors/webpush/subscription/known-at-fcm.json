@@ -1,0 +1,16 @@
+{
+  "component": "webpush",
+  "case": "subscription/known-at-fcm",
+  "input": {
+    "endpoint": "https://fcm.googleapis.com/fcm/send/dV8oKd1SgX8:APA91bFXy3-uXZ0_j8Jx",
+    "p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+    "auth": "BTBZMqHH6r4Tts7J_aSIgg",
+    "known": true
+  },
+  "expect": {
+    "ok": {
+      "endpoint": "https://fcm.googleapis.com/fcm/send/dV8oKd1SgX8:APA91bFXy3-uXZ0_j8Jx",
+      "p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"
+    }
+  }
+}
