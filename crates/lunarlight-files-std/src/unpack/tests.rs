@@ -264,7 +264,7 @@ fn an_archive_that_is_not_read_makes_nothing() {
             let UnpackError::Archive(error) = refused else {
                 panic!("{refused:?}");
             };
-            assert_eq!((error.reason(), error.header()), (kind, header));
+            assert_eq!((error.reason(), error.at()), (kind, header));
             assert!(names(&root).is_empty(), "{kind:?}");
             assert_eq!(names(dir.path()), ["root"], "{kind:?}");
         }
