@@ -17,7 +17,11 @@ use crate::public::PublicKey;
 use crate::push::{AuthSecret, Coding, Subscription};
 use crate::sealed_box::{BoxPrivateKey, BoxPublicKey};
 
-/// The bytes of the nonce a sealed value opens with.
+/// The bytes of the salt a sealed value's own key is derived with, which
+/// the value starts with.
+pub const SEALED_SALT_LENGTH: usize = 16;
+
+/// The bytes of the nonce a sealed value opens with, after its salt.
 pub const NONCE_LENGTH: usize = 12;
 
 /// The bytes of the tag a sealed value closes with.
@@ -166,7 +170,7 @@ impl<'a> Sealing<'a> {
         self
     }
 
-    /// The info HKDF-SHA256 derives the sealing's key with, in parts read
+    /// The info HKDF-SHA256 derives each value's key with, in parts read
     /// one after the other: the purpose, and for ChaCha20-Poly1305 a zero
     /// byte and the cipher's name. One shared key and purpose so never key
     /// two algorithms, as one key is held to one algorithm (NIST SP 800-57,
@@ -188,13 +192,23 @@ lunarlight_port::port! {
     /// Every implementation writes the same bytes, so a value one seals another
     /// opens: the [`Cipher`] the sealing names, AES-256-GCM or
     /// ChaCha20-Poly1305, under the 32 bytes HKDF-SHA256 (RFC 5869) derives
-    /// from the key's bytes with no salt and [`Sealing::info`] as its info,
-    /// with the bound data as the associated data. The sealed value is the
-    /// [`NONCE_LENGTH`] bytes of a nonce drawn at random for it, the ciphertext,
-    /// and the [`TAG_LENGTH`] bytes of the tag, which is how a value kept on
-    /// disk carries its own nonce. Each cipher has a key of its own, as the
-    /// info names ChaCha20-Poly1305, so one key never seals under two
-    /// algorithms, and a value opens with the one it was sealed with alone.
+    /// from the key's bytes with a salt drawn at random for the value and
+    /// [`Sealing::info`] as its info, with the bound data as the associated
+    /// data. The sealed value is the [`SEALED_SALT_LENGTH`] bytes of that
+    /// salt, the [`NONCE_LENGTH`] bytes of a nonce drawn at random for it
+    /// too, the ciphertext, and the [`TAG_LENGTH`] bytes of the tag, which
+    /// is how a value kept on disk carries what it opens with. The salt and
+    /// the nonce are drawn in one, the salt first. Each cipher has a key of
+    /// its own, as the info names ChaCha20-Poly1305, so one key never seals
+    /// under two algorithms, and a value opens with the one it was sealed
+    /// with alone.
+    ///
+    /// So each value is sealed under a key of its own, and NIST SP 800-38D's
+    /// bound on how many values one key seals with random nonces, 2^32, is
+    /// never neared, however many a shared key seals: two of `n` values
+    /// share a derived key with a chance below `n² / 2^129`, and a key and a
+    /// nonce below `n² / 2^225`, under 2^-97 for 2^64 values. What a shared
+    /// key is rotated for is its exposure, and not a count.
     ///
     /// Every implementation carries both ciphers, so a caller has nothing to
     /// ask before it seals: an implementation over a host's library hands
@@ -211,9 +225,9 @@ lunarlight_port::port! {
         /// # Errors
         ///
         /// [`CryptoError::Unsealable`] where nothing can be sealed here: the
-        /// host has no random bytes for the nonce, or an implementation
-        /// over the host's own library finds none, or one that refuses the
-        /// key it derives. It is never the cipher, which every
+        /// host has no random bytes for the salt and the nonce, or an
+        /// implementation over the host's own library finds none, or one
+        /// that refuses the key it derives. It is never the cipher, which every
         /// implementation carries.
         fn seal(&self, key: &SharedKey, sealing: Sealing<'_>, plain: &[u8]) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send => seal_boxed;
 

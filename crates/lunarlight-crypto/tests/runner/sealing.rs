@@ -26,7 +26,7 @@ fn cipher(input: &Value) -> Cipher {
 pub(super) fn seal(input: &Value) -> Result<Value, &'static str> {
     let bound = bytes(&input["bound"]);
     let sealing = Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher(input));
-    pure(unhex(&input["nonce"]))
+    pure(unhex(&input["drawn"]))
         .sealed(&shared(input), sealing, &bytes(&input["plain"]))
         .map(|sealed| json!(encode_base64(&sealed)))
         .map_err(|error| error.kind())
