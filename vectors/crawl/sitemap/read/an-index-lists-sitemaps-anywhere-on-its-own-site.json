@@ -1,0 +1,48 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/an-index-lists-sitemaps-anywhere-on-its-own-site",
+  "input": {
+    "text": "<sitemapindex><sitemap><loc>https://shop.example/catalog/pages.xml</loc></sitemap><sitemap><loc>https://shop.example/blog/posts.xml</loc></sitemap><sitemap><loc>https://cdn.example/sitemap.xml</loc></sitemap><sitemap><loc>http://shop.example/blog/posts.xml</loc></sitemap></sitemapindex>",
+    "url": "https://shop.example/catalog/index.xml"
+  },
+  "expect": {
+    "ok": {
+      "index": true,
+      "skipped": 0,
+      "entries": [
+        {
+          "loc": "https://shop.example/catalog/pages.xml",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": [],
+          "within": true
+        },
+        {
+          "loc": "https://shop.example/blog/posts.xml",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": [],
+          "within": true
+        },
+        {
+          "loc": "https://cdn.example/sitemap.xml",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": [],
+          "within": false
+        },
+        {
+          "loc": "http://shop.example/blog/posts.xml",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": [],
+          "within": false
+        }
+      ]
+    }
+  }
+}

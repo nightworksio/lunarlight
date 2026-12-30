@@ -1,0 +1,104 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/each-address-is-told-whether-it-is-within-the-sitemap-s-site",
+  "input": {
+    "text": "<urlset><url><loc>https://shop.example/catalog/</loc></url><url><loc>https://shop.example/catalog/a?x=1</loc></url><url><loc>HTTPS://SHOP.example:443/catalog/b</loc></url><url><loc>https://shop.example/catalogue</loc></url><url><loc>https://shop.example/catalog/../cart</loc></url><url><loc>https://shop.example/</loc></url><url><loc>http://shop.example/catalog/a</loc></url><url><loc>https://www.shop.example/catalog/a</loc></url><url><loc>https://shop.example:8443/catalog/a</loc></url><url><loc>https://10.0.0.7/catalog/a</loc></url><url><loc>/catalog/a</loc></url></urlset>",
+    "url": "https://shop.example/catalog/sitemap.xml"
+  },
+  "expect": {
+    "ok": {
+      "index": false,
+      "skipped": 0,
+      "entries": [
+        {
+          "loc": "https://shop.example/catalog/",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": [],
+          "within": true
+        },
+        {
+          "loc": "https://shop.example/catalog/a?x=1",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": [],
+          "within": true
+        },
+        {
+          "loc": "HTTPS://SHOP.example:443/catalog/b",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": [],
+          "within": true
+        },
+        {
+          "loc": "https://shop.example/catalogue",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": [],
+          "within": false
+        },
+        {
+          "loc": "https://shop.example/catalog/../cart",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": [],
+          "within": false
+        },
+        {
+          "loc": "https://shop.example/",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": [],
+          "within": false
+        },
+        {
+          "loc": "http://shop.example/catalog/a",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": [],
+          "within": false
+        },
+        {
+          "loc": "https://www.shop.example/catalog/a",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": [],
+          "within": false
+        },
+        {
+          "loc": "https://shop.example:8443/catalog/a",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": [],
+          "within": false
+        },
+        {
+          "loc": "https://10.0.0.7/catalog/a",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": [],
+          "within": false
+        },
+        {
+          "loc": "/catalog/a",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": [],
+          "within": false
+        }
+      ]
+    }
+  }
+}
