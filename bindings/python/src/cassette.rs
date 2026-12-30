@@ -8,7 +8,7 @@ use lunarlight_bridge::cassette as bridge;
 use pyo3::prelude::*;
 use pyo3::types::PyList;
 
-use crate::clock::read;
+use crate::clock::Clock;
 use crate::failure::{answered, guarded};
 use crate::secrets::{Lent, lent, named};
 use crate::task::written;
@@ -91,18 +91,23 @@ impl Replay {
     }
 }
 
-/// What sends each request through the host's client and records it. It reads
-/// its clock behind a lock, so each method lets go of the interpreter, as
-/// `clock` says.
+/// What sends each request through the host's client and records it. The
+/// engine reads the time behind a lock, so each method that may need it
+/// reads the clock first, as `clock` says, and lets go of the interpreter
+/// while it waits for the lock.
 #[pyclass(frozen, module = "lunarlight_native._native")]
-pub(crate) struct Recorder(bridge::Recorder);
+pub(crate) struct Recorder {
+    held: bridge::Recorder,
+    clock: Clock,
+}
 
 #[pymethods]
 impl Recorder {
     /// A recorder of the JSON `recording`, each secret its scrub names the
     /// one at its place in `values`, named as a scrub's are, dated by the
     /// clock `now` reads: a function that answers the milliseconds since the
-    /// Unix epoch.
+    /// Unix epoch, read before each method that may need the time. One that
+    /// raises, or answers no number, dates what is recorded at no time.
     #[new]
     fn new(
         recording: &str,
@@ -111,7 +116,11 @@ impl Recorder {
         now: Py<PyAny>,
     ) -> PyResult<Self> {
         let secrets = named(values, names)?;
-        guarded(|| bridge::Recorder::new(recording, &lent(&secrets), read(now)).map(Self))
+        let clock = Clock::new(now);
+        let told = clock.told().clone();
+        let held =
+            guarded(|| bridge::Recorder::new(recording, &lent(&secrets), move || told.now()))?;
+        Ok(Self { held, clock })
     }
 
     /// Sends the JSON `request` through the host's client, asked by the
@@ -126,12 +135,21 @@ impl Recorder {
         names: Option<&Bound<'_, PyList>>,
     ) -> PyResult<Py<PyAny>> {
         let secrets = named(values, names)?;
-        let step = answered(|| py.detach(|| self.0.send(request, &lent(&secrets))))?;
+        self.clock.read(py);
+        let step = answered(|| py.detach(|| self.held.send(request, &lent(&secrets))))?;
         written(py, step)
+    }
+
+    /// Reads the clock for the time the engine reads next: the package
+    /// calls it once the client has answered, before the answer is handed
+    /// on, so how long an answer took is told.
+    fn read_clock(&self, py: Python<'_>) {
+        self.clock.read(py);
     }
 
     /// What was recorded, scrubbed.
     fn cassette(&self, py: Python<'_>) -> PyResult<Cassette> {
-        guarded(|| py.detach(|| self.0.cassette().map(Cassette)))
+        self.clock.read(py);
+        guarded(|| py.detach(|| self.held.cassette().map(Cassette)))
     }
 }

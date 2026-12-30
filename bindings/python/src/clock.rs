@@ -1,25 +1,46 @@
-//! The host's clock: a function of Python's, which the engine calls where it
-//! needs the time.
+//! The host's clock: a function of Python's that answers the milliseconds
+//! since the Unix epoch, read before an engine is called and handed to it
+//! as the time it is told ([`Told`]), as the C ABI's host hands it.
 //!
-//! An engine may read it under a lock of its own. So a method that may read
-//! it, or that takes such a lock, lets go of the interpreter first
-//! (`Python::detach`), and the clock takes it back for as long as it is
-//! read. One that waited for the lock and kept the interpreter would never
-//! be done: the thread that holds the lock waits for the interpreter.
+//! An engine reads the time under a lock of its own. Read here first, the
+//! clock runs while nothing of the engine is locked, so one that calls back
+//! into the object that reads it is answered, and waits for nothing: read
+//! by the engine under its lock, it would wait for that lock for good. The
+//! engine never calls into Python.
 
+use lunarlight_bridge::redact::Told;
 use pyo3::prelude::*;
 
-/// What reads the clock `now`, a function that answers the milliseconds
-/// since the Unix epoch. One that raises, or answers no number, reads as
-/// `NaN`, the first instant there is.
-pub(crate) fn read(now: Py<PyAny>) -> impl Fn() -> f64 + Send + Sync + 'static {
-    move || {
-        Python::attach(|py| {
-            now.bind(py)
-                .call0()
-                .ok()
-                .and_then(|read| read.extract::<f64>().ok())
-                .unwrap_or(f64::NAN)
-        })
+/// A clock of Python's and the time it told last, which the engine reads.
+pub(crate) struct Clock {
+    now: Py<PyAny>,
+    told: Told,
+}
+
+impl Clock {
+    /// The clock `now` reads, which has told no time yet.
+    pub(crate) fn new(now: Py<PyAny>) -> Self {
+        Self {
+            now,
+            told: Told::new(),
+        }
+    }
+
+    /// What the engine reads the time from: what [`Clock::read`] told it
+    /// last.
+    pub(crate) const fn told(&self) -> &Told {
+        &self.told
+    }
+
+    /// Reads the clock and tells the engine the time, before it is called.
+    ///
+    /// A clock that raises, or answers no number, tells `NaN`, the first
+    /// instant there is, at which no value is let go and a recording is
+    /// dated at no time. This is the one place a clock that fails is passed
+    /// over: no package swallows what its clock raises again.
+    pub(crate) fn read(&self, py: Python<'_>) {
+        let read = self.now.bind(py).call0().ok();
+        let millis = read.and_then(|read| read.extract::<f64>().ok());
+        self.told.set(millis.unwrap_or(f64::NAN));
     }
 }
