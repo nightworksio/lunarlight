@@ -35,10 +35,6 @@
 //!   it, as git rewrites one; [`Remote`] reads from it the host of its
 //!   forge and the repository's path there, from a URL and from the shorter
 //!   `git@host:owner/name` alike, and keeps no user or password of it.
-//! - [`Forge`] names the forge a repository is kept on, GitHub, GitLab or
-//!   Forgejo, by one name in every language: each component that answers
-//!   for a forge in its own way, as `codeowners` reads each one's dialect
-//!   and `forge` asks each one's API, takes this one value.
 //! - [`GitConfig::author`] and [`GitConfig::committer`] are who a commit is
 //!   by and who makes it: `author.*` or `committer.*` where the config
 //!   gives them, else `user.name` and `user.email`. The environment, which
@@ -91,7 +87,6 @@
 
 mod config;
 mod error;
-mod forge;
 mod limits;
 // Written by the generator, and laid out as it lays a file out.
 #[rustfmt::skip]
@@ -100,12 +95,9 @@ mod messages;
 mod problem;
 mod read;
 mod remote;
-#[cfg(test)]
-mod tables;
 
 pub use config::{Entry, GitConfig, Identity, Include};
 pub use error::{Error, Kind};
-pub use forge::Forge;
 pub use limits::Limits;
 pub use remote::{Remote, git_dir};
 

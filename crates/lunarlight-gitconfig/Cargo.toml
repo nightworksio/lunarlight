@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-gitconfig"
-description = "git's config files read as git reads them: sections and subsections, includes handed to the caller, a remote's URL and where it points, who commits, and the forge a repository is kept on"
+description = "git's config files read as git reads them: sections and subsections, includes handed to the caller, a remote's URL and where it points, and who commits"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -17,16 +17,13 @@ problem = ["dep:lunarlight-problem"]
 [dependencies]
 # The line an error is on, as every reader of a text says it.
 lunarlight-lines.workspace = true
-# A forge found by the name it is written as.
-lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
 
 [dev-dependencies]
-# Every vector answered, every wrong answer named at once, and the tables
-# the twins read written.
-lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
+# Every vector answered, and every wrong answer named at once.
+lunarlight-testkit = { workspace = true, features = ["vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 
