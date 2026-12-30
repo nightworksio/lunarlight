@@ -10,7 +10,9 @@ on:
   pull_request:
     paths: &paths
       - packages/go/**
+      - packages/jvm/**
       - .github/scripts/go.sh
+      - .github/scripts/jvm.sh
       - .github/tools.json
       - .github/workflows/mutants.yml
   push:
@@ -47,6 +49,7 @@ jobs:
       actions: read
     outputs:
       go: ${{ steps.bases.outputs.go }}
+      jvm: ${{ steps.bases.outputs.jvm }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,7 +66,7 @@ jobs:
           WORKFLOW: mutants.yml
         run: |
           set -euo pipefail
-          for language in go; do
+          for language in go jvm; do
             base="$BASE"
             if [ "$EVENT" = push ]; then base="$(.github/scripts/green-base.sh "${language} [0-9]+" "$BEFORE")"; fi
             echo "${language}=${base}" >> "$GITHUB_OUTPUT"
@@ -105,3 +108,35 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARDS: 4
         run: .github/scripts/go.sh mutants
+
+  # The JVM packages' (jvm.sh mutants, PIT): each file of the change in one
+  # of four shards by its place in the sorted list, each mutant tested by
+  # every test of every package, the vectors' among them, that runs its
+  # line, on the oldest Java, over the engines built as adapters.yml's jvm
+  # job builds them. A mutant no test notices or reaches fails its shard. A
+  # shard with no file of the change passes at once.
+  jvm:
+    needs: bases
+    name: jvm ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: c
+      - run: echo "JAVA_HOME=${JAVA_HOME_21_X64}" >> "$GITHUB_ENV"
+      - run: .github/scripts/jvm.sh wasm
+      - env:
+          BASE: ${{ needs.bases.outputs.jvm }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: 4
+        run: .github/scripts/jvm.sh mutants

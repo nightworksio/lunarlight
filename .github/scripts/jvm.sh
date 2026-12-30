@@ -7,7 +7,16 @@
 # usage: jvm.sh [<step>...]
 #   wasm      builds the two engines and writes each where the build reads it.
 #   check     compiles every package for Java 11 and answers the vectors on
-#             Java 11 and on Java 25.
+#             Java 11 and on Java 25, and holds every line of the packages'
+#             own code to a test that runs it (the build's `coverage`,
+#             JaCoCo), an engine's module aside, which is the Rust
+#             workspace's code compiled to bytecode.
+#   mutants   every mutant of the classes of SHARD of SHARDS (0 of 1 where
+#             they are unset), by PIT (the build's `mutants`): each file of a
+#             package's own code whose place in the sorted list is SHARD
+#             modulo SHARDS, and where BASE names a commit, only those
+#             changed since it. A mutant no test notices fails, as one no
+#             test reaches does. A shard with no file says so and passes.
 #   package   writes each package as Maven Central would hold it, with its
 #             sources and its documentation, into packages/jvm/build/repository,
 #             and says how large what an application takes is.
@@ -78,6 +87,21 @@ built() {
   done
 }
 
+# The classes of this shard's files, as PIT's globs, comma separated: each
+# file of a package's own code, `generator` and `vectors` aside, every one or
+# those BASE's change added or changed, and the class it is named for with
+# the classes inside it.
+mutable() {
+  local shard="${SHARD:-0}" shards="${SHARDS:-1}" pattern='^[a-z-]+/src/main/java/.+[.]java$'
+  if [[ -n "${BASE:-}" ]]; then
+    git -C "$packages" diff --name-only --relative --diff-filter=d "$BASE" HEAD -- .
+  else
+    git -C "$packages" ls-files -- .
+  fi | grep -E "$pattern" | grep -vE '^(generator|vectors)/' | LC_ALL=C sort \
+    | awk -v shard="$shard" -v shards="$shards" '(NR - 1) % shards == shard' \
+    | sed -E 's#^[a-z-]+/src/main/java/(.+)[.]java$#\1#; s#/#.#g; s#.*#&,&$*#' | paste -sd, -
+}
+
 step() {
   local name="$1"
   echo "jvm: ${name}"
@@ -92,7 +116,18 @@ step() {
       ;;
     check)
       built
-      gradle check
+      gradle check coverage
+      ;;
+    mutants)
+      built
+      local classes
+      classes="$(mutable)"
+      if [[ -z "$classes" ]]; then
+        echo "jvm: shard ${SHARD:-0} of ${SHARDS:-1} has no class to mutate${BASE:+ changed since ${BASE}}"
+        return
+      fi
+      echo "jvm: shard ${SHARD:-0} of ${SHARDS:-1} mutates ${classes}"
+      gradle mutants -Plunarlight.mutate="$classes"
       ;;
     package)
       built
@@ -109,10 +144,12 @@ step() {
       ;;
     verification)
       built
-      gradle --write-verification-metadata sha256 check javadoc
+      # PIT on one class, so what `mutants` takes is resolved and written too.
+      gradle --write-verification-metadata sha256 check coverage javadoc mutants \
+        -Plunarlight.mutate=io.nightworks.lunarlight.secret.Secret
       ;;
     *)
-      echo "jvm: ${name} is no step; name wasm, check, package, notices, android or verification" >&2
+      echo "jvm: ${name} is no step; name wasm, check, mutants, package, notices, android or verification" >&2
       exit 2
       ;;
   esac
