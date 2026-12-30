@@ -110,6 +110,52 @@ final class MessageFormatPseudoTest extends TestCase
         }
     }
 
+    public function testAMessageIsWrittenAroundWhatItKeepsInItsTexts(): void
+    {
+        $expanded = Pseudo::preset('expanded');
+
+        self::assertSame('[Ĥí~ &amp; {name}]', $expanded->writeKeeping('Hi &amp; {name}', [[3, 8]], 'mf1'));
+        self::assertSame('[á \\{x\\} ƀ~]', $expanded->writeKeeping('a \\{x\\} b', [[2, 7]]));
+        self::assertSame($expanded->write('a'), $expanded->writeKeeping('a', []));
+        self::assertSame('[Ĥí %s,~~ :name]', $expanded->laravelKeeping('Hi %s, :name', [[3, 5]]));
+        self::assertSame($expanded->laravel('a'), $expanded->laravelKeeping('a', []));
+        foreach ([[[2, 1]], [[0, 5]], [[-1, 1]], [[0, 1], [0, 1]]] as $misplaced) {
+            foreach ([
+                static fn(): string => $expanded->writeKeeping('ab', $misplaced),
+                static fn(): string => $expanded->laravelKeeping('ab', $misplaced),
+            ] as $written) {
+                try {
+                    $written();
+                    self::fail('the message was written');
+                } catch (PseudoRefused $refused) {
+                    self::assertSame('keep_out_of_place', $refused->kind);
+                }
+            }
+        }
+        // A message is read before its ranges are looked at.
+        try {
+            $expanded->writeKeeping('{', [[-1, 1]], 'mf1');
+            self::fail('the message was written');
+        } catch (Unreadable $unread) {
+            self::assertSame('syntax_error', $unread->errors[0]['kind']);
+        }
+        foreach ([[1], [['0', 1]]] as $keep) {
+            foreach ([
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): string => $expanded->writeKeeping('ab', $keep),
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): string => $expanded->laravelKeeping('ab', $keep),
+            ] as $written) {
+                try {
+                    $written();
+                    self::fail('the list was taken');
+                } catch (TypeError $refused) {
+                    self::assertSame('a list of pairs of whole numbers was expected', $refused->getMessage());
+                }
+            }
+        }
+    }
+
     public function testWhatIsNoListOfPairsIsATypeError(): void
     {
         $lists = [[1], [[0]], [[0, 1, 2]], [['0', 1]], [[0, 1.0]], [['start' => 0, 'end' => 1]], ['a' => [0, 1]]];

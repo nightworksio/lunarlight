@@ -169,6 +169,50 @@ impl Pseudo {
         let keep = ranges(keep)?.to_string();
         bridge::pseudo_keeping(text, &keep, &self.options).map_err(|failure| thrown(&failure))
     }
+
+    /// `text`, a message in `syntax`, written as `write` writes it, but for
+    /// what of its texts is in the ranges of its bytes to `keep`, as
+    /// `keeping` takes them: that is written as it is, with the escapes of
+    /// the syntax, and is not lengthened for. A character is in a range by
+    /// the byte the source writes it at.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError` where `keep` is no list of pairs of `int`; those of
+    /// `write`; and, once the message is read, a `PseudoRefused` where a
+    /// range is out of place.
+    #[php(defaults(syntax = MF2))]
+    #[php(sensitive(text))]
+    pub fn write_keeping(
+        &self,
+        text: &str,
+        keep: &ZendHashTable,
+        syntax: &str,
+    ) -> Result<String, PhpException> {
+        let keep = ranges(keep)?.to_string();
+        bridge::pseudo_write_keeping(text, syntax, &keep, &self.options)
+            .map_err(|failure| thrown(&failure))
+    }
+
+    /// `text`, a plain message of Laravel, written as `laravel` writes it,
+    /// but for what is in the ranges of its bytes to `keep`, as `keeping`
+    /// takes them: that is written as it is, and is not lengthened for.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError` where `keep` is no list of pairs of `int`; and a
+    /// `PseudoRefused` where the message is too long, and then where a
+    /// range is out of place, or the message would be written too long.
+    #[php(sensitive(text))]
+    pub fn laravel_keeping(
+        &self,
+        text: &str,
+        keep: &ZendHashTable,
+    ) -> Result<String, PhpException> {
+        let keep = ranges(keep)?.to_string();
+        bridge::pseudo_laravel_keeping(text, &keep, &self.options)
+            .map_err(|failure| thrown(&failure))
+    }
 }
 
 /// The ranges `list` holds, as the bridge reads them.

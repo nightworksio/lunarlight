@@ -401,6 +401,30 @@ namespace Lunarlight\MessageFormat {
         public function keeping(#[SensitiveParameter] string $text, array $keep): string
         {
         }
+
+        /**
+         * A message as `write` writes it, but for what of its texts is in the ranges of its bytes to
+         * keep, as `keeping` takes them: that is written as it is, with the escapes of the syntax.
+         *
+         * @param array<int, array{int, int}> $keep
+         *
+         * @throws Unreadable|PseudoRefused|TypeError|ValueError
+         */
+        public function writeKeeping(#[SensitiveParameter] string $text, array $keep, string $syntax = 'mf2'): string
+        {
+        }
+
+        /**
+         * A plain message of Laravel as `laravel` writes it, but for what is in the ranges of its
+         * bytes to keep, as `keeping` takes them.
+         *
+         * @param array<int, array{int, int}> $keep
+         *
+         * @throws PseudoRefused|TypeError
+         */
+        public function laravelKeeping(#[SensitiveParameter] string $text, array $keep): string
+        {
+        }
     }
 
     /**

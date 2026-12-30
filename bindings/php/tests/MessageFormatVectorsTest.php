@@ -98,7 +98,22 @@ final class MessageFormatVectorsTest extends VectorsTestCase
             )];
         }
         if ($input->has('pseudo_keeping')) {
-            return ['ok' => array_map(self::keeping(...), $input->objects('pseudo_keeping'))];
+            return ['ok' => array_map(
+                static fn(Input $group): object => self::keeping($group, null),
+                $input->objects('pseudo_keeping'),
+            )];
+        }
+        if ($input->has('pseudo_write_keeping')) {
+            return ['ok' => array_map(
+                static fn(Input $group): object => self::keeping($group, $syntax),
+                $input->objects('pseudo_write_keeping'),
+            )];
+        }
+        if ($input->has('pseudo_laravel_keeping')) {
+            return ['ok' => array_map(
+                static fn(Input $group): object => self::keeping($group, 'laravel'),
+                $input->objects('pseudo_laravel_keeping'),
+            )];
         }
         if ($input->has('check')) {
             return ['ok' => self::each(
@@ -260,12 +275,15 @@ final class MessageFormatVectorsTest extends VectorsTestCase
         });
     }
 
-    /** Each text of a group as its options write it around the ranges under it, or why it is not written. */
-    private static function keeping(Input $group): object
+    /**
+     * Each text of a group as its options write it around the ranges under it, or why it is not
+     * written: a text of no syntax where `syntax` is null, and otherwise a message of it or of Laravel.
+     */
+    private static function keeping(Input $group, ?string $syntax): object
     {
         $options = $group->object('options');
 
-        return self::each($group->any('messages'), static function (string $text, array $keep) use ($options): mixed {
+        return self::each($group->any('messages'), static function (string $text, array $keep) use ($options, $syntax): mixed {
             $ranges = [];
             foreach ($keep as $range) {
                 self::assertIsArray($range);
@@ -276,9 +294,17 @@ final class MessageFormatVectorsTest extends VectorsTestCase
                 $ranges[] = [$start, $end];
             }
             try {
-                return self::made($options)->keeping($text, $ranges);
+                $pseudo = self::made($options);
+
+                return match ($syntax) {
+                    null => $pseudo->keeping($text, $ranges),
+                    'laravel' => $pseudo->laravelKeeping($text, $ranges),
+                    default => $pseudo->writeKeeping($text, $ranges, $syntax),
+                };
             } catch (PseudoRefused $refused) {
                 return [$refused->kind];
+            } catch (Unreadable $unread) {
+                return self::errors($unread->errors)[0] ?? [];
             }
         });
     }
