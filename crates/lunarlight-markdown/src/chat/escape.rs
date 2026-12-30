@@ -34,7 +34,20 @@ pub(crate) fn unreferenced(url: &str) -> String {
 /// to a browser, which reads a number with as many leading zeros as it is
 /// written with. That some of them name none does no harm, as a backslash
 /// before an `&` reads as the `&` alone.
-pub(crate) fn starts_a_reference(after: &str) -> bool {
+///
+/// It is public as the one rule a reader of what a profile wrote shares
+/// with the writers, such as a test's judge of whether a message is inert.
+///
+/// ```
+/// use lunarlight_markdown::chat::starts_a_reference;
+///
+/// assert!(starts_a_reference("lt;b"));
+/// assert!(starts_a_reference("#0060;"));
+/// assert!(!starts_a_reference("b"));
+/// assert!(!starts_a_reference(";"));
+/// ```
+#[must_use]
+pub fn starts_a_reference(after: &str) -> bool {
     reference_body(after, usize::MAX).is_some_and(|body| !body.is_empty())
 }
 

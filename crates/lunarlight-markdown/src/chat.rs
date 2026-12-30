@@ -54,6 +54,7 @@ mod lenient;
 mod profile;
 
 pub use chunk::longest;
+pub use escape::starts_a_reference;
 pub use held::Fault;
 pub use lenient::Written;
 /// How a target counts the length of a message, as `lunarlight-lines`
