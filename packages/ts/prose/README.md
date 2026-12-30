@@ -22,8 +22,8 @@ code, class names, formats. `kind` tells the two apart, so the tool asks
 its questions of the prose alone.
 
 - A kind is an object with a `name`: `prose`, `url`, `email`, `path`,
-  `identifier`, `css_classes`, `number`, `pattern`, `mime`, `regex`,
-  `symbol`, `blank` or `other`. `KINDS` lists them.
+  `identifier`, `css_classes`, `number`, `color`, `pattern`, `mime`,
+  `regex`, `symbol`, `blank` or `other`. `KINDS` lists them.
 - An identifier has a `style` too: `snake`, `screaming`, `kebab`, `camel`,
   `pascal` or `dotted`. A pattern says what it writes as `pattern`: `date`
   or `printf`.
