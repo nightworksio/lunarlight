@@ -6,10 +6,11 @@
 //!
 //! Nothing here sends a request. A [`Call`] is the request a service's API
 //! reads and the reading of what it answers, so the same code runs on any
-//! client, in any runtime and against a recording: [`run`] sends it
-//! through an [`Http`](lunarlight_http::Http), and a caller that sends in
-//! its own way takes its [`request`](Call::request) and hands the answer
-//! to [`read`](Call::read).
+//! client, in any runtime and against a recording: `lunarlight-http`'s
+//! [`run`](lunarlight_http::run) sends it through an
+//! [`Http`](lunarlight_http::Http), and a caller that sends in its own way
+//! takes its [`request`](Call::request) and hands the answer to
+//! [`read`](Call::read).
 //!
 //! ```
 //! use lunarlight_locale::Tag;
@@ -24,7 +25,7 @@
 //! for batch in api.batches(&translate)? {
 //!     let call = api.call(&batch)?;
 //!     assert!(call.request().url.expose().as_str().ends_with("&from=en&textType=html"));
-//!     // `lunarlight_translate::run(call, &client).await?` sends it and reads the answer.
+//!     // `lunarlight_http::run(call, &client).await?` sends it and reads the answer.
 //! }
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
@@ -110,9 +111,12 @@ pub use glossary::{
     Dictionary, DictionaryInfo, Glossary, GlossaryInfo, MOST_GLOSSARY, MOST_TERM, Manage, Managed,
 };
 pub use language::{BRAZILIAN_PORTUGUESE, LATIN_AMERICAN_SPANISH, TRADITIONAL_CHINESE, US_ENGLISH};
-pub use lunarlight_http::{Flow, Step, run};
 pub use markup::{Lost, MOST_TAG};
 pub use text::{Formality, Piece, Text, Translate};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_http::{Flow, Step};
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts why a
