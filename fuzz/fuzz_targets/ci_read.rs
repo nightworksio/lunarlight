@@ -17,10 +17,11 @@
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_ci::results::{self, Reservation};
-use lunarlight_ci::workflow::{ActionFile, Options, Uses, Workflow};
+use lunarlight_ci::workflow::{ActionFile, Uses, Workflow};
 use lunarlight_ci::{Ask, Asking, Found, MOST_ID_TOKEN_BYTES, Variables, id_token};
 use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
+use lunarlight_yaml::Options;
 
 #[derive(Debug, Arbitrary)]
 struct Case {

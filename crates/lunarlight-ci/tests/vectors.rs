@@ -118,7 +118,7 @@
 mod runner {
     use lunarlight_ci::results::{self, Done, Reservation, Results, ResultsError, Signed};
     use lunarlight_ci::workflow::{
-        ActionFile, Options, Permissions, Step, Used, Uses, UsesError, Values, Workflow,
+        ActionFile, Permissions, Step, Used, Uses, UsesError, Values, Workflow,
     };
     use lunarlight_ci::{
         Annotation, Ask, Asking, Found, IdTokenError, Inline, Job, Level, LogLine, PullRequest,
@@ -128,6 +128,7 @@ mod runner {
     use lunarlight_http::{Headers, Request, Response};
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::{Vector, error_on_line};
+    use lunarlight_yaml::Options;
     use serde_json::{Value, json};
 
     /// `vectors/ci/`, read when each test runs.

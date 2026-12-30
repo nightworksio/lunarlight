@@ -25,19 +25,17 @@ mod uses;
 mod values;
 
 use lunarlight_lines::{Ends, Lines};
-use lunarlight_yaml::{Key, Mapping, MergeKeys, Node, Style, Value};
+use lunarlight_yaml::{Key, Mapping, MergeKeys, Node, Options, Style, Value};
 
 use crate::messages;
-
-/// The bounds a workflow is read within, which `yaml` holds it to.
-pub use lunarlight_yaml::Options;
 pub use uses::{Action, Docker, Local, Uses, UsesError, UsesKind};
 pub use values::{Entry, Values};
 
 /// A workflow, as read.
 ///
 /// ```
-/// use lunarlight_ci::workflow::{Options, Workflow};
+/// use lunarlight_ci::workflow::Workflow;
+/// use lunarlight_yaml::Options;
 ///
 /// let text = "on: [push]\njobs:\n  build:\n    steps:\n      - uses: actions/checkout@v4\n";
 /// let workflow = Workflow::read(text, &Options::new())?;
@@ -445,7 +443,8 @@ impl Used {
 /// both.
 ///
 /// ```
-/// use lunarlight_ci::workflow::{ActionFile, Options};
+/// use lunarlight_ci::workflow::ActionFile;
+/// use lunarlight_yaml::Options;
 ///
 /// let text = "name: setup\nruns:\n  using: composite\n  steps:\n    - uses: actions/cache@v4\n";
 /// let action = ActionFile::read(text, &Options::new())?;
