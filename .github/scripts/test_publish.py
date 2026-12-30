@@ -4,6 +4,7 @@ attach.sh: python3 -m unittest discover .github/scripts
 mirror.sh writes to a repository made here, and attach.sh asks a gh made here,
 which keeps what it is handed."""
 import hashlib
+import json
 import os
 import pathlib
 import re
@@ -261,6 +262,68 @@ class Attach(Scratch):
     def test_a_file_that_is_served_otherwise_than_it_was_sent_is_refused(self):
         self.assertEqual(self.attached(self.file, SPOILED="x").returncode, 1)
         self.assertEqual(self.attached().returncode, 2)
+
+
+# A gh whose release is HELD where HELD/released is there, as made by
+# `release create`; it says how it was called, and for which repository.
+RELEASED = GH.replace('echo "$*" >> "$HELD.called"\n', '''echo "${GH_REPO:-} $*" >> "$HELD.called"
+if [[ "$2" == view && "$#" -eq 3 && ! -e "$HELD/released" ]]; then exit 1; fi
+if [[ "$2" == create ]]; then touch "$HELD/released"; exit 0; fi
+''')
+
+
+class Pie(Scratch):
+    def setUp(self):
+        super().setUp()
+        (self.top / "bin").mkdir()
+        (self.top / "bin/gh").write_text(RELEASED)
+        (self.top / "bin/gh").chmod(0o755)
+        self.held = self.top / "held"
+        self.held.mkdir()
+        self.zips = self.top / "zips"
+        self.zips.mkdir()
+        for name in ("php_lunarlight-v0.1.0_php8.4-x86_64-linux-glibc.zip", "php_lunarlight-v0.1.0_php8.5-arm64-darwin-bsdlibc.zip"):
+            (self.zips / name).write_bytes(name.encode())
+
+    def released(self, directory):
+        return self.ran(SCRIPTS / "pie.sh", directory, TAG="v0.1.0", HELD=str(self.held),
+                        PATH=f"{self.top / 'bin'}{os.pathsep}{os.environ['PATH']}")
+
+    def test_the_extension_s_repository_has_a_release_with_every_archive_once(self):
+        for _ in range(2):
+            ran = self.released(self.zips)
+            self.assertEqual(ran.returncode, 0, ran.stderr)
+        called = (self.top / "held.called").read_text().splitlines()
+        self.assertTrue(all(line.startswith("nightworksio/ext-lunarlight release ") for line in called))
+        self.assertEqual(sum(" release create v0.1.0 --verify-tag " in line for line in called), 1)
+        self.assertEqual(sum(" release upload v0.1.0 " in line for line in called), 2)
+        self.assertEqual(sorted(path.name for path in self.held.iterdir() if path.suffix == ".zip"),
+                         sorted(path.name for path in self.zips.iterdir()))
+
+    def test_no_archive_is_no_release(self):
+        self.assertEqual(self.released(self.top / "held").returncode, 1)
+        self.assertFalse((self.top / "held.called").exists())
+
+
+class Packagist(Scratch):
+    def test_each_package_is_its_tracked_files_with_its_manifest_at_the_root_and_its_licences(self):
+        ran = self.ran(SCRIPTS / "packagist.sh", self.top)
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        tracked = subprocess.run(["git", "-C", str(ROOT / "packages/php/lunarlight"), "ls-files"], check=True,
+                                 capture_output=True, text=True).stdout.split()
+        carried = ["LICENSE-APACHE", "LICENSE-MIT", "NOTICE.md"]
+        library = sorted(str(path.relative_to(self.top / "lunarlight-php"))
+                         for path in (self.top / "lunarlight-php").rglob("*") if path.is_file())
+        self.assertEqual(library, sorted(tracked + carried))
+        self.assertEqual(sorted(path.name for path in (self.top / "ext-lunarlight").iterdir()),
+                         sorted(["README.md", "composer.json", *carried]))
+        for package, name in (("lunarlight-php", "nightworksio/lunarlight"), ("ext-lunarlight", "nightworksio/ext-lunarlight")):
+            with self.subTest(package=package):
+                manifest = json.loads((self.top / package / "composer.json").read_text())
+                self.assertEqual(manifest["name"], name)
+                self.assertNotIn("version", manifest, "Packagist takes a version from the tag alone")
+        extension = json.loads((ROOT / "bindings/php/composer.json").read_text())
+        self.assertEqual(extension["php-ext"]["download-url-method"], ["pre-packaged-binary"])
 
 
 if __name__ == "__main__":

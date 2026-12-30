@@ -6,7 +6,8 @@
 #
 # A file that is attached already is never replaced, as a package that was
 # published names its checksum: it is these very bytes, or the script fails.
-# It needs TAG and GH_TOKEN, a token that may write to the release.
+# It needs TAG and GH_TOKEN, a token that may write to the release, and
+# GH_REPO where the release is another repository's than the checkout's.
 set -euo pipefail
 
 tag="${TAG:?TAG names the release to attach to}"
