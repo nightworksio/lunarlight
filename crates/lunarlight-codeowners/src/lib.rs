@@ -132,6 +132,10 @@ pub use lunarlight_forges::Forge;
 pub use owner::Owner;
 pub use skipped::{Reason, Skipped};
 
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_gitconfig::Forge;
+
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
 /// why a file or a line of one is not read into its reader's language.
