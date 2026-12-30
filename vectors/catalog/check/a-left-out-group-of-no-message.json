@@ -1,0 +1,19 @@
+{
+  "component": "catalog",
+  "case": "check/a-left-out-group-of-no-message",
+  "input": {
+    "files": {
+      "catalog.toml": "prefix = \"acme\"\n\n[[written]]\nlanguage = \"typescript\"\nfile = \"src/messages.ts\"\nwithout = [\"tag.short\", \"tag.lon\"]\n",
+      "en.toml": "[tag.long]\nnote = \"Said.\"\nmessage = 'it is long'\n\n[tag.short]\nnote = \"Said.\"\nmessage = 'it is short'\n"
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "kind": "unknown_group",
+        "file": "catalog.toml",
+        "id": "acme.tag.lon"
+      }
+    ]
+  }
+}
