@@ -32,6 +32,7 @@
     "@nightworksio/lunarlight-calendar": "workspace:^",
     "@nightworksio/lunarlight-lines": "workspace:^",
     "@nightworksio/lunarlight-said": "workspace:^",
-    "@nightworksio/lunarlight-schedule": "workspace:^"
+    "@nightworksio/lunarlight-schedule": "workspace:^",
+    "@nightworksio/lunarlight-units": "workspace:^"
   }
 }

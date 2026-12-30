@@ -8,6 +8,7 @@ import {
     utf8,
     wholeWithin,
 } from '@nightworksio/lunarlight-bytes';
+import { iso8601Parts } from '@nightworksio/lunarlight-units';
 
 import { Property } from './tree.ts';
 
@@ -394,20 +395,12 @@ export function number(digits: string, most: number = MOST): number | undefined 
     return /^\d+$/u.test(digits) && value <= most ? value : undefined;
 }
 
-/**
- * RFC 5545's `dur-value` of weeks, its letters in capitals: the sign and the weeks. The text is
- * folded first, as an expression that takes either case takes Unicode's, and `ſ` for an `S`.
- */
-const WEEKS = /^([+-]?)P(\d+)W$/u;
-
-/**
- * RFC 5545's `dur-value` of days and time, its letters in capitals: the sign, the days, and the
- * part after `T`, which {@link CLOCK} reads.
- */
-const DAYS = /^([+-]?)P(?:(\d+)D)?(?:T([\dHMS]*))?$/u;
-
-/** The part of a `dur-value` after its `T`: the hours, the minutes and the seconds, in that order. */
-const CLOCK = /^(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/u;
+/** The letters after a `dur-value`'s `T`, in their order, each with its seconds. */
+const CLOCK: readonly (readonly [string, number])[] = [
+    ['H', 3600],
+    ['M', 60],
+    ['S', 1],
+];
 
 /** `digits` times `size`, 0 where there are none, or nothing past what is counted. */
 function counted(digits: string | undefined, size: number): number | undefined {
@@ -447,40 +440,40 @@ export class Duration {
      * The length `text` writes, RFC 5545's `dur-value`: `[+|-]P`, then weeks alone, or days, a `T`
      * and hours, minutes and seconds, each of those after the `T` optional but one, in that order.
      * ASCII's letters are read in either case. Nothing where it is not one, or is past what is
-     * counted.
+     * counted. The units package walks the parts after the sign; which letters are taken, and no
+     * fraction, is RFC 5545's rule here.
      */
     static parse(text: string): Duration | undefined {
-        const written = upper(text);
-        const weeks = WEEKS.exec(written);
-        if (weeks !== null) {
-            const days = counted(weeks[2], 7);
-            return days === undefined ? undefined : new Duration(weeks[1] === '-', days, 0);
-        }
-        const found = DAYS.exec(written);
-        const clock = CLOCK.exec(found?.[3] ?? '');
-        // A length says days or a `T`, and a `T` at least one count after it.
-        if (
-            found === null ||
-            clock === null ||
-            (found[3] ?? found[2]) === undefined ||
-            found[3] === ''
-        ) {
+        const negative = text.startsWith('-');
+        const parts = iso8601Parts(negative || text.startsWith('+') ? text.slice(1) : text);
+        if (parts === undefined || parts.some((part) => part.fraction !== undefined)) {
             return undefined;
         }
-        const days = counted(found[2], 1);
+        const [first] = parts;
+        if (parts.length === 1 && first?.letter === 'W' && !first.timed) {
+            const days = counted(first.whole, 7);
+            return days === undefined ? undefined : new Duration(negative, days, 0);
+        }
+        const dated = parts.filter((part) => !part.timed);
+        const [day] = dated;
+        if (dated.length > 1 || (day !== undefined && day.letter !== 'D')) {
+            return undefined;
+        }
+        const days = counted(day?.whole, 1);
+        let units: readonly (readonly [string, number])[] = CLOCK;
         let total = 0;
-        for (const [digits, size] of [
-            [clock[1], 3600],
-            [clock[2], 60],
-            [clock[3], 1],
-        ] as const) {
-            const part = counted(digits, size);
-            if (part === undefined || total + part > MOST) {
+        for (const part of parts.filter((each) => each.timed)) {
+            // A letter that is not left is at -1, where there is nothing.
+            const found = units.findIndex(([letter]) => letter === part.letter);
+            const unit = units[found];
+            const value = unit === undefined ? undefined : counted(part.whole, unit[1]);
+            if (value === undefined || total + value > MOST) {
                 return undefined;
             }
-            total += part;
+            units = units.slice(found + 1);
+            total += value;
         }
-        return days === undefined ? undefined : new Duration(found[1] === '-', days, total);
+        return days === undefined ? undefined : new Duration(negative, days, total);
     }
 
     /** `-P1DT2H30M`, `P2W`, `PT0S`: the one spelling of the length. */
