@@ -264,16 +264,6 @@ pub use consumer::{Consumer, Delivery, Handler, Handling, Received};
 pub use event::{Envelope, MOST_MESSAGE_BYTES};
 pub use kept::{KvQueue, MemoryQueue, Unkept};
 pub use letters::{Letters, Shelf};
-pub use lunarlight_cloudevents::{Error as EventError, Event};
-/// Why a queue's name or a message's id was refused: `lunarlight-named`'s,
-/// which every component holds a name it keeps to, so a caller names it
-/// from the crate it configures.
-pub use lunarlight_named::HeldKind;
-pub use lunarlight_pace::Failure;
-/// How many times a message is tried and how far apart: `pace`'s, which a
-/// workflow's step is tried by too, so a caller names it from the crate it
-/// configures. [`STANDARD_TRIES`] are a queue's own.
-pub use lunarlight_pace::Tries;
 pub use message::{
     DEAD_ASIDE, DEAD_ATTEMPTS, DEAD_QUEUE, DEAD_REASON, DeadLetter, Message, UNREAD, Unfit,
     Unreadable,
@@ -285,6 +275,19 @@ pub use sender::{DynSender, Outgoing, Queue, Sender, SenderError, SenderErrorKin
 pub use table::{NoVisibility, Outbox, Relayed, SqlQueue};
 pub use topic::{Receivers, Topic};
 pub use tries::{Aside, AsideKind, MOST_REASON_CHARS, STANDARD_TRIES, Verdict};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_cloudevents::{Error as EventError, Event};
+/// Why a queue's name or a message's id was refused: `lunarlight-named`'s,
+/// which every component holds a name it keeps to, so a caller names it
+/// from the crate it configures.
+pub use lunarlight_named::HeldKind;
+pub use lunarlight_pace::Failure;
+/// How many times a message is tried and how far apart: `pace`'s, which a
+/// workflow's step is tried by too, so a caller names it from the crate it
+/// configures. [`STANDARD_TRIES`] are a queue's own.
+pub use lunarlight_pace::Tries;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
