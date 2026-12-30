@@ -26,6 +26,9 @@ Each component is behind a feature of its name, as in the bridge:
 - `egress`: a dial and a WebSocket's handshake judged by a policy of
   where a connection may lead, every name looked up by the host's own
   resolver, asked through the question loop;
+- `http`: byte ranges alone, a `Range` written and read, a
+  `Content-Range` read, how a server answers a range, and what came back
+  held to what was asked;
 - `locale`: language tags, the ranges someone asks for,
   `Accept-Language`, and how systems spell a language;
 - `messageformat`: reading, checking and writing translated messages,
