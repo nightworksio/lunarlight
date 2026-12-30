@@ -58,11 +58,13 @@ func TestAWordThatRunsPastWhatIsReadIsWithheldWhereTheExcerptReachesIt(t *testin
 // there is: its last word is whole.
 func TestATextWhoseReadEndsInWhiteSpaceOrThatEndsThereKeepsItsLastWord(t *testing.T) {
 	for _, space := range []string{" ", "\u3000"} {
-		read := "refused https://ana:" + strings.Repeat("x", 990) + "@host.example" + space
+		read := "refused https://ana:" + strings.Repeat("x", 986) + "@host.example and" + space
 		if utf8.RuneCountInString(read) != 1024 {
 			t.Fatalf("what is read is %d characters", utf8.RuneCountInString(read))
 		}
-		shown := "refused https://" + secret.Redacted + "@host.example" + space
+		// A line with a credential in it is written again without the
+		// space at its end.
+		shown := "refused https://" + secret.Redacted + "@host.example and"
 		if got := secret.Excerpt(read+"tail", 256); got != shown {
 			t.Errorf("an excerpt is %q, not %q", got, shown)
 		}
