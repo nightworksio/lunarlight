@@ -149,6 +149,14 @@ final class SseClassesTest extends TestCase
                 [$line, $event, $held],
             ),
         );
+        self::assertSame(
+            [
+                ['id' => 'sse.stream.line_too_long', 'arguments' => ['limit' => 1]],
+                ['id' => 'sse.stream.event_too_large', 'arguments' => ['limit' => 1]],
+                ['id' => 'sse.stream.held_too_much', 'arguments' => ['limit' => 3]],
+            ],
+            array_map(static fn(SseError $refused): ?array => $refused->said(), [$line, $event, $held]),
+        );
     }
 
     public function testARefusalOfAnIdOrANameHasNoLimit(): void
@@ -175,6 +183,17 @@ final class SseClassesTest extends TestCase
                 static fn(SseError $refused): array => [$refused->reason, $refused->limit, $refused->getMessage()],
                 $refusals,
             ),
+        );
+        self::assertSame(
+            [
+                'sse.frame.id_breaks_line',
+                'sse.frame.id_holds_null',
+                'sse.frame.id_unsendable',
+                'sse.frame.name_breaks_line',
+                'sse.frame.retry_too_long',
+                'sse.frame.retry_too_long',
+            ],
+            array_map(static fn(SseError $refused): mixed => $refused->said()['id'] ?? null, $refusals),
         );
     }
 

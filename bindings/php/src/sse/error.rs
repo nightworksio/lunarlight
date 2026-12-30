@@ -106,7 +106,7 @@ impl SseError {
         };
         let made = Reason::try_from(error.kind()).ok().map(|reason| {
             let fields = Self { reason, limit };
-            Made::new(fields, error.to_string())
+            Made::of(fields, &error)
         });
         made.map_or(unknown, Made::thrown)
     }

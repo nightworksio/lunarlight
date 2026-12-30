@@ -156,6 +156,7 @@ impl<T: RegisteredClass> Made<T> {
         feature = "glob",
         feature = "ident",
         feature = "ip",
+        feature = "sse",
         feature = "units"
     ))]
     pub(crate) fn of(fields: T, error: &impl lunarlight_said::Says) -> Self {
