@@ -84,7 +84,7 @@ impl DurationError {
                 reason,
                 refusal: error,
             };
-            Made::new(fields, error.to_string())
+            Made::of(fields, &error)
         });
         made.map_or(unknown, Made::thrown)
     }

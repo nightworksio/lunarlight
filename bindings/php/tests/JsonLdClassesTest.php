@@ -98,6 +98,7 @@ final class JsonLdClassesTest extends TestCase
                 $error->getMessage(),
             ]);
             self::assertSame($error->reason, $error->reason());
+            self::assertSame(['id' => 'jsonld.duration.' . $kind, 'arguments' => []], $error->said());
         }
     }
 
