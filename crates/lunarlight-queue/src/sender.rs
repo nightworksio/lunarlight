@@ -5,9 +5,9 @@ use std::marker::PhantomData;
 use std::time::Duration;
 
 use lunarlight_cloudevents::Event;
+use lunarlight_http::trace_context::{SpanContext, TraceState};
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_store::{FailedKind, StoreError};
-use lunarlight_trace::{SpanContext, TraceState};
 
 use crate::Tries;
 use crate::event::Envelope;

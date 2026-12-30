@@ -7,10 +7,10 @@ use std::pin::Pin;
 use std::task::{Context, Poll};
 
 use lunarlight_cloudevents::Event;
+use lunarlight_http::trace_context::SpanContext;
 use lunarlight_port::Boxed;
 use lunarlight_rand::{Random, draw};
 use lunarlight_secret::withheld::Quoted;
-use lunarlight_trace::SpanContext;
 
 use crate::Failure;
 use crate::backlog::Claim;

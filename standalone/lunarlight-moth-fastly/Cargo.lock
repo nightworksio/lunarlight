@@ -1054,7 +1054,6 @@ dependencies = [
  "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-store",
- "lunarlight-trace",
 ]
 
 [[package]]

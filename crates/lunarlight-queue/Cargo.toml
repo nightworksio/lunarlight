@@ -34,7 +34,8 @@ lunarlight-cloudevents.workspace = true
 # systems may be the same.
 lunarlight-crypto.workspace = true
 lunarlight-encoding.workspace = true
-# The idempotency key a drawn id is written as, a version 4 UUID.
+# The idempotency key a drawn id is written as, a version 4 UUID, and the
+# context of the span a message is sent from.
 lunarlight-http.workspace = true
 # A message written as JSON and read back.
 lunarlight-json.workspace = true
@@ -56,8 +57,6 @@ lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 # The table a queue is kept in, and the marks of work done.
 lunarlight-store.workspace = true
-# The context of the span a message is sent from.
-lunarlight-trace.workspace = true
 
 [dev-dependencies]
 # What a real database keeps of the table's statements, which no fake of
