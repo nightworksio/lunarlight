@@ -85,10 +85,12 @@
 //! start or after.
 //!
 //! The work is bounded whatever a file says. A rule names no time before
-//! the earliest that can reach the window, and none after the window: one
-//! with a `COUNT` is walked from the period of its start, the times before
-//! the window counted by their number, and one without from the period the
-//! window needs first.
+//! the earliest that can reach the window, and none after the window. One
+//! with a `COUNT` numbers its times from its start: where each of its
+//! periods holds as many times, those before the window's are counted by
+//! division, and else each is walked, its times before the window counted
+//! by their number. One without is walked from the period the window needs
+//! first.
 //!
 //! A rule names at most 10,000 times, and examines at most a 400-year cycle of
 //! the calendar's days, so a rule of the 30th of February ends rather than
@@ -97,7 +99,9 @@
 //! A file may hold thousands of rules, so the walks of one expansion, its
 //! zones' among them, also share one bound of times named and one of days
 //! examined and times of day laid out, each `RDATE`, a zone's among them, a
-//! time named and each `EXDATE` a step.
+//! time named and each `EXDATE` a step. A period wholly before the window is
+//! one step whatever its days, so counted rules of decades ago leave the
+//! bound to the walks after them.
 //!
 //! An expansion answers at most [`MOST_OCCURRENCES`], the earliest, and holds no
 //! more than one past them at once; once it holds that many, no rule is walked
