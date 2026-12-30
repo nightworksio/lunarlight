@@ -28,6 +28,7 @@
     "vectors": "vitest run --root .. shown/test/vectors.test.ts"
   },
   "dependencies": {
-    "@nightworksio/lunarlight-shared": "workspace:^"
+    "@nightworksio/lunarlight-shared": "workspace:^",
+    "@nightworksio/lunarlight-unicode": "workspace:^"
   }
 }

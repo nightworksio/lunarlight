@@ -1,11 +1,13 @@
-// Text held to the width of a terminal: how many columns it takes, and it cut with an ellipsis or
-// wrapped into lines. A text is written as it is shown before it is counted, so that what is
-// counted is what the terminal is sent, and is taken apart into pieces none of which is broken
-// where it need not be: a grapheme cluster, or one escape.
+// Text held to the width of a terminal: cut with an ellipsis or wrapped into lines. A text is
+// written as it is shown before it is counted, so that what is counted is what the terminal is
+// sent, and is taken apart into pieces none of which is broken where it need not be: a grapheme
+// cluster, or one escape. How many columns a piece takes and where a cluster ends are `unicode`'s,
+// by the Rust crate's tables: `Intl.Segmenter` cuts by the Unicode of the runtime's ICU, which is
+// another in another runtime.
 
-import { classOf, textOf, trimmedEnd, trimmedWhiteEnd } from '@nightworksio/lunarlight-shared';
+import { textOf, trimmedEnd, trimmedWhiteEnd } from '@nightworksio/lunarlight-shared';
+import { clusters, columns } from '@nightworksio/lunarlight-unicode';
 
-import { WIDTH } from './data.ts';
 import { escaped, shown } from './shown.ts';
 
 /** What {@link shownWithin} writes where it cuts a text short: `…`, one column wide. */
@@ -13,50 +15,6 @@ export const ELLIPSIS = '\u2026';
 
 /** The fewest columns {@link wrapped} wraps to, those of the widest character. */
 export const LEAST_COLUMNS = 2;
-
-/** Where a text's grapheme clusters end, in every locale alike. */
-const CLUSTERS = new Intl.Segmenter();
-
-/** The variation selector that has the character before it drawn as an emoji, two columns wide. */
-const EMOJI = '\ufe0f';
-
-/** The table from its second line on, so that the set `classOf` reads is that of two columns. */
-const WIDE_TABLE = WIDTH.slice(WIDTH.indexOf('\n') + 1);
-
-/** A character that takes no column, and one that takes two. */
-const NONE = new RegExp(`^[${classOf(WIDTH)}]$`, 'u');
-const WIDE = new RegExp(`^[${classOf(WIDE_TABLE)}]$`, 'u');
-
-/** How many columns `character` takes alone. */
-function columnsOf(character: string): number {
-    if (NONE.test(character)) {
-        return 0;
-    }
-    return WIDE.test(character) ? 2 : 1;
-}
-
-/**
- * How many columns of a terminal `text` takes, on one line.
- *
- * An ideograph, a syllable of Hangul and an emoji take two, a combining mark and a format character
- * none, and any other character one. A character of ambiguous width, such as `…`, takes one. The
- * characters of one grapheme cluster are counted each, so a family of emoji joined into one is as
- * wide as its members, as a terminal that does not join them draws it: where two terminals differ,
- * the larger is counted. A control character is counted as one, so a text from elsewhere is written
- * as {@link shown} writes it first.
- *
- * ```ts
- * columns('名前'); // 4
- * ```
- */
-export function columns(text: string): number {
-    let sum = 0;
-    for (const { segment } of CLUSTERS.segment(text)) {
-        const each = Array.from(segment, columnsOf).reduce((most, wide) => most + wide, 0);
-        sum += segment.includes(EMOJI) ? Math.max(each, 2) : each;
-    }
-    return sum;
-}
 
 /** The escape of a byte that is no text. */
 function noText(byte: number): string {
@@ -107,11 +65,6 @@ function* pieces(text: string | Uint8Array): Generator<string> {
         }
     }
     yield* clusters(run);
-}
-
-/** The grapheme clusters of `run`. */
-function clusters(run: string): string[] {
-    return Array.from(CLUSTERS.segment(run), ({ segment }) => segment);
 }
 
 /**
