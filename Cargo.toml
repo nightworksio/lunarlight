@@ -149,7 +149,7 @@ lunarlight-moth-wasi = { path = "crates/lunarlight-moth-wasi", version = "0.0.0"
 lunarlight-moth-webhook = { path = "crates/lunarlight-moth-webhook", version = "0.0.0" }
 lunarlight-moth-workflow = { path = "crates/lunarlight-moth-workflow", version = "0.0.0" }
 lunarlight-named = { path = "crates/lunarlight-named", version = "0.0.0" }
-lunarlight-native = { path = "crates/lunarlight-native", version = "0.0.0" }
+lunarlight-native = { path = "crates/lunarlight-native", version = "0.0.0", default-features = false }
 lunarlight-number = { path = "crates/lunarlight-number", version = "0.0.0" }
 lunarlight-oauth = { path = "crates/lunarlight-oauth", version = "0.0.0" }
 lunarlight-oci = { path = "crates/lunarlight-oci", version = "0.0.0" }

@@ -12,17 +12,19 @@ here, and every native adapter takes them from here.
 
 What is here:
 
-- `client`, the TLS a client speaks, made from plain inputs: an
-  `Accepting` says which certificate authorities are trusted beside
-  Mozilla's (`Roots`), or which certificates are accepted in their place,
-  each by its `pin` and within its dates, and which `Identity` is shown to
-  a service that asks who connects. It fails with a `TlsError`.
-- `server`, the TLS a server speaks: the certificate it shows, a
-  `Shown` another is put in while it serves, and the certificate it asks
-  its `Clients` for, where it asks. No client is let in on an
-  authority that signs for the public.
-- Behind the `policy` feature, which is off by default, what an adapter
-  of the `lunarlight_egress` policy takes from it: `Accepting::of`, the
+- Behind the `tls` feature, which is on by default, `client`, the
+  TLS a client speaks, made from plain inputs: an `Accepting` says
+  which certificate authorities are trusted beside Mozilla's
+  (`Roots`), or which certificates are accepted in their place, each
+  by its `pin` and within its dates, and which `Identity` is shown
+  to a service that asks who connects. It fails with a `TlsError`.
+- Behind the `tls` feature too, `server`, the TLS a server speaks: the
+  certificate it shows, a `Shown` another is put in while it serves,
+  and the certificate it asks its `Clients` for, where it asks. No
+  client is let in on an authority that signs for the public.
+- Behind the `policy` feature, which is off by default and turns on
+  `tls`, what an adapter of the `lunarlight_egress` policy takes from
+  it: `Accepting::of`, the
   TLS a policy asks for, and `Accepting::proxy_of`, the TLS its proxy
   is reached over, which trusts the policy's roots and neither checks
   the host's pins nor shows the host's identity; `Proxies`, the proxies
