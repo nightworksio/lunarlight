@@ -19,7 +19,6 @@ use ext_php_rs::{
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
-    feature = "statement",
     feature = "webhook"
 ))]
 use serde::de::DeserializeOwned;
@@ -27,12 +26,7 @@ use serde_json::Value;
 
 use crate::failure;
 
-#[cfg(any(
-    feature = "locale",
-    feature = "messageformat",
-    feature = "statement",
-    feature = "webhook"
-))]
+#[cfg(any(feature = "locale", feature = "messageformat", feature = "webhook"))]
 /// The JSON the bridge answered, read.
 ///
 /// # Errors
@@ -46,7 +40,6 @@ pub(crate) fn read(answer: &str) -> Result<Value, PhpException> {
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
-    feature = "statement",
     feature = "webhook"
 ))]
 /// The JSON the bridge answered, or that it checked, read as the shape it
@@ -66,7 +59,6 @@ pub(crate) fn typed<T: DeserializeOwned>(answer: impl AsRef<[u8]>) -> Result<T, 
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
-    feature = "statement",
     feature = "webhook"
 ))]
 /// What an answer of the bridge that cannot be read is refused with.

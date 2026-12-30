@@ -112,6 +112,7 @@ impl<T: RegisteredClass> Made<T> {
         feature = "schedule",
         feature = "secret",
         feature = "sse",
+        feature = "statement",
         feature = "toml",
         feature = "units",
         feature = "yaml"

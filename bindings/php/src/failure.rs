@@ -74,7 +74,6 @@ use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
-    feature = "statement",
     feature = "webhook"
 ))]
 use lunarlight_bridge::Failure;
@@ -363,12 +362,7 @@ pub(crate) fn value_error(message: impl Into<String>) -> PhpException {
     PhpException::new(message.into(), 0, ce::value_error())
 }
 
-#[cfg(any(
-    feature = "messageformat",
-    feature = "redact",
-    feature = "statement",
-    feature = "webhook"
-))]
+#[cfg(any(feature = "messageformat", feature = "redact", feature = "webhook"))]
 /// The `ValueError` of a failure the bridge answered where what it was
 /// handed is not what it takes, in the bridge's words: a tag that is no
 /// tag, a syntax, a spelling, a format, a count or a cloud there is not,

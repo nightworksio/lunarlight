@@ -6,6 +6,7 @@
 //! of its own, registered with the cases when PHP starts the extension
 //! (`cases`).
 
+use crate::{cases, failure};
 use ext_php_rs::args::Arg;
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::FunctionBuilder;
@@ -14,10 +15,6 @@ use ext_php_rs::flags::DataType;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
 use ext_php_rs::zend::ExecuteData;
-use lunarlight_bridge::statement as bridge;
-
-use crate::failure::refused;
-use crate::{cases, failure};
 
 /// A format this component reads, by the name it has in every language.
 #[php_enum]
@@ -82,15 +79,30 @@ fn name_parameter() -> Arg<'static> {
     Arg::new("name", DataType::String)
 }
 
-/// The case the bridge names a format by, which the enum is declared from.
+/// The case the crate names a format by, which the enum is declared from.
 ///
 /// # Errors
 ///
 /// An `Error` that names the format where no case is, which no format of the
-/// bridge's own is.
+/// crate's own is.
 fn case(name: &str) -> Result<Format, PhpException> {
     let format = Format::try_from(name).ok();
     format.ok_or(("a format", name)).map_err(failure::no_case)
+}
+
+impl Format {
+    /// The crate's format this case is, by the name both give it.
+    ///
+    /// # Errors
+    ///
+    /// An `Error` that names the case where the crate has no format of its
+    /// name, which no case declared from the crate's own is.
+    pub(crate) fn read(self) -> Result<lunarlight_statement::Format, PhpException> {
+        let name = <&str>::from(self);
+        lunarlight_statement::Format::named(name)
+            .ok_or(("the crate has no such format", name))
+            .map_err(failure::unmet)
+    }
 }
 
 /// `Format::named()`: the format `name` names, for a caller that is handed
@@ -103,8 +115,9 @@ extern "C" fn named(call: &mut ExecuteData, answered: &mut Zval) {
             return;
         }
         let format = cases::given::<String>(&mut name, "name").and_then(|name| {
-            let named = bridge::format(&name).map_err(|failure| refused(&failure))?;
-            case(&named)
+            let named = name.parse::<lunarlight_statement::Format>();
+            let named = named.map_err(|refusal| failure::value_error(refusal.to_string()))?;
+            case(named.name())
         });
         cases::answer(answered, format);
     });
@@ -121,8 +134,8 @@ extern "C" fn detect(call: &mut ExecuteData, answered: &mut Zval) {
             return;
         }
         let format = cases::given::<BinarySlice<u8>>(&mut bytes, "bytes").and_then(|bytes| {
-            bridge::detect(bytes.into())
-                .map(|name| case(&name))
+            lunarlight_statement::detect(bytes.into())
+                .map(|format| case(format.name()))
                 .transpose()
         });
         cases::answer(answered, format);
