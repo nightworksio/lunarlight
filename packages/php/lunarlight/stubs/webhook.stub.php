@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace Lunarlight\Webhook {
     use DateTimeImmutable;
     use DateTimeInterface;
+    use Lunarlight\OpenId\IdToken;
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
@@ -324,6 +325,14 @@ namespace Lunarlight\Webhook {
         /** The SHA-256 of the body it was checked with, in lower-case hex, or null for a token. */
         public readonly ?string $digest;
 
+        /**
+         * The delivery an ID token `openid` checked is: presented, of the scheme `openid`, with the
+         * token's id and until, and no key or digest, which `once` takes once as it takes any other.
+         */
+        public static function ofToken(IdToken $token): self
+        {
+        }
+
         /** @throws Refused */
         public function once(Seen $seen, DateTimeInterface $until): self
         {
@@ -391,113 +400,6 @@ namespace Lunarlight\Webhook {
         }
     }
 
-    final class IdTokenRules
-    {
-        /**
-         * @param list<string> $issuers
-         * @param list<string> $audiences
-         * @param list<string> $algorithms
-         * @param array{leeway?: ?int, maxAge?: ?int, lifetime?: ?int, fewestRsaBits?: ?int, profile?: ?string} $within
-         * @param array<string> $claims
-         */
-        public function __construct(
-            array $issuers,
-            array $audiences,
-            ?string $party,
-            #[SensitiveParameter]
-            ?string $nonce,
-            array $algorithms,
-            array $within,
-            #[SensitiveParameter]
-            array $claims,
-        ) {
-        }
-
-        /**
-         * These rules, and the access token issued with the token, which its `at_hash` has to name where it
-         * carries one.
-         */
-        public function withAccessToken(#[SensitiveParameter] string $token): self
-        {
-        }
-
-        /**
-         * These rules, and the authorization code issued with the token, which its `c_hash` has to name where it
-         * carries one.
-         */
-        public function withCode(#[SensitiveParameter] string $code): self
-        {
-        }
-
-        /**
-         * These rules, and that the token carries the hash of what they name as issued with it: its `at_hash`
-         * where an access token is given, and its `c_hash` where a code is.
-         */
-        public function withRequiredHashes(): self
-        {
-        }
-
-        /**
-         * What `$token` says, where one of `$keys` signed it and it keeps to the rules at the time `$clock` tells:
-         * PHP's own, where it is left out.
-         *
-         * @throws Refused
-         */
-        public function check(
-            #[SensitiveParameter]
-            string $token,
-            Jwks $keys,
-            \Lunarlight\Clock\Clock|\Psr\Clock\ClockInterface|null $clock = null,
-        ): IdToken {
-        }
-
-        /** @throws Refused */
-        public function screen(
-            #[SensitiveParameter]
-            string $token,
-            \Lunarlight\Clock\Clock|\Psr\Clock\ClockInterface|null $clock = null,
-        ): Screened {
-        }
-
-        /**
-         * @return array{rules: string, nonce?: string, accessToken?: string, code?: string} what it holds, each
-         *                                                                                   credential as its redaction
-         */
-        public function __debugInfo(): array
-        {
-        }
-    }
-
-    final class Screened
-    {
-        public readonly string $issuer;
-
-        public readonly ?string $keyId;
-    }
-
-    final class IdToken
-    {
-        public readonly string $issuer;
-
-        public readonly Verified $verified;
-
-        public function subject(): string
-        {
-        }
-
-        public function claim(string $name): ?string
-        {
-        }
-
-        /**
-         * @return array{issuer: string, subject: string, claims: string} what it holds, each credential as its
-         *                                                                redaction
-         */
-        public function __debugInfo(): array
-        {
-        }
-    }
-
     final class BotFramework
     {
         public readonly string $appId;
@@ -516,6 +418,7 @@ namespace Lunarlight\Webhook {
          * it is left out. Its `serviceurl` claim, in lower case as the Bot Connector writes it, names the
          * service the activity is answered through, which the activity names too, as its `serviceUrl`.
          *
+         * It is `openid`'s `IdToken`, which `Verified::ofToken` makes a delivery that was presented.
          * Its id is no delivery's id: the Bot Connector sends one token with every activity while it lasts,
          * about an hour, so `once` is not for a Bot Framework token, and would refuse every activity after
          * the first. One the Connector sends again is told by the activity's own `id`. That refuses no
