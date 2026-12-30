@@ -35,7 +35,7 @@ fn broken(home: &Path) -> Vec<String> {
         .map(|(name, text)| (name.as_str(), text.as_str()));
     let catalog = match Catalog::read(files, Limits::new()) {
         Ok(catalog) => catalog,
-        Err(error) => return vec![named(error.to_string())],
+        Err(error) => return vec![named(error.with_path().to_string())],
     };
     let written = match catalog.code() {
         Ok(written) => written,
