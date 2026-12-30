@@ -6,6 +6,7 @@
   },
   "expect": {
     "error": "not_calendar",
+    "at": 0,
     "line": 1
   }
 }

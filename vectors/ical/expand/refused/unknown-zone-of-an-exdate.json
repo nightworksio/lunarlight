@@ -9,6 +9,7 @@
   },
   "expect": {
     "error": "zone",
+    "at": 162,
     "line": 9
   }
 }

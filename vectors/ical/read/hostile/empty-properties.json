@@ -9,6 +9,7 @@
   },
   "expect": {
     "error": "too_many_properties",
+    "at": 1041,
     "line": 258
   }
 }

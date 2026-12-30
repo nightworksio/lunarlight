@@ -6,6 +6,7 @@
   },
   "expect": {
     "error": "too_deep",
+    "at": 80,
     "line": 9
   }
 }
