@@ -117,7 +117,7 @@ impl Schema {
     ///
     /// As [`Schema::read_all`] says.
     pub fn read(text: &str) -> Result<Self, Error> {
-        Self::read_all("", &[("", text)], &Limits::default())
+        Self::read_all("", &[("", text)], Limits::default())
     }
 
     /// The schema the document named `entry` is, read with every document
@@ -150,7 +150,7 @@ impl Schema {
     pub fn read_all(
         entry: &str,
         documents: &[(&str, &str)],
-        limits: &Limits,
+        limits: Limits,
     ) -> Result<Self, Error> {
         if let Some((name, _)) = documents.get(limits.most_documents()) {
             let past = Kind::TooLarge {
@@ -173,7 +173,7 @@ impl Schema {
         let Some(first) = documents.iter().position(|(name, _)| *name == entry) else {
             return Err(Error::new(Kind::Remote, entry, "", None));
         };
-        let index = Index::new(&texts, *limits)?;
+        let index = Index::new(&texts, limits)?;
         let mut compiled = Vec::with_capacity(index.places.len());
         for place in &index.places {
             compiled.push(read_schema(&index, place)?);
@@ -192,7 +192,7 @@ impl Schema {
                 .collect(),
             entry: index.roots.get(first).copied().unwrap_or(0),
             roots: index.roots.clone(),
-            limits: *limits,
+            limits,
             formats: false,
         };
         schema.acyclic()?;

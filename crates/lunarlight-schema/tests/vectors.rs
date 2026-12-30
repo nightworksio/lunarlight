@@ -170,7 +170,7 @@ mod runner {
         let entry = input["entry"]
             .as_str()
             .unwrap_or_else(|| documents.first().map_or("", |(name, _)| *name));
-        Schema::read_all(entry, &documents, &limits(&input["limits"]))
+        Schema::read_all(entry, &documents, limits(&input["limits"]))
     }
 
     /// The defaults, with what `given` sets set.
@@ -259,7 +259,7 @@ mod runner {
                 if let Some(external) = case["external"].as_array() {
                     documents.extend(external.iter().map(|pair| (text(&pair[0]), text(&pair[1]))));
                 }
-                match Schema::read_all("", &documents, &Limits::new()) {
+                match Schema::read_all("", &documents, Limits::new()) {
                     Err(error) => refused(&error),
                     Ok(schema) => {
                         let schema = if case["formats"] == json!(true) {
@@ -313,6 +313,7 @@ mod runner {
             Type::Nullable(inner) => json!({ "nullable": ty(inner) }),
             Type::Named(name) => json!({ "named": name }),
             Type::Inline(inner) => json!({ "inline": shape(inner) }),
+            other => panic!("no vector writes the type {other:?}"),
         }
     }
 
@@ -322,6 +323,7 @@ mod runner {
             Constant::Bool(one) => json!(one),
             Constant::Number(written) => json!({ "number": written }),
             Constant::String(text) => json!(text),
+            other => panic!("no vector writes the constant {other:?}"),
         }
     }
 
@@ -340,6 +342,7 @@ mod runner {
                 json!({ "untagged": options.iter().map(ty).collect::<Vec<_>>() })
             }
             Shape::Alias(alias) => json!({ "alias": ty(alias) }),
+            other => panic!("no vector writes the shape {other:?}"),
         }
     }
 
@@ -350,6 +353,7 @@ mod runner {
                 Rest::Closed => json!("closed"),
                 Rest::Open => json!("open"),
                 Rest::Typed(rest) => json!({ "typed": ty(rest) }),
+                other => panic!("no vector writes the rest {other:?}"),
             },
         })
     }

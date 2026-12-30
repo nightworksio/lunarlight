@@ -4,7 +4,7 @@ use crate::Limits;
 /// The model of the documents, the first of them the entry.
 fn models(documents: &[(&str, &str)]) -> Result<Model, Error> {
     let entry = documents.first().map_or("", |(name, _)| *name);
-    Schema::read_all(entry, documents, &Limits::new())
+    Schema::read_all(entry, documents, Limits::new())
         .unwrap()
         .model()
 }
@@ -33,13 +33,9 @@ fn inline(shape: Shape) -> Type {
     Type::Inline(Box::new(shape))
 }
 
+/// A field as a caller outside the crate builds one.
 fn field(name: &str, ty: Type, required: bool) -> Field {
-    Field {
-        name: name.to_owned(),
-        ty,
-        required,
-        doc: None,
-    }
+    Field::new(name.to_owned(), ty, required)
 }
 
 fn string() -> Type {
@@ -77,14 +73,14 @@ fn a_field_left_out_is_told_from_one_that_is_null() {
     name.doc = Some("Shown".to_owned());
     assert_eq!(
         ty,
-        inline(Shape::Struct(Struct {
-            fields: vec![
+        inline(Shape::Struct(Struct::new(
+            vec![
                 field("id", Type::Integer(Some("int64".to_owned())), true),
                 name,
                 field("note", string(), false),
             ],
-            rest: Rest::Closed,
-        }))
+            Rest::Closed,
+        )))
     );
 }
 
@@ -691,7 +687,7 @@ fn types_written_in_place_are_held_to_the_nesting_the_limits_take() {
     let schema = Schema::read_all(
         "",
         &[("", r#"{"properties": {"a": {"properties": {"b": {}}}}}"#)],
-        &limits,
+        limits,
     )
     .unwrap();
     let error = schema.model().unwrap_err();
@@ -792,7 +788,7 @@ fn a_constant_that_is_no_text_tags_nothing() {
 
 /// The model of `schema` read within `limits`.
 fn within(schema: &str, limits: Limits) -> Result<Model, Error> {
-    Schema::read_all("", &[("", schema)], &limits)
+    Schema::read_all("", &[("", schema)], limits)
         .unwrap()
         .model()
 }
