@@ -10,6 +10,7 @@ mod references;
 
 use std::collections::HashMap;
 
+use lunarlight_bytes::{decimal, leading_digits};
 use lunarlight_glob::{Glob, Options};
 
 use crate::file::{Matcher, Parts, Rule, Section};
@@ -190,13 +191,14 @@ fn headed(line: &str, limits: Limits) -> Option<Result<Heading, Reason>> {
 /// spaces skipped, then as many digits as follow, 0 where none do. A
 /// number past `u32` is the most `u32` holds.
 fn number(written: &str) -> u32 {
-    written
-        .trim_start_matches(space)
-        .chars()
-        .map_while(|character| character.to_digit(10))
-        .fold(0_u32, |read, digit| {
-            read.saturating_mul(10).saturating_add(digit)
-        })
+    let written = written.trim_start_matches(space);
+    let digits = written.get(..leading_digits(written)).unwrap_or_default();
+    if digits.is_empty() {
+        return 0;
+    }
+    decimal(digits, u32::MAX.into())
+        .and_then(|read| u32::try_from(read).ok())
+        .unwrap_or(u32::MAX)
 }
 
 /// The entry `line` writes under `heading`, read as GitLab's
