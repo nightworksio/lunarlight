@@ -1,6 +1,8 @@
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeSet, HashSet};
 
+use lunarlight_idna::host::{MOST_BYTES, MOST_LABEL_BYTES};
+
 use super::*;
 
 fn name(text: &str) -> HostName {

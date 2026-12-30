@@ -26,6 +26,8 @@ http.workspace = true
 lunarlight-clock.workspace = true
 # The port spans are sent through.
 lunarlight-http.workspace = true
+# The ranges of addresses whose `traceparent` is trusted.
+lunarlight-ip.workspace = true
 # The application traced, the watch it tells of each request and job, and
 # the extractor a handler takes its trace by.
 lunarlight-moth.workspace = true

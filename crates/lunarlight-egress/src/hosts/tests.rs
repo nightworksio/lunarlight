@@ -171,7 +171,7 @@ fn a_refused_entry_is_named_by_its_place_and_never_by_what_it_says() {
     assert_eq!(refused.kind(), "not_a_host");
     assert_eq!(
         refused.reason(),
-        EntryFault::Name(lunarlight_http::host::Fault::Character)
+        EntryFault::Name(lunarlight_idna::host::Fault::Character)
     );
     assert_eq!(
         refused.to_string(),

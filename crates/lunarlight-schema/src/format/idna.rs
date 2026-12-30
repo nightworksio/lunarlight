@@ -3,7 +3,7 @@
 //! 5893) writes it, each label read by `lunarlight-idna`.
 
 use lunarlight_http::HostName;
-use lunarlight_http::host::{MOST_BYTES, MOST_LABEL_BYTES};
+use lunarlight_idna::host::{MOST_BYTES, MOST_LABEL_BYTES};
 use lunarlight_idna::{ACE, a_label, bidi_domain, punycode, u_label};
 
 /// What RFC 3490 reads as a dot between labels besides `.` itself: the

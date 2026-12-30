@@ -9,8 +9,8 @@
 
 use std::net::IpAddr;
 
-use lunarlight_http::host::MOST_LABEL_BYTES;
 use lunarlight_ident::email::{Characters, beyond_ascii, dot_atom};
+use lunarlight_idna::host::MOST_LABEL_BYTES;
 
 use super::idna;
 

@@ -46,9 +46,7 @@
 use core::net::IpAddr;
 use std::collections::BTreeSet;
 
-/// The range of addresses a caller trusts proxies of, `lunarlight-ip`'s,
-/// so that a caller names one without naming that crate.
-pub use lunarlight_ip::Range;
+use lunarlight_ip::Range;
 
 use crate::Headers;
 use crate::base::host_and_port;

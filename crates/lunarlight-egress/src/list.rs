@@ -29,7 +29,7 @@
 use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv6Addr};
 
-use lunarlight_http::host::Fault;
+use lunarlight_idna::host::Fault;
 use lunarlight_said::Message;
 use lunarlight_secret::{Host as Listed, HostFault};
 use lunarlight_url::Host;

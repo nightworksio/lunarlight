@@ -1,6 +1,7 @@
 //! The proxies in front of a native process, as its settings name them.
 
-use lunarlight_http::proxy::{Forwarding, Range};
+use lunarlight_http::proxy::Forwarding;
+use lunarlight_ip::Range;
 use lunarlight_moth::TrustedProxies;
 use lunarlight_said::Message;
 use lunarlight_secret::{Secret, Secrets};
