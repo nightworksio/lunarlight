@@ -221,6 +221,7 @@ final class ConfigClassesTest extends TestCase
         ]);
         self::assertSame(['A', 'B'], $refused->path());
         self::assertSame('the format cannot name the path', $refused->getMessage());
+        self::assertSame(['id' => 'config.kind.path', 'arguments' => []], $refused->said());
         self::assertSame('setting A.B: the format cannot name the path', $refused->withPath());
         $code = Code::declare('CONF-1', 422, 'No setting', 'Correct the file.', 'https://acme.example/errors');
         self::assertSame($refused->getMessage(), $refused->explain($code)->detail());

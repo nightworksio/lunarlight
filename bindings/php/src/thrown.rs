@@ -153,6 +153,7 @@ impl<T: RegisteredClass> Made<T> {
     /// words and by the id of its message.
     #[cfg(any(
         feature = "cbor",
+        feature = "config",
         feature = "crawl",
         feature = "glob",
         feature = "ident",

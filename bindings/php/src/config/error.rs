@@ -85,9 +85,9 @@ impl ConfigError {
 impl ConfigError {
     /// The crate's refusal, to be thrown.
     pub(super) fn thrown(refusal: Error) -> PhpException {
-        let message = refusal.to_string();
-        let refusal = Some(refusal);
-        Made::new(Self { refusal }, message).thrown()
+        let mut made = Made::of(Self { refusal: None }, &refusal);
+        made.fields.refusal = Some(refusal);
+        made.thrown()
     }
 }
 
