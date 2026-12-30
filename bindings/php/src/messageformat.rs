@@ -408,7 +408,8 @@ impl Formatted {
         bridged::php(&self.parts)
     }
 
-    /// What was wrong: `['kind' => …, 'start' => …, 'end' => …]` each.
+    /// What was wrong: `['kind' => …, 'line' => …, 'start' => …, 'end' =>
+    /// …]` each, its line the one its first byte is on, from 1.
     ///
     /// # Errors
     ///

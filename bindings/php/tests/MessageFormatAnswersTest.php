@@ -101,10 +101,17 @@ final class MessageFormatAnswersTest extends TestCase
             Message::parse('Hello {$name');
             self::fail('it was read');
         } catch (Unreadable $refused) {
-            self::assertSame([['kind' => 'syntax_error', 'start' => 12, 'end' => 12]], $refused->errors);
+            self::assertSame([['kind' => 'syntax_error', 'line' => 1, 'start' => 12, 'end' => 12]], $refused->errors);
             $said = $refused->said();
-            self::assertSame(['messageformat.at', 12], [$said['id'] ?? null, $said['arguments']['at'] ?? null]);
+            self::assertSame(['lines.on_line', 1], [$said['id'] ?? null, $said['arguments']['line'] ?? null]);
             self::assertContains('messageformat.kind.syntax_error', Said::ids($said));
+        }
+        try {
+            Message::parse("Hello\n{\$name");
+            self::fail('it was read');
+        } catch (Unreadable $refused) {
+            self::assertSame([['kind' => 'syntax_error', 'line' => 2, 'start' => 12, 'end' => 12]], $refused->errors);
+            self::assertStringStartsWith('line 2: ', $refused->getMessage());
         }
         try {
             PluralForms::parse('nplurals=2; plural=n/0;')->evaluate('7');

@@ -632,7 +632,7 @@ final class MessageFormatVectorsTest extends VectorsTestCase
     }
 
     /**
-     * Each error as a vector writes it: its kind, where it starts and where it ends.
+     * Each error as a vector writes it: its kind, the line it starts on, where it starts and where it ends.
      *
      * @return list<list<mixed>>
      */
@@ -643,7 +643,7 @@ final class MessageFormatVectorsTest extends VectorsTestCase
         return array_map(static function (mixed $error): array {
             self::assertIsArray($error);
 
-            return [$error['kind'] ?? null, $error['start'] ?? null, $error['end'] ?? null];
+            return [$error['kind'] ?? null, $error['line'] ?? null, $error['start'] ?? null, $error['end'] ?? null];
         }, $errors);
     }
 
