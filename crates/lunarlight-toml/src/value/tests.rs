@@ -192,7 +192,7 @@ pub(crate) fn table(entries: &[(&str, Value)]) -> Value {
 /// An inline table of `entries`, in their order.
 pub(crate) fn inline(entries: &[(&str, Value)]) -> Value {
     let Value::Table(entries) = table(entries) else {
-        unreachable!("a table is made of the entries");
+        panic!("a table is made of the entries");
     };
     Value::Inline(entries)
 }
