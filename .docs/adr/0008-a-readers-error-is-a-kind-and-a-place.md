@@ -81,6 +81,19 @@ it, what the error says in no language marks it `private`, and its
 `Debug`, which is what a log takes, gives the kind and the part's length
 only.
 
+**A reader whose error is about a stretch of the text keeps its end
+beside the `Place`.** `messageformat`'s errors are a kind, the `Place` of
+their first byte and the byte after their last, `[kind, line, start, end]`
+in its vectors, since what is wrong in a message is an expression or a
+declaration and not one byte. A message's lines end at `\n`, `\r\n` and
+a lone `\r`; a `Plural-Forms` header's at `\n` and `\r\n`, as gettext
+splits it.
+
+**A writer keeps the rule with the place of what it was handed.**
+`exposition`'s `WriteError` is a `WriteKind` and the family's place in the
+slice it was given, with no name in it, since what it refuses is a family
+and not a byte of a text.
+
 **A reader keeps its own line-end rule,** and says which in its
 documentation: a line is counted as the format's own tools count it.
 
