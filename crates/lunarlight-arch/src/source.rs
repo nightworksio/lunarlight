@@ -577,9 +577,17 @@ impl Scanner<'_> {
 
     /// Reads one nesting level of tokens. `top` is the file's own level,
     /// where a declared test module names a file beside this one.
+    ///
+    /// Each turn moves on by a token at least, so there are no more turns
+    /// than tokens. The loop is bounded by that count rather than by the
+    /// index alone, so a reading that ever fell back or stood still would
+    /// end, with what it found so far, rather than turn for ever.
     fn level(&mut self, tokens: &[TokenTree], in_test: bool, top: bool) {
         let mut at = 0;
-        while let Some(tree) = tokens.get(at) {
+        for _ in 0..tokens.len() {
+            let Some(tree) = tokens.get(at) else {
+                break;
+            };
             if let Some(attribute) = Attribute::at(tokens, at) {
                 at = self.attribute(tokens, &attribute, top);
                 continue;
@@ -861,9 +869,14 @@ impl Scanner<'_> {
         }
     }
 
+    /// Each turn moves on by a token at least, so the tokens bound the
+    /// turns, as in `Scanner::level`.
     fn fields(&mut self, tokens: &[TokenTree]) {
         let mut at = 0;
-        while let Some(tree) = tokens.get(at) {
+        for _ in 0..tokens.len() {
+            let Some(tree) = tokens.get(at) else {
+                break;
+            };
             let named = matches!(tree, TokenTree::Ident(_)) && lone_colon(tokens.get(at + 1));
             if !named {
                 at += 1;
@@ -996,10 +1009,15 @@ fn derived(body: &[TokenTree]) -> Vec<String> {
     names
 }
 
-/// The index after an item's further attributes and its visibility.
+/// The index after an item's further attributes and its visibility. Each
+/// attribute is two tokens at least, so the tokens bound the turns, as in
+/// `Scanner::level`.
 pub(crate) fn after_prelude(tokens: &[TokenTree], from: usize) -> usize {
     let mut at = from;
-    while let Some(attribute) = Attribute::at(tokens, at) {
+    for _ in 0..tokens.len() {
+        let Some(attribute) = Attribute::at(tokens, at) else {
+            break;
+        };
         at = attribute.next;
     }
     if is_ident(tokens.get(at), "pub") {
