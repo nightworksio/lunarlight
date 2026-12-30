@@ -1,6 +1,7 @@
 // A URL and an email address.
 
 import { cut, lower } from '@nightworksio/lunarlight-bytes';
+import { dotAtom } from '@nightworksio/lunarlight-ident';
 import { Url } from '@nightworksio/lunarlight-url';
 
 import { ALNUM, LETTERS, among, holdsAny, madeOf, spaced } from './written.ts';
@@ -73,9 +74,6 @@ const LOCAL = 64;
 const DOMAIN = 253;
 const LABEL = 63;
 
-/** The marks RFC 5322 takes in an atom beside letters and digits. */
-const ATEXT = "!#$%&'*+/=?^_`{|}~-";
-
 /**
  * Whether `text` is an email address as most are written: RFC 5322's `addr-spec` with a dot-atom
  * before the `@` and a domain name after it.
@@ -93,14 +91,11 @@ export function isEmail(text: string): boolean {
 }
 
 /**
- * Whether `local` is a dot-atom: atoms of letters, digits and marks, with one dot between each
- * two.
+ * Whether `local` is a dot-atom of ASCII, as every package reads one: atoms of letters, digits and
+ * marks, with one dot between each two.
  */
 function isLocal(local: string): boolean {
-    return (
-        local.length <= LOCAL &&
-        local.split('.').every((atom) => atom !== '' && madeOf(ALNUM + ATEXT, atom))
-    );
+    return local.length <= LOCAL && dotAtom(local, 'ascii');
 }
 
 /** Whether `domain` is a name of two labels or more whose last holds a letter. */
