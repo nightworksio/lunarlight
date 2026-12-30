@@ -482,6 +482,8 @@ test('a plain message of Laravel keeps each name, in whatever case', () => {
         // begins no placeholder.
         ['at 10:30 or a: b :1x ::y', 'áţ 10:30 öŕ á: ƀ :1ẋ ::ý'],
         ['Note:done x:y', 'Ñöţé:ðöñé ẋ:ý'],
+        // A colon right after a name begins none.
+        [':a:b :a_1::c', ':a:ƀ :a_1::ç'],
         [':имяabc d :nмx é:a', ':имяabc ð :nмx é:á'],
         ['a:é b:', 'á:é ƀ:'],
         [':a', ':a'],
