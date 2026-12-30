@@ -6,6 +6,7 @@ namespace Lunarlight\Tests\Support;
 
 use Closure;
 use PHPUnit\Framework\Assert;
+use ReflectionClass;
 
 /**
  * How the tests that no trace shows a credential read a refusal (AGENTS.md rule 3): its message,
@@ -42,10 +43,22 @@ final class Refusing
             Assert::assertStringNotContainsString($shown, $exception->getMessage());
             Assert::assertStringNotContainsString($shown, $exception->getTraceAsString());
             foreach ($exception->getTrace() as $frame) {
-                if (str_starts_with($frame['class'] ?? '', 'Lunarlight\\')) {
+                if (self::ofTheExtension($frame['class'] ?? null)) {
                     Assert::assertStringNotContainsString($shown, print_r($frame['args'] ?? [], true));
                 }
             }
         }
+    }
+
+    /**
+     * Whether `class` is one the extension declares. The frames of the tests' own classes, this
+     * one among them, are handed the credential by the test and share the `Lunarlight\` prefix,
+     * so a frame is told by the extension that declares its class, not by its name.
+     */
+    private static function ofTheExtension(?string $class): bool
+    {
+        return $class !== null
+            && class_exists($class)
+            && new ReflectionClass($class)->getExtensionName() === 'lunarlight';
     }
 }
