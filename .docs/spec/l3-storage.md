@@ -294,6 +294,8 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   A rollout has the two run two versions, so each reads what crosses from
   the other's: what may be added to it, and that nothing is taken away, is
   in the crate's docs.
+  `store-d1` and `store-durable-object` pass the suites inside workerd,
+  and in Node over the binding made of Node's own SQLite.
   Fastly KV is in a workspace of its own, `standalone/`, because its
   library brings second versions of crates, and its protection against lost
   updates is Fastly's promise, not proven here. A deleted key is kept
@@ -884,7 +886,8 @@ under one prefix, at the instant the host's clock reads.
 - Vectors under `vectors/files/`. `testkit`'s `FakeFiles` and
   `files_conformance` hold the port's contract, and `files-std`,
   `ObjectFiles` over a store in memory, `files-s3` over a stand-in for
-  S3 and `files-r2` over R2 inside workerd pass the suite; `files-s3`'s requests and answers are `aws`'s
+  S3 and `files-r2` over R2 inside workerd and over a bucket in memory in
+  Node pass the suite; `files-s3`'s requests and answers are `aws`'s
   vectors. `files-forge` passes it over a stand-in for each forge, and its
   requests and answers are `forge`'s vectors.
 - What each refusal says is a message of the crate's catalog. The path and
