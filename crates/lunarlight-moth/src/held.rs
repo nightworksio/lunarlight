@@ -131,8 +131,11 @@ impl Connection {
 
 impl Pieces {
     /// The body `response` is still to be written, taken out of it, where that
-    /// is what it holds; any other connection is left where it is.
-    pub(crate) fn held_by(response: &Response) -> Option<Self> {
+    /// is what it holds; any other connection is left where it is: what a host
+    /// that holds no connection but such a body asks of each answer before it
+    /// sends it.
+    #[must_use]
+    pub fn held_by(response: &Response) -> Option<Self> {
         let slot = response.extensions().get::<Slot>()?;
         let mut held = slot.0.lock().unwrap_or_else(PoisonError::into_inner);
         match held.take() {

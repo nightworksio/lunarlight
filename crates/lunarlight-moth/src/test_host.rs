@@ -11,8 +11,9 @@ use lunarlight_clock::Timer;
 
 pub use self::answer::{TestAnswer, Unmet};
 pub use self::request::{Actor, TestRequest, Unasked};
+use crate::handover::HostBody;
 use crate::{
-    App, BodySource, Hold, Peer, Pieces, Response, Runs, StartError, Then, Unheld, Unread,
+    App, BodySource, Hold, Peer, Pieces, Response, Runs, StartError, Taken, Then, Unheld, Unread,
 };
 
 mod answer;
@@ -174,18 +175,9 @@ impl<C: Send + Sync + 'static, K: Hold> TestHost<C, K> {
         if let Some(peer) = self.peer {
             parts.extensions.insert(peer);
         }
-        let streamed = self.app.reads_pieces(&parts);
+        let answering = self.app.answer_from(parts, Written(body), Unending, None);
         async move {
-            let mut answer = if streamed {
-                let pieces = body.chunks(PIECE).map(<[u8]>::to_vec).collect();
-                let request = Request::from_parts(parts, Handed(pieces));
-                self.app.answer_pieces(request, Unending, None).await
-            } else {
-                let mut taken = self.app.taken(&parts.headers);
-                taken.took(&body);
-                let request = Request::from_parts(parts, taken.into_body());
-                self.app.answer(request).await
-            };
+            let mut answer = answering.await.response;
             if let Some(pieces) = Pieces::held_by(&answer) {
                 let mut writing = pieces.writing(Unending);
                 while let Some(piece) = writing.piece().await {
@@ -208,10 +200,26 @@ impl<C: Send + Sync + 'static, K: Hold> TestHost<C, K> {
 /// How many bytes of a body a handler that reads it so is handed at a time.
 const PIECE: usize = 1024;
 
-/// A test's body, handed over a piece at a time.
-struct Handed(VecDeque<Vec<u8>>);
+/// A test's body, as the test wrote it: there whole, and never late.
+struct Written(Vec<u8>);
 
-impl BodySource for Handed {
+impl HostBody for Written {
+    type Pieces = InPieces;
+
+    fn whole(self, mut taken: Taken) -> impl Future<Output = Result<Vec<u8>, Unread>> + Send {
+        taken.took(&self.0);
+        std::future::ready(Ok(taken.into_body()))
+    }
+
+    fn pieces(self) -> InPieces {
+        InPieces(self.0.chunks(PIECE).map(<[u8]>::to_vec).collect())
+    }
+}
+
+/// A test's body, handed over a piece at a time.
+struct InPieces(VecDeque<Vec<u8>>);
+
+impl BodySource for InPieces {
     fn poll_piece(&mut self, _: &mut Context<'_>) -> Poll<Option<Result<Vec<u8>, Unread>>> {
         Poll::Ready(self.0.pop_front().map(Ok))
     }

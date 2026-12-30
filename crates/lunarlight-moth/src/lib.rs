@@ -198,6 +198,11 @@
 //!   a guard the application chooses, as [Health](#health) says.
 //! - [`Audit`]: who did what to what, and when, kept in the store every
 //!   instance shares, as [The audit log](#the-audit-log) says.
+//! - [`App::answer_from`]: what a host hands each request over with, its
+//!   head and its body as a [`HostBody`](handover::HostBody): the body read
+//!   whole or piece by piece, as the application reads it, once for every
+//!   host, and the answer beside why a body was not read, a
+//!   [`Handed`](handover::Handed).
 //! - [`App::answer_unread`]: the answer to a request whose body its host
 //!   could not read whole, late or broken off as an [`Unread`] says: a
 //!   refusal as any other, behind the guards, which no handler sees.

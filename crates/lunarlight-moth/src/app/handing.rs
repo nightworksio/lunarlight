@@ -1,0 +1,73 @@
+//! How a host hands an application a request: its head, and its body as the
+//! runtime holds it.
+
+use std::future::Future;
+
+use http::Request;
+use http::request::Parts;
+use lunarlight_clock::Timer;
+
+use super::App;
+use super::answering::{Admits, Arrived};
+use crate::handover::{Handed, HostBody};
+use crate::held::Hold;
+use crate::stream::read::Arriving;
+
+/// How the body of a request handed over is read: by its handler, as it asks,
+/// or whole, by the host, before the request is answered.
+enum Reading<W> {
+    /// Read piece by piece, as its handler asks.
+    Pieces(Arriving),
+    /// Read whole by the future the host gave.
+    Whole(W),
+}
+
+impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
+    /// The answer to the request of `head`, whose body its host holds as
+    /// `body`, and which `admits`, where there is one, lets in as
+    /// [`App::answer_admitting`] says.
+    ///
+    /// It is what every host does with a request, written once: where its
+    /// handler reads the body piece by piece ([`App::reads_pieces`]), the body
+    /// is handed over as [`HostBody::pieces`], held to the time of
+    /// [`Limits::reading`](crate::Limits::reading) by `timer`, and the request
+    /// answered as [`App::answer_pieces`] answers it. Every other body is read
+    /// whole with [`HostBody::whole`], as far as [`App::taken`] says, and the
+    /// request answered as [`App::answer`] answers it; one that could not be
+    /// read is refused as [`App::answer_unread`] refuses it, and
+    /// [`Handed::unread`] says why. A body is never read both ways, and the
+    /// route is looked for once before it is read.
+    ///
+    /// `admits` reaches the request whichever way its body is read. One whose
+    /// body was not read reaches no route, so nothing asks it there.
+    pub fn answer_from<'a, B, T>(
+        &'a self,
+        head: Parts,
+        body: B,
+        timer: T,
+        admits: Option<Admits<'a>>,
+    ) -> impl Future<Output = Handed> + Send + 'a
+    where
+        B: HostBody + 'a,
+        T: Timer + Send + 'static,
+    {
+        let reading = if self.reads_pieces(&head) {
+            Reading::Pieces(Arriving::new(body.pieces(), self.most_read(), timer))
+        } else {
+            Reading::Whole(body.whole(self.taken(&head.headers)))
+        };
+        async move {
+            let arrived = match reading {
+                Reading::Pieces(arriving) => Ok(Arrived::Pieces(arriving)),
+                Reading::Whole(whole) => whole.await.map(Arrived::Whole),
+            };
+            let unread = arrived.as_ref().err().copied();
+            let request = Request::from_parts(head, arrived);
+            let response = self.answering(request, admits).await;
+            Handed { response, unread }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

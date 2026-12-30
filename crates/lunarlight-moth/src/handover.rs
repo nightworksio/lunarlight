@@ -7,8 +7,13 @@
 //! is easy to get wrong between them is done once, here, for the hosts of the
 //! kit and for one of an application's own alike.
 //!
+//! A host hands the request on with [`App::answer_from`](crate::App::answer_from):
+//! its head, and its body as a [`HostBody`], which says how the runtime reads
+//! one. Whether the body is read whole or piece by piece, and how one that
+//! could not be read is refused, is decided there, once for every host.
+//!
 //! Nothing here names a runtime. A host that has the `http` crate's types
-//! already, as one over `hyper` does, needs none of it.
+//! already, as one over `hyper` does, needs only [`HostBody`] and [`Handed`].
 //!
 //! ```
 //! use http::Request;
@@ -50,6 +55,7 @@
 //! [`TrustedHeaders::client`] and [`TrustedHeaders::scheme`].
 
 use std::fmt;
+use std::future::Future;
 use std::net::IpAddr;
 
 use http::header::{AUTHORIZATION, CONTENT_LENGTH, COOKIE, HOST, PROXY_AUTHORIZATION};
@@ -61,6 +67,9 @@ use lunarlight_http::{isomorphic, isomorphic_bytes};
 use crate::answer::Response;
 use crate::cors::once;
 use crate::peer::{Encrypted, Peer};
+use crate::stream::read::BodySource;
+use crate::taken::Taken;
+use crate::unread::Unread;
 use crate::unserved::Unserved;
 
 /// The headers whose word on a request's client a host takes, because its
@@ -427,6 +436,50 @@ impl fmt::Display for Unreceived {
 
 /// So that a host that answers with an error of its own may write `?`.
 impl std::error::Error for Unreceived {}
+
+/// A request's body as its runtime holds it, not read yet: what a host hands
+/// [`App::answer_from`](crate::App::answer_from) beside the request's head.
+///
+/// A host says how its runtime reads a body, and nothing of when: whether the
+/// application reads it whole or its handler piece by piece is asked of the
+/// application, and the one of the two it asks for is called. So no host
+/// decides it, and none decides it otherwise.
+pub trait HostBody {
+    /// The body, read as its handler asks for each piece.
+    type Pieces: BodySource;
+
+    /// The body read into `taken`, as far as the application reads one:
+    /// [`Taken::wanted`] says how much more, and nothing once it says none.
+    ///
+    /// # Errors
+    ///
+    /// [`Unread::Late`] where it had not arrived by the time the host waits
+    /// for one, and [`Unread::Broken`] where it broke off before its end or
+    /// was written as no body is. A host whose runtime holds that time itself
+    /// says [`Unread::Late`] where the runtime tells it the time is up.
+    fn whole(self, taken: Taken) -> impl Future<Output = Result<Vec<u8>, Unread>> + Send;
+
+    /// The body, unread, for its handler to ask for piece by piece.
+    fn pieces(self) -> Self::Pieces;
+}
+
+/// What the application answered a request a host handed it with
+/// [`App::answer_from`](crate::App::answer_from).
+///
+/// Nothing of it is printed: a body may carry a token the application hands
+/// out.
+#[must_use]
+#[non_exhaustive]
+pub struct Handed {
+    /// The answer, which may hold a [`Connection`](crate::Connection) for the
+    /// host to carry on.
+    pub response: Response,
+    /// Why the request's body could not be read, where it could not: the
+    /// answer is then the application's refusal of it, and the host says in
+    /// a line of its own what became of the body, and lets go of a connection
+    /// it could read no more of.
+    pub unread: Option<Unread>,
+}
 
 /// An answer as a runtime is handed one: its status, its headers in order, and
 /// its body.

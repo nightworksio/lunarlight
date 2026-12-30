@@ -489,7 +489,7 @@ mod runner {
 
     /// The status and the kind the host of `tests/own/` answers a body of
     /// `body` with, within the time of `timer`.
-    fn unread(body: impl BodySource, timer: impl Timer + Send + 'static) -> (u16, String) {
+    fn unread(body: impl BodySource, timer: impl Timer + Clone + Send + 'static) -> (u16, String) {
         let app = polled(own::started(served())).unwrap().unwrap();
         let asked = own::Asked {
             method: "POST".to_owned(),
@@ -547,6 +547,7 @@ mod runner {
     }
 
     /// A timer whose every wait is over.
+    #[derive(Clone)]
     struct Ended;
 
     impl Timer for Ended {
@@ -575,6 +576,7 @@ mod runner {
     }
 
     /// A timer no wait of which ends.
+    #[derive(Clone)]
     struct Unending;
 
     impl Timer for Unending {

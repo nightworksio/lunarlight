@@ -23,11 +23,11 @@ The code below is the whole of it but for that. Copy it, and fill in `Asked`,
 ```rust
 use std::future::poll_fn;
 use std::net::IpAddr;
+use std::time::Duration;
 
-use http::Request;
 use lunarlight_clock::Timer;
-use lunarlight_moth::handover::{Received, Sent, Target, TrustedHeaders};
-use lunarlight_moth::{App, BodySource, Connection, Pieces, Runs, Taken, Unread, Unserved};
+use lunarlight_moth::handover::{HostBody, Received, Sent, Target, TrustedHeaders};
+use lunarlight_moth::{App, BodySource, Pieces, Runs, Taken, Unread, Unserved};
 use lunarlight_port::{Raced, first};
 ```
 
@@ -97,7 +97,7 @@ A runtime with no executor runs each future here with `lunarlight_moth::run`.
 pub(crate) async fn answer<C, T>(app: &App<C>, asked: Asked, timer: T) -> (Sent, Option<Pieces>)
 where
     C: Send + Sync + 'static,
-    T: Timer + Send + 'static,
+    T: Timer + Clone + Send + 'static,
 {
     let mut received = Received::of(asked.method, Target::Url(asked.url));
     for (name, value) in asked.headers {
@@ -112,29 +112,49 @@ where
         return (Sent::from(Unserved::Unread), None);
     };
     let method = head.method.clone();
-    let mut response = if app.reads_pieces(&head) {
-        let request = Request::from_parts(head, asked.body);
-        app.answer_pieces(request, timer, None).await
-    } else {
-        let late = timer.sleep(app.most_read().within());
-        let body = match first(read(asked.body, app.taken(&head.headers)), late).await {
-            Raced::One(body) => body,
-            Raced::Other(()) => Err(Unread::Late),
-        };
-        match body {
-            Ok(body) => app.answer(Request::from_parts(head, body)).await,
-            Err(unread) => {
-                app.answer_unread(Request::from_parts(head, ()), unread)
-                    .await
+    let body = Given {
+        body: asked.body,
+        timer: timer.clone(),
+        within: app.most_read().within(),
+    };
+    let handed = app.answer_from(head, body, timer, None).await;
+    // An `App<C>` answers with no socket and no stream of events.
+    let pieces = Pieces::held_by(&handed.response);
+    let sent = Sent::answering(&method, handed.response).fetchable();
+    (sent, pieces)
+}
+```
+
+Hand the application the head and the body as your runtime holds it. It asks
+whether the route reads the body piece by piece, and reads it whole with
+`whole` or hands `pieces` over, so a host decides neither.
+
+<!-- from: crates/lunarlight-moth/tests/own/mod.rs -->
+
+```rust
+/// The body as the runtime holds it, read whole within `within` by `timer`.
+struct Given<T> {
+    body: Box<dyn BodySource>,
+    timer: T,
+    within: Duration,
+}
+
+impl<T: Timer + Send + 'static> HostBody for Given<T> {
+    type Pieces = Box<dyn BodySource>;
+
+    fn whole(self, taken: Taken) -> impl Future<Output = Result<Vec<u8>, Unread>> + Send {
+        async move {
+            let late = self.timer.sleep(self.within);
+            match first(read(self.body, taken), late).await {
+                Raced::One(body) => body,
+                Raced::Other(()) => Err(Unread::Late),
             }
         }
-    };
-    let pieces = match Connection::taken(&mut response) {
-        Some(Connection::Body(pieces)) => Some(pieces),
-        // An `App<C>` answers with no socket and no stream of events.
-        _ => None,
-    };
-    (Sent::answering(&method, response).fetchable(), pieces)
+    }
+
+    fn pieces(self) -> Box<dyn BodySource> {
+        self.body
+    }
 }
 ```
 
