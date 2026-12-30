@@ -62,7 +62,7 @@ test('a file is within the root unless it is absolute or climbs out', () => {
         'a..b/c.toml',
         'a/.../b',
         './a',
-        'a:b',
+        'ab:c',
         '1:/a',
         'é:/a',
     ]) {
