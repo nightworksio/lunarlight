@@ -108,7 +108,7 @@ assert_eq!(response.body(), b"Buy milk");
 | [`lunarlight-moth-webhook`](../../crates/lunarlight-moth-webhook/README.md) | the webhooks an application sends, over [`lunarlight-webhook-sender`](../../crates/lunarlight-webhook-sender/README.md) |
 | [`lunarlight-moth-auth`](../../crates/lunarlight-moth-auth/README.md) | a request's session, bearer token and policies as a handler's arguments, over [`lunarlight-signin`](../../crates/lunarlight-signin/README.md) |
 | [`lunarlight-moth-otel`](../../crates/lunarlight-moth-otel/README.md) | a span per request and job, metrics, Prometheus |
-| [`lunarlight-moth-contract`](../../crates/lunarlight-moth-contract/README.md) | OpenAPI, typed clients, and a check against the released contract |
+| [`lunarlight-moth-contract`](../../crates/lunarlight-moth-contract/README.md) | each route described in a [`contract`](../components/apps.md#contract): OpenAPI, typed clients, and a check against the released one; a body held to its type and its rules |
 | [`lunarlight-moth-files`](../../crates/lunarlight-moth-files/README.md) | a directory served by its grants, over [`lunarlight-files`](../../crates/lunarlight-files/README.md) |
 | [`lunarlight-moth-mcp`](../../crates/lunarlight-moth-mcp/README.md) | an application's tools for assistants, over the Model Context Protocol |
 | [`lunarlight-moth-spa`](../../crates/lunarlight-moth-spa/README.md) | a built single-page app served beside the application's routes, over [`lunarlight-spa`](../../crates/lunarlight-spa/README.md) |

@@ -53,6 +53,7 @@ migrations run under, and the environment its settings are read from.
 [dependencies]
 http = "1"
 lunarlight-clock = { git = "https://github.com/nightworksio/lunarlight" }
+lunarlight-contract = { git = "https://github.com/nightworksio/lunarlight" }
 lunarlight-moth = { git = "https://github.com/nightworksio/lunarlight" }
 lunarlight-moth-contract = { git = "https://github.com/nightworksio/lunarlight" }
 lunarlight-moth-sql = { git = "https://github.com/nightworksio/lunarlight" }
