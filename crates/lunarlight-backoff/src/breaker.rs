@@ -58,7 +58,9 @@ pub const MOST_INSTANT_MS: u64 = (1 << 53) - 1;
 ///   the trial.
 /// - A refusal for a rate limit opens it at once, for as long as the
 ///   service asked, held to the longest pause, or for the next pause
-///   where it named no wait: it said to stop.
+///   where it named no wait: it said to stop. A wait it names of no time,
+///   less than a millisecond, says to ask again at once, and leaves the
+///   breaker as it is, handing on the trial it was.
 /// - A failure that comes in while it is open, from a request let through
 ///   before it opened, is passed over, since the breaker already acts on
 ///   what it says; a late refusal for a rate limit still extends the
@@ -163,6 +165,10 @@ impl Breaker {
         match outcome {
             Outcome::Answered => *self = Self::CLOSED,
             Outcome::Untold => self.give_back(trial),
+            // A wait of no time asks for none: the service may be asked
+            // again at once, so nothing is paused, and the trial it was is
+            // handed on.
+            Outcome::Throttled(Some(named)) if millis(named) == 0 => self.give_back(trial),
             Outcome::Throttled(named) => {
                 let pause = named.map_or_else(
                     || trip.pause.wait(self.trips, draw),

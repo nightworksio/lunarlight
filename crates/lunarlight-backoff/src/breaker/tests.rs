@@ -244,6 +244,41 @@ fn an_untold_outcome_says_nothing_of_a_closed_breaker() {
 }
 
 #[test]
+fn a_rate_limit_that_names_no_time_leaves_it_as_it_is_and_hands_the_trial_on() {
+    let mut breaker = Breaker::CLOSED;
+    asked(&mut breaker, 0, Outcome::failed_about("a"));
+    let before = breaker;
+    for none in [Duration::ZERO, Duration::from_micros(999)] {
+        asked(&mut breaker, 1, Outcome::Throttled(Some(none)));
+        assert_eq!(breaker, before);
+    }
+    // A millisecond is a wait.
+    asked(
+        &mut breaker,
+        1,
+        Outcome::Throttled(Some(Duration::from_millis(1))),
+    );
+    assert_eq!(breaker.open_until(), Some(at(2)));
+    let mut breaker = opened();
+    let trial = breaker.admit(&TRIP, at(10_000));
+    assert_eq!(trial.kind(), AdmissionKind::Trial);
+    let held = breaker;
+    breaker.settle(
+        &TRIP,
+        trial,
+        Outcome::Throttled(Some(Duration::ZERO)),
+        at(10_000),
+        None,
+    );
+    assert_eq!(breaker.trips(), held.trips());
+    assert_eq!(breaker.open_until(), held.open_until());
+    assert_eq!(
+        breaker.admit(&TRIP, at(10_001)).kind(),
+        AdmissionKind::Trial
+    );
+}
+
+#[test]
 fn a_rate_limit_opens_it_at_once_for_the_wait_named_held_to_the_longest() {
     let mut breaker = Breaker::CLOSED;
     asked(
