@@ -233,10 +233,10 @@ final class MailClassesTest extends TestCase
     public function testRepliesAreReadAsTheyComplete(): void
     {
         $replies = new Replies();
-        $replies->take("250-first\r\n250 2.0.0 sec");
+        $replies->take("250-first\r\n250 2.0.0 se");
         self::assertNull($replies->reply());
         self::assertTrue($replies->pending());
-        $replies->take("ond\r\n451 later\r\n");
+        $replies->take("cond\r\n451 later\r\n");
         $reply = $replies->reply();
         self::assertNotNull($reply);
         self::assertSame([250, null, false], [$reply->code, $reply->enhanced, $reply->transient]);
