@@ -227,3 +227,122 @@ fn what_fired_a_job_shows_its_name_its_instant_and_its_logger() {
         "{shown}"
     );
 }
+
+/// The moment the tests' jobs of a moment name: what they hold, or a fault
+/// that quotes what it read where they hold `None` and fail.
+struct Held {
+    moment: Mutex<Option<SystemTime>>,
+    fails: bool,
+    ran: Ran,
+}
+
+/// The moment `held` names.
+async fn earliest(held: Arc<Held>) -> Result<Option<SystemTime>, Stuck> {
+    if held.fails {
+        return Err(Stuck("postgres://admin:hunter2@db refused"));
+    }
+    Ok(*held.moment.lock().unwrap())
+}
+
+/// A job of a moment that writes down that it ran.
+async fn post(held: Arc<Held>, fired: Fired) -> Result<(), Stuck> {
+    let ran = &held.ran;
+    ran.lock()
+        .unwrap()
+        .push((fired.name().to_owned(), fired.due()));
+    Ok(())
+}
+
+/// An application of `sweep` every five minutes and `post` at the moment
+/// `held` names, which fails where `fails`.
+fn held(moment: Option<SystemTime>, fails: bool) -> App<Held> {
+    let held = Held {
+        moment: Mutex::new(moment),
+        fails,
+        ran: Ran::default(),
+    };
+    App::new(held)
+        .schedule("sweep", every("*/5 * * * *"), post)
+        .unwrap()
+        .schedule_at("post", earliest, post)
+        .unwrap()
+}
+
+/// What `future` comes to, which it comes to at once.
+fn now<T>(future: impl Future<Output = T>) -> T {
+    let Poll::Ready(answer) = poll_once(future) else {
+        panic!("what answers at once answers when it is first polled");
+    };
+    answer
+}
+
+#[test]
+fn a_job_of_a_moment_is_listed_apart_from_those_of_a_schedule() {
+    let app = held(Some(at(3)), false);
+    assert_eq!(app.moments().collect::<Vec<_>>(), ["post"]);
+    let jobs: Vec<&str> = app.jobs().map(|(name, _)| name).collect();
+    assert_eq!(jobs, ["sweep"]);
+    // Read ahead of time, the schedule's jobs alone are due.
+    assert_eq!(app.due(at(0), at(5)), [("sweep", at(5))]);
+    assert_eq!(app.next_due(at(0)), Some(("sweep", at(5))));
+    let Err(repeated) = app.schedule("post", every("0 * * * *"), post) else {
+        panic!("a job of a schedule takes no name a job of a moment has");
+    };
+    assert_eq!(repeated.kind(), "repeated");
+    let app = held(None, false);
+    let Err(repeated) = app.schedule_at("sweep", earliest, post) else {
+        panic!("a job of a moment takes no name a job of a schedule has");
+    };
+    assert_eq!(repeated.name(), "sweep");
+}
+
+#[test]
+fn the_moment_is_asked_of_the_application_each_time() {
+    let app = held(None, false);
+    assert_eq!(now(app.moment("post")), None);
+    *app.context().moment.lock().unwrap() = Some(at(7));
+    assert_eq!(now(app.moment("post")), Some(at(7)));
+    // A job of a schedule, and one the application does not have, has none.
+    assert_eq!(now(app.moment("sweep")), None);
+    assert_eq!(now(app.moment("backup")), None);
+}
+
+#[test]
+fn the_jobs_of_a_moment_that_came_are_due() {
+    let app = held(Some(at(7)), false);
+    let none = Vec::<(String, SystemTime)>::new();
+    assert_eq!(now(app.moments_due(at(6))), none);
+    assert_eq!(now(app.moments_due(at(7))), [("post".to_owned(), at(7))]);
+    assert_eq!(now(app.moments_due(at(9))), [("post".to_owned(), at(7))]);
+    assert_eq!(now(held(None, false).moments_due(at(9))), none);
+}
+
+#[test]
+fn a_job_of_a_moment_is_fired_for_its_moment() {
+    let app = held(Some(at(7)), false);
+    let due = now(app.moments_due(at(9)));
+    for (name, at) in due {
+        now(app.fire(&name, at)).unwrap();
+    }
+    let ran = app.context().ran.lock().unwrap();
+    assert_eq!(*ran, [("post".to_owned(), at(7))]);
+}
+
+#[test]
+fn a_moment_that_could_not_be_read_is_none_and_keeps_its_fault_out_of_its_line() {
+    let (lines, sink) = kept();
+    let app = held(None, true).log(move |line: &Line| sink.write(line));
+    assert_eq!(now(app.moment("post")), None);
+    assert!(now(app.moments_due(at(9))).is_empty());
+    let lines = lines.lock().unwrap();
+    let line = lines.first().unwrap();
+    assert_eq!(
+        (line.level(), line.text()),
+        (
+            Level::Error,
+            "the moment of the job `post` could not be read"
+        )
+    );
+    assert_eq!(line.attributes(), [("moth.job.name", Value::from("post"))]);
+    assert!(lines.iter().all(|line| !line.text().contains("hunter2")));
+}

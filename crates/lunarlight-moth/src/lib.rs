@@ -155,6 +155,12 @@
 //!   when, and [`JobError`] why a job was not added or did not run. An
 //!   answer that leaves a job to be run later carries a [`Wake`], its name
 //!   and its instant, which the host takes off and fires.
+//! - [`App::schedule_at`]: a job that runs at the moment the application
+//!   names each time its host looks, such as the earliest of what it holds
+//!   back; a host lists them with [`App::moments`], asks each with
+//!   [`App::moment`] or [`App::moments_due`], and runs it with
+//!   [`App::fire`]; one that keeps a timer of its own looks as
+//!   [`next_look`] says.
 //! - [`Feature`]: what a feature crate adds to an application, a typed part
 //!   of it that the crate's own extension trait keeps with [`App::keep`]
 //!   and reads with [`App::feature`]; and [`Runs`], what a host runs of the
@@ -707,7 +713,7 @@ pub use idempotency::{IdempotencyRefused, Idempotent};
 pub use ids::{MOST_ID_BYTES, RequestId, RequestIds};
 pub use incoming::Incoming;
 #[cfg(feature = "schedule")]
-pub use jobs::{Fired, JobError};
+pub use jobs::{Fired, JobError, LOOK_EVERY, next_look};
 pub use json::Json;
 pub use keyed::Keyed;
 #[cfg(feature = "limit")]

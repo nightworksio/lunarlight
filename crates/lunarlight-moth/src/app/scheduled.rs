@@ -1,5 +1,6 @@
 //! An application's scheduled jobs: declared, listed for its host's own
-//! trigger, and run by their names.
+//! trigger, asked for the moment the application names, and run by their
+//! names.
 
 use std::error::Error;
 use std::future::Future;
@@ -59,18 +60,158 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         F: Future<Output = Result<(), E>> + Send + 'static,
         E: Error + Send + Sync + 'static,
     {
-        let name = name.into();
-        if self.jobs.iter().any(|job| job.name == name) {
-            return Err(JobError::Repeated { name });
-        }
+        let name = self.unrepeated(name.into())?;
         self.jobs.push(Job::new(name, when.into(), job));
         Ok(self)
     }
 
-    /// Its jobs, each its name and when it fires, in the order they were
-    /// added: what a host maps to its triggers.
+    /// The application, with the job `name` doing `job` at the moment
+    /// `moment` names: beside a cron schedule and an interval, a job whose
+    /// instant the application knows only as it runs, such as the earliest
+    /// of the posts it holds back.
+    ///
+    /// ```
+    /// use std::time::{Duration, SystemTime};
+    ///
+    /// use lunarlight_moth::App;
+    ///
+    /// let held = SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000);
+    /// let app = App::new(held).schedule_at(
+    ///     "post",
+    ///     |earliest| async move { Ok::<_, std::io::Error>(Some(*earliest)) },
+    ///     |_, fired| async move {
+    ///         fired.logger().info("posted");
+    ///         Ok::<(), std::io::Error>(())
+    ///     },
+    /// )?;
+    /// assert_eq!(app.moments().collect::<Vec<_>>(), ["post"]);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    ///
+    /// `moment` is asked each time the host looks, and names the instant the
+    /// job is next to run at, or none where there is nothing to run; it may
+    /// read a store, and name another moment each time. Where it names one
+    /// that has come, the job is fired for it: [`Fired::due`] is that moment.
+    /// A job that leaves its moment where it was, as one that failed does, is
+    /// fired for it again at the host's next look.
+    ///
+    /// A host that keeps a timer of its own looks once it starts, once a job
+    /// ran, and once a minute, and sleeps until the moment named where that
+    /// comes first. A host woken by a trigger of its platform's looks each
+    /// time the trigger fires, so the job runs no sooner than that. Either
+    /// asks [`moment`](Self::moment) or [`moments_due`](Self::moments_due);
+    /// one that runs no job refuses to start the application, as it refuses
+    /// one of a schedule.
+    ///
+    /// Two processes that serve the same application each fire the job for
+    /// the moment, as they each fire a job of a schedule for its instant:
+    /// which of the two does the work is the job's to claim, by its name and
+    /// that moment.
+    ///
+    /// # Errors
+    ///
+    /// [`JobError::Repeated`] where the application has a job of the name
+    /// already, of a schedule or of a moment.
+    pub fn schedule_at<M, G, D, J, F, E>(
+        mut self,
+        name: impl Into<String>,
+        moment: M,
+        job: J,
+    ) -> Result<Self, JobError>
+    where
+        M: Fn(Arc<C>) -> G + Send + Sync + 'static,
+        G: Future<Output = Result<Option<SystemTime>, D>> + Send + 'static,
+        D: Error + Send + Sync + 'static,
+        J: Fn(Arc<C>, Fired) -> F + Send + Sync + 'static,
+        F: Future<Output = Result<(), E>> + Send + 'static,
+        E: Error + Send + Sync + 'static,
+    {
+        let name = self.unrepeated(name.into())?;
+        self.jobs.push(Job::at(name, moment, job));
+        Ok(self)
+    }
+
+    /// `name`, where the application has no job of it yet.
+    fn unrepeated(&self, name: String) -> Result<String, JobError> {
+        if self.jobs.iter().any(|job| job.name == name) {
+            return Err(JobError::Repeated { name });
+        }
+        Ok(name)
+    }
+
+    /// Whether it has a job, of a schedule or of a moment, which a host
+    /// that runs none would leave undone.
+    pub(crate) fn has_jobs(&self) -> bool {
+        !self.jobs.is_empty()
+    }
+
+    /// Its jobs of a schedule or an interval, each its name and when it
+    /// fires, in the order they were added: what a host maps to its
+    /// triggers. A job of a moment is one of [`moments`](Self::moments).
     pub fn jobs(&self) -> impl Iterator<Item = (&str, &When)> {
-        self.jobs.iter().map(|job| (job.name.as_str(), &job.when))
+        self.jobs
+            .iter()
+            .filter_map(|job| Some((job.name.as_str(), job.when()?)))
+    }
+
+    /// The names of its jobs of a moment, in the order they were added: what
+    /// a host asks [`moment`](Self::moment) of, or maps to a trigger of its
+    /// own that looks.
+    pub fn moments(&self) -> impl Iterator<Item = &str> {
+        self.jobs
+            .iter()
+            .filter(|job| job.is_moment())
+            .map(|job| job.name.as_str())
+    }
+
+    /// The moment its job `name` is next to run at, as the application names
+    /// it now: none where it names none, where it has no job of a moment of
+    /// the name, and where the moment could not be read, which the
+    /// application logs. It borrows nothing of the application, so a host
+    /// can spawn it.
+    pub fn moment(
+        &self,
+        name: &str,
+    ) -> impl Future<Output = Option<SystemTime>> + Send + use<C, K> {
+        let job = self.jobs.iter().find(|job| job.name == name);
+        let asked = job.and_then(|job| job.moment(Arc::clone(&self.context)));
+        let logger = self.pipeline.logger(None, None);
+        let name = name.to_owned();
+        async move {
+            match asked?.await {
+                Ok(moment) => moment,
+                // The fault's own words may quote what it read, so the line
+                // names the job alone, as a failed run's does.
+                Err(_) => {
+                    let named = field("moth.job.name", name.as_str()).said();
+                    let text = format!("the moment of the job `{name}` could not be read");
+                    logger.write_own(Level::Error, &text, &[named]);
+                    None
+                }
+            }
+        }
+    }
+
+    /// Each of its jobs of a moment whose moment has come by `now`, with that
+    /// moment, in the order they were added: what a host fires each time a
+    /// trigger of its platform's wakes it.
+    pub fn moments_due(
+        &self,
+        now: SystemTime,
+    ) -> impl Future<Output = Vec<(String, SystemTime)>> + Send + use<C, K> {
+        let asked: Vec<_> = self
+            .moments()
+            .map(|name| (name.to_owned(), self.moment(name)))
+            .collect();
+        async move {
+            let mut due = Vec::new();
+            for (name, moment) in asked {
+                if let Some(at) = moment.await.filter(|at| *at <= now) {
+                    due.push((name, at));
+                }
+            }
+            due
+        }
     }
 
     /// Each job and the instant it is due at, for every instant one fires
@@ -85,9 +226,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     #[must_use]
     pub fn due(&self, after: SystemTime, until: SystemTime) -> Vec<(&str, SystemTime)> {
         let mut due: Vec<(&str, SystemTime)> = self
-            .jobs
-            .iter()
-            .flat_map(|job| jobs::fires(&job.when, after, until).map(|at| (job.name.as_str(), at)))
+            .jobs()
+            .flat_map(|(name, when)| jobs::fires(when, after, until).map(move |at| (name, at)))
             .collect();
         due.sort_by_key(|(_, at)| *at);
         due
@@ -98,9 +238,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// own sleeps until.
     #[must_use]
     pub fn next_due(&self, after: SystemTime) -> Option<(&str, SystemTime)> {
-        self.jobs
-            .iter()
-            .filter_map(|job| jobs::next(&job.when, after).map(|at| (job.name.as_str(), at)))
+        self.jobs()
+            .filter_map(|(name, when)| jobs::next(when, after).map(|at| (name, at)))
             .min_by_key(|(_, at)| *at)
     }
 

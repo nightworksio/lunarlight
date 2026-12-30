@@ -283,7 +283,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// [`StartError::Unrun`], with everything it would leave.
     pub(crate) fn run_by(&self, runs: &Runs) -> Result<(), StartError> {
         #[cfg(feature = "schedule")]
-        let jobs = self.jobs().next().map(|_| JOBS);
+        let jobs = self.has_jobs().then_some(JOBS);
         #[cfg(not(feature = "schedule"))]
         let jobs: Option<&'static str> = None;
         let jobs = jobs.filter(|_| !runs.has(TypeId::of::<Jobs>()));

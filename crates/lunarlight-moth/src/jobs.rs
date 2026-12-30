@@ -1,12 +1,13 @@
 //! Scheduled jobs: work an application declares with a cron schedule or an
 //! interval of `lunarlight-schedule`'s, which its host runs at each of their
-//! instants, from its own trigger.
+//! instants, from its own trigger, or at a moment the application names
+//! each time its host asks.
 
 use std::error::Error;
 use std::fmt;
 use std::future::Future;
 use std::sync::Arc;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use lunarlight_port::Boxed;
 use lunarlight_schedule::When;
@@ -17,12 +18,28 @@ use crate::start::Fault;
 /// A job's work with its types forgotten, as the application holds it.
 type Work<C> = Box<dyn Fn(Arc<C>, Fired) -> Boxed<'static, Result<(), Fault>> + Send + Sync>;
 
+/// What a job of a moment asks for the moment it is next to run at, with its
+/// types forgotten.
+type Asking<C> =
+    Box<dyn Fn(Arc<C>) -> Boxed<'static, Result<Option<SystemTime>, Fault>> + Send + Sync>;
+
+/// When a job fires.
+enum Trigger<C> {
+    /// At each instant of a schedule or an interval, which a host reads
+    /// ahead of time.
+    When(When),
+    /// At the moment the application names, which a host asks for each time
+    /// it looks, as it may be another each time: the earliest of what the
+    /// application holds, say.
+    Moment(Asking<C>),
+}
+
 /// A job an application declares: its name, when it fires, and its work.
 pub(crate) struct Job<C> {
     /// What the application calls it, which its host addresses it by.
     pub(crate) name: String,
     /// When it fires.
-    pub(crate) when: When,
+    trigger: Trigger<C>,
     /// What it does.
     work: Work<C>,
 }
@@ -35,17 +52,78 @@ impl<C: Send + Sync + 'static> Job<C> {
         F: Future<Output = Result<(), E>> + Send + 'static,
         E: Error + Send + Sync + 'static,
     {
-        let work: Work<C> = Box::new(move |context, fired| {
-            let running = work(context, fired);
-            Box::pin(async move { running.await.map_err(|fault| Box::new(fault) as Fault) })
+        Self {
+            name,
+            trigger: Trigger::When(when),
+            work: forgotten(work),
+        }
+    }
+
+    /// The job `name`, doing `work` at the moment `moment` names each time
+    /// it is asked.
+    pub(crate) fn at<M, G, D, J, F, E>(name: String, moment: M, work: J) -> Self
+    where
+        M: Fn(Arc<C>) -> G + Send + Sync + 'static,
+        G: Future<Output = Result<Option<SystemTime>, D>> + Send + 'static,
+        D: Error + Send + Sync + 'static,
+        J: Fn(Arc<C>, Fired) -> F + Send + Sync + 'static,
+        F: Future<Output = Result<(), E>> + Send + 'static,
+        E: Error + Send + Sync + 'static,
+    {
+        let asking: Asking<C> = Box::new(move |context| {
+            let asked = moment(context);
+            Box::pin(async move { asked.await.map_err(|fault| Box::new(fault) as Fault) })
         });
-        Self { name, when, work }
+        Self {
+            name,
+            trigger: Trigger::Moment(asking),
+            work: forgotten(work),
+        }
+    }
+
+    /// When it fires, where it fires at the instants of a schedule or an
+    /// interval.
+    pub(crate) const fn when(&self) -> Option<&When> {
+        match &self.trigger {
+            Trigger::When(when) => Some(when),
+            Trigger::Moment(_) => None,
+        }
+    }
+
+    /// Whether it fires at a moment the application names.
+    pub(crate) const fn is_moment(&self) -> bool {
+        matches!(self.trigger, Trigger::Moment(_))
+    }
+
+    /// The moment it is next to run at, asked of the application, which has
+    /// not begun; none where it fires at the instants of a schedule.
+    pub(crate) fn moment(
+        &self,
+        context: Arc<C>,
+    ) -> Option<Boxed<'static, Result<Option<SystemTime>, Fault>>> {
+        match &self.trigger {
+            Trigger::Moment(asking) => Some(asking(context)),
+            Trigger::When(_) => None,
+        }
     }
 
     /// Its work for the instant `due`, which has not begun.
     pub(crate) fn run(&self, context: Arc<C>, fired: Fired) -> Boxed<'static, Result<(), Fault>> {
         (self.work)(context, fired)
     }
+}
+
+/// `work` with its types forgotten.
+fn forgotten<C, J, F, E>(work: J) -> Work<C>
+where
+    J: Fn(Arc<C>, Fired) -> F + Send + Sync + 'static,
+    F: Future<Output = Result<(), E>> + Send + 'static,
+    E: Error + Send + Sync + 'static,
+{
+    Box::new(move |context, fired| {
+        let running = work(context, fired);
+        Box::pin(async move { running.await.map_err(|fault| Box::new(fault) as Fault) })
+    })
 }
 
 /// The instants of `when` after `after` and no later than
@@ -69,6 +147,45 @@ pub(crate) fn fires(
 pub(crate) fn next(when: &When, after: SystemTime) -> Option<SystemTime> {
     let at = when.next_after(after.try_into().ok()?)?;
     SystemTime::try_from(at).ok()
+}
+
+/// How long a host that keeps a timer of its own waits at most before it
+/// looks at a job of a moment again: a moment the application names sooner
+/// meanwhile is run within a minute of it.
+pub const LOOK_EVERY: Duration = Duration::from_secs(60);
+
+/// When a host that keeps a timer of its own next looks at a job of a
+/// moment, at `now`, where the application names `moment` and the host last
+/// ran the job for `ran`.
+///
+/// It is the moment, where that is after the last run or there was none,
+/// but no later than [`LOOK_EVERY`] from now, so a moment named sooner
+/// meanwhile is seen. Otherwise it is [`LOOK_EVERY`] from now: a moment a
+/// run left where it was, as one that failed leaves it, runs again a minute
+/// later, and not over and over.
+///
+/// ```
+/// use std::time::{Duration, SystemTime};
+///
+/// use lunarlight_moth::{LOOK_EVERY, next_look};
+///
+/// let now = SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000);
+/// let soon = now + Duration::from_secs(5);
+/// assert_eq!(next_look(Some(soon), None, now), soon);
+/// assert_eq!(next_look(Some(soon), Some(soon), now), now + LOOK_EVERY);
+/// assert_eq!(next_look(None, None, now), now + LOOK_EVERY);
+/// ```
+#[must_use]
+pub fn next_look(
+    moment: Option<SystemTime>,
+    ran: Option<SystemTime>,
+    now: SystemTime,
+) -> SystemTime {
+    let again = now.checked_add(LOOK_EVERY).unwrap_or(now);
+    match moment {
+        Some(moment) if ran.is_none_or(|ran| moment > ran) => moment.min(again),
+        _ => again,
+    }
 }
 
 /// What a job is handed as it runs: which job, the instant it was due at,

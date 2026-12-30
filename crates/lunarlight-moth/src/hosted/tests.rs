@@ -127,6 +127,25 @@ fn a_host_that_fires_no_job_refuses_an_application_that_has_one() {
     assert_eq!(left(app(), Runs::everything()), None);
 }
 
+#[cfg(feature = "schedule")]
+#[test]
+fn a_host_that_fires_no_job_refuses_an_application_of_a_job_of_a_moment() {
+    let app = || {
+        let app = App::new(());
+        app.schedule_at(
+            "post",
+            |_| async { Ok::<_, std::io::Error>(None) },
+            |_, _| async { Ok::<_, std::io::Error>(()) },
+        )
+        .unwrap()
+    };
+    assert_eq!(
+        left(app(), Runs::nothing()).as_deref(),
+        Some("the application keeps what its host does not run: its scheduled jobs")
+    );
+    assert_eq!(left(app(), Runs::nothing().jobs()), None);
+}
+
 /// Routes a part describes, each by its template.
 struct Described(Vec<&'static str>);
 
