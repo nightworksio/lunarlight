@@ -70,7 +70,7 @@ interface openid {
     /// host that takes one once keeps this until `until`.
     id: func() -> string;
 
-    /// The last instant it is accepted: its expiry with the leeway.
+    /// The instant it stops being accepted: its expiry with the leeway.
     until: func() -> string;
   }
 
