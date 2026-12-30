@@ -1,0 +1,20 @@
+{
+  "component": "markdown",
+  "case": "parse/mdx/a-quote-in-a-regular-expression-or-jsx-text-opens-no-string",
+  "input": {
+    "text": "export const re = /'/\n\nexport const T = <p>don't</p>\n\nText.\n",
+    "syntax": ["mdx"]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..60",
+        "  mdxjsEsm 0..21",
+        "  mdxjsEsm 23..52",
+        "  paragraph 54..59",
+        "    text 54..59"
+      ]
+    }
+  }
+}
