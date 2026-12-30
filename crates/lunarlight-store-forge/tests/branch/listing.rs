@@ -45,13 +45,13 @@ async fn a_listing_passes_over_what_another_wrote_and_names_it() {
 #[tokio::test]
 async fn a_file_longer_than_is_read_is_passed_over_and_keeps_no_other_from_being_listed() {
     for forge in FORGES {
-        let repository = within(&repository(forge, 100), 20_000);
+        let repository = within(&repository(forge, 100), 100_000);
         let model = Model::new(&repository);
         let kv = store(&model, repository);
         for name in ["a", "c"] {
             kv.set_if(&at(name), b"1".to_vec(), None).await.unwrap();
         }
-        let planted = vec![b'x'; 20_000];
+        let planted = vec![b'x'; 100_000];
         model.put("state/kv/_b/value", &planted);
         let listing = kv.listing(&[]).await.unwrap();
         let keys: Vec<Vec<String>> = listing.pairs.into_iter().map(|pair| pair.key).collect();
@@ -131,7 +131,7 @@ async fn a_part_longer_than_a_file_s_name_is_kept_and_listed_apart_from_what_it_
         let model = Model::new(&repository);
         let kv = store(&model, repository);
         model.lagging(lag);
-        let (short, long) = ("a".repeat(254), "a".repeat(700));
+        let (short, long) = ("a".repeat(254), "a".repeat(500));
         let below = |part: &str| vec![part.to_owned(), "x".to_owned()];
         for key in [at(&short), at(&long), below(&short), below(&long)] {
             let made = kv.set_if(&key, b"1".to_vec(), None).await.unwrap();
@@ -173,7 +173,7 @@ async fn the_parts_of_one_level_are_read_with_no_level_below() {
         let kv = store(&model, repository);
         let key =
             |parts: &[&str]| -> Vec<String> { parts.iter().map(|&part| part.to_owned()).collect() };
-        let (fits, exact, long) = ("b".repeat(251), "a".repeat(254), "a".repeat(600));
+        let (fits, exact, long) = ("b".repeat(251), "a".repeat(254), "a".repeat(500));
         for parts in [
             &["jobs", "Nightly"][..],
             &["jobs", "deep", "er"],

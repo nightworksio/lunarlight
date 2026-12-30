@@ -118,7 +118,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         value: &[u8],
     ) -> Result<(Change, Versionstamp), StoreError> {
         let path = path(&self.root, key)?;
-        self.fits(&path, value)?;
+        self.fits(value)?;
         let stamp = drawn(&self.random)?;
         let change = change.create(&path, written(&stamp, value));
         let change = self.marked(change, &path, None, Some(stamp.as_str()));
@@ -154,7 +154,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         let mut paths = BTreeSet::new();
         for pair in &pairs {
             let path = path(&self.root, &pair.key)?;
-            self.fits(&path, &pair.value)?;
+            self.fits(&pair.value)?;
             if !paths.insert(path) {
                 return Err(StoreError::refused("a key is imported twice"));
             }
@@ -279,7 +279,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         let mut paths = BTreeSet::new();
         for Moving { pair, old } in moves {
             let new = path(&self.root, &pair.key)?;
-            self.fits(&new, &pair.value)?;
+            self.fits(&pair.value)?;
             if !paths.insert(new) {
                 return Err(StoreError::refused("a key is moved to twice"));
             }
