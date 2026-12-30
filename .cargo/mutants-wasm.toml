@@ -285,6 +285,7 @@ package = "lunarlight-wasm"
 tests = "vectors"
 files = [
     "bindings/wasm/src/js.rs",
+    "bindings/wasm/src/js/openid.rs",
     "bindings/wasm/src/js/redact.rs",
     "bindings/wasm/src/js/session.rs",
     "bindings/wasm/src/js/statement.rs",
@@ -310,6 +311,7 @@ files = [
     "bindings/wit/src/http.rs",
     "bindings/wit/src/locale.rs",
     "bindings/wit/src/messageformat.rs",
+    "bindings/wit/src/openid.rs",
     "bindings/wit/src/problem.rs",
     "bindings/wit/src/redact.rs",
     "bindings/wit/src/said.rs",
