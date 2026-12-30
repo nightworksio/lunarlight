@@ -162,6 +162,10 @@ impl Model {
             // What DynamoDB says may quote what it was asked, the token too.
             return failed(*status, kind, "the request had the token");
         }
+        // A transaction names the table in each of its items.
+        if action == "TransactWriteItems" {
+            return transacted(&mut state, &body, &self.table);
+        }
         if body.get("TableName") != Some(&json!(self.table)) {
             return failed(400, "ResourceNotFoundException", "no such table");
         }
@@ -356,6 +360,110 @@ fn deleted(state: &mut State, body: &Value) -> Result<Value, Refused> {
     }
     state.items.remove(&at);
     Ok(json!({}))
+}
+
+/// The most items DynamoDB takes in one transaction.
+const TRANSACTED: usize = 100;
+
+/// What a transaction asks of one item: the key it is at, and whether it
+/// puts it, with the item it puts.
+struct Transacted<'b> {
+    at: (String, String),
+    asked: &'b Value,
+    put: Option<&'b Item>,
+}
+
+/// One item of a transaction: a put or a delete of the table, and nothing
+/// else.
+fn transacted_item<'b>(item: &'b Value, table: &str) -> Result<Transacted<'b>, Refused> {
+    let item = item.as_object().ok_or((INVALID, "an item is an object"))?;
+    let (kind, asked) = match (item.len(), item.iter().next()) {
+        (1, Some((kind, asked))) => (kind.as_str(), asked),
+        _ => return Err((INVALID, "an item is one action")),
+    };
+    if asked.get("TableName") != Some(&json!(table)) {
+        return Err(("ResourceNotFoundException", "no such table"));
+    }
+    match kind {
+        "Put" => {
+            let put = asked.get("Item").and_then(Value::as_object);
+            let put = put.ok_or((INVALID, "no item"))?;
+            let at = key(
+                &json!({ "Item": { "pk": put.get("pk"), "sk": put.get("sk") } }),
+                "Item",
+            )?;
+            if size(put)? > ITEM_MOST {
+                return Err((INVALID, "Item size has exceeded the maximum allowed size"));
+            }
+            Ok(Transacted {
+                at,
+                asked,
+                put: Some(put),
+            })
+        }
+        "Delete" => Ok(Transacted {
+            at: key(asked, "Key")?,
+            asked,
+            put: None,
+        }),
+        _ => Err((INVALID, "the store puts and deletes in a transaction")),
+    }
+}
+
+/// A `TransactWriteItems`, made whole or not at all. As DynamoDB, it refuses
+/// one of no items or of more than it takes, and one that writes an item
+/// twice, and cancels one where a condition does not hold, with a reason for
+/// each item in the order they were sent.
+fn transacted(state: &mut State, body: &Value, table: &str) -> Response {
+    let items = body.get("TransactItems").and_then(Value::as_array);
+    let Some(items) = items.filter(|items| (1..=TRANSACTED).contains(&items.len())) else {
+        return failed(400, INVALID, "a transaction is of 1 to 100 items");
+    };
+    let mut asked = Vec::with_capacity(items.len());
+    for item in items {
+        match transacted_item(item, table) {
+            Ok(item) => asked.push(item),
+            Err((kind, message)) => return failed(400, kind, message),
+        }
+    }
+    let mut keys: Vec<&(String, String)> = asked.iter().map(|item| &item.at).collect();
+    keys.sort();
+    keys.dedup();
+    if keys.len() != asked.len() {
+        let message = "Transaction request cannot include multiple operations on one item";
+        return failed(400, INVALID, message);
+    }
+    let mut codes = Vec::with_capacity(asked.len());
+    for item in &asked {
+        match holds(item.asked, state.items.get(&item.at)) {
+            Ok(true) => codes.push("None"),
+            Ok(false) => codes.push("ConditionalCheckFailed"),
+            Err((kind, message)) => return failed(400, kind, message),
+        }
+    }
+    if codes.contains(&"ConditionalCheckFailed") {
+        let reasons: Vec<Value> = codes
+            .iter()
+            .map(|code| match *code {
+                "None" => json!({ "Code": "None" }),
+                code => json!({ "Code": code, "Message": "The conditional request failed" }),
+            })
+            .collect();
+        let body = json!({
+            "__type": "com.amazonaws.dynamodb.v20120810#TransactionCanceledException",
+            "CancellationReasons": reasons,
+            "message": "Transaction cancelled, the request had the token",
+        });
+        return Response::new(400, Headers::new(), body.to_string());
+    }
+    for item in asked {
+        if let Some(put) = item.put {
+            state.items.insert(item.at, put.clone());
+        } else {
+            state.items.remove(&item.at);
+        }
+    }
+    Response::new(200, Headers::new(), json!({}).to_string())
 }
 
 /// The attributes a query or a scan reads of each item, where it names

@@ -8,15 +8,15 @@ use std::sync::{Arc, Mutex, PoisonError};
 use lunarlight_aws::{Credentials, Endpoint, REGION, Signer, configured, shown_endpoint};
 use lunarlight_clock::Clock;
 use lunarlight_encoding::{decode_base64, encode_base64, encode_hex};
-use lunarlight_http::{Http, Method, Request};
+use lunarlight_http::{Http, Method, Request, Response};
 use lunarlight_rand::{Random, Undrawn};
 use lunarlight_secret::SecretText;
 use lunarlight_store::{
-    Current, Cursor, Kv, Page, PageSize, Pair, Stamped, StoreError, Versionstamp,
+    Current, Cursor, Kv, Page, PageSize, Pair, Stamped, StoreError, Together, Versionstamp, Write,
 };
 use serde_json::{Map, Value, json};
 
-use crate::answer::answered;
+use crate::answer::{answered, cancelled};
 use crate::key::{read, written};
 
 /// The first label of `DynamoDB`'s host in every region, and the name it signs
@@ -26,6 +26,9 @@ const SERVICE: &str = "dynamodb";
 /// `DynamoDB`'s identifier, which the variable naming its own endpoint is made
 /// from.
 const SERVICE_ID: &str = "DynamoDB";
+
+/// The most actions DynamoDB takes in one `TransactWriteItems`.
+const TRANSACTED: usize = 100;
 
 /// Where a table is.
 #[derive(Clone, PartialEq, Eq)]
@@ -129,6 +132,10 @@ pub struct DynamoDb<H, C, R> {
     clock: C,
     random: R,
     stamps: Stamps,
+    /// Whether the table is in one region, where DynamoDB takes a
+    /// transaction. One with multi-Region strong consistency refuses every
+    /// transaction.
+    transacts: bool,
 }
 
 /// How a store makes the versionstamp of each write.
@@ -193,6 +200,7 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
             clock,
             random,
             stamps: Stamps::Drawn,
+            transacts: false,
         })
     }
 
@@ -219,6 +227,12 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
     async fn call(&self, action: &str, asked: Value) -> Result<Option<Value>, StoreError> {
         let mut body = Map::from_iter([("TableName".to_owned(), json!(self.table))]);
         body.extend(asked.as_object().cloned().unwrap_or_default());
+        answered(&self.sent(action, Value::Object(body)).await?)
+    }
+
+    /// DynamoDB's response to `action`, asked with `body` as it is: an action
+    /// of several items names the table in each.
+    async fn sent(&self, action: &str, body: Value) -> Result<Response, StoreError> {
         let target = format!("DynamoDB_20120810.{action}");
         // What is kept may be a credential, so it is in no log of requests.
         let request = Request::new(Method::Post, SecretText::plain(self.url.as_str()))
@@ -227,10 +241,10 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
                 SecretText::plain("application/x-amz-json-1.0"),
             )
             .header("X-Amz-Target", SecretText::plain(target))
-            .sealed_body(Value::Object(body).to_string());
+            .sealed_body(body.to_string());
         let request = self.signer.sign(request, self.clock.now());
         match self.http.send(request.map_err(StoreError::refused)?).await {
-            Ok(response) => answered(&response),
+            Ok(response) => Ok(response),
             // Neither a request the policy refused nor one no client sends
             // is answered by asking again.
             Err(error) if error.unanswered().refused_before_sending() => {
@@ -268,6 +282,23 @@ impl<H, C> DynamoDb<H, C, Undrawn> {
         let made = count_of(&nonce);
         let stamps = Stamps::Counted { nonce, made };
         Ok(Self { stamps, ..self })
+    }
+}
+
+impl<H, C, R> DynamoDb<H, C, R> {
+    /// The same store, over a table that every host reaches in one region,
+    /// so that it writes keys [together](Kv::write_together).
+    ///
+    /// DynamoDB makes a `TransactWriteItems` whole or not at all in one
+    /// region, and a global table with multi-Region strong consistency
+    /// refuses every one. Nothing here can see which the table is, so a
+    /// store writes nothing together unless it is told it may.
+    #[must_use]
+    pub fn in_one_region(self) -> Self {
+        Self {
+            transacts: true,
+            ..self
+        }
     }
 }
 
@@ -312,6 +343,43 @@ impl<H: Http, C: Clock, R: Random> Kv for DynamoDb<H, C, R> {
         let mut asked = holding(&expected);
         merge(&mut asked, json!({"Key": item(key)?}));
         Ok(self.call("DeleteItem", asked).await?.is_some())
+    }
+
+    /// As many as one `TransactWriteItems` takes, for a store
+    /// [`in_one_region`](DynamoDb::in_one_region), and none for one that may
+    /// be over a table of several regions.
+    fn together(&self) -> usize {
+        if self.transacts { TRANSACTED } else { 0 }
+    }
+
+    /// One `TransactWriteItems`, of a put or a delete for each write, each
+    /// with the condition its own `PutItem` or `DeleteItem` has. DynamoDB
+    /// cancels a transaction with a reason for each item, in the order they
+    /// were sent, so the write whose condition did not hold is the one it
+    /// names.
+    async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
+        Write::checked(&writes, self.together())?;
+        if writes.is_empty() {
+            return Ok(Together::Written(Vec::new()));
+        }
+        let mut items = Vec::with_capacity(writes.len());
+        let mut stamps = Vec::with_capacity(writes.len());
+        for write in &writes {
+            let (action, stamp) = self.transacted(write)?;
+            items.push(action);
+            stamps.push(stamp);
+        }
+        let asked = json!({"TransactItems": items});
+        let response = self.sent("TransactWriteItems", asked).await?;
+        if let Some(place) = cancelled(&response)? {
+            let unsent = || StoreError::unavailable("DynamoDB named a write it was not sent");
+            return Together::moved(&writes, place).ok_or_else(unsent);
+        }
+        // An answer of a condition that did not hold is one of a single item,
+        // which this transaction is not.
+        let single = || StoreError::refused("DynamoDB answered a transaction as one item");
+        answered(&response)?.ok_or_else(single)?;
+        Ok(Together::Written(stamps))
     }
 
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
@@ -397,6 +465,36 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
         let items = found.into_iter().map(|item| Ok((keyed(&item)?, item)));
         let items = items.collect::<Result<_, _>>()?;
         Ok((items, answer.get_mut("LastEvaluatedKey").map(Value::take)))
+    }
+}
+
+impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
+    /// The action of a `TransactWriteItems` that makes `write`, and the
+    /// versionstamp it gives its key, where it sets one.
+    fn transacted(&self, write: &Write) -> Result<(Value, Option<Versionstamp>), StoreError> {
+        let table = json!({"TableName": self.table});
+        match write {
+            Write::Set {
+                key,
+                value,
+                expected,
+            } => {
+                let stamp = self.stamp()?;
+                let mut item = item(key)?;
+                item.insert("value".to_owned(), json!({"B": encode_base64(value)}));
+                item.insert("stamp".to_owned(), json!({"S": stamp}));
+                let mut put = expected.as_ref().map_or_else(absent, holding);
+                merge(&mut put, table);
+                merge(&mut put, json!({"Item": item}));
+                Ok((json!({"Put": put}), Some(Versionstamp(stamp))))
+            }
+            Write::Delete { key, expected } => {
+                let mut deleted = holding(expected);
+                merge(&mut deleted, table);
+                merge(&mut deleted, json!({"Key": item(key)?}));
+                Ok((json!({"Delete": deleted}), None))
+            }
+        }
     }
 }
 

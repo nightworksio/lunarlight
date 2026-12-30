@@ -36,10 +36,11 @@ fn scripted(answers: &[(u16, Value)]) -> ScriptedHttp {
         })
 }
 
-/// The store whose requests are answered with `answers`, in order.
+/// The store whose requests are answered with `answers`, in order, which
+/// draws the versionstamps of eight writes.
 fn store(answers: &[(u16, Value)]) -> DynamoDb<ScriptedHttp, FakeClock, FakeRandom> {
     let http = scripted(answers);
-    let random = FakeRandom::of(vec![0xab; 64]);
+    let random = FakeRandom::of(vec![0xab; 128]);
     DynamoDb::one_region_or_mrsc(
         table(None),
         credentials(),
@@ -50,7 +51,8 @@ fn store(answers: &[(u16, Value)]) -> DynamoDb<ScriptedHttp, FakeClock, FakeRand
     .unwrap()
 }
 
-/// What `store` was sent: each action, and what was asked of it.
+/// What `store` was sent: each action, and what was asked of it. Each but a
+/// transaction names the table, and a transaction names it in each item.
 fn sent<C, R>(store: &DynamoDb<ScriptedHttp, C, R>) -> Vec<(String, Value)> {
     store.http.finish().unwrap();
     let sent = store.http.sent().into_iter().map(|request| {
@@ -62,7 +64,8 @@ fn sent<C, R>(store: &DynamoDb<ScriptedHttp, C, R>) -> Vec<(String, Value)> {
             .to_owned();
         let mut body: Value = serde_json::from_slice(&request.body).unwrap();
         let table = body.as_object_mut().unwrap().remove("TableName");
-        assert_eq!(table, Some(json!("notes")));
+        let named = (action != "TransactWriteItems").then(|| json!("notes"));
+        assert_eq!(table, named);
         (action, body)
     });
     sent.collect()
@@ -139,6 +142,122 @@ async fn a_key_is_deleted_where_the_item_is_as_expected() {
     });
     let asked = ("DeleteItem".to_owned(), asked);
     assert_eq!(sent(&kv), [asked.clone(), asked]);
+}
+
+/// A set that makes its key, one that replaces it, and a delete.
+fn batch() -> Vec<Write> {
+    vec![
+        Write::Set {
+            key: key(&["a"]),
+            value: vec![0, 0xff],
+            expected: None,
+        },
+        Write::Set {
+            key: key(&["b"]),
+            value: vec![],
+            expected: Some(stamp("s")),
+        },
+        Write::Delete {
+            key: key(&["c"]),
+            expected: stamp("t"),
+        },
+    ]
+}
+
+#[tokio::test]
+async fn a_batch_is_one_transaction_of_a_put_or_a_delete_for_each_write() {
+    let kv = store(&[(200, json!({}))]).in_one_region();
+    assert_eq!(kv.together(), 100);
+    let written = kv.write_together(batch()).await;
+    let made = Some(stamp(DRAWN));
+    assert_eq!(
+        written,
+        Ok(Together::Written(vec![made.clone(), made, None]))
+    );
+    let at = |name: &str| json!({"pk": {"S": format!("{name}/")}, "sk": {"S": "/"}});
+    let item = |name: &str, value: &str| {
+        let mut item = at(name);
+        merge(
+            &mut item,
+            json!({"value": {"B": value}, "stamp": {"S": DRAWN}}),
+        );
+        item
+    };
+    let holding = |stamp: &str| {
+        json!({
+            "TableName": "notes",
+            "ConditionExpression": "#stamp = :stamp",
+            "ExpressionAttributeNames": {"#stamp": "stamp"},
+            "ExpressionAttributeValues": {":stamp": {"S": stamp}},
+        })
+    };
+    let mut made = json!({
+        "TableName": "notes",
+        "ConditionExpression": "attribute_not_exists(#pk)",
+        "ExpressionAttributeNames": {"#pk": "pk"},
+    });
+    merge(&mut made, json!({"Item": item("a", "AP8=")}));
+    let mut replaced = holding("s");
+    merge(&mut replaced, json!({"Item": item("b", "")}));
+    let mut deleted = holding("t");
+    merge(&mut deleted, json!({"Key": at("c")}));
+    let asked = json!({"TransactItems": [
+        {"Put": made},
+        {"Put": replaced},
+        {"Delete": deleted},
+    ]});
+    assert_eq!(sent(&kv), [("TransactWriteItems".to_owned(), asked)]);
+}
+
+#[tokio::test]
+async fn a_cancelled_batch_names_the_write_whose_condition_did_not_hold() {
+    let cancelled = |codes: &[&str]| {
+        let reasons: Vec<Value> = codes.iter().map(|code| json!({"Code": code})).collect();
+        let body = json!({
+            "__type": "com.amazonaws.dynamodb.v20120810#TransactionCanceledException",
+            "CancellationReasons": reasons,
+        });
+        (400, body)
+    };
+    let kv = store(&[
+        cancelled(&["None", "ConditionalCheckFailed", "None"]),
+        cancelled(&["None", "None", "None", "ConditionalCheckFailed"]),
+        cancelled(&["None", "TransactionConflict", "None"]),
+        (400, serde_json::from_str::<Value>(UNEXPECTED).unwrap()),
+    ])
+    .in_one_region();
+    let moved = Together::Moved {
+        place: 1,
+        key: key(&["b"]),
+    };
+    assert_eq!(kv.write_together(batch()).await, Ok(moved));
+    let unsent = kv.write_together(batch()).await.unwrap_err();
+    assert_eq!(unsent.failed(), FailedKind::Unavailable);
+    let conflict = kv.write_together(batch()).await.unwrap_err();
+    assert_eq!(conflict.failed(), FailedKind::Unavailable);
+    let single = kv.write_together(batch()).await.unwrap_err();
+    assert_eq!(single.failed(), FailedKind::Refused);
+    assert_eq!(sent(&kv).len(), 4);
+}
+
+#[tokio::test]
+async fn a_store_that_may_be_over_several_regions_writes_nothing_together() {
+    let kv = store(&[]);
+    assert_eq!(kv.together(), 0);
+    let refused = kv.write_together(batch()).await.unwrap_err();
+    assert_eq!(refused.failed(), FailedKind::Refused);
+    assert_eq!(
+        kv.write_together(Vec::new()).await,
+        Ok(Together::Written(Vec::new()))
+    );
+    let most = (0..=100).map(|number| Write::Delete {
+        key: key(&[number.to_string().as_str()]),
+        expected: stamp("s"),
+    });
+    let kv = kv.in_one_region();
+    let refused = kv.write_together(most.collect()).await.unwrap_err();
+    assert_eq!(refused.failed(), FailedKind::Refused);
+    assert!(sent(&kv).is_empty());
 }
 
 #[tokio::test]

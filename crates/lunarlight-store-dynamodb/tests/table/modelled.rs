@@ -2,7 +2,7 @@
 
 use lunarlight_rand::{SystemRandom, Undrawn};
 use lunarlight_secret::Secret;
-use lunarlight_store::{Cursor, FailedKind, Kv as _, PageSize, StoreError};
+use lunarlight_store::{Cursor, FailedKind, Kv as _, PageSize, StoreError, Together, Write};
 use lunarlight_store_dynamodb::{Credentials, DynamoDb, Table};
 use lunarlight_testkit::conformance::{
     kv_conformance, lease_conformance, limit_conformance, reads_a_page_alone,
@@ -176,6 +176,63 @@ async fn a_list_is_read_page_by_page_whichever_way_it_is_read() {
     let all = kv.list(&[]).await.unwrap();
     assert_eq!(all.len(), 6);
     assert_eq!(model.items(), 6);
+}
+
+/// A table in one region takes a transaction, and the store over it is
+/// held to every batch the suite writes; over one that may be of several
+/// regions it writes nothing together, and the suite holds it to that.
+#[tokio::test]
+async fn a_store_in_one_region_writes_keys_together_in_one_transaction() {
+    let url = "https://dynamodb.eu-west-1.amazonaws.com/";
+    let model = model(url, "eu-west-1");
+    let kv = store(&model, "eu-west-1", None, "the secret").in_one_region();
+    assert_eq!(kv.together(), 100);
+    kv_conformance().run(&kv).await.unwrap();
+    let anywhere = store(&model, "eu-west-1", None, "the secret");
+    assert_eq!(anywhere.together(), 0);
+    let made = |name: &str| Write::Set {
+        key: key(&["notes", name]),
+        value: b"made".to_vec(),
+        expected: None,
+    };
+    let before = model.asked().0;
+    let refused = anywhere.write_together(vec![made("a")]).await.unwrap_err();
+    assert_eq!(refused.failed(), FailedKind::Refused);
+    assert_eq!(
+        model.asked().0,
+        before,
+        "a store that writes nothing together asked"
+    );
+    let written = kv.write_together(vec![made("a"), made("b")]).await.unwrap();
+    assert!(matches!(written, Together::Written(ref stamps) if stamps.len() == 2));
+    assert_eq!(model.asked().0 - before, 1, "a batch is one request");
+}
+
+/// A transaction DynamoDB cancels for a reason that says to ask again is
+/// unavailable, and one it cancels for any other is refused; neither writes.
+#[tokio::test]
+async fn a_transaction_dynamodb_did_not_make_is_answered_by_why() {
+    let url = "https://dynamodb.eu-west-1.amazonaws.com/";
+    let model = model(url, "eu-west-1");
+    let kv = store(&model, "eu-west-1", None, "the secret").in_one_region();
+    let batch = || {
+        vec![Write::Set {
+            key: key(&["notes", "a"]),
+            value: b"a".to_vec(),
+            expected: None,
+        }]
+    };
+    for (kind, failed) in [
+        ("TransactionConflictException", FailedKind::Unavailable),
+        ("ValidationException", FailedKind::Refused),
+    ] {
+        model.failing(Some(("TransactWriteItems", 400, kind)));
+        let error = kv.write_together(batch()).await.unwrap_err();
+        assert_eq!(error.failed(), failed, "{kind}");
+        assert!(!format!("{error:?}").contains("token"), "{error:?}");
+    }
+    model.failing(None);
+    assert_eq!(model.items(), 0);
 }
 
 #[tokio::test]
