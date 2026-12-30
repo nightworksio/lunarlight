@@ -99,8 +99,10 @@ Its steps, each named where it fails with why and what to do:
 1. `options`: the page, each file and the pins are read, before anything is
    compiled.
 2. `tools`: `wasm-bindgen` and `wasm-opt`, each at one version. One on the
-   PATH that says it is that version is taken; any other is downloaded, held
-   to the SHA-256 of its pin before it is unpacked, and kept.
+   PATH that says it is that version is taken, and is not held to the pin's
+   digest; any other is downloaded, held to the SHA-256 of its pin before
+   it is unpacked, and kept. With `--only-downloaded` each is taken only as
+   downloaded and kept.
 3. `compile`: cargo builds the crate for wasm32-unknown-unknown, small and as
    one, each path of the machine written from a neutral root. It is the
    library, a `cdylib`, or the binary that is named, and a crate without it is
