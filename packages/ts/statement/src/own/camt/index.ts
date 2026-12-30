@@ -17,6 +17,7 @@ import {
     xmlOwnText as ownText,
     XmlReader as Reader,
     type XmlRefusal as Refusal,
+    append,
 } from '@nightworksio/lunarlight-shared';
 
 import type { Account, Balance } from '../../statement.ts';
@@ -238,7 +239,7 @@ class Reading {
                 if (booked === undefined) {
                     being.notBooked++;
                 } else {
-                    open.entries.push(...booked);
+                    append(open.entries, booked);
                 }
                 break;
             }
