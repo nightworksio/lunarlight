@@ -466,9 +466,10 @@ layer's feature.
 The bindings and the harnesses, which run the components to prove them (the
 fuzz targets, and the probes that answer for Rust in TypeScript tests), stand
 above it. They may use any component and the `lunarlight` crate, and none
-uses them. `php`, `c`, `python`, `wasm` and `wit` reach every engine
-through `bridge`, the surface of JSON and bytes that a binding to any
-language is a layer over, and stand a rank above it.
+uses them. `c`, `python`, `wasm` and `wit` reach every engine through
+`bridge`, the surface of JSON and bytes that a host which cannot call Rust
+is a layer over, and stand a rank above it. `php` calls each crate's typed
+API (ADR-0017).
 
 Above the harnesses, the tools: programs a project that builds on
 Lunarlight runs, made of components (`check`, `shots`,
@@ -534,10 +535,11 @@ with its own code otherwise. Where the extension does, its classes answer
 for the component, and a component it does not carry has no PHP of its
 own.
 
-Every binding is glue: over `bridge`, or, for a component the
-extension alone carries, over its crate. A port only the host can answer
-is asked through the bridge's question loop, or, where the extension
-wraps a crate, called as the crate calls its port.
+Every binding is glue. PHP's extension, whose classes are PHP's API, is
+glue over each crate's typed API, and calls a port only PHP can answer as
+the crate calls its port (ADR-0017). Every other binding is glue over
+`bridge`, and a port only its host can answer is asked through the
+bridge's question loop.
 
 No credential crosses the bridge as text. A key, a token, a value a
 redactor knows or a gate looks for, a value learned, a header that carries
@@ -573,13 +575,13 @@ there, so no credential is written into the JSON either way.
 | `cloudevents` | package | yes | no | yes | yes | package | package | package | An event is a few kilobytes read or written once for each message, which crossing into the module costs more than. In PHP the extension is the one implementation, over the crate itself, and a message's headers are `http`'s. Over the bridge an event crosses as its parts, whose data is the text that writes it, and a package hands over the headers of the event alone, so no credential crosses. |
 | `json` | package | yes | no | no | no | no | no | no | A document is read, edited or written once for each file or message, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `problem` | package | yes | no | yes | yes | package | package | package | Values, small in every language: in TypeScript crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. The C ABI and Python carry it so a host writes a problem's document, its exit code and a retry's wait as every language does, and Go's package is a layer over it. |
-| `trace` | package | yes | no | yes | yes | package | package | package | Traces, metrics and logs, a few attributes told of each piece of work: in TypeScript crossing into the module costs more than the work, and a Worker is a target, so the package is the engine on its own. The extension, the C ABI and Python carry it over the bridge, each text through the bridge's redactor, the host telling the time and handing the random bytes of each span, and Go's package is a layer over the C ABI. A collector's address and headers cross the C ABI as secret handles, and come back as them. |
+| `trace` | package | yes | no | yes | yes | package | package | package | Traces, metrics and logs, a few attributes told of each piece of work: in TypeScript crossing into the module costs more than the work, and a Worker is a target, so the package is the engine on its own. The extension carries it over the crate, each text through its redactor; the C ABI and Python carry it over the bridge, each text through the bridge's redactor, the host telling the time and handing the random bytes of each span, and Go's package is a layer over the C ABI. A collector's address and headers cross the C ABI as secret handles, and come back as them. |
 | `activitypub` | package | yes | no | no | no | no | no | no | Requests and answers and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `gateway` | package | yes | no | no | no | no | no | no | Sessions that answer each frame with the effects to carry out: a few kilobytes read for each message, which crossing into a binding costs more than. In PHP the extension is the one implementation, as it is of every component PHP has; the drivers over a socket are Rust's alone. |
 | `mail` | package | yes | no | no | no | no | no | no | Messages written, a dialogue and a provider's requests: a few kilobytes read or written for each message, which crossing into a binding costs more than. In PHP the extension is the one implementation, as it is of every component PHP has; `deliver`, over a connection, is Rust's alone. |
 | `oauth` | package | yes | no | no | no | no | no | no | Requests and answers, tokens and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. In PHP the extension is the one implementation, as it is of every component PHP has: a request and an answer are `http`'s, a client a callable that sends a request and answers its response, and every credential a `secret`'s secret no printer of PHP reaches. |
 | `forge` | package | no | no | no | no | no | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
-| `cassette`, `doctor` | package | yes | no | yes | yes | package | package | package | Formats a test or a tool in any language writes and reads, a report rendered once for each run and a cassette read once for each test, which crossing into the module costs more than. The extension, the C ABI and Python carry them over the bridge: a recorder asks the host's own client to send through the question loop, and every secret a report or a request holds is lent beside it. In PHP a request and an answer are `http`'s, and a recorder's client a callable. |
+| `cassette`, `doctor` | package | yes | no | yes | yes | package | package | package | Formats a test or a tool in any language writes and reads, a report rendered once for each run and a cassette read once for each test, which crossing into the module costs more than. The C ABI and Python carry them over the bridge: a recorder asks the host's own client to send through the question loop, and every secret a report or a request holds is lent beside it. The extension carries them over the crates: a request and an answer are `http`'s, a recorder's client a callable the crate's client port calls, and a secret stays `secret`'s. |
 | `egress` | no | yes | no | yes | yes | package | package | package | Where a connection may be made, judged once for each connection, before it is dialled. A host that dials for itself asks the C ABI, its resolver answering through the question loop, as Go's package and Python's do; a TypeScript host's `fetch` dials and resolves for itself. PHP's extension carries the policy, and a WebSocket that `egress-tokio` opens under it, each call blocking (ADR-0013). A tunnel's proxy head is Rust's alone. |
 | `egress-tokio` | no | yes | no | no | no | no | no | no | The WebSocket a native process opens under the policy, which PHP's extension carries with each call blocking on a runtime of its own (ADR-0013). TypeScript's host opens its own; every other connection of the adapter, a request or a stream, is Rust's alone. |
 | `config` | package | yes | no | no | no | no | no | no | Text read where the application is: a configuration a person wrote, read once or edited a value at a time. The package answers the vectors with its own code. In PHP the extension is the one implementation, as it is of every component PHP has. |
