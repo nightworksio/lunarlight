@@ -163,7 +163,7 @@ def delivered(given: dict[str, Any]) -> Verified:
 
 
 def proven(verified: Verified) -> dict[str, Any]:
-    return {"proof": verified.proof, "id": verified.id}
+    return {"proof": verified.proof, "id": verified.id, "key": verified.key, "digest": verified.digest}
 
 
 def key(given: dict[str, Any]) -> Key | PrivateKey:
@@ -332,7 +332,10 @@ def resigned(
     assert again, f"{case}: no key signs it"
     for written, keys in again:
         sent = {**given, "headers": written, "keys": keys}
-        assert {"ok": proven(delivered(sent))} == expected, case
+        # The keys it is signed again with are this test's own, so the key
+        # that held is not the vector's to say.
+        answered = {field: value for field, value in proven(delivered(sent)).items() if field != "key"}
+        assert answered == {field: value for field, value in expected["ok"].items() if field != "key"}, case
         signed[name] += 1
         if carries(carried, written):
             reproduced[name] += 1
