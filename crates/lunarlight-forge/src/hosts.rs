@@ -11,7 +11,7 @@
 
 use lunarlight_http::{Base, Plain};
 
-use crate::api::{Forge, public_api};
+use crate::api::{Api, Forge, public_api};
 use crate::error::{Error, Kind};
 
 /// The host of GitHub's public instance, github.com.
@@ -87,6 +87,56 @@ pub fn api_of(forge: Forge, host: &str) -> Result<String, Error> {
         Forge::GitLab => format!("https://{host}/api/v4"),
         Forge::Forgejo => format!("https://{host}/api/v1"),
     })
+}
+
+/// The API `forge` answers at for the instance whose web pages are below
+/// `root`, written as `lunarlight-oauth`'s `Instance::at` takes the same
+/// instance: `https://git.example`, or `https://example.com/gitlab` for a
+/// GitLab or a Forgejo installed below a path of its host. A root that is
+/// an origin alone is read as its host is by [`api_of`]; one with a path
+/// keeps it as it is written, but for a `/` at its end, and its API is
+/// below it, at `/api/v4` on GitLab and `/api/v1` on Forgejo. So every URL
+/// of that API keeps the path.
+///
+/// # Errors
+///
+/// [`Kind::BadUrl`] where `root` is no `https` URL a token may be sent
+/// below: any other scheme, a login, a query or a fragment; where its path
+/// is one a client would send as another, as one with `..` in it; and
+/// where it has a path and the forge is GitHub, whose servers each have a
+/// host of their own.
+pub fn api_at(forge: Forge, root: &str) -> Result<String, Error> {
+    let refused = || Error::new(Kind::BadUrl);
+    let read = Base::new(root, Plain::Refused).map_err(|_| refused())?;
+    if read.is_origin() {
+        let origin = read.origin();
+        let host = origin.strip_prefix("https://").ok_or_else(refused)?;
+        return api_of(forge, host);
+    }
+    let below = match forge {
+        Forge::GitHub => return Err(refused()),
+        Forge::GitLab => "/api/v4",
+        Forge::Forgejo => "/api/v1",
+    };
+    let api = format!("{}{below}", read.as_str().trim_end_matches('/'));
+    if read.holds(&api) {
+        Ok(api)
+    } else {
+        Err(refused())
+    }
+}
+
+impl Api {
+    /// The API of the instance of `forge` whose web pages are below `root`,
+    /// as [`api_at`] finds it: the same instance address a sign-in to it is
+    /// asked at, its path kept on every request.
+    ///
+    /// # Errors
+    ///
+    /// As [`api_at`] refuses.
+    pub fn instance(forge: Forge, root: &str) -> Result<Self, Error> {
+        Self::at(forge, &api_at(forge, root)?)
+    }
 }
 
 /// The forge whose web pages are at `host`, where it is known by its host
@@ -219,6 +269,69 @@ mod tests {
             "https://gitlab.com/api/v3"
         );
         assert!(is_server(Forge::GitHub, "http://localhost:3000/api/v3"));
+    }
+
+    #[test]
+    fn an_instance_below_a_path_keeps_it_on_its_api() {
+        for (forge, root, api) in [
+            (
+                Forge::GitLab,
+                "https://example.com/gitlab",
+                "https://example.com/gitlab/api/v4",
+            ),
+            (
+                Forge::GitLab,
+                "https://example.com/gitlab/",
+                "https://example.com/gitlab/api/v4",
+            ),
+            (
+                Forge::Forgejo,
+                "https://Example.com:8443/git",
+                "https://Example.com:8443/git/api/v1",
+            ),
+            (Forge::GitLab, "https://gitlab.com", GITLAB_API),
+            (Forge::GitHub, "https://github.com/", GITHUB_API),
+            (
+                Forge::GitHub,
+                "https://acme.ghe.com",
+                "https://api.acme.ghe.com",
+            ),
+            (
+                Forge::GitHub,
+                "https://ghe.example",
+                "https://ghe.example/api/v3",
+            ),
+            (Forge::Forgejo, "https://codeberg.org", CODEBERG_API),
+        ] {
+            assert_eq!(api_at(forge, root).unwrap(), api, "{root}");
+            assert_eq!(Api::instance(forge, root).unwrap().base(), api, "{root}");
+        }
+        let api = Api::instance(Forge::GitLab, "https://example.com/gitlab").unwrap();
+        let request = api
+            .asking(lunarlight_http::Method::Get, "/version")
+            .unwrap();
+        assert_eq!(
+            request.url.expose().as_str(),
+            "https://example.com/gitlab/api/v4/version"
+        );
+        for (forge, refused) in [
+            (Forge::GitHub, "https://ghe.example/github"),
+            (Forge::GitLab, "http://example.com/gitlab"),
+            (Forge::GitLab, "https://user@example.com/gitlab"),
+            (Forge::GitLab, "https://example.com/gitlab?x"),
+            (Forge::GitLab, "https://example.com/gitlab#x"),
+            (Forge::GitLab, "https://example.com/a/../gitlab"),
+            (Forge::GitLab, "example.com/gitlab"),
+            (Forge::Forgejo, "ftp://example.com/git"),
+        ] {
+            assert_eq!(
+                api_at(forge, refused).unwrap_err().reason(),
+                Kind::BadUrl,
+                "{refused}"
+            );
+            let made = Api::instance(forge, refused).map(|_| ());
+            assert_eq!(made.map_err(|e| e.reason()), Err(Kind::BadUrl), "{refused}");
+        }
     }
 
     #[test]
