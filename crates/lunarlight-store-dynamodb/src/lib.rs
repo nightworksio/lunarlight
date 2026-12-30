@@ -1,4 +1,4 @@
-//! Layer 3, edges, adapter: the key-value port over an Amazon DynamoDB table.
+//! Layer 3, edges, backend: the key-value port over an Amazon DynamoDB table.
 //!
 //! [`DynamoDb`] is a [`Kv`](lunarlight_store::Kv) that calls DynamoDB's own API
 //! through any [`Http`](lunarlight_http::Http) and signs each request itself,
@@ -45,6 +45,9 @@
 //! allowed as `dynamodb:ConditionCheckItem`.
 
 #![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
 
 mod answer;
 mod key;
