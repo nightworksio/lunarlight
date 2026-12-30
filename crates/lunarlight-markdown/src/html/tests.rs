@@ -639,18 +639,20 @@ fn plain_text_leaves_out_what_a_terminal_acts_on() {
     assert_eq!(plain("<p>plain</p>"), "plain");
 }
 
-/// A vertical tab or a no-break space a reference gives is text, and is
-/// kept at the ends as well: the `+` after it is no marker, so is not
-/// escaped, and trimmed off it would start a list. The first is what
-/// fuzzing found.
+/// A vertical tab or a no-break space a reference gives is text in
+/// Markdown, and is kept at the ends as well: the `+` after it is no
+/// marker, so is not escaped, and trimmed off it would start a list. The
+/// first is what fuzzing found. Plain text leaves the vertical tab out, as
+/// it leaves out every control but a tab and a line feed.
 #[test]
 fn a_character_only_unicode_calls_space_is_kept_at_the_ends() {
     assert_eq!(md(" &#11+&#11"), "\u{b}+\u{b}");
-    assert_eq!(plain(" &#11+&#11"), "\u{b}+\u{b}");
+    assert_eq!(plain(" &#11+&#11"), "+");
+    assert_eq!(plain(" &nbsp;+&nbsp;"), "\u{a0}+\u{a0}");
     assert_eq!(title(" &#11+&#11"), "+");
     assert_eq!(md("&nbsp;+ <br>"), "\u{a0}+");
     assert_eq!(md("+&#11"), "\\+\u{b}");
-    assert_eq!(super::text_flattened(" &#11+&#11", 128), "\u{b}+\u{b}");
+    assert_eq!(super::text_flattened(" &#11+&#11", 128), "+");
 }
 
 #[cfg(feature = "parse")]
