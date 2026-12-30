@@ -1011,7 +1011,6 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-http",
  "lunarlight-json",
- "lunarlight-lines",
  "lunarlight-lock",
  "lunarlight-port",
  "lunarlight-problem",

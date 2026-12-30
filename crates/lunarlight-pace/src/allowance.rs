@@ -32,7 +32,7 @@ impl Currency {
     pub const BYTES: Self = Self::new("byte", "bytes");
     /// The tokens a language model counts.
     pub const TOKENS: Self = Self::new("token", "tokens");
-    /// Characters, counted as a [`Measure`](crate::Measure) the caller
+    /// Characters, counted as a `lunarlight-lines` `Measure` the caller
     /// chooses counts them.
     pub const CHARACTERS: Self = Self::new("character", "characters");
 
