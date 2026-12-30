@@ -72,7 +72,7 @@ import {
 const READS: Readonly<Record<string, readonly string[]>> = {
     agree: ['private', 'public'],
     'agreement-public': ['private'],
-    seal: ['under', 'purpose', 'bound', 'plain', 'nonce', 'cipher'],
+    seal: ['under', 'purpose', 'bound', 'plain', 'drawn', 'cipher'],
     open: ['under', 'purpose', 'bound', 'sealed', 'cipher'],
     'push-seal': ['public', 'auth', 'plain', 'padding', 'drawn'],
     'push-open': ['private', 'auth', 'sealed'],
@@ -212,7 +212,7 @@ async function pushed(kind: string, input: Fields): Promise<Bytes> {
     });
     switch (kind) {
         case 'seal':
-            return seal(shared(), sealing(), bytes(input['plain']), drawing(text(input['nonce'])));
+            return seal(shared(), sealing(), bytes(input['plain']), drawing(text(input['drawn'])));
         case 'open':
             return (await open(shared(), sealing(), bytes(input['sealed']))).expose();
         case 'agree':
