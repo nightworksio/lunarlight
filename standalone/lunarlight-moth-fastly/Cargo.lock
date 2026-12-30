@@ -662,6 +662,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-lines",
+ "lunarlight-number",
  "lunarlight-said",
 ]
 
@@ -893,6 +894,10 @@ dependencies = [
 
 [[package]]
 name = "lunarlight-named"
+version = "0.0.0"
+
+[[package]]
+name = "lunarlight-number"
 version = "0.0.0"
 
 [[package]]

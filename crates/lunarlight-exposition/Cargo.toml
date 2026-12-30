@@ -21,6 +21,9 @@ lunarlight-http.workspace = true
 lunarlight-json.workspace = true
 # Why a text is refused, and where.
 lunarlight-lines.workspace = true
+# A double cut to a whole number of milliseconds, and a whole sample written
+# as a double, exactly.
+lunarlight-number.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true

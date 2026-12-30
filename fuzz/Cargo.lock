@@ -1116,6 +1116,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-lines",
+ "lunarlight-number",
  "lunarlight-said",
 ]
 
