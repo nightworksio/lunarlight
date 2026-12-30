@@ -11,7 +11,7 @@ import {
     utf8,
 } from '@nightworksio/lunarlight-shared';
 import { civil } from '@nightworksio/lunarlight-calendar';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message } from '@nightworksio/lunarlight-said';
 
 import * as messages from '../messages.ts';
 import { CryptoError } from '../agreement.ts';
@@ -138,18 +138,11 @@ const MADE_SAID: Readonly<Record<MadeReason, () => Message>> = {
  * certificate too large to be read is refused with the {@link X509Error} `too_large`, and a key
  * the implementation of the ports refuses with its `CryptoError`.
  */
-export class MadeError extends Error implements Says {
+export class MadeError extends KindedError<MadeReason> {
     override readonly name = 'MadeError';
-    /** Why, by the name a vector expects. */
-    readonly kind: MadeReason;
-    /** What it says, in no language. */
-    readonly said: Said;
 
     constructor(kind: MadeReason) {
-        const message = MADE_SAID[kind]();
-        super(message.english);
-        this.kind = kind;
-        this.said = message.said;
+        super(kind, MADE_SAID[kind]());
     }
 }
 
