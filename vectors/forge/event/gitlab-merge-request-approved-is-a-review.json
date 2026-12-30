@@ -1,6 +1,6 @@
 {
   "component": "forge",
-  "case": "event/gitlab-merge-request-approved-is-other",
+  "case": "event/gitlab-merge-request-approved-is-a-review",
   "input": {
     "headers": [
       [
@@ -51,9 +51,29 @@
           "template": null,
           "language": null
         },
-        "action": "other",
         "said": "approved",
-        "before": null,
+        "actor": {
+          "login": "root",
+          "bot": false
+        },
+        "action": "submitted",
+        "review": {
+          "id": null,
+          "author": {
+            "login": "root",
+            "bot": false,
+            "id": 1
+          },
+          "state": "approved",
+          "said": "approved",
+          "commit": null,
+          "association": null,
+          "official": null,
+          "dismissed": false,
+          "submitted": null
+        },
+        "body": null,
+        "url": null,
         "pull": {
           "number": 1,
           "title": "MS-Viewport",
