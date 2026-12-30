@@ -124,11 +124,12 @@ fn umbrella(library: Option<PathBuf>) -> Package {
             "x",
             "/root",
             &[
-                ("default", &["base", "values", "b-host"]),
+                ("default", &["base", "values", "b-host", "b-extra"]),
                 ("base", &["a"]),
                 ("values", &["b"]),
                 ("a", &["dep:x-a"]),
-                ("b", &["dep:x-b", "x-b/extra"]),
+                ("b", &["dep:x-b"]),
+                ("b-extra", &["b", "x-b?/extra"]),
                 ("b-host", &["dep:x-b-host"]),
                 ("problem", &["x-b?/problem", "x-b-host?/problem"]),
             ],
@@ -218,7 +219,7 @@ fn a_feature_that_turns_on_something_else_is_named() {
     );
     other.features.insert(
         "default".to_owned(),
-        vec!["base".to_owned(), "values".to_owned()],
+        vec!["base".to_owned(), "values".to_owned(), "b-extra".to_owned()],
     );
     assert_eq!(
         found(other, binding()),
@@ -376,6 +377,49 @@ fn a_binding_carries_the_components_it_has_a_feature_for() {
     assert_eq!(
         found(umbrella(Some(library)), no_layer),
         ["x-bind's feature `values` does not turn `b` on, a core crate of its layer"]
+    );
+}
+
+#[test]
+fn a_whole_carrier_has_a_part_for_every_feature_a_component_s_crate_makes_optional() {
+    let scratch = Scratch::new("every-part");
+    let library = scratch.library(LIBRARY);
+    let judged = |umbrella: Package, declared: &[(&str, &[&str])]| {
+        let mut tree = workspace(umbrella, binding());
+        for package in &mut tree.packages {
+            if package.name == "x-b" {
+                package.features.extend(features(declared));
+            }
+        }
+        findings(&TABLE, &tree, &CARRIERS).expect("the library is read")
+    };
+    let mut partless = umbrella(Some(library.clone()));
+    partless.features.remove("b-extra");
+    partless.features.insert(
+        "default".to_owned(),
+        vec!["base".to_owned(), "values".to_owned(), "b-host".to_owned()],
+    );
+    assert_eq!(
+        judged(partless, &[]),
+        [
+            "x has no feature `b-extra` for the feature `extra` of x-b; add `b-extra = [\"b\", \"x-b?/extra\"]` and turn it on by default"
+        ],
+        "the binding carries `b` without the part, and is held to no part it does not name"
+    );
+    // Its default and its fakes are no parts, and neither is `problem`,
+    // which reaches across the components.
+    assert_eq!(
+        judged(
+            umbrella(Some(library.clone())),
+            &[("default", &["extra"]), ("testing", &[])]
+        ),
+        [] as [String; 0]
+    );
+    assert_eq!(
+        judged(umbrella(Some(library)), &[("host", &[])]),
+        [
+            "x-b's feature `host` would be the part `b-host` of x, which is the name of x-b-host; rename the feature"
+        ]
     );
 }
 
@@ -538,7 +582,12 @@ fn a_core_crate_in_a_layer_with_no_feature_is_named() {
     umbrella.features.remove("values");
     umbrella.features.insert(
         "default".to_owned(),
-        vec!["base".to_owned(), "b".to_owned(), "b-host".to_owned()],
+        vec![
+            "base".to_owned(),
+            "b".to_owned(),
+            "b-host".to_owned(),
+            "b-extra".to_owned(),
+        ],
     );
     assert_eq!(
         findings(&TABLE, &workspace(umbrella, binding()), &carriers).expect("the library is read"),
