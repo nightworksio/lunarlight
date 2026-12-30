@@ -190,9 +190,17 @@ trait OAuthResourceCases
         $issuer = $input->maybe('issuer');
         [$audiences, $prefixes] = [$input->texts('audiences'), $input->texts('prefixes')];
         $settings = [];
-        foreach (['leeway' => 'leeway', 'keep' => 'keep', 'keep_refused' => 'keepRefused'] as $name => $setting) {
+        foreach (
+            [
+                'leeway' => static fn(Introspector $api, int $seconds): Introspector => $api->leeway($seconds),
+                'keep' => static fn(Introspector $api, int $seconds): Introspector => $api->keep($seconds),
+                'keep_refused' => static fn(Introspector $api, int $seconds): Introspector => $api->keepRefused(
+                    $seconds,
+                ),
+            ] as $name => $setting
+        ) {
             if ($input->has($name)) {
-                $settings[$setting] = $input->number($name);
+                $settings[] = [$setting, $input->number($name)];
             }
         }
         $steps = array_map(
@@ -209,8 +217,8 @@ trait OAuthResourceCases
             foreach ($prefixes as $prefix) {
                 $api = $api->prefix($prefix);
             }
-            foreach ($settings as $setting => $seconds) {
-                $api = $api->{$setting}($seconds);
+            foreach ($settings as [$setting, $seconds]) {
+                $api = $setting($api, $seconds);
             }
             $answers = [];
             foreach ($steps as [$at, $token, $answer]) {

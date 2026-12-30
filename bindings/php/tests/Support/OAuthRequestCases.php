@@ -99,7 +99,7 @@ trait OAuthRequestCases
                 };
             }
 
-            return $set($grant);
+            return self::settled($grant, $set);
         };
     }
 
@@ -172,7 +172,7 @@ trait OAuthRequestCases
                 };
             }
 
-            return $set($made);
+            return self::settled($made, $set);
         };
     }
 
@@ -195,7 +195,7 @@ trait OAuthRequestCases
                 };
             }
 
-            return $set($made);
+            return self::settled($made, $set);
         };
     }
 

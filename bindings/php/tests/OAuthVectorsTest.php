@@ -46,6 +46,13 @@ use RuntimeException;
  *
  * The cases of each family are answered by a trait of its own in `Support/`, `OAuth<Family>Cases`,
  * and what the families share is here.
+ *
+ * @phpstan-type Setting (
+ *     array{'order', list<string>}
+ *     | array{'encoding', string}
+ *     | array{'within', int}
+ *     | array{'agent', string}
+ * )
  */
 final class OAuthVectorsTest extends VectorsTestCase
 {
@@ -103,7 +110,7 @@ final class OAuthVectorsTest extends VectorsTestCase
             'assertion' => self::assertion($input),
             'pkce' => self::pkce($input),
             'authorization' => self::authorization($input),
-            'callback' => self::callback($input),
+            'callback' => self::cameBack($input),
             'discovery' => $part === 'url' ? self::discoveryUrl($input) : self::discoveryRead($input),
             'device' => match ($part) {
                 'read' => self::deviceRead($input),
@@ -210,7 +217,9 @@ final class OAuthVectorsTest extends VectorsTestCase
         return array_map(static function (mixed $param): array {
             \assert(\is_array($param) && \is_string($param[0]) && \is_string($param[1]));
 
-            return [$param[0], $param[1], (string) ($param[2] ?? '')];
+            $with = $param[2] ?? '';
+
+            return [$param[0], $param[1], \is_string($with) ? $with : throw new RuntimeException('a value is a text')];
         }, $input->list('params'));
     }
 
@@ -252,33 +261,44 @@ final class OAuthVectorsTest extends VectorsTestCase
      * What sets a request: `allowing_http` where `input` asks, and every setting of `input`, and
      * of its `again` after them.
      *
-     * @return Closure(Grant|DeviceAuthorization|Revocation): (Grant|DeviceAuthorization|Revocation)
+     * @return array{bool, list<Setting>}
      */
-    private static function set(Input $input): Closure
+    private static function set(Input $input): array
     {
-        $allowing = self::allowingHttp($input);
-        $first = self::settings($input);
         $again = $input->has('again') ? self::settings($input->object('again')) : [];
 
-        return static function (Grant|DeviceAuthorization|Revocation $made) use ($allowing, $first, $again): object {
-            $made = $allowing ? $made->allowingHttp() : $made;
-            foreach ([...$first, ...$again] as [$setting, $value]) {
-                $made = match ($setting) {
-                    'order' => $made->order($value),
-                    'encoding' => $made->encoding(Encoding::from($value)),
-                    'within' => $made->within($value),
-                    default => $made->identified($value),
-                };
-            }
+        return [self::allowingHttp($input), [...self::settings($input), ...$again]];
+    }
 
-            return $made;
-        };
+    /**
+     * `made`, set as `set` says, which `set` reads from a vector's input.
+     *
+     * @param array{bool, list<Setting>} $set
+     *
+     * @return ($made is Grant ? Grant : ($made is DeviceAuthorization ? DeviceAuthorization : Revocation))
+     */
+    private static function settled(
+        Grant|DeviceAuthorization|Revocation $made,
+        array $set,
+    ): Grant|DeviceAuthorization|Revocation {
+        [$allowing, $settings] = $set;
+        $made = $allowing ? $made->allowingHttp() : $made;
+        foreach ($settings as $setting) {
+            $made = match ($setting[0]) {
+                'order' => $made->order($setting[1]),
+                'encoding' => $made->encoding(Encoding::from($setting[1])),
+                'within' => $made->within($setting[1]),
+                'agent' => $made->identified($setting[1]),
+            };
+        }
+
+        return $made;
     }
 
     /**
      * The order, the encoding, the bound and the agent `input` gives, each where it gives one.
      *
-     * @return list<array{string, mixed}>
+     * @return list<Setting>
      */
     private static function settings(Input $input): array
     {

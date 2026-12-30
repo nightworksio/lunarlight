@@ -132,7 +132,7 @@ final class OAuthPrintsNothingTest extends TestCase
                 static fn(): object => new OAuth\AccessTokens(
                     self::keys(),
                     'https://api.example',
-                    [Algorithm::fromJws('EdDSA')],
+                    [Algorithm::Ed25519],
                 ),
                 ...$held,
             ],

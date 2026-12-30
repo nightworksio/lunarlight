@@ -9,6 +9,7 @@ use Lunarlight\OAuth\Authorization;
 use Lunarlight\OAuth\State;
 use Lunarlight\OAuth\Verifier;
 use Lunarlight\Secret\Secret;
+use RuntimeException;
 
 /**
  * The cases of `vectors/oauth/` of a browser's authorization: PKCE, the URL it is sent to, and the
@@ -20,7 +21,7 @@ trait OAuthAuthorizationCases
     /** @return Closure(): array<string, string> */
     private static function pkce(Input $input): Closure
     {
-        $bytes = $input->has('bytes') ? pack('C*', ...array_map(\intval(...), $input->list('bytes'))) : null;
+        $bytes = $input->has('bytes') ? pack('C*', ...array_map(self::byte(...), $input->list('bytes'))) : null;
         $text = $input->maybe('verifier');
 
         return static function () use ($bytes, $text): array {
@@ -59,10 +60,16 @@ trait OAuthAuthorizationCases
     }
 
     /** @return Closure(): string */
-    private static function callback(Input $input): Closure
+    private static function cameBack(Input $input): Closure
     {
         [$url, $state, $issuer] = [$input->text('url'), $input->text('state'), $input->maybe('issuer')];
 
         return static fn(): string => Authorization::callback($url, new State(Secret::of($state)), $issuer)->expose();
+    }
+
+    /** `value` as a byte of `bytes`, which a vector writes as a number. */
+    private static function byte(mixed $value): int
+    {
+        return \is_int($value) ? $value : throw new RuntimeException('a byte is a number');
     }
 }

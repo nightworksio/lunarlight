@@ -31,9 +31,16 @@ trait OAuthKeyCases
     {
         $jwksUri = $input->has('jwks_uri') ? $input->maybe('jwks_uri') : self::ISSUER . '/keys';
         $settings = [];
-        foreach (['least', 'most', 'last', 'between'] as $setting) {
-            if ($input->has($setting)) {
-                $settings[$setting] = $input->number($setting);
+        foreach (
+            [
+                'least' => static fn(ProviderKeys $keys, int $seconds): ProviderKeys => $keys->least($seconds),
+                'most' => static fn(ProviderKeys $keys, int $seconds): ProviderKeys => $keys->most($seconds),
+                'last' => static fn(ProviderKeys $keys, int $seconds): ProviderKeys => $keys->last($seconds),
+                'between' => static fn(ProviderKeys $keys, int $seconds): ProviderKeys => $keys->between($seconds),
+            ] as $name => $setting
+        ) {
+            if ($input->has($name)) {
+                $settings[] = [$setting, $input->number($name)];
             }
         }
         $bytes = $input->has('most_bytes') ? $input->number('most_bytes') : null;
@@ -54,8 +61,8 @@ trait OAuthKeyCases
                 JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES,
             );
             $keys = new ProviderKeys(Metadata::readAllowingHttp(new Response(200, null, $document), self::ISSUER));
-            foreach ($settings as $setting => $seconds) {
-                $keys = $keys->{$setting}($seconds);
+            foreach ($settings as [$setting, $seconds]) {
+                $keys = $setting($keys, $seconds);
             }
             $limits = new Limits();
             $limits = $bytes === null ? $limits : $limits->bytes($bytes);

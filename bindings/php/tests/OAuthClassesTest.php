@@ -45,6 +45,7 @@ use Lunarlight\Tests\Support\Tables;
 use Lunarlight\Tests\Support\Vector;
 use PHPUnit\Framework\TestCase;
 use Random\Randomizer;
+use ReflectionMethod;
 use RuntimeException;
 use stdClass;
 use TypeError;
@@ -180,7 +181,11 @@ final class OAuthClassesTest extends TestCase
     /** A callable is asked for before anything is sent through it. */
     public function testASenderIsACallable(): void
     {
-        $refused = Printing::thrown(static fn(): mixed => self::keys()->key('no-such-function', self::eddsa()));
+        // Handed through reflection, as no call written out may hand a text where a callable goes.
+        $key = new ReflectionMethod(ProviderKeys::class, 'key');
+        $refused = Printing::thrown(
+            static fn(): mixed => $key->invoke(self::keys(), 'no-such-function', self::eddsa()),
+        );
         self::assertSame(
             [TypeError::class, 'a callable that sends a Request was expected'],
             [$refused::class, $refused->getMessage()],
@@ -265,14 +270,17 @@ final class OAuthClassesTest extends TestCase
     public function testAnIntrospectorKeepsARefusalAsLongAsItIsTold(): void
     {
         foreach ([[self::introspector()->keepRefused(0), true], [self::introspector(), false]] as [$api, $again]) {
-            foreach ([0, 1] as $at) {
+            $refusedAt = static function (int $at) use ($api): Scripted {
                 $client = self::introspecting('{"active":false}');
                 $clock = self::at($at);
                 $refused = Printing::thrown(static fn(): mixed => $api->check($client, Secret::of('opaque'), $clock));
                 self::assertInstanceOf(Refused::class, $refused);
                 self::assertSame(RefusedKind::Inactive, $refused->kind);
-            }
-            self::assertSame($again, $client->asked());
+
+                return $client;
+            };
+            $refusedAt(0);
+            self::assertSame($again, $refusedAt(1)->asked());
         }
     }
 
@@ -283,7 +291,7 @@ final class OAuthClassesTest extends TestCase
     public function testATokenThatCouldNotBeCheckedSaysWhy(): void
     {
         $thrown = new RuntimeException('down');
-        $api = new AccessTokens(self::keys(), 'https://api.example', [Algorithm::fromJws('EdDSA')]);
+        $api = new AccessTokens(self::keys(), 'https://api.example', [self::eddsa()]);
         $refused = Printing::thrown(static fn(): mixed => $api->check(
             static fn(Request $request): never => throw $thrown,
             Secret::of(self::token()),
@@ -300,11 +308,13 @@ final class OAuthClassesTest extends TestCase
     /** A token that was taken grants its scopes, and one it lacks is challenged with `403`. */
     public function testATokenThatLacksAScopeIsChallengedAsForbidden(): void
     {
-        $api = new AccessTokens(self::keys(), 'https://api.example', [Algorithm::fromJws('EdDSA')]);
+        $api = new AccessTokens(self::keys(), 'https://api.example', [self::eddsa()]);
         $token = $api->check(self::answering(600, 'one'), Secret::of(self::token()), self::at(0));
         self::assertSame(['notes:read', 'notes:write'], $token->scopes);
         $token->granted(['notes:read']);
-        $refused = Printing::thrown(static fn(): mixed => $token->granted(['notes:delete']));
+        $refused = Printing::thrown(static function () use ($token): void {
+            $token->granted(['notes:delete']);
+        });
         self::assertInstanceOf(Refused::class, $refused);
         self::assertSame(
             [RefusedKind::InsufficientScope, BearerFault::InsufficientScope],
