@@ -110,6 +110,11 @@
 //! job that fails fails its invocation, which Lambda tries again as it does
 //! any it was not waited for.
 //!
+//! A job of a moment, `App::schedule_at`, has a rule of its name too, which
+//! fires as often as the job is to be looked at: each event asks its moment,
+//! and runs the job for it where it has come by the instant the rule fired
+//! at, and does nothing otherwise.
+//!
 //! # The runtime
 //!
 //! A host crate is where a runtime lives.

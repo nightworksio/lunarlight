@@ -144,21 +144,27 @@ impl<C: Send + Sync + 'static> Lambda<C> {
     /// The same, where each job's rule's name is one a rule may have.
     fn ruled(self) -> Result<Self, RuleError> {
         let unruled = self
-            .app
-            .jobs()
-            .find(|(name, _)| !is_rule(&format!("{}{name}", self.prefix)));
+            .named()
+            .find(|name| !is_rule(&format!("{}{name}", self.prefix)));
         match unruled {
-            Some((name, _)) => Err(RuleError::Job(name.to_owned())),
+            Some(name) => Err(RuleError::Job(name.to_owned())),
             None => Ok(self),
         }
     }
 
-    /// The name of the rule that starts each of the application's jobs, in
-    /// the order the jobs were added: what a deployment names its rules.
+    /// The names of the application's jobs: those of a schedule in the order
+    /// they were added, and then those of a moment.
+    fn named(&self) -> impl Iterator<Item = &str> {
+        let scheduled = self.app.jobs().map(|(name, _)| name);
+        scheduled.chain(self.app.moments())
+    }
+
+    /// The name of the rule that starts each of the application's jobs,
+    /// those of a schedule in the order they were added and then those of a
+    /// moment: what a deployment names its rules. The rule of a job of a
+    /// moment fires as often as the job is to be looked at, every minute say.
     pub fn rule_names(&self) -> impl Iterator<Item = String> + '_ {
-        self.app
-            .jobs()
-            .map(|(name, _)| format!("{}{name}", self.prefix))
+        self.named().map(|name| format!("{}{name}", self.prefix))
     }
 
     /// The same, with the batches of SQS's messages handed to
@@ -332,6 +338,10 @@ impl<C> fmt::Debug for Events<C> {
 impl<C: Send + Sync + 'static> Events<C> {
     /// The answer to `scheduled`: the job of its rule run for the instant
     /// it fired at, and `{}` where it did its work.
+    ///
+    /// The rule of a job of a moment is a look: the job runs for the moment
+    /// the application names where that has come by the instant the rule
+    /// fired at, and not at all otherwise, which is `{}` too.
     async fn fire(&self, scheduled: Scheduled) -> Result<SecretText, Failure> {
         let unknown = || {
             let said = format!(
@@ -343,7 +353,16 @@ impl<C: Send + Sync + 'static> Events<C> {
         let Some(name) = scheduled.rule.strip_prefix(self.prefix.as_str()) else {
             return Err(unknown());
         };
-        match self.app.fire(name, scheduled.due).await {
+        let fired = if self.app.moments().any(|moment| moment == name) {
+            let moment = self.app.moment(name).await;
+            match moment.filter(|moment| *moment <= scheduled.due) {
+                Some(moment) => self.app.fire(name, moment).await,
+                None => Ok(()),
+            }
+        } else {
+            self.app.fire(name, scheduled.due).await
+        };
+        match fired {
             Ok(()) => Ok(SecretText::plain("{}")),
             Err(JobError::Unknown { .. }) => Err(unknown()),
             Err(failed) => Err(Failure::new(JOB_FAILED, failed.to_string())),

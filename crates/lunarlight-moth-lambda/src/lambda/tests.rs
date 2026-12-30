@@ -411,6 +411,37 @@ fn a_rule_fires_the_job_of_its_name_for_the_instant_it_fired_at() {
 }
 
 #[test]
+fn the_rule_of_a_job_of_a_moment_runs_it_for_its_moment_once_that_came() {
+    // 2026-12-14T03:00:00Z, the instant the rule fires at in [`fired`].
+    let three = UNIX_EPOCH
+        .checked_add(Duration::from_hours(499_227))
+        .unwrap();
+    let held = Arc::new(Mutex::new(None));
+    let named = Arc::clone(&held);
+    let fires = Fires::default();
+    let app = App::new(Arc::clone(&fires)).schedule_at(
+        "post",
+        move |_| {
+            let moment = *named.lock().unwrap();
+            async move { Ok::<_, io::Error>(moment) }
+        },
+        tidy,
+    );
+    let lambda = Lambda::new(app.unwrap()).unwrap();
+    assert_eq!(lambda.rule_names().collect::<Vec<_>>(), ["post"]);
+    let function = lambda.function();
+    assert_eq!(invoked(&function, &fired("post")).unwrap(), "{}");
+    let later = three.checked_add(Duration::from_secs(1)).unwrap();
+    *held.lock().unwrap() = Some(later);
+    assert_eq!(invoked(&function, &fired("post")).unwrap(), "{}");
+    assert!(fires.lock().unwrap().is_empty(), "no moment came");
+    let earlier = three.checked_sub(Duration::from_secs(90)).unwrap();
+    *held.lock().unwrap() = Some(earlier);
+    assert_eq!(invoked(&function, &fired("post")).unwrap(), "{}");
+    assert_eq!(*fires.lock().unwrap(), [earlier]);
+}
+
+#[test]
 fn every_job_is_one_a_rule_can_start_after_the_prefix() {
     let fires = Fires::default();
     let lambda = Lambda::new(app(&fires)).unwrap();
