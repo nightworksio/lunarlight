@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/nightworksio/lunarlight-go/internal/vectors"
+	"github.com/nightworksio/lunarlight-go/openid"
 	"github.com/nightworksio/lunarlight-go/secret"
 	"github.com/nightworksio/lunarlight-go/webhook"
 )
@@ -30,8 +31,9 @@ import (
 //
 // A delivery is verified as the package is handed one. Where a vector
 // lists what was seen, the delivery is accepted once, of a store this test
-// keeps. A token whose vector says `screen` is screened first, with no
-// keys, and the Bot Framework's key set of an `endorsement` vector is
+// keeps. An ID token is checked by the openid package, screened first,
+// with no keys, where its vector says `screen`, and taken once as what it
+// proved; and the Bot Framework's key set of an `endorsement` vector is
 // sorted by the channel its keys are endorsed for. The vectors under sign/
 // are signed and answer their headers, or the kind of the refusal; and
 // every delivery a vector accepts as signed is signed again, with each of
@@ -213,51 +215,20 @@ func number(given any) (float64, bool) {
 	return value, err == nil
 }
 
-// rules is the rules of an ID token a vector writes.
-func rules(given map[string]any) (webhook.IDTokenRules, error) {
+// rules is the rules of an ID token a vector writes, which those of
+// vectors/openid/ hold every one of.
+func rules(given map[string]any) (openid.Rules, error) {
 	issuers, okIssuers := vectors.Texts(given["issuers"])
 	audiences, okAudiences := vectors.Texts(given["audiences"])
 	if !okIssuers || !okAudiences {
-		return webhook.IDTokenRules{}, fmt.Errorf("the issuers and the audiences are lists of texts")
+		return openid.Rules{}, fmt.Errorf("the issuers and the audiences are lists of texts")
 	}
-	made := webhook.IDTokenRules{
+	made := openid.Rules{
 		Issuers: issuers, Audiences: audiences,
 		Profile: text(given, "profile"), Leeway: seconds(given["leeway"]),
 	}
-	if party, ok := given["party"].(string); ok {
-		made = made.WithParty(party)
-	}
-	if nonce, ok := given["nonce"].(string); ok {
-		made = made.WithNonce(nonce)
-	}
-	if token, ok := given["access_token"].(string); ok {
-		made = made.WithAccessToken(secret.New(token))
-	}
-	if code, ok := given["code"].(string); ok {
-		made = made.WithCode(secret.New(code))
-	}
-	if age := seconds(given["max_age"]); age != nil {
-		made = made.WithMaxAge(*age)
-	}
 	if lifetime := seconds(given["lifetime"]); lifetime != nil {
 		made = made.WithLifetime(*lifetime)
-	}
-	made.RequireHashes, _ = given["require_hashes"].(bool)
-	if algorithms, ok := vectors.Texts(given["algorithms"]); ok && given["algorithms"] != nil {
-		made.Algorithms = algorithms
-	}
-	if bits, ok := given["fewest_rsa_bits"]; ok {
-		count, err := strconv.ParseUint(fmt.Sprint(bits), 10, 64)
-		if err != nil {
-			return made, err
-		}
-		made.FewestRSABits = &count
-	}
-	if claims, ok := given["claims"].(map[string]any); ok {
-		for name, pattern := range claims {
-			written, _ := pattern.(string)
-			made = made.WithClaim(name, written)
-		}
 	}
 	return made, nil
 }
@@ -287,7 +258,7 @@ func delivered(ctx context.Context, given map[string]any) (*webhook.Verified, er
 		}
 		token := secret.New(text(held, "token"))
 		if held["screen"] == true {
-			if _, err := webhook.ScreenIDToken(ctx, token, made, clock); err != nil {
+			if _, err := openid.Screen(ctx, token, made, clock); err != nil {
 				return nil, err
 			}
 		}
@@ -295,11 +266,11 @@ func delivered(ctx context.Context, given map[string]any) (*webhook.Verified, er
 		if err != nil {
 			return nil, err
 		}
-		checked, err := webhook.CheckIDToken(ctx, token, keys, made, clock)
+		checked, err := openid.Check(ctx, token, keys, made, clock)
 		if err != nil {
 			return nil, err
 		}
-		verified, err := checked.Verified(ctx)
+		verified, err := webhook.FromIDToken(ctx, checked)
 		return once(ctx, given, verified, err)
 	}
 	if held, ok := given["bot_framework"].(map[string]any); ok {
@@ -314,7 +285,7 @@ func delivered(ctx context.Context, given map[string]any) (*webhook.Verified, er
 		if err != nil {
 			return nil, err
 		}
-		verified, err := framed.Verified(ctx)
+		verified, err := webhook.FromIDToken(ctx, framed)
 		return once(ctx, given, verified, err)
 	}
 	body, ok := vectors.Body(given, "body")
@@ -472,6 +443,13 @@ func answer(ctx context.Context, given map[string]any) (any, error) {
 		return map[string]any{"ok": pairs(signed)}, nil
 	}
 	verified, err := delivered(ctx, given)
+	var checked *openid.RefusedError
+	if errors.As(err, &checked) {
+		if checked.Timing == "" {
+			return map[string]any{"error": checked.Kind()}, nil
+		}
+		return map[string]any{"error": checked.Kind(), "timing": string(checked.Timing)}, nil
+	}
 	var refused *webhook.RefusedError
 	if errors.As(err, &refused) {
 		if refused.Timing == "" {

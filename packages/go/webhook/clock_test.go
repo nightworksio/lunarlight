@@ -101,19 +101,10 @@ func askedOnce(t *testing.T, name string, check func(clock func() time.Time) err
 func TestEveryCheckOfATokenAsksItsClockOnce(t *testing.T) {
 	token := "not.a.token"
 	carried := []webhook.Header{{Name: "Authorization", Value: "Bearer " + token}}
-	stated := webhook.IDTokenRules{Issuers: []string{"https://issuer.example"}, Audiences: []string{"app"}}
 	askedOnce(t, "VerifyToken", func(clock func() time.Time) error {
 		_, err := webhook.VerifyToken(t.Context(), webhook.PushedToken{
 			Headers: carried, JWKS: []byte(noKeys), Audience: "app", Email: "it@example.com", Clock: clock,
 		})
-		return err
-	})
-	askedOnce(t, "CheckIDToken", func(clock func() time.Time) error {
-		_, err := webhook.CheckIDToken(t.Context(), secret.New(token), []byte(noKeys), stated, clock)
-		return err
-	})
-	askedOnce(t, "ScreenIDToken", func(clock func() time.Time) error {
-		_, err := webhook.ScreenIDToken(t.Context(), secret.New(token), stated, clock)
 		return err
 	})
 	askedOnce(t, "CheckBotFramework", func(clock func() time.Time) error {

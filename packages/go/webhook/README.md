@@ -1,9 +1,9 @@
 # webhook
 
-Verifying a webhook's delivery and accepting it once, checking an OpenID
-Connect ID token, and signing a delivery as its vendor would, in Go, with
-the engine of the Rust crate `lunarlight-webhook`, embedded in the module
-`github.com/nightworksio/lunarlight-go`.
+Verifying a webhook's delivery and accepting it once, checking the tokens
+of a push and of Microsoft's Bot Framework, and signing a delivery as its
+vendor would, in Go, with the engine of the Rust crate `lunarlight-webhook`,
+embedded in the module `github.com/nightworksio/lunarlight-go`.
 
 ```go
 import (
@@ -27,10 +27,9 @@ the key it is signed with, and answers what is `Verified`: its
 was checked with. Hold what you read to that digest, and to your own key.
 
 Every check reads the time through its clock, a `func() time.Time`: the
-`Clock` of a `Delivery`, a `PushedToken` or an `Activity`, and the last
-argument of `CheckIDToken` and `ScreenIDToken`. It is asked once, and it
-is the host's clock where it is nil, so a test or a queue judges a
-delivery at the time it chooses.
+`Clock` of a `Delivery`, a `PushedToken` or an `Activity`. It is asked
+once, and it is the host's clock where it is nil, so a test or a queue
+judges a delivery at the time it chooses.
 
 - `Verified.Once` accepts it once, asking your `Seen` store whether it has
   seen it, in one step, and `Verified.Release` asks it to forget one whose
@@ -45,11 +44,11 @@ delivery at the time it chooses.
 Beside `Verify`:
 
 - `VerifyToken` checks a token pushed to you, such as Google's;
-- `CheckIDToken` checks an ID token against the `IDTokenRules` you state,
-  with `ScreenIDToken` to read which key it names before you fetch the
-  issuer's keys;
 - `CheckBotFramework` checks the token Microsoft's Bot Framework sends with
-  an activity;
+  an activity, under the rules of the [`openid`](../openid/README.md)
+  package, which checks any other ID token;
+- `FromIDToken` makes what a token of `openid` proved a `Verified`, so
+  `Once` takes each token once, as it takes a delivery;
 - `BotFrameworkEndorsement` names the keys of its set endorsed for a
   channel and those passed over, whose `PassesOver` tells a token signed by
   a key published for another channel from one signed by a key not
