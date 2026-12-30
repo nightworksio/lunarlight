@@ -113,89 +113,51 @@ mod runner {
         use std::time::Duration;
 
         use jiff::Timestamp;
-        use lunarlight_crypto::{Algorithm, JwkSet};
+        use lunarlight_crypto::JwkSet;
         use lunarlight_http::Headers;
-        use lunarlight_secret::Secret;
+        use lunarlight_openid::Rules;
         use lunarlight_testkit::{StoppedClock, answered};
         use lunarlight_webhook::{Refused, Verified, openid};
         use serde_json::{Value, json};
 
         use super::{list, verifier};
 
-        /// The rules an `id_token` input states.
-        fn rules(given: &Value) -> openid::Rules {
+        /// The rules an `id_token` input states, as a vector of
+        /// `vectors/openid/` states them.
+        fn rules(given: &Value) -> Rules {
             let texts = |name: &str| list(&given[name]).map(|text| text.as_str().unwrap());
             let (mut issuers, mut audiences) = (texts("issuers"), texts("audiences"));
             let (issuer, audience) = (issuers.next().unwrap(), audiences.next().unwrap());
             let mut rules = match given["profile"].as_str() {
-                None | Some("id_token") => openid::Rules::new(issuer, audience),
-                Some("jwt") => openid::Rules::jwt(issuer, audience),
+                None | Some("id_token") => Rules::new(issuer, audience),
+                Some("jwt") => Rules::jwt(issuer, audience),
                 Some(other) => panic!("{other} is no profile"),
             };
-            rules = issuers.fold(rules, openid::Rules::with_issuer);
-            rules = audiences.fold(rules, openid::Rules::with_audience);
-            if let Some(party) = given["party"].as_str() {
-                rules = rules.party(party);
-            }
-            if let Some(nonce) = given["nonce"].as_str() {
-                rules = rules.nonce(Secret::new(nonce.to_owned()));
-            }
-            if let Some(access_token) = given["access_token"].as_str() {
-                rules = rules.access_token(Secret::new(access_token.to_owned()));
-            }
-            if let Some(code) = given["code"].as_str() {
-                rules = rules.code(Secret::new(code.to_owned()));
-            }
-            if given["require_hashes"].as_bool() == Some(true) {
-                rules = rules.require_hashes();
-            }
-            if given.get("algorithms").is_some() {
-                let named: Vec<Algorithm> = texts("algorithms")
-                    .map(|name| Algorithm::from_jws(name).unwrap())
-                    .collect();
-                rules = rules.algorithms(&named);
-            }
+            rules = issuers.fold(rules, Rules::with_issuer);
+            rules = audiences.fold(rules, Rules::with_audience);
             let seconds = |name: &str| given[name].as_u64().map(Duration::from_secs);
             if let Some(leeway) = seconds("leeway") {
                 rules = rules.leeway(leeway);
             }
-            if let Some(max_age) = seconds("max_age") {
-                rules = rules.max_age(max_age);
-            }
             if let Some(lifetime) = seconds("lifetime") {
                 rules = rules.lifetime(lifetime);
             }
-            if let Some(bits) = given["fewest_rsa_bits"].as_u64() {
-                rules = rules.fewest_rsa_bits(usize::try_from(bits).unwrap());
-            }
-            given["claims"]
-                .as_object()
-                .into_iter()
-                .flatten()
-                .fold(rules, |rules, (name, pattern)| {
-                    rules.claim(name, pattern.as_str().unwrap())
-                })
+            rules
         }
 
-        /// The ID token an `id_token` input presents, checked at `now`: where
+        /// The ID token an `id_token` input presents, checked at `now` by
+        /// `lunarlight-openid`, as the delivery it is taken once as: where
         /// it says `screen`, screened first with no key, and refused by the
-        /// screen where it would be. A token the screen passes is checked whole;
-        /// one the check accepts, the screen always passes.
+        /// screen where it would be.
         pub(super) fn id_token(given: &Value, now: Timestamp) -> Result<Verified, Refused> {
             let written = given["token"].as_str().unwrap();
             let (rules, verifier, clock) = (rules(given), verifier(), StoppedClock::at(now));
-            let screened = given["screen"].as_bool() == Some(true);
-            let screen = rules.screen(written, &clock);
-            if screened {
-                screen.as_ref().map_err(Clone::clone)?;
+            if given["screen"].as_bool() == Some(true) {
+                rules.screen(written, &clock)?;
             }
             let keys = JwkSet::read(given["jwks"].to_string().as_bytes())?;
             let accepted = answered(rules.check(&verifier, written, &keys, &clock)).unwrap()?;
-            assert!(
-                screen.is_ok(),
-                "the screen refuses a token the check accepts"
-            );
-            Ok(accepted.verified().clone())
+            Ok(Verified::from(&accepted))
         }
 
         /// The Bot Framework's token a `bot_framework` input's delivery
@@ -217,7 +179,7 @@ mod runner {
             let clock = StoppedClock::at(now);
             let crypto = verifier();
             let checked = cloud.verify(&crypto, headers, text("app_id"), &keys, &clock);
-            Ok(answered(checked).unwrap()?.verified().clone())
+            Ok(Verified::from(&answered(checked).unwrap()?))
         }
 
         /// The answer to an `endorsement` input: the ids of the keys of its

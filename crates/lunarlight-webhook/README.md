@@ -64,13 +64,14 @@ What is here:
   `DynSeen` for the caller that needs it as a trait object.
 - `openid`, for the vendors that send a signed token.
 
-- With the `id-token` feature, which is off by default, `openid::Rules`:
-  any `OpenID` Connect ID token, or a bearer token, held to the rules its
-  caller states, and `openid::BotFramework`: the token Microsoft's Bot
-  Framework sends with what a channel posts to a bot, held to the
-  framework's rules with the keys endorsed for the channel, and
+- With the `id-token` feature, which is off by default,
+  `openid::BotFramework`: the token Microsoft's Bot Framework sends with
+  what a channel posts to a bot, held to the framework's rules, which
+  are `lunarlight-openid`'s, with the keys endorsed for the channel, and
   `openid::BotFramework::endorsement`, which names the keys the set
-  publishes for other channels alone too. A receiver of vendors'
+  publishes for other channels alone too. A token another issuer
+  issued, checked by `lunarlight-openid`, is taken once as a delivery is
+  through the `Verified` it is made into. A receiver of vendors'
   deliveries never calls either, and leaves them out.
 - With the `sign` feature, which is off by default, `sign`: the
   sending side, a delivery signed under a scheme as its vendor signs

@@ -137,18 +137,6 @@
       "says a time that is not a whole number of seconds from 1970"
     ]
   ],
-  "TOKEN_ALGORITHMS": [
-    "RS256",
-    "RS384",
-    "RS512",
-    "PS256",
-    "PS384",
-    "PS512",
-    "ES256",
-    "ES384",
-    "EdDSA"
-  ],
-  "TOKEN_LEEWAY": 60,
   "TOKEN_SKEW": 60,
   "VENDORS": [
     "booking_experts",
