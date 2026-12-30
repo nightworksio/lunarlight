@@ -26,8 +26,9 @@ written here once, where any layer can use it:
   with an ellipsis, and text of several lines wrapped to one, each in
   bytes and escaped as the others are. `Cut` cuts one in the middle,
   or with another mark, and `wrapped_whole` leaves a word wider than a
-  line whole. `columns` is how many a text
-  takes, as `lunarlight-unicode` counts them, for a table lined up.
+  line whole. `lunarlight-unicode`'s
+  `columns` is how many a text takes, for
+  a table lined up.
 - `is_format` and `is_invisible`: the one list of the characters
   that show as nothing, the format characters of Unicode alone and with
   the two that end a line and the blanks that are no format characters,

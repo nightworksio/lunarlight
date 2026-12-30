@@ -71,6 +71,7 @@ lunarlight-statement = { path = "../../crates/lunarlight-statement" }
 lunarlight-token = { path = "../../crates/lunarlight-token" }
 lunarlight-toml = { path = "../../crates/lunarlight-toml" }
 lunarlight-trace = { path = "../../crates/lunarlight-trace" }
+lunarlight-unicode = { path = "../../crates/lunarlight-unicode" }
 lunarlight-units = { path = "../../crates/lunarlight-units" }
 lunarlight-webhook = { path = "../../crates/lunarlight-webhook" }
 lunarlight-webpush = { path = "../../crates/lunarlight-webpush" }
@@ -357,7 +358,9 @@ redact = ["dep:lunarlight-redact", "dep:lunarlight-clock", "dep:serde_json", "se
 # A secret's expiry, read and written as PHP's dates.
 secret = ["dep:lunarlight-secret", "dep:jiff"]
 # Text from elsewhere, written so that a terminal or a log shows what it is.
-shown = ["dep:lunarlight-shown"]
+# A value shown as a terminal shows it, and the columns a text takes there,
+# which are `unicode`'s.
+shown = ["dep:lunarlight-shown", "dep:lunarlight-unicode"]
 # A WebSocket's values as the crate reads and writes them: its frames,
 # wiped when they are done with, a handshake held as HTTP's values are, and
 # a dial whose address is `ip`'s.
@@ -488,6 +491,7 @@ lunarlight-statement = { workspace = true, optional = true }
 lunarlight-token = { workspace = true, optional = true }
 lunarlight-toml = { workspace = true, optional = true }
 lunarlight-trace = { workspace = true, optional = true }
+lunarlight-unicode = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
 lunarlight-webpush = { workspace = true, optional = true }

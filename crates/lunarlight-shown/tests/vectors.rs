@@ -28,10 +28,9 @@
 //! printable ASCII, so that where two answers differ a character nobody
 //! sees is seen.
 
-use lunarlight_shown::{
-    Cut, Shown, ShownBytes, ShownLines, columns, shown_within, wrapped, wrapped_whole,
-};
+use lunarlight_shown::{Cut, Shown, ShownBytes, ShownLines, shown_within, wrapped, wrapped_whole};
 use lunarlight_testkit::vectors::{Vector, quoted, unhex};
+use lunarlight_unicode::columns;
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 

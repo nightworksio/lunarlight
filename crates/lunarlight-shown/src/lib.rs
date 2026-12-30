@@ -24,8 +24,9 @@
 //!   with an ellipsis, and text of several lines wrapped to one, each in
 //!   bytes and escaped as the others are. [`Cut`] cuts one in the middle,
 //!   or with another mark, and [`wrapped_whole`] leaves a word wider than a
-//!   line whole. [`columns`] is how many a text
-//!   takes, as `lunarlight-unicode` counts them, for a table lined up.
+//!   line whole. `lunarlight-unicode`'s
+//!   [`columns`](lunarlight_unicode::columns) is how many a text takes, for
+//!   a table lined up.
 //! - [`is_format`] and [`is_invisible`]: the one list of the characters
 //!   that show as nothing, the format characters of Unicode alone and with
 //!   the two that end a line and the blanks that are no format characters,
@@ -53,7 +54,6 @@ use std::ops::RangeInclusive;
 use lunarlight_lines::{Ends, split};
 
 pub use fit::{Cut, ELLIPSIS, LEAST_COLUMNS, ShownBytes, shown_within, wrapped, wrapped_whole};
-pub use lunarlight_unicode::columns;
 
 /// The format characters of Unicode 16 (general category `Cf`), which show
 /// as nothing or shape the characters around them, each listed with what it
@@ -243,8 +243,9 @@ pub fn is_invisible(character: char) -> bool {
 /// every language that answers the shared vectors.
 ///
 /// The escape is written as it is, without the padding or the precision a
-/// format string asks for. A column of names is lined up by the [`columns`]
-/// of `Shown(name).to_string()`, and held to a width by [`shown_within`].
+/// format string asks for. A column of names is lined up by the
+/// [`columns`](lunarlight_unicode::columns) of `Shown(name).to_string()`, and
+/// held to a width by [`shown_within`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Shown<'a>(pub &'a str);
 
