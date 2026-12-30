@@ -40,7 +40,10 @@ function counted(count: number, what: string): number | undefined {
  * Where in a file a finding points: the file, and the line and column where the check knows them.
  *
  * The file is written from the root of what the doctor looks at, with `/` between its parts, and
- * never as an absolute path, which names a machine and often a person. Lines and columns count
+ * never as an absolute path, which names a machine and often a person. Every constructor writes a
+ * `\` of the file as `/`. A file that is still not written from the root
+ * ({@link Location.isWithinRoot}) is kept as it is in the text and the JSON report, and the
+ * renderings for a CI place its finding as one that points at no file. Lines and columns count
  * from one, as an editor shows them; zero is taken to mean that it is not known, and a column is
  * only given with its line.
  */
@@ -50,7 +53,7 @@ export class Location {
     readonly column: number | undefined;
 
     private constructor(file: string, line: number, column: number) {
-        this.file = file;
+        this.file = file.replaceAll('\\', '/');
         this.line = counted(line, 'line');
         const at = counted(column, 'column');
         this.column = this.line === undefined ? undefined : at;
@@ -74,6 +77,19 @@ export class Location {
      */
     static atColumn(file: string, line: number, column: number): Location {
         return new Location(file, line, column);
+    }
+
+    /**
+     * Whether the file is written from the root: it starts with no `/` and no drive, such as `C:`,
+     * and has no `..` part that climbs out of it. The renderings for a CI place a finding at a
+     * file only where it is.
+     */
+    isWithinRoot(): boolean {
+        return (
+            !this.file.startsWith('/') &&
+            !/^[A-Za-z]:/.test(this.file) &&
+            !this.file.split('/').includes('..')
+        );
     }
 
     /** The location as a compiler writes one: `app.toml`, `app.toml:3` or `app.toml:3:7`. */

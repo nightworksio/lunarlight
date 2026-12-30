@@ -48,6 +48,42 @@ test('zero is no line and no column, and a column is only given with its line', 
     );
 });
 
+test('a backslash between the parts of a file is a slash', () => {
+    expect(Location.inFile('config\\app.toml').file).toBe('config/app.toml');
+    expect(Location.atLine('a\\b\\c', 3).file).toBe('a/b/c');
+    expect(Location.atColumn('config\\app.toml', 3, 7).toString()).toBe('config/app.toml:3:7');
+});
+
+test('a file is within the root unless it is absolute or climbs out', () => {
+    for (const file of [
+        'app.toml',
+        'config/app.toml',
+        '',
+        'a..b/c.toml',
+        'a/.../b',
+        './a',
+        'a:b',
+        '1:/a',
+        'é:/a',
+    ]) {
+        expect(Location.inFile(file).isWithinRoot()).toBe(true);
+    }
+    for (const file of [
+        '/home/someone/app.toml',
+        '/',
+        'C:/work/app.toml',
+        'c:app.toml',
+        'C:\\work\\app.toml',
+        '\\\\server\\share\\app.toml',
+        '..',
+        '../app.toml',
+        'config/../../app.toml',
+        'config/..',
+    ]) {
+        expect(Location.atLine(file, 3).isWithinRoot()).toBe(false);
+    }
+});
+
 test('a line or a column that no 32 bits hold is refused', () => {
     for (const count of [-1, 1.5, 0x1_0000_0000, Number.NaN, Infinity]) {
         expect(() => Location.atLine('a', count)).toThrow(
