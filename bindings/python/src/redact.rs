@@ -4,7 +4,7 @@
 //! are JSON, as the bridge's module writes them, and each secret they name is
 //! handed beside them.
 
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use lunarlight_bridge::Failure as Failed;
 use lunarlight_bridge::redact as bridge;
@@ -12,7 +12,7 @@ use lunarlight_bridge::secret::Secret;
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyList};
 
-use crate::clock::read;
+use crate::clock::Clock;
 use crate::failure::{answered, guarded};
 use crate::secrets::{Lent, held, lent, named, texts};
 
@@ -187,10 +187,32 @@ impl Alike {
 /// out. Each method that sets something answers a new object with the same
 /// values, so calls chain.
 ///
-/// The values are behind a lock, under which the clock is read, so each
-/// method but the first lets go of the interpreter, as `clock` says.
+/// The values are behind a lock, under which the engine reads the time,
+/// so a method that may read it reads the clock first, as `clock` says, and
+/// each lets go of the interpreter while it waits for the lock.
 #[pyclass(frozen, module = "lunarlight_native._native")]
-pub(crate) struct Learned(bridge::Learned);
+pub(crate) struct Learned {
+    held: bridge::Learned,
+    clock: Option<Arc<Clock>>,
+}
+
+impl Learned {
+    /// `held`, read by the same clock as this.
+    fn with(&self, held: bridge::Learned) -> Self {
+        Self {
+            held,
+            clock: self.clock.clone(),
+        }
+    }
+
+    /// Tells the engine the time where it has a clock, before a method
+    /// that may read it takes the lock.
+    fn read(&self, py: Python<'_>) {
+        if let Some(clock) = &self.clock {
+            clock.read(py);
+        }
+    }
+}
 
 #[pymethods]
 impl Learned {
@@ -206,35 +228,42 @@ impl Learned {
         names: Option<&Bound<'_, PyList>>,
     ) -> PyResult<Self> {
         let secrets = named(values, names)?;
-        guarded(|| bridge::Learned::new(rules, shortest, &lent(&secrets)).map(Self))
+        let held = guarded(|| bridge::Learned::new(rules, shortest, &lent(&secrets)))?;
+        Ok(Self { held, clock: None })
     }
 
     /// The same, letting go of a value by the clock `now` reads: a function
-    /// that answers the milliseconds since the Unix epoch. One that raises,
-    /// or answers no number, reads as `NaN`, the first instant there is, at
-    /// which no value is let go.
+    /// that answers the milliseconds since the Unix epoch, read before each
+    /// method that may need the time. One that raises, or answers no
+    /// number, reads as `NaN`, the first instant there is, at which no value
+    /// is let go.
     fn timed(&self, py: Python<'_>, now: Py<PyAny>) -> PyResult<Self> {
-        answered(|| py.detach(|| Self(self.0.timed(read(now)))))
+        let clock = Clock::new(now);
+        let held = answered(|| py.detach(|| self.held.told(clock.told())))?;
+        Ok(Self {
+            held,
+            clock: Some(Arc::new(clock)),
+        })
     }
 
     /// The same, holding a value `seconds` past its expiry.
     fn margin(&self, py: Python<'_>, seconds: f64) -> PyResult<Self> {
-        guarded(|| py.detach(|| self.0.margin(seconds).map(Self)))
+        guarded(|| py.detach(|| self.held.margin(seconds).map(|held| self.with(held))))
     }
 
     /// The same, holding a value that was only sent for `seconds`.
     fn retained(&self, py: Python<'_>, seconds: f64) -> PyResult<Self> {
-        guarded(|| py.detach(|| self.0.retained(seconds).map(Self)))
+        guarded(|| py.detach(|| self.held.retained(seconds).map(|held| self.with(held))))
     }
 
     /// The same, taking `many` values for many.
     fn crowded_past(&self, py: Python<'_>, many: u32) -> PyResult<Self> {
-        guarded(|| py.detach(|| self.0.crowded_past(many).map(Self)))
+        guarded(|| py.detach(|| self.held.crowded_past(many).map(|held| self.with(held))))
     }
 
     /// The same, removing each value in every spelling as well.
     fn spelled(&self, py: Python<'_>) -> PyResult<Self> {
-        answered(|| py.detach(|| Self(self.0.spelled())))
+        answered(|| py.detach(|| self.with(self.held.spelled())))
     }
 
     /// The secret `value`, reported under `name` where it is given one,
@@ -249,7 +278,8 @@ impl Learned {
         expires: Option<f64>,
     ) -> PyResult<()> {
         let secret = Secret::new(value, name).with_expires_if(expires);
-        guarded(|| py.detach(|| self.0.keep(&secret)))
+        self.read(py);
+        guarded(|| py.detach(|| self.held.keep(&secret)))
     }
 
     /// The same secret, held until it expires `expires` milliseconds after
@@ -263,7 +293,8 @@ impl Learned {
         expires: f64,
     ) -> PyResult<()> {
         let secret = Secret::new(value, name);
-        guarded(|| py.detach(|| self.0.keep_until(&secret, expires)))
+        self.read(py);
+        guarded(|| py.detach(|| self.held.keep_until(&secret, expires)))
     }
 
     /// Every secret of the text the JSON `text` writes, a list of
@@ -287,27 +318,31 @@ impl Learned {
             .into_iter()
             .map(|secret| secret.with_expires_if(expires.next().flatten()))
             .collect();
-        guarded(|| py.detach(|| self.0.sent(text, &lent(&secrets))))
+        self.read(py);
+        guarded(|| py.detach(|| self.held.sent(text, &lent(&secrets))))
     }
 
     /// How many values are many, for a caller to warn as it nears it.
     fn many(&self, py: Python<'_>) -> PyResult<usize> {
-        answered(|| py.detach(|| self.0.many()))
+        answered(|| py.detach(|| self.held.many()))
     }
 
     /// How many values are held, where more are held than are many, told
     /// once each time it becomes so.
     fn crowded(&self, py: Python<'_>) -> PyResult<Option<usize>> {
-        answered(|| py.detach(|| self.0.crowded()))
+        self.read(py);
+        answered(|| py.detach(|| self.held.crowded()))
     }
 
     /// A redactor of the rules and every value held now.
     fn redactor(&self, py: Python<'_>) -> PyResult<Redactor> {
-        guarded(|| py.detach(|| self.0.redactor().map(Redactor)))
+        self.read(py);
+        guarded(|| py.detach(|| self.held.redactor().map(Redactor)))
     }
 
     /// A gate for every value held now of at least the shortest length.
     fn gate(&self, py: Python<'_>) -> PyResult<Gate> {
-        guarded(|| py.detach(|| self.0.gate().map(Gate)))
+        self.read(py);
+        guarded(|| py.detach(|| self.held.gate().map(Gate)))
     }
 }
