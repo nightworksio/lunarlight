@@ -213,6 +213,19 @@ test('a key of a kind no delivery is signed with is refused before its id is wri
     });
 });
 
+test('a request is dated as HTTP writes a date, and a moment no HTTP date names is refused', async () => {
+    const key = await signingJwk(Secret.of(JWK));
+    const get = asked('GET', 'https://social.example/users/bo');
+    expect(headerIn(await outbox.sign(get, KEY, key, clock), 'date')?.expose()).toBe(
+        'Fri, 15 Jan 2027 08:00:00 GMT',
+    );
+    for (const at of [Date.UTC(10_000, 0, 1), Date.UTC(-1, 11, 31, 23, 59, 59)]) {
+        await expect(
+            outbox.sign(get, KEY, key, new StoppedClock(new Date(at))),
+        ).rejects.toMatchObject({ kind: 'malformed' });
+    }
+});
+
 test('a fetch is signed with no digest, and a request that names no id is not signed', async () => {
     const key = await signingJwk(Secret.of(JWK));
     const get = asked('GET', 'https://social.example:8443/users/bo');

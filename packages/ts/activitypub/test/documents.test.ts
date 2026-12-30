@@ -16,7 +16,7 @@ import {
     rules,
     webfinger,
 } from '../src/index.ts';
-import { rfc2822, written } from '../src/date.ts';
+import { rfc2822 } from '../src/date.ts';
 
 test('an account is a user at a host name, and a resource an account or a URL on a host name', () => {
     const account = webfinger.Account.parse('@Ana@Social.Example:8443');
@@ -287,7 +287,7 @@ test('a document is read as JSON within its limits, as the Rust crate reads it',
     expect([set.depth(7).mostBytes(), set.depth(7).mostDepth()]).toEqual([5, 7]);
 });
 
-test('a request date is read as RFC 2822 writes it, and written as HTTP writes one', () => {
+test('a request date is read as RFC 2822 writes it', () => {
     const at = Date.UTC(2027, 0, 15, 8, 0, 0);
     expect(rfc2822('Fri, 15 Jan 2027 08:00:00 GMT')).toBe(at);
     expect(rfc2822('15 jan 27 09:00 +0100 (a (nested) comment)')).toBe(at);
@@ -306,7 +306,6 @@ test('a request date is read as RFC 2822 writes it, and written as HTTP writes o
     ]) {
         expect(rfc2822(wrong), wrong).toBeUndefined();
     }
-    expect(written(new Date(at))).toBe('Fri, 15 Jan 2027 08:00:00 GMT');
 });
 
 test('an id is taken only as the URL parser writes it, and a host only as a name', () => {

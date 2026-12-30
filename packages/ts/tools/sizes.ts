@@ -15,7 +15,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Rust crate does; its keys are read by `crypto`, and sign and check through
     // `crypto-rustcrypto`.
     // Raised for what `lunarlight-signature` says of each refusal of a signature and of a digest.
-    activitypub: 12_100,
+    // Raised for a request's date written as http writes one, from the crate's names.
+    activitypub: 12_300,
     // The breaker with its hash of a target, the JSON it is kept as and what refuses one that is
     // none, which quotes a kept text by its first characters; UTF-8 and the cut are `shared`'.
     // Raised for the token bucket and its rate, worked out in whole numbers past 2^53 as Rust's
