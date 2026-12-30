@@ -340,7 +340,9 @@ one the shorter lacks.
 Values learned while the process runs, for a redactor of `rules`. `learned`
 holds `shortest`, the fewest characters a value is removed at, and for some
 `timed`, the time a clock starts at, `margin` and `retained` in seconds,
-`many`, and `spelled`. `steps` is a list, each an object of one key:
+`many`, and `spelled`. A `timed` of `system` leaves the values the clock
+they are made with, the system's, which every language gives them unless a
+caller turns it off; `at` is not used with it. `steps` is a list, each an object of one key:
 
 | Step | What it does | Its answer |
 |------|--------------|------------|
@@ -362,7 +364,8 @@ was held with one before, by `keep`, `keep_until` or `sent`, and is then the
 latest it was held with. A sending does not make a value valid for longer:
 one whose expiry is known is held `margin` past it however often it is sent.
 
-Without a clock every value is held for good. A value is held through its
+Where `learned` leaves `timed` out, the clock is turned off, and every value
+is held for good. A value is held through its
 time, and let go at each step after it. Of two holds of one value the longer
 one is kept, with its name. `expect.ok` is the list of answers, one for
 each step, or the error the rules are refused with.
