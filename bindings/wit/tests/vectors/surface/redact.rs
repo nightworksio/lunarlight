@@ -33,7 +33,7 @@ impl Redactor {
     }
 
     pub fn text(&self, text: &str) -> String {
-        let redacted = self.0.text(text);
+        let redacted = self.0.text(text).unwrap();
         // A batch of one is answered as the one.
         let batch = self.0.texts(&[text.to_owned()]).unwrap();
         assert_eq!(written(&batch), format!("[{}]", written(&redacted)));
@@ -45,7 +45,7 @@ impl Redactor {
     }
 
     pub fn scan(&self, text: &str) -> String {
-        written(&self.0.scan(text))
+        written(&self.0.scan(text).unwrap())
     }
 
     pub fn is_marker(&self, text: &str) -> bool {
@@ -88,7 +88,8 @@ impl Stream {
     }
 
     pub fn report(&self) -> String {
-        let report: std::collections::BTreeMap<_, _> = self.0.report().into_iter().collect();
+        let report: std::collections::BTreeMap<_, _> =
+            self.0.report().unwrap().into_iter().collect();
         json!(report).to_string()
     }
 }

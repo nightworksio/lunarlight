@@ -135,7 +135,7 @@ pub struct Span(pub wit::Span);
 
 impl Span {
     pub fn context(&self) -> String {
-        written(&self.0.context())
+        written(&self.0.context().unwrap())
     }
 
     pub fn set(&self, told: &str) -> Result<(), Failure> {

@@ -137,7 +137,7 @@ interface trace {
   resource batch {
     signal: func() -> signal;
     records: func() -> u32;
-    request: func() -> request;
+    request: func() -> result<request, failure>;
     body: func() -> list<u8>;
     host: func() -> string;
   }
@@ -153,7 +153,7 @@ interface trace {
     /// The context of the trace a request carries on, of whose headers those
     /// that `received` reads are handed over, or none where it carries none.
     carried-on: func(headers: list<tuple<string, string>>) -> result<option<context>, failure>;
-    counts: func() -> counts;
+    counts: func() -> result<counts, failure>;
     pending: func() -> u32;
     due: func(now: f64) -> bool;
     take: func() -> option<batch>;
@@ -164,7 +164,7 @@ interface trace {
   }
 
   resource span {
-    context: func() -> context;
+    context: func() -> result<context, failure>;
     is-recording: func() -> bool;
     name: func(name: string);
     set: func(attributes: list<attribute>) -> result<_, failure>;
@@ -180,7 +180,7 @@ interface trace {
     histogram: func(name: string, description: string, unit: string, bounds: option<list<f64>>) -> result<histogram, failure>;
     take: func(endpoint: borrow<endpoint>, now: f64) -> option<batch>;
     settle: func(records: u32, answer: result<response, unanswered>) -> result<u32, export-failure>;
-    counts: func() -> counts;
+    counts: func() -> result<counts, failure>;
 
     /// Every metric as Prometheus' text.
     prometheus: func(now: f64) -> string;
@@ -197,7 +197,7 @@ interface trace {
   resource logger {
     new: static func(service: service, endpoint: borrow<endpoint>, redactor: borrow<redactor>) -> result<logger, failure>;
     emit: func(emitted: emitted, now: f64) -> result<_, failure>;
-    counts: func() -> counts;
+    counts: func() -> result<counts, failure>;
     pending: func() -> u32;
     due: func(now: f64) -> bool;
     take: func() -> option<batch>;

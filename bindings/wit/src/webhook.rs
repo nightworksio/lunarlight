@@ -2,14 +2,15 @@
 //! a sign-in.
 
 use lunarlight_bridge::{Failure as Failed, Step, Task, webhook};
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::Component;
 use crate::bindings::exports::nightworksio::lunarlight::secret::SecretBorrow;
 use crate::bindings::exports::nightworksio::lunarlight::webhook::{
     Activity, Delivery, Endorsement, Failure, Guest, GuestIdToken, GuestInsertion, GuestRemoval,
-    GuestVerified, IdToken, Insertion, Once, Proof, Proven, Pushed, Refusal, Release, Removal,
-    Rules, Screened, Signing, SigningFailure, Unsigned, Verified,
+    GuestVerified, IdToken, Insertion, Once, Proven, Pushed, Refusal, Release, Removal, Rules,
+    Screened, Signing, SigningFailure, Unsigned, Verified,
 };
 use crate::crossing::{Answer, Request, answered, kind, ported, quiet};
 
@@ -36,69 +37,90 @@ fn verified(verified: webhook::Verified) -> Verified {
 }
 
 /// The field `name` of the question `task` asks, a text.
-fn asked<T>(task: &Task<T>, name: &str) -> String {
-    Answer::of(task.question())
-        .and_then(|mut question| question.field(name))
-        .unwrap_or_default()
+///
+/// # Errors
+///
+/// As [`answered`], where the question says no text under `name`.
+fn asked<T>(task: &Task<T>, name: &str) -> Result<String, Failed> {
+    Answer::of(task.question())?.field(name)
 }
 
-/// A question to the store, whether it held the delivery before.
-pub struct Inserting(Task<webhook::Verified>);
+/// A question to the store, whether it held the delivery before, and the
+/// delivery's id and how long it is kept, read when it is asked.
+pub struct Inserting {
+    task: Task<webhook::Verified>,
+    id: String,
+    until: String,
+}
+
+/// The question `task` asks the store, read: one that cannot be read ends
+/// the call as a fault of the component's.
+fn inserting(task: Task<webhook::Verified>) -> Result<Inserting, Failed> {
+    Ok(Inserting {
+        id: asked(&task, "id")?,
+        until: asked(&task, "until")?,
+        task,
+    })
+}
 
 /// What `step` of accepting a delivery once comes to.
 fn once(step: Step<webhook::Verified>) -> Once {
     match step {
         Step::Done(done) => Once::Done(done.map(verified).map_err(Failure::from)),
-        Step::Asks(task) => Once::Asks(Insertion::new(Inserting(task))),
+        Step::Asks(task) => match inserting(task) {
+            Ok(inserting) => Once::Asks(Insertion::new(inserting)),
+            Err(failure) => Once::Done(Err(failure.into())),
+        },
     }
 }
 
 impl GuestInsertion for Inserting {
     fn id(&self) -> String {
-        asked(&self.0, "id")
+        self.id.clone()
     }
 
     fn until(&self) -> String {
-        asked(&self.0, "until")
+        self.until.clone()
     }
 
     fn answer(insertion: Insertion, new: Result<bool, String>) -> Once {
-        let task = insertion.into_inner::<Self>().0;
+        let task = insertion.into_inner::<Self>().task;
         once(task.answer(&ported(new)))
     }
 }
 
-/// A question to the store, to forget a delivery.
-pub struct Removing(Task<()>);
+/// A question to the store, to forget a delivery, and the delivery's id,
+/// read when it is asked.
+pub struct Removing {
+    task: Task<()>,
+    id: String,
+}
 
 /// What `step` of forgetting a delivery comes to.
 fn release(step: Step<()>) -> Release {
     match step {
         Step::Done(done) => Release::Done(done.map_err(Failure::from)),
-        Step::Asks(task) => Release::Asks(Removal::new(Removing(task))),
+        Step::Asks(task) => match asked(&task, "id") {
+            Ok(id) => Release::Asks(Removal::new(Removing { task, id })),
+            Err(failure) => Release::Done(Err(failure.into())),
+        },
     }
 }
 
 impl GuestRemoval for Removing {
     fn id(&self) -> String {
-        asked(&self.0, "id")
+        self.id.clone()
     }
 
     fn answer(removal: Removal, forgotten: Result<(), String>) -> Release {
-        let task = removal.into_inner::<Self>().0;
+        let task = removal.into_inner::<Self>().task;
         release(task.answer(&ported(forgotten)))
     }
 }
 
 impl GuestVerified for Proved {
-    fn proven(&self) -> Proven {
-        // A proof that cannot be read is none that signs.
-        answered(&self.0.proven()).unwrap_or_else(|_| Proven {
-            scheme: String::new(),
-            proof: Proof::Presented,
-            id: None,
-            until: None,
-        })
+    fn proven(&self) -> Result<Proven, Failure> {
+        Ok(answered(&self.0.proven())?)
     }
 
     fn once(&self, until: String) -> Once {
@@ -120,18 +142,22 @@ fn token(token: webhook::IdToken) -> IdToken {
 
 impl Checked {
     /// What the token says under `name`.
-    fn said(&self, name: &str) -> Option<String> {
-        Answer::of(&self.0.said()).ok()?.field(name).ok()?
+    ///
+    /// # Errors
+    ///
+    /// As [`answered`], where it says no `T` there.
+    fn said<T: DeserializeOwned>(&self, name: &str) -> Result<T, Failed> {
+        Answer::of(&self.0.said())?.field(name)
     }
 }
 
 impl GuestIdToken for Checked {
-    fn issuer(&self) -> String {
-        self.said("issuer").unwrap_or_default()
+    fn issuer(&self) -> Result<String, Failure> {
+        Ok(self.said("issuer")?)
     }
 
-    fn subject(&self) -> Option<String> {
-        self.said("subject")
+    fn subject(&self) -> Result<Option<String>, Failure> {
+        Ok(self.said("subject")?)
     }
 
     fn claim(&self, name: String) -> Option<String> {
@@ -166,9 +192,9 @@ impl Guest for Component {
     type Removal = Removing;
     type Verified = Proved;
 
-    fn vendors() -> Vec<String> {
+    fn vendors() -> Result<Vec<String>, Failure> {
         quiet();
-        answered(&webhook::vendors()).unwrap_or_default()
+        Ok(answered(&webhook::vendors())?)
     }
 
     fn verify(delivery: Delivery<'_>, body: Vec<u8>) -> Result<Verified, Failure> {

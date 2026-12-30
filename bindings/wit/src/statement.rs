@@ -6,20 +6,22 @@ use crate::Component;
 use crate::bindings::exports::nightworksio::lunarlight::statement::{
     Failure, Format, Guest, Options, Refusal, Statements,
 };
-use crate::crossing::{Request, answered, quiet};
+use crate::crossing::{Request, answered, quiet, unread};
 
 refused!(Failure, Refusal);
 
 impl Guest for Component {
-    fn detect(bytes: Vec<u8>) -> Option<Format> {
+    fn detect(bytes: Vec<u8>) -> Result<Option<Format>, Failure> {
         quiet();
-        let name = statement::detect(&bytes)?;
-        serde_json::from_value(name.into()).ok()
+        let detected = statement::detect(&bytes).map(|name| serde_json::from_value(name.into()));
+        // A format the world has no case for is a fault of the component's,
+        // not a text that is none.
+        Ok(detected.transpose().map_err(|_| unread())?)
     }
 
-    fn formats() -> Vec<Format> {
+    fn formats() -> Result<Vec<Format>, Failure> {
         quiet();
-        answered(&statement::formats()).unwrap_or_default()
+        Ok(answered(&statement::formats())?)
     }
 
     fn check_options(options: Options) -> Result<(), Failure> {

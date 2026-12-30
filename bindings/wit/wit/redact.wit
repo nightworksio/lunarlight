@@ -98,13 +98,13 @@ interface redact {
   /// Made once from its rules and used for every text.
   resource redactor {
     new: static func(rules: rules) -> result<redactor, failure>;
-    text: func(text: string) -> redacted;
+    text: func(text: string) -> result<redacted, failure>;
     texts: func(texts: list<string>) -> result<list<redacted>, failure>;
 
     /// What each marker `text` writes stands for: secrets.
     taken: func(text: string) -> list<secret>;
 
-    scan: func(text: string) -> list<sighting>;
+    scan: func(text: string) -> result<list<sighting>, failure>;
     is-marker: func(text: string) -> bool;
 
     /// A value of JSON, as its text, without what the rules match.
@@ -119,7 +119,7 @@ interface redact {
     /// The redacted bytes no later piece can change.
     push: func(piece: list<u8>) -> list<u8>;
     finish: func() -> list<u8>;
-    report: func() -> report;
+    report: func() -> result<report, failure>;
   }
 
   /// Looks for known secrets, however a text writes them.

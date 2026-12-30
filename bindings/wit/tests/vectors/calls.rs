@@ -28,7 +28,7 @@ fn a_component_says_which_version_of_each_engine_it_holds() {
             .unwrap()
             .into_iter()
             .collect();
-    assert_eq!(carried::versions(), bridge);
+    assert_eq!(carried::versions().unwrap(), bridge);
 }
 
 #[test]
@@ -101,7 +101,7 @@ fn hosts_are_read_and_one_that_is_none_is_placed() {
 
 #[test]
 fn the_formats_and_the_options_of_a_statement_are_checked() {
-    let formats = surface::written(&statement::formats());
+    let formats = surface::written(&statement::formats().unwrap());
     assert_eq!(formats, lunarlight_bridge::statement::formats());
     let options = json!({ "year": 2026, "limits": {} }).to_string();
     let asked: statement::Options = surface::typed(&options, &[]).unwrap();
@@ -122,14 +122,14 @@ fn a_redactor_and_a_gate_share_a_secret_with_who_lends_it() {
     };
     let redactor = redact::Redactor::new(&known).unwrap();
     let text = format!("sent {TOKEN}");
-    let redacted = redactor.text(&text);
+    let redacted = redactor.text(&text).unwrap();
     assert!(!redacted.text.contains(TOKEN));
     let gate = redact::Gate::new(&[&held]).unwrap();
     assert!(gate.finds(text.as_bytes()));
     // Each holds the secret itself, so letting go of the handle leaves it.
     drop(held);
     assert!(gate.finds(text.as_bytes()));
-    assert_eq!(redactor.text(&text).text, redacted.text);
+    assert_eq!(redactor.text(&text).unwrap().text, redacted.text);
     let refused = gate.check(&text).unwrap_err();
     assert!(matches!(refused.kind, redact::Refusal::Leak));
     assert!(!format!("{refused:?}").contains(TOKEN));
@@ -276,7 +276,7 @@ fn a_send_is_recorded_without_its_credential() {
     let cassette = recorded(Ok(&response));
     let written = cassette.written().unwrap();
     assert!(!written.contains(TOKEN));
-    let held = cassette.exchanges().exchanges;
+    let held = cassette.exchanges().unwrap().exchanges;
     assert_eq!(held.len(), 1);
     assert!(matches!(&held[0].outcome, cassette::Outcome::Response(kept) if kept.status == 200));
 }
@@ -324,7 +324,7 @@ fn a_credential_that_is_left_is_told_by_its_places() {
 #[test]
 fn a_send_that_fails_is_recorded_as_its_failure() {
     let cassette = recorded(Err(&cassette::Unanswered::Unconnected));
-    let held = cassette.exchanges().exchanges;
+    let held = cassette.exchanges().unwrap().exchanges;
     assert!(matches!(
         held[0].outcome,
         cassette::Outcome::Failure(cassette::Unanswered::Unconnected)
@@ -402,7 +402,7 @@ fn delivered() -> webhook::Verified {
 #[test]
 fn a_delivery_with_no_id_is_neither_kept_nor_released() {
     let verified = delivered();
-    let proven = verified.proven();
+    let proven = verified.proven().unwrap();
     assert!(matches!(proven.proof, webhook::Proof::Presented));
     assert_eq!(proven.id, None);
     // Nothing tells one from the next, so neither asks the store.
@@ -454,7 +454,7 @@ fn kept(
     let webhook::Once::Asks(insertion) = verified.once("2026-03-02T12:00:00Z") else {
         unreachable!("the store is asked of an id");
     };
-    assert_eq!(Some(insertion.id()), verified.proven().id);
+    assert_eq!(Some(insertion.id()), verified.proven().unwrap().id);
     assert_eq!(insertion.until(), "2026-03-02T12:00:00Z");
     match webhook::Insertion::answer(insertion, kept) {
         webhook::Once::Done(done) => done,
@@ -465,7 +465,10 @@ fn kept(
 #[test]
 fn a_delivery_is_kept_once_and_forgotten() {
     let verified = signed();
-    assert!(matches!(verified.proven().proof, webhook::Proof::Signed));
+    assert!(matches!(
+        verified.proven().unwrap().proof,
+        webhook::Proof::Signed
+    ));
     let accepted = kept(&verified, Ok(true)).unwrap();
     let replayed = kept(&accepted, Ok(false)).unwrap_err();
     assert!(matches!(replayed.kind, webhook::Refusal::Replayed));
@@ -478,7 +481,7 @@ fn a_delivery_is_kept_once_and_forgotten() {
         let webhook::Release::Asks(removal) = accepted.release() else {
             unreachable!("the store is asked to forget an id");
         };
-        assert_eq!(Some(removal.id()), accepted.proven().id);
+        assert_eq!(Some(removal.id()), accepted.proven().unwrap().id);
         let webhook::Release::Done(done) = webhook::Removal::answer(removal, answer) else {
             unreachable!("one answer settles it");
         };
@@ -498,9 +501,12 @@ fn an_id_token_says_who_it_is_of() {
     rules["now"] = vector["input"]["now"].clone();
     let rules: webhook::Rules<'_> = surface::typed(&rules.to_string(), &[]).unwrap();
     let token = webhook::check_id_token(&held, &given["jwks"].to_string(), &rules).unwrap();
-    assert_eq!(token.issuer(), given["issuers"][0].as_str().unwrap());
     assert_eq!(
-        token.subject().as_deref(),
+        token.issuer().unwrap(),
+        given["issuers"][0].as_str().unwrap()
+    );
+    assert_eq!(
+        token.subject().unwrap().as_deref(),
         Some("repo:org/plugin:ref:refs/heads/main")
     );
     assert_eq!(token.claim("repository").as_deref(), Some("org/plugin"));
@@ -530,7 +536,7 @@ fn the_algorithms_a_token_is_checked_with_are_told() {
 
 #[test]
 fn the_vendors_there_is_a_scheme_for_are_told() {
-    let vendors = surface::written(&webhook::vendors());
+    let vendors = surface::written(&webhook::vendors().unwrap());
     assert_eq!(vendors, lunarlight_bridge::webhook::vendors());
 }
 
@@ -749,7 +755,7 @@ fn a_batch_lends_its_credential_as_a_handle() {
     assert_eq!(batch.host(), "collector.example");
     let body = String::from_utf8(batch.body()).unwrap();
     assert!(body.contains("worked"));
-    let request = batch.request();
+    let request = batch.request().unwrap();
     assert_eq!(request.method, "POST");
     // The whole address is a secret, however it was handed over.
     let secret::AnsweredText::Pieces(address) = &request.url else {
@@ -788,7 +794,7 @@ fn records_wait_until_they_are_due_and_are_taken_as_logs() {
     let batch = logger.take().unwrap();
     assert!(matches!(batch.signal(), trace::Signal::Logs));
     assert_eq!((batch.records(), logger.pending()), (2, 0));
-    assert_eq!(logger.counts().ended, 2);
+    assert_eq!(logger.counts().unwrap().ended, 2);
 }
 
 #[test]
@@ -825,7 +831,7 @@ fn an_export_the_collector_refuses_says_what_was_lost() {
         failure.unwrap_err().kind,
         trace::ExportRefusal::Unanswered(lost) if lost.may_pass
     ));
-    let counts = tracer.counts();
+    let counts = tracer.counts().unwrap();
     assert_eq!((counts.ended, counts.failed), (2, 2));
 }
 

@@ -141,7 +141,7 @@ interface cassette {
   resource cassette {
     /// The text of a file, read within `bytes`, or the reader's own limit.
     read: static func(text: string, bytes: option<u32>) -> result<cassette, failure>;
-    exchanges: func() -> exchanges;
+    exchanges: func() -> result<exchanges, failure>;
 
     /// The text of its file.
     written: func() -> result<string, failure>;

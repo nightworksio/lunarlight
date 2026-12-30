@@ -164,7 +164,7 @@ interface webhook {
 
   /// A delivery that is its sender's.
   resource verified {
-    proven: func() -> proven;
+    proven: func() -> result<proven, failure>;
 
     /// The delivery, unless the store was told of it before, remembered
     /// until `until`.
@@ -176,8 +176,8 @@ interface webhook {
 
   /// An ID token that was checked.
   resource id-token {
-    issuer: func() -> string;
-    subject: func() -> option<string>;
+    issuer: func() -> result<string, failure>;
+    subject: func() -> result<option<string>, failure>;
     claim: func(name: string) -> option<string>;
     verified: func() -> verified;
   }
@@ -210,7 +210,7 @@ interface webhook {
   record signing-failure { kind: unsigned, message: string, said: option<said> }
 
   /// The vendors of the catalogue.
-  vendors: func() -> list<string>;
+  vendors: func() -> result<list<string>, failure>;
   verify: func(delivery: delivery, body: list<u8>) -> result<verified, failure>;
   verify-token: func(pushed: pushed) -> result<verified, failure>;
   check-jwks: func(jwks: list<u8>) -> result<_, failure>;

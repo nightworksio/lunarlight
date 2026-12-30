@@ -208,7 +208,7 @@ impl Message {
     }
 
     pub fn arguments(&self) -> String {
-        let arguments: BTreeMap<_, _> = self.0.arguments().into_iter().collect();
+        let arguments: BTreeMap<_, _> = self.0.arguments().unwrap().into_iter().collect();
         written(&arguments)
     }
 
@@ -217,7 +217,7 @@ impl Message {
     }
 
     pub fn compare(&self, source: &Self) -> String {
-        written(&self.0.compare(&source.0))
+        written(&self.0.compare(&source.0).unwrap())
     }
 
     pub fn format(&self, request: &str) -> Step<String> {
@@ -264,8 +264,9 @@ impl PluralRules {
     }
 
     pub fn samples(&self) -> String {
-        assert_eq!(self.0.categories().len(), self.0.samples().len());
-        by_category(self.0.samples())
+        let samples = self.0.samples().unwrap();
+        assert_eq!(self.0.categories().unwrap().len(), samples.len());
+        by_category(samples)
     }
 }
 
