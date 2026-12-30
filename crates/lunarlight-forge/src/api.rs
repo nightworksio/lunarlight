@@ -443,6 +443,11 @@ impl Api {
         Ok(self.request(method, url))
     }
 
+    /// Whether the token its requests carry is a CI job's.
+    pub(crate) const fn job_token(&self) -> bool {
+        matches!(&self.access, Some(Access { job: true, .. }))
+    }
+
     /// A request to `url`, with the headers the forge reads and the token.
     /// A URL the forge led to is held as it was given, its signed query a
     /// secret; one written here is plain.

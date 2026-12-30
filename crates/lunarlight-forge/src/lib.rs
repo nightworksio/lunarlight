@@ -190,6 +190,9 @@
 //!   [`FORGEJO_IDENTITY_SCOPES`]. A login longer than [`MOST_LOGIN`], a
 //!   name than [`MOST_DISPLAY_NAME`], an address than [`MOST_EMAIL`] or a
 //!   list of more addresses than [`MOST_EMAILS`] is [`Kind::TooLong`].
+//!   [`Api::login`] reads the account alone in one request, a flow that is
+//!   [`ReadingLogin`] a [`Login`]: its number, its login and its name, and
+//!   on GitLab with a job token the account whose job it is.
 //! - An answer that is not the JSON it should be is refused with the member
 //!   that did not read, [`Error::detail`], by the name this crate reads it by
 //!   and never with what the answer holds, which may be a secret.
@@ -340,6 +343,7 @@ mod issue;
 mod keep;
 mod list;
 mod located;
+mod login;
 mod merging;
 mod milestone;
 mod namespace;
@@ -434,6 +438,7 @@ pub use issue::{Issue, NewIssue};
 pub use keep::{Keeping, Kept, On};
 pub use list::{List, Listed};
 pub use located::Located;
+pub use login::{Login, ReadingLogin};
 pub use lunarlight_http::{Cursor, Flow, Polled, Step, Validators, run};
 pub use merging::{Merge, MergeMethod, Merged, Merging, Update, Updating};
 pub use milestone::Milestone;

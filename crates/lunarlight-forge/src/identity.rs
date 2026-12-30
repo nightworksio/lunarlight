@@ -125,22 +125,22 @@ impl Identity {
 
 /// The account, as GitHub answers the token's own.
 #[derive(Deserialize)]
-struct HubSelf {
+pub(crate) struct HubSelf {
     #[serde(deserialize_with = "number")]
-    id: u64,
-    login: String,
+    pub(crate) id: u64,
+    pub(crate) login: String,
     #[serde(default, deserialize_with = "filled")]
-    name: Option<String>,
+    pub(crate) name: Option<String>,
 }
 
 /// The account, as Forgejo answers the token's own.
 #[derive(Deserialize)]
-struct ForgejoSelf {
+pub(crate) struct ForgejoSelf {
     #[serde(deserialize_with = "number")]
-    id: u64,
-    login: String,
+    pub(crate) id: u64,
+    pub(crate) login: String,
     #[serde(default, deserialize_with = "filled")]
-    full_name: Option<String>,
+    pub(crate) full_name: Option<String>,
 }
 
 /// The account, as GitLab answers the token's own, with its address and
