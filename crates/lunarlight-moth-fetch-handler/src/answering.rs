@@ -66,7 +66,9 @@ pub struct Job {
     /// How long there is between two of its instants, where it fires every
     /// so many minutes: what a host runs it by with `setInterval`. A job of
     /// a cron expression has none, as its instants are a zone's wall
-    /// clock's, and is run at each instant [`Answering::next_due`] names.
+    /// clock's, and is run at each instant [`Answering::next_due`] names;
+    /// nor has a job of a moment, which is run as [`Answering::moment`]
+    /// names.
     pub every: Option<Duration>,
 }
 
@@ -104,8 +106,20 @@ pub trait Answering {
         admits: Option<Admits<'a>>,
     ) -> Boxed<'a, Handed>;
 
-    /// Its jobs, in the order they were added.
+    /// Its jobs, those of a schedule in the order they were added and then
+    /// those of a moment.
     fn jobs(&self) -> Vec<Job>;
+
+    /// The names of its jobs of a moment, as `App::moments` lists them.
+    fn moments(&self) -> Vec<String>;
+
+    /// The moment its job `name` is next to run at, as `App::moment` asks
+    /// the application for it.
+    fn moment(&self, name: &str) -> Boxed<'static, Option<SystemTime>>;
+
+    /// Each of its jobs of a moment whose moment has come by `now`, with that
+    /// moment, as `App::moments_due` says.
+    fn moments_due(&self, now: SystemTime) -> Boxed<'static, Vec<(String, SystemTime)>>;
 
     /// Each job due after `after` and no later than `until`, by its name,
     /// with the instant it is due at, in the order they are due.
@@ -146,12 +160,27 @@ impl<C: Send + Sync + 'static, K: Hold> Answering for App<C, K> {
     }
 
     fn jobs(&self) -> Vec<Job> {
-        App::jobs(self)
-            .map(|(name, when)| Job {
-                name: name.to_owned(),
-                every: period(when),
-            })
-            .collect()
+        let scheduled = App::jobs(self).map(|(name, when)| Job {
+            name: name.to_owned(),
+            every: period(when),
+        });
+        let moments = App::moments(self).map(|name| Job {
+            name: name.to_owned(),
+            every: None,
+        });
+        scheduled.chain(moments).collect()
+    }
+
+    fn moments(&self) -> Vec<String> {
+        App::moments(self).map(str::to_owned).collect()
+    }
+
+    fn moment(&self, name: &str) -> Boxed<'static, Option<SystemTime>> {
+        Box::pin(App::moment(self, name))
+    }
+
+    fn moments_due(&self, now: SystemTime) -> Boxed<'static, Vec<(String, SystemTime)>> {
+        Box::pin(App::moments_due(self, now))
     }
 
     fn due(&self, after: SystemTime, until: SystemTime) -> Vec<(String, SystemTime)> {

@@ -258,3 +258,35 @@ fn a_body_its_handler_asks_for_is_handed_over_as_it_asks() {
     assert_eq!(measured.response.body(), b"3 bytes");
     assert_eq!(measured.unread, None);
 }
+
+#[test]
+fn its_jobs_of_a_moment_are_listed_and_asked_for_their_moment() {
+    let held = UNIX_EPOCH.checked_add(Duration::from_secs(60)).unwrap();
+    let app = App::new(held)
+        .schedule("poll", Interval::minutes(90).unwrap(), |_, _| async {
+            Ok::<(), std::io::Error>(())
+        })
+        .unwrap()
+        .schedule_at(
+            "post",
+            |held: Arc<std::time::SystemTime>| async move { Ok::<_, std::io::Error>(Some(*held)) },
+            |_, _| async { Ok::<(), std::io::Error>(()) },
+        )
+        .unwrap();
+    let app: Box<dyn Answering> = Box::new(app);
+    let names: Vec<(String, Option<Duration>)> = app
+        .jobs()
+        .into_iter()
+        .map(|job| (job.name, job.every))
+        .collect();
+    let poll = ("poll".to_owned(), Some(Duration::from_mins(90)));
+    assert_eq!(names, [poll, ("post".to_owned(), None)]);
+    assert_eq!(app.moments(), ["post"]);
+    assert_eq!(answered(app.moment("post")).unwrap(), Some(held));
+    assert_eq!(answered(app.moment("poll")).unwrap(), None);
+    assert!(answered(app.moments_due(UNIX_EPOCH)).unwrap().is_empty());
+    let due = answered(app.moments_due(held)).unwrap();
+    assert_eq!(due, [("post".to_owned(), held)]);
+    // The schedule's jobs alone are read ahead of time.
+    assert_eq!(app.next_due(UNIX_EPOCH).unwrap().0, "poll");
+}
