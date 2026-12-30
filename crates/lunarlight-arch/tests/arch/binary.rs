@@ -187,7 +187,7 @@ fn it_says_how_it_is_used_when_asked_anything_else() {
         assert_eq!(
             lines(&output.stderr),
             [
-                "usage: lunarlight-arch <core|engines|js|hosts|standalone|affected|versions|readme <crate directory>|vector-schema <component>>"
+                "usage: lunarlight-arch <core|engines|js|hosts|standalone|affected|versions|clippy [--write]|readme <crate directory>|vector-schema <component>>"
             ]
         );
     }
@@ -223,6 +223,38 @@ fn it_says_why_a_readme_cannot_be_written() {
         ["lunarlight-arch: ./Cargo.toml names no package"]
     );
     let output = asked(&["readme"]);
+    assert_eq!(output.status.code(), Some(2));
+}
+
+/// Every crate's own `clippy.toml` is what the command writes, which the
+/// rule over the manifests holds too, so asking it to write them again
+/// writes none.
+#[test]
+fn it_finds_every_clippy_toml_as_it_writes_them() {
+    let output = asked(&["clippy"]);
+    assert_eq!(output.stderr, b"");
+    assert!(output.status.success());
+    assert_eq!(output.stdout, b"");
+    let output = asked(&["clippy", "--write"]);
+    assert_eq!(output.stderr, b"");
+    assert!(output.status.success());
+    assert_eq!(
+        lines(&output.stdout),
+        ["nothing to write: every crate's own clippy.toml is as written"]
+    );
+}
+
+#[test]
+fn it_says_why_the_clippy_tomls_cannot_be_read() {
+    for arguments in [&["clippy"][..], &["clippy", "--write"][..]] {
+        let output = asked_in(&std::env::temp_dir(), arguments);
+        assert_eq!(output.status.code(), Some(1));
+        assert_eq!(output.stdout, b"");
+        assert!(lines(&output.stderr).first().is_some_and(|line| {
+            line.starts_with("lunarlight-arch: cargo metadata did not answer")
+        }));
+    }
+    let output = asked(&["clippy", "--check"]);
     assert_eq!(output.status.code(), Some(2));
 }
 

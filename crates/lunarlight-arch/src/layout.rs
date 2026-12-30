@@ -87,19 +87,21 @@ impl Role {
 ///
 /// Clippy reads the nearest `clippy.toml` and no other, so a crate with a
 /// file of its own is under the bans that file repeats and no others. A
-/// copy made by hand drifts from the root's file the first time a ban is
-/// added there, so what a copy may leave out is declared here and checked.
+/// copy kept by hand drifts from the root's file the first time a ban is
+/// added there, so what a copy leaves out is declared here, and
+/// [`crate::clippy`] writes the copy from it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Bans {
     /// Every ban: the crate carries no `clippy.toml` of its own.
     Workspace,
     /// Every ban but the ones listed: the crate carries a `clippy.toml` that
     /// is the workspace's without exactly these, each named by the path it
-    /// bans. It may ban more, and it keeps every other setting.
+    /// bans, and with every other setting.
     Lifts(&'static [&'static str]),
-    /// Whatever bans its own `clippy.toml` holds, if it carries one. Reaching
-    /// the outside is the purpose of a runtime adapter and of the tooling.
-    /// The file keeps every setting of the workspace's that is not a ban.
+    /// No ban, where the crate carries a `clippy.toml` of its own, which is
+    /// the workspace's settings without any of its bans; every ban where it
+    /// carries none. Reaching the outside is the purpose of a runtime
+    /// adapter and of the tooling.
     Own,
 }
 

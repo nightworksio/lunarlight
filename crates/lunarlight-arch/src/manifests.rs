@@ -16,11 +16,11 @@
 //!   tables and `unsafe_code` aside, and a crate of another workspace, in
 //!   the tables it inherits there;
 //! - only a crate the table allows carries a `clippy.toml` of its own, and
-//!   a core crate's is the workspace's file less the bans the table lifts
-//!   for it. Whatever bans it holds, it repeats every other setting of the
-//!   workspace's file. Clippy reads the nearest `clippy.toml` and no other, so a
-//!   stray one silently lifts every ban on ambient I/O, and a copy made by
-//!   hand misses the next ban the workspace's file gains.
+//!   each is what [`clippy::written`] makes of the workspace's file and the
+//!   crate's row: every setting, and every ban the row does not lift.
+//!   Clippy reads the nearest `clippy.toml` and no other, so a stray one
+//!   silently lifts every ban on ambient I/O, and a copy kept by hand misses
+//!   the next ban the workspace's file gains.
 //!
 //! A manifest is read line by line rather than as TOML, because no TOML
 //! reader is in the dependency tree and these rules do not earn one. What
@@ -30,6 +30,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::Path;
 
+use crate::clippy;
 use crate::layout::{Bans, Facts, Table};
 use crate::lints::{self, Tables};
 use crate::source::read;
@@ -206,106 +207,6 @@ pub fn banned(config: &str) -> BTreeSet<&str> {
         .collect()
 }
 
-/// The settings of a `clippy.toml` that are not bans, each as its line is
-/// written: what tests may do, and the names prose may hold.
-#[must_use]
-pub fn settings(config: &str) -> BTreeSet<&str> {
-    config
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty() && !line.starts_with('#'))
-        .filter(|line| !line.starts_with("disallowed-") && !line.starts_with(['{', ']']))
-        .collect()
-}
-
-/// How a crate's own `clippy.toml` differs from the workspace's file less
-/// the bans in `lifted`, one sentence for each difference. `table` is the
-/// file the crate's row is written in, which a sentence names.
-///
-/// A ban is known by its path, so a crate may give its own reason for one.
-/// It may also ban more than the workspace does.
-#[must_use]
-pub fn drift(workspace: &str, own: &str, lifted: &[&str], table: &str) -> Vec<String> {
-    let (kept, held) = (banned(workspace), banned(own));
-    let mut found = Vec::new();
-    for path in &kept {
-        match (held.contains(path), lifted.contains(path)) {
-            (true, false) | (false, true) => {}
-            (false, false) => found.push(format!(
-                "does not ban {path}, which the workspace's clippy.toml bans; repeat the ban, or lift it for this crate in {table} with the reason"
-            )),
-            (true, true) => found.push(format!(
-                "still bans {path}, which the table lifts for this crate; drop it from the row in {table}"
-            )),
-        }
-    }
-    for path in lifted {
-        if !kept.contains(path) {
-            found.push(format!(
-                "is allowed {path} by the table, which the workspace's clippy.toml does not ban; drop it from the row in {table}"
-            ));
-        }
-    }
-    found.extend(unrepeated(workspace, own));
-    found
-}
-
-/// The settings of the workspace's `clippy.toml` that a crate's own does
-/// not repeat, one sentence for each: what tests may do, and the names
-/// prose may hold. Clippy reads the nearest file and no other, so a setting
-/// that is not repeated is not in force.
-///
-/// A setting whose value is a list on one line is repeated when the crate's
-/// list holds every item of the workspace's; it may hold more. Any other
-/// setting is repeated as it is written.
-#[must_use]
-pub fn unrepeated(workspace: &str, own: &str) -> Vec<String> {
-    let written = settings(own);
-    let mut found = Vec::new();
-    for setting in settings(workspace) {
-        if written.contains(setting) {
-            continue;
-        }
-        let ours = listed(setting).and_then(|(key, items)| {
-            let theirs = written
-                .iter()
-                .find_map(|line| listed(line).filter(|(other, _)| *other == key))?;
-            Some((key, items, theirs.1))
-        });
-        match ours {
-            Some((key, items, theirs)) => found.extend(
-                items
-                    .into_iter()
-                    .filter(|item| !theirs.contains(item))
-                    .map(|item| {
-                        format!(
-                            "does not repeat {item} of `{key}` from the workspace's clippy.toml"
-                        )
-                    }),
-            ),
-            None => found.push(format!(
-                "does not repeat `{setting}` from the workspace's clippy.toml"
-            )),
-        }
-    }
-    found
-}
-
-/// The key and the items of a setting whose value is a list on one line:
-/// `key = [one, two]`.
-fn listed(setting: &str) -> Option<(&str, Vec<&str>)> {
-    let (key, value) = setting.split_once('=')?;
-    let items = value.trim().strip_prefix('[')?.strip_suffix(']')?;
-    Some((
-        key.trim(),
-        items
-            .split(',')
-            .map(str::trim)
-            .filter(|item| !item.is_empty())
-            .collect(),
-    ))
-}
-
 /// What is wrong with the `clippy.toml` of `package`'s own, or with its
 /// having none, given the workspace's file.
 fn config(
@@ -324,23 +225,20 @@ fn config(
     Ok(
         match (table.bans(&package.name), package.own_clippy_config) {
             (Bans::Workspace | Bans::Own, false) => Vec::new(),
-            // Its bans are its own, and the other settings are everyone's.
-            (Bans::Own, true) => unrepeated(shared, &read(&file)?)
-                .into_iter()
-                .map(finding)
-                .collect(),
             (Bans::Workspace, true) => vec![finding(format!(
                 "is a clippy.toml of {}'s own, which lifts the workspace's bans on ambient I/O; delete it, or say in {} which bans it lifts and why",
                 package.name, table.file
             ))],
             (Bans::Lifts(_), false) => vec![finding(format!(
-                "is missing: the table lifts bans for {}, which carries no clippy.toml of its own; drop the lift from its row",
+                "is missing: the table lifts bans for {}, which carries no clippy.toml of its own; drop the lift from its row, or say why it lifts them in a comment in its own clippy.toml and run `cargo run -p lunarlight-arch -- clippy --write`",
                 package.name
             ))],
-            (Bans::Lifts(lifted), true) => drift(shared, &read(&file)?, lifted, table.file)
-                .into_iter()
-                .map(finding)
-                .collect(),
+            (bans @ (Bans::Lifts(_) | Bans::Own), true) => {
+                clippy::differences(shared, &read(&file)?, bans, table.file)
+                    .into_iter()
+                    .map(finding)
+                    .collect()
+            }
         },
     )
 }

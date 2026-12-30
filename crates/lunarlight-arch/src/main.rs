@@ -24,6 +24,12 @@
 //! `standalone/`, one to a line, which CI runs a job of the same gates for
 //! each of, and `just standalone` runs them over.
 //!
+//! `clippy --write` writes every crate's own `clippy.toml` again from the
+//! workspace's and the crate's row (`lunarlight_arch::clippy`), keeping the
+//! comment at its top, and prints each file it wrote, or that it wrote none.
+//! `clippy` alone writes nothing and fails naming each file that `--write`
+//! would write, which is what the rules hold every file to.
+//!
 //! `versions` prints every place a version is written by hand
 //! (`lunarlight_arch::versions`), its file, line and version apart by a
 //! tab, which the release writes the next version into.
@@ -34,7 +40,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::ExitCode;
 
-use lunarlight_arch::{Workspace, affected, kinds, readmes, table, versions};
+use lunarlight_arch::{Workspace, affected, clippy, kinds, readmes, table, versions};
 
 /// The README of the crate in `directory`, as its crate doc gives it, or
 /// why it cannot be written.
@@ -87,6 +93,22 @@ fn stated() -> Result<String, String> {
     Ok(listed)
 }
 
+/// Every crate's own `clippy.toml` in the workspace the binary is started
+/// in, and every workspace beside it, written again where `write` is asked:
+/// each file written, a file to a line, or that none was. Asked without
+/// `write`, nothing is written or said, and a file that would be written is
+/// named as the reason it fails.
+fn configs(write: bool) -> Result<String, String> {
+    let workspace =
+        Workspace::read_every(Path::new("."), &table::TABLE).map_err(|error| error.to_string())?;
+    let answer = if write {
+        clippy::write(&table::TABLE, &workspace).map(|wrote| clippy::said(&wrote))
+    } else {
+        clippy::check(&table::TABLE, &workspace).map(|()| String::new())
+    };
+    answer.map_err(|error| error.to_string())
+}
+
 /// Each of Moth's hosts and the target it runs on, a pair to a line.
 fn hosts() -> String {
     table::TARGETS
@@ -108,9 +130,14 @@ fn reach() -> Result<String, String> {
 }
 
 fn main() -> ExitCode {
-    let asked = match (std::env::args().nth(1).as_deref(), std::env::args().nth(2)) {
-        (Some("readme"), Some(directory)) => Some(readme(&directory)),
-        (Some("vector-schema"), Some(component)) => Some(vector_schema(&component)),
+    let asked = match (
+        std::env::args().nth(1).as_deref(),
+        std::env::args().nth(2).as_deref(),
+    ) {
+        (Some("readme"), Some(directory)) => Some(readme(directory)),
+        (Some("vector-schema"), Some(component)) => Some(vector_schema(component)),
+        (Some("clippy"), None) => Some(configs(false)),
+        (Some("clippy"), Some("--write")) => Some(configs(true)),
         (Some("affected"), None) => Some(reach()),
         (Some("hosts"), None) => Some(Ok(hosts())),
         (Some("versions"), None) => Some(stated()),
@@ -146,7 +173,7 @@ fn main() -> ExitCode {
             }
         },
         _ => {
-            let usage = "usage: lunarlight-arch <core|engines|js|hosts|standalone|affected|versions|readme <crate directory>|vector-schema <component>>\n";
+            let usage = "usage: lunarlight-arch <core|engines|js|hosts|standalone|affected|versions|clippy [--write]|readme <crate directory>|vector-schema <component>>\n";
             // Nothing is left to do when the usage itself cannot be written.
             let _ = std::io::stderr().write_all(usage.as_bytes());
             return ExitCode::from(2);

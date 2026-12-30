@@ -158,8 +158,9 @@ const fn core(name: &'static str, layer: Layer) -> Component {
 
 /// A core crate whose purpose includes a reach into the host that the
 /// workspace's `clippy.toml` bans everywhere else. It carries a
-/// `clippy.toml` of its own that repeats every ban but `lifted`, and the
-/// comment at the top of that file says why each is needed.
+/// `clippy.toml` of its own that repeats every ban but `lifted`: the
+/// comment at the top of that file says why each is needed, and
+/// `lunarlight-arch clippy --write` writes the rest.
 const fn ambient(name: &'static str, layer: Layer, lifted: &'static [&'static str]) -> Component {
     Component {
         bans: Bans::Lifts(lifted),
