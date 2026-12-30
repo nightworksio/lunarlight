@@ -25,6 +25,7 @@ use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use RuntimeException;
 use Throwable;
+use TypeError;
 use ValueError;
 
 /**
@@ -202,7 +203,6 @@ final class UnitsClassesTest extends TestCase
             'a symbol in another case' => [static fn(): int => Size::read('1.5 KB'), Reason::Ambiguous, null],
             'a bare letter' => [static fn(): int => Size::read('10G'), Reason::Ambiguous, null],
             'more than the most' => [static fn(): int => Size::read('9223372036854775808'), Reason::TooLarge, null],
-            'a number that is no UTF-8' => [static fn(): int => Size::read("\xff GB"), Reason::Number, null],
         ];
     }
 
@@ -345,6 +345,19 @@ final class UnitsClassesTest extends TestCase
             return $refused;
         }
         self::fail('nothing was refused');
+    }
+
+    /** A text a parser reads that is no UTF-8 is refused before it is read, as no size or length is one. */
+    public function testATextThatIsNoUtf8IsNoSizeAndNoLength(): void
+    {
+        foreach ([
+            static fn(): mixed => Size::read("\xff GB"),
+            static fn(): mixed => Duration::read("\xff s"),
+            static fn(): mixed => Duration::decimal("\xff", TimeUnit::Second),
+            static fn(): mixed => Rate::read("1/\xff"),
+        ] as $read) {
+            self::assertInstanceOf(TypeError::class, self::thrown($read));
+        }
     }
 
     /**
