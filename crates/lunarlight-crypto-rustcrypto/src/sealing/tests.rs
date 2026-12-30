@@ -10,10 +10,16 @@ fn key(text: &str) -> SharedKey {
     SharedKey::from_text(&Secret::named("APP", text.to_owned())).unwrap()
 }
 
-/// `ghs_minted` sealed by Web Crypto under the key `the App's key` for
-/// `token`, bound to `bound`, its nonce the bytes 0 to 11.
-const SEALED_ON_THE_WEB: &str =
-    "000102030405060708090a0b47ec349fd84f0dda1c482d086372fa4ec7df8ddeac7f830d93c1";
+/// `ghs_minted` sealed by Node's OpenSSL under the key HKDF-SHA256 derives
+/// from `the App's key` with the info `token` and the salt of the bytes 0
+/// to 15, as `edc9898d…54106411`, bound to `bound`, its nonce the bytes 16
+/// to 27.
+const SEALED_ON_THE_WEB: &str = "000102030405060708090a0b0c0d0e0f101112131415161718191a1bc8da09ea83282817026746170c400bff0e69fd635f06def3014a";
+
+/// The bytes 0 to 27: a salt and a nonce, drawn.
+fn drawn() -> Vec<u8> {
+    (0..28).collect()
+}
 
 #[test]
 fn a_sealed_value_opens_only_under_its_key_purpose_and_bound_data_unchanged() {
@@ -21,11 +27,17 @@ fn a_sealed_value_opens_only_under_its_key_purpose_and_bound_data_unchanged() {
     let key = key("the App's key");
     let token = Sealing::new("token", b"bound");
     let sealed = pure.sealed(&key, token, b"ghs_minted").unwrap();
-    assert_eq!(sealed.len(), NONCE_LENGTH + 10 + TAG_LENGTH);
+    assert_eq!(sealed.len(), DRAWN + 10 + TAG_LENGTH);
     assert_eq!(sealed.capacity(), sealed.len());
+    let again = pure.sealed(&key, token, b"ghs_minted").unwrap();
     assert_ne!(
-        pure.sealed(&key, token, b"ghs_minted").unwrap(),
-        sealed,
+        again[..SEALED_SALT_LENGTH],
+        sealed[..SEALED_SALT_LENGTH],
+        "a fresh salt"
+    );
+    assert_ne!(
+        again[SEALED_SALT_LENGTH..DRAWN],
+        sealed[SEALED_SALT_LENGTH..DRAWN],
         "a fresh nonce"
     );
     let opened = pure.opened(&key, token, &sealed).unwrap();
@@ -47,23 +59,32 @@ fn a_sealed_value_opens_only_under_its_key_purpose_and_bound_data_unchanged() {
         refused
     );
     assert_eq!(open(&self::key("another key"), token, &sealed), refused);
-    for at in [0, NONCE_LENGTH, sealed.len() - 1] {
+    for at in [
+        0,
+        SEALED_SALT_LENGTH - 1,
+        SEALED_SALT_LENGTH,
+        DRAWN,
+        sealed.len() - 1,
+    ] {
         let mut changed = sealed.clone();
         changed[at] ^= 1;
         assert_eq!(open(&key, token, &changed), refused, "{at}");
     }
     assert_eq!(
-        open(&key, token, &sealed[..NONCE_LENGTH + TAG_LENGTH - 1]),
+        open(&key, token, &sealed[..DRAWN + TAG_LENGTH - 1]),
         refused
     );
-    assert_eq!(open(&key, token, &sealed[..NONCE_LENGTH - 1]), refused);
+    assert_eq!(open(&key, token, &sealed[..DRAWN - 1]), refused);
+    assert_eq!(
+        open(&key, token, &sealed[..SEALED_SALT_LENGTH - 1]),
+        refused
+    );
     assert_eq!(open(&key, token, &[]), refused);
 }
 
 #[test]
-fn a_value_is_sealed_as_web_crypto_seals_it_and_one_it_sealed_opens_here() {
-    let nonce: Vec<u8> = (0..12).collect();
-    let chosen = RustCrypto::new(FakeRandom::of(nonce));
+fn a_value_is_sealed_as_openssl_seals_it_and_one_it_sealed_opens_here() {
+    let chosen = RustCrypto::new(FakeRandom::of(drawn()));
     let key = key("the App's key");
     let token = Sealing::new("token", b"bound");
     let sealed = chosen.sealed(&key, token, b"ghs_minted").unwrap();
@@ -75,8 +96,8 @@ fn a_value_is_sealed_as_web_crypto_seals_it_and_one_it_sealed_opens_here() {
 }
 
 #[test]
-fn nothing_is_sealed_without_a_whole_nonce_of_random_bytes() {
-    let short = RustCrypto::new(FakeRandom::of(vec![0; NONCE_LENGTH - 1]));
+fn nothing_is_sealed_without_a_whole_salt_and_nonce_of_random_bytes() {
+    let short = RustCrypto::new(FakeRandom::of(vec![0; DRAWN - 1]));
     assert_eq!(
         short.sealed(&key("k"), Sealing::new("p", b""), b"plain"),
         Err(CryptoError::Unsealable {
@@ -90,19 +111,19 @@ fn nothing_is_sealed_without_a_whole_nonce_of_random_bytes() {
     );
     assert_eq!(
         short
-            .opened(&unnamed, Sealing::new("p", b""), &[0; 40])
+            .opened(&unnamed, Sealing::new("p", b""), &[0; 56])
             .map(drop),
         Err(CryptoError::Unsealed { name: None })
     );
 }
 
 #[test]
-fn nothing_sealed_is_a_nonce_and_a_tag() {
+fn nothing_sealed_is_a_salt_a_nonce_and_a_tag() {
     let pure = pure();
     let key = key("k");
     let sealing = Sealing::new("", b"");
     let sealed = pure.sealed(&key, sealing, b"").unwrap();
-    assert_eq!(sealed.len(), NONCE_LENGTH + TAG_LENGTH);
+    assert_eq!(sealed.len(), DRAWN + TAG_LENGTH);
     assert_eq!(
         pure.opened(&key, sealing, &sealed).unwrap().expose().len(),
         0
@@ -111,8 +132,7 @@ fn nothing_sealed_is_a_nonce_and_a_tag() {
 
 #[test]
 fn the_port_answers_what_the_plain_methods_answer() {
-    let nonce: Vec<u8> = (0..24).collect();
-    let chosen = RustCrypto::new(FakeRandom::of(nonce));
+    let chosen = RustCrypto::new(FakeRandom::of(drawn()));
     let key = key("the App's key");
     let token = Sealing::new("token", b"bound");
     let sealed = answered(chosen.seal(&key, token, b"ghs_minted"))
@@ -123,21 +143,18 @@ fn the_port_answers_what_the_plain_methods_answer() {
         .unwrap()
         .unwrap();
     assert_eq!(opened.expose().as_slice(), b"ghs_minted");
-    assert_eq!(KEY_LENGTH, 32);
+    assert_eq!((KEY_LENGTH, DRAWN), (32, 28));
 }
 
-/// `ghs_minted` sealed with ChaCha20-Poly1305 by libsodium, under the key
-/// HKDF-SHA256 derives from `the App's key` with the info `token`, a zero
-/// byte and `ChaCha20-Poly1305`, which libsodium's and OpenSSL's HKDF both
-/// derive as `a7e55db1…1c8268ce`, bound to `bound`, its nonce the bytes 0
-/// to 11.
-const SEALED_WITH_CHACHA: &str =
-    "000102030405060708090a0b2331508903256f5fb85b5c636dc3de7b469c366cbebcb3b0f60f";
+/// `ghs_minted` sealed with ChaCha20-Poly1305 by Node's OpenSSL, under the
+/// key HKDF-SHA256 derives from `the App's key` with the salt of the bytes
+/// 0 to 15 and the info `token`, a zero byte and `ChaCha20-Poly1305`, as
+/// `5710504f…e197a7dc`, bound to `bound`, its nonce the bytes 16 to 27.
+const SEALED_WITH_CHACHA: &str = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b667bd85be5782fecb45b7838a00ce6cb699e103f5f6daa3a4554";
 
 #[test]
-fn a_value_is_sealed_with_chacha20_poly1305_as_libsodium_seals_it() {
-    let nonce: Vec<u8> = (0..12).collect();
-    let chosen = RustCrypto::new(FakeRandom::of(nonce));
+fn a_value_is_sealed_with_chacha20_poly1305_as_openssl_seals_it() {
+    let chosen = RustCrypto::new(FakeRandom::of(drawn()));
     let key = key("the App's key");
     let token = Sealing::new("token", b"bound").with_cipher(Cipher::ChaCha20Poly1305);
     let sealed = chosen.sealed(&key, token, b"ghs_minted").unwrap();
@@ -157,7 +174,7 @@ fn a_value_opens_only_with_the_cipher_it_was_sealed_with() {
     });
     for (with, other) in [(aes, chacha), (chacha, aes)] {
         let sealed = pure.sealed(&key, with, b"ghs_minted").unwrap();
-        assert_eq!(sealed.len(), NONCE_LENGTH + 10 + TAG_LENGTH);
+        assert_eq!(sealed.len(), DRAWN + 10 + TAG_LENGTH);
         assert_eq!(
             pure.opened(&key, with, &sealed)
                 .unwrap()
@@ -166,13 +183,13 @@ fn a_value_opens_only_with_the_cipher_it_was_sealed_with() {
             b"ghs_minted"
         );
         assert_eq!(pure.opened(&key, other, &sealed).map(drop), refused);
-        for at in [0, NONCE_LENGTH, sealed.len() - 1] {
+        for at in [0, SEALED_SALT_LENGTH, DRAWN, sealed.len() - 1] {
             let mut changed = sealed.clone();
             changed[at] ^= 1;
             assert_eq!(pure.opened(&key, with, &changed).map(drop), refused);
         }
         assert_eq!(
-            pure.opened(&key, with, &sealed[..NONCE_LENGTH + TAG_LENGTH - 1])
+            pure.opened(&key, with, &sealed[..DRAWN + TAG_LENGTH - 1])
                 .map(drop),
             refused
         );
