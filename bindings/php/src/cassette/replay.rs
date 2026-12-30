@@ -1,16 +1,16 @@
 //! `Lunarlight\Cassette\Replay`, a cassette played back, and `Matching`,
 //! when a request is the one that was recorded.
 
+use std::task::Poll;
+
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
-use lunarlight_bridge::cassette as bridge;
-use serde_json::{Value, json};
+use lunarlight_http::Http as _;
 
-use super::sent::{replied, sent, unanswered};
 use super::{Cassette, Strayed};
 use crate::failure;
-use crate::http::{PathTemplate, Request, Response, held, held_by};
+use crate::http::{HttpError, PathTemplate, Request, Response, held, held_by};
 
 /// When a request is the one that was recorded: always by its method, its
 /// URL and its body, and beside them by what this says.
@@ -19,7 +19,7 @@ use crate::http::{PathTemplate, Request, Response, held, held_by};
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[derive(Default, Clone)]
 pub struct Matching {
-    paths: Vec<String>,
+    paths: Vec<lunarlight_http::PathTemplate>,
     query: Option<Vec<String>>,
     headers: Vec<String>,
 }
@@ -43,7 +43,6 @@ impl Matching {
         let paths = paths.map(|path| {
             let wanted = "a PathTemplate was expected";
             held_by::<PathTemplate, _>(path, wanted, |path| path.0.as_ref())
-                .map(|path| path.as_str().to_owned())
         });
         Ok(Self {
             paths: paths.collect::<Result<_, _>>()?,
@@ -55,7 +54,8 @@ impl Matching {
     /// The templates two paths are the same for, as each is written.
     #[php(getter)]
     pub fn get_paths(&self) -> Vec<String> {
-        self.paths.clone()
+        let paths = self.paths.iter().map(|path| path.as_str().to_owned());
+        paths.collect()
     }
 
     /// The keys the query is compared by, or nothing for all of it.
@@ -72,14 +72,20 @@ impl Matching {
 }
 
 impl Matching {
-    /// The rules, as the bridge reads them, which refuses a query that is
-    /// null: all of it is one that is left out.
-    fn given(&self) -> Value {
-        let mut given = json!({ "paths": self.paths, "headers": self.headers });
-        if let (Some(query), Value::Object(rules)) = (&self.query, &mut given) {
-            rules.insert("query".to_owned(), json!(query));
+    /// The rules, as the crate compares by them.
+    fn made(&self) -> lunarlight_cassette::Matching {
+        let mut matching = lunarlight_cassette::Matching::default();
+        for template in &self.paths {
+            matching = matching.path(template.clone());
         }
-        given
+        if let Some(keys) = &self.query {
+            let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
+            matching = matching.query(&keys);
+        }
+        for name in &self.headers {
+            matching = matching.header(name);
+        }
+        matching
     }
 }
 
@@ -89,7 +95,7 @@ impl Matching {
 #[php_class]
 #[php(name = "Lunarlight\\Cassette\\Replay")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-pub struct Replay(bridge::Replay);
+pub struct Replay(lunarlight_cassette::Replay);
 
 #[php_impl]
 impl Replay {
@@ -98,11 +104,6 @@ impl Replay {
     /// with `in_order`, requests come in the order they were recorded in;
     /// and with `strays_answered`, a request the cassette holds no answer to
     /// passes at `finish()`.
-    ///
-    /// # Errors
-    ///
-    /// An `Error` where the bridge refuses the rules, which are made of what
-    /// it reads.
     #[php(defaults(repeating = false, in_order = false, strays_answered = false))]
     pub fn __construct(
         cassette: &Cassette,
@@ -110,17 +111,19 @@ impl Replay {
         repeating: bool,
         in_order: bool,
         strays_answered: bool,
-    ) -> Result<Self, PhpException> {
-        let rules = json!({
-            "matching": matching.cloned().unwrap_or_default().given(),
-            "repeating": repeating,
-            "in_order": in_order,
-            "strays_answered": strays_answered,
-        });
-        // The bridge reads the rules written here.
-        let replay = bridge::Replay::new(&cassette.0, &rules.to_string()).ok();
-        let replay = replay.ok_or(("the replay cannot be made", "its rules were not read"));
-        replay.map(Self).map_err(failure::unmet)
+    ) -> Self {
+        let matching = matching.map(Matching::made).unwrap_or_default();
+        let mut replay = lunarlight_cassette::Replay::new(cassette.0.clone()).matching(matching);
+        if repeating {
+            replay = replay.repeating();
+        }
+        if in_order {
+            replay = replay.in_order();
+        }
+        if strays_answered {
+            replay = replay.strays_answered();
+        }
+        Self(replay)
     }
 
     /// What `request` was answered with when it was recorded.
@@ -132,10 +135,16 @@ impl Replay {
     /// a request it cannot send.
     pub fn send(&self, request: &Request) -> Result<Response, PhpException> {
         let request = held(request.0.as_ref())?;
-        let (given, lent) = sent(request)?;
-        let answered = self.0.send(&given, &lent.all());
-        let answered = answered.map_err(|failure| unanswered(&failure, request))?;
-        Ok(Response(Some(replied(&answered, request)?)))
+        // The replay answers at once.
+        let mut answered = None;
+        if let Poll::Ready(answer) = lunarlight_port::poll_once(self.0.send(request.clone())) {
+            answered = Some(answer);
+        }
+        answered
+            .ok_or(("the request cannot be answered", "the replay waited"))
+            .map_err(failure::unmet)?
+            .map(|answer| Response(Some(answer)))
+            .map_err(HttpError::thrown)
     }
 
     /// Ends the replay, where every request was one the cassette holds and
@@ -145,7 +154,6 @@ impl Replay {
     ///
     /// A `Strayed` that names each that was not.
     pub fn finish(&self) -> Result<(), PhpException> {
-        let finished = self.0.finish();
-        finished.map_err(|strayed| Strayed::thrown(&strayed))
+        self.0.finish().map_err(Strayed::thrown)
     }
 }

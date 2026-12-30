@@ -4,15 +4,14 @@
 
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use lunarlight_bridge::Failure;
-use serde::Deserialize;
-use serde_json::Value;
+use lunarlight_said::Says as _;
 
 use crate::entries::{runtime_exception, unexpected_value_exception};
-use crate::explanation::Explanation;
-use crate::failure;
 #[cfg(feature = "problem")]
-use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
+use crate::failure;
+use crate::number::whole;
+#[cfg(feature = "problem")]
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
 use crate::thrown::{Made, made_by_factories, thrown_by_factories};
 
 /// A text that is no cassette, by its kind, `not_json`, `too_long`,
@@ -30,8 +29,10 @@ use crate::thrown::{Made, made_by_factories, thrown_by_factories};
 #[derive(Default)]
 pub struct ReadError {
     kind: &'static str,
-    meant: Option<String>,
-    explanation: Explanation,
+    meant: Option<&'static str>,
+    /// The crate's error, which explains itself.
+    #[cfg(feature = "problem")]
+    error: Option<lunarlight_cassette::ReadError>,
 }
 
 #[php_impl]
@@ -50,24 +51,25 @@ impl ReadError {
     /// The name of the format that a misspelt one most likely meant, where
     /// that is what is wrong.
     #[php(getter)]
-    pub fn get_meant(&self) -> Option<String> {
-        self.meant.clone()
+    pub fn get_meant(&self) -> Option<&'static str> {
+        self.meant
     }
 }
 
 impl ReadError {
-    /// The refusal the bridge answered, to be thrown.
-    pub(super) fn thrown(failure: &Failure) -> PhpException {
-        let meant = failure.detail.get("meant").and_then(Value::as_str);
-        let meant = meant.map(str::to_owned);
+    /// The crate's refusal, to be thrown.
+    pub(super) fn thrown(error: lunarlight_cassette::ReadError) -> PhpException {
+        let message = error.to_string();
+        let said = error.said().into_owned();
         let fields = Self {
-            kind: failure.kind,
-            meant,
-            explanation: Explanation::of(failure),
+            kind: error.kind(),
+            meant: error.meant(),
+            #[cfg(feature = "problem")]
+            error: Some(error),
         };
         Made {
-            said: failure.said.as_deref().cloned(),
-            ..Made::new(fields, failure.message.clone())
+            said: Some(said),
+            ..Made::new(fields, message)
         }
         .thrown()
     }
@@ -79,7 +81,7 @@ impl ReadError {
 #[php_impl_interface]
 impl Explain for ReadError {
     fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
-        self.explanation.under(code)
+        under(self.error.as_ref(), code)
     }
 }
 
@@ -100,7 +102,9 @@ impl Explain for ReadError {
 pub struct Refused {
     kind: &'static str,
     places: Vec<String>,
-    explanation: Explanation,
+    /// The crate's refusal, which explains itself.
+    #[cfg(feature = "problem")]
+    error: Option<lunarlight_cassette::Refused>,
 }
 
 #[php_impl]
@@ -124,20 +128,23 @@ impl Refused {
 }
 
 impl Refused {
-    /// The refusal the bridge answered, to be thrown: a `ValueError` where
-    /// what it was handed is not what it takes, a secret that is no text.
-    pub(super) fn thrown(failure: &Failure) -> PhpException {
-        if failure.kind == Failure::REQUEST {
-            return failure::refused(failure);
-        }
+    /// The crate's refusal, to be thrown.
+    pub(super) fn thrown(error: lunarlight_cassette::Refused) -> PhpException {
+        let message = error.to_string();
+        let said = error.said().into_owned();
+        let places = match &error {
+            lunarlight_cassette::Refused::Leak(leaks) => leaks.places().to_vec(),
+            _ => Vec::new(),
+        };
         let fields = Self {
-            kind: failure.kind,
-            places: told(failure, "places"),
-            explanation: Explanation::of(failure),
+            kind: error.kind(),
+            places,
+            #[cfg(feature = "problem")]
+            error: Some(error),
         };
         Made {
-            said: failure.said.as_deref().cloned(),
-            ..Made::new(fields, failure.message.clone())
+            said: Some(said),
+            ..Made::new(fields, message)
         }
         .thrown()
     }
@@ -149,7 +156,7 @@ impl Refused {
 #[php_impl_interface]
 impl Explain for Refused {
     fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
-        self.explanation.under(code)
+        under(self.error.as_ref(), code)
     }
 }
 
@@ -158,7 +165,7 @@ impl Explain for Refused {
 #[php(name = "Lunarlight\\Cassette\\Unused")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-#[derive(Default, Clone, Deserialize)]
+#[derive(Default, Clone)]
 pub struct Unused {
     place: i64,
     request: String,
@@ -195,7 +202,9 @@ impl Unused {
 pub struct Strayed {
     unmatched: Vec<String>,
     unused: Vec<Unused>,
-    explanation: Explanation,
+    /// What the crate says strayed, which explains itself.
+    #[cfg(feature = "problem")]
+    error: Option<lunarlight_cassette::Strayed>,
 }
 
 #[php_impl]
@@ -221,16 +230,23 @@ impl Strayed {
 }
 
 impl Strayed {
-    /// What the bridge says strayed, to be thrown.
-    pub(super) fn thrown(failure: &Failure) -> PhpException {
-        let strayed = Self {
-            unmatched: told(failure, "unmatched"),
-            unused: told(failure, "unused"),
-            explanation: Explanation::of(failure),
+    /// What the crate says strayed, to be thrown.
+    pub(super) fn thrown(strayed: lunarlight_cassette::Strayed) -> PhpException {
+        let message = strayed.to_string();
+        let said = strayed.said().into_owned();
+        let unused = strayed.unused().iter().map(|(place, request)| Unused {
+            place: whole(*place),
+            request: request.clone(),
+        });
+        let fields = Self {
+            unmatched: strayed.unmatched().to_vec(),
+            unused: unused.collect(),
+            #[cfg(feature = "problem")]
+            error: Some(strayed),
         };
         Made {
-            said: failure.said.as_deref().cloned(),
-            ..Made::new(strayed, failure.message.clone())
+            said: Some(said),
+            ..Made::new(fields, message)
         }
         .thrown()
     }
@@ -242,13 +258,23 @@ impl Strayed {
 #[php_impl_interface]
 impl Explain for Strayed {
     fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
-        self.explanation.under(code)
+        under(self.error.as_ref(), code)
     }
 }
 
-/// The list `failure` says under `name` in its detail, or an empty one
-/// where it says none.
-fn told<T: for<'a> Deserialize<'a>>(failure: &Failure, name: &str) -> Vec<T> {
-    let list = failure.detail.get(name).cloned().unwrap_or_default();
-    serde_json::from_value(list).unwrap_or_default()
+/// The problem the crate makes of `error`, under `code`.
+///
+/// # Errors
+///
+/// An `Error` where there is none, as PHP made the exception with no
+/// constructor, which it never does of a final class of an extension.
+#[cfg(feature = "problem")]
+fn under(
+    error: Option<&impl lunarlight_problem::Explain>,
+    code: &Code,
+) -> Result<Problem, PhpException> {
+    error
+        .map(|error| explained(error, code))
+        .ok_or(("the engine explained nothing", "the error is no engine's"))
+        .map_err(failure::unmet)
 }

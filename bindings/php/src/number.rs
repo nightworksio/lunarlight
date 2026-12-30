@@ -160,9 +160,3 @@ pub(crate) fn held(given: i64) -> u32 {
 pub(crate) fn limit<T: TryFrom<i64>>(given: i64) -> Result<T, ext_php_rs::exception::PhpException> {
     count(given, "a limit")
 }
-
-#[cfg(feature = "cassette")]
-/// `instant` in milliseconds since the Unix epoch, as the bridge reads one.
-pub(crate) fn millis(instant: jiff::Timestamp) -> f64 {
-    instant.as_duration().as_secs_f64() * 1000.0
-}

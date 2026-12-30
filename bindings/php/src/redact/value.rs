@@ -20,7 +20,7 @@ use super::Report;
 use super::TooMany;
 use super::redactor::{redacted, text};
 use crate::keys::key_bytes;
-use crate::{bridged, failure, php};
+use crate::{decoded, failure, php};
 
 /// How deep a value is read. What is deeper is removed.
 const DEEPEST: usize = 256;
@@ -270,7 +270,7 @@ pub(super) fn scalar(value: &Zval) -> Option<Value> {
     value.double().and_then(Number::from_f64).map(Value::Number)
 }
 
-/// The PHP value of a scalar the engine answered, as `bridged::php` writes one.
+/// The PHP value of a scalar the engine answered, as `decoded::php` writes one.
 /// The engine answers a scalar for a scalar, so a list or a map here is the
 /// engine having answered another question, and is an `Error`.
 ///
@@ -279,7 +279,7 @@ pub(super) fn scalar(value: &Zval) -> Option<Value> {
 fn php_of(value: &Value) -> Result<Zval, PhpException> {
     let scalar = Some(value).filter(|value| !matches!(value, Value::Array(_) | Value::Object(_)));
     let scalar = scalar.ok_or(("a value cannot be redacted", ANOTHER));
-    scalar.map_err(failure::unmet).and_then(bridged::php)
+    scalar.map_err(failure::unmet).and_then(decoded::php)
 }
 
 /// Why a scalar is not redacted where the engine answers a list or a map.

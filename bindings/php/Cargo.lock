@@ -1359,20 +1359,6 @@ dependencies = [
 name = "lunarlight-bridge"
 version = "0.0.0"
 dependencies = [
- "jiff",
- "lunarlight-cassette",
- "lunarlight-clock",
- "lunarlight-encoding",
- "lunarlight-http",
- "lunarlight-locale",
- "lunarlight-messageformat",
- "lunarlight-port",
- "lunarlight-problem",
- "lunarlight-redact",
- "lunarlight-secret",
- "lunarlight-statement",
- "lunarlight-trace",
- "lunarlight-webhook",
  "serde",
  "serde_json",
 ]
@@ -1876,6 +1862,7 @@ dependencies = [
  "lunarlight-activitypub",
  "lunarlight-backoff",
  "lunarlight-bridge",
+ "lunarlight-cassette",
  "lunarlight-cbor",
  "lunarlight-ci",
  "lunarlight-clock",
@@ -1891,7 +1878,6 @@ dependencies = [
  "lunarlight-doctor",
  "lunarlight-egress",
  "lunarlight-egress-tokio",
- "lunarlight-encoding",
  "lunarlight-gateway",
  "lunarlight-gitconfig",
  "lunarlight-glob",

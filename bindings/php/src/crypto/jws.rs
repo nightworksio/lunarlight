@@ -192,7 +192,7 @@ impl Compact {
             .token()?
             .unverified_claims()
             .map_err(JwsError::thrown)?;
-        crate::bridged::php(&serde_json::Value::Object(claims))
+        crate::decoded::php(&serde_json::Value::Object(claims))
     }
 
     /// The algorithm the header names, where it is one of `accepted` and
