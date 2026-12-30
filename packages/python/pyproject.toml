@@ -28,8 +28,11 @@ lunarlight-token = { workspace = true }
 lunarlight-webauthn = { workspace = true }
 
 [dependency-groups]
-test = ["pytest==9.2.0"]
+test = ["pytest==9.2.0", "pytest-cov==7.1.0", "coverage==7.18.0"]
 lint = ["mypy==2.5.0", "ruff==0.17.8"]
+# What python.sh's mutants step mutates the packages with, in place, which
+# no other step installs.
+mutants = ["cosmic-ray==8.9.0"]
 
 [tool.uv]
 default-groups = ["test", "lint"]
@@ -39,6 +42,18 @@ addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config"]
 pythonpath = ["testing"]
 testpaths = ["secret/tests", "redact/tests", "statement/tests", "locale/tests", "messageformat/tests", "webhook/tests", "trace/tests", "cloudevents/tests", "doctor/tests", "egress/tests", "cassette/tests", "problem/tests", "http/tests", "schedule/tests", "hls/tests", "session/tests", "token/tests", "webauthn/tests", "testing"]
 xfail_strict = true
+
+# Every line of each package run by the tests (python.sh coverage), and of
+# the extension's own Python glue, which every package is over: a module of
+# a package no test imports counts as a line not run.
+[tool.coverage.run]
+source_pkgs = ["lunarlight", "lunarlight_native"]
+include_namespace_packages = true
+
+[tool.coverage.report]
+fail_under = 100
+show_missing = true
+skip_covered = true
 
 [tool.mypy]
 python_version = "3.11"
