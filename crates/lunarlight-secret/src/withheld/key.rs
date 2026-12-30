@@ -24,127 +24,283 @@ pub(crate) const MOST_NUMBER: usize = 4;
 /// The length of a commit's hash.
 pub(crate) const COMMIT: usize = 40;
 
-/// What the keys of a vendor open with, the characters beside letters and digits that
-/// may follow, and how many follow at the least: those make a key of it, though they
-/// read as words. Fewer are the rest of a name, as in `hf_transfer`.
+/// A prefix a vendor's keys open with, and what follows it: what tells a key from
+/// a name in a path, and the shape `lunarlight-redact` takes the vendor's keys out
+/// of a text by. The two read one table, so a vendor is added once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KeyPrefix {
+    /// Whose keys open so: the name of the shape `lunarlight-redact` takes them
+    /// by and reports them under.
+    pub vendor: &'static str,
+    /// What the keys open with.
+    pub prefix: &'static str,
+    /// The characters beside letters and digits that may follow, of `_`, `:`,
+    /// `.`, `=`, `+` and `-`, with a `-` last, so that a class of a pattern
+    /// reads each as itself.
+    pub joints: &'static str,
+    /// How many letters, digits and joints follow at the least.
+    pub least: usize,
+    /// What follows, as a pattern, where the vendor writes more than a run of
+    /// letters, digits and joints: a digit first, two parts, or capitals alone.
+    /// Without it, what follows is that run, after a kind and a version where
+    /// the prefix is one of [`KEY_KINDED`].
+    pub follows: Option<&'static str>,
+}
+
+impl KeyPrefix {
+    /// What follows the prefix, as a pattern.
+    fn rest(&self) -> String {
+        if let Some(follows) = self.follows {
+            return follows.to_owned();
+        }
+        let kind = if KEY_KINDED.contains(&self.prefix) {
+            format!("[a-z]{{{LEAST_KIND},{MOST_KIND}}}[0-9]{{{VERSION}}}-")
+        } else {
+            String::new()
+        };
+        format!("{kind}[A-Za-z0-9{}]{{{},}}", self.joints, self.least)
+    }
+
+    /// The same prefix, with `follows` after it.
+    const fn followed_by(self, follows: &'static str) -> Self {
+        Self {
+            follows: Some(follows),
+            ..self
+        }
+    }
+}
+
+/// The prefix `prefix` of the keys of `vendor`, with `least` letters, digits or
+/// `joints` after it.
+const fn key(
+    vendor: &'static str,
+    prefix: &'static str,
+    joints: &'static str,
+    least: usize,
+) -> KeyPrefix {
+    KeyPrefix {
+        vendor,
+        prefix,
+        joints,
+        least,
+        follows: None,
+    }
+}
+
+/// What follows a prefix of Stripe's: base64, whose `/` parts the segment of a path,
+/// so the path rule counts letters and digits alone.
+const BASE64: &str = r"[A-Za-z0-9+/=]{10,}";
+
+/// What follows a prefix of AWS's: capitals and digits.
+const CAPITALS: &str = r"[A-Z0-9]{16,}";
+
+/// What the keys of each vendor open with, the characters beside letters and digits
+/// that may follow, and how many follow at the least: those make a key of it, though
+/// they read as words. Fewer are the rest of a name, as in `hf_transfer`. They stand
+/// in the order of their bytes.
 ///
 /// Each is as the rule named beside it has it, of gitleaks' `config/gitleaks.toml` at
 /// 5f6ec56cfa. Where `lunarlight-redact` takes a shorter one, its length stands here, so
-/// that no path shows what a redactor would take out, and a test there asks a row for
-/// each prefix it knows.
-pub const KEY_PREFIXES: &[(&str, &str, usize)] = &[
+/// that no path shows what a redactor would take out: it builds its shape of each
+/// vendor from these rows, by [`key_pattern`].
+pub const KEY_PREFIXES: &[KeyPrefix] = &[
     // Google: gitleaks' `gcp-api-key` has 35, the redactor 30.
-    ("AIza", "_-", 30),
+    key("google", "AIza", "_-", 30),
     // AWS: gitleaks' `aws-access-token`, a key that lasts and one that does not.
-    ("AKIA", "", 16),
-    ("ASIA", "", 16),
+    key("aws", "AKIA", "", 16).followed_by(CAPITALS),
+    key("aws", "ASIA", "", 16).followed_by(CAPITALS),
     // Atlassian: an API token, `ATATT`, a digit and the rest, as gitleaks'
     // `atlassian-api-token` has it, and a Bitbucket app password; the redactor takes 41
     // and 24. The digit is counted with the rest, or the shortest that is no key would
     // read as one drawn at random.
-    ("ATATT", "_=-", 41),
-    ("ATBB", "", 24),
+    key("atlassian", "ATATT", "_=-", 41).followed_by(r"[0-9][A-Za-z0-9_=-]{40,}"),
+    key("atlassian", "ATBB", "", 24),
     // Google's client secrets, which the redactor names.
-    ("GOCSPX-", "_-", 10),
+    key("google", "GOCSPX-", "_-", 10),
     // SendGrid: the redactor's, an id of 20, a `.` and a secret of 40; gitleaks'
     // `sendgrid-api-token` has 66.
-    ("SG.", "._-", 61),
+    key("sendgrid", "SG.", "._-", 61).followed_by(r"[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{40,}"),
     // Cloudflare: the redactor's, which names Cloudflare's page of its formats.
-    ("cfat_", "_-", 40),
-    ("cfk_", "_-", 40),
-    ("cfoat_", "._-", 20),
-    ("cfut_", "_-", 40),
+    key("cloudflare", "cfat_", "_-", 40),
+    key("cloudflare", "cfk_", "_-", 40),
+    key("cloudflare", "cfoat_", "._-", 20),
+    key("cloudflare", "cfut_", "_-", 40),
     // DigitalOcean: gitleaks' `digitalocean-access-token`, `digitalocean-pat` and
     // `digitalocean-refresh-token`.
-    ("doo_v1_", "", 64),
-    ("dop_v1_", "", 64),
-    ("dor_v1_", "", 64),
+    key("digitalocean", "doo_v1_", "", 64),
+    key("digitalocean", "dop_v1_", "", 64),
+    key("digitalocean", "dor_v1_", "", 64),
     // GitHub: gitleaks' `github-pat` and its kin have 36, and `github-fine-grained-pat` 82
     // with a `_`; the redactor takes 20 of each.
-    ("gho_", "", 20),
-    ("ghp_", "", 20),
-    ("ghr_", "", 20),
-    ("ghs_", "", 20),
-    ("ghu_", "", 20),
-    ("github_pat_", "_", 20),
+    key("github", "gho_", "", 20),
+    key("github", "ghp_", "", 20),
+    key("github", "ghr_", "", 20),
+    key("github", "ghs_", "", 20),
+    key("github", "ghu_", "", 20),
+    key("github", "github_pat_", "_", 20),
     // GitLab: gitleaks' `gitlab-pat`, and `gitlab-pat-routable` for the `.`, and the
     // other tokens GitLab's documentation of its token prefixes names, as long: of an
     // agent, a CI/CD job, a deploy token, a feed, an incoming mail, an OAuth application,
     // a pipeline trigger, a runner and a service account.
-    ("glagent-", "._-", 20),
-    ("glcbt-", "._-", 20),
-    ("gldt-", "._-", 20),
-    ("glft-", "._-", 20),
-    ("glimt-", "._-", 20),
-    ("gloas-", "._-", 20),
-    ("glpat-", "._-", 20),
-    ("glptt-", "._-", 20),
-    ("glrt-", "._-", 20),
-    ("glsoat-", "._-", 20),
+    key("gitlab", "glagent-", "._-", 20),
+    key("gitlab", "glcbt-", "._-", 20),
+    key("gitlab", "gldt-", "._-", 20),
+    key("gitlab", "glft-", "._-", 20),
+    key("gitlab", "glimt-", "._-", 20),
+    key("gitlab", "gloas-", "._-", 20),
+    key("gitlab", "glpat-", "._-", 20),
+    key("gitlab", "glptt-", "._-", 20),
+    key("gitlab", "glrt-", "._-", 20),
+    key("gitlab", "glsoat-", "._-", 20),
     // Hugging Face: gitleaks' `huggingface-access-token`, letters alone.
-    ("hf_", "", 34),
+    key("huggingface", "hf_", "", 34),
     // Linear: the redactor's, and gitleaks' `linear-api-key`.
-    ("lin_api_", "", 40),
-    ("lin_oauth_", "", 40),
+    key("linear", "lin_api_", "", 40),
+    key("linear", "lin_oauth_", "", 40),
     // Matrix: the redactor's, for the access tokens of Synapse, `syt_`, and of the
     // Matrix Authentication Service, `mat_`, `mct_` and `mcr_`.
-    ("mat_", "_", 20),
-    ("mcr_", "_", 20),
-    ("mct_", "_", 20),
+    key("matrix", "mat_", "_", 20),
+    key("matrix", "mcr_", "_", 20),
+    key("matrix", "mct_", "_", 20),
     // npm: gitleaks' `npm-access-token`, and GitHub's changelog of 2021-09-23.
-    ("npm_", "", 36),
+    key("npm", "npm_", "", 36),
     // PyPI: gitleaks' `pypi-upload-token`, from the first bytes every token opens with.
-    ("pypi-AgEI", "_-", 61),
+    key("pypi", "pypi-AgEI", "_-", 61),
     // Stripe: gitleaks' `stripe-access-token`.
-    ("rk_live_", "", 10),
-    ("rk_test_", "", 10),
+    key("stripe", "rk_live_", "", 10).followed_by(BASE64),
+    key("stripe", "rk_test_", "", 10).followed_by(BASE64),
     // Shopify: gitleaks' `shopify-access-token` and `shopify-shared-secret`, and the
     // redactor's for the others.
-    ("shpat_", "", 32),
-    ("shpca_", "", 32),
-    ("shppa_", "", 32),
-    ("shprt_", "", 32),
-    ("shpss_", "", 32),
+    key("shopify", "shpat_", "", 32),
+    key("shopify", "shpca_", "", 32),
+    key("shopify", "shppa_", "", 32),
+    key("shopify", "shprt_", "", 32),
+    key("shopify", "shpss_", "", 32),
     // OpenAI's older keys, and others' of that form: the redactor's, letters and digits
     // alone.
-    ("sk-", "", 32),
+    key("openai", "sk-", "", 32),
     // OpenAI, as `sk-proj-` below.
-    ("sk-admin-", "_-", 20),
+    key("openai", "sk-admin-", "_-", 20),
     // Anthropic: the redactor's, which has its source, 20 after a kind and a version, as
     // `KEY_KINDED` says. gitleaks' `anthropic-api-key` has 95 after `api03-`.
-    ("sk-ant-", "_-", 20),
+    key("anthropic", "sk-ant-", "_-", 20),
     // OpenAI: gitleaks' `openai-api-key` has 124, the redactor 20.
-    ("sk-proj-", "_-", 20),
+    key("openai", "sk-proj-", "_-", 20),
     // OpenAI, as above.
-    ("sk-svcacct-", "_-", 20),
+    key("openai", "sk-svcacct-", "_-", 20),
     // Stripe, as above.
-    ("sk_live_", "", 10),
-    ("sk_test_", "", 10),
+    key("stripe", "sk_live_", "", 10).followed_by(BASE64),
+    key("stripe", "sk_test_", "", 10).followed_by(BASE64),
     // Matrix, as above.
-    ("syt_", "_", 20),
+    key("matrix", "syt_", "_", 20),
     // Standard Webhooks, and Stripe's: base64 of 24 bytes at the least; the redactor takes
     // 10. A `/` in it parts the segment.
-    ("whsec_", "+=", 10),
+    key("stripe", "whsec_", "+=", 10).followed_by(BASE64),
     // Slack: gitleaks' `slack-app-token` and its kin, pieces joined by a `-`; the redactor
     // takes 10.
-    ("xapp-", "-", 10),
-    ("xoxa-", "-", 10),
-    ("xoxb-", "-", 10),
-    ("xoxc-", "-", 10),
-    ("xoxd-", "-", 10),
-    ("xoxe-", "-", 10),
-    ("xoxo-", "-", 10),
-    ("xoxp-", "-", 10),
-    ("xoxr-", "-", 10),
-    ("xoxs-", "-", 10),
+    key("slack", "xapp-", "-", 10).followed_by(r"[0-9]-[A-Za-z0-9-]{8,}"),
+    key("slack", "xoxa-", "-", 10),
+    key("slack", "xoxb-", "-", 10),
+    key("slack", "xoxc-", "-", 10),
+    key("slack", "xoxd-", "-", 10),
+    key("slack", "xoxe-", "-", 10),
+    key("slack", "xoxo-", "-", 10),
+    key("slack", "xoxp-", "-", 10),
+    key("slack", "xoxr-", "-", 10),
+    key("slack", "xoxs-", "-", 10),
     // Google's access tokens, which the redactor names.
-    ("ya29.", "._-", 10),
+    key("google", "ya29.", "._-", 10),
 ];
 
 /// Those of [`KEY_PREFIXES`] after which a key says its kind and version, two to eight
 /// small letters, two digits and a `-`, before what is counted: `api03-`, `admin01-` and
 /// `oat01-` are three. Without them, `sk-ant-` opens a slug.
 pub const KEY_KINDED: &[&str] = &["sk-ant-"];
+
+/// The characters of a prefix that a pattern reads as signs, written with a `\` before
+/// them so that it reads each as itself. Every other character of a prefix means itself
+/// to every engine.
+pub const ESCAPED: &str = r"\.+*?()|[]{}^$";
+
+/// The pattern the keys of `vendor` are written in, as every engine reads alike: each of
+/// its prefixes of [`KEY_PREFIXES`] and what follows it. The prefixes followed alike are
+/// read together, and what they open with alike is read once, so a search tries one
+/// letter at each place it may start. `None` where the table holds no key of `vendor`.
+///
+/// No two of a vendor's keys open at one place, so which is tried first changes nothing.
+#[must_use]
+pub fn key_pattern(vendor: &str) -> Option<String> {
+    let mut alike: Vec<(String, Vec<&str>)> = Vec::new();
+    for key in KEY_PREFIXES.iter().filter(|key| key.vendor == vendor) {
+        let follows = key.rest();
+        match alike.iter_mut().find(|(same, _)| *same == follows) {
+            Some((_, prefixes)) => prefixes.push(key.prefix),
+            None => alike.push((follows, vec![key.prefix])),
+        }
+    }
+    let patterns: Vec<String> = alike
+        .iter()
+        .map(|(follows, prefixes)| format!("{}{follows}", grouped(prefixes)))
+        .collect();
+    (!patterns.is_empty()).then(|| patterns.join("|"))
+}
+
+/// `prefixes`, in the order of their bytes and none twice, as a pattern that can stand
+/// before another.
+fn grouped(prefixes: &[&str]) -> String {
+    match either(prefixes) {
+        (pattern, true) => format!("(?:{pattern})"),
+        (pattern, false) => pattern,
+    }
+}
+
+/// `prefixes`, in the order of their bytes and none twice, as a pattern that reads what
+/// they open with alike once, and whether it is of several alternatives.
+fn either(prefixes: &[&str]) -> (String, bool) {
+    let [first, others @ ..] = prefixes else {
+        return (String::new(), false);
+    };
+    if others.is_empty() {
+        return (literal(first), false);
+    }
+    let common = others.iter().fold(first.len(), |common, other| {
+        let alike = first
+            .bytes()
+            .zip(other.bytes())
+            .take_while(|(one, two)| one == two);
+        alike.count().min(common)
+    });
+    if let Some(opening) = first.get(..common).filter(|opening| !opening.is_empty()) {
+        let rests: Vec<&str> = prefixes
+            .iter()
+            .filter_map(|prefix| prefix.get(common..))
+            .collect();
+        return (format!("{}{}", literal(opening), grouped(&rests)), false);
+    }
+    // As they stand in the order of their bytes, those that open with one byte stand
+    // together.
+    let parts: Vec<String> = prefixes
+        .chunk_by(|one, two| one.bytes().next() == two.bytes().next())
+        .map(|alike| either(alike).0)
+        .collect();
+    let several = parts.len() > 1;
+    (parts.join("|"), several)
+}
+
+/// `prefix` as a pattern that reads it as written: with a `\` before each of its
+/// characters that are [`ESCAPED`].
+fn literal(prefix: &str) -> String {
+    prefix
+        .chars()
+        .flat_map(|character| {
+            ESCAPED
+                .contains(character)
+                .then_some('\\')
+                .into_iter()
+                .chain([character])
+        })
+        .collect()
+}
 
 /// What parts the pieces of a name or of a key.
 pub(crate) const JOINTS: [char; 6] = ['_', ':', '.', '=', '+', '-'];
@@ -244,10 +400,10 @@ fn opens_as_a_key(text: &str) -> bool {
         starts
             && KEY_PREFIXES
                 .iter()
-                .filter(|(prefix, ..)| prefix.as_bytes().first() == Some(&byte))
-                .any(|&(prefix, joints, least)| {
+                .filter(|key| key.prefix.as_bytes().first() == Some(&byte))
+                .any(|key| {
                     text.get(at..)
-                        .is_some_and(|from| opens_with(from, prefix, joints, least))
+                        .is_some_and(|from| opens_with(from, key.prefix, key.joints, key.least))
                 })
     })
 }
@@ -370,7 +526,77 @@ fn is_words(piece: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{KEY_LENGTH, KEY_PREFIXES, Kinds, SHORTEST};
+    use super::{
+        JOINTS, KEY_LENGTH, KEY_PREFIXES, Kinds, SHORTEST, either, grouped, key_pattern, literal,
+    };
+
+    #[test]
+    fn the_prefixes_stand_in_the_order_of_their_bytes_and_none_twice() {
+        for pair in KEY_PREFIXES.windows(2) {
+            if let [one, two] = pair {
+                assert!(
+                    one.prefix < two.prefix,
+                    "{} before {}",
+                    one.prefix,
+                    two.prefix
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_joints_of_a_prefix_read_as_themselves_in_a_class() {
+        for key in KEY_PREFIXES {
+            assert!(
+                key.joints.chars().all(|joint| JOINTS.contains(&joint)),
+                "{}",
+                key.prefix
+            );
+            let dash = key.joints.find('-');
+            assert!(
+                dash.is_none_or(|at| at + 1 == key.joints.len()),
+                "{}",
+                key.prefix
+            );
+        }
+    }
+
+    #[test]
+    fn a_vendor_s_prefixes_are_read_together_where_they_are_followed_alike() {
+        let written = [
+            ("aws", r"A(?:KIA|SIA)[A-Z0-9]{16,}"),
+            (
+                "openai",
+                r"sk-[A-Za-z0-9]{32,}|sk-(?:admin-|proj-|svcacct-)[A-Za-z0-9_-]{20,}",
+            ),
+            ("anthropic", r"sk-ant-[a-z]{2,8}[0-9]{2}-[A-Za-z0-9_-]{20,}"),
+            ("matrix", r"(?:m(?:at_|c(?:r_|t_))|syt_)[A-Za-z0-9_]{20,}"),
+            (
+                "google",
+                r"AIza[A-Za-z0-9_-]{30,}|GOCSPX-[A-Za-z0-9_-]{10,}|ya29\.[A-Za-z0-9._-]{10,}",
+            ),
+            ("npm", r"npm_[A-Za-z0-9]{36,}"),
+        ];
+        for (vendor, pattern) in written {
+            assert_eq!(key_pattern(vendor).as_deref(), Some(pattern), "{vendor}");
+        }
+        assert_eq!(key_pattern("nobody"), None);
+    }
+
+    #[test]
+    fn prefixes_are_read_as_one_pattern_whatever_they_open_with() {
+        assert_eq!(either(&[]), (String::new(), false));
+        assert_eq!(either(&["a.b"]), (r"a\.b".to_owned(), false));
+        assert_eq!(either(&["ab", "ac"]), ("a(?:b|c)".to_owned(), false));
+        assert_eq!(either(&["a", "ab"]), ("a(?:|b)".to_owned(), false));
+        assert_eq!(either(&["ab", "b", "c"]), ("ab|b|c".to_owned(), true));
+        assert_eq!(grouped(&["ab", "b"]), "(?:ab|b)");
+        assert_eq!(grouped(&["ab"]), "ab");
+        assert_eq!(
+            literal(r"\.+*?()|[]{}^$a-_"),
+            r"\\\.\+\*\?\(\)\|\[\]\{\}\^\$a-_"
+        );
+    }
 
     #[test]
     fn a_text_of_one_kind_of_characters_is_not_mixed() {
@@ -384,7 +610,7 @@ mod tests {
 
     #[test]
     fn no_key_is_shorter_than_the_shortest() {
-        let opened = KEY_PREFIXES.iter().map(|row| row.0.len() + row.2);
+        let opened = KEY_PREFIXES.iter().map(|key| key.prefix.len() + key.least);
         assert_eq!(opened.chain([KEY_LENGTH]).min(), Some(SHORTEST));
     }
 }
