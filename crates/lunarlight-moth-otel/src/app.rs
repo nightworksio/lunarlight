@@ -3,6 +3,7 @@
 
 use lunarlight_clock::Clock;
 use lunarlight_http::Http;
+use lunarlight_http::proxy::Range;
 use lunarlight_moth::{App, Extract, Hold, RouteError};
 use lunarlight_trace::{Logger, Meter, Tracer};
 
@@ -22,8 +23,30 @@ pub trait AppOtel<C>: Sized {
     ///
     /// `http` is the client the application's own requests go through, its
     /// host's, so a collector is reached as the egress policy allows.
+    ///
+    /// Each request's trace begins here, whatever `traceparent` it arrives
+    /// with: a client says which trace it is a part of and whether it is
+    /// sampled, so one would choose its own trace id, join its spans to
+    /// another trace, or hide its requests from tracing by saying they are
+    /// not sampled. An application whose callers are services of its own
+    /// takes [`traced_trusting`](Self::traced_trusting).
     #[must_use]
     fn traced<H: Http + Send + 'static>(self, tracer: &Tracer, http: H) -> Self;
+
+    /// The same, carrying on the trace of a request whose client is in one
+    /// of `trusted`, as its host or the application's trusted proxies name
+    /// it, where the tracer carries a request's trace on: for a service
+    /// behind another of its own, whose spans join the caller's.
+    ///
+    /// A request of any other client, or of one its host named none of,
+    /// begins a trace of its own, as [`traced`](Self::traced) says.
+    #[must_use]
+    fn traced_trusting<H: Http + Send + 'static>(
+        self,
+        tracer: &Tracer,
+        http: H,
+        trusted: &[Range],
+    ) -> Self;
 
     /// The application, recording how long each request it answers took,
     /// from its beginning to its answer, read on `clock`, the host's, in
@@ -81,7 +104,16 @@ pub trait AppOtel<C>: Sized {
 
 impl<C: Send + Sync + 'static, K: Hold> AppOtel<C> for App<C, K> {
     fn traced<H: Http + Send + 'static>(self, tracer: &Tracer, http: H) -> Self {
-        moth::traced(self, tracer, http)
+        moth::traced(self, tracer, http, Vec::new())
+    }
+
+    fn traced_trusting<H: Http + Send + 'static>(
+        self,
+        tracer: &Tracer,
+        http: H,
+        trusted: &[Range],
+    ) -> Self {
+        moth::traced(self, tracer, http, trusted.to_vec())
     }
 
     fn metered(self, meter: &Meter, clock: impl Clock + Send + 'static) -> Self {

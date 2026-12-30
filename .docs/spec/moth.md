@@ -766,11 +766,13 @@ A feature crate names no other. [`moth-mcp`](moth-mcp.md) and
   OTLP where the host lets it, each attribute through `redact`. The core
   tells each `Watch` an application is given of a request as it is read
   and as it is answered, and of a job as it is due and as it ends; the
-  tracer is one, beginning a server span named by its route. It trusts the
-  trace a request carries on by default, as W3C Trace Context means it to
-  be carried, and the span is a child of the request's `traceparent`; a
-  service at the edge of what it trusts is traced with `restarting`, and
-  begins a trace of its own for each request. A `tracestate` of more than
+  tracer is one, beginning a server span named by its route. A request's
+  trace begins at the application by default, whatever `traceparent` it
+  carries, since a client would choose its own trace id or say it is not
+  sampled. `traced_trusting` names the networks of the application's own
+  callers, whose traces it carries on: the span is then a child of the
+  request's `traceparent`, as W3C Trace Context means it to be carried. A
+  tracer made `restarting` carries on none. A `tracestate` of more than
   32 members, the most W3C Trace Context allows, is refused whole, and the
   trace goes on without it, rather than cut to members its sender did not
   choose. A span that ends waits in a queue of bounded length, which

@@ -28,6 +28,8 @@ through. Given the host's clock and random bytes, it starts a
 And `AppOtel::traced` hands the tracer to the application, which then
 begins a span for each request it answers and each job it runs, through
 the core's `lunarlight_moth::Watch`.
+Each request's trace begins there, whatever `traceparent` it carries;
+`AppOtel::traced_trusting` carries on those of the networks it names.
 
 A handler takes the `Trace` of its request as an argument, to begin a
 span of its own work and to carry the trace on to a request it sends.
