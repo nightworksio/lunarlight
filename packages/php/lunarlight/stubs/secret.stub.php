@@ -520,7 +520,8 @@ namespace Lunarlight\Secret {
         public const string REDACTED = '[REDACTED]';
 
         /** The one rule a JWT is told by, which PCRE, JavaScript and Rust read alike. */
-        public const string JWT = '(?:^|[^A-Za-z0-9_-]|\\\\[nrt]|%[0-9A-Fa-f]{2})'
+        public const string JWT = '(?:^|\\\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9_-])'
+            . '(?:[A-Za-z0-9]*[_-]){0,3}?'
             . '(eyJ[A-Za-z0-9_-]{11,}\.(?:[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+'
             . '|eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*))';
 
