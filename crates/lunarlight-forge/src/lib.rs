@@ -411,9 +411,8 @@ pub use admin::{ActionsPermissions, AllowedActions, SelectedActions, WorkflowPer
 pub use alert::{Alert, AlertState, AlertTool, Severity};
 pub use answer::MOST_SAID;
 pub use api::{
-    AGENT, Api, CODEBERG_API, FORGEJO_PAGE, Forge, GITHUB_API, GITHUB_MEDIA, GITHUB_VERSION,
-    GITLAB_API, Limits, MOST_ANSWER_BYTES, MOST_ITEMS, MOST_PAGE, MOST_PAGES, Token, page_of,
-    public_api,
+    AGENT, Api, CODEBERG_API, FORGEJO_PAGE, GITHUB_API, GITHUB_MEDIA, GITHUB_VERSION, GITLAB_API,
+    Limits, MOST_ANSWER_BYTES, MOST_ITEMS, MOST_PAGE, MOST_PAGES, Token, page_of, public_api,
 };
 pub use app::{
     APP_JWT_BACKDATED, APP_JWT_LASTS, App, Finding, Installation, InstallationToken,
@@ -514,4 +513,5 @@ pub const MESSAGES: [(&str, &str); 3] = [
 ];
 // What this crate's own signatures name of the crates below it, handed on
 // so that a caller names it without a dependency of its own.
+pub use lunarlight_gitconfig::Forge;
 pub use lunarlight_http::{Cursor, Flow, Polled, Step, Validators};
