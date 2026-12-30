@@ -24,7 +24,9 @@ interface hls {
     limits: limits,
   }
 
-  enum playlist-kind { media, multivariant }
+  /// Of neither kind is a playlist no line makes one or the other, such as
+  /// `#EXTM3U` alone.
+  enum playlist-kind { media, multivariant, either }
 
   /// A tag, with its value as it is written. Of an attribute's value the
   /// variables are replaced, and its quotes are there where it is quoted.
@@ -53,8 +55,11 @@ interface hls {
     resolved: option<string>,
   }
 
+  /// Indented is a line with spaces before its `#`, which a player that
+  /// trims its lines reads as a tag.
   enum skip-reason {
     blank, comment, tag-case, unknown-tag, required-attribute, skipped-variant,
+    indented,
   }
 
   record skipped { line: u32, reason: skip-reason }
