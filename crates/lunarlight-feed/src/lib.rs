@@ -98,10 +98,13 @@ mod xml;
 
 pub use error::{Error, Kind};
 pub use feed::{Entry, Feed, Format, Head, Markup, Text};
-pub use lunarlight_http::Polled;
 pub use options::{Limits, Options};
 pub use poll::{ACCEPT, Found, Poll, PollError};
 pub use read::read;
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_http::Polled;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
