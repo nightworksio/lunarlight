@@ -42,7 +42,7 @@ final class RedactLearnedAnswersTest extends TestCase
             new Learned(8, new Rules(shapes: [new Shape('broken', '(')]));
             self::fail('values were learned for a rule that cannot be made');
         } catch (InvalidRule $refused) {
-            self::assertSame('pattern', $refused->kind);
+            self::assertSame('pattern', $refused->reason);
         }
     }
 }

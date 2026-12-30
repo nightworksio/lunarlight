@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 namespace Lunarlight\Units {
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use SensitiveParameter;
     use Stringable;
@@ -36,7 +37,7 @@ namespace Lunarlight\Units {
      * holds nothing of the text, so it may be printed wherever the text may not. Only the extension
      * makes one.
      */
-    final class UnitsError extends RuntimeException
+    final class UnitsError extends RuntimeException implements Refusal
     {
         /** What is wrong. */
         public readonly Reason $reason;
@@ -280,7 +281,7 @@ namespace Lunarlight\Units {
      * most likely meant. It holds nothing of the text, so it may be printed wherever the text may
      * not. Only the extension makes one.
      */
-    final class TimeError extends RuntimeException
+    final class TimeError extends RuntimeException implements Refusal
     {
         /** What is wrong. */
         public readonly TimeReason $reason;

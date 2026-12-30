@@ -12,6 +12,7 @@ namespace Lunarlight\Yaml {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use SensitiveParameter;
     use TypeError;
@@ -132,7 +133,7 @@ namespace Lunarlight\Yaml {
      * the text passed. It never quotes the text. Only the extension makes one. Where the extension
      * carries `problem`, it explains itself as the problem its reader sees.
      */
-    final class YamlError extends RuntimeException implements Explain
+    final class YamlError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly Reason $reason;

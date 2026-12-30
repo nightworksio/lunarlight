@@ -127,7 +127,7 @@ final class CryptoPkcs12Test extends TestCase
             static fn(): mixed => Pkcs12::bundled($certificate, $key, $bundling, new Randomizer(new Handed('short'))),
         );
         self::assertInstanceOf(CryptoError::class, $short);
-        self::assertSame([Failure::Unsealable, 'unsealable'], [$short->failure, $short->kind()]);
+        self::assertSame([Failure::Unsealable, 'unsealable'], [$short->reason, $short->kind()]);
         self::assertInstanceOf(RuntimeException::class, $short->getPrevious());
         $other = self::thrown(
             // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)

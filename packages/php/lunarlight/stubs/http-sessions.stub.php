@@ -158,7 +158,7 @@ namespace Lunarlight\Http {
     }
 
     /** A session that is not opened: why, and the status of the answer that opened none. */
-    final class SessionError extends RuntimeException implements Problem\Explain
+    final class SessionError extends RuntimeException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly SessionKind $reason;

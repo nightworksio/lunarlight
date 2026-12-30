@@ -59,10 +59,10 @@ final class LocaleClassesTest extends TestCase
         } catch (TagError $error) {
             // @phpstan-ignore staticMethod.alreadyNarrowedType (the extension is held to what the stub declares)
             self::assertInstanceOf(InvalidArgumentException::class, $error);
-            $made = new TagError($error->fault, $error->subtag);
+            $made = new TagError($error->reason, $error->subtag);
             self::assertSame($error->getMessage(), $made->getMessage());
             self::assertSame($error->subtag, $made->subtag);
-            self::assertSame($this->dataName(), $error->fault->value);
+            self::assertSame($this->dataName(), $error->reason->value);
         }
     }
 
@@ -70,7 +70,7 @@ final class LocaleClassesTest extends TestCase
     {
         $error = new TagError(Fault::Malformed, "a\"b\n");
         self::assertSame('"a\\"b\\n" cannot be where it is in a language tag', $error->getMessage());
-        self::assertSame(Fault::Malformed, $error->fault);
+        self::assertSame(Fault::Malformed, $error->reason);
         self::assertSame("a\"b\n", $error->subtag);
         self::assertSame(['id' => 'locale.tag.malformed', 'arguments' => ['subtag' => null]], $error->said());
         $long = (new TagError(Fault::TooLong))->said();
@@ -84,10 +84,10 @@ final class LocaleClassesTest extends TestCase
     public function testWhatATagErrorHoldsIsReadAndNeverWritten(): void
     {
         $error = new TagError(Fault::Repeated, 'x');
-        self::assertTrue(isset($error->fault, $error->subtag));
+        self::assertTrue(isset($error->reason, $error->subtag));
         foreach ([
             // @phpstan-ignore assign.propertyProtectedSet, assign.propertyType (a write that is refused)
-            'a write' => static fn() => $error->fault = null,
+            'a write' => static fn() => $error->reason = null,
             'a property of its own' => static function () use ($error): void {
                 // @phpstan-ignore property.notFound (a write that is refused)
                 $error->more = 1;
@@ -102,7 +102,7 @@ final class LocaleClassesTest extends TestCase
                 self::assertNotInstanceOf(TypeError::class, $refused, $refused->getMessage());
             }
         }
-        self::assertSame(Fault::Repeated, $error->fault);
+        self::assertSame(Fault::Repeated, $error->reason);
     }
 
     public function testACaseOfSpellingReadsAndWritesItsSystemsSpelling(): void
@@ -118,7 +118,7 @@ final class LocaleClassesTest extends TestCase
             Spelling::Posix->read('de_DE@euro');
             self::fail('a currency was read as a language');
         } catch (TagError $error) {
-            self::assertSame(Fault::Unspellable, $error->fault);
+            self::assertSame(Fault::Unspellable, $error->reason);
             self::assertSame('euro', $error->subtag);
         }
     }
@@ -136,7 +136,7 @@ final class LocaleClassesTest extends TestCase
             Spelling::readAny('de_DE@euro');
             self::fail('a currency was read as a language');
         } catch (TagError $error) {
-            self::assertSame(Fault::Unspellable, $error->fault);
+            self::assertSame(Fault::Unspellable, $error->reason);
             self::assertSame('euro', $error->subtag);
         }
     }

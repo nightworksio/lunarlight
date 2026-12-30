@@ -144,6 +144,10 @@ enumeration::enumeration!(
 /// counted from 0, the fault is at. It holds nothing of the bytes, so it
 /// may be printed wherever they may not.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Cbor\\CborError")]
 #[php(extends(ce = entries::invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]

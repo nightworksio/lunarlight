@@ -14,6 +14,7 @@ namespace Lunarlight\Crypto {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Secret\Secret;
     use SensitiveParameter;
     use ValueError;
@@ -277,7 +278,7 @@ namespace Lunarlight\Crypto {
      * printed. Only the extension makes one. Where the extension carries `problem`, it explains
      * itself as the problem its reader sees.
      */
-    final class PemError extends InvalidArgumentException implements Explain
+    final class PemError extends InvalidArgumentException implements Explain, Refusal
     {
         /** Why the block is not read or written. */
         public readonly PemReason $reason;

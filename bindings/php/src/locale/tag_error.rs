@@ -28,6 +28,10 @@ use crate::{cases, failure};
 
 /// Why a text is not a language tag, or not one that can be used.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Locale\\TagError")]
 #[php(extends(ce = entries::invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -43,8 +47,14 @@ pub struct TagError {
 impl TagError {
     /// Why.
     #[php(getter)]
-    pub fn get_fault(&self) -> Fault {
+    pub fn get_reason(&self) -> Fault {
         self.fault
+    }
+
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, which every refusal answers.
+    pub fn kind(&self) -> &'static str {
+        self.fault.into()
     }
 
     /// The subtag it is about, which is empty where two hyphens meet, or
@@ -117,7 +127,7 @@ fn constructor(class: ClassBuilder) -> ClassBuilder {
 /// The parameters of `TagError`'s constructor.
 fn parameters() -> [Arg<'static>; 2] {
     [
-        Arg::new("fault", DataType::object(Fault::CLASS_NAME)),
+        Arg::new("reason", DataType::object(Fault::CLASS_NAME)),
         Arg::new("subtag", DataType::String)
             .allow_null()
             .default("null")
@@ -125,7 +135,7 @@ fn parameters() -> [Arg<'static>; 2] {
     ]
 }
 
-/// `new TagError(Fault $fault, ?string $subtag = null)`, which says what the
+/// `new TagError(Fault $reason, ?string $subtag = null)`, which says what the
 /// engine says of the fault.
 extern "C" fn construct(call: &mut ExecuteData, _: &mut Zval) {
     crate::fault::caught(|| {

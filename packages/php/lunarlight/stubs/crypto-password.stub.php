@@ -15,6 +15,7 @@ namespace Lunarlight\Crypto {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Secret\Secret;
     use Random\Randomizer;
     use SensitiveParameter;
@@ -322,7 +323,7 @@ namespace Lunarlight\Crypto {
      * hash. Only the extension makes one. Where the extension carries `problem`, it explains itself as
      * the problem its caller sees.
      */
-    final class PasswordError extends InvalidArgumentException implements Explain
+    final class PasswordError extends InvalidArgumentException implements Explain, Refusal
     {
         /** Why the hash is not read or made. */
         public readonly PasswordReason $reason;

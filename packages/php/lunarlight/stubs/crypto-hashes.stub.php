@@ -14,6 +14,7 @@ namespace Lunarlight\Crypto {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Secret\Secret;
     use Random\Randomizer;
     use SensitiveParameter;
@@ -274,7 +275,7 @@ namespace Lunarlight\Crypto {
      * one. It holds nothing of the key, so it may be printed. Only the extension makes one. Where the
      * extension carries `problem`, it explains itself as the problem its reader sees.
      */
-    final class KeyError extends InvalidArgumentException implements Explain
+    final class KeyError extends InvalidArgumentException implements Explain, Refusal
     {
         /** Why the key could not be read. */
         public readonly Reason $reason;

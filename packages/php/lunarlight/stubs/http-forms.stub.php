@@ -124,7 +124,7 @@ namespace Lunarlight\Http {
      * A form that is not read, or one value of a name that more than one field has: why, and
      * nothing of the form.
      */
-    final class FormError extends InvalidArgumentException implements Problem\Explain
+    final class FormError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly FormKind $reason;

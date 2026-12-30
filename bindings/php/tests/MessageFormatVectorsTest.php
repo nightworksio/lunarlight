@@ -194,7 +194,7 @@ final class MessageFormatVectorsTest extends VectorsTestCase
                         try {
                             return [$forms->evaluate($count), $forms->form($count)];
                         } catch (Unevaluable $none) {
-                            return [$none->kind, $forms->form($count)];
+                            return [$none->reason, $forms->form($count)];
                         } catch (ValueError $refused) {
                             return $refused->getMessage();
                         }
@@ -261,14 +261,14 @@ final class MessageFormatVectorsTest extends VectorsTestCase
         try {
             $pseudo = self::made($options);
         } catch (PseudoRefused $refused) {
-            return self::texts($texts, static fn(): array => [$refused->kind]);
+            return self::texts($texts, static fn(): array => [$refused->reason]);
         }
 
         return self::texts($texts, static function (string $text) use ($pseudo, $syntax): mixed {
             try {
                 return $syntax === 'laravel' ? $pseudo->laravel($text) : $pseudo->write($text, $syntax);
             } catch (PseudoRefused $refused) {
-                return [$refused->kind];
+                return [$refused->reason];
             } catch (Unreadable $unread) {
                 return self::errors($unread->errors)[0] ?? [];
             }
@@ -302,7 +302,7 @@ final class MessageFormatVectorsTest extends VectorsTestCase
                     default => $pseudo->writeKeeping($text, $ranges, $syntax),
                 };
             } catch (PseudoRefused $refused) {
-                return [$refused->kind];
+                return [$refused->reason];
             } catch (Unreadable $unread) {
                 return self::errors($unread->errors)[0] ?? [];
             }

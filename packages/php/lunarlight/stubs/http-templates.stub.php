@@ -131,7 +131,7 @@ namespace Lunarlight\Http {
     }
 
     /** A text that is no path template: why. */
-    final class TemplateError extends InvalidArgumentException implements Problem\Explain
+    final class TemplateError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly TemplateFault $reason;
@@ -191,7 +191,7 @@ namespace Lunarlight\Http {
      * A path template that is not filled: why, and the parameter, whose name is the template's;
      * never a value, as a path may carry a token.
      */
-    final class FillError extends InvalidArgumentException implements Problem\Explain
+    final class FillError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly FillFault $reason;

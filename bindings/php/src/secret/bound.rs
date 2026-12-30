@@ -99,6 +99,10 @@ enumeration::enumeration!(HostFault, "Lunarlight\\Secret\\HostFault", [
 /// what is wrong with it and the byte of it the fault is at. It holds
 /// nothing of the text, which may be a URL with a credential in it.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Secret\\BoundError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]

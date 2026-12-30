@@ -316,6 +316,10 @@ impl Bucket {
 /// instant out of the range a bucket holds. Its kind is `unreadable` in
 /// every language.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Backoff\\UnreadableBucket")]
 #[php(extends(ce = unexpected_value_exception, stub = "\\UnexpectedValueException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]

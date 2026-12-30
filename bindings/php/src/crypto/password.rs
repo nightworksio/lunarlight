@@ -532,6 +532,10 @@ pub enum PasswordReason {
 /// A hash that is not read or made: why. It names what is wrong and never
 /// the password or the hash, so it may be printed.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Crypto\\PasswordError")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]

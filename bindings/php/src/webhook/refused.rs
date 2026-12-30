@@ -27,6 +27,10 @@ use crate::{cases, failure};
 /// Why a delivery is refused. Answer every one the same way, such as with
 /// a 401, and keep the reason for your own log.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Webhook\\Refused")]
 #[php(extends(ce = entries::runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -58,6 +62,12 @@ impl Refused {
     #[php(getter)]
     pub fn get_timing(&self) -> Option<Timing> {
         self.timing
+    }
+
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, which every refusal answers.
+    pub fn kind(&self) -> &'static str {
+        self.reason.into()
     }
 
     /// The refusal of a delivery whose store threw `failed`: what it said is

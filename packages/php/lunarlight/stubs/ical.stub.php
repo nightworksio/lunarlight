@@ -15,6 +15,7 @@ namespace Lunarlight\Ical {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use SensitiveParameter;
     use Stringable;
@@ -95,7 +96,7 @@ namespace Lunarlight\Ical {
      * Why a calendar is not read or not written: the reason, where it is and the limit it passed.
      * It holds nothing of the calendar, as a value in one may be anything its author wrote.
      */
-    final class IcalError extends RuntimeException implements Explain
+    final class IcalError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly Reason $reason;

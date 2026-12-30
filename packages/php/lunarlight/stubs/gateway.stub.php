@@ -15,6 +15,7 @@ namespace Lunarlight\Gateway {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use ValueError;
 
@@ -82,7 +83,7 @@ namespace Lunarlight\Gateway {
      * numbers, and of what a platform said only an error code that is a short word: it never holds a
      * frame or a token, so any of it may be printed.
      */
-    final class GatewayError extends RuntimeException implements Explain
+    final class GatewayError extends RuntimeException implements Explain, Refusal
     {
         /** What went wrong. */
         public readonly Reason $reason;

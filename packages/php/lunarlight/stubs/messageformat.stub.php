@@ -14,6 +14,7 @@ namespace Lunarlight\MessageFormat {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use SensitiveParameter;
     use TypeError;
@@ -131,12 +132,17 @@ namespace Lunarlight\MessageFormat {
      * `unsupported_operation`. The message is written with the error, as it is for a function of the
      * engine's own.
      */
-    final class FunctionError extends Exception
+    final class FunctionError extends Exception implements Refusal
     {
-        public readonly string $kind;
+        public readonly string $reason;
 
         /** @throws ValueError */
-        public function __construct(string $kind)
+        public function __construct(string $reason)
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
         {
         }
 
@@ -328,12 +334,17 @@ namespace Lunarlight\MessageFormat {
     }
 
     /** A message that cannot be read. Its message names the first error. Only the extension makes one. */
-    final class Unreadable extends InvalidArgumentException implements Explain
+    final class Unreadable extends InvalidArgumentException implements Explain, Refusal
     {
         /** @var list<array{kind: string, line: int, start: int, end: int}> every error */
         public readonly array $errors;
 
         private function __construct()
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
         {
         }
 
@@ -354,12 +365,17 @@ namespace Lunarlight\MessageFormat {
     }
 
     /** An expression of gettext that has no value for a count. Only the extension makes one. */
-    final class Unevaluable extends RuntimeException implements Explain
+    final class Unevaluable extends RuntimeException implements Explain, Refusal
     {
         /** `division_by_zero` or `too_deep`, the name it has in every language. */
-        public readonly string $kind;
+        public readonly string $reason;
 
         private function __construct()
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
         {
         }
 
@@ -461,15 +477,20 @@ namespace Lunarlight\MessageFormat {
      * Options past their bounds, a message that would be written too long, or a range to keep out
      * of its place. Only the extension makes one.
      */
-    final class PseudoRefused extends InvalidArgumentException implements Explain
+    final class PseudoRefused extends InvalidArgumentException implements Explain, Refusal
     {
         /**
          * `share_out_of_bounds`, `bracket_too_long`, `bracket_character`, `pseudo_too_long` or
          * `keep_out_of_place`, the name it has in every language.
          */
-        public readonly string $kind;
+        public readonly string $reason;
 
         private function __construct()
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
         {
         }
 

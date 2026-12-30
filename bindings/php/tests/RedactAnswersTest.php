@@ -131,7 +131,7 @@ final class RedactAnswersTest extends TestCase
             new Redactor(new Rules(shapes: [new Shape('broken', '(')]));
             self::fail('the rule was made');
         } catch (InvalidRule $refused) {
-            self::assertSame('pattern', $refused->kind);
+            self::assertSame('pattern', $refused->reason);
         }
     }
 

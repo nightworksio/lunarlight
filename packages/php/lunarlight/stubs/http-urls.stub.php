@@ -175,7 +175,7 @@ namespace Lunarlight\Http {
     }
 
     /** Links that are not read: why, and nothing of them. */
-    final class LinkError extends InvalidArgumentException implements Problem\Explain
+    final class LinkError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly LinkFault $reason;
@@ -359,7 +359,7 @@ namespace Lunarlight\Http {
      * A request's target not in the normal form: the first rule it breaks and the byte that breaks
      * it.
      */
-    final class TargetError extends InvalidArgumentException implements Problem\Explain
+    final class TargetError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly TargetKind $reason;
@@ -593,7 +593,7 @@ namespace Lunarlight\Http {
     }
 
     /** A URL that is no base: its fault, and never the URL. */
-    final class BaseError extends InvalidArgumentException implements Problem\Explain
+    final class BaseError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly BaseFault $reason;
@@ -638,7 +638,7 @@ namespace Lunarlight\Http {
     }
 
     /** An authority that is no host and port: its fault, and never the authority. */
-    final class AuthorityError extends InvalidArgumentException implements Problem\Explain
+    final class AuthorityError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly AuthorityFault $reason;
@@ -733,7 +733,7 @@ namespace Lunarlight\Http {
     }
 
     /** A text that is no idempotency key: why, and the byte of the fault. */
-    final class IdempotencyKeyError extends InvalidArgumentException implements Problem\Explain
+    final class IdempotencyKeyError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly IdempotencyKeyKind $reason;

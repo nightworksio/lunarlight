@@ -89,6 +89,10 @@ pub enum Reason {
 /// about, which is behind a method: neither its message nor a dump says it,
 /// and `withPath()` says both to the file's author.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Toml\\TomlError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]

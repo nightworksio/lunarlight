@@ -68,6 +68,10 @@ pub enum IdTokenReason {
 /// Why the run's ID token is not had. It holds no token and no address: a
 /// variable is named, and never its value.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Ci\\IdTokenError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]

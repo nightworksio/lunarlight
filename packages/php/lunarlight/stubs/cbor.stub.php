@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Lunarlight\Cbor {
     use Countable;
     use InvalidArgumentException;
+    use Lunarlight\Problem\Refusal;
     use SensitiveParameter;
     use Stringable;
     use ValueError;
@@ -55,7 +56,7 @@ namespace Lunarlight\Cbor {
      * fault is at. It holds nothing of the bytes, so it may be printed wherever they may not. Only
      * the extension makes one.
      */
-    final class CborError extends InvalidArgumentException
+    final class CborError extends InvalidArgumentException implements Refusal
     {
         /** Why the bytes were refused. */
         public readonly Reason $reason;

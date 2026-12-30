@@ -12,6 +12,7 @@ namespace Lunarlight\Config {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Yaml\Options;
     use RuntimeException;
     use SensitiveParameter;
@@ -26,7 +27,7 @@ namespace Lunarlight\Config {
      * method: neither its message nor a dump says it, and `with_path()` says both to the file's
      * author.
      */
-    final class ConfigError extends RuntimeException implements Explain
+    final class ConfigError extends RuntimeException implements Explain, Refusal
     {
         /**
          * What is wrong, such as `no_path`, `key_exists` or `too_large`: a name of this
@@ -34,7 +35,7 @@ namespace Lunarlight\Config {
          * has for its refusal. A file of any format past its bytes, its lines or its depth is
          * `too_large`, `too_many_lines` or `too_deep`.
          */
-        public readonly string $kind;
+        public readonly string $reason;
 
         /**
          * Where it is, in bytes from the start of the file, or nothing where what was asked is the
@@ -82,6 +83,11 @@ namespace Lunarlight\Config {
          * bound of YAML's own on how many values it holds and how long they say it is.
          */
         public function isBound(): bool
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
         {
         }
 

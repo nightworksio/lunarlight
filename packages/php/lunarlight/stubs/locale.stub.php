@@ -12,6 +12,7 @@ namespace Lunarlight\Locale {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use SensitiveParameter;
 
     /** The kind of a {@see TagError}, by the name it has in every language. */
@@ -27,14 +28,19 @@ namespace Lunarlight\Locale {
     }
 
     /** Why a text is not a language tag, or not one that can be used. */
-    final class TagError extends InvalidArgumentException implements Explain
+    final class TagError extends InvalidArgumentException implements Explain, Refusal
     {
-        public readonly Fault $fault;
+        public readonly Fault $reason;
 
         /** The subtag it is about, which is empty where two hyphens meet, or null for a tag too long. */
         public readonly ?string $subtag;
 
-        public function __construct(Fault $fault, #[SensitiveParameter] ?string $subtag = null)
+        public function __construct(Fault $reason, #[SensitiveParameter] ?string $subtag = null)
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
         {
         }
 

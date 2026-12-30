@@ -22,6 +22,10 @@ use crate::thrown::{Made, thrown_by_factories};
 /// An expression that has no value for a count. Its message says why.
 /// Only the extension makes one.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\MessageFormat\\Unevaluable")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -37,7 +41,12 @@ impl Unevaluable {
     /// The name the refusal has in every language: `division_by_zero` or
     /// `too_deep`.
     #[php(getter)]
-    pub fn get_kind(&self) -> &'static str {
+    pub fn get_reason(&self) -> &'static str {
+        self.kind
+    }
+
+    /// The same name, which every refusal answers as its kind.
+    pub fn kind(&self) -> &'static str {
         self.kind
     }
 }

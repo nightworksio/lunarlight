@@ -21,6 +21,10 @@ use crate::thrown::{Made, thrown_by_factories};
 /// which is behind a method: neither its message nor a dump says it, and
 /// `with_path()` says both to the file's author.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Config\\ConfigError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -40,7 +44,13 @@ impl ConfigError {
     /// past its bytes, its lines or its depth is `too_large`,
     /// `too_many_lines` or `too_deep`.
     #[php(getter)]
-    pub fn get_kind(&self) -> &'static str {
+    pub fn get_reason(&self) -> &'static str {
+        self.kind()
+    }
+
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, which every refusal answers.
+    pub fn kind(&self) -> &'static str {
         self.refusal.as_ref().map_or("", Error::kind)
     }
 

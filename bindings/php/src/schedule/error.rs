@@ -165,6 +165,10 @@ enumeration::enumeration!(Reason, "Lunarlight\\Schedule\\Reason", [
 /// Why a text is not a schedule or a quiet window: the reason and the
 /// field it is about. It holds nothing of the text, so it may be printed.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Schedule\\ScheduleError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]

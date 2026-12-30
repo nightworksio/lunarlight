@@ -15,6 +15,7 @@ namespace Lunarlight\Socket {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Secret\Misdirected;
     use Lunarlight\Secret\Secret;
     use Lunarlight\Secret\SecretText;
@@ -41,7 +42,7 @@ namespace Lunarlight\Socket {
      * holds nothing of what was sent, so it may be printed. Only the extension makes one. Where the
      * extension carries `problem`, it explains itself as the problem its reader sees.
      */
-    final class FrameError extends RuntimeException implements Explain
+    final class FrameError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly FrameFault $reason;
@@ -108,7 +109,7 @@ namespace Lunarlight\Socket {
      * A URL no WebSocket can be opened to: what is wrong, and never what the URL says, as it may
      * carry a ticket, or a user and a password. Only the extension makes one.
      */
-    final class NotASocket extends InvalidArgumentException implements Explain
+    final class NotASocket extends InvalidArgumentException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly NotASocketKind $reason;
@@ -157,7 +158,7 @@ namespace Lunarlight\Socket {
      * What a dial was given that no connection can be made to. It says why a host is none, as a
      * host name's refusal says it, and holds nothing of the host. Only the extension makes one.
      */
-    final class NotADial extends InvalidArgumentException implements Explain
+    final class NotADial extends InvalidArgumentException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly NotADialKind $reason;

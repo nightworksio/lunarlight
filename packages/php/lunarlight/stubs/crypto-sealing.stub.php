@@ -13,6 +13,7 @@ namespace Lunarlight\Crypto {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Secret\Secret;
     use Random\Randomizer;
     use RuntimeException;
@@ -63,10 +64,10 @@ namespace Lunarlight\Crypto {
      * Only the extension makes one. Where the extension carries `problem`, it explains itself as the
      * problem its caller sees.
      */
-    final class CryptoError extends RuntimeException implements Explain
+    final class CryptoError extends RuntimeException implements Explain, Refusal
     {
         /** Why it could not be done. */
-        public readonly Failure $failure;
+        public readonly Failure $reason;
 
         /** The name of the secret the key was read from, or null where it has none. */
         public readonly ?string $name;
@@ -76,7 +77,7 @@ namespace Lunarlight\Crypto {
         }
 
         /** Why it could not be done. */
-        public function failure(): Failure
+        public function reason(): Failure
         {
         }
 

@@ -185,7 +185,7 @@ final class LocaleVectorsTest extends VectorsTestCase
             self::assertSame((string) $min, (string) $max->minimize(), $text);
         }
         $answer = static fn(Tag|TagError $one): mixed => $one instanceof Tag ? (string) $one : [
-            'error' => $one->fault->value,
+            'error' => $one->reason->value,
         ];
 
         return ['maximize' => $answer($max), 'minimize' => $answer($min)];
@@ -261,7 +261,7 @@ final class LocaleVectorsTest extends VectorsTestCase
             try {
                 $answers[$text] = $answer($bytes ? self::bytes($text) : $text);
             } catch (TagError $error) {
-                $answers[$text] = ['error' => $error->fault->value];
+                $answers[$text] = ['error' => $error->reason->value];
             }
         }
 

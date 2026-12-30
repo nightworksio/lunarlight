@@ -12,6 +12,7 @@ namespace Lunarlight\Ident {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
 
     /** What is wrong with a text, in the order the checks are made, by the name it has in every language. */
@@ -89,7 +90,7 @@ namespace Lunarlight\Ident {
      * printed wherever the text may not. Only the extension makes one. Where the extension carries
      * `problem`, it explains itself as the problem its reader sees.
      */
-    final class IdentError extends RuntimeException implements Explain
+    final class IdentError extends RuntimeException implements Explain, Refusal
     {
         /** The identifier the text was read as. */
         public readonly Scheme $scheme;

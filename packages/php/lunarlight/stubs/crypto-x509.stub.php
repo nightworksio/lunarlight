@@ -17,6 +17,7 @@ namespace Lunarlight\Crypto {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use SensitiveParameter;
     use TypeError;
@@ -732,7 +733,7 @@ namespace Lunarlight\Crypto {
      * A certificate that is not read: why. Only the extension makes one. Where the extension carries
      * `problem`, it explains itself as the problem its caller sees.
      */
-    final class X509Error extends InvalidArgumentException implements Explain
+    final class X509Error extends InvalidArgumentException implements Explain, Refusal
     {
         /** Why the certificate is not read. */
         public readonly X509Reason $reason;
@@ -820,7 +821,7 @@ namespace Lunarlight\Crypto {
      * makes one. Where the extension carries `problem`, it explains itself as the problem its caller
      * sees.
      */
-    final class ChainError extends RuntimeException implements Explain
+    final class ChainError extends RuntimeException implements Explain, Refusal
     {
         /** Why the chain does not vouch for its key. */
         public readonly ChainReason $reason;
@@ -890,7 +891,7 @@ namespace Lunarlight\Crypto {
      * {@see X509Error}, and a key the signer refuses a {@see CryptoError}. Only the extension makes
      * one. Where the extension carries `problem`, it explains itself as the problem its caller sees.
      */
-    final class MadeError extends InvalidArgumentException implements Explain
+    final class MadeError extends InvalidArgumentException implements Explain, Refusal
     {
         /** Why the certificate is not made. */
         public readonly MadeReason $reason;

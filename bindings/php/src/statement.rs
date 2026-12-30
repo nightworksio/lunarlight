@@ -220,6 +220,7 @@ impl Statement {
 /// A file that cannot be read, with its `kind`, such as `malformed`. It says
 /// where, and never what. Only the extension makes one.
 #[php_class]
+#[cfg_attr(feature = "problem", php(implements(crate::problem::PhpInterfaceRefusal)))]
 #[php(name = "Lunarlight\\Statement\\Unreadable")]
 #[php(extends(ce = unexpected_value_exception, stub = "\\UnexpectedValueException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -234,7 +235,13 @@ pub struct Unreadable {
 impl Unreadable {
     /// The name of the refusal in every language, such as `malformed`.
     #[php(getter)]
-    pub fn get_kind(&self) -> &'static str {
+    pub fn get_reason(&self) -> &'static str {
+        self.kind
+    }
+
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, which every refusal answers.
+    pub fn kind(&self) -> &'static str {
         self.kind
     }
 }

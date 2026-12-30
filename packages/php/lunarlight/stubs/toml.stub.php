@@ -11,6 +11,7 @@ namespace Lunarlight\Toml {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use SensitiveParameter;
     use TypeError;
@@ -133,7 +134,7 @@ namespace Lunarlight\Toml {
      * `path()`: neither its message nor a dump says it, and `withPath()` says both to the file's
      * author.
      */
-    final class TomlError extends RuntimeException implements Explain
+    final class TomlError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly Reason $reason;

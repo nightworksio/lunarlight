@@ -529,7 +529,7 @@ namespace Lunarlight\Http {
     }
 
     /** The next page a response names, not followed: why, and the origin it is at where it has one. */
-    final class NextPageError extends RuntimeException implements Problem\Explain
+    final class NextPageError extends RuntimeException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly NextPageFault $reason;
@@ -583,7 +583,7 @@ namespace Lunarlight\Http {
      * The answer to a JSON call is not the JSON it should be: why, the status it came with, for a
      * refusal what the service said, withheld, and for an answer too long the most bytes read.
      */
-    final class CallError extends RuntimeException implements Problem\Explain
+    final class CallError extends RuntimeException implements Problem\Explain, Problem\Refusal
     {
         /** The most characters of a refusal's body that it quotes. */
         public const int MOST_SAID = 300;
@@ -652,7 +652,7 @@ namespace Lunarlight\Http {
     }
 
     /** What came back, held to the range a request asked for, that is not what was asked. */
-    final class PartError extends RuntimeException implements Problem\Explain
+    final class PartError extends RuntimeException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly PartKind $reason;
@@ -761,7 +761,7 @@ namespace Lunarlight\Http {
      * of why, each without its credentials, and how many times it was tried. A status code is a
      * `Response`, never this. A sender makes one with `of()` where its client says nothing came back.
      */
-    final class HttpError extends RuntimeException implements Problem\Explain
+    final class HttpError extends RuntimeException implements Problem\Explain, Problem\Refusal
     {
         /** How far the request got. */
         public readonly UnansweredKind $unanswered;

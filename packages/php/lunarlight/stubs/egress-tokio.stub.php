@@ -13,6 +13,7 @@ namespace Lunarlight\Egress {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Secret\Secret;
     use Lunarlight\Secret\SecretText;
     use Lunarlight\Socket\Handshake;
@@ -54,7 +55,7 @@ namespace Lunarlight\Egress {
      * A policy no socket can be opened under: why, in the same words for every native client, and
      * nothing of a proxy's URL or a key. Only the extension makes one.
      */
-    final class BuildError extends RuntimeException implements Explain
+    final class BuildError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly BuildKind $reason;

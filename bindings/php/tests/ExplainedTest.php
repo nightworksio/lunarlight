@@ -118,7 +118,7 @@ final class ExplainedTest extends TestCase
     {
         $thrown = Printing::thrown(static fn(): mixed => Locale\Tag::parse(str_repeat('a', 9)));
         self::assertInstanceOf(Locale\TagError::class, $thrown);
-        $made = new Locale\TagError($thrown->fault, $thrown->subtag);
+        $made = new Locale\TagError($thrown->reason, $thrown->subtag);
         self::assertSame(self::explained($thrown), self::explained($made));
         foreach (
             [

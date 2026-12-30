@@ -17,6 +17,7 @@ namespace Lunarlight\Token {
     use Lunarlight\Crypto\SharedKey;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Secret\Secret;
     use Psr\Clock\ClockInterface;
     use Random\Randomizer;
@@ -126,7 +127,7 @@ namespace Lunarlight\Token {
      * Why a token or a code is refused, or could not be made. Where the source of random bytes
      * threw, what it threw is the throwable before it.
      */
-    final class TokenError extends RuntimeException implements Explain
+    final class TokenError extends RuntimeException implements Explain, Refusal
     {
         /** What went wrong. */
         public readonly Reason $reason;

@@ -275,7 +275,7 @@ namespace Lunarlight\Http {
      * A `Range` or a `Content-Range` that is not read: why, and the byte of the field the fault is
      * at.
      */
-    final class ByteRangeError extends InvalidArgumentException implements Problem\Explain
+    final class ByteRangeError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly ByteRangeKind $reason;
@@ -483,7 +483,7 @@ namespace Lunarlight\Http {
     }
 
     /** A request a local API does not answer: why. */
-    final class NotHere extends RuntimeException implements Problem\Explain
+    final class NotHere extends RuntimeException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly NotHereKind $reason;

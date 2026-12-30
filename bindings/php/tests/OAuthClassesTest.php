@@ -271,7 +271,7 @@ final class OAuthClassesTest extends TestCase
         $prefixed = self::introspector()->prefix('tok_');
         $refused = Printing::thrown(static fn(): mixed => $prefixed->check($client, Secret::of('opaque'), self::at(0)));
         self::assertInstanceOf(Refused::class, $refused);
-        self::assertSame([RefusedKind::Malformed, false], [$refused->kind, $client->asked()]);
+        self::assertSame([RefusedKind::Malformed, false], [$refused->reason, $client->asked()]);
         $taken = self::introspector()->prefix('op')->check($client, Secret::of('opaque'), self::at(0));
         self::assertSame(['u1', true], [$taken->subject(), $client->asked()]);
     }
@@ -296,7 +296,7 @@ final class OAuthClassesTest extends TestCase
                 $clock = self::at($at);
                 $refused = Printing::thrown(static fn(): mixed => $api->check($client, Secret::of('opaque'), $clock));
                 self::assertInstanceOf(Refused::class, $refused);
-                self::assertSame(RefusedKind::Inactive, $refused->kind);
+                self::assertSame(RefusedKind::Inactive, $refused->reason);
 
                 return $client;
             };
@@ -319,7 +319,7 @@ final class OAuthClassesTest extends TestCase
             self::at(0),
         ));
         self::assertInstanceOf(Refused::class, $refused);
-        self::assertSame([RefusedKind::Unchecked, null], [$refused->kind, $refused->fault]);
+        self::assertSame([RefusedKind::Unchecked, null], [$refused->reason, $refused->fault]);
         self::assertSame(Reason::Unanswered, $refused->unchecked?->reason);
         $why = $refused->getPrevious();
         self::assertInstanceOf(OAuthError::class, $why);
@@ -339,7 +339,7 @@ final class OAuthClassesTest extends TestCase
         self::assertInstanceOf(Refused::class, $refused);
         self::assertSame(
             [RefusedKind::InsufficientScope, BearerFault::InsufficientScope],
-            [$refused->kind, $refused->fault],
+            [$refused->reason, $refused->fault],
         );
         self::assertSame(403, new BearerChallenge()->refused($refused)->status);
         self::assertSame(['id' => 'oauth.refused.insufficient_scope', 'arguments' => []], $refused->said());
@@ -469,7 +469,7 @@ final class OAuthClassesTest extends TestCase
         $api = new Introspector(self::INTROSPECTED, $bound);
         $refused = Printing::thrown(static fn(): mixed => $api->check($client, Secret::of('opaque'), self::at(0)));
         self::assertInstanceOf(Refused::class, $refused);
-        self::assertSame([RefusedKind::Unchecked, Reason::Unanswered], [$refused->kind, $refused->unchecked?->reason]);
+        self::assertSame([RefusedKind::Unchecked, Reason::Unanswered], [$refused->reason, $refused->unchecked?->reason]);
         self::assertFalse($client->asked());
     }
 

@@ -150,6 +150,10 @@ enumeration::enumeration!(Reason, "Lunarlight\\Yaml\\Reason", [
 /// its line, and the bound the text passed. It never quotes the text, as
 /// a document may hold a credential, so it may be printed.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Yaml\\YamlError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]

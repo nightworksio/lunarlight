@@ -152,6 +152,10 @@ pub enum Reason {
 /// Why a provider's request was not written, or its answer did not take the
 /// message: its reason and provider, and what of the answer is part of it.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Mail\\Vendors\\VendorError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]

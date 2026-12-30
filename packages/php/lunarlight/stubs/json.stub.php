@@ -14,6 +14,7 @@ namespace Lunarlight\Json {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Units\TimeUnit;
     use RuntimeException;
     use SensitiveParameter;
@@ -124,7 +125,7 @@ namespace Lunarlight\Json {
      * line, and the limit passed. It never quotes the text. Only the extension makes one. Where the
      * extension carries `problem`, it explains itself as the problem its reader sees.
      */
-    final class JsonError extends RuntimeException implements Explain
+    final class JsonError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly Reason $reason;
@@ -175,7 +176,7 @@ namespace Lunarlight\Json {
      * Why a text is no JSON Pointer, and where. It never quotes the text. Only the extension makes one.
      * Where the extension carries `problem`, it explains itself as the problem its reader sees.
      */
-    final class PointerError extends RuntimeException implements Explain
+    final class PointerError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly PointerKind $reason;

@@ -16,6 +16,10 @@ use crate::thrown::{Made, thrown_by_factories};
 
 /// A `traceparent` that cannot be read.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Native\\Trace\\TraceparentError")]
 #[php(extends(ce = ce::exception, stub = "\\Exception"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -32,7 +36,12 @@ impl TraceparentError {
     /// `forbidden_version`, `trailing`, `zero_trace_id` or
     /// `zero_parent_id`.
     #[php(getter)]
-    pub fn get_kind(&self) -> &'static str {
+    pub fn get_reason(&self) -> &'static str {
+        self.kind
+    }
+
+    /// The same name, which every refusal answers as its kind.
+    pub fn kind(&self) -> &'static str {
         self.kind
     }
 }
@@ -56,6 +65,10 @@ impl Explain for TraceparentError {
 
 /// A `tracestate` that cannot be read.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Native\\Trace\\TraceStateError")]
 #[php(extends(ce = ce::exception, stub = "\\Exception"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -71,7 +84,12 @@ impl TraceStateError {
     /// The name of the refusal in every language: `member`, `key`, `value`,
     /// `repeated` or `too_many`.
     #[php(getter)]
-    pub fn get_kind(&self) -> &'static str {
+    pub fn get_reason(&self) -> &'static str {
+        self.kind
+    }
+
+    /// The same name, which every refusal answers as its kind.
+    pub fn kind(&self) -> &'static str {
         self.kind
     }
 }
@@ -96,6 +114,10 @@ impl Explain for TraceStateError {
 /// Records a collector did not take. It never names the collector's
 /// address.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Native\\Trace\\ExportError")]
 #[php(extends(ce = ce::exception, stub = "\\Exception"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -114,7 +136,12 @@ impl ExportError {
     /// The name of the refusal in every language: `unanswered`, `refused`
     /// or `failed`.
     #[php(getter)]
-    pub fn get_kind(&self) -> &'static str {
+    pub fn get_reason(&self) -> &'static str {
+        self.kind
+    }
+
+    /// The same name, which every refusal answers as its kind.
+    pub fn kind(&self) -> &'static str {
         self.kind
     }
 

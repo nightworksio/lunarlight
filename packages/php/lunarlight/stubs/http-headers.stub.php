@@ -189,7 +189,7 @@ namespace Lunarlight\Http {
      * the name of the secret the fault is in, where it is in one that has a name. It holds neither
      * the header's name nor its value, so it may be printed.
      */
-    final class HeaderError extends InvalidArgumentException implements Problem\Explain
+    final class HeaderError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly HeaderKind $reason;
@@ -334,7 +334,7 @@ namespace Lunarlight\Http {
     }
 
     /** A text that is no host name: its first fault and the byte it is at. */
-    final class HostNameError extends InvalidArgumentException implements Problem\Explain
+    final class HostNameError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly HostNameFault $reason;
@@ -571,7 +571,7 @@ namespace Lunarlight\Http {
      * A credential that cannot be written into a header as it is: why, and the byte of it the fault
      * is at.
      */
-    final class CredentialError extends InvalidArgumentException implements Problem\Explain
+    final class CredentialError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly CredentialKind $reason;
@@ -729,7 +729,7 @@ namespace Lunarlight\Http {
      * A percent-encoded text that does not mean one thing: why, and the byte of the text the fault
      * is at.
      */
-    final class PercentError extends InvalidArgumentException implements Problem\Explain
+    final class PercentError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly PercentKind $reason;

@@ -57,6 +57,20 @@ pub trait Explain {
     fn explain(&self, code: &Code) -> Result<Problem, PhpException>;
 }
 
+/// What every refusal of the extension is, whichever component threw it:
+/// `kind()`, the name of what is wrong that every language shares, which
+/// one handler matches on for any of them. Each refusal holds the same
+/// thing as the property `$reason`, its own enum's case where it has one.
+/// No type of Rust implements it: each class's own `kind()` does, and the
+/// class names the interface where the build carries `problem`, which PHP
+/// registers before every class of the extension.
+#[php_interface]
+#[php(name = "Lunarlight\\Problem\\Refusal")]
+pub trait Refusal {
+    /// What is wrong, in `snake_case`, the same in every language.
+    fn kind(&self) -> String;
+}
+
 /// How the extension asks an error to explain itself. A build that carries
 /// no other component whose crate explains its errors still declares the
 /// interface, for an application's own, and this is where the trait is
@@ -132,6 +146,7 @@ impl Severity {
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .interface::<PhpInterfaceExplain>()
+        .interface::<PhpInterfaceRefusal>()
         .enumeration::<Severity>()
         .enumeration::<State>()
         .enumeration::<Came>()

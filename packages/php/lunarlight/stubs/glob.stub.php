@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Glob {
     use Countable;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use Stringable;
     use TypeError;
@@ -59,7 +60,7 @@ namespace Lunarlight\Glob {
      * path back: the reason, and the numbers the crate says it with. It holds nothing of the glob or
      * the path. Only the extension makes one.
      */
-    final class GlobError extends RuntimeException
+    final class GlobError extends RuntimeException implements Refusal
     {
         /** What is wrong. */
         public readonly Reason $reason;

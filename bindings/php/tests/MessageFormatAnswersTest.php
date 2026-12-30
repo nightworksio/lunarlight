@@ -118,7 +118,7 @@ final class MessageFormatAnswersTest extends TestCase
             self::fail('it was evaluated');
         } catch (Unevaluable $refused) {
             self::assertSame(['division_by_zero', 'the expression divides by zero'], [
-                $refused->kind,
+                $refused->reason,
                 $refused->getMessage(),
             ]);
             self::assertContains('messageformat.evaluation.division_by_zero', Said::ids($refused->said()));

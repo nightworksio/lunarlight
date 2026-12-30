@@ -13,6 +13,7 @@ namespace Lunarlight\Codegen {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use SensitiveParameter;
     use TypeError;
@@ -306,7 +307,7 @@ namespace Lunarlight\Codegen {
      * extension makes one. Where the extension carries `problem`, it explains itself as the problem
      * its reader sees.
      */
-    final class Unread extends RuntimeException implements Explain
+    final class Unread extends RuntimeException implements Explain, Refusal
     {
         /** The file's path. */
         public readonly string $path;
@@ -375,7 +376,7 @@ namespace Lunarlight\Codegen {
      * Every name of a schema that a {@see Generator}'s language writes as it writes another, for which
      * it writes no file unless it is told to number them.
      */
-    final class Collided extends RuntimeException implements Explain
+    final class Collided extends RuntimeException implements Explain, Refusal
     {
         private function __construct()
         {
@@ -759,7 +760,7 @@ namespace Lunarlight\Codegen {
      * keeps), `malformed` (no name in every language, or a text that holds a character beyond ASCII
      * a name would leave out), `long` or `full` (over a bound of the scope).
      */
-    final class Unnamed extends RuntimeException implements Explain
+    final class Unnamed extends RuntimeException implements Explain, Refusal
     {
         /** The name that is not taken, as it was handed over or would be written, where there is one. */
         public readonly ?string $name;

@@ -12,6 +12,7 @@ namespace Lunarlight\Statement {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use SensitiveParameter;
     use UnexpectedValueException;
     use ValueError;
@@ -157,12 +158,17 @@ namespace Lunarlight\Statement {
     }
 
     /** A file that cannot be read. It says where, and never what. Only the extension makes one. */
-    final class Unreadable extends UnexpectedValueException implements Explain
+    final class Unreadable extends UnexpectedValueException implements Explain, Refusal
     {
         /** The name of the refusal in every language, such as `malformed`. */
-        public readonly string $kind;
+        public readonly string $reason;
 
         private function __construct()
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
         {
         }
 

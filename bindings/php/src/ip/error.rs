@@ -73,6 +73,10 @@ enumeration::enumeration!(Reason, "Lunarlight\\Ip\\Reason", [
 /// else. It holds nothing of the text, so it may be printed wherever the
 /// text may not.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Ip\\IpError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
