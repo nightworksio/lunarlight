@@ -1,0 +1,69 @@
+{
+  "component": "store",
+  "case": "together/a-key-made-that-is-there-moves-the-batch",
+  "input": {
+    "held": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "value": "a"
+      },
+      {
+        "key": [
+          "notes",
+          "c"
+        ],
+        "value": "c"
+      }
+    ],
+    "writes": [
+      {
+        "set": [
+          "notes",
+          "a"
+        ],
+        "value": "a again",
+        "expected": "held"
+      },
+      {
+        "set": [
+          "notes",
+          "b"
+        ],
+        "value": "b",
+        "expected": "absent"
+      },
+      {
+        "set": [
+          "notes",
+          "c"
+        ],
+        "value": "c again",
+        "expected": "absent"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "moved": 2,
+      "held": [
+        {
+          "key": [
+            "notes",
+            "a"
+          ],
+          "value": "a"
+        },
+        {
+          "key": [
+            "notes",
+            "c"
+          ],
+          "value": "c"
+        }
+      ]
+    }
+  }
+}

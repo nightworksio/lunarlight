@@ -1,0 +1,30 @@
+{
+  "component": "store",
+  "case": "together/a-batch-of-no-writes-is-written",
+  "input": {
+    "held": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "value": "a"
+      }
+    ],
+    "writes": []
+  },
+  "expect": {
+    "ok": {
+      "written": [],
+      "held": [
+        {
+          "key": [
+            "notes",
+            "a"
+          ],
+          "value": "a"
+        }
+      ]
+    }
+  }
+}

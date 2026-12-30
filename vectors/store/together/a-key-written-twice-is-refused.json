@@ -1,0 +1,43 @@
+{
+  "component": "store",
+  "case": "together/a-key-written-twice-is-refused",
+  "input": {
+    "held": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "value": "a"
+      }
+    ],
+    "writes": [
+      {
+        "set": [
+          "notes",
+          "b"
+        ],
+        "value": "b",
+        "expected": "absent"
+      },
+      {
+        "delete": [
+          "notes",
+          "a"
+        ],
+        "expected": "held"
+      },
+      {
+        "set": [
+          "notes",
+          "b"
+        ],
+        "value": "b again",
+        "expected": "absent"
+      }
+    ]
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

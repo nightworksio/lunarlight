@@ -1,0 +1,46 @@
+{
+  "component": "store",
+  "case": "together/a-key-deleted-at-another-versionstamp-moves-the-batch",
+  "input": {
+    "held": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "value": "a"
+      }
+    ],
+    "writes": [
+      {
+        "delete": [
+          "notes",
+          "a"
+        ],
+        "expected": "other"
+      },
+      {
+        "set": [
+          "notes",
+          "b"
+        ],
+        "value": "b",
+        "expected": "absent"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "moved": 0,
+      "held": [
+        {
+          "key": [
+            "notes",
+            "a"
+          ],
+          "value": "a"
+        }
+      ]
+    }
+  }
+}

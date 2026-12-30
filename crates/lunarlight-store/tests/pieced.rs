@@ -10,7 +10,7 @@ mod pieced {
 
     use lunarlight_store::{
         Cursor, FailedKind, Kv, NoRoom, Page, PageSize, Pair, Pieced, Stamped, StoreError,
-        Versionstamp,
+        Together, Versionstamp, Write,
     };
     use lunarlight_testkit::conformance::kv_conformance;
     use lunarlight_testkit::{FakeKv, FakeRandom, answered};
@@ -59,6 +59,7 @@ mod pieced {
         List,
         Keys,
         Page,
+        Together,
     }
 
     type Hook = Box<dyn FnMut(&FakeKv, Call, &[String]) + Send>;
@@ -160,6 +161,23 @@ mod pieced {
             let page = self.kv.page(prefix, after, size).await;
             self.called(Call::Page, prefix);
             page
+        }
+
+        fn together(&self) -> usize {
+            self.kv.together()
+        }
+
+        /// The hook is run for each key of the batch, before it is written.
+        async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
+            for write in &writes {
+                self.called(Call::Together, write.key());
+                if let Write::Set { value, .. } = write
+                    && value.len() > PIECE
+                {
+                    return Err(StoreError::refused("a value is longer than a piece"));
+                }
+            }
+            self.kv.write_together(writes).await
         }
     }
 
@@ -635,5 +653,127 @@ mod pieced {
             "a piece holds at least the 13 bytes of a head, and a value is kept in at least one piece"
         );
         assert_eq!(format!("{store:?}"), "Pieced { piece: 13, most: 1, .. }");
+    }
+
+    /// A batch that replaces [`key`] at `was` with a value of two pieces
+    /// and makes `notes/b` with one of three.
+    fn batch(was: Versionstamp) -> Vec<Write> {
+        vec![
+            Write::Set {
+                key: key(),
+                value: long(2),
+                expected: Some(was),
+            },
+            Write::Set {
+                key: at("notes/b"),
+                value: long(3),
+                expected: None,
+            },
+        ]
+    }
+
+    #[test]
+    fn a_batch_writes_every_value_in_pieces_and_clears_those_it_replaced() {
+        let small = Small::default();
+        let store = pieced(&small, FakeRandom::seeded(7));
+        assert_eq!(store.together(), small.together());
+        let was = done(store.set_if(&key(), long(4), None)).unwrap().unwrap();
+        let written = done(store.write_together(batch(was))).unwrap();
+        let Together::Written(stamps) = written else {
+            panic!("the batch was not written: {written:?}");
+        };
+        let a = done(store.get(&key())).unwrap().unwrap();
+        let b = done(store.get(&at("notes/b"))).unwrap().unwrap();
+        assert_eq!((a.value, b.value), (long(2), long(3)));
+        assert_eq!(stamps, [Some(a.versionstamp), Some(b.versionstamp)]);
+        // Two heads, and two and three pieces: none of the four replaced.
+        assert_eq!(small.beneath().len(), 7);
+    }
+
+    #[test]
+    fn a_batch_whose_head_moved_before_it_was_read_writes_no_piece() {
+        let small = Small::default();
+        let store = pieced(&small, FakeRandom::seeded(7));
+        let was = done(store.set_if(&key(), long(2), None)).unwrap().unwrap();
+        done(store.set_if(&key(), long(3), Some(was.clone())))
+            .unwrap()
+            .unwrap();
+        let before = small.beneath();
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let noted = Arc::clone(&asked);
+        small.hooked(move |_, call, _| noted.lock().unwrap().push(call));
+        let moved = done(store.write_together(batch(was))).unwrap();
+        assert_eq!(
+            moved,
+            Together::Moved {
+                place: 0,
+                key: key()
+            }
+        );
+        assert_eq!(small.beneath(), before);
+        assert_eq!(*asked.lock().unwrap(), [Call::Get]);
+    }
+
+    #[test]
+    fn a_batch_whose_head_moved_after_it_was_read_deletes_its_pieces() {
+        let small = Small::default();
+        let store = pieced(&small, FakeRandom::seeded(7));
+        let was = done(store.set_if(&key(), long(2), None)).unwrap().unwrap();
+        let before: Vec<Vec<String>> = small.beneath().into_iter().map(|(at, _)| at).collect();
+        // Another writer swaps the head as the batch hands its heads on.
+        small.hooked(|kv, call, at| {
+            if call == Call::Together && at == head() {
+                let held = done(kv.get(at)).unwrap().map(|held| held.versionstamp);
+                done(kv.set_if(at, vec![0], held)).unwrap().unwrap();
+            }
+        });
+        let moved = done(store.write_together(batch(was))).unwrap();
+        assert_eq!(
+            moved,
+            Together::Moved {
+                place: 0,
+                key: key()
+            }
+        );
+        let after: Vec<Vec<String>> = small.beneath().into_iter().map(|(at, _)| at).collect();
+        assert_eq!(after, before, "a piece of the batch was left beneath");
+        assert_eq!(done(store.get(&at("notes/b"))).unwrap(), None);
+    }
+
+    #[test]
+    fn a_batch_the_store_beneath_refuses_deletes_its_pieces_and_one_it_did_not_answer_keeps_them() {
+        let small = Small::default();
+        let store = pieced(&small, FakeRandom::seeded(7));
+        let was = done(store.set_if(&key(), long(2), None)).unwrap().unwrap();
+        let before = small.beneath();
+        let batch = || {
+            vec![
+                Write::Set {
+                    key: at("notes/b"),
+                    value: long(3),
+                    expected: None,
+                },
+                Write::Delete {
+                    key: key(),
+                    expected: was.clone(),
+                },
+            ]
+        };
+        for (error, left) in [
+            (StoreError::refused("the test refused it"), 0),
+            (StoreError::unavailable("the test took it away"), 3),
+        ] {
+            let failed = error.clone();
+            small.hooked(move |kv, call, _| {
+                if call == Call::Together {
+                    kv.fail_next(failed.clone());
+                }
+            });
+            assert_eq!(done(store.write_together(batch())), Err(error));
+            // The pieces of a batch the store refused are deleted, and
+            // those of one it did not answer, which it may have kept, are
+            // left where they are.
+            assert_eq!(small.beneath().len(), before.len() + left);
+        }
     }
 }

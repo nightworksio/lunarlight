@@ -1,0 +1,72 @@
+{
+  "component": "store",
+  "case": "together/a-batch-of-sets-and-deletes-is-written-whole",
+  "input": {
+    "held": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "value": "a"
+      },
+      {
+        "key": [
+          "notes",
+          "b"
+        ],
+        "value": "b"
+      }
+    ],
+    "writes": [
+      {
+        "set": [
+          "notes",
+          "a"
+        ],
+        "value": "a again",
+        "expected": "held"
+      },
+      {
+        "delete": [
+          "notes",
+          "b"
+        ],
+        "expected": "held"
+      },
+      {
+        "set": [
+          "notes",
+          "c"
+        ],
+        "value": "c",
+        "expected": "absent"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "written": [
+        "set",
+        "deleted",
+        "set"
+      ],
+      "held": [
+        {
+          "key": [
+            "notes",
+            "a"
+          ],
+          "value": "a again"
+        },
+        {
+          "key": [
+            "notes",
+            "c"
+          ],
+          "value": "c"
+        }
+      ]
+    }
+  }
+}

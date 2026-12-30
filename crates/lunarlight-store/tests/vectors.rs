@@ -50,6 +50,26 @@
 //!   byte, and the text of the cursor the next page is asked with, `null`
 //!   where there is none. It is `{ "error": "no_page" }` where the size is
 //!   zero or more than 1000, and `{ "error": "refused" }` as a cursor is.
+//!
+//! And they hold what a batch of writes made together answers, through
+//! the store in memory: which write of a batch moved, and what every key
+//! holds after it. A versionstamp is each store's own, so a write names
+//! the one it expects by how it was read.
+//!
+//! - `together/…`: `input` is `{ "held", "writes" }`: the keys made
+//!   before the batch, in turn, each `{ "key", "value" }`, and the writes
+//!   of the batch, each `{ "set", "value", "expected" }` or
+//!   `{ "delete", "expected" }`, its key under `set` or `delete`. Each
+//!   value is text, kept as its UTF-8. `expected` is `held`, the
+//!   versionstamp the key is held at, `absent`, none, or `other`, one the
+//!   store never gave. `expect` is `{ "ok": { "written", "held" } }`, each
+//!   write answered as `set`, with the versionstamp its key is read at
+//!   after, or `deleted`, and every key the store holds after, in the
+//!   order of their parts; or `{ "ok": { "moved", "held" } }`, the place
+//!   of the write whose key was not at what it expected, counted from 0,
+//!   where the store holds what it held before. It is
+//!   `{ "error": "refused" }` where the batch writes a key twice, and
+//!   nothing is written.
 
 #![cfg(feature = "limit")]
 
@@ -59,7 +79,8 @@ mod runner {
 
     use jiff::Timestamp;
     use lunarlight_store::{
-        Cursor, FailedKind, NoPage, Page, PageSize, Record, Starts, StoreError, Tally, Window,
+        Cursor, FailedKind, Kv, MemoryKv, NoPage, Page, PageSize, Record, Starts, StoreError,
+        Tally, Together, Versionstamp, Window, Write,
     };
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Value as Json, json};
@@ -206,12 +227,98 @@ mod runner {
         }
     }
 
+    fn now<F: std::future::Future>(future: F) -> F::Output {
+        lunarlight_testkit::answered(future).unwrap()
+    }
+
+    fn text_of(given: &Json) -> Vec<u8> {
+        given.as_str().unwrap().as_bytes().to_vec()
+    }
+
+    /// Every key `kv` holds, with its value as text, in the order of their
+    /// parts.
+    fn held(kv: &MemoryKv) -> Json {
+        let pairs = now(kv.list(&[])).unwrap().into_iter().map(|pair| {
+            let value = String::from_utf8(pair.value).unwrap();
+            json!({ "key": pair.key, "value": value })
+        });
+        Json::Array(pairs.collect())
+    }
+
+    /// The write `given` asks of `kv`, which expects its key as `kv` holds
+    /// it now.
+    fn write(kv: &MemoryKv, given: &Json) -> Write {
+        let expected = |key: &[String]| match given["expected"].as_str() {
+            Some("held") => Some(now(kv.get(key)).unwrap().unwrap().versionstamp),
+            Some("absent") => None,
+            Some("other") => Some(Versionstamp("other".to_owned())),
+            other => panic!("no write expects {other:?}"),
+        };
+        if let Some(key) = given.get("set") {
+            let key = parts(key);
+            return Write::Set {
+                expected: expected(&key),
+                value: text_of(&given["value"]),
+                key,
+            };
+        }
+        let key = parts(&given["delete"]);
+        Write::Delete {
+            expected: expected(&key).expect("a delete expects a versionstamp"),
+            key,
+        }
+    }
+
+    fn together(input: &Json) -> Json {
+        let kv = MemoryKv::new();
+        for pair in input["held"].as_array().unwrap() {
+            let (key, value) = (parts(&pair["key"]), text_of(&pair["value"]));
+            now(kv.set_if(&key, value, None)).unwrap().unwrap();
+        }
+        let writes = input["writes"].as_array().unwrap().iter();
+        let writes: Vec<Write> = writes.map(|given| write(&kv, given)).collect();
+        let before = held(&kv);
+        let answered = match now(kv.write_together(writes.clone())) {
+            Ok(answered) => answered,
+            Err(error) => {
+                assert_eq!(held(&kv), before, "a refused batch wrote");
+                return refused(&error, "");
+            }
+        };
+        let after = held(&kv);
+        match answered {
+            Together::Written(versionstamps) => {
+                assert_eq!(versionstamps.len(), writes.len());
+                let written: Vec<&str> = writes
+                    .iter()
+                    .zip(versionstamps)
+                    .map(|(write, versionstamp)| match (write, versionstamp) {
+                        (Write::Set { key, .. }, Some(versionstamp)) => {
+                            let read = now(kv.get(key)).unwrap().unwrap();
+                            assert_eq!(read.versionstamp, versionstamp);
+                            "set"
+                        }
+                        (Write::Delete { .. }, None) => "deleted",
+                        (write, answered) => panic!("{write:?} was answered {answered:?}"),
+                    })
+                    .collect();
+                json!({ "ok": { "written": written, "held": after } })
+            }
+            Together::Moved { place, key } => {
+                assert_eq!(after, before, "a batch that moved wrote");
+                assert_eq!(writes[place].key(), key);
+                json!({ "ok": { "moved": place, "held": after } })
+            }
+        }
+    }
+
     fn answer_case(case: &str, input: &Json) -> Json {
         match case.split('/').take(2).collect::<Vec<_>>()[..] {
             ["limit", "take"] => take(input),
             ["limit", "kept"] => kept(input),
             ["page", "cursor"] => cursor(input),
             ["page", "cut"] => cut(input),
+            ["together", _] => together(input),
             _ => panic!("{case} is no kind of case store answers"),
         }
     }

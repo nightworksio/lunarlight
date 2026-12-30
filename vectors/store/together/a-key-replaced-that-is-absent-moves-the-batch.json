@@ -1,0 +1,46 @@
+{
+  "component": "store",
+  "case": "together/a-key-replaced-that-is-absent-moves-the-batch",
+  "input": {
+    "held": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "value": "a"
+      }
+    ],
+    "writes": [
+      {
+        "delete": [
+          "notes",
+          "a"
+        ],
+        "expected": "held"
+      },
+      {
+        "set": [
+          "notes",
+          "b"
+        ],
+        "value": "b",
+        "expected": "other"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "moved": 1,
+      "held": [
+        {
+          "key": [
+            "notes",
+            "a"
+          ],
+          "value": "a"
+        }
+      ]
+    }
+  }
+}

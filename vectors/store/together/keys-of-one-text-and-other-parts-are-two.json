@@ -1,0 +1,59 @@
+{
+  "component": "store",
+  "case": "together/keys-of-one-text-and-other-parts-are-two",
+  "input": {
+    "held": [
+      {
+        "key": [
+          "notes",
+          "a/b"
+        ],
+        "value": "one"
+      }
+    ],
+    "writes": [
+      {
+        "set": [
+          "notes",
+          "a",
+          "b"
+        ],
+        "value": "two",
+        "expected": "absent"
+      },
+      {
+        "set": [
+          "notes",
+          "a/b"
+        ],
+        "value": "one again",
+        "expected": "held"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "written": [
+        "set",
+        "set"
+      ],
+      "held": [
+        {
+          "key": [
+            "notes",
+            "a",
+            "b"
+          ],
+          "value": "two"
+        },
+        {
+          "key": [
+            "notes",
+            "a/b"
+          ],
+          "value": "one again"
+        }
+      ]
+    }
+  }
+}
