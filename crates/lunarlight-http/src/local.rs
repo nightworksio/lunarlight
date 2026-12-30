@@ -19,9 +19,15 @@
 //! the caller gives besides is answered to on either, such as the one name
 //! a paired device reaches it by: a name somebody else's page is served
 //! under is the one a rebound request carries, so a caller names only its
-//! own. A request with no `Origin` is let through, as a script and a
-//! command-line client are entitled to say nothing of where they are; it
-//! is the browser this exists to catch, and a browser always names it.
+//! own.
+//!
+//! A browser sends no `Origin` with a `GET` it navigates to or loads an
+//! image by, so a page of another site reaches the API through those.
+//! Such a request carries `Sec-Fetch-Site` (Fetch Metadata), and one that
+//! says `cross-site` is refused. A request with neither header is let
+//! through, as a script and a command-line client are entitled to say
+//! nothing of where they are; it is the browser this exists to catch, and
+//! a browser that names neither is one too old to send either.
 //!
 //! [`Listening::admits`] asks for both. Each is asked on its own by
 //! [`Listening::admits_host`] and [`Listening::admits_origin`], for a
@@ -172,13 +178,25 @@ impl Listening {
     /// rebound to this machine, whose pages name themselves in both, so
     /// what stands before the server has to hold the `Host`.
     ///
+    /// A request with no `Origin` is held to its `Sec-Fetch-Site`, where it
+    /// has one: a browser that sends it for a navigation or an image of a
+    /// page of another site says `cross-site`. A request with neither is
+    /// let through.
+    ///
     /// # Errors
     ///
     /// [`NotHere`] of the kind `origin` where the `Origin` is sent twice,
-    /// cannot be read or names elsewhere.
+    /// cannot be read or names elsewhere, or where there is none and a
+    /// `Sec-Fetch-Site` says `cross-site`.
     pub fn admits_origin(&self, headers: &Headers) -> Result<(), NotHere> {
         let mut origins = headers.all("origin");
         let Some(origin) = origins.next() else {
+            if headers
+                .all("sec-fetch-site")
+                .any(|site| is_cross_site(&site.expose()))
+            {
+                return Err(NotHere(NotHereKind::Origin));
+            }
             return Ok(());
         };
         if origins.next().is_some() || !self.answers_origin(&origin.expose()) {
@@ -268,6 +286,16 @@ pub fn stays_here(url: &str) -> bool {
     }
 }
 
+/// Whether a `Sec-Fetch-Site` says `cross-site`, in any case, or lists it
+/// among what it says: a field sent twice is one list, and a request that
+/// says it came from another site anywhere in it is held to that.
+fn is_cross_site(site: &str) -> bool {
+    site.split(',').any(|said| {
+        said.trim_matches([' ', '\t'])
+            .eq_ignore_ascii_case("cross-site")
+    })
+}
+
 /// Whether `name` is `localhost` or a name under it.
 fn is_localhost(name: &HostName) -> bool {
     let written = unrooted(name.as_str());
@@ -293,7 +321,8 @@ fn is_loopback(address: IpAddr) -> bool {
 pub enum NotHereKind {
     /// The `Host` is missing, sent twice or names elsewhere.
     Host,
-    /// The `Origin` is sent twice, cannot be read or names elsewhere.
+    /// The `Origin` is sent twice, cannot be read or names elsewhere, or
+    /// there is none and `Sec-Fetch-Site` says `cross-site`.
     Origin,
 }
 
@@ -312,7 +341,9 @@ impl fmt::Display for NotHereKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Host => "the request's Host names no host this listens as, at its port",
-            Self::Origin => "the request's Origin names no origin this listens at",
+            Self::Origin => {
+                "the request's Origin, or its Sec-Fetch-Site, names no origin this listens at"
+            }
         })
     }
 }
