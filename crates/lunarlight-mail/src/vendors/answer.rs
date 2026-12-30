@@ -12,6 +12,7 @@ use std::time::Duration;
 use lunarlight_aws::protocol::{error_name, throttled};
 use lunarlight_http::{MediaReading, Response};
 use lunarlight_json::{Document, Limits, Options, Step, Value, parse_object};
+use lunarlight_vendors::{Meaning, google};
 
 use super::{Api, Error, Kind, MOST_ANSWER_BYTES, MOST_CODE, Provider, Sent, kept_id};
 use crate::MessageId;
@@ -53,9 +54,11 @@ impl Api {
     ///   [`THROTTLED`](lunarlight_aws::protocol::THROTTLED) such as
     ///   `ThrottlingException`, which it answers with `400`
     ///   (<https://docs.aws.amazon.com/ses/latest/APIReference-V2/CommonErrors.html>),
-    ///   and Gmail's `dailyLimitExceeded`, `rateLimitExceeded` and
-    ///   `userRateLimitExceeded`, which it answers with `403`
+    ///   and Gmail's `rateLimitExceeded` and `userRateLimitExceeded`, which
+    ///   it answers with `403`
     ///   (<https://developers.google.com/workspace/gmail/api/guides/handle-errors>).
+    ///   Gmail's reasons mean what `lunarlight-vendors` says Google's words
+    ///   mean to every client of Google's.
     /// - [`Kind::TooLarge`] for `413`, and Microsoft Graph's
     ///   `ErrorMessageSizeExceeded`.
     /// - [`Kind::AuthFailed`] for `401` and `403`, Postmark's `10` and
@@ -69,7 +72,9 @@ impl Api {
     ///   `concurrent_idempotent_requests`, a request of the same key still
     ///   being carried out.
     /// - [`Kind::Refused`] for any other: a request the provider does not
-    ///   take, and a redirect, which is never followed with a credential.
+    ///   take, a redirect, which is never followed with a credential, and
+    ///   Gmail's `dailyLimitExceeded`, a quota for the day that a wait of
+    ///   moments does not cure, so that it is not sent again all day.
     pub fn read(&self, response: &Response) -> Result<Sent, Error> {
         let provider = self.provider;
         let document = read_within(response, MOST_ANSWER_BYTES);
@@ -282,10 +287,7 @@ fn classified(provider: Provider, status: u16, code: Option<&str>) -> Kind {
             ),
         ) => Some(Kind::AuthFailed),
         (Provider::Ses, Some(code)) if throttled(code) => Some(Kind::RateLimited),
-        (
-            Provider::Gmail,
-            Some("dailyLimitExceeded" | "rateLimitExceeded" | "userRateLimitExceeded"),
-        ) => Some(Kind::RateLimited),
+        (Provider::Gmail, Some(code)) => google::meaning(code).and_then(gmail),
         (Provider::Graph, Some("ErrorMessageSizeExceeded")) => Some(Kind::TooLarge),
         (Provider::Resend, Some("concurrent_idempotent_requests")) => Some(Kind::Transient),
         (Provider::Resend, Some("validation_error")) if status == 403 => Some(Kind::Refused),
@@ -300,6 +302,18 @@ fn classified(provider: Provider, status: u16, code: Option<&str>) -> Kind {
         500.. => Kind::ProviderDown,
         _ => Kind::Refused,
     })
+}
+
+/// The kind a refusal of Gmail's is where Google's word for it means
+/// `meaning`. A quota spent is refused, as no wait of moments cures it.
+const fn gmail(meaning: Meaning) -> Option<Kind> {
+    match meaning {
+        Meaning::Quota => Some(Kind::Refused),
+        Meaning::Unauthorized => Some(Kind::AuthFailed),
+        Meaning::RateLimited => Some(Kind::RateLimited),
+        Meaning::Overloaded | Meaning::Failed => Some(Kind::ProviderDown),
+        _ => None,
+    }
 }
 
 /// The wait `response` asks for where a refusal of `kind` is one to send

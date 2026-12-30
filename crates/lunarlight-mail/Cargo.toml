@@ -16,7 +16,7 @@ problem = ["dep:lunarlight-problem"]
 # A message handed to Postmark, Resend, Mailgun, Microsoft Graph, Gmail or
 # Amazon SES through its HTTP API, in `vendors`. Off by default, so that the rest
 # names no provider unless its caller asks for these.
-vendors = ["dep:lunarlight-aws", "dep:lunarlight-json"]
+vendors = ["dep:lunarlight-aws", "dep:lunarlight-json", "dep:lunarlight-vendors"]
 
 [dependencies]
 # The instant a message is dated, written as RFC 5322 §3.3 writes a date.
@@ -50,6 +50,9 @@ lunarlight-secret.workspace = true
 # The connection `deliver` carries a dialogue over, and the rule that
 # writes no secret over it before it is secured.
 lunarlight-socket.workspace = true
+# What Gmail's words for a refusal mean, read as every client of Google's
+# reads them.
+lunarlight-vendors = { workspace = true, optional = true }
 # The bytes a credential is put together in before it is encoded, wiped
 # when they are dropped.
 zeroize.workspace = true
