@@ -41,7 +41,7 @@ fn path() -> Below {
 #[test]
 fn a_read_is_a_get_signed_as_s3_reads_one() {
     let http = ScriptedHttp::default().answering(Method::Get, KEPT, answer(200, "{}"));
-    let files = S3Files::new(S3Objects::new(&bucket(), keys(), &http, clock()).unwrap());
+    let files = files(&bucket(), keys(), &http, clock()).unwrap();
     assert_eq!(
         answered(files.read(&path(), 2)).unwrap(),
         Ok(Some(b"{}".to_vec()))

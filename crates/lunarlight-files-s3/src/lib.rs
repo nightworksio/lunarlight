@@ -145,6 +145,23 @@ pub use lunarlight_aws::Credentials;
 /// The files port kept in a bucket, through `H`, signed at `C`'s time.
 pub type S3Files<H, C> = ObjectFiles<S3Objects<H, C>>;
 
+/// The files port kept in `bucket`, reached through `http` with
+/// `credentials`, each request signed at the time `clock` tells: what a host
+/// that hands an application its files makes, in one call, so that no host
+/// writes the two steps again.
+///
+/// # Errors
+///
+/// As [`S3Objects::new`].
+pub fn files<H, C>(
+    bucket: &Bucket,
+    credentials: Credentials,
+    http: H,
+    clock: C,
+) -> Result<S3Files<H, C>, ObjectsError> {
+    S3Objects::new(bucket, credentials, http, clock).map(ObjectFiles::new)
+}
+
 /// Where a bucket is.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Bucket {
