@@ -89,13 +89,14 @@
 #[cfg(test)]
 mod runner {
     use jiff::Timestamp;
+    use lunarlight_http::trace_context::{TraceState, read_traceparent};
     use lunarlight_http::{Headers, Response};
     use lunarlight_secret::{Bound, Secret, SecretText};
     use lunarlight_testkit::vectors::Vector;
     use lunarlight_testkit::{FakeRandom, FakeScrub, StoppedClock};
     use lunarlight_trace::{
         Endpoint, Export, JSON, Kind, Limits, Logging, Metering, Severity, Signal, SpanContext,
-        Status, Temporality, TraceState, Tracing, Value, read_traceparent,
+        Status, Temporality, Tracing, Value,
     };
     use serde::Deserialize;
     use serde_json::{Value as Json, json};

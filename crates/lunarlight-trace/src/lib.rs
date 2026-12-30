@@ -70,7 +70,9 @@
 //!   request's `traceparent` and `tracestate` with
 //!   [`SpanContext::received`], and carried on to a request it sends with
 //!   [`SpanContext::carried_by`], as W3C Trace Context has it; each read on
-//!   its own with [`read_traceparent`] and [`TraceState::read`], and their
+//!   its own with `http`'s
+//!   [`read_traceparent`](lunarlight_http::trace_context::read_traceparent)
+//!   and [`TraceState::read`](lunarlight_http::trace_context::TraceState::read), and their
 //!   ids a [`TraceId`] and a [`SpanId`]. They are values of `http`'s, which
 //!   a message that carries a trace without making one reads too, and a
 //!   span names them as its own. [`Carrying`] wraps any client of
@@ -121,7 +123,9 @@
 //!   tracer's spans are.
 //!
 //! With the `problem` feature, which is off by default, an
-//! [`ExportError`], a [`TraceparentError`] and a [`TraceStateError`] each
+//! [`ExportError`], and `http`'s
+//! [`TraceparentError`](lunarlight_http::trace_context::TraceparentError) and
+//! [`TraceStateError`](lunarlight_http::trace_context::TraceStateError) each
 //! explain themselves as a `lunarlight_problem::Problem`.
 //!
 //! # Sending what is held
@@ -164,10 +168,6 @@ pub use carrying::Carrying;
 pub use export::{Counts, Encoding, Endpoint, Export, ExportError, JSON, MOST_ANSWER, Signal};
 pub use limits::Limits;
 pub use log::{LogParts, LogRecord, Logger, Logging, Severity};
-pub use lunarlight_http::trace_context::{
-    MOST_MEMBERS, SpanContext, SpanId, TRACEPARENT, TRACESTATE, TraceId, TraceState,
-    TraceStateError, TraceparentError, read_traceparent,
-};
 pub use metric::{
     Counted, Counter, DEFAULT_BOUNDS, Data, Histogram, HistogramPoint, Meter, Metering, Metric,
     Number, NumberPoint, OVERFLOW, SECONDS_BOUNDS, Temporality,
@@ -186,3 +186,7 @@ pub const MESSAGES: [(&str, &str); 3] = [
     ("en.toml", include_str!("../messages/en.toml")),
     ("nl.toml", include_str!("../messages/nl.toml")),
 ];
+// What this crate's own signatures name of W3C Trace Context, which
+// `lunarlight-http` holds, handed on so that a caller names it without a
+// dependency of its own.
+pub use lunarlight_http::trace_context::{SpanContext, SpanId, TraceId};
