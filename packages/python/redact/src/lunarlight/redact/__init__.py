@@ -678,16 +678,12 @@ class Learned:
         return learned
 
     def timed(self, clock: Callable[[], datetime]) -> Learned:
-        """The same, letting go of a value by ``clock``. A clock that cannot
-        be read is the first instant there is, at which no value is let go."""
-
-        def now() -> float:
-            try:
-                return _millis(clock())
-            except Exception:  # noqa: BLE001 - a clock that fails lets nothing go
-                return float("nan")
-
-        return self._with(self._native.timed(now))
+        """The same, letting go of a value by ``clock``, which is read before
+        each call that may need the time, while nothing of the values is
+        locked: a clock may call back into this ``Learned``. A clock that
+        raises, or tells no instant, is not raised: it reads as the first
+        instant there is, at which no value is let go."""
+        return self._with(self._native.timed(lambda: _millis(clock())))
 
     def margin(self, seconds: float) -> Learned:
         """The same, holding a value ``seconds`` past its expiry."""
