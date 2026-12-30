@@ -1,0 +1,16 @@
+{
+  "component": "calendar",
+  "case": "days/past-a-double/past-24-trillion-years",
+  "input": {
+    "dates": [
+      [24000000000001, 1, 1],
+      [-24000000000001, 12, 31]
+    ]
+  },
+  "expect": {
+    "ok": [
+      8765819999280838,
+      -8765820000719529
+    ]
+  }
+}

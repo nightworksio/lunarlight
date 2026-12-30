@@ -1,0 +1,16 @@
+{
+  "component": "calendar",
+  "case": "days/past-a-double/saturating",
+  "input": {
+    "dates": [
+      [4611686018427387904, 12, 31],
+      [-4611686018427387904, 1, 1]
+    ]
+  },
+  "expect": {
+    "ok": [
+      { "$integer": "9223372036854056339" },
+      { "$integer": "-9223372036854775808" }
+    ]
+  }
+}
