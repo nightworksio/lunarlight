@@ -54,8 +54,7 @@
 //!
 //! Nothing here fails on a page: a block that is not JSON is skipped and
 //! named, and a page cut short keeps what came before the cut. Time and
-//! memory are linear in the page, times the depth of its HTML, and the
-//! limits bound both.
+//! memory are linear in the page, and the limits bound both.
 //!
 //! The answers are in `vectors/jsonld/`, for every implementation that
 //! reads them.
