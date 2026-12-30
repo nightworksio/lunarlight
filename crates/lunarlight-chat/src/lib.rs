@@ -294,8 +294,8 @@ pub use room::{HistoryVisibility, JoinRule, JoinRules, Power, PowerLevels, RoomA
 pub use server::StatusLimits;
 pub use standing::Standing;
 pub use target::{
-    ArchiveAfter, DISCORD_API, MOST_NTFY_TOPIC_BYTES, MOST_PLACE_BYTES, SLACK_API, Statuses,
-    Target, Tone, Visibility,
+    ArchiveAfter, DISCORD_API, MOST_NTFY_TOPIC_BYTES, MOST_PLACE_BYTES, Statuses, Target, Tone,
+    Visibility,
 };
 pub use thread::Thread;
 pub use vendor::{

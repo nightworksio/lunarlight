@@ -27,8 +27,8 @@ use crate::{
     MOST_SLACK_SECTION_CHARS, MOST_SLACK_TEXT_CHARS, MOST_SLACK_TITLE_CHARS, MOST_SYNC_BYTES,
     MOST_SYNC_MESSAGES, MOST_SYNC_WAIT_MS, MOST_TEAMS_BOT_BYTES, MOST_TEAMS_BYTES,
     MOST_TEAMS_TITLE_BYTES, MOST_TOPIC_BYTES, Noting, PAGE_EVENTS, PAGE_MESSAGES, PAGE_NOTICES,
-    PAGE_PINS, PAGE_STATUSES, Permission, SLACK_API, SLACK_HOOKS, SYNC_MESSAGES, Style,
-    TEAMS_CHANNEL, Takes, Tone,
+    PAGE_PINS, PAGE_STATUSES, Permission, SLACK_HOOKS, SYNC_MESSAGES, Style, TEAMS_CHANNEL, Takes,
+    Tone,
 };
 
 /// The bounds past what the two halves of the tables hold.
@@ -133,7 +133,7 @@ fn the_tables_are_the_constants() {
         "PAGE_PINS": PAGE_PINS,
         "PAGE_STATUSES": PAGE_STATUSES,
         "PERMISSION_BITS": permissions,
-        "SLACK_API": SLACK_API,
+        "SLACK_API": lunarlight_slack::API,
         "SLACK_HOOKS": SLACK_HOOKS,
         "SYNC_MESSAGES": SYNC_MESSAGES,
         "TEAMS_CHANNEL": TEAMS_CHANNEL,
