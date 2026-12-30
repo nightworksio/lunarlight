@@ -230,6 +230,13 @@ final class TraceClassesTest extends TestCase
         } catch (ExportError $refused) {
             self::assertSame(['refused', 503, true], [$refused->kind, $refused->status, $refused->mayPass]);
         }
+        $logger->emit('info', 'x');
+        try {
+            $logger->flush(static fn(Export $export): Answer => Answer::of(400));
+            self::fail('a collector that refused what it was sent is refused');
+        } catch (ExportError $refused) {
+            self::assertSame(['refused', 400, false], [$refused->kind, $refused->status, $refused->mayPass]);
+        }
         $this->expectException(TypeError::class);
         $logger->emit('info', 'y');
         // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)

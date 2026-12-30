@@ -357,6 +357,16 @@ final class IcalClassesTest extends TestCase
         self::assertNull($day->zone());
     }
 
+    public function testAComponentAnAlarmHoldsIsReadBack(): void
+    {
+        $alarm = new Alarm('display', Trigger::relative(new Duration(true, 0, 900)))
+            ->withComponent(new Component('X-NOTE'));
+        self::assertSame(
+            ['X-NOTE'],
+            array_map(static fn(Component $part): string => $part->name, $alarm->components()),
+        );
+    }
+
     public function testATimeAnEventDoesNotHappenAtIsReadBack(): void
     {
         $event = self::event(When::date(2026, 7, 1))->withExdate(When::date(2026, 7, 8));
