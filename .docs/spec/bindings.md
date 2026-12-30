@@ -120,7 +120,9 @@ is built, what it holds and what a package over it adds.
   exports it holds `unsafe`, so it is a crate of its own, a rank above the
   glue, with a lint table that keeps every other lint of the workspace's.
 - What crosses is typed: a record, a variant for the kinds of a failure,
-  and a resource where a value has a life. A `secret` is a resource nothing
+  and a resource where a value has a life. What a failure is about is held
+  by the case of its kind, and every `refusal` has `unanswered`, a fault of
+  the component's own, apart from `other`. A `secret` is a resource nothing
   prints, lent as a borrow and read with `expose` alone. A text that is
   JSON itself, an event's data or an issuer's keys, crosses as its text,
   since WIT has no type that holds itself.
