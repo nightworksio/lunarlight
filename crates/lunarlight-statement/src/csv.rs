@@ -27,10 +27,7 @@ mod profiles;
 
 use lunarlight_csv::{Kind, Reading};
 
-/// What separates the cells of a profile's export: one a spreadsheet writes
-/// and `lunarlight-csv` reads.
-pub use lunarlight_csv::Delimiter;
-pub(crate) use lunarlight_csv::Row;
+pub(crate) use lunarlight_csv::{Delimiter, Row};
 
 use crate::error::Error;
 use crate::limit::Limits;
