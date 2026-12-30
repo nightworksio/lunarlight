@@ -13,7 +13,7 @@ use lunarlight_moth::{Incoming, Wiring};
 use crate::call::{Call, Called};
 
 /// The tools of an application whose context is `C`, which
-/// [`Mounted::mcp`](crate::Mounted::mcp) mounts at a route.
+/// [`AppMcp::mcp`](crate::AppMcp::mcp) mounts at a route.
 ///
 /// Each part is handed over by name: who the server is, within which limits
 /// it reads, and where it listens, which a request's `Host` and `Origin`

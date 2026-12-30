@@ -19,8 +19,8 @@ of them behind the application's own guard.
   tool is, and `Gives` what it may answer with.
 - `ToolError` is why a tool failed, whose words no client reads unless
   the application says it may.
-- `Mounted::mcp` mounts the server for any host, and
-  `Mounted::mcp_streamed` for one that holds a connection, where a tool
+- `AppMcp::mcp` mounts the server for any host, and
+  `AppMcp::mcp_streamed` for one that holds a connection, where a tool
   tells its `Progress`. `Anyone` is the guard of a server that has
   none.
 - `McpError` is why a tool is not listed.
@@ -31,7 +31,7 @@ use std::sync::Arc;
 use lunarlight_http::local::Listening;
 use lunarlight_mcp::{Info, Limits};
 use lunarlight_moth::{App, Holds, Part, TestHost};
-use lunarlight_moth_mcp::{About, Anyone, Input, Mcp, Mounted, ToolError};
+use lunarlight_moth_mcp::{About, Anyone, Input, Mcp, AppMcp, ToolError};
 use lunarlight_testkit::answered;
 use lunarlight_typed::Typed;
 use serde::Deserialize;
@@ -116,7 +116,7 @@ application's own:
   the server was given with `Mcp::origin`. A page that rebinds a name
   to a server on its visitor's machine is refused by it, `421` or `403`.
 - **Who sent it.** The guard the server is mounted with is an extractor
-  of the application's, `G` of `Mounted::mcp`. An access token's check
+  of the application's, `G` of `AppMcp::mcp`. An access token's check
   is an admission of the application's, whose extractor answers a post
   without one `401`, with the `WWW-Authenticate` that names where one is
   given (RFC 9728).
@@ -135,8 +135,8 @@ and the keyword it does not meet, so an assistant mends its call.
 
 ## Hosts
 
-`Mounted::mcp` is served by every host, and answers each post with
-JSON. `Mounted::mcp_streamed` makes the application one that holds a
+`AppMcp::mcp` is served by every host, and answers each post with
+JSON. `AppMcp::mcp_streamed` makes the application one that holds a
 connection, an `App<C, Held>`, which a host that holds none does not
 build with; and a tool that takes a `Progress` keeps an application
 from starting whose server is mounted without a stream.

@@ -34,7 +34,7 @@ impl<C> Extract<C> for Anyone {
 ///
 /// It is a trait of its own, so that the core names no feature crate; it is
 /// over the application's context, `C`, as the guard and the tools are.
-pub trait Mounted<C>: Sized {
+pub trait AppMcp<C>: Sized {
     /// The application, with a `POST` of `template` that `mcp` answers, each
     /// with JSON, to a request the guard `G` lets past. `/mcp` is the usual
     /// path. Any host serves it.
@@ -70,7 +70,7 @@ pub trait Mounted<C>: Sized {
         G: Extract<C> + 'static;
 }
 
-impl<C: Send + Sync + 'static, K: Hold> Mounted<C> for App<C, K> {
+impl<C: Send + Sync + 'static, K: Hold> AppMcp<C> for App<C, K> {
     fn mcp<G>(self, template: &str, mcp: Mcp<C>) -> Result<Self, RouteError>
     where
         G: Extract<C> + 'static,

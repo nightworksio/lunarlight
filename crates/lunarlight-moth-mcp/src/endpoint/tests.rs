@@ -11,7 +11,7 @@ use lunarlight_testkit::{FakeKv, StoppedClock, StoppedTimer, answered};
 
 use super::*;
 use crate::testing::{City, Forecast};
-use crate::{About, Anyone, Input, McpError, Mounted, Structured};
+use crate::{About, Anyone, AppMcp, Input, McpError, Structured};
 
 const META: &str = r#""_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}"#;
 const TOLD: &str = r#""_meta":{"progressToken":"t","io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}"#;
@@ -514,7 +514,7 @@ fn a_tool_that_tells_its_progress_is_mounted_where_there_is_a_stream() {
     assert!(matches!(refused, StartError::Unwired { .. }));
     assert!(
         refused.to_string().ends_with(
-            "POST /mcp takes a tool's progress to tell, which `Mounted::mcp_streamed` gives"
+            "POST /mcp takes a tool's progress to tell, which `AppMcp::mcp_streamed` gives"
         ),
         "{refused}"
     );
