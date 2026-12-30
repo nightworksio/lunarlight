@@ -53,7 +53,12 @@ bytes of every node and builds for wasm.
 
 It stops the process on some documents rather than refuse them, and on
 wasm that cannot be caught: `parse` refuses each such document before
-the parser sees it, and a fuzz target holds it to that. Its time grows
+the parser sees it, and a fuzz target holds it to that. Behind the
+guards, where a panic unwinds, as on a native target by default, a
+panic on a shape no guard knows is caught and the text refused as
+`syntax`; on wasm and with `panic = "abort"` the guards stand alone.
+The panic hook still runs, and the default one prints the parser's
+message, which may quote the text. Its time grows
 faster than the text for some shapes, so `Limits` bound the size and
 the depth of what is read.
 

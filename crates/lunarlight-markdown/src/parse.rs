@@ -62,7 +62,8 @@ impl Document {
 /// containers than the depth, or a tree deeper than it.
 /// [`Kind::OpenBlock`], [`Kind::LooseUnderline`], [`Kind::UnendedTable`]
 /// and [`Kind::Crossing`] as above, and [`Kind::Syntax`] for MDX the parser
-/// refuses. Every other text is Markdown: without MDX, only the three
+/// refuses, and, where a panic unwinds, for any text the parser panics on
+/// that no guard knows yet. Every other text is Markdown: without MDX, only the three
 /// shapes the parser stops on are refused for what is written in them.
 pub fn parse(text: &str, options: &Options) -> Result<Document, Error> {
     parse_as(text, options, &|| options.parser())
@@ -100,7 +101,7 @@ pub(crate) fn parse_as(
     guard::markers(&read, options)?;
     guard::stops(&read, parser)?;
     guard::jsx(&read, options)?;
-    let root = to_mdast(&read, &parser()).map_err(|message| Error::parser(text, &message))?;
+    let root = guard::mdast(text, || to_mdast(&read, &parser()))?;
     let tree = tree::bounded(root, text, limits.most_depth())?;
     Ok(Document { tree, front_matter })
 }
