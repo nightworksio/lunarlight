@@ -3,7 +3,7 @@
 // first two below `vendors/` and three below `vendors/message-id/`, which `cases.ts` hands over as
 // `kind`.
 
-import { utf8 } from '@nightworksio/lunarlight-shared';
+import { isHostName, utf8 } from '@nightworksio/lunarlight-shared';
 import { fromBase64 } from '@nightworksio/lunarlight-encoding';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
@@ -34,7 +34,6 @@ import {
     type Step,
     addressField,
     date,
-    isHostName,
     quotedPrintable,
     stuffed,
     unstructuredField,
