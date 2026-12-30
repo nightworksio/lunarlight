@@ -280,8 +280,10 @@ class Scrub:
     it is told of beside those a request carried; ``replacing`` what is
     written for each secret that is an account or a name not to be written;
     ``renumbering`` the ids it renumbers; ``keeping`` the response headers it
-    keeps beside those that ship; and ``at_most`` the longest body it keeps,
-    in bytes.
+    keeps beside those that ship; ``showing`` the headers whose values it
+    keeps as they are, though their names say they carry a credential, as a
+    webhook's signature a replay checks; and ``at_most`` the longest body it
+    keeps, in bytes.
     """
 
     keys: Keys | None = None
@@ -290,6 +292,7 @@ class Scrub:
     replacing: Sequence[tuple[Secret, str]] = ()
     renumbering: Renumbering | None = None
     keeping: Sequence[str] = ()
+    showing: Sequence[str] = ()
     at_most: int | None = None
 
     def _written(self, lent: Lent) -> dict[str, Any]:
@@ -305,6 +308,7 @@ class Scrub:
             "knowing": [lent.place(secret) for secret in self.knowing],
             "replacing": [[lent.place(secret), text] for secret, text in self.replacing],
             "keeping": list(self.keeping),
+            "showing": list(self.showing),
         }
         if self.renumbering is not None:
             ids = self.renumbering
