@@ -4,7 +4,7 @@
 //! are JSON, as the bridge's module writes them, and each secret they name is
 //! handed beside them.
 
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use lunarlight_bridge::Failure as Failed;
 use lunarlight_bridge::redact as bridge;
@@ -193,22 +193,43 @@ impl Alike {
 #[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct Learned {
     held: bridge::Learned,
-    clock: Option<Arc<Clock>>,
+    clock: Timed,
 }
+
+/// The clock the values are let go by, or none, shared as the values and
+/// every setting are by each object made from the same `Learned`.
+type Timed = Arc<Mutex<Option<Arc<Clock>>>>;
 
 impl Learned {
     /// `held`, read by the same clock as this.
     fn with(&self, held: bridge::Learned) -> Self {
         Self {
             held,
-            clock: self.clock.clone(),
+            clock: Arc::clone(&self.clock),
         }
     }
 
+    /// The same values, let go by `clock`, or by none.
+    fn timed_by(&self, py: Python<'_>, clock: Option<Clock>) -> Self {
+        let told = clock
+            .as_ref()
+            .map_or_else(bridge::Told::new, |clock| clock.told().clone());
+        *self.clock.lock().unwrap_or_else(PoisonError::into_inner) = clock.map(Arc::new);
+        // A clock that is never told the time tells the first instant there
+        // is, at which no value is let go: the values are held for good.
+        self.with(py.detach(|| self.held.told(&told)))
+    }
+
     /// Tells the engine the time where it has a clock, before a method
-    /// that may read it takes the lock.
+    /// that may read it takes the lock. The clock is read with no lock
+    /// held, so it may call back into these values.
     fn read(&self, py: Python<'_>) {
-        if let Some(clock) = &self.clock {
+        let clock = self
+            .clock
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        if let Some(clock) = clock {
             clock.read(py);
         }
     }
@@ -229,7 +250,10 @@ impl Learned {
     ) -> PyResult<Self> {
         let secrets = named(values, names)?;
         let held = guarded(|| bridge::Learned::new(rules, shortest, &lent(&secrets)))?;
-        Ok(Self { held, clock: None })
+        Ok(Self {
+            held,
+            clock: Arc::default(),
+        })
     }
 
     /// The same, letting go of a value by the clock `now` reads: a function
@@ -238,12 +262,12 @@ impl Learned {
     /// number, reads as `NaN`, the first instant there is, at which no value
     /// is let go.
     fn timed(&self, py: Python<'_>, now: Py<PyAny>) -> PyResult<Self> {
-        let clock = Clock::new(now);
-        let held = answered(|| py.detach(|| self.held.told(clock.told())))?;
-        Ok(Self {
-            held,
-            clock: Some(Arc::new(clock)),
-        })
+        answered(|| self.timed_by(py, Some(Clock::new(now))))
+    }
+
+    /// The same values, let go by no clock: each is held for good.
+    fn for_good(&self, py: Python<'_>) -> PyResult<Self> {
+        answered(|| self.timed_by(py, None))
     }
 
     /// The same, holding a value `seconds` past its expiry.
