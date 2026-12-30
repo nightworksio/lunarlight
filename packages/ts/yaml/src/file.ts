@@ -1,7 +1,7 @@
 // A YAML file, edited a value at a time with every other byte as it was, as the Rust crate's `Yaml`
 // edits one.
 
-import { stepIndex } from '@nightworksio/lunarlight-bytes';
+import { stepIndex, wellFormed } from '@nightworksio/lunarlight-bytes';
 
 import { type Document, type Node, Sequence } from './document.ts';
 import { edited, refusal } from './edit.ts';
@@ -9,6 +9,19 @@ import { YamlError } from './error.ts';
 import { addedItem, removedItem } from './items.ts';
 import { Options, read } from './read.ts';
 import type { Scalar } from './spell.ts';
+
+/**
+ * The steps of `path` as a text's UTF-8 holds them: half a character, which a string of JavaScript
+ * may hold and no UTF-8 can, as U+FFFD.
+ */
+function sound(path: readonly string[]): string[] {
+    return path.map((step) => wellFormed(step));
+}
+
+/** `value`, half a character of a text as U+FFFD, the character its UTF-8 holds in its place. */
+function soundly(value: Scalar): Scalar {
+    return typeof value === 'string' ? wellFormed(value) : value;
+}
 
 /**
  * A YAML file: its text, and the document it holds, edited one edit after another, each made on the
@@ -25,6 +38,9 @@ import type { Scalar } from './spell.ts';
  * {@link Yaml.set} writes a scalar the file has, {@link Yaml.put} one with the keys on the way that a
  * block mapping does not have added, {@link Yaml.push} and {@link Yaml.insertAt} add an item to a
  * sequence, and {@link Yaml.removeAt} takes one out.
+ *
+ * A string of JavaScript may hold half a character, which no UTF-8 can: in a step or a text to
+ * write it is U+FFFD, the character the file's UTF-8 holds in its place, as it is in a file read.
  */
 export class Yaml {
     readonly #original: string;
@@ -80,7 +96,7 @@ export class Yaml {
      */
     get(path: readonly string[]): Node | undefined {
         let node = this.#document?.root();
-        for (const step of path) {
+        for (const step of sound(path)) {
             if (node === undefined) {
                 return undefined;
             }
@@ -115,7 +131,7 @@ export class Yaml {
      */
     set(path: readonly string[], value: Scalar): void {
         this.#held();
-        this.#made(edited(this.#text, true, path, value, this.#options, false));
+        this.#made(edited(this.#text, true, sound(path), soundly(value), this.#options, false));
     }
 
     /**
@@ -138,7 +154,7 @@ export class Yaml {
         if (path.length === 0) {
             this.#held();
         }
-        this.#made(edited(this.#text, held, path, value, this.#options, true));
+        this.#made(edited(this.#text, held, sound(path), soundly(value), this.#options, true));
     }
 
     /**
@@ -153,7 +169,7 @@ export class Yaml {
      */
     push(path: readonly string[], value: Scalar): void {
         this.#held();
-        this.#made(addedItem(this.#text, path, undefined, value, this.#options));
+        this.#made(addedItem(this.#text, sound(path), undefined, soundly(value), this.#options));
     }
 
     /**
@@ -164,7 +180,7 @@ export class Yaml {
      */
     insertAt(path: readonly string[], index: number, value: Scalar): void {
         this.#held();
-        this.#made(addedItem(this.#text, path, index, value, this.#options));
+        this.#made(addedItem(this.#text, sound(path), index, soundly(value), this.#options));
     }
 
     /**
@@ -178,7 +194,7 @@ export class Yaml {
      */
     removeAt(path: readonly string[], index: number): void {
         this.#held();
-        this.#made(removedItem(this.#text, path, index, this.#options));
+        this.#made(removedItem(this.#text, sound(path), index, this.#options));
     }
 
     /**

@@ -12,7 +12,7 @@
 // old one did but for the one item. Where it does not, as where a comment left behind would be read
 // as a line of the block above it, the edit is refused as `layout`.
 
-import { stepIndex, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { stepIndex } from '@nightworksio/lunarlight-bytes';
 
 import {
     afterDash,
@@ -83,12 +83,10 @@ export function addedItem(
     if (!Number.isInteger(at) || at < 0 || at > count) {
         throw list.refused('no_path');
     }
-    // An unpaired surrogate is written as the U+FFFD that UTF-8 holds in its place.
-    const held = typeof value === 'string' ? wellFormed(value) : value;
-    const spelled = scalar(held, undefined, list.open !== undefined, options.quoting());
+    const spelled = scalar(value, undefined, list.open !== undefined, options.quoting());
     const fresh: Event = {
         kind: 'Scalar',
-        text: typeof held === 'string' ? held : spelled,
+        text: typeof value === 'string' ? value : spelled,
         style: QUOTED.get(spelled.charAt(0)) ?? 'plain',
         anchor: 0,
         tagged: false,
