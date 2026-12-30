@@ -82,33 +82,53 @@ fn pseudo(groups: &Value, syntax: Option<&str>) -> Value {
                     Some(syntax) => crate::surface::messageformat::pseudo(text, syntax, &options),
                     None => crate::surface::messageformat::pseudo_laravel(text, &options),
                 };
-                match written {
-                    Ok(written) => json!(written),
-                    Err(failure) => {
-                        let kind = failure.kind;
-                        let found = errors(&Value::from(failure.detail)["errors"]);
-                        found.get(0).cloned().unwrap_or_else(|| json!([kind]))
-                    }
-                }
+                written.map_or_else(refusal, Value::from)
             })
         })
         .collect()
 }
 
+/// What a text is written as around the ranges it keeps.
+#[derive(Clone, Copy)]
+enum Keeping<'a> {
+    /// A text of a syntax of the caller's own.
+    Text,
+    /// A message of the syntax named.
+    Message(&'a str),
+    /// A plain message of Laravel.
+    Laravel,
+}
+
 /// Each text of each group as its options write it around the ranges under
-/// it, or the kind it is refused by.
-fn pseudo_keeping(groups: &Value) -> Value {
+/// it, as `kind` says, or why it is not: the kind, and for a message that
+/// cannot be read the place of its first error.
+fn kept(groups: &Value, kind: Keeping<'_>) -> Value {
+    use crate::surface::messageformat::{
+        pseudo_keeping, pseudo_laravel_keeping, pseudo_write_keeping,
+    };
     let groups = groups.as_array().unwrap().iter();
     groups
         .map(|group| {
             let options = group["options"].to_string();
             each(&group["messages"], |text, keep| {
                 let keep = keep.to_string();
-                crate::surface::messageformat::pseudo_keeping(text, &keep, &options)
-                    .map_or_else(|refused| json!([refused.kind]), Value::from)
+                let written = match kind {
+                    Keeping::Text => pseudo_keeping(text, &keep, &options),
+                    Keeping::Message(syntax) => pseudo_write_keeping(text, syntax, &keep, &options),
+                    Keeping::Laravel => pseudo_laravel_keeping(text, &keep, &options),
+                };
+                written.map_or_else(refusal, Value::from)
             })
         })
         .collect()
+}
+
+/// A refusal as a vector writes it: the first error of a message that
+/// cannot be read, with its place, and otherwise the kind alone.
+fn refusal(failure: Failure) -> Value {
+    let kind = failure.kind;
+    let found = errors(&Value::from(failure.detail)["errors"]);
+    found.get(0).cloned().unwrap_or_else(|| json!([kind]))
 }
 
 fn arguments(message: &Message) -> Value {
@@ -420,7 +440,9 @@ fn answer(input: &Value, expected: &Value) -> Value {
         "arguments" => texts(given, |text| arguments(&read(text))),
         "pseudo" => pseudo(given, Some(syntax)),
         "pseudo_laravel" => pseudo(given, None),
-        "pseudo_keeping" => pseudo_keeping(given),
+        "pseudo_keeping" => kept(given, Keeping::Text),
+        "pseudo_write_keeping" => kept(given, Keeping::Message(syntax)),
+        "pseudo_laravel_keeping" => kept(given, Keeping::Laravel),
         "check" => each(given, |locale, messages| {
             texts(messages, |text| {
                 findings(&read(text).check(locale).unwrap())
