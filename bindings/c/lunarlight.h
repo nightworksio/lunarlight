@@ -1268,7 +1268,7 @@ enum LunarlightStatus lunarlight_id_token_id(const struct LunarlightIdToken *tok
                                              struct LunarlightBuffer *out,
                                              struct LunarlightFailure *failure);
 
-// The last instant it is accepted, in RFC 3339: a host that takes it once
+// The instant it stops being accepted, in RFC 3339: a host that takes it once
 // keeps its id until then.
 enum LunarlightStatus lunarlight_id_token_until(const struct LunarlightIdToken *token,
                                                 struct LunarlightBuffer *out,

@@ -177,7 +177,7 @@ pub extern "C" fn lunarlight_id_token_id(
     })
 }
 
-/// The last instant it is accepted, in RFC 3339: a host that takes it once
+/// The instant it stops being accepted, in RFC 3339: a host that takes it once
 /// keeps its id until then.
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_id_token_until(
