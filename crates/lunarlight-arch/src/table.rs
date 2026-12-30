@@ -63,16 +63,18 @@ pub enum Layer {
     /// `stop-tokio`, `cache`, which keeps its values through `store`,
     /// `audit`, which keeps its log through `store`,
     /// `workflow`, over `pace` and `store`, `mailer`, over `pace`,
-    /// `signin` and `tuf`, over `store`, `claim` and `daemon`, over `files`, the
-    /// runtime adapters of `egress`, `store`
-    /// and `files`, the two crates of what the backends over one database
-    /// share, and `native`, what the native adapters share; above those the
-    /// adapters that name `native` or a database's crate, `store-js`, the
-    /// glue of the backends behind a JavaScript binding, `trace-grpc`, the
-    /// native client `trace` sends gRPC through, and `signin-mailer`, over
-    /// `signin` and `mailer`; and above those the three backends written
-    /// with `store-js`, and `queue`, `sql` and `ledger`, which are tested
-    /// over SQLite; and above all of them `webhook-sender`, over `queue`.
+    /// `signin` and `tuf`, over `store`, `claim` and `daemon`, over
+    /// `files`, `queue`, over `pace` and `store`, `sql` and `ledger`, over `store`,
+    /// the runtime adapters of `egress`, `store` and `files`, the two crates of
+    /// what the backends over one database share, and `native`, what the
+    /// native adapters share; above those the adapters that name `native`
+    /// or a database's crate, `store-js`, the glue of the backends behind a
+    /// JavaScript binding, `trace-grpc`, the native client `trace` sends
+    /// gRPC through, `signin-mailer`, over `signin` and `mailer`, and
+    /// `webhook-sender`, over `queue`; and above those the three backends
+    /// written with `store-js`. The tests of `queue`, `sql`,
+    /// `ledger` and `webhook-sender` run over SQLite, which their ranks are
+    /// not counted from.
     Edges,
     /// L4: `testkit`, `cassette`, `doctor`.
     Proof,

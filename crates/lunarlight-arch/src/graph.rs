@@ -352,9 +352,14 @@ fn ranks_by(table: &Facts, workspace: &Workspace) -> Vec<Violation> {
 
 /// Whether the rank of `from` is counted from `to`, which it names by
 /// `dependency`: a crate of its own layer that is not itself, not what its
-/// tests are written with, and not a sibling its row lists.
+/// tests are written with, not an adapter its row says its tests run over,
+/// and not a sibling its row lists. What its tests are written with and
+/// what they run over are counted where it is named as more than a
+/// dev-dependency.
 fn counted(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> bool {
-    let tested = table.tested_with.contains(&to.name) && dependency.kind == Kind::Dev;
+    let dev = dependency.kind == Kind::Dev;
+    let tested =
+        dev && (table.tested_with.contains(&to.name) || from.tested_over.contains(&to.name));
     to.rank == from.rank && to.name != from.name && !tested && !from.siblings.contains(&to.name)
 }
 
