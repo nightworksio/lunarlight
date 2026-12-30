@@ -176,9 +176,9 @@ struct Unneeded;
 
 impl Random for Unneeded {
     fn fill(&self, _: &mut [u8]) -> Result<(), RandomError> {
-        Err(RandomError::Unavailable {
-            detail: "an Ed25519 signature draws no random bytes".to_owned(),
-        })
+        Err(RandomError::unavailable(
+            "an Ed25519 signature draws no random bytes",
+        ))
     }
 }
 
