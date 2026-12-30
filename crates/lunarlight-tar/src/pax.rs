@@ -1,5 +1,7 @@
 //! The records of a pax header: what it says of the entry after it.
 
+use lunarlight_bytes::decimal;
+
 /// What the records of a pax header say that this reader takes.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct Records<'a> {
@@ -10,18 +12,6 @@ pub(crate) struct Records<'a> {
     /// Whether a record is one of GNU's about a sparse file, whose bytes
     /// are laid out as this reader does not read them.
     pub(crate) sparse: bool,
-}
-
-/// The number `digits` are in decimal; nothing where they are none, hold
-/// anything else, or count more than a `u64`.
-fn decimal(digits: &[u8]) -> Option<u64> {
-    if digits.is_empty() {
-        return None;
-    }
-    digits.iter().try_fold(0_u64, |value, digit| {
-        let digit = char::from(*digit).to_digit(10)?;
-        value.checked_mul(10)?.checked_add(u64::from(digit))
-    })
 }
 
 /// The records `data` holds, each `<length> <key>=<value>` and a line end,
@@ -36,7 +26,7 @@ pub(crate) fn read(data: &[u8]) -> Option<Records<'_>> {
     let mut rest = data;
     while !rest.is_empty() {
         let space = rest.iter().position(|byte| *byte == b' ')?;
-        let length = usize::try_from(decimal(rest.get(..space)?)?).ok()?;
+        let length = usize::try_from(decimal(rest.get(..space)?, u64::MAX)?).ok()?;
         let record = rest.get(..length)?;
         // A length that stops short of the space ends before the record's
         // body starts, and is refused here.
@@ -46,7 +36,7 @@ pub(crate) fn read(data: &[u8]) -> Option<Records<'_>> {
         match key {
             // pax reads an empty value as the key taken back.
             b"path" => records.path = Some(value).filter(|path| !path.is_empty()),
-            b"size" => records.size = Some(decimal(value)?),
+            b"size" => records.size = Some(decimal(value, u64::MAX)?),
             key if key.starts_with(b"GNU.sparse.") => records.sparse = true,
             _ => {}
         }
@@ -141,6 +131,7 @@ mod tests {
 
     #[test]
     fn a_number_is_decimal_digits_within_a_u64() {
+        let decimal = |digits: &[u8]| decimal(digits, u64::MAX);
         assert_eq!(decimal(b"0"), Some(0));
         assert_eq!(decimal(b"007"), Some(7));
         assert_eq!(decimal(b"18446744073709551615"), Some(u64::MAX));

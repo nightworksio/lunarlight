@@ -15,6 +15,8 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# Digits read as a number within a bound, as every component reads one.
+lunarlight-bytes.workspace = true
 # The rule that keeps a path below the directory it is read from.
 lunarlight-glob.workspace = true
 # The shape of the error, which every reader of bytes that are no text
