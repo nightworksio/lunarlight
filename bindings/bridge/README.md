@@ -1,7 +1,8 @@
 # lunarlight-bridge
 
 Bindings: the engines of Lunarlight as one surface of JSON and bytes,
-which every binding to another language is a layer over.
+which every binding to a host that cannot call a crate is a layer over
+(ADR-0017).
 
 What a binding can hand across differs by language: wasm-bindgen hands
 over strings, bytes and numbers, a C ABI pointers and lengths, a WIT
@@ -58,7 +59,7 @@ binding carries the components it chooses:
   beside it;
 - `explain`: each failure with the engine's own error beside it, which
   explains itself under a code the host hands it. The default leaves it
-  out, and the extension alone asks for it;
+  out;
 - `fast-patterns`: `redact`, whose patterns a module for WebAssembly
   searches some three times faster for about 130 KB more, as every other
   build does by itself. The default leaves it out;
