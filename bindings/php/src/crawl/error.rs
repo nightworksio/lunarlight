@@ -129,7 +129,7 @@ impl SitemapError {
                 reason,
                 refusal: error,
             };
-            Made::new(fields, error.to_string())
+            Made::of(fields, &error)
         });
         made.map_or(unknown, Made::thrown)
     }
@@ -242,7 +242,7 @@ impl WriteError {
                 reason,
                 refusal: error,
             };
-            Made::new(fields, error.to_string())
+            Made::of(fields, &error)
         });
         made.map_or(unknown, Made::thrown)
     }

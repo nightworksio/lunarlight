@@ -272,6 +272,13 @@ final class CrawlClassesTest extends TestCase
             [$many->reason, $many->reason(), $many->kind(), $many->at, $many->sitemapLine, $many->limit],
         );
         self::assertSame('line 3: the sitemap holds more entries than are read', $many->getMessage());
+        self::assertSame(
+            [
+                'id' => 'lines.on_line',
+                'arguments' => ['line' => 3, 'fault' => ['id' => 'crawl.kind.too_many', 'arguments' => []]],
+            ],
+            $many->said(),
+        );
         $large = self::refused(static fn(): mixed => Sitemap::read($text, new Limits()->sitemapBytes(4)));
         self::assertSame([Reason::TooLarge, 4, 4], [$large->reason, $large->at, $large->limit]);
         $encoding = self::refused(static fn(): mixed => Sitemap::read("<urlset>\xFF</urlset>"));
@@ -300,6 +307,7 @@ final class CrawlClassesTest extends TestCase
             [$unwritable->reason, $unwritable->reason(), $unwritable->kind(), $unwritable->entry, $unwritable->limit],
         );
         self::assertSame('entry 1 holds a character XML cannot hold', $unwritable->getMessage());
+        self::assertSame(['id' => 'crawl.write.unwritable', 'arguments' => ['entry' => 1]], $unwritable->said());
         $entries = array_map(static fn(int $at): Entry => new Entry("/{$at}"), range(0, Limits::MOST_ENTRIES));
         $many = self::unwritten(Sitemap::urls($entries));
         self::assertSame(
@@ -316,6 +324,10 @@ final class CrawlClassesTest extends TestCase
             [$large->reason, $large->reason(), $large->entry, $large->limit],
         );
         self::assertSame('a sitemap is at most 52428800 bytes', $large->getMessage());
+        self::assertSame(
+            ['id' => 'crawl.write.too_large', 'arguments' => ['limit' => Limits::MOST_SITEMAP_BYTES]],
+            $large->said(),
+        );
     }
 
     /** @return array<string, array{Closure(): mixed, string, string, string}> */
