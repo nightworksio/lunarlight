@@ -455,7 +455,8 @@ kinds!(
     NotHereKind = "Lunarlight\\Http\\NotHereKind", default Host, [
         /// Its `Host` is not a name the API answers to at its port.
         Host = "Host": "host",
-        /// Its `Origin` is not one the API answers.
+        /// Its `Origin` is not one the API answers, or it has none and its
+        /// `Sec-Fetch-Site` says `cross-site`.
         Origin = "Origin": "origin",
     ]
 );
