@@ -166,6 +166,19 @@ names which a key takes:
   Where a component counts a column in characters or UTF-16 code units, its
   shape says so.
 
+### What a runtime answers by
+
+A twin answers by the crate's tables wherever a table is cheap: a
+character's class, its grapheme clusters and columns, and what `{:?}`
+escapes are `crates/lunarlight-unicode/data/`'s, at its one version.
+Normalisation, case mapping and the rules of a time zone are the
+runtime's own, which tables of their own would make large.
+
+So a runtime whose Unicode is older than that crate's, or whose time zone
+database is older than the release the vectors were written from
+([`schedule/README.md`](schedule/README.md)), can answer otherwise of what
+changed since. `packages/ts/tools/runtime.test.ts` fails on such a runtime.
+
 ### An error
 
 An error is expected by its **kind**: a `snake_case` name, of
