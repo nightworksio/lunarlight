@@ -10,8 +10,26 @@
 //! [`LunarlightFailure`] where it is handed one.
 
 use std::mem::{MaybeUninit, offset_of};
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "webhook"
+))]
+use std::ops::{Deref, DerefMut};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr;
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "webhook"
+))]
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use lunarlight_bridge::Failure;
 #[cfg(any(
@@ -178,7 +196,8 @@ use hook::{inside, quiet};
 /// What `work` comes to, as the host is told it: its status, or a failure
 /// written into `failure`, where the host hands one. A panic is caught here,
 /// at the boundary it cannot cross, and told as a [`FAULT`], and the
-/// library's hook writes nothing of it.
+/// library's hook writes nothing of it. Each handle `work` was lent through
+/// `held` is marked broken by then, as the panic unwound through it.
 ///
 /// Every function of the library is called through it but the `_free`
 /// ones, which have no failure to write and drop what they are handed,
@@ -337,7 +356,9 @@ pub(crate) unsafe fn text_or_none<'a>(
 /// A [`Failure`] of kind `request` where its pointer is null and its length
 /// is not 0 or more than memory holds, where a pointer of the list is not where a pointer may start,
 /// or where a handle of the list is null or not where a handle may start,
-/// which names its place.
+/// which names its place, and one of kind [`FAULT`] where a call a handle
+/// of the list was lent to broke off. A secret is only read, so a call that
+/// breaks off with a list of them leaves each whole and none marked.
 ///
 /// # Safety
 ///
@@ -383,8 +404,9 @@ pub(crate) unsafe fn secrets<'a>(lent: LunarlightSecrets) -> Result<Vec<&'a Secr
         // SAFETY: the handle is aligned, and this function's caller vouches
         // that it is null or one the library handed over and has not
         // freed, which no one frees while the call reads it.
-        let secret: Option<&'a LunarlightSecret> = unsafe { handle.as_ref() };
-        secret.map(|secret| &secret.0).ok_or_else(unheld)
+        let secret: &'a LunarlightSecret = unsafe { handle.as_ref() }.ok_or_else(unheld)?;
+        secret.broken().unbroken()?;
+        Ok(&secret.0)
     });
     held.collect()
 }
@@ -427,7 +449,8 @@ pub(crate) unsafe fn numbers<'a>(ptr: *const u32, len: usize) -> Result<&'a [u32
 ///
 /// # Errors
 ///
-/// A [`Failure`] of kind `request` that names `what`, where it is null.
+/// A [`Failure`] of kind `request` that names `what`, where it is null, and
+/// one of kind [`FAULT`] where a call it was lent to broke off.
 #[cfg(any(
     feature = "locale",
     feature = "messageformat",
@@ -436,8 +459,251 @@ pub(crate) unsafe fn numbers<'a>(ptr: *const u32, len: usize) -> Result<&'a [u32
     feature = "secret",
     feature = "webhook"
 ))]
-pub(crate) fn held<H>(handle: Option<H>, what: &str) -> Result<H, Failure> {
-    handle.ok_or_else(|| missing(what))
+pub(crate) fn held<H: Held>(handle: Option<H>, what: &str) -> Result<H::Lent, Failure> {
+    handle.ok_or_else(|| missing(what))?.lent()
+}
+
+/// Whether a call a handle was lent to broke off in a panic, which it
+/// carries for as long as it lives. Such a call may have left what the
+/// handle holds half-written, a stream that lost its place among the bytes
+/// of a secret it was holding back, so every later call it is lent to is a
+/// [`FAULT`], and the host frees it.
+#[derive(Default)]
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "webhook"
+))]
+pub(crate) struct Broken(AtomicBool);
+
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "webhook"
+))]
+impl Broken {
+    /// Refuses a handle a call broke off with.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of kind [`FAULT`] where a call it was lent to broke off.
+    pub(crate) fn unbroken(&self) -> Result<(), Failure> {
+        if self.0.load(Ordering::Relaxed) {
+            Err(broken())
+        } else {
+            Ok(())
+        }
+    }
+}
+
+/// The refusal of a handle a call broke off with, which no code of the
+/// library makes on purpose.
+#[cold]
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "webhook"
+))]
+fn broken() -> Failure {
+    Failure::new(
+        FAULT,
+        "the handle was lent to a call that broke off, and is used no more",
+    )
+}
+
+/// A type the library hands over as a handle, which carries a [`Broken`].
+/// The host orders the calls it lends one to itself, so whether one broke
+/// off is read and written with no order of its own.
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "webhook"
+))]
+pub(crate) trait Handle {
+    /// Whether a call it was lent to broke off.
+    fn broken(&self) -> &Broken;
+}
+
+/// Makes the tuple struct `$handle`, whose fields are what it holds and
+/// its [`Broken`], a [`Handle`], made with `$handle::of`.
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "webhook"
+))]
+macro_rules! handle {
+    ($handle:ident($held:ty)) => {
+        impl $handle {
+            /// `held`, as a handle no call has broken.
+            pub(crate) fn of(held: $held) -> Self {
+                Self(held, $crate::abi::Broken::default())
+            }
+        }
+
+        impl $crate::abi::Handle for $handle {
+            fn broken(&self) -> &$crate::abi::Broken {
+                &self.1
+            }
+        }
+    };
+}
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "webhook"
+))]
+pub(crate) use handle;
+
+/// A handle a call is lent, for as long as the call holds it: where the
+/// call breaks off in a panic while it does, the handle is marked broken as
+/// the panic unwinds through it, before [`called`] catches the panic.
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "webhook"
+))]
+pub(crate) struct Lent<R: Deref<Target: Handle>> {
+    handle: R,
+}
+
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "webhook"
+))]
+impl<R: Deref<Target: Handle>> Deref for Lent<R> {
+    type Target = R::Target;
+
+    fn deref(&self) -> &Self::Target {
+        &self.handle
+    }
+}
+
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "webhook"
+))]
+impl<R: DerefMut<Target: Handle>> DerefMut for Lent<R> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.handle
+    }
+}
+
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "webhook"
+))]
+impl<R: Deref<Target: Handle>> Drop for Lent<R> {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            self.handle.broken().0.store(true, Ordering::Relaxed);
+        }
+    }
+}
+
+/// What a call is lent a handle as: one it reads or changes as a [`Lent`],
+/// and one it takes whole as itself, which goes with the call.
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "webhook"
+))]
+pub(crate) trait Held: Sized {
+    /// The handle as the call holds it.
+    type Lent;
+
+    /// The handle, lent to the call.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of kind [`FAULT`] where a call it was lent to broke off.
+    fn lent(self) -> Result<Self::Lent, Failure>;
+}
+
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "webhook"
+))]
+impl<'a, H: Handle> Held for &'a H {
+    type Lent = Lent<&'a H>;
+
+    fn lent(self) -> Result<Self::Lent, Failure> {
+        self.broken().unbroken()?;
+        Ok(Lent { handle: self })
+    }
+}
+
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "webhook"
+))]
+impl<'a, H: Handle> Held for &'a mut H {
+    type Lent = Lent<&'a mut H>;
+
+    fn lent(self) -> Result<Self::Lent, Failure> {
+        self.broken().unbroken()?;
+        Ok(Lent { handle: self })
+    }
+}
+
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "webhook"
+))]
+impl<H: Handle> Held for Box<H> {
+    type Lent = Self;
+
+    fn lent(self) -> Result<Self::Lent, Failure> {
+        self.broken().unbroken()?;
+        Ok(self)
+    }
 }
 
 /// Where an answer is written, which is written over without being read.

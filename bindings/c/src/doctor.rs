@@ -11,13 +11,15 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::doctor::Report;
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered, called, handed,
-    held, place, secrets, text, text_or_none, told,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered, called,
+    handed, handle, held, place, secrets, text, text_or_none, told,
 };
 use crate::secret::LunarlightSecrets;
 
 /// What a doctor found, made once and rendered as often as it is asked.
-pub struct LunarlightReport(Report);
+pub struct LunarlightReport(Report, Broken);
+
+handle!(LunarlightReport(Report));
 
 /// The report the JSON at `report` writes, each secret of its evidence the
 /// one at its place among the handles of `secrets`, which are lent for the
@@ -42,7 +44,7 @@ pub unsafe extern "C" fn lunarlight_report_new(
         let secrets = unsafe { self::secrets(secrets) }?;
         Ok(handed(
             out,
-            LunarlightReport(Report::new(report, &secrets)?),
+            LunarlightReport::of(Report::new(report, &secrets)?),
         ))
     })
 }

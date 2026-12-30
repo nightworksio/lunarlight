@@ -18,8 +18,8 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::trace::{self as bridge, Endpoint, Export, Span, Tracer};
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered, bytes, called,
-    handed, held, place, secrets, text, told,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered, bytes,
+    called, handed, handle, held, place, secrets, text, told,
 };
 use crate::redact::LunarlightRedactor;
 use crate::secret::{LunarlightSecret, LunarlightSecrets};
@@ -35,17 +35,25 @@ pub mod meter;
 
 /// A collector's address for one signal, how what is sent to it is
 /// written, and the headers each request to it carries, held as secrets.
-pub struct LunarlightTraceEndpoint(Endpoint);
+pub struct LunarlightTraceEndpoint(Endpoint, Broken);
+
+handle!(LunarlightTraceEndpoint(Endpoint));
 
 /// Records taken from a tracer, a meter or a logger, written as the
 /// request that sends them.
-pub struct LunarlightTraceExport(Export);
+pub struct LunarlightTraceExport(Export, Broken);
+
+handle!(LunarlightTraceExport(Export));
 
 /// What begins spans and keeps them until the host sends them.
-pub struct LunarlightTracer(Tracer);
+pub struct LunarlightTracer(Tracer, Broken);
+
+handle!(LunarlightTracer(Tracer));
 
 /// One piece of work a tracer began. What it is told is kept once it ends.
-pub struct LunarlightSpan(Span);
+pub struct LunarlightSpan(Span, Broken);
+
+handle!(LunarlightSpan(Span));
 
 /// What the call of the bridge's that answers JSON, lent the text `len`
 /// bytes long at `ptr`, writes to `out`.
@@ -157,7 +165,7 @@ pub unsafe extern "C" fn lunarlight_trace_endpoint_new(
         // SAFETY: the caller lends the handles `secrets` points to.
         let secrets = unsafe { self::secrets(secrets) }?;
         let endpoint = Endpoint::new(given, &secrets)?;
-        Ok(handed(out, LunarlightTraceEndpoint(endpoint)))
+        Ok(handed(out, LunarlightTraceEndpoint::of(endpoint)))
     })
 }
 
@@ -267,7 +275,7 @@ pub extern "C" fn lunarlight_trace_export_secret(
                 format_args!("the request names no secret at {place}"),
             )
         })?;
-        Ok(handed(out, LunarlightSecret(secret.clone())))
+        Ok(handed(out, LunarlightSecret::of(secret.clone())))
     })
 }
 
@@ -296,7 +304,7 @@ fn taken(
     out: &mut MaybeUninit<Option<Box<LunarlightTraceExport>>>,
     taken: Option<Export>,
 ) -> LunarlightStatus {
-    out.write(taken.map(|export| Box::new(LunarlightTraceExport(export))));
+    out.write(taken.map(|export| Box::new(LunarlightTraceExport::of(export))));
     LunarlightStatus::Done
 }
 
@@ -347,7 +355,7 @@ pub unsafe extern "C" fn lunarlight_trace_tracer_new(
         // SAFETY: the caller lends `described_len` bytes at `described`.
         let described = unsafe { text(described, described_len) }?;
         let tracer = Tracer::new(described, &endpoint.0, &redactor.0)?;
-        Ok(handed(out, LunarlightTracer(tracer)))
+        Ok(handed(out, LunarlightTracer::of(tracer)))
     })
 }
 
@@ -377,7 +385,7 @@ pub unsafe extern "C" fn lunarlight_trace_tracer_begin(
         // SAFETY: the caller lends `random_len` bytes at `random`.
         let random = unsafe { bytes(random, random_len) }?;
         let span = tracer.0.begin(begun, random, now)?;
-        out.write(span.map(|span| Box::new(LunarlightSpan(span))));
+        out.write(span.map(|span| Box::new(LunarlightSpan::of(span))));
         Ok(LunarlightStatus::Done)
     })
 }

@@ -128,6 +128,11 @@ so a hook that program sets after that call wraps the one in place
 A `_free` function has no failure to write and catches nothing: it drops
 what it is handed, and no `Drop` of the library panics.
 
+A call that breaks off may leave a handle it was lent half-written: a
+stream that lost its place among the bytes of a secret it was holding
+back. Such a handle is marked broken, and every later call it is lent to
+is a `fault` too, so the host frees it and makes another.
+
 A handle is used by one call at a time, from any thread. One that a call
 changes, a stream, is lent as `LunarlightStream *`; one it only reads as
 a `const` pointer.

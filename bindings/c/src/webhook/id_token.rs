@@ -12,14 +12,16 @@ use lunarlight_bridge::webhook::{self, IdToken};
 
 use super::LunarlightVerified;
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none, bytes,
-    called, handed, held, place, secrets, text, told,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none,
+    bytes, called, handed, handle, held, place, secrets, text, told,
 };
 use crate::secret::LunarlightSecrets;
 
 /// An ID token that was checked. What it says is asked for, and never
 /// shown.
-pub struct LunarlightIdToken(IdToken);
+pub struct LunarlightIdToken(IdToken, Broken);
+
+handle!(LunarlightIdToken(IdToken));
 
 /// Whether the text at `name` names an algorithm an ID token is checked
 /// with, as JWS names it.
@@ -63,7 +65,7 @@ pub unsafe extern "C" fn lunarlight_webhook_check_id_token(
         // SAFETY: the caller lends the handles `secrets` points to.
         let secrets = unsafe { self::secrets(secrets) }?;
         let token = webhook::check_id_token(request, &secrets)?;
-        Ok(handed(out, LunarlightIdToken(token)))
+        Ok(handed(out, LunarlightIdToken::of(token)))
     })
 }
 
@@ -115,7 +117,7 @@ pub unsafe extern "C" fn lunarlight_webhook_check_bot_framework(
         // SAFETY: the caller lends the handles `secrets` points to.
         let secrets = unsafe { self::secrets(secrets) }?;
         let token = webhook::check_bot_framework(request, &secrets)?;
-        Ok(handed(out, LunarlightIdToken(token)))
+        Ok(handed(out, LunarlightIdToken::of(token)))
     })
 }
 
@@ -216,7 +218,7 @@ pub extern "C" fn lunarlight_id_token_verified(
     called(failure, || {
         let out = place(out)?;
         let verified = held(token, "the token")?.0.verified();
-        Ok(handed(out, LunarlightVerified(verified)))
+        Ok(handed(out, LunarlightVerified::of(verified)))
     })
 }
 

@@ -11,15 +11,17 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::{Failure, Step, Task};
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered, called, held,
-    place, text, told,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered, called,
+    handle, held, place, text, told,
 };
 
 /// An operation that asks the host, waiting for its answer: writing a
 /// message with the application's own functions, accepting a delivery
 /// once, looking a name up for the address check, or sending a request a
 /// recorder records.
-pub struct LunarlightTask(Task<String>);
+pub struct LunarlightTask(Task<String>, Broken);
+
+handle!(LunarlightTask(Task<String>));
 
 /// What the step `step` makes comes to: the answer handed over where `out`
 /// points, or the task written where `task` points, each of which [`place`]
@@ -36,7 +38,7 @@ pub(crate) fn stepped(
     match step() {
         Step::Done(done) => Ok(answered(out, done?)),
         Step::Asks(asks) => {
-            task.write(Some(Box::new(LunarlightTask(asks))));
+            task.write(Some(Box::new(LunarlightTask::of(asks))));
             Ok(LunarlightStatus::Asks)
         }
     }
@@ -80,7 +82,7 @@ pub unsafe extern "C" fn lunarlight_task_answer(
     called(failure, || {
         let out = place(out)?;
         let next = place(next)?;
-        let LunarlightTask(task) = *held(task, "the task")?;
+        let LunarlightTask(task, _) = *held(task, "the task")?;
         // SAFETY: the caller lends `answer_len` bytes at `answer`.
         let answer = unsafe { text(answer, answer_len) }?;
         stepped(out, next, || task.answer(answer))

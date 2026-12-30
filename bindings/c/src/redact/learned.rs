@@ -12,22 +12,28 @@ use lunarlight_bridge::redact::{Gate, Learned, Told};
 
 use super::LunarlightRedactor;
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, bytes, called, handed, held,
-    place, secrets, text, told,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, bytes, called, handed,
+    handle, held, place, secrets, text, told,
 };
 use crate::secret::{LunarlightSecret, LunarlightSecrets};
 
 /// What looks for known secrets, however a text writes them.
-pub struct LunarlightGate(Gate);
+pub struct LunarlightGate(Gate, Broken);
+
+handle!(LunarlightGate(Gate));
 
 /// Values learned while the process runs, removed by the redactor it hands
 /// out.
-pub struct LunarlightLearned(Learned);
+pub struct LunarlightLearned(Learned, Broken);
+
+handle!(LunarlightLearned(Learned));
 
 /// A clock the host tells the time, since it cannot be called back: it sets
 /// the time before it calls in, and every handle of the values learned that
 /// was handed it tells the same.
-pub struct LunarlightTold(pub(crate) Told);
+pub struct LunarlightTold(pub(crate) Told, Broken);
+
+handle!(LunarlightTold(Told));
 
 /// A gate for the secrets whose handles `secrets` lends, each a text.
 ///
@@ -44,7 +50,7 @@ pub unsafe extern "C" fn lunarlight_gate_new(
         let out = place(out)?;
         // SAFETY: the caller lends the handles `secrets` points to.
         let secrets = unsafe { self::secrets(secrets) }?;
-        Ok(handed(out, LunarlightGate(Gate::new(&secrets)?)))
+        Ok(handed(out, LunarlightGate::of(Gate::new(&secrets)?)))
     })
 }
 
@@ -148,7 +154,7 @@ pub unsafe extern "C" fn lunarlight_learned_new(
         // SAFETY: the caller lends the handles `secrets` points to.
         let secrets = unsafe { self::secrets(secrets) }?;
         let learned = Learned::new(rules, shortest, &secrets)?;
-        Ok(handed(out, LunarlightLearned(learned)))
+        Ok(handed(out, LunarlightLearned::of(learned)))
     })
 }
 
@@ -164,7 +170,7 @@ pub extern "C" fn lunarlight_learned_told(
         let out = place(out)?;
         let learned = held(learned, "the learned handle")?;
         let told = held(told, "the clock")?;
-        Ok(handed(out, LunarlightLearned(learned.0.told(&told.0))))
+        Ok(handed(out, LunarlightLearned::of(learned.0.told(&told.0))))
     })
 }
 
@@ -179,7 +185,10 @@ pub extern "C" fn lunarlight_learned_margin(
     called(failure, || {
         let out = place(out)?;
         let learned = held(learned, "the learned handle")?;
-        Ok(handed(out, LunarlightLearned(learned.0.margin(seconds)?)))
+        Ok(handed(
+            out,
+            LunarlightLearned::of(learned.0.margin(seconds)?),
+        ))
     })
 }
 
@@ -194,7 +203,10 @@ pub extern "C" fn lunarlight_learned_retained(
     called(failure, || {
         let out = place(out)?;
         let learned = held(learned, "the learned handle")?;
-        Ok(handed(out, LunarlightLearned(learned.0.retained(seconds)?)))
+        Ok(handed(
+            out,
+            LunarlightLearned::of(learned.0.retained(seconds)?),
+        ))
     })
 }
 
@@ -211,7 +223,7 @@ pub extern "C" fn lunarlight_learned_crowded_past(
         let learned = held(learned, "the learned handle")?;
         Ok(handed(
             out,
-            LunarlightLearned(learned.0.crowded_past(many)?),
+            LunarlightLearned::of(learned.0.crowded_past(many)?),
         ))
     })
 }
@@ -226,7 +238,7 @@ pub extern "C" fn lunarlight_learned_spelled(
     called(failure, || {
         let out = place(out)?;
         let learned = held(learned, "the learned handle")?;
-        Ok(handed(out, LunarlightLearned(learned.0.spelled())))
+        Ok(handed(out, LunarlightLearned::of(learned.0.spelled())))
     })
 }
 
@@ -340,7 +352,7 @@ pub extern "C" fn lunarlight_learned_redactor(
     called(failure, || {
         let out = place(out)?;
         let learned = held(learned, "the learned handle")?;
-        Ok(handed(out, LunarlightRedactor(learned.0.redactor()?)))
+        Ok(handed(out, LunarlightRedactor::of(learned.0.redactor()?)))
     })
 }
 
@@ -354,7 +366,7 @@ pub extern "C" fn lunarlight_learned_gate(
     called(failure, || {
         let out = place(out)?;
         let learned = held(learned, "the learned handle")?;
-        Ok(handed(out, LunarlightGate(learned.0.gate()?)))
+        Ok(handed(out, LunarlightGate::of(learned.0.gate()?)))
     })
 }
 
@@ -374,7 +386,7 @@ pub extern "C" fn lunarlight_told_new(
 ) -> LunarlightStatus {
     called(failure, || {
         let out = place(out)?;
-        Ok(handed(out, LunarlightTold(Told::new())))
+        Ok(handed(out, LunarlightTold::of(Told::new())))
     })
 }
 

@@ -12,18 +12,24 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::locale::{self, AcceptLanguage, Range, Tag};
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered,
-    answered_or_none, bytes, called, handed, held, place, refused, text, told,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered,
+    answered_or_none, bytes, called, handed, handle, held, place, refused, text, told,
 };
 
 /// A well-formed language tag (RFC 5646), such as `nl-BE`.
-pub struct LunarlightTag(Tag);
+pub struct LunarlightTag(Tag, Broken);
+
+handle!(LunarlightTag(Tag));
 
 /// What someone asks for: a language tag, or a pattern of one.
-pub struct LunarlightRange(Range);
+pub struct LunarlightRange(Range, Broken);
+
+handle!(LunarlightRange(Range));
 
 /// What an `Accept-Language` header asks for.
-pub struct LunarlightAcceptLanguage(AcceptLanguage);
+pub struct LunarlightAcceptLanguage(AcceptLanguage, Broken);
+
+handle!(LunarlightAcceptLanguage(AcceptLanguage));
 
 /// The tag the bytes at `text` write.
 ///
@@ -41,7 +47,7 @@ pub unsafe extern "C" fn lunarlight_tag_parse(
         let out = place(out)?;
         // SAFETY: the caller lends `text_len` bytes at `text`.
         let text = unsafe { bytes(text, text_len) }?;
-        Ok(handed(out, LunarlightTag(Tag::parse(text)?)))
+        Ok(handed(out, LunarlightTag::of(Tag::parse(text)?)))
     })
 }
 
@@ -81,7 +87,7 @@ pub extern "C" fn lunarlight_tag_canonical(
     called(failure, || {
         let out = place(out)?;
         let canonical = held(tag, "the tag")?.0.canonical();
-        Ok(handed(out, LunarlightTag(canonical)))
+        Ok(handed(out, LunarlightTag::of(canonical)))
     })
 }
 
@@ -109,7 +115,7 @@ pub extern "C" fn lunarlight_tag_maximize(
     called(failure, || {
         let out = place(out)?;
         let maximized = held(tag, "the tag")?.0.maximize()?;
-        Ok(handed(out, LunarlightTag(maximized)))
+        Ok(handed(out, LunarlightTag::of(maximized)))
     })
 }
 
@@ -123,7 +129,7 @@ pub extern "C" fn lunarlight_tag_minimize(
     called(failure, || {
         let out = place(out)?;
         let minimized = held(tag, "the tag")?.0.minimize()?;
-        Ok(handed(out, LunarlightTag(minimized)))
+        Ok(handed(out, LunarlightTag::of(minimized)))
     })
 }
 
@@ -175,7 +181,7 @@ pub unsafe extern "C" fn lunarlight_tag_named(
         let name = unsafe { bytes(name, name_len) }?;
         Ok(told(
             out,
-            Tag::named(name).map(|tag| Box::new(LunarlightTag(tag))),
+            Tag::named(name).map(|tag| Box::new(LunarlightTag::of(tag))),
         ))
     })
 }
@@ -272,7 +278,7 @@ pub unsafe extern "C" fn lunarlight_range_parse(
         let out = place(out)?;
         // SAFETY: the caller lends `text_len` bytes at `text`.
         let text = unsafe { bytes(text, text_len) }?;
-        Ok(handed(out, LunarlightRange(Range::parse(text)?)))
+        Ok(handed(out, LunarlightRange::of(Range::parse(text)?)))
     })
 }
 
@@ -286,7 +292,7 @@ pub extern "C" fn lunarlight_range_of(
     called(failure, || {
         let out = place(out)?;
         let range = Range::of(&held(tag, "the tag")?.0);
-        Ok(handed(out, LunarlightRange(range)))
+        Ok(handed(out, LunarlightRange::of(range)))
     })
 }
 
@@ -436,7 +442,7 @@ pub unsafe extern "C" fn lunarlight_accept_language_read(
         let header = unsafe { bytes(header, header_len) }?;
         Ok(handed(
             out,
-            LunarlightAcceptLanguage(AcceptLanguage::read(header)),
+            LunarlightAcceptLanguage::of(AcceptLanguage::read(header)),
         ))
     })
 }
@@ -519,7 +525,7 @@ pub unsafe extern "C" fn lunarlight_locale_read_spelled(
         let text = unsafe { bytes(text, text_len) }?;
         Ok(handed(
             out,
-            LunarlightTag(locale::read_spelled(spelling, text)?),
+            LunarlightTag::of(locale::read_spelled(spelling, text)?),
         ))
     })
 }
@@ -545,7 +551,7 @@ pub unsafe extern "C" fn lunarlight_locale_read_any_spelled(
         let text = unsafe { bytes(text, text_len) }?;
         let (tag, named) = locale::read_any_spelled(text)?;
         spelling.write(LunarlightStr::of(named));
-        out.write(Some(Box::new(LunarlightTag(tag))));
+        out.write(Some(Box::new(LunarlightTag::of(tag))));
         Ok(LunarlightStatus::Done)
     })
 }

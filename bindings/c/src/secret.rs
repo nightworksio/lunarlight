@@ -24,18 +24,22 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::secret::{self, Secret};
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none, bytes,
-    called, handed, held, place, text, text_or_none, told,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none,
+    bytes, called, handed, handle, held, place, text, text_or_none, told,
 };
 
 /// A secret's value, with the name its configuration gives it where it has
 /// one.
-pub struct LunarlightSecret(pub(crate) Secret);
+pub struct LunarlightSecret(pub(crate) Secret, Broken);
+
+handle!(LunarlightSecret(Secret));
 
 /// Secrets the library answered, in their order: what a redactor takes
 /// out of a text, or a value's spellings. The host takes each as a handle
 /// of its own with [`lunarlight_secret_list_secret`], and frees the list.
-pub struct LunarlightSecretList(pub(crate) Vec<Secret>);
+pub struct LunarlightSecretList(pub(crate) Vec<Secret>, Broken);
+
+handle!(LunarlightSecretList(Vec<Secret>));
 
 /// Secrets a call is lent, in the order its JSON names them by their
 /// places, the first being 0: `len` handles at `ptr`, each one the library
@@ -71,7 +75,7 @@ pub unsafe extern "C" fn lunarlight_secret_new(
         let value = unsafe { bytes(value, value_len) }?;
         // SAFETY: the caller lends `name_len` bytes at `name`, or no name.
         let name = unsafe { text_or_none(name, name_len) }?;
-        Ok(handed(out, LunarlightSecret(Secret::new(value, name))))
+        Ok(handed(out, LunarlightSecret::of(Secret::new(value, name))))
     })
 }
 
@@ -92,7 +96,7 @@ pub extern "C" fn lunarlight_secret_with_expires(
         let secret = held(secret, "the secret")?;
         Ok(handed(
             out,
-            LunarlightSecret(secret.0.clone().with_expires(expires)),
+            LunarlightSecret::of(secret.0.clone().with_expires(expires)),
         ))
     })
 }
@@ -125,7 +129,7 @@ pub unsafe extern "C" fn lunarlight_secret_bound_to(
         // SAFETY: the caller lends `hosts_len` bytes at `hosts`.
         let hosts = unsafe { text(hosts, hosts_len) }?;
         let bound = secret.0.clone().bound_to_listed(hosts, plain)?;
-        Ok(handed(out, LunarlightSecret(bound)))
+        Ok(handed(out, LunarlightSecret::of(bound)))
     })
 }
 
@@ -294,7 +298,7 @@ pub extern "C" fn lunarlight_secret_list_secret(
         let out = self::place(out)?;
         let list = held(list, "the list")?;
         let secret = list.0.get(place).ok_or_else(|| nowhere(place))?;
-        Ok(handed(out, LunarlightSecret(secret.clone())))
+        Ok(handed(out, LunarlightSecret::of(secret.clone())))
     })
 }
 

@@ -242,17 +242,43 @@ fn a_handle_is_one_that_is_sent_between_threads() {
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "webhook"
+))]
+/// A handle of the tests' own, which holds a number.
+struct Kept(u8, Broken);
+
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "webhook"
+))]
+handle!(Kept(u8));
+
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "webhook"
 ))]
 #[test]
 fn a_handle_that_is_not_there_is_named_where_it_is_refused() {
-    let refused = held(None::<&u8>, "the redactor").unwrap_err();
+    let refused = held(None::<&Kept>, "the redactor").err().unwrap();
     assert_eq!(
         (refused.kind, refused.message.as_str()),
         (Failure::REQUEST, "the redactor is null")
     );
-    assert_eq!(held(Some(7), "the number"), Ok(7));
+    let kept = Kept::of(7);
+    assert_eq!(
+        held(Some(&kept), "the number").ok().map(|lent| lent.0),
+        Some(7)
+    );
     let mut out = MaybeUninit::uninit();
     assert_eq!(handed(&mut out, 5_u8), LunarlightStatus::Done);
     // SAFETY: a call that is done wrote its answer.
@@ -313,4 +339,94 @@ fn a_length_that_is_more_than_memory_holds_is_refused_and_nothing_read() {
         let refused = unsafe { secrets(lent) }.unwrap_err();
         assert_eq!(refused.message, said);
     }
+}
+
+/// The kind and the message of `failed`.
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "webhook"
+))]
+fn told_of(failed: Failure) -> (&'static str, String) {
+    (failed.kind, failed.message)
+}
+
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "webhook"
+))]
+#[test]
+fn a_handle_a_call_broke_off_with_is_a_fault_from_then_on() {
+    let said = "the handle was lent to a call that broke off, and is used no more";
+    let mut kept = Kept::of(7);
+    let (kind, _) = failed(|| {
+        let mut lent = held(Some(&mut kept), "the handle")?;
+        lent.0 = 8;
+        panic!("hunter2")
+    });
+    assert_eq!(kind, FAULT);
+    assert_eq!(kept.0, 8);
+    let refused = held(Some(&kept), "the handle").err().unwrap();
+    assert_eq!(told_of(refused), (FAULT, said.to_owned()));
+    let refused = held(Some(&mut kept), "the handle").err().unwrap();
+    assert_eq!(told_of(refused), (FAULT, said.to_owned()));
+    let refused = held(Some(Box::new(kept)), "the handle").err().unwrap();
+    assert_eq!(told_of(refused), (FAULT, said.to_owned()));
+    // A call lent it read alone breaks it as well, and one that ends
+    // breaks none.
+    let read = Kept::of(1);
+    let (kind, _) = failed(|| {
+        let lent = held(Some(&read), "the handle")?;
+        assert_eq!(lent.0, 2, "the panic the call breaks off with");
+        Ok(LunarlightStatus::Done)
+    });
+    assert_eq!(kind, FAULT);
+    assert!(held(Some(&read), "the handle").is_err());
+    let whole = Kept::of(3);
+    let done = called(None, || {
+        let lent = held(Some(&whole), "the handle")?;
+        assert_eq!(lent.0, 3);
+        Ok(LunarlightStatus::Done)
+    });
+    assert_eq!(done, LunarlightStatus::Done);
+    assert_eq!(
+        held(Some(Box::new(whole)), "the handle")
+            .ok()
+            .map(|kept| kept.0),
+        Some(3)
+    );
+}
+
+#[cfg(any(
+    feature = "doctor",
+    feature = "egress",
+    feature = "hls",
+    feature = "redact",
+    feature = "webhook"
+))]
+#[test]
+fn a_secret_a_call_broke_off_with_is_a_fault_in_a_list() {
+    let secret = LunarlightSecret::of(Secret::new(b"hunter2", None));
+    let handles = [ptr::from_ref(&secret)];
+    let lent = || LunarlightSecrets {
+        ptr: handles.as_ptr(),
+        len: handles.len(),
+    };
+    // SAFETY: the list is of a handle that lives past the call.
+    assert_eq!(unsafe { secrets(lent()) }.map(|found| found.len()), Ok(1));
+    let (kind, _) = failed(|| {
+        let _lent = held(Some(&secret), "the secret")?;
+        panic!("hunter2")
+    });
+    assert_eq!(kind, FAULT);
+    // SAFETY: the list is of a handle that lives past the call.
+    let refused = unsafe { secrets(lent()) }.unwrap_err();
+    assert_eq!(refused.kind, FAULT);
 }

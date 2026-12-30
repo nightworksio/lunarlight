@@ -9,12 +9,14 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::schedule::{self, Zone};
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none, called,
-    handed, held, place, text,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none,
+    called, handed, handle, held, place, text,
 };
 
 /// A time zone.
-pub struct LunarlightZone(Zone);
+pub struct LunarlightZone(Zone, Broken);
+
+handle!(LunarlightZone(Zone));
 
 /// The zone the time zone database the library carries names by the text at
 /// `name`, such as `Europe/Amsterdam`, in a build with the feature `zones`.
@@ -34,7 +36,7 @@ pub unsafe extern "C" fn lunarlight_zone_named(
         let out = place(out)?;
         // SAFETY: the caller lends `name_len` bytes at `name`.
         let name = unsafe { text(name, name_len) }?;
-        Ok(handed(out, LunarlightZone(Zone::named(name)?)))
+        Ok(handed(out, LunarlightZone::of(Zone::named(name)?)))
     })
 }
 
@@ -54,7 +56,7 @@ pub unsafe extern "C" fn lunarlight_zone_tzif(
         let out = place(out)?;
         // SAFETY: the caller lends `bytes_len` bytes at `bytes`.
         let bytes = unsafe { crate::abi::bytes(bytes, bytes_len) }?;
-        Ok(handed(out, LunarlightZone(Zone::tzif(bytes)?)))
+        Ok(handed(out, LunarlightZone::of(Zone::tzif(bytes)?)))
     })
 }
 

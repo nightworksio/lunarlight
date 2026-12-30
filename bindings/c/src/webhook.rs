@@ -25,14 +25,16 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::webhook::{self, Verified};
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, bytes, called, handed, held,
-    place, refused, secrets, text,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, bytes, called, handed,
+    handle, held, place, refused, secrets, text,
 };
 use crate::secret::LunarlightSecrets;
 use crate::task::{self, LunarlightTask};
 
 /// A delivery that is its vendor's.
-pub struct LunarlightVerified(pub(crate) Verified);
+pub struct LunarlightVerified(pub(crate) Verified, Broken);
+
+handle!(LunarlightVerified(Verified));
 
 /// The names of the vendors in the catalogue, as JSON.
 #[unsafe(no_mangle)]
@@ -72,7 +74,7 @@ pub unsafe extern "C" fn lunarlight_webhook_verify(
         // SAFETY: the caller lends the handles `secrets` points to.
         let secrets = unsafe { self::secrets(secrets) }?;
         let verified = webhook::verify(request, body, &secrets)?;
-        Ok(handed(out, LunarlightVerified(verified)))
+        Ok(handed(out, LunarlightVerified::of(verified)))
     })
 }
 
@@ -97,7 +99,7 @@ pub unsafe extern "C" fn lunarlight_webhook_verify_token(
         // SAFETY: the caller lends the handles `secrets` points to.
         let secrets = unsafe { self::secrets(secrets) }?;
         let verified = webhook::verify_token(request, &secrets)?;
-        Ok(handed(out, LunarlightVerified(verified)))
+        Ok(handed(out, LunarlightVerified::of(verified)))
     })
 }
 
