@@ -51,9 +51,6 @@ pub use label::{ACE, a_label, bidi_domain, u_label};
 pub use normal::{is_nfc, nfc};
 pub use uts46::{Error, MOST_LABEL_CHARACTERS, Options, to_ascii, to_unicode};
 
-/// The version of Unicode every table is read at.
-pub use lunarlight_unicode::UNICODE;
-
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
 /// why a host name was refused into its reader's language.
