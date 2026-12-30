@@ -10,7 +10,7 @@ fn a_text_exposes_its_secrets_only_when_asked() {
     assert_eq!(*text.expose(), "Bot hunter2!");
     assert_eq!(text.redacted(), "Bot [REDACTED:DISCORD_TOKEN]!");
     assert_eq!(text.to_string(), "Bot [REDACTED:DISCORD_TOKEN]!");
-    assert!(!format!("{text:?}").contains("hunter2"));
+    assert_eq!(format!("{text:?}"), "Bot [REDACTED:DISCORD_TOKEN]!");
     assert_eq!(
         text.segments(),
         [
