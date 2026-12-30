@@ -249,8 +249,9 @@ fn of_the_wire(name: &str, value: &str) -> bool {
 }
 
 /// A redactor of `rules` that also removes `secrets`, each as it may be
-/// written in a text, in each of redact's spellings. What is written in
-/// another way is for the gate to find.
+/// written in a text: as it is, escaped as a URL, a form or JSON escapes
+/// it, and in each of redact's spellings. What is written in another way is
+/// for the gate to find.
 fn knowing(rules: &Builder, secrets: &[Secret<String>]) -> Result<Redactor, Refused> {
     let spelled = secrets.iter().flat_map(spellings).collect();
     rules.clone().known(spelled).build().map_err(Refused::Rules)
