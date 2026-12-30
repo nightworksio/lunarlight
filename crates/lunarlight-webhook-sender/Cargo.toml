@@ -19,8 +19,6 @@ problem = ["dep:lunarlight-problem", "lunarlight-queue/problem"]
 lunarlight-backoff.workspace = true
 # The time a delivery is signed at and a record is written at.
 lunarlight-clock.workspace = true
-# The port a signature is made through, which a shared key never asks.
-lunarlight-crypto.workspace = true
 # The policy every delivery is sent through, so that none leads into the
 # network.
 lunarlight-egress.workspace = true

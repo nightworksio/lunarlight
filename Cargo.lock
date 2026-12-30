@@ -4834,7 +4834,6 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-backoff",
  "lunarlight-clock",
- "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
  "lunarlight-egress",
  "lunarlight-encoding",
