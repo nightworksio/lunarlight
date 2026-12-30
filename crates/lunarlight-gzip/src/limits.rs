@@ -29,8 +29,14 @@ impl Limits {
     /// so a bound at or above that bounds nothing.
     pub const RATIO: u64 = 512;
 
-    /// The most members read where the caller names no other bound.
-    pub const MEMBERS: usize = 64;
+    /// The most members read where the caller names no other bound, of
+    /// the order of [`Self::EMPTY_BLOCKS`]. A member costs at least 20
+    /// bytes in and is read in time linear in them, so the bound adds
+    /// little that the bytes in and out do not; it is high enough for a
+    /// blocked gzip (a member for each 64 KiB), a layer packed one member
+    /// for each file, and logs joined with `cat`. A caller sets any other
+    /// with [`Self::members`], `usize::MAX` among them.
+    pub const MEMBERS: usize = 16_384;
 
     /// The most blocks that hold nothing read where the caller names no
     /// other bound. A packer that flushes writes one each time, so a
@@ -178,7 +184,7 @@ mod tests {
                 own.most_ratio(),
                 own.most_members()
             ),
-            (1 << 30, 512, 64)
+            (1 << 30, 512, 16_384)
         );
         assert_eq!(
             (
@@ -219,5 +225,6 @@ mod tests {
         );
         assert_eq!(own.members(3), Limits::new().members(3));
         assert_ne!(own.members(3), own);
+        assert_eq!(own.members(usize::MAX).most_members(), usize::MAX);
     }
 }
