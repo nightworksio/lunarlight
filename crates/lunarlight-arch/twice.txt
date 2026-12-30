@@ -1,8 +1,8 @@
 # The functions written more than once in the crates, which the twice rule
-# (src/twice.rs) knows of. Each group says why its copies are there: the item
-# of the duplication audit (.docs/todo/quality.md, Q13) that takes them out,
-# or why they stay apart. A copy that is taken out takes its line out with
-# it, and a new copy is never added here: call the one there is.
+# (src/twice.rs) knows of. Each group says why its copies are there: why they
+# stay apart, or what takes them out. A copy that is taken out takes its
+# line out with it, and a new copy is never added here: call the one there
+# is.
 
 # Two vocabularies that happen to share a shape: oauth's codes are the
 # ones OAuth's error registry writes, slack's those Slack's API answers,
