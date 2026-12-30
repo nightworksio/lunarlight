@@ -135,7 +135,7 @@ fn a_wait_that_timed_out_is_asked_again_and_any_other_failure_stops() {
         UnansweredKind::Broken,
     ] {
         let Err(error) = unanswered(kind) else {
-            unreachable!()
+            panic!()
         };
         assert_eq!(
             runtime().invoked(Err(error.clone())),
@@ -282,7 +282,7 @@ fn what_is_said_to_an_answer_is_taken_refused_lost_or_a_reason_to_stop() {
         assert_eq!(given(status), Err(Stopped::Refused(status)));
     }
     let Err(error) = unanswered(UnansweredKind::Broken) else {
-        unreachable!()
+        panic!()
     };
     assert_eq!(Given::of(Err(error.clone())), Ok(Given::Lost(error)));
 }
