@@ -30,12 +30,15 @@ public struct PlaylistLimits: Sendable, Hashable {
 /// Its addresses may carry tokens, so it is shown by its kind and by how many
 /// there are of each.
 public struct Playlist: Sendable, Redacting {
-    /// Which of the two kinds of playlist it is.
+    /// Which of the two kinds of playlist it is, or that no line says which.
     public enum Kind: String, Sendable, CaseIterable {
         /// Segments, and the tags that describe them.
         case media
         /// The variants and renditions a player chooses among.
         case multivariant
+        /// No line only one kind may have, such as `#EXTM3U` alone: an empty
+        /// playlist of either kind, whose kind the caller decides.
+        case either
     }
 
     /// One attribute of a tag, its value with its variables replaced.
@@ -109,6 +112,9 @@ public struct Playlist: Sendable, Redacting {
             case requiredAttribute = "required_attribute"
             /// It is the address of a variant whose tag was skipped.
             case skippedVariant = "skipped_variant"
+            /// It has spaces before its `#`, which a player that trims its
+            /// lines reads as a tag.
+            case indented
         }
 
         public let line: Int
