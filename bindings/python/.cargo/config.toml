@@ -1,0 +1,15 @@
+# What every build of the extension in this workspace is, as maturin builds
+# it: a module Python loads, which takes Python's symbols from the
+# interpreter that loads it and links no libpython of its own. cargo builds
+# it so for `tests/suite.rs`, under `cargo llvm-cov` and `cargo mutants`
+# too, and the library the suite hands Python is then the one a wheel
+# carries. A second libpython in a process that has one already would be
+# a second interpreter.
+[env]
+PYO3_BUILD_EXTENSION_MODULE = "1"
+
+# macOS refuses to link a program with symbols nobody defines unless it is
+# told they are looked up when it is loaded. build.rs tells it of the module
+# itself, in every build, and this of the tests of the crate.
+[target.'cfg(target_os = "macos")']
+rustflags = ["-C", "link-arg=-undefined", "-C", "link-arg=dynamic_lookup"]

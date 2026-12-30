@@ -149,7 +149,8 @@ class Landed(unittest.TestCase):
             ("php.yml", "php-ext 8.4", " php"), ("php.yml", "php-ext features", " php"),
             ("php.yml", "extension / mutants", " php"), ("php.yml", "package / mutants", " php"),
             ("php.yml", "php-ext 8.5 zts", " php-platforms"),
-            ("python.yml", "python-features", " python"), ("python.yml", "wheel macos-arm64", " wheels"),
+            ("python.yml", "python-features", " python"), ("python.yml", "native / mutants", " python"),
+            ("python.yml", "wheel macos-arm64", " wheels"),
         ]:
             with self.subTest(job=job):
                 self.assertEqual(self.answer(main="failure", workflow=workflow, jobs=[(job, "failure")]),
@@ -194,6 +195,7 @@ class Table(unittest.TestCase):
              "php-ext-features": "php-ext features", "wheels": "wheel windows-x64"}
     CALLS = {"rust": ["smoke", "supply-chain", "test", "coverage", "mutants", "vectors"], "ts": ["test", "mutants"],
              "extension": ["coverage", "mutants"], "package": ["coverage", "mutants"],
+             "native": ["coverage", "mutants"],
              "adapters": sorted(affected.WORKFLOWS["adapters"])}
     NONE = {"bases", "reach", "commits", "bench"}
 

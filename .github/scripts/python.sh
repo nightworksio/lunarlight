@@ -3,15 +3,16 @@
 # packages over it. The extension is a workspace of its own under
 # bindings/python, because PyO3 builds against a Python, which no gate of
 # the main workspace asks a machine to have; each cargo step here reads it
-# by its manifest, by the main workspace's rustfmt.toml, clippy.toml and
-# deny.toml, which cargo deny finds as the nearest above the manifest. The
-# packages are one uv workspace under packages/python, whose lockfile pins
+# by its manifest, by its own clippy.toml and by the main workspace's
+# rustfmt.toml and deny.toml, which cargo deny finds as the nearest above
+# the manifest. The packages are one uv workspace under packages/python, whose lockfile pins
 # every tool they are tested, linted and typed with. The advisories of both
 # lockfiles are advisories.sh's, which reads every lockfile git tracks.
 #
 # usage: python.sh [<step>...]
-#   fmt clippy deny features vectors lint, in the order given. `check`, the
-#   default, is every step but features. `list` prints the packages, one to
+#   fmt clippy deny features vectors lint native-coverage native-mutants,
+#   in the order given. `check`, the default, is every step but features,
+#   native-coverage and native-mutants. `list` prints the packages, one to
 #   a line, for the workflows that install or build each.
 #
 # vectors builds the extension into the packages' environment, as uv builds
@@ -23,6 +24,21 @@
 # mypy, strict, over each package with its tests. features is clippy once with each feature
 # alone, by cargo hack, so a component a build takes alone builds clean by
 # itself. It needs uv, and features needs cargo-hack.
+#
+# native-coverage is the extension's suite, bindings/python/tests/suite.rs,
+# under cargo llvm-cov, which builds the library instrumented: the suite
+# hands it to vectors.sh, which runs every package's tests with it, the
+# Python they start writes its profile, and every line of the extension's
+# own code must have run. The crates it reaches by path are the main
+# workspace's, whose own suite holds them to every line (coverage.sh), so
+# they are left out here. native-mutants is every mutant of the extension,
+# made in place, each the library built again and that suite run with it,
+# as python.yml's `native / mutants` tier and whole.yml's nightly share
+# make them (kit-mutants.sh), with the skips of
+# bindings/python/.cargo/mutants.toml. Both run from inside the extension's
+# workspace, whose .cargo/config.toml builds the module as maturin does,
+# and each builds it once more, so `check` leaves them out. They need
+# cargo-llvm-cov and cargo-mutants, and uv.
 #
 # uv builds no package from an index (--no-build), so no setup script of
 # one runs: each comes as a wheel the lockfile pins. The packages built are
@@ -99,6 +115,11 @@ step() {
         done
       )
       ;;
+    native-coverage)
+      (cd bindings/python && cargo llvm-cov --locked --fail-under-lines 100 --show-missing-lines \
+        --ignore-filename-regex "^$(cd ../.. && pwd)/(crates|bindings/bridge)/")
+      ;;
+    native-mutants) (cd bindings/python && ../../.github/scripts/kit-mutants.sh cargo mutants --in-place --no-shuffle) ;;
     check) for each in fmt clippy deny vectors lint; do step "$each"; done ;;
     *)
       echo "python: there is no step ${name}" >&2
