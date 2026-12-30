@@ -464,8 +464,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Raised for the hosts a secret is bound to: a host read in the form it is matched in, a
     // binding narrowed and judged, and the refusal and its sentences; the grammar of a name is
     // `shared`', what an A-label writes `idna`'s and an address `ip`'s.
-    // Raised for the tables a word is read by, Unicode's Alphabetic and Lowercase and its numbers,
-    // the crate's own: near 6,500 of it, and the two patterns made of them.
+    // Raised for what a word is read by, Unicode's Alphabetic and Lowercase and its numbers, whose
+    // tables are `unicode`'s.
     // Raised for the id and the arguments of each refusal, and for a message kept with every
     // credential in it withheld.
     // Raised for a whole text made one secret, and what is made from it, held to the text's hosts.
@@ -474,7 +474,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Raised for a path read by what it stands for, and for a key told from a name by its pieces.
     // Raised for the logins of a long text found by looking at it once, and for three lists: a
     // credential's names, the words before a commit, and what each vendor's keys open with.
-    secret: 14_750,
+    secret: 9_900,
     // A session's id drawn and the key it is kept under, the limits of its standing, and the check
     // of where a request was sent from; base64url is `crypto`'s, SHA-256 and UTF-8 `shared`', and an
     // origin's reading `http`'s. Raised for the module it hands its ids, standing and check to,

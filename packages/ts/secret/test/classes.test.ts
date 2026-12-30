@@ -1,15 +1,14 @@
-// The classes a word is read by are the crate's tables: each copy is its file, of the one version
-// of Unicode, and a name and a word of a sentence are told by them at each end of every run, where
-// the engine's own classes would answer by the Unicode it was built with.
+// The classes a word is read by are the crate's tables, which `unicode` holds: a name and a word of
+// a sentence are told by them at each end of every run, where the engine's own classes would
+// answer by the Unicode it was built with.
+import { ALPHABETIC, LOWERCASE, NUMERIC, UNICODE } from '@nightworksio/lunarlight-unicode';
 import { expect, test } from 'vitest';
 
-import { runsOf, source, tables } from '../../tools/files.ts';
-import { ALPHABETIC, LOWERCASE, NUMERIC } from '../src/data.ts';
+import { runsOf, tables } from '../../tools/files.ts';
 import { namesAField, readsAsName } from '../src/login.ts';
 
-test("each table is the crate's file, of the one version of Unicode, and what the crate reads a word by", () => {
-    const version = String(tables('unicode')['UNICODE']);
-    expect(tables('secret')['UNICODE_VERSION']).toBe(version);
+test('the tables a word is read by are those the crate writes for its twins', () => {
+    expect(tables('secret')['UNICODE_VERSION']).toBe(UNICODE);
     const copies: readonly (readonly [string, string, string])[] = [
         ['alphabetic', ALPHABETIC, 'ALPHABETIC'],
         ['lowercase', LOWERCASE, 'LOWERCASE'],
@@ -17,8 +16,6 @@ test("each table is the crate's file, of the one version of Unicode, and what th
     ];
     const written = (code: number): string => code.toString(16).toUpperCase().padStart(4, '0');
     for (const [name, copy, key] of copies) {
-        expect(copy, name).toBe(source(`crates/lunarlight-unicode/data/${name}.txt`));
-        expect(copy.split('\n')[0]).toBe(`${name} unicode ${version}`);
         // The ranges the Rust crate writes for its twins, from the same tables.
         const ranges = runsOf(copy).map(([first, last]) => `${written(first)}..${written(last)}`);
         expect(ranges, name).toEqual(tables('secret')[key]);
