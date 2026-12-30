@@ -13,17 +13,18 @@
 //!   down; or `{ "ok": null }` for the directory itself.
 //!
 //! - `walk/…`: `input` is `{ "adapter", "root", "directory", "deep",
-//!   "depth", "most", "page", "after", "pin", "entries" }`: one page of
-//!   the listing of `directory`, `.` for the root, by the kind of
-//!   implementation `adapter` names, `std`, `objects`, `forge` or
+//!   "depth", "most", "page", "pass_over", "after", "pin", "entries" }`:
+//!   one page of the listing of `directory`, `.` for the root, by the
+//!   kind of implementation `adapter` names, `std`, `objects`, `forge` or
 //!   `memory`, whose root is told by the text `root`, empty where it is
 //!   left out. `pin` is what the page pins the listing to, where it does;
 //!   a page that pins nothing keeps the pin of its cursor. `deep` says
 //!   whether it goes below the directories it meets; `depth`, `most` and
 //!   `page` are its bounds, each as `Walk` has it where it is left out;
-//!   `after` is the cursor it goes on after, empty or left out at the
-//!   start; and `entries` is every file and directory below the
-//!   directory, each `{ "path", "kind" }` with its path from the root and
+//!   `pass_over` is the names of the directories it does not go into,
+//!   none where it is left out; `after` is the cursor it goes on after,
+//!   empty or left out at the start; and `entries` is every file and
+//!   directory below the directory, each `{ "path", "kind" }` with its path from the root and
 //!   a kind of `file`, `directory` or `other`, in any order.
 //!   `expect` is `{ "ok": { "found", "next", "pin" } }`: the files of the
 //!   page, each `{ "path", "kind" }`, in the order of the bytes of their
@@ -35,7 +36,9 @@
 //!   the pin, each of the two as the hexadecimal digits of its bytes, and
 //!   a sum, parted by `.`. The sum is FNV-1a in 64 bits, sixteen digits,
 //!   of the cursor before its last `.`, a NUL, the root, a NUL, and the
-//!   directory, which is empty for the root.
+//!   directory, which is empty for the root; then, for each name the walk
+//!   passes over, in the order of their bytes and each once, a NUL and
+//!   the name.
 //!
 //! - `grant/make/…`: `input` is `{ "key_hex", "route", "now", "seconds",
 //!   "path", "upload" }`: a grant to read the file at `path`, or to write
@@ -113,6 +116,7 @@ mod runner {
         depth: Option<usize>,
         most: Option<usize>,
         page: Option<usize>,
+        pass_over: Option<Vec<String>>,
         after: Option<String>,
         pin: Option<String>,
         entries: Vec<Named>,
@@ -155,6 +159,13 @@ mod runner {
         if let Some(page) = input.page {
             walk = walk.by(page);
         }
+        let passed: Vec<&str> = input
+            .pass_over
+            .iter()
+            .flatten()
+            .map(String::as_str)
+            .collect();
+        let walk = walk.passing_over(&passed);
         let after = Cursor::new(input.after.clone().unwrap_or_default());
         let entries = input
             .entries

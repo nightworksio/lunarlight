@@ -1,0 +1,79 @@
+{
+  "component": "files",
+  "case": "walk/pass-over/the-directory-listed-is-gone-into",
+  "input": {
+    "adapter": "objects",
+    "directory": "node_modules",
+    "deep": true,
+    "pass_over": [
+      "node_modules",
+      ".git"
+    ],
+    "entries": [
+      {
+        "path": "README.md",
+        "kind": "file"
+      },
+      {
+        "path": "node_modules",
+        "kind": "directory"
+      },
+      {
+        "path": "node_modules/left-pad",
+        "kind": "directory"
+      },
+      {
+        "path": "node_modules/left-pad/index.js",
+        "kind": "file"
+      },
+      {
+        "path": "src",
+        "kind": "directory"
+      },
+      {
+        "path": "src/app.ts",
+        "kind": "file"
+      },
+      {
+        "path": "src/vendor",
+        "kind": "file"
+      },
+      {
+        "path": "src/lib",
+        "kind": "directory"
+      },
+      {
+        "path": "src/lib/.git",
+        "kind": "directory"
+      },
+      {
+        "path": "src/lib/.git/HEAD",
+        "kind": "file"
+      },
+      {
+        "path": "src/lib/util.ts",
+        "kind": "file"
+      },
+      {
+        "path": ".git",
+        "kind": "directory"
+      },
+      {
+        "path": ".git/config",
+        "kind": "file"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "node_modules/left-pad/index.js",
+          "kind": "file"
+        }
+      ],
+      "next": null,
+      "pin": null
+    }
+  }
+}
