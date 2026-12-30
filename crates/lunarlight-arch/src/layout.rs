@@ -142,6 +142,12 @@ pub struct Row<L> {
     /// tests, unless it is listed here, where the prose that goes with the
     /// table gives the reason.
     pub adapters: &'static [&'static str],
+    /// The adapters of its own layer its tests run over, which it names as
+    /// dev-dependencies alone. Its rank is not counted from them: what a
+    /// test runs a crate over is no part of what it ships, so it stands no
+    /// higher for it. A normal or a build dependency on one is held as any
+    /// other is.
+    pub tested_over: &'static [&'static str],
     /// Whether it may hold `unsafe`, each block under a `// SAFETY:` line.
     /// A crate that may is not asked to forbid `unsafe` at its roots, nor
     /// to take the workspace's lints, which would forbid it.
@@ -169,7 +175,8 @@ pub struct Row<L> {
 
 impl<L> Row<L> {
     /// A row with nothing allowed beyond its place: the lowest rank of its
-    /// layer, no sibling, no adapter but for its tests, no `unsafe`, no way to stop the process, every ban
+    /// layer, no sibling, no adapter but for its tests, none its rank is
+    /// not counted from, no `unsafe`, no way to stop the process, every ban
     /// of the workspace, a README that is its crate doc, and no list of
     /// outside crates of its own. Anything more is written over it with
     /// `..`, so a row says only how it differs.
@@ -182,6 +189,7 @@ impl<L> Row<L> {
             role,
             siblings: &[],
             adapters: &[],
+            tested_over: &[],
             unsafe_allowed: false,
             bans: Bans::Workspace,
             stops_allowed: false,
@@ -356,6 +364,8 @@ pub(crate) struct Fact {
     /// The adapters and backends it may name as a normal or a build
     /// dependency.
     pub adapters: &'static [&'static str],
+    /// The adapters its tests run over, [`Row::tested_over`].
+    pub tested_over: &'static [&'static str],
     /// The outside crates its layer may name, when [`Table::allows`] lists
     /// the layer. Only [`Table::ranked`] fills it.
     pub outside: Outside,
@@ -457,6 +467,7 @@ impl<L> Table<L> {
                     role: row.role,
                     siblings: row.siblings,
                     adapters: row.adapters,
+                    tested_over: row.tested_over,
                     outside: placed.outside,
                     listed: row.outside,
                     framework: placed.framework,
@@ -535,6 +546,7 @@ mod tests {
         Row {
             stops_allowed: true,
             adapters: &["b"],
+            tested_over: &["e"],
             ..Row::new("c", 1, Role::Core)
         },
         Row {
@@ -581,6 +593,7 @@ mod tests {
         assert_eq!(row.role, Role::Adapter { of: "b" });
         assert_eq!(row.siblings.len(), 0);
         assert_eq!(row.adapters.len(), 0);
+        assert_eq!(row.tested_over.len(), 0);
         assert!(!row.unsafe_allowed);
         assert_eq!(row.bans, Bans::Workspace);
         assert!(!row.stops_allowed);
@@ -757,6 +770,7 @@ mod tests {
                 role: Role::Host,
                 siblings: &[],
                 adapters: &[],
+                tested_over: &[],
                 outside: None,
                 listed: None,
                 framework: false,
@@ -767,6 +781,7 @@ mod tests {
             })
         );
         assert_eq!(facts.row("c").map(|row| row.adapters), Some(&["b"][..]));
+        assert_eq!(facts.row("c").map(|row| row.tested_over), Some(&["e"][..]));
         assert_eq!(facts.file, "table.rs");
         assert_eq!(facts.prefix, "pre-");
         assert_eq!(facts.runtimes, TABLE.runtimes);

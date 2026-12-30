@@ -141,8 +141,8 @@ fn an_adapter_a_rank_above_what_it_adapts_is_held_as_any_adapter() {
 
 /// A table of another workspace whose ranks are held to what its crates
 /// name: `a`, `b` and `c` one above another, `d` beside `a`, `kit`, what
-/// its tests are written with, `sib`, whose row lists `c`, and a layer
-/// above of two ranks.
+/// its tests are written with, `sib`, whose row lists `c`, `over`, whose
+/// tests run over `c`, and a layer above of two ranks.
 const TIGHT: Table<Tier> = Table {
     rows: &[
         Row::new("a", Tier::Model, Role::Core),
@@ -159,6 +159,10 @@ const TIGHT: Table<Tier> = Table {
         Row {
             siblings: &["c"],
             ..Row::new("sib", Tier::Model, Role::Core)
+        },
+        Row {
+            tested_over: &["c"],
+            ..Row::new("over", Tier::Model, Role::Core)
         },
         Row::new("w", Tier::Work, Role::Core),
         Row {
@@ -291,6 +295,28 @@ fn a_rank_is_not_counted_from_what_tests_are_written_with() {
         held(&[("a", dependency("d", Kind::Dev))]),
         [rank("a", 0, 1)],
         "a test's dependency on any other crate is counted"
+    );
+}
+
+#[test]
+fn a_rank_is_not_counted_from_what_the_row_says_its_tests_run_over() {
+    assert_eq!(held(&[("over", dependency("c", Kind::Dev))]), []);
+    for kind in [Kind::Normal, Kind::Build] {
+        assert_eq!(
+            held(&[("over", dependency("c", kind))]),
+            [rank("over", 0, 3)],
+            "{kind}"
+        );
+    }
+    assert_eq!(
+        held(&[("over", dependency("b", Kind::Dev))]),
+        [rank("over", 0, 2)],
+        "a test's dependency on any other crate is counted"
+    );
+    assert_eq!(
+        held(&[("d", dependency("c", Kind::Dev))]),
+        [rank("d", 0, 3)],
+        "a row that does not list it is counted from it"
     );
 }
 

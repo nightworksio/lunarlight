@@ -642,15 +642,15 @@ fn every_rank_above_the_engines_is_the_one_spec_2_2_writes() {
             ("claim-std", 2),
             ("daemon", 1),
             ("daemon-std", 2),
-            ("queue", 3),
-            ("sql", 3),
-            ("ledger", 3),
+            ("queue", 1),
+            ("sql", 1),
+            ("ledger", 1),
             ("workflow", 1),
             ("mailer", 1),
             ("signin", 1),
             ("signin-mailer", 2),
             ("tuf", 1),
-            ("webhook-sender", 4),
+            ("webhook-sender", 2),
         ]
     );
     assert_eq!(ranked(Layer::MothFeatures), []);
@@ -682,6 +682,36 @@ fn every_rank_above_the_engines_is_the_one_spec_2_2_writes() {
         .map(|component| component.name)
         .collect();
     assert_eq!(elsewhere, Vec::<&str>::new(), "no other layer has a rank");
+}
+
+/// What a crate's tests run over is a runtime adapter of its own layer,
+/// which its rank is not counted from: `queue`, `sql`, `ledger` and
+/// `webhook-sender` are each tested over a real store, and stand only above what they ship
+/// with.
+#[test]
+fn what_a_crate_s_tests_run_over_is_an_adapter_of_its_own_layer() {
+    let mut over = Vec::new();
+    for component in COMPONENTS {
+        for name in component.tested_over {
+            let other = super::component(name).expect("what tests run over is in the table");
+            assert_eq!(other.layer, component.layer, "{name} is of another layer");
+            assert!(
+                matches!(other.role, Role::Adapter { .. }),
+                "{name} is no runtime adapter"
+            );
+            over.push((component.name, *name));
+        }
+    }
+    assert_eq!(
+        over,
+        [
+            ("lunarlight-queue", "lunarlight-store-sqlite"),
+            ("lunarlight-queue", "lunarlight-store-spin"),
+            ("lunarlight-sql", "lunarlight-store-sqlite"),
+            ("lunarlight-ledger", "lunarlight-store-sqlite"),
+            ("lunarlight-webhook-sender", "lunarlight-store-sqlite"),
+        ]
+    );
 }
 
 #[test]

@@ -268,19 +268,32 @@ pub(super) const EDGES: &[Component] = &[
     ),
     // Messages of an application's own type, tried again by the rule `pace`
     // decides failed work by, and marked as done in `store`'s keys and
-    // values or kept in a table of its SQL. Its table is tested over SQLite,
-    // through `store-sqlite`, which it stands a rank above.
-    at(3, core("lunarlight-queue", Layer::Edges)),
+    // values or kept in a table of its SQL. Its tests run over SQLite and
+    // Spin's key-value store, through `store-sqlite` and `store-spin`, which
+    // its rank is not counted from.
+    Component {
+        rank: 1,
+        tested_over: &["lunarlight-store-sqlite", "lunarlight-store-spin"],
+        ..core("lunarlight-queue", Layer::Edges)
+    },
     // Statements written by hand over `store`'s SQL port, with typed values
     // and rows, pages written through `serde`, and migrations run once under
-    // its lease. It is tested over SQLite, through `store-sqlite`, which it
-    // stands a rank above.
-    at(3, core("lunarlight-sql", Layer::Edges)),
+    // its lease. Its tests run over SQLite, through `store-sqlite`, which
+    // its rank is not counted from.
+    Component {
+        rank: 1,
+        tested_over: &["lunarlight-store-sqlite"],
+        ..core("lunarlight-sql", Layer::Edges)
+    },
     // Which run of a scheduled job is due, and which of the processes that
     // share a database runs it: a table of `store`'s SQL, read by the
-    // instants of `schedule`'s. It is tested over SQLite, through
-    // `store-sqlite`, which it stands a rank above.
-    at(3, core("lunarlight-ledger", Layer::Edges)),
+    // instants of `schedule`'s. Its tests run over SQLite, through
+    // `store-sqlite`, which its rank is not counted from.
+    Component {
+        rank: 1,
+        tested_over: &["lunarlight-store-sqlite"],
+        ..core("lunarlight-ledger", Layer::Edges)
+    },
     // Work in steps that survives a restart, each record kept in `store`'s
     // keys and values under its lease, a try decided by the rule `pace`
     // decides failed work by.
@@ -301,6 +314,11 @@ pub(super) const EDGES: &[Component] = &[
     at(1, core("lunarlight-tuf", Layer::Edges)),
     // The webhooks an application sends: signed by `webhook`, sent through
     // `egress`, each subscriber's waiting in a queue of `queue`'s table,
-    // which it stands a rank above.
-    at(4, core("lunarlight-webhook-sender", Layer::Edges)),
+    // which it stands a rank above. Its tests run over SQLite, through
+    // `store-sqlite`, which its rank is not counted from.
+    Component {
+        rank: 2,
+        tested_over: &["lunarlight-store-sqlite"],
+        ..core("lunarlight-webhook-sender", Layer::Edges)
+    },
 ];
