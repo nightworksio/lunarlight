@@ -1,7 +1,6 @@
 //! The port a delivery is remembered through.
 
 use jiff::Timestamp;
-pub use lunarlight_port::Boxed;
 use lunarlight_said::Message;
 use lunarlight_secret::withheld::Quoted;
 
