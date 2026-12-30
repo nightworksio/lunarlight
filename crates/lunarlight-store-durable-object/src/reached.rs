@@ -5,7 +5,8 @@ use std::future::Future;
 
 use js_sys::{Array, Function, Promise, Reflect};
 use lunarlight_store::{Answer, Current, Dialect, Sql, Statement, StoreError};
-use lunarlight_store_js::{checked, failed, message};
+use lunarlight_store_js::{failed, message};
+use lunarlight_store_sqlite_dialect::checked;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;

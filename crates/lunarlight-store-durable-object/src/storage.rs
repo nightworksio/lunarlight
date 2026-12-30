@@ -6,7 +6,8 @@ use std::task::Poll;
 
 use js_sys::Array;
 use lunarlight_store::{Answer, Answers, Current, Dialect, Sql, Statement, StoreError};
-use lunarlight_store_js::{bound, checked, failed, message, read};
+use lunarlight_store_js::{bound, failed, message, read};
+use lunarlight_store_sqlite_dialect::checked;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
