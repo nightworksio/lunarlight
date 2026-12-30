@@ -174,7 +174,10 @@ is built, what it holds and what a package over it adds.
   the engine once for each. It builds with `CGO_ENABLED=0` on every `GOOS`
   and `GOARCH`. The engine runs one call at a time; a call that asks the
   host lets go of it while the host answers, so an answer may call the
-  module again.
+  module again. Every call takes a `context.Context` first, and a host
+  callback is handed the context of the call it answers. A call given up
+  while it waits is not made; one given up while the engine works breaks
+  the engine off, as a fault does, and the next call starts it afresh.
 - The engine is built from source by CI, written where the module's
   `go:embed` reads it, and never committed. A package refuses an engine of
   another version than the module's. A handle is freed by the garbage
