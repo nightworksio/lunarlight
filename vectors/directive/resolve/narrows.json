@@ -1,0 +1,221 @@
+{
+  "component": "directive",
+  "case": "resolve/narrows",
+  "input": {
+    "tool": "lint",
+    "lines": 10,
+    "comments": [
+      {
+        "text": "lint-disable",
+        "first": 1,
+        "last": 1,
+        "trailing": false
+      },
+      {
+        "text": "lint-disable",
+        "first": 2,
+        "last": 2,
+        "trailing": false
+      },
+      {
+        "text": "lint-enable a",
+        "first": 3,
+        "last": 3,
+        "trailing": false
+      },
+      {
+        "text": "lint-enable a",
+        "first": 4,
+        "last": 4,
+        "trailing": false
+      },
+      {
+        "text": "lint-enable b",
+        "first": 5,
+        "last": 5,
+        "trailing": false
+      },
+      {
+        "text": "lint-disable c",
+        "first": 6,
+        "last": 6,
+        "trailing": false
+      },
+      {
+        "text": "lint-enable c d",
+        "first": 7,
+        "last": 7,
+        "trailing": false
+      },
+      {
+        "text": "lint-enable e f",
+        "first": 8,
+        "last": 8,
+        "trailing": false
+      },
+      {
+        "text": "lint-enable",
+        "first": 9,
+        "last": 9,
+        "trailing": false
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "comment": 0,
+        "form": "disable",
+        "covers": {
+          "lines": [
+            1,
+            9
+          ],
+          "rules": [
+            [
+              "a",
+              3
+            ],
+            [
+              "b",
+              5
+            ],
+            [
+              "c",
+              7
+            ],
+            [
+              "d",
+              7
+            ],
+            [
+              "e",
+              8
+            ],
+            [
+              "f",
+              8
+            ]
+          ]
+        }
+      },
+      {
+        "comment": 1,
+        "form": "disable",
+        "covers": {
+          "lines": [
+            2,
+            9
+          ],
+          "rules": [
+            [
+              "a",
+              3
+            ],
+            [
+              "b",
+              5
+            ],
+            [
+              "c",
+              7
+            ],
+            [
+              "d",
+              7
+            ],
+            [
+              "e",
+              8
+            ],
+            [
+              "f",
+              8
+            ]
+          ]
+        }
+      },
+      {
+        "comment": 2,
+        "form": "enable",
+        "covers": {
+          "narrows": [
+            0,
+            1
+          ]
+        }
+      },
+      {
+        "comment": 3,
+        "form": "enable",
+        "covers": {
+          "nothing": "unmatched"
+        }
+      },
+      {
+        "comment": 4,
+        "form": "enable",
+        "covers": {
+          "narrows": [
+            0,
+            1
+          ]
+        }
+      },
+      {
+        "comment": 5,
+        "form": "disable",
+        "covers": {
+          "lines": [
+            6,
+            7
+          ],
+          "rules": [
+            [
+              "c",
+              7
+            ]
+          ]
+        }
+      },
+      {
+        "comment": 6,
+        "form": "enable",
+        "covers": {
+          "ends": [
+            [
+              5,
+              "c"
+            ]
+          ]
+        }
+      },
+      {
+        "comment": 7,
+        "form": "enable",
+        "covers": {
+          "narrows": [
+            0,
+            1
+          ]
+        }
+      },
+      {
+        "comment": 8,
+        "form": "enable",
+        "covers": {
+          "ends": [
+            [
+              0,
+              null
+            ],
+            [
+              1,
+              null
+            ]
+          ]
+        }
+      }
+    ]
+  }
+}
