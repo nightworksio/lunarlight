@@ -66,7 +66,7 @@ RATE = {
     "locale": 18, "mail": 16, "messageformat": 21, "named": 13, "oauth": 13, "pace": 30, "problem": 30,
     "redact": 51, "schedule": 20, "schema": 18, "secret": 16, "shown": 13, "sse": 13, "statement": 13,
     "textmark": 12, "token": 13, "tools": 13, "trace": 29, "units": 15, "url": 12, "version": 12, "webauthn": 22, "webhook": 22,
-    "webpush": 23, "yaml": 28,
+    "webpush": 23, "xml": 20, "yaml": 28,
 }
 # The rate of a package `rates` has not measured, a new one: more than three
 # in four of those measured, so a new package is no shard's surprise.
