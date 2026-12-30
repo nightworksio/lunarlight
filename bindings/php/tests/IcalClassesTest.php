@@ -78,6 +78,7 @@ final class IcalClassesTest extends TestCase
         self::assertSame([1, 2, 3, 4, 5, 6], self::most($set));
         self::assertSame($crate['MOST_OCCURRENCES'], Expansion::MOST_OCCURRENCES);
         self::assertSame($crate['MOST_FIRINGS'], Alarms::MOST_FIRINGS);
+        self::assertSame($crate['MOST_FIRINGS_TRIED'], Alarms::MOST_FIRINGS_TRIED);
         self::assertSame($crate['MOST_LINE_OCTETS'], Text::MOST_LINE_OCTETS);
         self::assertSame($crate['MOST_VALUES_OF_A_PROPERTY'], Text::MOST_VALUES_OF_A_PROPERTY);
         self::assertIsArray($crate['KINDS']);
