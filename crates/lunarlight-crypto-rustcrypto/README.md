@@ -68,7 +68,9 @@ and draws RSA with `lunarlight-crypto-native` where it can.
 
 ## What it takes, and what it refuses
 
-- RSA keys from `FEWEST_RSA_BITS` to `MOST_RSA_BITS` bits, with an odd
+- RSA keys from `lunarlight-crypto`'s
+  `FEWEST_RSA_BITS` to
+  `MOST_RSA_BITS` bits, with an odd
   modulus and an odd public exponent from 3 to 2^33 - 1. A key outside
   that is `CryptoError::Refused`
   rather than a signature that does not hold. The floor is the caller's
