@@ -111,10 +111,6 @@ mod tables;
 #[cfg(test)]
 mod tests;
 
-/// The way a text runs, `lunarlight-unicode`'s, which `lunarlight-locale`
-/// answers for a language.
-pub use lunarlight_unicode::Direction;
-
 pub use asking::{Asking, Does, State};
 pub use attribute::{Attribute, id};
 pub use copying::{ByHand, Copying, Uncopied};
@@ -131,3 +127,9 @@ pub use plan::Plan;
 pub use step::{Axis, Edge, Key, Pressed, Step};
 pub use tabs::{Activation, Tabs, Turn};
 pub use writing::Writing;
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+/// The way a text runs, `lunarlight-unicode`'s, which `lunarlight-locale`
+/// answers for a language.
+pub use lunarlight_unicode::Direction;
