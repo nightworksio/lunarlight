@@ -72,8 +72,9 @@ assert_eq!(session.ok_or("a session is kept")?.subject(), "account-7");
   application's own `Accounts`; a password is reset, and an address
   verified, by a link whose token is kept as its SHA-256, lasts for a
   time and is taken once; and what a person is sent is put in an
-  `Outbox`. A guess is held to a limit for each
-  address, and no answer says whether an address has an account. A
+  `Outbox`. A guess, an account asked for and a
+  reset are held to a limit for each address and each client,
+  and no answer says whether an address has an account. A
   reset ends every session of the account, and a change every one but
   the session it was made in.
 - `MagicLinks`: sign-in by a link sent to an address, with no

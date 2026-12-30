@@ -46,7 +46,8 @@ fn signing_in_ends_the_session_the_browser_carried() {
     let browser = carrying(first.cookie());
     let sessions = Sessions::new();
     let ports = ports(&book, &held);
-    let second = run(passwords().sign_in(&ports, &sessions, &browser, ADA, &secret(GOOD))).unwrap();
+    let second =
+        run(passwords().sign_in(&ports, &sessions, &browser, ADA, &secret(GOOD), None)).unwrap();
     assert_ne!(
         first.cookie().value().expose(),
         second.cookie().value().expose()
@@ -61,7 +62,7 @@ fn a_password_proven_alone_begins_and_ends_no_session() {
     registered(&book, &held, ADA, GOOD);
     let prove = |password: &str| {
         let ports = ports(&book, &held);
-        run(passwords().prove(&ports, &Sessions::new(), ADA, &secret(password)))
+        run(passwords().prove(&ports, &Sessions::new(), ADA, &secret(password), None))
     };
     assert_eq!(prove(GOOD).unwrap().subject(), "u0");
     assert_eq!(prove("no").unwrap_err(), SignInRefusal::Credentials);
@@ -84,7 +85,7 @@ fn an_old_password_begins_no_session_that_outlives_the_reset_it_was_judged_besid
         let beside = Beside::reading(&book, after, &reset);
         let with = ports(&beside, &held);
         let (sessions, none) = (Sessions::new(), HeaderMap::new());
-        let begun = run(passwords().sign_in(&with, &sessions, &none, ADA, &secret(GOOD)));
+        let begun = run(passwords().sign_in(&with, &sessions, &none, ADA, &secret(GOOD), None));
         begun.map(|begun| loaded(&held, &carrying(begun.cookie())))
     };
     // Reset before the password that is judged is read, it is another.
@@ -102,7 +103,7 @@ fn an_address_that_names_another_account_as_it_is_read_again_signs_nobody_in() {
     let moved = || book.change("u0", |account| account.subject = "u9".to_owned());
     let beside = Beside::reading(&book, 1, &moved);
     let with = ports(&beside, &held);
-    let proven = run(passwords().prove(&with, &Sessions::new(), ADA, &secret(GOOD)));
+    let proven = run(passwords().prove(&with, &Sessions::new(), ADA, &secret(GOOD), None));
     assert_eq!(proven.unwrap_err(), SignInRefusal::Credentials);
 }
 
@@ -236,14 +237,17 @@ fn a_right_password_is_counted_as_a_wrong_one_is() {
     );
     // Its mails are counted apart from its guesses.
     let sender = Recorded::new();
-    assert_eq!(run(two.forgot(&ports(&book, &held), &sender, ADA)), Ok(()));
+    assert_eq!(
+        run(two.forgot(&ports(&book, &held), &sender, ADA, None)),
+        Ok(())
+    );
 }
 
 #[test]
 fn an_address_is_let_three_mails_at_once_and_one_more_every_ten_minutes() {
     let (book, held) = fresh();
     let sender = Recorded::new();
-    let ask = || run(passwords().forgot(&ports(&book, &held), &sender, ADA));
+    let ask = || run(passwords().forgot(&ports(&book, &held), &sender, ADA, None));
     // An account asked for, a reset and a verification are counted as one.
     registered(&book, &held, ADA, GOOD);
     assert_eq!(ask(), Ok(()));
@@ -256,7 +260,7 @@ fn an_address_is_let_three_mails_at_once_and_one_more_every_ten_minutes() {
     });
     assert_eq!(ask(), throttled);
     assert_eq!(
-        run(passwords().register(&ports(&book, &held), &sender, ADA, &secret(GOOD))),
+        run(passwords().register(&ports(&book, &held), &sender, ADA, &secret(GOOD), None)),
         throttled
     );
     assert_eq!(
@@ -271,9 +275,12 @@ fn an_address_is_let_three_mails_at_once_and_one_more_every_ten_minutes() {
     // The application names another rate.
     let one = passwords().mails(Rate::every(Duration::from_secs(5)).burst(1));
     let (book, held) = fresh();
-    assert_eq!(run(one.forgot(&ports(&book, &held), &sender, ADA)), Ok(()));
     assert_eq!(
-        run(one.forgot(&ports(&book, &held), &sender, ADA)),
+        run(one.forgot(&ports(&book, &held), &sender, ADA, None)),
+        Ok(())
+    );
+    assert_eq!(
+        run(one.forgot(&ports(&book, &held), &sender, ADA, None)),
         Err(SignInRefusal::Throttled {
             wait: Some(Duration::from_secs(5))
         })
@@ -301,8 +308,8 @@ fn a_limit_is_kept_below_the_prefix_by_the_hash_of_who_it_counts() {
     let (book, held) = fresh();
     let mine = passwords().prefix("mine");
     let sender = Recorded::new();
-    run(mine.register(&ports(&book, &held), &sender, ADA, &secret(GOOD))).unwrap();
-    run(mine.forgot(&ports(&book, &held), &sender, ADA)).unwrap();
+    run(mine.register(&ports(&book, &held), &sender, ADA, &secret(GOOD), None)).unwrap();
+    run(mine.forgot(&ports(&book, &held), &sender, ADA, None)).unwrap();
     signed_in(&mine, &book, &held, ADA, GOOD).unwrap();
     assert_eq!(keys(&held, &["mine", "limit"]).len(), 2);
     assert_eq!(keys(&held, &["mine", "password-reset"]).len(), 1);
@@ -338,7 +345,8 @@ fn a_limit_that_cannot_be_counted_lets_nothing_through() {
             &Sessions::new(),
             &HeaderMap::new(),
             "bo@example.test",
-            &secret(GOOD)
+            &secret(GOOD),
+            None
         ))
         .unwrap_err(),
         SignInRefusal::Throttled {
@@ -714,4 +722,141 @@ fn a_session_does_not_let_its_holder_guess_at_the_password() {
         assert!(signed_in(&passwords(), &book, &held, ADA, GOOD).is_ok());
     }
     assert!(signed_in(&passwords(), &book, &held, ADA, GOOD).is_err());
+}
+
+/// The clients the client tests name, each by its address.
+const CLIENTS: [&str; 8] = [
+    "192.0.2.1",
+    "192.0.2.2",
+    "192.0.2.3",
+    "192.0.2.4",
+    "192.0.2.5",
+    "192.0.2.6",
+    "192.0.2.7",
+    "192.0.2.8",
+];
+
+/// What proving `password` for `address` from `client` answers.
+fn proven_from(
+    passwords: &Passwords,
+    held: (&Book, &Ports),
+    address: &str,
+    password: &str,
+    client: Option<&str>,
+) -> Result<Proven, SignInRefusal> {
+    let ports = ports(held.0, held.1);
+    run(passwords.prove(&ports, &Sessions::new(), address, &secret(password), client))
+}
+
+#[test]
+fn a_client_is_let_ten_tries_at_once_and_one_more_a_minute_at_any_address() {
+    let (book, held) = fresh();
+    let sender = Recorded::new();
+    let at = |number: usize| format!("p{number}@example.test");
+    let client = Some(CLIENTS[0]);
+    let prove = |number: usize, client: Option<&str>| {
+        proven_from(&passwords(), (&book, &held), &at(number), GOOD, client)
+    };
+    let register = |number: usize| {
+        let ports = ports(&book, &held);
+        run(passwords().register(&ports, &sender, &at(number), &secret(GOOD), client))
+    };
+    let forgot =
+        |number: usize| run(passwords().forgot(&ports(&book, &held), &sender, &at(number), client));
+    // One password tried at many addresses, accounts asked for and resets
+    // asked for are counted together, each at an address of its own.
+    for number in 0..5 {
+        assert_eq!(
+            prove(number, client).unwrap_err(),
+            SignInRefusal::Credentials
+        );
+    }
+    for number in 5..8 {
+        assert_eq!(register(number), Ok(()), "{number}");
+    }
+    for number in 8..10 {
+        assert_eq!(forgot(number), Ok(()), "{number}");
+    }
+    let throttled = SignInRefusal::Throttled {
+        wait: Some(Duration::from_mins(1)),
+    };
+    assert_eq!(prove(10, client).unwrap_err(), throttled);
+    assert_eq!(register(11), Err(throttled.clone()));
+    assert_eq!(forgot(12), Err(throttled.clone()));
+    let (sessions, none) = (Sessions::new(), HeaderMap::new());
+    let ports = ports(&book, &held);
+    let (passwords, address, password) = (passwords(), at(13), secret(GOOD));
+    let signing_in = passwords.sign_in(&ports, &sessions, &none, &address, &password, client);
+    assert_eq!(run(signing_in).unwrap_err(), throttled);
+    // Another client is counted apart, and so is a request of no client.
+    assert_eq!(
+        prove(14, Some(CLIENTS[1])).unwrap_err(),
+        SignInRefusal::Credentials
+    );
+    assert_eq!(prove(15, None).unwrap_err(), SignInRefusal::Credentials);
+    held.later(60);
+    assert_eq!(prove(16, client).unwrap_err(), SignInRefusal::Credentials);
+}
+
+#[test]
+fn a_client_past_its_limit_uses_up_no_address_s_guesses() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    let two = passwords().clients(Rate::every(Duration::from_secs(30)).burst(2));
+    let from = |address: &str, client: Option<&str>| {
+        proven_from(&two, (&book, &held), address, GOOD, client)
+    };
+    assert!(from("a@example.test", Some(CLIENTS[0])).is_err());
+    assert!(from("b@example.test", Some(CLIENTS[0])).is_err());
+    // Refused for its client, the address is not counted: its five
+    // guesses are there still, for five other clients, and no sixth.
+    for _ in 0..5 {
+        assert_eq!(
+            from(ADA, Some(CLIENTS[0])).unwrap_err(),
+            SignInRefusal::Throttled {
+                wait: Some(Duration::from_secs(30))
+            }
+        );
+    }
+    for client in &CLIENTS[1..6] {
+        assert_eq!(
+            from(ADA, Some(*client)).unwrap().subject(),
+            "u0",
+            "{client}"
+        );
+    }
+    assert_eq!(
+        from(ADA, Some(CLIENTS[6])).unwrap_err(),
+        SignInRefusal::Throttled {
+            wait: Some(Duration::from_mins(1))
+        }
+    );
+    // A request whose host names no client is held to its address alone.
+    for address in ["c@example.test", "d@example.test", "e@example.test"] {
+        assert_eq!(from(address, None).unwrap_err(), SignInRefusal::Credentials);
+    }
+}
+
+#[test]
+fn a_client_is_counted_below_the_prefix_by_the_hash_of_its_address() {
+    let (book, held) = fresh();
+    let proven = proven_from(&passwords(), (&book, &held), ADA, GOOD, Some(CLIENTS[0]));
+    assert_eq!(proven.unwrap_err(), SignInRefusal::Credentials);
+    let key = |limit: &str, counted: &str| {
+        vec![
+            "auth".to_owned(),
+            "limit".to_owned(),
+            limit.to_owned(),
+            Hash::of(counted).hex(),
+        ]
+    };
+    let mut limits = keys(&held, &["auth", "limit"]);
+    limits.sort();
+    assert_eq!(
+        limits,
+        [
+            key("password-client", "client 192.0.2.1"),
+            key("password-guess", "address ada@example.test"),
+        ]
+    );
 }

@@ -283,7 +283,14 @@ fn fresh() -> (Book, Ports) {
 /// the link it was sent.
 fn registered(book: &Book, held: &Ports, address: &str, password: &str) -> String {
     let sender = Recorded::new();
-    run(passwords().register(&ports(book, held), &sender, address, &secret(password))).unwrap();
+    run(passwords().register(
+        &ports(book, held),
+        &sender,
+        address,
+        &secret(password),
+        None,
+    ))
+    .unwrap();
     let sent = sender.last().unwrap();
     sent.token().unwrap().expose().to_owned()
 }
@@ -300,7 +307,7 @@ fn signed_in(
     let sessions = Sessions::new();
     let none = HeaderMap::new();
     let ports = ports(book, held);
-    run(passwords.sign_in(&ports, &sessions, &none, address, &secret(password)))
+    run(passwords.sign_in(&ports, &sessions, &none, address, &secret(password), None))
 }
 
 /// Whether `random` has no byte left to give.
@@ -398,7 +405,7 @@ fn a_password_reset_while_another_request_is_judged_is_the_one_that_is_kept() {
     book.change("u0", |account| account.hash = Some(hashed(OLDER, GOOD)));
     let (signing_in, none) = (Beside::keeping(&book, &reset), HeaderMap::new());
     let with = ports(&signing_in, &held);
-    assert!(run(passwords.sign_in(&with, &sessions, &none, ADA, &current)).is_ok());
+    assert!(run(passwords.sign_in(&with, &sessions, &none, ADA, &current, None)).is_ok());
     assert!(kept());
 }
 
@@ -411,7 +418,8 @@ fn an_account_asked_for_is_made_unverified_and_sent_the_link_that_verifies_it() 
             &ports(&book, &held),
             &sender,
             "  Ada@Example.TEST ",
-            &secret(GOOD)
+            &secret(GOOD),
+            None
         )),
         Ok(())
     );
@@ -448,7 +456,8 @@ fn an_address_that_has_an_account_answers_the_same_and_its_holder_is_told() {
             &ports(&book, &held),
             &sender,
             "ADA@example.test",
-            &secret("another password")
+            &secret("another password"),
+            None
         )),
         Ok(())
     );
@@ -479,7 +488,7 @@ fn a_password_is_hashed_whether_its_address_has_an_account_or_not() {
     for address in [ADA, "bo@example.test"] {
         let sender = Recorded::new();
         assert_eq!(
-            run(unmade.register(&ports(&book, &held), &sender, address, &secret(GOOD))),
+            run(unmade.register(&ports(&book, &held), &sender, address, &secret(GOOD), None)),
             Err(SignInRefusal::Setting {
                 what: "password's hashing"
             })
@@ -509,7 +518,7 @@ fn an_address_is_one_to_254_bytes_once_it_is_trimmed() {
             Err(SignInRefusal::Address)
         };
         assert_eq!(
-            run(passwords().register(&ports(&book, &held), &sender, address, &secret(GOOD))),
+            run(passwords().register(&ports(&book, &held), &sender, address, &secret(GOOD), None)),
             expected,
             "{}",
             address.len()
@@ -517,7 +526,7 @@ fn an_address_is_one_to_254_bytes_once_it_is_trimmed() {
         assert_eq!(book.len(), usize::from(taken));
         // An address that is none asks nothing of a reset either.
         assert_eq!(
-            run(passwords().forgot(&ports(&book, &held), &sender, address)),
+            run(passwords().forgot(&ports(&book, &held), &sender, address, None)),
             expected,
             "{}",
             address.len()
@@ -541,7 +550,7 @@ fn a_password_is_held_to_its_fewest_characters_and_its_most_bytes() {
         let (book, held) = fresh();
         let sender = Recorded::new();
         assert_eq!(
-            run(bounded.register(&ports(&book, &held), &sender, ADA, &secret(password))),
+            run(bounded.register(&ports(&book, &held), &sender, ADA, &secret(password), None)),
             expected,
             "{password}"
         );
@@ -566,7 +575,7 @@ fn a_password_is_eight_characters_to_1024_bytes_unless_the_application_says() {
         let sender = Recorded::new();
         let password = secret(&"p".repeat(length));
         assert_eq!(
-            run(passwords().register(&ports(&book, &held), &sender, ADA, &password)),
+            run(passwords().register(&ports(&book, &held), &sender, ADA, &password, None)),
             expected,
             "{length}"
         );
@@ -580,7 +589,13 @@ fn a_hash_that_cannot_be_made_is_refused_by_what_stops_it() {
     let (book, held) = fresh();
     let sender = Recorded::new();
     assert_eq!(
-        run(bcrypt.register(&ports(&book, &held), &sender, ADA, &secret(&"p".repeat(72)))),
+        run(bcrypt.register(
+            &ports(&book, &held),
+            &sender,
+            ADA,
+            &secret(&"p".repeat(72)),
+            None
+        )),
         Ok(())
     );
     assert_eq!(
@@ -588,7 +603,8 @@ fn a_hash_that_cannot_be_made_is_refused_by_what_stops_it() {
             &ports(&book, &held),
             &sender,
             "bo@example.test",
-            &secret(&"p".repeat(73))
+            &secret(&"p".repeat(73)),
+            None
         )),
         Err(SignInRefusal::PasswordLong)
     );
@@ -599,7 +615,8 @@ fn a_hash_that_cannot_be_made_is_refused_by_what_stops_it() {
             &ports(&book, &held),
             &sender,
             "cy@example.test",
-            &secret(GOOD)
+            &secret(GOOD),
+            None
         )),
         Err(SignInRefusal::Setting {
             what: "password's hashing"
@@ -615,7 +632,8 @@ fn a_hash_that_cannot_be_made_is_refused_by_what_stops_it() {
             &ports(&book, &dry),
             &sender,
             "di@example.test",
-            &secret(GOOD)
+            &secret(GOOD),
+            None
         )),
         Err(SignInRefusal::Unrandom)
     );
@@ -633,7 +651,7 @@ fn accounts_that_do_not_answer_are_their_own_refusal() {
         SignInRefusal::Accounts
     );
     assert_eq!(
-        run(passwords().forgot(&ports(&book, &held), &sender, ADA)),
+        run(passwords().forgot(&ports(&book, &held), &sender, ADA, None)),
         Err(SignInRefusal::Accounts)
     );
     assert_eq!(
@@ -647,7 +665,8 @@ fn accounts_that_do_not_answer_are_their_own_refusal() {
             &ports(&book, &held),
             &sender,
             "bo@example.test",
-            &secret(GOOD)
+            &secret(GOOD),
+            None
         )),
         Err(SignInRefusal::Accounts)
     );
@@ -660,8 +679,8 @@ fn accounts_that_do_not_answer_are_their_own_refusal() {
 fn nothing_shows_a_password_a_hash_or_a_token() {
     let (book, held) = fresh();
     let sender = Recorded::new();
-    run(passwords().register(&ports(&book, &held), &sender, ADA, &secret(GOOD))).unwrap();
-    run(passwords().forgot(&ports(&book, &held), &sender, ADA)).unwrap();
+    run(passwords().register(&ports(&book, &held), &sender, ADA, &secret(GOOD), None)).unwrap();
+    run(passwords().forgot(&ports(&book, &held), &sender, ADA, None)).unwrap();
     let account = book.account("u0");
     let hash = account.hash.as_ref().unwrap().expose().clone();
     let shown = format!("{account:?}");
@@ -682,9 +701,9 @@ fn nothing_shows_a_password_a_hash_or_a_token() {
 fn a_notice_names_its_address_its_token_and_its_kind() {
     let (book, held) = fresh();
     let sender = Recorded::new();
-    run(passwords().register(&ports(&book, &held), &sender, ADA, &secret(GOOD))).unwrap();
-    run(passwords().forgot(&ports(&book, &held), &sender, ADA)).unwrap();
-    run(passwords().register(&ports(&book, &held), &sender, ADA, &secret(GOOD))).unwrap();
+    run(passwords().register(&ports(&book, &held), &sender, ADA, &secret(GOOD), None)).unwrap();
+    run(passwords().forgot(&ports(&book, &held), &sender, ADA, None)).unwrap();
+    run(passwords().register(&ports(&book, &held), &sender, ADA, &secret(GOOD), None)).unwrap();
     let sent = sender.sent();
     let kinds: Vec<&str> = sent.iter().map(Notice::kind).collect();
     assert_eq!(kinds, ["verify", "reset", "taken"]);
@@ -702,8 +721,8 @@ fn a_notice_names_its_address_its_token_and_its_kind() {
 fn a_notice_shows_its_kind_its_address_and_its_token_as_a_token_shows_itself() {
     let (book, held) = fresh();
     let sender = Recorded::new();
-    run(passwords().register(&ports(&book, &held), &sender, ADA, &secret(GOOD))).unwrap();
-    run(passwords().forgot(&ports(&book, &held), &sender, ADA)).unwrap();
+    run(passwords().register(&ports(&book, &held), &sender, ADA, &secret(GOOD), None)).unwrap();
+    run(passwords().forgot(&ports(&book, &held), &sender, ADA, None)).unwrap();
     for (notice, kind, lasts) in [
         (sender.sent().remove(0), "verify", VERIFY_LASTS),
         (sender.sent().remove(1), "reset", RESET_LASTS),
@@ -769,15 +788,15 @@ fn a_sender_that_fails_changes_no_answer_and_was_handed_the_notice() {
     let (book, held) = fresh();
     let sender = Recorded::failing();
     assert_eq!(
-        run(passwords().register(&ports(&book, &held), &sender, ADA, &secret(GOOD))),
+        run(passwords().register(&ports(&book, &held), &sender, ADA, &secret(GOOD), None)),
         Ok(())
     );
     assert_eq!(
-        run(passwords().register(&ports(&book, &held), &sender, ADA, &secret(GOOD))),
+        run(passwords().register(&ports(&book, &held), &sender, ADA, &secret(GOOD), None)),
         Ok(())
     );
     assert_eq!(
-        run(passwords().forgot(&ports(&book, &held), &sender, ADA)),
+        run(passwords().forgot(&ports(&book, &held), &sender, ADA, None)),
         Ok(())
     );
     let kinds: Vec<&str> = sender.sent().iter().map(Notice::kind).collect();
@@ -807,7 +826,7 @@ fn a_password_is_hashed_as_argon2id_at_its_named_cost_unless_the_application_say
     let (book, held) = fresh();
     let sender = Recorded::new();
     assert_eq!(
-        run(Passwords::new().register(&ports(&book, &held), &sender, ADA, &secret(GOOD))),
+        run(Passwords::new().register(&ports(&book, &held), &sender, ADA, &secret(GOOD), None)),
         Ok(())
     );
     let account = book.account("u0");

@@ -154,7 +154,8 @@ assert_eq!(
         &ports(&book, &held),
         &sender,
         "  Ada@Example.TEST ",
-        &secret(GOOD)
+        &secret(GOOD),
+        None
     )),
     Ok(())
 );
@@ -212,7 +213,7 @@ The session the browser carried is ended.
 let sessions = Sessions::new();
 let none = HeaderMap::new();
 let ports = ports(book, held);
-run(passwords.sign_in(&ports, &sessions, &none, address, &secret(password)))
+run(passwords.sign_in(&ports, &sessions, &none, address, &secret(password), None))
 ```
 
 No account, no password and a wrong password are one refusal,
@@ -237,9 +238,21 @@ assert_eq!(keys(&held, &["auth", "session"]), Vec::<Vec<String>>::new());
 `Passwords::guesses` and `Passwords::mails` name other rates.
 
 Anybody can use up an address's guesses, and its holder waits as well. That is
-the price of a password nobody can guess at. What keeps one client from doing
-it to many addresses, or from trying one password at each, is a limit by
-client. Put one on the route beside it:
+the price of a password nobody can guess at: counting the failures alone would
+cost a hash for every throttled try. The way round a lockout aimed at one
+person is a passkey or a second factor, which no guess at the password holds
+up.
+
+What keeps one client from doing it to many addresses, or from trying one
+password at each, is the client's own limit. `sign_in`, `prove`, `register`
+and `forgot` each take the client last, its address or the network it is in,
+as `Peer::subject_of` names it, or `None` where the host names none. Each
+client is let ten tries at once and one more a minute, guesses and mails
+together, and `Passwords::clients` names another rate. A client past its
+limit uses up nothing of an address's.
+
+`verify` counts by the account, and names no client. Put a limit on its route
+as on any other:
 
 <!-- from: crates/lunarlight-moth/src/limit.rs -->
 
@@ -250,9 +263,7 @@ fn signing_in(request: &Parts) -> Option<String> {
 }
 ```
 
-[Rate limits](routing.md) shows how it is added. Limit the routes that call
-`register`, `forgot` and `verify` alike, as each hashes a password or sends a
-mail.
+[Rate limits](routing.md) shows how it is added.
 
 A password kept under another way of hashing still checks, and is
 hashed again as its holder signs in.
@@ -326,7 +337,7 @@ Where it has, the address is sent `Notice::Reset`:
 
 ```rust
 assert_eq!(
-    run(passwords().forgot(&ports(&book, &held), &sender, " Ada@Example.test ")),
+    run(passwords().forgot(&ports(&book, &held), &sender, " Ada@Example.test ", None)),
     Ok(())
 );
 ```
