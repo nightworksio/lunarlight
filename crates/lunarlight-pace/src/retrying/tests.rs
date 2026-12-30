@@ -657,6 +657,34 @@ fn a_retrying_client_with_no_clock_reads_hints_and_moves_its_waits() {
     assert!(shown.contains("deadline: None"), "{shown}");
 }
 
+/// A decision that sends every request again at once, whatever it came to.
+struct Endless;
+
+impl Decision for Endless {
+    fn decide(&self, _: u32, _: &Result<Response, HttpError>, _: &[Hint]) -> Option<Wait> {
+        Some(Wait::Named(Duration::ZERO))
+    }
+}
+
+#[test]
+fn no_request_is_sent_more_than_the_most_times_whatever_the_decision_says() {
+    let most = usize::try_from(MOST_SENDINGS).unwrap();
+    let http = answering(&vec![503; most]);
+    let (clock, timer) = time();
+    let retrying = Retrying::deciding(&http, &clock, &timer, Endless);
+    assert_eq!(sent(&retrying, &timer, get()), Ok(503));
+    assert_eq!(timer.waits().len(), most - 1);
+    assert_eq!(http.finish(), Ok(()));
+    let unanswered = (0..most).fold(ScriptedHttp::default(), |http, _| {
+        http.failing(Method::Get, NOTES, UnansweredKind::Broken)
+    });
+    let (_, timer) = time();
+    let retrying = Retrying::deciding_without_clock(&unanswered, &timer, Endless);
+    let error = timer.ran(retrying.send(get())).unwrap().unwrap_err();
+    assert_eq!(error.attempts(), MOST_SENDINGS);
+    assert_eq!(unanswered.finish(), Ok(()));
+}
+
 #[test]
 fn a_decision_of_the_caller_s_with_no_clock_waits_as_one_with_a_clock_does() {
     let waits = || {

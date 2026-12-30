@@ -1,4 +1,5 @@
 {
+  "MOST_SENDINGS": 100,
   "RETRY": {
     "NEVER": {
       "attempts": 1,

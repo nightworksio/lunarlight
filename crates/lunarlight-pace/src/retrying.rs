@@ -119,6 +119,15 @@ pub struct Retrying<H, C, T> {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct NoClock;
 
+/// The most times a [`Retrying`] sends one request, the first included,
+/// whatever its decision answers: the last answer is then the answer.
+///
+/// A [`Retry`] keeps its own count, which is far below it. A rule of the
+/// caller's own need not, and one that never answers that a request is not
+/// sent again, under no deadline, would send it without end. A hundred is
+/// more than any rule that waits between sendings asks for.
+pub const MOST_SENDINGS: u32 = 100;
+
 /// What a wait is read and waited on: the clock a deadline is read on and
 /// the timer that waits.
 #[derive(Debug)]
@@ -229,8 +238,9 @@ impl<H, C, T> Retrying<H, C, T> {
     /// caller with a rule of its own, which it runs over every sending.
     ///
     /// All else is as for [`new`](Self::new): only a request that repeats
-    /// is sent again, no wait is taken past the deadline, and a wait the
-    /// decision chose is moved where it is [`jittered`](Self::jittered).
+    /// is sent again, no wait is taken past the deadline, a wait the
+    /// decision chose is moved where it is [`jittered`](Self::jittered),
+    /// and no request is sent more than [`MOST_SENDINGS`] times.
     /// Where nothing answered the last time, the [`HttpError`] says how
     /// many times the request was sent.
     ///
@@ -560,9 +570,12 @@ impl<H: Http, C, T: Timer> Retrying<H, C, T> {
         let mut sent = 0_u32;
         loop {
             let answer = self.client.send(request.clone()).await;
+            // The sending numbered `sent` is the last where it is the most.
+            let last = sent.saturating_add(1) >= MOST_SENDINGS;
             let wait = self
                 .decision
                 .decide(sent, &answer, &self.hints)
+                .filter(|_| !last)
                 .map(|wait| self.moved(wait))
                 .filter(|wait| in_time(&time.clock, *wait));
             let Some(wait) = wait else {
