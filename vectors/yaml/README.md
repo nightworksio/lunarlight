@@ -80,7 +80,7 @@ are never taken for a mapping.
 `syntax`, `empty`, `documents`, `tag`, `merge_key`, `key`, `duplicate_key`,
 `alias`, `overflow`, `too_large`, `too_many`, `too_long` and `too_deep`; and,
 for an edit, `no_path`, `mismatch`, `not_scalar`, `shared`,
-`flow` and `layout`.
+`flow`, `layout` and `long_key`.
 `crates/lunarlight-yaml` says what each refuses, and which is named where a
 text has more than one fault.
 
