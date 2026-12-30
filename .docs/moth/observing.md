@@ -82,7 +82,7 @@ async fn show(trace: Trace) -> &'static str {
 
 const COLLECTOR: &str = "https://collector.example/v1/traces";
 let tracing = Tracing::new("notes", Endpoint::json(COLLECTOR), Redactor::builder().build()?);
-let clock = FakeClock::at("2026-12-14T09:00:00Z".parse()?);
+let clock = StoppedClock::at("2026-12-14T09:00:00Z".parse()?);
 let tracer = tracing.start(clock, FakeRandom::seeded(7));
 let took = Response::new(200, Headers::new(), "{}");
 let collector = Arc::new(ScriptedHttp::default().answering(Method::Post, COLLECTOR, took));
@@ -117,7 +117,7 @@ them as Prometheus' text, behind an extractor you choose as its guard:
 <!-- from: crates/lunarlight-moth-otel/src/lib.rs -->
 
 ```rust
-let clock = FakeClock::at("2026-12-14T09:00:00Z".parse()?);
+let clock = StoppedClock::at("2026-12-14T09:00:00Z".parse()?);
 let redactor = Redactor::builder().build()?;
 let meter = Metering::new("notes", redactor, Temporality::Cumulative).start(clock.clone());
 let app = App::new(())

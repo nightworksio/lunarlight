@@ -18,7 +18,7 @@ runtime and no real clock.
 ## `testkit`
 
 Take it as a dev-dependency. A fake does what its port says, in memory:
-`FakeClock`, `FakeTimer`, `FakeRandom`, `FakeSecrets`, `FakeResolver`,
+`StoppedClock`, `StoppedTimer`, `FakeRandom`, `FakeSecrets`, `FakeResolver`,
 `FakeKv`, `FakeFiles`, `FakeCrypto` and more. A future made of fakes
 answers at once, so `answered` polls it with no runtime.
 
@@ -27,8 +27,8 @@ A clock and a timer that let a minute pass at once:
 <!-- from: crates/lunarlight-testkit/src/time.rs -->
 
 ```rust
-let clock = FakeClock::default();
-let timer = FakeTimer::new(&clock);
+let clock = StoppedClock::default();
+let timer = StoppedTimer::new(&clock);
 // A test that only wants the waits to be over lets them be.
 timer.run(timer.sleep(Duration::from_secs(60))).await;
 assert_eq!(clock.now().as_second(), 60);

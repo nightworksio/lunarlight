@@ -34,7 +34,7 @@ const CONNECT: Timeout = Timeout::seconds::<10>();
 assert_eq!(CONNECT.get().as_secs(), 10);
 ```
 
-A test hands in `FakeClock` and `FakeTimer` from
+A test hands in `StoppedClock` and `StoppedTimer` from
 [`testkit`](testing.md#testkit). In PHP, `StoppedClock` is a PSR-20 clock
 that stands still until it is moved:
 

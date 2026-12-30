@@ -414,7 +414,7 @@ again with the same key and is given the first answer:
 
 ```rust
 let keys = vec!["once".to_owned()];
-let once = Once::new(FakeKv::default(), FakeClock::default(), FakeRandom::seeded(1), keys);
+let once = Once::new(FakeKv::default(), StoppedClock::default(), FakeRandom::seeded(1), keys);
 let payments = Group::new("/payments").idempotent(Idempotent::new(once, |Account(id): Account| Some(id)));
 let app = App::new(()).admitting(Accounts).group(payments, |app| app.post("", || async { "paid" }))?;
 ```
@@ -510,7 +510,7 @@ fn signing_in(request: &Parts) -> Option<String> {
     (request.uri.path() == "/sign-in").then(|| Peer::subject_of(request)).flatten()
 }
 
-let limiter = Limiter::new(FakeKv::default(), FakeClock::default(), vec!["limits".to_owned()]);
+let limiter = Limiter::new(FakeKv::default(), StoppedClock::default(), vec!["limits".to_owned()]);
 let per_client = Limit::new("per-client", Rate::every(Duration::from_millis(100)).burst(50));
 let sign_in = Limit::new("sign-in", Rate::every(Duration::from_secs(60)).burst(5));
 let limits = RateLimits::new(limiter)
@@ -540,7 +540,7 @@ sees it. The handler takes what was proven as a `Verified`:
 <!-- from: crates/lunarlight-moth/src/webhook/tests.rs -->
 
 ```rust
-fn github(clock: &FakeClock) -> Webhook {
+fn github(clock: &StoppedClock) -> Webhook {
     let keys = Keys::from(Secret::new(SECRET));
     Webhook::new(
         vendors::GITHUB,
@@ -734,7 +734,7 @@ neither:
 <!-- from: crates/lunarlight-moth/src/audit.rs -->
 
 ```rust
-let clock = FakeClock::at("2026-12-16T09:00:00Z".parse()?);
+let clock = StoppedClock::at("2026-12-16T09:00:00Z".parse()?);
 let audit = Audit::new("audit", FakeKv::default(), clock, FakeRandom::seeded(7));
 answered(audit.record("user:7", "note.delete", "note:12"))??;
 

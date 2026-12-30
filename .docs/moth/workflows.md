@@ -41,7 +41,7 @@ let body = |steps: Steps, order: String| async move {
     Ok::<(), Stop>(())
 };
 let workflows = Workflows::new().with(Workflow::new(orders, body))?;
-let (kv, clock, random) = (FakeKv::default(), FakeClock::default(), FakeRandom::seeded(1));
+let (kv, clock, random) = (FakeKv::default(), StoppedClock::default(), FakeRandom::seeded(1));
 let engine = Engine::new(kv, clock, random, "one", LIFETIME)?;
 let app = App::new(()).run_workflows(workflows, engine, utc("* * * * *")?)?;
 assert_eq!(app.jobs().map(|(name, _)| name).collect::<Vec<_>>(), ["workflows"]);

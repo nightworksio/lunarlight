@@ -242,8 +242,8 @@ let answer = || Response::new(200, Headers::new(), "[]");
 let http = ScriptedHttp::default()
     .answering(Method::Get, notes, answer())
     .answering(Method::Get, notes, answer());
-let clock = FakeClock::default();
-let timer = FakeTimer::new(&clock);
+let clock = StoppedClock::default();
+let timer = StoppedTimer::new(&clock);
 // One request a second, and two in all.
 let rate = Rate::every(Duration::from_secs(1));
 let pace = Pace::new(&http, &clock, &timer, rate, Budget::UNLIMITED.requests(2));
