@@ -193,14 +193,17 @@ async fn a_tunnel_carries_what_came_with_its_head_and_hears_each_side_out() {
 async fn no_tunnel_leads_back_to_this_machine_unless_the_policy_names_the_host() {
     let (host, port) = bound().await;
     let internal = || Policy::STANDARD.outward(Outward::InternalAllowed);
+    // What a host stands for is told the proxy's log alone: the client is
+    // answered alike, and learns nothing of the network inside.
+    let mut alike = Vec::new();
     for (policy, target, status, kind) in [
         (internal(), "front.out-there", 403, "own"),
         (internal(), "127.0.0.1", 403, "own"),
         (internal(), "localhost", 403, "own"),
         (Policy::STANDARD, "front.out-there", 403, "internal"),
         (named(), "cache", 403, "one_label"),
-        (internal(), "nowhere.out-there", 502, "nowhere"),
-        (internal(), "unknown.out-there", 502, "unresolved"),
+        (internal(), "nowhere.out-there", 403, "nowhere"),
+        (internal(), "unknown.out-there", 403, "unresolved"),
         (
             internal().only(Hosts::new(["api.out-there"]).unwrap()),
             "front.out-there",
@@ -215,10 +218,16 @@ async fn no_tunnel_leads_back_to_this_machine_unless_the_policy_names_the_host()
             "{target}: {answer}"
         );
         assert!(!answer.contains("10.0.0.53"), "{answer}");
+        if ["own", "internal", "nowhere", "unresolved"].contains(&kind) {
+            alike.push(answer);
+        }
         let (_, lines) = proxy.stopped().await;
         let line = format!("tunnel from 127.0.0.1 to {target} port {port} refused: {kind}");
         assert_eq!(lines, [line]);
     }
+    assert_eq!(alike.len(), 6);
+    assert!(alike.iter().all(|answer| *answer == alike[0]), "{alike:?}");
+    assert!(alike[0].ends_with("\r\n\r\nthe tunnel may not be opened to that host"));
     // Named, the same address is reached, and by the first connection the host
     // is ever made: none of those above was dialled.
     let policy = internal().one_label(OneLabel::new(["localhost"]).unwrap());
