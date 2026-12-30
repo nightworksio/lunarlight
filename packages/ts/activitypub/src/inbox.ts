@@ -50,7 +50,7 @@ import type { Owned } from './actor.ts';
 import { BOUNDS, type Bounds, type Met, Presented, type Target, refusal } from './cavage.ts';
 import { checkContentDigest, checkDigest } from './digest.ts';
 import { ActivityPubError, refused } from './error.ts';
-import { fetch } from './fetch.ts';
+import { fetching } from './fetch.ts';
 import type { KeyKind } from './keys.ts';
 import * as message from './message.ts';
 import * as messages from './messages.ts';
@@ -319,9 +319,9 @@ export class Signed {
         return this.presented.keyId ?? '';
     }
 
-    /** The request for the document of the key it is signed with, as {@link fetch} makes it. */
+    /** The request for the document of the key it is signed with, as {@link fetching} makes it. */
     fetch(rules: Rules, agent: string): HttpRequest {
-        return fetch(this.keyId(), rules, agent);
+        return fetching(this.keyId(), rules, agent);
     }
 
     /**
