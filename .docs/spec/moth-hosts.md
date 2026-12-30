@@ -23,8 +23,11 @@ A request whose head was read and whose body broke off is one the
 application answers. The host hands it the head with `App::answer_unread`,
 and the refusal, `broken` (400), carries the request's id and its CORS as
 any other does, as [Moth's requests](moth-requests.md#a-body-that-was-not-read)
-say. A native process waits a bounded time for a body too, and a late one
-is `late` (408).
+say.
+
+A native process, a host of `wasi:http` and one over Fetch wait a bounded
+time for a body too, the time of `Limits::reading`, and a late one is
+`late` (408).
 
 How connections are bounded is a native process's own to say, as it owns
 its sockets: the number of them, their times and the version of HTTP. On
@@ -171,6 +174,13 @@ every host of components does alike: a request of the incoming handler
 answered by the application, its answer sent and finished, and then the work
 after it, before the handler returns. A host there is that crate and what its
 platform gives beside it, so no host names another.
+
+On a runtime of Fetch, the shared host crate `moth-fetch-handler` does what
+every host there does alike: the application started once for an isolate or
+a process, a `Request` read into it and its answer written back as a
+`Response`, whole, as events or piece by piece, the host's own answer and its
+lines, and the ports JavaScript hands in. A host there is that crate and what
+its runtime gives beside it, so no host names another.
 
 - `Received` is a request as plain values: a method, a whole URL or the parts of
   one, and headers as bytes or as Fetch's texts. A request with no `Host` gains

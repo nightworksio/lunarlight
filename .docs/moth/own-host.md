@@ -8,6 +8,10 @@ Bun, a plain `wasi:http` server, or whatever hands you a request.
 request as plain texts and bytes, and `Sent` gives an answer back as such. The
 host is what reads the one out of your runtime and writes the other into it.
 
+On a runtime of Fetch, [`lunarlight-moth-fetch-handler`](../../crates/lunarlight-moth-fetch-handler/README.md)
+is that host but for its entry points: what reads a `Request`, writes a
+`Response` and starts the application once.
+
 The code below is the whole of it but for that. Copy it, and fill in `Asked`,
 `Client` and a timer from your runtime.
 

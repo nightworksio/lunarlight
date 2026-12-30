@@ -1,0 +1,70 @@
+[package]
+name = "lunarlight-moth-fetch-handler"
+description = "What every host of Moth over Fetch does alike: a Request read into the application, its answer written back, and one start for an isolate or a process"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The method, the target, the headers and the response, which the
+# application and the runtime's request are each read into and out of.
+http.workspace = true
+# The timer a body is read and written within, as the host hands it over.
+lunarlight-clock.workspace = true
+# The application, its scheduled jobs, the job an answer wakes, and the
+# streams of events it holds open.
+lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }
+# The future of a job's run and of the work after an answer, boxed.
+lunarlight-port.workspace = true
+# When a job fires, read for the period of one that fires every so many
+# minutes.
+lunarlight-schedule.workspace = true
+
+# What only a runtime of Fetch reaches: its `Request`, its `Response`, its
+# streams and its console.
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+lunarlight-clock = { workspace = true, features = ["js"] }
+# The ports handed in: egress through the `fetch` handed in and through the
+# socket opener handed in, each held to an egress policy.
+lunarlight-egress.workspace = true
+lunarlight-egress-fetch.workspace = true
+lunarlight-egress-workers.workspace = true
+# The rules that ship, which a line of the host's own passes through where
+# it holds no application whose redactor it would.
+lunarlight-redact.workspace = true
+# A secret that cannot be printed, and the place a socket was asked at.
+lunarlight-secret.workspace = true
+# A member of a JavaScript value, read as the kit's adapters read them.
+lunarlight-store-js.workspace = true
+js-sys.workspace = true
+send_wrapper.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+web-sys = { workspace = true, features = [
+    "Headers",
+    "ReadableStream",
+    "ReadableStreamDefaultReader",
+    "Request",
+    "Response",
+    "ResponseInit",
+    "TransformStream",
+    "WritableStream",
+    "WritableStreamDefaultWriter",
+    "console",
+] }
+
+[dev-dependencies]
+# The zone the tests' schedules are read in.
+jiff.workspace = true
+# The application the tests answer with, its answer packed as a host over
+# Fetch has the application pack it.
+lunarlight-moth = { workspace = true, features = ["compression"] }
+# A future answered at once, a waker that counts its wakes.
+lunarlight-testkit.workspace = true
+
+[lints]
+workspace = true

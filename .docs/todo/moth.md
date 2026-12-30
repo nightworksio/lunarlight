@@ -265,7 +265,16 @@ P9.96 and P9.100. Before P10.18: P9.97.
 - [ ] **P10.102 A host of the application's own over Fetch or `wasi:http`.**
       (S) Which part of `moth-workers` and `moth-spin` an application needs to
       serve itself on such a runtime, with no host crate for one. The owner's
-      choice: one shared module of the core, P10.103.
+      choice: one shared module of the core, P10.103, and what the hosts of a
+      runtime do alike in a shared host crate below them, so that none names
+      another. On Fetch that is `moth-fetch-handler`: the application started
+      once for an isolate or a process, a `Request` read into it, its answer
+      written back, the host's own answer and its lines, which `moth-fetch`
+      and `moth-workers` are each written over, and its crate's documentation
+      says how one's own host is. On `wasi:http` it is `moth-wasi-http`: a
+      request of the incoming handler answered by the application, its answer
+      sent and finished, and the work after it done before the handler
+      returns, which `moth-wasi` and `moth-spin` are each written over.
 - [ ] **P10.103 A request and an answer as plain values.** (M) `moth`'s
       `handover`: `Received`, `TrustedHeaders`, which believe no header until
       one is named, and `Sent`, which announces no length where it sends no

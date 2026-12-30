@@ -192,6 +192,7 @@ fn a_crate_of_moth_names_only_the_outside_crates_its_row_lists() {
         ("lunarlight-moth", "serde_json"),
         ("lunarlight-moth-cli", "clap"),
         ("lunarlight-moth-wasi-http", "wasip2"),
+        ("lunarlight-moth-fetch-handler", "web-sys"),
         ("lunarlight-moth-tokio", "http"),
         ("lunarlight-moth-tokio", "hyper"),
         ("lunarlight-moth-tokio", "tokio"),

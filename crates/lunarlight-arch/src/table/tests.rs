@@ -217,6 +217,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "lunarlight-mcp-tokio",
             "lunarlight-open",
             "lunarlight-moth-wasi-http",
+            "lunarlight-moth-fetch-handler",
             "lunarlight-moth-tokio",
             "lunarlight-moth-workers",
             "lunarlight-moth-wasi",
@@ -674,6 +675,11 @@ fn moth_s_core_and_features_are_core_crates_and_its_hosts_are_hosts() {
             ("lunarlight-moth-locale", Layer::MothFeatures, Role::Core),
             ("lunarlight-moth-mcp", Layer::MothFeatures, Role::Core),
             ("lunarlight-moth-wasi-http", Layer::MothShared, Role::Host),
+            (
+                "lunarlight-moth-fetch-handler",
+                Layer::MothShared,
+                Role::Host
+            ),
             ("lunarlight-moth-tokio", Layer::MothHosts, Role::Host),
             ("lunarlight-moth-workers", Layer::MothHosts, Role::Host),
             ("lunarlight-moth-wasi", Layer::MothHosts, Role::Host),
@@ -742,6 +748,17 @@ fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
             ("lunarlight-moth-locale", &["http"][..]),
             ("lunarlight-moth-mcp", &["http", "serde"][..]),
             ("lunarlight-moth-wasi-http", &["http", "wasip2"][..]),
+            (
+                "lunarlight-moth-fetch-handler",
+                &[
+                    "http",
+                    "js-sys",
+                    "send_wrapper",
+                    "wasm-bindgen",
+                    "wasm-bindgen-futures",
+                    "web-sys",
+                ][..],
+            ),
             (
                 "lunarlight-moth-tokio",
                 &["http", "hyper", "hyper-util", "tokio", "tokio-rustls"][..]

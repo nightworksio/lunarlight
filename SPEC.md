@@ -287,7 +287,7 @@ moth core    moth
 moth features .0 moth-sql · moth-queue · moth-workflow · moth-webhook
                  moth-auth · moth-otel · moth-contract · moth-files · moth-spa
                  moth-locale · moth-mcp
-moth shared  moth-wasi-http
+moth shared  moth-wasi-http · moth-fetch-handler
 moth hosts   moth-tokio · moth-workers · moth-wasi · moth-spin · moth-fastly
              moth-lambda · moth-cli
 moth derive  moth-derive

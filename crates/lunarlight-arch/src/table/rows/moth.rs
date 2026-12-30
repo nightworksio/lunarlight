@@ -81,6 +81,28 @@ pub(super) const MOTH: &[Component] = &[
         outside: Some(&["http", "wasip2"]),
         ..Row::new("lunarlight-moth-wasi-http", Layer::MothShared, Role::Host)
     },
+    // What every host of Moth over Fetch does alike, below each of them so
+    // that none names another: a `Request` read into the application and
+    // its answer written back, through `web-sys`'s `Request`, `Response` and
+    // streams on `wasm32-unknown-unknown` alone, and the ports JavaScript
+    // hands in, through the kit's adapters of Fetch and of a Worker's
+    // sockets. It reaches JavaScript through `wasm-bindgen` as its hosts do,
+    // so it is a host crate, built for their target.
+    Component {
+        outside: Some(&[
+            "http",
+            "js-sys",
+            "send_wrapper",
+            "wasm-bindgen",
+            "wasm-bindgen-futures",
+            "web-sys",
+        ]),
+        ..Row::new(
+            "lunarlight-moth-fetch-handler",
+            Layer::MothShared,
+            Role::Host,
+        )
+    },
     // Its hosts, the one kind of crate of Moth that names a runtime: each
     // turns its own request into an `http` crate `Request` and back, over
     // its host's own library. A native process is served by `hyper` over
