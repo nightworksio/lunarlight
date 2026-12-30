@@ -44,7 +44,7 @@ fn a_run_shows_no_query_and_a_failure_says_which_page() {
     assert!(!debug.contains("t-1"), "{debug}");
     let ended = run.closed();
     let [Effect::Failed(failed), Effect::Done] = ended.as_slice() else {
-        unreachable!("{ended:?}")
+        panic!("{ended:?}")
     };
     assert_eq!(failed.index(), 0);
     assert_eq!(failed.url().as_str(), "https://a.example/x?token=t-1");
