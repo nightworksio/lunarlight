@@ -270,6 +270,10 @@ entry by the instant it is due.
 lost. **A stop loses every message it holds.** The host says so as it starts,
 and a host whose events may each reach another process refuses it.
 
+Each queue's keys begin with its name, so DynamoDB, which makes a key's first
+part its partition, keeps each queue in a partition of its own.
+`KvQueue::names` reads the name of every queue it was sent to.
+
 A message that is done leaves a mark, so that one sent again is known: for a
 day in a store, for an hour in memory, or as long as `remembering` says. The
 queue lets go of older ones itself, some with each batch it hands over.

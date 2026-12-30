@@ -5,6 +5,20 @@
 //! or is set aside is one value, written only through the store's conditional
 //! write, and what is left of one whose work is done is a mark of its own.
 //!
+//! Each key begins with its queue's name, and then the prefix the queues are
+//! kept under, `lunarlight-queue` where none other is told. A store that makes
+//! a key's first part its partition, as `DynamoDB`'s does, so keeps each queue in
+//! a partition of its own, whose throughput no other queue's claims and
+//! sendings take. Nothing else in the store is to be kept under a first part
+//! that is a queue's name: a listing of it would answer the queue's keys too.
+//!
+//! What reaches every queue reads their names from an index under the prefix,
+//! as [`names`](KvQueue::names) does. A queue's name is written there before
+//! its first message is, where it is not there yet, and is never let go of. So
+//! every queue that holds anything is named in the index, and a name whose
+//! queue holds nothing any more is that of an empty queue: reading it finds
+//! nothing, as in a queue never sent to.
+//!
 //! A claim is a write that expects the version that was read: of the consumers
 //! that find a message due at once, one writes it, with its try and its claim
 //! counted and its instant moved to the end of the claim's while. A verdict is
@@ -85,6 +99,12 @@ use crate::tries::{Aside, AsideKind, Verdict};
 /// The first word of every value, which tells one of a queue's from anything
 /// else kept at its key, and its version from a later one.
 const MARK: &str = "lunarlight-queue-1";
+
+/// The part of the key the index of the queues' names is under. It holds an
+/// underscore, which no queue's name does, so that no key of a queue's own,
+/// which begins with the queue's name, is ever among the index's, nor an entry
+/// of the index among a queue's keys.
+const QUEUES: &str = "queue_names";
 
 /// The part of the key the messages that wait or are set aside are under.
 const HELD: &str = "held";
@@ -419,11 +439,11 @@ impl<C: Clock> MemoryQueue<C> {
 }
 
 impl<K: Kv + Current, C: Clock> KvQueue<K, C> {
-    /// The queues kept in `kv`, under the key `lunarlight-queue`, their time
-    /// read from `clock`, each message claimed for `visibility` and ten in each
-    /// batch. Of the consumers that ask at once, one claims each message. The
-    /// id of one that is done is remembered for a day, so that one sent again
-    /// is known: see [`remembering`](Self::remembering).
+    /// The queues kept in `kv`, each under its name and `lunarlight-queue`,
+    /// their time read from `clock`, each message claimed for `visibility` and
+    /// ten in each batch. Of the consumers that ask at once, one claims each
+    /// message. The id of one that is done is remembered for a day, so that
+    /// one sent again is known: see [`remembering`](Self::remembering).
     ///
     /// The store is [`Current`]. A consumer that settles a message reads its own
     /// claim back, and over old reads would not find it: the verdict would be
@@ -496,8 +516,9 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
         self
     }
 
-    /// The same, kept under `prefix`: for a store that two applications share,
-    /// whose queues may have the same names.
+    /// The same, kept under `prefix`, which follows each queue's name in its
+    /// keys and begins those of the index of their names: for a store that two
+    /// applications share, whose queues may have the same names.
     #[must_use]
     pub fn under(mut self, prefix: Vec<String>) -> Self {
         self.prefix = prefix;
@@ -511,6 +532,60 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
         self.kv.one_wins()
     }
 
+    /// The name of every queue it was sent to, read from the index of their
+    /// names in the order the store pages them: what reaches every queue, as
+    /// an operator's tool that reads what is set aside in each, and in those
+    /// the application no longer names.
+    ///
+    /// A name stays once its queue holds nothing, and reading that queue
+    /// finds nothing. A key in the index that is no queue's name is passed
+    /// over.
+    ///
+    /// # Errors
+    ///
+    /// When the store fails, as [`StoreError`] says.
+    pub async fn names(&self) -> Result<Vec<QueueName>, StoreError> {
+        let under = self.index();
+        let size = PageSize::new(PAGE).map_err(StoreError::refused)?;
+        let (mut names, mut after) = (Vec::new(), None);
+        loop {
+            let page = self.kv.page(&under, after, size).await?;
+            let read = page
+                .keys
+                .iter()
+                .filter_map(|key| match key.strip_prefix(&under[..]) {
+                    Some([name]) => QueueName::new(name).ok(),
+                    _ => None,
+                });
+            names.extend(read);
+            after = page.next;
+            if after.is_none() {
+                return Ok(names);
+            }
+        }
+    }
+
+    /// The prefix of the index of the queues' names.
+    fn index(&self) -> Vec<String> {
+        let mut key = self.prefix.clone();
+        key.push(QUEUES.to_owned());
+        key
+    }
+
+    /// Writes the name of `queue` in the index, where it is not there yet.
+    ///
+    /// It is read first, so that a sending to a queue that is named there
+    /// writes nothing more. Of several that write it at once one does, and
+    /// the others find it written, which is all any of them asks.
+    async fn listed(&self, queue: &QueueName) -> Result<(), StoreError> {
+        let mut key = self.index();
+        key.push(queue.as_str().to_owned());
+        if self.kv.get(&key).await?.is_none() {
+            self.kv.set_if(&key, MARK.as_bytes().to_vec(), None).await?;
+        }
+        Ok(())
+    }
+
     /// Now, in milliseconds since the Unix epoch.
     fn now(&self) -> i64 {
         self.clock.now().as_millisecond()
@@ -521,10 +596,13 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
         usize::try_from(self.batch).unwrap_or(usize::MAX)
     }
 
-    /// The prefix of the messages of `queue` that are kept as `part`.
+    /// The prefix of the messages of `queue` that are kept as `part`, the
+    /// queue's name first, so that each queue is a partition of its own in a
+    /// store that partitions by a key's first part.
     fn of(&self, part: &str, queue: &QueueName) -> Vec<String> {
-        let mut key = self.prefix.clone();
-        key.extend([part.to_owned(), queue.as_str().to_owned()]);
+        let mut key = vec![queue.as_str().to_owned()];
+        key.extend(self.prefix.iter().cloned());
+        key.push(part.to_owned());
         key
     }
 
@@ -1153,9 +1231,14 @@ fn done_at(value: &[u8]) -> Option<i64> {
 /// once, as it was first sent.
 ///
 /// They are written one after the other: where one fails, those before it were
-/// sent, and sending all of them again under their ids sends each once.
+/// sent, and sending all of them again under their ids sends each once. The
+/// queue's name is written in the index of their names before the first of
+/// them, so that no queue holds a message the index does not name.
 impl<K: Kv, C: Clock> Sender for KvQueue<K, C> {
     async fn send(&self, queue: &QueueName, messages: Vec<Outgoing>) -> Result<(), SenderError> {
+        if !messages.is_empty() {
+            self.listed(queue).await?;
+        }
         for message in &messages {
             self.sent(queue, message).await?;
         }

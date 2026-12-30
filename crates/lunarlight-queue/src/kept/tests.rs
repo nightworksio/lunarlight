@@ -32,16 +32,16 @@ fn claimed<K: Kv>(queue: &KvQueue<K, StoppedClock>) -> Vec<String> {
     ids.collect()
 }
 
-/// The names of every key of `kv`, each its parts joined.
+/// The names of every key of the tests' queue in `kv`, each its parts joined.
 fn keys(kv: &FakeKv) -> Vec<String> {
-    let keys = now(kv.keys(&[])).unwrap();
+    let keys = now(kv.keys(&[mail().as_str().to_owned()])).unwrap();
     keys.iter().map(|key| key.join("/")).collect()
 }
 
-/// The entries of the index of every queue of `kv`, each its key's parts
+/// The entries of the index of the tests' queue in `kv`, each its key's parts
 /// joined.
 fn entries(kv: &FakeKv) -> Vec<String> {
-    let under = ["lunarlight-queue", DUE].map(str::to_owned);
+    let under = ["mail", "lunarlight-queue", DUE].map(str::to_owned);
     let keys = now(kv.keys(&under)).unwrap();
     keys.iter().map(|key| key.join("/")).collect()
 }
@@ -60,7 +60,7 @@ fn due(one: &str, at: i64, sent_at: i64, claims: i64) -> Due {
 /// The name of the key of `entry`, under the tests' queue, as [`entries`]
 /// tells it.
 fn listed(entry: &Due) -> String {
-    format!("lunarlight-queue/due/mail/{}", entry.parts().join("/"))
+    format!("mail/lunarlight-queue/due/{}", entry.parts().join("/"))
 }
 
 /// Writes `value` at `key` of `kv`, where nothing is.
@@ -267,9 +267,9 @@ fn a_key_among_the_messages_or_their_marks_that_is_no_message_s_is_passed_over()
     assert_eq!(claimed(&queue), Vec::<String>::new());
     let left = keys(&kv);
     for kept in [
-        "lunarlight-queue/done/mail/x",
-        "lunarlight-queue/held/mail/a/b",
-        "lunarlight-queue/held/mail/no id",
+        "mail/lunarlight-queue/done/x",
+        "mail/lunarlight-queue/held/a/b",
+        "mail/lunarlight-queue/held/no id",
     ] {
         assert!(left.contains(&kept.to_owned()), "{left:?}");
     }
@@ -322,18 +322,22 @@ fn one_done_leaves_its_mark_alone_until_it_is_forgotten() {
     let queue = queue(&kv, &clock, 2).under(vec!["notes".to_owned()]);
     sent(&queue, &["a"]);
     // Its entry: due at the epoch, sent then, and of the claim it was sent with.
-    let entry = "notes/due/mail/8000000000000000/8000000000000000/a/8000000000000000";
-    assert_eq!(keys(&kv), [entry, "notes/held/mail/a"]);
+    let entry = "mail/notes/due/8000000000000000/8000000000000000/a/8000000000000000";
+    assert_eq!(keys(&kv), [entry, "mail/notes/held/a"]);
     let delivery = now(queue.claim(&mail())).unwrap().remove(0);
     assert!(now(queue.settle(&mail(), &delivery.claim(), &Verdict::Done)).unwrap());
-    assert_eq!(keys(&kv), ["notes/done/mail/a"]);
+    assert_eq!(keys(&kv), ["mail/notes/done/a"]);
     sent(&queue, &["a"]);
-    assert_eq!(keys(&kv), ["notes/done/mail/a"]);
+    assert_eq!(keys(&kv), ["mail/notes/done/a"]);
     clock.advance(Duration::from_millis(2));
     let forgotten = |older: u64| now(queue.forget(&mail(), Duration::from_millis(older))).unwrap();
     assert_eq!(forgotten(2), 0);
     assert_eq!(forgotten(1), 1);
     assert_eq!(keys(&kv), Vec::<String>::new());
+    // Its name stays in the index under its prefix, and in no other's.
+    assert_eq!(now(queue.names()).unwrap(), [mail()]);
+    let other = self::queue(&kv, &clock, 2);
+    assert_eq!(now(other.names()).unwrap(), Vec::<QueueName>::new());
 }
 
 /// Leaves the message `one` as a consumer that stopped once it had written that
@@ -357,7 +361,7 @@ fn one_done_whose_consumer_stopped_is_tidied_by_the_next_claim() {
     // It is sent again before anybody tidied it, and is known all the same.
     sent(&queue, &["a"]);
     assert_eq!(claimed(&queue), Vec::<String>::new());
-    assert_eq!(keys(&kv), ["lunarlight-queue/done/mail/a"]);
+    assert_eq!(keys(&kv), ["mail/lunarlight-queue/done/a"]);
     let mark = now(kv.get(&queue.key(DONE, &mail(), &id("a")))).unwrap();
     assert_eq!(mark.unwrap().value, b"lunarlight-queue-1 5");
 }
@@ -371,7 +375,7 @@ fn one_sent_again_beside_its_mark_is_let_go_of_by_whoever_claims_it() {
     let mark = queue.key(DONE, &mail(), &id("a"));
     now(kv.set_if(&mark, b"lunarlight-queue-1 5".to_vec(), None)).unwrap();
     assert_eq!(claimed(&queue), Vec::<String>::new());
-    assert_eq!(keys(&kv), ["lunarlight-queue/done/mail/a"]);
+    assert_eq!(keys(&kv), ["mail/lunarlight-queue/done/a"]);
 }
 
 /// Reads `key` of `kv` until what it answers is what is there: a store that lags
@@ -544,7 +548,7 @@ fn a_verdict_that_could_not_be_tidied_after_is_written_all_the_same() {
         now(queue.settle(&mail(), &delivery.claim(), &Verdict::Done)),
         Ok(true)
     );
-    assert_eq!(keys(&kv), ["lunarlight-queue/held/mail/a"]);
+    assert_eq!(keys(&kv), ["mail/lunarlight-queue/held/a"]);
     // It keeps no other from being claimed, and is not claimed itself.
     sent(&queue, &["b"]);
     assert_eq!(claimed(&queue), ["b"]);
@@ -574,7 +578,7 @@ fn done<K: Kv>(queue: &KvQueue<K, StoppedClock>, ids: &[&str]) {
 
 /// How many marks of messages that are done `kv` keeps.
 fn marks(kv: &FakeKv) -> usize {
-    now(kv.keys(&["lunarlight-queue".to_owned(), DONE.to_owned()]))
+    now(kv.keys(&["mail", "lunarlight-queue", DONE].map(str::to_owned)))
         .unwrap()
         .len()
 }
@@ -604,8 +608,8 @@ fn what_is_done_is_remembered_for_its_while_and_let_go_of_after() {
     clock.advance(HELD_FOR);
     done(&queue, &["b"]);
     let both = [
-        "lunarlight-queue/done/mail/a",
-        "lunarlight-queue/done/mail/b",
+        "mail/lunarlight-queue/done/a",
+        "mail/lunarlight-queue/done/b",
     ];
     assert_eq!(keys(&kv), both);
     clock.advance(Duration::from_millis(1));
@@ -616,8 +620,8 @@ fn what_is_done_is_remembered_for_its_while_and_let_go_of_after() {
     assert_eq!(
         keys(&kv),
         [
-            "lunarlight-queue/done/mail/b",
-            "lunarlight-queue/done/mail/c"
+            "mail/lunarlight-queue/done/b",
+            "mail/lunarlight-queue/done/c"
         ]
     );
 }
@@ -639,15 +643,15 @@ fn a_place_that_cannot_be_read_from_is_let_go_of() {
         let queue = queue(&kv, &clock, 2).remembering(HELD_FOR);
         done(&queue, &["a"]);
         clock.advance(HELD_FOR * 2);
-        let key = ["lunarlight-queue", PLACE, "mail"].map(str::to_owned);
+        let key = ["mail", "lunarlight-queue", PLACE].map(str::to_owned);
         now(kv.set_if(&key, place.into_bytes(), None)).unwrap();
         done(&queue, &["b"]);
         done(&queue, &["c"]);
         assert_eq!(
             keys(&kv),
             [
-                "lunarlight-queue/done/mail/b",
-                "lunarlight-queue/done/mail/c"
+                "mail/lunarlight-queue/done/b",
+                "mail/lunarlight-queue/done/c"
             ]
         );
     }
@@ -759,7 +763,7 @@ fn a_consumer_that_was_overtaken_looks_at_the_marks_after_those() {
     };
     let queue = KvQueue::new(store, clock, HELD_FOR).unwrap();
     done(&queue.batch(2).remembering(HELD_FOR), &["x"]);
-    let left = ["a", "b", "c", "d", "x"].map(|id| format!("lunarlight-queue/done/mail/{id}"));
+    let left = ["a", "b", "c", "d", "x"].map(|id| format!("mail/lunarlight-queue/done/{id}"));
     assert_eq!(keys(&kv), left);
 }
 
@@ -786,7 +790,7 @@ fn marks_are_let_go_of_where_the_place_cannot_be_written() {
     let (kv, clock) = aged();
     let queue = failing(&kv, &clock, Duration::ZERO, PLACE);
     done(&queue.batch(2).remembering(HELD_FOR), &["x"]);
-    let left = ["e", "f", "x"].map(|id| format!("lunarlight-queue/done/mail/{id}"));
+    let left = ["e", "f", "x"].map(|id| format!("mail/lunarlight-queue/done/{id}"));
     assert_eq!(keys(&kv), left);
 }
 
@@ -819,7 +823,7 @@ fn a_batch_of_more_than_a_page_looks_at_more_marks_than_a_page() {
     assert_eq!(marks(&kv), 150);
     clock.advance(HELD_FOR * 2);
     done(&queue, &["z"]);
-    assert_eq!(keys(&kv), ["lunarlight-queue/done/mail/z"]);
+    assert_eq!(keys(&kv), ["mail/lunarlight-queue/done/z"]);
 }
 
 #[test]
@@ -862,9 +866,9 @@ fn an_entry_that_leads_to_no_message_waiting_under_it_is_let_go_of() {
     assert_eq!(
         keys(&kv),
         [
-            "lunarlight-queue/done/mail/b",
+            "mail/lunarlight-queue/done/b",
             claimed_a.as_str(),
-            "lunarlight-queue/held/mail/a"
+            "mail/lunarlight-queue/held/a"
         ]
     );
 }
@@ -911,7 +915,7 @@ fn each_claim_looks_over_the_messages_after_those_the_last_one_looked_over() {
     });
     now(queue.send(&mail(), late.to_vec())).unwrap();
     removed(&kv, &queue.entry(&mail(), &due("c", 3_600_000, 0, 0)));
-    let place = "lunarlight-queue/looked/mail".to_owned();
+    let place = "mail/lunarlight-queue/looked".to_owned();
     // One message is looked over by each claim, the place moved on past it,
     // and the place is let go of once the last was.
     for looked in [true, true, false] {
@@ -1155,4 +1159,58 @@ fn a_verdict_moves_its_message_s_entry_to_where_it_is_due_or_lets_go_of_it() {
     );
     clock.advance(HELD_FOR);
     assert_eq!(claimed(&queue), ["b", "d"]);
+}
+
+#[test]
+fn a_queue_is_named_in_the_index_before_its_first_message_is_kept() {
+    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let queue = queue(&kv, &clock, 2);
+    now(queue.send(&mail(), Vec::new())).unwrap();
+    assert_eq!(now(kv.keys(&[])).unwrap(), Vec::<Vec<String>>::new());
+    // Where the index cannot be written, no message is.
+    let unnamed = failing(&kv, &clock, Duration::ZERO, QUEUES);
+    assert!(now(mail_queue().send(&unnamed, id("a"), &note("a"))).is_err());
+    assert_eq!(now(kv.keys(&[])).unwrap(), Vec::<Vec<String>>::new());
+    sent(&queue, &["a"]);
+    let entry = ["lunarlight-queue", QUEUES, "mail"].map(str::to_owned);
+    let all = now(kv.keys(&[])).unwrap();
+    assert_eq!(
+        all.iter().map(|key| key.join("/")).collect::<Vec<_>>(),
+        [
+            "lunarlight-queue/queue_names/mail",
+            listed(&due("a", 0, 0, 0)).as_str(),
+            "mail/lunarlight-queue/held/a",
+        ]
+    );
+    let named = now(kv.get(&entry)).unwrap().unwrap();
+    assert_eq!(named.value, b"lunarlight-queue-1");
+    // A queue named there already writes nothing more in the index.
+    sent(&unnamed, &["b"]);
+    assert_eq!(now(kv.get(&entry)).unwrap(), Some(named));
+    assert_eq!(claimed(&queue), ["a", "b"]);
+    assert_eq!(now(queue.names()).unwrap(), [mail()]);
+}
+
+#[test]
+fn every_queue_is_named_from_every_page_of_the_index_and_nothing_else() {
+    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let queue = queue(&kv, &clock, 2);
+    let names: Vec<QueueName> = (0..=PAGE)
+        .map(|n| QueueName::new(&format!("q{n:03}")).unwrap())
+        .collect();
+    for name in &names {
+        let message = mail_queue().outgoing(id("a"), &note("a")).unwrap();
+        now(queue.send(name, vec![message])).unwrap();
+    }
+    let index = ["lunarlight-queue", QUEUES];
+    let foreign: [&[&str]; 3] = [
+        &index,
+        &[index[0], index[1], "Mail"],
+        &[index[0], index[1], "q", "a"],
+    ];
+    for foreign in foreign {
+        let key: Vec<String> = foreign.iter().copied().map(str::to_owned).collect();
+        now(kv.set_if(&key, b"x".to_vec(), None)).unwrap().unwrap();
+    }
+    assert_eq!(now(queue.names()).unwrap(), names);
 }
