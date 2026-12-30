@@ -108,7 +108,16 @@ export async function answer(input: Fields): Promise<unknown> {
     }
     if (path.startsWith('x509/chain/')) {
         return chained(
-            fields(input, ['case', 'chain', 'roots', 'now', 'accepted', 'keys_dates', 'lists']),
+            fields(input, [
+                'case',
+                'chain',
+                'roots',
+                'now',
+                'accepted',
+                'keys_dates',
+                'roots_dates',
+                'lists',
+            ]),
         );
     }
     if (path.startsWith('x5c/')) {
@@ -332,6 +341,9 @@ async function chained(input: Fields): Promise<unknown> {
     if (input['keys_dates'] === false) {
         check = check.ignoringTheKeysDates();
     }
+    if (input['roots_dates'] === false) {
+        check = check.ignoringTheRootsDates();
+    }
     if ('lists' in input) {
         const lists = list(input['lists']);
         check = check.against(lists.map((one) => x509.RevocationList.read(bytes(one))));
@@ -364,7 +376,11 @@ async function issued(input: Fields): Promise<unknown> {
     if (!certificate.key().equals(certified)) {
         throw new TypeError('a certificate issued is for the key it was asked for');
     }
-    const check = new x509.Check([holder], new Date(certificate.notBefore() * 1000));
+    // It is checked at its own first second, which may be before the authority's.
+    const check = new x509.Check(
+        [holder],
+        new Date(certificate.notBefore() * 1000),
+    ).ignoringTheRootsDates();
     await check.verify(verify, [certificate]);
     return signedPart(certificate, holder.key());
 }
