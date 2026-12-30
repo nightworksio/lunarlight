@@ -14,10 +14,9 @@ pub struct Undrawn;
 
 impl Random for Undrawn {
     fn fill(&self, _: &mut [u8]) -> Result<(), RandomError> {
-        let detail = "Undrawn draws nothing: it stands where no source is needed";
-        Err(RandomError::Unavailable {
-            detail: detail.to_owned(),
-        })
+        Err(RandomError::unavailable(
+            "Undrawn draws nothing: it stands where no source is needed",
+        ))
     }
 }
 

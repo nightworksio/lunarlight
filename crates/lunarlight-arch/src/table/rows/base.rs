@@ -36,8 +36,9 @@ pub(super) const BASE: &[Component] = &[
     },
     // The system source of random bytes asks the host through getrandom,
     // which the workspace's file does not ban. Its port is written by
-    // `port` in the same way.
-    at(1, core("lunarlight-rand", Layer::Base)),
+    // `port` in the same way, and what the host said is held as
+    // `withheld`'s `Quoted`, a rank below it.
+    at(2, core("lunarlight-rand", Layer::Base)),
     // A text's lines and places, and why a reader refused one, which it says
     // through `said`, a rank below it. Its graphemes end where `unicode`,
     // a rank below it too, ends them.

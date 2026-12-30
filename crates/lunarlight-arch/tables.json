@@ -245,7 +245,7 @@
     "promql": 0,
     "prose": 0,
     "queue": 3,
-    "rand": 1,
+    "rand": 2,
     "re2": 1,
     "redact": 0,
     "registry": 0,
