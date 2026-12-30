@@ -53,6 +53,7 @@ mod component {
         let receipts = vec!["receipts".to_owned()];
         let once = Once::new(MemoryKv::new(), host.clock(), host.random(), receipts);
         let app = conformance::streaming(conformance::application(limiter, once)?)?;
+        let app = conformance::later(app)?;
         // The stand-in is on the machine's own loopback, and its key opens
         // nothing else.
         let http = host.egress(Policy::STANDARD.outward(Outward::InternalAllowed))?;
