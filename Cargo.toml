@@ -203,6 +203,7 @@ lunarlight-typed = { path = "crates/lunarlight-typed", version = "0.0.0" }
 lunarlight-unicode = { path = "crates/lunarlight-unicode", version = "0.0.0" }
 lunarlight-units = { path = "crates/lunarlight-units", version = "0.0.0" }
 lunarlight-url = { path = "crates/lunarlight-url", version = "0.0.0" }
+lunarlight-vendors = { path = "crates/lunarlight-vendors", version = "0.0.0" }
 lunarlight-version = { path = "crates/lunarlight-version", version = "0.0.0" }
 lunarlight-webhook = { path = "crates/lunarlight-webhook", version = "0.0.0" }
 lunarlight-webhook-sender = { path = "crates/lunarlight-webhook-sender", version = "0.0.0" }

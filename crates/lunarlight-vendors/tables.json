@@ -1,0 +1,21 @@
+{
+  "GOOGLE": {
+    "ACCESS_TOKEN_EXPIRED": "unauthorized",
+    "API_KEY_INVALID": "unauthorized",
+    "BILLING_DISABLED": "quota",
+    "DEADLINE_EXCEEDED": "failed",
+    "INTERNAL": "failed",
+    "PERMISSION_DENIED": "unauthorized",
+    "RATE_LIMIT_EXCEEDED": "rate_limited",
+    "RESOURCE_EXHAUSTED": "rate_limited",
+    "SERVICE_DISABLED": "unauthorized",
+    "UNAUTHENTICATED": "unauthorized",
+    "UNAVAILABLE": "overloaded",
+    "backendError": "failed",
+    "dailyLimitExceeded": "quota",
+    "keyInvalid": "unauthorized",
+    "quotaExceeded": "quota",
+    "rateLimitExceeded": "rate_limited",
+    "userRateLimitExceeded": "rate_limited"
+  }
+}
