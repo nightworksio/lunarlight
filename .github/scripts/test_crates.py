@@ -25,17 +25,20 @@ CARGO = """#!/usr/bin/env python3
 import json, os, pathlib, sys
 arguments = sys.argv[1:]
 with open(os.environ["CALLS"], "a") as calls:
-    calls.write(" ".join(arguments) + " token=" + os.environ.get("CARGO_REGISTRY_TOKEN", "") + "\\n")
+    calls.write(" ".join(arguments) + " token=" + os.environ.get("CARGO_REGISTRY_TOKEN", "")
+                + "".join(" " + name for name in os.environ if name.startswith("ACTIONS_ID_TOKEN")) + "\\n")
 if arguments[0] == "metadata":
     print(open(os.environ["METADATA"]).read())
     sys.exit(0)
-name = arguments[arguments.index("-p") + 1]
+names = [arguments[at + 1] for at, each in enumerate(arguments) if each == "-p"]
+name = names[0]
 if arguments[0] == "package":
     target = pathlib.Path(os.environ["LICENSED"])
     out = pathlib.Path(os.environ["ROOT"]) / "target/package"
     out.mkdir(parents=True, exist_ok=True)
-    (out / f"{name}-0.1.0.crate").write_bytes(target.read_bytes())
-    sys.exit(0)
+    for each in names:
+        (out / f"{each}-0.1.0.crate").write_bytes(target.read_bytes())
+    sys.exit(int(os.environ.get("FAIL_PACKAGE", "0")))
 refused = pathlib.Path(os.environ["CALLS"] + "." + name)
 if os.environ.get("REFUSE") == name and not refused.exists():
     refused.write_text("")
@@ -180,11 +183,14 @@ class Publish(unittest.TestCase):
         path.write_text("".join(json.dumps({"name": name, "vers": v}) + "\n" for v in versions))
 
     def published(self, **variables) -> subprocess.CompletedProcess:
+        return self.published_by("publish", **variables)
+
+    def published_by(self, command: str, **variables) -> subprocess.CompletedProcess:
         environment = {**os.environ, "CARGO": str(self.top / "bin/cargo"), "CALLS": str(self.calls),
                        "METADATA": str(self.top / "metadata.json"), "ROOT": str(self.root),
                        "LICENSED": str(self.licensed), "CRATES_INDEX": self.index.as_uri(),
                        "CARGO_REGISTRY_TOKEN": "a-token-of-its-own", **variables}
-        return subprocess.run([sys.executable, str(self.root / ".github/scripts/crates.py"), "publish"],
+        return subprocess.run([sys.executable, str(self.root / ".github/scripts/crates.py"), command],
                               env=environment, capture_output=True, text=True, check=False)
 
     def called(self) -> list[str]:
@@ -196,10 +202,10 @@ class Publish(unittest.TestCase):
         self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
         self.assertIn("crates.io holds lunarlight-a 0.1.0 already", ran.stdout)
         self.assertEqual(self.called(), [
-            "package -p lunarlight-b --allow-dirty --no-verify token=a-token-of-its-own",
-            "publish -p lunarlight-b --allow-dirty token=a-token-of-its-own",
-            "package -p lunarlight-c --allow-dirty --no-verify token=a-token-of-its-own",
-            "publish -p lunarlight-c --allow-dirty token=a-token-of-its-own",
+            "package -p lunarlight-b --allow-dirty --no-verify token=",
+            "publish -p lunarlight-b --allow-dirty --no-verify token=a-token-of-its-own",
+            "package -p lunarlight-c --allow-dirty --no-verify token=",
+            "publish -p lunarlight-c --allow-dirty --no-verify token=a-token-of-its-own",
         ])
         self.assertIn("lunarlight-b is published without its dev-dependencies lunarlight-c", ran.stdout)
         self.assertNotIn("a-token-of-its-own", ran.stdout + ran.stderr)
@@ -231,7 +237,7 @@ class Publish(unittest.TestCase):
         ran = self.published(REFUSE="lunarlight-b", AFTER=after, DEADLINE="1")
         self.assertEqual(ran.returncode, 1)
         self.assertIn("run the failed job again", ran.stdout)
-        self.assertNotIn("publish -p lunarlight-c --allow-dirty token=a-token-of-its-own", self.called())
+        self.assertFalse(any(line.startswith("publish -p lunarlight-c") for line in self.called()))
         self.assertIn("lunarlight-c.workspace = true", (self.root / "crates/lunarlight-b/Cargo.toml").read_text())
 
     def test_a_crate_crates_io_refuses_or_packed_without_its_licences_stops_the_run(self):
@@ -291,7 +297,22 @@ class Publish(unittest.TestCase):
         ])
         self.assertIn("::add-mask::a-handed-token", ran.stdout)
         self.assertEqual(ran.stdout.count("a-handed-token"), 1)
-        self.assertTrue(all(line.endswith("token=a-handed-token") for line in self.called()))
+        # cargo is never handed the means to ask for an OIDC token, and the
+        # token goes to the upload alone, which builds nothing.
+        self.assertEqual([line for line in self.called() if line.startswith("publish")],
+                         ["publish -p lunarlight-a --allow-dirty --no-verify token=a-handed-token",
+                          "publish -p lunarlight-b --allow-dirty --no-verify token=a-handed-token",
+                          "publish -p lunarlight-c --allow-dirty --no-verify token=a-handed-token"])
+        self.assertTrue(all(line.endswith(" token=") for line in self.called() if not line.startswith("publish")))
+
+    def test_every_crate_is_built_from_its_package_at_once_with_no_token(self):
+        ran = self.published_by("verify", ACTIONS_ID_TOKEN_REQUEST_URL="http://nowhere",
+                                ACTIONS_ID_TOKEN_REQUEST_TOKEN="a")
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertEqual(self.called(),
+                         ["package -p lunarlight-a -p lunarlight-b -p lunarlight-c --allow-dirty token="])
+        self.assertEqual((self.root / "crates/lunarlight-c/LICENSE-MIT").read_text(), "LICENSE-MIT\n")
+        self.assertEqual(self.published_by("verify", FAIL_PACKAGE="101").returncode, 1)
 
     def test_without_a_token_or_a_way_to_prove_itself_nothing_is_published(self):
         ran = self.published(CARGO_REGISTRY_TOKEN="", ACTIONS_ID_TOKEN_REQUEST_URL="")

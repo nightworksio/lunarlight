@@ -188,22 +188,30 @@ jobs:
           gh release upload "$TAG" "$sbom" --clobber --repo "$REPOSITORY"
 
   # The crates crates.io would take, in the order they are published, with
-  # the dev-dependencies a crate is published without (crates.py plan).
-  crates-plan:
+  # the dev-dependencies a crate is published without (crates.py plan), and
+  # each packed with its licences and built from its package (crates.py
+  # verify). Building runs the code of every dependency, so this job holds
+  # no secret, is in no environment and may ask for no OIDC token.
+  crates-verify:
     if: ${{ !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
     needs: ref
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 120
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag || github.event.release.tag_name || github.sha }}
           persist-credentials: false
       - run: .github/scripts/crates.py plan
+      # Every crate is built from its package, all in one target directory.
+      - uses: ./.github/actions/free-disk # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+      - run: .github/scripts/crates.py verify
 
   # crates.io, each crate once, in that order, each packed with its licences
-  # and built from the package before it is taken (crates.py publish). A
-  # crate crates.io holds is published by trusted publishing; a crate it
+  # and uploaded as crates-verify built it, with nothing built here, where
+  # the token is (crates.py publish). A crate crates.io holds is published by trusted publishing; a crate it
   # does not hold yet needs CARGO_REGISTRY_TOKEN, a secret of the
   # environment crates that is set for a release that brings one. crates.io
   # creates five new crates at once and one more each ten minutes, so the
@@ -211,7 +219,7 @@ jobs:
   # is there. Nothing is published before 0.1.0.
   crates-publish:
     if: ${{ inputs.tag && contains(format(' {0} ', inputs.registries), ' crates ') && !startsWith(inputs.tag, 'check-v') && !startsWith(github.event.release.tag_name, 'check-v') }}
-    needs: [ref, crates-plan]
+    needs: [ref, crates-verify]
     runs-on: ubuntu-latest
     timeout-minutes: 355
     environment: crates
@@ -225,9 +233,6 @@ jobs:
           persist-credentials: false
       - id: gate
         run: .github/scripts/publishes.sh crates
-      # Each crate is built as it is packed, all in one target directory.
-      - if: steps.gate.outputs.publish == 'yes'
-        uses: ./.github/actions/free-disk # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - if: steps.gate.outputs.publish == 'yes'
         run: .github/scripts/crates.py publish
         env:

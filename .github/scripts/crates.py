@@ -5,7 +5,10 @@ their dependencies ask (release.yml's crates-publish).
     crates.py plan      each crate that is published, in that order, one
                         to a line, with the dev-dependencies a crate is
                         published without
-    crates.py publish   each crate the index does not hold at its version
+    crates.py verify    every crate that is published packed and built from
+                        its package, all at once, by cargo package
+    crates.py publish   each crate the index does not hold at its version,
+                        uploaded as it is packed, with nothing built
 
 A crate is published where cargo would publish it to crates.io: every one
 but those that say `publish = false`. A crate comes after each crate it
@@ -28,6 +31,13 @@ failed job again goes on.
 Before a crate is packed, both licences and NOTICE.md are written beside
 its manifest (licences.py put), and the packed crate is held to them
 (licences.py check).
+
+Building a crate runs the code of its dependencies, build scripts and
+macros, so nothing is built where a token is: `verify` builds each package
+in a job that holds no secret and may ask for no OIDC token, and `publish`
+uploads with `--no-verify`. cargo is never given the run's means to ask
+for an OIDC token, and the registry's token is given to `cargo publish`
+alone.
 
 The token is CARGO_REGISTRY_TOKEN where it is set, which a crate that
 crates.io does not hold yet needs. Otherwise the run proves to crates.io
@@ -164,10 +174,17 @@ def again(output: str) -> datetime | None:
     return email.utils.parsedate_to_datetime(found.group(1)) if found else None
 
 
+# What cargo is never handed: the token, but to the one call that uploads,
+# and the run's means to ask for an OIDC token.
+WITHHELD = ("CARGO_REGISTRY_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_URL", "ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+
+
 def cargo(*arguments: str, token: str = "") -> subprocess.CompletedProcess:
     command = [os.environ.get("CARGO", "cargo"), *arguments]
     print(f"crates: {' '.join(command)}", flush=True)
-    environment = {**os.environ, "CARGO_REGISTRY_TOKEN": token}
+    environment = {name: value for name, value in os.environ.items() if name not in WITHHELD}
+    if token:
+        environment["CARGO_REGISTRY_TOKEN"] = token
     done = subprocess.run(command, cwd=ROOT, env=environment, capture_output=True, text=True, check=False)
     sys.stdout.write(done.stdout)
     sys.stderr.write(done.stderr)
@@ -229,6 +246,22 @@ def plan() -> int:
     return 0
 
 
+def verify() -> int:
+    """Every crate that is published, packed and built from its package in
+    one call, which reads the others from what it packs, before crates.io
+    holds any of them."""
+    order = ordered(published(metadata()))
+    for crate, _ in order:
+        subprocess.run([sys.executable, str(SCRIPTS / "licences.py"), "put", str(crate.manifest.parent)], check=True)
+    names = [argument for crate, _ in order for argument in ("-p", crate.name)]
+    if cargo("package", *names, "--allow-dirty").returncode != 0:
+        raise Stop("a crate cannot be packed or built from its package")
+    archives = [ROOT / "target/package" / f"{crate.name}-{crate.version}.crate" for crate, _ in order]
+    subprocess.run([sys.executable, str(SCRIPTS / "licences.py"), "check", *map(str, archives)], check=True)
+    print(f"crates: all {len(order)} crates are built from their packages")
+    return 0
+
+
 def publish_one(crate: Crate, left: list[str], token: str, deadline: float) -> None:
     held = versions(crate.name)
     if held is not None and crate.version in held:
@@ -242,13 +275,13 @@ def publish_one(crate: Crate, left: list[str], token: str, deadline: float) -> N
         if absent:
             print(f"crates: {crate.name} is published without its dev-dependencies {', '.join(absent)}")
             crate.manifest.write_text(without(original, absent))
-        packed = cargo("package", "-p", crate.name, "--allow-dirty", "--no-verify", token=token)
+        packed = cargo("package", "-p", crate.name, "--allow-dirty", "--no-verify")
         if packed.returncode != 0:
             raise Stop(f"{crate.name} cannot be packed")
         archive = ROOT / "target/package" / f"{crate.name}-{crate.version}.crate"
         subprocess.run([sys.executable, str(SCRIPTS / "licences.py"), "check", str(archive)], check=True)
         while True:
-            done = cargo("publish", "-p", crate.name, "--allow-dirty", token=token)
+            done = cargo("publish", "-p", crate.name, "--allow-dirty", "--no-verify", token=token)
             if done.returncode == 0:
                 return
             when = again(done.stdout + done.stderr)
@@ -280,7 +313,7 @@ def publish() -> int:
 
 
 def main(arguments: list[str]) -> int:
-    commands = {"plan": plan, "publish": publish}
+    commands = {"plan": plan, "verify": verify, "publish": publish}
     if len(arguments) != 1 or arguments[0] not in commands:
         print(__doc__, file=sys.stderr)
         return 2

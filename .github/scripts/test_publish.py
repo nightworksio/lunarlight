@@ -105,6 +105,17 @@ class Workflow(unittest.TestCase):
         self.assertIn("run: .github/scripts/publishes.sh pypi\n", pypi)
         self.assertNotIn("Do Not Upload", RELEASE)
 
+    def test_the_crates_are_built_where_no_secret_is_and_uploaded_where_nothing_is_built(self):
+        jobs = dict(re.findall(r"(?m)^  ([a-z-]+):\n((?:    .*\n|\n)*)", RELEASE.split("\njobs:\n", 1)[1]))
+        verify, publish = jobs["crates-verify"], jobs["crates-publish"]
+        self.assertIn("run: .github/scripts/crates.py verify\n", verify)
+        for held in ("secrets.", "environment:", "id-token", "write"):
+            self.assertNotIn(held, verify)
+        self.assertIn("needs: [ref, crates-verify]", publish)
+        runs = re.findall(r"(?m)^        run: (.+)$", publish)
+        self.assertEqual(runs, [".github/scripts/publishes.sh crates", ".github/scripts/crates.py publish"])
+        self.assertNotIn("uses: ./", publish)
+
     def test_each_python_distribution_is_uploaded_by_a_job_and_none_says_it_may_not_be(self):
         listed = re.search(r"(?m)^        package: \[(.+)\]$", RELEASE).group(1).split(", ")
         packages = sorted(path.parent.name for path in (ROOT / "packages/python").glob("*/pyproject.toml"))
