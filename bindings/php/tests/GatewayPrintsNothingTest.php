@@ -69,10 +69,7 @@ final class GatewayPrintsNothingTest extends TestCase
             ],
             Gateway\Limits::class => [static fn(): object => new Gateway\Limits()->bytes(64), ...$held],
             Gateway\Lost::class => [
-                static fn(): object => self::slack()->answered(
-                    Millis::at(100),
-                    HttpError::of(UnansweredKind::TimedOut, Slack\Session::API, 'it took too long'),
-                )[0]->lost ?? throw new Error('a loss says why'),
+                static fn(): object => self::unanswered()->lost ?? throw new Error('a loss says why'),
                 ...$held,
             ],
             Discord\Identify::class => [
@@ -180,6 +177,21 @@ final class GatewayPrintsNothingTest extends TestCase
     private static function slack(): Slack\Session
     {
         return new Slack\Session(Secret::of(self::TOKEN), new Slack\Settings(), new Randomizer(new Draws([])));
+    }
+
+    /**
+     * The loss of a request for a connection nothing answered. The session asks first, as an
+     * answer that comes while no request is out changes nothing.
+     */
+    private static function unanswered(): Slack\Effect
+    {
+        $session = self::slack();
+        $session->start();
+
+        return $session->answered(
+            Millis::at(100),
+            HttpError::of(UnansweredKind::TimedOut, Slack\Session::API, 'it took too long'),
+        )[0];
     }
 
     /** The connection Slack named, whose address carries a ticket. */
