@@ -152,12 +152,11 @@ lunarlight-spa.workspace = true
 lunarlight-mcp.workspace = true
 lunarlight-moth-mcp.workspace = true
 lunarlight-oauth.workspace = true
-# The statements and the migrations of the starter project.
-lunarlight-moth-sql.workspace = true
+# The statements a test runs over the database the host opened.
 lunarlight-sql.workspace = true
 # The rate limits' buckets and the keys of requests, kept in the database
-# the host opened, and the lease the starter project's migrations run under.
-lunarlight-store = { workspace = true, features = ["lease", "limit", "once"] }
+# the host opened.
+lunarlight-store = { workspace = true, features = ["limit", "once"] }
 # The events the tests' streams are handed.
 lunarlight-sse.workspace = true
 # The fakes: a clock and its timer, the answers of a server, scripted

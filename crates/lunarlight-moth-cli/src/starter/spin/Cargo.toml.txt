@@ -1,0 +1,22 @@
+[package]
+name = "{{name}}"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# A Spin component, and the library its tests ask.
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+http = "1"
+lunarlight-contract = { git = "https://github.com/nightworksio/lunarlight" }
+lunarlight-moth = { git = "https://github.com/nightworksio/lunarlight" }
+lunarlight-moth-contract = { git = "https://github.com/nightworksio/lunarlight" }
+lunarlight-moth-spin = { git = "https://github.com/nightworksio/lunarlight" }
+lunarlight-store = { git = "https://github.com/nightworksio/lunarlight" }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt"] }

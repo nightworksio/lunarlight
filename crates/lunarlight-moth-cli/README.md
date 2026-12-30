@@ -132,11 +132,14 @@ its one command, `new NAME [--host HOST]`, writes a small, complete
 project into a directory named for it, through the files port.
 
 The project is an API that keeps notes: a group of routes behind a
-middleware, a body held to its type, a table with its migration and its
-row, a test that asks the application with no server, and the contract
-its clients are held to. `--host` names what serves it, and `tokio`, a
-native process, is the default and the one host a project is written
-for.
+middleware, a body held to its type, notes kept in a key-value store, a
+test that asks the application with no server, and the contract its
+clients are held to.
+
+`--host` names what serves it: `tokio`, a native process, the default;
+`workers`; `spin`; `lambda`; or `fastly`. The application is the same
+file on each, and the host's glue and the files it deploys from are
+written beside it.
 
 The name is the project's directory and its crate at once, so it is one
 both take on every platform, as `Starter::new` says. A directory of
