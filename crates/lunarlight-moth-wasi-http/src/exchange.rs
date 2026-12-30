@@ -4,12 +4,11 @@
 
 use std::task::{Context, Poll};
 
-use http::Request;
 use lunarlight_clock::SystemClock;
-use lunarlight_moth::handover::{Received, Sent, Target, TrustedHeaders};
+use lunarlight_moth::handover::{HostBody, Received, Sent, Target, TrustedHeaders};
 use lunarlight_moth::{
-    App, BodySource, Connection, Level, Limits, Line, Pieces, PolledTimer, Stalled, Taken, Unread,
-    Unserved, run,
+    App, BodySource, Level, Limits, Line, Pieces, PolledTimer, Stalled, Taken, Unread, Unserved,
+    run,
 };
 use wasip2::exports::http::incoming_handler::{IncomingRequest, ResponseOutparam};
 use wasip2::http::types::{Fields, IncomingBody, OutgoingBody, OutgoingResponse};
@@ -94,26 +93,17 @@ pub fn answer<C: Send + Sync + 'static>(
     };
     let method = parts.method.clone();
     let until = Until::after(app.most_read().within());
-    let answer = if app.reads_pieces(&parts) {
-        let request = Request::from_parts(parts, Asked::of(request, until));
-        run(app.answer_pieces(request, PolledTimer(SystemClock), None))
-    } else {
-        match read(request, app.taken(&parts.headers), &until) {
-            Ok(body) => run(app.answer(Request::from_parts(parts, body))),
-            Err(unread) => {
+    let body = Given { request, until };
+    let answered = run(app.answer_from(parts, body, PolledTimer(SystemClock), None));
+    match answered {
+        Ok(handed) => {
+            if let Some(unread) = handed.unread {
                 let why = went(unread);
                 let line = format!("{}: its body {why}", Unserved::Unread);
                 notes.push(app.host_line(Level::Warning, &line));
-                run(app.answer_unread(Request::from_parts(parts, ()), unread))
             }
-        }
-    };
-    match answer {
-        Ok(mut response) => {
-            let pieces = match Connection::taken(&mut response) {
-                Some(Connection::Body(pieces)) => Some(pieces),
-                _ => None,
-            };
+            let response = handed.response;
+            let pieces = Pieces::held_by(&response);
             // A host of `wasi:http` holds a body to its length, and fails an
             // answer whose body is shorter, as that of a `HEAD` is.
             Exchange {
@@ -159,6 +149,27 @@ fn received(request: &IncomingRequest) -> Received {
     fields.fold(Received::of(method, target), |received, (name, value)| {
         received.field(name, value)
     })
+}
+
+/// The body of `request`, which the host is asked for as the application
+/// reads it, and read no longer than `until`.
+struct Given<'r> {
+    request: &'r IncomingRequest,
+    until: Until,
+}
+
+impl HostBody for Given<'_> {
+    type Pieces = Asked;
+
+    fn whole(self, taken: Taken) -> impl Future<Output = Result<Vec<u8>, Unread>> + Send {
+        // The host's calls wait in the host, so the body is read here, and
+        // what is handed back is ready when it is first polled.
+        std::future::ready(read(self.request, taken, &self.until))
+    }
+
+    fn pieces(self) -> Asked {
+        Asked::of(self.request, self.until)
+    }
 }
 
 /// The body of `request`, read into `taken` as far as it reads one, or why
