@@ -162,7 +162,7 @@ files = [
 [[crate]]
 package = "lunarlight-moth-fetch-handler"
 tests = "workerd"
-test-packages = ["lunarlight-moth-fetch"]
+test-packages = ["lunarlight-moth-fetch", "lunarlight-moth-workers"]
 files = [
     "crates/lunarlight-moth-fetch-handler/src/asked.rs",
     "crates/lunarlight-moth-fetch-handler/src/given.rs",
@@ -198,7 +198,6 @@ files = [
 package = "lunarlight-moth-workers"
 tests = "workerd"
 files = [
-    "crates/lunarlight-moth-workers/src/asked.rs",
     "crates/lunarlight-moth-workers/src/connections.rs",
     "crates/lunarlight-moth-workers/src/console.rs",
     "crates/lunarlight-moth-workers/src/dataset.rs",

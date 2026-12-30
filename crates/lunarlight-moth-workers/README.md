@@ -178,6 +178,17 @@ done.
 A Durable Object begins it beside the answer, as an object runs until
 the work it began is done.
 
+## A job an answer wakes
+
+A handler that leaves a job to be run later puts a
+`Wake` on its answer. The Worker waits for its
+instant within the request's `waitUntil` and then fires the job, and
+the work after it.
+
+The platform keeps an isolate for a bounded time after its answer, so a
+job whose instant is further off than that is cut with no word: one that
+must run then is set as a Durable Object's alarm by the handler itself.
+
 ## Metrics in Analytics Engine
 
 `Analytics` writes a `lunarlight-trace` meter's points to a dataset of

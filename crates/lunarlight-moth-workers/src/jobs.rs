@@ -4,24 +4,13 @@ use std::fmt;
 use std::time::{Duration, SystemTime};
 
 use lunarlight_moth::JobError;
+use lunarlight_moth_fetch_handler::instant;
 
 use crate::application::Application;
 
 /// How often the cron trigger fires unless the Worker says otherwise: each
 /// minute, `* * * * *`, the finest a cron trigger fires.
 pub(crate) const MINUTE: Duration = Duration::from_secs(60);
-
-/// The time `milliseconds` after the Unix epoch, where it is a time: a
-/// whole number of milliseconds, none before the epoch.
-///
-/// The runtime hands a firing's time over as JavaScript's number of
-/// milliseconds, which is read back through its decimal writing: one that
-/// is not a whole number, or is negative, infinite or not a number, is
-/// written as no `u64` is.
-pub(crate) fn instant(milliseconds: f64) -> Option<SystemTime> {
-    let milliseconds = milliseconds.to_string().parse::<u64>().ok()?;
-    SystemTime::UNIX_EPOCH.checked_add(Duration::from_millis(milliseconds))
-}
 
 /// Why the jobs of a firing were not all run.
 #[derive(Debug, Clone, PartialEq, Eq)]

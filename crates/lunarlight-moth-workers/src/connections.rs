@@ -13,6 +13,7 @@ use http::request::Parts;
 use js_sys::{Date, Object as Dictionary, Promise, Uint8Array};
 use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_moth::{Publisher, Refusal, Wiring};
+use lunarlight_moth_fetch_handler::instant;
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_store_durable_object::DurableObject;
 use lunarlight_store_js::message;
@@ -22,7 +23,6 @@ use worker::web_sys::WebSocket;
 use worker::worker_sys::{DurableObjectState, DurableObjectStorage};
 
 use crate::alarm::{Unset, set_for};
-use crate::jobs::instant;
 
 /// What a handler of a connection does, which the object waits for before
 /// it takes the connection's next event.

@@ -1,7 +1,8 @@
 // Builds the example `conformance_worker`, the application every host is held to, into
 // a Worker, with this crate's worker.js as its main module, runs it inside workerd,
-// and asks it the shared suite of vectors/moth/hosts/ over HTTP, and then for a body
-// without end, whose source is to hear that it is let go of; prints that it conforms,
+// and asks it the shared suite of vectors/moth/hosts/ over HTTP, then for a body
+// without end, whose source is to hear that it is let go of, and for a job its answer
+// wakes, which is to run at its instant; prints that it conforms,
 // or each answer that was not the one its case expects.
 //
 // Miniflare is found in the directory LUNARLIGHT_MINIFLARE names, as tests/workerd.mjs
@@ -110,6 +111,14 @@ try {
     if (over.status !== 413) failures.push(`a body without end: ${over.status}, not 413`);
     for (let tried = 0; tried < 50 && !log.includes(LET_GO); tried++) await sleep(100);
     if (!log.includes(LET_GO)) failures.push("the source of a body that is read no further is not told so");
+    // A job an answer wakes runs at its instant, within the request's `waitUntil`.
+    const ticked = log.length;
+    const at = Date.now() + 200;
+    const woken = await send({ method: "POST", path: `/wake?at=${at}`, headers: [["host", "localhost"]], body: "" });
+    if (woken.status !== 200) failures.push(`an answer that wakes a job: ${woken.status}, not 200`);
+    for (let tried = 0; tried < 50 && !log.slice(ticked).includes("ticked"); tried++) await sleep(100);
+    if (!log.slice(ticked).includes("ticked")) failures.push("the job an answer woke did not run");
+    else if (Date.now() < at) failures.push("the job an answer woke ran before its instant");
     said(failures);
   } finally {
     await worker.dispose();

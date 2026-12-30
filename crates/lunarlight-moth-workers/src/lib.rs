@@ -176,6 +176,17 @@
 //! A Durable Object begins it beside the answer, as an object runs until
 //! the work it began is done.
 //!
+//! # A job an answer wakes
+//!
+//! A handler that leaves a job to be run later puts a
+//! [`Wake`](lunarlight_moth::Wake) on its answer. The Worker waits for its
+//! instant within the request's `waitUntil` and then fires the job, and
+//! the work after it.
+//!
+//! The platform keeps an isolate for a bounded time after its answer, so a
+//! job whose instant is further off than that is cut with no word: one that
+//! must run then is set as a Durable Object's alarm by the handler itself.
+//!
 //! # Metrics in Analytics Engine
 //!
 //! `Analytics` writes a `lunarlight-trace` meter's points to a dataset of
@@ -425,8 +436,6 @@ mod alarm;
 pub mod analytics;
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
 mod application;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod asked;
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
 mod called;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
@@ -439,8 +448,6 @@ mod dataset;
 mod entry;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod env;
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod gate;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod host;
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
@@ -451,8 +458,6 @@ mod instance;
 mod jobs;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod objects;
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod outgoing;
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
 mod passes;
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
@@ -477,8 +482,6 @@ pub use crate::called::Uncalled;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::connections::{Connections, Handled, Object, Opened, Said, Socket, Unsent};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::console::Console;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::dataset::{Analytics, Written};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::env::{Env, Unbound, http, sockets};
@@ -495,6 +498,8 @@ pub use crate::workflows::WorkersWorkflows;
 pub use lunarlight_clock::SystemClock;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use lunarlight_files_r2 as files_r2;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub use lunarlight_moth_fetch_handler::Console;
 pub use lunarlight_rand::SystemRandom;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use lunarlight_store_d1 as d1;

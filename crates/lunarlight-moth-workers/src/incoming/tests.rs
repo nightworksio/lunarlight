@@ -1,7 +1,19 @@
 use lunarlight_moth::Peer;
+use lunarlight_moth::handover::Unreceived;
 use lunarlight_testkit::pairs;
 
 use super::*;
+
+/// The head of the request whose method, URL and headers a Worker hands
+/// over, read as any runtime of Fetch reads one, believing what a Worker
+/// believes.
+fn head(
+    method: String,
+    url: String,
+    headers: impl IntoIterator<Item = (String, String)>,
+) -> Result<Parts, Unreceived> {
+    lunarlight_moth_fetch_handler::head(method, url, headers, &trusted(), None)
+}
 
 /// The head of a `GET` with `headers`.
 fn asked(headers: &[(&str, &str)]) -> Parts {

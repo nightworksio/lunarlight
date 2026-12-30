@@ -4,7 +4,7 @@
 use http::HeaderName;
 use http::header::UPGRADE;
 use http::request::Parts;
-use lunarlight_moth::handover::{Received, Target, TrustedHeaders, Unreceived};
+use lunarlight_moth::handover::TrustedHeaders;
 
 /// The header Cloudflare names a request's client in: its edge writes it
 /// over whatever the client sent, so it says where a request that came
@@ -13,26 +13,10 @@ use lunarlight_moth::handover::{Received, Target, TrustedHeaders, Unreceived};
 /// put in it.
 const CONNECTING_IP: HeaderName = HeaderName::from_static("cf-connecting-ip");
 
-/// The head of the request whose method, URL and headers a Worker handed
-/// over, each as JavaScript's text, with the client its `CF-Connecting-IP`
-/// names beside it.
-///
-/// The runtime hands over what Fetch has read already, so none of what
-/// [`Unreceived`] names is met in a Worker; each is answered `400` all the
-/// same, rather than left to a conversion that cannot fail. The URL has the
-/// scheme the client used, so no header is asked for one.
-pub(crate) fn head(
-    method: String,
-    url: String,
-    headers: impl IntoIterator<Item = (String, String)>,
-) -> Result<Parts, Unreceived> {
-    let received = Received::of(method, Target::Url(url));
-    headers
-        .into_iter()
-        .fold(received, |received, (name, value)| {
-            received.text(name, &value)
-        })
-        .head(&TrustedHeaders::none().client(CONNECTING_IP))
+/// What a Worker believes of a request's headers: the client its
+/// `CF-Connecting-IP` names, and nothing else.
+pub(crate) fn trusted() -> TrustedHeaders {
+    TrustedHeaders::none().client(CONNECTING_IP)
 }
 
 /// Whether a request asks to be upgraded to a WebSocket: its `Upgrade`
