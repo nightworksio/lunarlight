@@ -11,10 +11,29 @@ publish.workspace = true
 keywords = ["secrets", "webhook", "http", "security", "toolkit"]
 categories = ["web-programming", "security"]
 
-# A feature per component, by its short name, and one per layer (ADR-0011).
-# `lunarlight-arch` holds every list here to the table that places the
-# components: a component that is not named, re-exported, on by default and
-# in its layer's feature fails the architecture tests.
+[dev-dependencies]
+# A client that answers as a test scripts it, and a future polled by hand.
+lunarlight-testkit = { workspace = true, features = ["http"] }
+
+# What two guides show joins components of one layer, which name each other
+# nowhere but here.
+[[test]]
+name = "page"
+required-features = ["client", "http", "parts", "secret"]
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+# A feature per component, by its short name, one per part that a
+# component's crate makes optional, `<component>-<part>`, and one per layer,
+# all on by default but `js`, `system` and the SHA-1 parts (ADR-0011). None
+# of it is written by hand, and the architecture tests fail a file that is
+# not what the command below writes.
+# What follows is written by `lunarlight-arch umbrella --write` from the table and the components' manifests.
+
 [features]
 default = [
   "base",
@@ -22,34 +41,103 @@ default = [
   "engines",
   "edges",
   "proof",
-  "crypto-rustcrypto",
+  "claim-std",
   "crypto-native",
+  "crypto-rustcrypto",
   "crypto-webcrypto",
-  "llm-workers",
-  "llm-spin",
+  "daemon-std",
   "dom",
-  "leptos",
+  "egress-fetch",
   "egress-reqwest",
   "egress-tokio",
-  "trace-grpc",
-  "mcp-tokio",
-  "egress-fetch",
   "egress-wasi",
   "egress-workers",
-  "store-js",
+  "files-r2",
+  "files-std",
+  "leptos",
+  "llm-spin",
+  "llm-workers",
+  "mcp-tokio",
   "store-d1",
   "store-deno-kv",
   "store-durable-object",
+  "store-js",
   "store-postgres",
   "store-spin",
   "store-sqlite",
-  "files-std",
-  "files-r2",
-  "claim-std",
-  "daemon-std",
+  "trace-grpc",
+  "catalog-dates",
+  "catalog-generate",
+  "catalog-lists",
+  "catalog-numbers",
+  "crypto-password",
+  "crypto-native-aws-lc",
+  "crypto-native-ring",
+  "crypto-rustcrypto-chacha20-poly1305",
+  "crypto-rustcrypto-ecdh",
+  "crypto-rustcrypto-ecdsa",
+  "crypto-rustcrypto-ed25519",
+  "crypto-rustcrypto-ml-dsa",
+  "crypto-rustcrypto-pkcs12",
+  "crypto-rustcrypto-push",
+  "crypto-rustcrypto-rsa",
+  "crypto-rustcrypto-seal",
+  "crypto-rustcrypto-sealed-box",
+  "doctor-ci",
+  "doctor-forge",
+  "doctor-redact",
+  "facts-blade",
+  "facts-php",
+  "facts-rust",
+  "facts-script",
+  "files-grants",
+  "forge-admin",
+  "forge-ci",
+  "forge-contents",
+  "forge-events",
+  "forge-graphql",
+  "forge-pulls",
+  "http-http",
+  "http-psl",
+  "json-serde",
+  "locale-serde",
+  "mail-vendors",
+  "markdown-html",
+  "markdown-parse",
+  "mcp-typed",
+  "mcp-tokio-typed",
+  "messageformat-dates",
+  "messageformat-lists",
+  "messageformat-numbers",
+  "oauth-vendors",
+  "problem-bytes",
+  "problem-cbor",
+  "problem-clock",
+  "problem-glob",
+  "problem-idna",
+  "problem-index",
+  "problem-ip",
+  "problem-lock",
+  "problem-rand",
+  "problem-textmark",
+  "problem-units",
+  "redact-fast-patterns",
+  "redact-trace",
+  "signature-serde",
+  "signin-access-key",
+  "signin-oauth",
+  "signin-passkey",
+  "signin-password",
+  "store-lease",
+  "store-limit",
+  "store-once",
+  "store-pieces",
+  "store-remote",
+  "store-seal",
+  "webhook-id-token",
+  "webhook-sign",
+  "xml-html",
 ]
-# A layer turns on its core crates and its backends. The layers below come in
-# only as those crates name them, and an adapter only by its own feature.
 base = [
   "backoff",
   "bytes",
@@ -68,9 +156,9 @@ base = [
   "port",
   "rand",
   "said",
-  "textmark",
   "secret",
   "shown",
+  "textmark",
   "unicode",
   "units",
   "withheld",
@@ -142,11 +230,11 @@ engines = [
   "redact",
   "registry",
   "session",
+  "shortcuts",
   "signature",
   "sigstore",
   "slack",
   "spa",
-  "shortcuts",
   "statement",
   "token",
   "translate",
@@ -161,9 +249,9 @@ edges = [
   "daemon",
   "egress",
   "files",
-  "ledger",
   "files-forge",
   "files-s3",
+  "ledger",
   "mailer",
   "pace",
   "queue",
@@ -183,21 +271,11 @@ proof = [
   "cassette",
   "doctor",
 ]
-# `js` reaches the JavaScript host on wasm32-unknown-unknown, in each
-# component that is on and has such a feature. A choice of host, not a
-# component, so it is not in the default.
 js = [
   "lunarlight-clock?/js",
   "lunarlight-rand?/js",
 ]
-# `system` gives each component that is on and has such a feature the host's
-# own source, which a component takes as a port: the application's choice,
-# so it is not in the default either.
-system = [
-  "lunarlight-rand?/system",
-]
-# The components, each with every feature of its own but `problem`, `js`
-# and `system`.
+system = ["lunarlight-rand?/system"]
 activitypub = ["dep:lunarlight-activitypub"]
 audit = ["dep:lunarlight-audit"]
 aws = ["dep:lunarlight-aws"]
@@ -208,8 +286,23 @@ bytes = ["dep:lunarlight-bytes"]
 cache = ["dep:lunarlight-cache"]
 calendar = ["dep:lunarlight-calendar"]
 cassette = ["dep:lunarlight-cassette"]
-# With the code that says a catalog's messages in English.
-catalog = ["dep:lunarlight-catalog", "lunarlight-catalog/generate"]
+catalog = ["dep:lunarlight-catalog"]
+catalog-dates = [
+  "catalog",
+  "lunarlight-catalog?/dates",
+]
+catalog-generate = [
+  "catalog",
+  "lunarlight-catalog?/generate",
+]
+catalog-lists = [
+  "catalog",
+  "lunarlight-catalog?/lists",
+]
+catalog-numbers = [
+  "catalog",
+  "lunarlight-catalog?/numbers",
+]
 cbor = ["dep:lunarlight-cbor"]
 chat = ["dep:lunarlight-chat"]
 ci = ["dep:lunarlight-ci"]
@@ -223,25 +316,92 @@ codeowners = ["dep:lunarlight-codeowners"]
 config = ["dep:lunarlight-config"]
 contract = ["dep:lunarlight-contract"]
 crawl = ["dep:lunarlight-crawl"]
-crypto = ["dep:lunarlight-crypto", "lunarlight-crypto/password"]
+crypto = ["dep:lunarlight-crypto"]
+crypto-password = [
+  "crypto",
+  "lunarlight-crypto?/password",
+]
+crypto-native = ["dep:lunarlight-crypto-native"]
+crypto-native-aws-lc = [
+  "crypto-native",
+  "lunarlight-crypto-native?/aws-lc",
+]
+crypto-native-ring = [
+  "crypto-native",
+  "lunarlight-crypto-native?/ring",
+]
+crypto-native-sha1 = [
+  "crypto-native",
+  "lunarlight-crypto-native?/sha1",
+]
+crypto-rustcrypto = ["dep:lunarlight-crypto-rustcrypto"]
+crypto-rustcrypto-chacha20-poly1305 = [
+  "crypto-rustcrypto",
+  "lunarlight-crypto-rustcrypto?/chacha20-poly1305",
+]
+crypto-rustcrypto-ecdh = [
+  "crypto-rustcrypto",
+  "lunarlight-crypto-rustcrypto?/ecdh",
+]
+crypto-rustcrypto-ecdsa = [
+  "crypto-rustcrypto",
+  "lunarlight-crypto-rustcrypto?/ecdsa",
+]
+crypto-rustcrypto-ed25519 = [
+  "crypto-rustcrypto",
+  "lunarlight-crypto-rustcrypto?/ed25519",
+]
+crypto-rustcrypto-ml-dsa = [
+  "crypto-rustcrypto",
+  "lunarlight-crypto-rustcrypto?/ml-dsa",
+]
+crypto-rustcrypto-pkcs12 = [
+  "crypto-rustcrypto",
+  "lunarlight-crypto-rustcrypto?/pkcs12",
+]
+crypto-rustcrypto-push = [
+  "crypto-rustcrypto",
+  "lunarlight-crypto-rustcrypto?/push",
+]
+crypto-rustcrypto-rsa = [
+  "crypto-rustcrypto",
+  "lunarlight-crypto-rustcrypto?/rsa",
+]
+crypto-rustcrypto-seal = [
+  "crypto-rustcrypto",
+  "lunarlight-crypto-rustcrypto?/seal",
+]
+crypto-rustcrypto-sealed-box = [
+  "crypto-rustcrypto",
+  "lunarlight-crypto-rustcrypto?/sealed-box",
+]
+crypto-rustcrypto-sha1 = [
+  "crypto-rustcrypto",
+  "lunarlight-crypto-rustcrypto?/sha1",
+]
+crypto-webcrypto = ["dep:lunarlight-crypto-webcrypto"]
+crypto-webcrypto-sha1 = [
+  "crypto-webcrypto",
+  "lunarlight-crypto-webcrypto?/sha1",
+]
 csv = ["dep:lunarlight-csv"]
 daemon = ["dep:lunarlight-daemon"]
 daemon-std = ["dep:lunarlight-daemon-std"]
-crypto-rustcrypto = [
-  "dep:lunarlight-crypto-rustcrypto",
-  "lunarlight-crypto-rustcrypto/ecdh",
-  "lunarlight-crypto-rustcrypto/ecdsa",
-  "lunarlight-crypto-rustcrypto/ed25519",
-  "lunarlight-crypto-rustcrypto/push",
-  "lunarlight-crypto-rustcrypto/rsa",
-  "lunarlight-crypto-rustcrypto/seal",
-  "lunarlight-crypto-rustcrypto/sealed-box",
-]
-crypto-native = ["dep:lunarlight-crypto-native"]
-crypto-webcrypto = ["dep:lunarlight-crypto-webcrypto"]
 directive = ["dep:lunarlight-directive"]
+doctor = ["dep:lunarlight-doctor"]
+doctor-ci = [
+  "doctor",
+  "lunarlight-doctor?/ci",
+]
+doctor-forge = [
+  "doctor",
+  "lunarlight-doctor?/forge",
+]
+doctor-redact = [
+  "doctor",
+  "lunarlight-doctor?/redact",
+]
 dom = ["dep:lunarlight-dom"]
-doctor = ["dep:lunarlight-doctor", "lunarlight-doctor/ci"]
 egress = ["dep:lunarlight-egress"]
 egress-fetch = ["dep:lunarlight-egress-fetch"]
 egress-reqwest = ["dep:lunarlight-egress-reqwest"]
@@ -251,28 +411,81 @@ egress-workers = ["dep:lunarlight-egress-workers"]
 encoding = ["dep:lunarlight-encoding"]
 exposition = ["dep:lunarlight-exposition"]
 facts = ["dep:lunarlight-facts"]
+facts-blade = [
+  "facts",
+  "lunarlight-facts?/blade",
+]
+facts-php = [
+  "facts",
+  "lunarlight-facts?/php",
+]
+facts-rust = [
+  "facts",
+  "lunarlight-facts?/rust",
+]
+facts-script = [
+  "facts",
+  "lunarlight-facts?/script",
+]
 feed = ["dep:lunarlight-feed"]
-forge = ["dep:lunarlight-forge", "lunarlight-doctor?/forge"]
-forges = ["dep:lunarlight-forges"]
-# With the links to a directory a signed route serves.
-files = ["dep:lunarlight-files", "lunarlight-files/grants"]
-files-std = ["dep:lunarlight-files-std"]
-files-s3 = ["dep:lunarlight-files-s3"]
-files-r2 = ["dep:lunarlight-files-r2"]
+files = ["dep:lunarlight-files"]
+files-grants = [
+  "files",
+  "lunarlight-files?/grants",
+]
 files-forge = ["dep:lunarlight-files-forge"]
+files-r2 = ["dep:lunarlight-files-r2"]
+files-s3 = ["dep:lunarlight-files-s3"]
+files-std = ["dep:lunarlight-files-std"]
+forge = ["dep:lunarlight-forge"]
+forge-admin = [
+  "forge",
+  "lunarlight-forge?/admin",
+]
+forge-ci = [
+  "forge",
+  "lunarlight-forge?/ci",
+]
+forge-contents = [
+  "forge",
+  "lunarlight-forge?/contents",
+]
+forge-events = [
+  "forge",
+  "lunarlight-forge?/events",
+]
+forge-graphql = [
+  "forge",
+  "lunarlight-forge?/graphql",
+]
+forge-pulls = [
+  "forge",
+  "lunarlight-forge?/pulls",
+]
+forges = ["dep:lunarlight-forges"]
 gateway = ["dep:lunarlight-gateway"]
 gitconfig = ["dep:lunarlight-gitconfig"]
-gzip = ["dep:lunarlight-gzip"]
 glob = ["dep:lunarlight-glob"]
+gzip = ["dep:lunarlight-gzip"]
 hls = ["dep:lunarlight-hls"]
-# With the conversion of a request and an answer to and from the `http`
-# crate's, for a server built on it.
-http = ["dep:lunarlight-http", "lunarlight-http/http"]
+http = ["dep:lunarlight-http"]
+http-http = [
+  "http",
+  "lunarlight-http?/http",
+]
+http-psl = [
+  "http",
+  "lunarlight-http?/psl",
+]
+ical = ["dep:lunarlight-ical"]
 ident = ["dep:lunarlight-ident"]
 idna = ["dep:lunarlight-idna"]
-ical = ["dep:lunarlight-ical"]
 ip = ["dep:lunarlight-ip"]
 json = ["dep:lunarlight-json"]
+json-serde = [
+  "json",
+  "lunarlight-json?/serde",
+]
 jsonld = ["dep:lunarlight-jsonld"]
 ledger = ["dep:lunarlight-ledger"]
 leptos = ["dep:lunarlight-leptos"]
@@ -281,64 +494,65 @@ llm = ["dep:lunarlight-llm"]
 llm-spin = ["dep:lunarlight-llm-spin"]
 llm-workers = ["dep:lunarlight-llm-workers"]
 locale = ["dep:lunarlight-locale"]
+locale-serde = [
+  "locale",
+  "lunarlight-locale?/serde",
+]
 lock = ["dep:lunarlight-lock"]
 log = ["dep:lunarlight-log"]
-mail = [
-  "dep:lunarlight-mail",
-  "lunarlight-mail/vendors",
+mail = ["dep:lunarlight-mail"]
+mail-vendors = [
+  "mail",
+  "lunarlight-mail?/vendors",
 ]
-markdown = [
-  "dep:lunarlight-markdown",
-  "lunarlight-markdown/html",
+mailer = ["dep:lunarlight-mailer"]
+markdown = ["dep:lunarlight-markdown"]
+markdown-html = [
+  "markdown",
+  "lunarlight-markdown?/html",
+]
+markdown-parse = [
+  "markdown",
+  "lunarlight-markdown?/parse",
 ]
 mcp = ["dep:lunarlight-mcp"]
+mcp-typed = [
+  "mcp",
+  "lunarlight-mcp?/typed",
+]
 mcp-tokio = ["dep:lunarlight-mcp-tokio"]
+mcp-tokio-typed = [
+  "mcp-tokio",
+  "lunarlight-mcp-tokio?/typed",
+]
 merge = ["dep:lunarlight-merge"]
-messageformat = [
-  "dep:lunarlight-messageformat",
-  "lunarlight-messageformat/dates",
-  "lunarlight-messageformat/lists",
-  "lunarlight-messageformat/numbers",
+messageformat = ["dep:lunarlight-messageformat"]
+messageformat-dates = [
+  "messageformat",
+  "lunarlight-messageformat?/dates",
+]
+messageformat-lists = [
+  "messageformat",
+  "lunarlight-messageformat?/lists",
+]
+messageformat-numbers = [
+  "messageformat",
+  "lunarlight-messageformat?/numbers",
 ]
 named = ["dep:lunarlight-named"]
 number = ["dep:lunarlight-number"]
-oauth = [
-  "dep:lunarlight-oauth",
-  "lunarlight-oauth/vendors",
+oauth = ["dep:lunarlight-oauth"]
+oauth-vendors = [
+  "oauth",
+  "lunarlight-oauth?/vendors",
 ]
 oci = ["dep:lunarlight-oci"]
 openid = ["dep:lunarlight-openid"]
 pace = ["dep:lunarlight-pace"]
-signin-mailer = ["dep:lunarlight-signin-mailer"]
-textmark = ["dep:lunarlight-textmark"]
-webhook-sender = ["dep:lunarlight-webhook-sender"]
-signin = [
-  "dep:lunarlight-signin",
-  "lunarlight-signin/access-key",
-  "lunarlight-signin/oauth",
-  "lunarlight-signin/passkey",
-  "lunarlight-signin/password",
-]
-mailer = ["dep:lunarlight-mailer"]
-workflow = ["dep:lunarlight-workflow"]
-sql = ["dep:lunarlight-sql"]
-queue = ["dep:lunarlight-queue"]
+parts = ["dep:lunarlight-parts"]
 port = ["dep:lunarlight-port"]
-# With `problem` on, every other component that is on converts its errors
-# into a `Problem`.
 problem = [
   "dep:lunarlight-problem",
-  "lunarlight-problem/index",
-  "lunarlight-problem/bytes",
-  "lunarlight-problem/cbor",
-  "lunarlight-problem/clock",
-  "lunarlight-problem/glob",
-  "lunarlight-problem/idna",
-  "lunarlight-problem/ip",
-  "lunarlight-problem/lock",
-  "lunarlight-problem/rand",
-  "lunarlight-problem/textmark",
-  "lunarlight-problem/units",
   "lunarlight-activitypub?/problem",
   "lunarlight-audit?/problem",
   "lunarlight-aws?/problem",
@@ -367,22 +581,23 @@ problem = [
   "lunarlight-exposition?/problem",
   "lunarlight-facts?/problem",
   "lunarlight-feed?/problem",
-  "lunarlight-forge?/problem",
   "lunarlight-files?/problem",
   "lunarlight-files-forge?/problem",
+  "lunarlight-forge?/problem",
   "lunarlight-gateway?/problem",
   "lunarlight-gitconfig?/problem",
   "lunarlight-gzip?/problem",
   "lunarlight-hls?/problem",
   "lunarlight-http?/problem",
-  "lunarlight-ident?/problem",
   "lunarlight-ical?/problem",
+  "lunarlight-ident?/problem",
   "lunarlight-json?/problem",
   "lunarlight-jsonld?/problem",
   "lunarlight-ledger?/problem",
   "lunarlight-llm?/problem",
   "lunarlight-locale?/problem",
   "lunarlight-mail?/problem",
+  "lunarlight-mailer?/problem",
   "lunarlight-markdown?/problem",
   "lunarlight-mcp?/problem",
   "lunarlight-merge?/problem",
@@ -393,25 +608,22 @@ problem = [
   "lunarlight-pace?/problem",
   "lunarlight-parts?/problem",
   "lunarlight-promql?/problem",
-  "lunarlight-signin-mailer?/problem",
-  "lunarlight-signin?/problem",
-  "lunarlight-mailer?/problem",
-  "lunarlight-workflow?/problem",
-  "lunarlight-wrangler?/problem",
-  "lunarlight-sql?/problem",
   "lunarlight-queue?/problem",
   "lunarlight-re2?/problem",
   "lunarlight-redact?/problem",
   "lunarlight-registry?/problem",
   "lunarlight-schedule?/problem",
   "lunarlight-schema?/problem",
-  "lunarlight-signature?/problem",
-  "lunarlight-sigstore?/problem",
   "lunarlight-session?/problem",
   "lunarlight-settings?/problem",
   "lunarlight-shortcuts?/problem",
+  "lunarlight-signature?/problem",
+  "lunarlight-signin?/problem",
+  "lunarlight-signin-mailer?/problem",
+  "lunarlight-sigstore?/problem",
   "lunarlight-socket?/problem",
   "lunarlight-spa?/problem",
+  "lunarlight-sql?/problem",
   "lunarlight-sse?/problem",
   "lunarlight-statement?/problem",
   "lunarlight-store?/problem",
@@ -426,18 +638,72 @@ problem = [
   "lunarlight-url?/problem",
   "lunarlight-version?/problem",
   "lunarlight-webauthn?/problem",
-  "lunarlight-webhook-sender?/problem",
   "lunarlight-webhook?/problem",
+  "lunarlight-webhook-sender?/problem",
   "lunarlight-webpush?/problem",
+  "lunarlight-workflow?/problem",
+  "lunarlight-wrangler?/problem",
   "lunarlight-xml?/problem",
   "lunarlight-yaml?/problem",
 ]
-rand = ["dep:lunarlight-rand"]
-parts = ["dep:lunarlight-parts"]
+problem-bytes = [
+  "problem",
+  "lunarlight-problem?/bytes",
+]
+problem-cbor = [
+  "problem",
+  "lunarlight-problem?/cbor",
+]
+problem-clock = [
+  "problem",
+  "lunarlight-problem?/clock",
+]
+problem-glob = [
+  "problem",
+  "lunarlight-problem?/glob",
+]
+problem-idna = [
+  "problem",
+  "lunarlight-problem?/idna",
+]
+problem-index = [
+  "problem",
+  "lunarlight-problem?/index",
+]
+problem-ip = [
+  "problem",
+  "lunarlight-problem?/ip",
+]
+problem-lock = [
+  "problem",
+  "lunarlight-problem?/lock",
+]
+problem-rand = [
+  "problem",
+  "lunarlight-problem?/rand",
+]
+problem-textmark = [
+  "problem",
+  "lunarlight-problem?/textmark",
+]
+problem-units = [
+  "problem",
+  "lunarlight-problem?/units",
+]
 promql = ["dep:lunarlight-promql"]
 prose = ["dep:lunarlight-prose"]
+queue = ["dep:lunarlight-queue"]
+rand = ["dep:lunarlight-rand"]
 re2 = ["dep:lunarlight-re2"]
 redact = ["dep:lunarlight-redact"]
+redact-fast-patterns = [
+  "redact",
+  "lunarlight-redact?/fast-patterns",
+]
+redact-trace = [
+  "redact",
+  "lunarlight-redact?/trace",
+]
 registry = ["dep:lunarlight-registry"]
 said = ["dep:lunarlight-said"]
 schedule = ["dep:lunarlight-schedule"]
@@ -447,21 +713,60 @@ session = ["dep:lunarlight-session"]
 settings = ["dep:lunarlight-settings"]
 shortcuts = ["dep:lunarlight-shortcuts"]
 shown = ["dep:lunarlight-shown"]
-slack = ["dep:lunarlight-slack"]
-spa = ["dep:lunarlight-spa"]
 signature = ["dep:lunarlight-signature"]
+signature-serde = [
+  "signature",
+  "lunarlight-signature?/serde",
+]
+signin = ["dep:lunarlight-signin"]
+signin-access-key = [
+  "signin",
+  "lunarlight-signin?/access-key",
+]
+signin-oauth = [
+  "signin",
+  "lunarlight-signin?/oauth",
+]
+signin-passkey = [
+  "signin",
+  "lunarlight-signin?/passkey",
+]
+signin-password = [
+  "signin",
+  "lunarlight-signin?/password",
+]
+signin-mailer = ["dep:lunarlight-signin-mailer"]
 sigstore = ["dep:lunarlight-sigstore"]
+slack = ["dep:lunarlight-slack"]
 socket = ["dep:lunarlight-socket"]
+spa = ["dep:lunarlight-spa"]
+sql = ["dep:lunarlight-sql"]
 sse = ["dep:lunarlight-sse"]
 statement = ["dep:lunarlight-statement"]
-store = [
-  "dep:lunarlight-store",
-  "lunarlight-store/lease",
-  "lunarlight-store/limit",
-  "lunarlight-store/once",
-  "lunarlight-store/pieces",
-  "lunarlight-store/remote",
-  "lunarlight-store/seal",
+store = ["dep:lunarlight-store"]
+store-lease = [
+  "store",
+  "lunarlight-store?/lease",
+]
+store-limit = [
+  "store",
+  "lunarlight-store?/limit",
+]
+store-once = [
+  "store",
+  "lunarlight-store?/once",
+]
+store-pieces = [
+  "store",
+  "lunarlight-store?/pieces",
+]
+store-remote = [
+  "store",
+  "lunarlight-store?/remote",
+]
+store-seal = [
+  "store",
+  "lunarlight-store?/seal",
 ]
 store-d1 = ["dep:lunarlight-store-d1"]
 store-deno-kv = ["dep:lunarlight-store-deno-kv"]
@@ -473,8 +778,9 @@ store-postgres = ["dep:lunarlight-store-postgres"]
 store-postgres-dialect = ["dep:lunarlight-store-postgres-dialect"]
 store-spin = ["dep:lunarlight-store-spin"]
 store-sqlite = ["dep:lunarlight-store-sqlite"]
-tar = ["dep:lunarlight-tar"]
 store-sqlite-dialect = ["dep:lunarlight-store-sqlite-dialect"]
+tar = ["dep:lunarlight-tar"]
+textmark = ["dep:lunarlight-textmark"]
 token = ["dep:lunarlight-token"]
 toml = ["dep:lunarlight-toml"]
 trace = ["dep:lunarlight-trace"]
@@ -484,19 +790,29 @@ tuf = ["dep:lunarlight-tuf"]
 typed = ["dep:lunarlight-typed"]
 unicode = ["dep:lunarlight-unicode"]
 units = ["dep:lunarlight-units"]
-withheld = ["dep:lunarlight-withheld"]
 url = ["dep:lunarlight-url"]
 vendors = ["dep:lunarlight-vendors"]
 version = ["dep:lunarlight-version"]
-wrangler = ["dep:lunarlight-wrangler"]
 webauthn = ["dep:lunarlight-webauthn"]
-webhook = [
-  "dep:lunarlight-webhook",
-  "lunarlight-webhook/id-token",
-  "lunarlight-webhook/sign",
+webhook = ["dep:lunarlight-webhook"]
+webhook-id-token = [
+  "webhook",
+  "lunarlight-webhook?/id-token",
 ]
+webhook-sign = [
+  "webhook",
+  "lunarlight-webhook?/sign",
+]
+webhook-sender = ["dep:lunarlight-webhook-sender"]
 webpush = ["dep:lunarlight-webpush"]
-xml = ["dep:lunarlight-xml", "lunarlight-xml/html"]
+withheld = ["dep:lunarlight-withheld"]
+workflow = ["dep:lunarlight-workflow"]
+wrangler = ["dep:lunarlight-wrangler"]
+xml = ["dep:lunarlight-xml"]
+xml-html = [
+  "xml",
+  "lunarlight-xml?/html",
+]
 yaml = ["dep:lunarlight-yaml"]
 
 [dependencies]
@@ -525,38 +841,38 @@ lunarlight-config = { workspace = true, optional = true }
 lunarlight-contract = { workspace = true, optional = true }
 lunarlight-crawl = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
-lunarlight-csv = { workspace = true, optional = true }
-lunarlight-crypto-rustcrypto = { workspace = true, optional = true }
+lunarlight-crypto-rustcrypto = { workspace = true, optional = true, default-features = false }
 lunarlight-crypto-webcrypto = { workspace = true, optional = true }
+lunarlight-csv = { workspace = true, optional = true }
 lunarlight-daemon = { workspace = true, optional = true }
 lunarlight-daemon-std = { workspace = true, optional = true }
 lunarlight-directive = { workspace = true, optional = true }
+lunarlight-doctor = { workspace = true, optional = true, default-features = false }
 lunarlight-dom = { workspace = true, optional = true }
-lunarlight-doctor = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
 lunarlight-egress-fetch = { workspace = true, optional = true }
 lunarlight-egress-wasi = { workspace = true, optional = true }
 lunarlight-egress-workers = { workspace = true, optional = true }
 lunarlight-encoding = { workspace = true, optional = true }
 lunarlight-exposition = { workspace = true, optional = true }
-lunarlight-facts = { workspace = true, optional = true }
+lunarlight-facts = { workspace = true, optional = true, default-features = false }
 lunarlight-feed = { workspace = true, optional = true }
-lunarlight-forge = { workspace = true, optional = true }
-lunarlight-forges = { workspace = true, optional = true }
 lunarlight-files = { workspace = true, optional = true }
-lunarlight-files-std = { workspace = true, optional = true }
-lunarlight-files-s3 = { workspace = true, optional = true }
-lunarlight-files-r2 = { workspace = true, optional = true }
 lunarlight-files-forge = { workspace = true, optional = true }
+lunarlight-files-r2 = { workspace = true, optional = true }
+lunarlight-files-s3 = { workspace = true, optional = true }
+lunarlight-files-std = { workspace = true, optional = true }
+lunarlight-forge = { workspace = true, optional = true, default-features = false }
+lunarlight-forges = { workspace = true, optional = true }
 lunarlight-gateway = { workspace = true, optional = true }
 lunarlight-gitconfig = { workspace = true, optional = true }
-lunarlight-gzip = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }
+lunarlight-gzip = { workspace = true, optional = true }
 lunarlight-hls = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
+lunarlight-ical = { workspace = true, optional = true }
 lunarlight-ident = { workspace = true, optional = true }
 lunarlight-idna = { workspace = true, optional = true }
-lunarlight-ical = { workspace = true, optional = true }
 lunarlight-ip = { workspace = true, optional = true }
 lunarlight-json = { workspace = true, optional = true }
 lunarlight-jsonld = { workspace = true, optional = true }
@@ -570,7 +886,8 @@ lunarlight-locale = { workspace = true, optional = true }
 lunarlight-lock = { workspace = true, optional = true }
 lunarlight-log = { workspace = true, optional = true }
 lunarlight-mail = { workspace = true, optional = true }
-lunarlight-markdown = { workspace = true, optional = true }
+lunarlight-mailer = { workspace = true, optional = true }
+lunarlight-markdown = { workspace = true, optional = true, default-features = false }
 lunarlight-mcp = { workspace = true, optional = true }
 lunarlight-merge = { workspace = true, optional = true }
 lunarlight-messageformat = { workspace = true, optional = true }
@@ -580,17 +897,11 @@ lunarlight-oauth = { workspace = true, optional = true }
 lunarlight-oci = { workspace = true, optional = true }
 lunarlight-openid = { workspace = true, optional = true }
 lunarlight-pace = { workspace = true, optional = true }
+lunarlight-parts = { workspace = true, optional = true }
 lunarlight-port = { workspace = true, optional = true }
 lunarlight-problem = { workspace = true, optional = true }
-lunarlight-parts = { workspace = true, optional = true }
 lunarlight-promql = { workspace = true, optional = true }
 lunarlight-prose = { workspace = true, optional = true }
-lunarlight-signin-mailer = { workspace = true, optional = true }
-lunarlight-signin = { workspace = true, optional = true }
-lunarlight-mailer = { workspace = true, optional = true }
-lunarlight-textmark = { workspace = true, optional = true }
-lunarlight-workflow = { workspace = true, optional = true }
-lunarlight-sql = { workspace = true, optional = true }
 lunarlight-queue = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-re2 = { workspace = true, optional = true }
@@ -605,10 +916,13 @@ lunarlight-settings = { workspace = true, optional = true }
 lunarlight-shortcuts = { workspace = true, optional = true }
 lunarlight-shown = { workspace = true, optional = true }
 lunarlight-signature = { workspace = true, optional = true }
+lunarlight-signin = { workspace = true, optional = true, default-features = false }
+lunarlight-signin-mailer = { workspace = true, optional = true }
 lunarlight-sigstore = { workspace = true, optional = true }
 lunarlight-slack = { workspace = true, optional = true }
-lunarlight-spa = { workspace = true, optional = true }
 lunarlight-socket = { workspace = true, optional = true }
+lunarlight-spa = { workspace = true, optional = true }
+lunarlight-sql = { workspace = true, optional = true }
 lunarlight-sse = { workspace = true, optional = true }
 lunarlight-statement = { workspace = true, optional = true }
 lunarlight-store = { workspace = true, optional = true }
@@ -620,8 +934,9 @@ lunarlight-store-forge = { workspace = true, optional = true }
 lunarlight-store-js = { workspace = true, optional = true }
 lunarlight-store-postgres-dialect = { workspace = true, optional = true }
 lunarlight-store-spin = { workspace = true, optional = true }
-lunarlight-tar = { workspace = true, optional = true }
 lunarlight-store-sqlite-dialect = { workspace = true, optional = true }
+lunarlight-tar = { workspace = true, optional = true }
+lunarlight-textmark = { workspace = true, optional = true }
 lunarlight-token = { workspace = true, optional = true }
 lunarlight-toml = { workspace = true, optional = true }
 lunarlight-trace = { workspace = true, optional = true }
@@ -633,38 +948,23 @@ lunarlight-units = { workspace = true, optional = true }
 lunarlight-url = { workspace = true, optional = true }
 lunarlight-vendors = { workspace = true, optional = true }
 lunarlight-version = { workspace = true, optional = true }
-lunarlight-wrangler = { workspace = true, optional = true }
 lunarlight-webauthn = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
 lunarlight-webhook-sender = { workspace = true, optional = true }
 lunarlight-webpush = { workspace = true, optional = true }
 lunarlight-withheld = { workspace = true, optional = true }
+lunarlight-workflow = { workspace = true, optional = true }
+lunarlight-wrangler = { workspace = true, optional = true }
 lunarlight-xml = { workspace = true, optional = true }
 lunarlight-yaml = { workspace = true, optional = true }
 
-# The adapters that reach a runtime or a C library no wasm32 target has. Off
-# wasm32 alone, so the default builds on every target.
+# The components that reach a runtime or a C library no wasm32 target has,
+# named off wasm32 alone, so the default builds on every target.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-lunarlight-crypto-native = { workspace = true, optional = true, features = ["aws-lc", "ring"] }
+lunarlight-crypto-native = { workspace = true, optional = true, default-features = false }
 lunarlight-egress-reqwest = { workspace = true, optional = true }
 lunarlight-egress-tokio = { workspace = true, optional = true }
 lunarlight-mcp-tokio = { workspace = true, optional = true }
 lunarlight-store-postgres = { workspace = true, optional = true }
 lunarlight-store-sqlite = { workspace = true, optional = true }
 lunarlight-trace-grpc = { workspace = true, optional = true }
-
-[dev-dependencies]
-# A client that answers as a test scripts it, and a future polled by hand.
-lunarlight-testkit = { workspace = true, features = ["http"] }
-
-# What two guides show joins components of one layer, which name each other
-# nowhere but here.
-[[test]]
-name = "page"
-required-features = ["client", "http", "parts", "secret"]
-
-[lints]
-workspace = true
-
-[package.metadata.docs.rs]
-all-features = true
