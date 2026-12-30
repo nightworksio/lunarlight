@@ -93,7 +93,9 @@ final class CsvClassesTest extends TestCase
             self::assertContains('csv.kind.' . $kind, Said::ids($said[$kind]->said()));
         }
         $large = $said['too_large'];
-        self::assertSame([null, 1, null], [$large->fileLine, $large->most, $large->at]);
+        self::assertSame([1, 1, 1], [$large->fileLine, $large->most, $large->at]);
+        self::assertSame([2, 2], [$said['too_many_rows']->fileLine, $said['too_many_rows']->at]);
+        self::assertSame([1, 0], [$said['unclosed']->fileLine, $said['unclosed']->at]);
         foreach (['too_many_rows', 'row_too_long', 'too_many_cells', 'too_many_file_cells', 'cell_too_long'] as $kind) {
             self::assertSame(1, $said[$kind]->most, "{$kind} says the limit it passed");
         }
