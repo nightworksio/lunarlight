@@ -212,9 +212,7 @@ mod tests {
 
     impl Random for Empty {
         fn fill(&self, _: &mut [u8]) -> Result<(), RandomError> {
-            Err(RandomError::Unavailable {
-                detail: "no source".to_owned(),
-            })
+            Err(RandomError::unavailable("no source"))
         }
     }
 
