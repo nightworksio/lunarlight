@@ -1,0 +1,780 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "site",
+  "description": "What Lunarlight says of itself at one commit: its layers, areas, modules, Moth's hosts, the languages and registries it reaches people through, and the release. A release writes it, attests it and attaches it as `site.json`, and the site draws everything it shows from it and keeps no list of its own. .docs/spec/site-json.md says where each field is read from and what keeps it true.\n\nReading: refuse a file whose `schema` is not one you know, and say which it is. Every object here is closed, so a field or a value you do not know is a file of another version. What this schema cannot say, the reader checks: each id a field names (a layer, an area, a module, a language, a carrier, a registry, a note) is one the file lists, and ids are unique within their list.\n\nVersions: `schema` goes up by one for any change a reader of the version before would refuse or misread, a value added to an enumeration among them.",
+  "type": "object",
+  "required": [
+    "schema",
+    "release",
+    "repository",
+    "layers",
+    "areas",
+    "modules",
+    "hosts",
+    "hostNotes",
+    "languages",
+    "registries"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "description": "The version of this shape. A reader built for one version refuses every other.",
+      "const": 1
+    },
+    "release": {
+      "$ref": "#/$defs/release"
+    },
+    "repository": {
+      "description": "Where the source is, from the workspace's `repository`. Every `path` in this file is from its root, read at `release.commit`.",
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://"
+    },
+    "layers": {
+      "description": "The layers a module is placed in, lowest first. The arch table's layers of what a project takes: the kit's five, Moth's five and the tools. The umbrella, the bindings, the harnesses and the tooling are no module's, so none is listed.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/layer"
+      }
+    },
+    "areas": {
+      "description": "The groups a module is listed in, each a page of the docs.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/area"
+      }
+    },
+    "modules": {
+      "description": "Every crate a project can take: each crate the arch table places in a layer of `layers`, in the table's order.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/module"
+      }
+    },
+    "hosts": {
+      "description": "Moth's hosts: each crate of the `moth-hosts` layer that runs an application, and what it gives one.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/host"
+      }
+    },
+    "hostNotes": {
+      "description": "What each `note` of an offer says to a person. The words are shown, never read: what a checker decides by is `has`, `modules`, `platform` and the note's id.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/hostNote"
+      }
+    },
+    "languages": {
+      "description": "The languages a module reaches, each with the ways it is carried there.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/language"
+      }
+    },
+    "registries": {
+      "description": "Where a carrier is published, by the words `release.yml` names its registries by, and `github` for what a release attaches.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/registry"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "description": "A stable id: small letters and digits in words joined by `-`. An id is never reused for something else.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "path": {
+      "description": "A path from the repository's root, with `/` between its parts.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.][A-Za-z0-9_./-]*$"
+    },
+    "languageId": {
+      "description": "A language a module may reach.",
+      "enum": [
+        "rust",
+        "ts",
+        "wasm",
+        "php",
+        "python",
+        "go",
+        "swift",
+        "jvm",
+        "c",
+        "wit"
+      ]
+    },
+    "carrierId": {
+      "description": "A way a module reaches a language: a crate of its own (`crate`), a feature of the `lunarlight` crate (`umbrella`), a package of the language's own (`package`), the wasm module (`module`), the PHP extension (`ext`), the PHP library beside it (`library`), the Python extension (`native`), the C ABI (`abi`) or the WIT component (`component`).",
+      "enum": [
+        "crate",
+        "umbrella",
+        "package",
+        "module",
+        "ext",
+        "library",
+        "native",
+        "abi",
+        "component"
+      ]
+    },
+    "registryId": {
+      "description": "A registry, as `release.yml`'s `registries` input names it, or `github` for a file a release attaches.",
+      "enum": [
+        "crates",
+        "npm",
+        "packagist",
+        "pypi",
+        "go",
+        "swift",
+        "maven",
+        "github"
+      ]
+    },
+    "release": {
+      "description": "The commit this file describes. A nightly preview of `main` is a `preview`, with no tag; a release names its tag.",
+      "type": "object",
+      "required": [
+        "channel",
+        "version",
+        "commit",
+        "date"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "channel": {
+          "description": "`release` for a tag the release train cut, `preview` for a build of a branch nobody can install.",
+          "enum": [
+            "release",
+            "preview"
+          ]
+        },
+        "version": {
+          "description": "The workspace's version, which every crate and package shares during 0.x.",
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$"
+        },
+        "tag": {
+          "description": "The release's tag, `v` and its version. Only a release has one.",
+          "type": "string",
+          "pattern": "^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$"
+        },
+        "commit": {
+          "description": "The full id of the commit every path in the file is read at.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "date": {
+          "description": "When that commit was made, as its committer dated it.",
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "if": {
+        "properties": {
+          "channel": {
+            "const": "release"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "tag"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "tag"
+          ]
+        }
+      }
+    },
+    "layer": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "rank",
+        "group"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id",
+          "description": "The layer's id: its name in the arch table, in small words joined by `-`, as `moth-features` for `MothFeatures`."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The layer's name, from SPEC 2.2's label of it without its number."
+        },
+        "rank": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The layer's place in the arch table's order of all its layers, 0 the lowest, so a rank is skipped where a layer holds no module, as the umbrella's and the bindings' below `tools`. A module names modules of a lower layer, or of its own layer at a lower `module.rank` (SPEC 2.2)."
+        },
+        "group": {
+          "description": "Whose layer it is: the kit's (`kit`), drawn on the moon; Moth's (`moth`), drawn on Moth's page; or the tools a project runs (`tools`).",
+          "enum": [
+            "kit",
+            "moth",
+            "tools"
+          ]
+        }
+      }
+    },
+    "area": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "docs"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id",
+          "description": "The name of the area's page without `.md`, or `moth`."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The page's title. A friendlier name is the site's to write."
+        },
+        "docs": {
+          "$ref": "#/$defs/docsPath",
+          "description": "The area's page."
+        }
+      }
+    },
+    "docsPath": {
+      "description": "A page of the docs, from the repository's root, with the anchor of its section where a module is one section of a page, as GitHub writes a heading's anchor.",
+      "type": "string",
+      "pattern": "^\\.docs/[A-Za-z0-9_./-]+\\.md(#[a-z0-9_-]+)?$"
+    },
+    "module": {
+      "type": "object",
+      "required": [
+        "name",
+        "crate",
+        "layer",
+        "rank",
+        "area",
+        "role",
+        "description",
+        "needs",
+        "features",
+        "languages",
+        "docs",
+        "examples",
+        "vectors"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/id",
+          "description": "The module's short name, its crate's without `lunarlight-`: what vectors, packages and features are named by."
+        },
+        "crate": {
+          "type": "string",
+          "pattern": "^lunarlight-[a-z0-9]+(-[a-z0-9]+)*$",
+          "description": "Its crate's package name."
+        },
+        "layer": {
+          "$ref": "#/$defs/id",
+          "description": "The id of its layer, from the arch table."
+        },
+        "rank": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Its rank within its layer, from the arch table: 0 where it names no module of its layer, else one above the highest it names there."
+        },
+        "area": {
+          "$ref": "#/$defs/id",
+          "description": "The id of its area: the area whose page its `docs` is on."
+        },
+        "role": {
+          "description": "Its role in the arch table: a core crate, which builds for both wasm32 targets with no runtime; a runtime adapter of another module, `adapterOf`; or a host's crate, which reaches a runtime and adapts no one module.",
+          "enum": [
+            "core",
+            "adapter",
+            "host"
+          ]
+        },
+        "adapterOf": {
+          "$ref": "#/$defs/id",
+          "description": "The module it adapts. Only an adapter has one."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Its crate's `description`."
+        },
+        "needs": {
+          "description": "The modules it depends on whatever features are on: its crate's dependencies on the workspace's crates that are not optional, for any target, by short name. A dev-dependency is no need. The modules that need this one are the reader's to work out from these.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "features": {
+          "description": "Its crate's features, in the manifest's order, without `default`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/feature"
+          }
+        },
+        "languages": {
+          "description": "Each language it reaches, with each carrier that brings it there. Rust is always one.",
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/languageId"
+          },
+          "required": [
+            "rust"
+          ],
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/carried"
+            }
+          }
+        },
+        "docs": {
+          "$ref": "#/$defs/docsPath",
+          "description": "Its page, or the section of a page that is its own."
+        },
+        "examples": {
+          "description": "The code its docs show, by language, each the run of lines of a file a test runs that the page quotes. It may be empty: a module may have no example yet.",
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/languageId"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/region"
+            }
+          }
+        },
+        "vectors": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many cases `vectors/<name>/` holds: each `.json` file below it, at any depth. 0 where it has none."
+        }
+      },
+      "if": {
+        "properties": {
+          "role": {
+            "const": "adapter"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "adapterOf"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "adapterOf"
+          ]
+        }
+      }
+    },
+    "feature": {
+      "type": "object",
+      "required": [
+        "name",
+        "default"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*$",
+          "description": "The feature's name."
+        },
+        "default": {
+          "type": "boolean",
+          "description": "Whether `default` turns it on."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The comment above it in the manifest, its lines joined. Missing where it has none."
+        }
+      }
+    },
+    "carried": {
+      "description": "One way a module reaches a language.",
+      "type": "object",
+      "required": [
+        "carrier",
+        "package"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "carrier": {
+          "$ref": "#/$defs/carrierId",
+          "description": "The carrier, one the language lists."
+        },
+        "package": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What a project names to take it, in the registry's own terms: a crate, an npm or PyPI package, a Packagist package, a Go import path, a Swift product, a Maven artifact of `io.nightworks.lunarlight`, or a crate a carrier with no registry is built from."
+        },
+        "registry": {
+          "$ref": "#/$defs/registryId",
+          "description": "Where `package` is published, the carrier's own registry. Missing where this package is published nowhere and is built from the source: a carrier with no registry, or a crate kept out of crates.io, as one of a workspace of its own is."
+        },
+        "with": {
+          "description": "The carrier's features that add to the module, beyond the feature of its name, such as `webhook-sign`. Missing where there are none.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]*$"
+          }
+        }
+      }
+    },
+    "region": {
+      "description": "A file and the run of its lines a page quotes, `<path>#L<first>-L<last>`, both counted from 1 and read at `release.commit`.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.][A-Za-z0-9_./-]*#L[1-9][0-9]*-L[1-9][0-9]*$"
+    },
+    "host": {
+      "type": "object",
+      "required": [
+        "crate",
+        "name",
+        "runtime",
+        "target",
+        "docs",
+        "offers"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "crate": {
+          "type": "string",
+          "pattern": "^lunarlight-moth-[a-z0-9]+(-[a-z0-9]+)*$",
+          "description": "The host's crate, a module of the `moth-hosts` layer."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the host is called where it is shown."
+        },
+        "runtime": {
+          "description": "What runs the application: a native process (`native`), any runtime of Fetch (`fetch`), Cloudflare Workers (`workers`), any host of `wasi:http` (`wasi-http`), Spin (`spin`), Fastly Compute (`fastly`) or AWS Lambda (`lambda`).",
+          "enum": [
+            "native",
+            "fetch",
+            "workers",
+            "wasi-http",
+            "spin",
+            "fastly",
+            "lambda"
+          ]
+        },
+        "target": {
+          "type": "string",
+          "pattern": "^(host|wasm32-[a-z0-9-]+)$",
+          "description": "What the crate is built for, from the arch table's `TARGETS`: `host` for the machine's own."
+        },
+        "docs": {
+          "$ref": "#/$defs/docsPath",
+          "description": "The host's section of the hosts page."
+        },
+        "offers": {
+          "$ref": "#/$defs/offers"
+        }
+      }
+    },
+    "offers": {
+      "description": "What the host gives an application, one field for each thing an application may need, each always answered.",
+      "type": "object",
+      "required": [
+        "data",
+        "sql",
+        "signIn",
+        "files",
+        "queues",
+        "jobs",
+        "moments",
+        "laterWork",
+        "workflows",
+        "websockets",
+        "streams",
+        "packs",
+        "client"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/offer",
+          "description": "A store of keys and values, `store`'s `Kv`."
+        },
+        "sql": {
+          "$ref": "#/$defs/offer",
+          "description": "A SQL database, `sql`'s port. Asked for on a host without one, the application does not build."
+        },
+        "signIn": {
+          "$ref": "#/$defs/offer",
+          "description": "A store Moth's sign-in may keep its sessions in: one whose read answers the last write."
+        },
+        "files": {
+          "$ref": "#/$defs/offer",
+          "description": "`Files`, `StagedFiles` and `OpenedFiles`, and links to one file."
+        },
+        "queues": {
+          "$ref": "#/$defs/offer",
+          "description": "The consumers of an application's queues, run by the host."
+        },
+        "jobs": {
+          "$ref": "#/$defs/offer",
+          "description": "Scheduled jobs, fired by the host."
+        },
+        "moments": {
+          "$ref": "#/$defs/offer",
+          "description": "A job an answer wakes at an instant of its own, a `Wake`."
+        },
+        "laterWork": {
+          "$ref": "#/$defs/offer",
+          "description": "The work an application keeps for once it has answered, `Runs::afterwards`, such as a mail or a span to send."
+        },
+        "workflows": {
+          "$ref": "#/$defs/offer",
+          "description": "An application's workflows, kept by the host or run by a job."
+        },
+        "websockets": {
+          "$ref": "#/$defs/offer",
+          "description": "A connection held open, an `App<C, Held>`: a WebSocket or a stream of events. Asked for on a host without one, the application does not build."
+        },
+        "streams": {
+          "$ref": "#/$defs/offer",
+          "description": "A body read, and an answer sent, piece by piece, `Runs::streams`."
+        },
+        "packs": {
+          "$ref": "#/$defs/offer",
+          "description": "The platform packs answers itself, `Runs::packs`, so the application packs none."
+        },
+        "client": {
+          "$ref": "#/$defs/offer",
+          "description": "The host names who sent a request, so a limit for each client holds."
+        }
+      }
+    },
+    "offer": {
+      "description": "One thing a host gives or does not. `has` is the answer; the rest say by what, and what to know.",
+      "type": "object",
+      "required": [
+        "has"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "has": {
+          "type": "boolean",
+          "description": "Whether an application on this host has it."
+        },
+        "modules": {
+          "description": "The modules that give it on this host, such as `store-d1`.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "platform": {
+          "description": "What of the platform's own gives it.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/platform"
+          }
+        },
+        "note": {
+          "$ref": "#/$defs/noteId",
+          "description": "What a person should know of it, one of `hostNotes`. Missing where there is nothing more to say."
+        }
+      }
+    },
+    "platform": {
+      "description": "A service or a part of a platform that gives an application something: a database (`postgres`, `sqlite`, `d1`, `spin-sqlite`, `dynamodb`), a store of keys (`spin-kv`, `fastly-kv`), an object of Cloudflare's (`durable-object`), the Worker's isolate (`isolate`), files (`directory`, `r2`, `s3`), a queue (`workers-queues`, `sqs`, `sql-table`, `kv-backlog`), Workers' workflows (`workers-workflows`), a trigger (`timer`, `cron-trigger`, `spin-cron`, `eventbridge`, `javascript-timer`), a request's lifetime (`wait-until`), what the JavaScript hands in (`javascript`), a header the edge writes (`edge-header`) or the address that connected (`peer-address`).",
+      "enum": [
+        "postgres",
+        "sqlite",
+        "d1",
+        "spin-sqlite",
+        "dynamodb",
+        "spin-kv",
+        "fastly-kv",
+        "durable-object",
+        "isolate",
+        "directory",
+        "r2",
+        "s3",
+        "workers-queues",
+        "sqs",
+        "sql-table",
+        "kv-backlog",
+        "workers-workflows",
+        "timer",
+        "cron-trigger",
+        "spin-cron",
+        "eventbridge",
+        "javascript-timer",
+        "wait-until",
+        "javascript",
+        "edge-header",
+        "peer-address"
+      ]
+    },
+    "noteId": {
+      "description": "A note an offer may carry.",
+      "enum": [
+        "stale-reads",
+        "handed-in",
+        "polled-each-tick",
+        "polled-after-answer",
+        "by-a-job",
+        "deliveries-only",
+        "with-a-database",
+        "planned",
+        "ends-with-answer",
+        "frozen-after-answer",
+        "whole-invocation",
+        "edge-packs",
+        "runtime-may-pack",
+        "names-nobody",
+        "cookie-session"
+      ]
+    },
+    "hostNote": {
+      "type": "object",
+      "required": [
+        "id",
+        "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/noteId"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The note in a sentence, for a person."
+        }
+      }
+    },
+    "language": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "carriers"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/languageId"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The language's name where it is shown."
+        },
+        "carriers": {
+          "description": "The ways a module reaches the language, in the order the site offers them.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/carrier"
+          }
+        }
+      }
+    },
+    "carrier": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "path"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/carrierId"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the carrier is called where it is shown."
+        },
+        "path": {
+          "$ref": "#/$defs/path",
+          "description": "Where in the repository it is built from."
+        },
+        "registry": {
+          "$ref": "#/$defs/registryId",
+          "description": "Where it is published. Missing where it is built from the source alone."
+        },
+        "install": {
+          "description": "What a project runs, or writes in its manifest, to take one package of it: a template in which `{package}`, `{version}`, `{tag}` and `{module}` stand for a module's package, the release's version and tag, and the module's name. Only a carrier with a registry has one.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "dependentRequired": {
+        "registry": [
+          "install"
+        ],
+        "install": [
+          "registry"
+        ]
+      }
+    },
+    "registry": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "url"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/registryId"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The registry's name where it is shown."
+        },
+        "url": {
+          "description": "The page of one package on the registry: a template in which `{package}`, `{version}` and `{tag}` stand as in `install`.",
+          "type": "string",
+          "pattern": "^https://"
+        }
+      }
+    }
+  }
+}
