@@ -114,6 +114,13 @@ test('a regex is one a pattern takes within its instructions', () => {
     expect(of('ipv6', 'x')).toBe(false);
 });
 
+test('no local part holds a character that hides or reorders text', () => {
+    for (const hidden of ['gpj\u202eexe', 'a\u200bb', '"a\ufeff"', 'a\u00a0b', '"a\u0085"']) {
+        expect(of('idn-email', `${hidden}@example.com`), hidden).toBe(false);
+    }
+    expect(of('idn-email', 'jos\u00e9.\u540d@example.com')).toBe(true);
+});
+
 test('a mailbox is one SMTP takes', () => {
     expect(of('email', '"a \\" b"@example.com')).toBe(true);
     expect(of('email', '"a \\"@example.com')).toBe(false);
