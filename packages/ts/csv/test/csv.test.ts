@@ -476,10 +476,25 @@ test('the delimiter found is the one that cuts the first row into the most cells
 });
 
 test('a plain decimal number is written as it is', () => {
-    for (const cell of ['-5', '+5.5', '-0', '+00.10']) {
+    for (const cell of ['-5', '+5.5', '-0', '+00.10', '-12,50', '+0,5']) {
         expect([guarded(cell), unguarded(cell)]).toEqual([cell, cell]);
     }
-    for (const cell of ['-5e3', '- 5', '-5+1', '-.5', '-5.', '-5.5.5', ' -5', '-5\n', '+-5']) {
+    for (const cell of [
+        '-5e3',
+        '- 5',
+        '-5+1',
+        '-.5',
+        '-5.',
+        '-5.5.5',
+        ' -5',
+        '-5\n',
+        '+-5',
+        '-1,2,3',
+        '-1,000.50',
+        '-1.000,50',
+        '-,5',
+        '-5,',
+    ]) {
         expect(guarded(cell)).toBe(`'${cell}`);
     }
     expect([guarded("'-5"), unguarded("'-5")]).toEqual(["'-5", "'-5"]);
