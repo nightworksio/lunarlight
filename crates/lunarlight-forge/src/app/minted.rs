@@ -151,7 +151,7 @@ impl Minting {
 ///     // One client for the program: it keeps the token between requests.
 ///     let client = api.renewing(http, tokens, clock);
 ///     let branch = api.repository("acme/app")?.branch("main")?;
-///     let found = lunarlight_forge::run(branch, &client).await?;
+///     let found = lunarlight_http::run(branch, &client).await?;
 ///     Ok(found.is_some_and(|branch| branch.protected()))
 /// }
 /// ```

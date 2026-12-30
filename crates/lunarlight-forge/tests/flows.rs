@@ -14,8 +14,9 @@ mod replay {
     use lunarlight_cassette::{Cassette, Matching, Replay};
     use lunarlight_forge::{
         Api, Commit, Error, Flow, Forge, Issue, Kind, Limits, NewPull, NewRelease, State, Token,
-        Which, run,
+        Which,
     };
+    use lunarlight_http::run;
     use lunarlight_secret::Secret;
 
     /// The headers a flow sends, each compared with the recorded one.

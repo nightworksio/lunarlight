@@ -5,11 +5,11 @@
 //! the packages and the activity of its owner; and their webhook
 //! deliveries, read into one model.
 //!
-//! Nothing here sends a request. A [`Flow`] asks for each request it needs
-//! sent and reads each answer, so the same code runs on any client, in any
-//! runtime and against a recording: [`run`] sends each request through an
-//! [`Http`](lunarlight_http::Http), and a caller that sends in its own way
-//! answers the flow itself.
+//! Nothing here sends a request. A [`Flow`] asks for each request it needs sent
+//! and reads each answer, so the same code runs on any client, in any runtime
+//! and against a recording: `lunarlight-http`'s [`run`](lunarlight_http::run)
+//! sends each request through an [`Http`](lunarlight_http::Http), and a caller
+//! that sends in its own way answers the flow itself.
 //!
 //! ```
 //! use lunarlight_forge::{Api, Flow, Forge, Token, Which};
@@ -25,7 +25,7 @@
 //!     "https://git.example/api/v4/projects/group%2Fsubgroup%2Fapp/issues\
 //!      ?state=opened&order_by=updated_at&sort=desc&per_page=100"
 //! );
-//! // `lunarlight_forge::run(issues, &client).await` reads them, page by page.
+//! // `lunarlight_http::run(issues, &client).await` reads them, page by page.
 //! # Ok::<(), lunarlight_forge::Error>(())
 //! ```
 //!
@@ -468,7 +468,6 @@ pub use keep::{Keeping, Kept, On};
 pub use list::{List, Listed};
 pub use located::Located;
 pub use login::{Login, ReadingAccount, ReadingLogin};
-pub use lunarlight_http::{Cursor, Flow, Polled, Step, Validators, run};
 pub use merging::{Merge, MergeMethod, Merged, Merging, Update, Updating};
 pub use milestone::Milestone;
 pub use namespace::{Group, NamespaceKind};
@@ -513,3 +512,6 @@ pub const MESSAGES: [(&str, &str); 3] = [
     ("en.toml", include_str!("../messages/en.toml")),
     ("nl.toml", include_str!("../messages/nl.toml")),
 ];
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_http::{Cursor, Flow, Polled, Step, Validators};
