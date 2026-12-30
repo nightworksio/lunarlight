@@ -17,9 +17,9 @@
 //! They are written once here, for [`Language::Rust`],
 //! [`Language::TypeScript`], [`Language::Php`] and [`Language::Python`]:
 //!
-//! - [`words`] and [`Casing`], which are `lunarlight-named`'s: a name split
-//!   into words and joined in any case, by one rule for acronyms and
-//!   digits.
+//! - `lunarlight-named`'s [`words`](lunarlight_named::words) and
+//!   [`Casing`]: a name split into words and joined in any case, by one
+//!   rule for acronyms and digits.
 //! - [`Language::reserved`], [`Language::unreserved`] and
 //!   [`Language::identifier`]: the words a name cannot be in each
 //!   [`Place`], each list cited, and a name kept clear of them.
@@ -143,10 +143,13 @@ pub use generate::{
 };
 pub use language::Language;
 pub use literal::{Quote, Style};
-// A name's words and the case they are joined in are `named`'s, written
-// there for every component that reads a name; a generator finds them here.
-pub use lunarlight_named::{Casing, words};
 pub use property::property;
 pub use reserved::Place;
 pub use scope::{Named, Scope, Unnamed};
 pub use writer::{Indent, Writer};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own: the case a
+// name's words are joined in, `named`'s, written there for every component
+// that reads a name.
+pub use lunarlight_named::Casing;

@@ -1,8 +1,8 @@
 //! One route of the contract: its method, its template, the query it reads,
 //! the type of its body and what it answers with on success.
 
-use lunarlight_codegen::words;
 use lunarlight_http::{Keyed, PathTemplate, Retirement};
+use lunarlight_named::words;
 use lunarlight_typed::{Described, Typed, Types};
 
 use crate::error::{Error, Kind};

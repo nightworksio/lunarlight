@@ -27,6 +27,8 @@ lunarlight-http.workspace = true
 # Each type's schema read, its references moved, and the OpenAPI document
 # written and read back.
 lunarlight-json.workspace = true
+# The words a name is told apart by.
+lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
