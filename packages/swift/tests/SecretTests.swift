@@ -471,9 +471,10 @@ final class WithholderTests: XCTestCase {
 
     func testATextWhoseReadEndsInWhiteSpaceOrThatEndsThereKeepsItsLastWord() {
         for space in [" ", "\u{3000}"] {
-            let read = "refused https://ana:\(String(repeating: "x", count: 990))@host.example\(space)"
+            let read = "refused https://ana:\(String(repeating: "x", count: 986))@host.example and\(space)"
             XCTAssertEqual(read.unicodeScalars.count, 1024)
-            let shown = "refused https://\(redacted)@host.example\(space)"
+            // A line with a credential in it is written again without the space at its end.
+            let shown = "refused https://\(redacted)@host.example and"
             XCTAssertEqual(Withholder.standard.excerpt("\(read)tail", most: 256), shown)
         }
         let ended = "refused https://ana:\(String(repeating: "x", count: 900))@host.example tail"
