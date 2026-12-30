@@ -1,0 +1,31 @@
+{
+  "component": "translate",
+  "case": "answer/google/source-language-invalid",
+  "input": {
+    "service": "google",
+    "token": "t",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ],
+      "from": "xx"
+    },
+    "response": {
+      "status": 400,
+      "headers": [],
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "Source language is invalid.",
+          "status": "INVALID_ARGUMENT"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported_language",
+    "status": 400
+  }
+}
