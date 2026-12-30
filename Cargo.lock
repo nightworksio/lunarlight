@@ -5088,6 +5088,8 @@ name = "lunarlight-wit-component"
 version = "0.0.0"
 dependencies = [
  "lunarlight-wit",
+ "wit-bindgen 0.64.1",
+ "zeroize",
 ]
 
 [[package]]

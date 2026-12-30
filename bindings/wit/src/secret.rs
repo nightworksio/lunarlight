@@ -56,16 +56,24 @@ impl GuestSecret for Held {
         self.0.name().map(str::to_owned)
     }
 
-    fn expose(&self) -> Vec<u8> {
-        self.0.expose().to_vec()
-    }
-
     fn redacted(&self) -> String {
         self.0.redacted()
     }
 
     fn same(&self, other: SecretBorrow<'_>) -> bool {
         self.0.same(&other.get::<Self>().0)
+    }
+}
+
+impl Held {
+    /// The value, for the code that sends it and nothing else: a copy, which
+    /// the export of `secret.expose` in `lunarlight-wit-component` hands the
+    /// host and writes zeros over once the host has read it.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn exposed(&self) -> Box<[u8]> {
+        quiet();
+        Box::from(self.0.expose())
     }
 }
 

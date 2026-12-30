@@ -14,10 +14,17 @@ publish = false
 [lib]
 crate-type = ["cdylib"]
 
+[dependencies]
+# What writes 0 over what `secret.expose` answered, once the host has read
+# it. Its tests run on any host.
+zeroize.workspace = true
+
 # What only a component is built of: anywhere else the crate is empty.
 [target.'cfg(all(target_os = "wasi", target_env = "p2"))'.dependencies]
 # The world, and what implements it.
 lunarlight-wit.workspace = true
+# What every export runs first: the component's static constructors.
+wit-bindgen.workspace = true
 
 # The workspace's lints, but for `unsafe`: the code wit-bindgen writes for
 # an export holds it, and this crate holds that code alone (SPEC 2.1,
