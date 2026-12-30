@@ -99,7 +99,7 @@ final class CassettePrintsNothingTest extends TestCase
     public function testAScrubSaysHowMuchItIsToldAndNoneOfIt(): void
     {
         self::assertSame(
-            ['knowing' => 1, 'replacing' => 0, 'keeping' => ['etag'], 'at_most' => 9],
+            ['knowing' => 1, 'replacing' => 0, 'keeping' => ['etag'], 'showing' => [], 'at_most' => 9],
             self::scrub()->keeping('etag')->atMost(9)->__debugInfo(),
         );
         self::assertNull(new Cassette\Scrub()->__debugInfo()['at_most']);
