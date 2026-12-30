@@ -161,6 +161,42 @@ const SEMVER_STEPS: [(&str, Step); 3] = [
 ];
 
 impl Update {
+    /// The package and its versions, as [`Bump`] holds them. Where only
+    /// the metadata block names the package, [`Bump::from`] is `None`, and
+    /// so is [`Bump::to`] where the block says no version that reads; both
+    /// are `None` for a sentence of the text that does not read. The
+    /// package is kept rather than left out, so that a caller judging what
+    /// moves sees it, and refuses a move whose size it cannot tell.
+    #[must_use]
+    pub fn bump(&self) -> &Bump {
+        &self.bump
+    }
+
+    /// The block's `dependency-type`: `direct:production`, `indirect`, …
+    #[must_use]
+    pub fn dependency_type(&self) -> Option<&str> {
+        self.dependency_type.as_deref()
+    }
+
+    /// The block's `update-type`: `version-update:semver-minor`, …, as
+    /// the block writes it; [`Update::semver_step`] reads it.
+    #[must_use]
+    pub fn update_type(&self) -> Option<&str> {
+        self.update_type.as_deref()
+    }
+
+    /// The block's `dependency-group`.
+    #[must_use]
+    pub fn group(&self) -> Option<&str> {
+        self.group.as_deref()
+    }
+
+    /// Which part of the message says it.
+    #[must_use]
+    pub const fn evidence(&self) -> Evidence {
+        self.evidence
+    }
+
     /// The step the block's `update-type` names: [`Step::Major`],
     /// [`Step::Minor`] or [`Step::Patch`] for Dependabot's
     /// `version-update:semver-major`, `-minor` and `-patch`, and `None`
@@ -368,6 +404,48 @@ enum Subject {
 }
 
 impl Bumps {
+    /// The group the subject names, `cargo` for `Bump the cargo group …`.
+    #[must_use]
+    pub fn group(&self) -> Option<&str> {
+        self.group.as_deref()
+    }
+
+    /// The number of updates the message says there are, held to
+    /// `u32::MAX`: the greatest of the subject's and of each line of the
+    /// body that counts a group's (`Bumps the x group with 2 updates`), a
+    /// directory at a time where it moves in more than one. `None` where
+    /// neither says. A message cut short, or past [`MOST_UPDATES`], holds
+    /// fewer, which [`Bumps::complete`] tells.
+    #[must_use]
+    pub const fn declared(&self) -> Option<u32> {
+        self.declared
+    }
+
+    /// The packages, in the order the text names them, then the title's
+    /// where the text does not say it, those only the metadata block names,
+    /// and those of the text's sentences that do not read. A package may
+    /// be missing from it: ask
+    /// [`Bumps::complete`] before judging the message by it.
+    #[must_use]
+    pub fn updates(&self) -> &[Update] {
+        &self.updates
+    }
+
+    /// How many entries of the metadata block and sentences of the text
+    /// name a package that [`Bumps::updates`] does not hold: an entry with no name,
+    /// an entry or a sentence whose name is no package's (empty, two words,
+    /// a comma, past [`MOST_FIELD_BYTES`]), a second name in one entry, a
+    /// name outside every entry or every block, and every entry, sentence
+    /// or title past [`MOST_UPDATES`]. Each entry and each line counts
+    /// once, so a package two of them name counts twice.
+    ///
+    /// A package only a line in no sentence's form names counts too, once
+    /// however many such lines name it.
+    #[must_use]
+    pub const fn left_out(&self) -> usize {
+        self.left_out
+    }
+
     /// The packages `message` bumps, where it is a dependency bot's:
     /// `None` for any other message, one past [`MOST_MESSAGE_BYTES`], or
     /// one of which no package is kept, never an error.

@@ -121,6 +121,27 @@ pub struct Bump {
 }
 
 impl Bump {
+    /// The package, as its registry names it: `serde`, `@types/node`,
+    /// `actions/checkout`, `github.com/x/y`.
+    #[must_use]
+    pub fn package(&self) -> &str {
+        &self.package
+    }
+
+    /// The version it goes from, where the title says: Dependabot, Snyk and
+    /// pyup say, Renovate does not.
+    #[must_use]
+    pub fn from(&self) -> Option<&str> {
+        self.from.as_deref()
+    }
+
+    /// The version it goes to, a requirement, or a digest: every bot's
+    /// title says, and a [`BumpPattern`] that names no `{to}` does not.
+    #[must_use]
+    pub fn to(&self) -> Option<&str> {
+        self.to.as_deref()
+    }
+
     /// The change `title` proposes, where it is a dependency bot's: `None`
     /// for any other title, never an error.
     #[must_use]

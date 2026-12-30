@@ -268,9 +268,9 @@ mod runner {
     fn bumped(input: Json) -> Json {
         let Title { title } = serde_json::from_value(input).unwrap();
         json!({ "ok": Bump::read(&title).map(|bump| json!({
-            "package": bump.package,
-            "from": bump.from,
-            "to": bump.to,
+            "package": bump.package(),
+            "from": bump.from(),
+            "to": bump.to(),
         })) })
     }
 
@@ -285,9 +285,9 @@ mod runner {
         let Patterned { pattern, title } = serde_json::from_value(input).unwrap();
         match BumpPattern::new(&pattern) {
             Ok(pattern) => json!({ "ok": pattern.read(&title).map(|bump| json!({
-                "package": bump.package,
-                "from": bump.from,
-                "to": bump.to,
+                "package": bump.package(),
+                "from": bump.from(),
+                "to": bump.to(),
                 "size": bump.size().map(Step::name),
             })) }),
             Err(error) => json!({ "error": error.kind() }),
@@ -303,19 +303,19 @@ mod runner {
     fn messaged(input: Json) -> Json {
         let Message { message } = serde_json::from_value(input).unwrap();
         json!({ "ok": Bumps::read(&message).map(|bumps| json!({
-            "group": bumps.group,
-            "declared": bumps.declared,
-            "updates": bumps.updates.iter().map(|update| json!({
-                "package": update.bump.package,
-                "from": update.bump.from,
-                "to": update.bump.to,
-                "dependency_type": update.dependency_type,
-                "update_type": update.update_type,
-                "group": update.group,
-                "evidence": update.evidence.name(),
+            "group": bumps.group(),
+            "declared": bumps.declared(),
+            "updates": bumps.updates().iter().map(|update| json!({
+                "package": update.bump().package(),
+                "from": update.bump().from(),
+                "to": update.bump().to(),
+                "dependency_type": update.dependency_type(),
+                "update_type": update.update_type(),
+                "group": update.group(),
+                "evidence": update.evidence().name(),
                 "semver_step": update.semver_step().map(Step::name),
             })).collect::<Vec<_>>(),
-            "left_out": bumps.left_out,
+            "left_out": bumps.left_out(),
             "complete": bumps.complete(),
         })) })
     }
