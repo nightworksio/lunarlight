@@ -1,18 +1,14 @@
 //! A request and an answer signed, and checked, as Standard Webhooks signs
 //! and checks a delivery.
 
-use std::future::ready;
-
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
-use lunarlight_crypto::{
-    Algorithm, CryptoError, KeyKind, PrivateKey, PublicKey, Signer, SigningKey, Verifier,
-};
+use lunarlight_crypto::Verifier;
 use lunarlight_http::Headers;
 use lunarlight_secret::SecretText;
 use lunarlight_webhook::vendors::STANDARD_WEBHOOKS;
 use lunarlight_webhook::{
-    Key, Keys, Outgoing, Refused, Scheme, SendingKey, Unsigned, Verified, sign, verify,
+    Key, Keys, Outgoing, Refused, Scheme, SendingKey, SharedOnly, Unsigned, Verified, sign, verify,
 };
 
 use super::Bounds;
@@ -42,7 +38,7 @@ pub(super) async fn signed(
 ) -> Result<Headers, Unsigned> {
     let outgoing = Outgoing::new(body, at).id(id);
     let signed = sign(
-        &Unasked,
+        &SharedOnly,
         &STANDARD_WEBHOOKS,
         SendingKey::Shared(key),
         &outgoing,
@@ -80,44 +76,4 @@ pub(super) fn id_of(verified: &Verified) -> Option<&str> {
     named
         .strip_prefix(STANDARD_WEBHOOKS.name())
         .and_then(|rest| rest.strip_prefix(':'))
-}
-
-/// The signer a shared key never asks: `lunarlight-webhook` makes an HMAC
-/// itself, and asks a signer for a private key's signature alone.
-struct Unasked;
-
-impl Signer for Unasked {
-    fn sign(
-        &self,
-        algorithm: Algorithm,
-        _: SigningKey<'_>,
-        _: &[u8],
-    ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
-        ready(Err(CryptoError::Unsupported { algorithm }))
-    }
-
-    fn public(
-        &self,
-        _: &PrivateKey,
-    ) -> impl Future<Output = Result<PublicKey, CryptoError>> + Send {
-        let (kind, name) = (KeyKind::Ed25519, None);
-        ready(Err(CryptoError::UnsupportedKey { kind, name }))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use lunarlight_secret::Secret;
-
-    use super::*;
-    use crate::testing::now;
-
-    #[test]
-    fn the_signer_that_is_never_asked_signs_nothing() {
-        let private = PrivateKey::from_ed25519(&Secret::new([7; 32])).unwrap();
-        let algorithm = Algorithm::Ed25519;
-        let signed = Unasked.sign(algorithm, SigningKey::Private(&private), b"");
-        assert_eq!(now(signed), Err(CryptoError::Unsupported { algorithm }));
-        assert!(now(Unasked.public(&private)).is_err());
-    }
 }
