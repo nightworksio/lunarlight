@@ -41,7 +41,7 @@ lunarlight-store.workspace = true
 # there.
 [target.'cfg(all(target_os = "wasi", target_env = "p2"))'.dependencies]
 lunarlight-egress.workspace = true
-lunarlight-egress-spin.workspace = true
+lunarlight-egress-wasi.workspace = true
 # The files port, kept in a bucket of S3's over outbound HTTP.
 lunarlight-files.workspace = true
 lunarlight-files-s3.workspace = true

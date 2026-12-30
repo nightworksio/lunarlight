@@ -1,5 +1,5 @@
-//! Layer 3, edges, runtime adapter: the egress policy carried out with Spin's
-//! outbound HTTP.
+//! Layer 3, edges, runtime adapter: the egress policy carried out with the
+//! outgoing handler of `wasi:http`.
 //!
 //! `client` is an [`Http`](lunarlight_http::Http) that checks
 //! every request against a [`Policy`](lunarlight_egress::Policy) before it is
@@ -15,9 +15,10 @@
 //! - **A name that leads inward is not caught.** Only the host a URL spells is
 //!   judged, and a policy has to say that this is enough, with
 //!   [`Outward::NamesUnchecked`](lunarlight_egress::Outward::NamesUnchecked). Beneath
-//!   it stands the host's own rule: in Spin, the `allowed_outbound_hosts` of the
-//!   component. A component that sends to URLs anybody else may choose needs
-//!   one that leaves out what is internal, and Spin's own `*.spin.internal`.
+//!   it stands the host's own rule, where it keeps one, of the hosts a
+//!   component may reach. A component that sends to URLs anybody else may
+//!   choose needs one that leaves out what is internal, the host's own names
+//!   for its components among it.
 //! - A policy with pins, further roots or a proxy is refused, and so is a
 //!   request held to addresses.
 //! - The host may not time how long a connection takes to open. It is then part
@@ -43,4 +44,4 @@ mod error;
 mod http;
 
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
-pub use http::{SpinHttp, client};
+pub use http::{WasiHttp, client};

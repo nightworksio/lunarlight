@@ -125,10 +125,10 @@ fn an_adapter_names_what_it_adapts_and_no_adapter_of_its_own_rank() {
     let adapter = "lunarlight-egress-fetch";
     let workspace = with(adapter, dependency("lunarlight-egress", Kind::Normal));
     assert_eq!(violations(&TABLE, &workspace), []);
-    let workspace = with(adapter, dependency("lunarlight-egress-spin", Kind::Normal));
+    let workspace = with(adapter, dependency("lunarlight-egress-wasi", Kind::Normal));
     assert_eq!(
         violations(&TABLE, &workspace),
-        [sideways(adapter, "lunarlight-egress-spin")]
+        [sideways(adapter, "lunarlight-egress-wasi")]
     );
     let workspace = with("lunarlight-egress", dependency(adapter, Kind::Normal));
     assert_eq!(
@@ -260,11 +260,11 @@ fn an_edge_the_layers_refuse_is_named_once_for_the_layers() {
     );
     let workspace = with(
         "lunarlight-egress",
-        dependency("lunarlight-egress-spin", Kind::Normal),
+        dependency("lunarlight-egress-wasi", Kind::Normal),
     );
     assert_eq!(
         violations(&TABLE, &workspace),
-        [sideways("lunarlight-egress", "lunarlight-egress-spin")]
+        [sideways("lunarlight-egress", "lunarlight-egress-wasi")]
     );
 }
 

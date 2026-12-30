@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use lunarlight_clock::SystemClock;
 use lunarlight_egress::{Egress, NoResolver, Policy, Unkept};
-use lunarlight_egress_spin::SpinHttp;
+use lunarlight_egress_wasi::WasiHttp;
 use lunarlight_files::ObjectsError;
 use lunarlight_files_s3::{Bucket, Credentials, S3Files, S3Objects};
 use lunarlight_http::Http;
@@ -90,13 +90,15 @@ impl Host {
 
     /// A client of outbound HTTP that sends what `policy` allows, through
     /// Spin, which sends only to what the component's manifest names under
-    /// `allowed_outbound_hosts`.
+    /// `allowed_outbound_hosts`. A component that sends to URLs anybody else
+    /// may choose names no host there that is internal, and not Spin's own
+    /// `*.spin.internal`.
     ///
     /// # Errors
     ///
     /// When `policy` asks what Spin cannot keep, as [`Unkept`] says.
-    pub fn egress(&self, policy: Policy) -> Result<Egress<SpinHttp, NoResolver>, Unkept> {
-        lunarlight_egress_spin::client(policy)
+    pub fn egress(&self, policy: Policy) -> Result<Egress<WasiHttp, NoResolver>, Unkept> {
+        lunarlight_egress_wasi::client(policy)
     }
 
     /// The key-value store of Spin's labelled `label`, which the

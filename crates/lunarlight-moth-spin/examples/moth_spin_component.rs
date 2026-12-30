@@ -22,7 +22,7 @@ mod component {
     use lunarlight_crypto::SharedKey;
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_egress::{NoResolver, Outward, Policy};
-    use lunarlight_egress_spin::SpinHttp;
+    use lunarlight_egress_wasi::WasiHttp;
     use lunarlight_json::{New, Node};
     use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{
@@ -254,7 +254,7 @@ mod component {
     }
 
     /// The component's webhooks, kept in its database and sent through Spin.
-    type Hooks = Webhooks<Subscribed, SpinHttp, NoResolver, HostSql, SystemClock, SystemRandom>;
+    type Hooks = Webhooks<Subscribed, WasiHttp, NoResolver, HostSql, SystemClock, SystemRandom>;
 
     fn hooks(host: &Host) -> Result<Arc<Hooks>, Unbuilt> {
         let policy = Policy::STANDARD.outward(Outward::NamesUnchecked);

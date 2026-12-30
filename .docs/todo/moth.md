@@ -45,7 +45,7 @@ P9.96 and P9.100. Before P10.18: P9.97.
       `egress-workers`, `store-d1` and `store-durable-object`, cron
       triggers, Workers Queues and connections held in a Durable Object.
 - [x] **P10.6 `moth-spin`.** (M) Spin over `wasip2` and `wit-bindgen`, as
-      the kit's Spin adapters, with `egress-spin`, `store-spin`, Spin's
+      the kit's Spin adapters, with `egress-wasi`, `store-spin`, Spin's
       SQLite and its cron trigger.
 - [x] **P10.7 `moth-fastly`.** (M) Fastly Compute over `fastly`, with
       `store-fastly-kv`: `lunarlight-moth-fastly` takes `fastly`, so it is a

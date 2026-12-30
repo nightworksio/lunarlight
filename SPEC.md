@@ -270,7 +270,7 @@ L2 engines   .0 slack · redact · webhook · statement · messageformat · fact
                 dom
              .2 chat · leptos
 L3 edges     .0 egress · pace · store · files · open · stop-tokio
-             .1 cache · native · mcp-tokio · egress-fetch · egress-spin · egress-workers
+             .1 cache · native · mcp-tokio · egress-fetch · egress-wasi · egress-workers
                 egress-fastly · store-postgres-dialect · store-sqlite-dialect
                 store-dynamodb · store-forge · store-fastly-kv · files-std
                 files-s3 · files-r2 · files-forge · workflow

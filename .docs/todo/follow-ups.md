@@ -5,7 +5,7 @@ in [quality.md](quality.md).
 
 - [x] **Egress shares its own checks.** (agent: `lunarlight-extractor`, S) The
       "held to addresses, the host looks names up itself" refusal in
-      `lunarlight-egress-fetch` `limits.rs` and `lunarlight-egress-spin`
+      `lunarlight-egress-fetch` `limits.rs` and `lunarlight-egress-wasi`
       `asked.rs` moves into `lunarlight-egress`; `hosts.rs` and `origins.rs`
       read an allow-list entry one way; an origin is written to text in one
       place (it is written in `redirect.rs`, `destination.rs` and

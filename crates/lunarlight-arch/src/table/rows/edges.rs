@@ -32,7 +32,7 @@ pub(super) const EDGES: &[Component] = &[
     ),
     at(
         1,
-        adapter("lunarlight-egress-spin", Layer::Edges, "lunarlight-egress"),
+        adapter("lunarlight-egress-wasi", Layer::Edges, "lunarlight-egress"),
     ),
     // Connections held to the policy in a Worker, over its sockets and the
     // WebSocket its `fetch` opens.

@@ -29,7 +29,7 @@ const PART: u64 = 65_536;
 /// It is made by [`client`] alone, behind the policy: the host connects
 /// wherever a URL leads, and there is nothing on a request it could be held to.
 #[derive(Debug, Clone)]
-pub struct SpinHttp {
+pub struct WasiHttp {
     connect: Duration,
     idle: Duration,
     total: Option<Duration>,
@@ -44,8 +44,8 @@ pub struct SpinHttp {
 ///
 /// When the policy asks what the host cannot keep, as [`Unkept`] says. The
 /// standard policy does, because it has names checked.
-pub fn client(policy: Policy) -> Result<Egress<SpinHttp, NoResolver>, Unkept> {
-    let http = SpinHttp {
+pub fn client(policy: Policy) -> Result<Egress<WasiHttp, NoResolver>, Unkept> {
+    let http = WasiHttp {
         connect: policy.connect.get(),
         idle: policy.idle.get(),
         total: policy.total.map(Timeout::get),
@@ -53,7 +53,7 @@ pub fn client(policy: Policy) -> Result<Egress<SpinHttp, NoResolver>, Unkept> {
     Egress::hosted(http, policy)
 }
 
-impl Http for SpinHttp {
+impl Http for WasiHttp {
     fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
         poll_fn(move |_| {
             Poll::Ready(Asked::of(&request).and_then(|asked| {
@@ -126,7 +126,7 @@ impl Deadline {
     }
 }
 
-impl SpinHttp {
+impl WasiHttp {
     /// What the host answers `request`, which is `asked`, with.
     fn exchange(&self, request: &Request, asked: &Asked) -> Result<Response, Failed> {
         let outgoing = outgoing(request.method, asked)?;

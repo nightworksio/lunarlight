@@ -1,7 +1,7 @@
-# lunarlight-egress-spin
+# lunarlight-egress-wasi
 
-Layer 3, edges, runtime adapter: the egress policy carried out with Spin's
-outbound HTTP.
+Layer 3, edges, runtime adapter: the egress policy carried out with the
+outgoing handler of `wasi:http`.
 
 `client` is an `Http` that checks
 every request against a `Policy` before it is
@@ -17,9 +17,10 @@ So:
 - **A name that leads inward is not caught.** Only the host a URL spells is
   judged, and a policy has to say that this is enough, with
   `Outward::NamesUnchecked`. Beneath
-  it stands the host's own rule: in Spin, the `allowed_outbound_hosts` of the
-  component. A component that sends to URLs anybody else may choose needs
-  one that leaves out what is internal, and Spin's own `*.spin.internal`.
+  it stands the host's own rule, where it keeps one, of the hosts a
+  component may reach. A component that sends to URLs anybody else may
+  choose needs one that leaves out what is internal, the host's own names
+  for its components among it.
 - A policy with pins, further roots or a proxy is refused, and so is a
   request held to addresses.
 - The host may not time how long a connection takes to open. It is then part

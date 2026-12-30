@@ -447,7 +447,7 @@ fn an_adapter_and_the_tooling_carry_whatever_clippy_toml_they_need() {
     let packages = vec![
         scratch.member("arch", "lunarlight-arch", MANIFEST, Some(OWN)),
         scratch.member("fetch", "lunarlight-egress-fetch", MANIFEST, Some(OWN)),
-        scratch.member("spin", "lunarlight-egress-spin", MANIFEST, None),
+        scratch.member("spin", "lunarlight-egress-wasi", MANIFEST, None),
     ];
     assert_eq!(scratch.findings(packages), Ok(Vec::new()));
 }

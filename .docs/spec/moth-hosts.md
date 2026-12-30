@@ -553,7 +553,7 @@ WebSocket:
   `Host::kv_queue`, has that polled in the table's place. The
   trigger is told what broke, each by its name alone.
 - **What it gives.** The database through `store-spin`, a queue of
-  `queue`'s in its table, `egress-spin`'s client, Spin's key-value
+  `queue`'s in its table, `egress-wasi`'s client, Spin's key-value
   stores through `store-spin`, the files port in a bucket of S3's over
   that client through `files-s3`, the system's clock and its random bytes,
   which each request's id is drawn from as well.

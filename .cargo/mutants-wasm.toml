@@ -88,10 +88,10 @@ files = [
 
 # Egress through a component host's `wasi:http`.
 [[crate]]
-package = "lunarlight-egress-spin"
+package = "lunarlight-egress-wasi"
 tests = "wasmtime"
 files = [
-    "crates/lunarlight-egress-spin/src/http.rs",
+    "crates/lunarlight-egress-wasi/src/http.rs",
 ]
 
 # Egress through `fetch` and `cloudflare:sockets`, against servers on

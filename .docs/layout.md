@@ -11,7 +11,7 @@ lunarlight/
     lunarlight/           every component behind a feature of its name (ADR-0011)
     lunarlight-secret/ -clock/ -rand/ -http/ -problem/ -redact/ -webhook/
     lunarlight-statement/ -egress/ -egress-reqwest/ -egress-fetch/
-    lunarlight-egress-spin/ -testkit/ -cassette/ -doctor/ -locale/
+    lunarlight-egress-wasi/ -testkit/ -cassette/ -doctor/ -locale/
     lunarlight-messageformat/ -facts/ -markdown/ -pace/ -store/
     lunarlight-store-js/ -store-postgres-dialect/ -store-sqlite-dialect/
     lunarlight-store-<backend>/ -xml/ -lines/ -json/ -crypto/

@@ -415,8 +415,8 @@ pub use lunarlight_egress_tokio as egress_tokio;
 #[cfg(feature = "egress-fetch")]
 pub use lunarlight_egress_fetch as egress_fetch;
 
-#[cfg(feature = "egress-spin")]
-pub use lunarlight_egress_spin as egress_spin;
+#[cfg(feature = "egress-wasi")]
+pub use lunarlight_egress_wasi as egress_wasi;
 
 #[cfg(feature = "egress-workers")]
 pub use lunarlight_egress_workers as egress_workers;

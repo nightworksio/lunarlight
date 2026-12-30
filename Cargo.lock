@@ -1847,8 +1847,8 @@ dependencies = [
  "lunarlight-egress",
  "lunarlight-egress-fetch",
  "lunarlight-egress-reqwest",
- "lunarlight-egress-spin",
  "lunarlight-egress-tokio",
+ "lunarlight-egress-wasi",
  "lunarlight-egress-workers",
  "lunarlight-encoding",
  "lunarlight-exposition",
@@ -2652,18 +2652,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "lunarlight-egress-spin"
-version = "0.0.0"
-dependencies = [
- "lunarlight-egress",
- "lunarlight-http",
- "lunarlight-secret",
- "lunarlight-testkit",
- "lunarlight-url",
- "wasip2 2.0.2+wasi-0.2.12",
-]
-
-[[package]]
 name = "lunarlight-egress-tokio"
 version = "0.0.0"
 dependencies = [
@@ -2685,6 +2673,18 @@ dependencies = [
  "tokio-rustls",
  "tokio-tungstenite",
  "zeroize",
+]
+
+[[package]]
+name = "lunarlight-egress-wasi"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-egress",
+ "lunarlight-http",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "lunarlight-url",
+ "wasip2 2.0.2+wasi-0.2.12",
 ]
 
 [[package]]
@@ -3508,7 +3508,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
  "lunarlight-egress",
- "lunarlight-egress-spin",
+ "lunarlight-egress-wasi",
  "lunarlight-files",
  "lunarlight-files-s3",
  "lunarlight-http",

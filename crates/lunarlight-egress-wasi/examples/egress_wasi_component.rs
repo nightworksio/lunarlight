@@ -32,7 +32,7 @@ mod component {
             let reads = hosted::HeaderBytes::Latin1;
             let said = async {
                 let suite =
-                    hosted::egress_conformance(lunarlight_egress_spin::client, service, reads)
+                    hosted::egress_conformance(lunarlight_egress_wasi::client, service, reads)
                         .await;
                 let suite = (suite != hosted::CONFORMS).then_some(suite);
                 let sipped = sipped(service).await;
@@ -52,7 +52,7 @@ mod component {
             .outward(Outward::InternalAllowed)
             .idle(IDLE)
             .without_total();
-        let client = match lunarlight_egress_spin::client(policy) {
+        let client = match lunarlight_egress_wasi::client(policy) {
             Ok(client) => client,
             Err(unkept) => return Some(format!("a sipping client: {unkept}")),
         };

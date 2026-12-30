@@ -132,7 +132,7 @@ readers may know it, or in a tunnel of your own. See the
 | [`egress-tokio`](../../crates/lunarlight-egress-tokio/README.md) | native | streams and WebSockets, over tokio and rustls |
 | [`egress-fetch`](../../crates/lunarlight-egress-fetch/README.md) | Cloudflare Workers, and a page in a browser | requests, over `fetch` |
 | [`egress-workers`](../../crates/lunarlight-egress-workers/README.md) | Cloudflare Workers | streams and WebSockets, over the Worker's sockets |
-| [`egress-spin`](../../crates/lunarlight-egress-spin/README.md) | Spin | requests, over `wasi:http` |
+| [`egress-wasi`](../../crates/lunarlight-egress-wasi/README.md) | any host of `wasi:http` components, Spin among them | requests, over `wasi:http` |
 
 Every adapter runs the same conformance suite from `lunarlight-testkit`,
 so a refusal is the same on every host.

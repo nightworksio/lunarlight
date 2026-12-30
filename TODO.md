@@ -117,7 +117,7 @@ Not now, with what would change that:
 ## P3 — Edges and proof (parallel)
 
 - [x] **P3.1 `egress` + `egress-reqwest`** (agent: `lunarlight-extractor`). The policy, the outward check, the pins and the reqwest adapter.
-- [x] **P3.2 `egress-fetch` + `egress-spin`** (agent: `lunarlight-extractor`). Each with what its host cannot check written down.
+- [x] **P3.2 `egress-fetch` + `egress-wasi`** (agent: `lunarlight-extractor`). Each with what its host cannot check written down.
 - [x] **P3.3 `testkit`** (agent: `lunarlight-extractor`). Fakes for every port.
 - [x] **P3.4 `cassette`** (agent: `lunarlight-extractor`). The format and its schema, `Recorder` with the leak gate, `Replay` and `Ids`.
 - [x] **P3.5 `doctor`** (agent: `lunarlight-extractor`). The `Check` port, the report, its schema and the three renderers.

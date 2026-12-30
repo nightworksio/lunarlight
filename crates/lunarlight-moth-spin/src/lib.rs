@@ -96,7 +96,7 @@
 //!   database, as `lunarlight-queue`'s `SqlQueue` keeps one;
 //! - `kv_queue`, a queue in a key-value store of Spin's in its place, for a
 //!   component with no database, as `lunarlight-queue`'s `KvQueue` keeps one;
-//! - `egress`, outbound HTTP through `lunarlight-egress-spin`,
+//! - `egress`, outbound HTTP through `lunarlight-egress-wasi`,
 //!   which Spin sends only to the hosts the manifest names under
 //!   `allowed_outbound_hosts`;
 //! - `kv`, a key-value store of Spin's, through
