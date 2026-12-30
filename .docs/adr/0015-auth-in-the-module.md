@@ -33,8 +33,10 @@ sure of it.
    its TOTP codes;
    `webauthn`, the passkey ceremonies of a relying party; `session`, a
    session's id, its limits and the cross-site check; and `webhook-sign`
-   beside `webhook`, the signature of a call between services. Each is a
-   feature of the module and of the bridge, and `auth` turns them all on.
+   and `webhook-id-token` beside `webhook`, the signature of a call
+   between services and the check of an ID token a sign-in service is
+   handed. Each is a feature of the module and of the bridge, and `auth`
+   turns them all on.
    This overrides ADR-0007's reason for `token` and `webauthn`, crossing
    costs more than the work, for these components alone: the cost of a
    crossing is paid so that the Rust crate is the one engine, and the
