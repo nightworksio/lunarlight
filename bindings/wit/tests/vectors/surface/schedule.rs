@@ -1,15 +1,14 @@
 //! `schedule`, over the component.
 
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use super::{Failure, failed, written};
+use super::{Failure, failed, named, written};
 use crate::caller::nightworksio::lunarlight::schedule as wit;
 
 impl From<wit::Failure> for Failure {
     fn from(failure: wit::Failure) -> Self {
-        let detail = json!({ "field": failure.field });
-        failed(&failure.kind, failure.message, |_| detail)
+        failed(&failure.kind, failure.message, named("field"))
     }
 }
 

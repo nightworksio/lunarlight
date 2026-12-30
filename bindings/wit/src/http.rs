@@ -7,13 +7,13 @@ use crate::Component;
 use crate::bindings::exports::nightworksio::lunarlight::http::{
     Answer as Answered, ByteRange, ContentRange, Failure, Guest, Ranges, Received, Refusal, Span,
 };
-use crate::crossing::{Answer, answered, kind, number, quiet};
+use crate::crossing::{Answer, answered, kind, quiet};
 
 impl From<Failed> for Failure {
     fn from(failure: Failed) -> Self {
+        let at = failure.detail.get("at").cloned();
         Self {
-            kind: kind(&failure, None, Refusal::Other),
-            at: number(&failure, "at"),
+            kind: kind(&failure, at, Refusal::Other),
             said: crate::said::of(&failure),
             message: failure.message,
         }

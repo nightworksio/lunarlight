@@ -8,8 +8,8 @@ use crate::caller::nightworksio::lunarlight::cloudevents as wit;
 
 impl From<wit::Failure> for Failure {
     fn from(failure: wit::Failure) -> Self {
-        let detail = json!({ "attribute": failure.attribute, "event": failure.event });
-        failed(&failure.kind, failure.message, |_| detail)
+        // A case holds what it is about, as the bridge's detail says it.
+        failed(&failure.kind, failure.message, |about| about)
     }
 }
 
@@ -50,6 +50,7 @@ fn an_event_is_checked() {
         id: String::new(),
         ..event
     };
-    let refused = wit::checked(&nameless).unwrap_err();
-    assert_eq!(refused.attribute.as_deref(), Some("id"));
+    // The case it is refused for holds the attribute it is about.
+    let refused = Failure::from(wit::checked(&nameless).unwrap_err());
+    assert_eq!(refused.detail["attribute"], "id");
 }

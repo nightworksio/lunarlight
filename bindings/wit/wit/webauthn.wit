@@ -8,6 +8,9 @@ interface webauthn {
   use said.{said};
   variant refusal {
     request,
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
     configuration, rp-id, app-id, android-apps, origins, top-origins,
     algorithms, formats, roots, status-list, models, lifetime, user, listed,
     random,

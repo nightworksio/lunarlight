@@ -13,6 +13,11 @@
 /// is asked for: the signed address of a playlist, or a playlist written
 /// again with one.
 ///
+/// A failure is a record of its kind and its message. Its kind is a case of
+/// the interface's `refusal`, which holds what the failure is about where
+/// it says anything. Every `refusal` has `unanswered`, a fault of the
+/// component's own, apart from `other`, a kind of a newer engine.
+///
 /// Every failure carries what its engine's error said in no language as a
 /// `said` of the interface of that name, for a caller that says it in a
 /// language of its own.

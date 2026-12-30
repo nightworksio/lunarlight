@@ -14,8 +14,7 @@ impl From<Failed> for Failure {
     fn from(failure: Failed) -> Self {
         let field = failure.detail.get("field").cloned();
         Self {
-            kind: kind(&failure, None, Refusal::Other),
-            field: field.and_then(|field| serde_json::from_value(field).ok()),
+            kind: kind(&failure, field, Refusal::Other),
             said: crate::said::of(&failure),
             message: failure.message,
         }

@@ -11,7 +11,8 @@ use crate::bindings::exports::nightworksio::lunarlight::messageformat::{
     Answer as Answered, Argument, Call, Category, Failure, Fault, Finding, FormatCall, Formatted,
     Formatting, Guest, GuestMessage, GuestPluralForms, GuestPluralRules, GuestQuestion, Input,
     Mapping, Markup, Message, MessageBorrow, Part, PluralForms, PluralRules, PseudoOptions,
-    Question, Refusal, Resolved, Sample, SelectCall, Syntax, ValueOption, Writing, WrittenValue,
+    Question, Refusal, Resolved, Sample, SelectCall, Syntax, Unreadable, ValueOption, Writing,
+    WrittenValue,
 };
 use crate::crossing::{Answer, DEEPEST, Request, answered, counted, kind, length, quiet};
 
@@ -25,11 +26,13 @@ impl From<Failed> for Failure {
             kind: if faults.is_empty() {
                 kind(&failure, None, Refusal::Other)
             } else {
-                Refusal::Unreadable(failure.kind.to_owned())
+                Refusal::Unreadable(Unreadable {
+                    kind: failure.kind.to_owned(),
+                    faults,
+                })
             },
             said: crate::said::of(&failure),
             message: failure.message,
-            faults,
         }
     }
 }

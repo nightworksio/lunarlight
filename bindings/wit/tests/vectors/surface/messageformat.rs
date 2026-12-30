@@ -11,14 +11,13 @@ use crate::caller::nightworksio::lunarlight::messageformat as wit;
 
 impl From<wit::Failure> for Failure {
     fn from(failure: wit::Failure) -> Self {
-        let faults = json!({ "errors": failure.faults });
-        let kind = match &failure.kind {
+        let (kind, faults) = match failure.kind {
             // The bridge names a message that cannot be read by its first
-            // error.
-            wit::Refusal::Unreadable(kind) => json!(kind),
-            kind => json!(kind),
+            // error, and says every error beside it.
+            wit::Refusal::Unreadable(unreadable) => (json!(unreadable.kind), unreadable.faults),
+            kind => (json!(kind), Vec::new()),
         };
-        failed(&kind, failure.message, |_| faults)
+        failed(&kind, failure.message, |_| json!({ "errors": faults }))
     }
 }
 

@@ -51,6 +51,9 @@ interface egress {
 
   variant refusal {
     request,
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
     not-a-host(misnamed),
     host, port,
     nameless, addressed, unresolved, nowhere, internal, special-use,

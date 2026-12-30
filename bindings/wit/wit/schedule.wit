@@ -9,14 +9,19 @@ interface schedule {
 
   variant refusal {
     request,
-    too-long, fields, shortcut, name, special, value, out-of-bounds,
-    backwards, step, never, window, time, no-width, days, always, interval,
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
+    too-long, fields, shortcut,
+    /// Each of these holds the field of an expression it is about.
+    name(field), special(field), value(field), out-of-bounds(field),
+    backwards(field), step(field),
+    never, window, time, no-width, days, always, interval,
     /// A kind this version of the package has no case for.
     other(string),
   }
 
-  /// `field` is the one of an expression it is about.
-  record failure { kind: refusal, message: string, field: option<field>, said: option<said> }
+  record failure { kind: refusal, message: string, said: option<said> }
 
   /// The values of each field of an expression from the least, Sunday as 0,
   /// and whether a day that either of its two days names is enough.
