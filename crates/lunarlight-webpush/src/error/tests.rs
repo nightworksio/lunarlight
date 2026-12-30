@@ -9,6 +9,7 @@ use super::*;
 fn each_kind_has_its_name_and_says_what_is_wrong() {
     let cases = [
         (Kind::Endpoint, "endpoint", "2048 bytes"),
+        (Kind::Service, "service", "push service"),
         (Kind::Subscription, "subscription", "4096 bytes"),
         (Kind::Keys, "keys", "p256dh or auth"),
         (Kind::Topic, "topic", "1 to 32"),

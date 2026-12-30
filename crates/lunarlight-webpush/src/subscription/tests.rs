@@ -145,3 +145,15 @@ fn it_shows_neither_the_endpoint_s_path_nor_the_secret() {
     assert!(!shown.contains("JzLQ3raZ"), "{shown}");
     assert!(!shown.contains(AUTH_SECRET), "{shown}");
 }
+
+#[test]
+fn a_known_subscription_is_at_a_push_service_browsers_subscribe_through() {
+    let at = |endpoint: &str| Subscription::from_base64url(endpoint, P256DH, &auth(AUTH_SECRET));
+    let fcm = "https://fcm.googleapis.com/fcm/send/dV8oKd1SgX8:APA91bFXy3-uXZ0_j8Jx";
+    let known = at(fcm).unwrap().known().unwrap();
+    assert_eq!(known.endpoint().expose(), fcm);
+    for elsewhere in [ENDPOINT, "https://fcm.googleapis.com:8443/fcm/send/a"] {
+        let refused = at(elsewhere).unwrap().known().unwrap_err();
+        assert_eq!(refused.reason(), Kind::Service, "{elsewhere}");
+    }
+}

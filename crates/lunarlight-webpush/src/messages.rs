@@ -15,6 +15,11 @@ pub(crate) fn kind_endpoint(most: impl Into<Whole>) -> Message<'static> {
         .public("most", most)
 }
 
+/// The endpoint is the address at a push service a message for one browser is sent to. A browser subscribes through the push service of whoever made it.
+pub(crate) const fn kind_service() -> Message<'static> {
+    Message::plain("webpush.kind.service", "the endpoint is not at a push service a browser subscribes through")
+}
+
 /// A subscription is what a browser gave a site to push to it. `p256dh` and `auth` are names in it and stay as they are.
 pub(crate) fn kind_subscription(most: impl Into<Whole>) -> Message<'static> {
     let most: Whole = most.into();
@@ -91,6 +96,18 @@ pub(crate) const fn explained_endpoint_what() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_endpoint_todo() -> Sentence<'static> {
     Sentence::plain("webpush.explained.endpoint.todo", "Drop the subscription, and ask the browser to subscribe again: a push service's endpoint is an https URL with a host and no login.")
+}
+
+/// The endpoint is the address at a push service a message for one browser is sent to.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_service_what() -> Sentence<'static> {
+    Sentence::plain("webpush.explained.service.what", "The subscription's endpoint is not at a push service that is known.")
+}
+
+/// A subscription is what a browser gave a site to push to it. Google, Mozilla, Microsoft and Apple make browsers, and each runs a push service.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_service_todo() -> Sentence<'static> {
+    Sentence::plain("webpush.explained.service.todo", "Drop the subscription: a browser subscribes through Google's, Mozilla's, Microsoft's or Apple's push service, and an endpoint elsewhere was not written by one.")
 }
 
 /// A subscription is what a browser gave a site to push to it.

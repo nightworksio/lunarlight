@@ -11,6 +11,10 @@ impl Explain for Error {
                 messages::explained_endpoint_what(),
                 messages::explained_endpoint_todo(),
             ),
+            Kind::Service => (
+                messages::explained_service_what(),
+                messages::explained_service_todo(),
+            ),
             Kind::Subscription => (
                 messages::explained_subscription_what(),
                 messages::explained_subscription_todo(),
@@ -64,6 +68,7 @@ mod tests {
     fn each_refusal_says_what_happened_and_what_to_do() {
         let cases = [
             (Error::new(Kind::Endpoint), "subscribe again"),
+            (Error::new(Kind::Service), "Apple's push service"),
             (Error::new(Kind::Subscription), "toJSON()"),
             (Error::new(Kind::Keys), "p256dh and auth"),
             (Error::new(Kind::Topic), "1 to 32"),

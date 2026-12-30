@@ -28,6 +28,9 @@
 //!   is read within [`MOST_ENDPOINT_BYTES`] and taken only over `https`,
 //!   with a host and no login or fragment; its `Debug` shows its origin and
 //!   not the rest, which is a capability to push to one person's browser.
+//!   [`Endpoint::service`] says which [`PushService`] it is at, of
+//!   [`PUSH_SERVICES`], the services browsers subscribe through, and
+//!   [`Subscription::known`] refuses one at none of them.
 //! - [`Subscription`], the endpoint and the keys, read from the three
 //!   values or from the JSON a browser's `PushSubscription.toJSON()`
 //!   writes, within [`MOST_SUBSCRIPTION_BYTES`].
@@ -120,6 +123,7 @@ mod message;
 #[cfg(feature = "problem")]
 mod problem;
 mod send;
+mod service;
 mod subscription;
 #[cfg(test)]
 mod tables;
@@ -129,6 +133,7 @@ pub use endpoint::{Endpoint, MOST_ENDPOINT_BYTES};
 pub use error::{Error, Kind};
 pub use message::{MOST_TOPIC_CHARS, MOST_TTL, Message, Topic, Urgency};
 pub use send::{MOST_ANSWER_BYTES, Sender};
+pub use service::{PUSH_SERVICES, PushService};
 pub use subscription::{MOST_SUBSCRIPTION_BYTES, Subscription};
 
 /// The files of this crate's catalog, each its name and its text, for

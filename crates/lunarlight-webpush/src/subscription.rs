@@ -102,6 +102,23 @@ impl Subscription {
         Self::from_base64url(&endpoint, &p256dh, &Secret::named(AUTH, auth))
     }
 
+    /// The same subscription, where its endpoint is at one of the push
+    /// services browsers subscribe through, as
+    /// [`Endpoint::service`] says. An endpoint comes from a stranger, and
+    /// the application posts to it for as long as the subscription lives,
+    /// so one at any other host is refused before it is stored.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Service`] where the endpoint is at no push service that is
+    /// known.
+    pub fn known(self) -> Result<Self, Error> {
+        match self.endpoint.service() {
+            Some(_) => Ok(self),
+            None => Err(Error::new(Kind::Service)),
+        }
+    }
+
     /// Where the browser takes its pushes.
     #[must_use]
     pub const fn endpoint(&self) -> &Endpoint {
