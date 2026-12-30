@@ -62,13 +62,13 @@ const SAID: Readonly<Record<Kind, (limit: number) => Message>> = {
     bad_replacement: () => messages.kindBadReplacement(),
 };
 
-/**
- * Every kind, in the order the Rust crate declares them, with what it says where the limit it
- * passed is 0.
- */
-export const KINDS: readonly (readonly [Kind, string])[] = Object.entries(SAID).map(
-    ([kind, message]) => [kind as Kind, message(0).english],
-);
+/** Every kind, in the order the Rust crate declares them. */
+export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
+
+/** What `kind` says without where, with `limit` the limit it passed, where it has one. */
+export function says(kind: Kind, limit = 0): string {
+    return SAID[kind](limit).english;
+}
 
 /**
  * Why a text was refused, or an address not rewritten, and where: `line 3: the address is empty`,

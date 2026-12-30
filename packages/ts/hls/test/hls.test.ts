@@ -14,6 +14,7 @@ import {
     ROLES,
     SKIPS,
     read,
+    says,
 } from '../src/index.ts';
 import { CLASSES, REQUIRED, TAGS, addressesOf, known, knowsRequired } from '../src/tags.ts';
 
@@ -22,7 +23,7 @@ test('the tables are the Rust crate’s', () => {
         CLASSES: Object.fromEntries(
             [...CLASSES].map(([classed, names]) => [String(classed), names]),
         ),
-        KINDS,
+        KINDS: KINDS.map((kind) => [kind, says(kind)]),
         LIMITS: { bytes: MOST_BYTES, lines: MOST_LINES, expanded: MOST_EXPANDED },
         MOST_DIGITS,
         PLAYLIST_KINDS,
@@ -85,7 +86,8 @@ test('each kind says what it means and its limit, and never what the playlist sa
         ['too_expanded', 1, "the playlist's variables add more than 1 byte to it"],
     ];
     const bytes = new TextEncoder().encode('#EXTM3U\nhush');
-    for (const [kind, limit, says] of limited) {
+    for (const [kind, limit, words] of limited) {
+        expect(says(kind as 'too_large', limit)).toBe(words);
         const error = new PlaylistError(kind as 'too_large', bytes, 8, limit);
         expect([error.name, error.kind, error.limit, error.at, error.line, error.message]).toEqual([
             'PlaylistError',
@@ -93,18 +95,18 @@ test('each kind says what it means and its limit, and never what the playlist sa
             limit,
             8,
             2,
-            `line 2: ${says}`,
+            `line 2: ${words}`,
         ]);
     }
-    for (const [kind, says] of KINDS.slice(3)) {
+    for (const kind of KINDS.slice(3)) {
         const error = new PlaylistError(kind, bytes, 8);
         expect(JSON.parse(JSON.stringify(error.said))).toEqual({
             id: 'lines.on_line',
             arguments: { line: error.line, fault: { id: `hls.kind.${kind}`, arguments: {} } },
         });
-        expect([error.limit, error.message]).toEqual([undefined, `line 2: ${says}`]);
+        expect([error.limit, error.message]).toEqual([undefined, `line 2: ${says(kind)}`]);
     }
-    expect(KINDS.map(([kind]) => kind)).toHaveLength(23);
+    expect(KINDS).toHaveLength(23);
 });
 
 test('the defaults take a long playlist, and each setting changes only itself', () => {
