@@ -24,7 +24,6 @@ all_features = true
 # cannot be skipped, and a field no test can see the loss of is set by a
 # statement instead.
 exclude_re = [
-    'lunarlight-ip/src/carried\.rs:\d+:\d+: replace \| with \^ in Carried::of$',
     # A time of a recurrence is moved by the latest override of it and
     # those after it that starts before it. One that starts at it is an
     # override of that time itself, which is passed over before: `<=`
