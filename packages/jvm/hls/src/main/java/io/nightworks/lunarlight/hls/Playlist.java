@@ -141,7 +141,12 @@ public final class Playlist {
         /** Segments. */
         MEDIA,
         /** Variants, each with a playlist of its own. */
-        MULTIVARIANT
+        MULTIVARIANT,
+        /**
+         * Neither that a line says: an empty playlist of either kind, whose kind the caller
+         * decides.
+         */
+        EITHER
     }
 
     private static Skipped skipped(@Nullable Object item) {
