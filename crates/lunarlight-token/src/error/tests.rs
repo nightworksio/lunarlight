@@ -66,9 +66,7 @@ fn an_error_is_its_kind_and_says_what_a_port_said() {
     );
     assert_eq!(error.source().unwrap().to_string(), refused.to_string());
 
-    let unavailable = RandomError::Unavailable {
-        detail: "no entropy".to_owned(),
-    };
+    let unavailable = RandomError::unavailable("no entropy");
     let error = Error::random(unavailable.clone());
     assert_eq!(error.kind(), "unrandom");
     assert!(error.cause().is_none());
@@ -92,9 +90,7 @@ fn what_an_error_says_is_an_id_and_a_ports_words_are_private() {
             "crypto.failure.unsupported",
         ),
         (
-            Error::random(RandomError::Unavailable {
-                detail: "no entropy".to_owned(),
-            }),
+            Error::random(RandomError::unavailable("no entropy")),
             "unrandom",
             "rand.unavailable",
         ),
