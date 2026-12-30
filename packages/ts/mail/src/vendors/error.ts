@@ -8,7 +8,7 @@ import {
     connected,
     refusedBeforeSending,
 } from '@nightworksio/lunarlight-http';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message, kindsOf } from '@nightworksio/lunarlight-said';
 import { writeSeconds } from '@nightworksio/lunarlight-units';
 
 import * as messages from '../messages.ts';
@@ -81,7 +81,7 @@ const SAID: Readonly<Record<VendorKind, () => Message>> = {
 };
 
 /** Every kind of a provider's error. */
-export const VENDOR_KINDS: readonly VendorKind[] = Object.keys(SAID) as VendorKind[];
+export const VENDOR_KINDS: readonly VendorKind[] = kindsOf(SAID);
 
 /** What of a provider's answer, or of the message, is part of an error's reason. */
 export interface Answered {
@@ -116,12 +116,8 @@ export interface Answered {
  * provider, the status, the provider's own code, the wait it asked for and the sizes that did not
  * fit; and what it said as an excerpt with every credential withheld, which the message leaves out.
  */
-export class VendorError extends Error implements Says {
+export class VendorError extends KindedError<VendorKind> {
     override readonly name = 'VendorError';
-    /** What it says, in no language. */
-    readonly said: Said;
-    /** What went wrong, by the name it has in every language. */
-    readonly kind: VendorKind;
     /** The provider it was written for, or that answered. */
     readonly provider: Provider;
     /** What of the answer, or of the message, is part of the reason. */
@@ -129,9 +125,7 @@ export class VendorError extends Error implements Says {
 
     constructor(kind: VendorKind, provider: Provider, answered: Answered = {}) {
         const message = saying(kind, provider, answered);
-        super(message.english);
-        this.said = message.said;
-        this.kind = kind;
+        super(kind, message);
         this.provider = provider;
         this.answered = answered;
     }
