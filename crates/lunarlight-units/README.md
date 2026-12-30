@@ -23,7 +23,10 @@ and one symbol, so a figure means one count whoever reads it:
   case refused, since `M` is a month to some programs, and a slip of one
   refused with the symbol it meant; and a number of a unit read as a
   length of time exactly as it is written in decimal, `2500.5`
-  milliseconds, as a service names a wait (`time::decimal`).
+  milliseconds, as a service names a wait (`time::decimal`); and a
+  duration as ISO 8601 writes one, `P1DT2H30M`, walked into its parts
+  for a reader that holds them to its own rules, and written as
+  `PT1H30M` (`time::iso8601`).
 
 ```rust
 use lunarlight_units::{Bare, Error, Places, System, read, write};
