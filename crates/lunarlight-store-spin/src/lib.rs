@@ -94,7 +94,9 @@
 //!   what it deletes, and a cell is made once.
 //! - **A write is three to five calls of the host, and a read is two.** A component
 //!   that is stopped between the calls of a write may leave the row of a value that
-//!   nothing reads. What a key holds is not changed by it.
+//!   nothing reads. What a key holds is not changed by it, and [`sweep`](SpinKv::sweep), run
+//!   on the application's schedule, deletes such a row once two sweeps found no cell
+//!   names it. It keeps what it found in a row `=unnamed` between them.
 //! - **A list reads the whole store's names.** The host has no list under a prefix,
 //!   so [`list`](lunarlight_store::Kv::list) asks for every name, and then reads
 //!   each key under the prefix by itself, deleted keys among them.
@@ -233,7 +235,7 @@ mod sqlite;
 
 pub use bucket::Bucket;
 pub use database::{Answered, Database, Stored, Unanswered};
-pub use kv::SpinKv;
+pub use kv::{SpinKv, Swept};
 pub use lunarlight_store_postgres_dialect::Quoting;
 pub use postgres::SpinPostgresSql;
 pub use server::{Field, Held, Returned, Server, Unserved};

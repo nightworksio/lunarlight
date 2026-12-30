@@ -714,3 +714,104 @@ fn a_page_passes_over_the_keys_that_were_deleted() {
     let last = done(kv.page(&prefix, first.next, one)).unwrap();
     assert_eq!((last.keys, last.next), (vec![at("e")], None));
 }
+
+/// The cell of a key at the versionstamp `last`, its other bytes nought.
+fn cell_at(last: u8) -> Vec<u8> {
+    vec![0, 0, 0, 0, 0, 0, 0, last]
+}
+
+/// The rows a sweep looks at: one row of a value each cell names, rows no
+/// cell names, and rows that are no value's of this store.
+fn swept_store() -> Memory {
+    let memory = Memory::default();
+    for (name, row) in [
+        // Named by its cell, and kept.
+        ("a~", cell_at(1)),
+        ("a~=0000000000000001", b"value".to_vec()),
+        // Named by no cell: another of a, one with no cell, one deleted.
+        ("a~=00000000000000ab", b"replaced".to_vec()),
+        ("b~=0000000000000002", b"no cell".to_vec()),
+        ("e~", cell_at(0)),
+        ("e~=0000000000000003", b"deleted".to_vec()),
+        // No value's of this store, and left as they are.
+        ("d~", b"abc".to_vec()),
+        ("d~=0000000000000004", b"a cell another wrote".to_vec()),
+        ("a~=000000000000001", b"fifteen digits".to_vec()),
+        ("a~=000000000000000A", b"an upper-case digit".to_vec()),
+        ("a~=00000000000000g1", b"no digit".to_vec()),
+        ("x=0000000000000005", b"no key's name".to_vec()),
+        ("readme", b"by hand".to_vec()),
+    ] {
+        memory.put(name, &row);
+    }
+    memory
+}
+
+const UNNAMED_ROWS: [&str; 3] = [
+    "a~=00000000000000ab",
+    "b~=0000000000000002",
+    "e~=0000000000000003",
+];
+
+#[test]
+fn a_row_no_cell_names_is_deleted_by_the_second_sweep_that_finds_it() {
+    let memory = swept_store();
+    let kv = over(&memory);
+    let first = kv.sweep().unwrap();
+    assert_eq!((first.deleted(), first.waiting()), (0, 3));
+    let waiting = memory.row(swept::UNNAMED).unwrap();
+    assert_eq!(waiting, UNNAMED_ROWS.join("\n").as_bytes());
+    for name in UNNAMED_ROWS {
+        assert!(memory.row(name).is_some(), "{name}");
+    }
+    let second = kv.sweep().unwrap();
+    assert_eq!((second.deleted(), second.waiting()), (3, 0));
+    for name in UNNAMED_ROWS.into_iter().chain([swept::UNNAMED]) {
+        assert_eq!(memory.row(name), None, "{name}");
+    }
+    let left = memory.rows();
+    assert_eq!(left.len(), 10, "{left:?}");
+    let value = done(kv.get(&key())).unwrap().unwrap().value;
+    assert_eq!(value, b"value");
+}
+
+#[test]
+fn a_row_its_write_names_between_two_sweeps_is_kept() {
+    let memory = Memory::default();
+    let kv = over(&memory);
+    memory.put("a~=0000000000000007", b"being written");
+    assert_eq!(kv.sweep().unwrap().waiting(), 1);
+    // The write swaps the cell to name it.
+    memory.put("a~", &cell_at(7));
+    let swept = kv.sweep().unwrap();
+    assert_eq!((swept.deleted(), swept.waiting()), (0, 0));
+    assert_eq!(
+        done(kv.get(&key())).unwrap().unwrap().value,
+        b"being written"
+    );
+}
+
+#[test]
+fn a_row_first_found_by_a_later_sweep_waits_for_the_one_after() {
+    let memory = Memory::default();
+    let kv = over(&memory);
+    assert_eq!(kv.sweep().unwrap(), Swept::default());
+    memory.put("b~=0000000000000002", b"left");
+    // What the store kept between sweeps names nothing to delete where it
+    // is no text.
+    memory.put(swept::UNNAMED, &[0xff]);
+    assert_eq!(kv.sweep().unwrap().deleted(), 0);
+    assert_eq!(kv.sweep().unwrap().deleted(), 1);
+    assert_eq!(memory.rows().len(), 0);
+}
+
+#[test]
+fn a_sweep_of_a_store_out_of_reach_fails_and_the_next_finds_it_all_again() {
+    let memory = swept_store();
+    let kv = over(&memory);
+    *memory.away.lock().unwrap() = true;
+    let failed = kv.sweep().unwrap_err();
+    assert_eq!(failed.failed(), FailedKind::Unavailable);
+    *memory.away.lock().unwrap() = false;
+    assert_eq!(kv.sweep().unwrap().waiting(), 3);
+}
