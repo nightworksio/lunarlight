@@ -320,6 +320,30 @@ pub(crate) fn remove(
     }
 }
 
+/// Takes away the directory `path` below `directory` where it holds
+/// nothing, as `Files::remove_directory` says, with `meanwhile` run between
+/// reaching the directory it is in and the removal.
+pub(crate) fn remove_directory(
+    directory: &Directory,
+    path: &Below,
+    meanwhile: &dyn Fn(),
+) -> Result<bool, FilesError> {
+    let Some(here) = found(walked(directory, path, None))? else {
+        return Ok(false);
+    };
+    meanwhile();
+    // `AT_REMOVEDIR` takes away a directory that holds nothing, in the one
+    // call that decides it, and never through a link at its name: a link or
+    // a file there is answered `ENOTDIR`, an escape, and a directory that
+    // holds anything `ENOTEMPTY`, or `EEXIST` where a system says so, a
+    // refusal.
+    match unlinkat(&here, path.name(), AtFlags::REMOVEDIR) {
+        Ok(()) => Ok(true),
+        Err(Errno::NOENT) => Ok(false),
+        Err(error) => Err(refused(path, error)),
+    }
+}
+
 /// The directory `path` is in, held open, each step from the root down
 /// opened through the handle of the one above it and never through a link.
 /// Where `making` is a write's `Kept`, a missing step is made where it says

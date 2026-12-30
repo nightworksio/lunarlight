@@ -49,6 +49,10 @@
 //!   what was looked at and put back where anything else was swapped in.
 //! - A directory is made through the handle of the one above it and opened
 //!   as every step is, so a file or a link at its name is refused.
+//! - A directory is taken away through the handle of the one above it,
+//!   by the one call that takes away only a directory that holds nothing
+//!   and never a link at its name, `unlinkat` with `AT_REMOVEDIR` on Unix.
+//!   Elsewhere its name is looked at first, as every step is.
 //! - A path is asked whether something stands at it, and when it was last
 //!   changed, by a look through its directory's handle that opens nothing,
 //!   so a pipe or a device put there is never waited on. A link there is
@@ -341,6 +345,15 @@ impl Directory {
         platform::make_directory(self, path, kept, &|| ())
     }
 
+    /// What [`Files::remove_directory`] does, on this thread.
+    ///
+    /// # Errors
+    ///
+    /// As [`Files::remove_directory`] says.
+    pub fn remove_directory_blocking(&self, path: &Below) -> Result<bool, FilesError> {
+        platform::remove_directory(self, path, &|| ())
+    }
+
     /// What [`Files::list`] answers, on this thread.
     ///
     /// # Errors
@@ -431,6 +444,13 @@ impl Files for Directory {
         kept: Kept,
     ) -> impl Future<Output = Result<bool, FilesError>> + Send {
         ready(self.make_directory_blocking(path, kept))
+    }
+
+    fn remove_directory(
+        &self,
+        path: &Below,
+    ) -> impl Future<Output = Result<bool, FilesError>> + Send {
+        ready(self.remove_directory_blocking(path))
     }
 
     fn list(

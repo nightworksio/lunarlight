@@ -315,6 +315,52 @@ pub(crate) fn remove(
     }
 }
 
+/// Takes away the directory `path` below `directory` where it holds
+/// nothing, as `Files::remove_directory` says, with `meanwhile` run between
+/// reaching the directory it is in and looking at its name.
+pub(crate) fn remove_directory(
+    directory: &Directory,
+    path: &Below,
+    meanwhile: &dyn Fn(),
+) -> Result<bool, FilesError> {
+    removed_directory(directory, path, meanwhile, &SYSTEM)
+}
+
+/// [`remove_directory`], through `calls`.
+fn removed_directory(
+    directory: &Directory,
+    path: &Below,
+    meanwhile: &dyn Fn(),
+    calls: &Calls<'_>,
+) -> Result<bool, FilesError> {
+    let Some(here) = found(walked(directory, path, None, calls))? else {
+        return Ok(false);
+    };
+    meanwhile();
+    let at = here.join(path.name());
+    match (calls.look)(&at) {
+        Ok(looked) if looked.is_dir() => {}
+        Ok(_) => {
+            return Err(failed(
+                FilesErrorKind::Escaped,
+                path,
+                "a file or a link stands at its name",
+            ));
+        }
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(failed(FilesErrorKind::Refused, path, error)),
+    }
+    // The platform takes away a directory only where it holds nothing, and
+    // follows no link: one put at the name after the look is not seen, and
+    // where the platform takes it away, it takes the link itself and
+    // nothing it points at.
+    match std::fs::remove_dir(&at) {
+        Ok(()) => Ok(true),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(failed(FilesErrorKind::Refused, path, error)),
+    }
+}
+
 /// The directory `path` is in, each step from the root down looked at
 /// first and refused where it is a link or not a directory, and made where
 /// it is missing and `making` says so. Modes and whose a directory is are

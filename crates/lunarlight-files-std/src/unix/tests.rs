@@ -8,7 +8,7 @@ use rustix::fd::OwnedFd;
 use rustix::fs::{Mode, openat};
 use rustix::io::Errno;
 
-use super::{Calls, READING, SYSTEM, opened_where, read, remove, write, written};
+use super::{Calls, READING, SYSTEM, opened_where, read, remove, remove_directory, write, written};
 use crate::tests::{below, names, project, scratch, untouched};
 use crate::{ATTEMPTS, Directory};
 
@@ -344,6 +344,41 @@ fn a_removal_after_a_link_was_swapped_in_above_takes_nothing_outside() {
 
     assert_eq!(removed, Ok(true));
     assert!(!aside.join("kept.json").exists());
+    assert!(untouched(&elsewhere));
+}
+
+#[test]
+fn a_link_at_a_directory_s_name_or_on_its_way_is_neither_taken_away_nor_followed() {
+    let (dir, root, elsewhere) = project("remove-directory-link");
+    let hollow = dir.path().join("hollow");
+    std::fs::create_dir_all(hollow.join("inner")).unwrap();
+    symlink(&hollow, root.join("linked")).unwrap();
+    let files = Directory::new(&root);
+
+    for at in ["linked", "linked/inner"] {
+        let refused = files.remove_directory_blocking(&below(at)).unwrap_err();
+        assert_eq!(refused.reason(), FilesErrorKind::Escaped, "{at}: {refused}");
+    }
+
+    assert!(std::fs::symlink_metadata(root.join("linked")).is_ok());
+    assert!(hollow.join("inner").is_dir());
+    assert!(untouched(&elsewhere));
+}
+
+#[test]
+fn a_directory_taken_away_after_a_link_was_swapped_in_above_is_the_one_reached() {
+    let (dir, root, elsewhere) = project("race-remove-directory-above");
+    std::fs::create_dir(root.join("config/empty")).unwrap();
+    let aside = dir.path().join("aside");
+    let swap = || {
+        std::fs::rename(root.join("config"), &aside).unwrap();
+        symlink(&elsewhere, root.join("config")).unwrap();
+    };
+
+    let removed = remove_directory(&Directory::new(&root), &below("config/empty"), &swap);
+
+    assert_eq!(removed, Ok(true));
+    assert_eq!(names(&aside), ["kept.json"]);
     assert!(untouched(&elsewhere));
 }
 

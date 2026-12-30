@@ -286,6 +286,28 @@ fn the_port_makes_lists_and_looks_as_the_blocking_calls_do() {
     );
 }
 
+#[test]
+fn a_directory_is_taken_away_only_where_it_holds_nothing() {
+    let dir = scratch("port-remove-directory");
+    let files = Directory::new(dir.path());
+    let remove = |path: &str| answered(Files::remove_directory(&files, &below(path))).unwrap();
+    let reason = |path: &str| remove(path).map_err(|refused| refused.reason());
+    let kept = below("full/kept");
+    files.write_blocking(&kept, b"kept", Kept::OWNER).unwrap();
+    let empty = below("full/empty");
+    files.make_directory_blocking(&empty, Kept::OWNER).unwrap();
+    assert_eq!(reason("full"), Err(FilesErrorKind::Refused));
+    assert_eq!(reason("full/kept"), Err(FilesErrorKind::Escaped));
+    assert_eq!(reason("full/kept/below"), Err(FilesErrorKind::Escaped));
+    assert_eq!(remove("full/empty"), Ok(true));
+    assert_eq!(remove("full/empty"), Ok(false));
+    assert_eq!(remove("never/there"), Ok(false));
+    assert_eq!(names(&dir.path().join("full")), ["kept"]);
+    assert_eq!(files.remove_blocking(&kept), Ok(true));
+    assert_eq!(files.remove_directory_blocking(&below("full")), Ok(true));
+    assert_eq!(names(dir.path()), Vec::<String>::new());
+}
+
 #[cfg(unix)]
 #[test]
 fn the_port_moves_as_the_blocking_call_does() {

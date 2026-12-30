@@ -13,7 +13,8 @@ use std::path::Path;
 use lunarlight_files::{FilesErrorKind, Kept};
 
 use super::{
-    Calls, SYSTEM, named, open, plain, read, reading, remove, stage, unfollowed, write, written,
+    Calls, SYSTEM, named, open, plain, read, reading, remove, remove_directory, removed_directory,
+    stage, unfollowed, write, written,
 };
 use crate::tests::{below, link_directory, link_file, names, scratch};
 use crate::{ATTEMPTS, Directory};
@@ -96,7 +97,9 @@ fn each_call_runs_what_is_to_happen_meanwhile() {
     write(&files, &at, b"a", Kept::SHARED, &meanwhile).unwrap();
     read(&files, &at, 8, &meanwhile).unwrap();
     remove(&files, &at, &meanwhile).unwrap();
-    assert_eq!(ran.get(), 3);
+    std::fs::create_dir(dir.path().join("made")).unwrap();
+    remove_directory(&files, &below("made"), &meanwhile).unwrap();
+    assert_eq!(ran.get(), 4);
 }
 
 #[test]
@@ -131,6 +134,41 @@ fn what_is_not_a_plain_file_at_the_name_is_refused() {
     let over = write(&files, &below("folder"), b"x", Kept::SHARED, &|| ());
     assert_eq!(reason(over), FilesErrorKind::Refused);
     assert_eq!(names(dir.path()), ["folder", "link.txt", "target.txt"]);
+}
+
+#[test]
+fn a_directory_is_taken_away_only_where_it_holds_nothing_and_never_as_a_link() {
+    let dir = scratch("looked-remove-directory");
+    std::fs::create_dir_all(dir.path().join("full/empty")).unwrap();
+    let hollow = dir.path().join("hollow");
+    std::fs::create_dir(&hollow).unwrap();
+    link_directory(&hollow, &dir.path().join("linked"));
+    let files = Directory::new(dir.path());
+    let remove = |path: &str| remove_directory(&files, &below(path), &|| ());
+    assert_eq!(reason(remove("full")), FilesErrorKind::Refused);
+    assert_eq!(reason(remove("linked")), FilesErrorKind::Escaped);
+    assert_eq!(remove("full/empty"), Ok(true));
+    assert_eq!(remove("full/empty"), Ok(false));
+    assert_eq!(remove("never/there"), Ok(false));
+    assert_eq!(names(dir.path()), ["full", "hollow", "linked"]);
+
+    // A look the platform refuses is a refusal, and a directory taken away
+    // by another between the look and the removal is not there.
+    let refused = refused_at("full");
+    let looks_refused = Calls {
+        look: &refused,
+        ..SYSTEM
+    };
+    let removed = removed_directory(&files, &below("full"), &|| (), &looks_refused);
+    assert_eq!(reason(removed), FilesErrorKind::Refused);
+    let elsewhere = |_: &Path| std::fs::symlink_metadata(&hollow);
+    let gone = Calls {
+        look: &elsewhere,
+        ..SYSTEM
+    };
+    let removed = removed_directory(&files, &below("gone"), &|| (), &gone);
+    assert_eq!(removed, Ok(false));
+    assert_eq!(names(dir.path()), ["full", "hollow", "linked"]);
 }
 
 #[test]
