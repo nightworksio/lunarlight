@@ -5,7 +5,8 @@ use std::future::Future;
 
 use js_sys::{Array, Object, TypeError, Uint8Array};
 use lunarlight_store::{
-    Current, Cursor, Kv, Page, PageSize, Pair, Stamped, StoreError, Together, Versionstamp, Write,
+    Current, Cursor, Kv, MOST_KEY_BYTES, Page, PageSize, Pair, Stamped, StoreError, Together,
+    Versionstamp, Write, key_held, value_held,
 };
 use lunarlight_store_js::{member, message};
 use send_wrapper::SendWrapper;
@@ -51,9 +52,13 @@ extern "C" {
 /// batch.
 const CHECKED: usize = 100;
 
+/// The most bytes of a value Deno holds.
+const MOST_VALUE: usize = 64 * 1024;
+
 /// A Deno KV store.
 ///
-/// Deno holds a value of up to 64 KiB and refuses a larger one. A key or a value
+/// Deno holds a value of up to 64 KiB, and a larger one is refused before it
+/// is asked, as every store refuses a value past its bound. A key or a value
 /// that another program put there, of another type than text and bytes, is refused
 /// when it is read.
 ///
@@ -88,9 +93,15 @@ impl DenoKv {
         value: Option<Vec<u8>>,
         expected: Option<Versionstamp>,
     ) -> impl Future<Output = Result<Option<Versionstamp>, StoreError>> + Send + use<> {
+        let held = named(key).and_then(|()| {
+            value
+                .as_deref()
+                .map_or(Ok(()), |value| value_held(value, MOST_VALUE))
+        });
         let store = self.store.clone();
         let key = SendWrapper::new(parts(key));
         SendWrapper::new(async move {
+            held?;
             // Deno would hold it, and no key's versionstamp is that text.
             if expected.as_ref().is_some_and(|stamp| respelled(&stamp.0)) {
                 return Ok(None);
@@ -204,6 +215,15 @@ impl DenoKv {
     }
 }
 
+/// `key`, held to what every store holds one to: Deno answers that nothing is
+/// at a key of no parts, and is not asked.
+fn named(key: &[String]) -> Result<(), StoreError> {
+    if key.is_empty() {
+        return Err(StoreError::partless());
+    }
+    key_held(key, MOST_KEY_BYTES)
+}
+
 impl fmt::Debug for DenoKv {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("DenoKv").finish_non_exhaustive()
@@ -219,9 +239,11 @@ impl Kv for DenoKv {
         &self,
         key: &[String],
     ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
+        let held = named(key);
         let store = self.store.clone();
         let key = SendWrapper::new(parts(key));
         SendWrapper::new(async move {
+            held?;
             let entry = store.get(&key, &strong()).await.map_err(failed)?;
             let Some(versionstamp) = stamp(&entry) else {
                 return Ok(None);
@@ -256,6 +278,7 @@ impl Kv for DenoKv {
     /// the commit.
     async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
         Write::checked(&writes, CHECKED)?;
+        Write::held(&writes, MOST_KEY_BYTES, MOST_VALUE)?;
         if writes.is_empty() {
             return Ok(Together::Written(Vec::new()));
         }
@@ -274,6 +297,11 @@ impl Kv for DenoKv {
             Write::Delete { .. } => None,
         });
         Ok(Together::Written(written.collect()))
+    }
+
+    /// Deno's own: 64 KiB.
+    fn most_value(&self) -> usize {
+        MOST_VALUE
     }
 
     fn list(
