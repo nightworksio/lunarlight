@@ -92,6 +92,12 @@ pub(crate) const fn explained_chain_no_root() -> Sentence<'static> {
 
 /// A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates.
 #[cfg(feature = "problem")]
+pub(crate) const fn explained_chain_root_out_of_date() -> Sentence<'static> {
+    Sentence::plain("crypto.explained.chain.root_out_of_date", "Give the root's newer issue in place of the one that expired; a root past its dates is trusted only where the caller sets them aside.")
+}
+
+/// A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates.
+#[cfg(feature = "problem")]
 pub(crate) const fn explained_chain_revoked() -> Sentence<'static> {
     Sentence::plain("crypto.explained.chain.revoked", "Have the key certified again, and find out why its certificate or its authority's was taken back.")
 }

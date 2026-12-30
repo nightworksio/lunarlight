@@ -232,15 +232,18 @@
 //!   check in seconds since the Unix epoch; `accepted`, the algorithms a
 //!   certificate may be signed under, by their names in the crate, where
 //!   they are not every one but RSA over SHA-1; `keys_dates`, `false`
-//!   where the dates of the key's own certificate are set aside; and
+//!   where the dates of the key's own certificate are set aside;
+//!   `roots_dates`, `false` where the roots' dates are set aside; and
 //!   `lists`, the revocation lists each certificate is held to, where it is
 //!   held to any. Every certificate is one `x509/read/` reads, and every
 //!   list one `x509/list/` does. `expect` is `{ "ok": true }`, or
 //!   the first rule the chain breaks, in the order `empty`, `too_long`,
 //!   `critical_extension`, `out_of_date`, then, link by link from the key's
 //!   own up, `unlinked`, `not_an_authority`, `path_too_long`,
-//!   `unaccepted_algorithm` and `unsigned`, then `no_root`, and last, each
-//!   authority's name constraints asked of what is below it, the lowest
+//!   `unaccepted_algorithm` and `unsigned`, then `no_root` and
+//!   `root_out_of_date` (the root that signed it does not hold), and
+//!   last, each authority's name constraints asked of what is below it,
+//!   the lowest
 //!   first, `unreadable_constraints`, `uncompared_name` and
 //!   `outside_constraints`, and, certificate by certificate from the key's
 //!   own up, `revoked` and `revocation_unknown`.
