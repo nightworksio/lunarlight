@@ -13,7 +13,7 @@ is built, what it holds and what a package over it adds.
   `sse`, `yaml`, `schedule`, `codegen`, `crypto`, `crypto-rustcrypto`,
   `crawl`, `jsonld`, `merge`, `cloudevents`, `cassette`, `doctor`,
   `codeowners`, `ical`, `config`, `ci`, `token`, `toml`, `webpush`,
-  `activitypub`, `gateway`) and the parts of one
+  `activitypub`, `gateway`, `mail`) and the parts of one
   (`webhook-sign`), with one per layer (`base`, `values`, `engines`,
   `edges`, `proof`) that turns on the core components of that layer it
   carries; the adapter `crypto-rustcrypto` is in none. The default is all

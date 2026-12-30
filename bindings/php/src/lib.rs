@@ -96,6 +96,8 @@
 //!   service's answer read;
 //! - `statement`: detecting and reading a bank's export, and its self-check;
 //! - `locale`: language tags, ranges, `Accept-Language` and spellings;
+//! - `mail`: messages written as RFC 5322 writes them, an SMTP dialogue
+//!   that does no I/O, and a message handed to a provider's HTTP API;
 //! - `merge`: two maps merged by their keys and two texts by their lines,
 //!   over what both started from, each with its conflicts named;
 //! - `cloudevents`: an event as CloudEvents 1.0 writes one, read from JSON,
@@ -303,6 +305,8 @@ mod keys;
 mod lent;
 #[cfg(feature = "locale")]
 mod locale;
+#[cfg(feature = "mail")]
+mod mail;
 #[cfg(feature = "merge")]
 mod merge;
 #[cfg(feature = "messageformat")]

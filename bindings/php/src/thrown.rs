@@ -87,6 +87,7 @@ pub(crate) use unmade::made_by_factories;
     feature = "config",
     feature = "gateway",
     feature = "ical",
+    feature = "mail",
     feature = "schedule",
     feature = "token",
     feature = "toml",
@@ -107,6 +108,7 @@ pub(crate) use unmade::never_made;
             feature = "config",
             feature = "gateway",
             feature = "ical",
+            feature = "mail",
             feature = "token",
             feature = "toml",
             feature = "webpush"

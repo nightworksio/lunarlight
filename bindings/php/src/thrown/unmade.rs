@@ -34,6 +34,7 @@ extern "C" fn unmade(_: &mut ExecuteData, _: &mut Zval) {
     feature = "config",
     feature = "gateway",
     feature = "ical",
+    feature = "mail",
     feature = "schedule",
     feature = "token",
     feature = "toml",

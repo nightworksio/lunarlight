@@ -17,6 +17,7 @@ mod code;
     feature = "config",
     feature = "gateway",
     feature = "ical",
+    feature = "mail",
     feature = "token",
     feature = "toml",
     feature = "webpush"

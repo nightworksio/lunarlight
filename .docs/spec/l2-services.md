@@ -199,7 +199,7 @@ one that speaks to GitHub, GitLab and Forgejo in
   keys with the `json`, `http` and `crypto` packages. Vectors under
   `vectors/oauth/`.
 
-## L2 `lunarlight-mail` (Rust + TS)
+## L2 `lunarlight-mail` (Rust + TS, ext)
 
 - A credential bound to hosts signs in to those alone: `deliver`
   refuses before it dials, and the error's connection keeps the
@@ -296,6 +296,13 @@ one that speaks to GitHub, GitLab and Forgejo in
   would add its encoders to the shared budget.
 - What each refusal says is a message of the crate's catalog, and where in
   the dialogue it was, the codes and the sizes are messages around it.
+- PHP's extension carries the values, the dialogue and `vendors` under
+  `Lunarlight\Mail\` and `Vendors\`: a date a `DateTimeInterface`, a
+  credential `secret`'s `Secret`, a provider's request `http`'s `Request`
+  and its answer a `Response`. A dialogue's `Step` names what comes next
+  as `Step::NEXTS` does. A credential, a line that signs in, what a
+  message says and an attachment's bytes are secrets no dump prints;
+  `deliver` is Rust's alone, as its vectors are.
 
 ## L2 `lunarlight-gateway` (Rust + TS, ext)
 

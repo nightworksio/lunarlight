@@ -11,7 +11,7 @@ natively, in a Worker and in a test, and a test needs no network.
 | [`aws`](#aws) | Signature Version 4, endpoints, and a few services' calls | yes | | |
 | [`aws-lambda`](#aws) | a function run under Lambda's runtime API | yes | | |
 | [`llm`](#llm) | a language model asked for JSON within a schema | yes | | |
-| [`mail`](#mail) | a message written as RFC 5322, and an SMTP dialogue | yes | | yes |
+| [`mail`](#mail) | a message written as RFC 5322, and an SMTP dialogue | yes | yes | yes |
 | [`chat`](#chat) | one post to Slack, Discord, Teams, Matrix, Mastodon, ntfy, Gotify, Apprise or a webhook | yes | | |
 | [`slack`](#chat) | Slack's address and error codes | yes | | |
 | [`gateway`](#gateway) | Discord's Gateway and Slack's Socket Mode as state machines | yes | yes | yes |
@@ -275,6 +275,29 @@ let body = br#"{"object":"email","message_id":"<111-222-333@email.example.com>"}
 let headers = Headers::received([("Content-Type", "application/json")]);
 let parent = api.read_message_id(&Response::new(200, headers, body.to_vec()))?;
 ```
+
+In PHP the extension carries the values and the dialogue under
+`Lunarlight\Mail\`, and the providers under `Vendors\`. A dialogue
+hands out each `Step`, and the caller's own socket carries it:
+
+<!-- from: bindings/php/tests/MailClassesTest.php -->
+
+```php
+$dialogue = Dialogue::probing('client.example.org', Opening::Tls)->signingIn($auth);
+$hello = $dialogue->receive(self::GREETED[0]);
+```
+
+A provider's request is `http`'s `Request`, which the caller's client
+sends, and a turn tries each provider until one takes the message:
+
+<!-- from: bindings/php/tests/MailClassesTest.php -->
+
+```php
+$waiting = new Vendors\InTurn($apis, self::message(), new Vendors\Extras())->first();
+```
+
+`deliver`, which carries a dialogue over a connection itself, is Rust's
+alone.
 
 The connection is a [`socket`](http.md#socket) `Stream`, held to the
 egress policy. See the [crate README](../../crates/lunarlight-mail/README.md),

@@ -27,6 +27,7 @@ use Lunarlight\Ip\Range as IpRange;
 use Lunarlight\Json;
 use Lunarlight\JsonLd\Duration as JsonLdDuration;
 use Lunarlight\JsonLd\Script;
+use Lunarlight\Mail;
 use Lunarlight\Merge;
 use Lunarlight\MessageFormat\Message;
 use Lunarlight\MessageFormat\PluralForms;
@@ -202,6 +203,30 @@ final class NoTraceShowsTest extends TestCase
             'an acknowledgement with no connection, carrying a token' => [
                 static fn(): mixed => new Gateway\Slack\Session(Secret::of('xapp-1'), new Gateway\Slack\Settings())
                     ->acknowledge('e-1', '{"token": "' . self::SECRET . '"}'),
+            ],
+            'a password its mechanism cannot carry' => [
+                static fn(): mixed => Mail\Auth::plain('sender', Secret::of(self::SECRET . "\0")),
+            ],
+            'a password that is not UTF-8' => [
+                static fn(): mixed => Mail\Auth::login('sender', Secret::of(self::SECRET . "\xFF")),
+            ],
+            "a provider's token its header cannot carry" => [
+                static fn(): mixed => Mail\Vendors\Api::postmark(Secret::of(self::SECRET . "\r\n")),
+            ],
+            'a field the message writes, holding a token' => [
+                static fn(): mixed => new Mail\Message(
+                    Mail\Mailbox::parse('releases@example.org'),
+                    new Mail\Recipients([Mail\Mailbox::parse('ops@example.org')]),
+                    new Mail\MessageId('1a2b3c', 'example.org'),
+                    new DateTimeImmutable(),
+                )->field('Subject', self::SECRET),
+            ],
+            'a message holding a token that DATA cannot carry' => [
+                static fn(): mixed => Mail\Mail::stuffed(self::SECRET . "\n"),
+            ],
+            'a server that sends no reply, repeating a token' => [
+                static fn(): mixed => Mail\Dialogue::probing('client.example.org', Mail\Opening::Tls)
+                    ->receive(self::SECRET . "\r\n"),
             ],
             'a text that is no GTIN' => [static fn(): mixed => Ident\Gtin::read(self::SECRET)],
             'a text that is no IBAN' => [static fn(): mixed => Ident\Iban::read('NL' . self::SECRET)],
