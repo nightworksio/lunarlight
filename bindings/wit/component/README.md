@@ -8,6 +8,10 @@ the world and the bridge, and forbids `unsafe`. The code wit-bindgen
 writes for an export holds `unsafe`, so it is written here, in a crate
 that holds nothing else.
 
+One function is exported by hand: `secret.expose`, whose answer is
+written over with zeros once the host has read it. wit-bindgen's export
+would free it with the credential still in the component's memory.
+
 ```sh
 cargo build --release -p lunarlight-wit-component --target wasm32-wasip2
 ```

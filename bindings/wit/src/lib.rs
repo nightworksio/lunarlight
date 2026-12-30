@@ -108,6 +108,10 @@ mod webhook;
 
 /// What the macro writes over the world: its types, and the macro that
 /// exports an implementation of it.
+///
+/// It exports every function but `secret.expose`: what wit-bindgen's export
+/// answers is freed with the credential still in it, so
+/// `lunarlight-wit-component` exports that one by hand, and wipes it.
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 #[doc(hidden)]
 pub mod bindings {
@@ -115,8 +119,13 @@ pub mod bindings {
         world: "lunarlight",
         path: "wit",
         pub_export_macro: true,
+        skip: ["[method]secret.expose"],
     }
 }
+
+#[cfg(all(target_os = "wasi", target_env = "p2"))]
+#[doc(hidden)]
+pub use secret::Held;
 
 /// What implements the world, for [`bindings`]' macro to export.
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
