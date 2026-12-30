@@ -8,15 +8,17 @@
 //!
 //! - `viewers`: who may view a Discord channel of the server `guild`:
 //!   `{ "owner", "everyone", "roles", "members", "onboards",
-//!   "shown_on_joining", "roles_on_joining" }`, the owner and each role and
-//!   member by its id.
+//!   "shown_on_joining", "roles_on_joining", "server_roles" }`, the owner
+//!   and each role and member by its id, `server_roles` every role of the
+//!   server, `@everyone` among them, in the order Discord lists them.
 //! - `standing`: where the Discord bot `account` stands in the server
 //!   `guild` at `now`, a time in RFC 3339: `{ "owner", "bits", "highest",
-//!   "gives" }`, Discord's bits of what it holds across the server, in
-//!   decimal, the position of its highest role, and the ids of those of
-//!   `roles`, each a role as Discord describes one, that it may give, with
-//!   `timed_out`, until when in RFC 3339, where a timeout holds the bot back
-//!   at `now`.
+//!   "gives", "roles" }`, Discord's bits of what it holds across the
+//!   server, in decimal, the position of its highest role, the ids of those
+//!   of `roles`, each a role as Discord describes one, that it may give,
+//!   and the ids of every role of the server, in the order Discord lists
+//!   them, with `timed_out`, until when in RFC 3339, where a timeout holds
+//!   the bot back at `now`.
 //! - `power_levels`: what each may do in a Matrix room: `{ "powers",
 //!   "needed", "may" }`, for each of `users` the level they have, or
 //!   `creator`; for each of `acts` the level it takes; and for each of
@@ -105,6 +107,7 @@ fn viewers(input: Asked) -> Result<Json, Error> {
         "onboards": read.onboards(),
         "shown_on_joining": read.shown_on_joining(),
         "roles_on_joining": ids(read.roles_on_joining()),
+        "server_roles": ids(read.server_roles()),
     }))
 }
 
@@ -139,6 +142,7 @@ fn standing(input: Asked) -> Result<Json, Error> {
         "bits": read.permissions().bits().to_string(),
         "highest": read.highest(),
         "gives": ids(roles.iter().filter(|role| read.gives(role))),
+        "roles": ids(read.roles()),
     });
     if let Some(until) = read.timed_out() {
         shown["timed_out"] = json!(until.to_string());

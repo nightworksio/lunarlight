@@ -40,7 +40,14 @@
       "members": [],
       "onboards": true,
       "shown_on_joining": false,
-      "roles_on_joining": []
+      "roles_on_joining": [],
+      "server_roles": [
+        "1566180000000000001",
+        "1566180000000000101",
+        "1566180000000000102",
+        "1566180000000000103",
+        "1566180000000000104"
+      ]
     }
   }
 }
