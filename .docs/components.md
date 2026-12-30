@@ -57,6 +57,10 @@ lunarlight = { version = "…", default-features = false, features = ["redact", 
 # lunarlight = { version = "…", default-features = false, features = ["engines"] }
 ```
 
+A component's feature brings its crate without the parts that crate makes
+optional. Each part is a feature beside it, as `webhook-sign` is beside
+`webhook`, so the first line above verifies a webhook and signs none.
+
 A release attaches `ext-lunarlight` and the WebAssembly module with every
 component they carry. To build a smaller one, name its components or a
 layer; each command prints where it wrote the result:

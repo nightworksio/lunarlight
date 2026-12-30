@@ -37,8 +37,12 @@ what it names and nothing else.
    optional, and that a build may want without, is a feature of its own,
    named `<component>-<part>` after the crate's feature: `webhook-sign`
    turns on `webhook` and `lunarlight-webhook/sign`, so a Worker that only
-   verifies carries no signer. A part is in the default like everything
-   else, and a layer's feature leaves it to the default. A variant is:
+   verifies carries no signer. A component's own feature turns on its
+   crate alone. The `lunarlight` crate has a part for every feature of a
+   component's crate but its default, its fakes under `testing` and the
+   features that reach across the components (decision 5). A part is in
+   the default like everything else, and a layer's feature leaves it to
+   the default. A variant is:
    - in Rust, `lunarlight = { default-features = false, features = ["redact"] }`;
    - for PHP, `just ext redact,webhook` or `just ext engines`;
    - for JavaScript, `just wasm redact`.
@@ -84,11 +88,12 @@ what it names and nothing else.
    component that the `lunarlight` crate does not name, re-export and turn
    on by default; a dependency of that crate that is not a component; a
    component a binding carries that is not in its default or in its
-   layer's feature; a layer feature that turns on anything else; and a
+   layer's feature; a layer feature that turns on anything else; a
    feature named `<component>-<part>` whose part is no feature of the
    component's crate, that does not turn on the component and that part,
-   or that is not in the default. A new component cannot be left out of
-   any of them.
+   or that is not in the default; and a feature of a component's crate
+   that the `lunarlight` crate has no part for. A new component, or a new
+   feature of one, cannot be left out of any of them.
 
 ## Alternatives
 

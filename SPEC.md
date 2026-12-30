@@ -496,6 +496,11 @@ feature of that name, and names nothing else. Its features:
 - A feature per layer, `base`, `values`, `engines`, `edges` and `proof`,
   turns on the layer's core crates and backends; a runtime adapter is a
   feature of its own.
+- A component's feature turns on its crate alone. Each feature its crate
+  makes optional, but its default, its fakes and the features below that
+  reach across, is a part, `<component>-<part>`, which turns on the
+  component and that feature: `webhook-sign` the signer of
+  `lunarlight-webhook`, `messageformat-dates` ICU's dates.
 - Every feature is on by default, and the adapters that need a runtime or
   a C library, `egress-reqwest`, `egress-tokio`, `trace-grpc`,
   `mcp-tokio`, `store-postgres` and `store-sqlite`, are named off wasm32
@@ -503,9 +508,9 @@ feature of that name, and names nothing else. Its features:
 - `problem` turns on the conversion of every component that is on, and
   `js` the `js` feature of each that has one.
 
-The architecture test fails a component it leaves out of any of these
-lists, and one that a binding carries but leaves out of its default or its
-layer's feature.
+The architecture test fails a component or a part it leaves out of any of
+these lists, and one that a binding carries but leaves out of its default
+or its layer's feature.
 
 The bindings and the harnesses, which run the components to prove them (the
 fuzz targets, and the probes that answer for Rust in TypeScript tests), stand
