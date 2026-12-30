@@ -435,6 +435,7 @@ store = [
   "lunarlight-store/limit",
   "lunarlight-store/once",
   "lunarlight-store/pieces",
+  "lunarlight-store/remote",
   "lunarlight-store/seal",
 ]
 store-d1 = ["dep:lunarlight-store-d1"]
