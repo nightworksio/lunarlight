@@ -254,7 +254,7 @@ use std::mem::MaybeUninit;
 
 pub use abi::{FAULT, LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr};
 
-use abi::{answered, called, place};
+use abi::{answered, boundary};
 pub use versions::versions;
 
 /// The components this build carries, each with its version, as JSON.
@@ -263,8 +263,7 @@ pub extern "C" fn lunarlight_versions(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(answered(out, versions()))
     })
 }

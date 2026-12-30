@@ -18,8 +18,8 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::redact::{self, Alike, Redactor, Stream};
 
 use crate::abi::{
-    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, bytes, called, handed,
-    handle, held, numbers, place, refused, secrets, text, told,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, boundary, handed,
+    handle, refused, told,
 };
 use crate::secret::{LunarlightSecret, LunarlightSecretList, LunarlightSecrets};
 
@@ -45,8 +45,7 @@ pub extern "C" fn lunarlight_redact_standard(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(answered(out, redact::standard()?))
     })
 }
@@ -63,9 +62,7 @@ pub unsafe extern "C" fn lunarlight_redact_check_shape(
     shape_len: usize,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        // SAFETY: the caller lends `shape_len` bytes at `shape`.
-        let shape = unsafe { text(shape, shape_len) }?;
+    boundary!(failure, read[text(shape, shape_len)] => {
         redact::check_shape(shape)?;
         Ok(LunarlightStatus::Done)
     })
@@ -85,12 +82,7 @@ pub unsafe extern "C" fn lunarlight_redactor_new(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightRedactor>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `rules_len` bytes at `rules`.
-        let rules = unsafe { text(rules, rules_len) }?;
-        // SAFETY: the caller lends the handles `secrets` points to.
-        let secrets = unsafe { self::secrets(secrets) }?;
+    boundary!(failure, place[out], read[text(rules, rules_len), secrets(secrets)] => {
         Ok(handed(
             out,
             LunarlightRedactor::of(Redactor::new(rules, &secrets)?),
@@ -112,11 +104,7 @@ pub unsafe extern "C" fn lunarlight_redactor_text(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let redactor = held(redactor, "the redactor")?;
-        // SAFETY: the caller lends `text_len` bytes at `text`.
-        let text = unsafe { self::text(text, text_len) }?;
+    boundary!(failure, place[out], held[redactor "the redactor"], read[text(text, text_len)] => {
         Ok(answered(out, redactor.0.text(text)))
     })
 }
@@ -136,11 +124,7 @@ pub unsafe extern "C" fn lunarlight_redactor_texts(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let redactor = held(redactor, "the redactor")?;
-        // SAFETY: the caller lends `texts_len` bytes at `texts`.
-        let texts = unsafe { text(texts, texts_len) }?;
+    boundary!(failure, place[out], held[redactor "the redactor"], read[text(texts, texts_len)] => {
         Ok(answered(out, redactor.0.texts(texts)?))
     })
 }
@@ -159,11 +143,7 @@ pub unsafe extern "C" fn lunarlight_redactor_taken(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightSecretList>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let redactor = held(redactor, "the redactor")?;
-        // SAFETY: the caller lends `text_len` bytes at `text`.
-        let text = unsafe { self::text(text, text_len) }?;
+    boundary!(failure, place[out], held[redactor "the redactor"], read[text(text, text_len)] => {
         Ok(handed(
             out,
             LunarlightSecretList::of(redactor.0.taken(text)),
@@ -187,11 +167,7 @@ pub unsafe extern "C" fn lunarlight_redactor_scan(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let redactor = held(redactor, "the redactor")?;
-        // SAFETY: the caller lends `text_len` bytes at `text`.
-        let text = unsafe { self::text(text, text_len) }?;
+    boundary!(failure, place[out], held[redactor "the redactor"], read[text(text, text_len)] => {
         Ok(answered(out, redactor.0.scan(text)))
     })
 }
@@ -210,11 +186,7 @@ pub unsafe extern "C" fn lunarlight_redactor_value(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let redactor = held(redactor, "the redactor")?;
-        // SAFETY: the caller lends `value_len` bytes at `value`.
-        let value = unsafe { text(value, value_len) }?;
+    boundary!(failure, place[out], held[redactor "the redactor"], read[text(value, value_len)] => {
         Ok(answered(out, redactor.0.value(value)?))
     })
 }
@@ -228,9 +200,7 @@ pub extern "C" fn lunarlight_redactor_stream(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightStream>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let redactor = held(redactor, "the redactor")?;
+    boundary!(failure, place[out], held[redactor "the redactor"] => {
         let stream = redactor.0.stream(longest_line.copied());
         Ok(handed(out, LunarlightStream::of(stream)))
     })
@@ -256,11 +226,7 @@ pub unsafe extern "C" fn lunarlight_stream_push(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let mut stream = held(stream, "the stream")?;
-        // SAFETY: the caller lends `piece_len` bytes at `piece`.
-        let piece = unsafe { bytes(piece, piece_len) }?;
+    boundary!(failure, place[out], changed[stream "the stream"], read[bytes(piece, piece_len)] => {
         Ok(answered(out, stream.0.push(piece)))
     })
 }
@@ -272,9 +238,7 @@ pub extern "C" fn lunarlight_stream_finish(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let mut stream = held(stream, "the stream")?;
+    boundary!(failure, place[out], changed[stream "the stream"] => {
         Ok(answered(out, stream.0.finish()))
     })
 }
@@ -286,9 +250,7 @@ pub extern "C" fn lunarlight_stream_report(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let stream = held(stream, "the stream")?;
+    boundary!(failure, place[out], held[stream "the stream"] => {
         Ok(answered(out, stream.0.report()))
     })
 }
@@ -316,10 +278,7 @@ pub unsafe extern "C" fn lunarlight_alike_new(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightAlike>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `hex_len` numbers at `hex`.
-        let hex = unsafe { numbers(hex, hex_len) }?;
+    boundary!(failure, place[out], read[numbers(hex, hex_len)] => {
         Ok(handed(
             out,
             LunarlightAlike::of(Alike::new(uuids, hex, moments)),
@@ -343,13 +302,7 @@ pub unsafe extern "C" fn lunarlight_alike_difference(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let alike = self::held(alike, "the alike handle")?;
-        // SAFETY: the caller lends `held_len` bytes at `held`.
-        let held = unsafe { text(held, held_len) }?;
-        // SAFETY: the caller lends `taken_len` bytes at `taken`.
-        let taken = unsafe { text(taken, taken_len) }?;
+    boundary!(failure, place[out], held[alike "the alike handle"], read[text(held, held_len), text(taken, taken_len)] => {
         Ok(answered(out, alike.0.difference(held, taken)?))
     })
 }
@@ -374,11 +327,7 @@ pub unsafe extern "C" fn lunarlight_redact_spelled(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightSecret>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let value = held(value, "the value")?;
-        // SAFETY: the caller lends `spelling_len` bytes at `spelling`.
-        let spelling = unsafe { text(spelling, spelling_len) }?;
+    boundary!(failure, place[out], held[value "the value"], read[text(spelling, spelling_len)] => {
         let spelled = redact::spelled(spelling, &value.0)?;
         Ok(handed(out, LunarlightSecret::of(spelled)))
     })
@@ -394,9 +343,7 @@ pub extern "C" fn lunarlight_redact_spellings(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightSecretList>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let value = held(value, "the value")?;
+    boundary!(failure, place[out], held[value "the value"] => {
         let spelled = redact::spellings(&value.0, either_case)?;
         Ok(handed(out, LunarlightSecretList::of(spelled)))
     })
@@ -418,12 +365,7 @@ pub unsafe extern "C" fn lunarlight_redact_holds(
     out: Option<&mut MaybeUninit<bool>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `keys_len` bytes at `keys`.
-        let keys = unsafe { text(keys, keys_len) }?;
-        // SAFETY: the caller lends `name_len` bytes at `name`.
-        let name = unsafe { text(name, name_len) }?;
+    boundary!(failure, place[out], read[text(keys, keys_len), text(name, name_len)] => {
         Ok(told(out, redact::holds(keys, name)?))
     })
 }
@@ -443,10 +385,7 @@ pub unsafe extern "C" fn lunarlight_redact_is_reference(
     out: Option<&mut MaybeUninit<bool>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `name_len` bytes at `name`.
-        let name = unsafe { bytes(name, name_len) }?;
+    boundary!(failure, place[out], read[bytes(name, name_len)] => {
         Ok(told(out, redact::is_reference(name)))
     })
 }

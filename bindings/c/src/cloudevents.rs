@@ -6,9 +6,7 @@ use std::mem::MaybeUninit;
 
 use lunarlight_bridge::cloudevents;
 
-use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, bytes, called, place, text,
-};
+use crate::abi::{LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, boundary};
 
 /// The events of the message whose headers are the JSON list of
 /// `[name, value]` at `headers` and whose body is at `body`, read within
@@ -29,14 +27,7 @@ pub unsafe extern "C" fn lunarlight_cloudevents_received(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `headers_len` bytes at `headers`.
-        let headers = unsafe { text(headers, headers_len) }?;
-        // SAFETY: the caller lends `body_len` bytes at `body`.
-        let body = unsafe { bytes(body, body_len) }?;
-        // SAFETY: the caller lends `limits_len` bytes at `limits`.
-        let limits = unsafe { text(limits, limits_len) }?;
+    boundary!(failure, place[out], read[text(headers, headers_len), bytes(body, body_len), text(limits, limits_len)] => {
         Ok(answered(out, cloudevents::received(headers, body, limits)?))
     })
 }
@@ -54,10 +45,7 @@ pub unsafe extern "C" fn lunarlight_cloudevents_checked(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `event_len` bytes at `event`.
-        let event = unsafe { text(event, event_len) }?;
+    boundary!(failure, place[out], read[text(event, event_len)] => {
         Ok(answered(out, cloudevents::checked(event)?))
     })
 }
@@ -78,12 +66,7 @@ pub unsafe extern "C" fn lunarlight_cloudevents_message(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `mode_len` bytes at `mode`.
-        let mode = unsafe { text(mode, mode_len) }?;
-        // SAFETY: the caller lends `events_len` bytes at `events`.
-        let events = unsafe { text(events, events_len) }?;
+    boundary!(failure, place[out], read[text(mode, mode_len), text(events, events_len)] => {
         Ok(answered(out, cloudevents::message(mode, events)?))
     })
 }

@@ -12,8 +12,8 @@ use lunarlight_bridge::redact::{Gate, Learned, Told};
 
 use super::LunarlightRedactor;
 use crate::abi::{
-    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, bytes, called, handed,
-    handle, held, place, secrets, text, told,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, boundary, called,
+    handed, handle, held, told,
 };
 use crate::secret::{LunarlightSecret, LunarlightSecrets};
 
@@ -46,10 +46,7 @@ pub unsafe extern "C" fn lunarlight_gate_new(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightGate>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends the handles `secrets` points to.
-        let secrets = unsafe { self::secrets(secrets) }?;
+    boundary!(failure, place[out], read[secrets(secrets)] => {
         Ok(handed(out, LunarlightGate::of(Gate::new(&secrets)?)))
     })
 }
@@ -67,11 +64,7 @@ pub unsafe extern "C" fn lunarlight_gate_finds(
     out: Option<&mut MaybeUninit<bool>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let gate = held(gate, "the gate")?;
-        // SAFETY: the caller lends `text_len` bytes at `text`.
-        let text = unsafe { bytes(text, text_len) }?;
+    boundary!(failure, place[out], held[gate "the gate"], read[bytes(text, text_len)] => {
         Ok(told(out, gate.0.finds(text)))
     })
 }
@@ -90,11 +83,7 @@ pub unsafe extern "C" fn lunarlight_gate_check(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let gate = held(gate, "the gate")?;
-        // SAFETY: the caller lends `text_len` bytes at `text`.
-        let text = unsafe { self::text(text, text_len) }?;
+    boundary!(failure, place[out], held[gate "the gate"], read[text(text, text_len)] => {
         Ok(answered(out, gate.0.check(text)?))
     })
 }
@@ -114,12 +103,7 @@ pub unsafe extern "C" fn lunarlight_gate_redacted(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let gate = held(gate, "the gate")?;
-        let redactor = held(redactor, "the redactor")?;
-        // SAFETY: the caller lends `text_len` bytes at `text`.
-        let text = unsafe { self::text(text, text_len) }?;
+    boundary!(failure, place[out], held[gate "the gate", redactor "the redactor"], read[text(text, text_len)] => {
         Ok(answered(out, gate.0.redacted(&redactor.0, text)?))
     })
 }
@@ -147,12 +131,7 @@ pub unsafe extern "C" fn lunarlight_learned_new(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightLearned>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `rules_len` bytes at `rules`.
-        let rules = unsafe { text(rules, rules_len) }?;
-        // SAFETY: the caller lends the handles `secrets` points to.
-        let secrets = unsafe { self::secrets(secrets) }?;
+    boundary!(failure, place[out], read[text(rules, rules_len), secrets(secrets)] => {
         let learned = Learned::new(rules, shortest, &secrets)?;
         Ok(handed(out, LunarlightLearned::of(learned)))
     })
@@ -166,10 +145,7 @@ pub extern "C" fn lunarlight_learned_told(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightLearned>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let learned = held(learned, "the learned handle")?;
-        let told = held(told, "the clock")?;
+    boundary!(failure, place[out], held[learned "the learned handle", told "the clock"] => {
         Ok(handed(out, LunarlightLearned::of(learned.0.told(&told.0))))
     })
 }
@@ -182,9 +158,7 @@ pub extern "C" fn lunarlight_learned_margin(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightLearned>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let learned = held(learned, "the learned handle")?;
+    boundary!(failure, place[out], held[learned "the learned handle"] => {
         Ok(handed(
             out,
             LunarlightLearned::of(learned.0.margin(seconds)?),
@@ -200,9 +174,7 @@ pub extern "C" fn lunarlight_learned_retained(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightLearned>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let learned = held(learned, "the learned handle")?;
+    boundary!(failure, place[out], held[learned "the learned handle"] => {
         Ok(handed(
             out,
             LunarlightLearned::of(learned.0.retained(seconds)?),
@@ -218,9 +190,7 @@ pub extern "C" fn lunarlight_learned_crowded_past(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightLearned>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let learned = held(learned, "the learned handle")?;
+    boundary!(failure, place[out], held[learned "the learned handle"] => {
         Ok(handed(
             out,
             LunarlightLearned::of(learned.0.crowded_past(many)?),
@@ -235,9 +205,7 @@ pub extern "C" fn lunarlight_learned_spelled(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightLearned>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let learned = held(learned, "the learned handle")?;
+    boundary!(failure, place[out], held[learned "the learned handle"] => {
         Ok(handed(out, LunarlightLearned::of(learned.0.spelled())))
     })
 }
@@ -251,8 +219,7 @@ pub extern "C" fn lunarlight_learned_keep(
     secret: Option<&LunarlightSecret>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let learned = held(learned, "the learned handle")?;
+    boundary!(failure, held[learned "the learned handle"] => {
         learned.0.keep(&held(secret, "the secret")?.0)?;
         Ok(LunarlightStatus::Done)
     })
@@ -268,8 +235,7 @@ pub extern "C" fn lunarlight_learned_keep_until(
     expires: f64,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let learned = held(learned, "the learned handle")?;
+    boundary!(failure, held[learned "the learned handle"] => {
         learned
             .0
             .keep_until(&held(secret, "the secret")?.0, expires)?;
@@ -294,12 +260,7 @@ pub unsafe extern "C" fn lunarlight_learned_sent(
     secrets: LunarlightSecrets,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let learned = held(learned, "the learned handle")?;
-        // SAFETY: the caller lends `text_len` bytes at `text`.
-        let text = unsafe { self::text(text, text_len) }?;
-        // SAFETY: the caller lends the handles `secrets` points to.
-        let secrets = unsafe { self::secrets(secrets) }?;
+    boundary!(failure, held[learned "the learned handle"], read[text(text, text_len), secrets(secrets)] => {
         learned.0.sent(text, &secrets)?;
         Ok(LunarlightStatus::Done)
     })
@@ -313,9 +274,7 @@ pub extern "C" fn lunarlight_learned_many(
     many: Option<&mut MaybeUninit<usize>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let many = place(many)?;
-        let learned = held(learned, "the learned handle")?;
+    boundary!(failure, place[many], held[learned "the learned handle"] => {
         many.write(learned.0.many());
         Ok(LunarlightStatus::Done)
     })
@@ -331,10 +290,7 @@ pub extern "C" fn lunarlight_learned_crowded(
     count: Option<&mut MaybeUninit<usize>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let crowded = place(crowded)?;
-        let count = place(count)?;
-        let learned = held(learned, "the learned handle")?;
+    boundary!(failure, place[crowded, count], held[learned "the learned handle"] => {
         let held = learned.0.crowded();
         crowded.write(held.is_some());
         count.write(held.unwrap_or_default());
@@ -349,9 +305,7 @@ pub extern "C" fn lunarlight_learned_redactor(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightRedactor>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let learned = held(learned, "the learned handle")?;
+    boundary!(failure, place[out], held[learned "the learned handle"] => {
         Ok(handed(out, LunarlightRedactor::of(learned.0.redactor()?)))
     })
 }
@@ -363,9 +317,7 @@ pub extern "C" fn lunarlight_learned_gate(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightGate>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let learned = held(learned, "the learned handle")?;
+    boundary!(failure, place[out], held[learned "the learned handle"] => {
         Ok(handed(out, LunarlightGate::of(learned.0.gate()?)))
     })
 }
@@ -384,8 +336,7 @@ pub extern "C" fn lunarlight_told_new(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightTold>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(handed(out, LunarlightTold::of(Told::new())))
     })
 }
@@ -411,8 +362,7 @@ pub extern "C" fn lunarlight_told_now(
     out: Option<&mut MaybeUninit<f64>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         let now = held(told, "the clock")?.0.now();
         Ok(self::told(out, now))
     })

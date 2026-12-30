@@ -7,8 +7,7 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::statement;
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none, bytes,
-    called, place, text,
+    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none, boundary,
 };
 
 /// The format the bytes at `bytes` are in, by its name, without reading the
@@ -24,10 +23,7 @@ pub unsafe extern "C" fn lunarlight_statement_detect(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `bytes_len` bytes at `bytes`.
-        let bytes = unsafe { self::bytes(bytes, bytes_len) }?;
+    boundary!(failure, place[out], read[bytes(bytes, bytes_len)] => {
         Ok(answered_or_none(out, statement::detect(bytes)))
     })
 }
@@ -38,8 +34,7 @@ pub extern "C" fn lunarlight_statement_formats(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(answered(out, statement::formats()))
     })
 }
@@ -57,10 +52,7 @@ pub unsafe extern "C" fn lunarlight_statement_format(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `name_len` bytes at `name`.
-        let name = unsafe { text(name, name_len) }?;
+    boundary!(failure, place[out], read[text(name, name_len)] => {
         Ok(answered(out, statement::format(name)?))
     })
 }
@@ -77,9 +69,7 @@ pub unsafe extern "C" fn lunarlight_statement_check_options(
     options_len: usize,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        // SAFETY: the caller lends `options_len` bytes at `options`.
-        let options = unsafe { text(options, options_len) }?;
+    boundary!(failure, read[text(options, options_len)] => {
         statement::check_options(options)?;
         Ok(LunarlightStatus::Done)
     })
@@ -101,12 +91,7 @@ pub unsafe extern "C" fn lunarlight_statement_read(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `bytes_len` bytes at `bytes`.
-        let bytes = unsafe { self::bytes(bytes, bytes_len) }?;
-        // SAFETY: the caller lends `options_len` bytes at `options`.
-        let options = unsafe { text(options, options_len) }?;
+    boundary!(failure, place[out], read[bytes(bytes, bytes_len), text(options, options_len)] => {
         Ok(answered(out, statement::read_statements(bytes, options)?))
     })
 }
