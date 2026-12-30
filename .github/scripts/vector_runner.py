@@ -22,7 +22,7 @@ import sys
 # The keys of a vector, all required, and no other.
 ENVELOPE = {"component", "case", "input", "expect"}
 # The components whose texts have a seam, `<>`, that is taken out first.
-SEAMED = {"oauth", "redact", "webhook"}
+SEAMED = {"oauth", "openid", "redact", "webhook"}
 # The outcomes of a case.
 OUTCOMES = {"pass", "fail"}
 
