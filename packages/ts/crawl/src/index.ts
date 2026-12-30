@@ -24,6 +24,7 @@ export {
     WRITE_KINDS,
     WriteError,
     type WriteKind,
+    says,
 } from './error.ts';
 export {
     Limits,
