@@ -147,5 +147,5 @@ test('the defaults take a long playlist, and each setting changes only itself', 
     expect(new Options({ address: 'https://a.example/' }).address()?.expose()).toBe(
         'https://a.example/',
     );
-    expect(read('#EXTM3U').kind).toBe('multivariant');
+    expect(read('#EXTM3U').kind).toBe('either');
 });
