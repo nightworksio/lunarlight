@@ -15,7 +15,8 @@ use lunarlight_encoding::{decode_base64, encode_base64, encode_hex};
 use lunarlight_http::{Http, Response};
 use lunarlight_rand::{Random, Undrawn};
 use lunarlight_store::{
-    Current, Cursor, Kv, Page, PageSize, Pair, Stamped, StoreError, Together, Versionstamp, Write,
+    Current, Cursor, Kv, MOST_KEY_BYTES, Page, PageSize, Pair, Stamped, StoreError, Together,
+    Versionstamp, Write, key_held, value_held,
 };
 use serde_json::{Map, Value, json};
 
@@ -32,6 +33,20 @@ const SERVICE_ID: &str = "DynamoDB";
 
 /// The most actions DynamoDB takes in one `TransactWriteItems`.
 const TRANSACTED: usize = 100;
+
+/// The most bytes an item holds, its attributes' names and values together:
+/// DynamoDB's 400 KB.
+const MOST_ITEM: usize = 400 * 1024;
+
+/// The most bytes of an item that are not its value: the names of its four
+/// attributes, its key, which is written in up to two bytes for each of
+/// its own and one more, and its versionstamp, a nonce's included, with
+/// room to spare.
+const KEY_AND_STAMP: usize = 2048;
+
+/// The longest nonce a store is given, so its versionstamps fit beside the
+/// longest key in [`KEY_AND_STAMP`].
+pub const MOST_NONCE: usize = 256;
 
 /// Where a table is.
 #[derive(Clone, PartialEq, Eq)]
@@ -328,11 +343,16 @@ impl<H, C, P> DynamoDb<H, C, Undrawn, P> {
     ///
     /// # Errors
     ///
-    /// When `nonce` is empty.
+    /// When `nonce` is empty, or longer than [`MOST_NONCE`] bytes.
     pub fn with_nonce(self, nonce: impl Into<String>) -> Result<Self, StoreError> {
         let nonce = nonce.into();
         if nonce.is_empty() {
             return Err(StoreError::refused("the nonce is empty"));
+        }
+        if nonce.len() > MOST_NONCE {
+            return Err(StoreError::refused(format_args!(
+                "the nonce is longer than {MOST_NONCE} bytes"
+            )));
         }
         let made = count_of(&nonce);
         let stamps = Stamps::Counted { nonce, made };
@@ -383,6 +403,7 @@ impl<H, C, R, P> Current for DynamoDb<H, C, R, P> {}
 
 impl<H: Http, C: Clock, R: Random, P: Provide> Kv for DynamoDb<H, C, R, P> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        key_held(key, MOST_KEY_BYTES)?;
         let asked = json!({"Key": item(key)?, "ConsistentRead": true});
         let found = self.call("GetItem", asked).await?.unwrap_or_default();
         found.get("Item").map(stamped).transpose()
@@ -394,6 +415,8 @@ impl<H: Http, C: Clock, R: Random, P: Provide> Kv for DynamoDb<H, C, R, P> {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
+        key_held(key, MOST_KEY_BYTES)?;
+        value_held(&value, self.most_value())?;
         let stamp = self.stamp()?;
         let mut item = item(key)?;
         item.insert("value".to_owned(), json!({"B": encode_base64(&value)}));
@@ -404,7 +427,13 @@ impl<H: Http, C: Clock, R: Random, P: Provide> Kv for DynamoDb<H, C, R, P> {
         Ok(set.map(|_| Versionstamp(stamp)))
     }
 
+    /// What an item holds less its key, its versionstamp and their names.
+    fn most_value(&self) -> usize {
+        MOST_ITEM - KEY_AND_STAMP
+    }
+
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        key_held(key, MOST_KEY_BYTES)?;
         let mut asked = holding(&expected);
         merge(&mut asked, json!({"Key": item(key)?}));
         Ok(self.call("DeleteItem", asked).await?.is_some())
@@ -424,6 +453,7 @@ impl<H: Http, C: Clock, R: Random, P: Provide> Kv for DynamoDb<H, C, R, P> {
     /// names.
     async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
         Write::checked(&writes, self.together())?;
+        Write::held(&writes, MOST_KEY_BYTES, self.most_value())?;
         if writes.is_empty() {
             return Ok(Together::Written(Vec::new()));
         }
