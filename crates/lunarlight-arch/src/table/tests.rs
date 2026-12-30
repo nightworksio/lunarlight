@@ -474,6 +474,7 @@ fn every_rank_above_the_lowest_is_the_one_spec_2_2_writes() {
             ("lines", 1),
             ("glob", 1),
             ("shown", 2),
+            ("forges", 1),
             ("ip", 1),
             ("cbor", 1),
             ("units", 1),
