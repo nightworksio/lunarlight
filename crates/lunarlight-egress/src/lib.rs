@@ -138,11 +138,9 @@
 //! With the `problem` feature, which is off by default, an
 //! [`Inward`](outward::Inward), a tunnel's [`Refused`], an [`Unresolved`],
 //! a [`NotAHost`], a [`NotAnOrigin`], a [`NotAProxy`], a [`NotAPinList`],
-//! a [`NotALogin`] and a [`NoTimeout`] each explain themselves as a
-//! `lunarlight_problem::Problem`.
-//!
-//! The last does so with that crate's own `clock` feature, as the errors of
-//! `lunarlight-clock`, below it, are explained there.
+//! and a [`NotALogin`] each explain themselves as a
+//! `lunarlight_problem::Problem`, and `lunarlight-clock`'s `NoTimeout`, below
+//! it, is explained with that crate's own `clock` feature.
 //!
 //! This crate decides, and neither sends nor connects. A runtime adapter
 //! does: `lunarlight-egress-reqwest`, `-fetch` and `-spin` send, and
@@ -192,7 +190,6 @@ pub use hosts::{Hosts, NotAHost};
 pub use identity::Identity;
 pub use list::EntryFault;
 pub use login::{Admits, Login, NotALogin};
-pub use lunarlight_clock::{Clock, NoTimeout, Timeout, Timer};
 pub use misread::as_judged;
 pub use one_label::OneLabel;
 pub use origins::{NotAnOrigin, Origins};
@@ -202,6 +199,11 @@ pub use policy::{Outward, Policy, Proxy, ProxyCredentials, Roots, SpecialUse};
 pub use proxy::{NotAProxy, ProxyAt, ProxyFault, environment_proxy};
 pub use resolver::{DynResolver, Resolver, Unresolved};
 pub use tunnel::{OPENED, Refused, Tunnel, Tunnels};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_clock::{Clock, Timeout, Timer};
+pub use lunarlight_ip::Range;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application says
