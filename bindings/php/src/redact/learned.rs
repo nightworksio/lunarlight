@@ -190,6 +190,10 @@ impl Learned {
     /// value that spans lines on its own as well. A secret that carries when
     /// it expires is held as `keepUntil()` holds it.
     ///
+    /// Every line of at least the shortest length is held, whatever it
+    /// reads as, so a whole document kept as a secret makes each of its
+    /// lines a known value, the lines that are no secret among them.
+    ///
     /// # Errors
     ///
     /// A `TypeError` where its value is not UTF-8, and what the clock
