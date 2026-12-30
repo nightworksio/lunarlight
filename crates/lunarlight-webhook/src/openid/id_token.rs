@@ -349,6 +349,8 @@ impl Rules {
                 proof: ProofKind::Presented,
                 id: Some(format!("{SCHEME}:{digest}")),
                 until: Some(until),
+                digest: None,
+                key: None,
             },
         })
     }

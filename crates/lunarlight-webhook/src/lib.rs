@@ -54,6 +54,9 @@
 //!   [`Scheme::most_signatures`] within [`MOST_SIGNATURES`].
 //! - [`Verified`], which says what was proven. Some vendors sign nothing and
 //!   send a token both sides know, and [`ProofKind`] tells the two apart.
+//!   It names the body it was checked with, by its SHA-256, and the key
+//!   that held, by its id: a reader holds it to the bytes it reads with
+//!   [`Verified::vouches_for`], and to its own key with [`Verified::key`].
 //! - [`Seen`], the port [`Verified::once`] refuses a replay through, and
 //!   [`Verified::release`] forgets a delivery whose handling failed
 //!   through, so that its sender's next attempt is accepted, with

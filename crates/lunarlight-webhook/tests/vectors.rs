@@ -335,6 +335,8 @@ mod runner {
                     Ok(verified) => json!({ "ok": {
                         "proof": verified.proof().name(),
                         "id": verified.id(),
+                        "key": verified.key(),
+                        "digest": verified.digest(),
                     } }),
                     Err(Refused::OutsideTolerance { timing }) => {
                         json!({ "error": "outside_tolerance", "timing": timing.name() })
@@ -527,9 +529,16 @@ mod runner {
                     sent["keys"] = keys;
                     let verified =
                         answer(&sent).unwrap_or_else(|refused| panic!("{case}: {refused}"));
-                    let answered =
-                        json!({ "ok": { "proof": verified.proof().name(), "id": verified.id() } });
-                    assert_eq!(answered, vector.expect, "{case}");
+                    // The keys it is signed again with are this test's own, so
+                    // the key that held is not the vector's to say.
+                    let answered = json!({ "ok": {
+                        "proof": verified.proof().name(),
+                        "id": verified.id(),
+                        "digest": verified.digest(),
+                    } });
+                    let mut expected = vector.expect.clone();
+                    expected["ok"].as_object_mut().unwrap().remove("key");
+                    assert_eq!(answered, expected, "{case}");
                     *signed.entry(name.clone()).or_default() += 1;
                     let same = written.headers().iter().all(|(name, value)| {
                         carried

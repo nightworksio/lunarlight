@@ -29,6 +29,13 @@ impl ProofKind {
 }
 
 /// A delivery that is its vendor's.
+///
+/// It names the body it was checked with, by its SHA-256, and the key that
+/// held, by its id: a reader holds it to the bytes it reads with
+/// [`vouches_for`](Self::vouches_for), so that a `Verified` kept or handed
+/// on vouches for no other body, and to its own key with
+/// [`key`](Self::key), so that one of another app's key under the same
+/// scheme vouches for nothing of this one's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Verified {
     pub(crate) scheme: String,
@@ -36,6 +43,11 @@ pub struct Verified {
     pub(crate) id: Option<String>,
     /// When the signed time stops being accepted.
     pub(crate) until: Option<Timestamp>,
+    /// The SHA-256 of the body it was checked with, in lower-case hex.
+    /// Nothing for a token, which comes with no body it covers.
+    pub(crate) digest: Option<String>,
+    /// The id of the key that held, where the caller gave it one.
+    pub(crate) key: Option<String>,
 }
 
 impl Verified {
@@ -79,6 +91,38 @@ impl Verified {
     #[must_use]
     pub const fn until(&self) -> Option<Timestamp> {
         self.until
+    }
+
+    /// The SHA-256 of the body it was checked with, in lower-case hex,
+    /// whether the vendor signed the body or presented a credential beside
+    /// it. Nothing for a token checked as an `OpenID` token is, which comes
+    /// with no body it covers.
+    #[must_use]
+    pub fn digest(&self) -> Option<&str> {
+        self.digest.as_deref()
+    }
+
+    /// Whether `body` is the body it was checked with: a reader asks it of
+    /// the bytes it reads, so that what it reads is what was checked.
+    /// Nothing is vouched for where no body was checked.
+    #[must_use]
+    pub fn vouches_for(&self, body: &[u8]) -> bool {
+        self.digest
+            .as_deref()
+            .is_some_and(|digest| digest == lunarlight_crypto::Digest::of(body).hex())
+    }
+
+    /// The id of the [`Key`](crate::Key) that held, as the caller gave it
+    /// with [`Key::with_id`](crate::Key::with_id). Nothing where that key
+    /// has none, and for a token, which is checked with a key set.
+    ///
+    /// An application that takes one vendor's deliveries for several of
+    /// its accounts, two Slack apps say, gives each its key's id and asks
+    /// it here: the scheme is the same for both, and nothing else tells
+    /// one's delivery from the other's.
+    #[must_use]
+    pub fn key(&self) -> Option<&str> {
+        self.key.as_deref()
     }
 
     /// The delivery, unless `seen` was told of it before.

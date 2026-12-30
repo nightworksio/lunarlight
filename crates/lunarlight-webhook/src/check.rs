@@ -139,6 +139,8 @@ async fn check(
             proof,
             id: id.map(|id| format!("{}:{id}", scheme.name)),
             until: claim.at.and_then(|at| at.checked_add(tolerance).ok()),
+            digest: Some(lunarlight_crypto::Digest::of(body).hex()),
+            key: key.id.clone(),
         });
     }
     Err(refused)

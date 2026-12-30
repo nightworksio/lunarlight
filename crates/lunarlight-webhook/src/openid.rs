@@ -220,6 +220,8 @@ async fn pushed(
         proof: ProofKind::Presented,
         id: None,
         until: None,
+        digest: None,
+        key: None,
     })
 }
 
