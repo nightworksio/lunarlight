@@ -41,7 +41,7 @@ fn a_reply_kept_is_made_of_a_room_an_event_and_the_thread_it_was_given_in() {
         thread,
     } = &kept.to
     else {
-        unreachable!("{kept:?}")
+        panic!("{kept:?}")
     };
     assert_eq!(
         (room.as_str(), event.as_str(), thread.as_deref()),
