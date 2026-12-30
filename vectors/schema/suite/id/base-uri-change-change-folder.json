@@ -1,0 +1,30 @@
+{
+  "component": "schema",
+  "case": "suite/id/base-uri-change-change-folder",
+  "input": {
+    "description": "base URI change - change folder",
+    "schema": "{\"$id\": \"http://localhost:1234/scope_change_defs1.json\", \"type\": \"object\", \"properties\": {\"list\": {\"$ref\": \"baseUriChangeFolder/\"}}, \"$defs\": {\"baz\": {\"$id\": \"baseUriChangeFolder/\", \"type\": \"array\", \"items\": {\"$ref\": \"folderInteger.json\"}}}}",
+    "external": [
+      [
+        "http://localhost:1234/baseUriChangeFolder/folderInteger.json",
+        "{\"type\": \"integer\"}"
+      ]
+    ],
+    "tests": [
+      {
+        "description": "number is valid",
+        "data": "{\"list\": [1]}"
+      },
+      {
+        "description": "string is invalid",
+        "data": "{\"list\": [\"a\"]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

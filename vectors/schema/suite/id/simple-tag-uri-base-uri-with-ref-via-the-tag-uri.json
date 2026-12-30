@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/id/simple-tag-uri-base-uri-with-ref-via-the-tag-uri",
+  "input": {
+    "description": "simple tag URI base URI with $ref via the tag URI",
+    "schema": "{\"$comment\": \"URIs do not have to have HTTP(s) schemes\", \"$id\": \"tag:foo.example,2025:bar/baz\", \"minimum\": 30, \"properties\": {\"foo\": {\"$ref\": \"tag:foo.example,2025:bar/baz\"}}}",
+    "tests": [
+      {
+        "description": "valid under the tag URI IDed schema",
+        "data": "{\"foo\": 37}"
+      },
+      {
+        "description": "invalid under the tag URI IDed schema",
+        "data": "{\"foo\": 12}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

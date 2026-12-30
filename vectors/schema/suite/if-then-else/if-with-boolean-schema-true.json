@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/if-then-else/if-with-boolean-schema-true",
+  "input": {
+    "description": "if with boolean schema true",
+    "schema": "{\"if\": true, \"then\": {\"const\": \"then\"}, \"else\": {\"const\": \"else\"}}",
+    "tests": [
+      {
+        "description": "boolean schema true in if always chooses the then path (valid)",
+        "data": "\"then\""
+      },
+      {
+        "description": "boolean schema true in if always chooses the then path (invalid)",
+        "data": "\"else\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

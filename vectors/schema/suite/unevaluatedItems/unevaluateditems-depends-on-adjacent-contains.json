@@ -1,0 +1,27 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedItems/unevaluateditems-depends-on-adjacent-contains",
+  "input": {
+    "description": "unevaluatedItems depends on adjacent contains",
+    "schema": "{\"prefixItems\": [true], \"contains\": {\"type\": \"string\"}, \"unevaluatedItems\": false}",
+    "tests": [
+      {
+        "description": "second item is evaluated by contains",
+        "data": "[1, \"foo\"]"
+      },
+      {
+        "description": "contains fails, second item is not evaluated",
+        "data": "[1, 2]"
+      },
+      {
+        "description": "contains passes, second item is not evaluated",
+        "data": "[1, 2, \"foo\"]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedItems",
+    "keyword": "unevaluatedItems"
+  }
+}

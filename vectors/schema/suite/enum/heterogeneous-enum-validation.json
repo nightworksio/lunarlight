@@ -1,0 +1,39 @@
+{
+  "component": "schema",
+  "case": "suite/enum/heterogeneous-enum-validation",
+  "input": {
+    "description": "heterogeneous enum validation",
+    "schema": "{\"enum\": [6, \"foo\", [], true, {\"foo\": 12}]}",
+    "tests": [
+      {
+        "description": "one of the enum is valid",
+        "data": "[]"
+      },
+      {
+        "description": "something else is invalid",
+        "data": "null"
+      },
+      {
+        "description": "objects are deep compared",
+        "data": "{\"foo\": false}"
+      },
+      {
+        "description": "valid object matches",
+        "data": "{\"foo\": 12}"
+      },
+      {
+        "description": "extra properties in object is invalid",
+        "data": "{\"foo\": 12, \"boo\": 42}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      false,
+      true,
+      false
+    ]
+  }
+}

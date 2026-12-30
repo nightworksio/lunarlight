@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/dependentRequired/dependentrequired-alongside-required",
+  "input": {
+    "description": "dependentRequired alongside required",
+    "schema": "{\"required\": [\"foo\"], \"dependentRequired\": {\"foo\": [\"bar\"]}}",
+    "tests": [
+      {
+        "description": "both present is valid",
+        "data": "{\"foo\": 1, \"bar\": 2}"
+      },
+      {
+        "description": "the dependency missing is invalid",
+        "data": "{\"foo\": 1}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

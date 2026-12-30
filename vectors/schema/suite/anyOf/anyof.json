@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "suite/anyOf/anyof",
+  "input": {
+    "description": "anyOf",
+    "schema": "{\"anyOf\": [{\"type\": \"integer\"}, {\"minimum\": 2}]}",
+    "tests": [
+      {
+        "description": "first anyOf valid",
+        "data": "1"
+      },
+      {
+        "description": "second anyOf valid",
+        "data": "2.5"
+      },
+      {
+        "description": "both anyOf valid",
+        "data": "3"
+      },
+      {
+        "description": "neither anyOf valid",
+        "data": "1.5"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      true,
+      false
+    ]
+  }
+}

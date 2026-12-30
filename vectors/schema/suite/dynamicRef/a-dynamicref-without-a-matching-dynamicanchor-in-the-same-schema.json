@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/dynamicRef/a-dynamicref-without-a-matching-dynamicanchor-in-the-same-schema",
+  "input": {
+    "description": "A $dynamicRef without a matching $dynamicAnchor in the same schema resource behaves like a normal $ref to $anchor",
+    "schema": "{\"$id\": \"https://test.json-schema.org/dynamic-resolution-without-bookend/root\", \"$ref\": \"list\", \"$defs\": {\"foo\": {\"$dynamicAnchor\": \"items\", \"type\": \"string\"}, \"list\": {\"$id\": \"list\", \"type\": \"array\", \"items\": {\"$dynamicRef\": \"#items\"}, \"$defs\": {\"items\": {\"$comment\": \"This is only needed to give the reference somewhere to resolve to when it behaves like $ref\", \"$anchor\": \"items\"}}}}}",
+    "tests": [
+      {
+        "description": "Any array is valid",
+        "data": "[\"foo\", 42]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/$defs/foo/$dynamicAnchor",
+    "keyword": "$dynamicAnchor"
+  }
+}

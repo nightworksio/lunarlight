@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/anyOf/anyof-with-one-empty-schema",
+  "input": {
+    "description": "anyOf with one empty schema",
+    "schema": "{\"anyOf\": [{\"type\": \"number\"}, {}]}",
+    "tests": [
+      {
+        "description": "string is valid",
+        "data": "\"foo\""
+      },
+      {
+        "description": "number is valid",
+        "data": "123"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true
+    ]
+  }
+}

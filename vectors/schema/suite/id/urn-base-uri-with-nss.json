@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/id/urn-base-uri-with-nss",
+  "input": {
+    "description": "URN base URI with NSS",
+    "schema": "{\"$comment\": \"RFC 8141 \\u00a72.2\", \"$id\": \"urn:example:1/406/47452/2\", \"properties\": {\"foo\": {\"$ref\": \"#/$defs/bar\"}}, \"$defs\": {\"bar\": {\"type\": \"string\"}}}",
+    "tests": [
+      {
+        "description": "a string is valid",
+        "data": "{\"foo\": \"bar\"}"
+      },
+      {
+        "description": "a non-string is invalid",
+        "data": "{\"foo\": 12}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

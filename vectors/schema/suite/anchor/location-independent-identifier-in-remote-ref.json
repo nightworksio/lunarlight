@@ -1,0 +1,30 @@
+{
+  "component": "schema",
+  "case": "suite/anchor/location-independent-identifier-in-remote-ref",
+  "input": {
+    "description": "Location-independent identifier in remote ref",
+    "schema": "{\"$ref\": \"http://localhost:1234/locationIndependentIdentifier.json#/$defs/refToInteger\"}",
+    "external": [
+      [
+        "http://localhost:1234/locationIndependentIdentifier.json",
+        "{\"$defs\": {\"refToInteger\": {\"$ref\": \"#foo\"}, \"A\": {\"$anchor\": \"foo\", \"type\": \"integer\"}}}"
+      ]
+    ],
+    "tests": [
+      {
+        "description": "integer is valid",
+        "data": "1"
+      },
+      {
+        "description": "string is invalid",
+        "data": "\"foo\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

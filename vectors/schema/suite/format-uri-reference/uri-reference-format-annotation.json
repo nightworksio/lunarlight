@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/format-uri-reference/uri-reference-format-annotation",
+  "input": {
+    "description": "uri-reference format annotation",
+    "schema": "{\"format\": \"uri-reference\"}",
+    "tests": [
+      {
+        "description": "invalid uri-reference string is only an annotation by default",
+        "data": "\"\\\\\\\\WINDOWS\\\\fileshare\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

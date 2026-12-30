@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/optional/ecmascript-regex/ecma-262-d-matches-ascii-digits-only",
+  "input": {
+    "description": "ECMA 262 \\d matches ascii digits only",
+    "schema": "{\"type\": \"string\", \"pattern\": \"^\\\\d$\"}",
+    "tests": [
+      {
+        "description": "ASCII zero matches",
+        "data": "\"0\""
+      },
+      {
+        "description": "NKO DIGIT ZERO does not match (unlike e.g. Python)",
+        "data": "\"\\u07c0\""
+      },
+      {
+        "description": "NKO DIGIT ZERO (as \\u escape) does not match",
+        "data": "\"\\u07c0\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      false
+    ]
+  }
+}

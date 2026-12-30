@@ -1,0 +1,39 @@
+{
+  "component": "schema",
+  "case": "suite/uniqueItems/uniqueitems-false-with-prefixitems-and-items-false",
+  "input": {
+    "description": "uniqueItems=false with prefixItems and items=false",
+    "schema": "{\"prefixItems\": [{\"type\": \"boolean\"}, {\"type\": \"boolean\"}], \"uniqueItems\": false, \"items\": false}",
+    "tests": [
+      {
+        "description": "[false, true] from items array is valid",
+        "data": "[false, true]"
+      },
+      {
+        "description": "[true, false] from items array is valid",
+        "data": "[true, false]"
+      },
+      {
+        "description": "[false, false] from items array is valid",
+        "data": "[false, false]"
+      },
+      {
+        "description": "[true, true] from items array is valid",
+        "data": "[true, true]"
+      },
+      {
+        "description": "extra items are invalid even if unique",
+        "data": "[false, true, null]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  }
+}

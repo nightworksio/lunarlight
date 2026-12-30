@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/items/prefixitems-with-null-instance-elements",
+  "input": {
+    "description": "prefixItems with null instance elements",
+    "schema": "{\"prefixItems\": [{\"type\": \"null\"}]}",
+    "tests": [
+      {
+        "description": "allows null elements",
+        "data": "[null]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

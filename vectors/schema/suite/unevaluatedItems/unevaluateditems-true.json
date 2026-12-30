@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedItems/unevaluateditems-true",
+  "input": {
+    "description": "unevaluatedItems true",
+    "schema": "{\"unevaluatedItems\": true}",
+    "tests": [
+      {
+        "description": "with no unevaluated items",
+        "data": "[]"
+      },
+      {
+        "description": "with unevaluated items",
+        "data": "[\"foo\"]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedItems",
+    "keyword": "unevaluatedItems"
+  }
+}

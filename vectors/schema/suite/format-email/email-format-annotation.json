@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/format-email/email-format-annotation",
+  "input": {
+    "description": "email format annotation",
+    "schema": "{\"format\": \"email\"}",
+    "tests": [
+      {
+        "description": "invalid email string is only an annotation by default",
+        "data": "\"2962\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

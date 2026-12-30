@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/multipleOf/multipleof-when-float-division-inf",
+  "input": {
+    "description": "multipleOf when float division = inf",
+    "schema": "{\"type\": \"integer\", \"multipleOf\": 0.123456789}",
+    "tests": [
+      {
+        "description": "invalid, but naive implementations may raise an overflow error",
+        "data": "1e308"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false
+    ]
+  }
+}

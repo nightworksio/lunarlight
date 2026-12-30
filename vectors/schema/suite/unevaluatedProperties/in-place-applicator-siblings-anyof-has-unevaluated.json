@@ -1,0 +1,27 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedProperties/in-place-applicator-siblings-anyof-has-unevaluated",
+  "input": {
+    "description": "in-place applicator siblings, anyOf has unevaluated",
+    "schema": "{\"type\": \"object\", \"allOf\": [{\"properties\": {\"foo\": true}}], \"anyOf\": [{\"properties\": {\"bar\": true}, \"unevaluatedProperties\": false}]}",
+    "tests": [
+      {
+        "description": "base case: both properties present",
+        "data": "{\"foo\": 1, \"bar\": 1}"
+      },
+      {
+        "description": "in place applicator siblings, bar is missing",
+        "data": "{\"foo\": 1}"
+      },
+      {
+        "description": "in place applicator siblings, foo is missing",
+        "data": "{\"bar\": 1}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/anyOf/0/unevaluatedProperties",
+    "keyword": "unevaluatedProperties"
+  }
+}

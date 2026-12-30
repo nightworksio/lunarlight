@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/optional/bignum/multipleof-with-integers-above-2-53",
+  "input": {
+    "description": "multipleOf with integers above 2^53",
+    "schema": "{\"multipleOf\": 3}",
+    "tests": [
+      {
+        "description": "3e20 is multiple of 3",
+        "data": "300000000000000000000"
+      },
+      {
+        "description": "1e20 is not multiple of 3",
+        "data": "100000000000000000000"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

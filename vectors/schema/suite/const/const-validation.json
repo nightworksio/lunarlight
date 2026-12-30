@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/const/const-validation",
+  "input": {
+    "description": "const validation",
+    "schema": "{\"const\": 2}",
+    "tests": [
+      {
+        "description": "same value is valid",
+        "data": "2"
+      },
+      {
+        "description": "another value is invalid",
+        "data": "5"
+      },
+      {
+        "description": "another type is invalid",
+        "data": "\"a\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      false
+    ]
+  }
+}

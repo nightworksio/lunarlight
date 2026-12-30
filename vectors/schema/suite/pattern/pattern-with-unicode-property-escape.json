@@ -1,0 +1,27 @@
+{
+  "component": "schema",
+  "case": "suite/pattern/pattern-with-unicode-property-escape",
+  "input": {
+    "description": "pattern with Unicode property escape",
+    "schema": "{\"type\": \"string\", \"pattern\": \"^\\\\p{Letter}+$\"}",
+    "tests": [
+      {
+        "description": "a valid case with a Unicode letter",
+        "data": "\"\\u03c0\""
+      },
+      {
+        "description": "another valid case with multiple Unicode letters",
+        "data": "\"\\u03c0\\u03bb\""
+      },
+      {
+        "description": "an invalid case where the string contains digits",
+        "data": "\"123\""
+      }
+    ]
+  },
+  "expect": {
+    "error": "pattern",
+    "at": "/pattern",
+    "keyword": "pattern"
+  }
+}

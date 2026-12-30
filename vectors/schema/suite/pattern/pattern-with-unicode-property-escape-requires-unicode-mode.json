@@ -1,0 +1,27 @@
+{
+  "component": "schema",
+  "case": "suite/pattern/pattern-with-unicode-property-escape-requires-unicode-mode",
+  "input": {
+    "description": "pattern with Unicode property escape requires unicode mode",
+    "schema": "{\"type\": \"string\", \"pattern\": \"^\\\\p{Letter}+$\"}",
+    "tests": [
+      {
+        "description": "ASCII letters match",
+        "data": "\"Hello\""
+      },
+      {
+        "description": "Non-ASCII letters match",
+        "data": "\"\\u03c0\""
+      },
+      {
+        "description": "Digits do not match",
+        "data": "\"123\""
+      }
+    ]
+  },
+  "expect": {
+    "error": "pattern",
+    "at": "/pattern",
+    "keyword": "pattern"
+  }
+}

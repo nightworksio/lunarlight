@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/enum/heterogeneous-enum-with-null-validation",
+  "input": {
+    "description": "heterogeneous enum-with-null validation",
+    "schema": "{\"enum\": [6, null]}",
+    "tests": [
+      {
+        "description": "null is valid",
+        "data": "null"
+      },
+      {
+        "description": "number is valid",
+        "data": "6"
+      },
+      {
+        "description": "something else is invalid",
+        "data": "\"test\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      false
+    ]
+  }
+}

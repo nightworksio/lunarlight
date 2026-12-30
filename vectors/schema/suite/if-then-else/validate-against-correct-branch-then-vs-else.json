@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "suite/if-then-else/validate-against-correct-branch-then-vs-else",
+  "input": {
+    "description": "validate against correct branch, then vs else",
+    "schema": "{\"if\": {\"exclusiveMaximum\": 0}, \"then\": {\"minimum\": -10}, \"else\": {\"multipleOf\": 2}}",
+    "tests": [
+      {
+        "description": "valid through then",
+        "data": "-1"
+      },
+      {
+        "description": "invalid through then",
+        "data": "-100"
+      },
+      {
+        "description": "valid through else",
+        "data": "4"
+      },
+      {
+        "description": "invalid through else",
+        "data": "3"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      true,
+      false
+    ]
+  }
+}

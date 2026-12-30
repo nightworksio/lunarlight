@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedProperties/unevaluatedproperties-with-adjacent-properties",
+  "input": {
+    "description": "unevaluatedProperties with adjacent properties",
+    "schema": "{\"type\": \"object\", \"properties\": {\"foo\": {\"type\": \"string\"}}, \"unevaluatedProperties\": false}",
+    "tests": [
+      {
+        "description": "with no unevaluated properties",
+        "data": "{\"foo\": \"foo\"}"
+      },
+      {
+        "description": "with unevaluated properties",
+        "data": "{\"foo\": \"foo\", \"bar\": \"bar\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedProperties",
+    "keyword": "unevaluatedProperties"
+  }
+}

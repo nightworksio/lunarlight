@@ -1,0 +1,30 @@
+{
+  "component": "schema",
+  "case": "suite/id/remote-http-ref-with-nested-absolute-ref",
+  "input": {
+    "description": "remote HTTP ref with nested absolute ref",
+    "schema": "{\"$ref\": \"http://localhost:1234/nested-absolute-ref-to-string.json\"}",
+    "external": [
+      [
+        "http://localhost:1234/nested-absolute-ref-to-string.json",
+        "{\"$defs\": {\"bar\": {\"$id\": \"http://localhost:1234/the-nested-id.json\", \"type\": \"string\"}}, \"$ref\": \"http://localhost:1234/the-nested-id.json\"}"
+      ]
+    ],
+    "tests": [
+      {
+        "description": "number is invalid",
+        "data": "1"
+      },
+      {
+        "description": "string is valid",
+        "data": "\"foo\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      true
+    ]
+  }
+}

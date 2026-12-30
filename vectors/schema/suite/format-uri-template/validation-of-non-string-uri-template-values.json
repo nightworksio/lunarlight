@@ -1,0 +1,44 @@
+{
+  "component": "schema",
+  "case": "suite/format-uri-template/validation-of-non-string-uri-template-values",
+  "input": {
+    "description": "validation of non-string uri-template values",
+    "schema": "{\"format\": \"uri-template\"}",
+    "tests": [
+      {
+        "description": "all string formats ignore integers",
+        "data": "12"
+      },
+      {
+        "description": "all string formats ignore floats",
+        "data": "13.7"
+      },
+      {
+        "description": "all string formats ignore objects",
+        "data": "{}"
+      },
+      {
+        "description": "all string formats ignore arrays",
+        "data": "[]"
+      },
+      {
+        "description": "all string formats ignore booleans",
+        "data": "false"
+      },
+      {
+        "description": "all string formats ignore nulls",
+        "data": "null"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  }
+}

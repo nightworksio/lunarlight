@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/format-ipv6/ipv6-format",
+  "input": {
+    "description": "ipv6 format",
+    "schema": "{\"format\": \"ipv6\"}",
+    "tests": [
+      {
+        "description": "invalid ipv6 string is only an annotation by default",
+        "data": "\"12345::\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

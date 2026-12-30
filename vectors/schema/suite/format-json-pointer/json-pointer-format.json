@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/format-json-pointer/json-pointer-format",
+  "input": {
+    "description": "json-pointer format",
+    "schema": "{\"format\": \"json-pointer\"}",
+    "tests": [
+      {
+        "description": "invalid json-pointer string is only an annotation by default",
+        "data": "\"/foo/bar~\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

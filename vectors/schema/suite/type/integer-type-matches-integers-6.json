@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/type/integer-type-matches-integers-6",
+  "input": {
+    "description": "integer type matches integers (6)",
+    "schema": "{\"type\": \"integer\"}",
+    "tests": [
+      {
+        "description": "a float with zero fractional part is an integer",
+        "data": "1.0"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

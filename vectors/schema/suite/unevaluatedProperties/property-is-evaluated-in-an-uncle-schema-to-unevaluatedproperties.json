@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedProperties/property-is-evaluated-in-an-uncle-schema-to-unevaluatedproperties",
+  "input": {
+    "description": "property is evaluated in an uncle schema to unevaluatedProperties",
+    "schema": "{\"type\": \"object\", \"properties\": {\"foo\": {\"type\": \"object\", \"properties\": {\"bar\": {\"type\": \"string\"}}, \"unevaluatedProperties\": false}}, \"anyOf\": [{\"properties\": {\"foo\": {\"properties\": {\"faz\": {\"type\": \"string\"}}}}}]}",
+    "tests": [
+      {
+        "description": "no extra properties",
+        "data": "{\"foo\": {\"bar\": \"test\"}}"
+      },
+      {
+        "description": "uncle keyword evaluation is not significant",
+        "data": "{\"foo\": {\"bar\": \"test\", \"faz\": \"test\"}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/properties/foo/unevaluatedProperties",
+    "keyword": "unevaluatedProperties"
+  }
+}

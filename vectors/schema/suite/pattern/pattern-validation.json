@@ -1,0 +1,54 @@
+{
+  "component": "schema",
+  "case": "suite/pattern/pattern-validation",
+  "input": {
+    "description": "pattern validation",
+    "schema": "{\"pattern\": \"^a*$\"}",
+    "tests": [
+      {
+        "description": "a matching pattern is valid",
+        "data": "\"aaa\""
+      },
+      {
+        "description": "a non-matching pattern is invalid",
+        "data": "\"abc\""
+      },
+      {
+        "description": "ignores booleans",
+        "data": "true"
+      },
+      {
+        "description": "ignores integers",
+        "data": "123"
+      },
+      {
+        "description": "ignores floats",
+        "data": "1.0"
+      },
+      {
+        "description": "ignores objects",
+        "data": "{}"
+      },
+      {
+        "description": "ignores arrays",
+        "data": "[]"
+      },
+      {
+        "description": "ignores null",
+        "data": "null"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  }
+}

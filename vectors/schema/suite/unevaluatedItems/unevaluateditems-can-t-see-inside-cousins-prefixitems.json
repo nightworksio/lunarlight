@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedItems/unevaluateditems-can-t-see-inside-cousins-prefixitems",
+  "input": {
+    "description": "unevaluatedItems can't see inside cousins (prefixItems)",
+    "schema": "{\"allOf\": [{\"prefixItems\": [true]}, {\"unevaluatedItems\": false}]}",
+    "tests": [
+      {
+        "description": "always fails",
+        "data": "[1]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/allOf/1/unevaluatedItems",
+    "keyword": "unevaluatedItems"
+  }
+}

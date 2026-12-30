@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/contains/contains-with-null-instance-elements",
+  "input": {
+    "description": "contains with null instance elements",
+    "schema": "{\"contains\": {\"type\": \"null\"}}",
+    "tests": [
+      {
+        "description": "allows null items",
+        "data": "[null]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

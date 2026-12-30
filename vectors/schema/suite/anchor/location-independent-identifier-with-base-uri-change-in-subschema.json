@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/anchor/location-independent-identifier-with-base-uri-change-in-subschema",
+  "input": {
+    "description": "Location-independent identifier with base URI change in subschema",
+    "schema": "{\"$id\": \"http://localhost:1234/root\", \"$ref\": \"http://localhost:1234/nested.json#foo\", \"$defs\": {\"A\": {\"$id\": \"nested.json\", \"$defs\": {\"B\": {\"$anchor\": \"foo\", \"type\": \"integer\"}}}}}",
+    "tests": [
+      {
+        "description": "match",
+        "data": "1"
+      },
+      {
+        "description": "mismatch",
+        "data": "\"a\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

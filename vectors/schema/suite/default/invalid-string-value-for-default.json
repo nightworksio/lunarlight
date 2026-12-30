@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/default/invalid-string-value-for-default",
+  "input": {
+    "description": "invalid string value for default",
+    "schema": "{\"properties\": {\"bar\": {\"type\": \"string\", \"minLength\": 4, \"default\": \"bad\"}}}",
+    "tests": [
+      {
+        "description": "valid when property is specified",
+        "data": "{\"bar\": \"good\"}"
+      },
+      {
+        "description": "still valid when the invalid default is used",
+        "data": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true
+    ]
+  }
+}

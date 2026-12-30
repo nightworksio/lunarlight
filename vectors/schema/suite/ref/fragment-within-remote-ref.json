@@ -1,0 +1,30 @@
+{
+  "component": "schema",
+  "case": "suite/ref/fragment-within-remote-ref",
+  "input": {
+    "description": "fragment within remote ref",
+    "schema": "{\"$ref\": \"http://localhost:1234/subSchemas.json#/$defs/integer\"}",
+    "external": [
+      [
+        "http://localhost:1234/subSchemas.json",
+        "{\"$defs\": {\"integer\": {\"type\": \"integer\"}}}"
+      ]
+    ],
+    "tests": [
+      {
+        "description": "remote fragment valid",
+        "data": "1"
+      },
+      {
+        "description": "remote fragment invalid",
+        "data": "\"a\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

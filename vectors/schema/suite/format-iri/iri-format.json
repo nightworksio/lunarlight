@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/format-iri/iri-format",
+  "input": {
+    "description": "iri format",
+    "schema": "{\"format\": \"iri\"}",
+    "tests": [
+      {
+        "description": "invalid iri string is only an annotation by default",
+        "data": "\"http://2001:0db8:85a3:0000:0000:8a2e:0370:7334\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

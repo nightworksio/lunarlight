@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/const/nul-characters-in-strings",
+  "input": {
+    "description": "nul characters in strings",
+    "schema": "{\"const\": \"hello\\u0000there\"}",
+    "tests": [
+      {
+        "description": "match string with nul",
+        "data": "\"hello\\u0000there\""
+      },
+      {
+        "description": "do not match string lacking nul",
+        "data": "\"hellothere\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

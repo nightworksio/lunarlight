@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/dynamicRef/a-dynamicref-without-anchor-in-fragment-behaves-identical-to-ref",
+  "input": {
+    "description": "A $dynamicRef without anchor in fragment behaves identical to $ref",
+    "schema": "{\"$id\": \"https://test.json-schema.org/dynamicRef-without-anchor/root\", \"$ref\": \"list\", \"$defs\": {\"foo\": {\"$dynamicAnchor\": \"items\", \"type\": \"string\"}, \"list\": {\"$id\": \"list\", \"type\": \"array\", \"items\": {\"$dynamicRef\": \"#/$defs/items\"}, \"$defs\": {\"items\": {\"$comment\": \"This is only needed to satisfy the bookending requirement\", \"$dynamicAnchor\": \"items\", \"type\": \"number\"}}}}}",
+    "tests": [
+      {
+        "description": "An array of strings is invalid",
+        "data": "[\"foo\", \"bar\"]"
+      },
+      {
+        "description": "An array of numbers is valid",
+        "data": "[24, 42]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/$defs/foo/$dynamicAnchor",
+    "keyword": "$dynamicAnchor"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/optional/ecmascript-regex/pattern-with-ascii-ranges",
+  "input": {
+    "description": "pattern with ASCII ranges",
+    "schema": "{\"pattern\": \"[a-z]cole\"}",
+    "tests": [
+      {
+        "description": "literal unicode character in json string",
+        "data": "\"Les hivers de mon enfance \\u00e9taient des saisons longues, longues. Nous vivions en trois lieux: l'\\u00e9cole, l'\\u00e9glise et la patinoire; mais la vraie vie \\u00e9tait sur la patinoire.\""
+      },
+      {
+        "description": "unicode character in hex format in string",
+        "data": "\"Les hivers de mon enfance \\u00e9taient des saisons longues, longues. Nous vivions en trois lieux: l'\\u00e9cole, l'\\u00e9glise et la patinoire; mais la vraie vie \\u00e9tait sur la patinoire.\""
+      },
+      {
+        "description": "ascii characters match",
+        "data": "\"Les hivers de mon enfance etaient des saisons longues, longues. Nous vivions en trois lieux: l'ecole, l'eglise et la patinoire; mais la vraie vie etait sur la patinoire.\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      false,
+      true
+    ]
+  }
+}

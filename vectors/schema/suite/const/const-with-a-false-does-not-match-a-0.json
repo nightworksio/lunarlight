@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/const/const-with-a-false-does-not-match-a-0",
+  "input": {
+    "description": "const with {\"a\": false} does not match {\"a\": 0}",
+    "schema": "{\"const\": {\"a\": false}}",
+    "tests": [
+      {
+        "description": "{\"a\": false} is valid",
+        "data": "{\"a\": false}"
+      },
+      {
+        "description": "{\"a\": 0} is invalid",
+        "data": "{\"a\": 0}"
+      },
+      {
+        "description": "{\"a\": 0.0} is invalid",
+        "data": "{\"a\": 0.0}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      false
+    ]
+  }
+}

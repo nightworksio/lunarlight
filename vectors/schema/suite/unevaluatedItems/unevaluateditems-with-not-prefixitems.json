@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedItems/unevaluateditems-with-not-prefixitems",
+  "input": {
+    "description": "unevaluatedItems with not (prefixItems)",
+    "schema": "{\"prefixItems\": [{\"const\": \"foo\"}], \"not\": {\"not\": {\"prefixItems\": [true, {\"const\": \"bar\"}]}}, \"unevaluatedItems\": false}",
+    "tests": [
+      {
+        "description": "with unevaluated items",
+        "data": "[\"foo\", \"bar\"]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedItems",
+    "keyword": "unevaluatedItems"
+  }
+}

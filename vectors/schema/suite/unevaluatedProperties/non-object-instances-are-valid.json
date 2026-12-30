@@ -1,0 +1,39 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedProperties/non-object-instances-are-valid",
+  "input": {
+    "description": "non-object instances are valid",
+    "schema": "{\"unevaluatedProperties\": false}",
+    "tests": [
+      {
+        "description": "ignores booleans",
+        "data": "true"
+      },
+      {
+        "description": "ignores integers",
+        "data": "123"
+      },
+      {
+        "description": "ignores floats",
+        "data": "1.0"
+      },
+      {
+        "description": "ignores arrays",
+        "data": "[]"
+      },
+      {
+        "description": "ignores strings",
+        "data": "\"foo\""
+      },
+      {
+        "description": "ignores null",
+        "data": "null"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedProperties",
+    "keyword": "unevaluatedProperties"
+  }
+}

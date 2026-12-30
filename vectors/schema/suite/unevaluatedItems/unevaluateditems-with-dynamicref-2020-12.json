@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedItems/unevaluateditems-with-dynamicref-2020-12",
+  "input": {
+    "description": "unevaluatedItems with $dynamicRef (2020-12)",
+    "schema": "{\"$id\": \"https://example.com/unevaluated-items-with-dynamic-ref/derived\", \"$ref\": \"./baseSchema\", \"$defs\": {\"derived\": {\"$dynamicAnchor\": \"addons\", \"prefixItems\": [true, {\"type\": \"string\"}]}, \"baseSchema\": {\"$id\": \"./baseSchema\", \"$comment\": \"unevaluatedItems comes first so it's more likely to catch bugs with implementations that are sensitive to keyword ordering\", \"unevaluatedItems\": false, \"type\": \"array\", \"prefixItems\": [{\"type\": \"string\"}], \"$dynamicRef\": \"#addons\", \"$defs\": {\"defaultAddons\": {\"$comment\": \"Needed to satisfy the bookending requirement\", \"$dynamicAnchor\": \"addons\"}}}}}",
+    "tests": [
+      {
+        "description": "with no unevaluated items",
+        "data": "[\"foo\", \"bar\"]"
+      },
+      {
+        "description": "with unevaluated items",
+        "data": "[\"foo\", \"bar\", \"baz\"]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/$defs/derived/$dynamicAnchor",
+    "keyword": "$dynamicAnchor"
+  }
+}

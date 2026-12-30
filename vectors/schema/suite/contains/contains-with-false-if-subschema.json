@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/contains/contains-with-false-if-subschema",
+  "input": {
+    "description": "contains with false if subschema",
+    "schema": "{\"contains\": {\"if\": false, \"else\": true}}",
+    "tests": [
+      {
+        "description": "any non-empty array is valid",
+        "data": "[\"foo\"]"
+      },
+      {
+        "description": "empty array is invalid",
+        "data": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

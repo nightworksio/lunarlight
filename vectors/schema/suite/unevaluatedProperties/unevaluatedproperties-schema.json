@@ -1,0 +1,27 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedProperties/unevaluatedproperties-schema",
+  "input": {
+    "description": "unevaluatedProperties schema",
+    "schema": "{\"type\": \"object\", \"unevaluatedProperties\": {\"type\": \"string\", \"minLength\": 3}}",
+    "tests": [
+      {
+        "description": "with no unevaluated properties",
+        "data": "{}"
+      },
+      {
+        "description": "with valid unevaluated properties",
+        "data": "{\"foo\": \"foo\"}"
+      },
+      {
+        "description": "with invalid unevaluated properties",
+        "data": "{\"foo\": \"fo\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedProperties",
+    "keyword": "unevaluatedProperties"
+  }
+}

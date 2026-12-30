@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/ref/refs-with-quote",
+  "input": {
+    "description": "refs with quote",
+    "schema": "{\"properties\": {\"foo\\\"bar\": {\"$ref\": \"#/$defs/foo%22bar\"}}, \"$defs\": {\"foo\\\"bar\": {\"type\": \"number\"}}}",
+    "tests": [
+      {
+        "description": "object with numbers is valid",
+        "data": "{\"foo\\\"bar\": 1}"
+      },
+      {
+        "description": "object with strings is invalid",
+        "data": "{\"foo\\\"bar\": \"1\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

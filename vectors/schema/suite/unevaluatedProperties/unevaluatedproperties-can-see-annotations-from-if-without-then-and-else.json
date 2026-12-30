@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedProperties/unevaluatedproperties-can-see-annotations-from-if-without-then-and-else",
+  "input": {
+    "description": "unevaluatedProperties can see annotations from if without then and else",
+    "schema": "{\"if\": {\"patternProperties\": {\"foo\": {\"type\": \"string\"}}}, \"unevaluatedProperties\": false}",
+    "tests": [
+      {
+        "description": "valid in case if is evaluated",
+        "data": "{\"foo\": \"a\"}"
+      },
+      {
+        "description": "invalid in case if is evaluated",
+        "data": "{\"bar\": \"a\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedProperties",
+    "keyword": "unevaluatedProperties"
+  }
+}

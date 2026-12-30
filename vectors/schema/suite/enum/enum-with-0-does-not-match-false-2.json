@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/enum/enum-with-0-does-not-match-false-2",
+  "input": {
+    "description": "enum with [0] does not match [false]",
+    "schema": "{\"enum\": [[0]]}",
+    "tests": [
+      {
+        "description": "[false] is invalid",
+        "data": "[false]"
+      },
+      {
+        "description": "[0] is valid",
+        "data": "[0]"
+      },
+      {
+        "description": "[0.0] is valid",
+        "data": "[0.0]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      true,
+      true
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/additionalProperties/additionalproperties-can-exist-by-itself",
+  "input": {
+    "description": "additionalProperties can exist by itself",
+    "schema": "{\"additionalProperties\": {\"type\": \"boolean\"}}",
+    "tests": [
+      {
+        "description": "an additional valid property is valid",
+        "data": "{\"foo\": true}"
+      },
+      {
+        "description": "an additional invalid property is invalid",
+        "data": "{\"foo\": 1}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/optional/ecmascript-regex/ecma-262-regex-does-not-match-trailing-newline",
+  "input": {
+    "description": "ECMA 262 regex $ does not match trailing newline",
+    "schema": "{\"type\": \"string\", \"pattern\": \"^abc$\"}",
+    "tests": [
+      {
+        "description": "matches in Python, but not in ECMA 262",
+        "data": "\"abc\\n\""
+      },
+      {
+        "description": "matches",
+        "data": "\"abc\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      true
+    ]
+  }
+}

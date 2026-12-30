@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/anyOf/nested-anyof-to-check-validation-semantics",
+  "input": {
+    "description": "nested anyOf, to check validation semantics",
+    "schema": "{\"anyOf\": [{\"anyOf\": [{\"type\": \"null\"}]}]}",
+    "tests": [
+      {
+        "description": "null is valid",
+        "data": "null"
+      },
+      {
+        "description": "anything non-null is invalid",
+        "data": "123"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

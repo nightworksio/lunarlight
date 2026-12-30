@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedItems/unevaluateditems-with-nested-unevaluateditems-prefixitems",
+  "input": {
+    "description": "unevaluatedItems with nested unevaluatedItems (prefixItems)",
+    "schema": "{\"allOf\": [{\"prefixItems\": [{\"type\": \"string\"}]}, {\"unevaluatedItems\": true}], \"unevaluatedItems\": false}",
+    "tests": [
+      {
+        "description": "with no additional items",
+        "data": "[\"foo\"]"
+      },
+      {
+        "description": "with additional items",
+        "data": "[\"foo\", 42, true]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/allOf/1/unevaluatedItems",
+    "keyword": "unevaluatedItems"
+  }
+}

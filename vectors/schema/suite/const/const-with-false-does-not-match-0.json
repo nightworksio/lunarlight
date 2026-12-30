@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/const/const-with-false-does-not-match-0",
+  "input": {
+    "description": "const with false does not match 0",
+    "schema": "{\"const\": false}",
+    "tests": [
+      {
+        "description": "false is valid",
+        "data": "false"
+      },
+      {
+        "description": "integer zero is invalid",
+        "data": "0"
+      },
+      {
+        "description": "float zero is invalid",
+        "data": "0.0"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      false
+    ]
+  }
+}

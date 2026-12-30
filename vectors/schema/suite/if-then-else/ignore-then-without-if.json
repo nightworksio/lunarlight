@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/if-then-else/ignore-then-without-if",
+  "input": {
+    "description": "ignore then without if",
+    "schema": "{\"then\": {\"const\": 0}}",
+    "tests": [
+      {
+        "description": "valid when valid against lone then",
+        "data": "0"
+      },
+      {
+        "description": "valid when invalid against lone then",
+        "data": "\"hello\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/multipleOf/small-multiple-of-large-integer",
+  "input": {
+    "description": "small multiple of large integer",
+    "schema": "{\"type\": \"integer\", \"multipleOf\": 1e-8}",
+    "tests": [
+      {
+        "description": "any integer is a multiple of 1e-8",
+        "data": "12391239123"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

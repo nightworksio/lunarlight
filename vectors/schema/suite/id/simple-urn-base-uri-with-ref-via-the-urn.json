@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/id/simple-urn-base-uri-with-ref-via-the-urn",
+  "input": {
+    "description": "simple URN base URI with $ref via the URN",
+    "schema": "{\"$comment\": \"URIs do not have to have HTTP(s) schemes\", \"$id\": \"urn:uuid:deadbeef-1234-ffff-ffff-4321feebdaed\", \"minimum\": 30, \"properties\": {\"foo\": {\"$ref\": \"urn:uuid:deadbeef-1234-ffff-ffff-4321feebdaed\"}}}",
+    "tests": [
+      {
+        "description": "valid under the URN IDed schema",
+        "data": "{\"foo\": 37}"
+      },
+      {
+        "description": "invalid under the URN IDed schema",
+        "data": "{\"foo\": 12}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

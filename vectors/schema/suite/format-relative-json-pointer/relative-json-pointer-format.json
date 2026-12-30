@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/format-relative-json-pointer/relative-json-pointer-format",
+  "input": {
+    "description": "relative-json-pointer format",
+    "schema": "{\"format\": \"relative-json-pointer\"}",
+    "tests": [
+      {
+        "description": "invalid relative-json-pointer string is only an annotation by default",
+        "data": "\"/foo/bar\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

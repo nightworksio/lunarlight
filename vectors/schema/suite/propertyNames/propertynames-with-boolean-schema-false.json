@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/propertyNames/propertynames-with-boolean-schema-false",
+  "input": {
+    "description": "propertyNames with boolean schema false",
+    "schema": "{\"propertyNames\": false}",
+    "tests": [
+      {
+        "description": "object with any properties is invalid",
+        "data": "{\"foo\": 1}"
+      },
+      {
+        "description": "empty object is valid",
+        "data": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      true
+    ]
+  }
+}

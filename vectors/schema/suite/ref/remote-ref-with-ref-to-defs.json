@@ -1,0 +1,30 @@
+{
+  "component": "schema",
+  "case": "suite/ref/remote-ref-with-ref-to-defs",
+  "input": {
+    "description": "remote ref with ref to defs",
+    "schema": "{\"$ref\": \"http://localhost:1234/ref-and-defs.json\"}",
+    "external": [
+      [
+        "http://localhost:1234/ref-and-defs.json",
+        "{\"$defs\": {\"inner\": {\"properties\": {\"bar\": {\"type\": \"string\"}}}}, \"$ref\": \"#/$defs/inner\"}"
+      ]
+    ],
+    "tests": [
+      {
+        "description": "invalid",
+        "data": "{\"bar\": 1}"
+      },
+      {
+        "description": "valid",
+        "data": "{\"bar\": \"a\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      true
+    ]
+  }
+}

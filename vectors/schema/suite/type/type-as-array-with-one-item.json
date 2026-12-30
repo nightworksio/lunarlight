@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/type/type-as-array-with-one-item",
+  "input": {
+    "description": "type as array with one item",
+    "schema": "{\"type\": [\"string\"]}",
+    "tests": [
+      {
+        "description": "string is valid",
+        "data": "\"foo\""
+      },
+      {
+        "description": "number is invalid",
+        "data": "123"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

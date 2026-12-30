@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedItems/unevaluateditems-with-items",
+  "input": {
+    "description": "unevaluatedItems with items",
+    "schema": "{\"items\": {\"type\": \"number\"}, \"unevaluatedItems\": {\"type\": \"string\"}}",
+    "tests": [
+      {
+        "description": "valid under items",
+        "data": "[5, 6, 7, 8]"
+      },
+      {
+        "description": "invalid under items",
+        "data": "[\"foo\", \"bar\", \"baz\"]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedItems",
+    "keyword": "unevaluatedItems"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "suite/content/validation-of-binary-encoded-media-type-documents",
+  "input": {
+    "description": "validation of binary-encoded media type documents",
+    "schema": "{\"contentMediaType\": \"application/json\", \"contentEncoding\": \"base64\"}",
+    "tests": [
+      {
+        "description": "a valid base64-encoded JSON document",
+        "data": "\"eyJmb28iOiAiYmFyIn0K\""
+      },
+      {
+        "description": "a validly-encoded invalid JSON document; validates true",
+        "data": "\"ezp9Cg==\""
+      },
+      {
+        "description": "an invalid base64 string that is valid JSON; validates true",
+        "data": "\"{}\""
+      },
+      {
+        "description": "ignores non-strings",
+        "data": "100"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      true,
+      true
+    ]
+  }
+}

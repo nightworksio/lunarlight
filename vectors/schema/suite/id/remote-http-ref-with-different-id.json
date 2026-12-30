@@ -1,0 +1,30 @@
+{
+  "component": "schema",
+  "case": "suite/id/remote-http-ref-with-different-id",
+  "input": {
+    "description": "remote HTTP ref with different $id",
+    "schema": "{\"$ref\": \"http://localhost:1234/different-id-ref-string.json\"}",
+    "external": [
+      [
+        "http://localhost:1234/different-id-ref-string.json",
+        "{\"$id\": \"http://localhost:1234/real-id-ref-string.json\", \"$defs\": {\"bar\": {\"type\": \"string\"}}, \"$ref\": \"#/$defs/bar\"}"
+      ]
+    ],
+    "tests": [
+      {
+        "description": "number is invalid",
+        "data": "1"
+      },
+      {
+        "description": "string is valid",
+        "data": "\"foo\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      true
+    ]
+  }
+}

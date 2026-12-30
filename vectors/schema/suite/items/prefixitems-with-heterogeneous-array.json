@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/items/prefixitems-with-heterogeneous-array",
+  "input": {
+    "description": "prefixItems with heterogeneous array",
+    "schema": "{\"prefixItems\": [{}], \"items\": false}",
+    "tests": [
+      {
+        "description": "heterogeneous invalid instance",
+        "data": "[\"foo\", \"bar\", 37]"
+      },
+      {
+        "description": "valid instance",
+        "data": "[null]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      true
+    ]
+  }
+}

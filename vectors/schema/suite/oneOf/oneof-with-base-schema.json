@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/oneOf/oneof-with-base-schema",
+  "input": {
+    "description": "oneOf with base schema",
+    "schema": "{\"type\": \"string\", \"oneOf\": [{\"minLength\": 2}, {\"maxLength\": 4}]}",
+    "tests": [
+      {
+        "description": "mismatch base schema",
+        "data": "3"
+      },
+      {
+        "description": "one oneOf valid",
+        "data": "\"foobar\""
+      },
+      {
+        "description": "both oneOf valid",
+        "data": "\"foo\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      true,
+      false
+    ]
+  }
+}

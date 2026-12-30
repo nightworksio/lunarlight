@@ -1,0 +1,39 @@
+{
+  "component": "schema",
+  "case": "suite/maxLength/maxlength-validation",
+  "input": {
+    "description": "maxLength validation",
+    "schema": "{\"maxLength\": 2}",
+    "tests": [
+      {
+        "description": "shorter is valid",
+        "data": "\"f\""
+      },
+      {
+        "description": "exact length is valid",
+        "data": "\"fo\""
+      },
+      {
+        "description": "too long is invalid",
+        "data": "\"foo\""
+      },
+      {
+        "description": "ignores non-strings",
+        "data": "100"
+      },
+      {
+        "description": "two graphemes is long enough",
+        "data": "\"\\ud83d\\udca9\\ud83d\\udca9\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      false,
+      true,
+      true
+    ]
+  }
+}

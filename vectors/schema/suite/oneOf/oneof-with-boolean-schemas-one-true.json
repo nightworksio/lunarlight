@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/oneOf/oneof-with-boolean-schemas-one-true",
+  "input": {
+    "description": "oneOf with boolean schemas, one true",
+    "schema": "{\"oneOf\": [true, false, false]}",
+    "tests": [
+      {
+        "description": "any value is valid",
+        "data": "\"foo\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/not/not",
+  "input": {
+    "description": "not",
+    "schema": "{\"not\": {\"type\": \"integer\"}}",
+    "tests": [
+      {
+        "description": "allowed",
+        "data": "\"foo\""
+      },
+      {
+        "description": "disallowed",
+        "data": "1"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

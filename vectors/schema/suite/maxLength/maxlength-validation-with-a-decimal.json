@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/maxLength/maxlength-validation-with-a-decimal",
+  "input": {
+    "description": "maxLength validation with a decimal",
+    "schema": "{\"maxLength\": 2.0}",
+    "tests": [
+      {
+        "description": "shorter is valid",
+        "data": "\"f\""
+      },
+      {
+        "description": "too long is invalid",
+        "data": "\"foo\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

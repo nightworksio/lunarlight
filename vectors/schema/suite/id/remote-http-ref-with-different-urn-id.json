@@ -1,0 +1,30 @@
+{
+  "component": "schema",
+  "case": "suite/id/remote-http-ref-with-different-urn-id",
+  "input": {
+    "description": "remote HTTP ref with different URN $id",
+    "schema": "{\"$ref\": \"http://localhost:1234/urn-ref-string.json\"}",
+    "external": [
+      [
+        "http://localhost:1234/urn-ref-string.json",
+        "{\"$id\": \"urn:uuid:feebdaed-ffff-0000-2020-1200deadbeef\", \"$defs\": {\"bar\": {\"type\": \"string\"}}, \"$ref\": \"#/$defs/bar\"}"
+      ]
+    ],
+    "tests": [
+      {
+        "description": "number is invalid",
+        "data": "1"
+      },
+      {
+        "description": "string is valid",
+        "data": "\"foo\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      true
+    ]
+  }
+}

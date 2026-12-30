@@ -1,0 +1,125 @@
+{
+  "component": "schema",
+  "case": "suite/format-hostname/validation-of-host-names",
+  "input": {
+    "description": "validation of host names",
+    "schema": "{\"format\": \"hostname\"}",
+    "formats": true,
+    "tests": [
+      {
+        "description": "a valid host name",
+        "data": "\"www.example.com\""
+      },
+      {
+        "description": "single label",
+        "data": "\"hostname\""
+      },
+      {
+        "description": "single label with digits",
+        "data": "\"h0stn4me\""
+      },
+      {
+        "description": "single label starting with digit",
+        "data": "\"1host\""
+      },
+      {
+        "description": "single label ending with digit",
+        "data": "\"hostnam3\""
+      },
+      {
+        "description": "empty string",
+        "data": "\"\""
+      },
+      {
+        "description": "single dot",
+        "data": "\".\""
+      },
+      {
+        "description": "leading dot",
+        "data": "\".example\""
+      },
+      {
+        "description": "trailing dot",
+        "data": "\"example.\""
+      },
+      {
+        "description": "IDN label separator",
+        "data": "\"example\\uff0ecom\""
+      },
+      {
+        "description": "single label with hyphen",
+        "data": "\"host-name\""
+      },
+      {
+        "description": "starts with hyphen",
+        "data": "\"-hostname\""
+      },
+      {
+        "description": "ends with hyphen",
+        "data": "\"hostname-\""
+      },
+      {
+        "description": "contains underscore",
+        "data": "\"host_name\""
+      },
+      {
+        "description": "exceeds maximum overall length (256)",
+        "data": "\"abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk.abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk.abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk.abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk.com\""
+      },
+      {
+        "description": "maximum label length (63)",
+        "data": "\"abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk.com\""
+      },
+      {
+        "description": "exceeds maximum label length (63)",
+        "data": "\"abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl.com\""
+      },
+      {
+        "description": "trailing newline is invalid",
+        "data": "\"example.com\\n\""
+      },
+      {
+        "description": "leading space is invalid",
+        "data": "\" example.com\""
+      },
+      {
+        "description": "space inside a label is invalid",
+        "data": "\"ex ample.com\""
+      },
+      {
+        "description": "invalid non-ASCII KELVIN SIGN (U+212A)",
+        "data": "\"\\u212aelvin.example.com\""
+      },
+      {
+        "description": "consecutive hyphens inside a label",
+        "data": "\"a--b.com\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  }
+}

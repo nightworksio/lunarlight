@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/dynamicRef/strict-tree-schema-guards-against-misspelled-properties-2020",
+  "input": {
+    "description": "strict-tree schema, guards against misspelled properties (2020)",
+    "schema": "{\"$id\": \"http://localhost:1234/strict-tree.json\", \"$dynamicAnchor\": \"node\", \"$ref\": \"tree.json\", \"unevaluatedProperties\": false}",
+    "external": [
+      [
+        "http://localhost:1234/tree.json",
+        "{\"description\": \"tree schema, extensible\", \"$dynamicAnchor\": \"node\", \"type\": \"object\", \"properties\": {\"data\": true, \"children\": {\"type\": \"array\", \"items\": {\"$dynamicRef\": \"#node\"}}}}"
+      ]
+    ],
+    "tests": [
+      {
+        "description": "instance with misspelled field",
+        "data": "{\"children\": [{\"daat\": 1}]}"
+      },
+      {
+        "description": "instance with correct field",
+        "data": "{\"children\": [{\"data\": 1}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/$dynamicAnchor",
+    "keyword": "$dynamicAnchor"
+  }
+}

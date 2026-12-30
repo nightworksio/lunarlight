@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/const/const-with-array",
+  "input": {
+    "description": "const with array",
+    "schema": "{\"const\": [{\"foo\": \"bar\"}]}",
+    "tests": [
+      {
+        "description": "same array is valid",
+        "data": "[{\"foo\": \"bar\"}]"
+      },
+      {
+        "description": "another array item is invalid",
+        "data": "[2]"
+      },
+      {
+        "description": "array with additional items is invalid",
+        "data": "[1, 2, 3]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      false
+    ]
+  }
+}
