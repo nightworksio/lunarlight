@@ -54,9 +54,10 @@ impl Builder {
     /// this is: the form a secret is shown in and a reference is read in.
     ///
     /// It is refused, as [`RuleError::Marker`], where it is not one line,
-    /// is blank, or ends the way it or another marker the redactor writes
-    /// begins, as `x[` does before `[REDACTED:NAME]`: what is before such a
-    /// one would be read as a marker of its own.
+    /// is blank, is shorter than 3 bytes, or ends the way it or another
+    /// marker the redactor writes begins, as `ab[` does before
+    /// `[REDACTED:NAME]`: what is before such a one would be read as a
+    /// marker of its own.
     #[must_use]
     pub fn marker(mut self, marker: &str) -> Self {
         marker.clone_into(&mut self.marker);

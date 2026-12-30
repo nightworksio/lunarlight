@@ -31,7 +31,7 @@ fn shape(name: &str, pattern: &str) -> Shape {
 
 #[test]
 fn a_marker_must_be_told_from_what_is_around_it() {
-    for marker in ["", " ", "***", "a\nb", "a\rb", "xyx", "abcab"] {
+    for marker in ["", " ", "*", "ab", "***", "a\nb", "a\rb", "xyx", "abcab"] {
         assert_eq!(
             Rules::new(marker, &[], false, Keys::none(), Vec::new(), None, None).unwrap_err(),
             RuleError::Marker {
@@ -47,7 +47,7 @@ fn a_marker_must_be_told_from_what_is_around_it() {
         rules.map(drop).map_err(|error| error.kind())
     };
     let key = || Some(MarkerKey::new(Secret::new(vec![7; MarkerKey::SHORTEST])).unwrap());
-    for marker in ["x[", "x[RED", "x[REDACTED:DB]", "x[REDACTED:DB]y"] {
+    for marker in ["xy[", "x[RED", "x[REDACTED:DB]", "x[REDACTED:DB]y"] {
         assert_eq!(beside(marker, true, None), Err("marker"), "{marker}");
         assert_eq!(beside(marker, false, None), Ok(()), "{marker}");
     }
@@ -55,7 +55,7 @@ fn a_marker_must_be_told_from_what_is_around_it() {
         assert_eq!(beside(marker, false, key()), Err("marker"), "{marker}");
         assert_eq!(beside(marker, false, None), Ok(()), "{marker}");
     }
-    for marker in ["[REDACTED]", "[REDACTED:DB]", "DB]", "[", "x[REDACTED:A]"] {
+    for marker in ["[REDACTED]", "[REDACTED:DB]", "DB]", "[RE", "x[REDACTED:A]"] {
         assert_eq!(beside(marker, true, None), Ok(()), "{marker}");
     }
     for marker in ["[REDACTED]", "(set, not shown)", "*", "aab"] {
@@ -129,6 +129,36 @@ fn a_marker_is_a_wall() {
     }
     assert_eq!(redacted(&rules, "r12[X]34 r5").0, "[X][X]34 [X]");
     assert_eq!(redacted(&rules, "[X] X a[ [X]").0, "[X] [X] [X] [X]");
+}
+
+#[test]
+fn a_known_value_that_holds_a_marker_whole_goes_with_it() {
+    let rules = rules(&["pa[X]ss", "[X]", "[X]x", "a[X", "y[X][X]"], Vec::new());
+    let (text, report) = redacted(&rules, "pa[X]ss [X]x [X] a[X] y[X][X]");
+    assert_eq!(text, "[X] [X] [X] a[X] [X]");
+    assert_eq!(report.count("known"), 3);
+    assert_eq!(report.total(), 3);
+    // What it writes is a marker alone, which no reading finds a value in.
+    assert_eq!(
+        rules.redacted(text.as_bytes(), 0, &mut Report::default()),
+        None
+    );
+    // Where it holds one from its first byte, its marker is drawn from all
+    // of it.
+    let key = MarkerKey::new(Secret::new(vec![7; MarkerKey::SHORTEST])).unwrap();
+    let drawn = Rules::new(
+        "[X]",
+        &known(&["[X]ss"]),
+        false,
+        Keys::none(),
+        Vec::new(),
+        None,
+        Some(key.clone()),
+    )
+    .unwrap();
+    let (text, report) = redacted(&drawn, "[X]ss");
+    assert_eq!(text, key.marker(b"[X]ss"));
+    assert_eq!(report.count("known"), 1);
 }
 
 #[test]

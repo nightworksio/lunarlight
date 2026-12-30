@@ -15,7 +15,7 @@ impl Explain for RuleError {
         let (what, todo) = match self {
             Self::Marker { .. } => (
                 "The marker cannot stand in place of a credential.".to_owned(),
-                "Use one line of text that does not end the way it or another marker begins, such as [REDACTED].",
+                "Use one line of text, 3 bytes or more, that does not end the way it or another marker begins, such as [REDACTED].",
             ),
             Self::Pattern { name, .. } => (
                 format!("The pattern of the shape {name} cannot be read."),
@@ -77,8 +77,8 @@ mod tests {
                     marker: "a\nb".to_owned(),
                 },
                 "The marker cannot stand in place of a credential.",
-                "Use one line of text that does not end the way it or another marker begins, such as [REDACTED].",
-                "\"a\\nb\" cannot stand in place of a credential; use one line of text that does not end the way it or another marker begins, such as [REDACTED]",
+                "Use one line of text, 3 bytes or more, that does not end the way it or another marker begins, such as [REDACTED].",
+                "\"a\\nb\" cannot stand in place of a credential; use one line of text, 3 bytes or more, that does not end the way it or another marker begins, such as [REDACTED]",
             ),
             (
                 RuleError::Pattern {

@@ -4,6 +4,7 @@ use std::fmt;
 
 use crate::drawn::MarkerKey;
 use crate::redactor::MOST_VALUES;
+use crate::rules::marked::SHORTEST_MARKER;
 
 /// Why a redactor could not be made from the rules it was given.
 ///
@@ -14,7 +15,8 @@ use crate::redactor::MOST_VALUES;
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum RuleError {
-    /// The marker is blank, spans lines, or ends the way it begins.
+    /// The marker is blank, spans lines, is shorter than 3 bytes, or ends
+    /// the way it begins.
     Marker {
         /// The marker that was asked for.
         marker: String,
@@ -52,7 +54,7 @@ impl fmt::Display for RuleError {
         match self {
             Self::Marker { marker } => write!(
                 f,
-                "{marker:?} cannot stand in place of a credential; use one line of text that does not end the way it or another marker begins, such as [REDACTED]"
+                "{marker:?} cannot stand in place of a credential; use one line of text, {SHORTEST_MARKER} bytes or more, that does not end the way it or another marker begins, such as [REDACTED]"
             ),
             Self::Pattern { name, reason } => {
                 write!(
