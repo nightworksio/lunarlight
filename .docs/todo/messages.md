@@ -50,3 +50,28 @@ A box is ticked once its batch passes.
 
   Left too is the Dutch, which is a draft in every crate until somebody who
   reads it approves it.
+
+## Translating with Reef
+
+Lunarlight and Reef build on each other: Reef reads and writes
+Lunarlight's catalogs in place, and Lunarlight's own Reef settings live
+here. Reef's side is a `lunarlight` format, in Reef.
+
+- [ ] **P9.219 Every Dutch message reviewed.** (S) Each `messages/nl.toml`
+      says `state = "reviewed"`, and its head no longer says no reader
+      approved it (owner, 2026-12-31). In the line before 0.1.0.
+- [ ] **P9.220 The shape of a catalog is public.** (S) The TOML keys and
+      the hash of the English are documented as a shape that changes only
+      as a breaking change.
+- [ ] **P9.221 Reef's settings, in Lunarlight.** (S) `reef.toml`,
+      `glossary.toml` and a scheduled workflow running `reef check`, once
+      Reef reads the format. The workflow is never a required check, since
+      Reef is built on Lunarlight.
+- [ ] **P9.222 The generator lists a crate's languages.** (M) Each crate's
+      `MESSAGES` is written from the files present, not by hand. Before a
+      second language.
+- [ ] **P9.223 A language behind a feature.** (M) Each language a crate
+      speaks beyond English is a feature of its own. Before a second
+      language.
+- [ ] **P9.224 Reef translates into one pull request.** (S) The scheduled
+      workflow runs `reef translate` once an engine is chosen, after 0.1.0.
