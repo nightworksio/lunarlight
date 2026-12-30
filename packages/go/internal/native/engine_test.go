@@ -10,7 +10,7 @@ import (
 
 // components is every component this module has a package for.
 var components = []string{
-	"cassette", "cloudevents", "doctor", "egress", "http", "locale", "messageformat",
+	"cassette", "cloudevents", "doctor", "egress", "hls", "http", "locale", "messageformat",
 	"problem", "redact", "secret", "session", "statement", "token", "trace", "webauthn", "webhook",
 }
 
