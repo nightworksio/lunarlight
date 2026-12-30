@@ -19,7 +19,8 @@ pub(super) const BASE: &[Component] = &[
         )
     },
     // The system clock reads the host's time. Its ports are written by
-    // `port` in the same way.
+    // `port` in the same way, and why a timeout is refused it says through
+    // `said`, a rank below it.
     Component {
         rank: 1,
         ..ambient(
