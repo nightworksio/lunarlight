@@ -4,6 +4,7 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_said::{Said, Says, Sentence};
+use lunarlight_secret::withheld::{Quoted, QuotedSaid};
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 
@@ -13,7 +14,6 @@ use crate::remedy::{Remedy, quoted};
 use crate::sentences::{Sentences, Titled};
 use crate::state::State;
 use crate::step::Step;
-use crate::withheld::{self, Quoted, QuotedSaid};
 
 /// Something that went wrong, in the form its reader can act on.
 ///
@@ -119,8 +119,8 @@ impl Problem {
         means: impl Into<String>,
         todo: impl Into<String>,
     ) -> Self {
-        let [what, means, todo] = [what.into(), means.into(), todo.into()]
-            .map(|text| withheld::Quoted::new(text).to_string());
+        let [what, means, todo] =
+            [what.into(), means.into(), todo.into()].map(|text| Quoted::new(text).to_string());
         Self::made(code, what, means, todo)
     }
 
