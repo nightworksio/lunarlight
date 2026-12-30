@@ -11,12 +11,14 @@
 //! host's store whether it has seen the delivery, and
 //! `lunarlight_task_answer` takes the task on; `lunarlight_verified_release`
 //! asks the store, as a question too, to forget one whose handling failed.
-//! An ID token is checked in a build with `webhook-id-token`, and a
-//! delivery signed in a build with `webhook-sign`, in [`id_token`] and
-//! [`sign`].
+//! The token Microsoft's Bot Framework sends is checked in a build with
+//! `webhook-id-token`, and a delivery signed in a build with
+//! `webhook-sign`, in [`bot_framework`] and [`sign`]. An ID token that
+//! `openid` checked is made a delivery there, and accepted once as any
+//! other is.
 
 #[cfg(feature = "webhook-id-token")]
-pub mod id_token;
+pub mod bot_framework;
 #[cfg(feature = "webhook-sign")]
 pub mod sign;
 

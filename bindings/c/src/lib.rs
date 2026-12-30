@@ -39,6 +39,9 @@
 //!   the plural rules of a locale, and gettext's `Plural-Forms`; with
 //!   `messageformat-dates`, `messageformat-lists` and
 //!   `messageformat-numbers`, how a locale writes each;
+//! - `openid`: an `OpenID` Connect ID token, or a bearer token, checked
+//!   against the rules a caller states, or screened against them with no
+//!   key, and what a token that was checked says;
 //! - `problem`: a problem's document and exit code, problems said once
 //!   with how often they came, whether a code's declaration explains it,
 //!   and how long a retry waits;
@@ -68,8 +71,9 @@
 //!   against the ceremony it began, and a configuration, a credential
 //!   record and a ceremony read;
 //! - `webhook`: verifying a delivery or a pushed token, and accepting either
-//!   once; with `webhook-id-token`, checking an ID token against the rules a
-//!   caller states, and with `webhook-sign`, signing a delivery as its vendor
+//!   once; with `webhook-id-token`, which carries `openid`, the token
+//!   Microsoft's Bot Framework sends, and an ID token taken once as a
+//!   delivery is, and with `webhook-sign`, signing a delivery as its vendor
 //!   would.
 //!
 //! A library carries every component, or those `LUNARLIGHT_C_FEATURES` names
@@ -246,6 +250,8 @@ pub mod http;
 pub mod locale;
 #[cfg(feature = "messageformat")]
 pub mod messageformat;
+#[cfg(feature = "openid")]
+pub mod openid;
 #[cfg(feature = "problem")]
 pub mod problem;
 #[cfg(feature = "redact")]

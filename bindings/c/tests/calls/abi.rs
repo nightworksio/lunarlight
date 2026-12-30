@@ -33,6 +33,7 @@ fn every_component_carried_is_named_with_the_version_of_the_build() {
             cfg!(feature = "messageformat-numbers"),
             "messageformat-numbers",
         ),
+        (cfg!(feature = "openid"), "openid"),
         (cfg!(feature = "problem"), "problem"),
         (cfg!(feature = "redact"), "redact"),
         (cfg!(feature = "schedule"), "schedule"),

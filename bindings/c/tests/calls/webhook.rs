@@ -1,17 +1,18 @@
 //! `webhook`: what the vectors do not ask of a delivery, its once-only
-//! task and its release, an ID token, the Bot Framework's endorsements and
+//! task and its release, the Bot Framework's token and endorsements and
 //! signing, answered as the bridge answers it.
 
 use std::ptr;
 
 use lunarlight_bridge::secret::Secret as Held;
 use lunarlight_bridge::webhook as bridge;
+#[cfg(feature = "webhook-id-token")]
+use lunarlight_c::openid::{lunarlight_id_token_claim, lunarlight_id_token_said};
 use lunarlight_c::secret::LunarlightSecrets;
 #[cfg(feature = "webhook-id-token")]
-use lunarlight_c::webhook::id_token::{
-    lunarlight_id_token_claim, lunarlight_id_token_said, lunarlight_id_token_verified,
+use lunarlight_c::webhook::bot_framework::{
     lunarlight_webhook_bot_framework_cloud, lunarlight_webhook_bot_framework_endorsement,
-    lunarlight_webhook_check_bot_framework, lunarlight_webhook_is_token_algorithm,
+    lunarlight_webhook_check_bot_framework,
 };
 #[cfg(feature = "webhook-sign")]
 use lunarlight_c::webhook::sign::lunarlight_webhook_refused_to_sign;
@@ -258,50 +259,6 @@ fn a_delivery_that_is_not_there_is_refused() {
     });
     assert_eq!(said(&declined(once)), ("request", "the delivery is null"));
     lunarlight_verified_free(None);
-}
-
-#[cfg(feature = "webhook-id-token")]
-#[test]
-fn an_id_token_is_asked_what_it_says_as_the_bridge_s_is() {
-    use super::surface::webhook::check_id_token;
-
-    for name in ["EdDSA", "none"] {
-        let is = called(|out, failure| {
-            // SAFETY: the name is lent for the call.
-            unsafe {
-                lunarlight_webhook_is_token_algorithm(name.as_ptr(), name.len(), out, failure)
-            }
-        });
-        assert_eq!(is, Ok(bridge::is_token_algorithm(name)));
-    }
-    let text = include_str!("../../../../vectors/webhook/id-token/accepted-with-ed25519.json");
-    let vector: serde_json::Value = serde_json::from_str(&text.replace("<>", "")).unwrap();
-    let mut request = vector["input"]["id_token"].clone();
-    request["now"] = json!("2027-01-15T08:00:00Z");
-    let presented = request["token"].as_str().unwrap().as_bytes().to_vec();
-    request["token"] = json!(0);
-    let request = request.to_string();
-    let (lent, held) = (Secret::new(&presented, None), Held::new(&presented, None));
-    let token = check_id_token(&request, &[&lent]).unwrap();
-    let bridged = bridge::check_id_token(&request, &[&held]).unwrap();
-    let unhanded = check_id_token(&request, &[]).map(drop).unwrap_err();
-    let bridged_unhanded = bridge::check_id_token(&request, &[]).map(drop).unwrap_err();
-    assert_eq!(unhanded, bridged_unhanded);
-    assert_eq!(unhanded.kind, "request");
-    let said_now = called(|out, failure| lunarlight_id_token_said(token.0.lent(), out, failure));
-    assert_eq!(surface::text(said_now.unwrap()), bridged.said());
-    for name in ["repository", "nothing"] {
-        let claim = called(|out, failure| {
-            // SAFETY: the name is lent for the call.
-            unsafe {
-                lunarlight_id_token_claim(token.0.lent(), name.as_ptr(), name.len(), out, failure)
-            }
-        });
-        assert_eq!(surface::text_or_none(claim.unwrap()), bridged.claim(name));
-    }
-    assert_eq!(token.verified().proven(), bridged.verified().proven());
-    let none = called(|out, failure| lunarlight_id_token_verified(None, out, failure));
-    assert_eq!(said(&declined(none)), ("request", "the token is null"));
 }
 
 #[cfg(feature = "webhook-id-token")]

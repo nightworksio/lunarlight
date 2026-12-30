@@ -39,6 +39,9 @@ mod locale;
 #[path = "../../../bridge/tests/vectors/messageformat.rs"]
 mod messageformat;
 #[cfg(test)]
+#[path = "../../../bridge/tests/vectors/openid.rs"]
+mod openid;
+#[cfg(test)]
 #[path = "../../../bridge/tests/vectors/problem.rs"]
 mod problem;
 #[cfg(test)]

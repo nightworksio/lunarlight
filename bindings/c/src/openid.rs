@@ -1,25 +1,30 @@
 //! Checking an ID token, or a bearer token, against the rules a caller
-//! states, and the token Microsoft's Bot Framework sends with an activity
-//! under the framework's rules, in a build with `webhook-id-token`, over
-//! the bridge's `webhook` module, whose doc writes the request and every
-//! answer. The token, and the values it is held to, are lent as secret
-//! handles, which the request names by their places among the handles of
-//! `secrets`.
+//! states, over the bridge's `openid` module, whose doc writes the request
+//! and every answer. The token, and the values it is held to, are lent as
+//! secret handles, which the request names by their places among the
+//! handles of `secrets`.
+//!
+//! A token that was checked is a `LunarlightIdToken`: what it says, a claim
+//! by its name, its id and the instant until which it is accepted, which a
+//! host that takes a token once keeps; in a build with `webhook-id-token`,
+//! the delivery `lunarlight_verified_once` takes once.
 
 use std::mem::MaybeUninit;
 
-use lunarlight_bridge::webhook::{self, IdToken};
+use lunarlight_bridge::openid::{self, IdToken};
 
-use super::LunarlightVerified;
+#[cfg(feature = "webhook-id-token")]
+use crate::webhook::LunarlightVerified;
+
 use crate::abi::{
     Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none,
-    boundary, handed, handle, held, told,
+    boundary, handed, handle, held, refused, told,
 };
 use crate::secret::LunarlightSecrets;
 
 /// An ID token that was checked. What it says is asked for, and never
 /// shown.
-pub struct LunarlightIdToken(IdToken, Broken);
+pub struct LunarlightIdToken(pub(crate) IdToken, Broken);
 
 handle!(LunarlightIdToken(IdToken));
 
@@ -30,14 +35,14 @@ handle!(LunarlightIdToken(IdToken));
 ///
 /// Each pointer is null or valid for what it is, as of every function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn lunarlight_webhook_is_token_algorithm(
+pub unsafe extern "C" fn lunarlight_openid_is_algorithm(
     name: *const u8,
     name_len: usize,
     out: Option<&mut MaybeUninit<bool>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     boundary!(failure, place[out], read[text(name, name_len)] => {
-        Ok(told(out, webhook::is_token_algorithm(name)))
+        Ok(told(out, openid::is_algorithm(name)))
     })
 }
 
@@ -48,7 +53,7 @@ pub unsafe extern "C" fn lunarlight_webhook_is_token_algorithm(
 ///
 /// Each pointer is null or valid for what it is, as of every function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn lunarlight_webhook_check_id_token(
+pub unsafe extern "C" fn lunarlight_openid_check(
     request: *const u8,
     request_len: usize,
     secrets: LunarlightSecrets,
@@ -56,7 +61,7 @@ pub unsafe extern "C" fn lunarlight_webhook_check_id_token(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     boundary!(failure, place[out], read[text(request, request_len), secrets(secrets)] => {
-        let token = webhook::check_id_token(request, &secrets)?;
+        let token = openid::check(request, &secrets)?;
         Ok(handed(out, LunarlightIdToken::of(token)))
     })
 }
@@ -69,7 +74,7 @@ pub unsafe extern "C" fn lunarlight_webhook_check_id_token(
 ///
 /// Each pointer is null or valid for what it is, as of every function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn lunarlight_webhook_screen_id_token(
+pub unsafe extern "C" fn lunarlight_openid_screen(
     request: *const u8,
     request_len: usize,
     secrets: LunarlightSecrets,
@@ -77,77 +82,58 @@ pub unsafe extern "C" fn lunarlight_webhook_screen_id_token(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     boundary!(failure, place[out], read[text(request, request_len), secrets(secrets)] => {
-        Ok(answered(out, webhook::screen_id_token(request, &secrets)?))
+        Ok(answered(out, openid::screen(request, &secrets)?))
     })
 }
 
-/// Checks the token Microsoft's Bot Framework sent with the delivery the
-/// JSON at `request` describes, whose headers' secrets it names among
-/// `secrets`, under the rules of its cloud for its bot, with the keys of
-/// its set endorsed for its channel.
+/// The refusal of the kind named at `kind` about what the JSON at `about`
+/// describes, `{ "what", "timing" }`, as the engine tells it, written into
+/// `refusal`, for a host that makes one itself.
 ///
 /// # Safety
 ///
 /// Each pointer is null or valid for what it is, as of every function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn lunarlight_webhook_check_bot_framework(
-    request: *const u8,
-    request_len: usize,
-    secrets: LunarlightSecrets,
-    out: Option<&mut MaybeUninit<Option<Box<LunarlightIdToken>>>>,
+pub unsafe extern "C" fn lunarlight_openid_refused(
+    kind: *const u8,
+    kind_len: usize,
+    about: *const u8,
+    about_len: usize,
+    refusal: Option<&mut MaybeUninit<LunarlightFailure>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets)] => {
-        let token = webhook::check_bot_framework(request, &secrets)?;
-        Ok(handed(out, LunarlightIdToken::of(token)))
-    })
+    // SAFETY: the caller lends `kind_len` bytes at `kind` and `about_len`
+    // at `about`, as `refused` asks.
+    unsafe {
+        refused(
+            (kind, kind_len),
+            (about, about_len),
+            refusal,
+            failure,
+            openid::refused,
+        )
+    }
 }
 
-/// The ids of the keys of the Bot Framework's key set at `jwks`, as it
-/// publishes them, endorsed for the channel named at `channel`, and of
-/// those passed over, as JSON: `{ "endorsed", "passed_over" }`.
+/// What a refusal says of the time the text at `name` names, where it is
+/// not accepted: `is not valid yet` of `not_yet`.
 ///
 /// # Safety
 ///
 /// Each pointer is null or valid for what it is, as of every function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn lunarlight_webhook_bot_framework_endorsement(
-    jwks: *const u8,
-    jwks_len: usize,
-    channel: *const u8,
-    channel_len: usize,
-    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
-    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
-) -> LunarlightStatus {
-    boundary!(failure, place[out], read[bytes(jwks, jwks_len), text(channel, channel_len)] => {
-        Ok(answered(
-            out,
-            webhook::bot_framework_endorsement(jwks, channel)?,
-        ))
-    })
-}
-
-/// Checks that the Bot Framework has a cloud named at `name`, `public` or
-/// `us_government`: `DONE` where it has, for a host that refuses a bot of
-/// another as it is made, and a failure of kind `request` where it has
-/// not, in the words a delivery naming it is refused in.
-///
-/// # Safety
-///
-/// Each pointer is null or valid for what it is, as of every function.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn lunarlight_webhook_bot_framework_cloud(
+pub unsafe extern "C" fn lunarlight_openid_timing(
     name: *const u8,
     name_len: usize,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, read[text(name, name_len)] => {
-        webhook::bot_framework_cloud(name)?;
-        Ok(LunarlightStatus::Done)
+    boundary!(failure, place[out], read[text(name, name_len)] => {
+        Ok(answered(out, openid::timing(name)?))
     })
 }
 
-/// What it says, as JSON: `{ "issuer", "subject", "proven" }`.
+/// What it says, as JSON: `{ "issuer", "subject" }`.
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_id_token_said(
     token: Option<&LunarlightIdToken>,
@@ -178,7 +164,34 @@ pub unsafe extern "C" fn lunarlight_id_token_claim(
     })
 }
 
-/// What was proven, which `lunarlight_verified_once` accepts once.
+/// Which token it is, `openid:` and the SHA-256 of what it signs in hex,
+/// which a host that takes a token once keeps.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_id_token_id(
+    token: Option<&LunarlightIdToken>,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    boundary!(failure, place[out] => {
+        Ok(answered(out, held(token, "the token")?.0.id()))
+    })
+}
+
+/// The last instant it is accepted, in RFC 3339: a host that takes it once
+/// keeps its id until then.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_id_token_until(
+    token: Option<&LunarlightIdToken>,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    boundary!(failure, place[out] => {
+        Ok(answered(out, held(token, "the token")?.0.until()))
+    })
+}
+
+/// The token as a delivery, which `lunarlight_verified_once` accepts once.
+#[cfg(feature = "webhook-id-token")]
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_id_token_verified(
     token: Option<&LunarlightIdToken>,
