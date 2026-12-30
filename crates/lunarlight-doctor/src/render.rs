@@ -36,6 +36,8 @@ pub use sarif::Sarif;
 pub use text::Text;
 
 #[cfg(feature = "ci")]
+use crate::location::Location;
+#[cfg(feature = "ci")]
 use crate::report::{Checked, Report};
 #[cfg(feature = "ci")]
 use crate::status::Status;
@@ -61,10 +63,25 @@ fn message(checked: &Checked) -> String {
         .join("\n")
 }
 
+/// Where a renderer for a CI places `checked`: where its finding points,
+/// where that is a file written from the root
+/// ([`Location::is_within_root`]). A finding whose file is absolute, on a
+/// drive or climbs out by `..` is placed as one that points at no file, so
+/// that no annotation, result or issue publishes the path of a machine or
+/// is put where nothing is shown.
+#[cfg(feature = "ci")]
+fn placed(checked: &Checked) -> Option<&Location> {
+    checked
+        .finding()
+        .location()
+        .filter(|location| location.is_within_root())
+}
+
 /// Each check of `report` that did not simply hold and that a renderer for
-/// a CI places at no file, as it points at none and `at` names none, in the
-/// order of the report: what [`Annotated::unplaced`] and
-/// [`CodeQuality::unplaced`] answer, the same checks for the same `at`.
+/// a CI places at no file, as it points at none written from the root and
+/// `at` names none, in the order of the report: what
+/// [`Annotated::unplaced`] and [`CodeQuality::unplaced`] answer, the same
+/// checks for the same `at`.
 #[cfg(feature = "ci")]
 fn unplaced<'a>(report: &'a Report, at: Option<&str>) -> Vec<&'a Checked> {
     if at.is_some() {
@@ -73,9 +90,7 @@ fn unplaced<'a>(report: &'a Report, at: Option<&str>) -> Vec<&'a Checked> {
     report
         .checks()
         .iter()
-        .filter(|checked| {
-            checked.finding().status() != Status::Ok && checked.finding().location().is_none()
-        })
+        .filter(|checked| checked.finding().status() != Status::Ok && placed(checked).is_none())
         .collect()
 }
 

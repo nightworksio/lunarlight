@@ -138,7 +138,7 @@
           "minimum": 1
         },
         "file": {
-          "description": "The file, as a path from the root of what the doctor looks at, with\n`/` between its parts. Never an absolute path.",
+          "description": "The file, as a path from the root of what the doctor looks at, with\n`/` between its parts.",
           "type": "string"
         },
         "line": {
