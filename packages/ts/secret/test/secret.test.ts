@@ -273,19 +273,58 @@ test('a text says whether it holds a secret, and which', () => {
     expect(SecretText.of('a').secrets()).toEqual([]);
 });
 
-test('secrets are taken out of a text the longest first, counted in bytes', () => {
+test('a run of secrets is named by the longest, counted in bytes', () => {
     const [short, long] = [Secret.of('abc'), Secret.named('LONG', 'abcdef')];
     const said = 'abcdef and abc';
     expect(withoutSecrets(said, [short, long], () => REDACTED)).toBe('[REDACTED] and [REDACTED]');
     expect(withoutSecrets(said, [short, long], (secret) => secret.redacted())).toBe(
         '[REDACTED:LONG] and [REDACTED]',
     );
-    // `é` is one unit of UTF-16 and two bytes, so `é1` goes before `1x` as it does in Rust.
-    const [accented, plain] = [Secret.of('é1'), Secret.of('1x')];
-    expect(withoutSecrets('é1x', [plain, accented], () => '#')).toBe('#x');
-    const [one, other] = [Secret.of('ab'), Secret.of('bc')];
-    expect(withoutSecrets('abc', [one, other], () => '#')).toBe('#c');
-    expect(withoutSecrets('abc', [other, one], () => '#')).toBe('a#');
+    // `é` is one unit of UTF-16 and two bytes, so `é1` names the run it shares with `1x` as it
+    // does in Rust.
+    const [accented, plain] = [Secret.named('ACCENTED', 'é1'), Secret.named('PLAIN', '1x')];
+    const named = (secret: Secret): string => secret.redacted();
+    expect(withoutSecrets('é1x!', [plain, accented], named)).toBe('[REDACTED:ACCENTED]!');
+    const [one, other] = [Secret.named('ONE', 'ab'), Secret.named('OTHER', 'bc')];
+    expect(withoutSecrets('abc', [one, other], named)).toBe('[REDACTED:ONE]');
+    expect(withoutSecrets('abc', [other, one], named)).toBe('[REDACTED:OTHER]');
+});
+
+test('overlapping secrets are taken out as one run', () => {
+    let asked = 0;
+    const said = withoutSecrets('<abc>', [Secret.of('ab'), Secret.of('bc')], () => {
+        asked += 1;
+        return '#';
+    });
+    expect([said, asked]).toEqual(['<#>', 1]);
+    expect(withoutSecrets('aaa', [Secret.of('aa')], () => '#')).toBe('#');
+    const named = (secret: Secret): string => secret.redacted();
+    const [first, middle, short] = [
+        Secret.named('FIRST', 'abc'),
+        Secret.named('MIDDLE', 'cde'),
+        Secret.named('SHORT', 'ef'),
+    ];
+    expect(withoutSecrets('abcdefg', [short, middle, first], named)).toBe('[REDACTED:MIDDLE]g');
+    const [held, long] = [Secret.named('HELD', 'cd'), Secret.named('LONG', 'abcdef')];
+    expect(withoutSecrets('abcdef!', [held, long], named)).toBe('[REDACTED:LONG]!');
+});
+
+test('secrets that only touch are each taken out', () => {
+    const [one, other] = [Secret.named('ONE', 'ab'), Secret.named('OTHER', 'cd')];
+    expect(withoutSecrets('abcd', [one, other], (secret) => secret.redacted())).toBe(
+        '[REDACTED:ONE][REDACTED:OTHER]',
+    );
+    expect(withoutSecrets('abab', [one], () => '#')).toBe('##');
+});
+
+test('a stand-in is never read again', () => {
+    const [long, short] = [Secret.named('LONG', 'abcdef'), Secret.of('E')];
+    expect(withoutSecrets('abcdef E', [long, short], (secret) => secret.redacted())).toBe(
+        '[REDACTED:LONG] [REDACTED]',
+    );
+    expect(withoutSecrets('abx', [Secret.of('ab'), Secret.of('#x')], () => '#')).toBe('#x');
+    // A code point outside the first plane is two units of UTF-16 and read as one.
+    expect(withoutSecrets('😀ab😀', [Secret.of('ab')], () => '#')).toBe('😀#😀');
 });
 
 test('an empty secret is passed over, and what stands in is written as it is', () => {
