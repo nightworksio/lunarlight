@@ -21,8 +21,6 @@ extend-exclude = [
     "crates/*/messages/nl.toml",
     # The TS package's copy of the same registry and CLDR data.
     "packages/ts/locale/src/data.ts",
-    # Its copy of the characters of a word and the small letters, Unicode's tables in hex.
-    "packages/ts/locale/src/unicode.ts",
     # HTML's named character references, which are abbreviations, not words.
     "crates/lunarlight-xml/src/html/entities.rs",
     # The TS package's copy of the same references, the twin of the crate's HTML reader.
@@ -30,17 +28,11 @@ extend-exclude = [
     # The TS package's copy of CLDR's locales, whose codes read as misspelled words.
     "packages/ts/messageformat/src/data.ts",
     # Unicode's tables, which regenerate.py writes, and the TS package's copy
-    # of IDNA's, whose code points in hex read as misspelled words.
+    # of them, whose code points in hex read as misspelled words.
     "crates/lunarlight-unicode/data/",
-    "packages/ts/idna/src/data.ts",
-    # The TS package's copy of the letters, numbers and combining marks, in hex too.
-    "packages/ts/codegen/src/data.ts",
-    # The TS package's copy of the classes a word is read by, in hex too.
-    "packages/ts/secret/src/data.ts",
+    "packages/ts/unicode/src/data.ts",
     # The Java package's copy of the same classes.
     "packages/jvm/secret/src/main/java/io/nightworks/lunarlight/secret/UnicodeTables.java",
-    # The TS package's copy of how many columns a character takes, in hex too.
-    "packages/ts/shown/src/data.ts",
     # The published examples of the RFCs the crypto crate is held to, in Base64.
     "crates/lunarlight-crypto/fixtures/",
 ]
