@@ -18,8 +18,8 @@ use std::future::{Future, ready};
 
 use lunarlight_crypto::{
     Algorithm, Cipher, CryptoError, Curve, Ed25519Pkcs8, KeyKind, Material, NONCE_LENGTH,
-    PrivateKey, PublicKey, Sealer, Sealing, SharedKey, Signer, SigningKey, TAG_LENGTH, Verifier,
-    VerifyingKey, ed25519_weak,
+    PrivateKey, PublicKey, SEALED_SALT_LENGTH, Sealer, Sealing, SharedKey, Signer, SigningKey,
+    TAG_LENGTH, Verifier, VerifyingKey, ed25519_weak,
 };
 use lunarlight_crypto_rustcrypto::{DrawError, RustCrypto};
 use lunarlight_rand::{Random, RandomError};
@@ -30,6 +30,9 @@ use super::lib::rand::SystemRandom;
 use super::lib::signature::{self, KeyPair as _};
 use super::lib::{aead, hkdf, hmac};
 use super::{Native, SHOWN, ecdsa_pair};
+
+/// The bytes drawn for a sealed value: its salt, then its nonce.
+const DRAWN: usize = SEALED_SALT_LENGTH + NONCE_LENGTH;
 
 /// The bytes of an Ed25519 signature: a point and a scalar.
 const ED25519_SIGNATURE: usize = 64;
@@ -230,16 +233,15 @@ fn rsa_signed(
 }
 
 /// The cipher `sealing` names, under the key HKDF-SHA256 derives from `key`
-/// with the sealing's info, which names the cipher where it is not
-/// AES-256-GCM, and no salt: an empty salt is the salt of zeros RFC 5869
-/// takes where none is given. The library zeroes the derived key when it
+/// with the value's `salt` and the sealing's info, which names the cipher
+/// where it is not AES-256-GCM. The library zeroes the derived key when it
 /// is dropped.
-fn cipher(key: &SharedKey, sealing: Sealing<'_>) -> Option<aead::LessSafeKey> {
+fn cipher(key: &SharedKey, sealing: Sealing<'_>, salt: &[u8]) -> Option<aead::LessSafeKey> {
     let algorithm = match sealing.cipher {
         Cipher::Aes256Gcm => &aead::AES_256_GCM,
         Cipher::ChaCha20Poly1305 => &aead::CHACHA20_POLY1305,
     };
-    let prk = hkdf::Salt::new(hkdf::HKDF_SHA256, &[]).extract(key.secret().expose());
+    let prk = hkdf::Salt::new(hkdf::HKDF_SHA256, salt).extract(key.secret().expose());
     let info = sealing.info();
     let okm = prk.expand(&info, algorithm).ok()?;
     Some(aead::LessSafeKey::new(aead::UnboundKey::from(okm)))
@@ -248,13 +250,14 @@ fn cipher(key: &SharedKey, sealing: Sealing<'_>) -> Option<aead::LessSafeKey> {
 /// What `sealed` holds, sealed under `key` as `sealing` says, opened in a
 /// buffer that is moved into the secret it is answered as.
 fn opened(key: &SharedKey, sealing: Sealing<'_>, sealed: &[u8]) -> Option<Secret<Vec<u8>>> {
-    let (nonce, body) = sealed.split_at_checked(NONCE_LENGTH)?;
+    let (salt, rest) = sealed.split_at_checked(SEALED_SALT_LENGTH)?;
+    let (nonce, body) = rest.split_at_checked(NONCE_LENGTH)?;
     if body.len() < TAG_LENGTH {
         return None;
     }
     let nonce = aead::Nonce::try_assume_unique_for_key(nonce).ok()?;
     let mut held = Zeroizing::new(body.to_vec());
-    let length = cipher(key, sealing)?
+    let length = cipher(key, sealing, salt)?
         .open_in_place(nonce, aead::Aad::from(sealing.bound), held.as_mut_slice())
         .ok()?
         .len();
@@ -272,8 +275,8 @@ impl Native<()> {
 }
 
 impl<R> Native<R> {
-    /// An implementation whose sealed values draw their nonces from
-    /// `random`.
+    /// An implementation whose sealed values draw their salts and nonces
+    /// from `random`.
     #[must_use]
     pub fn new(random: R) -> Self {
         Self {
@@ -454,14 +457,14 @@ impl<R: Random> Native<R> {
     }
 
     /// `plain` sealed under `key` as `sealing` says, as [`Sealer::seal`]
-    /// answers it, at once: a nonce drawn for it, the ciphertext and the
-    /// tag, in one buffer of their size, which holds the plain text only
-    /// until it is encrypted in place.
+    /// answers it, at once: a salt and a nonce drawn for it, the ciphertext
+    /// and the tag, in one buffer of their size, which holds the plain text
+    /// only until it is encrypted in place.
     ///
     /// # Errors
     ///
     /// As [`Sealer::seal`]: where the source of random bytes has none for
-    /// the nonce.
+    /// the salt and the nonce.
     pub fn sealed(
         &self,
         key: &SharedKey,
@@ -471,23 +474,21 @@ impl<R: Random> Native<R> {
         let unsealable = || CryptoError::Unsealable {
             name: key.name().map(str::to_owned),
         };
-        let mut nonce = [0; NONCE_LENGTH];
-        self.random().fill(&mut nonce).map_err(|_| unsealable())?;
-        let cipher = cipher(key, sealing).ok_or_else(unsealable)?;
+        let mut drawn = [0; DRAWN];
+        self.random().fill(&mut drawn).map_err(|_| unsealable())?;
+        let (salt, nonce) = drawn.split_at(SEALED_SALT_LENGTH);
+        let nonce = aead::Nonce::try_assume_unique_for_key(nonce)
+            .ok()
+            .ok_or_else(unsealable)?;
+        let cipher = cipher(key, sealing, salt).ok_or_else(unsealable)?;
         let mut out = Zeroizing::new(Vec::with_capacity(
-            NONCE_LENGTH
-                .saturating_add(plain.len())
-                .saturating_add(TAG_LENGTH),
+            DRAWN.saturating_add(plain.len()).saturating_add(TAG_LENGTH),
         ));
-        out.extend_from_slice(&nonce);
+        out.extend_from_slice(&drawn);
         out.extend_from_slice(plain);
-        let body = out.get_mut(NONCE_LENGTH..).ok_or_else(unsealable)?;
+        let body = out.get_mut(DRAWN..).ok_or_else(unsealable)?;
         let tag = cipher
-            .seal_in_place_separate_tag(
-                aead::Nonce::assume_unique_for_key(nonce),
-                aead::Aad::from(sealing.bound),
-                body,
-            )
+            .seal_in_place_separate_tag(nonce, aead::Aad::from(sealing.bound), body)
             .map_err(|_| unsealable())?;
         out.extend_from_slice(tag.as_ref());
         Ok(std::mem::take(&mut *out))

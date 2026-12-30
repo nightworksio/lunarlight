@@ -1,8 +1,8 @@
 //! What each implementation answers of its own: how it shows itself, the
 //! one made to check signatures alone, a key the library does not take,
-//! a value it cannot seal for want of bytes for its nonce, and an Ed25519
-//! key read from its seed as the crypto crate reads it, whichever way it
-//! is written.
+//! a value it cannot seal for want of bytes for its salt and nonce, and
+//! an Ed25519 key read from its seed as the crypto crate reads it,
+//! whichever way it is written.
 
 #[cfg(test)]
 #[cfg(any(

@@ -6,7 +6,7 @@ aws-lc-rs, for a native process.
 `Ring` and `AwsLc` sign, verify and seal as every implementation of
 the ports does, byte for byte where the port writes out its bytes: the
 same signature where an algorithm draws nothing, and the same sealed
-value for the same nonce.
+value for the same salt and nonce.
 
 Each is the library of its name, so a process that has one of them
 already, beneath its TLS, signs with the same, and one held to a
@@ -59,7 +59,7 @@ that AWS-LC draws from the system's source. ring draws no RSA key.
   checked by `lunarlight-crypto-rustcrypto`, which neither library
   carries; RSA over SHA-1 only where a build turns on `sha1`.
 - A value sealed with AES-256-GCM or ChaCha20-Poly1305, as the port
-  writes it, its nonce drawn from the
+  writes it, its salt and its nonce drawn from the
   `Random` the implementation is made with.
 
 A signature that draws, ECDSA's nonce and PSS's salt, draws from the

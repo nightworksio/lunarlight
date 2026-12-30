@@ -105,8 +105,8 @@ mod runner {
                 "seal/" => {
                     let (key, bound, cipher) = self.sealing_parts();
                     let sealing = Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher);
-                    let nonce = unhex(text(&input["nonce"])).unwrap();
-                    let crypto = (self.make)(FakeRandom::of(nonce));
+                    let drawn = unhex(text(&input["drawn"])).unwrap();
+                    let crypto = (self.make)(FakeRandom::of(drawn));
                     answered(crypto.seal(&key, sealing, &decoded(&input["plain"])))
                         .unwrap()
                         .map(|sealed| json!(lunarlight_crypto::encode_base64(&sealed)))
