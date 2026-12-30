@@ -62,6 +62,9 @@ Each component is behind a feature of its name, as in the bridge:
 - `trace`: a span's context read and carried on, and a tracer, a meter
   and a logger that keep what they are told, each text through a
   redactor, until the package sends it through its own client;
+- `webauthn`: passkeys on the server, a registration and an
+  authentication begun with a challenge drawn from random bytes the
+  package hands and finished against the ceremony it began;
 - `webhook`: verifying a delivery or a pushed token, accepting either
   once, and releasing one whose handling failed; with `webhook-id-token`,
   checking an ID token against the rules a caller states and naming the
