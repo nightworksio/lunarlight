@@ -23,11 +23,16 @@ pub(super) const REJECTED: &str = "pull_request_rejected";
 /// The event Forgejo and Gitea name a review that does neither by.
 pub(super) const COMMENTED: &str = "pull_request_comment";
 
+/// The action of GitLab's `Merge Request Hook` that tells a merge request
+/// approved, which is read as a review sent that approves it.
+pub(super) const LAB_APPROVED: &str = "approved";
+
 /// What a review event did, as each forge's actions are read into one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum ReviewAction {
-    /// Sent it: GitHub's `submitted`, and each of Forgejo's and Gitea's.
+    /// Sent it: GitHub's `submitted`, each of Forgejo's and Gitea's, and
+    /// GitLab's merge request `approved`.
     Submitted,
     /// Edited what it says: GitHub's `edited`.
     Edited,
@@ -63,10 +68,10 @@ impl ReviewAction {
     }
 }
 
-/// A review's event: GitHub's `pull_request_review`, and Forgejo's and
+/// A review's event: GitHub's `pull_request_review`, Forgejo's and
 /// Gitea's `pull_request_approved`, `pull_request_rejected` and
-/// `pull_request_comment`. GitLab tells an approval as a merge request's
-/// event.
+/// `pull_request_comment`, and GitLab's `Merge Request Hook` whose action
+/// is `approved`, which GitLab tells as an event of the merge request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReviewEvent {
     source: RepositoryInfo,
@@ -88,15 +93,16 @@ impl ReviewEvent {
         self.action
     }
 
-    /// The review, as it is after the event. Forgejo's and Gitea's hook
-    /// names no id of it, nor the commit it reviewed, and its author is who
-    /// sent it.
+    /// The review, as it is after the event. Forgejo's, Gitea's and
+    /// GitLab's hooks name no id of it, nor the commit it reviewed, and its
+    /// author is who sent it.
     #[must_use]
     pub const fn review(&self) -> &Review {
         &self.review
     }
 
-    /// What it says, where it says anything.
+    /// What it says, where it says anything: GitLab's approval says
+    /// nothing.
     #[must_use]
     pub fn body(&self) -> Option<&str> {
         self.body.as_deref()
@@ -183,4 +189,25 @@ pub(super) fn read(forge: Forge, name: &str, body: &[u8]) -> Result<ReviewEvent,
         url: None,
         pull: event.pull_request.read(forge)?,
     })
+}
+
+/// The review GitLab's merge request `approved` is: one sent by who acted,
+/// that approves `pull`, named as GitLab's approvals are listed.
+pub(super) fn lab_approved(
+    source: RepositoryInfo,
+    actor: Option<Account>,
+    pull: PullRequest,
+) -> ReviewEvent {
+    ReviewEvent {
+        source,
+        action: ReviewAction::Submitted,
+        review: Review::sent(actor.clone(), ReviewState::Approved, LAB_APPROVED),
+        told: Told {
+            said: LAB_APPROVED.to_owned(),
+            actor,
+        },
+        body: None,
+        url: None,
+        pull,
+    }
 }
