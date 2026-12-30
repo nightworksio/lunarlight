@@ -32,7 +32,7 @@ export {
     WORD,
 } from './data.ts';
 export { type Break, breakOf, clusters, count, endOf, ends } from './grapheme.ts';
-export { Kinds, pointOf, runOf, Runs, wordsOf } from './runs.ts';
+export { after, Kinds, pointOf, runOf, Runs, wordsOf } from './runs.ts';
 export { columns } from './width.ts';
 
 /** The version of Unicode every table is read at, which the first line of each names too. */
