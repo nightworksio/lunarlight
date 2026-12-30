@@ -105,19 +105,13 @@ const SUFFIXES: [&str; 4] = [" in ", " (", " [", " - "];
 /// the minor and the patch, and what a fourth means is each project's own.
 const SIZED_NUMBERS: usize = 3;
 
-/// The change a dependency bot's pull request proposes.
+/// The change a dependency bot's pull request proposes, as its title says
+/// it: read, and answered by a method for each part, as every value here is.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-#[non_exhaustive]
 pub struct Bump {
-    /// The package, as its registry names it: `serde`, `@types/node`,
-    /// `actions/checkout`, `github.com/x/y`.
-    pub package: String,
-    /// The version it goes from, where the title says: Dependabot, Snyk and
-    /// pyup say, Renovate does not.
-    pub from: Option<String>,
-    /// The version it goes to, a requirement, or a digest: every bot's
-    /// title says, and a [`BumpPattern`] that names no `{to}` does not.
-    pub to: Option<String>,
+    pub(crate) package: String,
+    pub(crate) from: Option<String>,
+    pub(crate) to: Option<String>,
 }
 
 impl Bump {
