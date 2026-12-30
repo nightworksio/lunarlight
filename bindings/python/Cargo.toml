@@ -81,7 +81,16 @@ base = ["secret"]
 proof = ["cassette", "doctor"]
 edges = ["egress"]
 values = ["cloudevents", "http", "locale", "problem", "schedule", "trace"]
-engines = ["hls", "messageformat", "redact", "session", "statement", "token", "webhook"]
+engines = [
+  "hls",
+  "messageformat",
+  "redact",
+  "session",
+  "statement",
+  "token",
+  "webauthn",
+  "webhook",
+]
 # The rules of a scrub are those of `redact`.
 cassette = ["redact", "lunarlight-bridge/cassette"]
 cloudevents = ["lunarlight-bridge/cloudevents"]
@@ -112,6 +121,9 @@ statement = ["lunarlight-bridge/statement"]
 token = ["lunarlight-bridge/token"]
 # Every text of a trace passes through a redactor of `redact`.
 trace = ["redact", "lunarlight-bridge/trace"]
+# Every ceremony, record and response crosses as JSON text, and no secret
+# crosses at all.
+webauthn = ["lunarlight-bridge/webauthn"]
 webhook = ["lunarlight-bridge/webhook"]
 webhook-id-token = ["webhook", "lunarlight-bridge/webhook-id-token"]
 webhook-sign = ["webhook", "lunarlight-bridge/webhook-sign"]

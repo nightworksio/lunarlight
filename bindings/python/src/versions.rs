@@ -49,6 +49,8 @@ pub(crate) fn versions() -> String {
         "token",
         #[cfg(feature = "trace")]
         "trace",
+        #[cfg(feature = "webauthn")]
+        "webauthn",
         #[cfg(feature = "webhook")]
         "webhook",
         #[cfg(feature = "webhook-id-token")]

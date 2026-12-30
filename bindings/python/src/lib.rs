@@ -61,6 +61,9 @@
 //! - `trace`: a span's context read and carried on, and a tracer, a meter
 //!   and a logger that keep what they are told, each text through a
 //!   redactor, until the package sends it through its own client;
+//! - `webauthn`: passkeys on the server, a registration and an
+//!   authentication begun with a challenge drawn from random bytes the
+//!   package hands and finished against the ceremony it began;
 //! - `webhook`: verifying a delivery or a pushed token, accepting either
 //!   once, and releasing one whose handling failed; with `webhook-id-token`,
 //!   checking an ID token against the rules a caller states and naming the
@@ -200,6 +203,8 @@ mod token;
 #[cfg(feature = "trace")]
 mod trace;
 mod versions;
+#[cfg(feature = "webauthn")]
+mod webauthn;
 #[cfg(feature = "webhook")]
 mod webhook;
 
@@ -252,6 +257,8 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     token::register(module)?;
     #[cfg(feature = "trace")]
     trace::register(module)?;
+    #[cfg(feature = "webauthn")]
+    webauthn::register(module)?;
     #[cfg(feature = "webhook")]
     webhook::register(module)?;
     Ok(())

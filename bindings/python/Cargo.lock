@@ -705,6 +705,7 @@ dependencies = [
  "lunarlight-statement",
  "lunarlight-token",
  "lunarlight-trace",
+ "lunarlight-webauthn",
  "lunarlight-webhook",
  "serde",
  "serde_json",
@@ -813,6 +814,7 @@ dependencies = [
  "p256",
  "p384",
  "rsa",
+ "sha1",
  "sha2",
  "zeroize",
 ]
@@ -1184,6 +1186,24 @@ dependencies = [
  "lunarlight-idna",
  "lunarlight-said",
  "lunarlight-secret",
+]
+
+[[package]]
+name = "lunarlight-webauthn"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-bytes",
+ "lunarlight-cbor",
+ "lunarlight-crypto",
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-idna",
+ "lunarlight-named",
+ "lunarlight-rand",
+ "lunarlight-said",
+ "lunarlight-secret",
+ "serde_json",
 ]
 
 [[package]]
