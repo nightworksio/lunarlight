@@ -373,6 +373,11 @@ export function chainNoRoot(): said.Message {
     return new said.Message('crypto.chain.no_root', 'the chain does not end in a certificate one of the roots signed');
 }
 
+/** A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. */
+export function chainRootOutOfDate(): said.Message {
+    return new said.Message('crypto.chain.root_out_of_date', 'the root that signed the chain does not hold at this moment');
+}
+
 /** A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. Name constraints are the names an authority may vouch for. */
 export function chainUnreadableConstraints(): said.Message {
     return new said.Message('crypto.chain.unreadable_constraints', 'the name constraints of an authority of the chain are not ones that are read here');

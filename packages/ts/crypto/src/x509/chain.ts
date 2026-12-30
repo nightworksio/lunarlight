@@ -30,37 +30,73 @@ export const ACCEPTED: readonly Algorithm[] = [
     'MlDsa87',
 ];
 
-/** How a chain is checked: to which roots, at what moment, under which algorithms, whether the key's own certificate is held to its dates, and against which revocation lists. */
+/** How a chain is checked: to which roots, at what moment, under which algorithms, whether the key's own certificate and the root are held to their dates, and against which revocation lists. */
 export class Check {
     readonly #roots: readonly Certificate[];
     readonly #now: Date;
     readonly #accepted: readonly Algorithm[];
     readonly #keysDates: boolean;
+    readonly #rootsDates: boolean;
     readonly #lists: readonly RevocationList[] | undefined;
 
-    /** A check to `roots` at `now`, under {@link ACCEPTED}, with every certificate held to its dates. */
+    /**
+     * A check to `roots` at `now`, under {@link ACCEPTED}, with every certificate held to its
+     * dates, the root that ends the chain too: a root retired by letting it expire would otherwise
+     * keep vouching for as long as a list of roots is not changed by hand.
+     */
     constructor(
         roots: readonly Certificate[],
         now: Date,
         accepted: readonly Algorithm[] = ACCEPTED,
         keysDates = true,
         lists?: readonly RevocationList[],
+        rootsDates = true,
     ) {
         this.#roots = roots;
         this.#now = now;
         this.#accepted = accepted;
         this.#keysDates = keysDates;
+        this.#rootsDates = rootsDates;
         this.#lists = lists;
     }
 
     /** The same check under the algorithms `accepted` alone: RSA over SHA-1 among them, for a chain an old authenticator carries. */
     accepting(accepted: readonly Algorithm[]): Check {
-        return new Check(this.#roots, this.#now, accepted, this.#keysDates, this.#lists);
+        return new Check(
+            this.#roots,
+            this.#now,
+            accepted,
+            this.#keysDates,
+            this.#lists,
+            this.#rootsDates,
+        );
     }
 
     /** The same check, with the dates of the key's own certificate set aside, which the device that made the key wrote. */
     ignoringTheKeysDates(): Check {
-        return new Check(this.#roots, this.#now, this.#accepted, false, this.#lists);
+        return new Check(
+            this.#roots,
+            this.#now,
+            this.#accepted,
+            false,
+            this.#lists,
+            this.#rootsDates,
+        );
+    }
+
+    /**
+     * The same check, with the dates of the roots set aside: for a caller that holds each root to
+     * dates of its own, as one that keeps when an authority was trusted does.
+     */
+    ignoringTheRootsDates(): Check {
+        return new Check(
+            this.#roots,
+            this.#now,
+            this.#accepted,
+            this.#keysDates,
+            this.#lists,
+            false,
+        );
     }
 
     /**
@@ -72,7 +108,14 @@ export class Check {
      * trusted because the caller chose it.
      */
     against(lists: readonly RevocationList[]): Check {
-        return new Check(this.#roots, this.#now, this.#accepted, this.#keysDates, lists);
+        return new Check(
+            this.#roots,
+            this.#now,
+            this.#accepted,
+            this.#keysDates,
+            lists,
+            this.#rootsDates,
+        );
     }
 
     /**
@@ -127,7 +170,8 @@ export class Check {
     /**
      * That a root of the check signed `last`, the last certificate of `chain`, and that every
      * certificate of the chain bears only names it and the authorities below it may vouch for: a
-     * {@link ChainError} of `no_root` where none signed it, and of the names where one did.
+     * {@link ChainError} of `no_root` where none signed it, of `root_out_of_date` where each that
+     * did is out of date, and of the names where one did.
      */
     async #rooted(verify: Verify, last: Certificate, chain: readonly Certificate[]): Promise<void> {
         let refused = new ChainError('no_root');
@@ -142,6 +186,11 @@ export class Check {
                     await signedBy(last.sealed(), root.key(), verify, this.#accepted);
                 } catch {
                     // Another root of the name may have signed it.
+                    continue;
+                }
+                // Another issue of the root may still hold.
+                if (this.#rootsDates && !root.holdsAt(this.#now)) {
+                    refused = new ChainError('root_out_of_date');
                     continue;
                 }
                 const outside =

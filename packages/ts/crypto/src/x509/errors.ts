@@ -63,6 +63,7 @@ export type ChainReason =
     | 'unaccepted_algorithm'
     | 'unsigned'
     | 'no_root'
+    | 'root_out_of_date'
     | 'unreadable_constraints'
     | 'uncompared_name'
     | 'outside_constraints'
@@ -81,6 +82,7 @@ const CHAIN_SAID: Readonly<Record<ChainReason, () => Message>> = {
     unaccepted_algorithm: () => messages.chainUnacceptedAlgorithm(),
     unsigned: () => messages.chainUnsigned(),
     no_root: () => messages.chainNoRoot(),
+    root_out_of_date: () => messages.chainRootOutOfDate(),
     unreadable_constraints: () => messages.chainUnreadableConstraints(),
     uncompared_name: () => messages.chainUncomparedName(),
     outside_constraints: () => messages.chainOutsideConstraints(),

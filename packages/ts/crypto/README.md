@@ -94,9 +94,11 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   clock gives, through the `verify` of
   `@nightworksio/lunarlight-crypto-rustcrypto`, and is refused by the first
   rule it breaks, a `ChainError` of the kind the Rust crate names: RSA over
-  SHA-1 only where `accepting` names it, and the key's own dates set aside
-  only where `ignoringTheKeysDates` says so. A certificate signed under
-  RSASSA-PSS is read, and signs nothing a chain is checked with.
+  SHA-1 only where `accepting` names it, the key's own dates set aside
+  only where `ignoringTheKeysDates` says so, and the root's, which it is
+  held to as `root_out_of_date`, only where `ignoringTheRootsDates` does.
+  A certificate signed under RSASSA-PSS is read, and signs nothing a chain
+  is checked with.
 - `alternativeNames` of a certificate reads the names it is made out to
   beside its subject, each by its `kind`: `email`, `dns`, `uri`, `address`,
   `directory`, `registered`, `other`, `x400` or `edi_party`. One that is not
