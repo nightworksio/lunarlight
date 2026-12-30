@@ -2,7 +2,13 @@
 // Rust.
 
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
-import type { Message, Said, Says, Sentence } from '@nightworksio/lunarlight-said';
+import {
+    KindedError,
+    type Message,
+    type Sentence,
+    kindsOf,
+    saysOf,
+} from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -23,7 +29,7 @@ const SAID: Readonly<Record<Kind, (because?: string) => Message>> = {
 };
 
 /** Every kind, in the order Rust declares them. */
-export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
+export const KINDS: readonly Kind[] = kindsOf(SAID);
 
 /** What happened and what to do, for each kind. */
 const EXPLAINED: Readonly<Record<Kind, () => readonly [what: Sentence, todo: Sentence]>> = {
@@ -35,9 +41,7 @@ const EXPLAINED: Readonly<Record<Kind, () => readonly [what: Sentence, todo: Sen
 };
 
 /** What `kind` means, as a sentence without its full stop. */
-export function says(kind: Kind): string {
-    return SAID[kind]().english;
-}
+export const says: (kind: Kind) => string = saysOf(SAID);
 
 /**
  * Whether `kind` refuses a request, which its sender is told of, rather than the caller's own input
@@ -48,27 +52,17 @@ export function refused(kind: Kind): boolean {
 }
 
 /** Why a session's id is not drawn, its key not read, or a request refused. */
-export class SessionError extends Error implements Explain, Says {
+export class SessionError extends KindedError<Kind> implements Explain {
     override readonly name = 'SessionError';
-    /** What went wrong, the same in every language. */
-    readonly kind: Kind;
 
-    /** What it says in no language, what the source of random bytes said private in it. */
-    readonly said: Said;
-    readonly #message: Message;
-
-    /** @internal */
+    /** @internal What the source of random bytes said, `cause`, is private in what it says. */
     constructor(kind: Kind, cause?: string) {
-        const message = SAID[kind](cause);
-        super(message.english);
-        this.kind = kind;
-        this.said = message.said;
-        this.#message = message;
+        super(kind, SAID[kind](cause));
     }
 
     explain(code: Code): Problem {
         const [what, todo] = EXPLAINED[this.kind]();
         const means = refused(this.kind) ? messages.explainedRefused() : messages.explainedUnmade();
-        return Problem.saying(code, what, means, todo).withDetail(this.#message);
+        return Problem.saying(code, what, means, todo).withDetail(this.told);
     }
 }
