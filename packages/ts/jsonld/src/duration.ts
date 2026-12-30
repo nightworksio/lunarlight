@@ -6,9 +6,14 @@
 // years or months is refused rather than guessed at. A day is 24 hours and a week 7 days, as a
 // length of time that is not placed on a calendar has them.
 
-import { MOST_I64, trimmedEnd, upper } from '@nightworksio/lunarlight-bytes';
+import { MOST_I64 } from '@nightworksio/lunarlight-bytes';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
-import { type TimeUnit, readDecimalDuration } from '@nightworksio/lunarlight-units';
+import {
+    type TimeUnit,
+    iso8601Parts,
+    readDecimalDuration,
+    writeIso8601,
+} from '@nightworksio/lunarlight-units';
 
 import * as messages from './messages.ts';
 
@@ -84,12 +89,6 @@ const TIME: readonly (readonly [string, Counts])[] = [
     ['S', 's'],
 ];
 
-/** An ASCII letter. */
-const LETTER = /[A-Za-z]/u;
-
-/** A part's number: ASCII digits, with perhaps a fraction of them after `.` or `,`. */
-const NUMBER = /^\d+([.,]\d+)?$/u;
-
 /**
  * The length of time an ISO 8601 duration says, in nanoseconds: `P`, then any of years, months,
  * weeks and days in that order, then `T` and any of hours, minutes and seconds in that order, each
@@ -126,68 +125,37 @@ export function readDuration(text: string): bigint {
     return total;
 }
 
-/** The parts of `text`, each a number and what it counts, or nothing where it is no duration. */
+/**
+ * The parts of `text`, each a number written with a `.` before any fraction and what it counts, or
+ * nothing where it is no duration. The units package walks the parts; each letter here is one of
+ * the date's before the `T` and of the time's after it, in their order and each at most once, and
+ * only the last part has a fraction.
+ */
 function parts(text: string): (readonly [string, Counts])[] | undefined {
-    if (!text.startsWith('P') && !text.startsWith('p')) {
+    const walked = iso8601Parts(text);
+    if (walked === undefined || walked.slice(0, -1).some((part) => part.fraction !== undefined)) {
         return undefined;
     }
-    const rest = text.slice(1);
-    const split = rest.search(/[Tt]/u);
-    const date = split < 0 ? rest : rest.slice(0, split);
     const read: (readonly [string, Counts])[] = [];
-    if (!readParts(date, DATE, read)) {
-        return undefined;
-    }
-    if (split >= 0) {
-        // A `T` is followed by at least one part of the time.
-        const before = read.length;
-        if (!readParts(rest.slice(split + 1), TIME, read) || read.length === before) {
+    let date = DATE;
+    let time = TIME;
+    for (const part of walked) {
+        const letters = part.timed ? time : date;
+        // A letter that is not left is at -1, where there is nothing.
+        const found = letters.findIndex(([listed]) => listed === part.letter);
+        const listed = letters[found];
+        if (listed === undefined) {
             return undefined;
         }
-    }
-    // At least one part is given, and only the last may have a fraction.
-    if (read.length === 0 || read.slice(0, -1).some(([number]) => number.includes('.'))) {
-        return undefined;
+        if (part.timed) {
+            time = letters.slice(found + 1);
+        } else {
+            date = letters.slice(found + 1);
+        }
+        const number = part.fraction === undefined ? part.whole : `${part.whole}.${part.fraction}`;
+        read.push([number, listed[1]]);
     }
     return read;
-}
-
-/**
- * Reads each part of `written` into `read`, each letter one of `letters` after the one before it;
- * whether `written` is all such parts.
- */
-function readParts(
-    written: string,
-    letters: readonly (readonly [string, Counts])[],
-    read: (readonly [string, Counts])[],
-): boolean {
-    let rest = written;
-    let next = 0;
-    while (rest !== '') {
-        // Where there is no letter, there is none of `letters` either.
-        const length = rest.search(LETTER);
-        const letter = upper(rest.charAt(length));
-        const left = letters.slice(next);
-        // A letter that is not left is at -1, where there is nothing.
-        const found = left.findIndex(([listed]) => listed === letter);
-        const listed = left[found];
-        const number = numberOf(rest.slice(0, length));
-        if (listed === undefined || number === undefined) {
-            return false;
-        }
-        next += found + 1;
-        read.push([number, listed[1]]);
-        rest = rest.slice(length + 1);
-    }
-    return true;
-}
-
-/**
- * The number a part writes, digits with perhaps a fraction after `.` or `,`, written with a `.`;
- * nothing where it is not one.
- */
-function numberOf(written: string): string | undefined {
-    return NUMBER.test(written) ? written.replace(',', '.') : undefined;
 }
 
 /**
@@ -203,24 +171,5 @@ export function writeDuration(nanoseconds: bigint): string {
     if (nanoseconds < 0n || nanoseconds > LONGEST) {
         throw new RangeError(`${String(nanoseconds)} nanoseconds is no length of time`);
     }
-    const whole = nanoseconds / SECOND;
-    const part = nanoseconds % SECOND;
-    const hours = whole / 3600n;
-    const minutes = (whole % 3600n) / 60n;
-    const seconds = whole % 60n;
-    let written = 'PT';
-    if (hours !== 0n) {
-        written += `${String(hours)}H`;
-    }
-    if (minutes !== 0n) {
-        written += `${String(minutes)}M`;
-    }
-    if (seconds !== 0n || part !== 0n || (hours === 0n && minutes === 0n)) {
-        written += String(seconds);
-        if (part !== 0n) {
-            written += `.${trimmedEnd(String(part).padStart(9, '0'), '0')}`;
-        }
-        written += 'S';
-    }
-    return written;
+    return writeIso8601(nanoseconds);
 }
