@@ -424,12 +424,6 @@ test.each([
         {},
     ],
     [
-        messages.explainedPseudoCorrect(),
-        'Correct the message.',
-        'messageformat.explained.pseudo.correct',
-        {},
-    ],
-    [
         messages.explainedPseudoOrder(),
         'Give the ranges in order, as bytes of the text, each around whole characters.',
         'messageformat.explained.pseudo.order',

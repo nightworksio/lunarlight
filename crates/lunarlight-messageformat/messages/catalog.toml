@@ -14,3 +14,6 @@ file = "src/messages.rs"
 language = "typescript"
 file = "../../packages/ts/messageformat/src/messages.ts"
 groups = ["evaluation", "expected", "explained.evaluation", "explained.header", "explained.text", "explained.pseudo", "kind", "plural_forms", "pseudo"]
+# What explains an unreadable message that holds no error, which a caller of the crate alone can
+# make: the twin's is made of its errors, so it is explained by its first, as the crate's is.
+without = ["explained.pseudo.correct"]
