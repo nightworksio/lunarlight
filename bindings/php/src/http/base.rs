@@ -39,7 +39,7 @@ kinds!(
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
 #[derive(Default)]
-pub struct Base(Option<lunarlight_http::Base>);
+pub struct Base(pub(super) Option<lunarlight_http::Base>);
 
 #[php_impl]
 impl Base {
