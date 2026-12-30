@@ -2,7 +2,7 @@
 
 use lunarlight_rand::{SystemRandom, Undrawn};
 use lunarlight_secret::Secret;
-use lunarlight_store::{Cursor, FailedKind, Kv as _, PageSize, StoreError, Together, Write};
+use lunarlight_store::{Cursor, FailedKind, Kv as _, MOST_KEY_BYTES, PageSize, Together, Write};
 use lunarlight_store_dynamodb::{Credentials, DynamoDb, Table};
 use lunarlight_testkit::conformance::{
     kv_conformance, lease_conformance, limit_conformance, reads_a_page_alone,
@@ -304,10 +304,13 @@ async fn a_value_larger_than_an_item_holds_is_refused() {
     let url = "https://dynamodb.eu-west-1.amazonaws.com/";
     let model = model(url, "eu-west-1");
     let kv = store(&model, "eu-west-1", None, "the secret");
-    let large = kv.set_if(&key(&["a"]), vec![0; 400 * 1024], None).await;
-    let refused = StoreError::refused("DynamoDB answered 400 ValidationException");
-    assert_eq!(large, Err(refused));
-    let fits = kv.set_if(&key(&["a"]), vec![0; 399 * 1024], None).await;
+    let most = kv.most_value();
+    let large = kv.set_if(&key(&["a"]), vec![0; most + 1], None).await;
+    assert_eq!(large.unwrap_err().failed(), FailedKind::Refused);
+    // The longest key and the largest value fit in an item together.
+    let longest = vec!["~".repeat(255), "~".repeat(255)];
+    assert_eq!(lunarlight_store::key_bytes(&longest), MOST_KEY_BYTES);
+    let fits = kv.set_if(&longest, vec![0; most], None).await;
     assert!(fits.unwrap().is_some());
 }
 

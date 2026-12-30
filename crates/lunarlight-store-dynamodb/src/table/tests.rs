@@ -780,6 +780,36 @@ async fn a_store_given_a_nonce_is_refused_an_empty_one_and_a_count_past_its_last
     assert_eq!(kv.http.finish(), Ok(()));
 }
 
+#[tokio::test]
+async fn a_nonce_is_held_to_what_fits_beside_the_longest_key() {
+    let longest = nonced(&"n".repeat(MOST_NONCE), &[]).unwrap();
+    assert_eq!(longest.http.finish(), Ok(()));
+    let longer = nonced(&"n".repeat(MOST_NONCE + 1), &[]).err();
+    let refused = StoreError::refused("the nonce is longer than 256 bytes");
+    assert_eq!(longer, Some(refused));
+}
+
+#[tokio::test]
+async fn a_key_or_a_value_past_what_an_item_holds_is_refused_before_anything_is_sent() {
+    let kv = store(&[]);
+    // An item's 400 KB, less 2 KB for its key, its versionstamp and the
+    // names of its attributes.
+    assert_eq!(kv.most_value(), 407_552);
+    let larger = kv.set_if(&key(&["a"]), vec![0; 407_553], None).await;
+    let refused = StoreError::refused("the value is larger than the 407552 bytes the store keeps");
+    assert_eq!(larger, Err(refused));
+    let longer = vec!["k".repeat(MOST_KEY_BYTES)];
+    let stamp = Versionstamp("s".to_owned());
+    for refused in [
+        kv.get(&longer).await.err(),
+        kv.set_if(&longer, vec![], None).await.err(),
+        kv.delete_if(&longer, stamp).await.err(),
+    ] {
+        assert_eq!(refused, key_held(&longer, MOST_KEY_BYTES).err());
+    }
+    assert_eq!(kv.http.finish(), Ok(()));
+}
+
 #[test]
 fn a_table_shows_its_endpoint_without_the_login_in_it() {
     let shown = format!("{:?}", table(Some("http://user:pass@localhost:8000/")));
