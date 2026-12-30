@@ -41,8 +41,9 @@ lunarlight-encoding.workspace = true
 # read again, by http's one encoder and its lenient decoder.
 lunarlight-http.workspace = true
 # Where two values differ is written as a JSON Pointer, as the json crate
-# writes one.
-lunarlight-json.workspace = true
+# writes one, and a document a string holds is read as it reads a
+# stranger's: with each key of an object once.
+lunarlight-json = { workspace = true, features = ["serde"] }
 # The line a secret that was found is on, as an editor counts lines.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
