@@ -473,8 +473,13 @@ one that speaks to GitHub, GitLab and Forgejo in
 - An endpoint is a URL from a stranger that the server posts to on its
   own, so it is read within `MOST_ENDPOINT_BYTES`, over `https` only,
   with a host and no login or fragment, and its `Debug` shows only its
-  origin. Which push services a caller trusts is the caller's: an
-  `Endpoint` answers its `host` to check.
+  origin. `PUSH_SERVICES` names the push services browsers subscribe
+  through (FCM, Mozilla's autopush, the Windows Push Notification
+  Services and Apple's) with their hosts, in `tables.json` for the twin;
+  `Endpoint::service` says which one an endpoint is at, by its host at
+  the port of `https`, and `Subscription::known` refuses one at none of
+  them (`service`), so a stranger cannot have the server post to a host
+  of their choosing.
 - `Answer::read` reads the push service's answer: created (any 2xx), gone
   (404 or 410: the subscription is to be dropped), too large (413), rate
   limited (429, with its `Retry-After`), unauthorized (401 or 403: the
