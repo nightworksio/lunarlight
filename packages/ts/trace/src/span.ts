@@ -2,6 +2,7 @@
 // kept as until it is sent.
 
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
+import { append } from '@nightworksio/lunarlight-shared';
 
 import {
     type Attribute,
@@ -171,7 +172,7 @@ export class SpanRecord {
             limits.mostAttributes(),
             most,
         );
-        record.attributes.push(...attributes);
+        append(record.attributes, attributes);
         record.dropped = dropped;
         record.end = parts.end;
         record.status = (parts.status ?? Status.UNSET).scrubbed(scrub, most);
