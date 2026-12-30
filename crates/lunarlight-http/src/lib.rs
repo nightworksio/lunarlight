@@ -334,7 +334,7 @@ pub use method::Method;
 pub use multipart::{Multipart, MultipartError, MultipartKind};
 pub use percent::{Kept, PercentError, PercentKind};
 pub use poll::{After, Cursor, Polled, ReadBack, Stamped, Validators};
-pub use port::{Boxed, DynHttp, Http};
+pub use port::{DynHttp, Http};
 pub use range::{ByteRange, ByteRangeError, ByteRanges, ContentRange, PartError};
 pub use refusal::Refusal;
 pub use request::{Request, WithBody};
