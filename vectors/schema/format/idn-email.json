@@ -14,7 +14,9 @@
       "joe@\u0628\u0660.example",
       "joe@\u0628\u0660\u06f0.example",
       "joe@1abc.\u05d0\u05d1",
-      "te..st@example.com"
+      "te..st@example.com",
+      "gpj\u202eexe@example.com",
+      "\"a\u200bb\"@example.com"
     ]
   },
   "expect": {
@@ -27,6 +29,8 @@
       false,
       true,
       true,
+      false,
+      false,
       false,
       false,
       false
