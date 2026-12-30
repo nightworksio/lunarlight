@@ -23,29 +23,16 @@
 //! is read, and made where it is not, a make refused as another's taken
 //! for the branch there where a second read finds it.
 
-use lunarlight_http::{Flow, Request, Response, Step, status};
-use serde::Deserialize;
+use lunarlight_http::{Flow, Request, Response, Step};
 
+use super::empty::empty;
 use super::{Change, Changed, Committed, Ladder, checked_change, committed};
-use crate::answer::{checked, json, written};
+use crate::answer::{checked, written};
 use crate::api::Forge;
 use crate::branch::{Branch, branch_name};
 use crate::error::{Error, Kind};
 use crate::repository::Repository;
 use crate::single::Get;
-
-/// A repository, as Forgejo describes one: whether it holds no commit.
-#[derive(Deserialize)]
-struct HubRepository {
-    empty: bool,
-}
-
-/// A project, as GitLab describes one: whether its repository holds no
-/// commit.
-#[derive(Deserialize)]
-struct LabProject {
-    empty_repo: bool,
-}
 
 /// Where a branch made with no history stands: on GitHub its commit with no
 /// parent made through the Git data API, and the branch made at it; on
@@ -82,24 +69,6 @@ pub struct Orphaning {
     change: Change,
     whole: Request,
     stage: Stage,
-}
-
-/// Whether `response` says GitLab's or Forgejo's repository holds no
-/// commit, as `forge` describes one.
-///
-/// # Errors
-///
-/// [`Kind::Missing`] where the repository is not there, and as the forge
-/// refuses, or answers what is not a repository.
-pub(super) fn empty(forge: Forge, response: &Response) -> Result<bool, Error> {
-    if response.status == status::NOT_FOUND {
-        return Err(Error::new(Kind::Missing));
-    }
-    let body = checked(forge, response)?;
-    Ok(match forge {
-        Forge::GitLab => json::<LabProject>(body)?.empty_repo,
-        Forge::GitHub | Forge::Forgejo => json::<HubRepository>(body)?.empty,
-    })
 }
 
 impl Flow for Orphaning {

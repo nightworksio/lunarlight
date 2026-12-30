@@ -12,8 +12,10 @@ use crate::file::{checked_path, path_segments};
 use crate::list::{End, List, Page};
 use crate::repository::{Repository, queried, segment};
 
+#[cfg(feature = "contents")]
 mod confirming;
 
+#[cfg(feature = "contents")]
 pub use confirming::Confirming;
 
 /// The mode git gives an executable file.

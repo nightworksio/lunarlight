@@ -4,8 +4,11 @@ prefix = "forge"
 sentences = ["explained"]
 
 [features]
+annotated = ["ci"]
 explained = ["problem"]
-wanted = ["problem"]
+"explained.wanted" = ["contents"]
+wanted = ["problem", "contents"]
+write = ["contents"]
 
 [[written]]
 language = "rust"

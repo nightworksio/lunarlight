@@ -10,6 +10,7 @@
 
 mod gitlab;
 
+#[cfg(feature = "events")]
 pub(crate) use gitlab::LabHooked;
 
 use jiff::Timestamp;
@@ -418,6 +419,7 @@ impl HubAlert {
     /// state of a secret scanning alert, and none of a code scanning alert of
     /// another branch than the default until it is closed: it is open, or
     /// `resolved` where it names when it was closed.
+    #[cfg(feature = "events")]
     pub(crate) fn hooked(mut self, tool: AlertTool) -> Result<Alert, Error> {
         let closed = [
             &self.fixed_at,

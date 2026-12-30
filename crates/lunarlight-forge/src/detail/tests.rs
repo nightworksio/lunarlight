@@ -175,6 +175,7 @@ fn gitlab_s_project_is_its_target_s_where_it_names_no_other() {
     assert_eq!(pull.reviewers(), None);
 }
 
+#[cfg(feature = "events")]
 #[test]
 fn a_webhook_s_merge_request_says_whether_it_is_locked_alone() {
     assert!(Detail::lab("locked", None, None).locked);

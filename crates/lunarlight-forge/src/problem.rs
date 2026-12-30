@@ -4,7 +4,11 @@
 use lunarlight_http::Credential;
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{AnnotateError, Error, Kind, WriteError, messages};
+#[cfg(feature = "ci")]
+use crate::AnnotateError;
+#[cfg(feature = "contents")]
+use crate::WriteError;
+use crate::{Error, Kind, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
@@ -93,6 +97,7 @@ impl Explain for Error {
     }
 }
 
+#[cfg(feature = "contents")]
 impl<E> Explain for WriteError<E> {
     /// A refusal explains itself as the [`Error`] it holds. What the
     /// caller's function failed with is the caller's to explain: the
@@ -111,6 +116,7 @@ impl<E> Explain for WriteError<E> {
     }
 }
 
+#[cfg(feature = "ci")]
 impl Explain for AnnotateError {
     /// A change of a check run explains itself as the [`Error`] it holds,
     /// with how many annotations were sent before it as its detail says.
@@ -122,7 +128,10 @@ impl Explain for AnnotateError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lunarlight_http::{HttpError, UnansweredKind};
+    #[cfg(feature = "ci")]
+    use lunarlight_http::HttpError;
+    use lunarlight_http::UnansweredKind;
+    #[cfg(feature = "ci")]
     use lunarlight_said::{Said, Says};
     use lunarlight_secret::SecretText;
 
@@ -131,6 +140,7 @@ mod tests {
         FORGE = "ACME-8" { status: 502, title: "Forge", docs: "Look at the forge." }
     }
 
+    #[cfg(feature = "contents")]
     #[test]
     fn a_set_of_files_not_written_explains_its_refusal_or_names_the_file() {
         let refused: WriteError<String> = WriteError::Refused {
@@ -151,6 +161,7 @@ mod tests {
         assert_eq!(said, Some("forge.wanted.file"));
     }
 
+    #[cfg(feature = "ci")]
     #[test]
     fn a_check_run_not_changed_explains_its_refusal_and_counts_what_was_sent() {
         let http = HttpError::new(

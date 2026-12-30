@@ -9,6 +9,7 @@
 //! read; GitHub lists them by name, in no order a read can stop at, so its
 //! listing is read whole at every poll, with no validators.
 
+#[cfg(feature = "graphql")]
 mod newest;
 
 use jiff::Timestamp;

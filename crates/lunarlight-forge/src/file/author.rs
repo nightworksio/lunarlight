@@ -103,6 +103,7 @@ impl Signed {
     /// # Errors
     ///
     /// [`Kind::Unsupported`] where it names anyone.
+    #[cfg(feature = "graphql")]
     pub(crate) fn unnamed(&self) -> Result<(), Error> {
         if self.is_empty() {
             Ok(())
@@ -182,8 +183,6 @@ mod tests {
             committer.checked(Forge::GitLab).unwrap_err().reason(),
             Kind::Unsupported
         );
-        assert_eq!(committer.unnamed().unwrap_err().reason(), Kind::Unsupported);
-        assert_eq!(Signed::default().unnamed(), Ok(()));
         for (name, email, refused) in [
             (" ", "a@example.com", Kind::Empty),
             ("Ada", "", Kind::Empty),
@@ -206,6 +205,7 @@ mod tests {
         assert_eq!(ada().email(), "ada@example.com");
     }
 
+    #[cfg(all(feature = "contents", feature = "graphql"))]
     #[test]
     fn a_change_names_whom_it_names_in_the_commit_each_forge_makes() {
         use crate::api::Api;
@@ -213,6 +213,9 @@ mod tests {
         use crate::testing::{first, shown};
 
         let ada = || Author::new("Ada", "ada@example.com");
+        let committer = signed(None, Some(ada()));
+        assert_eq!(committer.unnamed().unwrap_err().reason(), Kind::Unsupported);
+        assert_eq!(Signed::default().unnamed(), Ok(()));
         let named = json!({ "name": "Ada", "email": "ada@example.com" });
         let change = Change::new("m")
             .create("a", "1")

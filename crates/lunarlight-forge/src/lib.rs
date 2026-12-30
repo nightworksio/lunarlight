@@ -332,70 +332,102 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod account;
+#[cfg(feature = "admin")]
 mod actions_secret;
 mod activity;
+#[cfg(feature = "admin")]
 mod admin;
 mod alert;
 mod answer;
 mod api;
 mod app;
+#[cfg(feature = "admin")]
 mod apps;
+#[cfg(feature = "graphql")]
 mod batch;
 mod branch;
 mod check;
 mod comment;
 mod commit;
+#[cfg(feature = "ci")]
 mod compare;
+#[cfg(feature = "contents")]
 mod counts;
 mod dated;
 mod deployment;
 mod detail;
+#[cfg(feature = "contents")]
 mod details;
 mod error;
+#[cfg(feature = "events")]
 mod event;
 mod file;
+#[cfg(feature = "pulls")]
 mod gesture;
 mod graphql;
+#[cfg(feature = "admin")]
 mod hook;
 mod hosts;
+#[cfg(feature = "admin")]
 mod identity;
+#[cfg(feature = "contents")]
 mod image;
 mod info;
 mod issue;
 mod keep;
 mod list;
+#[cfg(feature = "pulls")]
 mod located;
+#[cfg(feature = "admin")]
 mod login;
+#[cfg(feature = "pulls")]
 mod merging;
 // Written by the generator, and laid out as it lays a file out.
 #[rustfmt::skip]
 mod messages;
 mod milestone;
+#[cfg(feature = "admin")]
 mod namespace;
 mod owned;
 mod owner;
 mod package;
+#[cfg(feature = "admin")]
 mod permission;
 mod poll;
 #[cfg(feature = "problem")]
 mod problem;
 mod pull;
+#[cfg(feature = "graphql")]
 mod query;
 mod queue;
+#[cfg(feature = "contents")]
 mod raw;
 mod release;
 mod relisted;
+#[cfg(feature = "ci")]
 mod report;
 mod repository;
+#[cfg(feature = "ci")]
 mod rerun;
 mod review;
+#[cfg(any(feature = "ci", feature = "events"))]
 mod runs;
+#[cfg(feature = "admin")]
 mod scopes;
 mod single;
 mod state;
-#[cfg(test)]
+#[cfg(all(
+    test,
+    feature = "admin",
+    feature = "ci",
+    feature = "contents",
+    feature = "events",
+    feature = "graphql",
+    feature = "pulls"
+))]
 mod tables;
 mod tag;
+#[cfg(feature = "admin")]
 mod team;
 #[cfg(test)]
 mod testing;
@@ -405,8 +437,10 @@ mod until;
 mod variable;
 
 pub use account::{Account, Enterprise};
+#[cfg(feature = "admin")]
 pub use actions_secret::{ActionsSecret, Putting, SecretKey};
 pub use activity::Activity;
+#[cfg(feature = "admin")]
 pub use admin::{ActionsPermissions, AllowedActions, SelectedActions, WorkflowPermissions};
 pub use alert::{Alert, AlertState, AlertTool, Severity};
 pub use answer::MOST_SAID;
@@ -419,22 +453,27 @@ pub use app::{
     InstallationTokens, Installed, MOST_APP_JWT, MOST_TOKEN_REPOSITORIES, Minting, Narrowing,
     Reached, Revoking,
 };
+#[cfg(feature = "admin")]
 pub use apps::AppInfo;
+#[cfg(feature = "graphql")]
 pub use batch::{Batch, Fields, Found, Member, Watched};
 pub use branch::Branch;
-pub use check::{
-    Check, CheckKind, CheckState, CheckValidators, Checking, Rechecked, Rechecking, Required,
-    Requiring,
-};
+pub use check::{Check, CheckKind, CheckState, Checking, MergeMethod, Required, Requiring};
+#[cfg(feature = "ci")]
+pub use check::{CheckValidators, Rechecked, Rechecking};
 pub use comment::Comment;
 pub use commit::{Commit, GITHUB_MOST_PULL_COMMITS, Person};
+#[cfg(feature = "ci")]
 pub use compare::{ChangedFile, CompareStatus, Compared, FileStatus, GITHUB_MOST_FILES};
+#[cfg(feature = "contents")]
 pub use counts::IssueCounts;
 pub use dated::{Dated, Dating};
 pub use deployment::{Deployment, DeploymentState, DeploymentStatus};
 pub use detail::HeadPipeline;
+#[cfg(feature = "contents")]
 pub use details::{Details, MergeMethods, MergeTrains, SquashOption};
 pub use error::{Error, Kind};
+#[cfg(feature = "events")]
 pub use event::{
     AlertAction, AlertEvent, CheckEvent, CheckSuiteEvent, CommentAction, CommentEvent, CommentOn,
     CreateEvent, Delivery, DeploymentEvent, Event, EventKind, EventLimits,
@@ -444,46 +483,65 @@ pub use event::{
     ReviewAction, ReviewEvent, WorkflowRun,
 };
 pub use file::{
-    Author, Change, Committed, Committing, CommittingAt, CommittingGraphed, Ensured, Ensuring,
-    File, FileAt, FileRead, Files, Founding, MOST_CHANGED, MOST_FILE_PATH, MOST_INLINE_TEXT,
-    MOST_TEXTS, MOST_TREE_ENTRIES, MOST_TREE_TEXT, MOST_WRITTEN, MovingFrom, Orphaning, ReadFile,
-    ReadingFiles, ReadingTexts, Replacing, Revision, Wanted, WriteError, Writing,
+    Author, Change, Committed, Committing, File, MOST_CHANGED, MOST_FILE_PATH, MovingFrom,
+    ReadFile, Revision,
 };
+#[cfg(feature = "graphql")]
+pub use file::{
+    CommittingAt, CommittingGraphed, FileAt, FileRead, Files, Founding, MOST_INLINE_TEXT,
+    MOST_TEXTS, MOST_TREE_ENTRIES, MOST_TREE_TEXT, ReadingFiles, ReadingTexts, Replacing,
+};
+#[cfg(feature = "contents")]
+pub use file::{Ensured, Ensuring, MOST_WRITTEN, Orphaning, Wanted, WriteError, Writing};
+#[cfg(feature = "pulls")]
 pub use gesture::{LabelEvent, PushRecord};
 pub use graphql::{GRAPHQL_RATE_LIMITED, GRAPHQL_RATE_LIMITED_AT};
+#[cfg(feature = "admin")]
 pub use hook::{Hook, HookConfig, HookEvent, Integration, MatrixRoom, NewHook};
 pub use hosts::{
     CODEBERG_HOST, GHE_COM, GITHUB_HOST, GITLAB_HOST, api_at, api_of, container_registry_of,
     forge_of, is_server,
 };
+#[cfg(feature = "admin")]
 pub use identity::{
     FORGEJO_IDENTITY_SCOPES, GITHUB_IDENTITY_SCOPES, GITLAB_IDENTITY_SCOPES, Identifying, Identity,
     MOST_DISPLAY_NAME, MOST_EMAIL, MOST_EMAILS, MOST_LOGIN, identity_scopes,
 };
+#[cfg(feature = "contents")]
 pub use image::{Image, ImageTag};
 pub use info::RepositoryInfo;
 pub use issue::{Issue, NewIssue};
 pub use keep::{Keeping, Kept, On};
 pub use list::{List, Listed};
+#[cfg(feature = "pulls")]
 pub use located::Located;
+#[cfg(feature = "admin")]
 pub use login::{Login, ReadingAccount, ReadingLogin};
-pub use merging::{Merge, MergeMethod, Merged, Merging, Update, Updating};
+#[cfg(feature = "pulls")]
+pub use merging::{Merge, Merged, Merging, Update, Updating};
 pub use milestone::Milestone;
+#[cfg(feature = "admin")]
 pub use namespace::{Group, NamespaceKind};
 pub use owned::{OwnedRepository, RepositoryOrder, RepositoryProperties, Visibility};
 pub use owner::{Owner, OwnerKind};
 pub use package::Package;
+#[cfg(feature = "admin")]
 pub use permission::{AccessLevel, GITLAB_ACCESS_LEVELS, GranularScope, Permission, TokenInfo};
 pub use poll::{Every, Judged, Poll, Pollable};
 pub use pull::{NewPull, PullEdit, PullRequest};
+#[cfg(feature = "graphql")]
 pub use query::{
     Answered, GRAPHQL_MOST_FIRST, GRAPHQL_MOST_NODES, GRAPHQL_RATE_LIMIT_FIELD, PathPart, Querying,
     RateLimit, Unresolved, graphql_first,
 };
-pub use queue::{Asking, QueueEntry, QueueState, Queueing};
+#[cfg(feature = "pulls")]
+pub use queue::Asking;
+pub use queue::{QueueEntry, QueueState, Queueing};
+#[cfg(feature = "contents")]
 pub use raw::{Raw, RawRead, ReadRaw, RereadRaw};
 pub use release::{NewRelease, Release};
 pub use relisted::{Relisted, Relisting};
+#[cfg(feature = "ci")]
 pub use report::{
     AnnotateError, Annotating, Annotation, AnnotationLevel, CheckOutput, CheckRun, CheckRunEdit,
     Conclusion, GITLAB_MOST_STATUS_TEXT, MOST_ANNOTATION_DETAILS, MOST_ANNOTATION_MESSAGE,
@@ -492,14 +550,19 @@ pub use report::{
 };
 pub use repository::{MOST_GITLAB_NAMES, MOST_NAME, MOST_NUMBER, MOST_PATH, Repository};
 pub use review::{Approval, Review, ReviewState};
+#[cfg(any(feature = "ci", feature = "events"))]
 pub use runs::{CheckSuite, CommitStatus, Job, JobQuery, Run, RunQuery};
+#[cfg(feature = "admin")]
 pub use scopes::{ReadingScopes, TokenScopes};
 pub use single::{Acting, Create, Get};
 pub use state::{State, Which};
 pub use tag::{ObjectKind, Tag, TagTarget, Tagging};
+#[cfg(feature = "admin")]
 pub use team::{Membership, Team, Teaming};
 pub use tokens::{DynTokens, Fixed, Lent, RENEWED_BEFORE, Renewing, Tokens};
-pub use tree::{Confirming, Entry, EntryKind};
+#[cfg(feature = "contents")]
+pub use tree::Confirming;
+pub use tree::{Entry, EntryKind};
 pub use until::{Go, Sought, Until};
 pub use variable::{GITHUB_VARIABLES_PAGE, Making, Variable, VariableOptions};
 

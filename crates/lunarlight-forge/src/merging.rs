@@ -5,42 +5,14 @@ use lunarlight_http::{Flow, Method, Request, Response, Step, status};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use crate::answer::{checked, json, refused};
+use crate::answer::{checked, json, reasoned, refused};
 use crate::api::Forge;
 use crate::branch::full_sha;
+use crate::check::MergeMethod;
 use crate::error::{Error, Kind};
 use crate::repository::{Repository, numbered};
 
-/// How a pull request's commits are brought into its base.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum MergeMethod {
-    /// A merge commit.
-    Merge,
-    /// One commit of all its changes.
-    Squash,
-    /// Each of its commits, made again on the base.
-    Rebase,
-    /// The base moved on to its head, where the head holds the base: on
-    /// Forgejo alone, whose call names it.
-    FastForward,
-}
-
 impl MergeMethod {
-    /// Every method, in this order.
-    pub const ALL: [Self; 4] = [Self::Merge, Self::Squash, Self::Rebase, Self::FastForward];
-
-    /// Its name, as each language writes it.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Merge => "merge",
-            Self::Squash => "squash",
-            Self::Rebase => "rebase",
-            Self::FastForward => "fast_forward",
-        }
-    }
-
     /// The method as GitHub's `merge_method` and Forgejo's `Do` name it,
     /// where the forge's merge takes it by name.
     const fn named(self, forge: Forge) -> Option<&'static str> {
@@ -188,13 +160,6 @@ impl Flow for Merging {
         };
         Ok(Step::Done(Merged { sha }))
     }
-}
-
-/// An error of `kind`, of the status `response` answered, with what the
-/// forge said of it.
-pub(crate) fn reasoned(kind: Kind, forge: Forge, response: &Response) -> Error {
-    let said = refused(forge, response).said().cloned();
-    Error::answered(kind, response.status, said)
 }
 
 /// How a pull request's branch is brought up to date with its base.

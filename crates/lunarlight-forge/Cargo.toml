@@ -12,6 +12,35 @@ keywords = ["github", "gitlab", "forgejo", "api", "pull-request"]
 categories = ["api-bindings", "development-tools"]
 
 [features]
+# Every family of calls, as the TypeScript twin has a package of each. A
+# caller that needs some leaves the rest out with `default-features = false`,
+# and keeps the core: `Api`, `Repository`, `Owner`, the tokens and the calls
+# of issues, pull requests, commits, releases, files, checks and the rest of
+# what `@nightworksio/lunarlight-forge` holds.
+default = ["admin", "ci", "contents", "events", "graphql", "pulls"]
+# Administration and owners, as `-admin`: an app's installations, hooks,
+# teams, permissions, a token's account and scopes, who signed in, CI
+# secrets and an owner's repositories ordered and with their properties.
+admin = []
+# CI past a commit's checks, as `-ci`: runs, jobs, check suites and commit
+# statuses, a commit's checks asked again, runs started again, two
+# references compared, and a status or a check run written.
+ci = []
+# A repository's contents, as `-contents`: its details, issue counts,
+# container images, raw files, a set of files written as one, an orphan
+# branch, and a tree confirmed.
+contents = []
+# Webhook deliveries, as `-events`: a delivery named by its headers and its
+# body read into one model.
+events = []
+# A caller's own GraphQL, as `-graphql`: queries and connections it writes,
+# batches, many files read or written in a request, and tags the newest
+# first.
+graphql = []
+# Pull requests past opening one, as `-pulls`: merged, brought up to date,
+# their label events and pushes, an owner's open ones, and the merge queue
+# asked of.
+pulls = []
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem"]
@@ -61,6 +90,12 @@ lunarlight-crypto-rustcrypto = { workspace = true, features = ["rsa"] }
 # signer is made with, which an RSA signature never draws from, and the
 # tables the twins read, written.
 lunarlight-testkit = { workspace = true, features = ["http", "rand", "tables", "vectors"] }
+
+# The shared vectors are of every family, as each other language's runner
+# answers all of them.
+[[test]]
+name = "vectors"
+required-features = ["admin", "ci", "contents", "events", "graphql", "pulls"]
 
 [lints]
 workspace = true

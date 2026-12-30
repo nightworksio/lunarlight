@@ -57,6 +57,7 @@ pub(crate) fn request(api: &Api, query: &str, variables: &Value) -> Request {
 /// `variables` that hold what a file holds: shown by its length alone
 /// where bodies are shown, since a file may hold anything, a credential
 /// among it.
+#[cfg(feature = "graphql")]
 pub(crate) fn sealed(api: &Api, query: &str, variables: &Value) -> Request {
     posted(api).sealed_body(json!({ "query": query, "variables": variables }).to_string())
 }

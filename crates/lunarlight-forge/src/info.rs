@@ -12,7 +12,6 @@ use serde::Deserialize;
 
 use crate::answer::{Counted, filled};
 use crate::api::Forge;
-use crate::details::{Property, set};
 use crate::owned::Visibility;
 
 /// A repository, as a forge describes it beside a webhook delivery or a
@@ -137,6 +136,30 @@ impl RepositoryInfo {
     }
 }
 
+/// A custom property's value, as GitHub writes it: one text, or several
+/// for a property of several choices.
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub(crate) enum Property {
+    One(String),
+    Many(Vec<String>),
+}
+
+/// Each custom property `properties` sets, with its values, by name: one
+/// GitHub leaves unset, `null`, is left out.
+pub(crate) fn set(properties: BTreeMap<String, Option<Property>>) -> Vec<(String, Vec<String>)> {
+    properties
+        .into_iter()
+        .filter_map(|(name, value)| {
+            let values = match value? {
+                Property::One(value) => vec![value],
+                Property::Many(values) => values,
+            };
+            Some((name, values))
+        })
+        .collect()
+}
+
 /// A repository, as GitHub, Forgejo and Gitea describe it beside something
 /// else.
 #[derive(Deserialize)]
@@ -186,13 +209,16 @@ impl HubInfo {
 
 /// The level GitLab's deliveries give a project anyone may see
 /// (`Gitlab::VisibilityLevel::PUBLIC`).
+#[cfg(feature = "events")]
 const LAB_PUBLIC: u64 = 20;
 
 /// The level GitLab's deliveries give a project anyone signed in may see
 /// (`Gitlab::VisibilityLevel::INTERNAL`).
+#[cfg(feature = "events")]
 const LAB_INTERNAL: u64 = 10;
 
 /// A project, as GitLab describes it in a delivery.
+#[cfg(feature = "events")]
 #[derive(Deserialize)]
 pub(crate) struct LabInfo {
     path_with_namespace: String,
@@ -202,6 +228,7 @@ pub(crate) struct LabInfo {
     visibility_level: Option<Counted>,
 }
 
+#[cfg(feature = "events")]
 impl LabInfo {
     /// The project. A level GitLab adds is read as private, so it is never
     /// read as more open than it is.
@@ -229,6 +256,7 @@ mod tests {
         json::<HubInfo>(body.as_bytes()).unwrap().read(forge)
     }
 
+    #[cfg(feature = "events")]
     fn lab(body: &str) -> RepositoryInfo {
         json::<LabInfo>(body.as_bytes()).unwrap().read()
     }
@@ -300,6 +328,7 @@ mod tests {
             let body = format!(r#"{{"full_name": "a/b", {said}}}"#);
             assert_eq!(hub(forge, &body).visibility(), seen, "{said}");
         }
+        #[cfg(feature = "events")]
         for (level, seen) in [
             (0, Visibility::Private),
             (10, Visibility::Internal),
@@ -315,6 +344,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "events")]
     #[test]
     fn a_project_shows_its_own_name() {
         let info = lab(
