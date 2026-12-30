@@ -43,6 +43,7 @@ import {
     type Preview,
     ProtectedResource,
     ProviderKeys,
+    ProviderMetadata,
     Refused,
     Revocation,
     State,
@@ -92,6 +93,7 @@ const KINDS: readonly (readonly [string, (input: Fields) => unknown])[] = [
     ['revocation/read/', revocationRead],
     ['discovery/url/', discoveryUrl],
     ['discovery/read/', discoveryRead],
+    ['discovery/kept/', discoveryKept],
     ['access/', (input) => access(input, formOf(input['form']))],
     ['introspection/request/', introspectionRequest],
     ['introspection/check/', introspectionCheck],
@@ -540,6 +542,44 @@ async function keys(input: Fields): Promise<unknown> {
         try {
             const set = await kept.key(send, clock, optional(step['kid']), algorithm);
             found.push({ asked, key: JSON.parse(set.only()?.toPublicJson() ?? 'null') as unknown });
+        } catch (error) {
+            if (!(error instanceof Failure)) {
+                throw error;
+            }
+            found.push({ asked, failed: error.kind });
+        }
+    }
+    return found;
+}
+
+/** The metadata of `https://id.example` asked for step by step, each step answered by its own `answer`. */
+async function discoveryKept(input: Fields): Promise<unknown> {
+    fields(input, ['steps', ...TIMES]);
+    const kept = new ProviderMetadata(
+        WellKnown.OPENID_CONFIGURATION,
+        'https://id.example',
+        Object.fromEntries(
+            TIMES.filter((name) => input[name] !== undefined).map((name) => [
+                name,
+                Number(input[name]),
+            ]),
+        ),
+    );
+    const found: unknown[] = [];
+    for (const value of list(input['steps'])) {
+        const step = fields(value, ['at', 'answer']);
+        let asked = false;
+        const send = () => {
+            asked = true;
+            if ((step['answer'] ?? null) === null) {
+                throw new Error('nothing answered');
+            }
+            return response(fields(step['answer'], ['status', 'headers', 'body']));
+        };
+        const clock = new StoppedClock(new Date(text(step['at'])));
+        try {
+            const metadata = await kept.metadata(send, clock);
+            found.push({ asked, token_endpoint: metadata.tokenEndpoint() ?? null });
         } catch (error) {
             if (!(error instanceof Failure)) {
                 throw error;

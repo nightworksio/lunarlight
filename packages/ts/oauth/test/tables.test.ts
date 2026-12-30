@@ -16,6 +16,7 @@ import {
     MOST_STATE_CHARS,
     MOST_VERIFIER_CHARS,
     ProviderKeys,
+    ProviderMetadata,
     SHORTEST,
     SLOWER,
 } from '../src/index.ts';
@@ -42,6 +43,10 @@ describe('the bounds, the waits and the claims', () => {
             KEYS_MOST: ProviderKeys.MOST,
             KEYS_MOST_BYTES: new Limits().mostBytes(),
             KEYS_MOST_KEYS: new Limits().mostKeys(),
+            METADATA_BETWEEN: ProviderMetadata.BETWEEN,
+            METADATA_LAST: ProviderMetadata.LAST,
+            METADATA_LEAST: ProviderMetadata.LEAST,
+            METADATA_MOST: ProviderMetadata.MOST,
             MOST_ANSWER_BYTES,
             MOST_ANSWER_DEPTH: MOST_DEPTH,
             MOST_CALLBACK_BYTES,

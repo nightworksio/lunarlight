@@ -70,6 +70,11 @@ itself: the caller hands over the endpoint, the clock and what sends.
   read for the issuer that was asked: every endpoint it names held to the rule
   below, or only those the caller names (`readEndpoints`), so a service that
   names an endpoint the caller never sends to is still read.
+- `ProviderMetadata` fetches an issuer's `Metadata` from where its
+  `WellKnown` says, and keeps it as `ProviderKeys` keeps a set: `metadata`
+  answers the kept copy, one request at a time and no sooner than thirty
+  seconds after the last; the kept copy is used while none can be fetched,
+  for a week, so a provider out of reach for a while stops no sign-in.
 - `ProviderKeys` fetches the keys an OpenID provider signs with (RFC 7517)
   from the `jwks_uri` of its `Metadata`, with the `Send` it is handed, and
   keeps them as long as the answer's `Cache-Control` says, within a least and

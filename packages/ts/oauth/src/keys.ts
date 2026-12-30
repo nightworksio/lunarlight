@@ -94,7 +94,7 @@ function among(keys: JwkSet, { id, algorithm }: Wanted): JwkSet | Failure {
  * Whether less than `lasts` seconds have passed from `at` to `now`. A clock set back to before `at`
  * cannot say how much has, so it is none that has not.
  */
-function within(at: number, now: number, lasts: number): boolean {
+export function within(at: number, now: number, lasts: number): boolean {
     return at <= now && now - at < lasts * 1000;
 }
 
@@ -205,7 +205,7 @@ export class ProviderKeys {
             url: SecretText.of(uri),
             headers: [['Accept', SecretText.of(ACCEPTED)]],
             mostBytes: limits.mostBytes(),
-            carries: place(uri),
+            carries: place(uri, JWKS_URI),
         });
     }
 
@@ -359,12 +359,13 @@ export class ProviderKeys {
 }
 
 /**
- * The host of `uri`, as a request is held to one: by a secret bound to it, of which a request keeps
- * the name and the hosts alone. The keys are no secret; what is held is where they come from.
+ * The host of `uri`, as a request is held to one: by a secret named `name` bound to it, of which a
+ * request keeps the name and the hosts alone. What is fetched there is no secret; what is held is
+ * where it comes from. A refusal names `name` as its endpoint.
  */
-function place(uri: string): readonly Carried[] {
+export function place(uri: string, name: string): readonly Carried[] {
     // An origin is a scheme and an authority, whose host and port are read.
-    const [scheme, authority] = based(uri, false, 'loopback', JWKS_URI).origin().split('://') as [
+    const [scheme, authority] = based(uri, false, 'loopback', name).origin().split('://') as [
         string,
         string,
     ];
@@ -373,8 +374,8 @@ function place(uri: string): readonly Carried[] {
     try {
         bound = Bound.of([host]);
     } catch {
-        throw new Failure('bad_url', { fault: 'host', endpoint: JWKS_URI });
+        throw new Failure('bad_url', { fault: 'host', endpoint: name });
     }
     const held = scheme === 'http' ? bound.overPlain() : bound;
-    return SecretText.of(Secret.named(JWKS_URI, uri).boundTo(held)).carried();
+    return SecretText.of(Secret.named(name, uri).boundTo(held)).carried();
 }

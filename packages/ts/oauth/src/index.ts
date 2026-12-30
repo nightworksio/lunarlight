@@ -35,6 +35,8 @@
  *   challenge of its PKCE {@link Verifier}, and {@link callback}, the code it comes back with.
  * - {@link WellKnown} and {@link Metadata}: where a service publishes what it is, and that read for
  *   the issuer that was asked.
+ * - {@link ProviderMetadata}, that metadata fetched and kept, as the keys are below: so a provider
+ *   out of reach for a while stops no sign-in, as the kept metadata is used until its last.
  * - {@link ProviderKeys}, the keys an OpenID provider signs with (RFC 7517), fetched from the
  *   `jwks_uri` of its metadata with the `Send` it is handed, and kept: one request at a time, a least
  *   time between two whoever asks, and the kept set used until its last while no other can be
@@ -83,6 +85,7 @@ export type { Preview } from './preview.ts';
 export { Held, LONGEST, MARGIN } from './held.ts';
 export { type Asking, Introspector } from './introspection.ts';
 export { type Keeping, ProviderKeys } from './keys.ts';
+export { type KeepingMetadata, ProviderMetadata } from './kept-metadata.ts';
 export type { HttpRequest, HttpResponse, Send } from '@nightworksio/lunarlight-http';
 export type { Random } from '@nightworksio/lunarlight-bytes';
 export { DRAWN_BYTES, MOST_STATE_CHARS, MOST_VERIFIER_CHARS, State, Verifier } from './pkce.ts';
