@@ -99,4 +99,24 @@ class WithholderTest {
                 "refused https://" + Secret.REDACTED + "@host.example tail",
                 Withholder.STANDARD.excerpt(ended, 256));
     }
+
+    @Test
+    void aJwtBehindAGluedNameOrAJsonEscapeIsWithheldAndItsRunReadOnce() {
+        String token = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl";
+        Withholder withholder = Withholder.STANDARD;
+        String marker = Secret.REDACTED;
+        assertEquals("cookie session-" + marker, withholder.withheld("cookie session-" + token));
+        assertEquals("my_app-session_" + marker, withholder.withheld("my_app-session_" + token));
+        assertEquals(
+                "{\\u0022jwt\\u0022:\\u0022" + marker + "\\u0022}",
+                withholder.withheld("{\\u0022jwt\\u0022:\\u0022" + token + "\\u0022}"));
+        for (String kept : List.of("a_b-c_d-" + token, "\\u002" + token, "x1234" + token)) {
+            assertEquals(kept, withholder.withheld(kept), "a token glued to a word was taken");
+        }
+        for (String run :
+                List.of("-eyJ_eyJ".repeat(100_000), "a-eyJhbGciOiIifQ".repeat(50_000) + ".eyJ")) {
+            assertTimeoutPreemptively(
+                    LONGEST, () -> assertEquals(run, withholder.withheld(run)), "a glued run");
+        }
+    }
 }
