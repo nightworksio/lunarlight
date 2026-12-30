@@ -1,63 +1,7 @@
 // What IDNA2008 and UTS #46 ask of each character a label may hold, read once from the files the
-// Rust crate reads, as it reads them.
+// Rust crate reads, as it reads them: `unicode`'s tables, each set read by its `Runs`.
 
-import { IDNA, UTS46 } from './data.ts';
-
-/** A set of code points, as runs in order that do not overlap. */
-export class Runs {
-    readonly #runs: readonly (readonly [number, number])[];
-
-    private constructor(runs: readonly (readonly [number, number])[]) {
-        this.#runs = runs;
-    }
-
-    /**
-     * The runs of `words`, each `first-last` or one code point alone. The file is the crate's own,
-     * and a word that is no run is left out, which the tests of the tables would show.
-     */
-    static read(words: readonly string[]): Runs {
-        const runs: [number, number][] = [];
-        for (const word of words) {
-            const ends = word.split('-');
-            const from = point(String(ends[0]));
-            const to = point(String(ends.at(-1)));
-            if (ends.length <= 2 && from !== undefined && to !== undefined) {
-                runs.push([from, to]);
-            }
-        }
-        return new Runs(runs);
-    }
-
-    /** The set that holds nothing. */
-    static none(): Runs {
-        return new Runs([]);
-    }
-
-    /** The runs it holds, for its tests. */
-    runs(): readonly (readonly [number, number])[] {
-        return this.#runs;
-    }
-
-    /** Whether it holds the code point `code`. */
-    has(code: number): boolean {
-        let low = 0;
-        let high = this.#runs.length;
-        while (low < high) {
-            const middle = Math.floor((low + high) / 2);
-            if (Number(this.#runs[middle]?.[1]) < code) {
-                low = middle + 1;
-            } else {
-                high = middle;
-            }
-        }
-        return Number(this.#runs[low]?.[0]) <= code;
-    }
-}
-
-/** A code point written in hexadecimal. */
-function point(word: string): number | undefined {
-    return /^[0-9a-f]+$/iu.test(word) ? Number.parseInt(word, 16) : undefined;
-}
+import { after, IDNA, pointOf, Runs, UTS46 } from '@nightworksio/lunarlight-unicode';
 
 /**
  * The classes of RFC 5893's Bidi rule, by their names in the file, and `other` for every class the
@@ -265,7 +209,7 @@ function targets(words: readonly string[]): Targets {
                 .slice(at + 1)
                 .split('+')
                 .flatMap((part) => {
-                    const code = point(part);
+                    const code = pointOf(part);
                     return code === undefined ? [] : [code];
                 });
             read.push([run[0], run[1], codes]);
@@ -276,16 +220,6 @@ function targets(words: readonly string[]): Targets {
 
 /** What the run of `runs` that holds `code` maps it to, where one holds it. */
 function targetOf(runs: Targets, code: number): readonly number[] | undefined {
-    let low = 0;
-    let high = runs.length;
-    while (low < high) {
-        const middle = (low + high) >>> 1;
-        if (Number(runs[middle]?.[1]) < code) {
-            low = middle + 1;
-        } else {
-            high = middle;
-        }
-    }
-    const run = runs[low];
+    const run = runs[after(runs, code)];
     return run !== undefined && run[0] <= code ? run[2] : undefined;
 }

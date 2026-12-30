@@ -241,12 +241,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // reference resolved and a query decoded `http`'s, the lines `lines`' and the address held
     // as a secret `secret`'s.
     hls: 6_300,
-    // What a label may hold: `unicode`'s tables for IDNA2008, near 12,200 of it, and the
-    // characters UTS #46's mapping keeps, near 4,900, with the rules of a U-label, the joiners, the
-    // Bidi rule and Normalization Form C, near 2,600; Punycode is `shared`'. Raised for the
-    // characters the mapping writes as others, near 33,000, with `toAscii`, its options and the
-    // id of each refusal.
-    idna: 55_000,
+    // What a label may hold, read from `unicode`'s tables: the rules of a U-label, the joiners, the
+    // Bidi rule and Normalization Form C, near 2,600 of it; Punycode is `shared`'. Raised for UTS
+    // #46's mapping, with `toAscii`, its options and the id of each refusal.
+    idna: 11_000,
     // Addresses and ranges read step for step as the Rust crate reads them, IANA's special-purpose
     // registries, whole, which are near 900 of it, and whether an address is public. Raised for
     // the ranges whose addresses are not, as a list in order.

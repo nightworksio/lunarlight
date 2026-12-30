@@ -41,8 +41,8 @@ the tables of Unicode. The rest of the layer is in [L0 base](l0.md).
   a name as an `IdnaError` of the crate's kinds; `uLabel`, `aLabel`,
   `bidiDomain`; and `keptAsAscii`, whether `to_ascii` by `Options::new()`
   gives a host name of ASCII back as it is written, which is all
-  `secret` asks of a host on a list. It holds its copies of `unicode`'s
-  `idna.txt` and `uts46.txt` to the files, and `schema`'s, `secret`'s
+  `secret` asks of a host on a list. It reads `unicode`'s `idna.txt` and
+  `uts46.txt` from the `unicode` package, and `schema`'s, `secret`'s
   and `url`'s packages read through it.
 - A refusal is an `Error` of one kind (`disallowed`, `punycode`,
   `hyphen`, `mark`, `normalization`, `joiner`, `bidi`, `std3`,
