@@ -79,7 +79,7 @@ What is here:
   made where none is, or by `Founding` from `Files`, however many,
   in one step, which `Ensuring` makes only where it is not
   there, removed, or on GitHub moved to a commit, forced or only
-  forward; a set of files written by `Writing`, which reads each, asks
+  forward, or by `MovingFrom` to any commit only from the one its caller names; a set of files written by `Writing`, which reads each, asks
   the caller what is `Wanted` of it, and commits those that change,
   each only where it is still as it was read, `MOST_CHANGED` a commit;
   many files read in one GraphQL query by `ReadingTexts`, each

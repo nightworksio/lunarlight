@@ -241,7 +241,10 @@ impl Repository {
     /// The flow that moves the branch `name` to the commit `to`, its full
     /// sha, and reads it as it was moved: only to a commit that follows on
     /// from where it is, unless `force` says to move it wherever it is, as
-    /// a caller that keeps a branch of its own sets it back.
+    /// a caller that keeps a branch of its own sets it back. `force` writes
+    /// over whatever the branch is at, so a caller that read it first moves
+    /// it by [`move_branch_from`](Self::move_branch_from), from the commit
+    /// it read alone.
     ///
     /// GitHub alone moves a branch. GitLab and Forgejo only remove one and
     /// make it again, between which another may write to it.

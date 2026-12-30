@@ -98,8 +98,21 @@ pub(super) fn identified(response: &Response) -> Result<String, Error> {
     standing(response).map(|repository| repository.id)
 }
 
+/// The node id of the repository `response` answers [`reading`] with, and
+/// the commit its branch is at, or nothing where it has no such branch.
+///
+/// # Errors
+///
+/// As [`standing`] says.
+pub(super) fn standing_at(response: &Response) -> Result<(String, Option<String>), Error> {
+    standing(response).map(|repository| {
+        let at = repository.reference.map(|reference| reference.target.oid);
+        (repository.id, at)
+    })
+}
+
 /// The move of `branch` of the repository of the node id `id` from `head`
-/// alone to `commit`.
+/// alone to `commit`, which follows on from it.
 pub(super) fn onto(
     repository: &Repository,
     id: &str,
@@ -107,13 +120,27 @@ pub(super) fn onto(
     head: &str,
     commit: &str,
 ) -> Request {
+    moved(repository, id, branch, (head, commit), false)
+}
+
+/// The move of `branch` of the repository of the node id `id` from the
+/// first commit of `from_to` alone to the second, which follows on from it
+/// unless `force` says it may be any commit: `beforeOid` keeps the move to
+/// a branch still at the first either way.
+pub(super) fn moved(
+    repository: &Repository,
+    id: &str,
+    branch: &str,
+    (head, commit): (&str, &str),
+    force: bool,
+) -> Request {
     let input = json!({
         "repositoryId": id,
         "refUpdates": [{
             "name": format!("{HEADS}{branch}"),
             "beforeOid": head,
             "afterOid": commit,
-            "force": false,
+            "force": force,
         }],
     });
     request(repository.api(), MOVE, &json!({ "input": input }))

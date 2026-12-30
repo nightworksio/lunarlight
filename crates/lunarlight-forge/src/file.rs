@@ -36,6 +36,7 @@ mod many;
 mod moving;
 mod orphan;
 mod set;
+mod swap;
 mod texts;
 
 use author::Signed;
@@ -51,6 +52,7 @@ pub use known::{
 pub use many::{FileRead, ReadingFiles};
 pub use orphan::{Ensured, Ensuring, Orphaning};
 pub use set::{MOST_WRITTEN, Wanted, WriteError, Writing};
+pub use swap::MovingFrom;
 pub use texts::{FileAt, MOST_TEXTS, ReadingTexts};
 
 /// The most bytes of a file's path read: as long a path as git and the
