@@ -18,6 +18,8 @@ problem = ["dep:lunarlight-problem"]
 # The widths a whole number's `format` names, as a generator of types reads
 # them.
 lunarlight-codegen.workspace = true
+# A type's name written into the fragment of a reference to it.
+lunarlight-encoding.workspace = true
 # Each schema read, its references moved, and the document written.
 lunarlight-json.workspace = true
 # The format a misspelt one most likely meant.
