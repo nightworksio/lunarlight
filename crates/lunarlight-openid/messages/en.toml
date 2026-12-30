@@ -1,0 +1,148 @@
+# Why an OpenID Connect ID token, or another signed token that says who
+# presented it, was refused. The issuer is whoever made the token.
+
+# Why a token was refused, for whoever runs the program that read it.
+
+[refused.malformed]
+note = "What is the token, or a part of it, by its name in the protocol."
+message = "the {$what} is not in its form"
+arguments.what = { kind = "text", shown = "public", holds = "name" }
+
+[refused.wrong_signature]
+note = "A key checks the signature a token carries."
+message = "no key verifies the token"
+
+[refused.outside_tolerance]
+note = "The timing is one of the messages under `timing`, the end of this sentence."
+message = "the token's time is not accepted: it {$timing}"
+arguments.timing = { kind = "message", shown = "public" }
+
+[refused.unusable_key]
+note = "The keys are the issuer's, published as a JSON Web Key Set."
+message = "a key is not written the way the issuer's keys are written"
+
+[refused.unknown_key]
+note = "The token says which key signed it."
+message = "the token names a key that is not known here"
+
+[refused.algorithm]
+note = "The token is a signed text, a JSON Web Token, that says who presented it."
+message = "the token is signed with an algorithm that is not accepted"
+
+[refused.critical]
+note = "The header is the first part of the token, whose members say how it is signed."
+message = "the token marks a member of its header as critical, an extension that is not understood"
+
+[refused.unfit_key]
+note = "RSA is the name of a kind of key and stays as it is; the rules are the program's own."
+message = "the key the token names is not one for its algorithm, or is shorter than the RSA keys the rules take"
+
+[refused.wrong_issuer]
+note = "The token says who made it."
+message = "the token was issued by someone else"
+
+[refused.wrong_audience]
+note = "The token says who it was made for."
+message = "the token was issued for someone else"
+
+[refused.wrong_nonce]
+note = "The token belongs to one attempt to sign in."
+message = "the token was issued for another sign-in"
+
+[refused.stale_sign_in]
+note = "The program asks for a recent sign-in."
+message = "the token says the user signed in longer ago than is accepted"
+
+[refused.wrong_claim]
+note = "A claim is a thing the token says, by its name in the token, such as sub."
+message = "the token carries no accepted value of the claim {$what}"
+arguments.what = { kind = "text", shown = "public", holds = "name" }
+
+# What a token's time is, the end of the sentence that begins with 'the
+# token's time is not accepted: it'.
+
+[timing.expired]
+note = "Its time is too long ago."
+message = "has expired"
+
+[timing.not_yet]
+note = "It holds from a later time."
+message = "is not valid yet"
+
+[timing.issued_ahead]
+note = "Its time is later than that of the machine that read it."
+message = "was issued ahead of this clock"
+
+[timing.backward]
+note = "Its two times are in the wrong order."
+message = "expires before it was issued"
+
+[timing.too_long]
+note = "The time from its issue to its end is too long."
+message = "is valid for longer than is accepted"
+
+[timing.no_expiry]
+note = "The time it ends is missing."
+message = "says no time it expires"
+
+[timing.no_issue]
+note = "The time it was made is missing."
+message = "says no time it was issued"
+
+[timing.not_whole]
+note = "Times are written as a count of seconds since the start of 1970."
+message = "says a time that is not a whole number of seconds from 1970"
+
+# What the log of a refused token has, and nobody who presented it reads.
+
+[detail.refused]
+note = "What was wrong with the token, and then what to correct, each a message of its own."
+message = "{$refused}: {$correct}"
+arguments.refused = { kind = "message", shown = "private" }
+arguments.correct = { kind = "message", shown = "public" }
+
+# The three sentences of the problem a refused token is explained as.
+
+[explained.refused.what]
+note = "What happened, for every reason a token is refused."
+message = "A signed token was refused."
+
+[explained.refused.means]
+note = "Whoever presented the token is not taken to be who it says."
+message = "Nobody was signed in by it."
+
+[explained.refused.todo.presenter]
+note = "Whoever presented the token reads this, and may have forged it, so it says nothing of what was wrong."
+message = "If the issuer did issue it, have whoever runs the program read its log."
+
+[explained.refused.todo.key]
+note = "The keys are the issuer's, published at the address its configuration names."
+message = "Fetch the issuer's keys again, not more than once in a while."
+
+[explained.refused.todo.clock]
+note = "The machine is the one the program runs on."
+message = "Check that the clock of this machine is right."
+
+[explained.refused.todo.timing]
+note = "The issuer is whoever made the token."
+message = "If the issuer did issue it, have it write each time as whole seconds from 1970, an expiry after the time it issues, and no longer a lifetime than is accepted."
+
+[explained.refused.todo.critical]
+note = "An extension is a member of the token's header that has to be understood."
+message = "If the issuer did issue it, have it sign without critical extensions: none is understood here."
+
+[explained.refused.todo.unfit_key]
+note = "RSA is the name of a kind of key and stays as it is."
+message = "Check that the issuer's keys say what each is for, and that its RSA keys are as long as the rules take."
+
+[explained.refused.todo.sign_in]
+note = "The user is whoever the token is about."
+message = "Have the user sign in again."
+
+[explained.refused.todo.claim]
+note = "A claim is a thing the token says, and a pattern what the program accepts of it."
+message = "If the issuer did issue it, check the patterns its claims are held to."
+
+[explained.refused.todo.rules]
+note = "The rules are what the program asks of a token: its issuer, its audience and its algorithms."
+message = "If the issuer did issue it, check the rules the token is held to against what the issuer says of its tokens."

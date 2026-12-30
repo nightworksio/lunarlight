@@ -154,6 +154,7 @@ lunarlight-number = { path = "crates/lunarlight-number", version = "0.0.0" }
 lunarlight-oauth = { path = "crates/lunarlight-oauth", version = "0.0.0" }
 lunarlight-oci = { path = "crates/lunarlight-oci", version = "0.0.0" }
 lunarlight-open = { path = "crates/lunarlight-open", version = "0.0.0" }
+lunarlight-openid = { path = "crates/lunarlight-openid", version = "0.0.0" }
 lunarlight-pace = { path = "crates/lunarlight-pace", version = "0.0.0" }
 lunarlight-parts = { path = "crates/lunarlight-parts", version = "0.0.0" }
 lunarlight-places = { path = "crates/lunarlight-places", version = "0.0.0" }

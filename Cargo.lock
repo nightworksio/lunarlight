@@ -4042,6 +4042,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-openid"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-crypto-rustcrypto",
+ "lunarlight-encoding",
+ "lunarlight-glob",
+ "lunarlight-json",
+ "lunarlight-problem",
+ "lunarlight-said",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "serde_json",
+]
+
+[[package]]
 name = "lunarlight-pace"
 version = "0.0.0"
 dependencies = [

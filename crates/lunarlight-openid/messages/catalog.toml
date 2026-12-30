@@ -1,0 +1,17 @@
+# What the messages beside this file are of. The format is lunarlight-catalog's.
+prefix = "openid"
+# What a problem says to whoever called, in English.
+sentences = ["explained"]
+
+[features]
+detail = ["problem"]
+explained = ["problem"]
+
+[[written]]
+language = "rust"
+file = "src/messages.rs"
+
+[[written]]
+language = "typescript"
+file = "../../packages/ts/openid/src/messages.ts"
+groups = ["refused", "timing"]
