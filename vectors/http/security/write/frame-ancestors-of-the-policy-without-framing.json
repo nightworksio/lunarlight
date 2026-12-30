@@ -1,0 +1,45 @@
+{
+  "component": "http",
+  "case": "security/write/frame-ancestors-of-the-policy-without-framing",
+  "input": {
+    "security": {
+      "csp": [
+        [
+          "frame-ancestors",
+          [
+            "self",
+            {
+              "host": "A.example"
+            }
+          ]
+        ],
+        [
+          "default-src",
+          [
+            "self"
+          ]
+        ]
+      ],
+      "without": [
+        "framing"
+      ],
+      "encrypted": false
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "content-security-policy",
+        "frame-ancestors 'self' a.example; default-src 'self'"
+      ],
+      [
+        "x-content-type-options",
+        "nosniff"
+      ],
+      [
+        "referrer-policy",
+        "same-origin"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "component": "http",
+  "case": "security/write/what-a-page-asks-over-tls-its-trusted-types-and-where-it-reports",
+  "input": {
+    "security": {
+      "csp": [
+        [
+          "report-to",
+          [
+            "csp-endpoint"
+          ]
+        ],
+        [
+          "trusted-types",
+          [
+            "dompurify",
+            "Lit#html=1_/@.%"
+          ]
+        ],
+        [
+          "require-trusted-types-for",
+          []
+        ],
+        [
+          "upgrade-insecure-requests",
+          []
+        ],
+        [
+          "default-src",
+          [
+            "self"
+          ]
+        ]
+      ],
+      "encrypted": true
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "content-security-policy",
+        "default-src 'self'; upgrade-insecure-requests; require-trusted-types-for 'script'; trusted-types dompurify Lit#html=1_/@.%; report-to csp-endpoint; frame-ancestors 'none'"
+      ],
+      [
+        "strict-transport-security",
+        "max-age=31536000"
+      ],
+      [
+        "x-content-type-options",
+        "nosniff"
+      ],
+      [
+        "referrer-policy",
+        "same-origin"
+      ],
+      [
+        "x-frame-options",
+        "DENY"
+      ]
+    ]
+  }
+}

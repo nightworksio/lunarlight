@@ -1,0 +1,34 @@
+{
+  "component": "http",
+  "case": "security/write/trusted-types-alone-required",
+  "input": {
+    "security": {
+      "csp": [
+        [
+          "require-trusted-types-for",
+          []
+        ]
+      ],
+      "without": [
+        "framing"
+      ],
+      "encrypted": false
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "content-security-policy",
+        "require-trusted-types-for 'script'"
+      ],
+      [
+        "x-content-type-options",
+        "nosniff"
+      ],
+      [
+        "referrer-policy",
+        "same-origin"
+      ]
+    ]
+  }
+}

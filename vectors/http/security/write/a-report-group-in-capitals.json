@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "security/write/a-report-group-in-capitals",
+  "input": {
+    "security": {
+      "csp": [
+        [
+          "report-to",
+          [
+            "CSP"
+          ]
+        ]
+      ],
+      "encrypted": true
+    }
+  },
+  "expect": {
+    "error": "name"
+  }
+}

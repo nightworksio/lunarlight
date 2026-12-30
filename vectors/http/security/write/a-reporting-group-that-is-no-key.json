@@ -1,0 +1,18 @@
+{
+  "component": "http",
+  "case": "security/write/a-reporting-group-that-is-no-key",
+  "input": {
+    "security": {
+      "reporting": [
+        [
+          "a b",
+          "https://r.example/"
+        ]
+      ],
+      "encrypted": true
+    }
+  },
+  "expect": {
+    "error": "name"
+  }
+}
