@@ -5,6 +5,7 @@
 //! file is for, which reads the number or the date it needs. A caller that
 //! is that program, and holds a file to TOML whole, asks here.
 
+use lunarlight_bytes::decimal;
 use lunarlight_calendar::days_in;
 
 /// What a value written without quotes is, where it is spelt as TOML
@@ -152,10 +153,7 @@ fn number(text: &str, length: usize) -> Option<i64> {
     if text.len() != length {
         return None;
     }
-    text.bytes().try_fold(0_i64, |written, digit| {
-        let digit = char::from(digit).to_digit(10)?;
-        written.checked_mul(10)?.checked_add(i64::from(digit))
-    })
+    decimal(text, i64::MAX.unsigned_abs()).and_then(|written| i64::try_from(written).ok())
 }
 
 /// Whether `part` is two digits that write `most` or less.
