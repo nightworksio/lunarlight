@@ -25,6 +25,7 @@ go get github.com/nightworksio/lunarlight-go
 | [`cassette`](cassette/README.md) | Cassettes of HTTP exchanges: read, scrubbed, replayed and recorded. |
 | [`egress`](egress/README.md) | Where a connection may be made, judged by a policy before it is made. |
 | [`trace`](trace/README.md) | Traces, metrics and logs as OpenTelemetry carries them, each text through a redactor. |
+| [`http`](http/README.md) | Byte ranges: a `Range` written and read, and a `Content-Range` answered and held to what was asked. |
 
 Every answer is the engine's: the answer of the Rust crates, the PHP
 extension and the TypeScript packages to the vectors they share, which
