@@ -79,28 +79,31 @@ that grow past a bound are refused before they are expanded.
 <!-- from: crates/lunarlight-yaml/src/lib.rs -->
 
 ```rust
-use lunarlight_yaml::Options;
-use lunarlight_yaml::edit::{Scalar, put, set};
+use lunarlight_yaml::{Options, Scalar, Yaml};
 
 let text = "# Where the service is reached.\nservice:\n  url: http://a:80 # inside\n";
-let options = Options::new();
-let changed = set(text, &["service", "url"], Scalar::Text("http://b:80"), &options)?;
-assert_eq!(changed, "# Where the service is reached.\nservice:\n  url: http://b:80 # inside\n");
-let added = put(&changed, &["service", "port"], Scalar::Integer(80), &options)?;
-assert!(added.ends_with("  url: http://b:80 # inside\n  port: 80\n"));
+let mut yaml = Yaml::read(text, &Options::new())?;
+yaml.set(&["service", "url"], Scalar::Text("http://b:80"))?;
+assert_eq!(yaml.text(), "# Where the service is reached.\nservice:\n  url: http://b:80 # inside\n");
+yaml.put(&["service", "port"], Scalar::Integer(80))?;
+assert!(yaml.text().ends_with("  url: http://b:80 # inside\n  port: 80\n"));
 ```
 
-`push`, `insert_at` and `remove_at` add an item to a sequence and take one
-out in the same way, with every comment around it kept.
+A `Yaml` is read once and keeps its document between edits, so an edit
+reads only the text it writes. `push`, `insert_at` and `remove_at` add an
+item to a sequence and take one out in the same way, with every comment
+around it kept.
 
-<!-- from: packages/ts/yaml/test/edit.test.ts -->
+<!-- from: packages/ts/yaml/test/file.test.ts -->
 
 ```ts
-expect(set(KEPT, ['app-x', 'main', 'base_url'], 'http://other:8001')).toBe(
-    KEPT.replace('http://app-x:8001 #', 'http://other:8001 #'),
-);
-const other = ['app-y', 'main', 'base_url'];
-expect(set(KEPT, other, "http://it's:1")).toContain("base_url: 'http://it''s:1'\n");
+const text = '# kept\nhosts:\n  - a\nport: 80\n';
+const file = Yaml.read(text);
+file.set(['port'], 81n);
+file.push(['hosts'], 'b');
+file.insertAt(['hosts'], 0, 'z');
+file.removeAt(['hosts'], 1);
+file.put(['service', 'url'], 'http://b');
 ```
 
 See the [crate README](../../crates/lunarlight-yaml/README.md),
