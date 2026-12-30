@@ -9,7 +9,7 @@
 #
 # It builds the Python extension's wheels and source distribution and each
 # Python package, which PyPI takes by trusted publishing once they may be
-# uploaded, from 0.1.0 (the job pypi), and the Go module, which its own
+# uploaded, from 0.1.0 (the jobs pypi), and the Go module, which its own
 # repository takes from 0.1.0 (the job go-publish). So does the Swift package's
 # (swift-publish), whose engine is attached here, and Maven Central takes the
 # JVM packages (maven-publish).
@@ -269,28 +269,41 @@ jobs:
           if-no-files-found: error
 
   # PyPI, by trusted publishing, which uv publish asks for: the run proves
-  # to PyPI which workflow of which repository it is, and no token is kept. Nothing is uploaded
+  # to PyPI which workflow of which repository it is, and no token is kept.
+  # Each distribution is a job of its own, in an environment of its own,
+  # because PyPI holds one pending publisher to one repository, workflow and
+  # environment, and takes no more than three pending at once: a project
+  # PyPI does not hold yet fails alone, and is published by running the
+  # failed jobs again once its publisher is added. Nothing is uploaded
   # before 0.1.0, as no crate is published before it: every pyproject.toml
-  # says `Private :: Do Not Upload`, which PyPI refuses to take, and this
-  # job uploads only where none says it.
+  # says `Private :: Do Not Upload`, which PyPI refuses to take, and a job
+  # uploads only where its own does not say it.
   pypi:
     if: ${{ inputs.tag && contains(format(' {0} ', inputs.registries), ' pypi ') && !startsWith(inputs.tag, 'check-v') && !startsWith(github.event.release.tag_name, 'check-v') }}
     needs: [python-wheels, python-packages]
+    name: pypi ${{ matrix.package }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: pypi
+    environment: pypi-${{ matrix.package }}
     permissions:
       contents: read
       id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [native, cassette, cloudevents, doctor, egress, locale, messageformat, problem, redact, secret, statement, trace, webhook]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag }}
           persist-credentials: false
       - id: gate
+        env:
+          PACKAGE: ${{ matrix.package }}
         run: |
           set -euo pipefail
-          if grep -l 'Private :: Do Not Upload' bindings/python/pyproject.toml packages/python/*/pyproject.toml; then
+          if [ "$PACKAGE" = native ]; then manifest=bindings/python/pyproject.toml; else manifest="packages/python/${PACKAGE}/pyproject.toml"; fi
+          if grep -l 'Private :: Do Not Upload' "$manifest"; then
             echo "upload=" >> "$GITHUB_OUTPUT"
           else
             echo "upload=yes" >> "$GITHUB_OUTPUT"
@@ -303,8 +316,12 @@ jobs:
           merge-multiple: true
       - if: steps.gate.outputs.upload == 'yes'
         run: .github/scripts/install-tool.sh uv
+      # A distribution's files are named by its project, with the hyphen a
+      # wheel's name cannot hold made an underscore.
       - if: steps.gate.outputs.upload == 'yes'
-        run: uv publish --trusted-publishing always dist/*
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: uv publish --trusted-publishing always dist/lunarlight_"${PACKAGE}"-*
 
   # The Go module as it is published (go.sh module): its packages without
   # their tests, the engine built from the tag, which the tests answer the
