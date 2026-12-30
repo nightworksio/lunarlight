@@ -2,10 +2,10 @@
   "component": "directive",
   "case": "read/doc-comments",
   "input": {
-    "tool": "phpstan",
+    "tool": "lint",
     "texts": [
-      "*\n * Reads it.\n * @phpstan-ignore-next-line argument.type\n * phpstan-disable\n ",
-      "* @phpstan-ignore return.type (it is checked) "
+      "*\n * Reads it.\n * @lint-ignore-next-line argument.type\n * lint-disable\n ",
+      "* @lint-ignore return.type (it is checked) "
     ]
   },
   "expect": {
