@@ -7,6 +7,10 @@
 //! A page of the keys under a prefix is a list Deno is asked to begin after the
 //! cursor's key and to end one entry past the page, in Deno's own order: that of
 //! the keys' parts, each compared byte by byte.
+//!
+//! A batch of up to 100 writes is one atomic operation, a check and a set or a
+//! delete for each. Deno says only that a check failed, so each key is read
+//! after to name the one that moved.
 
 #![forbid(unsafe_code)]
 

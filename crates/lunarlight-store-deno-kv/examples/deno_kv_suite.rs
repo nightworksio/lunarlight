@@ -4,7 +4,7 @@
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod suite {
     use js_sys::Function;
-    use lunarlight_store::{Cursor, Kv as _, PageSize, StoreError, Versionstamp};
+    use lunarlight_store::{Cursor, Kv as _, PageSize, StoreError, Together, Versionstamp, Write};
     use lunarlight_store_deno_kv::DenoKv;
     use lunarlight_testkit::conformance::{
         kv_conformance, lease_conformance, limit_conformance, reads_a_page_alone,
@@ -64,8 +64,9 @@ mod suite {
     }
 
     /// Whether the versionstamp of a key, in upper case, is held: answers
-    /// `not held` where a write and a delete that name it are not made, and
-    /// what happened otherwise. Deno reads a check's digits in either case.
+    /// `not held` where a write, a delete and a batch that name it are not
+    /// made, and what happened otherwise. Deno reads a check's digits in
+    /// either case.
     #[wasm_bindgen]
     pub async fn respelled(opened: JsValue) -> String {
         let kv = DenoKv::new(opened);
@@ -88,17 +89,36 @@ mod suite {
         };
         let upper = Versionstamp(stamp.0.to_uppercase());
         let set = kv.set_if(&key, vec![0], Some(upper.clone())).await;
-        let deleted = kv.delete_if(&key, upper).await;
+        let deleted = kv.delete_if(&key, upper.clone()).await;
+        let made = ["respelled".to_owned(), "made".to_owned()];
+        let batch = vec![
+            Write::Set {
+                key: made.clone(),
+                value: vec![0],
+                expected: None,
+            },
+            Write::Delete {
+                key: key.to_vec(),
+                expected: upper,
+            },
+        ];
+        let together = kv.write_together(batch).await;
+        let moved = Together::Moved {
+            place: 1,
+            key: key.to_vec(),
+        };
+        let unmade = kv.get(&made).await;
         let there = kv.get(&key).await;
         let kept = there
             .as_ref()
             .ok()
             .and_then(Option::as_ref)
             .is_some_and(|there| there.value == [value] && there.versionstamp == stamp);
-        if set == Ok(None) && deleted == Ok(false) && kept {
+        let batched = together == Ok(moved) && unmade == Ok(None);
+        if set == Ok(None) && deleted == Ok(false) && batched && kept {
             "not held".to_owned()
         } else {
-            format!("held: {set:?} {deleted:?} {there:?}")
+            format!("held: {set:?} {deleted:?} {together:?} {unmade:?} {there:?}")
         }
     }
 

@@ -5,7 +5,7 @@ use std::future::Future;
 
 use js_sys::{Array, Object, TypeError, Uint8Array};
 use lunarlight_store::{
-    Current, Cursor, Kv, Page, PageSize, Pair, Stamped, StoreError, Versionstamp,
+    Current, Cursor, Kv, Page, PageSize, Pair, Stamped, StoreError, Together, Versionstamp, Write,
 };
 use lunarlight_store_js::{member, message};
 use send_wrapper::SendWrapper;
@@ -47,6 +47,10 @@ extern "C" {
     async fn commit(this: &Atomic) -> Result<JsValue, JsValue>;
 }
 
+/// The most checks Deno takes in one atomic operation, one for each write of a
+/// batch.
+const CHECKED: usize = 100;
+
 /// A Deno KV store.
 ///
 /// Deno holds a value of up to 64 KiB and refuses a larger one. A key or a value
@@ -57,6 +61,10 @@ extern "C" {
 /// byte by byte as UTF-8. Deno hands over the value of each key it lists, so a page
 /// has the values of its own keys read by the host, and none of them is copied out
 /// of it.
+///
+/// A batch of up to 100 writes is one atomic operation, a check and a set or a
+/// delete for each, which Deno commits whole or not at all. Its keys and values
+/// are up to 800 KiB together, and a larger batch is refused.
 pub struct DenoKv {
     store: SendWrapper<Store>,
 }
@@ -109,6 +117,65 @@ impl DenoKv {
 }
 
 impl DenoKv {
+    /// The one atomic operation of `writes`, committed: the versionstamp Deno
+    /// gave every set, or nothing where a check failed.
+    fn committed(
+        &self,
+        writes: &[Write],
+    ) -> impl Future<Output = Result<Option<Versionstamp>, StoreError>> + Send + use<> {
+        let store = self.store.clone();
+        let asked: Vec<_> = writes
+            .iter()
+            .map(|write| {
+                let expected = write
+                    .expected()
+                    .map_or(JsValue::NULL, |stamp| JsValue::from_str(&stamp.0));
+                let value = match write {
+                    Write::Set { value, .. } => Some(Uint8Array::from(value.as_slice())),
+                    Write::Delete { .. } => None,
+                };
+                (parts(write.key()), expected, value)
+            })
+            .collect();
+        let asked = SendWrapper::new(asked);
+        SendWrapper::new(async move {
+            let atomic = store.atomic().map_err(failed)?;
+            let written = async {
+                for (key, expected, value) in asked.iter() {
+                    atomic.check(&object(&[("key", key), ("versionstamp", expected)]))?;
+                    match value {
+                        Some(value) => atomic.set(key, value),
+                        None => atomic.delete(key),
+                    }?;
+                }
+                atomic.commit().await
+            };
+            match written.await {
+                // A commit whose check failed has none.
+                Ok(committed) => Ok(stamp(&committed)),
+                Err(thrown) if unheld(&thrown) => Ok(None),
+                Err(thrown) => Err(failed(thrown)),
+            }
+        })
+    }
+
+    /// What every key of `writes` is at against what it expects, read after
+    /// Deno refused them: Deno says no more than that a check failed.
+    ///
+    /// Where each key reads as expected, a key that was to be made was made
+    /// and deleted between, as no versionstamp is given again: the first that
+    /// was to be made is named.
+    async fn moved(&self, writes: &[Write]) -> Result<Together, StoreError> {
+        if let Some(moved) = Together::found(self, writes).await? {
+            return Ok(moved);
+        }
+        let made = writes.iter().position(|write| write.expected().is_none());
+        let made = made.and_then(|place| Together::moved(writes, place));
+        made.ok_or_else(|| {
+            StoreError::unavailable("Deno refused a batch whose keys are as it expects")
+        })
+    }
+
     /// What `each` makes of every entry Deno lists for `selector`, in Deno's
     /// order, and of no more than `most` of them where that is given.
     fn listed<T: 'static>(
@@ -179,6 +246,34 @@ impl Kv for DenoKv {
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
         let deleted = self.write(key, None, Some(expected)).await?;
         Ok(deleted.is_some())
+    }
+
+    fn together(&self) -> usize {
+        CHECKED
+    }
+
+    /// Every set of a committed batch is at the one versionstamp Deno gave
+    /// the commit.
+    async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
+        Write::checked(&writes, CHECKED)?;
+        if writes.is_empty() {
+            return Ok(Together::Written(Vec::new()));
+        }
+        // Deno would hold it, and no key's versionstamp is that text.
+        let respelt = writes
+            .iter()
+            .position(|write| write.expected().is_some_and(|stamp| respelled(&stamp.0)));
+        if let Some(moved) = respelt.and_then(|place| Together::moved(&writes, place)) {
+            return Ok(moved);
+        }
+        let Some(committed) = self.committed(&writes).await? else {
+            return self.moved(&writes).await;
+        };
+        let written = writes.iter().map(|write| match write {
+            Write::Set { .. } => Some(committed.clone()),
+            Write::Delete { .. } => None,
+        });
+        Ok(Together::Written(written.collect()))
     }
 
     fn list(
