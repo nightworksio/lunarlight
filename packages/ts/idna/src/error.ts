@@ -1,7 +1,7 @@
 // Why UTS #46 refuses a name, by the name each kind has in every language, and the words the Rust
 // crate says it in.
 
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message, kindsOf, saysOf } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -41,29 +41,20 @@ const SAID: Readonly<Record<Kind, () => Message>> = {
 };
 
 /** Every kind, in the order the Rust crate declares them. */
-export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
+export const KINDS: readonly Kind[] = kindsOf(SAID);
 
 /** What `kind` says. */
-export function says(kind: Kind): string {
-    return SAID[kind]().english;
-}
+export const says: (kind: Kind) => string = saysOf(SAID);
 
 /**
  * Why UTS #46 refuses a name: the kind of refusal and nothing else, so it may be printed wherever
  * the name may not.
  */
-export class IdnaError extends Error implements Says {
+export class IdnaError extends KindedError<Kind> {
     override readonly name = 'IdnaError';
-    /** What it says, in no language. */
-    readonly said: Said;
-    /** The kind's name, the same in every language. */
-    readonly kind: Kind;
 
     /** @internal */
     constructor(kind: Kind) {
-        const message = SAID[kind]();
-        super(message.english);
-        this.said = message.said;
-        this.kind = kind;
+        super(kind, SAID[kind]());
     }
 }
