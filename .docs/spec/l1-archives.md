@@ -36,8 +36,8 @@ written form are in [L1 formats](l1-formats.md).
   together (a gibibyte each, a pax header's and a long name's counted),
   a path's bytes (4096) and its depth (64). A size is held to its limit
   before its bytes are looked for.
-- A refusal is an `Error` of a `Kind` and the number of the header it
-  was found at, counted from 1: `too_many_entries`, `entry_too_large`,
+- A refusal is an `Error`, `lines`' `ByteRefusal`, of a `Kind` and at
+  `at()` the number of the header it was found at, counted from 1: `too_many_entries`, `entry_too_large`,
   `too_large`, `path_too_long`, `too_deep`, `absolute`, `parent`,
   `backslash`, `nul`, `empty_path`, `not_text`, `checksum`, `header`,
   `truncated` and `unsupported`. A sparse file, and a type of entry of a
@@ -104,8 +104,8 @@ written form are in [L1 formats](l1-formats.md).
 - A header's own checksum is held where it has one, a flag gzip keeps
   for later is `flags`, and a method that is not deflate is `method`. A
   name, a comment, a time and an extra field are read past.
-- A refusal is an `Error` of a `Kind` and a place: the first byte of the
-  input not wholly read. The kinds are `too_large`, `ratio`,
+- A refusal is an `Error`, `lines`' `ByteRefusal`, of a `Kind` and at
+  `at()` a place: the first byte of the input not wholly read. The kinds are `too_large`, `ratio`,
   `too_many_members`, `too_many_empty_blocks`, `name_too_long`, `comment_too_long`,
   `extra_too_long`, `magic`, `method`, `flags`, `header_checksum`,
   `block_type`, `stored_length`, `lengths`, `over_subscribed`,
