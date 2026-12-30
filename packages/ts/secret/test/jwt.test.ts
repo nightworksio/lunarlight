@@ -71,4 +71,23 @@ test('starts of token after token, finished or not, are read in time linear in t
     expect(withoutJwts(unfinished, MARKER)).toBe(unfinished);
     const finished = 'eyJhbGciOiIifQ.eyJ.%0A'.repeat(50_000);
     expect(withoutJwts(finished, MARKER)).toBe(`${MARKER}%0A`.repeat(50_000));
+    // Each start glued to the one before by `-` or `_` may begin a token, and the run is still read
+    // once.
+    const glued = '-eyJ_eyJ'.repeat(100_000);
+    expect(withoutJwts(glued, MARKER)).toBe(glued);
+    const named = `${'a-eyJhbGciOiIifQ'.repeat(50_000)}.eyJ`;
+    expect(withoutJwts(named, MARKER)).toBe(named);
+    const words = `${'a_'.repeat(200_000)}eyJhbGciOiIifQ.eyJ.`;
+    expect(withoutJwts(words, MARKER)).toBe(words);
+});
+
+test('a token behind a name glued to it, or after JSON’s escape, is withheld', () => {
+    const token = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl';
+    expect(withoutJwts(`cookie session-${token}`, MARKER)).toBe(`cookie session-${MARKER}`);
+    expect(withoutJwts(`my_app-session_${token}`, MARKER)).toBe(`my_app-session_${MARKER}`);
+    const escaped = (inner: string): string => `{\\u0022jwt\\u0022:\\u0022${inner}\\u0022}`;
+    expect(withoutJwts(escaped(token), MARKER)).toBe(escaped(MARKER));
+    for (const kept of [`a_b-c_d-${token}`, `\\u002${token}`, `x1234${token}`]) {
+        expect(withoutJwts(kept, MARKER)).toBe(kept);
+    }
 });
