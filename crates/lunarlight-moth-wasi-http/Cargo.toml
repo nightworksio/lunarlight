@@ -25,6 +25,8 @@ lunarlight-rand = { workspace = true, features = ["system"] }
 wasip2.workspace = true
 
 [dev-dependencies]
+# The clock the tests of the log's lines read the time by.
+lunarlight-clock.workspace = true
 # The headers a request's body is announced in, which the tests of how
 # much of it is asked for set.
 http.workspace = true

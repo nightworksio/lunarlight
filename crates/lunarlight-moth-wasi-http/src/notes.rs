@@ -90,5 +90,28 @@ pub fn worked<C: Send + Sync + 'static>(app: &App<C>) -> Option<Line> {
     Some(app.host_line(Level::Error, &line))
 }
 
+/// Names each piece of work a handler of `app` left that the instance's end
+/// leaves undone, as the work after its answer was cut where it waited, and
+/// tells each so, all of it done now as the instance ends once its entry
+/// returns: the lines that say so, none where every piece was done.
+#[must_use]
+pub fn unfinished<C: Send + Sync + 'static>(app: &App<C>) -> Vec<Line> {
+    let unfinished = app.undone();
+    let mut lines: Vec<Line> = unfinished
+        .names()
+        .iter()
+        .map(|name| {
+            let line = format!("the work `{name}` a handler left was not done");
+            app.host_line(Level::Warning, &line)
+        })
+        .collect();
+    if let Some(Err(stalled)) = unfinished.telling().map(run) {
+        let line =
+            format!("telling the work handlers left that it was not done was cut: {stalled}");
+        lines.push(app.host_line(Level::Error, &line));
+    }
+    lines
+}
+
 #[cfg(test)]
 mod tests;

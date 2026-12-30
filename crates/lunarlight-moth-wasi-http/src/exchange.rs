@@ -15,7 +15,7 @@ use wasip2::http::types::{Fields, IncomingBody, OutgoingBody, OutgoingResponse};
 use wasip2::io::poll::Pollable;
 use wasip2::io::streams::{InputStream, OutputStream, StreamError};
 
-use crate::notes::{self, worked};
+use crate::notes::{self, unfinished, worked};
 use crate::reading::{PART, any, asked, went};
 use crate::until::Until;
 
@@ -62,6 +62,7 @@ impl<C: Send + Sync + 'static> Exchange<C> {
         if let Some(line) = worked(&app) {
             notes::write(std::io::stderr(), &[line]);
         }
+        notes::write(std::io::stderr(), &unfinished(&app));
     }
 }
 

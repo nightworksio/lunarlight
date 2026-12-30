@@ -2,7 +2,15 @@ use std::convert::Infallible;
 use std::fmt;
 use std::sync::Mutex;
 
-use lunarlight_moth::{After, Feature, Then};
+use std::future::Future;
+use std::num::NonZeroUsize;
+use std::task::{Context, Poll};
+
+use lunarlight_clock::SystemClock;
+use lunarlight_moth::handover::HostBody;
+use lunarlight_moth::{
+    After, BodySource, Feature, Later, Leave, PolledTimer, Refusal, Taken, Then, Unread,
+};
 use lunarlight_secret::Secret;
 
 use super::*;
@@ -175,4 +183,51 @@ fn the_work_after_an_answer_is_done_and_a_line_says_where_it_was_cut() {
             .starts_with("the work after an answer was cut: "),
         "{line}"
     );
+}
+
+/// A body of nothing, there whole.
+struct Nothing;
+
+impl HostBody for Nothing {
+    type Pieces = Self;
+
+    fn whole(self, taken: Taken) -> impl Future<Output = Result<Vec<u8>, Unread>> + Send {
+        std::future::ready(Ok(taken.into_body()))
+    }
+
+    fn pieces(self) -> Self {
+        self
+    }
+}
+
+impl BodySource for Nothing {
+    fn poll_piece(&mut self, _: &mut Context<'_>) -> Poll<Option<Result<Vec<u8>, Unread>>> {
+        Poll::Ready(None)
+    }
+}
+
+/// Leaves work that waits for what never comes.
+async fn stuck(leave: Leave) -> Result<&'static str, Refusal> {
+    leave
+        .place()?
+        .leave("stuck", std::future::pending(), |_| async {});
+    Ok("left")
+}
+
+#[test]
+fn the_work_a_handler_left_that_the_end_leaves_undone_is_named_once() {
+    let app = App::new(()).later(Later::new(NonZeroUsize::MIN));
+    let app = app.post("/", stuck).unwrap();
+    assert_eq!(unfinished(&app), Vec::<Line>::new());
+    let request = http::Request::post("/").header("host", "localhost");
+    let (head, ()) = request.body(()).unwrap().into_parts();
+    let timer = PolledTimer(SystemClock);
+    let handed = run(app.answer_from(head, Nothing, timer, None)).unwrap();
+    assert_eq!(handed.response.status(), 200);
+    assert!(worked(&app).is_some(), "the work waits, and is cut");
+    let lines = unfinished(&app);
+    let texts: Vec<&str> = lines.iter().map(Line::text).collect();
+    assert_eq!(texts, ["the work `stuck` a handler left was not done"]);
+    assert_eq!(lines[0].level(), Level::Warning);
+    assert!(unfinished(&app).is_empty(), "each is named once");
 }

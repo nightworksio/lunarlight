@@ -45,6 +45,10 @@
 //! that is held, since the instance ends with the handler. Work that waits
 //! for what never comes is cut, and `worked` says so in a line.
 //!
+//! The work a handler leaves through a `Leave` is started among it, and cut
+//! at its deadline. Each piece the instance's end leaves undone is named by
+//! `unfinished`, a line each, and told so before the handler returns.
+//!
 //! # Its lines
 //!
 //! Each line the host writes of itself passes through the application's
@@ -71,7 +75,7 @@ mod exchange;
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod until;
 
-pub use notes::{shipped, started, worked, write};
+pub use notes::{shipped, started, unfinished, worked, write};
 
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 pub use component::{noting_panics, panicked, readied};

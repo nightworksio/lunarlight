@@ -47,6 +47,10 @@ Then it does the work the application does once it has answered, as all
 that is held, since the instance ends with the handler. Work that waits
 for what never comes is cut, and `worked` says so in a line.
 
+The work a handler leaves through a `Leave` is started among it, and cut
+at its deadline. Each piece the instance's end leaves undone is named by
+`unfinished`, a line each, and told so before the handler returns.
+
 ## Its lines
 
 Each line the host writes of itself passes through the application's
