@@ -5,9 +5,106 @@
 
 import * as said from '@nightworksio/lunarlight-said';
 
+/** The message is one sent over HTTP. The component is the name of a part of it, such as a header's, and whoever signed wrote it. */
+export function baseMissing(component: string): said.Message {
+    return new said.Message('signature.base.missing', `the message has no ${component}, which the signature covers`, [
+        said.privately('component', said.text(component)),
+    ]);
+}
+
+/** The message is one sent over HTTP. The component is the name of a part of it, such as a header's, and whoever signed wrote it. */
+export function baseBroken(component: string): said.Message {
+    return new said.Message('signature.base.broken', `the message's ${component} holds a line break, so it cannot be signed`, [
+        said.privately('component', said.text(component)),
+    ]);
+}
+
+/** The message is one sent over HTTP. The component is the name of a part of it, a header's. A dictionary is one of the forms a header is written in, of names with a value each. */
+export function baseNotADictionary(component: string): said.Message {
+    return new said.Message('signature.base.not_a_dictionary', `the message's ${component} is not a dictionary`, [
+        said.privately('component', said.text(component)),
+    ]);
+}
+
+/** The component is the name of a part of a message sent over HTTP, such as a header's, and whoever signed wrote it. */
+export function baseRepeated(component: string): said.Message {
+    return new said.Message('signature.base.repeated', `the signature covers ${component} twice`, [
+        said.privately('component', said.text(component)),
+    ]);
+}
+
+/** A structured field is a header written in one of a few forms, and a parameter one of the values in it. */
+export function baseUnwritable(): said.Message {
+    return new said.Message('signature.base.unwritable', 'a parameter cannot be written in a structured field');
+}
+
 /** The target is the address a request was sent to. User information is a name and a password written before the host. */
 export function target(): said.Message {
     return new said.Message('signature.target', "the request's target is not an absolute URI with a host and no user information");
+}
+
+/** The message is one sent over HTTP. None of its signatures is one the receiver looks for. */
+export function shownUnsigned(): said.Message {
+    return new said.Message('signature.shown.unsigned', 'the message carries no such signature');
+}
+
+/** The field is the name of a header a signature is sent in. */
+export function shownTooLong(field: string, most: number | bigint): said.Message {
+    const given = [
+        said.publicly('field', said.text(field)),
+        said.publicly('most', said.whole(most)),
+    ];
+    if (String(most) === '1') {
+        return new said.Message('signature.shown.too_long', `the ${field} field holds more than the 1 byte read`, given);
+    }
+    return new said.Message('signature.shown.too_long', `the ${field} field holds more than the ${most} bytes read`, given);
+}
+
+/** The field is the name of a header a signature is sent in. A dictionary is one of the forms a header is written in, of names with a value each. */
+export function shownMalformed(field: string): said.Message {
+    return new said.Message('signature.shown.malformed', `the ${field} field is not a dictionary`, [
+        said.publicly('field', said.text(field)),
+    ]);
+}
+
+/** A component is a part of a message a signature covers, and one that is derived is worked out from the message, such as its method. */
+export function shownComponent(): said.Message {
+    return new said.Message('signature.shown.component', 'the signature covers a component that is not derived');
+}
+
+/** A parameter says something of the signature, such as when it was made. */
+export function shownParameter(): said.Message {
+    return new said.Message('signature.shown.parameter', 'a parameter of the signature is not of its type');
+}
+
+/** A message names each of its signatures by a label. */
+export function shownNoSignature(): said.Message {
+    return new said.Message('signature.shown.no_signature', 'no signature travels under its label');
+}
+
+/** An algorithm is a way to sign. */
+export function shownAlgorithm(): said.Message {
+    return new said.Message('signature.shown.algorithm', "the signature names another algorithm than its key's");
+}
+
+/** A nonce is a value that is used once, so that a message that is sent again is found. */
+export function shownUnnonced(): said.Message {
+    return new said.Message('signature.shown.unnonced', 'the signature carries no nonce');
+}
+
+/** It is said of a signature of a message sent over HTTP. */
+export function shownUndated(): said.Message {
+    return new said.Message('signature.shown.undated', 'the signature does not say when it was made');
+}
+
+/** It is said of a signature of a message sent over HTTP. */
+export function shownUnexpiring(): said.Message {
+    return new said.Message('signature.shown.unexpiring', 'the signature does not say when it expires');
+}
+
+/** It is said of a signature of a message sent over HTTP. */
+export function shownLasting(): said.Message {
+    return new said.Message('signature.shown.lasting', 'the signature lasts longer than allowed');
 }
 
 /** It is said of a signature of a message sent over HTTP. The component is the name of a part of the message the receiver asks to be signed, such as a header's. */
