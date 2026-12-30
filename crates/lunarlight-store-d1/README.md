@@ -9,6 +9,10 @@ has the binding: anywhere else this crate is empty.
 Every transaction is run by the database's primary, so its reads are never
 old. A session of D1's Sessions API may read a replica, and is refused.
 
+D1 keeps a row of up to 2,000,000 bytes, `MOST_ROW`, which `most_bytes`
+says, so a key-value store over it keeps a value of that less the rest of
+its row.
+
 ## Where its suites run
 
 The suites of every SQL database run over D1 inside workerd, under
