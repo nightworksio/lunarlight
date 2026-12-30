@@ -30,9 +30,8 @@
 //! target's with [`Profile::held_to`], which refuses a mark, a bullet or
 //! a rule that could write a mention or a link of its own.
 //!
-//! With the `testing` feature, which is off by default, `inert` judges
-//! whether a message a profile wrote is inert, for a caller's tests and
-//! fuzz targets.
+//! `lunarlight-testkit`'s `markdown` feature judges whether a message a
+//! profile wrote is inert, for a caller's tests and fuzz targets.
 //!
 //! The Markdown is read as [`parse`](crate::parse) reads it, within the
 //! profile's [`Limits`](crate::Limits), as `CommonMark` with GitHub's
@@ -48,8 +47,8 @@ mod events;
 pub(crate) mod examples;
 mod held;
 mod html;
-#[cfg(any(test, feature = "testing"))]
-pub mod inert;
+#[cfg(test)]
+mod judged;
 mod lenient;
 mod profile;
 

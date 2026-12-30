@@ -4,7 +4,7 @@ use lunarlight_testkit::Seeded;
 
 use super::*;
 use crate::chat::examples::{all, backslash, html, piped, plain};
-use crate::chat::inert::check as inert;
+use crate::chat::judged::check as inert;
 use crate::chat::{Fences, Measure};
 
 mod lazy;
@@ -528,7 +528,7 @@ fn every_part_of_a_cut_code_block_is_fenced() {
 fn hostile_texts_are_cut_into_inert_parts_that_fit_and_keep_every_grapheme_whole() {
     let mut seed = Seeded::new(0x0DDB_1A5E_5BAD_5EED);
     for _ in 0..400 {
-        let markdown = crate::chat::tests::hostile(&mut seed, 16);
+        let markdown = lunarlight_testkit::inert::hostile(&mut seed, 16);
         let limit = usize::try_from(seed.number() % 64 + 24).unwrap();
         for profile in all() {
             let profile = room(profile, limit, limit);
@@ -731,7 +731,7 @@ fn a_character_no_part_holds_is_a_part_of_its_own() {
 fn under_the_last_resort_every_part_fits_but_a_character_of_its_own() {
     let mut seed = Seeded::new(0x5EED_1A57_2E50_2777);
     for _ in 0..300 {
-        let markdown = crate::chat::tests::hostile(&mut seed, 16);
+        let markdown = lunarlight_testkit::inert::hostile(&mut seed, 16);
         let limit = usize::try_from(seed.number() % 24).unwrap();
         for profile in all() {
             let profile = room(profile, limit, limit).last_resort(LastResort::Cut);
