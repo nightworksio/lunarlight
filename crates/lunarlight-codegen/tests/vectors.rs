@@ -394,7 +394,7 @@ mod runner {
             .entry
             .as_deref()
             .unwrap_or_else(|| documents.first().map_or("", |(name, _)| *name));
-        let model = Schema::read_all(entry, &documents, &Limits::new())
+        let model = Schema::read_all(entry, &documents, Limits::new())
             .and_then(|schema| schema.model())
             .unwrap();
         let mut generator = Generator::new(language(&input.language));

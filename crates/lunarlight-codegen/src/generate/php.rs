@@ -450,6 +450,8 @@ fn kind(value: &Constant) -> &'static str {
         Constant::Number(written) if whole(written) => "int",
         Constant::Number(_) => "float",
         Constant::String(_) => "string",
+        // A constant of a kind this generator does not know is any value.
+        _ => "mixed",
     }
 }
 
@@ -463,6 +465,8 @@ fn constant(value: &Constant) -> String {
         Constant::Number(written) if whole(written) => written.clone(),
         Constant::Number(_) => "float".to_owned(),
         Constant::String(text) => documented(text),
+        // A constant of a kind this generator does not know is any value.
+        _ => "mixed".to_owned(),
     }
 }
 

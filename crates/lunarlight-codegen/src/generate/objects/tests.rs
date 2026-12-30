@@ -13,14 +13,9 @@ fn of(text: &str, name: &str) -> Option<Vec<String>> {
 fn object(fields: &[(&str, bool)], rest: Rest) -> Type {
     let fields = fields
         .iter()
-        .map(|(name, required)| Field {
-            name: (*name).to_owned(),
-            ty: Type::String(None),
-            required: *required,
-            doc: None,
-        })
+        .map(|(name, required)| Field::new((*name).to_owned(), Type::String(None), *required))
         .collect();
-    Type::Inline(Box::new(Shape::Struct(Struct { fields, rest })))
+    Type::Inline(Box::new(Shape::Struct(Struct::new(fields, rest))))
 }
 
 #[test]
