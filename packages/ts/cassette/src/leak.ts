@@ -9,14 +9,14 @@ import type { Gate } from '@nightworksio/lunarlight-redact';
 
 import { bytesOf } from './body.ts';
 import type { Header, Recording } from './cassette.ts';
-import { carries, masked } from './credentials.ts';
+import { carries, masked, withholds } from './credentials.ts';
 import { type Rewrite, rewritten } from './json.ts';
 
 /**
  * Each place in `recording` that holds one of the secrets `gate` looks for, or a credential in the
- * clear. It says where, and never what.
+ * clear but in the headers `shown`, which a test keeps. It says where, and never what.
  */
-export function leaks(gate: Gate, recording: Recording): string[] {
+export function leaks(gate: Gate, recording: Recording, shown: readonly string[] = []): string[] {
     const found: string[] = [];
     recording.exchanges.forEach(({ request, answer }, index) => {
         if (gate.finds(utf8(request.url))) {
@@ -25,7 +25,7 @@ export function leaks(gate: Gate, recording: Recording): string[] {
         const messages = typeof answer === 'string' ? [request] : [request, answer];
         messages.forEach(({ headers, body }, response) => {
             const of = response === 0 ? 'request' : 'response';
-            for (const name of held(gate, headers)) {
+            for (const name of held(gate, headers, shown)) {
                 found.push(`exchange ${index}, in a header of the ${of}: ${name}`);
             }
             const bytes = bytesOf(body) ?? new Uint8Array();
@@ -43,11 +43,11 @@ export function listed(lines: readonly string[]): string {
 }
 
 /** The name of each of `headers` that holds a secret, or a credential in the clear. */
-function held(gate: Gate, headers: readonly Header[]): string[] {
+function held(gate: Gate, headers: readonly Header[], shown: readonly string[]): string[] {
     return headers
         .filter(
             ([name, value]) =>
-                (carries(name) && masked(name, value) !== value) ||
+                (carries(name, shown) && masked(name, value) !== value) ||
                 gate.finds(utf8(`${name}: ${value}`)),
         )
         .map(([name]) => name);
@@ -57,7 +57,7 @@ function held(gate: Gate, headers: readonly Header[]): string[] {
 const TOLD: Rewrite = {
     text: (text) => text,
     takes: () => false,
-    announces: carries,
+    announces: withholds,
 };
 
 /** Whether `body` is JSON that tells of a header and holds its credential: `{"name": "Cookie", …}`. */
