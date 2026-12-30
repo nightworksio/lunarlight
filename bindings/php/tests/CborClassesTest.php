@@ -168,6 +168,10 @@ final class CborClassesTest extends TestCase
             self::assertSame('unsorted', $refused->kind());
             self::assertSame(3, $refused->at);
             self::assertSame("a map's key is written before the key it follows, at byte 3", $refused->getMessage());
+            self::assertSame(
+                ['id' => 'cbor.at', 'arguments' => ['what' => ['id' => 'cbor.unsorted', 'arguments' => []], 'at' => 3]],
+                $refused->said(),
+            );
             self::assertSame(InvalidArgumentException::class, get_parent_class($refused));
         }
         try {
@@ -177,6 +181,7 @@ final class CborClassesTest extends TestCase
             self::assertNull($refused->at);
             self::assertSame(Reason::TooLong, $refused->reason);
             self::assertSame('the CBOR is longer than is read', $refused->getMessage());
+            self::assertSame(['id' => 'cbor.too_long', 'arguments' => []], $refused->said());
         }
         try {
             Document::read("\x00\x00");

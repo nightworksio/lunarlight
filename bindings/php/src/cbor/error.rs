@@ -190,8 +190,7 @@ impl CborError {
     pub(crate) fn thrown(error: lunarlight_cbor::Error) -> PhpException {
         let unknown = failure::uncased(error.kind());
         let at = error.position().map(whole);
-        let made = Reason::of(error.reason())
-            .map(|reason| Made::new(Self { reason, at }, error.to_string()));
+        let made = Reason::of(error.reason()).map(|reason| Made::of(Self { reason, at }, &error));
         made.map_or(unknown, Made::thrown)
     }
 }
