@@ -138,6 +138,31 @@ The marker is quoted only where it stands for the value alone, and in
 up to `longest_line`, so a cut within a list changes nothing; a longer line
 is one marker, as any is.
 
+After `key=` with no space, a value in a query, where a `?` or an `&` is
+before the key on its line, ends at a space, `&`, `;`, a quote or an
+escape (`\n`, `\"`). Elsewhere it ends at a space, `&`, an escape, or a
+quote of a kind that is before the key on its line. A `;` ends it there
+only before a space, the line's end or the next `name=`.
+
+Under a key that is not a flag and is spelled as no word is (joined by `_`
+or `-`, or with a capital within it, and not `…pass`), or is the `pass` of
+an account, that value goes on past a space, to the line's end, `&`, that
+quote or the space before the next `name=`.
+
+A key behind an `=` written escaped, one of `ESCAPED_EQUALS` in any case,
+has its value read as in a query, and `ESCAPED_AMPERSAND` ends it too.
+
+After a flag named for a key, the next word is a value where a space or a
+comma is before it, it is not one of `BETWEEN`, it starts with none of `:`,
+`=` and `>`, it is no `name=` of its own, and the line has no word of
+`PROSE`. Elsewhere it is one where it reads as random or another flag
+follows it. A long flag of `LOGINS` takes any `name:password` where the
+line has a command of `LOGIN_COMMANDS`, and one of a single letter where
+it has `curl`.
+
+A value below its key takes at most `MOST_BELOW` lines with something on
+them. The next such line goes as `overlong`, and ends the value.
+
 A `report` is an object of the rules that fired and how often. Its rules are
 in the order of their names, by their bytes of UTF-8, and a vector writes them
 in that order.

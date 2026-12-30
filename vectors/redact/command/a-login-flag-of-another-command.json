@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "command/a-login-flag-of-another-command",
+  "input": {
+    "text": "wget --user me:hunter2 https://x.example\nlftp --user me:hunter2 ftp.example\ngit --proxy-user me:hunter2 x\nwget -U agent:1.0 x"
+  },
+  "expect": {
+    "ok": {
+      "text": "wget --user [REDACTED] https://x.example\nlftp --user [REDACTED] ftp.example\ngit --proxy-user [REDACTED] x\nwget -U agent:1.0 x",
+      "report": {
+        "key:password": 3
+      }
+    }
+  }
+}

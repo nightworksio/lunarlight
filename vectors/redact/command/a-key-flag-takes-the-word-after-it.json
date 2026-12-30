@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "command/a-key-flag-takes-the-word-after-it",
+  "input": {
+    "text": "docker login -u bob --password correcthorsebattery\ntool --token later\ntool --password or --token and\ntool --secret id=npmrc,src=.npmrc\ntool --password = hunter2"
+  },
+  "expect": {
+    "ok": {
+      "text": "docker login -u bob --password [REDACTED]\ntool --token [REDACTED]\ntool --password or --token and\ntool --secret id=npmrc,src=.npmrc\ntool --password = [REDACTED]",
+      "report": {
+        "key:password": 2,
+        "key:token": 1
+      }
+    }
+  }
+}

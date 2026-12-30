@@ -21,7 +21,12 @@
       "git commit --no-verify -m 'a token gesture'",
       "PWD=/srv/app OLDPWD=/srv pwd=~/work",
       "docker build --secret id=npmrc,src=.npmrc .",
-      "cp -p a b; rsync -u a:b c:d"
+      "cp -p a b; rsync -u a:b c:d",
+      "wget -U 'Mozilla/5.0 (rv:109.0) Gecko' https://x.example",
+      "git push -u origin feature:main",
+      "Pass --password if you need one, as the docs say.",
+      "Set the --token option to your own.",
+      "The --secret option is read from a file."
     ]
   },
   "expect": {
