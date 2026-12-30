@@ -26,7 +26,9 @@
   "expect": {
     "ok": {
       "proof": "signed",
-      "id": "hubspot:dc75c1e9f1781f56dc3b634517c2f60247ec2a268fcb45e6805e94a000943201"
+      "id": "hubspot:dc75c1e9f1781f56dc3b634517c2f60247ec2a268fcb45e6805e94a000943201",
+      "key": null,
+      "digest": "e1b96b4feca9e6993b9115fca050bc6516154dfde886bec54e440462f779e90c"
     }
   }
 }

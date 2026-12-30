@@ -24,7 +24,9 @@
   "expect": {
     "ok": {
       "proof": "signed",
-      "id": "slack:825d85f1380c13692f843f77083a8bbf4bc9df455f355b153a64590c7cc195e1"
+      "id": "slack:825d85f1380c13692f843f77083a8bbf4bc9df455f355b153a64590c7cc195e1",
+      "key": null,
+      "digest": "390eeeff8d0cb7c9f6ecf8a88c3df6452fea0914eb02f64844369f3758d8d330"
     }
   }
 }

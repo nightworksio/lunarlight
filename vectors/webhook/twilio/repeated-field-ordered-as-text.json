@@ -22,7 +22,9 @@
   "expect": {
     "ok": {
       "proof": "signed",
-      "id": "twilio:8bd3fcabbf06b7dff0152ed3bca75b4a532d6b37e7f26279e3e602ef0bd34e3f"
+      "id": "twilio:8bd3fcabbf06b7dff0152ed3bca75b4a532d6b37e7f26279e3e602ef0bd34e3f",
+      "key": null,
+      "digest": "37b8be22c581ab635d0bf220c5703702af3cbaf046be469fb6d750c97b9ef914"
     }
   }
 }

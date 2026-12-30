@@ -29,7 +29,9 @@
   "expect": {
     "ok": {
       "proof": "signed",
-      "id": "standard_webhooks_asymmetric:msg_2KWPBgLlAfxdpx2AI54pPJ85f4W"
+      "id": "standard_webhooks_asymmetric:msg_2KWPBgLlAfxdpx2AI54pPJ85f4W",
+      "key": "ep_2fVZdC8Kx9TR4ZoCqHWt3NnLgRb",
+      "digest": "ffd5f0ed5228b358391c6f74d3de12f4b03c6f492ebfac215c6b3dd7220cbe33"
     }
   }
 }
