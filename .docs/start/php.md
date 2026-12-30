@@ -90,7 +90,8 @@ discovered, so requiring the package changes no log on its own.
 Each [component page](../components/README.md) shows its PHP beside its
 Rust. The extension carries these:
 
-- secrets and keys: `secret`, `redact`, `crypto`, `token`, `webhook`;
+- secrets and keys: `secret`, `redact`, `crypto`, `token`,
+  `openid`, `webhook`;
 - formats: `json`, `yaml`, `toml`, `csv`, `cbor`, `ical`, `jsonld`,
   `cloudevents`, `codeowners`, `statement`, `ident`;
 - the network: `http`, `egress`, `socket`, `ip`, `sse`, `crawl`, `webpush`,
