@@ -277,7 +277,7 @@ type ContentRange struct {
 	Complete    uint64
 	HasComplete bool
 	// Written is the value as every language writes it.
-	Written     string
+	Written string
 }
 
 // contentRead is a Content-Range as the engine writes it.
