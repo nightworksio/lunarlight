@@ -16,8 +16,6 @@ use tokio::net::TcpListener;
 use tokio::sync::watch;
 
 use crate::connections::{Connections, GRACE, Terms};
-#[cfg(feature = "tls")]
-use crate::doors::Serves;
 use crate::doors::{Beside, Opening};
 use crate::error::HostError;
 use crate::jobs;
@@ -109,7 +107,7 @@ impl Server {
     #[cfg(feature = "tls")]
     #[must_use]
     pub fn tls(mut self, tls: Tls) -> Self {
-        self.opening.first = Serves::Tls(tls);
+        self.opening.tls(tls);
         self
     }
 
@@ -118,7 +116,7 @@ impl Server {
     /// alone. It is called once for each.
     #[must_use]
     pub fn beside(mut self, beside: Beside) -> Self {
-        self.opening.beside.push(beside);
+        self.opening.beside(beside);
         self
     }
 

@@ -20,6 +20,7 @@ use tokio::net::{TcpListener, TcpStream};
 #[cfg(feature = "tls")]
 use tokio_rustls::TlsAcceptor;
 
+use crate::ahead::Ahead;
 use crate::body::{Carrying, Sent, respond};
 use crate::connections::Protocols;
 use crate::error::HostError;
@@ -79,6 +80,9 @@ impl<C: Send + Sync + 'static> Aside for App<C> {
 pub(crate) enum Through {
     /// The process's application, in plain text.
     App,
+    /// The process's application in plain text, with what takes the
+    /// platform's own calls before it.
+    Ahead(Arc<dyn Ahead>),
     /// The process's application, over TLS the process ends.
     #[cfg(feature = "tls")]
     Tls(Arc<Secured>),
@@ -107,7 +111,7 @@ impl Through {
     /// What the host's line says it does, before the address it does it on.
     const fn said(&self) -> &'static str {
         match self {
-            Self::App => "listening on",
+            Self::App | Self::Ahead(_) => "listening on",
             #[cfg(feature = "tls")]
             Self::Tls(_) => "listening over TLS on",
             Self::Redirect(_) => "redirecting to TLS on",
@@ -375,6 +379,12 @@ impl Opening {
     #[cfg(feature = "tls")]
     pub fn tls(&mut self, tls: Tls) {
         self.first = Serves::Tls(tls);
+    }
+
+    /// Serves the application through the listener it is told, in plain
+    /// text, with `ahead` taking the platform's own calls before it.
+    pub fn ahead(&mut self, ahead: Arc<dyn Ahead>) {
+        self.first = Serves::Through(Through::Ahead(ahead));
     }
 
     /// Serves what `beside` says on a listener of its own as well.

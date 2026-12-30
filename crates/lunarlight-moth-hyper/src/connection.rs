@@ -29,7 +29,7 @@ use tokio_rustls::TlsAcceptor;
 #[cfg(feature = "tls")]
 use tokio_rustls::server::TlsStream;
 
-use crate::body::{Carrying, Sent, respond};
+use crate::body::{Carrying, Sent, respond, taken};
 use crate::clients::{Clients, Crowding};
 use crate::connections::{Connections, Protocols, Terms};
 use crate::doors::Through;
@@ -173,7 +173,8 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
 
     /// The answer to `request`, which `arrived` so, over the connection
     /// `carrying` is of, by what is served `through` its door: the
-    /// application's, unless its client holds as many places as it may.
+    /// application's, unless its client holds as many places as it may, or
+    /// the answer of what takes the platform's own calls ahead of it.
     async fn answered(
         &self,
         arrived: Arrived,
@@ -189,6 +190,11 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
         }
         if let Through::Aside(app) = through {
             return app.asked(request, carrying).await;
+        }
+        if let Through::Ahead(ahead) = &through
+            && ahead.takes(request.method(), request.uri().path())
+        {
+            return taken(&self.app, ahead.as_ref(), request, &carrying).await;
         }
         let Ok(seat) = self.asked(peer, request.headers()) else {
             return Unserved::Crowding.response().map(Sent::whole);

@@ -18,6 +18,7 @@ use crate::doors::Through;
 use crate::socket::tests::HANDSHAKE;
 use lunarlight_moth::Line;
 
+mod ahead;
 mod crowding;
 mod full;
 mod later;

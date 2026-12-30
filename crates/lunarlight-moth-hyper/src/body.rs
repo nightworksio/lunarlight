@@ -12,6 +12,7 @@ use std::task::{Context, Poll};
 use std::time::Duration;
 
 use http::header::CONNECTION;
+use http::request::Parts;
 use http::{HeaderValue, Request, Response, Version};
 use hyper::body::{Body, Bytes, Frame, SizeHint};
 use hyper::upgrade::OnUpgrade;
@@ -24,6 +25,7 @@ use lunarlight_port::{Boxed, Raced, first};
 use lunarlight_secret::SecretText;
 use tokio::sync::watch;
 
+use crate::ahead::Ahead;
 use crate::notes::Notes;
 use crate::open::{Holding, Open};
 use crate::places::{Place, Places};
@@ -147,6 +149,69 @@ where
         response.headers_mut().insert(CONNECTION, close);
     }
     carried(response, carrying, upgrade, place, &written)
+}
+
+/// The answer `ahead` gives `request`, which it takes, its body read as
+/// [`respond`] reads one for `app`: within the application's limit and the
+/// time `carrying` gives it, and refused as the application refuses one
+/// that cannot be read.
+pub(crate) async fn taken<C, K, B>(
+    app: &App<C, K>,
+    ahead: &dyn Ahead,
+    request: Request<B>,
+    carrying: &Carrying,
+) -> Response<Sent>
+where
+    C: Send + Sync + 'static,
+    K: Hold,
+    B: Body<Data = Bytes> + Send + 'static,
+{
+    let (parts, body) = request.into_parts();
+    let taken = app.taken(&parts.headers);
+    let response = match arrived(body, taken, carrying.body).await {
+        Ok(bytes) => ahead.answer(Request::from_parts(parts, bytes)).await,
+        Err(unread) => refused(app, parts, unread).await,
+    };
+    response.map(Sent::whole)
+}
+
+/// The bytes of `body`, read into `taken` within `within`.
+///
+/// # Errors
+///
+/// [`Unread::Broken`] where it cannot be read, cut short or written wrongly,
+/// and [`Unread::Late`] where it has not arrived in time.
+async fn arrived<B: Body<Data = Bytes>>(
+    body: B,
+    taken: Taken,
+    within: Duration,
+) -> Result<Vec<u8>, Unread> {
+    // The time is asked for once the body is waited for, so a request whose
+    // body is there, or has none, sets no timer.
+    let late = async { tokio::time::sleep(within).await };
+    match first(read(body, taken), late).await {
+        Raced::One(arrived) => arrived.map_err(|_| Unread::Broken),
+        Raced::Other(()) => Err(Unread::Late),
+    }
+}
+
+/// `app`'s refusal of the request of `parts`, whose body was `unread`.
+async fn refused<C: Send + Sync + 'static, K: Hold>(
+    app: &App<C, K>,
+    parts: Parts,
+    unread: Unread,
+) -> Response<Vec<u8>> {
+    // What is left of a late body is never read, so nothing can be sent
+    // after it: the client is told, in HTTP/1.1. HTTP/2 lets go of the one
+    // request, and has no such header.
+    let closes = unread == Unread::Late && parts.version != Version::HTTP_2;
+    let head = Request::from_parts(parts, ());
+    let mut refused = app.answer_unread(head, unread).await;
+    if closes {
+        let close = HeaderValue::from_static("close");
+        refused.headers_mut().insert(CONNECTION, close);
+    }
+    refused
 }
 
 /// How an answer written piece by piece is held to its time.

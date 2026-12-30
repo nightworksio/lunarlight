@@ -5,11 +5,12 @@
 //! and none names another.
 //!
 //! [`Server`] is a native process that opens nothing for its application,
-//! and serves it as the module [`serve`] says. A host that opens more for
-//! it, such as a database, builds its process from the parts: [`Opening`],
-//! what it serves through its listeners, [`Terms`], what each connection is
-//! held to, [`Notes`], where its lines go, [`jobs::spawned`],
-//! [`polling::poll`] and [`serve::listening`].
+//! and serves it as the module [`serve`] says.
+//!
+//! A host that opens more, such as a database, or that answers its
+//! platform's own calls, builds its process from the parts: [`Opening`],
+//! [`Terms`], [`Notes`], [`jobs::spawned`], [`polling::poll`] and
+//! [`serve::listening`].
 //!
 //! # What is here
 //!
@@ -24,6 +25,9 @@
 //!   thread of its own, and loses those its output does not take in time.
 //! - [`TokioTimer`], tokio's timer behind the clock's `Timer` port, and
 //!   [`HostError`], why a process did not serve.
+//! - [`Ahead`], what answers a platform's own calls on the port its clients'
+//!   requests arrive on, before the application, which
+//!   [`Opening::ahead`] serves.
 //!
 //! # Features
 //!
@@ -47,6 +51,7 @@
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod ahead;
 mod body;
 mod clients;
 mod connection;
@@ -71,6 +76,7 @@ mod timer;
 #[cfg(feature = "tls")]
 mod tls;
 
+pub use ahead::Ahead;
 pub use connections::{Connections, GRACE, Protocols, Terms};
 pub use doors::{At, Beside, Door, Opening};
 pub use error::HostError;
