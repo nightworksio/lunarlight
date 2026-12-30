@@ -27,4 +27,4 @@ export {
     type Special,
 } from './address.ts';
 export { SPECIAL } from './data.ts';
-export { IpError, KINDS, type Reason, says } from './error.ts';
+export { IpError, KINDS, type Kind, says } from './error.ts';

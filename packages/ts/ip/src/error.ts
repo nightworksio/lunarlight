@@ -1,4 +1,4 @@
-// Why a text is not an address or a range, by the name each reason has in every language, and the
+// Why a text is not an address or a range, by the name each kind has in every language, and the
 // words the Rust crate says it in.
 
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
@@ -6,10 +6,10 @@ import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import * as messages from './messages.ts';
 
 /** Why a text is not an address or a range. */
-export type Reason = 'empty' | 'too_long' | 'zone' | 'address' | 'prefix' | 'host_bits';
+export type Kind = 'empty' | 'too_long' | 'zone' | 'address' | 'prefix' | 'host_bits';
 
-/** What each reason says, in the order the Rust crate declares them. */
-const SAID: Readonly<Record<Reason, () => Message>> = {
+/** What each kind says, in the order the Rust crate declares them. */
+const SAID: Readonly<Record<Kind, () => Message>> = {
     empty: messages.empty,
     too_long: messages.tooLong,
     zone: messages.zone,
@@ -18,14 +18,12 @@ const SAID: Readonly<Record<Reason, () => Message>> = {
     host_bits: messages.hostBits,
 };
 
-/** Every reason, in the order the Rust crate declares them, with what it says. */
-export const KINDS: readonly (readonly [Reason, string])[] = (Object.keys(SAID) as Reason[]).map(
-    (kind) => [kind, SAID[kind]().english],
-);
+/** Every kind, in the order the Rust crate declares them. */
+export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
 
-/** What `reason` says. */
-export function says(reason: Reason): string {
-    return SAID[reason]().english;
+/** What `kind` says. */
+export function says(kind: Kind): string {
+    return SAID[kind]().english;
 }
 
 /**
@@ -36,11 +34,11 @@ export class IpError extends Error implements Says {
     override readonly name = 'IpError';
     /** What it says, in no language. */
     readonly said: Said;
-    /** The reason's name, the same in every language. */
-    readonly kind: Reason;
+    /** The kind's name, the same in every language. */
+    readonly kind: Kind;
 
     /** @internal */
-    constructor(kind: Reason) {
+    constructor(kind: Kind) {
         const message = SAID[kind]();
         super(message.english);
         this.said = message.said;
