@@ -2,9 +2,11 @@
 //! the lines each covers.
 //!
 //! A linter, a checker or a formatter is told in a comment to let a line,
-//! a region or a file be: `// lint-ignore-next-line a -- why`. Every tool
-//! reads its own in the same few forms, and a tool that reports on code
-//! needs to know what each one covers, and which cover nothing.
+//! a region or a file be: `// lint-ignore-next-line a -- why`. Many tools
+//! read theirs in the same few forms, and a tool that reports on code needs
+//! to know what each one covers, and which cover nothing. These forms are
+//! read and no tool's own beyond them: every word before ` -- ` is a rule,
+//! and only the text after it a reason.
 //!
 //! ```
 //! use lunarlight_directive::{Comment, Covers, Nothing, resolve};

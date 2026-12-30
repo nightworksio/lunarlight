@@ -78,6 +78,7 @@ fn the_reason_is_after_two_dashes_apart() {
 
 #[test]
 fn a_directive_starts_any_line_of_a_doc_comment() {
+    // A reason not after ` -- ` is read as rules.
     let text = "*\n * Reads it.\n * @lint-ignore-next-line a (why)\n * lint-disable\n ";
     assert_eq!(
         of(text),

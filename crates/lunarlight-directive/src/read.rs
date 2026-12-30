@@ -52,6 +52,11 @@ pub struct Directive {
 /// and then ` -- ` and the reason, up to the end of the line. Of the lines
 /// of a comment, the first that holds a directive is read.
 ///
+/// Anything before ` -- ` is a rule: a tool whose own reason is written
+/// another way, as `(why)` after the rules, has its words read as rules
+/// here, which no rule a caller looks for matches. Only the text after
+/// ` -- ` is a reason.
+///
 /// ```
 /// use lunarlight_directive::{Form, read};
 ///
@@ -59,6 +64,10 @@ pub struct Directive {
 /// assert_eq!(read.form, Form::IgnoreNextLine);
 /// assert_eq!(read.rules, ["a", "b"]);
 /// assert_eq!(read.reason.as_deref(), Some("it is generated"));
+///
+/// let parenthesised = lunarlight_directive::read(" lint-ignore a (why)", "lint").unwrap();
+/// assert_eq!(parenthesised.rules, ["a", "(why)"]);
+/// assert_eq!(parenthesised.reason, None);
 /// ```
 #[must_use]
 pub fn read(text: &str, tool: &str) -> Option<Directive> {
