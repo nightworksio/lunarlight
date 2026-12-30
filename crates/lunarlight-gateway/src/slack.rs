@@ -27,7 +27,9 @@ use lunarlight_json::{Document, Limits as JsonLimits, Node, Options, Value, pars
 use lunarlight_rand::{Random, draw};
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Secret, SecretText};
-use lunarlight_slack::{Refusal, is_code};
+// Where Slack's Web API is, with no `/` at its end, which the request for a
+// connection goes to where the session is told nowhere else.
+use lunarlight_slack::{API, Refusal, is_code};
 
 mod driven;
 
@@ -37,10 +39,6 @@ use crate::address::{under, wss};
 use crate::error::{Error, Reason};
 use crate::frame::{Limits, member, optional, quoted};
 use crate::lost::Lost;
-
-/// Where Slack's Web API is, with no `/` at its end, which the request for
-/// a connection goes to where the session is told nowhere else.
-pub use lunarlight_slack::API;
 
 /// The domain Socket Mode's addresses are under, the only one a session
 /// connects to unless it is told others.
@@ -105,7 +103,7 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// Slack's own [`API`], asked with no `User-Agent`, connecting only
+    /// Slack's own [`API`](lunarlight_slack::API), asked with no `User-Agent`, connecting only
     /// under [`DOMAIN`], waiting as
     /// [`Backoff::STANDARD`], greeted within [`HELLO_WITHIN`], renewing
     /// [`RENEW_BEFORE`] a connection ends, and reading within the default

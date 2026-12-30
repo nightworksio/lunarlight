@@ -99,6 +99,7 @@ lunarlight-schema = { path = "../crates/lunarlight-schema" }
 lunarlight-secret = { path = "../crates/lunarlight-secret" }
 lunarlight-signature = { path = "../crates/lunarlight-signature" }
 lunarlight-sigstore = { path = "../crates/lunarlight-sigstore" }
+lunarlight-slack = { path = "../crates/lunarlight-slack" }
 # A WebSocket's frames, read from any bytes a server sends.
 lunarlight-socket = { path = "../crates/lunarlight-socket" }
 lunarlight-sse = { path = "../crates/lunarlight-sse" }

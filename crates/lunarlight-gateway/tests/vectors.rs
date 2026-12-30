@@ -479,7 +479,7 @@ mod runner {
                 });
                 Err(HttpError::new(
                     kind,
-                    &SecretText::plain(slack::API),
+                    &SecretText::plain(lunarlight_slack::API),
                     "scripted",
                 ))
             }
