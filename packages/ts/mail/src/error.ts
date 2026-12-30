@@ -114,6 +114,11 @@ const SAID: Readonly<Record<Kind, () => Message>> = {
 /** Every kind of error. */
 export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
 
+/** What `kind` says, without where in a dialogue or what a server answered. */
+export function says(kind: Kind): string {
+    return SAID[kind]().english;
+}
+
 /** Where in a dialogue a server answered, as an error names it. */
 export type Stage =
     'greeting' | 'hello' | 'starttls' | 'auth' | 'mail' | 'recipient' | 'data' | 'message';

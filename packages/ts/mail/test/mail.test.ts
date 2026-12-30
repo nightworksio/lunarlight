@@ -56,6 +56,7 @@ test('every bound, every word and every sentence is the Rust crate’s', () => {
     expect(Object.fromEntries(KINDS.map((kind) => [kind, new MailError(kind).message]))).toEqual(
         said,
     );
+    expect(Object.fromEntries(KINDS.map((kind) => [kind, mail.says(kind)]))).toEqual(said);
 });
 
 test('an error says its stage, its recipient, its codes and its sizes, and no words of the server', () => {
