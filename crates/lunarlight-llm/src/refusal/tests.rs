@@ -15,7 +15,7 @@ type Case = (
 );
 
 /// A refusal of each provider, as its documentation writes one.
-const CASES: [Case; 22] = [
+const CASES: [Case; 27] = [
     (
         429,
         &[],
@@ -111,6 +111,38 @@ const CASES: [Case; 22] = [
         &[],
         r#"{"error":{"code":503,"message":"overloaded","status":"UNAVAILABLE"}}"#,
         Kind::Overloaded,
+    ),
+    // Each meaning Google's words have, told by a word alone where the
+    // status says no more than that the request was refused.
+    (
+        400,
+        &[],
+        r#"{"error":{"code":400,"status":"FAILED_PRECONDITION","details":[{"reason":"BILLING_DISABLED"}]}}"#,
+        Kind::Quota,
+    ),
+    (
+        400,
+        &[],
+        r#"{"error":{"code":400,"status":"PERMISSION_DENIED"}}"#,
+        Kind::Unauthorized,
+    ),
+    (
+        400,
+        &[],
+        r#"{"error":{"code":400,"status":"UNAVAILABLE"}}"#,
+        Kind::Overloaded,
+    ),
+    (
+        400,
+        &[],
+        r#"{"error":{"code":400,"details":[{"reason":"RATE_LIMIT_EXCEEDED"}]}}"#,
+        Kind::RateLimited,
+    ),
+    (
+        400,
+        &[],
+        r#"{"error":{"code":400,"status":"DEADLINE_EXCEEDED"}}"#,
+        Kind::ServerError,
     ),
     (
         429,

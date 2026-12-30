@@ -3,7 +3,8 @@
 //! Each provider names a failure its own way: Anthropic by its `error.type`
 //! and an `error_code` beside it, `OpenAI` and the chat servers by
 //! `error.type` and `error.code`, Gemini by the gRPC `status` and the
-//! `reason` of its details, Bedrock by the exception it names in
+//! `reason` of its details, which mean what `vendors` says Google's words
+//! mean to every client of Google's, Bedrock by the exception it names in
 //! `x-amzn-ErrorType` or its body, read as `aws`'s protocol reads one,
 //! and `TypeSafe` by its `detail`, a sentence, an object
 //! or a list of what failed to validate. The status alone does not tell them apart: a 429 is
@@ -28,6 +29,7 @@ use std::time::Duration;
 
 use lunarlight_aws::protocol::{error_name, throttled};
 use lunarlight_http::{Refusal, Response};
+use lunarlight_vendors::{Meaning, google};
 use serde_json::Value;
 
 use crate::answer::{json, quoted};
@@ -49,13 +51,10 @@ const QUOTA: [&str; 9] = [
 ];
 
 /// The words that say the key was refused.
-const UNAUTHORIZED: [&str; 10] = [
+const UNAUTHORIZED: [&str; 7] = [
     "authentication_error",
     "permission_error",
     "invalid_api_key",
-    "API_KEY_INVALID",
-    "UNAUTHENTICATED",
-    "PERMISSION_DENIED",
     "AccessDeniedException",
     "UnrecognizedClientException",
     "ExpiredTokenException",
@@ -63,21 +62,19 @@ const UNAUTHORIZED: [&str; 10] = [
 ];
 
 /// The words that say the provider or the model is overloaded for now.
-const OVERLOADED: [&str; 5] = [
+const OVERLOADED: [&str; 4] = [
     "overloaded_error",
     "server_is_overloaded",
-    "UNAVAILABLE",
     "ServiceUnavailableException",
     "ModelNotReadyException",
 ];
 
 /// The words that say a rate limit was reached, besides AWS's throttled
 /// errors, which `aws`'s protocol names.
-const RATE_LIMITED: [&str; 5] = [
+const RATE_LIMITED: [&str; 4] = [
     "rate_limit_error",
     "rate_limit_exceeded",
     "slow_down",
-    "RESOURCE_EXHAUSTED",
     "ServiceQuotaExceededException",
 ];
 
@@ -89,12 +86,10 @@ const TOO_LONG: [&str; 3] = [
 ];
 
 /// The words that say the provider failed on its side.
-const FAILED: [&str; 8] = [
+const FAILED: [&str; 6] = [
     "api_error",
     "timeout_error",
     "server_error",
-    "INTERNAL",
-    "DEADLINE_EXCEEDED",
     "InternalServerException",
     "ModelErrorException",
     "ModelTimeoutException",
@@ -126,8 +121,16 @@ struct Told {
 }
 
 impl Told {
+    /// Whether a word of the refusal is one of `words`.
     fn names(&self, words: &[&str]) -> bool {
         self.words.iter().any(|word| words.contains(&word.as_str()))
+    }
+
+    /// Whether a word of the refusal is one Google writes for `meaning`.
+    fn means(&self, meaning: Meaning) -> bool {
+        self.words
+            .iter()
+            .any(|word| google::meaning(word) == Some(meaning))
     }
 }
 
@@ -235,20 +238,35 @@ pub(crate) fn refused(response: &Response, limits: &Limits) -> Error {
     // What the status and headers alone say, which a word the provider
     // writes of its own can still tell otherwise.
     let by = |refusal: Refusal| response.refusal() == Some(refusal);
-    let kind = if by(Refusal::Quota) || told.names(&QUOTA) {
+    let kind = if by(Refusal::Quota) || told.names(&QUOTA) || told.means(Meaning::Quota) {
         Kind::Quota
-    } else if by(Refusal::Unauthorized) || told.names(&UNAUTHORIZED) {
+    } else if by(Refusal::Unauthorized)
+        || told.names(&UNAUTHORIZED)
+        || told.means(Meaning::Unauthorized)
+    {
         Kind::Unauthorized
-    } else if code == OVERLOADED_STATUS || by(Refusal::Overloaded) || told.names(&OVERLOADED) {
+    } else if code == OVERLOADED_STATUS
+        || by(Refusal::Overloaded)
+        || told.names(&OVERLOADED)
+        || told.means(Meaning::Overloaded)
+    {
         Kind::Overloaded
-    } else if by(Refusal::RateLimited) || busy || told.names(&RATE_LIMITED) {
+    } else if by(Refusal::RateLimited)
+        || busy
+        || told.names(&RATE_LIMITED)
+        || told.means(Meaning::RateLimited)
+    {
         Kind::RateLimited
     } else if by(Refusal::TooLarge)
         || told.names(&TOO_LONG)
         || (client && TOO_LONG_SAID.iter().any(|said| message.contains(said)))
     {
         Kind::ContextTooLong
-    } else if by(Refusal::ServerError) || told.names(&FAILED) || code == FAILED_DEPENDENCY {
+    } else if by(Refusal::ServerError)
+        || told.names(&FAILED)
+        || told.means(Meaning::Failed)
+        || code == FAILED_DEPENDENCY
+    {
         Kind::ServerError
     } else {
         Kind::Rejected

@@ -3097,6 +3097,7 @@ dependencies = [
  "lunarlight-schema",
  "lunarlight-secret",
  "lunarlight-testkit",
+ "lunarlight-vendors",
  "serde",
  "serde_json",
 ]
