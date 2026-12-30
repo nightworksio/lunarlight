@@ -72,7 +72,9 @@ fits(name, 'utf16', 255);
 
 - A length is counted in `bytes` of UTF-8, `utf16` code units, `chars`
   (code points) or `graphemes`, Unicode's extended grapheme clusters,
-  which `Intl.Segmenter` finds. `fits` stops counting once a text is past
+  which `@nightworksio/lunarlight-unicode` finds by the tables of the
+  Rust crate `lunarlight-unicode`, never by the runtime's
+  `Intl.Segmenter`. `fits` stops counting once a text is past
   the limit. A half of a character, which a string may hold and UTF-8
   cannot, counts as the U+FFFD that UTF-8 holds in its place.
 - `shortened` holds a text to a limit, cut between graphemes with the
