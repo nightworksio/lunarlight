@@ -17,8 +17,8 @@ import {
     Regions,
     set,
     Toml,
-    TomlValue,
 } from '@nightworksio/lunarlight-config';
+import { Value as TomlValue } from '@nightworksio/lunarlight-toml';
 
 const env = Dotenv.read('# Where the stack keeps its data.\nDATA=./data\n');
 env.put('TOKEN', '${OTHER}');
