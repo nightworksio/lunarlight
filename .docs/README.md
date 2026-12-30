@@ -285,6 +285,7 @@ links each layer's page:
 | [moth-locale.md](spec/moth-locale.md) | how a Moth application answers in the language of whoever reads it |
 | [moth-wiring.md](spec/moth-wiring.md) | how what a Moth application is made of is joined, and when a wire left out is found |
 | [moth-requests.md](spec/moth-requests.md) | Moth's groups, middleware, forms, redirects, files and a test's requests |
+| [site-json.md](spec/site-json.md) | `site.json`, what a release says of itself for the site, and where each of its fields is read from |
 
 [vectors/README.md](../vectors/README.md) is the contract every
 implementation passes.
