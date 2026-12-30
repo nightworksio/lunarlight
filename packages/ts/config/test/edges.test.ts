@@ -203,6 +203,22 @@ describe('a .env file', () => {
         ).toBe('B=1');
     });
 
+    test('reads a key alone as one Compose takes from its environment, and gives it its `=`', () => {
+        const file = Dotenv.read('A\n  export B  \n#C\nexport\nD=1\n');
+        expect(file.keys()).toEqual(['A', 'B', 'export', 'D']);
+        expect([file.get('A')?.text, file.get('A')?.inherits, file.get('D')?.inherits]).toEqual([
+            '',
+            true,
+            false,
+        ]);
+        file.set('B', 'x y');
+        file.put('A', '1');
+        file.rename('export', 'E');
+        file.remove('D');
+        expect(file.text).toBe('A=1\n  export B="x y"  \n#C\nE\n');
+        expect(file.get('B')?.inherits).toBe(false);
+    });
+
     test('reads a key after `export` and its blanks', () => {
         expect(Dotenv.read('xexport B=1').get('B')).toBeUndefined();
         expect(Dotenv.read('export  BC=1').get('BC')?.text).toBe('1');

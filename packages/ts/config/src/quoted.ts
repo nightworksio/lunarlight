@@ -7,9 +7,10 @@
 // and the control characters `\a`, `\b`, `\f`, `\n`, `\r`, `\t` and `\v`, and `$$` stands for one
 // `$`; any other backslash is itself. A value in single quotes is taken as written apart from `\'`.
 // Either may go on over several lines, up to its closing quote. An unquoted value ends at ` #` and
-// loses the white space before it, and `$$` stands for one `$` there too.
+// loses the white space before it, all that Unicode counts as white space, and `$$` stands for one
+// `$` there too.
 
-import { cut, trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { cut } from '@nightworksio/lunarlight-bytes';
 
 import { DotenvValue } from './value.ts';
 
@@ -117,11 +118,12 @@ export function unquoted(raw: string): DotenvValue {
 
 /**
  * The value an unquoted `text` holds, from its first character: up to ` #`, and white space at its
- * end gone. What follows is a comment, or white space before one, which is not the value's.
+ * end gone, all that Unicode counts as white space, as Compose trims it. What follows is a comment,
+ * or white space before one, which is not the value's.
  */
 export function bare(text: string): string {
     const [value] = cut(text, ' #') ?? [text];
-    return trimmedEnd(value, ' \t\r\v\f');
+    return value.replace(/\p{White_Space}+$/u, '');
 }
 
 /** The escapes a double-quoted value takes, with `\$` kept as the `$$` that stands for one `$`. */

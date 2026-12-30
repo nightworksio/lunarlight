@@ -92,9 +92,12 @@ function dotenv(how: string | undefined, input: Fields, limits: Limits): unknown
     switch (how) {
         case 'read':
             return {
-                settings: file
-                    .settings()
-                    .map(([name, held]) => ({ key: name, value: held.text, refers: held.refers })),
+                settings: file.settings().map(([name, held]) => ({
+                    key: name,
+                    value: held.text,
+                    refers: held.refers,
+                    inherits: held.inherits,
+                })),
             };
         case 'set':
             file.set(text(key), text(value));

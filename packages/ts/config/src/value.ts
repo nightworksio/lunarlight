@@ -13,12 +13,18 @@ export class DotenvValue {
      * `\$`, before `{`, a letter or `_`.
      */
     readonly refers: boolean;
+    /**
+     * Whether the file names the key alone, `KEY` on its line, so that Compose takes its value from
+     * the environment it runs in, which this package does not see. Its text is then empty.
+     */
+    readonly inherits: boolean;
     readonly #text: string;
 
     /** @internal */
-    constructor(text: string, refers: boolean) {
+    constructor(text: string, refers: boolean, inherits = false) {
         this.#text = text;
         this.refers = refers;
+        this.inherits = inherits;
     }
 
     /** The value, its quotes and escapes read, `$$` read as one `$`, and every reference as written. */
