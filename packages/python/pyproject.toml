@@ -4,7 +4,7 @@
 # `uv run pytest` runs every package's tests.
 
 [tool.uv.workspace]
-members = ["secret", "redact", "statement", "locale", "messageformat", "webhook", "trace", "cloudevents", "doctor", "egress", "cassette", "problem", "http", "schedule", "hls", "session", "token", "webauthn"]
+members = ["secret", "redact", "statement", "locale", "messageformat", "openid", "webhook", "trace", "cloudevents", "doctor", "egress", "cassette", "problem", "http", "schedule", "hls", "session", "token", "webauthn"]
 
 [tool.uv.sources]
 lunarlight-native = { path = "../../bindings/python" }
@@ -13,6 +13,7 @@ lunarlight-redact = { workspace = true }
 lunarlight-statement = { workspace = true }
 lunarlight-locale = { workspace = true }
 lunarlight-messageformat = { workspace = true }
+lunarlight-openid = { workspace = true }
 lunarlight-webhook = { workspace = true }
 lunarlight-trace = { workspace = true }
 lunarlight-cloudevents = { workspace = true }
@@ -40,7 +41,7 @@ default-groups = ["test", "lint"]
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config"]
 pythonpath = ["testing"]
-testpaths = ["secret/tests", "redact/tests", "statement/tests", "locale/tests", "messageformat/tests", "webhook/tests", "trace/tests", "cloudevents/tests", "doctor/tests", "egress/tests", "cassette/tests", "problem/tests", "http/tests", "schedule/tests", "hls/tests", "session/tests", "token/tests", "webauthn/tests", "testing"]
+testpaths = ["secret/tests", "redact/tests", "statement/tests", "locale/tests", "messageformat/tests", "openid/tests", "webhook/tests", "trace/tests", "cloudevents/tests", "doctor/tests", "egress/tests", "cassette/tests", "problem/tests", "http/tests", "schedule/tests", "hls/tests", "session/tests", "token/tests", "webauthn/tests", "testing"]
 xfail_strict = true
 
 # Every line of each package run by the tests (python.sh coverage), and of
@@ -59,7 +60,7 @@ skip_covered = true
 python_version = "3.11"
 strict = true
 explicit_package_bases = true
-mypy_path = ["secret/src", "redact/src", "statement/src", "locale/src", "messageformat/src", "webhook/src", "trace/src", "cloudevents/src", "doctor/src", "egress/src", "cassette/src", "problem/src", "testing"]
+mypy_path = ["secret/src", "redact/src", "statement/src", "locale/src", "messageformat/src", "openid/src", "webhook/src", "trace/src", "cloudevents/src", "doctor/src", "egress/src", "cassette/src", "problem/src", "testing"]
 
 [tool.ruff]
 line-length = 120
