@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "host/forgejo-instance-below-a-path-with-its-port",
+  "input": {
+    "forge": "forgejo",
+    "root": "https://Example.com:8443/git"
+  },
+  "expect": {
+    "ok": {
+      "forge": null,
+      "api": "https://Example.com:8443/git/api/v1",
+      "server": null,
+      "registry": null
+    }
+  }
+}

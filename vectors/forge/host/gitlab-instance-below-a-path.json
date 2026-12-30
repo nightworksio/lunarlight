@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "host/gitlab-instance-below-a-path",
+  "input": {
+    "forge": "gitlab",
+    "root": "https://example.com/gitlab/"
+  },
+  "expect": {
+    "ok": {
+      "forge": null,
+      "api": "https://example.com/gitlab/api/v4",
+      "server": null,
+      "registry": null
+    }
+  }
+}

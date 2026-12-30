@@ -1,0 +1,11 @@
+{
+  "component": "forge",
+  "case": "host/github-instance-below-a-path-is-refused",
+  "input": {
+    "forge": "github",
+    "root": "https://ghe.example/github"
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

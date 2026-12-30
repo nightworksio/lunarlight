@@ -55,7 +55,7 @@
 use lunarlight_forge::{
     Answered, Batch, Commit, Dated, Dating, Error, Fields, Forge, Found, Issue, Listed, Member,
     Milestone, PathPart, PullRequest, Release, Relisted, Relisting, Repository, Tag, Unresolved,
-    Validators, Watched, Which, api_of, container_registry_of, forge_of, is_server,
+    Validators, Watched, Which, api_at, api_of, container_registry_of, forge_of, is_server,
 };
 use lunarlight_http::{Flow, Method, Request, Response, Step};
 use lunarlight_secret::SecretText;
@@ -415,7 +415,8 @@ fn unresolved(error: &Unresolved) -> Json {
 }
 
 /// What a `host/…` case finds: the forge `host` is, where the input names
-/// a host alone; the API `forge` answers at on `host`, where it names both;
+/// a host alone; the API `forge` answers at on `host`, where it names both,
+/// or for the instance below `root`, where it names `forge` and `root`;
 /// or whether `api` is a server of `forge`'s own and the host of the
 /// container registry beside it, where it names those. Each is `null` where
 /// the input does not ask it, the forge also where the host is of no forge
@@ -425,15 +426,18 @@ pub(crate) fn host(input: &Input) -> Result<Json, Error> {
         .forge
         .as_deref()
         .map(|name| Forge::named(name).unwrap());
-    let (forge, api, beside) = match (forge, &input.host, &input.api) {
-        (None, Some(host), None) => (forge_of(host).map(Forge::name), None, None),
-        (Some(forge), Some(host), None) => (None, Some(api_of(forge, host)?), None),
-        (Some(forge), None, Some(api)) => (
+    let (forge, api, beside) = match (forge, &input.host, &input.api, &input.root) {
+        (None, Some(host), None, None) => (forge_of(host).map(Forge::name), None, None),
+        (Some(forge), Some(host), None, None) => (None, Some(api_of(forge, host)?), None),
+        (Some(forge), None, None, Some(root)) => (None, Some(api_at(forge, root)?), None),
+        (Some(forge), None, Some(api), None) => (
             None,
             None,
             Some((is_server(forge, api), container_registry_of(forge, api))),
         ),
-        _ => panic!("a host case names a host, a forge and a host, or a forge and an API"),
+        _ => panic!(
+            "a host case names a host, a forge and a host, a forge and a root, or a forge and an API"
+        ),
     };
     let (server, registry) = beside.unzip();
     Ok(json!({

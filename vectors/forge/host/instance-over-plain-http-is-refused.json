@@ -1,0 +1,11 @@
+{
+  "component": "forge",
+  "case": "host/instance-over-plain-http-is-refused",
+  "input": {
+    "forge": "gitlab",
+    "root": "http://example.com/gitlab"
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

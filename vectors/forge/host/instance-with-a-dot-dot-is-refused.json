@@ -1,0 +1,11 @@
+{
+  "component": "forge",
+  "case": "host/instance-with-a-dot-dot-is-refused",
+  "input": {
+    "forge": "gitlab",
+    "root": "https://example.com/a/../gitlab"
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

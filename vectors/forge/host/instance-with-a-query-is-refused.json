@@ -1,0 +1,11 @@
+{
+  "component": "forge",
+  "case": "host/instance-with-a-query-is-refused",
+  "input": {
+    "forge": "forgejo",
+    "root": "https://example.com/git?x"
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

@@ -78,7 +78,9 @@
 //!   kind read.
 //! - `host/…`: a forge's host read into its API. `input` has `host`, a
 //!   host's name, which asks the forge it is; `forge` and `host`, which ask
-//!   the API that forge answers at on that host; or `forge` and `api`,
+//!   the API that forge answers at on that host; `forge` and `root`, the
+//!   URL its web pages are below, which may have a path, which ask the API
+//!   of that instance; or `forge` and `api`,
 //!   which ask whether that API is a server of its own rather than the
 //!   forge's public instance, and the host of the container registry beside
 //!   it. `expect` is `{ "ok": { "forge", "api", "server", "registry" } }`,
@@ -371,6 +373,7 @@ mod runner {
         pub(crate) forge: Option<String>,
         pub(crate) api: Option<String>,
         pub(crate) host: Option<String>,
+        pub(crate) root: Option<String>,
         #[serde(default)]
         http: bool,
         path: Option<String>,
