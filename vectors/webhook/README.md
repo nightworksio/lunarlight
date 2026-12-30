@@ -65,12 +65,19 @@ one that names no key takes the only key that was read.
 
 ## The answer
 
-`{ "ok": { "proof", "id" } }`. `proof` is `signed` where the vendor signed the
-body, and `presented` where a credential came with it and nothing signs it.
-`id` is `<scheme>:<id>`, with the id the vendor signed or else the SHA-256 of
-everything it signed, in hex. It is `null` where nothing was signed. An ID
-token's, and a Bot Framework token's, is `openid:` and the SHA-256 of its
-first two parts and the dot between them, as they were presented.
+`{ "ok": { "proof", "id", "key", "digest" } }`. `proof` is `signed` where the
+vendor signed the body, and `presented` where a credential came with it and
+nothing signs it. `id` is `<scheme>:<id>`, with the id the vendor signed or
+else the SHA-256 of everything it signed, in hex. It is `null` where nothing
+was signed. An ID token's, and a Bot Framework token's, is `openid:` and the
+SHA-256 of its first two parts and the dot between them, as they were
+presented.
+
+`key` is the `id` of the key that held, `null` where it has none. `digest` is
+the SHA-256 of the body, in lower-case hex, signed or not, so that a reader
+holds what it reads to what was checked. A token, of `openid`, `bot_framework`
+or `id_token`, covers no body and is checked with a key set, so both are
+`null`.
 
 An `endorsement` vector's answer is
 `{ "ok": { "endorsed", "passed_over" } }`, or `unusable_key` where

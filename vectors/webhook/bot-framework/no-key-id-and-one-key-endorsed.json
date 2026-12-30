@@ -42,7 +42,9 @@
   "expect": {
     "ok": {
       "proof": "presented",
-      "id": "openid:e0ff675e86d94a588806ec9f56b45145c52e38e89ea39cde9719225273d3b20f"
+      "id": "openid:e0ff675e86d94a588806ec9f56b45145c52e38e89ea39cde9719225273d3b20f",
+      "key": null,
+      "digest": null
     }
   }
 }

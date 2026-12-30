@@ -20,7 +20,9 @@
   "expect": {
     "ok": {
       "proof": "signed",
-      "id": "mollie:e1b96b4feca9e6993b9115fca050bc6516154dfde886bec54e440462f779e90c"
+      "id": "mollie:e1b96b4feca9e6993b9115fca050bc6516154dfde886bec54e440462f779e90c",
+      "key": null,
+      "digest": "e1b96b4feca9e6993b9115fca050bc6516154dfde886bec54e440462f779e90c"
     }
   }
 }

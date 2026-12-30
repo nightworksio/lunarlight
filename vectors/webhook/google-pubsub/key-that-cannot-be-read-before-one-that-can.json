@@ -38,7 +38,9 @@
   "expect": {
     "ok": {
       "proof": "presented",
-      "id": null
+      "id": null,
+      "key": null,
+      "digest": null
     }
   }
 }

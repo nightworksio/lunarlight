@@ -28,7 +28,9 @@
   "expect": {
     "ok": {
       "proof": "signed",
-      "id": "standard_webhooks:msg_p5jXN8AQM9LWM0D4loKWxJek"
+      "id": "standard_webhooks:msg_p5jXN8AQM9LWM0D4loKWxJek",
+      "key": null,
+      "digest": "ae858931f67887e8150d6f96c9fe03062c1df36b4464c4ddc8e002c084d5d198"
     }
   }
 }
