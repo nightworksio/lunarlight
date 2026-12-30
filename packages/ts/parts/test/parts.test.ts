@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
-import { KINDS } from '../src/error.ts';
+import { KINDS, says } from '../src/error.ts';
 import { Heights, LEVELS } from '../src/heights.ts';
 import {
     ACTIVATIONS,
@@ -83,7 +83,7 @@ test('each table is the crate’s', () => {
         EDGES,
         FOCUSES,
         KEYS,
-        KINDS,
+        KINDS: KINDS.map((kind) => [kind, says(kind)]),
         LEVELS,
         MOST_DRAWN,
         MOST_HEIGHT,

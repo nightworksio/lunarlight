@@ -9,11 +9,13 @@ const WORDS: Readonly<Record<Kind, string>> = {
     many: 'the list has more rows than are held',
 };
 
-/** Every kind, in the order the Rust crate declares them, with what it says. */
-export const KINDS: readonly (readonly [Kind, string])[] = Object.entries(WORDS) as [
-    Kind,
-    string,
-][];
+/** Every kind, in the order the Rust crate declares them. */
+export const KINDS: readonly Kind[] = Object.keys(WORDS) as Kind[];
+
+/** What `kind` says, without where. */
+export function says(kind: Kind): string {
+    return WORDS[kind];
+}
 
 /** A list that is refused. It holds no key: one may be anything, a person's address among them. */
 export class PartsError extends Error {
