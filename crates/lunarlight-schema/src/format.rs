@@ -16,6 +16,7 @@ mod uri;
 use lunarlight_calendar::days_in;
 use lunarlight_http::idempotency::is_uuid;
 use lunarlight_json::Pointer;
+use lunarlight_units::time::iso8601;
 
 use crate::regex::Regex;
 
@@ -214,47 +215,32 @@ fn date_time(text: &str) -> bool {
 /// `duration`, by the grammar of RFC 3339's appendix A: `P`, then weeks
 /// alone, or years, months and days in that order, each after the one
 /// before it, and a `T` with hours, minutes and seconds in the same way.
-/// Its letters are in either case, as ABNF reads a quoted letter.
+/// Its letters are in either case, as ABNF reads a quoted letter. `units`
+/// walks the parts; a number here is digits alone, with no fraction.
 fn duration(text: &str) -> bool {
-    let upper = text.to_ascii_uppercase();
-    let Some(rest) = upper.strip_prefix('P') else {
+    let Some(parts) = iso8601::parts(text) else {
         return false;
     };
-    let (date, time) = match rest.split_once('T') {
-        Some((date, time)) => (date, Some(time)),
-        None => (rest, None),
-    };
-    let Some(date) = units(date) else {
+    if parts.iter().any(|part| part.fraction().is_some()) {
         return false;
+    }
+    let letters = |timed: bool| -> String {
+        parts
+            .iter()
+            .filter(|part| part.timed() == timed)
+            .map(iso8601::Part::letter)
+            .collect()
     };
-    let timed = match time.map(units) {
-        None => false,
-        Some(Some(time)) if !time.is_empty() && "HMS".contains(time.as_str()) => true,
-        Some(_) => return false,
-    };
+    let (date, time) = (letters(false), letters(true));
+    let timed = !time.is_empty();
+    if timed && !"HMS".contains(time.as_str()) {
+        return false;
+    }
     match date.as_str() {
         "W" => !timed,
         "" => timed,
         date => "YMD".contains(date),
     }
-}
-
-/// The letters of `part`, a run of numbers each with a letter after it,
-/// or `None` where it is not one.
-fn units(part: &str) -> Option<String> {
-    let mut letters = String::new();
-    let mut digits = 0_usize;
-    for character in part.chars() {
-        if character.is_ascii_digit() {
-            digits = digits.saturating_add(1);
-        } else if character.is_ascii_uppercase() && digits > 0 {
-            letters.push(character);
-            digits = 0;
-        } else {
-            return None;
-        }
-    }
-    (digits == 0).then_some(letters)
 }
 
 /// `json-pointer`: empty, or each token after a `/`, every `~` followed by

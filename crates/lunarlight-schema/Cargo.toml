@@ -36,6 +36,9 @@ lunarlight-json.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
+# The parts of a `duration`, walked as every reader of an ISO 8601
+# duration walks them.
+lunarlight-units.workspace = true
 
 [dev-dependencies]
 # Every vector answered, every wrong answer named at once, and the constants
