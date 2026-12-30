@@ -346,11 +346,12 @@ pub(crate) mod worker {
         Ok((key, bytes(input, "bound")?, cipher))
     }
 
-    /// The sealed value of `seal/`, under the nonce the case draws.
+    /// The sealed value of `seal/`, under the salt and the nonce the case
+    /// draws.
     async fn seal(input: &Value) -> Result<Value, &'static str> {
         let (key, bound, cipher) = sealing_parts(input)?;
         let sealing = Sealing::new(text(input, "purpose")?, &bound).with_cipher(cipher);
-        let crypto = WebCrypto::new(drawn(input, "nonce")?);
+        let crypto = WebCrypto::new(drawn(input, "drawn")?);
         let plain = bytes(input, "plain")?;
         let sealed = crypto
             .seal(&key, sealing, &plain)

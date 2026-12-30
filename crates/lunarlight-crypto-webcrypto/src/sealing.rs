@@ -6,7 +6,7 @@ use std::future::Future;
 
 use js_sys::Uint8Array;
 use lunarlight_crypto::{
-    Cipher, CryptoError, NONCE_LENGTH, Sealer, Sealing, SharedKey, TAG_LENGTH,
+    Cipher, CryptoError, NONCE_LENGTH, SEALED_SALT_LENGTH, Sealer, Sealing, SharedKey, TAG_LENGTH,
 };
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
@@ -19,20 +19,22 @@ use crate::subtle::{Subtle, Thrown, object};
 /// The bits of a tag, as WebCrypto asks for its length.
 const TAG_BITS: usize = TAG_LENGTH.saturating_mul(8);
 
-/// The AES-256-GCM key HKDF-SHA256 derives from `key` with the sealing's
-/// info and no salt, for `usage`: an empty salt is the salt of zeros RFC
-/// 5869 takes where none is given. WebCrypto keeps the derived key, which
-/// no script reads.
+/// The bytes drawn for a value: its salt, then its nonce.
+const DRAWN: usize = SEALED_SALT_LENGTH.saturating_add(NONCE_LENGTH);
+
+/// The AES-256-GCM key HKDF-SHA256 derives from `key` with the value's
+/// `salt` and the sealing's info, for `usage`. WebCrypto keeps the derived
+/// key, which no script reads.
 async fn aes_key(
     subtle: &Subtle,
     key: &SharedKey,
-    sealing: Sealing<'_>,
+    (sealing, salt): (Sealing<'_>, &[u8]),
     usage: &str,
 ) -> Result<JsValue, Thrown> {
     let info = sealing.info().concat();
     let aes = object(&[("name", "AES-GCM".into()), ("length", 256_u32.into())]);
     subtle
-        .hkdf_key(key.secret().expose(), (&[], &info), &aes, &[usage])
+        .hkdf_key(key.secret().expose(), (salt, &info), &aes, &[usage])
         .await
 }
 
@@ -49,8 +51,8 @@ fn gcm(nonce: &[u8], bound: &[u8]) -> JsValue {
 
 impl<R: Random> WebCrypto<R> {
     /// `plain` sealed under `key` as `sealing` says, as [`Sealer::seal`]
-    /// answers it: a nonce drawn for it, then what WebCrypto encrypts,
-    /// which is the ciphertext and the tag.
+    /// answers it: a salt and a nonce drawn for it, then what WebCrypto
+    /// encrypts, which is the ciphertext and the tag.
     async fn sealed(
         &self,
         key: &SharedKey,
@@ -63,22 +65,23 @@ impl<R: Random> WebCrypto<R> {
         let unsealable = || CryptoError::Unsealable {
             name: key.name().map(str::to_owned),
         };
-        let mut nonce = [0; NONCE_LENGTH];
-        self.random().fill(&mut nonce).map_err(|_| unsealable())?;
+        let mut drawn = [0; DRAWN];
+        self.random().fill(&mut drawn).map_err(|_| unsealable())?;
+        let (salt, nonce) = drawn.split_at(SEALED_SALT_LENGTH);
         let subtle = Subtle::of_host().ok_or_else(unsealable)?;
-        let made = aes_key(&subtle, key, sealing, "encrypt")
+        let made = aes_key(&subtle, key, (sealing, salt), "encrypt")
             .await
             .map_err(|_| unsealable())?;
         let body = subtle
-            .encrypted(&gcm(&nonce, sealing.bound), &made, plain)
+            .encrypted(&gcm(nonce, sealing.bound), &made, plain)
             .await
             .map_err(|_| unsealable())?;
-        Ok([nonce.as_slice(), &body].concat())
+        Ok([drawn.as_slice(), &body].concat())
     }
 
     /// What `sealed` holds, sealed under `key` as `sealing` says, as
-    /// [`Sealer::open`] answers it: what is too short to be a nonce and a
-    /// tag, or whose tag does not hold, does not open.
+    /// [`Sealer::open`] answers it: what is too short to be a salt, a nonce
+    /// and a tag, or whose tag does not hold, does not open.
     async fn opened(
         &self,
         key: &SharedKey,
@@ -91,12 +94,15 @@ impl<R: Random> WebCrypto<R> {
         let unsealed = || CryptoError::Unsealed {
             name: key.name().map(str::to_owned),
         };
-        let (nonce, body) = sealed.split_at_checked(NONCE_LENGTH).ok_or_else(unsealed)?;
+        let (salt, rest) = sealed
+            .split_at_checked(SEALED_SALT_LENGTH)
+            .ok_or_else(unsealed)?;
+        let (nonce, body) = rest.split_at_checked(NONCE_LENGTH).ok_or_else(unsealed)?;
         if body.len() < TAG_LENGTH {
             return Err(unsealed());
         }
         let subtle = Subtle::of_host().ok_or_else(unsealed)?;
-        let made = aes_key(&subtle, key, sealing, "decrypt")
+        let made = aes_key(&subtle, key, (sealing, salt), "decrypt")
             .await
             .map_err(|_| unsealed())?;
         let mut plain = subtle
