@@ -194,7 +194,7 @@ namespace Lunarlight\MessageFormat {
         {
         }
 
-        /** @return list<array{kind: string, start: int, end: int}> */
+        /** @return list<array{kind: string, line: int, start: int, end: int}> */
         public function errors(): array
         {
         }
@@ -330,7 +330,7 @@ namespace Lunarlight\MessageFormat {
     /** A message that cannot be read. Its message names the first error. Only the extension makes one. */
     final class Unreadable extends InvalidArgumentException implements Explain
     {
-        /** @var list<array{kind: string, start: int, end: int}> every error */
+        /** @var list<array{kind: string, line: int, start: int, end: int}> every error */
         public readonly array $errors;
 
         private function __construct()

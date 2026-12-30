@@ -30,9 +30,9 @@ pub struct Unreadable {
 
 #[php_impl]
 impl Unreadable {
-    /// Every error, each `['kind' => …, 'start' => …, 'end' => …]`, its
-    /// place the first byte of the message in UTF-8 and the one after the
-    /// last.
+    /// Every error, each `['kind' => …, 'line' => …, 'start' => …, 'end' =>
+    /// …]`, its place the first byte of the message in UTF-8, the line that
+    /// byte is on, from 1, and the byte after the last.
     ///
     /// # Errors
     ///
