@@ -15,23 +15,29 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::cassette::{Cassette, Recorder, Replay};
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, called, handed, held, place,
-    secrets, text,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, called, handed,
+    handle, held, place, secrets, text,
 };
 use crate::redact::learned::LunarlightTold;
 use crate::secret::LunarlightSecrets;
 use crate::task::{self, LunarlightTask};
 
 /// Recorded HTTP exchanges.
-pub struct LunarlightCassette(Cassette);
+pub struct LunarlightCassette(Cassette, Broken);
+
+handle!(LunarlightCassette(Cassette));
 
 /// A cassette played back, which answers each request with what was
 /// recorded for the request it matches.
-pub struct LunarlightReplay(Replay);
+pub struct LunarlightReplay(Replay, Broken);
+
+handle!(LunarlightReplay(Replay));
 
 /// A recorder, which sends each request through the host's own client and
 /// records it with what came of it.
-pub struct LunarlightRecorder(Recorder);
+pub struct LunarlightRecorder(Recorder, Broken);
+
+handle!(LunarlightRecorder(Recorder));
 
 /// The cassette the text of a file at `text` holds, read within the limits
 /// the JSON at `limits` writes.
@@ -56,7 +62,7 @@ pub unsafe extern "C" fn lunarlight_cassette_read(
         let limits = unsafe { self::text(limits, limits_len) }?;
         Ok(handed(
             out,
-            LunarlightCassette(Cassette::read(text, limits)?),
+            LunarlightCassette::of(Cassette::read(text, limits)?),
         ))
     })
 }
@@ -112,7 +118,7 @@ pub unsafe extern "C" fn lunarlight_cassette_scrubbed(
         // SAFETY: the caller lends the handles of `secrets`.
         let secrets = unsafe { self::secrets(secrets) }?;
         let scrubbed = cassette.0.scrubbed(scrub, &secrets)?;
-        Ok(handed(out, LunarlightCassette(scrubbed)))
+        Ok(handed(out, LunarlightCassette::of(scrubbed)))
     })
 }
 
@@ -143,7 +149,7 @@ pub unsafe extern "C" fn lunarlight_replay_new(
         let rules = unsafe { text(rules, rules_len) }?;
         Ok(handed(
             out,
-            LunarlightReplay(Replay::new(&cassette.0, rules)?),
+            LunarlightReplay::of(Replay::new(&cassette.0, rules)?),
         ))
     })
 }
@@ -220,7 +226,7 @@ pub unsafe extern "C" fn lunarlight_recorder_new(
         let secrets = unsafe { self::secrets(secrets) }?;
         let told = held(told, "the clock")?.0.clone();
         let recorder = Recorder::new(recording, &secrets, move || told.now())?;
-        Ok(handed(out, LunarlightRecorder(recorder)))
+        Ok(handed(out, LunarlightRecorder::of(recorder)))
     })
 }
 
@@ -267,7 +273,7 @@ pub extern "C" fn lunarlight_recorder_cassette(
     called(failure, || {
         let out = place(out)?;
         let cassette = held(recorder, "the recorder")?.0.cassette()?;
-        Ok(handed(out, LunarlightCassette(cassette)))
+        Ok(handed(out, LunarlightCassette::of(cassette)))
     })
 }
 

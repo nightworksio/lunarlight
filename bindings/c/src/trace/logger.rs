@@ -8,14 +8,16 @@ use lunarlight_bridge::trace::Logger;
 
 use super::{LunarlightTraceEndpoint, LunarlightTraceExport, settled, taken};
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, called, handed, held, place,
-    text, told,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, called, handed,
+    handle, held, place, text, told,
 };
 use crate::redact::LunarlightRedactor;
 
 /// What writes a service's log records and keeps them until the host
 /// sends them.
-pub struct LunarlightLogger(Logger);
+pub struct LunarlightLogger(Logger, Broken);
+
+handle!(LunarlightLogger(Logger));
 
 /// The logger the JSON at `described` configures, sending its records to
 /// `endpoint`, each text through `redactor`.
@@ -39,7 +41,7 @@ pub unsafe extern "C" fn lunarlight_trace_logger_new(
         // SAFETY: the caller lends `described_len` bytes at `described`.
         let described = unsafe { text(described, described_len) }?;
         let logger = Logger::new(described, &endpoint.0, &redactor.0)?;
-        Ok(handed(out, LunarlightLogger(logger)))
+        Ok(handed(out, LunarlightLogger::of(logger)))
     })
 }
 

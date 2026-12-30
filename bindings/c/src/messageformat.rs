@@ -12,21 +12,27 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::messageformat::{self, Message, PluralForms, PluralRules};
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered, called, handed,
-    held, place, text, told,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered, called,
+    handed, handle, held, place, text, told,
 };
 use crate::task::{self, LunarlightTask};
 
 pub mod pseudo;
 
 /// A message that was read, and has nothing wrong with it.
-pub struct LunarlightMessage(Message);
+pub struct LunarlightMessage(Message, Broken);
+
+handle!(LunarlightMessage(Message));
 
 /// The plural rules of a locale, cardinal (`1 file`) or ordinal (`1st`).
-pub struct LunarlightPluralRules(PluralRules);
+pub struct LunarlightPluralRules(PluralRules, Broken);
+
+handle!(LunarlightPluralRules(PluralRules));
 
 /// What a `Plural-Forms` field says.
-pub struct LunarlightPluralForms(PluralForms);
+pub struct LunarlightPluralForms(PluralForms, Broken);
+
+handle!(LunarlightPluralForms(PluralForms));
 
 /// The number the text at `number` writes, as MF2 writes one, written as
 /// the engine writes it.
@@ -93,7 +99,7 @@ pub unsafe extern "C" fn lunarlight_message_parse(
         let syntax = unsafe { self::text(syntax, syntax_len) }?;
         Ok(handed(
             out,
-            LunarlightMessage(Message::parse(text, syntax)?),
+            LunarlightMessage::of(Message::parse(text, syntax)?),
         ))
     })
 }
@@ -201,7 +207,7 @@ pub unsafe extern "C" fn lunarlight_plural_rules_cardinal(
         let locale = unsafe { text(locale, locale_len) }?;
         Ok(handed(
             out,
-            LunarlightPluralRules(PluralRules::cardinal(locale)?),
+            LunarlightPluralRules::of(PluralRules::cardinal(locale)?),
         ))
     })
 }
@@ -224,7 +230,7 @@ pub unsafe extern "C" fn lunarlight_plural_rules_ordinal(
         let locale = unsafe { text(locale, locale_len) }?;
         Ok(handed(
             out,
-            LunarlightPluralRules(PluralRules::ordinal(locale)?),
+            LunarlightPluralRules::of(PluralRules::ordinal(locale)?),
         ))
     })
 }
@@ -306,7 +312,7 @@ pub unsafe extern "C" fn lunarlight_plural_forms_parse(
         let value = unsafe { text(value, value_len) }?;
         Ok(handed(
             out,
-            LunarlightPluralForms(PluralForms::parse(value)?),
+            LunarlightPluralForms::of(PluralForms::parse(value)?),
         ))
     })
 }
@@ -331,7 +337,7 @@ pub unsafe extern "C" fn lunarlight_plural_forms_from_header(
         let found = PluralForms::from_header(header)?;
         Ok(told(
             out,
-            found.map(|forms| Box::new(LunarlightPluralForms(forms))),
+            found.map(|forms| Box::new(LunarlightPluralForms::of(forms))),
         ))
     })
 }

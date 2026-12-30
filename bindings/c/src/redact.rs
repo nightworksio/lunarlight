@@ -18,20 +18,26 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::redact::{self, Alike, Redactor, Stream};
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, bytes, called, handed, held,
-    numbers, place, refused, secrets, text, told,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, bytes, called, handed,
+    handle, held, numbers, place, refused, secrets, text, told,
 };
 use crate::secret::{LunarlightSecret, LunarlightSecretList, LunarlightSecrets};
 
 /// A redactor, made once from its rules and used for every text.
-pub struct LunarlightRedactor(pub(crate) Redactor);
+pub struct LunarlightRedactor(pub(crate) Redactor, Broken);
+
+handle!(LunarlightRedactor(Redactor));
 
 /// A chunked scrubber, which answers as the text does wherever its input
 /// is cut.
-pub struct LunarlightStream(Stream);
+pub struct LunarlightStream(Stream, Broken);
+
+handle!(LunarlightStream(Stream));
 
 /// Which values are held to their shape alone.
-pub struct LunarlightAlike(Alike);
+pub struct LunarlightAlike(Alike, Broken);
+
+handle!(LunarlightAlike(Alike));
 
 /// The names of the shapes that ship, in their order, as JSON.
 #[unsafe(no_mangle)]
@@ -87,7 +93,7 @@ pub unsafe extern "C" fn lunarlight_redactor_new(
         let secrets = unsafe { self::secrets(secrets) }?;
         Ok(handed(
             out,
-            LunarlightRedactor(Redactor::new(rules, &secrets)?),
+            LunarlightRedactor::of(Redactor::new(rules, &secrets)?),
         ))
     })
 }
@@ -158,7 +164,10 @@ pub unsafe extern "C" fn lunarlight_redactor_taken(
         let redactor = held(redactor, "the redactor")?;
         // SAFETY: the caller lends `text_len` bytes at `text`.
         let text = unsafe { self::text(text, text_len) }?;
-        Ok(handed(out, LunarlightSecretList(redactor.0.taken(text))))
+        Ok(handed(
+            out,
+            LunarlightSecretList::of(redactor.0.taken(text)),
+        ))
     })
 }
 
@@ -223,7 +232,7 @@ pub extern "C" fn lunarlight_redactor_stream(
         let out = place(out)?;
         let redactor = held(redactor, "the redactor")?;
         let stream = redactor.0.stream(longest_line.copied());
-        Ok(handed(out, LunarlightStream(stream)))
+        Ok(handed(out, LunarlightStream::of(stream)))
     })
 }
 
@@ -249,7 +258,7 @@ pub unsafe extern "C" fn lunarlight_stream_push(
 ) -> LunarlightStatus {
     called(failure, || {
         let out = place(out)?;
-        let stream = held(stream, "the stream")?;
+        let mut stream = held(stream, "the stream")?;
         // SAFETY: the caller lends `piece_len` bytes at `piece`.
         let piece = unsafe { bytes(piece, piece_len) }?;
         Ok(answered(out, stream.0.push(piece)))
@@ -265,7 +274,7 @@ pub extern "C" fn lunarlight_stream_finish(
 ) -> LunarlightStatus {
     called(failure, || {
         let out = place(out)?;
-        let stream = held(stream, "the stream")?;
+        let mut stream = held(stream, "the stream")?;
         Ok(answered(out, stream.0.finish()))
     })
 }
@@ -313,7 +322,7 @@ pub unsafe extern "C" fn lunarlight_alike_new(
         let hex = unsafe { numbers(hex, hex_len) }?;
         Ok(handed(
             out,
-            LunarlightAlike(Alike::new(uuids, hex, moments)),
+            LunarlightAlike::of(Alike::new(uuids, hex, moments)),
         ))
     })
 }
@@ -371,7 +380,7 @@ pub unsafe extern "C" fn lunarlight_redact_spelled(
         // SAFETY: the caller lends `spelling_len` bytes at `spelling`.
         let spelling = unsafe { text(spelling, spelling_len) }?;
         let spelled = redact::spelled(spelling, &value.0)?;
-        Ok(handed(out, LunarlightSecret(spelled)))
+        Ok(handed(out, LunarlightSecret::of(spelled)))
     })
 }
 
@@ -389,7 +398,7 @@ pub extern "C" fn lunarlight_redact_spellings(
         let out = place(out)?;
         let value = held(value, "the value")?;
         let spelled = redact::spellings(&value.0, either_case)?;
-        Ok(handed(out, LunarlightSecretList(spelled)))
+        Ok(handed(out, LunarlightSecretList::of(spelled)))
     })
 }
 

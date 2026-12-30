@@ -8,19 +8,25 @@ use lunarlight_bridge::trace::{Counter, Histogram, Meter};
 
 use super::{LunarlightTraceEndpoint, LunarlightTraceExport, settled, taken};
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, called, handed, held, place,
-    text,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, called, handed,
+    handle, held, place, text,
 };
 use crate::redact::LunarlightRedactor;
 
 /// What counts and measures a service's work.
-pub struct LunarlightMeter(Meter);
+pub struct LunarlightMeter(Meter, Broken);
+
+handle!(LunarlightMeter(Meter));
 
 /// A sum that only ever grows, told by its attributes.
-pub struct LunarlightCounter(Counter);
+pub struct LunarlightCounter(Counter, Broken);
+
+handle!(LunarlightCounter(Counter));
 
 /// What is measured of each piece of work, in buckets.
-pub struct LunarlightHistogram(Histogram);
+pub struct LunarlightHistogram(Histogram, Broken);
+
+handle!(LunarlightHistogram(Histogram));
 
 /// The meter the JSON at `described` configures, started at `now`, each
 /// text through `redactor`.
@@ -43,7 +49,7 @@ pub unsafe extern "C" fn lunarlight_trace_meter_new(
         // SAFETY: the caller lends `described_len` bytes at `described`.
         let described = unsafe { text(described, described_len) }?;
         let meter = Meter::new(described, &redactor.0, now)?;
-        Ok(handed(out, LunarlightMeter(meter)))
+        Ok(handed(out, LunarlightMeter::of(meter)))
     })
 }
 
@@ -76,7 +82,7 @@ pub unsafe extern "C" fn lunarlight_trace_meter_counter(
         // SAFETY: the caller lends `unit_len` bytes at `unit`.
         let unit = unsafe { text(unit, unit_len) }?;
         let counter = meter.0.counter(name, description, unit);
-        Ok(handed(out, LunarlightCounter(counter)))
+        Ok(handed(out, LunarlightCounter::of(counter)))
     })
 }
 
@@ -115,7 +121,7 @@ pub unsafe extern "C" fn lunarlight_trace_meter_histogram(
         // SAFETY: the caller lends `bounds_len` bytes at `bounds`.
         let bounds = unsafe { text(bounds, bounds_len) }?;
         let histogram = meter.0.histogram(name, description, unit, bounds)?;
-        Ok(handed(out, LunarlightHistogram(histogram)))
+        Ok(handed(out, LunarlightHistogram::of(histogram)))
     })
 }
 

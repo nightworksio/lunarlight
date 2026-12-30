@@ -15,14 +15,16 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::egress::{Egress, internal_ranges};
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, called, handed, held, place,
-    secrets, text,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, called, handed,
+    handle, held, place, secrets, text,
 };
 use crate::secret::LunarlightSecrets;
 use crate::task::{self, LunarlightTask};
 
 /// A policy of where a connection may be made.
-pub struct LunarlightEgress(Egress);
+pub struct LunarlightEgress(Egress, Broken);
+
+handle!(LunarlightEgress(Egress));
 
 /// The policy the JSON at `policy` writes.
 ///
@@ -40,7 +42,7 @@ pub unsafe extern "C" fn lunarlight_egress_new(
         let out = place(out)?;
         // SAFETY: the caller lends `policy_len` bytes at `policy`.
         let policy = unsafe { text(policy, policy_len) }?;
-        Ok(handed(out, LunarlightEgress(Egress::new(policy)?)))
+        Ok(handed(out, LunarlightEgress::of(Egress::new(policy)?)))
     })
 }
 
