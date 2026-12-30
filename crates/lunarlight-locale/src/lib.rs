@@ -74,9 +74,11 @@ mod validate;
 
 pub use accept::AcceptLanguage;
 pub use address::{Address, AddressMark, AddressWord, AddressWords, Addressing};
-pub use direction::Direction;
 pub use error::TagError;
 pub use fallback::{fallbacks, shortened};
+/// Which way a text is read, `lunarlight-unicode`'s, which [`Tag::direction`]
+/// answers for a language.
+pub use lunarlight_unicode::Direction;
 pub use range::{Range, filter, lookup};
 pub use registry::is_iso_639_1;
 pub use spelling::Spelling;

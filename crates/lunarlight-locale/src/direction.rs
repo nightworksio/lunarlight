@@ -1,32 +1,8 @@
 //! Which way a language is written, from its script.
 
+use lunarlight_unicode::Direction;
+
 use crate::{Tag, cldr};
-
-/// Which way a text is read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Direction {
-    /// From left to right.
-    Ltr,
-    /// From right to left.
-    Rtl,
-}
-
-impl Direction {
-    /// Both directions.
-    pub const ALL: [Self; 2] = [Self::Ltr, Self::Rtl];
-
-    /// Its name, as HTML's `dir`, CSS's `direction` and Unicode
-    /// `MessageFormat` 2's `u:dir` write it: `ltr` or `rtl`.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Ltr => "ltr",
-            Self::Rtl => "rtl",
-        }
-    }
-}
-
-lunarlight_named::named!(Direction);
 
 impl Tag {
     /// Which way the language is written: as its script is, which is the
