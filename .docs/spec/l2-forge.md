@@ -571,6 +571,16 @@ The other engines that speak to a service are in
 - Every answer and delivery is read through `json`'s strict reader, so a
   struct is read from an object alone, as the TypeScript package reads
   one, and an array where an object is read is `malformed`.
+- The crate's families are features of their own, named as the
+  TypeScript packages are: `pulls`, `ci`, `contents`, `admin`, `graphql`
+  and `events`, every one in its default. The core, `Api`, `Repository`,
+  `Owner`, the tokens and what the TypeScript core holds, is always there.
+  A module the core and a family share is the core's, and one two families
+  share is behind either.
+- A crate that takes `forge` leaves the default out and names the families
+  it asks of: `files-forge` takes `contents`; `store-forge` `contents`,
+  `graphql` and `ci`; `ask` and `doctor`'s `forge` feature `ci`. The
+  vectors are run with every family.
 - The TypeScript package is pure, and asks and reads as the crate does,
   a GitHub App's token among it, on the `http` and `json` packages. Its
   families are packages of their own, each a set of free functions over
