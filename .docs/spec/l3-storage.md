@@ -340,7 +340,10 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   versionstamp holds no `-`, so none is ever one of them. Over Spin's built-in store
   a write is a swap of an eight-byte cell the host's count makes, so making
   a key has one winner too (proven in Spin 4.4.0, which CI pins); `store-spin`
-  claims that store alone, and a deleted key keeps its cell. Over Spin's
+  claims that store alone, and a deleted key keeps its cell. Its `sweep`,
+  on the application's schedule, deletes a row of a value no cell named at
+  two sweeps in a row, so a write stopped between its row and its cell
+  leaves nothing for good, and one still in flight loses nothing. Over Spin's
   SQLite each transaction is a connection of its own, which waits as long
   as the caller says, keeps foreign keys and takes the write lock as it
   begins, and each statement is held to being one before any runs. The
