@@ -1,9 +1,10 @@
 # Contracts and clients
 
 [`lunarlight-moth-contract`](../../crates/lunarlight-moth-contract/README.md)
-turns the routes you describe into a contract: an OpenAPI document,
-a check that a change breaks no client, and clients in Rust, TypeScript,
-PHP and Python.
+turns the routes you describe into a contract of
+[`lunarlight-contract`](../../crates/lunarlight-contract/README.md)'s: an
+OpenAPI document, a check that a change breaks no client, and clients in
+Rust, TypeScript, PHP and Python.
 
 ## Describe a route
 
@@ -14,8 +15,9 @@ described after it is added, as an `Operation`:
 <!-- from: crates/lunarlight-moth-contract/src/lib.rs -->
 
 ```rust
+use lunarlight_contract::{Contract, Operation, Typed, diff};
 use lunarlight_moth::App;
-use lunarlight_moth_contract::{AppContract, Client, Contract, Language, Operation, Typed, diff};
+use lunarlight_moth_contract::AppContract;
 
 struct Note;
 
@@ -33,14 +35,23 @@ let app = App::new(())
     .describe(Operation::get("show note", "/notes/{id}").answers::<Note>(200))?;
 let contract = app.contract().ok_or("a route is described")?;
 
+let released = Contract::read(&contract.openapi("Notes", "1.0.0"))?;
+assert!(diff(&released, contract).holds().is_ok());
+```
+
+The contract writes its document and a client in each language:
+
+<!-- from: crates/lunarlight-contract/src/lib.rs -->
+
+```rust
 let openapi = contract.openapi("Notes", "1.0.0");
 assert!(openapi.contains(r##""$ref": "#/components/schemas/Note""##));
 
 let released = Contract::read(&openapi)?;
-assert!(diff(&released, contract).holds().is_ok());
+assert!(diff(&released, &contract).holds().is_ok());
 assert!(diff(&released, &Contract::new()).holds().is_err());
 
-let files = Client::new(Language::TypeScript).files(contract)?;
+let files = Client::new(Language::TypeScript).files(&contract)?;
 let client = files.iter().find(|file| file.path == "client.ts").ok_or("a client")?;
 assert!(client.text.contains("async showNote(id: string): Promise<_types.Note> {"));
 ```
@@ -56,7 +67,7 @@ An operation names its parameters of the query, each a text or texts
 repeated, the type of its body, and what it answers on each status of
 success, one or several:
 
-<!-- from: crates/lunarlight-moth-contract/src/operation.rs -->
+<!-- from: crates/lunarlight-contract/src/operation.rs -->
 
 ```rust
 let operation = Operation::get("show note", "/notes/{id}")
@@ -79,7 +90,7 @@ A status that is no success may hold an answer too. A save that comes after
 another's is answered `409` with the note that is there, so its caller can
 show both. Say so with `declines`:
 
-<!-- from: crates/lunarlight-moth-contract/src/operation/declined.rs -->
+<!-- from: crates/lunarlight-contract/src/operation/declined.rs -->
 
 ```rust
 // The note as it is saved, or as another saved it before.
@@ -349,7 +360,7 @@ A contract guarded by a credential has each operation sent with it, but
 one marked `public()`, such as signing in. It goes in a header of its own
 or as a bearer token, as its `Carrier` says:
 
-<!-- from: crates/lunarlight-moth-contract/src/carrier.rs -->
+<!-- from: crates/lunarlight-contract/src/carrier.rs -->
 
 ```rust
 let contract = Contract::new().guarded_by(Carrier::header("X-Token"))?;
@@ -365,7 +376,7 @@ holds the credential its caller gives it, and none prints it.
 An operation names the problems a caller acts on, each by its code and
 the status it is answered with, `4xx` or `5xx`:
 
-<!-- from: crates/lunarlight-moth-contract/src/operation.rs -->
+<!-- from: crates/lunarlight-contract/src/operation.rs -->
 
 ```rust
 let forget = Operation::delete("forget note", "/notes/{id}").refuses("NOTE_SHIPPED", 409);
@@ -402,7 +413,7 @@ where it described one before, so none is left out of the document.
 A body or an answer may be a list, as a route that lists answers. The
 type named is the type of each item:
 
-<!-- from: crates/lunarlight-moth-contract/src/operation.rs -->
+<!-- from: crates/lunarlight-contract/src/operation.rs -->
 
 ```rust
 let list = Operation::get("list notes", "/notes").answers_list::<Note>(200);
@@ -433,7 +444,7 @@ breaking a client.
 An operation may answer with a stream of server-sent events, each one's
 data JSON of a type. A stream is its operation's one success:
 
-<!-- from: crates/lunarlight-moth-contract/src/operation.rs -->
+<!-- from: crates/lunarlight-contract/src/operation.rs -->
 
 ```rust
 let follow = Operation::get("follow notes", "/notes/events").streams::<Note>(200);
@@ -475,7 +486,7 @@ whoever reads it, to break a client.
 `openapi` writes OpenAPI 3.1, which most tools read. Ask for 3.2 with
 `openapi_in`:
 
-<!-- from: crates/lunarlight-moth-contract/src/openapi.rs -->
+<!-- from: crates/lunarlight-contract/src/openapi.rs -->
 
 ```rust
 let document = Contract::new().openapi_in(Version::V3_2, "Notes", "1.0.0");
@@ -487,7 +498,7 @@ In 3.2 a stream of events has an `itemSchema`: an object whose `data` is a
 string of JSON of the event's type. `unsaid` lists what a version leaves
 out, each with its place and the reason `unsaid`:
 
-<!-- from: crates/lunarlight-moth-contract/src/openapi/events.rs -->
+<!-- from: crates/lunarlight-contract/src/openapi/events.rs -->
 
 ```rust
 let unsaid = contract.unsaid(Version::V3_1);
@@ -503,7 +514,7 @@ either is the same.
 An operation may answer with a file, held in memory or streamed, as the
 contract chooses:
 
-<!-- from: crates/lunarlight-moth-contract/src/operation.rs -->
+<!-- from: crates/lunarlight-contract/src/operation.rs -->
 
 ```rust
 let export = Operation::get("export note", "/notes/{id}/export").answers_file(200, Held::Memory);
@@ -518,7 +529,7 @@ and content type beside the body.
 A file may be of one content type, which each client asks for in
 `accept`:
 
-<!-- from: crates/lunarlight-moth-contract/src/operation.rs -->
+<!-- from: crates/lunarlight-contract/src/operation.rs -->
 
 ```rust
 let picture = Operation::get("show picture", "/notes/{id}/picture")
@@ -550,7 +561,7 @@ A route that is going, as `Group::retired` has it, is `deprecated` in the
 document with its day. `diff_on` takes the time as well, and lets the route
 be taken out on that day and no sooner:
 
-<!-- from: crates/lunarlight-moth-contract/src/diff.rs -->
+<!-- from: crates/lunarlight-contract/src/diff.rs -->
 
 ```rust
 let going = Retirement::read("2026-06-30T00:00:00Z", Some("2027-06-30T00:00:00Z"))?;
@@ -582,7 +593,7 @@ twice.
 `Contract::read_any` reads any OpenAPI 3.2, 3.1 or 3.0 document, so a client
 can be written for a service that is not yours:
 
-<!-- from: crates/lunarlight-moth-contract/src/any/skipped.rs -->
+<!-- from: crates/lunarlight-contract/src/any/skipped.rs -->
 
 ```rust
 let (contract, skipped) = Contract::read_any(r#"{
@@ -654,7 +665,7 @@ method `additionalOperations` names, is listed as an operation left out.
 types come from `lunarlight-codegen`, and the operations sit beside them
 over a transport you hand in:
 
-<!-- from: crates/lunarlight-moth-contract/src/client.rs -->
+<!-- from: crates/lunarlight-contract/src/client.rs -->
 
 ```rust
 let contract = Contract::new().with(Operation::delete("forget note", "/notes/{id}"))?;
@@ -668,7 +679,7 @@ An app in a browser sends its written client through the client of its page,
 [`client`](../components/apps.md#client), which keeps the session's token and
 the time limits:
 
-<!-- from: crates/lunarlight-moth-contract/tests/in_a_page.rs -->
+<!-- from: crates/lunarlight-contract/tests/in_a_page.rs -->
 
 ```rust
 let url = self.0.url(&request.target)?;
