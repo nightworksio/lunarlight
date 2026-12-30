@@ -130,7 +130,7 @@ function lost(cause: Lost, wait: number): Record<string, unknown> {
         case 'closed':
             return { ...shown, code: cause.code ?? null };
         case 'unaddressed':
-            return { ...shown, status: cause.status, said: cause.said ?? null };
+            return { ...shown, status: cause.status, said: cause.answered ?? null };
         case 'unanswered':
             return { ...shown, unanswered: cause.unanswered };
         default:
@@ -145,7 +145,7 @@ function stopped(error: GatewayError): unknown {
             kind: error.kind,
             ...(error.closeCode === undefined ? {} : { code: error.closeCode }),
             ...(error.status === undefined ? {} : { status: error.status }),
-            ...(error.said === undefined ? {} : { said: error.said }),
+            ...(error.answered === undefined ? {} : { said: error.answered }),
         },
     };
 }

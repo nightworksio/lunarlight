@@ -503,14 +503,14 @@ describe('a Slack session', () => {
             const effects = session.answered(at(0), answer);
             return [effects, session.deadline()?.getTime()];
         };
-        const unaddressed = (status: number, said?: string): slack.Effect[] => [
+        const unaddressed = (status: number, answered?: string): slack.Effect[] => [
             {
                 act: 'lost',
                 link: undefined,
                 cause:
-                    said === undefined
+                    answered === undefined
                         ? { kind: 'unaddressed', status }
-                        : { kind: 'unaddressed', status, said },
+                        : { kind: 'unaddressed', status, answered },
                 wait: 1000,
             },
         ];

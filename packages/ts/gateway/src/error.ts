@@ -65,7 +65,7 @@ export interface Context {
      * The error code the platform named a refusal by, where it is one of the codes that refuse the
      * token: a short word, which holds nothing of what was sent.
      */
-    readonly said?: string;
+    readonly answered?: string;
     /** How many milliseconds until the rate limit lets one more through, for `limited`. */
     readonly retryAfter?: number;
 }
@@ -86,8 +86,11 @@ export class GatewayError extends Error {
     readonly closeCode: number | undefined;
     /** The status the platform answered with, for `refused`. */
     readonly status: number | undefined;
-    /** The error code the platform named a refusal by, where it is a short word. */
-    readonly said: string | undefined;
+    /**
+     * The error code the platform named a refusal by, where it is a short word. It is `answered`
+     * in every client, as `said` is what an error says.
+     */
+    readonly answered: string | undefined;
     /**
      * How many milliseconds until the rate limit lets one more through, for `limited`, rounded up,
      * so a caller that waits as long is let through.
@@ -100,14 +103,17 @@ export class GatewayError extends Error {
         this.offset = context.offset;
         this.closeCode = context.closeCode;
         this.status = context.status;
-        this.said = context.said;
+        this.answered = context.answered;
         this.retryAfter =
             context.retryAfter === undefined ? undefined : Math.ceil(context.retryAfter);
     }
 }
 
 /** The kind's sentence, then what the error holds, each where it holds it. */
-function sentence(kind: Kind, { offset, closeCode, status, said, retryAfter }: Context): string {
+function sentence(
+    kind: Kind,
+    { offset, closeCode, status, answered, retryAfter }: Context,
+): string {
     let says = SAYS[kind];
     if (offset !== undefined) {
         says += `, at byte ${offset}`;
@@ -118,8 +124,8 @@ function sentence(kind: Kind, { offset, closeCode, status, said, retryAfter }: C
     if (status !== undefined) {
         says += `, with status ${status}`;
     }
-    if (said !== undefined) {
-        says += `, saying ${said}`;
+    if (answered !== undefined) {
+        says += `, saying ${answered}`;
     }
     if (retryAfter !== undefined) {
         says += `, for ${Math.ceil(retryAfter)} ms more`;

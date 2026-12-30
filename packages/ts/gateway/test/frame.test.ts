@@ -206,7 +206,7 @@ describe('an error', () => {
             offset: 7,
             closeCode: 4004,
             status: 200,
-            said: 'invalid_auth',
+            answered: 'invalid_auth',
             retryAfter: 1500.5,
         });
         expect(error.message).toBe(
@@ -218,7 +218,7 @@ describe('an error', () => {
             error.offset,
             error.closeCode,
             error.status,
-            error.said,
+            error.answered,
             error.retryAfter,
         ]).toEqual(['GatewayError', 'refused', 7, 4004, 200, 'invalid_auth', 1501]);
         expect(new GatewayError('not_ready').message).toBe(
