@@ -54,7 +54,7 @@ where, what never was, and what a 0.x version promises.
 | Secrets | `secret` · `withheld` · `settings` · `redact` · `shown` · `prompt` | [secrets](.docs/components/secrets.md) |
 | Webhooks and events | `webhook` · `openid` · `cloudevents` · `signature` | [webhooks](.docs/components/webhooks.md) |
 | Crypto | `crypto` · `token` · `webauthn` · `session` · `webpush` · `sigstore` · `tuf` | [crypto](.docs/components/crypto.md) |
-| HTTP | `http` · `url` · `ip` · `idna` · `places` · `sse` · `socket` | [http](.docs/components/http.md) |
+| HTTP | `http` · `url` · `ip` · `idna` · `sse` · `socket` | [http](.docs/components/http.md) |
 | Outbound | `egress` · `pace` · `native` | [egress](.docs/components/egress.md) |
 | Time | `clock` · `rand` · `port` · `backoff` · `lock` · `calendar` · `schedule` · `ical` | [time](.docs/components/time.md) |
 | Formats | `json` · `yaml` · `toml` · `wrangler` · `xml` · `csv` · `config` · `gitconfig` · `tar` · `gzip` · `schema` · `typed` · `codegen` · `cbor` · `units` · `number` · `bytes` · `encoding` | [formats](.docs/components/formats.md) |

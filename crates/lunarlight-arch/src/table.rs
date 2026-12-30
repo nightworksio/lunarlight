@@ -30,7 +30,7 @@ pub enum Layer {
     /// L0: `glob`, `port`, `backoff`, `named`, `number`, `ip`, `cbor`,
     /// `bytes`, `calendar`, `unicode`, `encoding`, `lock`, `said` and
     /// `textmark`, which name nothing; a rank above them `withheld`, `clock`,
-    /// `lines`, `units`, `idna`, `forges` and `places`; and above those
+    /// `lines`, `units`, `idna` and `forges`; and above those
     /// `secret`, `rand` and `shown`.
     Base,
     /// L1: `problem`, `directive` and `vendors`, which name none of the

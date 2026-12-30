@@ -65,7 +65,6 @@ base = [
   "lock",
   "named",
   "number",
-  "places",
   "port",
   "rand",
   "said",
@@ -324,7 +323,6 @@ mailer = ["dep:lunarlight-mailer"]
 workflow = ["dep:lunarlight-workflow"]
 sql = ["dep:lunarlight-sql"]
 queue = ["dep:lunarlight-queue"]
-places = ["dep:lunarlight-places"]
 port = ["dep:lunarlight-port"]
 # With `problem` on, every other component that is on converts its errors
 # into a `Problem`.
@@ -582,7 +580,6 @@ lunarlight-oauth = { workspace = true, optional = true }
 lunarlight-oci = { workspace = true, optional = true }
 lunarlight-openid = { workspace = true, optional = true }
 lunarlight-pace = { workspace = true, optional = true }
-lunarlight-places = { workspace = true, optional = true }
 lunarlight-port = { workspace = true, optional = true }
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-parts = { workspace = true, optional = true }

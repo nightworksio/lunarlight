@@ -109,10 +109,6 @@ pub(super) const BASE: &[Component] = &[
     // with one thread and no runtime holds its work apart by. It names
     // nothing.
     core("lunarlight-lock", Layer::Base),
-    // The places each client of a process may hold at a time, which every
-    // server that clients reach with no proxy in front bounds. It counts a
-    // client by `ip`'s ranges, a rank below it.
-    at(2, core("lunarlight-places", Layer::Base)),
     // What was said to a person: a message's id, its arguments and its
     // English, which the error of every layer says itself through. It
     // names nothing.

@@ -17,40 +17,85 @@ const CLIENTS: NonZeroU32 = match NonZeroU32::new(16_384) {
     None => NonZeroU32::MIN,
 };
 
-/// How many places one client may hold at a time.
+/// How many places one client may hold at a time, and how a client is
+/// told apart: a caller's bounds, in the one shape a `Limits` has, each set
+/// by a method named after it and answered by a method of its own.
 ///
-/// Made with [`PerClient::new`], and each field set after. A client is the
-/// address it is counted by: an IPv4 address whole, whichever form it is
-/// written in, and an IPv6 address by its [`network`](Self::network).
+/// Made with [`PerClient::new`], which takes the places, as there is no
+/// count of them that suits every server: one that clients reach
+/// themselves chooses its own. A client is the address it is counted by:
+/// an IPv4 address whole, whichever form it is written in, and an IPv6
+/// address by its [`network`](Self::network).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
 pub struct PerClient {
-    /// How many it may hold. An office or a mobile carrier may put many
-    /// people behind one IPv4 address, and a browser opens six connections
-    /// to one host, so a few times six is little.
-    pub most: NonZeroU32,
-    /// How many leading bits of an IPv6 address are its client's, 64 unless
-    /// it is set: a network is handed a `/64` at least, and each of its
-    /// devices may draw any address in it. A provider that hands out a `/56`
-    /// or a `/48` gives one client many of those, which a shorter length
-    /// counts as one. A length past 128, which no address has, is read as 64.
-    pub network: u8,
-    /// How many clients are remembered at a time, 16,384 unless it is set.
-    /// Only one that holds a place is, so there are never more of them than
-    /// places. A client past them is refused as one that holds too many: set
-    /// it no lower than the places there are.
-    pub clients: NonZeroU32,
+    places: NonZeroU32,
+    network: u8,
+    clients: NonZeroU32,
 }
 
 impl PerClient {
-    /// `most` places for each client, an IPv6 client being a `/64`.
+    /// `places` places for each client, an IPv6 client being a `/64`, and
+    /// 16,384 clients remembered.
     #[must_use]
-    pub const fn new(most: NonZeroU32) -> Self {
+    pub const fn new(places: NonZeroU32) -> Self {
         Self {
-            most,
+            places,
             network: KEY_PREFIX_V6,
             clients: CLIENTS,
         }
+    }
+
+    /// The same, `places` places for each client. An office or a mobile
+    /// carrier may put many people behind one IPv4 address, and a browser
+    /// opens six connections to one host, so a few times six is little.
+    #[must_use]
+    pub const fn places(mut self, places: NonZeroU32) -> Self {
+        self.places = places;
+        self
+    }
+
+    /// The same, an IPv6 client being the network of its first `bits`
+    /// bits, or nothing past 128, which no address has.
+    ///
+    /// A network is handed a `/64` at least, and each of its devices may
+    /// draw any address in it. A provider that hands out a `/56` or a `/48`
+    /// gives one client many of those, which a shorter length counts as
+    /// one.
+    #[must_use]
+    pub const fn network(mut self, bits: u8) -> Option<Self> {
+        if bits > 128 {
+            return None;
+        }
+        self.network = bits;
+        Some(self)
+    }
+
+    /// The same, `clients` clients remembered at a time. Only one that
+    /// holds a place is, so there are never more of them than places. A
+    /// client past them is refused as one that holds too many: set it no
+    /// lower than the places there are.
+    #[must_use]
+    pub const fn clients(mut self, clients: NonZeroU32) -> Self {
+        self.clients = clients;
+        self
+    }
+
+    /// The most places one client may hold.
+    #[must_use]
+    pub const fn most_places(self) -> NonZeroU32 {
+        self.places
+    }
+
+    /// How many leading bits of an IPv6 address are its client's.
+    #[must_use]
+    pub const fn network_bits(self) -> u8 {
+        self.network
+    }
+
+    /// The most clients remembered at a time.
+    #[must_use]
+    pub const fn most_clients(self) -> NonZeroU32 {
+        self.clients
     }
 
     /// What the client at `address` is counted by.
@@ -160,8 +205,8 @@ impl Clients {
     fn take(&self, client: Range) -> Result<(), Full> {
         let mut holding = self.holding.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(held) = holding.get_mut(&client) {
-            if *held >= self.bounds.most.get() {
-                return Err(Full::Client(self.bounds.most));
+            if *held >= self.bounds.places.get() {
+                return Err(Full::Client(self.bounds.places));
             }
             *held = held.saturating_add(1);
             return Ok(());

@@ -14,7 +14,7 @@ in it.
 | [Secrets and redaction](secrets.md) | `secret` · `withheld` · `settings` · `redact` · `shown` · `prompt` |
 | [Keys, tokens, passkeys and push](crypto.md) | `crypto` and its adapters · `token` · `webauthn` · `session` · `webpush` · `sigstore` · `tuf` |
 | [Webhooks, events and signed messages](webhooks.md) | `webhook` · `openid` · `cloudevents` · `signature` |
-| [HTTP, URLs and addresses](http.md) | `http` · `url` · `ip` · `idna` · `places` · `sse` · `socket` |
+| [HTTP, URLs and addresses](http.md) | `http` · `url` · `ip` · `idna` · `sse` · `socket` |
 | [Outbound requests](egress.md) | `egress` and its adapters · `pace` · `native` |
 | [Time, chance and waiting](time.md) | `clock` · `rand` · `port` · `backoff` · `lock` · `calendar` · `schedule` · `ical` |
 | [Formats](formats.md) | `json` · `yaml` · `toml` · `wrangler` · `xml` · `csv` · `config` · `gitconfig` · `tar` · `gzip` · `schema` · `typed` · `codegen` · `cbor` · `units` · `number` · `bytes` · `encoding` |
