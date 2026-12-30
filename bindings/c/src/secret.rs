@@ -23,9 +23,11 @@ use std::mem::MaybeUninit;
 
 use lunarlight_bridge::secret::{self, Secret};
 
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
+use crate::abi::held;
 use crate::abi::{
     Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none,
-    boundary, handed, handle, held, told,
+    boundary, handed, handle, told,
 };
 
 /// A secret's value, with the name its configuration gives it where it has
@@ -37,8 +39,10 @@ handle!(LunarlightSecret(Secret));
 /// Secrets the library answered, in their order: what a redactor takes
 /// out of a text, or a value's spellings. The host takes each as a handle
 /// of its own with [`lunarlight_secret_list_secret`], and frees the list.
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
 pub struct LunarlightSecretList(pub(crate) Vec<Secret>, Broken);
 
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
 handle!(LunarlightSecretList(Vec<Secret>));
 
 /// Hands `answer` over: its JSON where `out` points, and the secrets it
@@ -252,14 +256,14 @@ pub unsafe extern "C" fn lunarlight_secret_host(
     })
 }
 
-/// Frees `secret`, writing 0 over its value. A null `secret` is nothing to
+/// Frees `_secret`, writing 0 over its value. A null `_secret` is nothing to
 /// free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_secret_free(secret: Option<Box<LunarlightSecret>>) {
-    drop(secret);
-}
+pub extern "C" fn lunarlight_secret_free(_secret: Option<Box<LunarlightSecret>>) {}
 
 /// How many secrets the list holds.
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_secret_list_len(
     list: Option<&LunarlightSecretList>,
@@ -273,6 +277,7 @@ pub extern "C" fn lunarlight_secret_list_len(
 
 /// The secret the list holds at `place`, the first being 0, as a handle of
 /// the host's own, which it frees.
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_secret_list_secret(
     list: Option<&LunarlightSecretList>,
@@ -287,6 +292,7 @@ pub extern "C" fn lunarlight_secret_list_secret(
 }
 
 /// That a list holds no secret at `place`.
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
 #[cold]
 fn nowhere(place: usize) -> lunarlight_bridge::Failure {
     lunarlight_bridge::Failure::new(
@@ -295,9 +301,9 @@ fn nowhere(place: usize) -> lunarlight_bridge::Failure {
     )
 }
 
-/// Frees `list` and each secret it holds, writing 0 over each value. A
-/// null `list` is nothing to free.
+/// Frees `_list` and each secret it holds, writing 0 over each value. A
+/// null `_list` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_secret_list_free(list: Option<Box<LunarlightSecretList>>) {
-    drop(list);
-}
+pub extern "C" fn lunarlight_secret_list_free(_list: Option<Box<LunarlightSecretList>>) {}

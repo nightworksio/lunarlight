@@ -86,9 +86,8 @@ pub unsafe extern "C" fn lunarlight_task_answer(
     })
 }
 
-/// Frees `task`, which then asks nothing more. A null `task` is nothing to
+/// Frees `_task`, which then asks nothing more. A null `_task` is nothing to
 /// free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_task_free(task: Option<Box<LunarlightTask>>) {
-    drop(task);
-}
+pub extern "C" fn lunarlight_task_free(_task: Option<Box<LunarlightTask>>) {}

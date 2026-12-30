@@ -3,7 +3,9 @@
 # mutated, the architecture tooling included, and a mutant no test notices
 # fails the run. So does one whose tests time out.
 #
-# Every skip is written here with its reason beside it.
+# No mutant is passed over, here or by an attribute: one no test can kill
+# is written out of the code, as TypeScript's are, and
+# test_mutants_wasm.py fails where a config holds an `exclude_re`.
 #
 # nextest runs the suite under its `mutants` profile, which mutants.sh asks
 # for and .config/nextest.toml describes.
@@ -24,10 +26,6 @@ all_features = true
 # cannot be skipped, and a field no test can see the loss of is set by a
 # statement instead.
 exclude_re = [
-    # A handle's `_free` of the C ABI takes the handle and drops it, which a
-    # body of `()` does as well, since the handle is its argument: the two
-    # are the same code.
-    'bindings/c/src/.*\.rs:\d+:\d+: replace lunarlight_\w+_free with \(\)$',
     # The post-return of the WIT component's `secret.expose` frees what the
     # host has copied, with zeros written over it first. A body of `()`
     # leaves it in the instance's memory, which no host can read: what it

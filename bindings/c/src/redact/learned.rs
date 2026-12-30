@@ -108,11 +108,10 @@ pub unsafe extern "C" fn lunarlight_gate_redacted(
     })
 }
 
-/// Frees `gate`. A null `gate` is nothing to free.
+/// Frees `_gate`. A null `_gate` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_gate_free(gate: Option<Box<LunarlightGate>>) {
-    drop(gate);
-}
+pub extern "C" fn lunarlight_gate_free(_gate: Option<Box<LunarlightGate>>) {}
 
 /// Values learned for a redactor of the rules at `rules`, each value they
 /// know the one at its place among the handles of `secrets`, none of them
@@ -322,12 +321,11 @@ pub extern "C" fn lunarlight_learned_gate(
     })
 }
 
-/// Frees `learned`, this handle of the values. A null `learned` is nothing
+/// Frees `_learned`, this handle of the values. A null `_learned` is nothing
 /// to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_learned_free(learned: Option<Box<LunarlightLearned>>) {
-    drop(learned);
-}
+pub extern "C" fn lunarlight_learned_free(_learned: Option<Box<LunarlightLearned>>) {}
 
 /// A clock that has not been told the time, which tells the first instant
 /// there is, at which no value is let go.
@@ -368,8 +366,7 @@ pub extern "C" fn lunarlight_told_now(
     })
 }
 
-/// Frees `told`, this handle of the clock. A null `told` is nothing to free.
+/// Frees `_told`, this handle of the clock. A null `_told` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_told_free(told: Option<Box<LunarlightTold>>) {
-    drop(told);
-}
+pub extern "C" fn lunarlight_told_free(_told: Option<Box<LunarlightTold>>) {}

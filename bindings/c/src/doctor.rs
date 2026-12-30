@@ -196,8 +196,7 @@ fn rendered(
     })
 }
 
-/// Frees `report`. A null `report` is nothing to free.
+/// Frees `_report`. A null `_report` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_report_free(report: Option<Box<LunarlightReport>>) {
-    drop(report);
-}
+pub extern "C" fn lunarlight_report_free(_report: Option<Box<LunarlightReport>>) {}

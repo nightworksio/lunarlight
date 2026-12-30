@@ -112,8 +112,7 @@ pub extern "C" fn lunarlight_egress_ranges(
     })
 }
 
-/// Frees `egress`. A null `egress` is nothing to free.
+/// Frees `_egress`. A null `_egress` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_egress_free(egress: Option<Box<LunarlightEgress>>) {
-    drop(egress);
-}
+pub extern "C" fn lunarlight_egress_free(_egress: Option<Box<LunarlightEgress>>) {}

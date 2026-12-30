@@ -218,11 +218,10 @@ pub unsafe extern "C" fn lunarlight_tag_address_marks(
     })
 }
 
-/// Frees `tag`. A null `tag` is nothing to free.
+/// Frees `_tag`. A null `_tag` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_tag_free(tag: Option<Box<LunarlightTag>>) {
-    drop(tag);
-}
+pub extern "C" fn lunarlight_tag_free(_tag: Option<Box<LunarlightTag>>) {}
 
 /// Whether the bytes at `code` are a code of ISO 639-1, in any case.
 ///
@@ -296,11 +295,10 @@ pub extern "C" fn lunarlight_range_matches(
     })
 }
 
-/// Frees `range`. A null `range` is nothing to free.
+/// Frees `_range`. A null `_range` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_range_free(range: Option<Box<LunarlightRange>>) {
-    drop(range);
-}
+pub extern "C" fn lunarlight_range_free(_range: Option<Box<LunarlightRange>>) {}
 
 /// The text at `text`, and what is left of it each time a subtag is dropped
 /// from its end, longest first, as a JSON list.
@@ -443,11 +441,10 @@ pub unsafe extern "C" fn lunarlight_accept_language_lookup(
     })
 }
 
-/// Frees `accept`. A null `accept` is nothing to free.
+/// Frees `_accept`. A null `_accept` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_accept_language_free(accept: Option<Box<LunarlightAcceptLanguage>>) {
-    drop(accept);
-}
+pub extern "C" fn lunarlight_accept_language_free(_accept: Option<Box<LunarlightAcceptLanguage>>) {}
 
 /// The language the bytes at `text` spell in the system named at
 /// `spelling`: `posix`, `android`, `underscored` or `bcp47`.

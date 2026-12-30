@@ -206,11 +206,10 @@ pub extern "C" fn lunarlight_redactor_stream(
     })
 }
 
-/// Frees `redactor`. A null `redactor` is nothing to free.
+/// Frees `_redactor`. A null `_redactor` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_redactor_free(redactor: Option<Box<LunarlightRedactor>>) {
-    drop(redactor);
-}
+pub extern "C" fn lunarlight_redactor_free(_redactor: Option<Box<LunarlightRedactor>>) {}
 
 /// The redacted bytes of the piece at `piece` and those before it that no
 /// later piece can change.
@@ -255,11 +254,10 @@ pub extern "C" fn lunarlight_stream_report(
     })
 }
 
-/// Frees `stream`. A null `stream` is nothing to free.
+/// Frees `_stream`. A null `_stream` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_stream_free(stream: Option<Box<LunarlightStream>>) {
-    drop(stream);
-}
+pub extern "C" fn lunarlight_stream_free(_stream: Option<Box<LunarlightStream>>) {}
 
 /// Every value held to itself, but a UUID where `uuids`, a text of each
 /// number of hexadecimal digits of the `hex_len` at `hex`, and an RFC 3339
@@ -307,11 +305,10 @@ pub unsafe extern "C" fn lunarlight_alike_difference(
     })
 }
 
-/// Frees `alike`. A null `alike` is nothing to free.
+/// Frees `_alike`. A null `_alike` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_alike_free(alike: Option<Box<LunarlightAlike>>) {
-    drop(alike);
-}
+pub extern "C" fn lunarlight_alike_free(_alike: Option<Box<LunarlightAlike>>) {}
 
 /// The secret `value` in the spelling named at `spelling`, as a secret
 /// under its name, which the host frees.

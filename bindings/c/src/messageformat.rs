@@ -159,11 +159,10 @@ pub unsafe extern "C" fn lunarlight_message_format(
     })
 }
 
-/// Frees `message`. A null `message` is nothing to free.
+/// Frees `_message`. A null `_message` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_message_free(message: Option<Box<LunarlightMessage>>) {
-    drop(message);
-}
+pub extern "C" fn lunarlight_message_free(_message: Option<Box<LunarlightMessage>>) {}
 
 /// The rules by which the locale at `locale` counts.
 ///
@@ -251,11 +250,10 @@ pub extern "C" fn lunarlight_plural_rules_samples(
     })
 }
 
-/// Frees `rules`. A null `rules` is nothing to free.
+/// Frees `_rules`. A null `_rules` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_plural_rules_free(rules: Option<Box<LunarlightPluralRules>>) {
-    drop(rules);
-}
+pub extern "C" fn lunarlight_plural_rules_free(_rules: Option<Box<LunarlightPluralRules>>) {}
 
 /// The value of a `Plural-Forms` field at `value`, `nplurals=N;
 /// plural=EXPR;`.
@@ -379,8 +377,7 @@ pub extern "C" fn lunarlight_plural_forms_written(
     })
 }
 
-/// Frees `forms`. A null `forms` is nothing to free.
+/// Frees `_forms`. A null `_forms` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_plural_forms_free(forms: Option<Box<LunarlightPluralForms>>) {
-    drop(forms);
-}
+pub extern "C" fn lunarlight_plural_forms_free(_forms: Option<Box<LunarlightPluralForms>>) {}

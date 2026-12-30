@@ -204,8 +204,7 @@ pub extern "C" fn lunarlight_id_token_verified(
     })
 }
 
-/// Frees `token`. A null `token` is nothing to free.
+/// Frees `_token`. A null `_token` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_id_token_free(token: Option<Box<LunarlightIdToken>>) {
-    drop(token);
-}
+pub extern "C" fn lunarlight_id_token_free(_token: Option<Box<LunarlightIdToken>>) {}
