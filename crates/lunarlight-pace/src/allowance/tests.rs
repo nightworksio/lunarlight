@@ -179,6 +179,10 @@ fn a_refusal_names_the_unit_and_the_numbers_alone() {
             refusal(Currency::BYTES, 2, 2, 1),
             "the allowance of 2 bytes cannot pay for 2 more bytes: 1 is left",
         ),
+        (
+            refusal(Currency::BYTES, 1, 2, 1),
+            "the allowance of 1 byte cannot pay for 2 more bytes: 1 is left",
+        ),
     ] {
         assert_eq!(overdrawn.to_string(), shown);
         assert_eq!(overdrawn.said().id(), "pace.allowance.overdrawn");

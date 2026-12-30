@@ -182,6 +182,16 @@ mod tests {
     fn a_try_past_the_last_is_spent_too() {
         let spent = TRIES.decide(4, &Failure::again("down"), None).unwrap_err();
         assert_eq!(spent.to_string(), "its last try, 4 of 3, failed: down");
+        let named = Tries {
+            attempts: 4,
+            longest_named: Duration::ZERO,
+            ..TRIES
+        };
+        let past = named.decide(5, &Failure::again("down"), None);
+        assert_eq!(
+            past.unwrap_err().to_string(),
+            "its last try, 5 of 4, failed: down"
+        );
     }
 
     #[test]
