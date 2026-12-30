@@ -656,12 +656,23 @@ The owner's answers of 2026-12-18 (Q-release):
 - **When:** 0.1.0 is cut at the first sha that is green in both the push
   runs and the nightly sweeps (`ci`, `whole`, `fuzz`). From then on, new
   work lands as PRs, never pushed to main.
-- **Where:** 0.1.0 is a GitHub release only: the tag, with the attested
-  artifacts `release.yml` builds and an SBOM. No registry yet.
-- **Credentials:** when registries come, CI publishes by trusted
-  publishing (OIDC), with no long-lived tokens. The Go module keeps its
-  deploy key (a module hosted in git has no OIDC), used only when the
-  train names `go` among the registries (owner, 2026-12-18).
+- **Where:** every release from 0.1.0 publishes to every registry
+  (owner, 2026-12-31): crates.io, npm, Packagist with PIE, PyPI, the Go
+  module, the Swift package and Maven Central, beside the GitHub release
+  with its attested artifacts and SBOM. `train.yml` names all seven;
+  [publishing](.docs/guides/publishing.md) says what goes where.
+- **Credentials:** crates.io, npm and PyPI take trusted publishing (OIDC).
+  crates.io and npm set a trusted publisher only on what they hold, so a
+  new crate or package is published by `CARGO_REGISTRY_TOKEN` or
+  `NPM_TOKEN`, a secret of its environment set for that release alone.
+  Go, Swift and the two PHP repositories take a deploy key each, the
+  extension's release a token for that repository alone, and Maven
+  Central its signing key and Portal token.
+- **The first release:** crates.io creates five new crates at once and
+  one more each ten minutes, so `crates-publish` is run again until all
+  are there; PyPI takes three pending publishers at a time, so the `pypi`
+  jobs go in rounds; then `trust.py crates` and `trust.py npm` set the
+  trusted publishers, and both tokens are revoked.
 - **Cadence:** the train leaves on demand, when the owner starts it.
 - **Version:** lockstep during 0.x, worked out by git-cliff from the
   conventional commits since the last tag: a breaking change bumps the
@@ -703,10 +714,22 @@ The owner's answers of 2026-12-18 (Q-release):
       C ABI, the PHP extension, the Python packages, the Go module, the
       Swift package, the TS packages and the wasm build), and fuzzers run 1h each without a
       finding.
-- [ ] Cut `v0.1.0` with the train as a GitHub release. The release puts
+- [ ] The owner's setup of the registries, as
+      [publishing](.docs/guides/publishing.md) lists it: the environments
+      `crates`, `npm` and `packagist`, the npm organization, both tokens,
+      the repositories `nightworksio/lunarlight-php` and
+      `nightworksio/ext-lunarlight` with their deploy keys and release
+      token, and PyPI's pending publishers in rounds of three.
+- [ ] Cut `v0.1.0` with the train, to every registry. The release puts
       both licences and `NOTICE.md` into each crate, Composer and npm
       package before it is packaged, and fails a package that lacks one, or
       a binary without the notices of its crates (`.github/scripts/licences.py`
       and `third_party.py`).
-- [ ] Later: flip `publish = true` and publish crates, Packagist/PIE, npm,
-      PyPI and the Go module by trusted publishing.
+- [ ] After `v0.1.0`: `trust.py crates` and `trust.py npm`, then the two
+      tokens deleted from their environments and revoked.
+- [ ] `@nightworksio/lunarlight-wasm` on npm: a package over what
+      `bindings/wasm/build.sh default` writes, packed by `npm-package`.
+      Until then the module is the release's `lunarlight-wasm-<tag>.tar.gz`.
+- [ ] `lunarlight-testkit` on crates.io, so a port written outside the
+      repository runs the conformance suites: its suites read crypto's
+      fixtures from outside its directory, which a package cannot hold.
