@@ -174,7 +174,14 @@ export {
     quotaPolicies,
     quotaStandings,
 } from './quota.ts';
-export { type Client, type Forwarding, HOP_BY_HOP, endToEnd, forwardedClient } from './proxy.ts';
+export {
+    type Client,
+    END_TO_END,
+    type Forwarding,
+    HOP_BY_HOP,
+    endToEnd,
+    forwardedClient,
+} from './proxy.ts';
 export {
     ByteRange,
     ByteRangeError,

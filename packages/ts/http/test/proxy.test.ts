@@ -1,7 +1,14 @@
 import { Address, Range } from '@nightworksio/lunarlight-ip';
 import { expect, test } from 'vitest';
 
-import { type Forwarding, HOP_BY_HOP, endToEnd, forwardedClient } from '../src/index.ts';
+import { tables } from '../../tools/files.ts';
+import {
+    END_TO_END,
+    type Forwarding,
+    HOP_BY_HOP,
+    endToEnd,
+    forwardedClient,
+} from '../src/index.ts';
 
 const PROXY = '10.80.96.3';
 
@@ -130,6 +137,22 @@ test('the headers of one connection are dropped', () => {
         ['Accept', '*/*'],
     ]);
     expect(HOP_BY_HOP).toHaveLength(9);
+});
+
+test('the headers of one connection and those a proxy passes on are the crate’s', () => {
+    expect({ END_TO_END, HOP_BY_HOP }).toEqual(tables('http')['PROXY']);
+});
+
+test('what the server behind decides by is passed on whatever Connection lists', () => {
+    const sent = END_TO_END.map((name) => [name, '1'] as const);
+    expect(
+        endToEnd([
+            ['Connection', END_TO_END.join(', ').toUpperCase()],
+            ...sent,
+            ['X-Hop', '1'],
+            ['Connection', 'x-hop'],
+        ]),
+    ).toEqual(sent);
 });
 
 /** The client a trusted proxy names in the `Forwarded` field `value`, or the proxy where it names none. */
