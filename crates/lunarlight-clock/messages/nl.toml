@@ -1,0 +1,18 @@
+# Dutch, written by a machine. No reader of the language has approved any of
+# it, so each message is a draft: whoever approves one makes its state
+# "reviewed".
+
+[no_timeout]
+message = "een time-out duurt langer dan geen tijd"
+state = "draft"
+source = "817471dff40f37c0"
+
+[no_timeout_millis]
+message = "een time-out duurt langer dan geen tijd en hoogstens {$most :integer useGrouping=never} ms"
+state = "draft"
+source = "21c7a8330a69dc67"
+
+[no_timeout_lasting]
+message = "een time-out duurt langer dan geen tijd en hoogstens {$most}"
+state = "draft"
+source = "bc5d2f70cff657d5"

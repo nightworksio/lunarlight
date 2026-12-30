@@ -1,0 +1,16 @@
+# Why a timeout cannot be made. A timeout is how long something is waited
+# for, a setting an operator writes, so its refusal is told to a person.
+
+[no_timeout]
+note = "A timeout of no time was asked for, and nothing is reached in no time."
+message = "a timeout is more than no time"
+
+[no_timeout_millis]
+note = "The timeout was held to a ceiling, a whole number of milliseconds, as a service writes one. It was no time or longer than the ceiling."
+message = "a timeout is more than no time and at most {$most :integer useGrouping=never} ms"
+arguments.most = { kind = "whole", shown = "public" }
+
+[no_timeout_lasting]
+note = "The timeout was held to a ceiling that is no whole number of milliseconds. It was no time or longer than the ceiling."
+message = "a timeout is more than no time and at most {$most}"
+arguments.most = { kind = "lasting", shown = "public" }
