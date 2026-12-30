@@ -23,8 +23,8 @@ The other engines that speak to a service are in
 - `Api` is a forge's API at its public instance or at the base a
   self-hosted one answers at, with the token its requests carry, each
   forge's own way, and the `Limits` its answers are read within. The
-  forge is `gitconfig`'s `Forge`, re-exported, so every component names a
-  forge by the one value; `public_api(forge)` and `page_of(forge)` say
+  forge is the `forges` crate's `Forge`, re-exported, so every component
+  names a forge by the one value; `public_api(forge)` and `page_of(forge)` say
   where each forge's public API is and how many items its page asks for. A base is
   `https` unless the caller allows plain `http` with
   `Api::at_allowing_http`. A `Repository` is named by its path, and a
