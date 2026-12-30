@@ -1,6 +1,6 @@
 // Why a document, a delivery or an answer was refused.
 
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -86,17 +86,15 @@ interface Refusal {
  * None of them holds what was refused. A document holds whatever its server wrote, and a
  * delivery's headers may carry a credential, so an error says what kind of thing was wrong.
  */
-export class ActivityPubError extends Error implements Says {
+export class ActivityPubError extends KindedError<string> {
     override readonly name = 'ActivityPubError';
-    /** What it says, in no language. */
-    readonly said: Said;
     /** What went wrong. */
     readonly reason: Reason;
     /**
      * What went wrong, the same in every language: the reason, and for a signature that is
      * refused, the kind its own refusal names, such as `stale`, `uncovered` or `unsigned`.
      */
-    readonly kind: string;
+    declare readonly kind: string;
     /** The status the server answered, where that is the reason. */
     readonly status: number | undefined;
     /**
@@ -108,11 +106,8 @@ export class ActivityPubError extends Error implements Says {
     constructor(why: Plain | Refusal, status?: number, mostBytes?: number) {
         const refused =
             typeof why === 'string' ? { reason: why, kind: why, message: SAID[why]() } : why;
-        const message = saying(refused.message, status, mostBytes);
-        super(message.english);
-        this.said = message.said;
+        super(refused.kind, saying(refused.message, status, mostBytes));
         this.reason = refused.reason;
-        this.kind = refused.kind;
         this.status = status;
         this.mostBytes = mostBytes;
     }
