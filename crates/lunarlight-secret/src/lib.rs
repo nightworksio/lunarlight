@@ -119,7 +119,6 @@ mod testing;
 pub use bound::{Bound, BoundError, Carried, Host, HostFault, Misdirected, MisdirectedKind};
 pub use environment::EnvSecrets;
 pub use error::SecretError;
-pub use lunarlight_port::Boxed;
 /// The rules that take credentials out of text that was never held in one
 /// of this crate's types, a component of its own that stands below it.
 pub use lunarlight_withheld as withheld;
