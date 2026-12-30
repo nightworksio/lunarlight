@@ -32,9 +32,10 @@ it; the data formats themselves are in [L1 formats](l1-formats.md).
   7.3 (`FORMATS`) that is not of it is off by `format`, which is applied
   after every other keyword, and a format of any other name still asserts
   nothing.
-- A reader of a value that has no schema asks a text for three of them by
-  name: `is_date_time`, `is_uri` and `is_uri_reference`, in TypeScript
-  `isDateTime`, `isUri` and `isUriReference` of the same entry.
+- A date, a time and a moment are read by `calendar`'s `is_date`,
+  `is_time` and `is_date_time`, and a reference, an IRI and a template by
+  `http`'s `is_uri` and its kin, in TypeScript by the same names of those
+  packages, which a reader of a value that has no schema asks too.
 - Each format is read as its RFC writes it: dates and times as RFC 3339
   (a leap second where UTC is 23:59), a duration as its appendix A, a
   mailbox as RFC 5321 and 6531, a host name as RFC 1123 with each A-label

@@ -290,6 +290,17 @@ request opens. The other values are in [L1 values](l1.md).
   §5.2 resolves it, with nothing normalised, and any text split into the
   five parts of Appendix B. `hls` resolves its addresses with it, and
   `signature` splits a target with it. Vectors under `vectors/http/resolve/`.
+  Each part is held to its grammar by `is_uri`, `is_uri_reference`,
+  `is_iri`, `is_iri_reference` and `is_uri_template` (RFC 3986, RFC 3987
+  and RFC 6570; `isUri` and its kin in TypeScript), which `schema`'s
+  formats and an event's `source` and `dataschema` are read by; their
+  texts are answered by `vectors/schema/format/`.
+- `trace_context`: W3C Trace Context's first level, `SpanContext`,
+  `TraceState`, `TraceId`, `SpanId` and `read_traceparent`, as `trace`
+  carries them (its section says how each reads and refuses). They are
+  values of HTTP's, so a message that carries a trace without making one,
+  as a CloudEvent and a queue's message do, needs no tracer; their cases
+  are `vectors/trace/`'s `context/`, `traceparent/` and `tracestate/`.
 - `structured`: the field values of RFC 9651, read and written, as a list,
   a dictionary or an item, whichever the caller names. A text that is not
   wholly in the grammar is refused whole, and what a value holds is not
