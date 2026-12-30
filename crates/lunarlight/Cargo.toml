@@ -31,6 +31,8 @@ default = [
   "leptos",
   "egress-reqwest",
   "egress-tokio",
+  "trace-grpc",
+  "mcp-tokio",
   "egress-fetch",
   "egress-wasi",
   "egress-workers",
@@ -291,6 +293,7 @@ markdown = [
   "lunarlight-markdown/html",
 ]
 mcp = ["dep:lunarlight-mcp"]
+mcp-tokio = ["dep:lunarlight-mcp-tokio"]
 merge = ["dep:lunarlight-merge"]
 messageformat = [
   "dep:lunarlight-messageformat",
@@ -477,6 +480,7 @@ store-sqlite-dialect = ["dep:lunarlight-store-sqlite-dialect"]
 token = ["dep:lunarlight-token"]
 toml = ["dep:lunarlight-toml"]
 trace = ["dep:lunarlight-trace"]
+trace-grpc = ["dep:lunarlight-trace-grpc"]
 translate = ["dep:lunarlight-translate"]
 tuf = ["dep:lunarlight-tuf"]
 typed = ["dep:lunarlight-typed"]
@@ -647,8 +651,10 @@ lunarlight-yaml = { workspace = true, optional = true }
 lunarlight-crypto-native = { workspace = true, optional = true, features = ["aws-lc", "ring"] }
 lunarlight-egress-reqwest = { workspace = true, optional = true }
 lunarlight-egress-tokio = { workspace = true, optional = true }
+lunarlight-mcp-tokio = { workspace = true, optional = true }
 lunarlight-store-postgres = { workspace = true, optional = true }
 lunarlight-store-sqlite = { workspace = true, optional = true }
+lunarlight-trace-grpc = { workspace = true, optional = true }
 
 [dev-dependencies]
 # A client that answers as a test scripts it, and a future polled by hand.

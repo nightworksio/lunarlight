@@ -63,15 +63,18 @@ backends, and none of its runtime adapters, so each builds for
 ## Adapters
 
 An adapter is a feature like a component. `crypto-native`,
-`egress-reqwest`, `egress-tokio`, `store-postgres` and `store-sqlite`
-reach a runtime or a C library that no wasm32 target has, so they are
-compiled off wasm32 alone and the default builds on every target.
+`egress-reqwest`, `egress-tokio`, `trace-grpc`, `mcp-tokio`,
+`store-postgres` and `store-sqlite` reach a runtime or a C library that
+no wasm32 target has, so they are compiled off wasm32 alone and the
+default builds on every target.
 
 The adapters of Workers and of Spin are empty off their host.
 
 `lunarlight-egress-fastly` and `lunarlight-store-fastly-kv` are each a
 workspace of its own and are taken alone, and `lunarlight-testkit` is
-only ever a dev-dependency, so none of them is here.
+only ever a dev-dependency, so none of them is here. Nor are the host
+crates `native`, `stop-tokio` and `open`, which carry out no component's
+port: the adapters that need one name it.
 
 ## Across the components
 
