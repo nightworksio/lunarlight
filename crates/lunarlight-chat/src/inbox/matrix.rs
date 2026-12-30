@@ -8,7 +8,7 @@ use lunarlight_json::{Node, Value};
 
 use super::{Command, Context, Interaction, MOST_DELIVERY_BYTES, Reply, To, document, user_id};
 use crate::answer::shaped;
-use crate::history::{at, text_at};
+use crate::history::{at, list_at, text_at};
 use crate::request::MATRIX_MESSAGE;
 use crate::target::room_id;
 use crate::vendor::Vendor;
@@ -55,7 +55,7 @@ impl Own {
 /// correcting a typo in it. None where it is no transaction.
 pub(super) fn read(prefix: &str, own: &Own, body: &[u8]) -> Option<Vec<Interaction>> {
     let read = document(body, MOST_DELIVERY_BYTES)?;
-    let events: Vec<Node<'_>> = at(&read.root(), "events")?.children().collect();
+    let events: Vec<Node<'_>> = list_at(&read.root(), "events")?.collect();
     Some(
         events
             .iter()

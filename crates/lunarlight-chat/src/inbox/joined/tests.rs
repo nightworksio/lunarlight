@@ -170,7 +170,6 @@ fn an_answer_that_is_no_sync_s_is_unread_and_one_that_names_no_room_is_quiet() {
         json!({ "next_batch": "s2", "rooms": { "join": [] } }),
         json!({ "next_batch": "s2", "rooms": { "join": { DEPLOYS: {} } } }),
         json!({ "next_batch": "s2", "rooms": { "join": { DEPLOYS: { "timeline": {} } } } }),
-        json!({ "next_batch": "s2", "rooms": { "join": { DEPLOYS: { "timeline": { "events": 7 } } } } }),
     ] {
         let read = inbox()
             .read_joined(&since, quiet.to_string().as_bytes())
@@ -292,4 +291,20 @@ fn a_sync_of_every_room_asks_for_more_messages_and_reads_more_bytes() {
     whole.resize(most + 1, b' ');
     let error = inbox().read_joined(&since, &whole).unwrap_err();
     assert_eq!(error.reason(), Kind::Unread);
+}
+
+#[test]
+fn a_room_whose_events_are_no_list_is_unread() {
+    let since = Syncing::new().since(Cursor::new("s1"));
+    let event = message("$1", "@ann:m.example", "!deploy staging");
+    for garbled in crate::testing::no_lists(&event) {
+        let body = json!({
+            "next_batch": "s2",
+            "rooms": { "join": { DEPLOYS: { "timeline": { "events": garbled } } } }
+        });
+        let error = inbox()
+            .read_joined(&since, body.to_string().as_bytes())
+            .unwrap_err();
+        assert_eq!(error.reason(), Kind::Unread, "{body}");
+    }
 }

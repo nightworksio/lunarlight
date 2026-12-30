@@ -216,3 +216,27 @@ fn a_sync_says_where_it_begins_and_how_long_it_waits() {
         Duration::from_secs(5)
     );
 }
+
+#[test]
+fn a_sync_whose_events_are_no_list_is_unread() {
+    let since = Syncing::new().since(Cursor::new("s1"));
+    let event = message("$1", "@ann:example.org", "!deploy staging");
+    let read = inbox()
+        .read_sync(ROOM, &since, &synced(&json!([event])))
+        .unwrap();
+    assert_eq!(commands(&read).len(), 1);
+    // A timeline Matrix writes with no events holds none.
+    let quiet = json!({
+        "next_batch": "s2", "rooms": { "join": { ROOM: { "timeline": { "limited": false } } } }
+    });
+    let read = inbox()
+        .read_sync(ROOM, &since, quiet.to_string().as_bytes())
+        .unwrap();
+    assert!(read.interactions().is_empty());
+    for garbled in crate::testing::no_lists(&event) {
+        let error = inbox()
+            .read_sync(ROOM, &since, &synced(&garbled))
+            .unwrap_err();
+        assert_eq!(error.reason(), Kind::Unread, "{garbled}");
+    }
+}

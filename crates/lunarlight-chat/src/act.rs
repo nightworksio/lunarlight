@@ -12,12 +12,13 @@ use lunarlight_crypto::{Framing, Parts};
 use lunarlight_http::percent::{Kept, encode};
 use lunarlight_http::status::GONE;
 use lunarlight_http::{IdempotencyKey, Method, Request, Response};
-use lunarlight_json::{Document, New, Value};
+use lunarlight_json::{Document, New};
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::answer::{MOST_ANSWER_BYTES, Posted, member, names_thread, object};
 use crate::error::{Error, Kind};
 use crate::forum::{DISCORD_CROSSPOSTED, DISCORD_OPENED};
+use crate::history::items;
 use crate::request::{JSON, MATRIX_MESSAGE, activities_url, room_url};
 use crate::target::{Target, Way};
 use crate::thread::{Thread, narrow};
@@ -181,11 +182,7 @@ fn listed(read: &Document<'_>) -> Option<Vec<String>> {
     let Some(pinned) = member(read, "pinned") else {
         return Some(Vec::new());
     };
-    if !matches!(pinned.value(), Value::Array(_)) {
-        return None;
-    }
-    pinned
-        .children()
+    items(&pinned)?
         .map(|event| event.as_str().map(ToOwned::to_owned))
         .collect()
 }

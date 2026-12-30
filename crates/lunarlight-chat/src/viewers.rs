@@ -10,13 +10,13 @@
 //! expected is the caller's to say.
 
 use lunarlight_http::{Request, Response};
-use lunarlight_json::{Node, Value};
+use lunarlight_json::Node;
 
 use crate::act::segment;
 use crate::commands::Role;
 use crate::conversation::{ADMINISTRATOR, Channel, Permission, laid, read_channel};
 use crate::error::{Error, Kind};
-use crate::history::{MOST_PAGE_BYTES, at, flag, text_at};
+use crate::history::{MOST_PAGE_BYTES, flag, list_at, text_at};
 use crate::standing::read_guild_roles;
 use crate::target::{Target, snowflake};
 
@@ -140,17 +140,9 @@ fn let_in(channel: &Channel) -> Option<Vec<String>> {
         .collect()
 }
 
-/// What the list `name` of `node` holds, where it is a list.
-fn listed<'a>(node: &Node<'a>, name: &str) -> Option<impl Iterator<Item = Node<'a>> + use<'a>> {
-    match at(node, name)?.value() {
-        Value::Array(list) => Some(list.items()),
-        _ => None,
-    }
-}
-
 /// The ids the list `name` of `node` holds, where it is a list of texts.
 fn ids(node: &Node<'_>, name: &str) -> Option<Vec<String>> {
-    listed(node, name)?
+    list_at(node, name)?
         .map(|id| id.as_str().map(ToOwned::to_owned))
         .collect()
 }
@@ -165,8 +157,8 @@ fn read_onboarding(root: &Node<'_>, guild: &str, place: &str) -> Option<Onboardi
     }
     let mut channels = ids(root, "default_channel_ids")?;
     let mut handed = Vec::new();
-    for prompt in listed(root, "prompts")? {
-        for option in listed(&prompt, "options")? {
+    for prompt in list_at(root, "prompts")? {
+        for option in list_at(&prompt, "options")? {
             channels.extend(ids(&option, "channel_ids")?);
             handed.extend(ids(&option, "role_ids")?);
         }

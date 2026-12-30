@@ -17,14 +17,14 @@ use lunarlight_crypto::{JwkSet, Verifier};
 use lunarlight_gateway::discord::Dispatch;
 use lunarlight_http::Headers;
 use lunarlight_http::base::origin_of;
-use lunarlight_json::{Document, Limits, New, Node, Options, Value, parse_object};
+use lunarlight_json::{Document, Limits, New, Options, parse_object};
 use lunarlight_secret::Secret;
 use lunarlight_webhook::openid::{BotFramework, IdToken, SERVICE_URL};
 use lunarlight_webhook::{Refused, Scheme, Verified, vendors};
 
 use crate::bot::Cloud;
 use crate::error::{Error, Kind};
-use crate::history::at;
+pub(crate) use crate::members::number;
 use crate::vendor::Vendor;
 
 mod callback;
@@ -873,14 +873,6 @@ pub(crate) fn user_id(id: &str) -> bool {
 pub(crate) fn document(body: &[u8], most: usize) -> Option<Document<'_>> {
     let limits = Limits::default().bytes(most).depth(MOST_DELIVERY_DEPTH);
     parse_object(body, &Options::new().limits(limits)).ok()
-}
-
-/// The member `name` of `node`, where it is a whole number.
-pub(crate) fn number(node: &Node<'_>, name: &str) -> Option<u64> {
-    match at(node, name)?.value() {
-        Value::Number(written) => written.parse().ok(),
-        _ => None,
-    }
 }
 
 /// `text`, where it is not empty.

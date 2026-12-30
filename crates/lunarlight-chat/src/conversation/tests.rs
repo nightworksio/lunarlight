@@ -2,8 +2,10 @@ use jiff::Timestamp;
 use lunarlight_http::Method;
 use lunarlight_testkit::exchange::response;
 
+use serde_json::json;
+
 use super::*;
-use crate::testing::{discord, secret, slack};
+use crate::testing::{discord, no_lists, secret, slack};
 
 #[test]
 fn a_channel_is_asked_of_slack_s_web_api_alone() {
@@ -614,4 +616,47 @@ fn the_server_a_channel_names_is_read_and_none_where_it_names_none() {
     let gone = response(404, &[], r#"{"message":"Unknown Channel","code":10003}"#);
     let error = discord().read_guild(&gone).unwrap_err();
     assert_eq!(error.status(), Some(404));
+}
+
+#[test]
+fn a_list_written_as_no_list_is_refused_not_read_as_empty() {
+    let answer = |body: &str| response(200, &[], body);
+    let read = |channel: &str, server: &str, member: &str| {
+        discord().read_permissions(
+            &bot(),
+            GUILD,
+            [&answer(channel), &answer(server), &answer(member)],
+            now(),
+        )
+    };
+    let channel = r#"{"type":0,"guild_id":"600"}"#;
+    let server = r#"{"owner_id":"1","roles":[{"id":"600","permissions":"1024"}]}"#;
+    let member = r#"{"roles":[]}"#;
+    // A channel Discord writes with no overwrites has none, and a member of
+    // no role but `@everyone` holds what it grants.
+    assert_eq!(read(channel, server, member).unwrap().bits(), 1 << 10);
+    let overwrite = json!({ "id": "600", "type": 0, "allow": "8", "deny": "0" });
+    let role = json!({ "id": "600", "permissions": "8" });
+    let overwrites = no_lists(&overwrite).map(|garbled| {
+        format!(r#"{{"type":0,"guild_id":"600","permission_overwrites":{garbled}}}"#)
+    });
+    let roles = no_lists(&role).map(|garbled| format!(r#"{{"owner_id":"1","roles":{garbled}}}"#));
+    let held = no_lists(&json!("600")).map(|garbled| format!(r#"{{"roles":{garbled}}}"#));
+    let cases = overwrites
+        .iter()
+        .map(|channel| (channel.as_str(), server, member))
+        .chain(
+            roles
+                .iter()
+                .map(|server| (channel, server.as_str(), member)),
+        )
+        .chain(held.iter().map(|member| (channel, server, member.as_str())));
+    for (channel, server, member) in cases {
+        let error = read(channel, server, member).unwrap_err();
+        assert_eq!(
+            (error.reason(), error.status()),
+            (Kind::Refused, Some(200)),
+            "{channel} {server} {member}"
+        );
+    }
 }

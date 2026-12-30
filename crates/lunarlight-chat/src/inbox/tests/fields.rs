@@ -5,6 +5,7 @@ use serde_json::{Value as Json, json};
 
 use super::{APPLICATION, SERVICE, activity, bot, command, form, press, public, slack_one};
 use crate::inbox::{discord, matrix, teams};
+use crate::testing::no_lists;
 
 /// A Discord command, given in a server's channel by a member with roles.
 fn discord_command() -> Json {
@@ -51,8 +52,19 @@ fn a_discord_interaction_names_its_server_its_member_s_roles_and_itself() {
         press(read(&pressed)).roles(),
         Some(["11".to_owned(), "12".to_owned()].as_slice())
     );
-    body["member"]["roles"] = Json::Null;
-    assert_eq!(command(read(&body)).roles(), Some([].as_slice()));
+    // A member Discord writes with no roles holds none, but roles written as
+    // no list are not read as none held.
+    let mut roleless = body.clone();
+    roleless["member"].as_object_mut().unwrap().remove("roles");
+    assert_eq!(command(read(&roleless)).roles(), Some([].as_slice()));
+    for garbled in no_lists(&json!("11")) {
+        let mut unlisted = body.clone();
+        unlisted["member"]["roles"] = garbled;
+        assert!(read(&unlisted).is_none(), "{unlisted}");
+        unlisted["type"] = json!(3);
+        unlisted["data"] = json!({ "custom_id": "go" });
+        assert!(read(&unlisted).is_none(), "{unlisted}");
+    }
     // Outside a server there is no member, and no roles.
     let mut direct = discord_command();
     let object = direct.as_object_mut().unwrap();

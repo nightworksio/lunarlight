@@ -81,6 +81,20 @@ pub(crate) fn matrix_text(id: &str, sender: &str, body: &str) -> Json {
     })
 }
 
+/// What may be written where a vendor writes a list of `element`: a text,
+/// a number, `null`, an empty object, and an object holding `element`.
+/// Walked as a list, each but the last would say there is nothing in it,
+/// and the last that there is what it holds.
+pub(crate) fn no_lists(element: &Json) -> [Json; 5] {
+    [
+        json!("x"),
+        json!(7),
+        Json::Null,
+        json!({}),
+        json!({ "0": element }),
+    ]
+}
+
 /// The bodies of `requests`, as each is sent.
 pub(crate) fn bodies(requests: &[Request]) -> Vec<Json> {
     requests

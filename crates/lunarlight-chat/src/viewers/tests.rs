@@ -2,7 +2,7 @@ use lunarlight_testkit::exchange::response;
 use serde_json::{Value as Json, json};
 
 use super::*;
-use crate::testing::{discord, secret, slack};
+use crate::testing::{discord, no_lists, secret, slack};
 use crate::vendor::Vendor;
 
 const GUILD: &str = "600";
@@ -280,4 +280,40 @@ fn viewers_that_are_not_all_told_are_refused() {
         (error.reason(), error.status()),
         (Kind::AuthFailed, Some(403))
     );
+}
+
+#[test]
+fn overwrites_or_roles_written_as_no_list_are_refused_not_read_as_none() {
+    let roles = server(&[role(GUILD, 0)]);
+    let quiet = onboarding(&[], &[]);
+    // A channel Discord writes with no overwrites has none: of a server
+    // whose `@everyone` views nothing, nobody but its owner views it.
+    let mut bare = channel(&json!([]));
+    bare.as_object_mut()
+        .unwrap()
+        .remove("permission_overwrites");
+    let viewers = read(&bare, &roles, &quiet).unwrap();
+    assert!(!viewers.everyone());
+    assert!(viewers.roles().is_empty() && viewers.members().is_empty());
+    // Overwrites read as none would judge a channel that lets members or
+    // roles in as one nobody views, and roles read as none would leave out
+    // every role that views it.
+    for (overwrites, listed) in no_lists(&overwrite("9", 1, VIEW, 0))
+        .into_iter()
+        .zip(no_lists(&role(GUILD, VIEW)))
+    {
+        let mut garbled = roles.clone();
+        garbled["roles"] = listed;
+        for (channel, server) in [
+            (&channel(&overwrites), &roles),
+            (&channel(&json!([])), &garbled),
+        ] {
+            let error = read(channel, server, &quiet).unwrap_err();
+            assert_eq!(
+                (error.reason(), error.status()),
+                (Kind::Refused, Some(200)),
+                "{channel} {server}"
+            );
+        }
+    }
 }

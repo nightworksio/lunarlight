@@ -17,7 +17,7 @@ use lunarlight_http::Request;
 use lunarlight_json::Node;
 
 use super::matrix::{Own, command};
-use super::sync::{Synced, Syncing, sync_url};
+use super::sync::{Synced, Syncing, sync_url, timeline_events};
 use super::{Inbox, Interaction, Taking, document, user_id};
 use crate::answer::MOST_ID_BYTES;
 use crate::error::{Error, Kind};
@@ -134,10 +134,13 @@ impl Inbox {
         let mut interactions: Vec<Interaction> = Vec::new();
         for room in joined.iter().flat_map(Node::children) {
             let name = room.name();
-            let events = at(&room, "timeline").and_then(|timeline| at(&timeline, "events"));
-            let given = events.iter().flat_map(Node::children);
+            let given = timeline_events(&room).ok_or_else(unread)?;
             if asked.begins().is_some() && room_id(name) {
-                interactions.extend(given.filter_map(|event| command(prefix, own, name, &event)));
+                interactions.extend(
+                    given
+                        .iter()
+                        .filter_map(|event| command(prefix, own, name, event)),
+                );
             }
         }
         Ok(Synced {

@@ -8,13 +8,13 @@
 //! (<https://discord.com/developers/docs/interactions/application-commands#bulk-overwrite-global-application-commands>).
 
 use lunarlight_http::{Method, Request, Response};
-use lunarlight_json::{Limits, New, Node, Options, Value, parse_unique};
+use lunarlight_json::{Limits, New, Node, Options, parse_unique};
 
 use crate::act::{segment, under};
 use crate::answer::{MOST_ANSWER_BYTES, object, signed};
 use crate::conversation::{Permissions, bits};
 use crate::error::{Error, Kind};
-use crate::history::{flag, text_at};
+use crate::history::{flag, items, text_at};
 use crate::target::{Target, Way, snowflake};
 use crate::vendor::Vendor;
 
@@ -510,11 +510,8 @@ impl Target {
             .bytes(MOST_ROLES_BYTES)
             .depth(MOST_ROLES_DEPTH);
         let read = parse_unique(text, &Options::new().limits(limits)).map_err(|_| unread())?;
-        let Value::Array(listed) = read.root().value() else {
-            return Err(unread());
-        };
-        listed
-            .items()
+        items(&read.root())
+            .ok_or_else(unread)?
             .map(|role| Role::read(&role))
             .collect::<Option<_>>()
             .ok_or_else(unread)

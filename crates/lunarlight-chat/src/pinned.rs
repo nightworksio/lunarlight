@@ -12,7 +12,7 @@ use lunarlight_json::{Node, Value};
 
 use crate::act::segment;
 use crate::error::{Error, Kind};
-use crate::history::{Account, Cursor, Found, MOST_PAGE_BYTES, Page, at, text_at};
+use crate::history::{Account, Cursor, Found, MOST_PAGE_BYTES, Page, at, list_at, text_at};
 use crate::target::{Target, Way, snowflake};
 use crate::vendor::Vendor;
 
@@ -78,8 +78,7 @@ impl Target {
             |message: Node<'_>| self.found(back, account, &message).map(Found::pinned_here);
         match (&self.way, self.vendor) {
             (Way::Api { place, .. }, Vendor::Slack) => self.listing(response, |root| {
-                let found = at(root, "items")?
-                    .children()
+                let found = list_at(root, "items")?
                     .filter(|item| text_at(item, "type") == Some("message"))
                     .filter(|item| {
                         text_at(item, "channel").is_none_or(|channel| channel == place.as_str())
@@ -90,9 +89,7 @@ impl Target {
                 Some(Page::of(found, None))
             }),
             (Way::Api { .. }, Vendor::Discord) => self.listing(response, |root| {
-                let items = at(root, "items")?;
-                let found = items
-                    .children()
+                let found = list_at(root, "items")?
                     .filter_map(|item| at(&item, "message"))
                     .filter_map(pinned)
                     .collect();
@@ -100,8 +97,7 @@ impl Target {
                     at(root, "has_more").map(|more| more.value()),
                     Some(Value::Bool(true))
                 );
-                let next = items
-                    .children()
+                let next = list_at(root, "items")?
                     .last()
                     .and_then(|item| text_at(&item, "pinned_at"))
                     .filter(|_| more)
@@ -159,8 +155,7 @@ impl Target {
         };
         self.listing(response, |root| {
             Some(
-                at(root, "threads")?
-                    .children()
+                list_at(root, "threads")?
                     .filter(|thread| text_at(thread, "parent_id") == Some(place.as_str()))
                     .filter(|thread| account.is(text_at(thread, "owner_id")))
                     .filter_map(|thread| Found::pinned_post(&thread))

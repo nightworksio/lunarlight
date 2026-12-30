@@ -1,8 +1,10 @@
 use lunarlight_http::Method;
 use lunarlight_testkit::exchange::{header, response};
 
+use serde_json::json;
+
 use super::*;
-use crate::testing::{discord, mastodon, matrix, secret, slack};
+use crate::testing::{discord, mastodon, matrix, no_lists, secret, slack};
 
 fn message(vendor: Vendor, id: &str) -> Posted {
     Posted::kept(vendor, id).unwrap()
@@ -385,4 +387,43 @@ fn a_thread_s_replies_leave_its_first_message_out_and_reply_to_it() {
             .reason(),
         Kind::Refused
     );
+}
+
+#[test]
+fn a_message_or_its_replies_written_as_no_list_are_refused_not_read_as_none() {
+    let slack_bot = account(Vendor::Slack, "B1");
+    let discord_bot = account(Vendor::Discord, "9");
+    let root = message(Vendor::Slack, "1.2");
+    let refused = |error: Error| {
+        assert_eq!((error.reason(), error.status()), (Kind::Refused, Some(200)));
+    };
+    let slack_message = json!({ "bot_id": "B1", "ts": "1.2", "thread_ts": "1.2" });
+    let discord_message = json!({ "id": "31", "author": { "id": "9" } });
+    for (messages, page) in no_lists(&slack_message)
+        .into_iter()
+        .zip(no_lists(&discord_message))
+    {
+        let slack_page = response(
+            200,
+            &[],
+            json!({ "ok": true, "messages": messages }).to_string(),
+        );
+        refused(
+            slack()
+                .read_message(&slack_bot, &root, &slack_page)
+                .unwrap_err(),
+        );
+        refused(
+            slack()
+                .read_replies(&slack_bot, &root, &slack_page)
+                .unwrap_err(),
+        );
+        let discord_page = response(200, &[], page.to_string());
+        let thread = message(Vendor::Discord, "30");
+        refused(
+            discord()
+                .read_replies(&discord_bot, &thread, &discord_page)
+                .unwrap_err(),
+        );
+    }
 }

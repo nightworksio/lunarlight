@@ -19,7 +19,7 @@ use super::{
     given, id_of, under,
 };
 use crate::error::{Error, Kind};
-use crate::history::{at, text_at};
+use crate::history::{at, optional_list_at, text_at};
 use crate::target::TEAMS_THREAD;
 use crate::vendor::Vendor;
 
@@ -132,23 +132,20 @@ pub(super) fn read(origin: &str, vouched: Option<&str>, body: &[u8]) -> Result<I
 
 /// The text of the message `root`, as a command speaks it to `bot`: every
 /// mention of the bot left out, where it mentions the bot or is given in a
-/// conversation with the bot alone.
+/// conversation with the bot alone. Entities written as no list are not
+/// read as no mention, which would leave a mention in what is spoken.
 fn spoken(root: &Node<'_>, bot: &str, personal: bool) -> Option<String> {
     let text = text_at(root, "text")?;
-    let mentions: Vec<&str> = at(root, "entities")
-        .map(|entities| {
-            entities
-                .children()
-                .filter(|entity| text_at(entity, "type") == Some(MENTION))
-                .filter(|entity| {
-                    at(entity, "mentioned").and_then(|mentioned| text_at(&mentioned, "id"))
-                        == Some(bot)
-                })
-                .filter_map(|entity| text_at(&entity, "text"))
-                .filter(|mention| !mention.is_empty() && text.contains(mention))
-                .collect()
+    let entities = optional_list_at(root, "entities")?;
+    let mentions: Vec<&str> = entities
+        .iter()
+        .filter(|entity| text_at(entity, "type") == Some(MENTION))
+        .filter(|entity| {
+            at(entity, "mentioned").and_then(|mentioned| text_at(&mentioned, "id")) == Some(bot)
         })
-        .unwrap_or_default();
+        .filter_map(|entity| text_at(entity, "text"))
+        .filter(|mention| !mention.is_empty() && text.contains(mention))
+        .collect();
     if mentions.is_empty() && !personal {
         return None;
     }

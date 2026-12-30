@@ -17,7 +17,8 @@ use crate::act::segment;
 use crate::answer::{MOST_ANSWER_BYTES, Posted, member, object};
 use crate::error::{Error, Kind};
 use crate::history::{
-    Account, Back, Cursor, Found, MOST_PAGE_BYTES, PAGE_MESSAGES, Page, at, oldest, slack_next,
+    Account, Back, Cursor, Found, MOST_PAGE_BYTES, PAGE_MESSAGES, Page, at, list_at, oldest,
+    slack_next,
 };
 use crate::post::web;
 use crate::request::room_url;
@@ -165,8 +166,7 @@ impl Target {
         }
         self.listing(response, |root| {
             let found = match self.vendor {
-                Vendor::Slack => at(root, "messages")?
-                    .children()
+                Vendor::Slack => list_at(root, "messages")?
                     .next()
                     .and_then(|first| self.found(back, account, &first)),
                 _ if matches!(root.value(), Value::Object(_)) => self.found(back, account, root),
@@ -250,18 +250,15 @@ impl Target {
         match self.vendor {
             Vendor::Slack => self.listing(response, |page| {
                 let found = self
-                    .listed(back, account, at(page, "messages")?)
+                    .listed(back, account, at(page, "messages")?)?
                     .into_iter()
                     .filter_map(replying)
                     .collect();
                 Some(Page::of(found, slack_next(page)))
             }),
             Vendor::Discord => self.listing(response, |page| {
-                if !matches!(page.value(), Value::Array(_)) {
-                    return None;
-                }
                 let found = self
-                    .listed(back, account, *page)
+                    .listed(back, account, *page)?
                     .into_iter()
                     .filter_map(replying)
                     .collect();

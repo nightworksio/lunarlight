@@ -22,7 +22,7 @@ use lunarlight_json::{Node, Value};
 
 use crate::act::{PINNED_EVENTS, matrix_absent};
 use crate::error::{Error, Kind};
-use crate::history::{MOST_PAGE_BYTES, at, text_at};
+use crate::history::{MOST_PAGE_BYTES, at, items, text_at};
 use crate::inbox::user_id;
 use crate::request::{MATRIX_MESSAGE, room_url};
 use crate::target::{Target, Way, room_id};
@@ -249,14 +249,9 @@ impl Made {
             .filter(|sender| user_id(sender))
             .map(ToOwned::to_owned);
         let more = match at(&content, "additional_creators").filter(|_| unending) {
-            Some(named) => {
-                let Value::Array(list) = named.value() else {
-                    return None;
-                };
-                list.items()
-                    .map(|id| id.as_str().map(ToOwned::to_owned))
-                    .collect::<Option<_>>()?
-            }
+            Some(named) => items(&named)?
+                .map(|id| id.as_str().map(ToOwned::to_owned))
+                .collect::<Option<_>>()?,
             None => Vec::new(),
         };
         Some(Self {
@@ -380,10 +375,7 @@ impl JoinRules {
             return Some(rules);
         }
         if let Some(allowed) = at(root, "allow") {
-            let Value::Array(allowed) = allowed.value() else {
-                return None;
-            };
-            for condition in allowed.items() {
+            for condition in items(&allowed)? {
                 let named = text_at(&condition, "room_id")
                     .filter(|_| text_at(&condition, "type") == Some(MEMBERSHIP))
                     .filter(|id| room_id(id));

@@ -2,7 +2,7 @@ use lunarlight_testkit::exchange::response;
 use serde_json::{Value as Json, json};
 
 use super::*;
-use crate::testing::{discord, slack};
+use crate::testing::{discord, no_lists, slack};
 use crate::vendor::Vendor;
 
 const BOT: &str = "9";
@@ -175,5 +175,27 @@ fn a_standing_that_is_not_all_told_is_refused() {
             (Kind::Refused, Some(200)),
             "{server} {member}"
         );
+    }
+}
+
+#[test]
+fn roles_written_as_no_list_are_refused_not_read_as_none() {
+    let whole = server("1", 0, MANAGE);
+    let member = json!({ "roles": ["702"] });
+    assert_eq!(read(&whole, &member).unwrap().highest(), 2);
+    for (roles, held) in no_lists(&role(GUILD, 0, ADMIN))
+        .into_iter()
+        .zip(no_lists(&json!("702")))
+    {
+        let mut listed = whole.clone();
+        listed["roles"] = roles;
+        for (server, member) in [(&listed, &member), (&whole, &json!({ "roles": held }))] {
+            let error = read(server, member).unwrap_err();
+            assert_eq!(
+                (error.reason(), error.status()),
+                (Kind::Refused, Some(200)),
+                "{server} {member}"
+            );
+        }
     }
 }

@@ -14,13 +14,14 @@
 
 use jiff::Timestamp;
 use lunarlight_http::{Method, Request, Response};
-use lunarlight_json::{Limits, Node, Options, Step, Value, parse_unique};
+use lunarlight_json::{Limits, Node, Options, Value, parse_unique};
 use lunarlight_secret::SecretText;
 
 use crate::act::segment;
 use crate::answer::{MOST_ANSWER_BYTES, MOST_ID_BYTES, Posted, matrix_to, member, object, shaped};
 use crate::app::app_id;
 use crate::error::{Error, Kind};
+pub(crate) use crate::members::{at, items, list_at, number, optional_list_at, text_at};
 use crate::post::web;
 use crate::request::{MATRIX_MESSAGE, room_url};
 use crate::target::{Target, Way};
@@ -537,7 +538,8 @@ impl Target {
     ///
     /// As [`read`](Self::read) for a refusal; [`Kind::Refused`] with the
     /// status for a page that is not read: longer than
-    /// [`MOST_PAGE_BYTES`], not JSON, or with a member named twice;
+    /// [`MOST_PAGE_BYTES`], not JSON, with a member named twice, or whose
+    /// messages are written as no list, which are never read as none;
     /// [`Kind::BadId`] where `account` is another vendor's or has no id;
     /// [`Kind::Unsupported`] as [`whoami`](Self::whoami).
     pub fn read_history(&self, account: &Account, response: &Response) -> Result<Page, Error> {
@@ -547,23 +549,20 @@ impl Target {
         let back = self.reading_back(account)?;
         self.listing(response, |root| match self.vendor {
             Vendor::Slack => {
-                let found = self.listed(back, account, at(root, "messages")?);
+                let found = self.listed(back, account, at(root, "messages")?)?;
                 Some(Page::of(found, slack_next(root)))
             }
             Vendor::Matrix => {
-                let found = self.listed(back, account, at(root, "chunk")?);
+                let found = self.listed(back, account, at(root, "chunk")?)?;
                 Some(Page::of(found, matrix_next(root)))
             }
             _ => {
-                if !matches!(root.value(), Value::Array(_)) {
-                    return None;
-                }
                 let full = if self.vendor == Vendor::Mastodon {
                     PAGE_STATUSES
                 } else {
                     PAGE_MESSAGES
                 };
-                let found = self.listed(back, account, *root);
+                let found = self.listed(back, account, *root)?;
                 Some(Page::of(found, oldest(root, full, self.vendor)))
             }
         })
@@ -683,11 +682,18 @@ impl Target {
 
     /// The messages of the list `list` that `account` posted, read back
     /// from `back`, in its order, each read as [`found`](Self::found)
-    /// reads one.
-    pub(crate) fn listed(&self, back: Back<'_>, account: &Account, list: Node<'_>) -> Vec<Found> {
-        list.children()
-            .filter_map(|message| self.found(back, account, &message))
-            .collect()
+    /// reads one. Nothing where `list` is no list, as [`items`] says.
+    pub(crate) fn listed(
+        &self,
+        back: Back<'_>,
+        account: &Account,
+        list: Node<'_>,
+    ) -> Option<Vec<Found>> {
+        Some(
+            items(&list)?
+                .filter_map(|message| self.found(back, account, &message))
+                .collect(),
+        )
     }
 
     /// The message `message`, read back from `back` as its vendor writes
@@ -735,11 +741,14 @@ impl Target {
                 .as_ref()
                 .and_then(|payload| text_at(payload, "route")),
         );
-        let pinned = at(message, "pinned_to").is_some_and(|channels| {
-            channels
-                .children()
-                .any(|channel| channel.as_str() == Some(place))
-        });
+        // A list of channels that is no list says nothing of where the
+        // message is pinned, as a `pinned` that is no flag says nothing of a
+        // Discord message.
+        let pinned = match at(message, "pinned_to") {
+            None => Some(false),
+            Some(channels) => items(&channels)
+                .map(|mut channels| channels.any(|channel| channel.as_str() == Some(place))),
+        };
         let replies_to = text_at(message, "thread_ts")
             .filter(|root| *root != ts && shaped(Vendor::Slack, root))
             .map(ToOwned::to_owned);
@@ -750,7 +759,7 @@ impl Target {
             app: app.map(ToOwned::to_owned),
             marker,
             route,
-            pinned: Some(pinned),
+            pinned,
             replies_to,
             crossposted: None,
             system,
@@ -767,7 +776,7 @@ impl Target {
         let id = text_at(message, "id").filter(|id| shaped(Vendor::Discord, id))?;
         let (marker, route) = owned_mark(
             at(message, "embeds")
-                .and_then(|embeds| embeds.children().next())
+                .and_then(|embeds| items(&embeds)?.next())
                 .and_then(|embed| text_at(&embed, "url"))
                 .and_then(|url| self.marked_link(url)),
         );
@@ -882,16 +891,6 @@ fn matrix_next(root: &Node<'_>) -> Option<Cursor> {
         .map(Cursor::new)
 }
 
-/// The member `name` of the object `node`.
-pub(crate) fn at<'a>(node: &Node<'a>, name: &str) -> Option<Node<'a>> {
-    node.get(Step::Key(name))
-}
-
-/// The text of the member `name` of the object `node`.
-pub(crate) fn text_at<'a>(node: &Node<'a>, name: &str) -> Option<&'a str> {
-    at(node, name)?.as_str()
-}
-
 /// The marker `marker` and the route `route` beside it, each where it is
 /// written as a marker is, the route read only where the marker is.
 fn carried(marker: Option<&str>, route: Option<&str>) -> (Option<String>, Option<String>) {
@@ -916,15 +915,6 @@ fn owned_mark(mark: Option<(&str, Option<&str>)>) -> (Option<String>, Option<Str
 pub(crate) fn flag(node: &Node<'_>, name: &str) -> Option<bool> {
     match at(node, name)?.value() {
         Value::Bool(flag) => Some(flag),
-        _ => None,
-    }
-}
-
-/// The member `name` of the object `node`, where it is a whole number
-/// that is not negative.
-pub(crate) fn number(node: &Node<'_>, name: &str) -> Option<u64> {
-    match at(node, name)?.value() {
-        Value::Number(number) => number.parse().ok(),
         _ => None,
     }
 }
@@ -956,11 +946,9 @@ pub(crate) fn found_thread(thread: &Node<'_>, written: Option<&str>) -> Option<F
 /// Where the page after `page` begins, where `page` is full: before its
 /// last, oldest, message, whose id is written as `vendor` writes one.
 pub(crate) fn oldest(page: &Node<'_>, full: usize, vendor: Vendor) -> Option<Cursor> {
-    let (count, last) = page
-        .children()
-        .fold((0_usize, None), |(count, _), message| {
-            (count.saturating_add(1), Some(message))
-        });
+    let (count, last) = items(page)?.fold((0_usize, None), |(count, _), message| {
+        (count.saturating_add(1), Some(message))
+    });
     if count < full {
         return None;
     }

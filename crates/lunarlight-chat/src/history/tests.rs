@@ -4,7 +4,7 @@ use serde_json::{Value as Json, json};
 
 use super::*;
 use crate::Post;
-use crate::testing::{discord, mastodon, matrix, secret, slack};
+use crate::testing::{discord, mastodon, matrix, no_lists, secret, slack};
 
 fn account(vendor: Vendor, id: &str) -> Account {
     Account::kept(vendor, id).unwrap()
@@ -881,4 +881,86 @@ fn a_matrix_page_asks_for_as_many_events_as_are_read_at_their_longest() {
         Some("dir=b&limit=15")
     );
     assert_eq!(asked.most, Some(MOST_PAGE_BYTES));
+}
+
+#[test]
+fn a_page_whose_messages_are_no_list_is_refused_not_read_as_empty() {
+    let slack_message = json!({ "ts": "1.2", "bot_id": "B1", "text": "x" });
+    let matrix_event = json!({
+        "type": "m.room.message", "event_id": "$root:m", "sender": "@bot:m.example",
+        "content": { "body": "x" }
+    });
+    let discord_message = json!({ "id": "300", "author": { "id": "9" } });
+    let status = json!({ "id": "1", "account": { "id": "14715" }, "content": "x" });
+    for (target, id, page) in [
+        (
+            slack(),
+            "B1",
+            json!({ "ok": true, "messages": [slack_message] }),
+        ),
+        (
+            matrix(),
+            "@bot:m.example",
+            json!({ "chunk": [matrix_event], "start": "t1" }),
+        ),
+        (discord(), "9", json!([discord_message])),
+        (mastodon(), "14715", json!([status])),
+    ] {
+        let vendor = target.vendor();
+        let account = account(vendor, id);
+        let read = |body: &Json| target.read_history(&account, &answer(200, &[], body.to_string()));
+        assert!(read(&page).is_ok(), "{page}");
+        let (path, element) = match &page {
+            Json::Array(list) => (None, list[0].clone()),
+            _ if vendor == Vendor::Slack => (Some("messages"), page["messages"][0].clone()),
+            _ => (Some("chunk"), page["chunk"][0].clone()),
+        };
+        for garbled in no_lists(&element) {
+            let body = match path {
+                None => garbled,
+                Some(name) => {
+                    let mut body = page.clone();
+                    body[name] = garbled;
+                    body
+                }
+            };
+            let error = read(&body).unwrap_err();
+            assert_eq!(
+                (error.reason(), error.status()),
+                (Kind::Refused, Some(200)),
+                "{body}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_slack_message_pinned_to_no_list_says_nothing_of_where_it_is_pinned() {
+    for garbled in no_lists(&json!("C0123")) {
+        let body = json!({
+            "ok": true, "messages": [{ "bot_id": "B1", "ts": "1.2", "pinned_to": garbled }]
+        });
+        let page = slack()
+            .read_history(
+                &account(Vendor::Slack, "B1"),
+                &answer(200, &[], body.to_string()),
+            )
+            .unwrap();
+        assert_eq!(page.found()[0].pinned(), None, "{body}");
+    }
+}
+
+#[test]
+fn a_discord_message_whose_embeds_are_no_list_carries_no_marker() {
+    let embed = json!({ "url": "https://example.org/r/2#lunarlight-release-2" });
+    for garbled in no_lists(&embed) {
+        let body = json!([{ "id": "300", "author": { "id": "9" }, "embeds": garbled }]);
+        let page = discord()
+            .read_history(
+                &account(Vendor::Discord, "9"),
+                &answer(200, &[], body.to_string()),
+            )
+            .unwrap();
+        assert_eq!(page.found()[0].marker(), None, "{body}");
+    }
 }

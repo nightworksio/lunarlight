@@ -10,7 +10,7 @@ use super::{
     document, given, number,
 };
 use crate::answer::shaped;
-use crate::history::{at, text_at};
+use crate::history::{at, optional_list_at, text_at};
 use crate::vendor::Vendor;
 
 /// Discord's ping, which an endpoint answers with a pong.
@@ -36,8 +36,9 @@ const THREADS: [u64; 3] = [10, 11, 12];
 
 /// What the interaction `body`, sent to `application`, asks. One of
 /// another application, or of a kind that is not read, is
-/// [`Interaction::Other`]. None where it is no interaction, or names no
-/// id, channel or member.
+/// [`Interaction::Other`]. None where it is no interaction, names no id,
+/// channel or member, or writes its options, its values or its member's
+/// roles as no list.
 pub(super) fn read(application: &str, body: &[u8]) -> Option<Interaction> {
     let read = document(body, MOST_DELIVERY_BYTES)?;
     let root = read.root();
@@ -68,8 +69,8 @@ pub(super) fn read(application: &str, body: &[u8]) -> Option<Interaction> {
         },
     };
     if kind == MESSAGE_COMPONENT {
-        let value = at(&data, "values")
-            .and_then(|values| values.children().next())
+        let value = optional_list_at(&data, "values")?
+            .first()
             .and_then(|value| value.as_str().map(ToOwned::to_owned));
         let message = at(&root, "message")
             .and_then(|message| text_at(&message, "id"))
@@ -84,7 +85,7 @@ pub(super) fn read(application: &str, body: &[u8]) -> Option<Interaction> {
             context,
         }));
     }
-    let (name, options) = named(&data, given(text_at(&data, "name"))?.to_owned(), 0);
+    let (name, options) = named(&data, given(text_at(&data, "name"))?.to_owned(), 0)?;
     if kind == AUTOCOMPLETE {
         // The option typed into is the one Discord says has the focus.
         let focus = options.iter().find(|option| {
@@ -144,18 +145,15 @@ fn context(root: &Node<'_>) -> Option<Context> {
         .and_then(|channel| snowflake(text_at(channel, "parent_id")));
     let workspace = snowflake(text_at(root, "guild_id"));
     // A member is named in a server alone, and holds its roles there.
-    let roles = at(root, "member")
-        .filter(|_| workspace.is_some())
-        .map(|member| {
-            at(&member, "roles")
-                .map(|roles| {
-                    roles
-                        .children()
-                        .filter_map(|role| snowflake(role.as_str()))
-                        .collect()
-                })
-                .unwrap_or_default()
-        });
+    let roles = match at(root, "member").filter(|_| workspace.is_some()) {
+        None => None,
+        Some(member) => Some(
+            optional_list_at(&member, "roles")?
+                .iter()
+                .filter_map(|role| snowflake(role.as_str()))
+                .collect(),
+        ),
+    };
     Some(Context {
         workspace,
         enterprise: None,
@@ -168,11 +166,10 @@ fn context(root: &Node<'_>) -> Option<Context> {
 
 /// The command `node` names, after `name`, and the options it was given:
 /// a subcommand, or a group and a subcommand in it, each named after a
-/// space, and the options of the deepest.
-fn named<'a>(node: &Node<'a>, mut name: String, depth: usize) -> (String, Vec<Node<'a>>) {
-    let options: Vec<Node<'a>> = at(node, "options")
-        .map(|options| options.children().collect())
-        .unwrap_or_default();
+/// space, and the options of the deepest. None where options are written
+/// as no list.
+fn named<'a>(node: &Node<'a>, mut name: String, depth: usize) -> Option<(String, Vec<Node<'a>>)> {
+    let options = optional_list_at(node, "options")?;
     if depth < MOST_SUBCOMMANDS
         && let Some(sub) = options.iter().find(|option| {
             matches!(
@@ -186,7 +183,7 @@ fn named<'a>(node: &Node<'a>, mut name: String, depth: usize) -> (String, Vec<No
         name.push_str(called);
         return named(sub, name, depth.saturating_add(1));
     }
-    (name, options)
+    Some((name, options))
 }
 
 /// The value of each of `options` that has one, by its name.

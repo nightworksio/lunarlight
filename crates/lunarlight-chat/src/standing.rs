@@ -16,7 +16,7 @@ use crate::act::segment;
 use crate::commands::Role;
 use crate::conversation::{Permission, Permissions, Server, across, read_member, read_server};
 use crate::error::{Error, Kind};
-use crate::history::{Account, MOST_PAGE_BYTES, at, text_at};
+use crate::history::{Account, MOST_PAGE_BYTES, list_at, text_at};
 use crate::target::Target;
 
 /// Where a Discord bot stands in a server.
@@ -84,8 +84,7 @@ pub(crate) fn read_guild_roles(root: &Node<'_>, guild: &str) -> Option<(Server, 
     if text_at(root, "id") != Some(guild) {
         return None;
     }
-    let roles = at(root, "roles")?
-        .children()
+    let roles = list_at(root, "roles")?
         .map(|role| Role::read(&role))
         .collect::<Option<_>>()?;
     Some((read_server(root)?, roles))

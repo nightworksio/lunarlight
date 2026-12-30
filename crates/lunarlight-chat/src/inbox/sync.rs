@@ -18,7 +18,7 @@ use super::matrix::command;
 use super::{Inbox, Interaction, Taking, document};
 use crate::act::segment;
 use crate::error::{Error, Kind};
-use crate::history::{Cursor, at, text_at};
+use crate::history::{Cursor, at, optional_list_at, text_at};
 use crate::request::MATRIX_MESSAGE;
 use crate::target::{Target, Way, room_id};
 use crate::vendor::Vendor;
@@ -266,13 +266,11 @@ impl Inbox {
         let next = text_at(&answer, "next_batch")
             .filter(|next| !next.is_empty())
             .ok_or_else(unread)?;
-        let events: Vec<Node<'_>> = at(&answer, "rooms")
+        let events = at(&answer, "rooms")
             .and_then(|rooms| at(&rooms, "join"))
             .and_then(|joined| at(&joined, room))
-            .and_then(|joined| at(&joined, "timeline"))
-            .and_then(|timeline| at(&timeline, "events"))
-            .map(|events| events.children().collect())
-            .unwrap_or_default();
+            .map_or_else(|| Some(Vec::new()), |joined| timeline_events(&joined))
+            .ok_or_else(unread)?;
         let interactions = match asked.begins() {
             Some(_) => events
                 .iter()
@@ -285,6 +283,17 @@ impl Inbox {
             next: Cursor::new(next),
         })
     }
+}
+
+/// The events of the timeline of `room`, a room a sync names as joined.
+/// A sync leaves out a room nothing happened in, and its timeline, or the
+/// timeline's events, where there are none; but events written as no list
+/// are nothing read, not none, or the commands they hold would be lost.
+pub(super) fn timeline_events<'a>(room: &Node<'a>) -> Option<Vec<Node<'a>>> {
+    at(room, "timeline").map_or_else(
+        || Some(Vec::new()),
+        |line| optional_list_at(&line, "events"),
+    )
 }
 
 #[cfg(test)]

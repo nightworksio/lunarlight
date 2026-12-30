@@ -20,7 +20,9 @@ use lunarlight_json::{Node, Value};
 use crate::act::segment;
 use crate::answer::{MOST_ANSWER_BYTES, member, object};
 use crate::error::{Error, Kind};
-use crate::history::{Account, MOST_PAGE_BYTES, at, flag, number, text_at};
+use crate::history::{
+    Account, MOST_PAGE_BYTES, at, flag, list_at, number, optional_list_at, text_at,
+};
 use crate::target::{Target, Way, snowflake};
 use crate::vendor::Vendor;
 
@@ -445,15 +447,14 @@ fn overwrite(node: &Node<'_>) -> Option<Overwrite> {
     })
 }
 
-/// The channel the answer `root` names.
+/// The channel the answer `root` names. A channel Discord writes with no
+/// overwrites has none, but overwrites written as no list are not read:
+/// read as none, they would let in nobody the channel lets in.
 pub(crate) fn read_channel(root: &Node<'_>) -> Option<Channel> {
-    let overwrites = match at(root, "permission_overwrites") {
-        None => Vec::new(),
-        Some(list) => list
-            .children()
-            .map(|node| overwrite(&node))
-            .collect::<Option<_>>()?,
-    };
+    let overwrites = optional_list_at(root, "permission_overwrites")?
+        .iter()
+        .map(overwrite)
+        .collect::<Option<_>>()?;
     Some(Channel {
         guild: text_at(root, "guild_id").map(str::to_owned),
         thread: DISCORD_THREADS.contains(&number(root, "type")?),
@@ -461,10 +462,9 @@ pub(crate) fn read_channel(root: &Node<'_>) -> Option<Channel> {
     })
 }
 
-/// The server the answer `root` names.
+/// The server the answer `root` names, whose roles are a list.
 pub(crate) fn read_server(root: &Node<'_>) -> Option<Server> {
-    let roles = at(root, "roles")?
-        .children()
+    let roles = list_at(root, "roles")?
         .map(|role| {
             Some((
                 text_at(&role, "id")?.to_owned(),
@@ -503,10 +503,10 @@ impl Member {
 }
 
 /// The member the answer `root` names. A timeout that is not a time is
-/// not read, rather than read as none.
+/// not read, rather than read as none, and roles that are no list are not
+/// read as none held.
 pub(crate) fn read_member(root: &Node<'_>) -> Option<Member> {
-    let held = at(root, "roles")?
-        .children()
+    let held = list_at(root, "roles")?
         .map(|id| id.as_str().map(str::to_owned))
         .collect::<Option<_>>()?;
     let timed_out = match at(root, "communication_disabled_until") {

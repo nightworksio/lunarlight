@@ -17,7 +17,7 @@ use super::{
     given, id_of, under,
 };
 use crate::error::{Error, Kind};
-use crate::history::{at, text_at};
+use crate::history::{at, list_at, text_at};
 
 /// What a command's or a press's response URL is called where it is held.
 pub(super) const RESPONSE_URL: &str = "a Slack response URL";
@@ -136,8 +136,7 @@ fn pressed(hooks: &str, payload: &str) -> Option<Vec<Interaction>> {
     let (place, user) = (id("channel")?, id("user")?);
     let reply = reply(hooks, text_at(&root, "response_url"))?;
     let context = context(id_of(id("team")), id_of(id("enterprise")));
-    let presses = at(&root, "actions")?
-        .children()
+    let presses = list_at(&root, "actions")?
         .map(|action| {
             let value = text_at(&action, "value").or_else(|| {
                 at(&action, "selected_option").and_then(|option| text_at(&option, "value"))

@@ -1,8 +1,8 @@
 use lunarlight_testkit::exchange::response;
-use serde_json::json;
+use serde_json::{Value as Json, json};
 
 use super::*;
-use crate::testing::{discord, matrix, slack};
+use crate::testing::{discord, matrix, no_lists, slack};
 
 fn account(vendor: Vendor, id: &str) -> Account {
     Account::kept(vendor, id).unwrap()
@@ -179,4 +179,37 @@ fn a_target_that_reads_back_and_lists_no_pins_reads_none() {
         .read_pinned_messages(&status, &response(200, &[], "[]"))
         .unwrap_err();
     assert_eq!(error.reason(), Kind::Unsupported);
+}
+
+#[test]
+fn pins_or_posts_written_as_no_list_are_refused_not_read_as_none() {
+    let slack_pin = json!({ "type": "message", "message": { "bot_id": "B1", "ts": "1.2" } });
+    let discord_pin = json!({ "pinned_at": "2026-11-01T00:00:00+00:00", "message": { "id": "30", "author": { "id": "9" } } });
+    let post = json!({ "id": "41", "parent_id": "222", "owner_id": "9", "flags": 2 });
+    let refused = |error: Error| {
+        assert_eq!((error.reason(), error.status()), (Kind::Refused, Some(200)));
+    };
+    let slack_bot = account(Vendor::Slack, "B1");
+    let discord_bot = account(Vendor::Discord, "9");
+    for ((slack_pins, discord_pins), posts) in no_lists(&slack_pin)
+        .into_iter()
+        .zip(no_lists(&discord_pin))
+        .zip(no_lists(&post))
+    {
+        let answer = |body: Json| response(200, &[], body.to_string());
+        let pins = answer(json!({ "ok": true, "items": slack_pins }));
+        refused(slack().read_pinned_messages(&slack_bot, &pins).unwrap_err());
+        let pins = answer(json!({ "items": discord_pins, "has_more": false }));
+        refused(
+            discord()
+                .read_pinned_messages(&discord_bot, &pins)
+                .unwrap_err(),
+        );
+        let posts = answer(json!({ "threads": posts, "members": [] }));
+        refused(
+            discord()
+                .read_pinned_posts(&discord_bot, &posts)
+                .unwrap_err(),
+        );
+    }
 }
