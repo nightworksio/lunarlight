@@ -15,7 +15,7 @@ never what.
 | [`yaml`](#yaml) | YAML read with spans and edited in place, alias bombs refused | yes | yes | yes |
 | [`toml`](#toml) | TOML read with spans and edited in place, and its strings written one way | yes | yes | yes |
 | [`wrangler`](#wrangler) | a Worker's Wrangler file read for its name, its crons, its bindings and its environments | yes | | |
-| [`xml`](#xml) | XML and HTML read with spans, escaped one way | yes | | |
+| [`xml`](#xml) | XML and HTML read with spans, escaped one way | yes | | yes |
 | [`csv`](#csv) | CSV read and written, with the spreadsheet guard | yes | yes | yes |
 | [`config`](#config) | `.env`, INI, TOML and PHP arrays edited in place, a value at a path of any format, regions of others' files | yes | yes | yes |
 | [`gitconfig`](#gitconfig) | git's config read as git reads it | yes | | |
@@ -26,6 +26,7 @@ never what.
 | [`codegen`](#codegen) | names, literals and code written for each language | yes | yes | yes |
 | [`cbor`](#cbor) | CBOR in the one form CTAP2 writes | yes | yes | yes |
 | [`units`](#units) | sizes and lengths of time, read and written | yes | yes | yes |
+| [`number`](#number) | a double cut to a whole number and back, exactly | yes | | |
 | [`bytes`](#bytes) | a bounded reader of binary fields | yes | | yes |
 | [`encoding`](#encoding) | base64, hexadecimal and percent-encoding, each in one place | yes | | yes |
 
@@ -187,7 +188,9 @@ let document = parse(decoded.text(), Options::new(128)).unwrap();
 assert_eq!(document.root().local(), "a");
 ```
 
-`Escape` and `HtmlEscape` write text and attribute values. See the
+`Escape` and `HtmlEscape` write text and attribute values. The
+TypeScript package carries the HTML reader and `HtmlEscape` alone, which
+`jsonld`'s package reads a page with. See the
 [crate README](../../crates/lunarlight-xml/README.md) and
 [the spec](../spec/l1-formats.md).
 
@@ -530,6 +533,23 @@ $written = Written::of(1_500_000_000, System::Decimal);
 `time` reads lengths and rates, `30m`, `14d` and `120/m`. See the
 [crate README](../../crates/lunarlight-units/README.md),
 [the spec](../spec/l0.md) and [`vectors/units`](../../vectors/units).
+
+## `number`
+
+<!-- from: crates/lunarlight-number/src/lib.rs -->
+
+```rust
+use lunarlight_number::{double, whole};
+
+assert_eq!(whole(-2.75), Some(-2));
+assert_eq!(whole(1e19), None);
+assert_eq!(whole(f64::NAN), None);
+assert_eq!(double(-4_294_967_297), -4_294_967_297.0);
+assert_eq!(double(9_007_199_254_740_993), 9_007_199_254_740_992.0);
+```
+
+See the [crate README](../../crates/lunarlight-number/README.md) and
+[the spec](../spec/l0.md).
 
 ## `bytes`
 

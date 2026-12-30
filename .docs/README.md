@@ -51,7 +51,9 @@ the areas.
 - [`textmark`](components/text.md#textmark): a name put around a text so
   that nothing of it is seen, and read back from a page.
 - [`cbor`](components/formats.md#cbor), [`units`](components/formats.md#units),
-  [`bytes`](components/formats.md#bytes): CBOR, sizes, binary fields.
+  [`number`](components/formats.md#number),
+  [`bytes`](components/formats.md#bytes): CBOR, sizes, exact numbers,
+  binary fields.
 - [`encoding`](components/formats.md#encoding): base64, hexadecimal and
   percent-encoding.
 - [`slack`](components/services.md#chat): Slack's address and error codes.
