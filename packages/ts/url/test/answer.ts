@@ -67,7 +67,7 @@ function parsed(value: unknown): unknown {
         pathname: url.path(),
         search: marked('?', url.query()),
         hash: marked('#', url.fragment()),
-        ...(origin === true ? { origin: url.origin() } : {}),
+        ...(origin === true ? { origin: url.origin().toString() } : {}),
     };
 }
 

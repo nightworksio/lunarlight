@@ -43,11 +43,6 @@ message = "de tekst is te lang om als URL te worden gelezen"
 state = "draft"
 source = "1e4bf198399bca16"
 
-[platform.invalid]
-message = "de tekst is geen URL"
-state = "reviewed"
-source = "dc94f5eee5403427"
-
 [explained.what]
 message = "Een URL kon niet worden gelezen."
 state = "reviewed"

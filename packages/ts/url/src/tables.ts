@@ -3,7 +3,7 @@
 
 /**
  * The most bytes of UTF-8 of a text read as a URL, counted as it is given: a text longer is
- * refused before the platform reads it, as the crate refuses it.
+ * refused before it is read, as the crate refuses it.
  */
 export const MOST_URL_BYTES = 65_536;
 

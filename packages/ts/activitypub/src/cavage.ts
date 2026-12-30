@@ -393,7 +393,7 @@ function requestTarget(request: Target): string {
  * `https://not a host/` names none.
  */
 function isAuthority(scheme: string, authority: string): boolean {
-    // The platform drops a tab or a line break anywhere in a URL, where the host parser refuses one.
+    // The URL parser drops a tab or a line break anywhere in a URL; the host parser refuses one.
     if (/[\t\n\r]/.test(authority)) {
         return false;
     }

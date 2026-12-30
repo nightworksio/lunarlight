@@ -40,12 +40,6 @@ message = "the port is not a number from 0 to 65535"
 note = "A URL is the address of a page or a service."
 message = "the text is too long to be read as a URL"
 
-# The same for a program whose platform reads the URL and names no fault.
-
-[platform.invalid]
-note = "The URL is read by the platform the program runs on, such as a browser, which says no more. A URL is the address of a page or a service."
-message = "the text is no URL"
-
 # In three sentences: what happened, what it means and what to do.
 
 [explained.what]
