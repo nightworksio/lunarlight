@@ -1,7 +1,7 @@
-"""Verifying a webhook's delivery and accepting it once, checking an
-OpenID Connect ID token, and signing a delivery as its vendor would, with
-the engine of the Rust crate ``lunarlight-webhook``, reached through
-``lunarlight-native``.
+"""Verifying a webhook's delivery and accepting it once, checking the
+token Microsoft's Bot Framework sends, and signing a delivery as its
+vendor would, with the engine of the Rust crate ``lunarlight-webhook``,
+reached through ``lunarlight-native``.
 
 :func:`verify` holds a delivery to its vendor's scheme, one of
 :data:`VENDORS` or a :class:`Scheme` of one's own, with the :class:`Key`
@@ -12,12 +12,14 @@ the caller's :class:`Seen` store whether it has seen it, and
 signed time may be from that instant, and how many signatures it may
 carry, are the caller's to narrow, within :data:`MOST_TOLERANCE` and
 :data:`MOST_SIGNATURES`. :func:`verify_token` checks a token pushed to the
-caller, such as Google's, :func:`check_id_token` an ID token against the
-:class:`IdTokenRules` the caller states, :func:`check_bot_framework` the
-token Microsoft's Bot Framework sends with an activity under the
-framework's rules, :func:`bot_framework_endorsement` names the keys of the
-framework's set endorsed for a channel and those passed over, and
-:func:`sign` writes the headers that sign a delivery. A
+caller, such as Google's, :func:`check_bot_framework` the token
+Microsoft's Bot Framework sends with an activity under the framework's
+rules, answering the :class:`~lunarlight.openid.IdToken` it is,
+:func:`bot_framework_endorsement` names the keys of the framework's set
+endorsed for a channel and those passed over, :meth:`Verified.of_token`
+makes what a token proved a delivery :meth:`Verified.once` takes once, and
+:func:`sign` writes the headers that sign a delivery. An ID token is
+checked against the rules a caller states by ``lunarlight-openid``. A
 refusal is :class:`Refused`, by a :class:`Reason` every language shares.
 
 Every check reads the time through the ``clock`` it is handed, a
@@ -32,13 +34,13 @@ it.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, datetime
-from enum import Enum, StrEnum
+from enum import StrEnum
 from typing import Any, Final, NamedTuple, Protocol, TypeAlias, final
 
 import lunarlight_native
+from lunarlight.openid import IdToken
 from lunarlight.secret import HoldsSecret, Secret, instant
 from lunarlight_native import Failed, Failure, Fault, Refusal, shown, whole
 from lunarlight_native import _native as native
@@ -46,30 +48,22 @@ from lunarlight_native import _native as native
 __all__ = [
     "MOST_SIGNATURES",
     "MOST_TOLERANCE",
-    "UNASKED",
     "VENDORS",
     "VERSION",
     "Clock",
     "Endorsement",
-    "IdToken",
-    "IdTokenRules",
     "Key",
     "PrivateKey",
     "Reason",
     "Refused",
     "Scheme",
-    "Screened",
     "Seen",
     "Timing",
-    "Unasked",
     "Unsigned",
     "Verified",
     "bot_framework_endorsement",
     "check_bot_framework",
-    "check_id_token",
     "check_jwks",
-    "is_token_algorithm",
-    "screen_id_token",
     "sign",
     "verify",
     "verify_token",
@@ -441,6 +435,13 @@ class Verified:
         assert isinstance(done, native.Verified)
         return Verified._of(done)
 
+    @classmethod
+    def of_token(cls, token: IdToken) -> Verified:
+        """What ``token``, a token that was checked, proved: a delivery under
+        the scheme ``openid``, presented, whose id and until are the
+        token's, which :meth:`once` accepts once."""
+        return cls._of(token._native.verified())
+
     def release(self, seen: Seen) -> None:
         """Forgets the delivery in ``seen``, which :meth:`once` remembered,
         so that its sender's next attempt is accepted: for a delivery whose
@@ -627,192 +628,6 @@ def _carried(name: str) -> Any:
     return found
 
 
-def is_token_algorithm(name: str) -> bool:
-    """Whether ``name`` names an algorithm an ID token is checked with, as
-    JWS names it."""
-    answered: bool = _carried("webhook_is_token_algorithm")(name)
-    return answered
-
-
-class Screened(NamedTuple):
-    """A token the screen passed: its ``issuer``, and the ``key_id`` it names,
-    or ``None``. Nothing is proven until it is checked whole."""
-
-    issuer: str
-    key_id: str | None
-
-
-@final
-class IdToken:
-    """An ID token that was checked. What it says is asked for, and never
-    shown."""
-
-    __slots__ = ("_native", "_said")
-
-    _native: native.IdToken
-    _said: dict[str, Any]
-
-    def __init__(self) -> None:
-        raise TypeError("an IdToken is made by check_id_token or check_bot_framework")
-
-    @classmethod
-    def _of(cls, held: Any) -> IdToken:
-        token = cls.__new__(cls)
-        token._native = held
-        token._said = json.loads(held.said())
-        return token
-
-    @property
-    def issuer(self) -> str:
-        """Who issued it."""
-        return str(self._said["issuer"])
-
-    @property
-    def subject(self) -> str | None:
-        """Whom it is about, or ``None`` where a bearer token names none."""
-        found = self._said["subject"]
-        return None if found is None else str(found)
-
-    @property
-    def verified(self) -> Verified:
-        """What was proven, which :meth:`Verified.once` accepts once."""
-        return Verified._of(self._native.verified())
-
-    def claim(self, name: str) -> str | None:
-        """Its claim ``name`` as text, where it carries one a pattern reads."""
-        found: str | None = self._native.claim(name)
-        return found
-
-    @shown
-    def __repr__(self) -> str:
-        return f"IdToken(issuer={self.issuer!r}, subject={self.subject!r})"
-
-
-def _held(value: str | Secret) -> Secret:
-    return value if isinstance(value, Secret) else Secret(whole(value))
-
-
-class Unasked(Enum):
-    """What a rule of :class:`IdTokenRules` is that is left out."""
-
-    UNASKED = "unasked"
-
-    def __repr__(self) -> str:
-        return self.name
-
-
-UNASKED: Final = Unasked.UNASKED
-
-
-@final
-@dataclass(frozen=True, kw_only=True)
-class IdTokenRules:
-    """What an ID token is held to: one of ``issuers`` issued it for one of
-    ``audiences``. ``profile`` is ``id_token``, or ``jwt`` for a bearer
-    token that need not name ``sub`` or ``iat``; a rule left out is the
-    engine's own; the durations are whole seconds; ``claims`` holds each
-    claim named to a pattern. A rule that narrows what is accepted is left
-    out or has a value: ``None`` raises, as a nonce a session has lost would
-    otherwise be one that is not asked for. The access token and the code issued with the
-    token are credentials, held as secrets, so nothing prints them. The
-    rules name no time: a check reads it from its clock, so one set of
-    rules holds every token."""
-
-    issuers: Sequence[str]
-    audiences: Sequence[str]
-    profile: str | None = None
-    party: str | Unasked = UNASKED
-    nonce: str | Unasked = UNASKED
-    access_token: Secret | Unasked = UNASKED
-    code: Secret | Unasked = UNASKED
-    require_hashes: bool = False
-    algorithms: Sequence[str] | None = None
-    leeway: int | None = None
-    max_age: int | Unasked = UNASKED
-    lifetime: int | Unasked = UNASKED
-    fewest_rsa_bits: int | None = None
-    claims: Mapping[str, str] | Unasked = UNASKED
-
-    def __post_init__(self) -> None:
-        for name in _NARROWING:
-            if getattr(self, name) is None:
-                raise TypeError(f"{name} is None: a rule is left out, or has a value")
-
-
-_NARROWING: Final = ("party", "nonce", "access_token", "code", "require_hashes", "max_age", "lifetime", "claims")
-"""The rules a token is refused by where they are stated, and by nothing where
-they are not."""
-
-
-def _presented(token: str | Secret, rules: IdTokenRules, clock: Clock, secrets: list[Secret]) -> dict[str, Any]:
-    """What a check or a screen hands the module: the token, the instant
-    ``clock`` tells, and what the token is held to that was issued with it,
-    each added to ``secrets`` and named by its place."""
-    presented: dict[str, Any] = {
-        "token": _lent(_held(token), secrets),
-        "issuers": list(rules.issuers),
-        "audiences": list(rules.audiences),
-        "now": _told(clock),
-    }
-    for name, value in (("nonce", rules.nonce), ("access_token", rules.access_token), ("code", rules.code)):
-        if not isinstance(value, Unasked):
-            presented[name] = _lent(_held(value), secrets)
-    stated: dict[str, Any] = {
-        "profile": rules.profile,
-        "party": rules.party,
-        "require_hashes": rules.require_hashes,
-        "algorithms": None if rules.algorithms is None else list(rules.algorithms),
-        "leeway": rules.leeway,
-        "max_age": rules.max_age,
-        "lifetime": rules.lifetime,
-        "fewest_rsa_bits": rules.fewest_rsa_bits,
-        "claims": UNASKED if isinstance(rules.claims, Unasked) else dict(rules.claims),
-    }
-    presented.update((name, value) for name, value in stated.items() if value is not None and value is not UNASKED)
-    return presented
-
-
-def check_id_token(
-    token: str | Secret,
-    *,
-    jwks: Mapping[str, Any] | str | bytes | None,
-    rules: IdTokenRules,
-    clock: Clock = _now,
-) -> IdToken:
-    """The ID token ``token``, checked with the issuer's keys ``jwks``
-    against ``rules`` at the instant ``clock`` tells, the host's where it
-    is left out.
-
-    :raises Refused: where the token is not accepted.
-    """
-    secrets: list[Secret] = []
-    presented = _presented(token, rules, clock, secrets)
-    if jwks is not None:
-        presented["jwks"] = _jwks(jwks)
-    try:
-        return IdToken._of(_carried("webhook_check_id_token")(json.dumps(presented), _exposed(secrets)))
-    except Failure as failure:
-        raise _refused(failure) from None
-
-
-def screen_id_token(token: str | Secret, *, rules: IdTokenRules, clock: Clock = _now) -> Screened:
-    """The ID token ``token`` held to ``rules`` with no key, at the instant
-    ``clock`` tells, as :func:`check_id_token` holds it, for a caller that
-    fetches the issuer's keys for each token: the issuer and the key it
-    names. Nothing is proven: a token the screen passes is checked whole,
-    its signature first.
-
-    :raises Refused: where the token is not accepted.
-    """
-    secrets: list[Secret] = []
-    presented = _presented(token, rules, clock, secrets)
-    try:
-        screened = json.loads(_carried("webhook_screen_id_token")(json.dumps(presented), _exposed(secrets)))
-    except Failure as failure:
-        raise _refused(failure) from None
-    return Screened(screened["issuer"], screened["key_id"])
-
-
 def check_bot_framework(
     *,
     headers: Iterable[tuple[str, str]],
@@ -866,8 +681,8 @@ class Endorsement(NamedTuple):
 
     def passes_over(self, key_id: str) -> bool:
         """Whether ``key_id`` names a key the set publishes for other
-        channels alone: a token that names one, as :func:`screen_id_token`
-        reads its ``key_id``, is refused as ``unknown_key`` for the channel,
+        channels alone: a token that names one, as
+        :func:`lunarlight.openid.screen` reads its ``key_id``, is refused as ``unknown_key`` for the channel,
         and is not the sign to fetch the set again."""
         return key_id in self.passed_over
 

@@ -12,13 +12,10 @@ import pytest
 from lunarlight.secret import Secret
 from lunarlight.webhook import (
     Clock,
-    IdTokenRules,
     Key,
     Refused,
     Timing,
     check_bot_framework,
-    check_id_token,
-    screen_id_token,
     sign,
     verify,
     verify_token,
@@ -31,7 +28,6 @@ KEY = Key(Secret("whsec_" + base64.b64encode(b"not a real key, made for these te
 AT = datetime(2027, 1, 15, 8, tzinfo=UTC)
 BODY = b'{"event":"order.paid"}'
 VENDOR = "standard_webhooks"
-RULES = IdTokenRules(issuers=["https://issuer.example"], audiences=["app"])
 
 
 class Counted:
@@ -108,8 +104,6 @@ def test_every_check_of_a_token_asks_its_clock_once() -> None:
         "verify_token": lambda clock: verify_token(
             headers=headers, jwks=keys, audience="app", email="it@example.com", clock=clock
         ),
-        "check_id_token": lambda clock: check_id_token(token, jwks=keys, rules=RULES, clock=clock),
-        "screen_id_token": lambda clock: screen_id_token(token, rules=RULES, clock=clock),
         "check_bot_framework": lambda clock: check_bot_framework(
             headers=headers, jwks=keys, app_id="app", channel="msteams", clock=clock
         ),

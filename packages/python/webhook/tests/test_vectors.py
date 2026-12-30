@@ -5,7 +5,8 @@ bridge's own runner answers it, and the constants of the crate's
 A delivery is verified as the package is handed one, by a clock that tells
 the vector's ``now``. Where a vector lists
 what was seen, the delivery is accepted once, of a store this test keeps.
-A token whose vector says ``screen`` is screened first, with no keys, and
+An ID token is checked by ``lunarlight-openid``, screened first, with no
+keys, where its vector says ``screen``, and made the delivery it proved;
 the Bot Framework's key set of an ``endorsement`` vector is sorted by the
 channel its keys are endorsed for. The vectors under ``sign/`` are signed
 and answer their headers, or the kind of the refusal; and every delivery a
@@ -24,14 +25,15 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
+import lunarlight.openid
 import lunarlight.webhook
+from lunarlight.openid import Rules
 from lunarlight.secret import Secret
 from lunarlight.webhook import (
     MOST_SIGNATURES,
     MOST_TOLERANCE,
     VENDORS,
     Clock,
-    IdTokenRules,
     Key,
     PrivateKey,
     Reason,
@@ -42,8 +44,6 @@ from lunarlight.webhook import (
     Verified,
     bot_framework_endorsement,
     check_bot_framework,
-    check_id_token,
-    screen_id_token,
     sign,
     verify,
     verify_token,
@@ -106,12 +106,6 @@ def stopped(given: dict[str, Any]) -> Clock:
     return lambda: told
 
 
-def lent(rules: dict[str, Any]) -> dict[str, Any]:
-    """The rules a vector states, with what was issued with the token, the
-    access token and the code, held as secrets."""
-    return {name: Secret(value) if name in ("access_token", "code") else value for name, value in rules.items()}
-
-
 def delivered(given: dict[str, Any]) -> Verified:
     if "openid" in given:
         held = given["openid"]
@@ -127,11 +121,13 @@ def delivered(given: dict[str, Any]) -> Verified:
         screened = presented.pop("screen", None)
         token = presented.pop("token")
         keys = presented.pop("jwks", None)
-        rules = IdTokenRules(**lent(presented))
+        rules = Rules(**presented)
         if screened is True:
-            screen_id_token(token, rules=rules, clock=stopped(given))
-        checked = check_id_token(token, jwks=None if keys is None else jwks(keys), rules=rules, clock=stopped(given))
-        return once(given, checked.verified)
+            lunarlight.openid.screen(token, rules=rules, clock=stopped(given))
+        checked = lunarlight.openid.check(
+            token, jwks=None if keys is None else jwks(keys), rules=rules, clock=stopped(given)
+        )
+        return once(given, Verified.of_token(checked))
     if "bot_framework" in given:
         bot = given["bot_framework"]
         framed = check_bot_framework(
@@ -142,7 +138,7 @@ def delivered(given: dict[str, Any]) -> Verified:
             clock=stopped(given),
             cloud=bot.get("cloud"),
         )
-        return once(given, framed.verified)
+        return once(given, Verified.of_token(framed))
     data = body(given, "body")
     assert data is not None
     return once(
@@ -211,7 +207,7 @@ def answer(given: dict[str, Any]) -> Any:
             return {"error": refused.kind}
     try:
         verified = delivered(given)
-    except Refused as refused:
+    except (Refused, lunarlight.openid.Refused) as refused:
         if refused.timing is None:
             return {"error": refused.kind}
         return {"error": refused.kind, "timing": str(refused.timing)}

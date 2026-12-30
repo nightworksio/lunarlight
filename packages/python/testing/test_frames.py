@@ -28,21 +28,13 @@ from lunarlight.doctor import Check, Evidence, Report, Status
 from lunarlight.egress import Egress, Opened
 from lunarlight.locale import Range, Tag
 from lunarlight.messageformat import Number, PluralForms
+from lunarlight.openid import Refused, Rules, check, screen
 from lunarlight.problem import Came, Declared, Problem, Remedy, Step, document, folded
 from lunarlight.redact import Gate, Learned, Redactor, Shape, spellings, spellings_in_either_case
 from lunarlight.secret import Bound, HoldsSecret, Lent, Secret, SecretHeader, SecretText, without_secrets
 from lunarlight.statement import Options
 from lunarlight.trace import Endpoint, Export, Logger, Meter, Sent, Tracer
-from lunarlight.webhook import (
-    IdTokenRules,
-    Key,
-    PrivateKey,
-    Refused,
-    check_id_token,
-    screen_id_token,
-    sign,
-    verify,
-)
+from lunarlight.webhook import Key, PrivateKey, sign, verify
 from lunarlight_testing import held_in_frames
 
 PACKAGES = (
@@ -52,6 +44,7 @@ PACKAGES = (
     "egress",
     "locale",
     "messageformat",
+    "openid",
     "problem",
     "redact",
     "secret",
@@ -65,7 +58,7 @@ HELD = Secret.named("API_TOKEN", VALUE)
 TEXT = SecretText(["Bearer ", HELD])
 AT = datetime(2026, 12, 27, 13, tzinfo=UTC)
 COLLECTOR = "https://collector.example/v1/traces"
-RULES = IdTokenRules(issuers=["https://issuer.example"], audiences=["app"], access_token=HELD, code=HELD)
+RULES = Rules(issuers=["https://issuer.example"], audiences=["app"], access_token=HELD, code=HELD)
 PROBLEM = Problem(
     declared=Declared("ACME_E0001", 409, "It has shipped", "Return it.", "https://acme.example/errors"),
     what=VALUE,
@@ -165,6 +158,9 @@ CALLS: dict[str, Callable[[], object]] = {
     "redact.Learned.gate": lambda: learned().gate(),
     "redact.spellings": lambda: spellings(HELD),
     "redact.spellings_in_either_case": lambda: spellings_in_either_case(HELD),
+    "openid.Rules.__init__": lambda: Rules(issuers=[], audiences=[], access_token=HELD, code=HELD),
+    "openid.check": lambda: refused(lambda: check(HELD, jwks={"keys": []}, rules=RULES, clock=lambda: AT)),
+    "openid.screen": lambda: refused(lambda: screen(HELD, rules=RULES, clock=lambda: AT)),
     "problem.Problem.__init__": lambda: replace(PROBLEM, cause=PROBLEM),
     "problem.document": lambda: document(replace(PROBLEM, cause=PROBLEM)),
     "problem.folded": lambda: folded([PROBLEM, PROBLEM]),
@@ -220,13 +216,8 @@ CALLS: dict[str, Callable[[], object]] = {
     "trace.Meter.take": flushed,
     "trace.Tracer.__init__": traced,
     "trace.Tracer.take": traced,
-    "webhook.IdTokenRules.__init__": lambda: IdTokenRules(issuers=[], audiences=[], access_token=HELD, code=HELD),
     "webhook.Key.__init__": lambda: Key(HELD, "2026"),
     "webhook.PrivateKey.__init__": lambda: PrivateKey(HELD, "2026"),
-    "webhook.check_id_token": lambda: refused(
-        lambda: check_id_token(HELD, jwks={"keys": []}, rules=RULES, clock=lambda: AT)
-    ),
-    "webhook.screen_id_token": lambda: refused(lambda: screen_id_token(HELD, rules=RULES, clock=lambda: AT)),
     "webhook.sign": delivered,
     "webhook.verify": delivered,
 }
@@ -235,7 +226,7 @@ SECRETS = {"HoldsSecret", "Secret", "SecretHeader", "SecretText"}
 """The classes that are a secret, whose every public call is in the table."""
 
 TAKES = re.compile(
-    r"\b(?:Check|Endpoint|Evidence|HoldsSecret|IdTokenRules|Key|PrivateKey|Problem|Request|Scrub|Secret|SecretText)\b"
+    r"\b(?:Check|Endpoint|Evidence|HoldsSecret|Key|PrivateKey|Problem|Request|Rules|Scrub|Secret|SecretText)\b"
 )
 """What a parameter is said to be that is a secret, is made of one or holds the
 texts one may be in."""
