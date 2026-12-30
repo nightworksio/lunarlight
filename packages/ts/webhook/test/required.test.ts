@@ -6,11 +6,12 @@ import { expect, test } from 'vitest';
 
 import {
     ModuleRequired,
-    checkIdToken,
+    botFrameworkEndorsement,
     requireWasm,
     sign,
     useWasm,
     verify,
+    verifyBotFramework,
     whyNotCheckingIdTokens,
     whyNotSigning,
 } from '../src/index.ts';
@@ -54,8 +55,15 @@ test('a module that verifies and signs is taken, and what it leaves out throws w
     expect(whyNotSigning()).toBeUndefined();
     expect(whyNotCheckingIdTokens()).toContain('webhook-id-token');
     await expect(
-        checkIdToken({ token: Secret.of('t'), keys: [], clock: new StoppedClock(NOW) } as never),
+        verifyBotFramework({
+            headers: [['authorization', 'Bearer t']],
+            clock: new StoppedClock(NOW),
+            jwks: { keys: [] },
+            channel: 'msteams',
+            appId: 'bot',
+        }),
     ).rejects.toThrow(ModuleRequired);
+    expect(() => botFrameworkEndorsement({ keys: [] }, 'msteams')).toThrow(ModuleRequired);
 });
 
 test('the requirement stays where no module is given after', async () => {

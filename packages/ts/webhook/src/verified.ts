@@ -1,6 +1,6 @@
+import { nearest } from '@nightworksio/lunarlight-openid/token';
 import { withheldText } from '@nightworksio/lunarlight-secret';
 
-import { nearest } from './clock.ts';
 import { Refused } from './refused.ts';
 
 /** A delivery that is its vendor's. */

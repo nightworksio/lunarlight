@@ -3,13 +3,14 @@
 
 import { sameAscii } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
-import { nameOf } from '@nightworksio/lunarlight-crypto';
 import {
     type Detail,
     handoff,
     through as handed,
     translated,
 } from '@nightworksio/lunarlight-handoff';
+import { type IdToken, checkIdToken } from '@nightworksio/lunarlight-openid';
+import { type Checked, nearest, tokenOf, writtenAt } from '@nightworksio/lunarlight-openid/token';
 
 import {
     type BotFrameworkDelivery,
@@ -19,19 +20,9 @@ import {
     endorsement as ownEndorsement,
 } from './bot-framework.ts';
 import { type Scheme, type Vendor, row } from './catalogue.ts';
-import { instant, nearest } from './clock.ts';
 import { type Delivery, type Received, exposed, mostOf, toleranceOf } from './delivery.ts';
-import {
-    IdToken,
-    type IdTokenCheck,
-    type IdTokenScreen,
-    type ScreenedIdToken,
-    checkIdToken as ownCheck,
-    rulesOf,
-    screenIdToken as ownScreen,
-} from './id-token.ts';
 import { SCHEME, type TokenDelivery, verifyToken as ownToken } from './openid.ts';
-import { KINDS, type Kind, Refused, TIMING_NAMES } from './refused.ts';
+import { KINDS, type Kind, Refused, TIMING_NAMES, asDelivery } from './refused.ts';
 import {
     type Outgoing,
     PrivateKey,
@@ -77,13 +68,12 @@ interface Module {
 }
 
 /**
- * What this package asks of a module that checks an ID token, and screens one with no key. The
- * check is a part of the engine a build may leave out, `webhook-id-token`, so that a Worker that
- * verifies vendors' deliveries carries no rules and no claim patterns.
+ * What this package asks of a module that checks the Bot Framework's token, which it answers as
+ * openid's ID token, and sorts its key set. The check is a part of the engine a build may leave
+ * out, `webhook-id-token`, so that a Worker that verifies vendors' deliveries carries no rules and
+ * no claim patterns.
  */
 interface IdTokens {
-    readonly checkIdToken: (request: string, secrets: string[]) => Checked;
-    readonly screenIdToken: (request: string, secrets: string[]) => string;
     readonly checkBotFramework: (request: string, secrets: string[]) => Checked;
     readonly botFrameworkEndorsement: (jwks: string, channel: string) => string;
 }
@@ -101,19 +91,13 @@ interface Handle {
     proven(): string;
 }
 
-/** An ID token the module checked, which says what it carries when asked. */
-interface Checked {
-    said(): string;
-    claim(name: string): string | undefined;
-    verified(): Handle;
-}
-
 const taken = handoff<Module>('webhook', VERSION, ['verify', 'verifyToken', 'once', 'release']);
 
-/** The module that checks an ID token, which a module that verifies may not be: see {@link IdTokens}. */
+/**
+ * The module that checks the Bot Framework's token, which a module that verifies may not be: see
+ * {@link IdTokens}.
+ */
 const checking = handoff<IdTokens>('webhook-id-token', VERSION, [
-    'checkIdToken',
-    'screenIdToken',
     'checkBotFramework',
     'botFrameworkEndorsement',
 ]);
@@ -126,10 +110,11 @@ const handles = new WeakMap<Verified, Handle>();
 
 /**
  * Makes {@link verify}, {@link verifyToken} and {@link once} use the wasm module from now on, where it
- * carries the verifier at this package's version, and answers whether they do. {@link checkIdToken}
- * and {@link screenIdToken} use it too where it carries the check of an ID token, and {@link sign}
- * where it carries the signer, each of which a build may leave out: {@link whyNotCheckingIdTokens}
- * and {@link whyNotSigning} say why they do not.
+ * carries the verifier at this package's version, and answers whether they do.
+ * {@link verifyBotFramework} and {@link botFrameworkEndorsement} use it too where it carries the
+ * check of the Bot Framework's token, and {@link sign} where it carries the signer, each of which a
+ * build may leave out: {@link whyNotCheckingIdTokens} and {@link whyNotSigning} say why they do not.
+ * An ID token is checked by the openid package, which is given the module of its own.
  *
  * Give it the module's exports once the module is started, or a promise of them, such as
  * `import('@nightworksio/lunarlight-wasm')`. A module that is missing, not started, built without the
@@ -160,11 +145,11 @@ export async function useWasm(
  * code never answers in the module's place, for as long as the package is loaded, whatever is given
  * after.
  *
- * It rejects with a `ModuleRequired` where the verifier is refused. The check of an ID token and the
- * signer are required too, and a build may leave them out: where the module carries none, it is not
- * refused for that, and {@link checkIdToken}, {@link screenIdToken} or {@link sign} throws a
- * `ModuleRequired` when called, which {@link whyNotCheckingIdTokens} and {@link whyNotSigning} say
- * beforehand.
+ * It rejects with a `ModuleRequired` where the verifier is refused. The check of the Bot Framework's
+ * token and the signer are required too, and a build may leave them out: where the module carries
+ * none, it is not refused for that, and {@link verifyBotFramework},
+ * {@link botFrameworkEndorsement} or {@link sign} throws a `ModuleRequired` when called, which
+ * {@link whyNotCheckingIdTokens} and {@link whyNotSigning} say beforehand.
  */
 export async function requireWasm(given: unknown): Promise<void> {
     await Promise.all([
@@ -181,9 +166,9 @@ export function whyNot(): string | undefined {
 }
 
 /**
- * Why the package's own code checks an ID token and no module, in words for a log, or nothing where
- * one does. A module built with `webhook` and without `webhook-id-token` verifies a delivery and
- * does not check an ID token.
+ * Why the package's own code checks the Bot Framework's token and no module, in words for a log, or
+ * nothing where one does. A module built with `webhook` and without `webhook-id-token` verifies a
+ * delivery and does not check that token.
  */
 export function whyNotCheckingIdTokens(): string | undefined {
     return checking.whyNot();
@@ -266,7 +251,7 @@ export async function sign(
             key instanceof PrivateKey
                 ? { pem: lent(exposed({ secret: key.pem }), secrets), id: key.id }
                 : { secret: lent(exposed(key), secrets), id: key.id },
-        at: named(outgoing.at),
+        at: writtenAt(outgoing.at),
         id: outgoing.id,
         method: outgoing.sent?.method,
         url: outgoing.sent?.url,
@@ -312,30 +297,6 @@ export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
 }
 
 /**
- * The ID token `check` presents, where one of its keys signed it and it says what its rules ask.
- *
- * The proof is `presented`: a token says who presented it, and nothing of what came with it. Its
- * id is `openid:` and the SHA-256 of what it signs, in hex, so that {@link once} can refuse it a
- * second time.
- *
- * @throws {@link Refused}, which says why the token is refused, and `TypeError` where its rules
- * cannot be read.
- */
-export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
-    const asked = checking.module();
-    if (asked === undefined) {
-        return ownCheck(check);
-    }
-    const secrets: string[] = [];
-    const request = {
-        ...stated(check, secrets),
-        // Keys that are not there are none, which is what JSON says with `null`.
-        jwks: check.jwks ?? null,
-    };
-    return tokenOf(through(() => asked.checkIdToken(JSON.stringify(request), secrets)));
-}
-
-/**
  * The token the Bot Framework sent with the activity `delivery` carries, where one of the keys of
  * its set endorsed for its channel signed it and it says what its cloud's rules for the bot ask: a
  * bearer token of RFC 7519 the cloud's issuer issued for the bot's app id, signed with RS256 alone,
@@ -343,19 +304,23 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
  * service the activity is answered through: the activity names one in its body too, as its
  * `serviceUrl`, and its caller holds the one to the other.
  *
- * The proof is `presented`. Its id is written as every ID token's is, but it is no delivery's id:
- * the Bot Connector sends one token with every activity while it lasts, about an hour, so
- * {@link once} would refuse every activity after the first. One the Connector sends again is told by
- * the activity's own `id`. That refuses no replay: nothing signs the body, so whoever has seen the
- * token writes any `id` they like for as long as it lasts.
+ * It is the openid package's ID token, held to rules of that package. Its id is written as every
+ * ID token's is, but it is no delivery's id: the Bot Connector sends one token with every activity
+ * while it lasts, about an hour, so taking it once, as {@link once} takes a delivery, would refuse
+ * every activity after the first. One the Connector sends again is told by the activity's own `id`.
+ * That refuses no replay: nothing signs the body, so whoever has seen the token writes any `id` they
+ * like for as long as it lasts.
  *
- * @throws {@link Refused}, which says why the token is refused, and `TypeError` where the cloud is
- * none.
+ * @throws {@link Refused}, which says why the token is refused as a delivery's, and `TypeError`
+ * where the cloud is none.
  */
 export async function verifyBotFramework(delivery: BotFrameworkDelivery): Promise<IdToken> {
     const asked = checking.module();
     if (asked === undefined) {
-        return ownCheck(botFrameworkCheck(delivery));
+        // The package's own code holds it to openid's rules, whose refusals are the delivery's.
+        return checkIdToken(botFrameworkCheck(delivery)).catch((error: unknown) => {
+            throw asDelivery(error);
+        });
     }
     const secrets: string[] = [];
     const request = {
@@ -375,7 +340,7 @@ export async function verifyBotFramework(delivery: BotFrameworkDelivery): Promis
  * the channel `channel`, such as `msteams`, and the ids of those it publishes for other channels
  * alone: a token signed with one of them is `unknown_key` to {@link verifyBotFramework}, as one
  * signed with a key the framework does not publish is, and {@link BotFrameworkEndorsement.passesOver}
- * tells the two apart by the `keyId` {@link screenIdToken} reads.
+ * tells the two apart by the `keyId` the openid package's `screenIdToken` reads.
  *
  * @throws {@link Refused} of kind `unusable_key` where the set is not one.
  */
@@ -391,77 +356,6 @@ export function botFrameworkEndorsement(jwks: unknown, channel: string): BotFram
         readonly passed_over: readonly string[];
     };
     return new BotFrameworkEndorsement(named.endorsed, named.passed_over);
-}
-
-/** The token the module checked, as the package's own {@link IdToken}. */
-function tokenOf(checked: Checked): IdToken {
-    const said = JSON.parse(checked.said()) as {
-        readonly issuer: string;
-        readonly subject: string | null;
-    };
-    const { issuer } = said;
-    // A bearer token that names no one is written with a subject of null.
-    const subject = said.subject ?? undefined;
-    const claim = (name: string) => checked.claim(name) ?? undefined;
-    return new IdToken(issuer, subject, claim, kept(SCHEME, checked.verified()));
-}
-
-/**
- * The token `screen` presents held to its rules with no key: its form, a critical member of its
- * header, its algorithm, its issuer, its audience and authorized party, and its times. It answers
- * which keys check it, and {@link checkIdToken} then checks the whole token, its signature first.
- *
- * Nothing here is proven. It refuses a token that cannot pass before keys are fetched or a store
- * is read for it, and so it tells whoever presents a token which of these rules it passes, forged
- * or not. It never asks the nonce, which it would tell, how long ago the user signed in, or the
- * claims' patterns.
- *
- * @throws {@link Refused}, in the order `checkIdToken` asks the same, and `TypeError` where its
- * rules cannot be read.
- */
-export function screenIdToken(screen: IdTokenScreen): ScreenedIdToken {
-    const asked = checking.module();
-    if (asked === undefined) {
-        return ownScreen(screen);
-    }
-    const secrets: string[] = [];
-    const request = stated(screen, secrets);
-    const written = through(() => asked.screenIdToken(JSON.stringify(request), secrets));
-    const screened = JSON.parse(written) as {
-        readonly issuer: string;
-        readonly key_id: string | null;
-    };
-    // A token that names no key is written with a key of null.
-    return { issuer: screened.issuer, keyId: screened.key_id ?? undefined };
-}
-
-/**
- * What a check or a screen of `given` hands the module, but the keys: the token, and what it is
- * held to that was issued with it, each added to `secrets` and named by its place. Rules that
- * cannot be read are refused as the package's own code refuses them.
- */
-function stated(given: IdTokenScreen, secrets: string[]): object {
-    const rules = rulesOf(given);
-    const maybe = (value: string | undefined): number | undefined =>
-        value === undefined ? undefined : lent(value, secrets);
-    return {
-        token: lent(given.token.expose(), secrets),
-        issuers: rules.issuers,
-        audiences: rules.audiences,
-        profile: rules.profile,
-        party: rules.party,
-        nonce: maybe(rules.nonce),
-        access_token: maybe(rules.accessToken?.expose()),
-        code: maybe(rules.code?.expose()),
-        require_hashes: rules.requireHashes,
-        algorithms: rules.algorithms.map(nameOf),
-        leeway: rules.leeway,
-        max_age: rules.maxAge,
-        lifetime: rules.lifetime,
-        fewest_rsa_bits: rules.fewestRsaBits,
-        claims: Object.fromEntries(rules.claims),
-        now: told(given.clock),
-    };
 }
 
 /**
@@ -597,17 +491,12 @@ function described(scheme: Scheme): object {
         : { kind: scheme.kind, header: scheme.header };
 }
 
-/** `at` as the module reads it, and as the package's own code does: see {@link instant}. */
-function named(at: Date): string {
-    return new Date(instant(at)).toISOString();
-}
-
 /**
- * The time `clock` tells, as {@link named} writes it. The module is handed the time with the
- * request, so the clock is read once, as the request is made.
+ * The time `clock` tells, as openid's `writtenAt` writes it for the module. The module is handed
+ * the time with the request, so the clock is read once, as the request is made.
  */
 function told(clock: Clock): string {
-    return named(clock.now());
+    return writtenAt(clock.now());
 }
 
 /** What `handle` proves of a delivery checked under `scheme`, kept beside it for `once`. */

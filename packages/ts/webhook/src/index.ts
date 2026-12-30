@@ -9,7 +9,9 @@
  * {@link verifyBotFramework} checks the token Microsoft's Bot Framework sends with what a channel
  * posts to a bot, under the framework's rules, with the keys of its set endorsed for the channel,
  * and {@link botFrameworkEndorsement} names those keys and the ids of the others, so a caller tells a
- * key the framework does not publish from one it publishes for other channels alone.
+ * key the framework does not publish from one it publishes for other channels alone. Those rules
+ * are the openid package's, which checks any ID token, and {@link verifiedToken} makes a token it
+ * checked the delivery {@link once} takes once.
  *
  * {@link verify} takes a caller's own tolerance of a signed time and bound on the signatures a
  * delivery carries, within {@link MOST_TOLERANCE} and {@link MOST_SIGNATURES}, and {@link release}
@@ -42,14 +44,7 @@ export {
     type Received,
     type Sent,
 } from './delivery.ts';
-export {
-    IdToken,
-    type IdTokenCheck,
-    type IdTokenScreen,
-    type ScreenedIdToken,
-    TOKEN_ALGORITHMS,
-} from './id-token.ts';
-export type { TokenDelivery } from './openid.ts';
+export { type TokenDelivery, verifiedToken } from './openid.ts';
 export { type Kind, Refused, type Timing } from './refused.ts';
 export {
     type Outgoing,
@@ -62,10 +57,8 @@ export {
 export type { Seen, Verified } from './verified.ts';
 export {
     botFrameworkEndorsement,
-    checkIdToken,
     once,
     release,
-    screenIdToken,
     sign,
     requireWasm,
     useWasm,

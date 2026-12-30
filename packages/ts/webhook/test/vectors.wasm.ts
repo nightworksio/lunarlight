@@ -1,7 +1,9 @@
 // Every vector, answered through the wasm module, and each of them reaching it, through a module
 // without the check of an ID token too, and every signed delivery signed again through it. The
-// vectors of signing are answered by the module that signs. The package's own verifiers and signer are replaced by ones
-// that throw, so no case can be answered by them.
+// vectors of signing are answered by the module that signs. The package's own verifiers and signer,
+// and openid's own check of an ID token, are replaced by ones that throw, so no case can be answered
+// by them.
+import { useWasm as openidUses } from '@nightworksio/lunarlight-openid';
 import { expect, test, vi } from 'vitest';
 
 import { vectorsOf } from '../../tools/files.ts';
@@ -18,20 +20,30 @@ vi.mock('../src/openid.ts', async (original) => ({
     ...(await original<typeof import('../src/openid.ts')>()),
     verifyToken: () => Promise.reject(new Error("the package's own token verifier answered")),
 }));
-vi.mock('../src/id-token.ts', async (original) => ({
-    ...(await original<typeof import('../src/id-token.ts')>()),
-    checkIdToken: () => Promise.reject(new Error("the package's own ID token check answered")),
+vi.mock('../../openid/src/rules.ts', async (original) => ({
+    ...(await original<typeof import('../../openid/src/rules.ts')>()),
+    checkIdToken: () => Promise.reject(new Error("openid's own ID token check answered")),
     screenIdToken: () => {
-        throw new Error("the package's own ID token screen answered");
+        throw new Error("openid's own ID token screen answered");
     },
 }));
 vi.mock('../src/sign.ts', async (original) => ({
     ...(await original<typeof import('../src/sign.ts')>()),
     sign: () => Promise.reject(new Error("the package's own signer answered")),
 }));
-vi.mock('../src/verified.ts', () => ({
-    once: () => Promise.reject(new Error("the package's own once answered")),
-}));
+// An ID token's delivery is one openid checked and the module did not make, so the package's own
+// `once` takes it, as it does in every build: its check reached the module. No other delivery is
+// taken by it.
+vi.mock('../src/verified.ts', async (original) => {
+    const own = await original<typeof import('../src/verified.ts')>();
+    return {
+        ...own,
+        once: (...asked: Parameters<typeof own.once>) =>
+            asked[0].id?.startsWith('openid:') === true
+                ? own.once(...asked)
+                : Promise.reject(new Error("the package's own once answered")),
+    };
+});
 vi.mock('../src/bot-framework.ts', async (original) => ({
     ...(await original<typeof import('../src/bot-framework.ts')>()),
     endorsement: () => {
@@ -52,6 +64,8 @@ const signing = ({ path }: { readonly path: string }) => path.startsWith('sign/'
 test('every vector is answered through the module, and each reaches it', async () => {
     const count = counted(await built('webhook-id-token'));
     expect(await useWasm(count.module)).toBe(true);
+    // A build with webhook-id-token carries openid, which checks an ID token.
+    expect(await openidUses(count.module)).toBe(true);
     expect(whyNotCheckingIdTokens()).toBeUndefined();
     const checked = vectorsOf('webhook').filter((vector) => !signing(vector));
     expect(await failures(checked, reaching(count, answer), places)).toEqual([]);
