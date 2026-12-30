@@ -24,6 +24,7 @@ members = [
     "lunarlight-statement",
     "lunarlight-token",
     "lunarlight-trace",
+    "lunarlight-webauthn",
     "lunarlight-webhook",
 ]
 default-groups = ["lint", "test"]
@@ -450,6 +451,21 @@ dependencies = [
 requires-dist = [
     { name = "lunarlight-native", directory = "../../bindings/python" },
     { name = "lunarlight-redact", editable = "redact" },
+    { name = "lunarlight-secret", editable = "secret" },
+]
+
+[[package]]
+name = "lunarlight-webauthn"
+version = "0.0.0"
+source = { editable = "webauthn" }
+dependencies = [
+    { name = "lunarlight-native" },
+    { name = "lunarlight-secret" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "lunarlight-native", directory = "../../bindings/python" },
     { name = "lunarlight-secret", editable = "secret" },
 ]
 

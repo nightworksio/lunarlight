@@ -27,6 +27,7 @@ PACKAGES = (
     "statement",
     "token",
     "trace",
+    "webauthn",
     "webhook",
 )
 
