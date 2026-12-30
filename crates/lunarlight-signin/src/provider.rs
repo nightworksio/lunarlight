@@ -23,7 +23,7 @@ use lunarlight_json::New;
 use lunarlight_oauth as oauth;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
-use lunarlight_store::{Current, Kv};
+use lunarlight_store::{Current, Kv, Limit, Rate};
 use lunarlight_token::Token;
 use lunarlight_webhook::Refused;
 use lunarlight_webhook::openid::{IdToken, Rules};
@@ -32,6 +32,7 @@ use crate::cookie;
 use crate::flow::Flow;
 use crate::kept::Record;
 use crate::kind;
+use crate::limited;
 use crate::refused::{SignInRefusal, exchanged};
 
 mod user_info;
@@ -69,6 +70,8 @@ pub struct Provider {
     revocation_endpoint: Option<String>,
     pub(crate) device_endpoint: Option<String>,
     user_info: Option<user_info::Asked>,
+    clients: Limit,
+    limits: Vec<String>,
     pub(crate) flow: Flow,
     pub(crate) device_flow: Flow,
 }
@@ -88,6 +91,8 @@ impl fmt::Debug for Provider {
             .field("revocation", &self.revocation_endpoint)
             .field("device_authorization", &self.device_endpoint)
             .field("user_info", &self.user_info)
+            .field("clients", &self.clients)
+            .field("limits", &self.limits)
             .field("flow", &self.flow)
             .field("device_flow", &self.device_flow)
             .finish()
@@ -102,6 +107,9 @@ impl Provider {
     ///
     /// Each endpoint is `https`, or `http` to this machine, as
     /// `lunarlight-oauth` sends a credential nowhere else.
+    ///
+    /// Each client is let twenty sign-ins begun at once and one more every
+    /// six seconds, as [`clients`](Self::clients) says.
     #[must_use]
     pub fn new(
         client: oauth::Client,
@@ -120,6 +128,11 @@ impl Provider {
             revocation_endpoint: None,
             device_endpoint: None,
             user_info: None,
+            clients: Limit::new(
+                "sign-in-client",
+                Rate::every(Duration::from_secs(6)).burst(20),
+            ),
+            limits: limited::below(crate::PREFIX),
             flow: Flow::new(SIGN_IN_COOKIE, kind::PROVIDER),
             device_flow: Flow::new(crate::device::DEVICE_COOKIE, kind::DEVICE),
         }
@@ -224,22 +237,75 @@ impl Provider {
         }
     }
 
-    /// It, keeping its sign-ins below `prefix` in the store.
+    /// It, each client held to `rate` in the sign-ins it begins, in the
+    /// browser and on a device alike.
+    ///
+    /// Each sign-in begun keeps a record in the store until it is answered
+    /// or its sweep, which may be hours after it ran out; so a client that
+    /// begins one after another without end would fill the store, and is
+    /// held to this.
+    #[must_use]
+    pub fn clients(self, rate: Rate) -> Self {
+        Self {
+            clients: limited::rated(&self.clients, rate),
+            ..self
+        }
+    }
+
+    /// It, keeping its sign-ins and its limits below `prefix` in the store.
     #[must_use]
     pub fn prefix(self, prefix: &str) -> Self {
         Self {
             flow: self.flow.prefix(prefix),
             device_flow: self.device_flow.prefix(prefix),
+            limits: limited::below(prefix),
             ..self
         }
     }
 
-    /// A sign-in begun: its state, its PKCE verifier and, for `OpenID`
-    /// Connect, its nonce drawn from `random` and kept in `kv`; and where
-    /// to send the browser, with the cookie that names the sign-in.
+    /// One more sign-in counted against the limit of `client`, the client
+    /// a request's host names, its address or the network it is in, in
+    /// `kv` by `clock`: none where it names none.
+    ///
+    /// It is counted as a [`MagicLinks`](crate::MagicLinks) counts a client,
+    /// by the hash of what names it, and a count the store could not keep
+    /// lets nothing through.
     ///
     /// # Errors
     ///
+    /// [`SignInRefusal::Throttled`] past the client's limit, and
+    /// [`SignInRefusal::Store`] where the store did not answer.
+    pub(crate) async fn counted<K, C>(
+        &self,
+        kv: &K,
+        clock: &C,
+        client: Option<&str>,
+    ) -> Result<(), SignInRefusal>
+    where
+        K: Kv + ?Sized,
+        C: Clock + ?Sized,
+    {
+        let Some(client) = client else {
+            return Ok(());
+        };
+        let by_client = limited::by_client(client);
+        let chain = [(&self.clients, by_client.as_str())];
+        limited::held(kv, clock, &self.limits, &chain).await
+    }
+
+    /// A sign-in begun for the client `client` names, its address or the
+    /// network it is in, where the host names one: its state, its PKCE
+    /// verifier and, for `OpenID` Connect, its nonce drawn from `random`
+    /// and kept in `kv`; and where to send the browser, with the cookie
+    /// that names the sign-in.
+    ///
+    /// The client is counted against its limit first, as
+    /// [`clients`](Self::clients) says, so one past it keeps nothing in the
+    /// store. A request whose host names no client is held to no limit.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::Throttled`] past the client's limit;
     /// [`SignInRefusal::Setting`] where the client has no id or the
     /// authorization endpoint is not one a credential is sent to,
     /// [`SignInRefusal::Unrandom`] where nothing could be drawn, and
@@ -249,12 +315,14 @@ impl Provider {
         kv: &K,
         random: &R,
         clock: &C,
+        client: Option<&str>,
     ) -> Result<Redirect, SignInRefusal>
     where
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
+        self.counted(kv, clock, client).await?;
         let asking = self.asking(random)?;
         let cookie = self.flow.begin(kv, random, clock, asking.kept(), None);
         let cookie = cookie.await?;

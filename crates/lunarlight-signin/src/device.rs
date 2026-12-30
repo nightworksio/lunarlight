@@ -45,13 +45,19 @@ impl Provider {
         Ok(self)
     }
 
-    /// A device's sign-in begun: its codes asked of the provider's device
+    /// A device's sign-in begun for the client `client` names, where the
+    /// host names one: its codes asked of the provider's device
     /// authorization endpoint through `http`, the device code kept in
     /// `kv` until the codes' end under a token drawn from `random`, and
     /// what the page shows, with the cookie that names the sign-in.
     ///
+    /// The client is counted against its limit first, as a sign-in in the
+    /// browser is by [`begin`](Self::begin), so one past it asks the
+    /// provider for no codes.
+    ///
     /// # Errors
     ///
+    /// [`SignInRefusal::Throttled`] past the client's limit;
     /// [`SignInRefusal::Setting`] where no device authorization endpoint is
     /// named or it is not one a credential is sent to;
     /// [`SignInRefusal::Unreachable`] and [`SignInRefusal::Exchange`] where it
@@ -64,6 +70,7 @@ impl Provider {
         http: &H,
         random: &R,
         clock: &C,
+        client: Option<&str>,
     ) -> Result<DeviceBegun, SignInRefusal>
     where
         K: Kv + Current + ?Sized,
@@ -71,6 +78,7 @@ impl Provider {
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
+        self.counted(kv, clock, client).await?;
         let (device, asking) = self.asked_device(http, clock).await?;
         let cookie = self
             .device_flow

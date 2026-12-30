@@ -42,7 +42,8 @@ fn device() -> Provider {
 
 fn begun(ports: &Ports, provider: &Provider) -> DeviceBegun {
     let http = ScriptedHttp::default().answering(Method::Post, DEVICE, codes());
-    let begun = run(provider.begin_device(&ports.kv, &http, &ports.random, &ports.clock)).unwrap();
+    let begun =
+        run(provider.begin_device(&ports.kv, &http, &ports.random, &ports.clock, None)).unwrap();
     http.finish().unwrap();
     begun
 }
@@ -70,7 +71,8 @@ fn a_device_is_shown_its_user_code_and_never_its_device_code() {
     let ports = Ports::seeded(1);
     let provider = device();
     let http = ScriptedHttp::default().answering(Method::Post, DEVICE, codes());
-    let begun = run(provider.begin_device(&ports.kv, &http, &ports.random, &ports.clock)).unwrap();
+    let begun =
+        run(provider.begin_device(&ports.kv, &http, &ports.random, &ports.clock, None)).unwrap();
     let body = String::from_utf8(http.sent()[0].body.clone()).unwrap();
     assert!(body.contains("scope=openid+email"));
     http.finish().unwrap();
@@ -448,7 +450,7 @@ fn no_device_is_begun_without_an_endpoint_codes_or_random_bytes() {
     let ports = Ports::seeded(1);
     let none = ScriptedHttp::default();
     let begin = |provider: &Provider, http: &ScriptedHttp, random: &FakeRandom| {
-        run(provider.begin_device(&ports.kv, http, random, &ports.clock)).unwrap_err()
+        run(provider.begin_device(&ports.kv, http, random, &ports.clock, None)).unwrap_err()
     };
     let setting = SignInRefusal::Setting {
         what: "provider's device authorization endpoint",

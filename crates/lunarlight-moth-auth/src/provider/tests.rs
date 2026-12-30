@@ -24,7 +24,7 @@ fn a_redirect_answers_see_other_and_sets_the_sign_in_s_cookie() {
                 FakeClock::default(),
                 FakeRandom::seeded(1),
             );
-            let begun = provider.begin(&kv, &random, &clock).await?;
+            let begun = provider.begin(&kv, &random, &clock, None).await?;
             Ok::<_, AuthRefusal>(Redirect::from(begun))
         }
     };

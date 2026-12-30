@@ -136,7 +136,7 @@ pub(crate) struct Begun {
 }
 
 pub(crate) fn begun(ports: &Ports, provider: &Provider) -> Begun {
-    let redirect = run(provider.begin(&ports.kv, &ports.random, &ports.clock)).unwrap();
+    let redirect = run(provider.begin(&ports.kv, &ports.random, &ports.clock, None)).unwrap();
     let state = parameter(redirect.url(), "state").unwrap();
     let nonce = parameter(redirect.url(), "nonce");
     Begun {
@@ -685,7 +685,7 @@ fn no_sign_in_is_begun_without_a_client_an_endpoint_or_random_bytes() {
     let ports = Ports::seeded(1);
     let unnamed = Provider::new(oauth::Client::unnamed(), AUTHORIZE, TOKEN, REDIRECT);
     assert_eq!(
-        run(unnamed.begin(&ports.kv, &ports.random, &ports.clock)).unwrap_err(),
+        run(unnamed.begin(&ports.kv, &ports.random, &ports.clock, None)).unwrap_err(),
         SignInRefusal::Setting {
             what: "provider's client"
         }
@@ -696,7 +696,7 @@ fn no_sign_in_is_begun_without_a_client_an_endpoint_or_random_bytes() {
     for endpoint in ["http://id.example/a", "https://id.example/connexion-é"] {
         let refused = Provider::new(client.clone(), endpoint, TOKEN, REDIRECT);
         assert_eq!(
-            run(refused.begin(&ports.kv, &ports.random, &ports.clock)).unwrap_err(),
+            run(refused.begin(&ports.kv, &ports.random, &ports.clock, None)).unwrap_err(),
             SignInRefusal::Setting {
                 what: "provider's authorization endpoint"
             },
@@ -706,7 +706,7 @@ fn no_sign_in_is_begun_without_a_client_an_endpoint_or_random_bytes() {
     for drawn in [0, 32, 64] {
         let random = FakeRandom::of(vec![9; drawn]);
         assert_eq!(
-            run(provider().begin(&ports.kv, &random, &ports.clock)).unwrap_err(),
+            run(provider().begin(&ports.kv, &random, &ports.clock, None)).unwrap_err(),
             SignInRefusal::Unrandom,
             "{drawn} bytes"
         );
@@ -800,3 +800,5 @@ fn a_provider_shows_its_endpoints_by_their_parts_and_no_client_secret() {
     assert!(shown.contains(&format!("exchange: {TOKEN:?}")), "{shown}");
     assert!(!shown.contains("client-secret"), "{shown}");
 }
+
+mod limited;
