@@ -6,6 +6,8 @@
 //! single implementation. Synchronous, because randomness is: there is
 //! nothing to await.
 
+use std::fmt;
+
 use lunarlight_said::Message;
 
 use crate::messages;
@@ -68,6 +70,14 @@ pub enum RandomError {
 }
 
 impl RandomError {
+    /// The host had no random bytes to give, for the reason `said`.
+    #[must_use]
+    pub fn unavailable(said: impl fmt::Display) -> Self {
+        Self::Unavailable {
+            detail: said.to_string(),
+        }
+    }
+
     /// The error's kind, in `snake_case`: what a caller matches on, whatever
     /// the message is worded as.
     #[must_use]
@@ -110,9 +120,7 @@ mod tests {
     struct Empty;
 
     fn nothing() -> RandomError {
-        RandomError::Unavailable {
-            detail: "no source".to_owned(),
-        }
+        RandomError::unavailable("no source")
     }
 
     impl Random for Empty {
