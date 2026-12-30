@@ -3,10 +3,6 @@
 
 # What is wrong, without where or how much.
 
-[kind.too_large]
-note = "A calendar file holds a calendar and its events, a property on each line."
-message = "the file is larger than is read"
-
 [kind.line_too_long]
 note = "A calendar file holds a calendar and its events, a property on each line."
 message = "a line is longer than is read"

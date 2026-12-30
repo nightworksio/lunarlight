@@ -8,11 +8,6 @@ use lunarlight_said::{Message, Says, Whole};
 use lunarlight_said::Sentence;
 
 /// A calendar file holds a calendar and its events, a property on each line.
-pub(crate) const fn kind_too_large() -> Message<'static> {
-    Message::plain("ical.kind.too_large", "the file is larger than is read")
-}
-
-/// A calendar file holds a calendar and its events, a property on each line.
 pub(crate) const fn kind_line_too_long() -> Message<'static> {
     Message::plain("ical.kind.line_too_long", "a line is longer than is read")
 }
