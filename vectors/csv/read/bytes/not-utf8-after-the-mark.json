@@ -6,7 +6,7 @@
   },
   "expect": {
     "error": "not_text",
-    "line": 1,
-    "at": 3
+    "at": 3,
+    "line": 1
   }
 }
