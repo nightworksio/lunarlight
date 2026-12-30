@@ -3,7 +3,9 @@
 //! text, on a character's boundary.
 //!
 //! A panic the parser would reach that `parse` does not refuse first is a
-//! finding: it becomes a guarded case with a test in the crate.
+//! finding: it becomes a guarded case with a test in the crate. `parse`
+//! catches such a panic where it unwinds, but libfuzzer's panic hook aborts
+//! the process before it unwinds, so none is caught here and each is found.
 //!
 //! `lunarlight_markdown::links` reads what `parse` reads and refuses what it
 //! refuses, and lists each link, image and reference of the tree once, in
