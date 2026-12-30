@@ -30,6 +30,7 @@ on:
       - crates/lunarlight-doctor/**
       - crates/lunarlight-encoding/**
       - crates/lunarlight-forge/**
+      - crates/lunarlight-forges/**
       - crates/lunarlight-gitconfig/**
       - crates/lunarlight-glob/**
       - crates/lunarlight-http/**
