@@ -248,6 +248,17 @@ final class CrawlClassesTest extends TestCase
         self::assertSame(1, Sitemap::read('<urlset><url/><url><loc>/a</loc></url></urlset>')->skipped);
     }
 
+    public function testASitemapTellsWhetherAnAddressIsWithinItsSite(): void
+    {
+        $url = 'https://shop.example/catalog/sitemap.xml';
+        $page = new Entry('https://shop.example/blog/a');
+        self::assertTrue(Sitemap::urls([])->within($url, new Entry('https://shop.example/catalog/a')));
+        self::assertFalse(Sitemap::urls([])->within($url, $page));
+        self::assertTrue(Sitemap::index([])->within($url, $page));
+        self::assertFalse(Sitemap::index([])->within($url, new Entry('https://cdn.example/s.xml')));
+        self::assertFalse(Sitemap::urls([])->within('not a url', $page));
+    }
+
     public function testAnEntryThatIsNoneIsATypeError(): void
     {
         $this->expectException(TypeError::class);
