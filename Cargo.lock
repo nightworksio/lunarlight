@@ -4813,6 +4813,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-daemon",
+ "lunarlight-doctor",
  "lunarlight-egress",
  "lunarlight-encoding",
  "lunarlight-exposition",
