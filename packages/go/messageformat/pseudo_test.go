@@ -77,8 +77,9 @@ func pseudo(asked any, syntax messageformat.Syntax) (any, error) {
 }
 
 // pseudoKeeping is each text of each group as its options write it around
-// the ranges under it.
-func pseudoKeeping(asked any) (any, error) {
+// the ranges under it: a text of no syntax where syntax is empty, and
+// otherwise a message of it or of Laravel.
+func pseudoKeeping(asked any, syntax messageformat.Syntax) (any, error) {
 	groups, _ := asked.([]any)
 	answers := make([]any, 0, len(groups))
 	for _, one := range groups {
@@ -96,7 +97,14 @@ func pseudoKeeping(asked any) (any, error) {
 				end, _ := vectors.Int(places[1])
 				keep = append(keep, [2]int{int(start), int(end)})
 			}
-			return pseudoAnswer(made.Keeping(text, keep))
+			switch syntax {
+			case "":
+				return pseudoAnswer(made.Keeping(text, keep))
+			case laravel:
+				return pseudoAnswer(made.LaravelKeeping(text, keep))
+			default:
+				return pseudoAnswer(made.WriteKeeping(text, syntax, keep))
+			}
 		})
 		if err != nil {
 			return nil, err
@@ -235,6 +243,45 @@ func TestATextIsWrittenAroundWhatItKeeps(t *testing.T) {
 	for _, keep := range [][][2]int{{{2, 1}}, {{0, 3}}, {{-1, 1}}, {{0, 1}, {0, 1}}} {
 		_, err := expanded.Keeping("ab", keep)
 		refusedAs(t, err, "keep_out_of_place", "the ranges to keep are in order, within the text and between its characters")
+	}
+}
+
+func TestAMessageIsWrittenAroundWhatItKeepsInItsTexts(t *testing.T) {
+	expanded := preset(t, "expanded")
+	for _, one := range []struct {
+		text   string
+		syntax messageformat.Syntax
+		keep   [][2]int
+		wanted string
+	}{
+		{"Hi &amp; {name}", messageformat.MF1, [][2]int{{3, 8}}, "[Ĥí~ &amp; {name}]"},
+		{`a \{x\} b`, messageformat.MF2, [][2]int{{2, 7}}, `[á \{x\} ƀ~]`},
+		{"a", messageformat.MF2, nil, "[á~]"},
+		{"Hi %s, :name", laravel, [][2]int{{3, 5}}, "[Ĥí %s,~~ :name]"},
+		{"a", laravel, nil, "[á~]"},
+	} {
+		var written string
+		var err error
+		if one.syntax == laravel {
+			written, err = expanded.LaravelKeeping(one.text, one.keep)
+		} else {
+			written, err = expanded.WriteKeeping(one.text, one.syntax, one.keep)
+		}
+		if err != nil || written != one.wanted {
+			t.Errorf("%q was written as %q, and not as %q: %v", one.text, written, one.wanted, err)
+		}
+	}
+	for _, keep := range [][][2]int{{{2, 1}}, {{-1, 1}}, {{0, 1}, {0, 1}}} {
+		_, err := expanded.WriteKeeping("ab", messageformat.MF2, keep)
+		refusedAs(t, err, "keep_out_of_place", "the ranges to keep are in order, within the text and between its characters")
+		_, err = expanded.LaravelKeeping("ab", keep)
+		refusedAs(t, err, "keep_out_of_place", "the ranges to keep are in order, within the text and between its characters")
+	}
+	// A message is read before its ranges are looked at.
+	_, err := expanded.WriteKeeping("{", messageformat.MF1, [][2]int{{-1, 1}})
+	var unread *messageformat.UnreadableError
+	if !errors.As(err, &unread) {
+		t.Errorf("a message that cannot be read was refused with %v", err)
 	}
 }
 

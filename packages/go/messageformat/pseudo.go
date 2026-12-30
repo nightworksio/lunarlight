@@ -102,6 +102,37 @@ func (p *Pseudo) Keeping(text string, keep [][2]int) (string, error) {
 	})
 }
 
+// WriteKeeping is text, a message in syntax, written as [Pseudo.Write]
+// writes it, but for what of its texts is in the ranges of its bytes to
+// keep, as [Pseudo.Keeping] takes them: that is written as it is, with the
+// escapes of the syntax, and is not lengthened for. A character is in a
+// range by the byte the source writes it at. It refuses what Write
+// refuses, and once the message is read a range out of its place, with a
+// [*PseudoRefusedError].
+func (p *Pseudo) WriteKeeping(text string, syntax Syntax, keep [][2]int) (string, error) {
+	if keep == nil {
+		keep = [][2]int{}
+	}
+	return pseudoWritten(func(f *native.Frame) (native.Status, error) {
+		return f.Call("lunarlight_messageformat_pseudo_write_keeping", f.Text(text), f.Text(string(syntax)), f.JSON(keep), f.JSON(p.options), f.OutBuffer())
+	})
+}
+
+// LaravelKeeping is text, a plain message of Laravel, written as
+// [Pseudo.Laravel] writes it, but for what is in the ranges of its bytes to
+// keep, as [Pseudo.Keeping] takes them: that is written as it is, and is
+// not lengthened for. It refuses a message that is too long, and then a
+// range out of its place, or one that would be written too long, with a
+// [*PseudoRefusedError].
+func (p *Pseudo) LaravelKeeping(text string, keep [][2]int) (string, error) {
+	if keep == nil {
+		keep = [][2]int{}
+	}
+	return pseudoWritten(func(f *native.Frame) (native.Status, error) {
+		return f.Call("lunarlight_messageformat_pseudo_laravel_keeping", f.Text(text), f.JSON(keep), f.JSON(p.options), f.OutBuffer())
+	})
+}
+
 // pseudoWritten is the text a call of the engine writes, or its refusal as
 // a [Pseudo] tells it.
 func pseudoWritten(call func(f *native.Frame) (native.Status, error)) (string, error) {

@@ -52,6 +52,8 @@ Its `Laravel` writes a plain message of Laravel segment by segment, with
 its conditions, each `|` and every `:name` as they are. Its `Keeping`
 writes a text in any other syntax around the ranges of its bytes it is
 told to keep, such as the placeholders a regular expression found.
+`WriteKeeping` and `LaravelKeeping` write a message around those found in
+its texts.
 
 A message, plural rules and a field read are freed when they are no longer
 reached, or at once by `Close`. Every answer is the engine's, the answer of
