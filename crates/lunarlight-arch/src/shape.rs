@@ -38,8 +38,10 @@
 //!   `retry_after` and answers what it said as a `Quoted`, as the
 //!   `answered` module says, but for the few in `SERVED` that a server
 //!   answers a request with.
-//! - A crate of the framework hands on no component, but a host an adapter
-//!   it is built on, as the [`handed`] module says.
+//! - A crate hands on of the components only what it must, as the
+//!   [`handed`] module says: a crate of the framework none, but a host an
+//!   adapter it is built on, and any other what its own public API names,
+//!   listed once in its `lib.rs`, and never `Boxed`.
 //!
 //! Each rule reads tokens, the way [`crate::source`] does, and names a file
 //! and a line. What each one cannot see is written on the function that

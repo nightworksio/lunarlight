@@ -104,7 +104,7 @@ fn every_open_finding_is_still_found() {
             .map(ToString::to_string),
     );
     found.extend(
-        shape::handed::findings(&TABLE, &workspace)
+        shape::handed::findings(&TABLE, &workspace, &CARRIERS)
             .expect("every source can be read")
             .iter()
             .map(ToString::to_string),
@@ -164,8 +164,7 @@ fn none_of_moth_s_feature_crates_names_another() {
 /// ADR-0012, decision 8: sign-in, a queue, a migration's run, a workflow and
 /// the webhooks an application sends are components of the kit, and the
 /// feature crate that joins each to an application names it. That it hands
-/// none of it on is held by
-/// `a_crate_of_the_framework_hands_on_no_component`.
+/// none of it on is held by `every_crate_hands_on_only_what_it_must`.
 #[test]
 fn a_feature_crate_that_joins_an_engine_names_it() {
     let joined = [
@@ -189,12 +188,14 @@ fn a_feature_crate_that_joins_an_engine_names_it() {
     held("a feature crate does not name its engine", &broken);
 }
 
-/// ADR-0012, decision 8: a crate of the framework hands on no component,
-/// so that a type has one name and its caller names the engine's crate; a
-/// host hands on an adapter it is built on.
+/// A type has one name. ADR-0012, decision 8: a crate of the framework
+/// hands on no component, and its caller names the engine's crate; a host
+/// hands on an adapter it is built on. Any other crate but a carrier hands
+/// on of a component only what its own public API names, listed once in
+/// its `lib.rs`, and never `Boxed`, which `port!` names in full.
 #[test]
-fn a_crate_of_the_framework_hands_on_no_component() {
-    let broken: Vec<String> = shape::handed::findings(&TABLE, &workspace())
+fn every_crate_hands_on_only_what_it_must() {
+    let broken: Vec<String> = shape::handed::findings(&TABLE, &workspace(), &CARRIERS)
         .expect("every source can be read")
         .iter()
         .map(ToString::to_string)
