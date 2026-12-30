@@ -8,6 +8,11 @@
 # of lunarlight-arch, whose table says them, so a host added there is built
 # here and nothing here changes. A host that is a workspace of its own under
 # standalone/, as Fastly's is, is built from there, by its own lockfile.
+#
+# A host whose project `moth new` writes is a library the tests build
+# natively, and whose entry is written for its target alone, as a Worker's
+# module and a Spin component are, is built for its target as well: its
+# example `starter` is that project.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -38,5 +43,10 @@ for line in "${hosts[@]}"; do
     # does nothing.
     rustup target add "$target"
     RUSTFLAGS="-D warnings" cargo build --locked ${apart[@]+"${apart[@]}"} -p "$name" --target "$target"
+    if [[ -f "crates/${name}/tests/starter/field-notes/src/lib.rs" ]] \
+      && grep -qx 'name = "starter"' "crates/${name}/Cargo.toml"; then
+      echo "moth-hosts: ${name}'s starter for ${target}"
+      RUSTFLAGS="-D warnings" cargo build --locked -p "$name" --example starter --target "$target"
+    fi
   fi
 done
