@@ -19,7 +19,7 @@ and then asked about: its `arguments()`, what a translator should look at
 in it for a locale (`check`), and how a translation differs from its
 source (`compare`), each a `Finding` with its kind, the name it is about
 and its place. A place is the first byte of the message in UTF-8 and the
-one after the last.
+one after the last. An `Error` also has the line its first byte is on.
 
 A `Formatter(locale, isolate=None, functions=None)` writes a message with
 arguments: texts, lists of texts, numbers, and a `Number` or a `Decimal`

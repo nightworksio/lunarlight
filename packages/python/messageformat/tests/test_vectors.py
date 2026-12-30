@@ -45,7 +45,7 @@ def under_texts(given: Any, answer: Callable[[str], Any]) -> dict[str, Any]:
 
 
 def errors(found: Iterable[Any]) -> list[list[Any]]:
-    return [[one.kind, one.start, one.end] for one in found]
+    return [[one.kind, one.line, one.start, one.end] for one in found]
 
 
 def findings(found: Iterable[Any]) -> list[list[Any]]:
