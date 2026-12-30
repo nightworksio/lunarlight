@@ -1,6 +1,6 @@
 // Why a stream was not read on, or an event not written.
 
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -36,21 +36,14 @@ const SAID: Readonly<Record<Reason, (limit: number) => Message>> = {
  * Why a stream was not read on, or an event not written. It holds numbers and nothing of the
  * stream, so it may be printed.
  */
-export class SseError extends Error implements Says {
+export class SseError extends KindedError<Reason> {
     override readonly name = 'SseError';
-    /** What it says, in no language. */
-    readonly said: Said;
-    /** Its reason's name, the word a vector expects, the same in every language. */
-    readonly kind: Reason;
     /** The limit the stream passed, in bytes, where the refusal is of a stream. */
     readonly limit: number | undefined;
 
     /** @internal */
     constructor(kind: Reason, limit?: number) {
-        const message = SAID[kind](Number(limit));
-        super(message.english);
-        this.said = message.said;
-        this.kind = kind;
+        super(kind, SAID[kind](Number(limit)));
         this.limit = limit;
     }
 }
