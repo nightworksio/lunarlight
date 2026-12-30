@@ -6,9 +6,12 @@ import { hex } from '@nightworksio/lunarlight-encoding';
 import { type Fields, fields, hexBytes, list, number, text } from '../../tools/vectors.ts';
 import {
     ByteReader,
+    decimal,
+    digits,
     isLowerHex,
     joined,
     jsonTree,
+    leadingDigits,
     lossy,
     lower,
     same,
@@ -87,12 +90,31 @@ function read(written: string, reads: readonly unknown[]): unknown[] {
 
 /**
  * Every reading of the `text` and the `bytes` of an input, the `json` read exact,
- * the `reads` of the bytes its `hex` writes, or whether its `lower_hex` is hexadecimal in lower case.
+ * the `reads` of the bytes its `hex` writes, whether its `lower_hex` is hexadecimal in lower case,
+ * or its `decimal`'s digits read within `most`.
  */
 export function answer(input: Fields): unknown {
-    const given = fields(input, ['text', 'bytes', 'json', 'hex', 'reads', 'lower_hex']);
+    const given = fields(input, [
+        'text',
+        'bytes',
+        'json',
+        'hex',
+        'reads',
+        'lower_hex',
+        'decimal',
+        'most',
+    ]);
     if (given['lower_hex'] !== undefined) {
         return isLowerHex(text(given['lower_hex']));
+    }
+    if (given['decimal'] !== undefined) {
+        const written = text(given['decimal']);
+        const value = decimal(written, BigInt(text(given['most'])));
+        return {
+            digits: digits(written),
+            leading: leadingDigits(written),
+            value: value === undefined ? null : String(value),
+        };
     }
     if (given['reads'] !== undefined) {
         return read(text(given['hex']), list(given['reads']));
