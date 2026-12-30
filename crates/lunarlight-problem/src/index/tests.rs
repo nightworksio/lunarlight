@@ -179,6 +179,53 @@ fn a_code_is_reworded_one_part_at_a_time_and_never_given_to_another_problem() {
 }
 
 #[test]
+fn a_published_code_keeps_its_type_and_its_status() {
+    let moved = || changed(|entry| entry.uri = "https://errors.example/acme#acme_e10".to_owned());
+    assert_eq!(refused(moved(), &index()), [Refusal::Moved(ten())]);
+    assert_eq!(moved().after(&Index::default()), Ok(moved()));
+    let recast = || changed(|entry| entry.status = 500);
+    assert_eq!(refused(recast(), &index()), [Refusal::Recast(ten())]);
+    assert_eq!(recast().after(&recast()), Ok(recast()));
+    // Every way it may not is said, in one go.
+    let retired = changed(|entry| entry.retired = Some("3.0".to_owned()));
+    let all = changed(|entry| {
+        entry.uri = "https://errors.example/acme#acme_e10".to_owned();
+        entry.status = 500;
+        entry.title = "Another".to_owned();
+        entry.docs = "Other docs.".to_owned();
+    });
+    assert_eq!(
+        refused(all, &retired),
+        [
+            Refusal::Revived(ten()),
+            Refusal::Moved(ten()),
+            Refusal::Recast(ten()),
+            Refusal::Reused(ten()),
+        ]
+    );
+}
+
+#[test]
+fn a_type_that_does_not_point_at_the_heading_of_its_code_is_refused() {
+    for uri in [
+        "https://acme.example/errors#acme_e9",
+        "https://acme.example/errors#ACME_E10",
+        "https://acme.example/errors/acme_e10",
+        "acme_e10",
+        "",
+    ] {
+        let misplaced = changed(|entry| entry.uri = uri.to_owned());
+        assert_eq!(
+            refused(misplaced, &Index::default()),
+            [Refusal::Misplaced(ten())],
+            "{uri}"
+        );
+    }
+    let anchored = changed(|entry| entry.uri = "#acme_e10".to_owned());
+    assert_eq!(anchored.clone().after(&Index::default()), Ok(anchored));
+}
+
+#[test]
 fn a_code_declared_twice_is_refused_whatever_its_case() {
     let twice = Index::of(&[acme::CODES, acme::CODES].concat());
     assert_eq!(
@@ -226,6 +273,9 @@ fn every_refusal_says_what_to_do_on_a_line_of_its_own() {
         Refusal::Reused(code()),
         Refusal::Twice(code()),
         Refusal::Unexplained(code()),
+        Refusal::Moved(code()),
+        Refusal::Recast(code()),
+        Refusal::Misplaced(code()),
     ])
     .unwrap();
     assert_eq!(refused.reason(), &Refusal::Removed(code()));
@@ -235,7 +285,10 @@ fn every_refusal_says_what_to_do_on_a_line_of_its_own() {
          A-1 was retired and is raised again; give the problem a code of its own\n\
          A-1 has another title and other docs than were published; give a new problem a code of its own, or reword one at a time\n\
          A-1 is declared more than once; give each problem a code of its own\n\
-         \"A-1\" explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, its exit code from 1 to 125, and its title and docs are not blank"
+         \"A-1\" explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, its exit code from 1 to 125, and its title and docs are not blank\n\
+         A-1 has another type than was published; keep the index where it was published, or give the problem a code of its own\n\
+         A-1 is answered with another HTTP status than was published; give the problem a code of its own\n\
+         the type of \"A-1\" does not end in # and the code in lower case, where its heading is on the page"
     );
 }
 

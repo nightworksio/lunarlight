@@ -62,7 +62,9 @@ What is here:
   waits: the caller does, and hands over how many attempts it made. `file` has the
   sentences every reader of a file says when it cannot read or change one.
 - `index`, behind the feature of that name: the error index, and the check
-  that no published code is removed or reused.
+  that no published code is removed, reused, moved to another `type` or
+  answered with another status, and that each `type` points at its code's
+  heading on the page.
 
 ## Lunarlight
 

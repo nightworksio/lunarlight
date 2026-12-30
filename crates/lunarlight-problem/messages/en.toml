@@ -77,6 +77,21 @@ note = "What was declared about the code breaks one of the rules named."
 message = "{$code :lunarlight:quoted} explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, its exit code from 1 to 125, and its title and docs are not blank"
 arguments.code = { kind = "text", shown = "public", holds = "name" }
 
+[index.moved]
+note = "The type is the URI that names the code, which a program that reads the problem keeps and matches."
+message = "{$code} has another type than was published; keep the index where it was published, or give the problem a code of its own"
+arguments.code = { kind = "text", shown = "public", holds = "name" }
+
+[index.recast]
+note = "The status is the HTTP status the code is answered with, which a program that reads the problem acts on."
+message = "{$code} is answered with another HTTP status than was published; give the problem a code of its own"
+arguments.code = { kind = "text", shown = "public", holds = "name" }
+
+[index.misplaced]
+note = "The type is the URI that names the code. It ends in # and the code in lower case, the heading of the code on the page of the index."
+message = "the type of {$code :lunarlight:quoted} does not end in # and the code in lower case, where its heading is on the page"
+arguments.code = { kind = "text", shown = "public", holds = "name" }
+
 # A file that was not read, or not changed, said by every reader of one.
 
 [file.unread]
