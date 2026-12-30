@@ -40,7 +40,16 @@ default = [
 ]
 base = ["secret"]
 values = ["cloudevents", "http", "locale", "problem", "schedule", "trace"]
-engines = ["hls", "messageformat", "redact", "session", "statement", "token", "webhook"]
+engines = [
+  "hls",
+  "messageformat",
+  "redact",
+  "session",
+  "statement",
+  "token",
+  "webauthn",
+  "webhook",
+]
 edges = ["egress"]
 proof = ["cassette", "doctor"]
 # A recorder reads the time from a clock the host tells it, which is
@@ -77,6 +86,8 @@ token = ["secret", "lunarlight-bridge/token"]
 # Each text is told through a redactor's handle, and a collector's address
 # and headers are lent as secret handles.
 trace = ["redact", "secret", "lunarlight-bridge/trace"]
+# A passkey's ceremonies, whose records and responses hold no credential.
+webauthn = ["lunarlight-bridge/webauthn"]
 # A key and a token are lent as secret handles.
 webhook = ["secret", "lunarlight-bridge/webhook"]
 webhook-id-token = ["webhook", "lunarlight-bridge/webhook-id-token"]
