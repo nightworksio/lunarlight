@@ -17,7 +17,7 @@
  *   a user below it ({@link Api.organization}, {@link Api.user}).
  * - Each of those is a {@link Flow} of the http package, here as there: it hands over each request
  *   and reads each answer, so the caller sends them with any client, in Node, in a Worker or in a
- *   test. Its `run`, or {@link run}, drives one with a function that sends a request.
+ *   test. Its `run`, or the http package's `run`, drives one with a function that sends a request.
  * - A listing reads page after page, by the `Link` each page names its next by, or by the cursor a
  *   GraphQL connection's page ends at, and refuses a next page outside the API it was asked of,
  *   where its token would go along, as `elsewhere`, or ends there as a listing not whole where
@@ -204,7 +204,6 @@ export {
     Validators,
     headerIn,
     repeats,
-    run,
     unsent,
 } from '@nightworksio/lunarlight-http';
 export { Account, type Enterprise, Person } from './account.ts';

@@ -1,6 +1,7 @@
 // A repository's pull requests past those the core reads: one read in detail, those into one
 // base, those from one head, and one of a branch kept up to date.
 
+import { percentForm } from '@nightworksio/lunarlight-encoding';
 import {
     ForgeError,
     Get,
@@ -13,7 +14,6 @@ import {
     type Which,
 } from '@nightworksio/lunarlight-forge';
 import { blank, get, markerOf, numbered, queried } from '@nightworksio/lunarlight-forge/family/ask';
-import { percentForm } from '@nightworksio/lunarlight-forge/family/files';
 import {
     type Weighed,
     pageSize,

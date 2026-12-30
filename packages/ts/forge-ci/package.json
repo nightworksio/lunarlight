@@ -32,6 +32,7 @@
   },
   "dependencies": {
     "@nightworksio/lunarlight-forge": "workspace:^",
+    "@nightworksio/lunarlight-http": "workspace:^",
     "@nightworksio/lunarlight-said": "workspace:^"
   }
 }

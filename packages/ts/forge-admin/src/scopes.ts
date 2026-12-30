@@ -12,7 +12,7 @@
 // (<https://docs.gitlab.com/api/personal_access_tokens/#self-inform>), and nothing of any other
 // token's. Forgejo lists a token's scopes to its account's password alone, so it tells none here.
 
-import { type Headers, headerValues } from '@nightworksio/lunarlight-http';
+import { type Headers, headerValues, run } from '@nightworksio/lunarlight-http';
 import {
     type Api,
     type Flow,
@@ -22,7 +22,6 @@ import {
     type HttpResponse,
     type Send,
     type Step,
-    run,
 } from '@nightworksio/lunarlight-forge';
 import { checked, refused } from '@nightworksio/lunarlight-forge/family/answer';
 import { malformed } from '@nightworksio/lunarlight-forge/family/read';
