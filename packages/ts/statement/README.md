@@ -49,3 +49,14 @@ A file that cannot be read is a `StatementError`, whose `kind` is the same
 word in every language and whose message names a line or a limit and never
 what the file holds. A statement that does not add up is read all the same:
 its check is `{ unbalanced: { difference } }`.
+
+## The runtime's Unicode
+
+The words of a header and of an amount's indicator are made small by the
+runtime's own `toLowerCase`, by the Unicode the engine was built with,
+where the Rust crate maps case by its toolchain's. Case mapping is left
+to the runtime, which a table of its own would make large.
+
+A runtime whose Unicode is older than the unicode crate's, 17.0.0, can
+answer otherwise of a character a later version added.
+`tools/runtime.test.ts` fails on such a runtime.
