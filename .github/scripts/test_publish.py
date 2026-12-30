@@ -15,9 +15,17 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / ".github/scripts"
 RELEASE = (ROOT / ".github/workflows/release.yml").read_text()
-SAID = {"go": ("packages/go/version.go", 'const Version = "{}"\n'),
-        "swift": ("packages/swift/Lunarlight/Version.swift", 'public let version = "{}"\n'),
-        "maven": ("Cargo.toml", '[workspace]\nversion = "9.9.9"\n[workspace.package]\nversion = "{}"\n[a]\nversion = "8.8.8"\n')}
+# Each registry, the file its version is read from, that file as a test
+# writes it, and the line of it that says the version.
+WORKSPACE = '[workspace]\nversion = "9.9.9"\n[workspace.package]\nversion = "{}"\n[a]\nversion = "8.8.8"\n'
+SAID = {"go": ("packages/go/version.go", 'const Version = "{}"\n', 0),
+        "swift": ("packages/swift/Lunarlight/Version.swift", 'public let version = "{}"\n', 0),
+        "maven": ("Cargo.toml", WORKSPACE, 3),
+        "crates": ("Cargo.toml", WORKSPACE, 3),
+        "npm": ("packages/ts/secret/package.json", '{{\n  "name": "a",\n  "version": "{}",\n  "b": {{ "version": "8.8.8" }}\n}}\n', 2),
+        "packagist": ("bindings/php/Cargo.toml", WORKSPACE, 3),
+        "pypi": ("bindings/python/pyproject.toml",
+                 '[tool.a]\nversion = "9.9.9"\n[project]\nversion = "{}"\n[tool.b]\nversion = "8.8.8"\n', 3)}
 # A gh whose release is the directory HELD: an upload copies a file there, and
 # SPOILED is a byte an upload adds to it.
 GH = """#!/usr/bin/env bash
@@ -90,7 +98,7 @@ class Publishes(Scratch):
     def asked(self, registry: str, version: str, tag: str, module: str = "example.com/a"):
         (self.top / ".github/scripts").mkdir(parents=True, exist_ok=True)
         script = shutil.copy(SCRIPTS / "publishes.sh", self.top / ".github/scripts")
-        for path, text in SAID.values():
+        for path, text, _ in SAID.values():
             (self.top / path).parent.mkdir(parents=True, exist_ok=True)
             (self.top / path).write_text(text.format(version))
         (self.top / "packages/go/go.mod").write_text(f"module {module}\n\ngo 1.26\n")
@@ -111,13 +119,13 @@ class Publishes(Scratch):
                 self.assertEqual((ran.returncode, output), (0, "publish=\n"), ran.stderr)
 
     def test_a_tag_of_another_version_and_a_version_that_is_none_are_refused(self):
-        for registry, (path, _) in SAID.items():
+        for registry, (path, _, _) in SAID.items():
             for version, tag in (("0.1.0", "v0.1.1"), ("0.1.0", "0.1.0"), ("0.1", "v0.1"), ("", "v")):
                 with self.subTest(registry=registry, version=version, tag=tag):
                     ran, output = self.asked(registry, version, tag)
                     self.assertEqual((ran.returncode, output), (1, ""))
                     self.assertIn(path, ran.stderr)
-        self.assertEqual(self.asked("npm", "0.1.0", "v0.1.0")[0].returncode, 2)
+        self.assertEqual(self.asked("pie", "0.1.0", "v0.1.0")[0].returncode, 2)
 
     def test_a_go_module_of_a_second_major_version_says_so_in_its_path(self):
         self.assertEqual(self.asked("go", "2.0.0", "v2.0.0")[0].returncode, 1)
@@ -125,9 +133,9 @@ class Publishes(Scratch):
         self.assertEqual(self.asked("swift", "2.0.0", "v2.0.0")[0].returncode, 0)
 
     def test_the_files_the_versions_are_read_from_say_one(self):
-        for registry, (path, text) in SAID.items():
+        for registry, (path, text, said) in SAID.items():
             with self.subTest(registry=registry):
-                line = re.escape(text.splitlines()[-3 if registry == "maven" else 0]).replace(r"\{\}", r"\d+\.\d+\.\d+")
+                line = re.escape(text.splitlines()[said]).replace(r"\{\}", r"\d+\.\d+\.\d+")
                 self.assertRegex((ROOT / path).read_text(), f"(?m)^{line}$")
 
 
