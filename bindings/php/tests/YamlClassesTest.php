@@ -357,6 +357,21 @@ final class YamlClassesTest extends TestCase
         self::assertSame(Reason::Layout, $refused->reason);
     }
 
+    public function testAKeyLongerThanALineTakesIsRefusedBeforeItIsWritten(): void
+    {
+        $file = Edit::read("a: 1\n");
+        $refused = self::refused(static function () use ($file): mixed {
+            $file->put([str_repeat('k', 1025)], 1);
+
+            return null;
+        });
+
+        self::assertSame([Reason::LongKey, 'long_key'], [$refused->reason, $refused->kind()]);
+        self::assertSame("a: 1\n", $file->text());
+        $file->put([str_repeat('k', 1024)], 1);
+        self::assertSame("a: 1\n" . str_repeat('k', 1024) . ": 1\n", $file->text());
+    }
+
     /** @return iterable<string, array{string, string}> */
     public static function textsByTheirLineEnds(): iterable
     {

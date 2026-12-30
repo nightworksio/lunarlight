@@ -114,8 +114,10 @@ impl Edit {
     ///
     /// As `set()`, but for a key that is not there, and for a file that
     /// holds no document, which is refused only for the empty path;
-    /// `Reason::Flow` where the key would be added to a flow mapping, and
-    /// `Reason::NoPath` where an index is not there.
+    /// `Reason::Flow` where the key would be added to a flow mapping,
+    /// `Reason::NoPath` where an index is not there, and `Reason::LongKey`
+    /// where a key added would be written in more than 1024 characters,
+    /// which a reader takes for no key on its line.
     #[php(sensitive(path, value))]
     pub fn put(&mut self, path: &ZendHashTable, value: &Zval) -> Result<(), PhpException> {
         let steps = steps(path)?;

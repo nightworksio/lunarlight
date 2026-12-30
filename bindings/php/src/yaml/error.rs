@@ -60,11 +60,14 @@ pub enum Reason {
     /// An item cannot be added to a sequence, or taken out of it, with
     /// every other value as it is.
     Layout,
+    /// A key added would be written in more than 1024 characters, which a
+    /// reader takes for no key on its line.
+    LongKey,
 }
 
 impl Reason {
     /// Every case, in the order they are declared.
-    const ALL: [Self; 19] = [
+    const ALL: [Self; 20] = [
         Self::Syntax,
         Self::Empty,
         Self::Documents,
@@ -84,6 +87,7 @@ impl Reason {
         Self::Shared,
         Self::Flow,
         Self::Layout,
+        Self::LongKey,
     ];
 
     /// The name of the case, the crate's kind.
@@ -108,6 +112,7 @@ impl Reason {
             Self::Shared => "shared",
             Self::Flow => "flow",
             Self::Layout => "layout",
+            Self::LongKey => "long_key",
         }
     }
 
@@ -138,6 +143,7 @@ enumeration::enumeration!(Reason, "Lunarlight\\Yaml\\Reason", [
     Shared = "Shared": "shared",
     Flow = "Flow": "flow",
     Layout = "Layout": "layout",
+    LongKey = "LongKey": "long_key",
 ]);
 
 /// Why a text was not read, or an edit not made: the reason, the byte and

@@ -76,6 +76,9 @@ namespace Lunarlight\Yaml {
 
         /** An item cannot be added to a sequence, or taken out, with every other value as it is. */
         case Layout = 'layout';
+
+        /** A key added would be written in more than the 1024 characters a key may take. */
+        case LongKey = 'long_key';
     }
 
     /** How a text value is written, by the word every language spells it with. */
@@ -409,8 +412,9 @@ namespace Lunarlight\Yaml {
          * @param list<string> $path
          * @throws YamlError as {@see Edit::set()}, but for a key that is not there, and for a file
          *                   that holds no document, which is refused only for the empty path; `flow`
-         *                   where the key would be added to a flow mapping, and `no_path` where an
-         *                   index is not there
+         *                   where the key would be added to a flow mapping, `no_path` where an index
+         *                   is not there, and `long_key` where a key added would be written in more
+         *                   than 1024 characters, which a reader takes for no key on its line
          * @throws TypeError where a step is no string
          * @throws ValueError where a step or `value` is not UTF-8
          */
