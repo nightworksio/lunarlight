@@ -10,6 +10,7 @@ import {
     EARLIEST_TIMESTAMP,
     LATEST_TIMESTAMP,
     secondInDate,
+    smallest,
 } from '@nightworksio/lunarlight-shared';
 
 import { FIRST_YEAR, LAST_YEAR, type Wall, fromSeconds, real, seconds } from './calendar.ts';
@@ -114,7 +115,7 @@ export function instant(zone: string, wall: Wall, gap: Gap): number | undefined 
     );
     const found =
         candidates.length > 0
-            ? Math.min(...candidates)
+            ? smallest(candidates)
             : skipped(zone, clock, jump(zone, clock - after, clock - before, after), gap);
     return found >= EARLIEST_TIMESTAMP && found <= LATEST_TIMESTAMP ? found : undefined;
 }
