@@ -4,12 +4,13 @@
 # which counts where it is empty, so it cannot be asked of `Secrets`.
 # `src/prefix.rs` is the one place that reads it, once. Clippy reads the nearest
 # clippy.toml and no other, so every other ban is repeated here and still holds.
+# What follows is written by `lunarlight-arch clippy --write` from the workspace's clippy.toml and this crate's row.
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 # Names that are written in prose as their owners write them.
-doc-valid-idents = ["CloudEvents", "DeepL", "LibreTranslate", "MathML", "NightWorks", "PayPal", "WebCrypto", ".."]
+doc-valid-idents = ["CloudEvents", "DeepL", "DynamoDB", "LibreTranslate", "MathML", "NightWorks", "PayPal", "WebCrypto", ".."]
 
 disallowed-methods = [
   { path = "std::env::args", reason = "argv belongs to the application" },

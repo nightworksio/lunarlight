@@ -6,16 +6,18 @@
 # the kit's directory taken away again (`src/kit.rs`); `std::fs::remove_file`,
 # the report an earlier coverage run left (`src/coverage.rs`); and
 # `std::process::Command`, the tools it starts, which is its purpose
-# (`src/tools.rs`). `std::fs::create_dir_all` is for the tests alone, which
-# lay out a project of fake tools for each case. Clippy reads the nearest
-# clippy.toml and no other, so every other ban is repeated here and still
-# holds.
+# (`src/tools.rs`). `std::fs::create_dir_all` is lifted for the tests, which
+# lay out a project of fake tools for each case: a clippy.toml cannot lift a
+# ban for the tests alone, so it is lifted for `src/` as well, where nothing
+# calls it. Clippy reads the nearest clippy.toml and no other, so every other
+# ban is repeated here and still holds.
+# What follows is written by `lunarlight-arch clippy --write` from the workspace's clippy.toml and this crate's row.
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 # Names that are written in prose as their owners write them.
-doc-valid-idents = ["CloudEvents", "DeepL", "LibreTranslate", "MathML", "NightWorks", "PayPal", "WebCrypto", ".."]
+doc-valid-idents = ["CloudEvents", "DeepL", "DynamoDB", "LibreTranslate", "MathML", "NightWorks", "PayPal", "WebCrypto", ".."]
 
 disallowed-methods = [
   { path = "std::env::args", reason = "argv belongs to the application" },
