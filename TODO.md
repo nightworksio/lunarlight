@@ -212,8 +212,7 @@ another language asks.
       directories named after `--` (CHECK-A); the presets are an npm and
       a Composer package of each release from 0.1.0 (CHECK-B); the text
       report is made inert in `lunarlight-check`, and doctor's `Text` is
-      left as it is (TOOL-052); and its own words go into a catalog of
-      its own (TOOL-100). Every tier is a subcommand, and the GitHub,
+      left as it is (TOOL-052). Every tier is a subcommand, and the GitHub,
       Forgejo and GitLab wrappers, the presets and their packing are in
       the tree. Left: the catalog of the command's own words (TOOL-100),
       written with `lunarlight-check messages --write`; the leak gate over
