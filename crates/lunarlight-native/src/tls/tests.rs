@@ -102,6 +102,143 @@ async fn a_pinned_certificate_shown_without_its_key_is_refused() {
     }
 }
 
+/// A certificate for `service.example` that holds from the first second of
+/// `from` to the first of `to`, each a year's first day.
+fn dated(from: i32, to: i32) -> Made {
+    let key = rcgen::KeyPair::generate().unwrap();
+    let mut params = rcgen::CertificateParams::new(["service.example".to_owned()]).unwrap();
+    params.not_before = rcgen::date_time_ymd(from, 1, 1);
+    params.not_after = rcgen::date_time_ymd(to, 1, 1);
+    Made {
+        der: params.self_signed(&key).unwrap().der().clone(),
+        key: key.serialize_der(),
+    }
+}
+
+/// What the verifier of `pins` says of `shown` at `second`.
+fn verified(pins: &[[u8; PIN]], shown: &[u8], second: u64) -> Result<(), rustls::Error> {
+    let pinned = Pinned {
+        pins: pins.to_vec(),
+        provider: Arc::new(default_provider()),
+    };
+    let name = ServerName::try_from("service.example").unwrap();
+    let now = UnixTime::since_unix_epoch(std::time::Duration::from_secs(second));
+    let shown = CertificateDer::from(shown.to_vec());
+    pinned
+        .verify_server_cert(&shown, &[], &name, &[], now)
+        .map(drop)
+}
+
+/// A pin left in place past its certificate's life is found at once.
+#[tokio::test]
+async fn a_pinned_certificate_past_its_end_is_refused() {
+    let service = dated(2020, 2021);
+    for version in [&TLS12, &TLS13] {
+        let port = serving(&service, &service, version).await;
+        assert!(!agreed(&pinning(&[pin(&service.der)]), port).await);
+    }
+}
+
+/// Both of its dates are of the seconds it holds, and a moment no second
+/// count holds is past its end.
+#[test]
+fn a_pinned_certificate_holds_from_its_first_second_to_its_last() {
+    let service = dated(2020, 2030);
+    let pins = [pin(&service.der)];
+    let (first, last) = (1_577_836_800, 1_893_456_000);
+    let refused = |error: CertificateError| -> Result<(), rustls::Error> { Err(error.into()) };
+    let at = |second| verified(&pins, &service.der, second);
+    assert_eq!(at(first - 1), refused(CertificateError::NotValidYet));
+    assert_eq!(at(first), Ok(()));
+    assert_eq!(at(last), Ok(()));
+    assert_eq!(at(last + 1), refused(CertificateError::Expired));
+    assert_eq!(at(u64::MAX), refused(CertificateError::Expired));
+    let other = refused(CertificateError::ApplicationVerificationFailure);
+    assert_eq!(verified(&[[0; PIN]], &service.der, first), other);
+    assert_eq!(
+        verified(&[pin(b"abc")], b"abc", first),
+        refused(CertificateError::BadEncoding),
+        "a pinned certificate whose dates cannot be read"
+    );
+}
+
+/// The DER of a certificate of version 1 that holds through `times`, each
+/// written whole, with its tag, and nothing else that would be checked.
+fn validity_of(times: &[&[u8]]) -> Vec<u8> {
+    let empty = der::write(Tag::SEQUENCE, &[]);
+    let signed = der::write(
+        Tag::SEQUENCE,
+        &[
+            &der::write(Tag::INTEGER, &[&[1]]),
+            &empty,
+            &empty,
+            &der::write(Tag::SEQUENCE, times),
+        ],
+    );
+    der::write(Tag::SEQUENCE, &[&signed])
+}
+
+fn utc(text: &str) -> Vec<u8> {
+    der::write(Tag::UTC_TIME, &[text.as_bytes()])
+}
+
+fn generalized(text: &str) -> Vec<u8> {
+    der::write(Tag::GENERALIZED_TIME, &[text.as_bytes()])
+}
+
+/// A year of two digits from 50 is of the 1900s, and below of the 2000s; one
+/// of four is as written. Each is UTC, to the second.
+#[test]
+fn a_certificate_s_dates_are_read_as_rfc_5280_writes_them() {
+    let read = |first: &[u8], last: &[u8]| dates(&validity_of(&[first, last]));
+    assert_eq!(
+        read(&utc("500101000000Z"), &utc("491231235959Z")),
+        Some((-631_152_000, 2_524_607_999))
+    );
+    assert_eq!(
+        read(
+            &generalized("20500101000000Z"),
+            &generalized("99991231235959Z")
+        ),
+        Some((2_524_608_000, 253_402_300_799))
+    );
+    assert_eq!(
+        dates(&made("service.example").der),
+        Some((157_766_400, 67_090_118_400))
+    );
+}
+
+/// Only a validity of exactly two moments, each of whole seconds in UTC, is
+/// read, and a moment that is no date of the calendar is none.
+#[test]
+fn dates_written_any_other_way_are_not_read() {
+    let good = utc("500101000000Z");
+    for unread in [
+        "+50101000000Z",
+        "5001010000Z",
+        "5001010000000Z",
+        "500101000000",
+        "500101000000+0000",
+        "501301000000Z",
+        "500230000000Z",
+        "500101240000Z",
+    ] {
+        assert_eq!(
+            dates(&validity_of(&[&good, &utc(unread)])),
+            None,
+            "{unread}"
+        );
+    }
+    for unread in ["2050010100000Z", "20500101000000.5Z", "+0500101000000Z"] {
+        let unread = generalized(unread);
+        assert_eq!(dates(&validity_of(&[&good, &unread])), None);
+    }
+    let octets = der::write(Tag::OCTET_STRING, &[b"500101000000Z"]);
+    assert_eq!(dates(&validity_of(&[&good, &octets])), None);
+    assert_eq!(dates(&validity_of(&[&good])), None);
+    assert_eq!(dates(&validity_of(&[&good, &good, &good])), None);
+}
+
 /// A pin trusts no root, the ones beside the public ones among them.
 #[tokio::test]
 async fn roots_are_trusted_and_not_beside_a_pin() {

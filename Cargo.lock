@@ -3964,7 +3964,9 @@ name = "lunarlight-native"
 version = "0.0.0"
 dependencies = [
  "aws-lc-rs",
+ "jiff",
  "lunarlight-clock",
+ "lunarlight-crypto",
  "lunarlight-egress",
  "lunarlight-http",
  "lunarlight-ip",
