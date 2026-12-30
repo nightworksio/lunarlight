@@ -289,10 +289,26 @@ fn an_end_with_no_beginning_runs_back_over_the_body_above_it() {
 }
 
 #[test]
+fn an_end_runs_back_over_no_line_longer_than_one_of_a_body() {
+    let standard = rules(&[], Shape::standard().unwrap());
+    let full = "QUJD".repeat(16);
+    let end = joined("-----END PRIV<>ATE KEY-----");
+    let long = "QUJD".repeat(LONGEST_BODY_LINE / 4 + 1);
+    let most = "QUJD".repeat(LONGEST_BODY_LINE / 4);
+    let text = format!("{long}\n{full}\n{end}");
+    assert_eq!(redacted(&standard, &text).0, format!("{long}\n[X]"));
+    assert_eq!(
+        redacted(&standard, &format!("{most}\n{full}\n{end}")).0,
+        "[X]"
+    );
+}
+
+#[test]
 fn a_stream_holds_back_the_lines_of_a_body_an_end_could_run_back_over() {
     let standard = rules(&[], Shape::standard().unwrap());
     let full = "QUJD".repeat(16);
-    let held = |text: &str| standard.held_back(text.as_bytes(), text.len(), None);
+    let held =
+        |text: &str| standard.held_back(text.as_bytes(), text.len(), None, &mut Looked::default());
     assert_eq!(held(&format!("a b\n{full}\n{full}\nQUI=\n")), 4);
     assert_eq!(held(&format!("a b\n{full}\n")), 4);
     assert_eq!(held("a b\nQUI=\n"), 9);
@@ -300,6 +316,15 @@ fn a_stream_holds_back_the_lines_of_a_body_an_end_could_run_back_over() {
     assert_eq!(held(&format!("a b\n{full}\nQUI=\n{full}\n")), 74);
     assert_eq!(held(&format!("1 w {full}\n")), 0);
     assert_eq!(held(&format!("{full}\n").repeat(RUN + 1)), full.len() + 1);
+    // A line longer than any of a body is held where it would be, and
+    // nothing above it.
+    let long = "QUJD".repeat(LONGEST_BODY_LINE / 4 + 1);
+    let most = "QUJD".repeat(LONGEST_BODY_LINE / 4);
+    assert_eq!(held(&format!("{full}\n{long}\n{full}\n")), 65);
+    assert_eq!(held(&format!("{full}\n{most}\n{full}\n")), 0);
+    // An end in such a line runs back over the lines above it all the same.
+    let ending = joined(&format!("-----END PRIV<>ATE KEY----- {long}"));
+    assert_eq!(held(&format!("a b\n{full}\n{ending}\n")), 4);
     // The end of a word may be of a body, once what is before it is taken,
     // and then nothing above it is. A quote written around what was taken is
     // of the word too.
@@ -337,7 +362,12 @@ fn a_stream_holds_back_the_lines_of_a_body_an_end_could_run_back_over() {
     };
     let text = format!("{full}\n{full}\n1 {full}\n{full}\n");
     assert_eq!(
-        standard.held_back(text.as_bytes(), text.len(), Some(&open)),
+        standard.held_back(
+            text.as_bytes(),
+            text.len(),
+            Some(&open),
+            &mut Looked::default()
+        ),
         130
     );
     // A key goes on past no marker, and where another begins in it, that one
@@ -350,17 +380,38 @@ fn a_stream_holds_back_the_lines_of_a_body_an_end_could_run_back_over() {
         (format!("{bare}\",\n{full}\n"), bare.len() + 3),
         (format!("{bare}\n{full}\n"), bare.len() + 66),
     ] {
-        let held = standard.held_back(text.as_bytes(), text.len(), Some(&open));
+        let held = standard.held_back(
+            text.as_bytes(),
+            text.len(),
+            Some(&open),
+            &mut Looked::default(),
+        );
         assert_eq!(held, to, "{text}");
     }
     let text = format!("{full}\n{full}\n");
-    assert_eq!(standard.held_back(text.as_bytes(), 130, Some(&open)), 130);
     assert_eq!(
-        standard.held_back(text.as_bytes(), 130, Some(&Carried::default())),
+        standard.held_back(text.as_bytes(), 130, Some(&open), &mut Looked::default()),
+        130
+    );
+    assert_eq!(
+        standard.held_back(
+            text.as_bytes(),
+            130,
+            Some(&Carried::default()),
+            &mut Looked::default()
+        ),
         0
     );
     let none = rules(&[], Vec::new());
-    assert_eq!(none.held_back(format!("{full}\n").as_bytes(), 65, None), 65);
+    assert_eq!(
+        none.held_back(
+            format!("{full}\n").as_bytes(),
+            65,
+            None,
+            &mut Looked::default()
+        ),
+        65
+    );
 }
 
 /// Writing the marker in place of each range taken, in the text as it was

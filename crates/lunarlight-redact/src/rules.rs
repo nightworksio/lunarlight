@@ -20,6 +20,8 @@ use crate::taken::{Mark, Places, Shown};
 mod body;
 pub(crate) mod marked;
 
+use body::Above;
+pub(crate) use body::LONGEST_BODY_LINE;
 use marked::{Marked, apart, begins_within, shown, stands_alone};
 
 /// The order of the rule for a line too long to be read whole. Before every
@@ -119,6 +121,41 @@ impl Carried {
     fn forget(&mut self) {
         self.open = None;
         self.below = None;
+    }
+}
+
+/// What a stream has looked for in what it holds, so that what arrives is
+/// looked through once, and not again for each line let go of while it is
+/// held. A whole text is looked through once, and starts with nothing.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Looked {
+    /// Each pattern the automaton found, and where.
+    found: Vec<(usize, Range<usize>)>,
+    /// How much of what is held the automaton has read.
+    read: usize,
+    /// Where the first line begins that is not known yet to end no private
+    /// key and to be of a body.
+    ended: usize,
+    /// What each line read for a body still to come is to it, by where the
+    /// line after it begins, in order.
+    above: Vec<(usize, Above)>,
+}
+
+impl Looked {
+    /// Forgets the first `length` bytes of what is held, as they are let go
+    /// of: what starts within them, and where the rest is moves up by them.
+    pub(crate) fn forget(&mut self, length: usize) {
+        self.found.retain(|(_, range)| range.start >= length);
+        for (_, range) in &mut self.found {
+            *range = range.start.saturating_sub(length)..range.end.saturating_sub(length);
+        }
+        self.above.retain(|(_, above)| above.start() >= length);
+        for (next, above) in &mut self.above {
+            *next = next.saturating_sub(length);
+            above.forget(length);
+        }
+        self.read = self.read.saturating_sub(length);
+        self.ended = self.ended.saturating_sub(length);
     }
 }
 
@@ -399,16 +436,13 @@ impl Rules {
         carried: &mut Carried,
         unread: &[Range<usize>],
         cut: bool,
+        looked: &mut Looked,
     ) -> Vec<Span> {
-        scan::looked(text.len());
         let (mut markers, mut spans): (Vec<Span>, Vec<Span>) = self
-            .exact
-            .try_find_overlapping_iter(text)
+            .exactly(text, looked)
             .into_iter()
-            .flatten()
-            .filter_map(|found| {
-                let pattern = found.pattern().as_usize();
-                let range = self.found(text, pattern, found.range())?;
+            .filter_map(|(pattern, range)| {
+                let range = self.found(text, pattern, range)?;
                 Some(Span::new(range, self.order(pattern)))
             })
             .partition(|span| span.order == MARKER);
@@ -442,11 +476,32 @@ impl Rules {
             }
             let floor = self.read(text, from..until, carried, unread, cut, &mut spans);
             let wall = next.unwrap_or(text.len());
-            spans.extend(self.ends_after(text, floor, until, wall, unread));
+            let ended = &mut looked.ended;
+            spans.extend(self.ends_after(text, floor, until, wall, unread, ended));
         }
         self.spare(text, &mut spans);
         spans.extend(markers);
         spans
+    }
+
+    /// Where each pattern of the automaton is in `text`, also where they
+    /// overlap, as `looked` has them: what it found before, and what is in
+    /// what it has not read, with as much before that as a pattern can lie
+    /// across.
+    fn exactly(&self, text: &[u8], looked: &mut Looked) -> Vec<(usize, Range<usize>)> {
+        let read = looked.read.min(text.len());
+        let from = read.saturating_sub(self.exact.max_pattern_len().saturating_sub(1));
+        let unread = text.get(from..).unwrap_or_default();
+        scan::looked(unread.len());
+        let found = self.exact.try_find_overlapping_iter(unread);
+        looked
+            .found
+            .extend(found.into_iter().flatten().filter_map(|found| {
+                let range = from.saturating_add(found.start())..from.saturating_add(found.end());
+                (range.end > read).then(|| (found.pattern().as_usize(), range))
+            }));
+        looked.read = text.len();
+        looked.found.clone()
     }
 
     /// Leaves out of `spans` what is within a value handed that stands alone
@@ -807,7 +862,8 @@ impl Rules {
         carried: &mut Carried,
         report: &mut Report,
     ) -> Option<(Vec<u8>, Vec<Mark>)> {
-        let mut spans = self.spans(text, text.len(), carried, &[], false);
+        let looked = &mut Looked::default();
+        let mut spans = self.spans(text, text.len(), carried, &[], false, looked);
         if spans.iter().all(|span| span.order == MARKER) {
             return None;
         }

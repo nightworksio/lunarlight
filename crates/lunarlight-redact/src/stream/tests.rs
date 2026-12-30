@@ -4,6 +4,7 @@ use super::*;
 use crate::block::{LONGEST_EDGE, RUN};
 use crate::keys::Keys;
 use crate::redactor::Redactor;
+use crate::rules::LONGEST_BODY_LINE;
 use crate::shape::Shape;
 use crate::testing::{joined, known, looks, named};
 
@@ -747,6 +748,39 @@ fn the_lines_of_a_body_are_read_back_once_for_each_line() {
     };
     let (once, twice) = (work(2_000), work(4_000));
     assert!(twice < once * 5 / 2, "{once} {twice}");
+}
+
+/// A body of many lines, one to each piece, is looked through about as often
+/// as the whole text is, and not again for each line held while it arrives.
+#[test]
+fn a_body_of_many_lines_is_looked_through_once_however_it_arrives() {
+    let redactor = Redactor::builder().build().unwrap();
+    let text = format!("{}\n", "QUJD".repeat(16)).repeat(10_000);
+    let mut whole_text = (String::new(), Report::default());
+    let once = looks(|| whole_text = whole(&redactor, &text));
+    let lines = text.as_bytes().split_inclusive(|byte| *byte == b'\n');
+    let mut pieces = (String::new(), Report::default());
+    let work = looks(|| pieces = streamed(redactor.stream(), lines));
+    assert_eq!(pieces, whole_text);
+    assert!(work < once * 12, "{once} {work}");
+}
+
+/// Of a body whose lines are longer than any a key has, a stream holds one
+/// line at a time, however many there are.
+#[test]
+fn a_body_of_lines_too_long_for_a_key_is_not_held() {
+    let redactor = Redactor::builder().build().unwrap();
+    let line = format!("{}\n", "QUJD".repeat(LONGEST_BODY_LINE / 4 + 1));
+    let mut stream = redactor.stream();
+    assert_eq!(stream.push(line.as_bytes()), b"");
+    for _ in 0..RUN {
+        assert_eq!(stream.push(line.as_bytes()), line.as_bytes());
+        assert_eq!(stream.held.len(), line.len());
+    }
+    assert_eq!(stream.finish(), line.as_bytes());
+    let text = line.repeat(3) + &joined("-----END PRIV<>ATE KEY-----\n");
+    let pieces = text.as_bytes().split_inclusive(|byte| *byte == b'\n');
+    assert_eq!(streamed(redactor.stream(), pieces), whole(&redactor, &text));
 }
 
 /// While the line after a held body arrives in pieces, the body is not read

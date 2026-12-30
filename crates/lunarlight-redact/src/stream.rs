@@ -5,7 +5,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use crate::report::Report;
-use crate::rules::{Carried, OVERLONG, READINGS, Rules, Span, breaks, line_end, lines};
+use crate::rules::{Carried, Looked, OVERLONG, READINGS, Rules, Span, breaks, line_end, lines};
 use crate::taken::Mark;
 
 /// The longest line that is read whole, unless the caller says otherwise.
@@ -49,7 +49,9 @@ pub(crate) const LONGEST: usize = 64 * 1024;
 ///   with no beginning above it runs back over: 128. One that does not ends
 ///   them, and so does one whose word has more before it: the end of a word
 ///   begins a body once what is before it is removed, and nothing above it is
-///   of that body then.
+///   of that body then. A line longer than 512 bytes, which no key writes,
+///   is the last of them: what is after a marker that a reading writes in it
+///   may be of a body, and nothing above it is.
 /// - The lines an end that is itself held may run back over, 128 more at most.
 ///   Where still more wait, each for the end on the next line, the first are
 ///   answered as they stand, but for what the ends that are held take of them
@@ -104,6 +106,35 @@ pub struct Stream {
     /// What the last line each reading after the first read left to the
     /// next, in turn.
     again: Vec<Carried>,
+    /// What has been looked for in what is held, so that each piece is
+    /// looked through once and not again for each line let go of after it.
+    looked: Looked,
+    /// The lines held that are too long to be read, as far as they are
+    /// known.
+    long: Long,
+}
+
+/// The lines held that have ended and are too long to be read, and where the
+/// first line begins that is not looked through for its length yet: each is
+/// looked through for it once, and not again for each line let go of.
+#[derive(Debug, Default)]
+struct Long {
+    lines: Vec<Range<usize>>,
+    from: usize,
+}
+
+impl Long {
+    /// Forgets the first `length` bytes held, as they are let go of. What is
+    /// left of a line they cut is a line too long while it is longer than
+    /// `longest`.
+    fn forget(&mut self, length: usize, longest: usize) {
+        self.lines
+            .retain(|line| line.end.saturating_sub(length.max(line.start)) > longest);
+        for line in &mut self.lines {
+            *line = line.start.saturating_sub(length)..line.end.saturating_sub(length);
+        }
+        self.from = self.from.saturating_sub(length);
+    }
 }
 
 /// How much it holds and not what: it is text nothing has redacted yet.
@@ -132,6 +163,8 @@ impl Stream {
             carried: Carried::default(),
             hold: None,
             again: afresh(),
+            looked: Looked::default(),
+            long: Long::default(),
         }
     }
 
@@ -191,7 +224,9 @@ impl Stream {
             _ => {
                 // A line too long to read is not read for a key either.
                 let carried = (!self.overlong).then_some(&self.carried);
-                let to = self.rules.held_back(&self.held, until, carried);
+                let to = self
+                    .rules
+                    .held_back(&self.held, until, carried, &mut self.looked);
                 self.hold = Some((until, to));
                 to
             }
@@ -222,6 +257,8 @@ impl Stream {
             let forgotten = line.saturating_sub(self.rules.kept());
             self.cut |= forgotten > 0;
             self.held.drain(..forgotten);
+            self.looked.forget(forgotten);
+            self.long.forget(forgotten, self.longest);
             self.hold = None;
             self.broken = self.broken.saturating_sub(forgotten);
             self.unbroken = self.unbroken.saturating_sub(forgotten);
@@ -229,14 +266,39 @@ impl Stream {
         }
     }
 
-    /// The lines that are held and too long to be read.
-    fn unread(&self) -> Vec<Range<usize>> {
+    /// The lines that are held and too long to be read: the first where it
+    /// is, each that has ended and is longer than the longest, and the last
+    /// where it is so far. Those that have ended are looked through for it
+    /// once.
+    fn unread(&mut self) -> Vec<Range<usize>> {
         if !self.rules.by_line() {
             return Vec::new();
         }
-        lines(&self.held)
-            .filter(|line| line.len() > self.longest || (self.overlong && line.start == 0))
-            .collect()
+        let length = self.held.len();
+        let from = self.long.from.min(length);
+        let mut last = from..length;
+        for line in lines(self.held.get(from..).unwrap_or_default()) {
+            let line = from.saturating_add(line.start)..from.saturating_add(line.end);
+            if line.end < length {
+                if line.len() > self.longest {
+                    self.long.lines.push(line.clone());
+                }
+                self.long.from = line.end.saturating_add(1);
+            } else {
+                last = line;
+            }
+        }
+        let first = self
+            .overlong
+            .then(|| 0..line_end(&self.held).unwrap_or(length));
+        let mut unread: Vec<Range<usize>> = first
+            .into_iter()
+            .chain(self.long.lines.iter().cloned())
+            .chain((last.len() > self.longest).then_some(last))
+            .collect();
+        // The first line may be one of the others.
+        unread.dedup();
+        unread
     }
 
     /// Answers for what is held up to `until`.
@@ -247,9 +309,14 @@ impl Stream {
     fn release(&mut self, until: usize, out: &mut Vec<u8>) {
         let mut until = until;
         let unread = self.unread();
-        let mut spans = self
-            .rules
-            .spans(&self.held, until, &mut self.carried, &unread, self.cut);
+        let mut spans = self.rules.spans(
+            &self.held,
+            until,
+            &mut self.carried,
+            &unread,
+            self.cut,
+            &mut self.looked,
+        );
         let before = ..until;
         spans.extend(
             unread
@@ -278,6 +345,8 @@ impl Stream {
             &mut self.report,
         );
         self.held.drain(..until);
+        self.looked.forget(until);
+        self.long.forget(until, self.longest);
         self.hold = None;
         self.broken = self.broken.saturating_sub(until);
         self.unbroken = self.unbroken.saturating_sub(until);
