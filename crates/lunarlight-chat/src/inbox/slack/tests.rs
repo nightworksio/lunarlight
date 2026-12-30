@@ -46,7 +46,7 @@ fn read_of(kind: &str, payload: &Json) -> Result<Vec<Interaction>, Error> {
 fn read_by(inbox: &Inbox, kind: &str, payload: &str) -> Result<Vec<Interaction>, Error> {
     let effects = handed(kind, payload);
     let [Effect::Envelope(envelope)] = effects.as_slice() else {
-        unreachable!("{effects:?}")
+        panic!("{effects:?}")
     };
     inbox.read_envelope(envelope)
 }
@@ -73,7 +73,7 @@ fn each_action_of_a_press_is_read_in_its_order() {
     assert_eq!(presses(&read), expected);
     for read in &read {
         let Interaction::Press(press) = read else {
-            unreachable!("{read:?}")
+            panic!("{read:?}")
         };
         assert_eq!((press.place(), press.user()), ("C1", "U1"));
         assert_eq!(press.workspace(), Some("T1"));
@@ -109,7 +109,7 @@ fn a_press_with_no_action_or_one_that_names_no_id_is_not_read() {
 fn a_slash_command_an_envelope_carries_is_read_as_one_posted_is() {
     let read = read_of("slash_commands", &commanding()).unwrap();
     let [Interaction::Command(command)] = read.as_slice() else {
-        unreachable!("{read:?}")
+        panic!("{read:?}")
     };
     assert_eq!(
         (command.name(), command.text()),

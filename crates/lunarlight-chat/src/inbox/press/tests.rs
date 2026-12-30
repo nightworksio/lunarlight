@@ -119,7 +119,7 @@ fn a_reply_to_the_bot_s_own_answer_presses_the_action_it_carries() {
         thread,
     } = &press.reply().to
     else {
-        unreachable!("{press:?}")
+        panic!("{press:?}")
     };
     assert_eq!(
         (place.as_str(), event.as_str(), thread.as_deref()),
