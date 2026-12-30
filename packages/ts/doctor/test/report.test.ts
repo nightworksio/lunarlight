@@ -208,12 +208,15 @@ const never: Check = {
 
 test('a check that gives no answer in time fails, and the next one runs', async () => {
     const ran: string[] = [];
-    const report = await Report.runWithin(
-        'doctor',
-        [never, check('a', Finding.ok('fine'), ran)],
-        now,
-        2500.9,
-    );
+    const next: Check = {
+        id: 'a',
+        title: 'A',
+        run: () => {
+            ran.push('a');
+            return Promise.resolve(Finding.ok('fine'));
+        },
+    };
+    const report = await Report.runWithin('doctor', [never, next], now, 2500.9);
     expect(report.checks[0]).toEqual({
         id: 'never',
         title: 'Never',
@@ -225,7 +228,7 @@ test('a check that gives no answer in time fails, and the next one runs', async 
         ),
     });
     expect(report.checks[1]?.finding.status).toBe('ok');
-    expect(ran).toEqual(['start a', 'end a']);
+    expect(ran).toEqual(['a']);
     const none = await Report.runWithin('doctor', [never], now, -1);
     expect(none.checks[0]?.finding.what).toBe('The check gave no answer within 0 ms.');
 });
