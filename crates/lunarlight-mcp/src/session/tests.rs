@@ -90,7 +90,7 @@ fn params(id: &str) -> Vec<Step> {
 fn asked(steps: &[Step]) -> &Asked {
     match steps {
         [Step::Ask(asked)] => asked,
-        _ => unreachable!("{steps:?}"),
+        _ => panic!("{steps:?}"),
     }
 }
 
