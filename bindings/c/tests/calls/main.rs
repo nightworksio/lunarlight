@@ -63,6 +63,9 @@ mod statement;
 ))]
 mod task;
 #[cfg(test)]
+#[cfg(feature = "token")]
+mod token;
+#[cfg(test)]
 #[cfg(feature = "trace")]
 mod trace;
 #[cfg(test)]
@@ -128,6 +131,7 @@ const NOT_UTF8: &[u8] = b"\xff\xfe";
     feature = "problem",
     feature = "schedule",
     feature = "session",
+    feature = "token",
     feature = "trace"
 ))]
 const UNREAD: (&str, &str) = ("request", "the text is not UTF-8");

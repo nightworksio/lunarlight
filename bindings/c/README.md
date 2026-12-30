@@ -59,6 +59,9 @@ Each component is behind a feature of its name, as in the bridge:
   application's own pages;
 - `statement`: detecting and reading a bank's export, and its
   self-check;
+- `token`: short signed tokens for a purpose minted and read under a
+  ring of keys, a token of random bytes alone and its hash, one-time
+  codes minted and held to their kept form, and TOTP codes;
 - `trace`: a span's context read from a request and carried on, and a
   tracer, a meter and a logger that keep what they are told, each text
   through a redactor, until the host sends it to its collector as OTLP,
@@ -151,6 +154,7 @@ their places, so no credential crosses as text. That holds for:
 - a cassette's requests and scrubs;
 - a playlist's address, and those it is rewritten with;
 - a session's id and a form's tokens;
+- a token's keys, a token and a one-time code;
 - the values a redactor's rules know, a gate looks for and the values
   learned were sent;
 - a webhook's keys and the headers it is verified by, and the key a
@@ -168,8 +172,10 @@ with `lunarlight_secret_list_secret` and frees with
 `lunarlight_secret_list_free`.
 
 A call whose answer names a credential it made, such as a session's id
-drawn, writes its JSON to one out-parameter and the list to the next,
-and the JSON names each secret by its place in the list.
+drawn or a token minted, writes its JSON to one out-parameter and the
+list to the next, and the JSON names each secret by its place in the
+list. A TOTP code, which is the whole answer, is handed back as a
+`LunarlightSecret` alone.
 
 ## The question loop
 
