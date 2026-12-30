@@ -18,6 +18,10 @@ steady: where the newest push run of any workflow is red or has not ended.
 It names each. So one pull request lands at a time, on a `main` whose answer
 is known.
 
+Once `main` is moved, it deletes the branch it landed, where that is a
+branch of the repository and still points at the head that landed. A fork's
+branch, and one pushed to since, are kept and named.
+
 The pull request that mends a red `main` lands with `--repairs "<what it
 repairs>"`. Its own checks are held as any other's.
 

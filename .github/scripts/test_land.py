@@ -39,6 +39,7 @@ class Land(unittest.TestCase):
         self.git(self.clone, "push", "-q", "origin", "HEAD:refs/heads/main")
         self.head = self.commit("b")
         self.git(self.clone, "push", "-q", "origin", "HEAD:refs/pull/5/head")
+        self.git(self.clone, "push", "-q", "origin", "HEAD:refs/heads/feat/b")
         self.git(self.clone, "reset", "-q", "--hard", self.base)
         (self.root / "fake.py").write_text(FAKE)
 
@@ -56,7 +57,8 @@ class Land(unittest.TestCase):
         return self.git(self.root / "remote.git", "rev-parse", "main")
 
     def land(self, runs: list | None = None, statuses: list | None = None, **more) -> subprocess.CompletedProcess:
-        pull = {"number": 5, "state": "open", "base": {"ref": "main"}, "head": {"sha": self.head},
+        pull = {"number": 5, "state": "open", "base": {"ref": "main"},
+                "head": {"sha": self.head, "ref": "feat/b", "repo": {"full_name": REPOSITORY}},
                 **more.pop("pull", {})}
         rules = more.pop("rules", [{"type": "deletion"}, {"type": "required_status_checks", "parameters": {
             "required_status_checks": [{"context": "test"}], "strict_required_status_checks_policy": False}}])
@@ -92,11 +94,49 @@ class Land(unittest.TestCase):
         self.assertEqual(self.remote_main(), self.head)
         self.assertIn(f"moved main from {self.base[:12]} to {self.head[:12]}, #5's head", run.stdout)
 
+    def heads(self) -> list[str]:
+        return self.git(self.root / "remote.git", "for-each-ref", "--format=%(refname)", "refs/heads").split()
+
     def refused(self, said: str, **more) -> None:
         run = self.land(**more)
         self.assertEqual(run.returncode, 1, run.stdout)
         self.assertIn(said, run.stderr)
         self.assertEqual(self.remote_main(), self.base)
+        self.assertIn("refs/heads/feat/b", self.heads())
+
+    def test_the_branch_that_landed_is_deleted(self):
+        run = self.land()
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertTrue(run.stdout.rstrip().endswith("#5's head; deleted feat/b"), run.stdout)
+        self.assertEqual(self.heads(), ["refs/heads/main"])
+
+    def test_a_branch_pushed_to_since_its_head_was_checked_is_kept_and_named(self):
+        self.git(self.clone, "reset", "-q", "--hard", self.head)
+        later = self.commit("c")
+        self.git(self.clone, "push", "-q", "origin", "HEAD:refs/heads/feat/b")
+        run = self.land()
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(self.remote_main(), self.head)
+        self.assertIn("; kept feat/b, which could not be deleted: ", run.stdout)
+        self.assertEqual(self.git(self.root / "remote.git", "rev-parse", "feat/b"), later)
+
+    def test_a_branch_that_is_not_ours_to_delete_is_kept_and_why_is_said(self):
+        for head, said in [
+            ({"repo": {"full_name": "fork/app"}}, "it is not a branch of this repository"),
+            ({"repo": None}, "it is not a branch of this repository"),
+            ({"ref": "main"}, "it is main"),
+            ({"ref": None}, "the pull request names no branch"),
+            ({"ref": "-feat"}, "'-feat' is no branch's name"),
+            ({"ref": "feat..b"}, "'feat..b' is no branch's name"),
+        ]:
+            with self.subTest(head=head):
+                pull = {"head": {"sha": self.head, "ref": "feat/b", "repo": {"full_name": REPOSITORY}, **head}}
+                run = self.land(pull=pull)
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertTrue(run.stdout.rstrip().endswith(f"; kept its branch, as {said}"), run.stdout)
+                self.assertEqual(self.remote_main(), self.head)
+                self.assertIn("refs/heads/feat/b", self.heads())
+                self.git(self.root / "remote.git", "update-ref", "refs/heads/main", self.base)
 
     def test_a_main_that_is_red_or_has_not_finished_takes_nothing_and_is_named(self):
         for end, said in [("failure", "is failure"), ("cancelled", "is cancelled"), ("timed_out", "is timed_out"),
@@ -148,7 +188,12 @@ class Land(unittest.TestCase):
         run = self.land(DRY_RUN="1")
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertIn("would move main", run.stdout)
+        self.assertTrue(run.stdout.rstrip().endswith("#5's head; would delete feat/b"), run.stdout)
         self.assertEqual(self.remote_main(), self.base)
+        self.assertIn("refs/heads/feat/b", self.heads())
+        run = self.land(DRY_RUN="1", pull={"head": {"sha": self.head, "ref": "main", "repo": None}})
+        self.assertTrue(run.stdout.rstrip().endswith("; would keep its branch, as it is not a branch of this "
+                                                     "repository"), run.stdout)
 
     def test_a_check_that_has_not_passed_or_none_at_all_holds_it_back(self):
         for runs, statuses, said in [
