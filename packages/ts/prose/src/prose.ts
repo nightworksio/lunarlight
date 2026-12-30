@@ -6,6 +6,7 @@ import { isEmail, isUrl } from './address.ts';
 import { isCssClasses } from './classes.ts';
 import { type Style, style } from './identifier.ts';
 import { isMime } from './mime.ts';
+import { isColor } from './color.ts';
 import { isNumber } from './number.ts';
 import { isPath } from './path.ts';
 import { type PatternKind, pattern } from './pattern.ts';
@@ -30,6 +31,7 @@ export const KINDS = [
     'identifier',
     'css_classes',
     'number',
+    'color',
     'pattern',
     'mime',
     'regex',
@@ -63,7 +65,9 @@ export const PATTERN_KINDS: readonly PatternKind[] = ['date', 'printf'];
  * - `path`: a path of a file system, `/a/b`, `./x`, `C:\x`, `a/b.ext`;
  * - `identifier`: a name of code, with the `style` it is written in;
  * - `css_classes`: the class names of a style sheet, `btn btn-primary`;
- * - `number`: a number, with its sign and its unit, `-1,5`, `50%`, `12 px`;
+ * - `number`: a number, with its sign, its exponent and its unit, `-1,5`, `50%`, `12 px`, `1e10`;
+ *   or one of code in another base, `0xFF`;
+ * - `color`: a colour in hex, as a style sheet writes one, `#fff`, `#ffffff80`;
  * - `pattern`: a pattern a value is written by, with what the `pattern` writes;
  * - `mime`: a media type, `text/html; charset=utf-8`;
  * - `regex`: a regular expression, `/^a+$/i` or `^\d{4}$`;
@@ -150,15 +154,16 @@ function isProse(text: string, thresholds: Thresholds): boolean {
  *    `src/logo.png` is a path.
  * 5. `path`: so `/usr/bin/` is a path and no regular expression.
  * 6. `number`.
- * 7. `pattern`: printf's before a date's.
- * 8. `regex`.
- * 9. `css_classes`: so `btn-a btn-b` is class names, and `btn-a` alone is an identifier.
- * 10. `identifier`: two words or more, or one word with an underscore before or after it, so `Save`
+ * 7. `color`.
+ * 8. `pattern`: printf's before a date's.
+ * 9. `regex`.
+ * 10. `css_classes`: so `btn-a btn-b` is class names, and `btn-a` alone is an identifier.
+ * 11. `identifier`: two words or more, or one word with an underscore before or after it, so `Save`
  *     is none and `_private` is one.
- * 11. `symbol`: no letter and no digit.
- * 12. `prose`, where the text meets the thresholds: {@link THRESHOLDS}, with those `thresholds`
+ * 12. `symbol`: no letter and no digit.
+ * 13. `prose`, where the text meets the thresholds: {@link THRESHOLDS}, with those `thresholds`
  *     sets.
- * 13. `other`.
+ * 14. `other`.
  *
  * White space around the text is not part of it, and only its first {@link READ} bytes are read.
  * It answers as the Rust crate does. The letters of a script are those of the Unicode the runtime
@@ -190,6 +195,9 @@ export function kind(text: string, thresholds: Partial<Thresholds> = {}): Kind {
     }
     if (isNumber(read)) {
         return { name: 'number' };
+    }
+    if (isColor(read)) {
+        return { name: 'color' };
     }
     const written = pattern(read);
     if (written !== undefined) {

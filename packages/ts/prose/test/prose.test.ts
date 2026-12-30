@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { tables } from '../../tools/files.ts';
 import { OPAQUE_SCHEMES, isEmail, isUrl } from '../src/address.ts';
 import { CLASS_MARKS, isCssClasses } from '../src/classes.ts';
+import { isColor } from '../src/color.ts';
 import { style } from '../src/identifier.ts';
 import {
     KINDS,
@@ -89,10 +90,20 @@ test("every table is the crate's", () => {
     }).toEqual(tables('prose'));
 });
 
+test('a colour is a hash and three, four, six or eight hex digits', () => {
+    const colours = ['#fff', '#FFFA', '#ff8800', '#Ff880080', '#000', '#1234'];
+    expect(others(isColor, true, colours)).toEqual([]);
+    const none = ['#', '#ff', '#fffff', '#fffffff', '#fffffffff', '#ggg', 'fff', '##fff', '#fff '];
+    expect(others(isColor, false, none)).toEqual([]);
+});
+
 test('the first kind that fits is the answer', () => {
     expect(of('')).toBe('blank');
     expect(of(' \t\r\n\u{a0}\u{3000}')).toBe('blank');
     expect(of('  Save  ')).toBe('prose');
+    expect(of('0xFF')).toBe('number');
+    expect(of('#ffffff')).toBe('color');
+    expect(of('#123')).toBe('color');
     expect(of('\thttps://example.com/a\n')).toBe('url');
     expect(of('mailto:someone@example.com')).toBe('url');
     expect(of('someone@example.com')).toBe('email');
@@ -405,6 +416,19 @@ test('a number is digits with a sign and a unit', () => {
         '1 m/s',
         '1 kilo/hour',
         '1\u{b5}m',
+        '1e10',
+        '1E10',
+        '-1.5e-3',
+        '6.02e+23',
+        '1e3 kg',
+        '2e',
+        '0xFF',
+        '0Xff',
+        '-0x1f',
+        '0b1010',
+        '0B1',
+        '0o755',
+        '0O7',
     ];
     expect(others(isNumber, true, numbers)).toEqual([]);
     const none = [
@@ -428,7 +452,14 @@ test('a number is digits with a sign and a unit', () => {
         '1 m/hours',
         '1\u{b0}/h',
         '1 m\u{b2}',
-        '1e10',
+        '1e+',
+        '1e-x',
+        'e10',
+        '0b2',
+        '0o8',
+        '0x1g',
+        '0x1.5',
+        '0b101 kg',
         '1/2',
         '\u{661}\u{662}',
         'a1',
