@@ -260,6 +260,8 @@ serde = { workspace = true, features = ["derive", "std"] }
 serde_json = { workspace = true, features = ["float_roundtrip", "unbounded_depth"] }
 
 [dev-dependencies]
+# The host's clock, which a case of redact names `system`.
+lunarlight-clock.workspace = true
 # The public half of RFC 8032's key, written in hex, and the bodies and
 # bytes the vectors write in base64.
 lunarlight-encoding.workspace = true
