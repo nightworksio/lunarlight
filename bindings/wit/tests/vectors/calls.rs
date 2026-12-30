@@ -252,10 +252,10 @@ fn recorded(answer: Result<&cassette::Response, &cassette::Unanswered>) -> casse
         sealed: false,
     };
     let cassette::Sending::Asks(sent) = recorder.send(&request) else {
-        unreachable!("a recorder asks the host's client");
+        panic!("a recorder asks the host's client");
     };
     let cassette::Sending::Done(done) = cassette::Sent::answer(sent, answer) else {
-        unreachable!("one answer settles a send");
+        panic!("one answer settles a send");
     };
     match (answer, done) {
         (Ok(given), Ok(response)) => assert_eq!(response.status, given.status),
@@ -263,7 +263,7 @@ fn recorded(answer: Result<&cassette::Response, &cassette::Unanswered>) -> casse
             matches!(failure.kind, cassette::SendRefusal::Unanswered(said) if said == *why),
             "{failure:?}"
         ),
-        (_, done) => unreachable!("{done:?} is no answer of the client's"),
+        (_, done) => panic!("{done:?} is no answer of the client's"),
     }
     recorder.cassette().unwrap()
 }
@@ -349,12 +349,12 @@ fn a_lookup_that_fails_refuses_a_dial() {
         held: None,
     };
     let egress::Dialing::Asks(lookup) = policy.dialing(&dial, &[]) else {
-        unreachable!("a name is looked up");
+        panic!("a name is looked up");
     };
     assert_eq!(lookup.host(), "api.out-there");
     let egress::Dialing::Done(done) = egress::DialingLookup::answer(lookup, Err("unresolved"))
     else {
-        unreachable!("one answer settles a dial");
+        panic!("one answer settles a dial");
     };
     assert!(matches!(
         done.unwrap_err().kind,
@@ -366,12 +366,12 @@ fn a_lookup_that_fails_refuses_a_dial() {
         .bound_to(&["cdn.example.org".to_owned()], false)
         .unwrap();
     let egress::Dialing::Done(done) = policy.dialing(&dial, &[&free, &elsewhere]) else {
-        unreachable!("no name is looked up for it");
+        panic!("no name is looked up for it");
     };
     let refused = done.unwrap_err();
     assert!(!refused.message.contains(TOKEN));
     let egress::Refusal::Misdirected(misdirected) = refused.kind else {
-        unreachable!("{} is no secret's refusal", refused.message);
+        panic!("{} is no secret's refusal", refused.message);
     };
     assert_eq!(misdirected.reason, "unlisted");
     assert_eq!(misdirected.secret.as_deref(), Some("api"));
@@ -412,7 +412,7 @@ fn a_delivery_with_no_id_is_neither_kept_nor_released() {
     assert_eq!(proven.digest.as_deref(), Some(digest));
     // Nothing tells one from the next, so neither asks the store.
     let webhook::Once::Done(Err(refused)) = verified.once("2026-03-02T12:00:00Z") else {
-        unreachable!("there is no id to ask of");
+        panic!("there is no id to ask of");
     };
     assert!(matches!(refused.kind, webhook::Refusal::Unidentified));
     assert!(matches!(verified.release(), webhook::Release::Done(_)));
@@ -457,13 +457,13 @@ fn kept(
     kept: Result<bool, &str>,
 ) -> Result<webhook::Verified, webhook::Failure> {
     let webhook::Once::Asks(insertion) = verified.once("2026-03-02T12:00:00Z") else {
-        unreachable!("the store is asked of an id");
+        panic!("the store is asked of an id");
     };
     assert_eq!(Some(insertion.id()), verified.proven().unwrap().id);
     assert_eq!(insertion.until(), "2026-03-02T12:00:00Z");
     match webhook::Insertion::answer(insertion, kept) {
         webhook::Once::Done(done) => done,
-        webhook::Once::Asks(_) => unreachable!("one answer settles it"),
+        webhook::Once::Asks(_) => panic!("one answer settles it"),
     }
 }
 
@@ -484,11 +484,11 @@ fn a_delivery_is_kept_once_and_forgotten() {
 
     for (answer, forgotten) in [(Ok(()), true), (Err("down"), false)] {
         let webhook::Release::Asks(removal) = accepted.release() else {
-            unreachable!("the store is asked to forget an id");
+            panic!("the store is asked to forget an id");
         };
         assert_eq!(Some(removal.id()), accepted.proven().unwrap().id);
         let webhook::Release::Done(done) = webhook::Removal::answer(removal, answer) else {
-            unreachable!("one answer settles it");
+            panic!("one answer settles it");
         };
         assert_eq!(done.is_ok(), forgotten);
     }
@@ -655,7 +655,7 @@ fn resolved_with(
         functions: vec!["test:function".to_owned()],
     };
     let messageformat::Formatting::Asks(question) = message.format(&writing) else {
-        unreachable!("the function is the application's");
+        panic!("the function is the application's");
     };
     let answer = messageformat::Answer::Resolved(messageformat::Resolved {
         value: messageformat::Value::Text("a".to_owned()),
@@ -667,7 +667,7 @@ fn resolved_with(
     });
     match messageformat::Question::answer(question, &answer) {
         messageformat::Formatting::Done(done) => done,
-        messageformat::Formatting::Asks(_) => unreachable!("one answer writes it"),
+        messageformat::Formatting::Asks(_) => panic!("one answer writes it"),
     }
 }
 
@@ -798,7 +798,7 @@ fn a_batch_lends_its_credential_as_a_handle() {
     assert_eq!(request.method, "POST");
     // The whole address is a secret, however it was handed over.
     let secret::AnsweredText::Pieces(address) = &request.url else {
-        unreachable!("the address is written plain");
+        panic!("the address is written plain");
     };
     assert!(
         matches!(&address[..], [secret::AnsweredPiece::Secret(held)] if held.expose() == COLLECTOR.as_bytes())
@@ -858,7 +858,7 @@ fn an_export_the_collector_refuses_says_what_was_lost() {
     };
     let failure = tracer.settle(batch.records(), Ok(&refused)).unwrap_err();
     let trace::ExportRefusal::Refused(lost) = failure.kind else {
-        unreachable!("{failure:?} is no refusal of the collector's");
+        panic!("{failure:?} is no refusal of the collector's");
     };
     assert_eq!(
         (lost.records, lost.status, lost.may_pass),
