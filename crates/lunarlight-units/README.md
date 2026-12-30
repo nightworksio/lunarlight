@@ -44,7 +44,8 @@ A size is at most `MOST_BYTES`, the most a signed count of 64 bits
 holds, which is what a file's size is on every system and what PHP's
 integer holds, so no language reads a size another cannot.
 
-Every text is held to `MOST_TEXT_BYTES` before it is read, and an
+Every text is held to `MOST_TEXT_BYTES` before it is read, a number
+read by `time::decimal` to `time::MOST_DECIMAL_BYTES`, and an
 error is the kind of fault alone, holding nothing of the text.
 
 The answers are in `vectors/units/`, for every implementation that

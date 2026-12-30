@@ -78,6 +78,7 @@
         "a rate counts at most 4294967295"
       ]
     ],
+    "MOST_DECIMAL_BYTES": 128,
     "MOST_MILLISECONDS": 9007199254740991,
     "UNITS": [
       [
