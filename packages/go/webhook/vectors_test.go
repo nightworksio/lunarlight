@@ -343,11 +343,37 @@ func delivered(ctx context.Context, given map[string]any) (*webhook.Verified, er
 // proven is what proved a delivery, as a vector writes it.
 func proven(verified *webhook.Verified) map[string]any {
 	id, ok := verified.ID()
-	answer := map[string]any{"proof": verified.Proof(), "id": nil}
+	answer := map[string]any{"proof": verified.Proof(), "id": nil, "key": nil, "digest": nil}
 	if ok {
 		answer["id"] = id
 	}
+	if key, ok := verified.Key(); ok {
+		answer["key"] = key
+	}
+	if digest, ok := verified.Digest(); ok {
+		answer["digest"] = digest
+	}
 	return answer
+}
+
+// keyless is answer with no key named: a delivery signed again is signed
+// with the test's own keys, so the key that held is not the vector's to say.
+func keyless(answer any) any {
+	whole, ok := answer.(map[string]any)
+	if !ok {
+		return answer
+	}
+	proven, ok := whole["ok"].(map[string]any)
+	if !ok {
+		return answer
+	}
+	kept := map[string]any{}
+	for name, value := range proven {
+		if name != "key" {
+			kept[name] = value
+		}
+	}
+	return map[string]any{"ok": kept}
 }
 
 // signer is the key a vector of sign/ signs with.
@@ -680,7 +706,7 @@ func resigned(t *testing.T, name string, given map[string]any, expected any, sig
 		written := pair[0].([][]string)
 		answered, err := answer(t.Context(), resent(given, written, pair[1]))
 		normal, errNormal := vectors.Normal(answered)
-		if err != nil || errNormal != nil || !vectors.Equal(normal, expected) {
+		if err != nil || errNormal != nil || !vectors.Equal(keyless(normal), keyless(expected)) {
 			t.Fatalf("%s: signed again, it is answered %v: %v", name, answered, err)
 		}
 		signed[vendor]++

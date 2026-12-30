@@ -415,14 +415,17 @@ type Seen interface {
 
 // Verified is a delivery that is its vendor's: the scheme it was checked
 // under, what proved it, `signed` or `presented`, the delivery's id where
-// something signed says which it is, and the instant until which its
-// signed time is accepted.
+// something signed says which it is, the instant until which its signed
+// time is accepted, the id of the key that held, and the SHA-256 of the
+// body it was checked with, which a reader holds what it reads to.
 type Verified struct {
 	handle *native.Handle
 	scheme string
 	proof  string
 	id     *string
 	until  *time.Time
+	key    *string
+	digest *string
 }
 
 // verified is the delivery the call that wrote OutHandle answers, with
@@ -455,11 +458,13 @@ func proven(f *native.Frame, handle *native.Handle) (*Verified, error) {
 		Proof  string  `json:"proof"`
 		ID     *string `json:"id"`
 		Until  *string `json:"until"`
+		Key    *string `json:"key"`
+		Digest *string `json:"digest"`
 	}
 	if err := f.TakeJSON(&said); err != nil {
 		return nil, err
 	}
-	made := &Verified{handle: handle, scheme: said.Scheme, proof: said.Proof, id: said.ID}
+	made := &Verified{handle: handle, scheme: said.Scheme, proof: said.Proof, id: said.ID, key: said.Key, digest: said.Digest}
 	if said.Until != nil {
 		until, err := time.Parse(time.RFC3339Nano, *said.Until)
 		if err != nil {
@@ -495,6 +500,26 @@ func (v *Verified) Until() (time.Time, bool) {
 		return time.Time{}, false
 	}
 	return *v.until, true
+}
+
+// Key is the id of the key that held, where the caller gave it one. An
+// application that takes one vendor's deliveries for several of its
+// accounts tells them apart by it.
+func (v *Verified) Key() (string, bool) {
+	if v.key == nil {
+		return "", false
+	}
+	return *v.key, true
+}
+
+// Digest is the SHA-256 of the body it was checked with, in lower-case hex,
+// where a body was checked: a token covers none. A reader holds the bytes it
+// reads to it, so that what it reads is what was checked.
+func (v *Verified) Digest() (string, bool) {
+	if v.digest == nil {
+		return "", false
+	}
+	return *v.digest, true
 }
 
 // Close frees the delivery now, rather than when it is no longer reached.
