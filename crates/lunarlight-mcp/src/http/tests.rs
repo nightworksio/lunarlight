@@ -14,7 +14,7 @@ fn refusal(judged: Result<Entry, Error>) -> (&'static str, Option<u16>) {
 fn named(entry: Entry) -> Named {
     match entry {
         Entry::Post(named) | Entry::End(named) | Entry::Listen { named, .. } => named,
-        Entry::Exchange(_) => unreachable!(),
+        Entry::Exchange(_) => panic!(),
     }
 }
 
@@ -263,7 +263,7 @@ fn a_get_resumes_by_the_last_event_it_saw() {
     };
     let entry = gate.judge(Method::Get, &with("3-7")).unwrap();
     let Entry::Listen { named, resume } = entry else {
-        unreachable!()
+        panic!()
     };
     assert_eq!(named.required().unwrap().expose(), "abc");
     assert_eq!(resume.map(|id| (id.stream(), id.sequence())), Some((3, 7)));
