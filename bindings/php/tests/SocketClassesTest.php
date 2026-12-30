@@ -379,6 +379,7 @@ final class SocketClassesTest extends TestCase
         }
         self::assertInstanceOf(NotADial::class, $refused);
         self::assertSame([NotADialKind::Host, 'host'], [$refused->reason, $refused->kind()]);
+        self::assertSame('socket.dial.host', $refused->said()['id'] ?? null);
         self::assertSame(NotADialKind::Port, self::port());
     }
 

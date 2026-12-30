@@ -28,7 +28,7 @@ refusal!(
     /// socket is closed with. It holds nothing of what was sent, so it may
     /// be printed.
     FrameError = "Lunarlight\\Socket\\FrameError" extends runtime_exception "\\RuntimeException",
-    of lunarlight_socket::frame::Fault, reason FrameFault, with {
+    told lunarlight_socket::frame::Fault, reason FrameFault, with {
         /// The code the socket is closed with: `1002`, `1007` or `1009`.
         /// `code` is the exception's own, so this is named for the close.
         #[php(getter)]
@@ -68,7 +68,7 @@ refusal!(
     /// A URL no WebSocket can be opened to: what is wrong, and never what
     /// the URL says, as it may carry a ticket, or a user and a password.
     NotASocket = "Lunarlight\\Socket\\NotASocket" extends invalid_argument_exception "\\InvalidArgumentException",
-    of lunarlight_socket::NotASocket, reason NotASocketKind
+    told lunarlight_socket::NotASocket, reason NotASocketKind
 );
 
 kinds!(
@@ -87,7 +87,7 @@ refusal!(
     /// why a host is none, as a host name's refusal says it, and holds
     /// nothing of the host.
     NotADial = "Lunarlight\\Socket\\NotADial" extends invalid_argument_exception "\\InvalidArgumentException",
-    of lunarlight_socket::NotADial, reason NotADialKind
+    told lunarlight_socket::NotADial, reason NotADialKind
 );
 
 kinds!(
