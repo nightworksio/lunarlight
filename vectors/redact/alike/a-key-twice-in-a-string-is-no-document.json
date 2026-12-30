@@ -1,0 +1,21 @@
+{
+  "component": "redact",
+  "case": "alike/a-key-twice-in-a-string-is-no-document",
+  "input": {
+    "alike": {
+      "held": {
+        "doc": "{\"a\":1,\"a\":2}"
+      },
+      "taken": {
+        "doc": "{\"a\":2}"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": [
+        "/doc"
+      ]
+    }
+  }
+}
