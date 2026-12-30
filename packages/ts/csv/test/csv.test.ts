@@ -562,6 +562,17 @@ test('a writer guards and quotes each cell', () => {
     expect(writer.row(new Set(['a', 'b']))).toBe('a,b\r\n');
 });
 
+test('a writer writes half a character as the U+FFFD UTF-8 holds in its place', () => {
+    const writer = new Writer();
+    expect(writer.cell('a\ud800b')).toBe('a\ufffdb');
+    expect(writer.cell('\udc00=1,')).toBe('"\ufffd=1,"');
+    // A pair is one character, and kept.
+    expect(writer.cell('\u{1f469}')).toBe('\u{1f469}');
+    // What is written reads back, where a text with half a character is no text.
+    const row = writer.row(['\ud800', 'b']);
+    expect(new Reading().text(row).rows()[0]?.cells()).toEqual(['\ufffd', 'b']);
+});
+
 test("a cell that starts with a mark is quoted, so no reader takes it for the file's", () => {
     const writer = new Writer();
     expect(writer.cell('\ufeffa')).toBe('"\ufeffa"');

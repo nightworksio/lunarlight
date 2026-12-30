@@ -1,5 +1,7 @@
 // Writing rows a spreadsheet opens as text.
 
+import { wellFormed } from '@nightworksio/lunarlight-bytes';
+
 import { guarded } from './guard.ts';
 import { checkedDelimiter, DELIMITERS } from './read.ts';
 
@@ -44,10 +46,12 @@ export class Writer {
     /**
      * `text` as one cell: guarded, and quoted where it must be. A cell that starts with a byte order
      * mark is quoted too: as the first cell of a file it would be read as the file's own mark and
-     * left out, and in quotes it is a character of its cell.
+     * left out, and in quotes it is a character of its cell. Half a character, which a string of
+     * JavaScript may hold and no UTF-8 can, is written as U+FFFD, the character the file's UTF-8
+     * holds in its place, so that the cell reads back as it is written.
      */
     cell(text: string): string {
-        const safe = guarded(text);
+        const safe = guarded(wellFormed(text));
         const quoted = safe.startsWith(MARK) || QUOTED.test(safe);
         return quoted ? `"${safe.replaceAll('"', '""')}"` : safe;
     }
