@@ -1,4 +1,4 @@
-// Why bytes are not one CBOR item in deterministic form, by the name each reason has in every
+// Why bytes are not one CBOR item in deterministic form, by the name each kind has in every
 // language, and the words the Rust crate says it in.
 
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
@@ -6,7 +6,7 @@ import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import * as messages from './messages.ts';
 
 /** Why bytes are not one CBOR item in deterministic form. */
-export type Reason =
+export type Kind =
     | 'too_long'
     | 'truncated'
     | 'reserved'
@@ -22,8 +22,8 @@ export type Reason =
     | 'duplicate_key'
     | 'trailing';
 
-/** What each reason says, in the order the Rust crate declares them. */
-const SAID: Readonly<Record<Reason, () => Message>> = {
+/** What each kind says, in the order the Rust crate declares them. */
+const SAID: Readonly<Record<Kind, () => Message>> = {
     too_long: messages.tooLong,
     truncated: messages.truncated,
     reserved: messages.reserved,
@@ -40,10 +40,13 @@ const SAID: Readonly<Record<Reason, () => Message>> = {
     trailing: messages.trailing,
 };
 
-/** Every reason, in the order the Rust crate declares them, with what it says. */
-export const KINDS: readonly (readonly [Reason, string])[] = (Object.keys(SAID) as Reason[]).map(
-    (kind) => [kind, SAID[kind]().english],
-);
+/** Every kind, in the order the Rust crate declares them. */
+export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
+
+/** What `kind` says, without where. */
+export function says(kind: Kind): string {
+    return SAID[kind]().english;
+}
 
 /**
  * Why bytes are not one CBOR item in deterministic form, and the byte, counted from 0, the
@@ -53,8 +56,8 @@ export class CborError extends Error implements Says {
     override readonly name = 'CborError';
     /** What it says, in no language. */
     readonly said: Said;
-    /** The reason's name, the same in every language. */
-    readonly kind: Reason;
+    /** The kind's name, the same in every language. */
+    readonly kind: Kind;
     /**
      * The byte the fault is at: the first of the item at fault, or, for bytes that end inside an
      * item's items, where the next was to begin, and for `trailing` the first after the item. Bytes
@@ -63,7 +66,7 @@ export class CborError extends Error implements Says {
     readonly at: number | undefined;
 
     /** @internal */
-    constructor(kind: Reason, at?: number) {
+    constructor(kind: Kind, at?: number) {
         const what = SAID[kind]();
         const message = at === undefined ? what : messages.at(what, at);
         super(message.english);
