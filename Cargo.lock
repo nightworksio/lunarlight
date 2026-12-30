@@ -4444,6 +4444,7 @@ dependencies = [
 name = "lunarlight-sse"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-bytes",
  "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-problem",
