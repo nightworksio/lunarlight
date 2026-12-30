@@ -242,10 +242,16 @@ HTTP fixtures, and `doctor` reports.
    exceptions: `bindings/php` (ext-php-rs FFI), `bindings/c` (the C ABI)
    and `bindings/wit/component` (the export of the WIT world, which
    wit-bindgen's code holds), where `unsafe` is confined to those crates
-   and each block carries a `// SAFETY:` line. No
-   `unwrap`/`expect`/`panic`/`todo` in non-test code. No `#[allow]` in `src/`,
+   and each block carries a `// SAFETY:` line. Non-test code stops no process: no
+   `unwrap`/`expect`/`unwrap_err`/`expect_err`/`unwrap_unchecked`, called
+   or named as a path; no `panic!`/`todo!`/`unreachable!`/`unimplemented!`;
+   no `assert!`/`assert_eq!`/`assert_ne!` or their `debug_` forms but in a
+   constant, which the compiler evaluates; no `process::exit` or
+   `process::abort`. A file a crate's row lists in `stops_in` stops it by
+   purpose, as a handler a test asks to panic does. No `#[allow]` in `src/`,
    and no `#[expect]`, which is the same suppression. Test code is what
-   follows `#[cfg(test)]`, spelled exactly so, on an item. Every core
+   follows `#[cfg(test)]` on an item, or a `cfg(all(…))` that asks for
+   `test` among the rest. Every core
    crate's root denies `clippy::arithmetic_side_effects`, because an
    overflow panics in a debug build and wraps in a release one: a sum is
    checked or saturating. No test names what it writes by its process's
