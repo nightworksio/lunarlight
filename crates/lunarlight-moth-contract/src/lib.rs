@@ -96,13 +96,6 @@ mod testing;
 mod valid;
 
 pub use app::AppContract;
-/// The contract's own types, `lunarlight-contract`'s, which an application
-/// describes its routes with.
-pub use lunarlight_contract::{
-    Breaking, Carrier, Change, Client, Contract, Declined, Delivery, Diff, Difference, Error, Form,
-    Held, Keyed, Kind, Language, Method, Operation, Query, Reason, Refusal, Skipped, Source,
-    Success, Version, What, diff, diff_on,
-};
 /// A JSON Pointer (RFC 6901), `lunarlight-json`'s: the place in a body a
 /// rule names.
 pub use lunarlight_json::Pointer;
