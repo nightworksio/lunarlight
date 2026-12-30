@@ -87,8 +87,10 @@
 //!   calendar of the product -//Example//Test//EN holding the zone's
 //!   VTIMEZONE> }`.
 //!
-//! An error is its kind, with the line it is on where it is on one:
-//! `{ "error": "syntax", "line": 3 }`. The kinds are `too_large`,
+//! An error is its kind, with where it is where it is anywhere: the first
+//! byte from 0 of the content line it is about, a byte order mark counted,
+//! and the line from 1 that content line starts on:
+//! `{ "error": "syntax", "at": 40, "line": 3 }`. The kinds are `too_large`,
 //! `line_too_long`, `too_many_components`, `too_many_properties`,
 //! `too_many_params`, `too_deep`, `not_text`, `syntax`, `unclosed`,
 //! `mismatched`, `outside`, `empty`, `not_calendar`, `value`,
@@ -129,7 +131,7 @@ mod expand;
 #[cfg(test)]
 mod runner {
     use lunarlight_ical::{Error, escaped, fold, unescaped};
-    use lunarlight_testkit::vectors::{Vector, error_on_line};
+    use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -155,10 +157,15 @@ mod runner {
         value: String,
     }
 
-    /// A refusal as a vector expects it: its kind, and its line where it
-    /// is on one.
+    /// A refusal as a vector expects it: its kind, and its byte and its
+    /// line where it is anywhere.
     pub(crate) fn refused(error: Error) -> Json {
-        error_on_line(error.kind(), error.line())
+        match error.place() {
+            Some(place) => {
+                json!({ "error": error.kind(), "at": place.offset(), "line": place.line() })
+            }
+            None => json!({ "error": error.kind() }),
+        }
     }
 
     fn answer(case: &str, input: Json) -> Json {

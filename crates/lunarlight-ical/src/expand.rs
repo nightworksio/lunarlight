@@ -7,6 +7,7 @@ use std::sync::Arc;
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan as _};
+use lunarlight_lines::Place;
 
 use crate::days::{DAY, of_wall, to_wall};
 use crate::error::{Error, Kind};
@@ -372,8 +373,8 @@ pub(crate) fn expand(
     })
 }
 
-/// The line of the first property of `component` whose `TZID` is `name`.
-fn line_of(component: &Component, name: &str) -> Option<usize> {
+/// Where the first property of `component` whose `TZID` is `name` is.
+fn place_of(component: &Component, name: &str) -> Option<Place> {
     component
         .properties()
         .iter()
@@ -382,7 +383,7 @@ fn line_of(component: &Component, name: &str) -> Option<usize> {
                 .find_param("TZID")
                 .is_some_and(|zone| zone.value() == name)
         })
-        .and_then(crate::tree::Property::line)
+        .and_then(crate::tree::Property::place)
 }
 
 impl Expanding<'_> {
@@ -406,7 +407,7 @@ impl Expanding<'_> {
         self.zones
             .get(name, &mut self.budget)?
             .cloned()
-            .ok_or_else(|| Error::at(Kind::Zone, line_of(component, name)))
+            .ok_or_else(|| Error::at(Kind::Zone, place_of(component, name)))
     }
 
     /// The instant `when` stands for, a time with no zone read by `frame`.

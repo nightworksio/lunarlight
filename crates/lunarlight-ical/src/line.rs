@@ -9,6 +9,8 @@
 //! a character in two. Writers that do the second exist, so a reader joins
 //! the bytes of a line before it reads them as text.
 
+use lunarlight_lines::Place;
+
 use crate::error::{Error, Kind};
 
 /// The most octets of UTF-8 a written line holds, its line end not counted,
@@ -43,17 +45,19 @@ pub fn fold(line: &str) -> String {
     folded
 }
 
-/// A content line once its folds are joined, with the line it starts on.
+/// A content line once its folds are joined, with where it starts.
 pub(crate) struct Joined {
     /// Its bytes, without the line ends and the space or tab of each fold.
     pub(crate) bytes: Vec<u8>,
-    /// The line it starts on, counted from one.
-    pub(crate) line: usize,
+    /// Its first byte, from the start of the file, and the line it starts
+    /// on, counted from one.
+    pub(crate) place: Place,
 }
 
 /// The content lines of `bytes`, each with its folds joined, held to
 /// `most_bytes` each, and handed to `each` in order. A line with nothing
-/// on it is passed over, and so is a byte order mark at the start.
+/// on it is passed over, and so is a byte order mark at the start, which
+/// is counted among the bytes before a line all the same.
 ///
 /// # Errors
 ///
@@ -64,10 +68,13 @@ pub(crate) fn joined(
     most_bytes: usize,
     mut each: impl FnMut(Joined) -> Result<(), Error>,
 ) -> Result<(), Error> {
-    let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
+    let mark = b"\xEF\xBB\xBF";
+    let (marked, bytes) = bytes
+        .strip_prefix(mark)
+        .map_or((0, bytes), |rest| (mark.len(), rest));
     let mut held: Option<Joined> = None;
-    for (index, physical) in physical(bytes).enumerate() {
-        let number = index.saturating_add(1);
+    for (index, (offset, physical)) in physical(bytes).enumerate() {
+        let place = Place::at(offset.saturating_add(marked), index.saturating_add(1));
         match physical.split_first() {
             Some((b' ' | b'\t', rest)) => {
                 let Some(open) = held.as_mut() else {
@@ -76,10 +83,13 @@ pub(crate) fn joined(
                     if rest.iter().all(|byte| matches!(byte, b' ' | b'\t')) {
                         continue;
                     }
-                    return Err(Error::on(Kind::Syntax, number));
+                    return Err(Error::on(Kind::Syntax, place));
                 };
                 if open.bytes.len().saturating_add(rest.len()) > most_bytes {
-                    return Err(Error::on(Kind::LineTooLong { most: most_bytes }, open.line));
+                    return Err(Error::on(
+                        Kind::LineTooLong { most: most_bytes },
+                        open.place,
+                    ));
                 }
                 open.bytes.extend_from_slice(rest);
             }
@@ -88,11 +98,11 @@ pub(crate) fn joined(
                     each(done)?;
                 }
                 if physical.len() > most_bytes {
-                    return Err(Error::on(Kind::LineTooLong { most: most_bytes }, number));
+                    return Err(Error::on(Kind::LineTooLong { most: most_bytes }, place));
                 }
                 held = Some(Joined {
                     bytes: physical.to_vec(),
-                    line: number,
+                    place,
                 });
             }
             None => {
@@ -106,14 +116,15 @@ pub(crate) fn joined(
 }
 
 /// The lines of `bytes` as they are written, each without its end: `\r\n`,
-/// `\n`, or a `\r` alone. A file that ends with a line end has no empty
-/// line after it.
-fn physical(bytes: &[u8]) -> impl Iterator<Item = &[u8]> {
+/// `\n`, or a `\r` alone, each with the byte it starts at. A file that ends
+/// with a line end has no empty line after it.
+fn physical(bytes: &[u8]) -> impl Iterator<Item = (usize, &[u8])> {
     let mut rest = bytes;
     std::iter::from_fn(move || {
         if rest.is_empty() {
             return None;
         }
+        let start = bytes.len().saturating_sub(rest.len());
         let end = rest
             .iter()
             .position(|byte| matches!(byte, b'\r' | b'\n'))
@@ -123,7 +134,7 @@ fn physical(bytes: &[u8]) -> impl Iterator<Item = &[u8]> {
             [b'\r', b'\n', tail @ ..] | [b'\r' | b'\n', tail @ ..] => tail,
             [..] => after,
         };
-        Some(line)
+        Some((start, line))
     })
 }
 

@@ -373,11 +373,11 @@ fn defined(
         if observance.name() != "STANDARD" && observance.name() != "DAYLIGHT" {
             continue;
         }
-        let refused = |property: &Property| Error::at(Kind::Value, property.line());
+        let refused = |property: &Property| Error::at(Kind::Value, property.place());
         let needed = |name: &str| {
             observance
                 .find(name)
-                .ok_or_else(|| Error::at(Kind::Value, observance.line()))
+                .ok_or_else(|| Error::at(Kind::Value, observance.place()))
         };
         let start = needed("DTSTART")?;
         let from_property = needed("TZOFFSETFROM")?;
@@ -450,7 +450,7 @@ fn defined(
     }
     if transitions.is_empty() {
         // A zone with no observance says nothing of its offsets.
-        return Err(Error::at(Kind::Value, component.line()));
+        return Err(Error::at(Kind::Value, component.place()));
     }
     transitions.sort_unstable();
     transitions.dedup_by_key(|transition| transition.at);

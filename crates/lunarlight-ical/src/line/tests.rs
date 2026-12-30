@@ -2,9 +2,18 @@ use super::*;
 
 /// The content lines of `text`, each as text with its line, or the error.
 fn lines(text: &[u8], most: usize) -> Result<Vec<(String, usize)>, Error> {
+    Ok(placed(text, most)?
+        .into_iter()
+        .map(|(line, place)| (line, place.line()))
+        .collect())
+}
+
+/// The content lines of `text`, each as text with where it starts, or the
+/// error.
+fn placed(text: &[u8], most: usize) -> Result<Vec<(String, Place)>, Error> {
     let mut found = Vec::new();
     joined(text, most, |line| {
-        found.push((String::from_utf8(line.bytes).unwrap(), line.line));
+        found.push((String::from_utf8(line.bytes).unwrap(), line.place));
         Ok(())
     })?;
     Ok(found)
@@ -60,6 +69,27 @@ fn a_line_ends_at_crlf_lf_or_a_lone_cr() {
 }
 
 #[test]
+fn a_content_line_is_at_its_first_byte_whatever_ends_the_lines_before() {
+    let at = |text: &[u8]| -> Vec<(usize, usize)> {
+        placed(text, 100)
+            .unwrap()
+            .into_iter()
+            .map(|(_, place)| (place.offset(), place.line()))
+            .collect()
+    };
+    assert_eq!(
+        at(b"A:1\r\nB:2\nC:3\rD:4"),
+        [(0, 1), (5, 2), (9, 3), (13, 4)]
+    );
+    // A fold is part of the line it continues, which starts before it.
+    assert_eq!(at(b"A:ab\r\n c\r\n\t d\nB:e"), [(0, 1), (14, 4)]);
+    // Empty lines are passed over and counted, as is a byte order mark.
+    assert_eq!(at(b"\xEF\xBB\xBFA:1\r\n\r\n\r\nB:2"), [(3, 1), (12, 4)]);
+    // A mark anywhere else is a byte of its line.
+    assert_eq!(at(b"A:1\n\xEF\xBB\xBFB:2"), [(0, 1), (4, 2)]);
+}
+
+#[test]
 fn a_fold_joins_the_line_before_without_its_first_blank() {
     assert_eq!(
         lines(b"A:ab\r\n c\r\n\t d\nB:e", 100).unwrap(),
@@ -91,9 +121,15 @@ fn empty_lines_and_a_byte_order_mark_are_passed_over() {
 #[test]
 fn a_fold_before_any_line_is_refused() {
     let error = lines(b"A:1\r\n\r\n x", 100).unwrap_err();
-    assert_eq!((error.kind(), error.line()), ("syntax", Some(3)));
-    let error = lines(b" x", 100).unwrap_err();
-    assert_eq!((error.kind(), error.line()), ("syntax", Some(1)));
+    assert_eq!(
+        (error.kind(), error.place()),
+        ("syntax", Some(Place::at(7, 3)))
+    );
+    let error = lines(b"\xEF\xBB\xBF x", 100).unwrap_err();
+    assert_eq!(
+        (error.kind(), error.place()),
+        ("syntax", Some(Place::at(3, 1)))
+    );
 }
 
 #[test]
@@ -101,9 +137,9 @@ fn a_line_past_its_bound_is_refused_on_the_line_it_starts_on() {
     assert_eq!(lines(b"A:12", 4).unwrap(), [("A:12".to_owned(), 1)]);
     let error = lines(b"B:1\r\nA:123", 4).unwrap_err();
     assert_eq!(error.reason(), Kind::LineTooLong { most: 4 });
-    assert_eq!(error.line(), Some(2));
-    let error = lines(b"A:1\r\n 2\r\n 3", 4).unwrap_err();
-    assert_eq!(error.line(), Some(1));
+    assert_eq!(error.place(), Some(Place::at(5, 2)));
+    let error = lines(b"B:1\nA:1\r\n 2\r\n 3", 4).unwrap_err();
+    assert_eq!(error.place(), Some(Place::at(4, 2)));
     assert_eq!(lines(b"A:1\r\n 2", 4).unwrap(), [("A:12".to_owned(), 1)]);
 }
 
@@ -112,7 +148,7 @@ fn what_each_line_answers_stops_the_reading() {
     let mut seen = 0;
     let error = joined(b"A:1\r\nB:2\r\nC:3", 100, |_| {
         seen += 1;
-        Err(Error::on(Kind::Syntax, 9))
+        Err(Error::on(Kind::Syntax, Place::at(40, 9)))
     })
     .unwrap_err();
     assert_eq!((seen, error.line()), (1, Some(9)));

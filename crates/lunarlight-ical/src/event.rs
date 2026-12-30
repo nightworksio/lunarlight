@@ -305,16 +305,16 @@ impl Event {
             }
         }
         if let Some(name) = event.unfit_recurrence() {
-            let line = component.find_all(name).find_map(Property::line);
-            return Err(Error::at(Kind::Value, line));
+            let place = component.find_all(name).find_map(Property::place);
+            return Err(Error::at(Kind::Value, place));
         }
         if event.end.is_some() && event.duration.is_some() {
-            let line = component
+            let place = component
                 .find_all("DTEND")
                 .chain(component.find_all("DURATION"))
-                .filter_map(Property::line)
-                .max();
-            return Err(Error::at(Kind::EndAndDuration, line));
+                .filter_map(Property::place)
+                .max_by_key(|place| place.offset());
+            return Err(Error::at(Kind::EndAndDuration, place));
         }
         for held in component.components() {
             if held.name() == ALARM {
@@ -370,7 +370,7 @@ impl Event {
     /// Reads `property` into the part it types, and answers whether it
     /// did; a second of a part, or one that is not its type, is left.
     fn typed(&mut self, property: &Property) -> Result<bool, Error> {
-        let refused = || Error::at(Kind::Value, property.line());
+        let refused = || Error::at(Kind::Value, property.place());
         let typed = match property.name() {
             "DTSTART" | "DTEND" => {
                 let slot = if property.name() == "DTSTART" {

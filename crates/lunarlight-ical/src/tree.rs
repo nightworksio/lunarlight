@@ -8,6 +8,8 @@
 
 use std::fmt;
 
+use lunarlight_lines::Place;
+
 use crate::text::{escaped, unescaped, unescaped_list};
 
 /// A parameter of a property: its name and its values, as RFC 6868 reads
@@ -63,7 +65,7 @@ pub struct Property {
     name: String,
     params: Vec<Param>,
     value: String,
-    line: Option<usize>,
+    place: Option<Place>,
 }
 
 impl Property {
@@ -77,7 +79,7 @@ impl Property {
             name: name.to_ascii_uppercase(),
             params: Vec::new(),
             value: value.to_owned(),
-            line: None,
+            place: None,
         }
     }
 
@@ -109,13 +111,19 @@ impl Property {
         self
     }
 
-    /// A property read from line `line`, its name already in upper case.
-    pub(crate) const fn read(name: String, params: Vec<Param>, value: String, line: usize) -> Self {
+    /// A property read from the content line at `place`, its name already
+    /// in upper case.
+    pub(crate) const fn read(
+        name: String,
+        params: Vec<Param>,
+        value: String,
+        place: Place,
+    ) -> Self {
         Self {
             name,
             params,
             value,
-            line: Some(line),
+            place: Some(place),
         }
     }
 
@@ -158,11 +166,18 @@ impl Property {
         unescaped_list(&self.value)
     }
 
+    /// Where it was read from: the first byte of its content line, and the
+    /// line that starts on; `None` for one that was made rather than read.
+    #[must_use]
+    pub const fn place(&self) -> Option<Place> {
+        self.place
+    }
+
     /// The line it was read from, counted from one; `None` for one that was
     /// made rather than read.
     #[must_use]
     pub const fn line(&self) -> Option<usize> {
-        self.line
+        line_of(self.place)
     }
 }
 
@@ -173,7 +188,7 @@ impl fmt::Debug for Property {
         f.debug_struct("Property")
             .field("name", &self.name)
             .field("params", &self.params)
-            .field("line", &self.line)
+            .field("line", &self.line())
             .finish_non_exhaustive()
     }
 }
@@ -185,7 +200,7 @@ pub struct Component {
     name: String,
     properties: Vec<Property>,
     components: Vec<Component>,
-    line: Option<usize>,
+    place: Option<Place>,
 }
 
 impl Component {
@@ -196,18 +211,18 @@ impl Component {
             name: name.to_ascii_uppercase(),
             properties: Vec::new(),
             components: Vec::new(),
-            line: None,
+            place: None,
         }
     }
 
-    /// An empty component read from line `line`, its name already in upper
-    /// case.
-    pub(crate) const fn begun(name: String, line: usize) -> Self {
+    /// An empty component whose `BEGIN` was read from the content line at
+    /// `place`, its name already in upper case.
+    pub(crate) const fn begun(name: String, place: Place) -> Self {
         Self {
             name,
             properties: Vec::new(),
             components: Vec::new(),
-            line: Some(line),
+            place: Some(place),
         }
     }
 
@@ -279,11 +294,27 @@ impl Component {
         &self.components
     }
 
+    /// Where its `BEGIN` was read from: the first byte of that content line,
+    /// and the line it starts on; `None` for one that was made rather than
+    /// read.
+    #[must_use]
+    pub const fn place(&self) -> Option<Place> {
+        self.place
+    }
+
     /// The line its `BEGIN` was read from, counted from one; `None` for one
     /// that was made rather than read.
     #[must_use]
     pub const fn line(&self) -> Option<usize> {
-        self.line
+        line_of(self.place)
+    }
+}
+
+/// The line of `place`, where there is one.
+const fn line_of(place: Option<Place>) -> Option<usize> {
+    match place {
+        Some(place) => Some(place.line()),
+        None => None,
     }
 }
 
@@ -295,7 +326,7 @@ impl fmt::Debug for Component {
             .field("name", &self.name)
             .field("properties", &self.properties.len())
             .field("components", &self.components.len())
-            .field("line", &self.line)
+            .field("line", &self.line())
             .finish()
     }
 }

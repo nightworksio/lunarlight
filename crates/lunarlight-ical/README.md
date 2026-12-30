@@ -56,6 +56,10 @@ character but the tab. A parameter's value is read with RFC 6868's
 `VCALENDAR`. A component left open, an `END` that closes another, and a
 property outside every component are each refused, with the line.
 
+A refusal of what was read is at a `Place`: the first byte of the
+content line it is about, counted from the start of the file, a byte
+order mark among them, and the line that content line starts on.
+
 The times an event is placed by, `DTSTART`, `DTEND` and `DURATION`, are
 refused where they cannot be read, as an event placed at a guessed time
 is a wrong answer about when someone is busy. Every other property of an
@@ -201,7 +205,7 @@ password, a phone number, a private note. The `Debug` of a
 `Calendar`, a `Component`, a `Property`, an `Event`, an
 `Alarm` and a `FreeBusy` says what they are named and how many
 things they hold, never what a value says, and an `Error` holds a kind
-and a line.
+and a place.
 
 With the `problem` feature, which is off by default, an `Error`
 explains itself as a `lunarlight_problem::Problem`. Vectors under
