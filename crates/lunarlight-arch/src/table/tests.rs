@@ -554,6 +554,7 @@ fn every_rank_above_the_engines_is_the_one_spec_2_2_writes() {
             ("native", 1),
             ("mcp-tokio", 1),
             ("cache", 1),
+            ("audit", 1),
             ("store-js", 2),
             ("store-postgres-dialect", 1),
             ("store-sqlite-dialect", 1),
