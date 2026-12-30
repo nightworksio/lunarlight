@@ -71,9 +71,9 @@ which Unicode releases under the Unicode License v3, and the words of
 address.
 
 What a word is made of, and a capital's small letter, are two tables of
-`crates/lunarlight-unicode/data/`, at its one version of Unicode. Its
-generator writes the copy of them here, which a test holds to the files,
-so a word is found alike in every runtime.
+`crates/lunarlight-unicode/data/`, at its one version of Unicode, read
+through `@nightworksio/lunarlight-unicode`, so a word is found alike in
+every runtime.
 
 Where the Rust crate turns a `TagError` into a `Problem` behind its `problem`
 feature, this package leaves that to the caller, so that it depends on no other

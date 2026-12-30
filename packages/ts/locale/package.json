@@ -29,6 +29,7 @@
   },
   "dependencies": {
     "@nightworksio/lunarlight-said": "workspace:^",
-    "@nightworksio/lunarlight-shared": "workspace:^"
+    "@nightworksio/lunarlight-shared": "workspace:^",
+    "@nightworksio/lunarlight-unicode": "workspace:^"
   }
 }

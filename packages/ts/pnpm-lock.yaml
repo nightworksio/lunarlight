@@ -833,6 +833,15 @@ importers:
       '@nightworksio/lunarlight-said':
         specifier: workspace:^
         version: link:../said
+<<<<<<<
+=======
+      '@nightworksio/lunarlight-shared':
+        specifier: workspace:^
+        version: link:../shared
+      '@nightworksio/lunarlight-unicode':
+        specifier: workspace:^
+        version: link:../unicode
+>>>>>>>
 
   mail:
     dependencies:
