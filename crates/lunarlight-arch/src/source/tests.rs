@@ -91,6 +91,195 @@ fn the_words_in_comments_strings_and_longer_names_are_not() {
 }
 
 #[test]
+fn every_other_way_of_stopping_the_process_is_named_too() {
+    let text = "\
+fn a(b: Result<u8, u8>) {
+    unreachable!(\"c\");
+    unimplemented!();
+    assert!(true);
+    assert_eq!(1, 1);
+    assert_ne!(1, 2);
+    debug_assert!(true);
+    debug_assert_eq!(1, 1);
+    debug_assert_ne!(1, 2);
+    b.unwrap_err();
+    b.expect_err(\"d\");
+    b.unwrap_unchecked();
+    std::process::exit(1);
+    process::abort();
+}
+";
+    let found: Vec<(usize, Rule)> = (2..=14).map(|line| (line, Rule::Stops)).collect();
+    assert_eq!(rules(text), found);
+}
+
+#[test]
+fn one_named_as_a_path_imported_or_written_raw_is_named() {
+    let text = "\
+fn a(b: Vec<Option<u8>>) {
+    b.into_iter().map(Option::unwrap);
+    b.into_iter().map(Result::expect_err);
+    b.r#unwrap();
+    b.r#expect(\"c\");
+}
+use std::process::exit;
+use std::process::{self, abort};
+";
+    assert_eq!(
+        rules(text),
+        [
+            (2, Rule::Stops),
+            (3, Rule::Stops),
+            (4, Rule::Stops),
+            (5, Rule::Stops),
+            (7, Rule::Stops),
+            (8, Rule::Stops)
+        ]
+    );
+}
+
+#[test]
+fn each_finding_names_what_stops_and_how_it_is_written() {
+    let what = |text: &str| -> Vec<String> {
+        scan("src/lib.rs", text, false)
+            .findings
+            .into_iter()
+            .map(|finding| finding.what)
+            .collect()
+    };
+    assert_eq!(
+        what("fn a() { b.unwrap_err(); c.map(Option::expect); assert_ne!(1, 2); }\n"),
+        [
+            "`unwrap_err(` outside #[cfg(test)]; answer an error value instead",
+            "`::expect` outside #[cfg(test)]; answer an error value instead",
+            "`assert_ne!` outside #[cfg(test)]; answer an error value instead",
+        ]
+    );
+    assert_eq!(
+        what("use std::process::exit;\n"),
+        [
+            "`process::exit` or `process::abort` outside #[cfg(test)]; return an `ExitCode` from `main`, or answer an error value"
+        ]
+    );
+}
+
+#[test]
+fn what_only_looks_like_a_way_of_stopping_is_not_one() {
+    let text = "\
+fn unwrap_err(self) -> u8 { 1 }
+fn r#expect_err(self) -> u8 { 1 }
+fn a(b: Wrapped) -> u8 {
+    let unwrap = b.unwrap_or(1);
+    let process = b.exit();
+    let assert = b.assert;
+    std::process::id();
+    process::Command::new(\"c\");
+    process::{id, Command};
+    let code: process::ExitCode = d;
+    use core::assert_eq;
+    unwrap + expect
+}
+";
+    assert_eq!(rules(text), []);
+}
+
+#[test]
+fn an_assertion_the_compiler_evaluates_stops_no_process() {
+    let text = "\
+const _: () = assert!(A == B, \"c\");
+pub(crate) const D: () = { assert!(true); };
+#[doc = \"e\"]
+const F: bool = { debug_assert_eq!(1, 1); true };
+fn g<T, const N: usize>() -> usize {
+    const { assert!(N > 0) };
+    assert!(N > 1);
+    N
+}
+const fn h<T: Iterator<Item = u8>>() { assert!(true) }
+macro_rules! i {
+    ($j:literal) => { $( const _: () = assert!($j); )+ };
+}
+const K: u8 = 1; fn l() { assert!(true); }
+static M: () = assert!(true);
+impl<const N: usize> O<N> { fn p() { assert!(N > 0); } }
+fn q() -> &'static str: R { assert!(true); }
+const S: u8 = 1; const fn t() { assert!(true); }
+";
+    assert_eq!(
+        rules(text),
+        [
+            (7, Rule::Stops),
+            (10, Rule::Stops),
+            (14, Rule::Stops),
+            (16, Rule::Stops),
+            (17, Rule::Stops),
+            (18, Rule::Stops)
+        ]
+    );
+}
+
+#[test]
+fn a_constant_does_not_hand_on_a_panic_or_an_unwrap() {
+    let text = "const A: u8 = { panic!(\"b\") };\nconst C: u8 = D.unwrap();\n";
+    assert_eq!(rules(text), [(1, Rule::Stops), (2, Rule::Stops)]);
+}
+
+#[test]
+fn a_raw_identifier_is_the_plain_one_unless_it_spells_a_keyword() {
+    let tokens = trees("r#unwrap r#type type unwrap".parse().unwrap());
+    assert!(is_ident(tokens.first(), "unwrap"));
+    assert!(!is_ident(tokens.get(1), "type"));
+    assert!(is_ident(tokens.get(2), "type"));
+    assert!(is_ident(tokens.get(3), "unwrap"));
+    assert!(!is_ident(tokens.first(), "expect"));
+    assert_eq!(identifier("r#unwrap"), "unwrap");
+    assert_eq!(identifier("r#type"), "r#type");
+    assert_eq!(identifier("unwrap"), "unwrap");
+}
+
+#[test]
+fn a_file_a_row_lists_may_stop_the_process_and_must() {
+    let finding = |file: &str, rule: Rule| Finding {
+        file: file.to_owned(),
+        line: 2,
+        rule,
+        what: "w".to_owned(),
+    };
+    let judged = vec![
+        finding("a/listed.rs", Rule::Stops),
+        finding("a/listed.rs", Rule::Leak),
+        finding("a/leaky.rs", Rule::Leak),
+        finding("a/other.rs", Rule::Stops),
+    ];
+    let listed = ["a/listed.rs", "a/leaky.rs", "a/idle.rs"].map(str::to_owned);
+    let idle = |file: &str| {
+        Finding {
+        file: file.to_owned(),
+        line: 1,
+        rule: Rule::Stops,
+        what: "stops nothing, and its crate's row lets it stop the process; take it out of `stops_in` in table.rs".to_owned(),
+    }
+    };
+    assert_eq!(
+        allowed_stops(judged.clone(), false, &listed, "table.rs"),
+        [
+            finding("a/listed.rs", Rule::Leak),
+            finding("a/leaky.rs", Rule::Leak),
+            finding("a/other.rs", Rule::Stops),
+            idle("a/leaky.rs"),
+            idle("a/idle.rs"),
+        ]
+    );
+    assert_eq!(
+        allowed_stops(judged, true, &[], "table.rs"),
+        [
+            finding("a/listed.rs", Rule::Leak),
+            finding("a/leaky.rs", Rule::Leak),
+        ]
+    );
+}
+
+#[test]
 fn they_are_allowed_in_an_item_under_cfg_test() {
     let text = "fn a() {}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn b() {\n        Some(1).unwrap();\n        panic!(\"c\");\n    }\n}\n\n#[cfg(test)]\nfn fake() -> u8 { Some(1).expect(\"d\") }\n\n#[cfg(test)]\npub(crate) const E: u8 = Some(1).unwrap();\n";
     assert_eq!(rules(text), []);
@@ -424,7 +613,7 @@ fn a_name_that_is_not_invoked_as_a_macro_stops_nothing() {
 }
 
 #[test]
-fn only_cfg_test_itself_marks_test_code() {
+fn a_cfg_that_does_not_ask_for_test_marks_no_test_code() {
     assert_eq!(
         rules("#[cfg(unix)]\nfn a() { Some(1).unwrap(); }\n"),
         [(2, Rule::Stops)]

@@ -7,8 +7,14 @@
 //!
 //! - no lint is suppressed: no `#[allow]`, and no `#[expect]`, which is the
 //!   same suppression under a newer name;
-//! - no `unwrap(`, `expect(`, `panic!` or `todo!` outside `#[cfg(test)]`,
-//!   except in a crate whose row lets it stop the process;
+//! - no way to stop the process outside `#[cfg(test)]`: no `unwrap`,
+//!   `expect`, `unwrap_err`, `expect_err` or `unwrap_unchecked`, called or
+//!   named as a path; no `panic!`, `todo!`, `unreachable!`,
+//!   `unimplemented!`, `assert!`, `assert_eq!`, `assert_ne!` or their
+//!   `debug_` forms; no `process::exit` or `process::abort`. An assertion
+//!   in a constant is the compiler's to evaluate, and stops a build, not a
+//!   process, so it stands. A crate whose row lets it stop the process is
+//!   passed over, and so is a file its row lists;
 //! - no `unsafe`, except in a crate whose row allows it, where each block
 //!   has a `// SAFETY:` line directly above it;
 //! - no type that derives `Debug` or `Serialize` over a field or a variant
@@ -37,17 +43,25 @@ use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use crate::layout::{Facts, Table};
 use crate::workspace::{Package, ReadError, Workspace, entries, inherits_lints};
 
+pub use strangers::{READ_PAST_JSON, ReadsPastJson, strangers};
 pub(crate) use tokens::{
     Attribute, after_prelude, group, is_cfg_test, is_ident, is_punct, item_end, line, trees,
 };
-use tokens::{declared_module, derived, lone_colon, suppresses, type_end};
+use tokens::{
+    declared_module, declares_constant, derived, identifier, lone_colon, suppresses, type_end,
+};
 
 /// Which rule a finding breaks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Rule {
     /// A lint suppressed with `#[allow]` or `#[expect]`.
     Suppressed,
-    /// `unwrap(`, `expect(`, `panic!` or `todo!` outside `#[cfg(test)]`.
+    /// A way to stop the process outside `#[cfg(test)]`: `unwrap`,
+    /// `expect`, `unwrap_err`, `expect_err` or `unwrap_unchecked`, called
+    /// or named as a path; `panic!`, `todo!`, `unreachable!`,
+    /// `unimplemented!`, and `assert!`, `assert_eq!`, `assert_ne!` or
+    /// their `debug_` forms outside a constant; `process::exit` or
+    /// `process::abort`.
     Stops,
     /// `unsafe` where it is forbidden, or without its `// SAFETY:` line, or
     /// a crate that does not forbid it.
@@ -159,43 +173,6 @@ const SECRET_TYPES: &[&str] = &["Secret", "SecretText"];
 /// finding, so a type cannot take the name to pass.
 const BUILT_OVER_SECRETS: &[&str] = &["Credential"];
 
-/// `serde_json`'s readers of a text or of bytes, which keep the later of
-/// two members with one key where other readers keep the first.
-const READERS: &[&str] = &["from_str", "from_slice", "from_reader"];
-
-/// A crate of the kit that may read JSON with `serde_json`'s own readers,
-/// and why.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ReadsPastJson {
-    /// The crate's package name.
-    pub name: &'static str,
-    /// Why a text it reads that way says one thing to every reader.
-    pub why: &'static str,
-}
-
-/// The crates of the kit that read JSON with `serde_json`'s own readers.
-/// Every other crate of the kit reads a text through `lunarlight-json`, and
-/// a crate listed here that reads none that way is a finding, so the list
-/// never holds one it need not.
-pub const READ_PAST_JSON: &[ReadsPastJson] = &[
-    ReadsPastJson {
-        name: "lunarlight-json",
-        why: "it is the reader of a stranger's text: `strict` hands serde what its bounded reader let through, and asks serde alone whether a text is JSON before it names the member a type did not read",
-    },
-    ReadsPastJson {
-        name: "lunarlight-problem",
-        why: "it stands below `json`, whose errors convert into a `Problem`; it reads the index of codes it writes itself, and holds an extension member's value as the text it was given, reading nothing out of it",
-    },
-    ReadsPastJson {
-        name: "lunarlight-cassette",
-        why: "it reads the cassettes a test recorded and compares and scrubs their bodies, which a test hands back and nothing acts on",
-    },
-    ReadsPastJson {
-        name: "lunarlight-testkit",
-        why: "it reads the vectors of the workspace, which the workspace writes and the schema of `vectors/` holds",
-    },
-];
-
 /// Judges one file's text.
 ///
 /// `file` is only the name findings carry. `unsafe_allowed` is the answer
@@ -210,8 +187,11 @@ pub const READ_PAST_JSON: &[ReadsPastJson] = &[
 ///
 /// - a module file reached through `#[path]`, or declared `#[cfg(test)]`
 ///   inside an inline module, is judged as shipped code;
-/// - `unwrap` and `expect` are refused as calls whatever they are called
-///   on, so a type here cannot have a method of its own by either name;
+/// - `unwrap`, `expect` and the rest of their kind are refused as calls
+///   and as paths whatever they are called on, so a type here cannot have
+///   a method of its own by any of those names; and `process` imported
+///   under another name, as `use std::process as p;`, hides `p::exit`,
+///   though a `use` of `process::exit` itself is refused;
 /// - a credential held in a field of a tuple struct, or in a field or a
 ///   variant whose name is none of the listed words, is not recognised;
 /// - a type built over a secret, such as `Credential`, is known by its
@@ -226,7 +206,7 @@ pub fn scan(file: &str, text: &str, unsafe_allowed: bool) -> Scan {
         scan: Scan::default(),
     };
     match text.parse::<TokenStream>() {
-        Ok(stream) => scanner.level(&trees(stream), false, true),
+        Ok(stream) => scanner.level(&trees(stream), false, false, true),
         Err(error) => scanner.find(
             1,
             Rule::Unreadable,
@@ -260,8 +240,8 @@ pub fn forbids_unsafe(text: &str) -> bool {
 /// that is not in it, as the targets of a fuzz harness do. So is its
 /// manifest, which must take the workspace's lints, and its crate roots,
 /// which must forbid `unsafe`. `table` says which crates may hold `unsafe`
-/// and which may stop the process; a crate it does not place may do
-/// neither.
+/// and which may stop the process, everywhere or in the files their row
+/// lists; a crate it does not place may do neither.
 ///
 /// # Errors
 ///
@@ -280,81 +260,55 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
             found.extend(forbidding(workspace, package, unsafe_allowed)?);
         }
         let files = read_sources(package)?;
-        found.extend(
-            judge(&files, unsafe_allowed, &|path| workspace.label(path))
-                .into_iter()
-                .filter(|finding| finding.rule != Rule::Strangers)
-                .filter(|finding| !(stops_allowed && finding.rule == Rule::Stops)),
-        );
+        let judged: Vec<Finding> = judge(&files, unsafe_allowed, &|path| workspace.label(path))
+            .into_iter()
+            .filter(|finding| finding.rule != Rule::Strangers)
+            .collect();
+        let listed: Vec<String> = table
+            .stops_in(&package.name)
+            .iter()
+            .map(|file| workspace.label(&package.directory.join(file)))
+            .collect();
+        found.extend(allowed_stops(judged, stops_allowed, &listed, table.file));
     }
     Ok(found)
 }
 
-/// Every place a crate of `kit` reads JSON with `serde_json::from_str`,
-/// `from_slice` or `from_reader` outside test code, unless `listed` names
-/// it; and every crate `listed` names that reads none so, which is to come
-/// off the list. The workspace's own call passes [`READ_PAST_JSON`].
-///
-/// A stranger's text that names a member twice says two things: `serde_json`
-/// keeps the later of the two and other readers the first, so a browser's
-/// origin, a key or a token is another to each. `lunarlight_json::strict::unique`
-/// refuses one, within the caller's limits, before serde reads it.
-///
-/// What it reads is `serde_json::` followed by a reader, called or imported,
-/// alone or among others in braces, and `::serde_json::` alike. It does not
-/// see `serde_json` imported under another name, a reader imported in a
-/// nested brace, or `serde_json::Deserializer`, which a reader of its own
-/// is built on.
-///
-/// # Errors
-///
-/// When a source file or a directory cannot be read.
-pub fn strangers(
-    workspace: &Workspace,
-    kit: &[&str],
-    listed: &[ReadsPastJson],
-) -> Result<Vec<Finding>, ReadError> {
-    let mut found = Vec::new();
-    for package in &workspace.packages {
-        if !kit.contains(&package.name.as_str()) {
-            continue;
-        }
-        let read: Vec<Finding> =
-            judge(&read_sources(package)?, true, &|path| workspace.label(path))
-                .into_iter()
-                .filter(|finding| finding.rule == Rule::Strangers)
-                .collect();
-        let excepted = listed.iter().any(|entry| entry.name == package.name);
-        match (excepted, read.is_empty()) {
-            (false, _) => found.extend(read),
-            (true, false) => {}
-            (true, true) => found.push(Finding {
-                file: workspace.label(&package.directory.join("Cargo.toml")),
-                line: 1,
-                rule: Rule::Strangers,
-                what: format!(
-                    "is listed as reading JSON with `serde_json` itself, and reads none so; take `{}` off the list",
-                    package.name
-                ),
-            }),
-        }
-    }
-    for entry in listed {
-        let placed = kit.contains(&entry.name)
-            && workspace
-                .packages
+/// What of a crate's findings `judged` stands, where its row lets it stop
+/// the process everywhere, `everywhere`, or in the files `listed`, each
+/// written as a finding names its file. A listed file in which nothing
+/// stops the process is a finding of its own, so that the row is mended
+/// before it lets in what no one has read; `table` is the file the row is
+/// in.
+fn allowed_stops(
+    judged: Vec<Finding>,
+    everywhere: bool,
+    listed: &[String],
+    table: &str,
+) -> Vec<Finding> {
+    let idle: Vec<Finding> = listed
+        .iter()
+        .filter(|file| {
+            !judged
                 .iter()
-                .any(|package| package.name == entry.name);
-        if !placed {
-            found.push(Finding {
-                file: entry.name.to_owned(),
-                line: 1,
-                rule: Rule::Strangers,
-                what: "is listed as reading JSON with `serde_json` itself, and is no crate of the kit; take it off the list".to_owned(),
-            });
-        }
-    }
-    Ok(found)
+                .any(|finding| finding.rule == Rule::Stops && finding.file == **file)
+        })
+        .map(|file| Finding {
+            file: file.clone(),
+            line: 1,
+            rule: Rule::Stops,
+            what: format!(
+                "stops nothing, and its crate's row lets it stop the process; take it out of `stops_in` in {table}"
+            ),
+        })
+        .collect();
+    judged
+        .into_iter()
+        .filter(|finding| {
+            !(finding.rule == Rule::Stops && (everywhere || listed.contains(&finding.file)))
+        })
+        .chain(idle)
+        .collect()
 }
 
 /// Every source file of a package, sorted: all of its `src/`, and for each
@@ -569,13 +523,17 @@ impl Scanner<'_> {
     }
 
     /// Reads one nesting level of tokens. `top` is the file's own level,
-    /// where a declared test module names a file beside this one.
+    /// where a declared test module names a file beside this one, and
+    /// `in_const` says the compiler evaluates the level as it builds.
     ///
     /// Each turn moves on by a token at least, so there are no more turns
     /// than tokens. The loop is bounded by that count rather than by the
     /// index alone, so a reading that ever fell back or stood still would
     /// end, with what it found so far, rather than turn for ever.
-    fn level(&mut self, tokens: &[TokenTree], in_test: bool, top: bool) {
+    fn level(&mut self, tokens: &[TokenTree], in_test: bool, in_const: bool, top: bool) {
+        // Within a `const` or a `static` item, from its name to the `;`
+        // that ends it.
+        let mut item = false;
         let mut at = 0;
         for _ in 0..tokens.len() {
             let Some(tree) = tokens.get(at) else {
@@ -585,10 +543,27 @@ impl Scanner<'_> {
                 at = self.attribute(tokens, &attribute, top);
                 continue;
             }
+            item = (item && !is_punct(Some(tree), ';')) || declares_constant(tokens, at);
+            let evaluated = in_const || item;
             match tree {
-                TokenTree::Group(inner) => self.level(&trees(inner.stream()), in_test, false),
+                TokenTree::Group(inner) => {
+                    let block = inner.delimiter() == Delimiter::Brace
+                        && is_ident(
+                            at.checked_sub(1).and_then(|before| tokens.get(before)),
+                            "const",
+                        );
+                    self.level(&trees(inner.stream()), in_test, evaluated || block, false);
+                }
                 TokenTree::Ident(ident) => {
-                    self.ident(tokens, at, &ident.to_string(), line(tree), in_test);
+                    let name = ident.to_string();
+                    self.ident(
+                        tokens,
+                        at,
+                        identifier(&name),
+                        line(tree),
+                        in_test,
+                        evaluated,
+                    );
                 }
                 TokenTree::Punct(_) | TokenTree::Literal(_) => {}
             }
@@ -609,7 +584,12 @@ impl Scanner<'_> {
         if is_cfg_test(&attribute.body) {
             if attribute.inner {
                 self.scan.wholly_test |= top;
-                self.level(tokens.get(attribute.next..).unwrap_or_default(), true, top);
+                self.level(
+                    tokens.get(attribute.next..).unwrap_or_default(),
+                    true,
+                    false,
+                    top,
+                );
                 return tokens.len();
             }
             if let Some(end) = item_end(tokens, attribute.next) {
@@ -617,7 +597,7 @@ impl Scanner<'_> {
                 if top && let Some(name) = declared_module(item) {
                     self.scan.test_modules.push(name);
                 }
-                self.level(item, true, false);
+                self.level(item, true, false, false);
                 return end;
             }
         }
@@ -631,67 +611,94 @@ impl Scanner<'_> {
         attribute.next
     }
 
-    fn ident(&mut self, tokens: &[TokenTree], at: usize, name: &str, line: usize, in_test: bool) {
-        let previous = at.checked_sub(1).and_then(|before| tokens.get(before));
+    /// Judges an identifier, `name` as [`identifier`] reads it. A test
+    /// may stop the process, and an assertion the compiler evaluates
+    /// stops a build, not a process.
+    fn ident(
+        &mut self,
+        tokens: &[TokenTree],
+        at: usize,
+        name: &str,
+        line: usize,
+        in_test: bool,
+        in_const: bool,
+    ) {
         let next = tokens.get(at + 1);
         match name {
             "struct" | "enum" | "union" if !in_test => self.built_over(tokens, at),
             "type" if !in_test => self.alias(tokens, at),
-            "unwrap" | "expect" => {
-                let called = group(next, Delimiter::Parenthesis).is_some();
-                if called && !in_test && !is_ident(previous, "fn") {
-                    self.find(
-                        line,
-                        Rule::Stops,
-                        format!("`{name}(` outside #[cfg(test)]; answer an error value instead"),
-                    );
-                }
-            }
-            "panic" | "todo" => {
-                let invoked =
-                    is_punct(next, '!') && matches!(tokens.get(at + 2), Some(TokenTree::Group(_)));
-                if invoked && !in_test {
-                    self.find(
-                        line,
-                        Rule::Stops,
-                        format!("`{name}!` outside #[cfg(test)]; answer an error value instead"),
-                    );
-                }
-            }
             "unsafe" => self.unsafe_at(next, line),
             "serde_json" if !in_test => self.read_past_json(tokens, at, line),
+            _ if in_test => {}
+            "unwrap" | "expect" | "unwrap_err" | "expect_err" | "unwrap_unchecked" => {
+                self.unwrapping(tokens, at, name, line);
+            }
+            "panic" | "todo" | "unreachable" | "unimplemented" => {
+                self.stopping(tokens, at, name, line);
+            }
+            "assert" | "assert_eq" | "assert_ne" | "debug_assert" | "debug_assert_eq"
+            | "debug_assert_ne"
+                if !in_const =>
+            {
+                self.stopping(tokens, at, name, line);
+            }
+            "process" => self.exiting(tokens, at, line),
             _ => {}
         }
     }
 
-    /// Judges the path that starts at `serde_json`, at `at`: a reader of
-    /// [`READERS`] called by its path or imported, alone or among others in
-    /// braces.
-    fn read_past_json(&mut self, tokens: &[TokenTree], at: usize, line: usize) {
-        if !(is_punct(tokens.get(at + 1), ':') && is_punct(tokens.get(at + 2), ':')) {
-            return;
-        }
-        let named = match tokens.get(at + 3) {
-            Some(TokenTree::Group(inner)) if inner.delimiter() == Delimiter::Brace => {
-                trees(inner.stream())
-            }
-            Some(tree) => vec![tree.clone()],
-            None => Vec::new(),
-        };
-        for tree in &named {
-            let TokenTree::Ident(reader) = tree else {
-                continue;
+    /// Judges `unwrap`, `expect` or one of their kind at `at`: refused
+    /// where it is called, or named as a path, `Option::unwrap`, which
+    /// hands it on to be called. A function of that name declared here
+    /// is passed over.
+    fn unwrapping(&mut self, tokens: &[TokenTree], at: usize, name: &str, line: usize) {
+        let before = |back: usize| at.checked_sub(back).and_then(|from| tokens.get(from));
+        let called = group(tokens.get(at + 1), Delimiter::Parenthesis).is_some();
+        let named = is_punct(before(1), ':') && is_punct(before(2), ':');
+        if (called || named) && !is_ident(before(1), "fn") {
+            let written = if called {
+                format!("{name}(")
+            } else {
+                format!("::{name}")
             };
-            let reader = reader.to_string();
-            if READERS.contains(&reader.as_str()) {
-                self.find(
-                    line,
-                    Rule::Strangers,
-                    format!(
-                        "`serde_json::{reader}` reads JSON past `json`'s reader of a stranger's text, which keeps one of two members with one key; read it with `lunarlight_json::strict::unique`"
-                    ),
-                );
-            }
+            self.find(
+                line,
+                Rule::Stops,
+                format!("`{written}` outside #[cfg(test)]; answer an error value instead"),
+            );
+        }
+    }
+
+    /// Judges a macro that stops the process, whose name is at `at`:
+    /// refused where it is invoked, `name!(…)`.
+    fn stopping(&mut self, tokens: &[TokenTree], at: usize, name: &str, line: usize) {
+        let invoked = is_punct(tokens.get(at + 1), '!')
+            && matches!(tokens.get(at + 2), Some(TokenTree::Group(_)));
+        if invoked {
+            self.find(
+                line,
+                Rule::Stops,
+                format!("`{name}!` outside #[cfg(test)]; answer an error value instead"),
+            );
+        }
+    }
+
+    /// Judges `process` at `at`: refused where it is followed by `::exit`
+    /// or `::abort`, or by a `::{…}` that names either, as a `use` does.
+    fn exiting(&mut self, tokens: &[TokenTree], at: usize, line: usize) {
+        let path = is_punct(tokens.get(at + 1), ':') && is_punct(tokens.get(at + 2), ':');
+        let ends = |tree: Option<&TokenTree>| is_ident(tree, "exit") || is_ident(tree, "abort");
+        let after = tokens.get(at + 3);
+        let named = ends(after)
+            || group(after, Delimiter::Brace)
+                .is_some_and(|names| names.iter().any(|name| ends(Some(name))));
+        if path && named {
+            self.find(
+                line,
+                Rule::Stops,
+                "`process::exit` or `process::abort` outside #[cfg(test)]; return an `ExitCode` from `main`, or answer an error value"
+                    .to_owned(),
+            );
         }
     }
 
@@ -964,6 +971,7 @@ fn holds_secret(kept: &[TokenTree], built: bool) -> bool {
 
 mod address;
 mod plain;
+mod strangers;
 mod tokens;
 
 #[cfg(test)]

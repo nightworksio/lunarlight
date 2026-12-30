@@ -24,6 +24,16 @@ const ITEM_KEYWORDS: &[&str] = &[
     "use",
 ];
 
+/// The words Rust reserves, which a raw identifier, `r#type`, is written
+/// to use as a name. Any other identifier written raw is the plain one.
+const KEYWORDS: &[&str] = &[
+    "Self", "abstract", "as", "async", "await", "become", "box", "break", "const", "continue",
+    "crate", "do", "dyn", "else", "enum", "extern", "false", "final", "fn", "for", "gen", "if",
+    "impl", "in", "let", "loop", "macro", "match", "mod", "move", "mut", "override", "priv", "pub",
+    "ref", "return", "self", "static", "struct", "super", "trait", "true", "try", "type", "typeof",
+    "unsafe", "unsized", "use", "virtual", "where", "while", "yield",
+];
+
 /// An attribute: `#[…]` or `#![…]`.
 pub(crate) struct Attribute {
     /// Whether it is written `#![…]`, and so applies to what encloses it.
@@ -62,8 +72,31 @@ pub(crate) fn line(tree: &TokenTree) -> usize {
     tree.span().start().line
 }
 
+/// Whether `tree` is the identifier `name`, written plain or raw:
+/// `r#unwrap` is `unwrap`. A raw identifier is never the keyword it
+/// spells, so `r#type` is not `type`.
 pub(crate) fn is_ident(tree: Option<&TokenTree>, name: &str) -> bool {
-    matches!(tree, Some(TokenTree::Ident(ident)) if ident == name)
+    matches!(tree, Some(TokenTree::Ident(ident)) if identifier(&ident.to_string()) == name)
+}
+
+/// The identifier `written` names: `r#name` is `name`, unless `name` is a
+/// keyword, which a raw identifier is written to not be.
+pub(crate) fn identifier(written: &str) -> &str {
+    match written.strip_prefix("r#") {
+        Some(name) if !KEYWORDS.contains(&name) => name,
+        _ => written,
+    }
+}
+
+/// Whether the token at `at` starts what a `const` or a `static` item
+/// declares, `const NAME: …` or `static NAME: …`, all of which the
+/// compiler evaluates as it builds. A `const` parameter, `<const N: usize>`
+/// or `, const N: usize`, is no item, nor is the `static` of a lifetime.
+pub(super) fn declares_constant(tokens: &[TokenTree], at: usize) -> bool {
+    let previous = at.checked_sub(1).and_then(|before| tokens.get(before));
+    let keyword = is_ident(tokens.get(at), "const") || is_ident(tokens.get(at), "static");
+    let item = !is_punct(previous, '<') && !is_punct(previous, ',') && !is_punct(previous, '\'');
+    keyword && item && lone_colon(tokens.get(at + 2))
 }
 
 pub(crate) fn is_punct(tree: Option<&TokenTree>, character: char) -> bool {

@@ -13,6 +13,8 @@ pub(super) const MOTH: &[Component] = &[
     // from them through `serde` and `serde_json`.
     Component {
         outside: Some(&["http", "serde", "serde_json"]),
+        // The handler the conformance suite asks to panic.
+        stops_in: &["src/conformance/panicking.rs"],
         ..core("lunarlight-moth", Layer::Moth)
     },
     // Its feature crates, each a part an application may leave out, built

@@ -157,12 +157,19 @@ pub struct Row<L> {
     /// Which of the workspace's bans on ambient I/O it is under, and so
     /// whether it carries a `clippy.toml` of its own.
     pub bans: Bans,
-    /// Whether its code may stop the process with `unwrap`, `expect`,
-    /// `panic!` or `todo!`. A fuzz target reports a fault by reaching one.
-    /// A crate that may is not asked to take the workspace's lints, which
-    /// deny them, nor to forbid `unsafe` at its roots; every `unsafe` it
-    /// writes is still refused where it stands.
+    /// Whether its code may stop the process in any of the ways
+    /// [`crate::source::Rule::Stops`] names. A fuzz target reports a fault
+    /// by reaching one. A crate that may is not asked to take the
+    /// workspace's lints, which deny them, nor to forbid `unsafe` at its
+    /// roots; every `unsafe` it writes is still refused where it stands.
     pub stops_allowed: bool,
+    /// The files of the crate, each written from the crate's directory,
+    /// whose code may stop the process all the same: a fixture whose
+    /// purpose is to stop it, such as a handler that panics so that a
+    /// test sees a host catch it. Every other rule holds there, and a file
+    /// listed here that stops nothing is a finding, so the list cannot
+    /// outlive what it lets in.
+    pub stops_in: &'static [&'static str],
     /// Who writes its README.
     pub readme: Readme,
     /// The outside crates it may name as a normal or a build dependency,
@@ -195,6 +202,7 @@ impl<L> Row<L> {
             unsafe_allowed: false,
             bans: Bans::Workspace,
             stops_allowed: false,
+            stops_in: &[],
             readme: Readme::CrateDoc,
             outside: None,
         }
@@ -382,6 +390,9 @@ pub(crate) struct Fact {
     pub bans: Bans,
     /// Whether its code may stop the process.
     pub stops_allowed: bool,
+    /// The files whose code may stop the process all the same,
+    /// [`Row::stops_in`].
+    pub stops_in: &'static [&'static str],
     /// Who writes its README.
     pub readme: Readme,
 }
@@ -432,6 +443,12 @@ impl Facts {
         self.row(name).is_some_and(|row| row.stops_allowed)
     }
 
+    /// The files of `name` whose code may stop the process all the same. A
+    /// crate the table does not place has none.
+    pub(crate) fn stops_in(&self, name: &str) -> &'static [&'static str] {
+        self.row(name).map_or(&[], |row| row.stops_in)
+    }
+
     /// The bans `name` is under. A crate the table does not place is under
     /// every one.
     pub(crate) fn bans(&self, name: &str) -> Bans {
@@ -476,6 +493,7 @@ impl<L> Table<L> {
                     unsafe_allowed: row.unsafe_allowed,
                     bans: row.bans,
                     stops_allowed: row.stops_allowed,
+                    stops_in: row.stops_in,
                     readme: row.readme,
                 })
                 .collect(),
@@ -547,6 +565,7 @@ mod tests {
         },
         Row {
             stops_allowed: true,
+            stops_in: &["src/stops.rs"],
             adapters: &["b"],
             tested_over: &["e"],
             ..Row::new("c", 1, Role::Core)
@@ -599,6 +618,7 @@ mod tests {
         assert!(!row.unsafe_allowed);
         assert_eq!(row.bans, Bans::Workspace);
         assert!(!row.stops_allowed);
+        assert_eq!(row.stops_in.len(), 0);
         assert_eq!(row.readme, Readme::CrateDoc);
         assert_eq!(row.outside, None);
     }
@@ -779,6 +799,7 @@ mod tests {
                 unsafe_allowed: true,
                 bans: Bans::Own,
                 stops_allowed: false,
+                stops_in: &[],
                 readme: Readme::ByHand,
             })
         );
@@ -801,6 +822,9 @@ mod tests {
         assert!(facts.stops_allowed("c"));
         assert!(!facts.stops_allowed("b"));
         assert!(!facts.stops_allowed("z"));
+        assert_eq!(facts.stops_in("c"), ["src/stops.rs"]);
+        assert_eq!(facts.stops_in("b").len(), 0);
+        assert_eq!(facts.stops_in("z").len(), 0);
     }
 
     #[test]
