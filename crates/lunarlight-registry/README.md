@@ -4,11 +4,11 @@ Layer 2, engines: package registries as requests and answers, for the
 versions of a package on npm, crates.io, Packagist, a Python index and
 Docker Hub, and the packages of a namespace on the four that list one.
 
-Nothing here sends a request. A `Flow` asks for each request it needs
-sent and reads each answer, so the same code runs on any client, in any
-runtime and against a recording: `run` sends each request through an
-`Http`, and a caller that sends in its own way
-answers the flow itself.
+Nothing here sends a request. A `Flow` asks for each request it needs sent
+and reads each answer, so the same code runs on any client, in any runtime
+and against a recording: `lunarlight-http`'s `run`
+sends each request through an `Http`, and a caller
+that sends in its own way answers the flow itself.
 
 ```rust
 use lunarlight_registry::{Api, Flow, Registry};
@@ -20,7 +20,7 @@ assert_eq!(
     first.url.expose().as_str(),
     "https://crates.io/api/v1/crates/jiff/versions?per_page=100&sort=date"
 );
-// `lunarlight_registry::run(versions, &client).await` reads them, and
+// `lunarlight_http::run(versions, &client).await` reads them, and
 // `Releases::highest(false)` is the highest stable one.
 ```
 
