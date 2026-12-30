@@ -1,6 +1,6 @@
 # lunarlight-store-dynamodb
 
-Layer 3, edges, adapter: the key-value port over an Amazon DynamoDB table.
+Layer 3, edges, backend: the key-value port over an Amazon DynamoDB table.
 
 `DynamoDb` is a `Kv` that calls DynamoDB's own API
 through any `Http` and signs each request itself,
