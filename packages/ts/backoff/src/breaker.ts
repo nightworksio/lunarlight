@@ -199,7 +199,8 @@ const KEPT: ReadonlySet<string> = new Set([
  * - A failure about the {@link Target} the last counted failure was about is not counted again, and
  *   a trial that fails that way proves nothing: the next request is the trial.
  * - A refusal for a rate limit opens it at once, for as long as the service asked, held to the
- *   longest pause, or for the next pause where it named no wait.
+ *   longest pause, or for the next pause where it named no wait. A wait it names of no time says to
+ *   ask again at once, and leaves the breaker as it is, handing on the trial it was.
  * - A failure that comes in while it is open, from a request let through before it opened, is
  *   passed over; a late refusal for a rate limit still extends the pause.
  * - A request that was never sent says nothing of the service, and gives back the trial it held.
@@ -311,11 +312,19 @@ export class Breaker {
             case 'untold':
                 return trial ? this.#givenBack() : this;
             case 'throttled': {
-                const named = outcome.after;
+                const named =
+                    outcome.after === undefined
+                        ? undefined
+                        : checked(outcome.after, 'the wait a rate limit names');
+                // A wait of no time asks for none: the service may be asked again at once, so
+                // nothing is paused, and the trial it was is handed on.
+                if (named === 0) {
+                    return trial ? this.#givenBack() : this;
+                }
                 const pause =
                     named === undefined
                         ? trip.pause.wait(this.#trips, drawn)
-                        : Math.min(checked(named, 'the wait a rate limit names'), trip.longest());
+                        : Math.min(named, trip.longest());
                 return this.#opened(at, pause, trial, this.#failures, this.#target);
             }
             case 'failed':

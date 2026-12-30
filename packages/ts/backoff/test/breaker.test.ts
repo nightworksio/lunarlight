@@ -98,6 +98,16 @@ test('a trial untold, or failed about the target the breaker opened on, gives it
     expect(asked(counted, 0, { kind: 'untold' })).toBe(counted);
 });
 
+test('a rate limit that names no time leaves it as it is and hands the trial on', () => {
+    const counted = asked(Breaker.CLOSED, 0, failedAbout('a'));
+    expect(asked(counted, 1, { kind: 'throttled', after: 0 })).toBe(counted);
+    expect(asked(counted, 1, { kind: 'throttled', after: 1 }).openUntil).toBe(2);
+    const trial = opened().admit(trip, 10_000);
+    const back = trial.breaker.settle(trip, trial, { kind: 'throttled', after: 0 }, 10_000);
+    expect([back.trips, back.openUntil, back.trialUntil]).toEqual([1, 10_000, undefined]);
+    expect(back.admit(trip, 10_001).kind).toBe('trial');
+});
+
 test('a closed breaker counts failures about another target, and nothing else', () => {
     let breaker = Breaker.CLOSED;
     for (let i = 0; i < 5; i++) {
