@@ -1,6 +1,13 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "bindings/bridge", "bindings/c", "bindings/wasm", "bindings/wit"]
+members = [
+  "crates/*",
+  "bindings/bridge",
+  "bindings/c",
+  "bindings/wasm",
+  "bindings/wit",
+  "bindings/wit/component",
+]
 # Every workspace of its own that lunarlight-arch's table lists stands apart
 # from this one (ADR-0006). The fuzz harness builds on nightly with a
 # sanitizer and must not inherit the lints below, since reaching a panic is
@@ -213,6 +220,8 @@ lunarlight-webhook-sender = { path = "crates/lunarlight-webhook-sender", version
 lunarlight-webauthn = { path = "crates/lunarlight-webauthn", version = "0.0.0" }
 lunarlight-webpush = { path = "crates/lunarlight-webpush", version = "0.0.0" }
 lunarlight-withheld = { path = "crates/lunarlight-withheld", version = "0.0.0" }
+# The engines as a WIT world, which `lunarlight-wit-component` exports.
+lunarlight-wit = { path = "bindings/wit" }
 lunarlight-workflow = { path = "crates/lunarlight-workflow", version = "0.0.0" }
 lunarlight-wrangler = { path = "crates/lunarlight-wrangler", version = "0.0.0" }
 lunarlight-xml = { path = "crates/lunarlight-xml", version = "0.0.0" }

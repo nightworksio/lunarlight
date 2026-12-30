@@ -5084,6 +5084,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-wit-component"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-wit",
+]
+
+[[package]]
 name = "lunarlight-workflow"
 version = "0.0.0"
 dependencies = [
