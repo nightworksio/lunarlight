@@ -1,0 +1,15 @@
+{
+  "component": "bytes",
+  "case": "decimal/a-digit-outside-ascii",
+  "input": {
+    "decimal": "1٣",
+    "most": "100"
+  },
+  "expect": {
+    "ok": {
+      "digits": false,
+      "leading": 1,
+      "value": null
+    }
+  }
+}

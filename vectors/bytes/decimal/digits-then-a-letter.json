@@ -1,0 +1,15 @@
+{
+  "component": "bytes",
+  "case": "decimal/digits-then-a-letter",
+  "input": {
+    "decimal": "2026a",
+    "most": "9999"
+  },
+  "expect": {
+    "ok": {
+      "digits": false,
+      "leading": 4,
+      "value": null
+    }
+  }
+}
