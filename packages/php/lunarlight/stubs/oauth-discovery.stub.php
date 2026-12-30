@@ -1,12 +1,13 @@
 <?php
 
 // The classes ext-lunarlight registers for `oauth`, as PHP declares them, for an analysis and for
-// an editor, under `Lunarlight\OAuth\`: where an issuer's metadata is published, the metadata, and
-// a provider's keys. The stubs of `oauth` are a file for each part of it, `oauth.stub.php` and
-// `oauth-<part>.stub.php`. A plain value is a `readonly` property, which the extension serves by a
-// getter, and a token, a code, a secret or an assertion leaves through a method alone, as a
-// `Secret`. It is never loaded: the extension defines these classes. The extension's
-// `tests/StubTest.php` holds each class, property and method here to the extension's own.
+// an editor, under `Lunarlight\OAuth\`: where an issuer's metadata is published, the metadata, a
+// provider's keys, and the metadata kept. The stubs of `oauth` are a file for each part of it,
+// `oauth.stub.php` and `oauth-<part>.stub.php`. A plain value is a `readonly` property, which the
+// extension serves by a getter, and a token, a code, a secret or an assertion leaves through a
+// method alone, as a `Secret`. It is never loaded: the extension defines these classes. The
+// extension's `tests/StubTest.php` holds each class, property and method here to the extension's
+// own.
 
 declare(strict_types=1);
 
@@ -310,6 +311,100 @@ namespace Lunarlight\OAuth {
             Secret $token,
             Clock|ClockInterface|null $clock = null,
         ): JwkSet {
+        }
+    }
+
+    /**
+     * An issuer's metadata, fetched from where its `WellKnown` says. It is kept for as long as its
+     * answer's `Cache-Control` says, within `LEAST` and `MOST` seconds, and fetched no sooner than
+     * `BETWEEN` seconds after the last fetch. Where a fetch fails, the metadata kept is used until it
+     * is `LAST` seconds old, so a provider out of reach for a while stops no sign-in. It sends nothing
+     * itself: each request goes through the callable handed to `metadata()`. Its builders answer new
+     * metadata with nothing fetched yet.
+     */
+    final class ProviderMetadata
+    {
+        /** The fewest seconds metadata is kept, whatever its answer says. */
+        public const int LEAST = 300;
+
+        /** The most seconds metadata is kept, whatever its answer says. */
+        public const int MOST = 86400;
+
+        /**
+         * How many seconds old metadata grows before it is used no more, though none other could be
+         * fetched.
+         */
+        public const int LAST = 604800;
+
+        /** The fewest seconds between two fetches of the metadata. */
+        public const int BETWEEN = 30;
+
+        /** The issuer whose metadata it is. */
+        public readonly string $issuer;
+
+        /** Where it is fetched from. */
+        public readonly string $url;
+
+        /**
+         * The metadata of `issuer`, published where `well_known` says, at
+         * `/.well-known/openid-configuration` where it is left out.
+         *
+         * @throws OAuthError of `bad_url` where `issuer` is not one a credential may be sent to, or
+         *                    has a query or a fragment
+         */
+        public function __construct(string $issuer, ?WellKnown $well_known = null)
+        {
+        }
+
+        /**
+         * The same metadata, kept for `least` seconds at least.
+         *
+         * @throws ValueError where it is below zero
+         */
+        public function least(int $least): self
+        {
+        }
+
+        /**
+         * The same metadata, kept for `most` seconds at most.
+         *
+         * @throws ValueError where it is below zero
+         */
+        public function most(int $most): self
+        {
+        }
+
+        /**
+         * The same metadata, used no more once it is `last` seconds old.
+         *
+         * @throws ValueError where it is below zero
+         */
+        public function last(int $last): self
+        {
+        }
+
+        /**
+         * The same metadata, fetched no sooner than `between` seconds after the last fetch.
+         *
+         * @throws ValueError where it is below zero
+         */
+        public function between(int $between): self
+        {
+        }
+
+        /**
+         * The issuer's metadata, the kept one or fetched where that is due, sending through `send`,
+         * a callable that takes a `Lunarlight\Http\Request` and answers its
+         * `Lunarlight\Http\Response`, at the time `clock` tells, or PHP's own where it is left out.
+         *
+         * @throws OAuthError where it could not be fetched and none is kept that is younger than
+         *                    `LAST`: of `unanswered` where nothing answered, with what `send` threw
+         *                    before it, and as `Metadata::read()` throws for the answer
+         * @throws TypeError where `send` is no callable or answered no `Response`, or the clock is
+         *                   of another type
+         */
+        public function metadata(callable $send, Clock|ClockInterface|null $clock = null): Metadata
+        {
         }
     }
 }
