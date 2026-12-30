@@ -50,8 +50,9 @@ if (answer.isGone()) {
   it is read within 2048 bytes of UTF-8, over `https` only, with a host
   and no login or fragment; a subscription's JSON within 4096 bytes and
   127 arrays and objects open at once, as Rust reads it, the last of a
-  member written twice read. Which push services to post to is the
-  caller's to say, by `Endpoint.host()`.
+  member written twice read. `Endpoint.service()` says which of
+  `PUSH_SERVICES`, the push services browsers subscribe through, it is
+  at, and `Subscription.known()` refuses one at none of them.
 - `Answer.read` names the answer `created` (any `2xx`), `gone` (`404`,
   `410`), `too_large` (`413`), `rate_limited` (`429`), `unauthorized`
   (`401`, `403`) or `other`, with the `Retry-After` of a rate limit or
