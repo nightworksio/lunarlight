@@ -7,6 +7,8 @@
 // backreferences and Unicode properties are refused too: each needs a machine that is not linear in
 // the text, or tables this reader does not carry.
 
+import { append } from '@nightworksio/lunarlight-shared';
+
 import { type Assertion, Class, type Range } from './class.ts';
 
 /**
@@ -414,7 +416,7 @@ class Reader {
             } else if ('one' in atom) {
                 ranges.push([atom.one, atom.one]);
             } else {
-                ranges.push(...atom.set.ranges);
+                append(ranges, atom.set.ranges);
             }
         }
         const set = Class.of(ranges);
