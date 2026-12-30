@@ -416,7 +416,7 @@ function joined(headers: Headers, name: string): string {
 }
 
 /** `value` with each line break that space follows, and the space around it, made one space. */
-function unfolded(value: string): string {
+export function unfolded(value: string): string {
     let out = '';
     let rest = value;
     for (;;) {

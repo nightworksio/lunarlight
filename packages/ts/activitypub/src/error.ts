@@ -26,6 +26,7 @@ type Plain =
     | 'misdirected'
     | 'algorithm'
     | 'forged'
+    | 'keyless'
     | 'impersonated'
     | 'signature'
     | 'bad_resource'
@@ -54,6 +55,7 @@ const SAID: Readonly<Record<Plain, () => Message>> = {
     misdirected: messages.kindMisdirected,
     algorithm: messages.kindAlgorithm,
     forged: messages.kindForged,
+    keyless: messages.kindKeyless,
     impersonated: messages.kindImpersonated,
     signature: messages.kindSignature,
     bad_resource: messages.kindBadResource,

@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 import { tables } from '../../tools/files.ts';
 import { BYTES, DEPTH, Limits, MOST_COUNT, MOST_DIGEST } from '../src/index.ts';
 import { NAME } from '../src/inbox.ts';
-import { MOST_ANSWER_BYTES } from '../src/outbox.ts';
+import { LABEL, MOST_ANSWER_BYTES } from '../src/outbox.ts';
 import { MOST_RESOURCE } from '../src/webfinger.ts';
 
 test('the default limits are the Rust crate’s', () => {
@@ -17,9 +17,10 @@ test('the default limits are the Rust crate’s', () => {
     expect(tables('activitypub')['LIMITS']).toEqual({ bytes: BYTES, depth: DEPTH });
 });
 
-test('each fixed bound, and what a name begins with, is the Rust crate’s', () => {
+test('each fixed bound, what a name begins with, and the label a signature travels under, is the Rust crate’s', () => {
     expect({
         LIMITS: { bytes: BYTES, depth: DEPTH },
+        LABEL,
         MOST_ANSWER_BYTES,
         MOST_COUNT,
         MOST_DIGEST,

@@ -16,7 +16,8 @@
  * - {@link Actor}, {@link key}: an actor's document, and the key a signature names;
  *   {@link Owned.kept}, a key the caller keeps from an earlier delivery and vouches for.
  * - {@link Activity}: an activity, read for who sent it and what it is about.
- * - {@link Inbox}: a delivery, checked before and after its key is fetched.
+ * - {@link Inbox}: a delivery, checked before and after its key is fetched, signed by RFC 9421 or
+ *   by the draft it came of; {@link message}, RFC 9421's signatures, read and written.
  * - {@link outbox}: an activity delivered as a signed request, and the inbox's answer read.
  * - {@link fetch}, {@link answered}: a document fetched by its id.
  * - {@link webfinger} and {@link nodeinfo}: an account asked about, and a server described.
@@ -32,6 +33,7 @@ export { Ids, documentOf } from './id.ts';
 export { COVERED, type Delivery, Inbox, MOST_DIGEST, Signed, Verified } from './inbox.ts';
 export { type KeyKind, PublicKey, type Signing, signing, signingJwk } from './keys.ts';
 export * as media from './media.ts';
+export * as message from './message.ts';
 export * as nodeinfo from './nodeinfo.ts';
 export * as outbox from './outbox.ts';
 export {

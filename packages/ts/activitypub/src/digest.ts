@@ -51,6 +51,11 @@ export async function digestField(hash: Hash, body: Bytes): Promise<string> {
     return `${upper(hash)}=${base64(await digest(hash, body))}`;
 }
 
+/** The `Content-Digest` field naming `body` by `hash`, such as `sha-256=:…:`. */
+export async function contentDigestField(hash: Hash, body: Bytes): Promise<string> {
+    return `${hash}=:${base64(await digest(hash, body))}:`;
+}
+
 /**
  * Why the `Digest` header `field`, all its lines joined by `, `, does not name `body`, or nothing
  * where it does: it holds at most `most` bytes, at least one digest by an algorithm that is checked,
