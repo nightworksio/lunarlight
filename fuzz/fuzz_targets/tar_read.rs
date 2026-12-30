@@ -72,7 +72,7 @@ fn held(archive: &[u8], limits: Limits) {
         Err(error) => {
             assert_ne!(error.kind(), "");
             assert_ne!(error.to_string(), "");
-            assert!(error.header() <= archive.len() / 512, "{error}");
+            assert!(error.at() <= archive.len() / 512, "{error}");
             return;
         }
     };
