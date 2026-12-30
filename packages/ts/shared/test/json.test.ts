@@ -86,6 +86,78 @@ test('what is not JSON, or not UTF-8, is nothing', () => {
     expect(jsonTree(Uint8Array.of(0xef, 0xbb, 0xbf, 0x31))).toBeUndefined();
 });
 
+test('JSON is read as its grammar writes it, and nothing else is', () => {
+    expect(
+        read(' \t\n\r{ "a" : [ 1 , -2.5e+1 , 0.5E-1 , true , false , null ] , "b" : { } } \r\n'),
+    ).toEqual({
+        a: [1, -25, 0.05, true, false, null],
+        b: {},
+    });
+    expect(read('[ ]')).toEqual([]);
+    expect(read('"\\"\\\\\\/\\b\\f\\n\\r\\t\\u00e9\\u00C9 é"')).toBe('"\\/\b\f\n\r\téÉ é');
+    expect(read('["a\\u0062c","\\u0022",""]')).toEqual(['abc', '"', '']);
+    expect(Object.keys(jsonTree('{"__proto__":1,"2":2,"1":1}')?.[0] ?? {})).toEqual([
+        '1',
+        '2',
+        '__proto__',
+    ]);
+    expect(Object.getPrototypeOf(read('{"__proto__":{"a":1}}'))).toBe(Object.prototype);
+    expect(Object.getOwnPropertyDescriptor(read('{"a":1}'), 'a')).toEqual({
+        value: 1,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+    });
+    for (const refused of [
+        '',
+        ' ',
+        'tru',
+        'nul',
+        'True',
+        '[1,]',
+        '[,1]',
+        '[1 2]',
+        '[x,1]',
+        '{"a":1,}',
+        '{"a" 1}',
+        '{"a":}',
+        '{a:1}',
+        '{1:1}',
+        '{"a":1 "b":2}',
+        '[1}',
+        '{"a":1]',
+        '[1]]',
+        '1 1',
+        '"a',
+        '"\\',
+        '"\\x"',
+        '"\\u12G4"',
+        '"\\u12"',
+        '"\u0001"',
+        '"\u001f"',
+        '"a\nb"',
+        '01',
+        '-',
+        '1.',
+        '.5',
+        '1e',
+        '1e+',
+        '+1',
+        '-01',
+        'NaN',
+        'Infinity',
+        "'a'",
+        '\u00a01',
+        '1\u00a0',
+    ]) {
+        expect(read(refused), refused).toBeUndefined();
+    }
+    expect(read('["\u007f\u2028"]')).toEqual(['\u007f\u2028']);
+    expect(read('-0')).toBe(-0);
+    expect(read(`1${'0'.repeat(400)}`)).toBeUndefined();
+    expect(jsonTree(`1${'0'.repeat(400)}`, true)).toBeUndefined();
+});
+
 test('read exact, a number written as an integer is its exact value, and no other number is', () => {
     const exact = (text: string): unknown => jsonTree(text, true)?.[0];
     expect(exact('[0,7,-7,9007199254740993,-9223372036854775809,18446744073709551616]')).toEqual([
