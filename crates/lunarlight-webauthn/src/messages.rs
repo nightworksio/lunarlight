@@ -142,7 +142,7 @@ pub(crate) const fn kind_cross_origin() -> Message<'static> {
 
 /// A frame is a page within another page.
 pub(crate) const fn kind_top_origin() -> Message<'static> {
-    Message::plain("webauthn.kind.top_origin", "the page the frame ran in is not one of the configured top origins")
+    Message::plain("webauthn.kind.top_origin", "the browser does not name the page the frame ran in, or it is not one of the configured top origins")
 }
 
 /// CBOR is the name of a binary format; the three names are those of its members and stay as they are.

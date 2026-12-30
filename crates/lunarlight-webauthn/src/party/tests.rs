@@ -217,6 +217,14 @@ fn each_setting_is_named_as_the_options_and_a_configuration_name_it() {
         assert_eq!(Unrooted::named(name), Some(rule));
     }
     for (rule, name) in [
+        (UnnamedTop::Refused, "refused"),
+        (UnnamedTop::Allowed, "allowed"),
+    ] {
+        assert_eq!(rule.name(), name);
+        assert_eq!(UnnamedTop::named(name), Some(rule));
+    }
+    assert_eq!(UnnamedTop::ALL, [UnnamedTop::Refused, UnnamedTop::Allowed]);
+    for (rule, name) in [
         (Keystore::Hardware, "hardware"),
         (Keystore::Software, "software"),
     ] {
@@ -242,6 +250,7 @@ fn a_format_s_roots_are_its_own_and_are_given_once() {
     assert_eq!(party.roots(Format::Packed), []);
     assert_eq!(party.roots(Format::Apple), []);
     assert_eq!(party.unrooted, Unrooted::Refused);
+    assert_eq!(party.unnamed_top, UnnamedTop::Refused);
     assert_eq!(party.keystore, Keystore::Hardware);
     let built = |builder: Builder| builder.build().map(|_| ()).map_err(|error| error.kind());
     let base = || RelyingParty::builder("example.org", "Example").origin("https://example.org");

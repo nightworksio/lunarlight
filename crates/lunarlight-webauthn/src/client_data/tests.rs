@@ -54,7 +54,28 @@ fn client_data_is_checked_for_its_type_challenge_origin_and_frame() {
         ),
         Ok(())
     );
-    assert_eq!(checked(&framed, r#","crossOrigin":true"#), Ok(()));
+    // A browser that does not name the page it ran on is refused, unless
+    // the relying party takes one; one not framed need name none.
+    assert_eq!(
+        checked(&framed, r#","crossOrigin":true"#),
+        Err("top_origin")
+    );
+    assert_eq!(checked(&framed, r#","crossOrigin":false"#), Ok(()));
+    let unnamed =
+        crate::testing::party(r#""top_origins":["https://example.com"],"unnamed_top":"allowed""#);
+    assert_eq!(checked(&unnamed, r#","crossOrigin":true"#), Ok(()));
+    assert_eq!(
+        checked(
+            &unnamed,
+            r#","crossOrigin":true,"topOrigin":"https://example.net""#
+        ),
+        Err("top_origin")
+    );
+    let unconfigured = crate::testing::party(r#""unnamed_top":"allowed""#);
+    assert_eq!(
+        checked(&unconfigured, r#","crossOrigin":true"#),
+        Err("cross_origin")
+    );
     assert_eq!(
         checked(
             &framed,

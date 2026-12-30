@@ -31,7 +31,8 @@ What is here:
   `RelyingParty::from_json`, and refused then where it could not hold.
   Its defaults are the safe ones: the user verified
   (a `Requirement`), only `none` and `packed` self-attestation until
-  roots are given, a ceremony in a frame of another origin refused, a
+  roots are given, a ceremony in a frame of another origin refused
+  unless the browser names a top origin given (`UnnamedTop`), a
   signature counter that must go up where one counts (`Counter`), and
   synced passkeys taken (`Backup`), with the `ALGORITHMS` and a
   challenge that stands for `LIFETIME` seconds.
