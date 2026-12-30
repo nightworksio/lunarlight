@@ -491,7 +491,7 @@ impl Toml {
             return Ok(());
         }
         let members = self.document.members(table);
-        let text = without(&self.text, Ends::Newline, self.document.removal(&members));
+        let text = self.without(table, &members)?;
         // What is left is shorter and has fewer lines, so it reads within
         // the limits the file was read within.
         self.made(&text)
@@ -844,10 +844,21 @@ impl Toml {
 
     /// Takes out the node `node`, as [`remove`](Self::remove) says.
     fn cut(&mut self, node: usize) -> Result<(), Error> {
-        let text = without(&self.text, Ends::Newline, self.document.removal(&[node]));
+        let text = self.without(node, &[node])?;
         // What is left is shorter and has fewer lines, so it reads within
         // the limits the file was read within.
         self.made(&text)
+    }
+
+    /// The text without the lines of `nodes`, which `node` is or holds.
+    ///
+    /// They are whole lines of the document's own, in its order, which
+    /// `without` takes out. One it would not take is a removal TOML has no
+    /// place for, at `node`, as a mismatch is.
+    fn without(&self, node: usize, nodes: &[usize]) -> Result<String, Error> {
+        let removal = self.document.removal(nodes);
+        without(&self.text, Ends::Newline, removal)
+            .map_err(|_| self.refusal(Kind::Mismatch, node, &[]))
     }
 
     fn slice<R: std::slice::SliceIndex<str, Output = str>>(&self, range: R) -> &str {

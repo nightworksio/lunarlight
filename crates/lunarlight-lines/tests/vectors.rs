@@ -57,11 +57,16 @@
 //!   as it is, and finds the same line in the text where the bytes are
 //!   UTF-8.
 //! - `without/…`: `input` adds `ranges`, the bytes taken out of the text,
-//!   each of whole characters and starting at or after the one before it.
-//!   `expect` is `{ "ok": <text> }`: what is left.
+//!   `[start, end]`. `expect` is `{ "ok": <text> }`, what is left, where
+//!   each is of whole characters of the text and starts at or after the
+//!   one before it, and otherwise the error of the first that is not.
+//!   One that ends before it starts, or starts before the one before it,
+//!   is `out_of_order`; one that ends past the end of the text is
+//!   `past_end`; and one that starts or ends inside a character is
+//!   `inside_character`.
 //!
-//! An error is its kind: `past_end`, `inside_character`, `no_line` or
-//! `no_column`; and of `decode/…`, `too_large`, `not_utf8`,
+//! An error is its kind: `past_end`, `inside_character`, `no_line`,
+//! `no_column` or `out_of_order`; and of `decode/…`, `too_large`, `not_utf8`,
 //! `lone_surrogate` or `odd_length`. Each of `decode/…` but `too_large`
 //! names where it is, beside its kind: `at`, the byte of the bytes, its
 //! mark counted, and `line`, the line the text read before it ends on.
@@ -182,7 +187,7 @@ mod runner {
             Ok(Json::from(refused(input)))
         } else if case.starts_with("without/") {
             let ranges = input.ranges.iter().map(|&[start, end]| start..end);
-            Ok(Json::from(without(&input.text, input.ends.into(), ranges)))
+            without(&input.text, input.ends.into(), ranges).map(Json::from)
         } else {
             panic!("{case} is no kind of case this runner knows");
         };

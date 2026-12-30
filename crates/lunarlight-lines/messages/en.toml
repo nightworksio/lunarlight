@@ -29,6 +29,12 @@ message = "line {$line :integer useGrouping=never} has no column {$column :integ
 arguments.line = { kind = "whole", shown = "public" }
 arguments.column = { kind = "whole", shown = "public" }
 
+[place.out_of_order]
+note = "The text is one a program reads or shows, and a range of it is the bytes from one place to another, each range taken after the one before it."
+message = "byte {$start :integer useGrouping=never} comes before byte {$after :integer useGrouping=never}, which it follows"
+arguments.start = { kind = "whole", shown = "public" }
+arguments.after = { kind = "whole", shown = "public" }
+
 [decode.too_large]
 note = "The bytes are of a file or a message that is read as text."
 message = """
