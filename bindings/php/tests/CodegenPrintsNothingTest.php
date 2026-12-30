@@ -47,6 +47,14 @@ final class CodegenPrintsNothingTest extends TestCase
                 static fn(): object => new Codegen\Generator(Codegen\Language::Php),
                 self::SHOWN,
             ],
+            Codegen\Model::class => [
+                static fn(): object => new Codegen\Model(self::schema(), secret: 'x-secret'),
+                self::SHOWN,
+            ],
+            Codegen\Opened::class => [
+                static fn(): object => new Codegen\Model(self::schema(), secret: 'x-secret')->opened(),
+                self::SHOWN,
+            ],
             Codegen\File::class => [
                 static fn(): object => new Codegen\Generator(Codegen\Language::Php)->files(self::schema())[0],
                 self::SHOWN,
