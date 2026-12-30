@@ -57,8 +57,9 @@ class Lunarlight:
 
 
 def answered(result: Any) -> Any:
-    """The value of a result, or its failure as this host's error."""
-    if isinstance(result, Record):
+    """The value of a result, or its failure as this host's error: a failure
+    is the record of a kind and a message alone."""
+    if isinstance(result, Record) and set(vars(result)) == {"kind", "message"}:
         failure: Any = result
         raise ValueError(failure.message)
     return result
@@ -80,7 +81,7 @@ def redacted(lunarlight: Lunarlight, text: str) -> str:
     redactor = answered(lunarlight.call("redact", "[static]redactor.new", rules))
     # The redactor holds the secret itself, so the handle may go.
     secret.drop(lunarlight.store)
-    answer = lunarlight.call("redact", "[method]redactor.text", redactor, text)
+    answer = answered(lunarlight.call("redact", "[method]redactor.text", redactor, text))
     redactor.drop(lunarlight.store)
     return answer.text
 

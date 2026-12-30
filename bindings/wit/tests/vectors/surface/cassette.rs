@@ -61,7 +61,7 @@ impl Cassette {
     }
 
     pub fn exchanges(&self) -> String {
-        let held_all = self.0.exchanges();
+        let held_all = self.0.exchanges().unwrap();
         let exchanges = held_all.exchanges.iter().map(|exchange| {
             let request = &exchange.request;
             let (name, outcome) = match &exchange.outcome {

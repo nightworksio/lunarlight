@@ -6,9 +6,7 @@ use serde_json::json;
 
 use crate::Component;
 use crate::bindings::exports::nightworksio::lunarlight::redact::RedactorBorrow;
-use crate::bindings::exports::nightworksio::lunarlight::secret::{
-    AnsweredText, SecretBorrow, Text,
-};
+use crate::bindings::exports::nightworksio::lunarlight::secret::{SecretBorrow, Text};
 use crate::bindings::exports::nightworksio::lunarlight::trace::{
     Attribute, Batch, Begun, Context, Counter, Counts, Emitted, Encoding, Endpoint, EndpointBorrow,
     ExportFailure, ExportRefusal, Failure, Guest, GuestBatch, GuestCounter, GuestEndpoint,
@@ -36,18 +34,6 @@ impl From<Failed> for ExportFailure {
 /// `value` as the JSON the bridge reads.
 fn text(value: &impl Serialize) -> Result<String, Failed> {
     Request::of(value).map(|request| request.text())
-}
-
-/// The counts `written` says, none where it cannot be read.
-fn counts(written: &str) -> Counts {
-    answered(written).unwrap_or(Counts {
-        ended: 0,
-        dropped: 0,
-        undrawn: 0,
-        sent: 0,
-        rejected: 0,
-        failed: 0,
-    })
 }
 
 /// What the collector answered, as the bridge reads it, and its body.
@@ -124,14 +110,9 @@ impl GuestBatch for Taken {
         counted(self.0.records())
     }
 
-    fn request(&self) -> Sending {
+    fn request(&self) -> Result<Sending, Failure> {
         // An address that cannot be read is none a client sends to.
-        answered_with(&self.0.request(), self.0.secrets()).unwrap_or_else(|_| Sending {
-            method: String::new(),
-            url: AnsweredText::Plain(String::new()),
-            headers: Vec::new(),
-            most: 0,
-        })
+        Ok(answered_with(&self.0.request(), self.0.secrets())?)
     }
 
     fn body(&self) -> Vec<u8> {
@@ -168,8 +149,8 @@ impl GuestTracer for Tracing {
         Ok(answered(&self.0.carried_on(&listed(&headers))?)?)
     }
 
-    fn counts(&self) -> Counts {
-        counts(&self.0.counts())
+    fn counts(&self) -> Result<Counts, Failure> {
+        Ok(answered(&self.0.counts())?)
     }
 
     fn pending(&self) -> u32 {
@@ -198,16 +179,8 @@ impl GuestTracer for Tracing {
 pub struct Working(trace::Span);
 
 impl GuestSpan for Working {
-    fn context(&self) -> Context {
-        answered(&self.0.context()).unwrap_or_else(|_| Context {
-            trace_id: String::new(),
-            span_id: String::new(),
-            sampled: false,
-            remote: false,
-            traceparent: String::new(),
-            tracestate: String::new(),
-            members: Vec::new(),
-        })
+    fn context(&self) -> Result<Context, Failure> {
+        Ok(answered(&self.0.context())?)
     }
 
     fn is_recording(&self) -> bool {
@@ -276,8 +249,8 @@ impl GuestMeter for Metering {
         Ok(counted(self.0.settle(length(records), &answer, &body)?))
     }
 
-    fn counts(&self) -> Counts {
-        counts(&self.0.counts())
+    fn counts(&self) -> Result<Counts, Failure> {
+        Ok(answered(&self.0.counts())?)
     }
 
     fn prometheus(&self, now: f64) -> String {
@@ -321,8 +294,8 @@ impl GuestLogger for Logging {
         Ok(self.0.emit(&text(&emitted)?, now)?)
     }
 
-    fn counts(&self) -> Counts {
-        counts(&self.0.counts())
+    fn counts(&self) -> Result<Counts, Failure> {
+        Ok(answered(&self.0.counts())?)
     }
 
     fn pending(&self) -> u32 {

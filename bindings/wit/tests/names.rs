@@ -138,6 +138,53 @@ mod held {
             .collect()
     }
 
+    /// What `file` declares as the type `name`, up to the end of its body.
+    fn declaration<'a>(file: &'a str, name: &str) -> Option<&'a str> {
+        let kinds = ["record", "variant", "enum", "flags", "resource", "type"];
+        let start = kinds.iter().find_map(|kind| {
+            [format!("{kind} {name} "), format!("{kind} %{name} ")]
+                .iter()
+                .find_map(|opening| file.find(&format!("  {opening}")))
+        })?;
+        let rest = &file[start..];
+        Some(rest.split_once('}').map_or(rest, |(body, _)| body))
+    }
+
+    /// Whether `body` names `member`, a field or a case.
+    fn declares(body: &str, member: &str) -> bool {
+        body.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '%'))
+            .any(|word| word.trim_start_matches('%') == member)
+    }
+
+    /// A row of `src/bound.rs` that names a type or a member the world does
+    /// not have would never be read: a type the bridge writes another way
+    /// would read as the world's own shape, and answer `unanswered`.
+    #[test]
+    fn every_row_of_the_bindings_names_what_the_world_has() {
+        let world = texts(WORLD);
+        let rows = include_str!("../src/bound.rs");
+        let mut named = 0;
+        for row in rows.split("\"nightworksio:lunarlight/").skip(1) {
+            let (path, _) = row.split_once('"').unwrap();
+            let (interface, item) = path.split_once('@').unwrap();
+            let (_, item) = item.split_once('/').unwrap();
+            let (name, member) = item
+                .split_once('.')
+                .map_or((item, None), |(name, member)| (name, Some(member)));
+            let file = world.get(&format!("{interface}.wit")).unwrap();
+            let body =
+                declaration(file, name).unwrap_or_else(|| panic!("{interface} declares no {name}"));
+            if let Some(member) = member {
+                assert!(
+                    declares(body, member),
+                    "{interface}'s {name} has no {member}"
+                );
+            }
+            named += 1;
+        }
+        assert!(named > 100, "the rows are read");
+    }
+
     #[test]
     fn the_world_exports_an_interface_for_each_module_of_the_bridge() {
         let world = texts(WORLD);

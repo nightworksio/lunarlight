@@ -54,17 +54,8 @@ impl GuestTag for Tagged {
         self.0.text()
     }
 
-    fn parts(&self) -> Parts {
-        answered(&self.0.parts()).unwrap_or_else(|_| Parts {
-            tag: self.0.text(),
-            language: None,
-            extlang: None,
-            script: None,
-            region: None,
-            variants: Vec::new(),
-            extensions: None,
-            private_use: None,
-        })
+    fn parts(&self) -> Result<Parts, Failure> {
+        Ok(answered(&self.0.parts())?)
     }
 
     fn canonical(&self) -> Tag {
@@ -99,11 +90,11 @@ impl GuestTag for Tagged {
         }
     }
 
-    fn addressing(&self) -> Addressing {
-        answered(&self.0.addressing()).unwrap_or(Addressing::Unknown)
+    fn addressing(&self) -> Result<Addressing, Failure> {
+        Ok(answered(&self.0.addressing())?)
     }
 
-    fn address_marks(&self, text: String) -> AddressMarks {
+    fn address_marks(&self, text: String) -> Result<AddressMarks, Failure> {
         let read = |answer: String| -> Result<AddressMarks, Failed> {
             let mut answer = Answer::of(&answer)?;
             let known: Value = answer.field("addressing")?;
@@ -113,7 +104,7 @@ impl GuestTag for Tagged {
                 _ => AddressMarks::Unknown,
             })
         };
-        read(self.0.address_marks(&text)).unwrap_or(AddressMarks::Unknown)
+        Ok(read(self.0.address_marks(&text))?)
     }
 }
 
@@ -148,12 +139,12 @@ impl GuestAcceptLanguage for Accepted {
         AcceptLanguage::new(Self(locale::AcceptLanguage::read(&header)))
     }
 
-    fn ranges(&self) -> Vec<String> {
-        answered(&self.0.ranges()).unwrap_or_default()
+    fn ranges(&self) -> Result<Vec<String>, Failure> {
+        Ok(answered(&self.0.ranges())?)
     }
 
-    fn refused(&self) -> Vec<String> {
-        answered(&self.0.refused()).unwrap_or_default()
+    fn refused(&self) -> Result<Vec<String>, Failure> {
+        Ok(answered(&self.0.refused())?)
     }
 
     fn lookup(&self, available: Vec<String>) -> Result<Option<u32>, Failure> {
@@ -171,9 +162,9 @@ impl Guest for Component {
         locale::is_iso_639_1(&code)
     }
 
-    fn shortened(text: String) -> Vec<String> {
+    fn shortened(text: String) -> Result<Vec<String>, Failure> {
         quiet();
-        answered(&locale::shortened(&text)).unwrap_or_default()
+        Ok(answered(&locale::shortened(&text))?)
     }
 
     fn filter(ranges: Vec<String>, available: Vec<String>) -> Result<Vec<u32>, Failure> {

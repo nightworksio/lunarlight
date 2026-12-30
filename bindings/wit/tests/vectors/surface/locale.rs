@@ -42,7 +42,7 @@ impl Tag {
     }
 
     pub fn parts(&self) -> String {
-        let mut parts = lean(serde_json::to_value(self.0.parts()).unwrap());
+        let mut parts = lean(serde_json::to_value(self.0.parts().unwrap()).unwrap());
         if parts["variants"] == json!([]) {
             parts.as_object_mut().unwrap().remove("variants");
         }
@@ -78,11 +78,11 @@ impl Tag {
     }
 
     pub fn addressing(&self) -> String {
-        written(&self.0.addressing())
+        written(&self.0.addressing().unwrap())
     }
 
     pub fn address_marks(&self, text: &str) -> String {
-        match self.0.address_marks(text) {
+        match self.0.address_marks(text).unwrap() {
             wit::AddressMarks::Words(marks) => json!({ "addressing": "words", "marks": marks }),
             wit::AddressMarks::OneWay => json!({ "addressing": "one_way" }),
             wit::AddressMarks::Unknown => json!({ "addressing": "unknown" }),
@@ -108,11 +108,11 @@ impl AcceptLanguage {
     }
 
     pub fn ranges(&self) -> String {
-        written(&self.0.ranges())
+        written(&self.0.ranges().unwrap())
     }
 
     pub fn refused(&self) -> String {
-        written(&self.0.refused())
+        written(&self.0.refused().unwrap())
     }
 
     pub fn lookup(&self, available: &str) -> Result<String, Failure> {
@@ -125,7 +125,7 @@ pub fn is_iso_639_1(code: &[u8]) -> bool {
 }
 
 pub fn shortened(text: &str) -> String {
-    written(&wit::shortened(text))
+    written(&wit::shortened(text).unwrap())
 }
 
 pub fn filter(ranges: &str, available: &str) -> Result<String, Failure> {

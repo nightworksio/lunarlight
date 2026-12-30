@@ -45,10 +45,14 @@ const fn name(spelling: Spelling) -> &'static str {
 }
 
 /// What was removed, by the rule that did.
-fn report(written: &str) -> Report {
+///
+/// # Errors
+///
+/// As [`answered`].
+fn report(written: &str) -> Result<Report, Failed> {
     use std::collections::BTreeMap;
-    let counts: BTreeMap<String, u64> = answered(written).unwrap_or_default();
-    counts.into_iter().collect()
+    let counts: BTreeMap<String, u64> = answered(written)?;
+    Ok(counts.into_iter().collect())
 }
 
 /// A redactor.
@@ -61,12 +65,9 @@ impl GuestRedactor for Ruled {
         Ok(Redactor::new(Self(redactor)))
     }
 
-    fn text(&self, text: String) -> Redacted {
+    fn text(&self, text: String) -> Result<Redacted, Failure> {
         // Nothing of the text is handed on where the answer cannot be read.
-        answered(&self.0.text(&text)).unwrap_or_else(|_| Redacted {
-            text: String::new(),
-            report: Vec::new(),
-        })
+        Ok(answered(&self.0.text(&text))?)
     }
 
     fn texts(&self, texts: Vec<String>) -> Result<Vec<Redacted>, Failure> {
@@ -77,8 +78,8 @@ impl GuestRedactor for Ruled {
         self.0.taken(&text).into_iter().map(handle).collect()
     }
 
-    fn scan(&self, text: String) -> Vec<Sighting> {
-        answered(&self.0.scan(&text)).unwrap_or_default()
+    fn scan(&self, text: String) -> Result<Vec<Sighting>, Failure> {
+        Ok(answered(&self.0.scan(&text))?)
     }
 
     fn is_marker(&self, text: String) -> bool {
@@ -107,8 +108,8 @@ impl GuestChunks for Streamed {
         self.0.borrow_mut().finish()
     }
 
-    fn report(&self) -> Report {
-        report(&self.0.borrow().report())
+    fn report(&self) -> Result<Report, Failure> {
+        Ok(report(&self.0.borrow().report())?)
     }
 }
 

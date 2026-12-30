@@ -110,5 +110,5 @@ interface egress {
   }
 
   /// The ranges a policy refuses as internal, in CIDR notation.
-  internal-ranges: func() -> list<string>;
+  internal-ranges: func() -> result<list<string>, failure>;
 }

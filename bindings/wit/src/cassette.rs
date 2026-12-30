@@ -71,11 +71,8 @@ impl GuestCassette for Recorded {
         Ok(Cassette::new(Self(read)))
     }
 
-    fn exchanges(&self) -> Exchanges {
-        answered(&self.0.exchanges()).unwrap_or(Exchanges {
-            recorded_at: None,
-            exchanges: Vec::new(),
-        })
+    fn exchanges(&self) -> Result<Exchanges, Failure> {
+        Ok(answered(&self.0.exchanges())?)
     }
 
     fn written(&self) -> Result<String, Failure> {

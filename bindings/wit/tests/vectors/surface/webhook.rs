@@ -51,7 +51,7 @@ fn once(step: wit::Once) -> Step<Verified> {
 
 impl Verified {
     pub fn proven(&self) -> String {
-        written(&self.0.proven())
+        written(&self.0.proven().unwrap())
     }
 
     pub fn once(&self, until: &str) -> Step<Self> {
@@ -68,7 +68,7 @@ impl IdToken {
 }
 
 pub fn vendors() -> String {
-    written(&wit::vendors())
+    written(&wit::vendors().unwrap())
 }
 
 pub fn verify(request: &str, body: &[u8], secrets: &[&Secret]) -> Result<Verified, Failure> {
