@@ -4,7 +4,7 @@
  * `vectors/csv` hold both to that.
  */
 
-export { CsvError, KINDS, type Reason, says } from './error.ts';
+export { CsvError, KINDS, type Kind, says } from './error.ts';
 export { SIGNS, guarded, unguarded } from './guard.ts';
 // The encoding a file was read in, by the name WHATWG's encoding standard gives it: `lines`' own,
 // which reads the bytes.

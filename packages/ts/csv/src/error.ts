@@ -1,4 +1,4 @@
-// Why a file is not read, by the name each reason has in every language, and the words the Rust
+// Why a file is not read, by the name each kind has in every language, and the words the Rust
 // crate says it in.
 
 import { type DecodeError, Refusal, onLine } from '@nightworksio/lunarlight-lines';
@@ -7,7 +7,7 @@ import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import * as messages from './messages.ts';
 
 /** Why a file is not read. */
-export type Reason =
+export type Kind =
     | 'too_large'
     | 'not_text'
     | 'unclosed'
@@ -17,8 +17,8 @@ export type Reason =
     | 'too_many_file_cells'
     | 'cell_too_long';
 
-/** What each reason says, without where or how much, in the order the Rust crate declares them. */
-const SAID: Readonly<Record<Reason, () => Message>> = {
+/** What each kind says, without where or how much, in the order the Rust crate declares them. */
+const SAID: Readonly<Record<Kind, () => Message>> = {
     too_large: () => messages.kindTooLarge(),
     not_text: () => messages.kindNotText(),
     unclosed: () => messages.kindUnclosed(),
@@ -29,25 +29,23 @@ const SAID: Readonly<Record<Reason, () => Message>> = {
     cell_too_long: () => messages.kindCellTooLong(),
 };
 
-/** Every reason, in the order the Rust crate declares them, with what it says. */
-export const KINDS: readonly (readonly [Reason, string])[] = Object.entries(SAID).map(
-    ([name, message]) => [name as Reason, message().english] as const,
-);
+/** Every kind, in the order the Rust crate declares them. */
+export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
 
-/** What `reason` says, without where or how much. */
-export function says(reason: Reason): string {
-    return SAID[reason]().english;
+/** What `kind` says, without where or how much. */
+export function says(kind: Kind): string {
+    return SAID[kind]().english;
 }
 
 /** The message that says how many of what is read, where a limit counts no bytes. */
-const COUNTED: Readonly<Partial<Record<Reason, (what: Message, most: number) => Message>>> = {
+const COUNTED: Readonly<Partial<Record<Kind, (what: Message, most: number) => Message>>> = {
     too_many_rows: messages.partRows,
     too_many_cells: messages.partCells,
     too_many_file_cells: messages.partCells,
 };
 
 /** `what`, and `, which is 1 row`: the limit `kind` names, where the file passed one. */
-function within(what: Message, kind: Reason, most: number | undefined): Message {
+function within(what: Message, kind: Kind, most: number | undefined): Message {
     return most === undefined ? what : (COUNTED[kind] ?? messages.partBytes)(what, most);
 }
 
@@ -61,7 +59,7 @@ function within(what: Message, kind: Reason, most: number | undefined): Message 
  */
 export class CsvError extends Refusal<Reason> implements Says {
     override readonly name = 'CsvError';
-    /** The limit the file passed, for a reason that is one. */
+    /** The limit the file passed, for a kind that is one. */
     readonly most: number | undefined;
     /** What it says, in no language. */
     readonly said: Said;
@@ -70,7 +68,7 @@ export class CsvError extends Refusal<Reason> implements Says {
      * @internal at the byte `at` of the file `text`, or on the line `text` where that is known,
      *     `most` the limit it passed
      */
-    constructor(kind: Reason, text: Uint8Array | number, at: number, most?: number) {
+    constructor(kind: Kind, text: Uint8Array | number, at: number, most?: number) {
         const fault = within(SAID[kind](), kind, most);
         super(kind, fault.english, text, at, 'newline');
         this.most = most;
