@@ -21,10 +21,29 @@
 //! it stands in a chain: what is above it is not read, and one that says it
 //! is no authority vouches for itself alone.
 //!
-//! What a model was reported as stands however old the report is and
-//! whatever was reported after it: an update that mends a model reaches the
-//! authenticators whose owners installed it, and an attestation does not
-//! say which those are.
+//! A root a model lists is held to its dates, as every root of a chain is
+//! (`x509::Check`), so a model whose roots have all expired vouches for
+//! nothing until a list names newer ones.
+//!
+//! What was reported of a model is a history (section 3.1.3,
+//! `StatusReport`), each report in force from the day it took effect, and
+//! a model is judged by the reports in force at the moment it is asked of:
+//!
+//! - A report of a day after it is not in force yet. One that names no
+//!   day, or a day that is not written as ISO 8601 writes one, is in force
+//!   for as long as it is listed.
+//! - A report that the model's keys or its user verification were
+//!   compromised (`USER_VERIFICATION_BYPASS`, `ATTESTATION_KEY_COMPROMISE`,
+//!   `USER_KEY_REMOTE_COMPROMISE`, `USER_KEY_PHYSICAL_COMPROMISE`) is
+//!   cleared by a FIDO certification in force of a later day, which says
+//!   the model was certified again once it was mended, as section 3.1.4
+//!   has it. One of no day is cleared by nothing, and a certification of no
+//!   day clears nothing: neither says which came first.
+//! - `REVOKED`, and every other status, holds once it is in force.
+//!
+//! An update that mends a model reaches the authenticators whose owners
+//! installed it, and an attestation does not say which those are, so
+//! `UPDATE_AVAILABLE` alone clears nothing.
 
 use std::fmt;
 use std::sync::Arc;
@@ -151,6 +170,85 @@ impl ModelStatus {
 
 lunarlight_named::named!(ModelStatus);
 
+impl ModelStatus {
+    /// Whether it says the model is FIDO certified, at a level or before
+    /// levels were: what a model is certified as again once it is mended.
+    const fn certifies(self) -> bool {
+        matches!(
+            self,
+            Self::FidoCertified
+                | Self::FidoCertifiedL1
+                | Self::FidoCertifiedL1Plus
+                | Self::FidoCertifiedL2
+                | Self::FidoCertifiedL2Plus
+                | Self::FidoCertifiedL3
+                | Self::FidoCertifiedL3Plus
+        )
+    }
+
+    /// Whether it says the model was compromised in a way a later
+    /// certification clears.
+    const fn mendable(self) -> bool {
+        matches!(
+            self,
+            Self::UserVerificationBypass
+                | Self::AttestationKeyCompromise
+                | Self::UserKeyRemoteCompromise
+                | Self::UserKeyPhysicalCompromise
+        )
+    }
+
+    /// Its place in [`ModelStatus::ALL`].
+    fn place(self) -> usize {
+        Self::ALL
+            .iter()
+            .position(|status| *status == self)
+            .unwrap_or_default()
+    }
+}
+
+/// One report of what a model is (section 3.1.3, `StatusReport`): its
+/// status, and the day it took effect, where it names one.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Report {
+    pub(crate) status: ModelStatus,
+    pub(crate) effective: Option<String>,
+}
+
+impl Report {
+    /// What was reported.
+    #[must_use]
+    pub const fn status(&self) -> ModelStatus {
+        self.status
+    }
+
+    /// The day it took effect, as `2027-01-01`, where it names one.
+    #[must_use]
+    pub fn effective(&self) -> Option<&str> {
+        self.effective.as_deref()
+    }
+
+    /// Whether it is in force on the day `today`: it names none, or one no
+    /// later.
+    fn in_force(&self, today: &str) -> bool {
+        self.effective.as_deref().is_none_or(|day| day <= today)
+    }
+
+    /// Where it stands among reports kept: by its day, one of no day first,
+    /// then by the place of its status in [`ModelStatus::ALL`].
+    fn order(&self) -> (Option<&str>, usize) {
+        (self.effective.as_deref(), self.status.place())
+    }
+}
+
+/// `reports` in the one order they are kept in, as [`Report::order`] has
+/// it, each once.
+pub(crate) fn in_order(mut reports: Vec<Report>) -> Vec<Report> {
+    reports.sort_by(|one, other| one.order().cmp(&other.order()));
+    reports.dedup();
+    reports
+}
+
 /// The statuses a model is refused for unless the relying party says
 /// otherwise: each FIDO has a relying party assume a raised risk for, and
 /// `REVOKED`, for which a model is refused whatever the relying party says.
@@ -178,7 +276,7 @@ pub struct Model {
     pub(crate) aaguid: Option<[u8; 16]>,
     pub(crate) keys: Vec<[u8; 20]>,
     pub(crate) roots: Vec<Arc<Certificate>>,
-    pub(crate) statuses: Vec<ModelStatus>,
+    pub(crate) reports: Vec<Report>,
     pub(crate) description: Option<String>,
 }
 
@@ -205,7 +303,7 @@ impl Model {
             aaguid,
             keys,
             roots: roots.iter().cloned().map(Arc::new).collect(),
-            statuses: Vec::new(),
+            reports: Vec::new(),
             description: None,
         }
     }
@@ -228,11 +326,39 @@ impl Model {
         self.roots.iter().map(AsRef::as_ref)
     }
 
-    /// What was reported of it, each once, in the order of
-    /// [`ModelStatus::ALL`]. A status not read here is not among them.
+    /// What was reported of it, by day, one of no day first, each once. A
+    /// status not read here is not among them.
     #[must_use]
-    pub fn statuses(&self) -> &[ModelStatus] {
-        &self.statuses
+    pub fn reports(&self) -> &[Report] {
+        &self.reports
+    }
+
+    /// What it is at `now`, as the module says: the statuses of the reports
+    /// in force on that day in UTC and not cleared, each once, in the order
+    /// of [`ModelStatus::ALL`].
+    #[must_use]
+    pub fn statuses_at(&self, now: Timestamp) -> Vec<ModelStatus> {
+        let today = day_of(now);
+        let holds = |report: &Report| report.in_force(&today) && !self.cleared(report, &today);
+        once_each(|status| {
+            self.reports
+                .iter()
+                .any(|report| report.status == status && holds(report))
+        })
+    }
+
+    /// Whether `report` is a compromise that a certification in force on
+    /// `today`, of a later day, clears.
+    fn cleared(&self, report: &Report, today: &str) -> bool {
+        let Some(reported) = report.effective.as_deref() else {
+            return false;
+        };
+        report.status.mendable()
+            && self.reports.iter().any(|later| {
+                later.status.certifies()
+                    && later.in_force(today)
+                    && later.effective.as_deref().is_some_and(|day| day > reported)
+            })
     }
 
     /// What its vendor calls it, in English, where it says.
@@ -264,8 +390,11 @@ impl Model {
             "aaguid": self.aaguid.as_ref().map(uuid_text),
             "description": self.description,
             "keys": self.keys.iter().map(|key| encode_hex(key)).collect::<Vec<_>>(),
+            "reports": self.reports.iter().map(|report| json!({
+                "effective": report.effective,
+                "status": report.status.name(),
+            })).collect::<Vec<_>>(),
             "roots": places,
-            "statuses": names(&self.statuses),
         })
     }
 
@@ -293,7 +422,7 @@ impl Model {
             aaguid,
             keys: key_identifiers(members.get("keys")?)?,
             roots: listed,
-            statuses: statuses(members.get("statuses")?)?,
+            reports: reports(members.get("reports")?)?,
             description,
         })
     }
@@ -306,7 +435,7 @@ impl fmt::Debug for Model {
             .field("aaguid", &self.aaguid.as_ref().map(uuid_text))
             .field("keys", &self.keys.len())
             .field("roots", &self.roots.len())
-            .field("statuses", &self.statuses)
+            .field("reports", &self.reports)
             .field("description", &self.description)
             .finish()
     }
@@ -408,11 +537,12 @@ impl Models {
             .is_none_or(|day| until(day, now))
     }
 
-    /// Whether `model` is refused for what was reported of it.
+    /// Whether `model` is refused at `now` for what was reported of it and
+    /// is in force then.
     #[must_use]
-    pub fn refuses(&self, model: &Model) -> bool {
+    pub fn refuses(&self, model: &Model, now: Timestamp) -> bool {
         model
-            .statuses
+            .statuses_at(now)
             .iter()
             .any(|status| self.refused.contains(status))
     }
@@ -432,7 +562,7 @@ impl Models {
         if of_that_name.is_empty() {
             return Err(Kind::Model.into());
         }
-        if of_that_name.iter().any(|model| self.refuses(model)) {
+        if of_that_name.iter().any(|model| self.refuses(model, now)) {
             return Err(Kind::ModelStatus.into());
         }
         Ok(of_that_name
@@ -478,7 +608,9 @@ impl Models {
     /// [`MOST_CONFIGURATION_BYTES`], or is not an object of the members it
     /// writes, each of its type; names a status, a day or a root that is
     /// none; or holds more than [`MOST_MODELS`] models, or a model of more
-    /// than [`MOST_MODEL_ROOTS`] roots or [`MOST_MODEL_KEYS`] keys.
+    /// than [`MOST_MODEL_ROOTS`] roots or [`MOST_MODEL_KEYS`] keys. A
+    /// model's reports are kept in their one order, each once, however they
+    /// are written.
     pub fn from_json(json: &[u8]) -> Result<Self, Error> {
         if json.len() > MOST_CONFIGURATION_BYTES {
             return Err(Kind::Models.into());
@@ -543,7 +675,10 @@ impl fmt::Debug for Models {
 const MEMBERS: [&str; 5] = ["models", "next_update", "number", "refused", "roots"];
 
 /// The members a model is written as.
-const MODEL_MEMBERS: [&str; 5] = ["aaguid", "description", "keys", "roots", "statuses"];
+const MODEL_MEMBERS: [&str; 5] = ["aaguid", "description", "keys", "reports", "roots"];
+
+/// The members a report is written as.
+const REPORT_MEMBERS: [&str; 2] = ["effective", "status"];
 
 /// The members of the object `value` is, where they are `names` and no
 /// other.
@@ -561,11 +696,27 @@ fn names(statuses: &[ModelStatus]) -> Value {
 
 /// The statuses `fit` answers `true` for, each once, in the order of
 /// [`ModelStatus::ALL`].
-pub(crate) fn once_each(fit: impl Fn(ModelStatus) -> bool) -> Vec<ModelStatus> {
+fn once_each(fit: impl Fn(ModelStatus) -> bool) -> Vec<ModelStatus> {
     ModelStatus::ALL
         .into_iter()
         .filter(|status| fit(*status))
         .collect()
+}
+
+/// The reports a list writes, each an object of its status and its day or
+/// `null`, in their one order.
+fn reports(value: &Value) -> Option<Vec<Report>> {
+    let mut read = Vec::new();
+    for report in value.as_array()? {
+        let members = exactly(report, &REPORT_MEMBERS)?;
+        let effective = match members.get("effective")? {
+            Value::Null => None,
+            written => Some(day(written.as_str()?)?),
+        };
+        let status = ModelStatus::named(members.get("status")?.as_str()?)?;
+        read.push(Report { status, effective });
+    }
+    Some(in_order(read))
 }
 
 /// The statuses a list of names names, each one read here.
@@ -599,13 +750,17 @@ pub(crate) fn day(text: &str) -> Option<String> {
 }
 
 /// Whether `now` is no later than the day `day`, in UTC.
+fn until(day: &str, now: Timestamp) -> bool {
+    day_of(now).as_str() <= day
+}
+
+/// The day `now` is in, in UTC, as `2027-01-01`.
 ///
 /// A moment is written as its day, a `T` and its time, and days of one length
 /// are in order as texts are.
-fn until(day: &str, now: Timestamp) -> bool {
+fn day_of(now: Timestamp) -> String {
     let written = now.to_string();
-    let today = written.split('T').next().unwrap_or_default();
-    today <= day
+    written.split('T').next().unwrap_or_default().to_owned()
 }
 
 #[cfg(test)]

@@ -62,8 +62,9 @@
 //! - [`Models`], the authenticator models a relying party takes: each
 //!   [`Model`] with its own roots, found by the AAGUID the authenticator
 //!   names, so that an attestation is held to the model it names and not to
-//!   any root, and with each [`ModelStatus`] it was reported as, so that one
-//!   revoked or compromised is refused. [`MetadataService`] reads them from
+//!   any root, and with each [`Report`] of a [`ModelStatus`] and the day it
+//!   took effect, so that one revoked, or compromised and not certified
+//!   again since, is refused. [`MetadataService`] reads them from
 //!   the FIDO Metadata Service, version 3: the metadata's certificates
 //!   checked to FIDO's root and against their revocation lists, its
 //!   signature, who signed it, its number and the day its next is due.
@@ -265,6 +266,7 @@ pub use metadata::{
 };
 pub use models::{
     MOST_MODEL_KEYS, MOST_MODEL_ROOTS, MOST_MODELS, Model, ModelStatus, Models, REFUSED_STATUSES,
+    Report,
 };
 pub use party::{
     ALGORITHMS, Backup, Builder, Counter, FEWEST_LIFETIME, Format, Keystore, LIFETIME,
