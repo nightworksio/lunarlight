@@ -16,6 +16,10 @@
 # `continue-on-error`. The mutants tier's commands run in a job for each
 # of its shards, `<caller> / mutants shard <index>`, and `<caller> /
 # mutants` is their one answer.
+#
+# A push's run is held as its event says, but where `pull-request-base`
+# names a commit: then every tier holds it as a pull request's run against
+# that base, for a branch the caller checks before it opens one.
 name: kit-ts
 
 on:
@@ -53,6 +57,10 @@ on:
         description: Whether mutants and vectors take everything rather than the change since their green base
         type: boolean
         default: false
+      pull-request-base:
+        description: A commit a push's run is held against as a pull request's is against its base, for a branch the caller checks before it opens one, such as Lunarlight's preflight/* branches. Empty, a run is held as its event says
+        type: string
+        default: ""
       continue-on-error:
         description: Whether every job passes, its tier's outcome in the workflow's outputs
         type: boolean
@@ -188,6 +196,10 @@ jobs:
     outputs:
       repository: ${{ steps.kit.outputs.repository }}
       revision: ${{ steps.kit.outputs.revision }}
+      # The event every tier holds the run as, and a pull request's base:
+      # those of a pull request where `pull-request-base` names one.
+      event: ${{ inputs.pull-request-base && 'pull_request' || github.event_name }}
+      base: ${{ inputs.pull-request-base || github.event.pull_request.base.sha }}
     steps:
       - id: kit
         env:
@@ -246,9 +258,9 @@ jobs:
           persist-credentials: false
       - id: bases
         env:
-          EVENT: ${{ github.event_name }}
+          EVENT: ${{ needs.kit.outputs.event }}
           BEFORE: ${{ github.event.before }}
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ needs.kit.outputs.base }}
           GH_TOKEN: ${{ github.token }}
           WORKFLOW_REF: ${{ github.workflow_ref }}
           BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
@@ -263,7 +275,7 @@ jobs:
         if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') }}
         working-directory: ${{ inputs.working-directory }}
         env:
-          EVENT: ${{ steps.bases.outputs.mutants && github.event_name || 'everything' }}
+          EVENT: ${{ steps.bases.outputs.mutants && needs.kit.outputs.event || 'everything' }}
           BASE: ${{ steps.bases.outputs.mutants }}
           SHARDS: ${{ inputs.mutants-shards }}
           PLAN: ${{ inputs.mutants-plan }}
@@ -291,9 +303,9 @@ jobs:
       - *kit
       - id: base
         env:
-          EVENT: ${{ github.event_name }}
+          EVENT: ${{ needs.kit.outputs.event }}
           BEFORE: ${{ github.event.before }}
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ needs.kit.outputs.base }}
           GH_TOKEN: ${{ github.token }}
           WORKFLOW_REF: ${{ github.workflow_ref }}
           BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
@@ -406,7 +418,7 @@ jobs:
         continue-on-error: true
         uses: ./.lunarlight-kit/.github/actions/kit-run # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         env:
-          EVENT: ${{ needs.bases.outputs.mutants && github.event_name || 'everything' }}
+          EVENT: ${{ needs.bases.outputs.mutants && needs.kit.outputs.event || 'everything' }}
           BASE: ${{ needs.bases.outputs.mutants }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ inputs.mutants-shards }}
@@ -490,9 +502,9 @@ jobs:
       - *kit
       - id: base
         env:
-          EVENT: ${{ github.event_name }}
+          EVENT: ${{ needs.kit.outputs.event }}
           BEFORE: ${{ github.event.before }}
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ needs.kit.outputs.base }}
           GH_TOKEN: ${{ github.token }}
           WORKFLOW_REF: ${{ github.workflow_ref }}
           BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
@@ -509,7 +521,7 @@ jobs:
         continue-on-error: true
         uses: ./.lunarlight-kit/.github/actions/kit-run # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         env:
-          EVENT: ${{ github.event_name }}
+          EVENT: ${{ needs.kit.outputs.event }}
           BASE: ${{ steps.base.outputs.supply-chain }}
           # A reading a registry did not answer is made again.
           ADVISORIES_TRIES: 3
@@ -556,7 +568,7 @@ jobs:
         continue-on-error: true
         uses: ./.lunarlight-kit/.github/actions/kit-run # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         env:
-          EVENT: ${{ github.event_name }}
+          EVENT: ${{ needs.kit.outputs.event }}
           BASE: ${{ needs.bases.outputs.vectors }}
           VECTORS_RUNNER: ${{ inputs.vectors-runner }}
           VECTORS_DIRECTORY: ${{ inputs.vectors-directory || format('{0}/.lunarlight-kit/vectors', github.workspace) }}

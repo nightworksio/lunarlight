@@ -94,6 +94,9 @@ The inputs a project reaches for first:
 - `continue-on-error`, under which every job passes and the workflow's
   outputs say how each tier ended, `<tier>` its outcome and
   `<tier>-failed` the steps that failed in it.
+- `pull-request-base`, a commit a push's run is held against as a pull
+  request's is against its base: for a branch checked before its pull
+  request is opened, as Lunarlight's `preflight/*` branches are.
 
 The projects in [examples/ci](../../examples/ci) are each called with every
 tier in `kit.yml`, and are the smallest shape of a project that passes them:
