@@ -158,6 +158,31 @@
     "empty",
     "character"
   ],
+  "DATE": {
+    "MONTHS": [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec"
+    ],
+    "WEEKDAYS": [
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat",
+      "Sun"
+    ]
+  },
   "FORM": {
     "MOST_BYTES": 1048576,
     "MOST_FIELDS": 1000
