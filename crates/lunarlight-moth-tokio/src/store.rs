@@ -66,6 +66,10 @@ impl Sql for Store {
         self.sql.dialect()
     }
 
+    fn most_bytes(&self) -> usize {
+        self.sql.most_bytes()
+    }
+
     fn transaction(
         &self,
         statements: Vec<Statement>,
