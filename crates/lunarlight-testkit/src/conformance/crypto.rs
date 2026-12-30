@@ -17,8 +17,9 @@
 use lunarlight_crypto::{
     AGREED_LENGTH, AgreementPrivateKey, AgreementPublicKey, Algorithm, AuthSecret, BOX_SEAL_BYTES,
     BoxPrivateKey, BoxSealer, Cipher, Coding, CryptoError, KeyAgreement, MOST_PUSH_BYTES,
-    NONCE_LENGTH, PUSH_RECORD_SIZE, PrivateKey, PushSealer, SALT_LENGTH, Sealer, Sealing,
-    SharedKey, Signer, SigningKey, Subscription, TAG_LENGTH, Verifier, VerifyingKey,
+    NONCE_LENGTH, PUSH_RECORD_SIZE, PrivateKey, PushSealer, SALT_LENGTH, SEALED_SALT_LENGTH,
+    Sealer, Sealing, SharedKey, Signer, SigningKey, Subscription, TAG_LENGTH, Verifier,
+    VerifyingKey,
 };
 use lunarlight_secret::Secret;
 
@@ -45,11 +46,11 @@ crate::suite! {
     /// What every [`Sealer`] does, with each [`Cipher`]: a value opens under
     /// the key it was sealed under, for its purpose and bound to its data,
     /// with its cipher, and under nothing else and changed in no way; it is
-    /// a nonce, the value and a tag; and two values sealed alike are sealed
-    /// two ways.
+    /// a salt, a nonce, the value and a tag; and two values sealed alike are
+    /// sealed two ways, each with a salt and a nonce of its own.
     pub fn sealer_conformance<C: Sealer>:
         a_sealed_value_opens_under_its_key_for_its_purpose_and_its_data,
-        a_sealed_value_is_a_nonce_the_value_and_a_tag,
+        a_sealed_value_is_a_salt_a_nonce_the_value_and_a_tag,
         a_value_sealed_twice_is_sealed_two_ways,
         a_sealed_value_does_not_open_under_another_key_purpose_or_data,
         a_value_sealed_with_one_cipher_does_not_open_with_the_other,
@@ -478,7 +479,7 @@ async fn a_sealed_value_opens_under_its_key_for_its_purpose_and_its_data<C: Seal
     Ok(())
 }
 
-async fn a_sealed_value_is_a_nonce_the_value_and_a_tag<C: Sealer>(
+async fn a_sealed_value_is_a_salt_a_nonce_the_value_and_a_tag<C: Sealer>(
     crypto: &C,
 ) -> Result<(), Failure> {
     let key = shared("SEALING_KEY", b"lunarlight-conformance-key")?;
@@ -486,8 +487,8 @@ async fn a_sealed_value_is_a_nonce_the_value_and_a_tag<C: Sealer>(
         for plain in [VALUE, b""] {
             let sealed = crypto.seal(&key, sealing(cipher), plain).await?;
             ensure(
-                sealed.len() == sum(&[NONCE_LENGTH, plain.len(), TAG_LENGTH]),
-                "a sealed value is longer or shorter than its nonce, the value and its tag",
+                sealed.len() == sum(&[SEALED_SALT_LENGTH, NONCE_LENGTH, plain.len(), TAG_LENGTH]),
+                "a sealed value is longer or shorter than its salt, its nonce, the value and its tag",
             )?;
             ensure(
                 plain.is_empty() || !sealed.windows(plain.len()).any(|window| window == plain),
@@ -504,8 +505,11 @@ async fn a_value_sealed_twice_is_sealed_two_ways<C: Sealer>(crypto: &C) -> Resul
         let once = crypto.seal(&key, sealing(cipher), VALUE).await?;
         let again = crypto.seal(&key, sealing(cipher), VALUE).await?;
         ensure(once != again, "one value was sealed alike twice")?;
-        let apart = once.get(..NONCE_LENGTH) != again.get(..NONCE_LENGTH);
-        ensure(apart, "two values were sealed with one nonce")?;
+        let salts = once.get(..SEALED_SALT_LENGTH) != again.get(..SEALED_SALT_LENGTH);
+        ensure(salts, "two values were sealed with one salt")?;
+        let drawn = sum(&[SEALED_SALT_LENGTH, NONCE_LENGTH]);
+        let nonces = once.get(SEALED_SALT_LENGTH..drawn) != again.get(SEALED_SALT_LENGTH..drawn);
+        ensure(nonces, "two values were sealed with one nonce")?;
     }
     Ok(())
 }
@@ -564,16 +568,21 @@ async fn a_changed_or_cut_sealed_value_does_not_open<C: Sealer>(crypto: &C) -> R
     for cipher in Cipher::ALL {
         let sealed = crypto.seal(&key, sealing(cipher), VALUE).await?;
         let last = sealed.len().saturating_sub(1);
-        let mut damaged: Vec<Vec<u8>> = [0, NONCE_LENGTH, sum(&[NONCE_LENGTH, VALUE.len()]), last]
-            .into_iter()
-            .map(|at| changed(&sealed, at))
-            .collect();
+        let drawn = sum(&[SEALED_SALT_LENGTH, NONCE_LENGTH]);
+        let mut damaged: Vec<Vec<u8>> = [
+            0,
+            SEALED_SALT_LENGTH,
+            drawn,
+            sum(&[drawn, VALUE.len()]),
+            last,
+        ]
+        .into_iter()
+        .map(|at| changed(&sealed, at))
+        .collect();
+        let short = sum(&[drawn, TAG_LENGTH]).saturating_sub(1);
         damaged.extend([
             sealed.get(..last).unwrap_or_default().to_vec(),
-            sealed
-                .get(..NONCE_LENGTH + TAG_LENGTH - 1)
-                .unwrap_or_default()
-                .to_vec(),
+            sealed.get(..short).unwrap_or_default().to_vec(),
             vec![],
         ]);
         for damaged in damaged {

@@ -43,9 +43,12 @@ enum Flaw {
     IgnoresTheCipher,
     /// It seals with the nonce it sealed with before.
     SealsAlike,
+    /// It seals each value with one salt, and a nonce of its own.
+    SaltsAlike,
     /// It writes a byte after a sealed value.
     SealsLonger,
-    /// It writes the value as it is between the nonce and the tag.
+    /// It writes the value as it is between the salt and the nonce, and
+    /// the tag.
     SealsInTheClear,
     /// It opens a sealed value with a byte after it.
     OpensLonger,
@@ -233,8 +236,12 @@ impl Sealer for Flawed {
         if self.is(Flaw::SealsLonger) {
             sealed.push(0);
         }
+        let drawn = sum(&[SEALED_SALT_LENGTH, NONCE_LENGTH]);
         if self.is(Flaw::SealsInTheClear) {
-            sealed[NONCE_LENGTH..sum(&[NONCE_LENGTH, plain.len()])].copy_from_slice(plain);
+            sealed[drawn..sum(&[drawn, plain.len()])].copy_from_slice(plain);
+        }
+        if self.is(Flaw::SaltsAlike) {
+            sealed[..SEALED_SALT_LENGTH].fill(0);
         }
         Ok(sealed)
     }
@@ -245,7 +252,8 @@ impl Sealer for Flawed {
         sealing: Sealing<'_>,
         sealed: &[u8],
     ) -> Result<Secret<Vec<u8>>, CryptoError> {
-        if self.is(Flaw::OpensTheCut) && sealed.len() == NONCE_LENGTH + TAG_LENGTH - 1 {
+        let cut = SEALED_SALT_LENGTH + NONCE_LENGTH + TAG_LENGTH - 1;
+        if self.is(Flaw::OpensTheCut) && sealed.len() == cut {
             return Ok(Secret::new(vec![]));
         }
         let sealing = if self.is(Flaw::IgnoresTheSealing) {
@@ -593,15 +601,22 @@ const EXPECTED: &[(Flaw, &[&str])] = &[
         &["a value sealed twice is sealed two ways"],
     ),
     (
+        Flaw::SaltsAlike,
+        &[
+            "a sealed value opens under its key for its purpose and its data",
+            "a value sealed twice is sealed two ways",
+        ],
+    ),
+    (
         Flaw::SealsLonger,
         &[
-            "a sealed value is a nonce the value and a tag",
+            "a sealed value is a salt a nonce the value and a tag",
             CHANGED_VALUE,
         ],
     ),
     (
         Flaw::SealsInTheClear,
-        &["a sealed value is a nonce the value and a tag"],
+        &["a sealed value is a salt a nonce the value and a tag"],
     ),
     (
         Flaw::OpensLonger,
