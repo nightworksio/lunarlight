@@ -49,7 +49,7 @@ shared test vectors.
 | HTTP | `http` · `url` · `ip` · `idna` · `places` · `sse` · `socket` | [http](.docs/components/http.md) |
 | Outbound | `egress` · `pace` | [egress](.docs/components/egress.md) |
 | Time | `clock` · `rand` · `backoff` · `lock` · `calendar` · `schedule` · `ical` | [time](.docs/components/time.md) |
-| Formats | `json` · `yaml` · `toml` · `wrangler` · `xml` · `csv` · `config` · `schema` · `typed` · `codegen` · `cbor` · `units` · `encoding` | [formats](.docs/components/formats.md) |
+| Formats | `json` · `yaml` · `toml` · `wrangler` · `xml` · `csv` · `config` · `schema` · `typed` · `codegen` · `cbor` · `units` · `number` · `encoding` | [formats](.docs/components/formats.md) |
 | Text | `locale` · `said` · `textmark` · `messageformat` · `catalog` · `markdown` · `prose` · `lines` · `merge` · `glob` · `re2` · `named` · `unicode` | [text](.docs/components/text.md) |
 | Money | `statement` · `ident` | [money](.docs/components/money.md) |
 | The web | `feed` · `crawl` · `jsonld` · `hls` · `activitypub` · `browser` | [web](.docs/components/web.md) |

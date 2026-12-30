@@ -211,7 +211,7 @@ and written in either:
 let served = Family::new("jobs", MetricType::Counter)
     .help("Jobs done.")
     .sample(Sample::new(Part::Total, 3).label("queue", "mail"));
-let text = Writing::text().write(&[served]);
+let text = Writing::text().write(&[served])?;
 assert_eq!(
     text,
     "# HELP jobs_total Jobs done.\n# TYPE jobs_total counter\njobs_total{queue=\"mail\"} 3\n"
@@ -222,7 +222,7 @@ let families = read(text.as_bytes(), format, Limits::new())?;
 assert_eq!(families[0].name(), "jobs_total");
 assert_eq!(families[0].samples()[0].value(), 3.0);
 
-let written = Writing::open_metrics().write(&families);
+let written = Writing::open_metrics().write(&families)?;
 assert!(written.contains("# TYPE jobs counter\njobs_total{queue=\"mail\"} 3\n"));
 assert!(written.ends_with("# EOF\n"));
 ```

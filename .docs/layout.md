@@ -24,7 +24,7 @@ lunarlight/
     lunarlight-codeowners/ -hls/ -ci/ -oci/ -sigstore/ -files/ -files-std/ -files-s3/
     lunarlight-files-r2/ -files-forge/ -claim/ -claim-std/ -daemon/ -daemon-std/ -shown/
     lunarlight-backoff/ -mail/ -gateway/ -forge/ -activitypub/ -codegen/
-    lunarlight-schedule/ -config/ -named/ -ip/ -csv/ -units/ -cbor/
+    lunarlight-schedule/ -config/ -named/ -number/ -ip/ -csv/ -units/ -cbor/
     lunarlight-bytes/ -ident/ -calendar/ -gitconfig/ -crawl/ -jsonld/ -mcp/ -mcp-tokio/ -browser/
     lunarlight-slack/ -socket/ -schema/ -llm/ -llm-workers/ -llm-spin/ -token/ -webpush/ -ical/ -idna/ -encoding/
     lunarlight-unicode/ -lock/ -said/ -textmark/ -cloudevents/ -cache/ -re2/ -exposition/

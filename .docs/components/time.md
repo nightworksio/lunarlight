@@ -189,12 +189,13 @@ days of a month and the day of the week.
 ```rust
 use lunarlight_calendar::{civil, days, days_in, leap, weekday};
 
-assert_eq!(days(2000, 3, 1), 11_017);
+assert_eq!(days(2000, 3, 1), Some(11_017));
+assert_eq!(days(2100, 2, 29), None);
 assert_eq!(civil(11_017), (2000, 3, 1));
 assert_eq!(days_in(2100, 2), 28);
 assert_eq!(days_in(2000, 2), 29);
 assert!(leap(2000) && !leap(2100));
-assert_eq!(weekday(days(2000, 3, 1)), 2);
+assert_eq!(weekday(11_017), 2);
 ```
 
 See the [crate README](../../crates/lunarlight-calendar/README.md) and
@@ -239,9 +240,10 @@ expect(daily.next(new StoppedClock(utc('2026-01-15T00:00:00Z')))).toEqual(
 
 What is here:
 
-- `Cron`: five fields or `@hourly`, `@daily`, `@weekly`, `@monthly`,
-  read within `MOST_BYTES`. Names, `L`, `W`, `#`, `?` and a sixth field
-  are refused, each with its own `Error`.
+- `Cron`: five fields or `@hourly`, `@daily`, `@midnight`, `@weekly`,
+  `@monthly`, `@yearly` or `@annually`, read within `MOST_BYTES`. Names,
+  `L`, `W`, `#`, `?`, a step after a single number and a sixth field are
+  refused, each with its own `Error`.
 - `Schedule`: the next instant after another or after a clock's now,
   and `fires`, every one in order.
 - `Interval`: an instant every so many minutes, counted from 1970, so that
