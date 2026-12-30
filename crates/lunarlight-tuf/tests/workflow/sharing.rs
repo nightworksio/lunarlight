@@ -354,7 +354,7 @@ fn in_every_order(mut check: impl FnMut(&mut Turns)) -> usize {
             None => return orders,
         }
     }
-    unreachable!("it returns once there is no other order")
+    panic!("it returns once there is no other order")
 }
 
 /// A store whose client waits for its turn before each write, and before it
