@@ -20,7 +20,7 @@
 import { type Bytes, jsonUnique, longerThan, utf8 } from '@nightworksio/lunarlight-shared';
 import { base64url, fromBase64, fromBase64url } from '@nightworksio/lunarlight-encoding';
 import { Secret } from '@nightworksio/lunarlight-secret';
-import { type Message, type Said, type Says, messageOf } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message, messageOf } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 import { type Algorithm, fromJws, keyOf } from './algorithm.ts';
@@ -64,22 +64,16 @@ const SAID: Readonly<Record<Exclude<JwsReason, ChainReason>, () => Message>> = {
 };
 
 /** Why a token is refused before or while its signature is checked. It never quotes the token. */
-export class JwsError extends Error implements Says {
+export class JwsError extends KindedError<JwsReason> {
     override readonly name = 'JwsError';
-    /** Why, by the name a vector expects. */
-    readonly kind: JwsReason;
     /** Where the certificates the token carries do not vouch for its key, why. */
     readonly chain: ChainError | undefined;
-    /** What it says, in no language. */
-    readonly said: Said;
 
     constructor(kind: Exclude<JwsReason, ChainReason> | ChainError) {
         const message =
             kind instanceof ChainError ? messages.jwsChain(messageOf(kind)) : SAID[kind]();
-        super(message.english);
-        this.kind = kind instanceof ChainError ? kind.kind : kind;
+        super(kind instanceof ChainError ? kind.kind : kind, message);
         this.chain = kind instanceof ChainError ? kind : undefined;
-        this.said = message.said;
     }
 }
 
