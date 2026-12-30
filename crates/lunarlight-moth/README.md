@@ -153,7 +153,9 @@ assert_eq!(response.body(), b"Buy milk");
   an interval of `lunarlight-schedule`'s, which a host reads with
   `App::jobs`, maps to a trigger of its own, and runs with
   `App::fire`; `App::due` and `App::next_due` say which is due
-  when, and `JobError` why a job was not added or did not run.
+  when, and `JobError` why a job was not added or did not run. An
+  answer that leaves a job to be run later carries a `Wake`, its name
+  and its instant, which the host takes off and fires.
 - `Feature`: what a feature crate adds to an application, a typed part
   of it that the crate's own extension trait keeps with `App::keep`
   and reads with `App::feature`; and `Runs`, what a host runs of the

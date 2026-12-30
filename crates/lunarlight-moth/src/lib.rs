@@ -152,7 +152,9 @@
 //!   an interval of `lunarlight-schedule`'s, which a host reads with
 //!   [`App::jobs`], maps to a trigger of its own, and runs with
 //!   [`App::fire`]; [`App::due`] and [`App::next_due`] say which is due
-//!   when, and [`JobError`] why a job was not added or did not run.
+//!   when, and [`JobError`] why a job was not added or did not run. An
+//!   answer that leaves a job to be run later carries a [`Wake`], its name
+//!   and its instant, which the host takes off and fires.
 //! - [`Feature`]: what a feature crate adds to an application, a typed part
 //!   of it that the crate's own extension trait keeps with [`App::keep`]
 //!   and reads with [`App::feature`]; and [`Runs`], what a host runs of the
@@ -659,6 +661,7 @@ mod unserved;
 mod titles;
 #[cfg(feature = "socket")]
 mod upgrade;
+mod wake;
 mod watch;
 #[cfg(feature = "webhook")]
 mod webhook;
@@ -737,6 +740,7 @@ pub use unread::Unread;
 pub use unserved::Unserved;
 #[cfg(feature = "socket")]
 pub use upgrade::{Accepted, CLOSING, MOST_MESSAGE, PING, Upgrade, Upgraded, close};
+pub use wake::Wake;
 pub use watch::{Ended, Watch, Watching};
 #[cfg(feature = "webhook")]
 pub use webhook::Webhook;
