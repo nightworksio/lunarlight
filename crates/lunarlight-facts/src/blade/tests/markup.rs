@@ -125,3 +125,73 @@ fn a_tag_that_is_never_closed_runs_to_the_end() {
     assert_eq!(errors("a <p class=\"b"), [("syntax", "<p")]);
     assert_eq!(errors("<p {{ $a"), [("syntax", "{{"), ("syntax", "<p")]);
 }
+
+#[test]
+fn the_html_of_verbatim_text_is_read_and_blade_in_it_is_text() {
+    let source = "@verbatim<div class=\"a {{ b }}\" @click='go()' hidden v=x>Hi {{ name }}<br/>@if($c)</div><!-- {{ d }} --><script>{{ e }}</script><p\n@endverbatim<b>{{ f() }}</b>";
+    let facts = read(source);
+    let names: Vec<_> = facts
+        .calls
+        .iter()
+        .map(|call| (call.kind, call.name.as_deref()))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            (CallKind::Element, Some("div")),
+            (CallKind::Element, Some("br")),
+            (CallKind::Element, Some("script")),
+            (CallKind::Element, Some("p")),
+            (CallKind::Element, Some("b")),
+            (CallKind::Function, Some("f")),
+        ]
+    );
+    let div = facts.calls.first().unwrap();
+    assert_eq!(
+        div.at.text(source),
+        Some("<div class=\"a {{ b }}\" @click='go()' hidden v=x>")
+    );
+    assert_eq!(
+        given(source, div),
+        [
+            (Some("class"), "\"a {{ b }}\"", false),
+            (Some("@click"), "'go()'", false),
+            (Some("hidden"), "hidden", false),
+            (Some("v"), "x", false),
+        ]
+    );
+    let values: Vec<_> = div
+        .arguments
+        .iter()
+        .filter_map(|given| match &given.value.kind {
+            Kind::Text(text) => Some((text.quote, text.value().unwrap())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        values,
+        [
+            (Quote::Double, "a {{ b }}"),
+            (Quote::Single, "go()"),
+            (Quote::Bare, "x"),
+        ]
+    );
+    // The `<p` that `@endverbatim` cuts short is a tag never closed.
+    assert_eq!(shown(source), ["Hi {{ name }}", "@if($c)"]);
+    let comments: Vec<_> = facts.comments.iter().map(|comment| comment.kind).collect();
+    assert_eq!(comments, [CommentKind::Markup]);
+    assert_eq!(errors(source), [("syntax", "<p")]);
+}
+
+#[test]
+fn a_tag_whose_name_an_echo_writes_is_no_element() {
+    // Blade writes the name when the page is made, so the tag is not
+    // known: the echo is read, and what follows it is text.
+    let source = "<{{ $level }} class=\"a\">Hi</{{ $level }}>";
+    let names: Vec<_> = calls(source)
+        .into_iter()
+        .map(|(kind, name, _)| (kind, name))
+        .collect();
+    assert_eq!(names, []);
+    assert_eq!(shown(source), ["<", " class=\"a\">Hi</", ">"]);
+}

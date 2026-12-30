@@ -20,7 +20,8 @@
 //! | `{{-- … --}}`, `<!-- … -->` | a [`Markup`](crate::CommentKind::Markup) comment |
 //! | `</name …>`, `<!DOCTYPE …>` | nothing |
 //! | what a `<script>` or a `<style>` holds | nothing |
-//! | `@verbatim … @endverbatim`, `@{{ … }}`, `@@name` | text |
+//! | the HTML of `@verbatim … @endverbatim` | what HTML gives above, and its echoes and directives text |
+//! | `@{{ … }}`, `@@name` | text |
 //!
 //! It is read as `BladeCompiler` of Laravel 9 to 13 compiles it, up to
 //! 13.49.0: the tags of components first, and then the directives and the
@@ -528,7 +529,8 @@ impl<'template> Reader<'template> {
     }
 
     /// Reads `@verbatim`, whose name ends at `end`, and the text up to
-    /// `@endverbatim`.
+    /// `@endverbatim`: Blade writes it out as it is, so only its HTML is
+    /// read, as a browser reads it.
     fn verbatim(&mut self, at: usize, end: usize) -> usize {
         self.shown(at);
         self.text = end;
@@ -540,6 +542,11 @@ impl<'template> Reader<'template> {
                 self.unclosed(at..end, Reason::UnclosedVerbatim),
             ),
         };
+        let mut cursor = end;
+        while let Some(open) = self.find(cursor, "<").filter(|open| *open < stop) {
+            // Past the `<` in any case, so the tags bound the steps.
+            cursor = self.in_verbatim(open, stop).max(open.saturating_add(1));
+        }
         self.shown(stop);
         self.resume(after)
     }
