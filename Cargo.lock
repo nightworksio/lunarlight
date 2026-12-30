@@ -2329,6 +2329,7 @@ dependencies = [
  "jiff",
  "js-sys",
  "lunarlight-port",
+ "lunarlight-said",
  "lunarlight-testkit",
 ]
 

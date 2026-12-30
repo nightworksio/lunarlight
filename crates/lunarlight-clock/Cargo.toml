@@ -20,6 +20,8 @@ js = ["dep:js-sys"]
 jiff.workspace = true
 # The twin and the forwards of `Clock` and `Timer`, written by its macro.
 lunarlight-port.workspace = true
+# What a refusal says: a message's id with its arguments.
+lunarlight-said.workspace = true
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
 js-sys = { workspace = true, optional = true }

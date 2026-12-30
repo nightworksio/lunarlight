@@ -1,8 +1,11 @@
 //! How long something is waited for: more than no time, and no longer than
 //! the caller holds it to.
 
-use std::fmt;
 use std::time::Duration;
+
+use lunarlight_said::{Lasting, Message};
+
+use crate::messages;
 
 /// How long something may be waited for: a connection to open, a request
 /// to be answered, a statement to run. More than no time, and no longer
@@ -103,26 +106,31 @@ impl NoTimeout {
     }
 }
 
-impl fmt::Display for NoTimeout {
+impl NoTimeout {
     /// What a timeout is, with its ceiling in milliseconds where it is a
-    /// whole number of them, as a service writes one, and as a duration
-    /// where it is not.
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("a timeout is more than no time")?;
-        match self.most {
-            None => Ok(()),
-            Some(most) if most.subsec_nanos() % 1_000_000 == 0 => {
-                write!(f, " and at most {} ms", most.as_millis())
+    /// whole number of them that a count holds, as a service writes one,
+    /// and as a length of time where it is not.
+    fn message(&self) -> Message<'static> {
+        let Some(most) = self.most else {
+            return messages::no_timeout();
+        };
+        match u64::try_from(most.as_millis()) {
+            Ok(millis) if most.subsec_nanos() % 1_000_000 == 0 => {
+                messages::no_timeout_millis(millis)
             }
-            Some(most) => write!(f, " and at most {most:?}"),
+            _ => messages::no_timeout_lasting(Lasting::of(most)),
         }
     }
 }
+
+lunarlight_said::says!(NoTimeout);
 
 impl std::error::Error for NoTimeout {}
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says;
+
     use super::*;
 
     #[test]
@@ -188,7 +196,29 @@ mod tests {
         );
         assert_eq!(
             refused(Some(Duration::from_micros(1_500))).to_string(),
-            "a timeout is more than no time and at most 1.5ms"
+            "a timeout is more than no time and at most 0.0015 seconds"
         );
+        // A ceiling of more milliseconds than a count holds is told as a
+        // length of time.
+        assert_eq!(
+            refused(Some(Duration::from_secs(u64::MAX))).to_string(),
+            "a timeout is more than no time and at most 18446744073709551615 seconds"
+        );
+    }
+
+    #[test]
+    fn no_timeout_is_said_by_its_message_with_the_ceiling_an_argument() {
+        let said = NoTimeout { most: None }.said();
+        assert_eq!(said.id(), "clock.no_timeout");
+        let said = NoTimeout {
+            most: Some(Duration::from_secs(30)),
+        }
+        .said();
+        assert_eq!(said.id(), "clock.no_timeout_millis");
+        let said = NoTimeout {
+            most: Some(Duration::from_nanos(1)),
+        }
+        .said();
+        assert_eq!(said.id(), "clock.no_timeout_lasting");
     }
 }
