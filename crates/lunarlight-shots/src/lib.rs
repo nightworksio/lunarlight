@@ -15,7 +15,8 @@
 //!
 //! # The browser
 //!
-//! `--browser` is `chrome` (the default), `chromium`, `edge` or `firefox`.
+//! `--browser` is `chrome` (the default), `chromium`, `brave`, `edge` or
+//! `firefox`.
 //! The command starts the first of the browser's programs the PATH holds,
 //! or the one `--binary` names, headless, on a profile made for the run
 //! in the system's directory of temporary files, which only its owner may
@@ -30,7 +31,8 @@
 //! On macOS, where an app keeps its program off the PATH, a browser the
 //! PATH does not hold is looked for as its app in `/Applications` and
 //! then in the user's own `~/Applications`: `Google Chrome.app`,
-//! `Chromium.app`, `Microsoft Edge.app` or `Firefox.app`.
+//! `Chromium.app`, `Brave Browser.app`, `Microsoft Edge.app` or
+//! `Firefox.app`.
 //!
 //! No browser is downloaded: one that is not installed is not found, and
 //! the command says so. On a system that keeps its browsers elsewhere,

@@ -33,7 +33,7 @@ pub const USAGE: &str = "\
 usage: lunarlight-shots --out DIRECTORY [options] URL...
 
   --out DIRECTORY       where each PNG and manifest.json are written
-  --browser NAME        chrome (the default), chromium, edge or firefox
+  --browser NAME        chrome (the default), chromium, brave, edge or firefox
   --binary FILE         the browser's program, where the PATH holds none
   --endpoint ADDRESS    a browser that is running, at ws:// on this machine,
                         in place of one started here
@@ -103,7 +103,7 @@ impl Options {
         let browser = named
             .get("--browser")
             .map_or(Some(Kind::Chrome), |name| Kind::named(name));
-        let browser = browser.ok_or("--browser is chrome, chromium, edge or firefox")?;
+        let browser = browser.ok_or("--browser is chrome, chromium, brave, edge or firefox")?;
         let endpoint = match named.get("--endpoint") {
             Some(text) => {
                 Some(Endpoint::read(text).ok_or("--endpoint is no ws:// address on this machine")?)
@@ -330,7 +330,7 @@ mod tests {
             ),
             (
                 &["--out", "o", "--browser", "safari", URL][..],
-                "--browser is chrome, chromium, edge or firefox",
+                "--browser is chrome, chromium, brave, edge or firefox",
             ),
             (
                 &["--out", "o", "--endpoint", "ws://10.0.0.7:9222/", URL][..],

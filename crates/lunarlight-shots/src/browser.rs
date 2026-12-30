@@ -25,6 +25,8 @@ pub enum Kind {
     Chrome,
     /// Chromium.
     Chromium,
+    /// Brave, which is built on Chromium and driven as Chrome is.
+    Brave,
     /// Microsoft Edge.
     Edge,
     /// Firefox.
@@ -37,7 +39,13 @@ lunarlight_named::named!(Kind);
 
 impl Kind {
     /// Every browser, in the order they are written.
-    pub const ALL: [Self; 4] = [Self::Chrome, Self::Chromium, Self::Edge, Self::Firefox];
+    pub const ALL: [Self; 5] = [
+        Self::Chrome,
+        Self::Chromium,
+        Self::Brave,
+        Self::Edge,
+        Self::Firefox,
+    ];
 
     /// The name `--browser` takes.
     #[must_use]
@@ -45,17 +53,20 @@ impl Kind {
         match self {
             Self::Chrome => "chrome",
             Self::Chromium => "chromium",
+            Self::Brave => "brave",
             Self::Edge => "edge",
             Self::Firefox => "firefox",
         }
     }
 
-    /// The programs it is installed as, the first a PATH holds taken.
+    /// The programs it is installed as, the first a PATH holds taken: the
+    /// names Linux's packages give it, and the one it has on Windows.
     #[must_use]
     pub const fn programs(self) -> &'static [&'static str] {
         match self {
             Self::Chrome => &["google-chrome", "google-chrome-stable", "chrome"],
             Self::Chromium => &["chromium", "chromium-browser"],
+            Self::Brave => &["brave-browser", "brave-browser-stable", "brave"],
             Self::Edge => &["microsoft-edge", "microsoft-edge-stable", "msedge"],
             Self::Firefox => &["firefox"],
         }
@@ -69,17 +80,18 @@ impl Kind {
         match self {
             Self::Chrome => "Google Chrome.app/Contents/MacOS/Google Chrome",
             Self::Chromium => "Chromium.app/Contents/MacOS/Chromium",
+            Self::Brave => "Brave Browser.app/Contents/MacOS/Brave Browser",
             Self::Edge => "Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
             Self::Firefox => "Firefox.app/Contents/MacOS/firefox",
         }
     }
 
     /// The protocol its own WebSocket speaks: the `DevTools` Protocol for
-    /// the Chromium family, and `WebDriver` `BiDi` for Firefox.
+    /// the Chromium family, Brave among it, and `WebDriver` `BiDi` for Firefox.
     #[must_use]
     pub const fn protocol(self) -> Protocol {
         match self {
-            Self::Chrome | Self::Chromium | Self::Edge => Protocol::Cdp,
+            Self::Chrome | Self::Chromium | Self::Brave | Self::Edge => Protocol::Cdp,
             Self::Firefox => Protocol::Bidi,
         }
     }
@@ -90,12 +102,12 @@ impl Kind {
     #[must_use]
     pub fn arguments(self, profile: &Path) -> Vec<OsString> {
         let mut named = OsString::from(match self {
-            Self::Chrome | Self::Chromium | Self::Edge => "--user-data-dir=",
+            Self::Chrome | Self::Chromium | Self::Brave | Self::Edge => "--user-data-dir=",
             Self::Firefox => "--profile=",
         });
         named.push(profile);
         let rest: &[&str] = match self {
-            Self::Chrome | Self::Chromium | Self::Edge => &[
+            Self::Chrome | Self::Chromium | Self::Brave | Self::Edge => &[
                 "--no-first-run",
                 "--no-default-browser-check",
                 // A page that is gone back to is loaded, as it is where a
@@ -126,7 +138,7 @@ impl Kind {
     #[must_use]
     pub fn endpoint(self, port: Option<&str>, log: &str) -> Option<Endpoint> {
         let address = match self {
-            Self::Chrome | Self::Chromium | Self::Edge => port
+            Self::Chrome | Self::Chromium | Self::Brave | Self::Edge => port
                 .and_then(|file| file.split_once('\n'))
                 .map(|(port, path)| (port.trim(), path.trim()))
                 .filter(|(_, path)| path.starts_with('/'))
@@ -153,7 +165,7 @@ mod tests {
     #[test]
     fn each_browser_has_its_name_its_programs_and_its_protocol() {
         let names: Vec<&str> = Kind::ALL.into_iter().map(Kind::name).collect();
-        assert_eq!(names, ["chrome", "chromium", "edge", "firefox"]);
+        assert_eq!(names, ["chrome", "chromium", "brave", "edge", "firefox"]);
         for kind in Kind::ALL {
             assert_eq!(Kind::named(kind.name()), Some(kind));
             assert!(!kind.programs().is_empty(), "{kind:?}");
@@ -163,6 +175,11 @@ mod tests {
         assert_eq!(Kind::nearest("safari"), None);
         assert_eq!(Kind::Chrome.programs()[0], "google-chrome");
         assert_eq!(Kind::Chromium.programs(), ["chromium", "chromium-browser"]);
+        assert_eq!(
+            Kind::Brave.programs(),
+            ["brave-browser", "brave-browser-stable", "brave"]
+        );
+        assert_eq!(Kind::nearest("brve"), Some(Kind::Brave));
         assert_eq!(Kind::Edge.programs()[2], "msedge");
         assert_eq!(Kind::Firefox.programs(), ["firefox"]);
         let bundles: Vec<&str> = Kind::ALL.into_iter().map(Kind::bundle).collect();
@@ -171,6 +188,7 @@ mod tests {
             [
                 "Google Chrome.app/Contents/MacOS/Google Chrome",
                 "Chromium.app/Contents/MacOS/Chromium",
+                "Brave Browser.app/Contents/MacOS/Brave Browser",
                 "Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
                 "Firefox.app/Contents/MacOS/firefox",
             ]
@@ -178,14 +196,20 @@ mod tests {
         let protocols: Vec<Protocol> = Kind::ALL.into_iter().map(Kind::protocol).collect();
         assert_eq!(
             protocols,
-            [Protocol::Cdp, Protocol::Cdp, Protocol::Cdp, Protocol::Bidi]
+            [
+                Protocol::Cdp,
+                Protocol::Cdp,
+                Protocol::Cdp,
+                Protocol::Cdp,
+                Protocol::Bidi
+            ]
         );
     }
 
     #[test]
     fn each_browser_is_started_headless_on_the_profile_it_is_given() {
         let profile = Path::new("/tmp/fresh");
-        for kind in [Kind::Chrome, Kind::Chromium, Kind::Edge] {
+        for kind in [Kind::Chrome, Kind::Chromium, Kind::Brave, Kind::Edge] {
             assert_eq!(
                 kind.arguments(profile),
                 [
@@ -259,6 +283,10 @@ mod tests {
         );
         assert_eq!(
             Kind::Chromium.endpoint(Some(file), "").unwrap().as_str(),
+            address
+        );
+        assert_eq!(
+            Kind::Brave.endpoint(Some(file), "").unwrap().as_str(),
             address
         );
     }

@@ -182,7 +182,7 @@ The others are in [L2 engines](l2.md),
 
 - A browser driven over its WebSocket, with no I/O and no runtime, in
   the two protocols browsers speak there: the Chrome DevTools Protocol
-  (`cdp`: Chrome, Chromium, Edge) and WebDriver BiDi (`bidi`: Firefox,
+  (`cdp`: Chrome, Chromium, Brave, Edge) and WebDriver BiDi (`bidi`: Firefox,
   and a driver of any browser). `cdp::command` writes a command with
   its id and, for a tab, its `sessionId`; `bidi::command` writes one
   with its id. `read` reads a frame as one JSON object within `Limits`
@@ -291,7 +291,7 @@ The others are in [L2 engines](l2.md),
 - Safari is not driven: it speaks neither protocol over a WebSocket of
   its own, only `safaridriver`'s HTTP.
 - `lunarlight-shots`, a tool, is the run as a command. It starts the
-  first Chrome, Chromium, Edge or Firefox the PATH holds, on macOS then
+  first Chrome, Chromium, Brave, Edge or Firefox the PATH holds, on macOS then
   the first app of one in `/Applications` or `~/Applications`, or the
   program `--binary` names, headless, on a profile it makes under the system's
   temporary directory and removes, and reads where the browser listens

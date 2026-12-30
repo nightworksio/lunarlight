@@ -235,6 +235,11 @@ pub(crate) mod tests {
         // A directory of the program's name is no program.
         std::fs::create_dir_all(empty.join("firefox")).unwrap();
         assert_eq!(find(Kind::Firefox, &path), None);
+        // Brave is found by the last of its names where it has no other.
+        assert_eq!(find(Kind::Brave, &path), None);
+        let brave = home.path().join("brave");
+        std::fs::write(&brave, "").unwrap();
+        assert_eq!(find(Kind::Brave, &path), Some(brave));
     }
 
     #[test]
@@ -255,6 +260,11 @@ pub(crate) mod tests {
         // A directory of the program's name is no program.
         std::fs::create_dir_all(program(&none)).unwrap();
         assert_eq!(bundled(Kind::Edge, &[none]), None);
+        let brave = mine.join("Brave Browser.app/Contents/MacOS/Brave Browser");
+        assert_eq!(bundled(Kind::Brave, &applications), None);
+        std::fs::create_dir_all(brave.parent().unwrap()).unwrap();
+        std::fs::write(&brave, "").unwrap();
+        assert_eq!(bundled(Kind::Brave, &applications), Some(brave));
     }
 
     #[test]
