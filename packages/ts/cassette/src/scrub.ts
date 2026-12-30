@@ -1,4 +1,4 @@
-import { sameAscii, textOf, utf8 } from '@nightworksio/lunarlight-shared';
+import { append, sameAscii, textOf, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     Gate,
     type Options,
@@ -211,7 +211,7 @@ export class Scrub {
         const rules: Options = { ...this.#redact, marker: REDACTED };
         // What the rules take out of a request's URL is looked for in every exchange: an answer
         // before it may have handed the URL out.
-        secrets.push(...fromUrls(knowing(rules, secrets), recording));
+        append(secrets, fromUrls(knowing(rules, secrets), recording));
         const gate = ruled(() => new Gate(secrets.map((secret) => new Secret(secret))));
         const redact = new Redact(knowing(rules, secrets));
         const redacted = each(recording, (exchange) => this.#redacted(exchange, redact, gate));
