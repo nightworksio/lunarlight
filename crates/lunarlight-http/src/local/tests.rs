@@ -183,6 +183,47 @@ fn a_host_and_an_origin_are_each_asked_on_their_own() {
 }
 
 #[test]
+fn a_request_with_no_origin_is_held_to_its_fetch_site() {
+    let here = Listening::here(8080);
+    let site = |sites: &[&str]| {
+        let mut headers = vec![("Host", "localhost:8080")];
+        headers.extend(sites.iter().map(|site| ("Sec-Fetch-Site", *site)));
+        refused(&here, &headers)
+    };
+    let crossed: [&[&str]; 5] = [
+        &["cross-site"],
+        &["Cross-Site"],
+        &[" cross-site\t"],
+        &["same-origin, cross-site"],
+        &["none", "cross-site"],
+    ];
+    for crossed in crossed {
+        assert_eq!(site(crossed), Some("origin"), "{crossed:?}");
+    }
+    let kept: [&[&str]; 7] = [
+        &[],
+        &["same-origin"],
+        &["same-site"],
+        &["none"],
+        &["cross-sites"],
+        &["cross-site-ish, x"],
+        &[""],
+    ];
+    for kept in kept {
+        assert_eq!(site(kept), None, "{kept:?}");
+    }
+    // Where there is an `Origin`, it is what is held, and its own names
+    // may be of two sites.
+    let named = here.named(HostName::new("box.home.example").unwrap());
+    let headers = [
+        ("Host", "box.home.example:8080"),
+        ("Origin", "http://localhost:8080"),
+        ("Sec-Fetch-Site", "cross-site"),
+    ];
+    assert_eq!(refused(&named, &headers), None);
+}
+
+#[test]
 fn each_refusal_is_named_and_says_what_named_elsewhere() {
     for (kind, name, said) in [
         (NotHereKind::Host, "host", "Host"),
