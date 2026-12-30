@@ -1,0 +1,18 @@
+[package]
+name = "lunarlight-vendors"
+description = "What a vendor's own words for a refusal mean, the same to every client of it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+# The tables the twins read, written.
+lunarlight-testkit = { workspace = true, features = ["tables"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

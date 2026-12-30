@@ -60,6 +60,10 @@ pub(super) const VALUES: &[Component] = &[
     // A tool's directives in comments, read and resolved to the lines each
     // covers. It names nothing.
     core("lunarlight-directive", Layer::Values),
+    // What a vendor's own words for a refusal mean, the same to every
+    // client of the vendor: Google's to `mail`, `translate` and `llm`. It
+    // names nothing.
+    core("lunarlight-vendors", Layer::Values),
     // `json` converts its error in the same way, behind the same feature.
     at(1, core("lunarlight-json", Layer::Values)),
     // `yaml` converts its error in the same way, behind the same feature.
