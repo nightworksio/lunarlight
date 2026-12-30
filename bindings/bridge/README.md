@@ -108,6 +108,11 @@ every other kind is an engine's:
 - `unanswered`: an engine waited for an answer no host is asked for,
   which is a fault of the surface and never the caller's.
 
+A failure of an engine's error that is said by a message of its catalog
+carries what it said, as `said`: the message's id and its arguments, each
+private one marked so. No JSON of the failure writes it, so a binding that
+hands it on, as PHP's `said()` does, reads it from the failure itself.
+
 A host whose package lets a caller make an engine's refusal itself, as
 PHP's constructors do, asks the component's `refused` for it by its kind
 and what it is about, and is answered the kind, the message and the

@@ -50,8 +50,7 @@ of `error.said().fields()` is a field, or an attribute of `lunarlight-trace`,
 
 In PHP an exception of the extension answers `said()`, the array
 `Said::json()` writes: `id`, and `arguments` with each private one `null`.
-It answers `null` where its component says it in words alone, as a refusal
-the bridge makes does.
+It answers `null` where its component says it in words alone.
 
 A problem's document writes its three texts in English for whoever called,
 so their groups are listed under `sentences` in `catalog.toml`. A private
