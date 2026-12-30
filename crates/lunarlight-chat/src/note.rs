@@ -9,7 +9,8 @@
 use lunarlight_crypto::{Framing, Parts};
 use lunarlight_http::{IdempotencyKey, Method, Request};
 use lunarlight_json::New;
-use lunarlight_markdown::chat::{Measure, Message, Part};
+use lunarlight_lines::Measure;
+use lunarlight_markdown::chat::{Message, Part};
 use lunarlight_secret::SecretText;
 
 use crate::act::{segment, under};

@@ -2,7 +2,8 @@
 
 use std::fmt;
 
-use lunarlight_markdown::chat::{Escape, Fences, Heading, Links, Measure, Profile};
+use lunarlight_lines::Measure;
+use lunarlight_markdown::chat::{Escape, Fences, Heading, Links, Profile};
 
 /// The most characters of a Slack header block's text, where the title is
 /// written (<https://docs.slack.dev/reference/block-kit/blocks/header-block/>).

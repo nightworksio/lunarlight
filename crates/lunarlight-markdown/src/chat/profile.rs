@@ -197,7 +197,8 @@ pub(crate) struct Marks<'a> {
 /// read from a configuration borrows the text it was read from.
 ///
 /// ```
-/// use lunarlight_markdown::chat::{Escape, Fences, Heading, Links, Measure, Profile};
+/// use lunarlight_markdown::chat::{Escape, Fences, Heading, Links, Profile};
+/// use lunarlight_lines::Measure;
 ///
 /// let profile = Profile::new(Escape::Backslash, Links::Bracketed)
 ///     .heading(Heading::Hashes(3))
@@ -216,7 +217,8 @@ pub(crate) struct Marks<'a> {
 /// A profile as a constant:
 ///
 /// ```
-/// use lunarlight_markdown::chat::{Escape, Heading, Links, Measure, Profile};
+/// use lunarlight_markdown::chat::{Escape, Heading, Links, Profile};
+/// use lunarlight_lines::Measure;
 ///
 /// const PLAIN: Profile = Profile::new(Escape::Neutral, Links::Spelled)
 ///     .heading(Heading::Wrapped("*"))
@@ -613,7 +615,8 @@ impl<'a> Profile<'a> {
     /// message only where it holds for each shorter one, as a bound does.
     ///
     /// ```
-    /// use lunarlight_markdown::chat::{Escape, Links, Measure, Part, Profile};
+    /// use lunarlight_markdown::chat::{Escape, Links, Part, Profile};
+    /// use lunarlight_lines::Measure;
     ///
     /// let profile = Profile::new(Escape::Neutral, Links::Shown);
     /// // A part fits where the request it is sent in is at most 40 bytes.
@@ -663,7 +666,8 @@ impl<'a> Profile<'a> {
     ///
     /// ```
     /// use lunarlight_markdown::Limits;
-    /// use lunarlight_markdown::chat::{Escape, Links, Measure, Profile};
+    /// use lunarlight_markdown::chat::{Escape, Links, Profile};
+    /// use lunarlight_lines::Measure;
     ///
     /// let profile = Profile::new(Escape::Neutral, Links::Spelled)
     ///     .length(Measure::Chars, 12)

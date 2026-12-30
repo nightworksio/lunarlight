@@ -4,7 +4,8 @@
 use jiff::Timestamp;
 use lunarlight_crypto::{Framing, Parts};
 use lunarlight_http::IdempotencyKey;
-use lunarlight_markdown::chat::{Measure, Message, Part, Profile, longest};
+use lunarlight_lines::Measure;
+use lunarlight_markdown::chat::{Message, Part, Profile, longest};
 
 use crate::button::Button;
 use crate::error::{Error, Kind};

@@ -56,9 +56,6 @@ pub use chunk::longest;
 pub use escape::starts_a_reference;
 pub use held::Fault;
 pub use lenient::Written;
-/// How a target counts the length of a message, as `lunarlight-lines`
-/// counts a text's, so a caller names it from the crate it configures.
-pub use lunarlight_lines::Measure;
 pub use profile::{Escape, Fences, Heading, LastResort, Links, Message, Part, Profile};
 
 use escape::{backslashed, entities, neutralised};

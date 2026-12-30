@@ -130,8 +130,9 @@
 mod runner {
     use std::borrow::Cow;
 
+    use lunarlight_lines::Measure;
     use lunarlight_markdown::chat::{
-        Escape, Fences, Heading, LastResort, Links, Measure, Message, Part, Profile, Written,
+        Escape, Fences, Heading, LastResort, Links, Message, Part, Profile, Written,
     };
     use lunarlight_markdown::mdast::Node;
     use lunarlight_markdown::{

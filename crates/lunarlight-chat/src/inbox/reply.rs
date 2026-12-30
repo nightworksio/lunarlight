@@ -7,7 +7,8 @@ use lunarlight_crypto::{Framing, Parts};
 use lunarlight_http::base::{led, origin_of};
 use lunarlight_http::{Method, Request};
 use lunarlight_json::New;
-use lunarlight_markdown::chat::{Measure, Message, Part};
+use lunarlight_lines::Measure;
+use lunarlight_markdown::chat::{Message, Part};
 use lunarlight_markdown::escaped;
 use lunarlight_secret::{Secret, SecretText};
 

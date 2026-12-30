@@ -14,8 +14,9 @@
 mod profiles;
 
 use libfuzzer_sys::fuzz_target;
+use lunarlight_lines::Measure;
 use lunarlight_markdown::Kind;
-use lunarlight_markdown::chat::{Escape, LastResort, Measure, Message};
+use lunarlight_markdown::chat::{Escape, LastResort, Message};
 
 fuzz_target!(|data: &[u8]| {
     let [choice, measure, first, rest, text @ ..] = data else {
