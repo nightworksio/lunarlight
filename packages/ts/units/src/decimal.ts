@@ -3,7 +3,16 @@
 // It is read as it is written, and not through a double, so `2500.5` milliseconds is 2.5005 seconds
 // exactly and `0.1` seconds a tenth of one, as the Rust crate's `time::decimal` reads it.
 
+import { longerThan } from '@nightworksio/lunarlight-bytes';
+
 import { type TimeUnit, millisecondsOf } from './time.ts';
+
+/**
+ * The longest text {@link readDecimalDuration} reads, in UTF-8 bytes, as the Rust crate's
+ * `time::MOST_DECIMAL_BYTES`. A number a service names a wait with is a few dozen at most, and one
+ * of seventy-odd places below a nanosecond is still read whole; a longer text is no length of time.
+ */
+export const MOST_DECIMAL_BYTES = 128;
 
 /** How many places a nanosecond is below a millisecond, the unit a length of a unit is counted in. */
 const PLACES_BELOW_A_MILLISECOND = 6;
@@ -31,15 +40,19 @@ const PLACES_OF_LONGEST = 28;
  * whose text has a grammar of its own, such as a header's digits with no exponent, holds the text
  * to it first.
  *
- * Nothing for a text that is no such number, a number below nothing, or one longer than the Rust
- * crate's `Duration` holds, 2^64 seconds less a nanosecond.
+ * Nothing for a text of more than {@link MOST_DECIMAL_BYTES}, one that is no such number, a number
+ * below nothing, or one longer than the Rust crate's `Duration` holds, 2^64 seconds less a
+ * nanosecond.
  *
  * Its time is linear in the text, as the crate's is: the number's size is told from where its
- * first digit stands before anything is multiplied, so a number of a million digits past the
- * longest is refused at once, and one within it is multiplied a digit at a time, its digits below a
- * nanosecond counted only by whether one of them is not zero, as each may carry.
+ * first digit stands before anything is multiplied, and one within the longest is multiplied a
+ * digit at a time, its digits below a nanosecond counted only by whether one of them is not zero,
+ * as each may carry.
  */
 export function readDecimalDuration(number: string, unit: TimeUnit): bigint | undefined {
+    if (longerThan(number, MOST_DECIMAL_BYTES)) {
+        return undefined;
+    }
     const parts = NUMBER.exec(number);
     if (parts === null) {
         return undefined;

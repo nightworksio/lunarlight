@@ -71,7 +71,8 @@ Rate.read('120/m').exceeds(Rate.read('3/s')); // false
   milliseconds), exactly as it is written in decimal and not through a
   double, to a `bigint` of nanoseconds; a part of a nanosecond is a
   whole one, so a wait is never shorter than it asks. It answers
-  `undefined` for a text that is no number as JSON writes one (zeros
-  before its digits allowed), one below nothing, or one past 2⁶⁴
-  seconds less a nanosecond.
+  `undefined` for a text of more than `MOST_DECIMAL_BYTES` (128), one
+  that is no number as JSON writes one (zeros before its digits
+  allowed), one below nothing, or one past 2⁶⁴ seconds less a
+  nanosecond.
 - A `TimeError` says why by its `kind`, and holds nothing of the text.

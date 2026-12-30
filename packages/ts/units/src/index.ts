@@ -24,7 +24,7 @@
  *   exponent, as Rust writes a float.
  */
 
-export { readDecimalDuration } from './decimal.ts';
+export { MOST_DECIMAL_BYTES, readDecimalDuration } from './decimal.ts';
 export { KINDS, type Reason, UnitsError, meantSays } from './error.ts';
 export { floatSeconds, wholeMilliseconds, wholeSeconds, writeSeconds } from './nanoseconds.ts';
 export { type Bare, MOST_BYTES, MOST_FRACTION_DIGITS, MOST_TEXT_BYTES, read } from './read.ts';
