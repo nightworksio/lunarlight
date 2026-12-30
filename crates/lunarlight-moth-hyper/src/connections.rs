@@ -109,7 +109,8 @@ pub struct Connections {
     /// ```
     /// use std::num::NonZeroU32;
     ///
-    /// use lunarlight_moth_hyper::{Connections, PerClient, Server};
+    /// use lunarlight_moth_hyper::{Connections, Server};
+    /// use lunarlight_native::clients::PerClient;
     ///
     /// let twenty = NonZeroU32::new(20).ok_or("twenty is not zero")?;
     /// let mut connections = Connections::new();
@@ -230,7 +231,8 @@ impl Default for Connections {
 /// ```
 /// use std::num::NonZeroU32;
 ///
-/// use lunarlight_moth_hyper::{Connections, Full, PerClient, Server};
+/// use lunarlight_moth_hyper::{Connections, Full, Server};
+/// use lunarlight_native::clients::PerClient;
 ///
 /// let twenty = NonZeroU32::new(20).ok_or("twenty is not zero")?;
 /// let mut connections = Connections::new();

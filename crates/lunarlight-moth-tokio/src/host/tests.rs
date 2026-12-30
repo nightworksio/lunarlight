@@ -12,8 +12,9 @@ use tokio::sync::oneshot;
 
 use super::*;
 use crate::Beside;
-use crate::config::{Backend, DATABASE_URL};
+use crate::config::Backend;
 use lunarlight_moth_hyper::testing::{said, send};
+use lunarlight_store::address::DATABASE_URL;
 
 /// A process over a database in memory.
 async fn opened() -> Host {
@@ -166,8 +167,8 @@ async fn a_process_with_a_database_serves_on_a_listener_beside_its_own() {
 #[cfg(feature = "tls")]
 #[tokio::test]
 async fn a_process_with_a_database_speaks_tls_too() {
-    use lunarlight_moth_hyper::{Identity, Roots, Tls};
-    use lunarlight_native::{Accepting, client};
+    use lunarlight_moth_hyper::Tls;
+    use lunarlight_native::{Accepting, Identity, Roots, client};
     use tokio_rustls::TlsConnector;
     use tokio_rustls::rustls::pki_types::ServerName;
 

@@ -28,7 +28,7 @@ mod served {
     use lunarlight_moth_auth::{AppAuth, Bearer};
     use lunarlight_moth_otel::AppOtel as _;
     use lunarlight_moth_queue::AppQueues as _;
-    use lunarlight_moth_tokio::{Backend, Config, DATABASE_URL, Host, HostError, Protocols};
+    use lunarlight_moth_tokio::{Backend, Config, Host, HostError, Protocols};
     use lunarlight_queue::{
         Consumer, Envelope, Failure, MessageId, Outbox, Queue, QueueName, Received, Sender as _,
     };
@@ -37,6 +37,7 @@ mod served {
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_signin::Bearers;
     use lunarlight_sql::{Bound, Database};
+    use lunarlight_store::address::DATABASE_URL;
     use lunarlight_store::{Dialect, Kv, Limit, Limiter, Rate, Sql as _, Statement};
     use lunarlight_testkit::{FakeSender, FakeSubscribers};
     use lunarlight_token::{Keys, Mint, Signing};

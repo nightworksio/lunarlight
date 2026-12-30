@@ -19,7 +19,8 @@ platform's own calls, builds its process from the parts: `Opening`,
 - `Server`, a process that serves a request, a stream, a WebSocket and
   a scheduled job, and polls the queue it is handed.
 - `Connections`, how the connections of its clients are held,
-  `Full`, what becomes of one that finds no place, `PerClient`, how
+  `Full`, what becomes of one that finds no place,
+  `PerClient`, how
   many places one may take, and `Protocols`, what
   they may speak.
 - `Beside`, a listener beside the process's own, `At` an address or a
