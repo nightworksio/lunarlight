@@ -174,7 +174,7 @@ pub use lunarlight_backoff::{Admission, AdmissionKind, Backoff, Breaker, Outcome
 pub use lunarlight_lines::Measure;
 pub use pace::Pace;
 pub use retry::{Decision, Heard, Retry, Wait};
-pub use retrying::{NoClock, Retrying};
+pub use retrying::{MOST_SENDINGS, NoClock, Retrying};
 pub use tries::Tries;
 
 /// The files of this crate's catalog, each its name and its text, for
