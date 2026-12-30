@@ -50,7 +50,7 @@ mod said;
 
 pub use address::login;
 pub use jwt::JWT;
-pub use key::{KEY_KINDED, KEY_PREFIXES};
+pub use key::{ESCAPED, KEY_KINDED, KEY_PREFIXES, KeyPrefix, key_pattern};
 pub use names::{
     ACCOUNT_WORDS, CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS,
     is_a_key_name, is_secret, names_a_key, plain_name,

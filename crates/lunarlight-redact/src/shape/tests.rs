@@ -908,12 +908,13 @@ fn each_prefix_of_a_shape_has_its_row_in_the_path_rule_and_each_row_its_shape() 
         }
         let pattern = pattern.strip_prefix(LEAD).unwrap_or(pattern);
         for (prefix, _) in alternatives(&mut pattern.chars().peekable()) {
-            let row = KEY_PREFIXES.iter().any(|(row, ..)| *row == prefix);
+            let row = KEY_PREFIXES.iter().any(|key| key.prefix == prefix);
             assert!(row, "`{prefix}` of {name} has a row in `KEY_PREFIXES`");
             prefixes.insert(prefix);
         }
     }
-    for (row, ..) in KEY_PREFIXES {
-        assert!(prefixes.contains(*row), "`{row}` has a shape");
+    for key in KEY_PREFIXES {
+        let row = key.prefix;
+        assert!(prefixes.contains(row), "`{row}` has a shape");
     }
 }
