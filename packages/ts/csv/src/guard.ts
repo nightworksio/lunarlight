@@ -25,12 +25,13 @@ const LOOKED_AT = /[^ \t\r\n]/;
 const GUARDS = /^'+/;
 
 /**
- * A plain decimal number with a sign and nothing else: the sign, digits, and optionally a `.` and
- * digits. A spreadsheet reads it as a number and runs nothing, and guarded it would be text, so a
- * column of amounts would no longer add up. One without a sign starts with none, and is no formula
- * as it is.
+ * A plain decimal number with a sign and nothing else: the sign, digits, and optionally one decimal
+ * sign, a `.` or the `,` of the locales a file cut at `;` is written for, and digits. A spreadsheet
+ * reads it as a number, or where its decimal sign is the other one as text, and runs nothing either
+ * way; guarded it would be text in every locale, so a column of amounts would no longer add up. One
+ * without a sign starts with none, and is no formula as it is.
  */
-const NUMBER = /^[+-]\d+(?:\.\d+)?$/;
+const NUMBER = /^[+-]\d+(?:[.,]\d+)?$/;
 
 /**
  * Whether a spreadsheet would run `cell`: it starts with a tab or a carriage return, which OWASP
@@ -58,11 +59,11 @@ function guards(cell: string): boolean {
 }
 
 /**
- * `cell` as it is written so that no spreadsheet runs it: with a `'` before it where it would run
- * as a formula, as OWASP advises, and as it is otherwise. A plain decimal number, as `-5` and
- * `+5.5` are, is written as it is: a spreadsheet reads it as a number and runs nothing. A cell that
- * starts with `'`s before such a cell is guarded too, so {@link unguarded} gives back every cell
- * this was handed.
+ * `cell` as it is written so that no spreadsheet runs it: with a `'` before it where it would run as
+ * a formula, as OWASP advises, and as it is otherwise. A plain decimal number, as `-5`, `+5.5` and
+ * `-12,50` are, is written as it is: a spreadsheet reads it as a number and runs nothing. A cell
+ * that starts with `'`s before such a cell is guarded too, so {@link unguarded} gives back every
+ * cell this was handed.
  */
 export function guarded(cell: string): string {
     return guards(cell) ? `'${cell}` : cell;
