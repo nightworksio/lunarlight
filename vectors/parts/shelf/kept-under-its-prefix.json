@@ -1,0 +1,65 @@
+{
+  "component": "parts",
+  "case": "shelf/kept-under-its-prefix",
+  "input": {
+    "prefix": "editor",
+    "steps": [
+      {
+        "key": "draft"
+      },
+      {
+        "key": "drafts/42"
+      },
+      {
+        "key": "theme.dark"
+      },
+      {
+        "key": "Side_bar-2"
+      },
+      {
+        "name_of": "editor:draft"
+      },
+      {
+        "name_of": "editor:drafts/42"
+      },
+      {
+        "name_of": "other:draft"
+      },
+      {
+        "name_of": "editor-draft"
+      },
+      {
+        "name_of": "editorial:draft"
+      },
+      {
+        "name_of": "editor:"
+      },
+      {
+        "name_of": "editor:api-token"
+      },
+      {
+        "name_of": "editor:a b"
+      },
+      {
+        "name_of": "editor:draft:2"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      "editor:draft",
+      "editor:drafts/42",
+      "editor:theme.dark",
+      "editor:Side_bar-2",
+      "draft",
+      "drafts/42",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  }
+}

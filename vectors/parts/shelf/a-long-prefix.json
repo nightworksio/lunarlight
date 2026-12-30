@@ -1,0 +1,17 @@
+{
+  "component": "parts",
+  "case": "shelf/a-long-prefix",
+  "input": {
+    "prefix": "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+    "steps": [
+      {
+        "key": "draft"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "unkept": "prefix"
+    }
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "component": "parts",
+  "case": "shelf/held-to-its-bounds",
+  "input": {
+    "prefix": "p",
+    "steps": [
+      {
+        "keep": {
+          "name": "draft",
+          "value": "",
+          "times": 1
+        }
+      },
+      {
+        "keep": {
+          "name": "draft",
+          "value": "a",
+          "times": 1048576
+        }
+      },
+      {
+        "keep": {
+          "name": "draft",
+          "value": "a",
+          "times": 1048577
+        }
+      },
+      {
+        "keep": {
+          "name": "draft",
+          "value": "é",
+          "times": 1048577
+        }
+      },
+      {
+        "keep": {
+          "name": "draft",
+          "value": "😀",
+          "times": 524288
+        }
+      },
+      {
+        "keep": {
+          "name": "draft",
+          "value": "😀",
+          "times": 524289
+        }
+      },
+      {
+        "key": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+      },
+      {
+        "key": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+      },
+      {
+        "key": ""
+      },
+      {
+        "key": "a:b"
+      },
+      {
+        "key": "café"
+      },
+      {
+        "keep": {
+          "name": "",
+          "value": "a",
+          "times": 1
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      "p:draft",
+      "p:draft",
+      {
+        "unkept": "long"
+      },
+      {
+        "unkept": "long"
+      },
+      "p:draft",
+      {
+        "unkept": "long"
+      },
+      "p:nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+      {
+        "unkept": "name"
+      },
+      {
+        "unkept": "name"
+      },
+      {
+        "unkept": "name"
+      },
+      {
+        "unkept": "name"
+      },
+      {
+        "unkept": "name"
+      }
+    ]
+  }
+}

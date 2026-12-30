@@ -1,0 +1,17 @@
+{
+  "component": "parts",
+  "case": "shelf/a-prefix-that-is-no-name",
+  "input": {
+    "prefix": "my app",
+    "steps": [
+      {
+        "key": "draft"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "unkept": "prefix"
+    }
+  }
+}

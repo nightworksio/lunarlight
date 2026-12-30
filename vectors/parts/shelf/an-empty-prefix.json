@@ -1,0 +1,17 @@
+{
+  "component": "parts",
+  "case": "shelf/an-empty-prefix",
+  "input": {
+    "prefix": "",
+    "steps": [
+      {
+        "key": "draft"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "unkept": "prefix"
+    }
+  }
+}

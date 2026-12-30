@@ -1,0 +1,24 @@
+{
+  "component": "parts",
+  "case": "thrown/by-its-name",
+  "input": {
+    "thrown": [
+      "QuotaExceededError",
+      "NS_ERROR_DOM_QUOTA_REACHED",
+      "SecurityError",
+      "TypeError",
+      "quotaexceedederror",
+      ""
+    ]
+  },
+  "expect": {
+    "ok": [
+      "full",
+      "full",
+      "refused",
+      "failed",
+      "failed",
+      "failed"
+    ]
+  }
+}
