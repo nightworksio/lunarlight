@@ -83,8 +83,9 @@ What is here:
 - Fields: `Authorization` and `Credential`, cookies and a `Jar`, `Link`,
   ranges, media types, structured fields, dates, `Idempotency-Key`.
 - What a server writes beside a body: `SecurityHeaders` with a `Csp` of
-  typed parts, `quota`, the `RateLimit` fields, and `Retirement`,
-  `Deprecation` and `Sunset`.
+  typed parts, the opener and resource policies, `Permissions-Policy` and
+  `Reporting-Endpoints`, `quota`, the `RateLimit` fields, and
+  `Retirement`, `Deprecation` and `Sunset`.
 - How long an answer is kept, a `CacheControl` of `CacheDirective`s, and
   the version it is, a `Revision` by its `EntityTag`, which a request's
   `Conditions` are weighed against.
