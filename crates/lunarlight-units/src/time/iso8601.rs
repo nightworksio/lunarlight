@@ -12,6 +12,8 @@
 
 use core::time::Duration;
 
+use lunarlight_bytes::digits;
+
 /// A part of a duration: a number and the letter after it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Part<'a> {
@@ -115,11 +117,6 @@ fn walk<'a>(written: &'a str, timed: bool, parts: &mut Vec<Part<'a>>) -> Option<
         rest = after.as_str();
     }
     Some(())
-}
-
-/// Whether `text` is decimal digits, one at least.
-fn digits(text: &str) -> bool {
-    !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 /// `duration` as ISO 8601 writes it: `PT`, then its hours, minutes and
