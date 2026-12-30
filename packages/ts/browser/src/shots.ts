@@ -1,7 +1,7 @@
 // The run: for each page of a plan a tab of its own, the page loaded, measured and captured, as the
 // Rust crate's `shots` module does, over the seam both protocols answer.
 
-import { millisLater, millisOf } from '@nightworksio/lunarlight-shared';
+import { append, millisLater, millisOf } from '@nightworksio/lunarlight-shared';
 
 import type { Address } from './address.ts';
 import { BidiWire } from './bidi.ts';
@@ -182,7 +182,10 @@ export class Shots {
             // Nothing else is thrown: a frame that is not read is refused as a `BrowserError`.
             heard = { heard: 'refused', reason: (error as BrowserError).kind };
         }
-        out.push(...frames.map((sent): Effect => ({ act: 'send', frame: sent })));
+        append(
+            out,
+            frames.map((sent): Effect => ({ act: 'send', frame: sent })),
+        );
         switch (heard.heard) {
             case 'nothing':
                 break;
@@ -251,7 +254,10 @@ export class Shots {
     #ask(ask: Ask, out: Effect[]): void {
         const frames: string[] = [];
         this.#wire.ask(ask, frames);
-        out.push(...frames.map((frame): Effect => ({ act: 'send', frame })));
+        append(
+            out,
+            frames.map((frame): Effect => ({ act: 'send', frame })),
+        );
     }
 
     /** The run over. */
