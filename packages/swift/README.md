@@ -19,6 +19,7 @@ library. It takes SwiftPM 6.2 or later. From 0.1.0 on:
 | [`LunarlightLocale`](locale/README.md) | BCP 47 tags, Accept-Language and the fallbacks between locales. |
 | [`LunarlightMessageFormat`](messageformat/README.md) | ICU MessageFormat 1 and 2, and the plural rules. |
 | [`LunarlightWebhook`](webhook/README.md) | A webhook's delivery verified and signed, and the tokens of a push checked. |
+| [`LunarlightOpenID`](openid/README.md) | An OpenID Connect ID token checked against the rules you state. |
 | [`LunarlightCloudEvents`](cloudevents/README.md) | An event as CloudEvents 1.0 writes one, in JSON, as a batch and over HTTP. |
 | [`LunarlightProblem`](problem/README.md) | A problem as its RFC 9457 document, and the waits of a retry. |
 | [`LunarlightDoctor`](doctor/README.md) | A doctor's report, rendered for a person, a pull request and a scanner. |

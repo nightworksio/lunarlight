@@ -35,13 +35,14 @@ let components: [Target] = [
     component("HTTP", in: "http"),
     component("Locale", in: "locale"),
     component("MessageFormat", in: "messageformat"),
+    component("OpenID", in: "openid", over: ["Secret"]),
     component("Problem", in: "problem"),
     component("Redact", in: "redact", over: ["Secret"]),
     component("Schedule", in: "schedule"),
     component("Secret", in: "secret"),
     component("Statement", in: "statement"),
     component("Trace", in: "trace", over: ["Redact", "Secret"]),
-    component("Webhook", in: "webhook", over: ["Secret"]),
+    component("Webhook", in: "webhook", over: ["OpenID", "Secret"]),
 ]
 
 /// The tests: the vectors every language answers, and what they do not say.

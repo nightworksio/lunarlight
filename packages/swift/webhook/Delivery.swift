@@ -1,6 +1,7 @@
 import CLunarlight
 import Foundation
 import Lunarlight
+import LunarlightOpenID
 import LunarlightSecret
 
 /// A delivery as it arrived.
@@ -127,6 +128,18 @@ public struct Verified: Sendable, CustomStringConvertible {
     /// none for a token, which covers no body. A reader holds the bytes it
     /// reads to it, so that what it reads is what was checked.
     public let digest: String?
+
+    /// What `token` proved, which ``once(_:until:)`` accepts once: a delivery
+    /// under the scheme `openid`, presented rather than signed, whose id is the
+    /// token's and whose signed time is accepted until the token is. It names
+    /// no key and no digest, as a token covers no body. A token is presented
+    /// again and again until it expires, so a caller that takes each once
+    /// refuses it a second time.
+    public init(_ token: IDToken) throws {
+        try self.init { frame in
+            lunarlight_id_token_verified(frame.lend(token.handle), &frame.handle, &frame.failure)
+        }
+    }
 
     /// The delivery `call` answers, with what proved it.
     init(_ call: (Frame) throws -> LunarlightStatus) throws {

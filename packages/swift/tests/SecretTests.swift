@@ -3,6 +3,7 @@ import Lunarlight
 import LunarlightCloudEvents
 import LunarlightDoctor
 import LunarlightEgress
+import LunarlightOpenID
 import LunarlightProblem
 import LunarlightRedact
 import LunarlightTrace
