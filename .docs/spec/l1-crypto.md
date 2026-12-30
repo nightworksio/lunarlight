@@ -95,7 +95,9 @@ and its implementations; the other values are in [L1 values](l1.md) and
   constraints are not held to, so one marked critical is
   refused), `out_of_date` (the key's own certificate may be set aside),
   `unlinked`, `not_an_authority`, `path_too_long`, `unaccepted_algorithm`,
-  `unsigned`, `no_root`, and last those of the names, `unreadable_constraints`,
+  `unsigned`, `no_root`, `root_out_of_date` (the root that signed it is
+  held to its dates unless `ignoring_the_roots_dates` sets them aside),
+  and last those of the names, `unreadable_constraints`,
   `uncompared_name` and `outside_constraints`. RSA over SHA-1 is accepted only where the caller
   says so; a certificate signed under RSASSA-PSS is read and signs nothing
   a chain is checked with, as no authenticator or root checked here signs
