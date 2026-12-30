@@ -1,7 +1,7 @@
 // Why a text is not the identifier it was read as, by the names each scheme and each kind have in
 // every language, and the words the Rust crate says them in.
 
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message, kindsOf, saysOf } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -71,29 +71,20 @@ const SAID: Readonly<Record<Kind, () => Message>> = {
 };
 
 /** Every kind, in the order the checks are made. */
-export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
+export const KINDS: readonly Kind[] = kindsOf(SAID);
 
 /** What `kind` says, without which identifier. */
-export function says(kind: Kind): string {
-    return SAID[kind]().english;
-}
+export const says: (kind: Kind) => string = saysOf(SAID);
 
 /** Why a text is not the identifier it was read as: `not an IBAN: its check digits do not hold`. */
-export class IdentError extends Error implements Says {
+export class IdentError extends KindedError<Kind> {
     override readonly name = 'IdentError';
     /** The identifier the text was read as. */
     readonly scheme: Scheme;
-    /** What is wrong, the same in every language. */
-    readonly kind: Kind;
-    /** What it says, in no language. */
-    readonly said: Said;
 
     /** @internal */
     constructor(scheme: Scheme, kind: Kind) {
-        const message = messages.refused(NAMED[scheme](), SAID[kind]());
-        super(message.english);
+        super(kind, messages.refused(NAMED[scheme](), SAID[kind]()));
         this.scheme = scheme;
-        this.kind = kind;
-        this.said = message.said;
     }
 }
