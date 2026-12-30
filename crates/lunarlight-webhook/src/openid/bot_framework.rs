@@ -9,7 +9,7 @@
 //! by a key of the framework's key set, and held to its times give or take
 //! five minutes ("Step 4"). It names neither whom it is about nor when it
 //! was issued, so it is held as a bearer token of RFC 7519, as
-//! [`Rules::jwt`] holds one.
+//! `lunarlight-openid`'s [`Rules::jwt`] holds one.
 //!
 //! Each key of the set names the channels it is endorsed for, and a token
 //! from a channel is checked with the keys endorsed for that channel alone
@@ -32,9 +32,10 @@ use std::time::Duration;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{Algorithm, JwkSet, Limits, Verifier};
 use lunarlight_http::Headers;
+use lunarlight_openid::{IdToken, Rules};
 use serde_json::Value;
 
-use super::{IdToken, Rules, bearer};
+use super::bearer;
 use crate::refused::Refused;
 
 /// The claim of a Bot Framework token that names the service the activity
@@ -101,7 +102,7 @@ impl Endorsement {
     /// [`Refused::UnknownKey`] for the channel, and is not the sign to fetch
     /// the set again.
     ///
-    /// [`Screened::key_id`]: super::Screened::key_id
+    /// [`Screened::key_id`]: lunarlight_openid::Screened::key_id
     #[must_use]
     pub fn passes_over(&self, key_id: &str) -> bool {
         self.passed_over.iter().any(|id| id == key_id)
@@ -242,10 +243,11 @@ impl BotFramework {
     /// [`rules`](Self::rules) for the bot `app_id` ask, at the time `clock`
     /// tells once the signature holds.
     ///
-    /// The proof is `Presented`. Its id is written as every ID token's is,
-    /// but it is no delivery's id: the Bot Connector sends one token with
-    /// every activity while it lasts, about an hour, so
-    /// [`IdToken::once`] would refuse every activity after the first. One
+    /// Its [`id`](IdToken::id) is written as every ID token's is, but it is
+    /// no delivery's id: the Bot Connector sends one token with every
+    /// activity while it lasts, about an hour, so taking it once, as
+    /// [`Verified::once`](crate::Verified::once) takes a delivery, would
+    /// refuse every activity after the first. One
     /// the Connector sends again is told by the activity's own `id`. That
     /// refuses no replay: nothing signs the body, so whoever has seen the
     /// token writes any `id` they like for as long as it lasts.
@@ -281,7 +283,7 @@ impl BotFramework {
     ) -> Result<IdToken, Refused> {
         let token = bearer(headers)?;
         let rules = self.rules(app_id);
-        rules.check(verifier, token.expose(), keys, clock).await
+        Ok(rules.check(verifier, token.expose(), keys, clock).await?)
     }
 }
 

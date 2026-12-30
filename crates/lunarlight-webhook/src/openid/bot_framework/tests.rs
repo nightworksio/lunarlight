@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::openid::FEWEST_RSA_BITS;
-use crate::verified::ProofKind;
+use crate::verified::{ProofKind, Verified};
 
 /// The bot the vectors' tokens are issued for.
 const APP: &str = "b07f0000-1111-2222-3333-444455556666";
@@ -105,14 +105,14 @@ fn a_token_is_held_to_its_cloud_s_rules_for_the_bot() {
     );
     // A claim's name is compared as it is written.
     assert_eq!(accepted.claim("serviceUrl"), None);
-    assert_eq!(accepted.verified().proof(), ProofKind::Presented);
+    assert_eq!(Verified::from(&accepted).proof(), ProofKind::Presented);
     assert_eq!(
         checked(BotFramework::UsGovernment, APP).unwrap_err(),
-        Refused::WrongIssuer
+        lunarlight_openid::Refused::WrongIssuer
     );
     assert_eq!(
         checked(BotFramework::Public, "another-bot").unwrap_err(),
-        Refused::WrongAudience
+        lunarlight_openid::Refused::WrongAudience
     );
     // Five minutes either way, and not a second more.
     let at = |seconds: i64| StoppedClock::at(Timestamp::from_second(seconds).unwrap());
@@ -123,7 +123,7 @@ fn a_token_is_held_to_its_cloud_s_rules_for_the_bot() {
     assert!(held(at(1_800_003_600 + 299)).is_ok());
     assert!(matches!(
         held(at(1_800_003_600 + 300)),
-        Err(Refused::OutsideTolerance { .. })
+        Err(lunarlight_openid::Refused::OutsideTolerance { .. })
     ));
     assert_eq!(BOT_FRAMEWORK_LEEWAY, Duration::from_secs(300));
 }
@@ -135,7 +135,12 @@ fn a_delivery_carries_its_token_as_its_one_bearer_token() {
     let written = token(&input);
     let headers = Headers::received([("Authorization", format!("Bearer {written}"))]);
     let accepted = verified(BotFramework::Public, &headers, &keys).unwrap();
-    assert!(accepted.verified().id().unwrap().starts_with("openid:"));
+    assert!(
+        Verified::from(&accepted)
+            .id()
+            .unwrap()
+            .starts_with("openid:")
+    );
     let gov = vector("in-us-government");
     let headers = Headers::received([("authorization", format!("bearer {}", token(&gov)))]);
     let gov_keys = BotFramework::endorsed(&set(&gov), "msteams").unwrap();

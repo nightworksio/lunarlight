@@ -17,10 +17,12 @@ problem = ["dep:lunarlight-problem"]
 # one, through the `Signer` the caller hands over. Off by default, so that a
 # receiver, a wasm module above all, carries no code that signs.
 sign = []
-# The check of an ID token, or of a bearer token, against the rules a caller
-# states: `openid::Rules`. Off by default, so that a receiver of vendors'
-# deliveries, a wasm module above all, carries no check it never calls.
-id-token = ["dep:lunarlight-glob"]
+# The token Microsoft's Bot Framework sends with what a channel posts to a
+# bot, checked under the rules of `lunarlight-openid`, and a token that crate
+# checked taken once as a delivery is. Off by default, so that a receiver of
+# vendors' deliveries, a wasm module above all, carries no check it never
+# calls.
+id-token = ["dep:lunarlight-openid"]
 
 [dependencies]
 hmac.workspace = true
@@ -32,8 +34,6 @@ lunarlight-crypto.workspace = true
 # A signature and a key, written in hexadecimal or in base64 as each
 # vendor writes them.
 lunarlight-encoding.workspace = true
-# The claim patterns are its globs, read with `**` crossing no `/`.
-lunarlight-glob = { workspace = true, optional = true }
 # A delivery's headers and its credentials; and a form a vendor signs the
 # fields of, and the query that names the hash of a body that is no form,
 # each read as `http` reads a form.
@@ -44,6 +44,8 @@ lunarlight-http.workspace = true
 lunarlight-json = { workspace = true, features = ["serde"] }
 # A cloud of the Bot Framework found by its name.
 lunarlight-named.workspace = true
+# The rules a Bot Framework token is held to, and the token it answers.
+lunarlight-openid = { workspace = true, optional = true }
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What a refusal says: a message's id with its arguments.

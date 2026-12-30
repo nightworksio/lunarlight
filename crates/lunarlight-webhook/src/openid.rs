@@ -1,9 +1,9 @@
 //! Deliveries that carry a signed token instead of a signature: Google
-//! Pub/Sub push with [`verify`], and, with the `id-token` feature, any
-//! `OpenID` Connect ID token, held to the [`Rules`] a caller states, with
-//! [`Rules::check`], and the activities a channel posts to a bot of
-//! Microsoft's Bot Framework, under the framework's rules, with
-//! [`BotFramework::verify`].
+//! Pub/Sub push with [`verify`], and, with the `id-token` feature, the
+//! activities a channel posts to a bot of Microsoft's Bot Framework, under
+//! the framework's rules, with [`BotFramework::verify`]. Those rules are
+//! `lunarlight-openid`'s, which holds any `OpenID` Connect ID token to the
+//! rules a caller states.
 //!
 //! A pushed token is the bearer token of the delivery's one
 //! `Authorization`, read as `lunarlight-http`'s `Authorization` reads
@@ -22,10 +22,7 @@
 //!
 //! A pushed token is signed with RS256, by an RSA key. Its modulus is from
 //! [`FEWEST_RSA_BITS`] to 8192 bits, counted without leading zero bytes, and
-//! its exponent at most 2^33 - 1. An ID token may also be signed with RS384,
-//! RS512 and RSASSA-PSS, by such a key; with ES256 and ES384, by a key of
-//! type `EC` on the curve `P-256` or `P-384`; and with Ed25519, by a key of
-//! type `OKP` on the curve `Ed25519`. Every implementation refuses a key outside
+//! its exponent at most 2^33 - 1. Every implementation refuses a key outside
 //! those bounds, as [`Refused::UnusableKey`], and a key of another type than
 //! the algorithm the token names, or one that says it is for another
 //! algorithm or use, as [`Refused::UnfitKey`]. A header that marks a member
@@ -53,8 +50,6 @@ use serde_json::Value;
 
 #[cfg(feature = "id-token")]
 pub use bot_framework::{BOT_FRAMEWORK_LEEWAY, BotFramework, Endorsement, SERVICE_URL};
-#[cfg(feature = "id-token")]
-pub use id_token::{ALGORITHMS, IdToken, Rules, Screened};
 
 use crate::delivery::one;
 use crate::refused::{Refused, Timing};
@@ -62,10 +57,6 @@ use crate::verified::{ProofKind, Verified};
 
 #[cfg(feature = "id-token")]
 mod bot_framework;
-#[cfg(feature = "id-token")]
-pub(crate) mod id_token;
-#[cfg(feature = "id-token")]
-mod pattern;
 
 /// The fewest bits of an RSA key a token is checked with: a modulus of 256
 /// bytes without its leading zeros, which is what every implementation
@@ -75,7 +66,7 @@ pub const FEWEST_RSA_BITS: usize = 8 * 255 + 1;
 /// The header the token is in, as a bearer token of any case.
 const HEADER: &str = crate::delivery::AUTHORIZATION;
 /// The name of the scheme a token is checked under, and what the id of an
-/// ID token starts with.
+/// ID token starts with, as `lunarlight-openid` writes it.
 pub(crate) const SCHEME: &str = "openid";
 /// The one algorithm that is accepted. A list would let the token choose.
 const ALGORITHM: Algorithm = Algorithm::RsaPkcs1Sha256;

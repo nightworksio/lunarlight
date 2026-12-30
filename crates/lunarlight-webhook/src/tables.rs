@@ -3,12 +3,12 @@
 //! catalogue, every refusal's kind and what it says, in the order the
 //! refusals are declared, with `{what}`, `{reason}` and `{timing}` for what
 //! they name, and every timing's name and the end of a sentence it is; and
-//! the bounds a token is read within, the algorithms an ID token is checked
-//! with by their JWS names, and each cloud of the Bot Framework with its
-//! issuer and its metadata, its leeway and the claim that names its
-//! service; and the most signatures of a delivery that are tried, and the
+//! the bounds a pushed token is read within, and each cloud of the Bot
+//! Framework with its issuer and its metadata, its leeway and the claim
+//! that names its service; and the most signatures of a delivery that are tried, and the
 //! widest tolerance a caller may set, in seconds. They are written from a
-//! build with `id-token`, which holds them all.
+//! build with `id-token`, which holds them all. The algorithms and the
+//! leeway of an ID token are `lunarlight-openid`'s, in its tables.
 
 #![cfg(feature = "id-token")]
 
@@ -111,11 +111,6 @@ fn the_tables_are_the_constants() {
             "MOST_TOLERANCE": MOST_TOLERANCE.as_secs(),
             "MOST_TOKEN_BYTES": openid::MOST,
             "TOKEN_SKEW": openid::SKEW,
-            "TOKEN_ALGORITHMS": openid::ALGORITHMS
-                .iter()
-                .map(|algorithm| algorithm.jws())
-                .collect::<Vec<_>>(),
-            "TOKEN_LEEWAY": openid::id_token::LEEWAY.as_secs(),
         }))
         .unwrap();
 }

@@ -143,3 +143,41 @@ fn what_a_refusal_says_keeps_the_words_of_a_store_private() {
         r#"{"id":"webhook.refused.unkept","arguments":{"reason":{"id":"webhook.seen.failed","arguments":{"reason":null}}}}"#
     );
 }
+
+#[cfg(feature = "id-token")]
+#[test]
+fn a_refused_token_is_refused_as_a_delivery_of_the_same_kind() {
+    use lunarlight_openid::{Refused as Token, Timing as Times};
+    let what = || "id_token".to_owned();
+    let pairs = [
+        (
+            Token::Malformed { what: what() },
+            Refused::Malformed { what: what() },
+        ),
+        (Token::WrongSignature, Refused::WrongSignature),
+        (Token::UnusableKey, Refused::UnusableKey),
+        (Token::UnknownKey, Refused::UnknownKey),
+        (Token::Algorithm, Refused::Algorithm),
+        (Token::Critical, Refused::Critical),
+        (Token::UnfitKey, Refused::UnfitKey),
+        (Token::WrongIssuer, Refused::WrongIssuer),
+        (Token::WrongAudience, Refused::WrongAudience),
+        (Token::WrongNonce, Refused::WrongNonce),
+        (Token::StaleSignIn, Refused::StaleSignIn),
+        (
+            Token::WrongClaim { what: what() },
+            Refused::WrongClaim { what: what() },
+        ),
+    ];
+    for (token, delivery) in pairs {
+        assert_eq!(token.kind(), delivery.kind());
+        assert_eq!(Refused::from(token), delivery);
+    }
+    for (token, delivery) in Times::ALL.into_iter().zip(Timing::ALL) {
+        assert_eq!(token.name(), delivery.name());
+        assert_eq!(
+            Refused::from(Token::OutsideTolerance { timing: token }),
+            Refused::OutsideTolerance { timing: delivery }
+        );
+    }
+}

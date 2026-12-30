@@ -53,13 +53,12 @@ pub struct Verified {
 impl Verified {
     /// The name of the scheme it was checked under: a vendor's of the
     /// catalogue, or one the caller described, or `openid` for a token
-    /// checked as an `OpenID` token is, Pub/Sub's or one [`Rules`] hold.
+    /// checked as an `OpenID` token is, Pub/Sub's or one the rules of
+    /// `lunarlight-openid` hold.
     ///
     /// A reader that takes deliveries from one service alone asks it: a
     /// delivery whose proof was presented names no id, and nothing else
     /// tells one service's credential from another's.
-    ///
-    /// [`Rules`]: crate::openid::Rules
     #[must_use]
     pub fn scheme(&self) -> &str {
         &self.scheme
@@ -170,3 +169,26 @@ impl Verified {
         }
     }
 }
+
+/// A token `lunarlight-openid` checked, as a delivery that was presented:
+/// its id is the token's, and it is accepted until the token expires, so
+/// that [`Verified::once`] takes a token once as it takes a delivery. It
+/// covers no body and is checked with a key set, so it names neither a
+/// digest nor a key.
+#[cfg(feature = "id-token")]
+impl From<&lunarlight_openid::IdToken> for Verified {
+    fn from(token: &lunarlight_openid::IdToken) -> Self {
+        Self {
+            scheme: crate::openid::SCHEME.to_owned(),
+            proof: ProofKind::Presented,
+            id: Some(token.id().to_owned()),
+            until: Some(token.until()),
+            digest: None,
+            key: None,
+        }
+    }
+}
+
+#[cfg(test)]
+#[cfg(feature = "id-token")]
+mod tests;
