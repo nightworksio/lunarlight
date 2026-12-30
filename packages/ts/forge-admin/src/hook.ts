@@ -6,7 +6,7 @@
 // events by their own names; GitLab writes a flag for each kind of event, which is read as the
 // name of each flag that is on.
 
-import { byUnits, utf8 } from '@nightworksio/lunarlight-shared';
+import { append, byUnits, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     Create,
     type Forge,
@@ -339,7 +339,10 @@ export class NewHook {
             if (words.length === 0) {
                 throw new ForgeError('unsupported');
             }
-            sent.push(...words.filter((word) => !sent.includes(word)));
+            append(
+                sent,
+                words.filter((word) => !sent.includes(word)),
+            );
         }
         const config = { url: this.#url, content_type: CONTENT_TYPE, secret };
         const kind = forge === 'forgejo' ? { type: FORGEJO_KIND } : { name: 'web' };
