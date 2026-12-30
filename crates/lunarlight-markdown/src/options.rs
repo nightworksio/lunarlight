@@ -50,6 +50,12 @@ impl Options {
     /// MDX has no HTML, no autolinks in angle brackets and no code
     /// indented by four spaces, because each of them would read JSX or an
     /// expression as something else.
+    ///
+    /// Where an import or export ends is found without a JavaScript parser:
+    /// by its brackets and where its strings, comments, regular expressions
+    /// and JSX start and end, a `/` or `<` after a value being an operator.
+    /// A `/` after `++`, `--` or a block's `}` is read as starting a regular
+    /// expression.
     #[must_use]
     pub const fn mdx(self) -> Self {
         Self { mdx: true, ..self }
