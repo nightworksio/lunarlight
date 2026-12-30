@@ -1,7 +1,5 @@
 //! The ports a connection is made through, and each as a trait object.
 
-pub use lunarlight_port::Boxed;
-
 use lunarlight_http::HttpError;
 use lunarlight_secret::SecretText;
 

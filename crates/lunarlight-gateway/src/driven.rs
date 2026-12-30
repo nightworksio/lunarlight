@@ -13,8 +13,9 @@ use std::time::Duration;
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, Timer, later, wait_until};
 use lunarlight_http::HttpError;
+use lunarlight_port::Boxed;
 use lunarlight_secret::SecretText;
-use lunarlight_socket::{Boxed, DynWebSocket, Handshake, Received, WebSocket as _, WebSockets};
+use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket as _, WebSockets};
 
 use crate::error::{Error, Reason};
 use crate::lost::Lost;
