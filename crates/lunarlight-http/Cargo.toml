@@ -31,13 +31,14 @@ psl = []
 http = { workspace = true, optional = true }
 # The instant a response's `Date` names. A retry's wait is measured from it.
 jiff.workspace = true
-# Digits read as a number within a bound, as every component reads one.
+# Digits read as a number within a bound, as every component reads one, and
+# whether a field of a `traceparent` is hexadecimal digits in lower case.
 lunarlight-bytes.workspace = true
 # The time a cookie jar lets a cookie go by.
 lunarlight-clock.workspace = true
 # The byte sequences of a structured field and the pair of `Basic`
-# credentials, which are written in base64, and percent-encoding, which it
-# hands on.
+# credentials, which are written in base64, percent-encoding, which it
+# hands on, and the hexadecimal a trace's and a span's id are written in.
 lunarlight-encoding.workspace = true
 # The grammar a host's name is held to, read once for every component, and
 # a public suffix in Unicode written as the A-label a host is written in.
@@ -48,6 +49,8 @@ lunarlight-ip.workspace = true
 # A kind found again by its name.
 lunarlight-named.workspace = true
 lunarlight-port.workspace = true
+# The source of random bytes a trace's and a span's id is drawn from.
+lunarlight-rand.workspace = true
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
@@ -57,10 +60,11 @@ lunarlight-units.workspace = true
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once, a clock a
-# jar's cookies expire by that a test sets, and a poll's cursor read and
+# jar's cookies expire by that a test sets, random bytes a trace's id is
+# drawn from that a test sets, and a poll's cursor read and
 # written as every runner of a poll reads and writes it, and the tables the
 # twins read written.
-lunarlight-testkit = { workspace = true, features = ["clock", "http", "tables", "vectors"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "tables", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 
