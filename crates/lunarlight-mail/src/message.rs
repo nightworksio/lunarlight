@@ -4,8 +4,9 @@
 use std::fmt;
 
 use jiff::Timestamp;
+use lunarlight_idna::host::is_host_name;
 
-use crate::address::{Address, Characters, Mailbox, dot_atom, is_host_name};
+use crate::address::{Address, Characters, Mailbox, dot_atom};
 use crate::attachment::{Attachment, MIXED_BOUNDARY, MOST_ATTACHMENTS, RELATED_BOUNDARY};
 use crate::body::quoted_printable;
 use crate::error::{Error, Kind};

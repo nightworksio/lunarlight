@@ -62,7 +62,7 @@ impl Address {
     /// server's host or the domain mail is sent as is one: labels of ASCII
     /// letters, digits and hyphens, the last no number.
     pub fn is_host_name(text: &str) -> bool {
-        lunarlight_mail::is_host_name(text)
+        lunarlight_idna::host::is_host_name(text)
     }
 
     /// The part before the `@`.
