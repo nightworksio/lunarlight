@@ -31,8 +31,14 @@ problem = ["policy", "dep:lunarlight-problem"]
 
 [dependencies]
 aws-lc-rs.workspace = true
+# The days and the seconds of a pinned certificate's dates, counted from
+# the Unix epoch.
+jiff.workspace = true
 # This machine's clock, which a lookup is timed on.
 lunarlight-clock = { workspace = true, optional = true }
+# The reader of DER a pinned certificate's dates are found by, as every
+# component reads a certificate.
+lunarlight-crypto.workspace = true
 lunarlight-egress = { workspace = true, optional = true }
 # A proxy's user written as HTTP Basic, and its URL's escapes read.
 lunarlight-http = { workspace = true, optional = true }
