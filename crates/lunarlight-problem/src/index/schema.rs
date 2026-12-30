@@ -26,7 +26,13 @@ const PUBLISHED: &str = include_str!("../../../../schemas/problem-index.schema.j
 mod acme {
     crate::codes! {
         index: "https://acme.example/errors",
-        ACME_E0001 = { status: 409, title: "Shipped", docs: "Return it." },
+        ACME_E0001 = {
+            status: 409,
+            title: "Shipped",
+            title_id: "acme.shipped.title",
+            docs: "Return it.",
+            docs_id: "acme.shipped.docs",
+        },
         ACME_E0002 = { status: 503, title: "Closed", docs: "Wait.", retired: "2.0" },
         ACME_E0003 = { status: 503, severity: Warning, exit: 3, title: "Late", docs: "Wait." },
     }
@@ -130,6 +136,9 @@ fn every_index_this_crate_writes_is_valid() {
     assert_eq!(written()["codes"][2]["exit"], 3);
     assert_eq!(written()["codes"][0].get("severity"), None);
     assert_eq!(written()["codes"][0].get("exit"), None);
+    assert_eq!(written()["codes"][0]["title_id"], "acme.shipped.title");
+    assert_eq!(written()["codes"][0]["docs_id"], "acme.shipped.docs");
+    assert_eq!(written()["codes"][1].get("docs_id"), None);
     let empty = Index::default().to_string();
     assert!(accepted(&serde_json::from_str(&empty).unwrap()));
 }
@@ -165,6 +174,8 @@ fn a_value_of_the_wrong_type_is_refused() {
         ("/codes/0/status", json!(409.5)),
         ("/codes/0/title", json!([])),
         ("/codes/0/docs", json!(false)),
+        ("/codes/0/title_id", json!(1)),
+        ("/codes/0/docs_id", json!([])),
         ("/codes/1/retired", json!(2)),
         ("/codes/2/severity", json!("fatal")),
         ("/codes/2/severity", json!("Warning")),

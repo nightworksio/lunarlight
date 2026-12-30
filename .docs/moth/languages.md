@@ -70,10 +70,13 @@ cache may take a `304` for the Dutch page as leave to show the English one.
 ## A problem of your own
 
 Give each code the id of its title, by `title_id` after its `title` in
-`codes!`, and make the problem by `Problem::saying`. A problem is told with its
-title and with the problems that led to it, or in English whole.
-`Content-Language` is left out where a title has no id, since the document is
-then in two languages. The place of a remedy is the same in every language.
+`codes!`, and the id of its docs by `docs_id` after its `docs`, which the
+error index publishes. Make the problem by `Problem::saying`.
+
+A problem is told with its title and with the problems that led to it, or in
+English whole. `Content-Language` is left out where a title has no id, since
+the document is then in two languages. The place of a remedy is the same in
+every language.
 
 ## A page for a refusal
 

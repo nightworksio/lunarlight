@@ -20,7 +20,14 @@ mod acme {
             retired: "2.0",
         },
         EMPTY_CART = "CART-1" { status: 400, severity: Advisory, title: "The cart is empty", docs: "Add something." },
-        LATE = { status: 504, exit: 125, title: "Late", means: "It is on its way.", docs: "Wait." }
+        LATE = { status: 504, exit: 125, title: "Late", means: "It is on its way.", docs: "Wait." },
+        TOLD = "ACME-5" {
+            status: 409,
+            title: "Shipped",
+            title_id: "acme.shipped.title",
+            docs: "Return it.",
+            docs_id: "acme.shipped.docs",
+        }
     }
 }
 
@@ -39,6 +46,7 @@ fn a_code_shows_as_it_is_spelled_and_carries_what_is_published_about_it() {
             title: "The order has already shipped",
             title_id: None,
             docs: "Return it instead.",
+            docs_id: None,
             means: None,
             index: "https://acme.example/errors",
             retired: None,
@@ -59,10 +67,22 @@ fn every_code_is_listed_in_the_order_it_is_declared_the_retired_among_them() {
             ("ACME_E0002", 503, Severity::Critical, 4, Some("2.0")),
             ("CART-1", 400, Severity::Advisory, 1, None),
             ("LATE", 504, Severity::Error, 125, None),
+            ("ACME-5", 409, Severity::Error, 1, None),
         ]
     );
     assert_eq!(acme::CODES.first(), Some(acme::ACME_E0001.declaration()));
-    assert_eq!(acme::CODES.last(), Some(acme::LATE.declaration()));
+    assert_eq!(acme::CODES.last(), Some(acme::TOLD.declaration()));
+}
+
+#[test]
+fn a_code_names_the_ids_its_title_and_its_docs_have_in_the_catalog() {
+    let told = acme::TOLD.declaration();
+    assert_eq!(
+        (told.title_id, told.docs_id),
+        (Some("acme.shipped.title"), Some("acme.shipped.docs"))
+    );
+    let untold = acme::ACME_E0001.declaration();
+    assert_eq!((untold.title_id, untold.docs_id), (None, None));
 }
 
 #[test]

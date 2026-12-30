@@ -152,6 +152,10 @@ pub struct Declaration {
     /// What it means and what to do about it, for a reader who meets the code
     /// with no context. Markdown.
     pub docs: &'static str,
+    /// The id of its docs in the project's catalog of messages, for whoever
+    /// publishes the error index in another language. Nothing where the docs
+    /// are told in English alone.
+    pub docs_id: Option<&'static str>,
     /// What a problem with it means for its reader, in a sentence, whatever
     /// happened in particular. Nothing where its docs alone say it.
     pub means: Option<&'static str>,
@@ -264,8 +268,10 @@ const fn named_with(byte: u8) -> bool {
 /// the problems it cares about apart, and it is from 1 to 125.
 ///
 /// A project that tells its problems in several languages keeps each title
-/// in its catalog too, and names its id by `title_id: "…",` after it. The
-/// title that is declared is its English.
+/// in its catalog too, and names its id by `title_id: "…",` after it. Its
+/// docs are kept there the same way, named by `docs_id: "…",` after them,
+/// and the index publishes both ids. The title and the docs that are
+/// declared are their English.
 ///
 /// What it means for its reader is said once for every problem with it by
 /// `means: "…",` after those, which [`Code::means`](crate::Code::means)
@@ -332,6 +338,7 @@ macro_rules! codes {
                 $(title_id: $title_id:literal,)?
                 $(means: $means:literal,)?
                 docs: $docs:literal
+                $(, docs_id: $docs_id:literal)?
                 $(, retired: $retired:literal)?
                 $(,)?
             }
@@ -366,6 +373,7 @@ macro_rules! codes {
                     title: $title,
                     title_id: $crate::codes!(@said $($title_id)?),
                     docs: $docs,
+                    docs_id: $crate::codes!(@said $($docs_id)?),
                     means: $crate::codes!(@said $($means)?),
                     index: $index,
                     retired: None,
@@ -382,6 +390,7 @@ macro_rules! codes {
             title: $title,
             title_id: $crate::codes!(@said $($title_id)?),
             docs: $docs,
+            docs_id: $crate::codes!(@said $($docs_id)?),
             means: $crate::codes!(@said $($means)?),
             index: $index,
             retired: $crate::codes!(@said $($retired)?),

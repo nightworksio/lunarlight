@@ -37,6 +37,13 @@
           "description": "What it means and what to do about it, in Markdown.",
           "type": "string"
         },
+        "docs_id": {
+          "description": "The id of its docs in the project's catalog of messages, as of its\ntitle. Nothing where the docs are told in English alone.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "exit": {
           "description": "What a process that ends on it exits with. Nothing where it is 1, as a\ncode's is unless it says otherwise.",
           "type": [
@@ -82,6 +89,13 @@
         "title": {
           "description": "What kind of problem it is, in a few words.",
           "type": "string"
+        },
+        "title_id": {
+          "description": "The id of its title in the project's catalog of messages, for\nwhoever publishes the page in another language. Nothing where the\ntitle is told in English alone.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "type": {
           "description": "The URI that identifies it, which a problem document gives as its\n`type`.",

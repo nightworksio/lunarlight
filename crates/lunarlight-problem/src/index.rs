@@ -17,6 +17,10 @@
 //! points. `lunarlight-problem-index` does the same outside Rust, over
 //! standard input and output: see [`filter`].
 //!
+//! A code that names the ids of its title and its docs in the project's
+//! catalog has them in the file too, so that whoever publishes the page in
+//! another language finds each there. The page is the English.
+//!
 //! `schemas/problem-index.schema.json`, at the root of the repository, is the
 //! file's published description. It is generated from the types here and a
 //! test holds it to them, so the two cannot differ.
@@ -76,8 +80,17 @@ pub struct Entry {
     pub exit: Option<u8>,
     /// What kind of problem it is, in a few words.
     pub title: String,
+    /// The id of its title in the project's catalog of messages, for
+    /// whoever publishes the page in another language. Nothing where the
+    /// title is told in English alone.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub title_id: Option<String>,
     /// What it means and what to do about it, in Markdown.
     pub docs: String,
+    /// The id of its docs in the project's catalog of messages, as of its
+    /// title. Nothing where the docs are told in English alone.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub docs_id: Option<String>,
     /// What a problem with it means for its reader, whatever happened in
     /// particular. Nothing where its docs alone say it.
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -127,7 +140,9 @@ impl From<&Declaration> for Entry {
             severity: (declared.severity != Severity::Error).then_some(declared.severity),
             exit: (declared.exit != FAILURE).then_some(declared.exit),
             title: declared.title.to_owned(),
+            title_id: declared.title_id.map(str::to_owned),
             docs: declared.docs.to_owned(),
+            docs_id: declared.docs_id.map(str::to_owned),
             means: declared.means.map(str::to_owned),
             retired: declared.retired.map(str::to_owned),
         }

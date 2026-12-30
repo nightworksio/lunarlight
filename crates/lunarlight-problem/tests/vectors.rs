@@ -349,6 +349,7 @@ mod runner {
                 title: kept(self.title),
                 title_id: self.title_id.map(kept),
                 docs: kept(self.docs),
+                docs_id: None,
                 means: self.means.map(kept),
                 index: kept(self.index.expect("a problem's code names its index")),
                 retired: None,

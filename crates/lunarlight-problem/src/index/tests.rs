@@ -80,6 +80,32 @@ fn an_index_is_written_a_code_to_a_line_by_family_and_number_and_read_back() {
 }
 
 #[test]
+fn a_code_s_ids_in_the_catalog_are_published_and_read_back() {
+    mod told {
+        crate::codes! {
+            index: "https://acme.example/errors",
+            TOLD = "ACME-5" {
+                status: 409,
+                title: "Shipped",
+                title_id: "acme.shipped.title",
+                docs: "Return it.",
+                docs_id: "acme.shipped.docs",
+            },
+        }
+    }
+    let index = Index::of(told::CODES);
+    let line = r#"{"code":"ACME-5","type":"https://acme.example/errors#acme-5","status":409,"title":"Shipped","title_id":"acme.shipped.title","docs":"Return it.","docs_id":"acme.shipped.docs"}"#;
+    assert_eq!(
+        index.to_string(),
+        format!("{{\n  \"version\": 1,\n  \"codes\": [\n    {line}\n  ]\n}}\n")
+    );
+    assert_eq!(Index::read(&index.to_string()).unwrap(), index);
+    // The page is the English, whatever the ids.
+    assert!(!index.page().contains("acme.shipped"));
+    assert_eq!(index.after(&Index::default()), Ok(Index::of(told::CODES)));
+}
+
+#[test]
 fn a_page_has_a_heading_for_each_code_the_retired_among_them() {
     assert_eq!(index().page(), PAGE);
 }
@@ -109,7 +135,7 @@ fn a_file_that_is_not_an_index_of_this_version_is_not_read() {
         refused(&FILE.replace("docs", "doc")),
         (
             Category::Data,
-            "unknown field `doc`, expected one of `code`, `type`, `status`, `severity`, `exit`, `title`, `docs`, `means`, `retired` at line 4 column 97".to_owned()
+            "unknown field `doc`, expected one of `code`, `type`, `status`, `severity`, `exit`, `title`, `title_id`, `docs`, `docs_id`, `means`, `retired` at line 4 column 97".to_owned()
         )
     );
 }
