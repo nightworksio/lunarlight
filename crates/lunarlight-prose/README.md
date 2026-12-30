@@ -14,8 +14,8 @@ written here once:
 
 - `kind` says what one text is, as a `Kind`: `Prose`, `Url`, `Email`,
   `Path`, `Identifier` with its `Style`, `CssClasses`, `Number`,
-  `Pattern` with its `PatternKind`, `Mime`, `Regex`, `Symbol`, `Blank`
-  or `Other`.
+  `Color`, `Pattern` with its `PatternKind`, `Mime`, `Regex`, `Symbol`,
+  `Blank` or `Other`.
 - `Thresholds` says how many letters and words make prose of a text
   that is no token: two letters, one word and half the characters
   letters, unless the caller sets them.

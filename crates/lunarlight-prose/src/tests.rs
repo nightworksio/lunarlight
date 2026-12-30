@@ -1,5 +1,6 @@
 use crate::address::{is_email, is_url};
 use crate::classes::is_css_classes;
+use crate::color::is_color;
 use crate::identifier::style;
 use crate::mime::{is_mime, quoted};
 use crate::number::is_number;
@@ -34,6 +35,7 @@ fn each_kind_has_a_name_of_its_own() {
         Kind::Identifier(Style::Kebab),
         Kind::CssClasses,
         Kind::Number,
+        Kind::Color,
         Kind::Pattern(PatternKind::Printf),
         Kind::Mime,
         Kind::Regex,
@@ -52,6 +54,7 @@ fn each_kind_has_a_name_of_its_own() {
             "identifier",
             "css_classes",
             "number",
+            "color",
             "pattern",
             "mime",
             "regex",
@@ -100,6 +103,9 @@ fn the_first_kind_that_fits_is_the_answer() {
     assert_eq!(of("/foo/i"), Kind::Path);
     assert_eq!(of("/fo+/i"), Kind::Regex);
     assert_eq!(of("100%"), Kind::Number);
+    assert_eq!(of("0xFF"), Kind::Number);
+    assert_eq!(of("#ffffff"), Kind::Color);
+    assert_eq!(of("#123"), Kind::Color);
     assert_eq!(of("%d"), Kind::Pattern(PatternKind::Printf));
     assert_eq!(of("%d.%m.%Y"), Kind::Pattern(PatternKind::Date));
     assert_eq!(of("^.*$"), Kind::Regex);
@@ -418,6 +424,19 @@ fn a_number_is_digits_with_a_sign_and_a_unit() {
         "1 m/s",
         "1 kilo/hour",
         "1\u{b5}m",
+        "1e10",
+        "1E10",
+        "-1.5e-3",
+        "6.02e+23",
+        "1e3 kg",
+        "2e",
+        "0xFF",
+        "0Xff",
+        "-0x1f",
+        "0b1010",
+        "0B1",
+        "0o755",
+        "0O7",
     ];
     assert_eq!(others(is_number, true, &numbers), [""; 0]);
     let none = [
@@ -440,12 +459,38 @@ fn a_number_is_digits_with_a_sign_and_a_unit() {
         "1 m/hours",
         "1\u{b0}/h",
         "1 m\u{b2}",
-        "1e10",
+        "1e+",
+        "1e-x",
+        "e10",
+        "0b2",
+        "0o8",
+        "0x1g",
+        "0x1.5",
+        "0b101 kg",
         "1/2",
         "\u{661}\u{662}",
         "a1",
     ];
     assert_eq!(others(is_number, false, &none), [""; 0]);
+}
+
+#[test]
+fn a_colour_is_a_hash_and_three_four_six_or_eight_hex_digits() {
+    let colours = ["#fff", "#FFFA", "#ff8800", "#Ff880080", "#000", "#1234"];
+    assert_eq!(others(is_color, true, &colours), [""; 0]);
+    let none = [
+        "#",
+        "#ff",
+        "#fffff",
+        "#fffffff",
+        "#fffffffff",
+        "#ggg",
+        "fff",
+        "##fff",
+        "#fff ",
+        "#\u{ff10}\u{ff10}\u{ff10}",
+    ];
+    assert_eq!(others(is_color, false, &none), [""; 0]);
 }
 
 #[test]
