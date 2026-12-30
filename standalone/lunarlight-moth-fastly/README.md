@@ -117,6 +117,11 @@ holds none, so an application with a route of `App::events` or
 `App::socket`, an `App<C, Held>`, fails to build for Compute, as it is
 compiled, and not at its first request.
 
+For the same reason a job an answer wakes, a
+`Wake`, is left on it: there is no instant
+past the answer to wait for, nor a timer to wait with, so a job runs
+by a schedule's trigger alone.
+
 ## The body
 
 The application says the most of a body it reads,
