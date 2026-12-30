@@ -135,11 +135,13 @@ HTTP fixtures, and `doctor` reports.
    fail a manifest with a `[workspace]` table that the list leaves out.
 2. **No runtime in a core crate.** Every core crate builds for
    `wasm32-unknown-unknown` and `wasm32-wasip2`, and CI checks both. The
-   table gives every component one of three roles:
+   table gives every crate of the five layers one of four roles:
    - A *runtime adapter* reaches a runtime or a host's library (reqwest,
      Workers `fetch`, Spin): a `lunarlight-<component>-<adapter>` crate of
      its own, or a feature off by default. No rule of this principle holds
-     it.
+     it. It may carry out a component of a lower layer: `trace-grpc` is
+     the client over tokio that `trace` sends gRPC through, and
+     `mcp-tokio` serves `mcp`'s session on a program's own streams.
    - A *backend* carries out a component's port over other ports, and
      reaches no runtime and no host's library: `aws-lambda`,
      `store-dynamodb`, `store-forge`, `store-postgres-dialect`,
@@ -148,6 +150,11 @@ HTTP fixtures, and `doctor` reports.
      its layer's list, arithmetic, the conversion of its errors and both
      wasm32 builds. Like an adapter, it is the caller's choice, so a core
      crate names it only where its row says so (2.2).
+   - A *host crate* reaches its host for itself and carries out no
+     component's port: `native`, what the native adapters share,
+     `stop-tokio`, the signals a process stops by, and `open`, which starts
+     the person's browser. It is no component: no rule of this principle
+     holds it, no core crate names it, and the umbrella carries none.
    - A *core crate* is every other component, and each of Moth's core and
      feature crates and `moth-cli` (2.4).
 
@@ -470,16 +477,17 @@ counts it.
 
 The `lunarlight` crate stands above the five layers (ADR-0011). It names
 every component of the root workspace but `testkit`, which only tests take,
-re-exports each under its short name behind a feature of that name, and
-names nothing else. Its features:
+and none of the host crates `native`, `stop-tokio`, `open` and `prompt`,
+which are no component. It re-exports each under its short name behind a
+feature of that name, and names nothing else. Its features:
 
 - A feature per layer, `base`, `values`, `engines`, `edges` and `proof`,
   turns on the layer's core crates and backends; a runtime adapter is a
   feature of its own.
 - Every feature is on by default, and the adapters that need a runtime or
-  a C library, `egress-reqwest`, `egress-tokio`, `store-postgres` and
-  `store-sqlite`, are named off wasm32 alone, so the default builds on
-  every target.
+  a C library, `egress-reqwest`, `egress-tokio`, `trace-grpc`,
+  `mcp-tokio`, `store-postgres` and `store-sqlite`, are named off wasm32
+  alone, so the default builds on every target.
 - `problem` turns on the conversion of every component that is on, and
   `js` the `js` feature of each that has one.
 
