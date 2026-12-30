@@ -1014,12 +1014,14 @@ version = "0.0.0"
 source = { editable = "webhook" }
 dependencies = [
     { name = "lunarlight-native" },
+    { name = "lunarlight-openid" },
     { name = "lunarlight-secret" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "lunarlight-native", directory = "../../bindings/python" },
+    { name = "lunarlight-openid", editable = "openid" },
     { name = "lunarlight-secret", editable = "secret" },
 ]
 
