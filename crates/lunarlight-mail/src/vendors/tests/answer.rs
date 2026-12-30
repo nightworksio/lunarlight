@@ -234,6 +234,7 @@ fn gmail_names_its_refusal_by_the_reason_of_its_first_error() {
         (403, "PERMISSION_DENIED", Kind::AuthFailed),
         (400, "keyInvalid", Kind::AuthFailed),
         (400, "UNAVAILABLE", Kind::ProviderDown),
+        (400, "backendError", Kind::ProviderDown),
         (403, "domainPolicy", Kind::AuthFailed),
         (403, "rateLimitExceeded", Kind::RateLimited),
         (403, "userRateLimitExceeded", Kind::RateLimited),
