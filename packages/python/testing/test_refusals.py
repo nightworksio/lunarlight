@@ -25,6 +25,7 @@ PACKAGES = (
     "secret",
     "session",
     "statement",
+    "token",
     "trace",
     "webhook",
 )

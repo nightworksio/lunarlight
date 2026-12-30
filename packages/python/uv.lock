@@ -22,6 +22,7 @@ members = [
     "lunarlight-secret",
     "lunarlight-session",
     "lunarlight-statement",
+    "lunarlight-token",
     "lunarlight-trace",
     "lunarlight-webhook",
 ]
@@ -419,6 +420,21 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "lunarlight-native", directory = "../../bindings/python" }]
+
+[[package]]
+name = "lunarlight-token"
+version = "0.0.0"
+source = { editable = "token" }
+dependencies = [
+    { name = "lunarlight-native" },
+    { name = "lunarlight-secret" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "lunarlight-native", directory = "../../bindings/python" },
+    { name = "lunarlight-secret", editable = "secret" },
+]
 
 [[package]]
 name = "lunarlight-trace"
