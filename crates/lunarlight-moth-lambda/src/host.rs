@@ -8,7 +8,7 @@ use std::sync::Arc;
 use lunarlight_aws::s3;
 use lunarlight_aws::{
     ACCESS_KEY_ID, Credentials, REGION, SECRET_ACCESS_KEY, SESSION_TOKEN, configured,
-    shown_endpoint,
+    configured_region, shown_endpoint,
 };
 use lunarlight_clock::Clock;
 use lunarlight_files::ObjectsError;
@@ -114,8 +114,10 @@ impl<H, K, R> Host<H, K, R> {
     /// # Errors
     ///
     /// [`Unset`] where the region, the access key's id or its secret is not
-    /// set. A session token is read where there is one: long-lived keys
-    /// have none.
+    /// set. The region is read as the AWS SDKs read it, `AWS_REGION` and
+    /// then `AWS_DEFAULT_REGION`, and is told as `AWS_REGION`, the one
+    /// Lambda sets. A session token is read where there is one: long-lived
+    /// keys have none.
     pub fn from_vars(
         vars: impl Fn(&str) -> Option<String>,
         http: H,
@@ -132,7 +134,7 @@ impl<H, K, R> Host<H, K, R> {
             credentials = credentials.with_session_token(token);
         }
         Ok(Self {
-            region: set(REGION)?,
+            region: configured_region(&vars).map_err(|_| Unset(REGION))?,
             credentials,
             dynamodb: configured(DYNAMODB_ID, &vars),
             sqs: configured(SERVICE_ID, &vars),

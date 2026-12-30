@@ -105,6 +105,13 @@ fn a_variable_lambda_sets_that_is_missing_is_named() {
         assert_eq!(unset.kind(), "unset");
         assert_eq!(unset.to_string(), format!("the variable {name} is not set"));
     }
+    // The region is read as the SDKs read it, from `AWS_DEFAULT_REGION`
+    // where `AWS_REGION` names none.
+    let mut set = vars(&[]);
+    set.insert("AWS_REGION".to_owned(), String::new());
+    set.insert("AWS_DEFAULT_REGION".to_owned(), "eu-central-1".to_owned());
+    let host = hosted(&set, &http).unwrap();
+    assert!(format!("{host:?}").contains(r#"region: "eu-central-1""#));
     http.finish().unwrap();
 }
 
