@@ -1,6 +1,8 @@
 //! Where a service is reached: in its region's partition, or at a URL the
 //! caller or the platform names.
 
+use std::fmt;
+
 use lunarlight_http::base::origin_of;
 use lunarlight_http::{Base, Plain};
 
@@ -8,6 +10,10 @@ use crate::error::{self, Error, named};
 
 /// The variable naming the region, as Lambda and the AWS SDKs read it.
 pub const REGION: &str = "AWS_REGION";
+
+/// The variable naming the region where [`REGION`] names none, as the AWS
+/// CLI writes it and the SDKs read it after [`REGION`].
+pub const DEFAULT_REGION: &str = "AWS_DEFAULT_REGION";
 
 /// The variable naming every service's endpoint, and, with `_` and a
 /// service's identifier after it, that service's alone.
@@ -42,6 +48,49 @@ pub fn dns_suffix(region: &str) -> &'static str {
         .find(|(prefix, _)| region.starts_with(prefix))
         .map_or(COMMERCIAL, |(_, suffix)| suffix)
 }
+
+/// The region the variables `var` reads name, as the AWS SDKs read it:
+/// [`REGION`], then [`DEFAULT_REGION`]. A variable that is set and empty
+/// names none.
+///
+/// The name is not read further: a signer and an endpoint refuse one that
+/// is not written as AWS writes a region, as [`is_region`](crate::is_region)
+/// reads one.
+///
+/// `var` is handed in, so this reads no environment of its own and builds
+/// where there is none: pass `|name| std::env::var(name).ok()` for the
+/// process's.
+///
+/// # Errors
+///
+/// [`NoRegion`] where neither variable names one.
+pub fn configured_region(var: impl Fn(&str) -> Option<String>) -> Result<String, NoRegion> {
+    [REGION, DEFAULT_REGION]
+        .into_iter()
+        .find_map(|name| var(name).filter(|region| !region.is_empty()))
+        .ok_or(NoRegion)
+}
+
+/// Neither [`REGION`] nor [`DEFAULT_REGION`] names a region: what is reached
+/// in a region cannot be, and no region is guessed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct NoRegion;
+
+impl NoRegion {
+    /// The kind of the error, `no_region`, the same in every language.
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        "no_region"
+    }
+}
+
+impl fmt::Display for NoRegion {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "neither {REGION} nor {DEFAULT_REGION} is set")
+    }
+}
+
+impl std::error::Error for NoRegion {}
 
 /// The endpoint the variables `var` reads name for the service whose
 /// identifier is `service_id`, as the AWS SDKs read them: the service's own
@@ -247,6 +296,25 @@ mod tests {
             let found = pairs.iter().find(|(key, _)| *key == name);
             found.map(|(_, value)| (*value).to_owned())
         }
+    }
+
+    #[test]
+    fn the_region_is_aws_region_then_aws_default_region() {
+        const BOTH: &[(&str, &str)] = &[
+            ("AWS_REGION", "eu-west-1"),
+            ("AWS_DEFAULT_REGION", "us-east-1"),
+        ];
+        const DEFAULT: &[(&str, &str)] = &[("AWS_REGION", ""), ("AWS_DEFAULT_REGION", "us-east-1")];
+        const EMPTY: &[(&str, &str)] = &[("AWS_REGION", ""), ("AWS_DEFAULT_REGION", "")];
+        assert_eq!(configured_region(vars(BOTH)), Ok("eu-west-1".to_owned()));
+        assert_eq!(configured_region(vars(DEFAULT)), Ok("us-east-1".to_owned()));
+        assert_eq!(configured_region(vars(EMPTY)), Err(NoRegion));
+        assert_eq!(configured_region(vars(&[])), Err(NoRegion));
+        assert_eq!(NoRegion.kind(), "no_region");
+        assert_eq!(
+            NoRegion.to_string(),
+            "neither AWS_REGION nor AWS_DEFAULT_REGION is set"
+        );
     }
 
     #[test]
