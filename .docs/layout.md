@@ -32,7 +32,7 @@ lunarlight/
     lunarlight-egress-workers/ -chat/ -url/ -trace/ -trace-grpc/ -tar/ -gzip/ -translate/ -merge/
     lunarlight-directive/ -prose/ -queue/ -sql/ -workflow/ -mailer/ -signin/ -signin-mailer/
     lunarlight-settings/ -webhook-sender/ -spa/ -client/ -shortcuts/ -parts/ -dom/ -leptos/
-    lunarlight-promql/ -tuf/ -typed/ -log/ -wrangler/
+    lunarlight-promql/ -tuf/ -typed/ -contract/ -log/ -wrangler/ -audit/ -ledger/
     lunarlight-catalog/
     lunarlight-check/     `check`, the quality baseline a project's CI runs
     lunarlight-shots/     `shots`, a local browser shooting pages' marked elements

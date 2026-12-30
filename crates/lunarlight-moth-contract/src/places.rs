@@ -3,13 +3,12 @@
 //! kind of the route's rule it breaks.
 
 use http::StatusCode;
+use lunarlight_contract::{ERRORS, ERRORS_CUT, POINTER, REASON};
 use lunarlight_json::New;
 use lunarlight_moth::FeatureRefusal;
 
 use crate::messages;
-use crate::valid::{
-    ERRORS, ERRORS_CUT, INVALID, Invalid, MOST_PLACES, MOST_PLACES_BYTES, POINTER, REASON,
-};
+use crate::valid::{INVALID, Invalid, MOST_PLACES, MOST_PLACES_BYTES};
 
 /// What holds a body to more than JSON, and so says why a place is named.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -54,6 +54,7 @@ lunarlight-cloudevents = { path = "crates/lunarlight-cloudevents", version = "0.
 lunarlight-codegen = { path = "crates/lunarlight-codegen", version = "0.0.0" }
 lunarlight-codeowners = { path = "crates/lunarlight-codeowners", version = "0.0.0" }
 lunarlight-config = { path = "crates/lunarlight-config", version = "0.0.0" }
+lunarlight-contract = { path = "crates/lunarlight-contract", version = "0.0.0" }
 lunarlight-crawl = { path = "crates/lunarlight-crawl", version = "0.0.0" }
 lunarlight-crypto = { path = "crates/lunarlight-crypto", version = "0.0.0" }
 lunarlight-crypto-native = { path = "crates/lunarlight-crypto-native", version = "0.0.0", default-features = false }

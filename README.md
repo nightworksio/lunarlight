@@ -53,7 +53,7 @@ shared test vectors.
 | Text | `locale` · `said` · `textmark` · `messageformat` · `catalog` · `markdown` · `prose` · `lines` · `merge` · `glob` · `re2` · `named` · `unicode` | [text](.docs/components/text.md) |
 | Money | `statement` · `ident` | [money](.docs/components/money.md) |
 | The web | `feed` · `crawl` · `jsonld` · `hls` · `activitypub` · `browser` | [web](.docs/components/web.md) |
-| Apps in the browser | `spa` · `client` | [apps](.docs/components/apps.md) |
+| Apps in the browser | `spa` · `client` · `contract` | [apps](.docs/components/apps.md) |
 | A page in a browser | `shortcuts` · `parts` · `dom` · `leptos` | [page](.docs/components/page.md) |
 | Services | `oauth` · `aws` · `llm` · `mail` · `chat` · `gateway` · `mcp` · `forge` · `registry` · `oci` · `translate` | [services](.docs/components/services.md) |
 | State | `store` · `cache` · `audit` · `files`, with a backend per database | [storage](.docs/components/storage.md) |

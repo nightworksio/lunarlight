@@ -18,11 +18,12 @@ Moth, and a feature crate joins it to an application
 | `signin-mailer` | L3, rank 2 | `Notifier`, which sends the notices of `signin` through a mailer | none: an application makes its `Outbox` over it |
 | `webhook-sender` | L3, rank 4 | the webhooks an application sends: their signing, their tries, the rule that switches a subscriber off, and their records | `moth-webhook`: `AppWebhooks`, the job that sends them, and `Sending`, which a handler takes |
 | `spa` | L2, rank 0 | a built single-page app: its files, its page, the policy made of it and what each request is answered | `moth-spa`: `AppSpa`, a route for each file and path |
+| `contract` | L2, rank 1 | an API's operations and types, its OpenAPI document written and read, the diff against the one released, and its clients in four languages | `moth-contract`: `AppContract`, which holds each operation to a route of the application, `Valid`, and the `Rules` of a body |
 | `catalog` | L2, rank 1 | the messages of an application and of the crates it is built with, and what puts one into a language | `moth-locale`: `Languages`, which finds the language of a request, and `Language`, which a handler takes |
 
-Each but `spa` and `catalog` is an edge: it reads a clock, draws random bytes and reaches a
+Each but `spa`, `contract` and `catalog` is an edge: it reads a clock, draws random bytes and reaches a
 store, a database or a server, each through a port it is handed. Those
-two answer from what they hold, and are engines. None is a runtime's, and each
+three answer from what they hold, and are engines. None is a runtime's, and each
 builds for both wasm32 targets.
 
 A rank is what a crate's dependencies give it (SPEC 2.2), its tests'
@@ -31,11 +32,14 @@ among them. `queue` and `sql` are tested over SQLite in memory,
 `signin` name `pace`, `store` or both, at rank 0, and `signin-mailer`
 names those last two. `webhook-sender` keeps its deliveries through `queue`.
 
+`contract`'s tests send a client it writes through `client`, an engine at
+rank 0.
+
 ## What goes where
 
 - **A new component** where a program without Moth would take the part by
   itself. `queue`, `sql`, `workflow`, `mailer`, `signin`,
-  `signin-mailer`, `webhook-sender` and `spa` are each one.
+  `signin-mailer`, `webhook-sender`, `spa` and `contract` are each one.
 - **A component there is** where the type is its subject. `Failure` is
   read from an answer by `pace`'s own `Retry`, so it is `pace`'s, and no
   engine names another for it.

@@ -49,6 +49,9 @@ its facts by a tool, and the tools are Rust.
    callers in Rust alone, and so have `exposition` and `promql`: what scrapes metrics
    and answers questions about them is a server, and an application in
    another language writes its own through `trace` and asks over HTTP.
+   `contract` is Rust only too: what compares an API's documents and
+   writes its clients is a tool of the build, and the clients it writes
+   are each language's own.
    `version` and `ci` have a part with callers in TypeScript too,
    and their packages carry that part alone: `version` a dependency bot's
    titles, the patterns a configuration writes for them and its messages,

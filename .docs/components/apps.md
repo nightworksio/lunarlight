@@ -5,12 +5,14 @@ goal: Ship a browser app
 # Apps in the browser
 
 An app that runs in a browser is one page and the files it loads. Here is
-what serves it, and what its page asks the API through.
+what serves it, what its page asks the API through, and the contract that
+API is held to.
 
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
 | [`spa`](#spa) | a built single-page app, served from memory | yes | | |
 | [`client`](#client) | what its page asks the API, typed | yes | | |
+| [`contract`](#contract) | the API's routes as OpenAPI, a check against the last release, and clients | yes | | |
 
 [Moth](../moth/README.md) joins it to an application, and it works without.
 
@@ -144,3 +146,34 @@ abort the request under way.
 
 See the [crate README](../../crates/lunarlight-client/README.md),
 [the spec](../spec/l2-app.md) and [`vectors/client`](../../vectors/client).
+
+## `contract`
+
+Describe each route as an `Operation`, and the contract writes its `OpenAPI`
+document, holds it to the one you released, and writes a client:
+
+<!-- from: crates/lunarlight-contract/src/lib.rs -->
+
+```rust
+let contract = Contract::new()
+    .with(Operation::get("show note", "/notes/{id}").answers::<Note>(200))?;
+
+let openapi = contract.openapi("Notes", "1.0.0");
+assert!(openapi.contains(r##""$ref": "#/components/schemas/Note""##));
+
+let released = Contract::read(&openapi)?;
+assert!(diff(&released, &contract).holds().is_ok());
+assert!(diff(&released, &Contract::new()).holds().is_err());
+```
+
+- Keep the document you released, and let `diff` fail your build where a
+  change would break a client written against it.
+- `Client::new(language).files(&contract)` writes a client in Rust,
+  TypeScript, PHP or Python, over a transport of yours.
+- `Contract::read_any` reads a document of any writer, and lists each part
+  a contract does not hold.
+
+[Moth](../moth/contracts.md) describes each route of an application as it
+is added. See the [crate README](../../crates/lunarlight-contract/README.md),
+[the spec](../spec/l2-contract.md) and
+[`vectors/contract`](../../vectors/contract).

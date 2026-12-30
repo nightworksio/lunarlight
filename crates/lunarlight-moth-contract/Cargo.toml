@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-moth-contract"
-description = "A Moth application's routes as a contract: OpenAPI 3.1 and 3.2, a diff that fails a breaking change, and clients in four languages"
+description = "A Moth application's routes as a contract, each held to its route, and a body held to its type and its rules"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,61 +11,46 @@ publish.workspace = true
 
 [features]
 default = ["problem"]
-# An error and a breaking change explain themselves as a
-# `lunarlight_problem::Problem` under the application's code. On by default,
-# as Moth's core is, since an application answers each error as a problem;
-# the crate of problems stays an optional dependency, for an application
-# that answers otherwise.
-problem = ["dep:lunarlight-problem", "lunarlight-moth/problem"]
+# The contract's errors explain themselves as a `lunarlight_problem::Problem`
+# under the application's code, and so does a body refused. On by default,
+# as Moth's core is, since an application answers each error as a problem.
+problem = ["lunarlight-contract/problem", "lunarlight-moth/problem"]
 
 [dependencies]
-# Each language a client is written in, a name cased for it and a literal
-# written in it, and the types of a client generated from the model.
-lunarlight-codegen.workspace = true
+# The contract itself: its operations, its document, its diff and its
+# clients, and what a body's rules say of themselves in it.
+lunarlight-contract.workspace = true
 # The status a body that is off its type is refused with.
 http.workspace = true
 # The path template each operation is the route of.
 lunarlight-http.workspace = true
-# Each type's schema read, its references moved, and the OpenAPI document
-# written and read back.
+# A refused body's places, each a JSON Pointer, written as a problem's
+# members.
 lunarlight-json.workspace = true
 # The application whose routes are described, which keeps the contract.
 lunarlight-moth.workspace = true
 # The future a rule that asks a store answers, boxed.
 lunarlight-port.workspace = true
-lunarlight-problem = { workspace = true, optional = true }
 # What a refused body is told of as: a message's id and its English.
 lunarlight-said.workspace = true
-# The types read as one schema, its model, two models compared, and a
-# body held to its type at every place.
+# A body held to its type at every place.
 lunarlight-schema.workspace = true
-# A type with its schema, which an operation reads and answers with, and the
-# formats it names held to the ones that are known.
+# A type with its schema, which a body is read as, and the formats it
+# names held to the ones that are known.
 lunarlight-typed.workspace = true
 
 [dev-dependencies]
-# The grammars of TypeScript, PHP and Rust, which read back every file of
-# a client written in each.
-oxc_allocator.workspace = true
-oxc_parser.workspace = true
-oxc_span.workspace = true
-php-rs-parser.workspace = true
-syn.workspace = true
-# The run of a client in Python and in PHP by its own program, which
-# tests/clients.mjs drives.
+# The problem a refused body is answered with under an application's own
+# code.
+lunarlight-problem.workspace = true
 # The store, the clock and the random bytes of a route whose requests are
 # asked with a key.
 lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand"] }
-# The client of an application's own page, which a written client is sent
-# through, and the token it sends along.
-lunarlight-client.workspace = true
-lunarlight-secret.workspace = true
 # A route whose requests are asked with an `Idempotency-Key`, what it keeps
 # them through, and the kinds it refuses them by.
 lunarlight-moth = { workspace = true, features = ["idempotency"] }
 lunarlight-store = { workspace = true, features = ["once"] }
-# What the client in Rust that the tests compile is written with, and the
-# types a body is read into.
+# The types a body is read into, and the document a test reads.
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 

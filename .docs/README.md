@@ -132,6 +132,8 @@ the areas.
 - [`spa`](components/apps.md#spa): a built single-page app, served from
   memory.
 - [`client`](components/apps.md#client): what its page asks the API, typed.
+- [`contract`](components/apps.md#contract): an API's routes as OpenAPI,
+  held to the last release, and its clients.
 - [`shortcuts`](components/page.md#shortcuts),
   [`parts`](components/page.md#parts), [`dom`](components/page.md#dom): the
   keyboard, the focus and the parts of a page in a browser.
@@ -275,6 +277,7 @@ links each layer's page:
 | [l2-app.md](spec/l2-app.md) | L2, the engines of an app in the browser |
 | [l2-page.md](spec/l2-page.md) | L2, the engines of a page |
 | [l2-metrics.md](spec/l2-metrics.md) | L2, the engine of metrics |
+| [l2-contract.md](spec/l2-contract.md) | L2, the engine of an API's contract |
 | [l3.md](spec/l3.md) | L3, the edges |
 | [l3-storage.md](spec/l3-storage.md) | L3, the edges that keep data |
 | [l3-work.md](spec/l3-work.md) | L3, the edges that carry an application's work |

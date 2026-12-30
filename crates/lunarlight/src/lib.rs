@@ -257,6 +257,9 @@ pub use lunarlight_codeowners as codeowners;
 #[cfg(feature = "config")]
 pub use lunarlight_config as config;
 
+#[cfg(feature = "contract")]
+pub use lunarlight_contract as contract;
+
 #[cfg(feature = "crawl")]
 pub use lunarlight_crawl as crawl;
 

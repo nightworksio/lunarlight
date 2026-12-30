@@ -182,6 +182,11 @@ pub(super) const ENGINES: &[Component] = &[
     // `exposition`'s, a matcher's expression `re2`'s, and a request's form
     // `http`'s.
     core("lunarlight-promql", Layer::Engines),
+    // An API's routes as a contract: its types read by `schema` through
+    // `typed`, its document by `json`, its clients written by `codegen`, a
+    // route's template, its day of going and its key `http`'s. Its tests
+    // send a client it writes through `client`, a rank below it.
+    at(1, core("lunarlight-contract", Layer::Engines)),
     // ActivityPub's documents, inbox checks and deliveries, over
     // `signature`'s `cavage`, a rank below it.
     at(1, core("lunarlight-activitypub", Layer::Engines)),

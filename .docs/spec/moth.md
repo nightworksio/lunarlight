@@ -812,8 +812,9 @@ A feature crate names no other. [`moth-mcp`](moth-mcp.md) and
 
 ## The contract
 
-The contract of an application's routes, its OpenAPI document, its diff
-and its clients are in [Moth's contract](moth-contract.md).
+The contract of an application's routes is in [Moth's
+contract](moth-contract.md), and its OpenAPI document, its diff and its
+clients in [`contract`](l2-contract.md)'s.
 
 ## Testing
 

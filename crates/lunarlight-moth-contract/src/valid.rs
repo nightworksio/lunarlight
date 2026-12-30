@@ -7,6 +7,7 @@ use std::marker::PhantomData;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use http::StatusCode;
+use lunarlight_contract::{ERRORS, ERRORS_CUT, POINTER, REASON};
 use lunarlight_json::{New, Pointer};
 use lunarlight_moth::{Extract, FeatureRefusal, Incoming, Json, Need, Refusal, Wiring};
 use lunarlight_said::Sentence;
@@ -24,20 +25,6 @@ pub const MOST_PLACES: usize = 32;
 /// long as whoever sent it wrote them, so the places are bounded by their
 /// bytes as well as by their number.
 pub const MOST_PLACES_BYTES: usize = 16 * 1024;
-
-/// The member of a problem that holds each place a body is off its type.
-pub(crate) const ERRORS: &str = "errors";
-
-/// The member of a problem that says whether a body is off at more places
-/// than [`ERRORS`] holds.
-pub(crate) const ERRORS_CUT: &str = "errors_cut";
-
-/// The member of a place that holds its JSON Pointer in the body.
-pub(crate) const POINTER: &str = "pointer";
-
-/// The member of a place that holds the keyword it does not meet, or the
-/// kind of the rule it breaks.
-pub(crate) const REASON: &str = "reason";
 
 /// The kind of the refusal of a body that is off its type.
 pub const INVALID: &str = "invalid_body";
@@ -92,7 +79,7 @@ pub const UNCHECKED: &str = "unchecked_body";
 /// the `int32` of a string. What a schema may name is a string's
 /// `FORMATS`, a whole number's width of `lunarlight-codegen`'s `WIDTHS`,
 /// which says how a client holds it and holds no value, and a number's
-/// `float` or `double`. [`Contract::with`](crate::Contract::with) refuses
+/// `float` or `double`. [`Contract::with`](lunarlight_contract::Contract::with) refuses
 /// such a type as the application is built, where the route is described.
 /// Where it is not, the application does not start: its start names the
 /// route, the format, where it is and the one it most likely meant.
@@ -118,7 +105,7 @@ pub const UNCHECKED: &str = "unchecked_body";
 /// answered in the same document.
 ///
 /// A route that reads its body so is described with
-/// [`Operation::checked`](crate::Operation::checked), and the contract's
+/// [`Operation::checked`](lunarlight_contract::Operation::checked), and the contract's
 /// document then describes the `422` and its two members. Each client
 /// reads them from the answer it was refused with, by its `invalid`.
 ///

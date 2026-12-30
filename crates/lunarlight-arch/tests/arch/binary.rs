@@ -154,6 +154,7 @@ fn it_lists_the_engines_one_to_a_line() {
             "lunarlight-dom",
             "lunarlight-leptos",
             "lunarlight-promql",
+            "lunarlight-contract",
             "lunarlight-activitypub",
             "lunarlight-chat",
         ]
