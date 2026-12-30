@@ -186,8 +186,13 @@ pub(crate) trait Kind: Sized {
 /// one; where the extension carries `problem`, it explains itself as the
 /// crate explains its error, and `Explain` and `PhpInterfaceExplain` are
 /// in scope where it is made, as PHP's interface is bound by their names.
+///
+/// An error its crate says by a message of its catalog is given as `told`
+/// rather than `of`, and its `said()` answers that message; one said in
+/// words alone answers `null`.
 macro_rules! refusal {
     (
+        @said [$said:ident]
         $(#[$doc:meta])*
         $class:ident = $php:tt extends $base:ident $stub:tt,
         of $error:ty, reason $reason:ident $(, at $at:ident)? $(, with { $($with:tt)* })?
@@ -248,13 +253,17 @@ macro_rules! refusal {
             fn made(error: $error) -> Option<$crate::thrown::Made<Self>> {
                 let reason = <$reason as $crate::http::refusal::Kind>::of(error.kind())?;
                 let message = error.to_string();
-                Some($crate::thrown::Made::new(
-                    Self {
-                        reason,
-                        refusal: Some(error),
-                    },
-                    message,
-                ))
+                let said = $crate::http::refusal::said_of!($said, &error);
+                Some($crate::thrown::Made {
+                    said,
+                    ..$crate::thrown::Made::new(
+                        Self {
+                            reason,
+                            refusal: Some(error),
+                        },
+                        message,
+                    )
+                })
             }
         }
 
@@ -272,6 +281,43 @@ macro_rules! refusal {
             }
         }
     };
+    (
+        $(#[$doc:meta])*
+        $class:ident = $php:tt extends $base:ident $stub:tt,
+        told $error:ty, $($rest:tt)*
+    ) => {
+        $crate::http::refusal::refusal!(
+            @said [Some]
+            $(#[$doc])*
+            $class = $php extends $base $stub,
+            of $error, $($rest)*
+        );
+    };
+    (
+        $(#[$doc:meta])*
+        $class:ident = $php:tt extends $base:ident $stub:tt,
+        of $error:ty, $($rest:tt)*
+    ) => {
+        $crate::http::refusal::refusal!(
+            @said [None]
+            $(#[$doc])*
+            $class = $php extends $base $stub,
+            of $error, $($rest)*
+        );
+    };
 }
 
 pub(crate) use refusal;
+
+/// What a refusal of `refusal!` said in no language: the message of its
+/// crate's catalog it is said by, or none for one said in words alone.
+macro_rules! said_of {
+    (Some, $error:expr) => {
+        Some(::lunarlight_said::Says::said($error).into_owned())
+    };
+    (None, $error:expr) => {
+        None
+    };
+}
+
+pub(crate) use said_of;

@@ -151,6 +151,8 @@ final class EgressClassesTest extends TestCase
         self::assertSame([2, 2, 'not_a_host'], [$refused->place, $refused->at, $refused->kind()]);
         self::assertIsString($refused->fault);
         self::assertStringStartsWith('host number 2 on the list', $refused->getMessage());
+        $said = $refused->said();
+        self::assertSame(['egress.listed.host', 2], [$said['id'] ?? null, $said['arguments']['place'] ?? null]);
         $address = Printing::thrown(static fn(): mixed => new Policy()->only(['1.2.3.04']));
         self::assertInstanceOf(NotAHost::class, $address);
         self::assertSame('address', $address->fault);

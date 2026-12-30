@@ -227,8 +227,25 @@ final class HttpClassesTest extends TestCase
         self::assertSame('value', $refused->kind());
         self::assertSame(3, $refused->at);
         self::assertSame('TOKEN', $refused->secret);
+        self::assertNull($refused->said(), 'the crate says what is wrong with a header in words alone');
         self::assertNull(Http\Headers::unwritable('X-Ok', 'fine'));
         self::assertSame('name', Http\Headers::malformed('a b', 'c')?->kind());
+    }
+
+    public function testARefusedHostNameSaysItsFaultAndWhereByTheirMessages(): void
+    {
+        try {
+            Http\HostName::of('');
+            self::fail('an empty text is a host name');
+        } catch (Http\HostNameError $refused) {
+            self::assertSame(
+                [
+                    'id' => 'http.host.at_byte',
+                    'arguments' => ['fault' => ['id' => 'idna.host.empty', 'arguments' => []], 'at' => 0],
+                ],
+                $refused->said(),
+            );
+        }
     }
 
     public function testAPositionPastPhpsIntegersIsItsDigits(): void

@@ -64,7 +64,7 @@ kinds!(
 refusal!(
     /// A text that is no host name: its first fault and the byte it is at.
     HostNameError = "Lunarlight\\Http\\HostNameError" extends invalid_argument_exception "\\InvalidArgumentException",
-    of lunarlight_http::HostNameError, reason HostNameFault, at at
+    told lunarlight_http::HostNameError, reason HostNameFault, at at
 );
 
 kinds!(
@@ -253,7 +253,7 @@ kinds!(
 refusal!(
     /// A URL that is no base: its fault, and never the URL.
     BaseError = "Lunarlight\\Http\\BaseError" extends invalid_argument_exception "\\InvalidArgumentException",
-    of lunarlight_http::BaseError, reason BaseFault
+    told lunarlight_http::BaseError, reason BaseFault
 );
 
 kinds!(
@@ -308,7 +308,7 @@ refusal!(
     /// A form that is not read, or one value of a name that more than one
     /// field has: why, and nothing of the form.
     FormError = "Lunarlight\\Http\\FormError" extends invalid_argument_exception "\\InvalidArgumentException",
-    of lunarlight_http::FormError, reason FormKind
+    told lunarlight_http::FormError, reason FormKind
 );
 
 kinds!(
@@ -348,7 +348,7 @@ refusal!(
     /// that more than one part has: why, the byte of the body the fault is
     /// at and the part it is in, and nothing of the body.
     MultipartError = "Lunarlight\\Http\\MultipartError" extends invalid_argument_exception "\\InvalidArgumentException",
-    of lunarlight_http::MultipartError, reason MultipartKind, at at, with {
+    told lunarlight_http::MultipartError, reason MultipartKind, at at, with {
         /// The part the fault is in, the first being 0, or `null` where it
         /// is in none.
         #[php(getter)]

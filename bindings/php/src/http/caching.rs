@@ -31,7 +31,7 @@ kinds!(
 refusal!(
     /// Directives that are no `CacheControl`: why.
     CacheControlError = "Lunarlight\\Http\\CacheControlError" extends invalid_argument_exception "\\InvalidArgumentException",
-    of caching::CacheControlError, reason CacheControlFault
+    told caching::CacheControlError, reason CacheControlFault
 );
 
 /// One thing a `CacheControl` tells a cache of an answer. Only the

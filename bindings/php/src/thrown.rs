@@ -182,11 +182,19 @@ impl<T: RegisteredClass> Made<T> {
     }
 
     /// `error` held by the object `hold` makes of it, saying what `error`
-    /// says: a crate's refusal, in its own words.
+    /// says: a crate's refusal, in its own words and by the id of its
+    /// message.
     #[cfg(feature = "http")]
-    pub(crate) fn told<E: std::fmt::Display>(error: E, hold: impl FnOnce(Option<E>) -> T) -> Self {
+    pub(crate) fn told<E: lunarlight_said::Says>(
+        error: E,
+        hold: impl FnOnce(Option<E>) -> T,
+    ) -> Self {
         let message = error.to_string();
-        Self::new(hold(Some(error)), message)
+        let said = Some(error.said().into_owned());
+        Self {
+            said,
+            ..Self::new(hold(Some(error)), message)
+        }
     }
 }
 
