@@ -68,6 +68,11 @@ fn each_kind_has_a_name_and_a_message() {
             "layout",
             "the item cannot be added or taken out with the rest as it is",
         ),
+        (
+            Kind::LongKey,
+            "long_key",
+            "a key to add is too long to be read back as one",
+        ),
     ];
     for (kind, name, message) in kinds {
         assert_eq!(kind.name(), name);
