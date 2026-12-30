@@ -20,8 +20,9 @@ use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::str::FromStr;
 
-pub use lunarlight_idna::host::{Fault, MOST_BYTES, MOST_LABEL_BYTES};
-use lunarlight_idna::host::{Rules, check};
+// The grammar a name is held to is `lunarlight-idna`'s, read once for every
+// component: its bounds and the faults it names.
+use lunarlight_idna::host::{Fault, MOST_BYTES, MOST_LABEL_BYTES, Rules, check};
 use lunarlight_said::Message;
 
 /// What parts the labels of a name, and what one more at its end stands for

@@ -87,6 +87,8 @@ lunarlight-gzip = { workspace = true, optional = true }
 # The path templates routes are written as, the strict decoder of a path's
 # values and a query's, and the headers received a verifier reads.
 lunarlight-http = { workspace = true, features = ["http"] }
+# The ranges of addresses an application trusts proxies of.
+lunarlight-ip.workspace = true
 # The one way a string is quoted in JSON, which a problem document is
 # written with; and a JSON body read as a stranger's text is, within bounds
 # and each member named once, before serde reads it, a struct from an

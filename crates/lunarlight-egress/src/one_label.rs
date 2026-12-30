@@ -71,7 +71,7 @@ pub(crate) fn one_label(name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_http::host::Fault;
+    use lunarlight_idna::host::Fault;
 
     use super::*;
     use crate::EntryFault;

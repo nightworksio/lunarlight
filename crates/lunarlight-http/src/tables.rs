@@ -223,8 +223,8 @@ fn host() -> Value {
     .map(HostFault::kind);
     json!({
         "KINDS": kinds,
-        "MOST_BYTES": host::MOST_BYTES,
-        "MOST_LABEL_BYTES": host::MOST_LABEL_BYTES,
+        "MOST_BYTES": lunarlight_idna::host::MOST_BYTES,
+        "MOST_LABEL_BYTES": lunarlight_idna::host::MOST_LABEL_BYTES,
     })
 }
 

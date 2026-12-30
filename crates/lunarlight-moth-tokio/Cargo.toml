@@ -59,6 +59,8 @@ lunarlight-port = { workspace = true, optional = true }
 lunarlight-socket = { workspace = true, optional = true }
 # The header the proxies in front of a process name its client in.
 lunarlight-http.workspace = true
+# The ranges of addresses a server trusts proxies of.
+lunarlight-ip.workspace = true
 # Which of the scheduled jobs is due, and which of the processes that share
 # a database runs it, kept in a table of that database.
 lunarlight-ledger = { workspace = true, optional = true }
