@@ -132,7 +132,7 @@ pub use delivery::Sent;
 pub use key::{Key, Keys};
 pub use refused::{Refused, Timing};
 pub use scheme::{Encoding, Hash, MOST_SIGNATURES, MOST_TOLERANCE, STAMP_LABEL, Scheme};
-pub use seen::{Boxed, DynSeen, Seen, SeenError};
+pub use seen::{DynSeen, Seen, SeenError};
 #[cfg(feature = "sign")]
 pub use sign::{Outgoing, SendingKey, SharedOnly, SignedHeaders, Unsigned, sign};
 pub use verified::{ProofKind, Verified};
