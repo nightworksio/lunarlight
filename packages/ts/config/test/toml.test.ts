@@ -1,9 +1,10 @@
 // What this package makes of the toml package's file: a value reached by a dotted path, and a
 // refusal of the TOML as this package's error.
+import { TomlError, Value as TomlValue } from '@nightworksio/lunarlight-toml';
 import { describe, expect, test } from 'vitest';
 
 import { thrown as raised } from '../../tools/thrown.ts';
-import { ConfigError, get, Limits, set, Toml, TomlError, TomlValue } from '../src/index.ts';
+import { ConfigError, get, Limits, set, Toml } from '../src/index.ts';
 
 /** What `run` throws, as the `ConfigError` it is. */
 function thrown(run: () => unknown): ConfigError {
