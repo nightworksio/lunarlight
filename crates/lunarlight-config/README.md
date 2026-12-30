@@ -24,16 +24,17 @@ the same bytes.
   `ini::Value` of the type Qt reads, text, a list, bytes, a geometry,
   no value or a binary stream kept as written; and it writes a value as
   Qt writes it.
-- `Toml` is `lunarlight-toml`'s file, which `toml` names whole: it
-  reads a TOML file's structure as a TOML reader does, a table or a key
-  defined twice refused among it, each value a `toml::Value` of the
-  types every language reads alike, a whole table among them, which is
-  written as a section of its own where a header can open it, or in
-  braces wherever it goes, `token = { secret = "NAME" }`, as a
-  `toml::Value::Inline`. `sectioned` says which of the two the file
-  writes a table or an array of tables as. It is read within these
-  `Limits`, and its refusal is a `toml::Error`, which `?` makes
-  this crate's `Error`.
+- `Toml` is `lunarlight-toml`'s file, beside that crate's values, limits
+  and errors: it reads a TOML file's structure as a TOML reader does, a
+  table or a key defined twice refused among it, each value a
+  `toml::Value` of the types every language reads
+  alike, a whole table among them, which is written as a section of its own
+  where a header can open it, or in braces wherever it goes,
+  `token = { secret = "NAME" }`, as a `toml::Value::Inline`. `sectioned`
+  says which of the two the file writes a table or an array of tables as. It
+  is read within these `Limits`, and its refusal is a
+  `toml::Error`, which `?` makes this crate's
+  `Error`.
 - `Php` reads a PHP file that returns an array, and never runs it:
   each value a `php::Value`, a string's text, an array, or any other
   expression, which is kept as written. One can be stepped past, taken
@@ -72,17 +73,16 @@ refused as `Kind::Php`. Every other byte stays as it was.
 - `Marker` is the first line of a file the caller writes whole, which
   carries the SHA-256 of the rest, so that a file somebody changed is
   told from one nobody did.
-- `Error::toml` reads a TOML reader's refusal of a program's own
-  settings, `toml`'s, `toml_edit`'s or the program's check of a value it
-  holds the span of, into the line, the column and the key path of the
-  setting it is at, and its message into a `toml::Reason`, as
-  `lunarlight-toml` reads one: so a program that reads its settings
-  from TOML says where they are wrong as this crate says it of the
-  files it edits. `Error::toml_setting` goes the other way, for a
-  setting the program refuses by a check of its own after the reader
-  took it: from its key path to the place it is written. Each carries
-  its reason's `fix`, a short sentence that says how to
-  put it right.
+- `Error::toml` reads a TOML reader's refusal of a program's own settings,
+  `toml`'s, `toml_edit`'s or the program's check of a value it holds the
+  span of, into the line, the column and the key path of the setting it is
+  at, and its message into a `toml::Reason`, as
+  `lunarlight-toml` reads one: so a program that reads its settings from
+  TOML says where they are wrong as this crate says it of the files it
+  edits. `Error::toml_setting` goes the other way, for a setting the
+  program refuses by a check of its own after the reader took it: from its
+  key path to the place it is written. Each carries its reason's
+  `fix`, a short sentence that says how to put it right.
 - `Limits` bound the bytes and the lines of a file of any format, a YAML
   file's too, before it is read, on the lines its errors are placed on, and
   what a YAML file is then read within.
@@ -117,7 +117,8 @@ lower-case hexadecimal digits straight after the caller's prefix on the
 first line. A `\r` before that `\n` is part of the line end.
 
 ```rust
-use lunarlight_config::{Dotenv, Format, Limits, Marker, Regions, Standing, Toml, path, toml};
+use lunarlight_config::{Dotenv, Format, Limits, Marker, Regions, Standing, Toml, path};
+use lunarlight_toml as toml;
 
 let mut env = Dotenv::read("# Where the stack keeps its data.\nDATA=./data\n", Limits::new())?;
 env.put("TOKEN", "${OTHER}")?;

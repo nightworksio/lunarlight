@@ -115,7 +115,7 @@ impl Kind {
     /// The kind's name, in `snake_case`: what a caller logs and matches on,
     /// and what a vector expects. A refusal of the YAML is named as
     /// `lunarlight-yaml` names it, and one of the TOML as `lunarlight-toml`
-    /// names it, a TOML reader's by its [`Reason`](crate::toml::Reason). One
+    /// names it, a TOML reader's by its [`Reason`](lunarlight_toml::Reason). One
     /// of the JSON is named as `lunarlight-json` names it.
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -277,7 +277,7 @@ impl Error {
 
     /// A TOML reader's refusal of `text`, read at the byte its `span`
     /// starts at into the line, the column and the key path of the setting
-    /// there, and its `message` into a [`Reason`](crate::toml::Reason), as
+    /// there, and its `message` into a [`Reason`](lunarlight_toml::Reason), as
     /// [`lunarlight_toml::Error::refused`] reads one: `Error::toml(text,
     /// error.span(), error.message())` for a `toml` or a `toml_edit` error,
     /// or a `Spanned` value's span for a program's own check.
@@ -286,8 +286,8 @@ impl Error {
     /// wrong as this crate says it of the files it edits, in one error.
     ///
     /// ```
-    /// use lunarlight_config::toml::{self, Reason};
     /// use lunarlight_config::{Error, Kind};
+    /// use lunarlight_toml::{self as toml, Reason};
     ///
     /// let text = "[server]\nport = \"eighty\"\n";
     /// let error = Error::toml(text, Some(16..24), "invalid type: string \"eighty\", expected u16");
@@ -305,7 +305,7 @@ impl Error {
     /// TOML `text`, by a check of its own after the reader took it, read at
     /// the place the setting is written, as
     /// [`lunarlight_toml::Error::setting`] places one:
-    /// [`Reason::RefusedSetting`](crate::toml::Reason::RefusedSetting),
+    /// [`Reason::RefusedSetting`](lunarlight_toml::Reason::RefusedSetting),
     /// about that setting, at its line and its column.
     ///
     /// ```
@@ -351,7 +351,7 @@ impl Error {
 
     /// How to put it right, for the file's author to read beside the
     /// message: a TOML reader's refusal and a program's of a setting carry
-    /// their reason's [`fix`](crate::toml::Reason::fix). Nothing for any other
+    /// their reason's [`fix`](lunarlight_toml::Reason::fix). Nothing for any other
     /// error: what to do about one is the caller's to say, or the `problem`
     /// feature's explanation's.
     #[must_use]
