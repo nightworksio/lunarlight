@@ -5,6 +5,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
 use lunarlight_activitypub::Error;
+use lunarlight_said::Says as _;
 
 use crate::entries::invalid_argument_exception;
 use crate::failure;
@@ -196,12 +197,12 @@ impl ActivityPubError {
         let unknown = failure::uncased(name);
         let made = Reason::try_from(name).ok().map(|reason| Made {
             message: refusal.to_string(),
+            said: Some(refusal.said().into_owned()),
             fields: Self {
                 reason,
                 kind: refusal.kind(),
                 refusal: Some(refusal),
             },
-            said: None,
             previous,
         });
         made.map_or(unknown, Made::thrown)

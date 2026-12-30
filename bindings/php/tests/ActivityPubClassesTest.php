@@ -42,6 +42,7 @@ use Lunarlight\Http\Response;
 use Lunarlight\Problem\Code;
 use Lunarlight\Tests\Support\Federated;
 use Lunarlight\Tests\Support\Printing;
+use Lunarlight\Tests\Support\Said;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -519,6 +520,7 @@ final class ActivityPubClassesTest extends TestCase
             [$reason, $reason, $kind, $status, $most],
             [$refused->reason, $refused->reason(), $refused->kind(), $refused->status, $refused->most],
         );
+        self::assertContains('activitypub.kind.' . $reason->value, Said::ids($refused->said()));
         $code = Code::declare('ACME-1', 422, 'Not federated', 'Send it again.', 'https://acme.example/errors');
         self::assertSame($refused->getMessage(), $refused->explain($code)->detail());
     }
