@@ -23,6 +23,7 @@ publish = false
 lunarlight-activitypub = { path = "../../crates/lunarlight-activitypub" }
 lunarlight-backoff = { path = "../../crates/lunarlight-backoff" }
 lunarlight-bridge = { path = "../bridge", default-features = false }
+lunarlight-cassette = { path = "../../crates/lunarlight-cassette" }
 lunarlight-cbor = { path = "../../crates/lunarlight-cbor" }
 lunarlight-ci = { path = "../../crates/lunarlight-ci" }
 lunarlight-clock = { path = "../../crates/lunarlight-clock" }
@@ -38,7 +39,6 @@ lunarlight-csv = { path = "../../crates/lunarlight-csv" }
 lunarlight-doctor = { path = "../../crates/lunarlight-doctor" }
 lunarlight-egress = { path = "../../crates/lunarlight-egress" }
 lunarlight-egress-tokio = { path = "../../crates/lunarlight-egress-tokio" }
-lunarlight-encoding = { path = "../../crates/lunarlight-encoding" }
 lunarlight-forges = { path = "../../crates/lunarlight-forges" }
 lunarlight-gateway = { path = "../../crates/lunarlight-gateway" }
 lunarlight-glob = { path = "../../crates/lunarlight-glob" }
@@ -135,10 +135,10 @@ activitypub = ["dep:lunarlight-activitypub", "dep:lunarlight-clock", "dep:lunarl
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
 # the crate writes.
 backoff = ["dep:lunarlight-backoff", "dep:jiff", "dep:serde", "dep:serde_json"]
-# Recorded exchanges over the bridge, their requests and answers `http`'s,
-# their shapes and keys `redact`'s, and each secret lent beside them. A body
-# that is no text crosses in base64.
-cassette = ["lunarlight-bridge/cassette", "dep:lunarlight-encoding", "dep:serde", "http", "redact"]
+# Recorded exchanges as the crate reads, scrubs, plays and records them,
+# their requests and answers `http`'s and their shapes and keys `redact`'s;
+# a recorder's client is the application's, which answers at once.
+cassette = ["dep:lunarlight-cassette", "dep:lunarlight-port", "http", "redact"]
 # CBOR read within bounds, in the one canonical form CTAP2 writes.
 cbor = ["dep:lunarlight-cbor"]
 # The run's own ID token, held or asked for with a request of `http`, and
@@ -286,8 +286,8 @@ oauth = [
 problem = [
   "dep:lunarlight-problem",
   "backoff",
-  "lunarlight-bridge/explain",
   "lunarlight-activitypub?/problem",
+  "lunarlight-cassette?/problem",
   "lunarlight-ci?/problem",
   "lunarlight-cloudevents?/problem",
   "lunarlight-codegen?/problem",
@@ -411,11 +411,11 @@ yaml = ["dep:lunarlight-yaml"]
 [dependencies]
 ext-php-rs.workspace = true
 jiff = { workspace = true, optional = true }
-# The surface every engine is reached through, with the components each
-# feature turns on.
+# The words a fault is said in, as every binding says them.
 lunarlight-bridge.workspace = true
 lunarlight-activitypub = { workspace = true, optional = true }
 lunarlight-backoff = { workspace = true, optional = true }
+lunarlight-cassette = { workspace = true, optional = true }
 lunarlight-cbor = { workspace = true, optional = true }
 lunarlight-ci = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
@@ -436,7 +436,6 @@ lunarlight-csv = { workspace = true, optional = true }
 lunarlight-doctor = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
 lunarlight-egress-tokio = { workspace = true, optional = true }
-lunarlight-encoding = { workspace = true, optional = true }
 lunarlight-forges = { workspace = true, optional = true }
 lunarlight-gateway = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }

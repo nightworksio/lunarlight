@@ -1,39 +1,17 @@
 //! JSON values as PHP writes them when it decodes JSON into arrays: an
-//! object is a map, in the order of its fields, and a list is a list. What
-//! the bridge answers as JSON reaches PHP through here, as do the claims a
-//! token makes of itself.
+//! object is a map, in the order of its fields, and a list is a list. A
+//! statement's model, the JSON a redactor answers for a value and the claims
+//! a token makes of itself reach PHP through here.
 
 use ext_php_rs::exception::PhpException;
-#[cfg(any(feature = "crypto", feature = "redact", feature = "statement"))]
 use ext_php_rs::{
     convert::IntoZval,
     types::{ZendHashTable, Zval},
 };
-#[cfg(feature = "cassette")]
-use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::failure;
 
-#[cfg(feature = "cassette")]
-/// The JSON the bridge answered, or that it checked, read as the shape it
-/// writes.
-///
-/// # Errors
-///
-/// An `Error` where it is not JSON of that shape, which the bridge never
-/// answers.
-pub(crate) fn typed<T: DeserializeOwned>(answer: impl AsRef<[u8]>) -> Result<T, PhpException> {
-    let read = serde_json::from_slice(answer.as_ref()).ok();
-    read.ok_or((UNREAD, "it is not JSON of the shape the bridge writes"))
-        .map_err(failure::unmet)
-}
-
-#[cfg(feature = "cassette")]
-/// What an answer of the bridge that cannot be read is refused with.
-const UNREAD: &str = "the bridge's answer cannot be read";
-
-#[cfg(any(feature = "crypto", feature = "redact", feature = "statement"))]
 /// `value` as `json_decode($json, true)` reads it.
 ///
 /// # Errors

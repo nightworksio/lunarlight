@@ -3,14 +3,13 @@
 //! Each component is behind a feature of its own name (SPEC 2.3), and
 //! `Cargo.toml` says beside each feature what it carries.
 //!
-//! The classes of `cassette` are glue over `lunarlight-bridge`, the
-//! surface of JSON and bytes every binding is a layer over: they turn PHP's
-//! values into what the bridge reads and what the bridge answers into
-//! PHP's, and name no engine. A port only PHP can answer, an application's
-//! client, is asked through the bridge's question loop, and
-//! answered by the callable or the object PHP handed over. Every other
-//! component is glue over its crate, which calls what PHP handed over as it
-//! calls its own port.
+//! Every component is glue over its crate (ADR-0017): its classes turn
+//! PHP's values into the crate's types, call the crate's typed API, and turn
+//! what it answers into PHP's values, with no JSON between them. A port only
+//! PHP can answer, an application's functions, a recorder's client, the
+//! store a delivery is accepted once by or a clock, is called as the crate
+//! calls its own port, and answered by the callable or the object PHP handed
+//! over.
 //!
 //! Every class is under `Lunarlight\<Component>\`, as an application names,
 //! catches and implements it whichever build it runs, and the extension
@@ -54,13 +53,6 @@ mod at;
 #[cfg(feature = "backoff")]
 mod backoff;
 #[cfg(any(
-    feature = "cassette",
-    feature = "crypto",
-    feature = "redact",
-    feature = "statement"
-))]
-mod bridged;
-#[cfg(any(
     feature = "cbor",
     feature = "glob",
     feature = "ical",
@@ -99,6 +91,8 @@ mod crawl;
 mod crypto;
 #[cfg(feature = "csv")]
 mod csv;
+#[cfg(any(feature = "crypto", feature = "redact", feature = "statement"))]
+mod decoded;
 #[cfg(feature = "doctor")]
 mod doctor;
 #[cfg(feature = "egress")]
@@ -141,8 +135,6 @@ mod entries;
     feature = "yaml"
 ))]
 mod enumeration;
-#[cfg(feature = "cassette")]
-mod explanation;
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
@@ -238,8 +230,6 @@ mod json;
 mod jsonld;
 #[cfg(any(feature = "merge", feature = "redact"))]
 mod keys;
-#[cfg(feature = "cassette")]
-mod lent;
 #[cfg(feature = "locale")]
 mod locale;
 #[cfg(feature = "mail")]

@@ -478,7 +478,7 @@ namespace Lunarlight\Cassette {
          *
          * @param callable(Request): Response $client
          * @throws TypeError where `client` is no callable or `clock` no clock
-         * @throws Refused where the rules of `scrub` make no redactor
+         * @throws ValueError where a secret `scrub` is told of is not UTF-8
          */
         public function __construct(
             callable $client,

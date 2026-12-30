@@ -28,7 +28,7 @@ use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_statement::{Limits, Options as Read};
 use serde_json::{Value, json};
 
-use crate::bridged;
+use crate::decoded;
 use crate::entries::unexpected_value_exception;
 use crate::failure::{unmet, value_error};
 use crate::identity::Classes;
@@ -132,7 +132,7 @@ impl Options {
             .limits
             .iter()
             .map(|(name, limit)| ((*name).to_owned(), json!(limit)));
-        bridged::php(&Value::Object(limits.collect()))
+        decoded::php(&Value::Object(limits.collect()))
     }
 }
 
@@ -188,7 +188,7 @@ impl Statement {
     /// An `Error` where the statement cannot be given to PHP, which is
     /// never answered as `null`.
     pub fn to_array(&self) -> Result<Zval, PhpException> {
-        bridged::php(&written(&self.statement)?)
+        decoded::php(&written(&self.statement)?)
     }
 
     /// The statement as JSON, as every language writes it. Unlike
@@ -220,7 +220,7 @@ impl Statement {
             Ok(verdict) => written(&verdict)?,
             Err(unbalanced) => json!({ "unbalanced": written(&unbalanced)? }),
         };
-        bridged::php(&verdict)
+        decoded::php(&verdict)
     }
 }
 

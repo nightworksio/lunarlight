@@ -70,8 +70,6 @@ use ext_php_rs::zend::ce;
     feature = "webhook"
 ))]
 use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
-#[cfg(feature = "cassette")]
-use lunarlight_bridge::Failure;
 
 #[cfg(any(
     feature = "backoff",
@@ -362,13 +360,4 @@ pub(crate) fn randomizer(
 #[cold]
 pub(crate) fn value_error(message: impl Into<String>) -> PhpException {
     PhpException::new(message.into(), 0, ce::value_error())
-}
-
-#[cfg(feature = "cassette")]
-/// The `ValueError` of a failure the bridge answered where what it was
-/// handed is not what it takes, in the bridge's words: a tag that is no
-/// tag, a syntax, a spelling, a format, a count or a cloud there is not,
-/// options no reader takes.
-pub(crate) fn refused(failure: &Failure) -> PhpException {
-    value_error(failure.message.clone())
 }

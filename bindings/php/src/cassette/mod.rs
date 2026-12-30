@@ -1,23 +1,22 @@
 //! `Lunarlight\Cassette\…`: recorded HTTP exchanges, read, scrubbed, played
 //! back to a test and recorded through the application's own client, over
-//! the bridge's `cassette`.
+//! the crate's `Cassette`, `Replay` and `Recorder`.
 //!
 //! A request is an `Http\Request` and an answer an `Http\Response`, so what
 //! an application sends through its client is what a `Replay` answers and a
 //! `Recorder` records, and a request that goes unanswered is an
-//! `Http\HttpError`. Each secret of a request, and each a `Scrub` is told
-//! of, is lent to the bridge beside what names it, and none is written into
-//! its JSON.
+//! `Http\HttpError`. A request reaches the crate as `http`'s own, each
+//! secret of it held as a secret, and so does each secret a `Scrub` is told
+//! of.
 //!
-//! The bridge asks a recorder's client through its question loop, and the
-//! callable PHP handed over answers.
+//! The crate's recorder sends through the callable PHP handed over, which it
+//! calls as it calls its own client.
 
 mod errors;
 mod recorded;
 mod recorder;
 mod replay;
 mod scrub;
-mod sent;
 
 use ext_php_rs::builders::ModuleBuilder;
 
