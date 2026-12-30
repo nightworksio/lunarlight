@@ -48,6 +48,16 @@ and `_`, which `tables.json` holds as `LONGEST_SHOWN_NAME` and
 `SHOWN_NAME_SIGNS`. A known value of any other name, or of none, is written
 as the marker.
 
+A known value is found as it is written, and in each line as it reads
+decoded, three times: with each `%` and two hexadecimal digits, in either
+case, read as the byte they write, as a URL has it; the same with `+` as a
+space, as a form has it; and with JSON's `\"`, `\\`, `\/`, `\b`, `\f`, `\n`,
+`\r`, `\t` and `\u` and four digits in either case read as what they say, a
+pair of `\u` for a character past U+FFFF, as a JSON string has it. A value
+found in a reading takes out the bytes it was read from. What says no byte
+or no character, as a `%` without two digits after it or half a pair alone,
+is read as it is.
+
 Where matches overlap, their one marker names them only where every known
 value among them has the one name that is shown; what a key or a shape takes
 with them does not change that. A line left after the last reading is the
@@ -251,20 +261,10 @@ A vector may instead hold one of these, beside `rules` where it says so.
 A value. `expect.ok` is `spellings`, the value in every spelling, and
 `either_case`, each of those followed by its lower case and its upper case.
 Each lists a text once, the first time it comes, in this order: as written,
-`url`, `form`, `form_spaced`, `json`, `base64`, `base64_unpadded`,
-`base64url`, `base64url_unpadded`. A blank value has none.
+`base64`, `base64_unpadded`, `base64url`, `base64url_unpadded`. A blank
+value has none. What a URL, a form and a JSON string escape is no spelling:
+a redactor reads it by itself (above).
 
-- `url` is RFC 3986's percent-encoding: every byte of the UTF-8 but a letter,
-  a digit, `-`, `.`, `_` and `~` as `%` and two upper-case digits.
-- `form` is `application/x-www-form-urlencoded`: a space as `+`, and every
-  byte but a letter, a digit, `*`, `-`, `.` and `_` as `%` and two upper-case
-  digits.
-- `form_spaced` is `form` with a space as `%20` and not as `+`, as some
-  clients write one.
-- `json` is what is between the quotes of a JSON string: `"` and `\`
-  escaped, `\n`, `\r`, `\t`, `\b`, `\f`, every other character below U+0020
-  as `\u` and four lower-case digits, and nothing else escaped: not `/`, not
-  U+007F and not a letter past ASCII.
 - The case is changed for `A` to `Z` and `a` to `z` alone.
 
 ### `reference`

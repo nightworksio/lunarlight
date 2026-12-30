@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "spelling/a-value-with-signs-is-spelled-in-base64-alone",
+  "input": {
+    "spell": "Ab/c+d=e f\"g*~\\\né"
+  },
+  "expect": {
+    "ok": {
+      "spellings": [
+        "Ab/c+d=e f\"g*~\\\né",
+        "QWIvYytkPWUgZiJnKn5cCsOp"
+      ],
+      "either_case": [
+        "Ab/c+d=e f\"g*~\\\né",
+        "ab/c+d=e f\"g*~\\\né",
+        "AB/C+D=E F\"G*~\\\né",
+        "QWIvYytkPWUgZiJnKn5cCsOp",
+        "qwivyytkpwugzijnkn5ccsop",
+        "QWIVYYTKPWUGZIJNKN5CCSOP"
+      ]
+    }
+  }
+}
