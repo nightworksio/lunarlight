@@ -9,27 +9,34 @@
 //!
 //! - [`Mcp`] is the server: who it is, its limits, where it listens, and
 //!   each tool the application lists with [`Mcp::tool`].
-//! - [`About`] is what a tool is listed as, made by what it does to the
-//!   world: it [`reads`](About::reads), [`adds`](About::adds) or
-//!   [`destroys`](About::destroys).
-//! - [`Input`] is a tool's arguments, read as a type of the application's,
-//!   and [`Structured`] a value of one that it gives. [`Call`] is what a
-//!   tool is, and [`Gives`] what it may answer with.
-//! - [`ToolError`] is why a tool failed, whose words no client reads unless
+//! - [`About`](lunarlight_mcp::typed::About), `lunarlight-mcp`'s, is what
+//!   a tool is listed as, made by what it does to the world: it
+//!   [`reads`](lunarlight_mcp::typed::About::reads),
+//!   [`adds`](lunarlight_mcp::typed::About::adds) or
+//!   [`destroys`](lunarlight_mcp::typed::About::destroys).
+//! - [`Input`](lunarlight_mcp::typed::Input) is a tool's arguments, read as
+//!   a type of the application's, and
+//!   [`Structured`](lunarlight_mcp::typed::Structured) a value of one that
+//!   it gives. [`Call`] is what a tool is, and
+//!   [`Gives`](lunarlight_mcp::typed::Gives) what it may answer with.
+//! - [`ToolError`](lunarlight_mcp::typed::ToolError) is why a tool failed,
+//!   whose words no client reads unless
 //!   the application says it may.
 //! - [`AppMcp::mcp`] mounts the server for any host, and
 //!   [`AppMcp::mcp_streamed`] for one that holds a connection, where a tool
 //!   tells its [`Progress`]. [`Anyone`] is the guard of a server that has
 //!   none.
-//! - [`McpError`] is why a tool is not listed.
+//! - [`McpError`](lunarlight_mcp::typed::McpError) is why a tool is not
+//!   listed.
 //!
 //! ```
 //! use std::sync::Arc;
 //!
 //! use lunarlight_http::local::Listening;
+//! use lunarlight_mcp::typed::{About, Input, ToolError};
 //! use lunarlight_mcp::{Info, Limits};
 //! use lunarlight_moth::{App, Holds, Part, TestHost};
-//! use lunarlight_moth_mcp::{About, Anyone, Input, Mcp, AppMcp, ToolError};
+//! use lunarlight_moth_mcp::{Anyone, AppMcp, Mcp};
 //! use lunarlight_testkit::answered;
 //! use lunarlight_typed::Typed;
 //! use serde::Deserialize;
@@ -148,14 +155,15 @@
 //! A feature crate is a part an application may leave out, builds for both
 //! wasm32 targets, and reaches no runtime. This one names Moth's core and the
 //! components. What a tool is listed as, takes and gives is `lunarlight-mcp`'s
-//! `typed`, whose names it hands on, so a function without extractors is a
-//! tool of a program that is no application of Moth's too.
+//! `typed`, which an application names from that crate, so each type has
+//! one name and a function without extractors is a tool of a program that
+//! is no application of Moth's too.
 //!
-//! A type says its schema as `lunarlight-typed`'s [`Typed`](lunarlight_typed::Typed), which
-//! `lunarlight-moth-contract` hands on.
+//! A type says its schema as `lunarlight-typed`'s
+//! [`Typed`](lunarlight_typed::Typed).
 //!
 //! With the `problem` feature, on by default as Moth's core has it, an
-//! [`McpError`] explains itself as a `lunarlight_problem::Problem` under the
+//! [`McpError`](lunarlight_mcp::typed::McpError) explains itself as a `lunarlight_problem::Problem` under the
 //! application's code.
 
 #![forbid(unsafe_code)]
@@ -174,11 +182,5 @@ mod testing;
 
 pub use app::{Anyone, AppMcp};
 pub use call::{ByExtract, ByInput, Call, Called, First};
-/// What a tool is listed as, takes and gives, and why it is not listed or
-/// failed: `lunarlight-mcp`'s, so that a tool is written one way wherever it
-/// is called.
-pub use lunarlight_mcp::typed::{
-    About, Gives, Input, McpError, McpErrorKind, Structured, ToolError,
-};
 pub use progress::Progress;
 pub use server::Mcp;

@@ -2,6 +2,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use http::{Request, StatusCode};
+use lunarlight_mcp::typed::{About, Input, McpError, Structured};
 use lunarlight_mcp::{Info, Limits};
 use lunarlight_moth::{
     App, Connection, Fails, Hold, Line, RateLimits, StartError, TestHost, Unheld,
@@ -11,7 +12,7 @@ use lunarlight_testkit::{FakeKv, StoppedClock, StoppedTimer, answered};
 
 use super::*;
 use crate::testing::{City, Forecast};
-use crate::{About, Anyone, AppMcp, Input, McpError, Structured};
+use crate::{Anyone, AppMcp};
 
 const META: &str = r#""_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}"#;
 const TOLD: &str = r#""_meta":{"progressToken":"t","io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}"#;

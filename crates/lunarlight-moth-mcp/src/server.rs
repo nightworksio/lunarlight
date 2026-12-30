@@ -101,14 +101,15 @@ impl<C: 'static> Mcp<C> {
 
     /// The same, listing the tool `about`, which `call` answers.
     ///
-    /// Its arguments' schema is that of its [`Input`](crate::Input)'s type,
-    /// and what it promises that of its [`Structured`](crate::Structured)'s.
+    /// Its arguments' schema is that of its [`Input`](lunarlight_mcp::typed::Input)'s type,
+    /// and what it promises that of its [`Structured`](lunarlight_mcp::typed::Structured)'s.
     ///
     /// ```
     /// use lunarlight_http::local::Listening;
     /// use lunarlight_mcp::{Info, Limits};
+    /// use lunarlight_mcp::typed::{About, Input};
+    /// use lunarlight_moth_mcp::Mcp;
     /// use lunarlight_typed::Typed;
-    /// use lunarlight_moth_mcp::{About, Input, Mcp};
     /// use serde::Deserialize;
     ///
     /// #[derive(Deserialize)]
@@ -129,7 +130,7 @@ impl<C: 'static> Mcp<C> {
     /// let tools: Mcp<()> = Mcp::new(info, Limits::new(), Listening::here(8080))
     ///     .tool(About::reads("forecast", "Says the weather in a city."), forecast)?;
     /// # drop(tools);
-    /// # Ok::<(), lunarlight_moth_mcp::McpError>(())
+    /// # Ok::<(), lunarlight_mcp::typed::McpError>(())
     /// ```
     ///
     /// # Errors
