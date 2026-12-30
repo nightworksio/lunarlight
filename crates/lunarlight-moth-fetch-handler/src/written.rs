@@ -6,7 +6,7 @@
 //! Worker.
 
 use std::future::poll_fn;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use http::header::CONTENT_LENGTH;
 use http::request::Parts;
@@ -16,9 +16,10 @@ use lunarlight_moth::handover::{Sent, TrustedHeaders, Unreceived};
 use lunarlight_moth::{
     Accepted, BodySource, Connection, Events, Pieces, Response as Answer, Taken, Unread, Wake,
 };
-use lunarlight_port::{Raced, first};
+use lunarlight_port::{Boxed, Raced, first};
 use lunarlight_secret::SecretText;
 use lunarlight_store_js::member;
+use send_wrapper::SendWrapper;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{
@@ -26,7 +27,7 @@ use web_sys::{
     TransformStream, WritableStreamDefaultWriter,
 };
 
-use crate::answering::{Admits, Answering};
+use crate::answering::{Admits, Answering, DynHostBody};
 use crate::asked::Asked;
 use crate::incoming::head;
 use crate::outgoing::{fetched, is_packed};
@@ -127,11 +128,11 @@ pub fn head_of(
 }
 
 /// `app`'s answer to the request of `head`, its body read from `request`
-/// as far as the application reads one, and let in by `admits` where it
-/// opens a connection the host holds; the answer is handed to `seen` before
-/// it is written, and a stream of events it answers with to `keep`. A body
-/// that broke off, or did not arrive within the time the application reads
-/// one in, is `app`'s to refuse, and a line of the host's says so; one its
+/// as the application reads one, and let in by `admits` where it opens a
+/// connection the host holds; the answer is handed to `seen` before it is
+/// written, and a stream of events it answers with to `keep`. A body that
+/// broke off, or did not arrive within the time the application reads one
+/// in, is `app`'s to refuse, and a line of the host's says so; one its
 /// handler takes piece by piece is asked of the runtime as the handler asks.
 pub async fn answered<T, P>(
     over: &Over<T, P>,
@@ -147,32 +148,60 @@ where
     P: Piping,
 {
     let place = SecretText::plain(head.uri.path());
-    if app.reads_pieces(&head) {
-        let body: Box<dyn BodySource> = Box::new(Asked::of(request.body()));
-        let asked = http::Request::from_parts(head, body);
-        let timer = Box::new(over.timer.clone());
-        let mut answer = app.answer_pieces(asked, timer, admits).await;
-        seen(&mut answer);
-        return carried(over, answer, place, keep);
+    let body = Box::new(Unasked {
+        body: SendWrapper::new(request.body()),
+        timer: over.timer.clone(),
+        within: app.most_read().within(),
+    });
+    let timer = Box::new(over.timer.clone());
+    let mut handed = app.answer_from(head, body, timer, admits).await;
+    if let Some(unread) = handed.unread {
+        over.voice.said(Some(app), went(unread));
     }
-    let mut taken = app.taken(&head.headers);
-    if taken.wanted().is_some()
-        && let Some(body) = request.body()
-        && let Some((unread, why)) = read_within(over, app, &body, &mut taken).await
-    {
-        over.voice.said(Some(app), why);
-        let head = http::Request::from_parts(head, ());
-        let mut refused = app.answer_unread(head, unread).await;
-        seen(&mut refused);
-        return Carried::Sent(respond(&fetched(refused)));
+    seen(&mut handed.response);
+    carried(over, handed.response, place, keep)
+}
+
+/// What the host's line says of a body it could not read, as `unread` says.
+const fn went(unread: Unread) -> &'static str {
+    match unread {
+        Unread::Late => "the request's body did not arrive in time",
+        _ => "the request's body broke off before it was read",
     }
-    let asked = http::Request::from_parts(head, taken.into_body());
-    let mut response = match admits {
-        Some(admits) => app.answer_admitting(asked, admits).await,
-        None => app.answer(asked).await,
-    };
-    seen(&mut response);
-    carried(over, response, place, keep)
+}
+
+/// A request's body as the runtime holds it, none where it gives it none:
+/// read whole by `timer` within `within`, or asked for piece by piece.
+///
+/// The runtime runs JavaScript on one thread, so the stream, which is the
+/// runtime's, is `Send` as the application asks.
+struct Unasked<T> {
+    body: SendWrapper<Option<ReadableStream>>,
+    timer: T,
+    within: Duration,
+}
+
+impl<T: Timer + Send + 'static> DynHostBody for Unasked<T> {
+    fn whole(self: Box<Self>, mut taken: Taken) -> Boxed<'static, Result<Vec<u8>, Unread>> {
+        let Self {
+            body,
+            timer,
+            within,
+        } = *self;
+        let body = body.take();
+        Box::pin(SendWrapper::new(async move {
+            if taken.wanted().is_some()
+                && let Some(body) = body
+            {
+                read_within(&timer, within, &body, &mut taken).await?;
+            }
+            Ok(taken.into_body())
+        }))
+    }
+
+    fn pieces(self: Box<Self>) -> Box<dyn BodySource> {
+        Box::new(Asked::of(self.body.take()))
+    }
 }
 
 /// What `response`, `app`'s to the request at `place`, comes to, what it
@@ -299,32 +328,27 @@ async fn sent_on(writer: &WritableStreamDefaultWriter, piece: &[u8]) -> Result<J
     JsFuture::from(writer.write_with_chunk(&Uint8Array::from(piece))).await
 }
 
-/// Reads `body` into `taken` within the time `app` reads a body in, and
-/// what it could not read and why, where it could not: a body that broke
-/// off, or one still coming once the time is over, whose reader is
-/// cancelled so that the runtime lets the client's stream go.
-async fn read_within<T, P>(
-    over: &Over<T, P>,
-    app: &dyn Answering,
+/// Reads `body` into `taken` by `timer` within `within`, the time the
+/// application reads a body in.
+///
+/// # Errors
+///
+/// [`Unread::Broken`] where the body broke off, and [`Unread::Late`] where
+/// it was still coming once the time was over, whose reader is cancelled so
+/// that the runtime lets the client's stream go.
+async fn read_within(
+    timer: &impl Timer,
+    within: Duration,
     body: &ReadableStream,
     taken: &mut Taken,
-) -> Option<(Unread, &'static str)>
-where
-    T: Timer + Clone + Send + Sync + 'static,
-    P: Piping,
-{
+) -> Result<(), Unread> {
     let reader: ReadableStreamDefaultReader = body.get_reader().unchecked_into();
-    let within = app.most_read().within();
-    let raced = first(read(&reader, taken), over.timer.sleep(within)).await;
-    match raced {
-        Raced::One(Ok(())) => None,
-        Raced::One(Err(_)) => Some((
-            Unread::Broken,
-            "the request's body broke off before it was read",
-        )),
+    match first(read(&reader, taken), timer.sleep(within)).await {
+        Raced::One(Ok(())) => Ok(()),
+        Raced::One(Err(_)) => Err(Unread::Broken),
         Raced::Other(()) => {
             let _cancelled = JsFuture::from(reader.cancel()).await;
-            Some((Unread::Late, "the request's body did not arrive in time"))
+            Err(Unread::Late)
         }
     }
 }

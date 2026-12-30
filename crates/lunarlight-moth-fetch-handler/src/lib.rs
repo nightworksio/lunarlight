@@ -125,7 +125,7 @@ mod voice;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod written;
 
-pub use crate::answering::{Admits, Answering, Job, runs};
+pub use crate::answering::{Admits, Answering, DynHostBody, Job, runs};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::asked::Asked;
 pub use crate::build::{Build, Building, Now, Waits};

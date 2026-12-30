@@ -4,11 +4,10 @@
 use std::time::{Duration, SystemTime};
 
 use http::request::Parts;
-use http::{HeaderMap, Request};
 use lunarlight_clock::DynTimer;
+use lunarlight_moth::handover::{Handed, HostBody};
 use lunarlight_moth::{
-    App, BodySource, Hold, JobError, Level, Line, Refusal, Response, Runs, StreamBounds, Taken,
-    Then, Unread,
+    App, BodySource, Hold, JobError, Level, Line, Refusal, Runs, StreamBounds, Taken, Then, Unread,
 };
 use lunarlight_port::Boxed;
 use lunarlight_schedule::When;
@@ -32,6 +31,33 @@ pub fn runs(packs: bool) -> Runs {
 /// application's admissions put who sent it beside it.
 pub type Admits<'a> = &'a (dyn Fn(&Parts) -> Result<(), Refusal> + Sync);
 
+/// A request's body as the runtime holds it, its kind forgotten as the
+/// application's is: the code that takes an event hands over one kind of
+/// body, whatever the application, and the application says how it is read.
+pub trait DynHostBody {
+    /// The body read into `taken`, as far as the application reads one, or
+    /// why it could not be, as [`HostBody::whole`] says.
+    fn whole(self: Box<Self>, taken: Taken) -> Boxed<'static, Result<Vec<u8>, Unread>>;
+
+    /// The body, unread, for its handler to ask for piece by piece.
+    fn pieces(self: Box<Self>) -> Box<dyn BodySource>;
+}
+
+/// A body whose kind is forgotten, handed to the application as any host's.
+struct Forgotten(Box<dyn DynHostBody>);
+
+impl HostBody for Forgotten {
+    type Pieces = Box<dyn BodySource>;
+
+    fn whole(self, taken: Taken) -> impl Future<Output = Result<Vec<u8>, Unread>> + Send {
+        self.0.whole(taken)
+    }
+
+    fn pieces(self) -> Box<dyn BodySource> {
+        self.0.pieces()
+    }
+}
+
 /// A job of the application, as a host that keeps its own timer reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Job {
@@ -44,20 +70,16 @@ pub struct Job {
     pub every: Option<Duration>,
 }
 
-/// What a host over Fetch asks of its application: a request's body read
-/// and the request answered, its jobs listed, due and fired, the work it
-/// does once it has answered, and a line of the host's own through its
-/// redactor.
+/// What a host over Fetch asks of its application: a request answered, its
+/// body read as the application reads it, its jobs listed, due and fired,
+/// the work it does once it has answered, and a line of the host's own
+/// through its redactor.
 ///
 /// A host keeps one application for all its events, and the code that takes
 /// an event is no generic of the application's context, as the runtime calls
 /// it by a name of its own. A host built over this one, as a Worker's is,
 /// asks this of its own application beside what it asks of its own.
 pub trait Answering {
-    /// The body of a request with `headers`, read as far as the
-    /// application reads one.
-    fn taken(&self, headers: &HeaderMap) -> Taken;
-
     /// The most bytes of a body it reads, where its body limit is on.
     fn most_body(&self) -> Option<usize>;
 
@@ -70,34 +92,17 @@ pub trait Answering {
     /// application's redactor.
     fn host_line(&self, level: Level, text: &str) -> Line;
 
-    /// The application's answer to `request`.
-    fn answer(&self, request: Request<Vec<u8>>) -> Boxed<'_, Response>;
-
-    /// Whether what answers the request of `head` takes its body piece by
-    /// piece.
-    fn reads_pieces(&self, head: &Parts) -> bool;
-
-    /// The application's answer to `request`, whose body its handler asks the
-    /// host for, within its time by `timer`, once `admits`, where there is
-    /// one, let in what its admissions found.
-    fn answer_pieces<'a>(
+    /// The application's answer to the request of `head`, whose body the
+    /// runtime holds as `body`: read whole, or asked for piece by piece
+    /// within its time by `timer`, as the application reads it, and let in
+    /// by `admits`, where there is one, as `App::answer_from` says.
+    fn answer_from<'a>(
         &'a self,
-        request: Request<Box<dyn BodySource>>,
+        head: Parts,
+        body: Box<dyn DynHostBody>,
         timer: Box<dyn DynTimer + Send>,
         admits: Option<Admits<'a>>,
-    ) -> Boxed<'a, Response>;
-
-    /// The application's answer to `request`, whose body the host could not
-    /// read whole, as `unread` says.
-    fn answer_unread(&self, request: Request<()>, unread: Unread) -> Boxed<'_, Response>;
-
-    /// The application's answer to `request`, which opens a connection
-    /// the host holds, once `admits` let in what its admissions found.
-    fn answer_admitting<'a>(
-        &'a self,
-        request: Request<Vec<u8>>,
-        admits: Admits<'a>,
-    ) -> Boxed<'a, Response>;
+    ) -> Boxed<'a, Handed>;
 
     /// Its jobs, in the order they were added.
     fn jobs(&self) -> Vec<Job>;
@@ -118,10 +123,6 @@ pub trait Answering {
 }
 
 impl<C: Send + Sync + 'static, K: Hold> Answering for App<C, K> {
-    fn taken(&self, headers: &HeaderMap) -> Taken {
-        App::taken(self, headers)
-    }
-
     fn most_body(&self) -> Option<usize> {
         App::most_body(self)
     }
@@ -134,33 +135,14 @@ impl<C: Send + Sync + 'static, K: Hold> Answering for App<C, K> {
         App::host_line(self, level, text)
     }
 
-    fn answer(&self, request: Request<Vec<u8>>) -> Boxed<'_, Response> {
-        Box::pin(App::answer(self, request))
-    }
-
-    fn reads_pieces(&self, head: &Parts) -> bool {
-        App::reads_pieces(self, head)
-    }
-
-    fn answer_pieces<'a>(
+    fn answer_from<'a>(
         &'a self,
-        request: Request<Box<dyn BodySource>>,
+        head: Parts,
+        body: Box<dyn DynHostBody>,
         timer: Box<dyn DynTimer + Send>,
         admits: Option<Admits<'a>>,
-    ) -> Boxed<'a, Response> {
-        Box::pin(App::answer_pieces(self, request, timer, admits))
-    }
-
-    fn answer_unread(&self, request: Request<()>, unread: Unread) -> Boxed<'_, Response> {
-        Box::pin(App::answer_unread(self, request, unread))
-    }
-
-    fn answer_admitting<'a>(
-        &'a self,
-        request: Request<Vec<u8>>,
-        admits: Admits<'a>,
-    ) -> Boxed<'a, Response> {
-        Box::pin(App::answer_admitting(self, request, admits))
+    ) -> Boxed<'a, Handed> {
+        Box::pin(App::answer_from(self, head, Forgotten(body), timer, admits))
     }
 
     fn jobs(&self) -> Vec<Job> {
