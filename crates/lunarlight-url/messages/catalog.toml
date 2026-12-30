@@ -14,4 +14,4 @@ groups = ["explained", "kind"]
 [[written]]
 language = "typescript"
 file = "../../packages/ts/url/src/messages.ts"
-groups = ["kind.too_long", "platform"]
+groups = ["kind"]

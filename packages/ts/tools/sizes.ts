@@ -562,9 +562,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // digit at a time, and nanoseconds turned into milliseconds and seconds and written without an
     // exponent.
     units: 3_300,
-    // A URL read through the platform's own `URL`, its host's kind, an empty query and fragment
-    // told apart from none, and its login redacted through `secret`.
-    url: 1_100,
+    // The URL Standard's parser, state for state as the crate's: its twenty states, the hosts of
+    // each kind with the IPv4 and IPv6 readers and writer, the percent-encode sets, each part's
+    // place in the text, the origin and the id of each refusal. A host past ASCII is read by
+    // `idna`, an escape written by `encoding`, and its login redacted through `secret`.
+    url: 8_000,
     // A bot's title read into its package and its two versions, and a bot's commit message into
     // every package it bumps and which of its text and its metadata block says so, each form as the
     // Rust crate reads it, with what it leaves out counted, the packages only a list or a table
