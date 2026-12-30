@@ -493,10 +493,12 @@ class Registry:
         still = self.advisories(ecosystem, name, version)
         return sorted({advisory for old in before for advisory in self.advisories(ecosystem, name, old)} - still)
 
-    def requirement(self, ecosystem: str, name: str, version: str, key: str) -> list[str]:
-        """The ranges a version requires the package it names `key` within,
-        by its registry, none where it does not require it: a development
-        dependency, and a peer it marks optional, are no requirement."""
+    def requirement(self, ecosystem: str, name: str, version: str, key: str) -> list[tuple[str, str]]:
+        """What a version requires under the name `key`, by its registry,
+        each the package and the range it is to be within: `key` itself but
+        where an npm alias names another. None where it does not require it:
+        a development dependency, and a peer it marks optional, are no
+        requirement."""
         quote = urllib.parse.quote
         try:
             match ecosystem:
@@ -508,12 +510,12 @@ class Registry:
                     for part in ("dependencies", "optionalDependencies", "peerDependencies"):
                         held = member({part: {}, **manifest}, part)
                         if key in held and not (part == "peerDependencies" and key in optional):
-                            found.append(aliased(held[key]))
+                            found.append(aliased(key, held[key]))
                     return found
                 case "crates.io":
                     listing = self.answer(f"https://crates.io/api/v1/crates/{quote(name, safe='')}/"
                                           f"{quote(version, safe='')}/dependencies")
-                    return [member(needed, "req") for needed in listed(member(listing, "dependencies"))
+                    return [(key, member(needed, "req")) for needed in listed(member(listing, "dependencies"))
                             if member(needed, "crate_id") == key and member(needed, "kind") != "dev"]
             raise KeyError(ecosystem)
         except (AttributeError, KeyError, TypeError, ValueError) as error:
@@ -538,15 +540,16 @@ class Registry:
             raise Unanswered(f"{ecosystem} lists no releases of {name}: {error!r}") from error
 
 
-def aliased(requirement: object) -> str:
-    """The range of npm's `npm:<name>@<range>`, by which a package is
-    installed under another's name, or the requirement itself."""
+def aliased(key: str, requirement: object) -> tuple[str, str]:
+    """The package and the range of npm's `npm:<name>@<range>`, by which a
+    package is installed under another's name, any range where it names
+    none; or `key` and the requirement itself."""
     if not isinstance(requirement, str):
         raise TypeError(f"{requirement!r} is no requirement")
     if not requirement.startswith("npm:"):
-        return requirement
+        return key, requirement
     at = requirement.find("@", 5)
-    return requirement[at + 1:] if at > 0 else "*"
+    return (requirement[4:at], requirement[at + 1:]) if at > 0 else (requirement[4:], "*")
 
 
 Edge = tuple[str, str, str]
@@ -618,9 +621,14 @@ def wanting(registry: Registry, ecosystem: str, fix: tuple[str, str], edge: Edge
     """Why the young version a fix resolves to is not taken with it, or
     None where the fix cannot do without it."""
     key, name, version = edge
-    requirements = registry.requirement(ecosystem, *fix, key)
-    if not requirements:
+    required = registry.requirement(ecosystem, *fix, key)
+    if not required:
         return f"{fix[0]} {fix[1]} does not require it"
+    # The lockfile may resolve a name to a package other than the one the
+    # fix requires under it, and that one is no fix's.
+    if any(target != name for target, _ in required):
+        return f"{fix[0]} {fix[1]} requires another package as {key}, not {name}"
+    requirements = [requirement for _, requirement in required]
     said = " and ".join(requirements)
     try:
         if not within(version, ecosystem, requirements):

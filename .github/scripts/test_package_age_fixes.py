@@ -40,10 +40,10 @@ class Requirements(unittest.TestCase):
                 "peerDependenciesMeta": {"o": {"optional": True}, "e": {"optional": False}},
                 "devDependencies": {"d": "^1"}}}}})
         registry = network.registry()
-        self.assertEqual(registry.requirement("crates.io", "a", "1.0.0", "b"), ["^1.2", ">=1.3"])
+        self.assertEqual(registry.requirement("crates.io", "a", "1.0.0", "b"), [("b", "^1.2"), ("b", ">=1.3")])
         self.assertEqual(registry.requirement("crates.io", "a", "1.0.0", "z"), [])
-        for key, found in [("b", ["^1"]), ("al", ["~2.1"]), ("bare", ["*"]), ("c", ["^1"]), ("e", ["^1"]), ("o", []),
-                           ("d", [])]:
+        for key, found in [("b", [("b", "^1")]), ("al", [("@r/real", "~2.1")]), ("bare", [("real", "*")]),
+                           ("c", [("c", "^1")]), ("e", [("e", "^1")]), ("o", []), ("d", [])]:
             with self.subTest(key=key):
                 self.assertEqual(registry.requirement("npm", "@s/a", "1.0.0", key), found)
 
@@ -223,6 +223,30 @@ class Fixes(unittest.TestCase):
                     self.npm("b", {"1.1.0": ago(days=2), **releases})]),
             (OSV, "a", "1.0.0", None): {"vulns": [{"id": "GHSA-a"}]}, (OSV, "a", "1.0.1", None): {},
             (OSV, "b", base, None): {}, (OSV, "b", "1.1.0", None): {}}, path="packages/ts/pnpm-lock.yaml")
+
+    def resolving(self, key: str, name: str, required: str):
+        """What is said where a fix of a requires `required` under `key`,
+        and the lockfile resolves `key` to the young `name` 1.1.0."""
+        new = self.snapshot_lock(("a", "1.0.1"), (name, "1.1.0"),
+                                 edges={("a", "1.0.1"): [(key, f"{name}@1.1.0" if key != name else "1.1.0")]})
+        return self.check(pnpm_lock(("a", "1.0.0")), new, {
+            **dict([self.npm("a", {"1.0.1": ago(days=1)}, {"1.0.1": {"dependencies": {key: required}}}),
+                    self.npm(name, {"1.1.0": ago(days=2)})]),
+            (OSV, "a", "1.0.0", None): {"vulns": [{"id": "GHSA-a"}]}, (OSV, "a", "1.0.1", None): {}},
+                          path="packages/ts/pnpm-lock.yaml")
+
+    def test_a_package_resolved_under_a_name_the_fix_requires_another_as_waits(self):
+        for required in ["^1.1", "npm:b@^1.1", "npm:b"]:
+            with self.subTest(required=required):
+                lines, failed = self.resolving("b", "evil", required)
+                self.assertEqual(failed, 1, lines)
+                self.assertTrue(lines[1].endswith("; no fix takes it, since a 1.0.1 requires another package as b, "
+                                                  "not evil"), lines[1])
+
+    def test_an_alias_of_the_package_resolved_is_taken_through_as_its_range_allows(self):
+        lines, failed = self.resolving("b", "real", "npm:real@^1.1")
+        self.assertEqual(failed, 0, lines)
+        self.assertIn("real 1.1.0 was published 2.0 days ago, and is taken since a 1.0.1", lines[1])
 
     def test_a_young_version_a_fix_resolves_to_waits_where_an_older_one_would_do(self):
         for required, releases, base, reason in [
