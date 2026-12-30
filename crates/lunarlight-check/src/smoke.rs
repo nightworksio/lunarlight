@@ -100,29 +100,25 @@ fn own(tools: &Tools, manifest: &Manifest, tool: &Tool, arguments: &[&str]) -> F
 
 /// What shellcheck finds over every script git tracks.
 fn scripts(tools: &Tools, manifest: &Manifest) -> Finding {
-    match tools.run("git", &["ls-files", "-z", "*.sh"]) {
-        None => missing("git", SHELLCHECK.title),
-        Some(ran) if !ran.passed() => failed(
+    let Some(ran) = tools.run("git", &["ls-files", "-z", "*.sh"]) else {
+        return missing("git", SHELLCHECK.title);
+    };
+    // The names alone, without a warning git writes to its standard error
+    // beside them.
+    let Some(listed) = ran.answer() else {
+        return failed(
             Finding::fail(
                 "git cannot list the scripts it tracks",
                 "the scripts are not checked",
                 "run the check in a git repository",
             ),
             &ran,
-        ),
-        Some(ran) => {
-            // The names alone, without a warning git writes to its standard
-            // error beside them.
-            let files: Vec<&str> = ran
-                .stdout()
-                .split('\0')
-                .filter(|file| !file.is_empty())
-                .collect();
-            if files.is_empty() {
-                Finding::skip("git tracks no script")
-            } else {
-                own(tools, manifest, &SHELLCHECK, &files)
-            }
-        }
+        );
+    };
+    let files: Vec<&str> = listed.split('\0').filter(|file| !file.is_empty()).collect();
+    if files.is_empty() {
+        Finding::skip("git tracks no script")
+    } else {
+        own(tools, manifest, &SHELLCHECK, &files)
     }
 }

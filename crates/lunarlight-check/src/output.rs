@@ -7,12 +7,19 @@
 //! token in each, where the runner's masking of its log never reaches. A
 //! tool that writes without end would have each hold all of it, and one
 //! long finding refuses the whole update of a check run. So nothing a tool
-//! wrote reaches a report but through [`shown`].
+//! wrote reaches a report but through [`Withholder::shown`].
+//!
+//! A test that prints the job's own secret, such as the token of a service
+//! it is handed, prints what no shape tells from a word. So the values of
+//! the job's variables whose names say they hold a credential are withheld
+//! too, in each way a text writes one.
 
-use std::sync::OnceLock;
+use std::fmt;
 
-use lunarlight_redact::Redactor;
-use lunarlight_secret::REDACTED;
+use lunarlight_ci::Variables;
+use lunarlight_redact::{Redactor, spellings};
+use lunarlight_secret::withheld::is_secret;
+use lunarlight_secret::{REDACTED, Secret};
 
 /// The most characters of what a tool wrote that a report shows of it: its
 /// last ones, where a tool says why it ended.
@@ -31,17 +38,76 @@ const READ: usize = 4;
 /// What the text the report shows begins with where the tool wrote more.
 const CUT: &str = "…";
 
-/// What `first` and then `then` hold, as a report shows it: at most the
-/// last [`MOST_OUTPUT`] characters, from the start of a line or a word,
-/// every credential withheld, trimmed.
+/// The fewest characters a variable's value has to be withheld wherever it
+/// is: a shorter one, such as `USER=ci`, is a word of what a tool writes as
+/// often as it is a secret.
+pub(crate) const SHORTEST_KNOWN: usize = 8;
+
+/// How many bytes of the end of each stream of a tool are read and kept:
+/// as many as [`Withholder::shown`] reads, each character four bytes at
+/// most, and one character more, so that what was cut is known to be.
+pub(crate) const TAIL_BYTES: usize = (MOST_OUTPUT * READ + 1) * 4;
+
+/// What withholds the credentials in what a tool wrote: the rules of
+/// every shape that ships, and the job's own secrets.
 ///
-/// The end is read [`READ`] times as far back as is shown and withheld,
-/// and only then cut, at the start of a line or a word, which no
-/// credential spans. The rest of what the tool wrote is never read.
-pub(crate) fn shown(first: &str, then: &str) -> String {
-    let Some(redactor) = redactor() else {
-        return format!("{REDACTED}: what it wrote is withheld whole");
-    };
+/// Its `Debug` says how many values it knows, never what they are.
+#[derive(Clone)]
+pub(crate) struct Withholder {
+    redactor: Option<Redactor>,
+    known: usize,
+}
+
+impl Withholder {
+    /// A withholder that knows the values of each variable of `variables`
+    /// whose name holds a credential, as `lunarlight-secret` reads a
+    /// setting's name, and that is [`SHORTEST_KNOWN`] characters or longer.
+    pub(crate) fn new(variables: &Variables) -> Self {
+        let known: Vec<Secret<String>> = variables
+            .each()
+            .filter(|(name, value)| {
+                is_secret(name) && value.trim().chars().count() >= SHORTEST_KNOWN
+            })
+            .map(|(_, value)| Secret::new(value.trim()))
+            .collect();
+        let spelled = known.iter().flat_map(spellings).collect();
+        Self {
+            redactor: Redactor::builder().known(spelled).build().ok(),
+            known: known.len(),
+        }
+    }
+
+    /// What `first` and then `then` hold, as a report shows it: at most
+    /// the last [`MOST_OUTPUT`] characters, from the start of a line or a
+    /// word, every credential withheld, trimmed.
+    ///
+    /// The end is read [`READ`] times as far back as is shown and
+    /// withheld, and only then cut, at the start of a line or a word, which
+    /// no credential spans. The rest of what the tool wrote is never read.
+    /// Where the rules cannot be made, as where the job's values are too
+    /// many to look for at once, all of it is withheld.
+    pub(crate) fn shown(&self, first: &str, then: &str) -> String {
+        let Some(redactor) = &self.redactor else {
+            return format!("{REDACTED}: what it wrote is withheld whole");
+        };
+        shown(redactor, first, then)
+    }
+}
+
+/// Says how many values it knows, never what they are: a `{tools:?}` would
+/// print each.
+impl fmt::Debug for Withholder {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Withholder")
+            .field("made", &self.redactor.is_some())
+            .field("known", &self.known)
+            .finish()
+    }
+}
+
+/// What `first` and then `then` hold, withheld by `redactor`, as
+/// [`Withholder::shown`] shows it.
+fn shown(redactor: &Redactor, first: &str, then: &str) -> String {
     let (read, cut) = last_of_both(first, then, MOST_OUTPUT.saturating_mul(READ));
     let read = if cut { whole(&read) } else { read.as_str() };
     let withheld = redactor.text(read);
@@ -55,13 +121,6 @@ pub(crate) fn shown(first: &str, then: &str) -> String {
         (true, true) => CUT.to_owned(),
         (true, false) => format!("{CUT}\n{shown}"),
     }
-}
-
-/// The redactor of every rule that ships, made once.
-fn redactor() -> Option<&'static Redactor> {
-    static MADE: OnceLock<Option<Redactor>> = OnceLock::new();
-    MADE.get_or_init(|| Redactor::builder().build().ok())
-        .as_ref()
 }
 
 /// The last `most` characters of `first` and then `then`, and whether any
@@ -103,6 +162,66 @@ fn whole(text: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What a withholder of the job `variables` shows of `first` and then
+    /// `then`.
+    fn shown_in(variables: &[(&str, &str)], first: &str, then: &str) -> String {
+        let variables: Variables = variables
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect();
+        Withholder::new(&variables).shown(first, then)
+    }
+
+    /// What a withholder of no job's variables shows.
+    fn shown(first: &str, then: &str) -> String {
+        shown_in(&[], first, then)
+    }
+
+    #[test]
+    fn the_value_of_a_variable_named_as_a_credential_is_withheld_however_it_is_written() {
+        let token = "n0t-a-r3al-s3rv1ce-t0ken";
+        let job = [
+            ("SERVICE_TOKEN", token),
+            ("DEPLOY_PASS", "shortpw"),
+            ("REGION", "eu-central-1-long-enough"),
+        ];
+        let said = shown_in(
+            &job,
+            &format!("token {token}\nquoted \"{token}\"\n"),
+            "eu-central-1-long-enough shortpw\nbase64 bjB0LWEtcjNhbC1zM3J2MWNlLXQwa2Vu\n",
+        );
+        assert!(!said.contains(token), "{said}");
+        assert!(!said.contains("bjB0LWEtcjNhbC1zM3J2MWNlLXQwa2Vu"), "{said}");
+        assert!(said.contains(REDACTED), "{said}");
+        // A variable of no credential's name, and a value too short to be
+        // told from a word, are shown.
+        assert!(said.contains("eu-central-1-long-enough shortpw"), "{said}");
+        assert_eq!(
+            shown_in(&[("API_KEY", "      padded      ")], "padded", ""),
+            "padded"
+        );
+    }
+
+    #[test]
+    fn a_withholder_prints_how_many_values_it_knows_and_never_one() {
+        let variables: Variables = [("API_TOKEN", "n0t-a-r3al-t0ken"), ("HOME", "/home/ci")]
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect();
+        let withholder = Withholder::new(&variables);
+        assert_eq!(
+            format!("{withholder:?}"),
+            "Withholder { made: true, known: 1 }"
+        );
+    }
+
+    #[test]
+    fn the_tail_kept_of_a_stream_holds_more_characters_than_are_read() {
+        assert_eq!(TAIL_BYTES, (MOST_OUTPUT * READ + 1) * 4);
+        let wide = "\u{10000}".repeat(TAIL_BYTES / 4);
+        assert!(wide.chars().count() > MOST_OUTPUT * READ);
+    }
 
     #[test]
     fn what_fits_is_shown_whole_and_trimmed() {

@@ -1,27 +1,46 @@
 //! The tools a check starts, found on a PATH and run in the project's
 //! directory, with that PATH, so a script a tier runs finds the same tools
 //! the tier does.
+//!
+//! What a tool writes is read as it writes it and is not all kept: a
+//! report shows the end of it, and a check reads what it answers on its
+//! standard output, which is kept whole up to [`MOST_ANSWER`] bytes. A
+//! test that writes without end holds no more than that in memory.
 
 use std::ffi::{OsStr, OsString};
 use std::fmt;
-use std::path::PathBuf;
-use std::process::Command;
+use std::io::{ErrorKind, Read};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
-use crate::output::shown;
+use lunarlight_ci::Variables;
+
+use crate::output::{TAIL_BYTES, Withholder};
+
+/// The most bytes of a tool's standard output kept whole, for the check
+/// that reads what it answers: git's list of the files of a project of
+/// some hundred thousand of them. A tool that writes more answers nothing,
+/// and the end of what it wrote is shown.
+pub const MOST_ANSWER: usize = 16 << 20;
+
+/// How many bytes are read from a stream at once.
+const CHUNK: usize = 64 * 1024;
 
 /// Where the checks find their tools, and the directory they run them in.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct Tools {
     variable: OsString,
     path: Vec<PathBuf>,
     directory: PathBuf,
+    withholder: Withholder,
 }
 
 /// How a tool ended: whether it passed, and what it said.
 ///
 /// What it said is kept as a report shows it, the end of it with every
 /// credential withheld, and what it answered on its standard output whole,
-/// for the check that reads it.
+/// for the check that reads it, where it was no longer than
+/// [`MOST_ANSWER`] bytes.
 ///
 /// Its `Debug` says how long each is and shows neither: the standard
 /// output is kept as the tool wrote it, credentials and all.
@@ -29,7 +48,7 @@ pub struct Tools {
 pub struct Ran {
     passed: bool,
     output: String,
-    stdout: String,
+    answer: Option<String>,
 }
 
 impl Tools {
@@ -41,7 +60,19 @@ impl Tools {
             variable: path.to_owned(),
             path: std::env::split_paths(path).collect(),
             directory: directory.into(),
+            withholder: Withholder::new(&Variables::default()),
         }
+    }
+
+    /// The same tools, whose output a report shows with the value of each
+    /// of the job `variables` withheld whose name says it holds a
+    /// credential, such as `API_TOKEN` or `DB_PASSWORD`, and that is eight
+    /// characters or longer: a test that prints the job's own secret prints
+    /// what no shape tells from a word.
+    #[must_use]
+    pub fn withholding(mut self, variables: &Variables) -> Self {
+        self.withholder = Withholder::new(variables);
+        self
     }
 
     /// The file `program` is on the PATH, the first directory's where
@@ -56,8 +87,15 @@ impl Tools {
 
     /// The directory the tools run in, the project's.
     #[must_use]
-    pub fn directory(&self) -> &std::path::Path {
+    pub fn directory(&self) -> &Path {
         &self.directory
+    }
+
+    /// What `first` and then `then` hold, as a report shows what a tool
+    /// wrote: the end of it, with every credential withheld, the job's
+    /// own among them.
+    pub(crate) fn shown(&self, first: &str, then: &str) -> String {
+        self.withholder.shown(first, then)
     }
 
     /// `program` run with `arguments`, or nothing where no directory of the
@@ -71,6 +109,11 @@ impl Tools {
 
     /// [`Tools::run`], with each of `variables` set in the tool's
     /// environment beside the PATH it was found on.
+    ///
+    /// Both of its streams are read as it writes them, at once, so that a
+    /// tool that fills one while the other is read does not wait for ever.
+    /// Of each only the end is kept, and the start of the standard output
+    /// up to [`MOST_ANSWER`] bytes.
     #[must_use]
     pub fn run_with<S: AsRef<OsStr>>(
         &self,
@@ -79,30 +122,119 @@ impl Tools {
         variables: &[(&str, &OsStr)],
     ) -> Option<Ran> {
         let file = self.find(program)?;
-        let ran = Command::new(&file)
+        let started = Command::new(&file)
             .args(arguments)
             .current_dir(&self.directory)
             .env("PATH", &self.variable)
             .envs(variables.iter().copied())
-            .output();
-        Some(match ran {
-            Ok(output) => {
-                let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
-                Ran {
-                    passed: output.status.success(),
-                    output: shown(&stdout, &String::from_utf8_lossy(&output.stderr)),
-                    stdout,
-                }
-            }
-            Err(error) => Ran {
-                passed: false,
-                output: shown(
-                    &format!("{} could not be started: {error}", file.display()),
-                    "",
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn();
+        let mut child = match started {
+            Ok(child) => child,
+            Err(error) => return Some(self.unrun(&file, "could not be started", &error)),
+        };
+        let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
+        let (out, err) = std::thread::scope(|scope| {
+            let err = scope.spawn(move || Stream::read(stderr, 0));
+            let out = Stream::read(stdout, MOST_ANSWER);
+            let err = err.join().unwrap_or_else(|_| {
+                Err(std::io::Error::other(
+                    "the reader of its standard error stopped",
+                ))
+            });
+            (out, err)
+        });
+        // Its streams are closed once read, so a tool still writing to one
+        // ends, and is waited for.
+        let ended = child.wait();
+        Some(match (out, err, ended) {
+            (Ok(out), Ok(err), Ok(status)) => Ran {
+                passed: status.success(),
+                output: self.shown(
+                    &String::from_utf8_lossy(out.tail()),
+                    &String::from_utf8_lossy(err.tail()),
                 ),
-                stdout: String::new(),
+                answer: out
+                    .whole()
+                    .map(|whole| String::from_utf8_lossy(whole).into_owned()),
             },
+            (Err(error), _, _) | (_, Err(error), _) | (_, _, Err(error)) => {
+                self.unrun(&file, "could not be read to its end", &error)
+            }
         })
+    }
+
+    /// A run of `file` that failed as `what` says, for `error`.
+    fn unrun(&self, file: &Path, what: &str, error: &std::io::Error) -> Ran {
+        Ran {
+            passed: false,
+            output: self.shown(&format!("{} {what}: {error}", file.display()), ""),
+            answer: None,
+        }
+    }
+}
+
+/// What is kept of one stream of a tool: its start, while it is no longer
+/// than it is kept whole, and its last [`TAIL_BYTES`].
+struct Stream {
+    first: Vec<u8>,
+    last: Vec<u8>,
+    read: usize,
+    whole: usize,
+}
+
+impl Stream {
+    /// `from` read to its end, kept whole where it is `whole` bytes or
+    /// fewer; nothing where there is no stream.
+    fn read(from: Option<impl Read>, whole: usize) -> std::io::Result<Self> {
+        let mut stream = Self {
+            first: Vec::new(),
+            last: Vec::new(),
+            read: 0,
+            whole,
+        };
+        let Some(mut from) = from else {
+            return Ok(stream);
+        };
+        let mut chunk = vec![0; CHUNK];
+        loop {
+            match from.read(&mut chunk) {
+                Ok(0) => return Ok(stream),
+                Ok(count) => stream.keep(chunk.get(..count).unwrap_or_default()),
+                Err(error) if error.kind() == ErrorKind::Interrupted => {}
+                Err(error) => return Err(error),
+            }
+        }
+    }
+
+    /// `bytes`, the next the stream holds, kept: in its start while it is
+    /// still whole, which is let go of once it no longer is, and at its
+    /// end, of which no more than twice [`TAIL_BYTES`] is ever held.
+    fn keep(&mut self, bytes: &[u8]) {
+        self.read = self.read.saturating_add(bytes.len());
+        if self.read <= self.whole {
+            self.first.extend_from_slice(bytes);
+        } else {
+            self.first = Vec::new();
+        }
+        self.last.extend_from_slice(bytes);
+        if self.last.len() > TAIL_BYTES.saturating_mul(2) {
+            let over = self.last.len().saturating_sub(TAIL_BYTES);
+            self.last.drain(..over);
+        }
+    }
+
+    /// The whole stream, where it is no longer than it is kept whole.
+    fn whole(&self) -> Option<&[u8]> {
+        (self.read <= self.whole).then_some(self.first.as_slice())
+    }
+
+    /// Its last [`TAIL_BYTES`] bytes, or all of it where it is shorter.
+    fn tail(&self) -> &[u8] {
+        let start = self.last.len().saturating_sub(TAIL_BYTES);
+        self.last.get(start..).unwrap_or_default()
     }
 }
 
@@ -114,7 +246,7 @@ impl fmt::Debug for Ran {
         f.debug_struct("Ran")
             .field("passed", &self.passed)
             .field("output_bytes", &self.output.len())
-            .field("stdout_bytes", &self.stdout.len())
+            .field("answer_bytes", &self.answer.as_ref().map(String::len))
             .finish()
     }
 }
@@ -135,11 +267,13 @@ impl Ran {
         &self.output
     }
 
-    /// What the tool wrote to its standard output alone: what it answers,
-    /// without the warnings it writes beside it.
+    /// What the tool answered on its standard output alone, without the
+    /// warnings it writes beside it, where it passed and wrote no more
+    /// than [`MOST_ANSWER`] bytes there; nothing where it failed or wrote
+    /// more.
     #[must_use]
-    pub fn stdout(&self) -> &str {
-        &self.stdout
+    pub fn answer(&self) -> Option<&str> {
+        self.answer.as_deref().filter(|_| self.passed)
     }
 }
 
@@ -153,12 +287,97 @@ mod tests {
         let ran = Ran {
             passed: false,
             output: format!("failed with {token}"),
-            stdout: format!("GITHUB_TOKEN={token}\n"),
+            answer: Some(format!("GITHUB_TOKEN={token}\n")),
         };
         assert_eq!(
             format!("{ran:?}"),
-            "Ran { passed: false, output_bytes: 30, stdout_bytes: 32 }"
+            "Ran { passed: false, output_bytes: 30, answer_bytes: Some(32) }"
         );
         assert!(!format!("{ran:#?}").contains(token));
+    }
+
+    #[test]
+    fn a_failed_run_answers_nothing() {
+        let ran = |passed| Ran {
+            passed,
+            output: String::new(),
+            answer: Some("listed".to_owned()),
+        };
+        assert_eq!(ran(true).answer(), Some("listed"));
+        assert_eq!(ran(false).answer(), None);
+    }
+
+    /// A reader that hands out `bytes` a thousand at a time, and is
+    /// interrupted once before each.
+    struct Slow {
+        bytes: Vec<u8>,
+        interrupted: bool,
+    }
+
+    impl Read for Slow {
+        fn read(&mut self, into: &mut [u8]) -> std::io::Result<usize> {
+            self.interrupted = !self.interrupted;
+            if self.interrupted {
+                return Err(ErrorKind::Interrupted.into());
+            }
+            let count = self.bytes.len().min(into.len()).min(1000);
+            into[..count].copy_from_slice(&self.bytes[..count]);
+            self.bytes.drain(..count);
+            Ok(count)
+        }
+    }
+
+    fn slow(bytes: &[u8]) -> Option<Slow> {
+        Some(Slow {
+            bytes: bytes.to_vec(),
+            interrupted: false,
+        })
+    }
+
+    /// `count` bytes, each other than the one before it.
+    fn bytes(count: usize) -> Vec<u8> {
+        (0..count)
+            .map(|at| u8::try_from(at % 251).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn a_stream_as_long_as_is_kept_whole_is_kept_whole_and_one_byte_more_is_not() {
+        let text = bytes(5000);
+        let kept = Stream::read(slow(&text), 5000).unwrap();
+        assert_eq!(kept.whole(), Some(text.as_slice()));
+        assert_eq!(kept.tail(), text.as_slice());
+        let kept = Stream::read(slow(&text), 4999).unwrap();
+        assert_eq!(kept.whole(), None);
+        assert!(kept.first.is_empty(), "what is not whole is let go of");
+        assert_eq!(kept.tail(), text.as_slice());
+        let none = Stream::read(None::<Slow>, 10).unwrap();
+        assert_eq!((none.whole(), none.tail()), (Some(&[][..]), &[][..]));
+    }
+
+    #[test]
+    fn of_a_long_stream_the_last_bytes_alone_are_kept() {
+        let text = bytes(TAIL_BYTES * 5 + 7);
+        let kept = Stream::read(slow(&text), 0).unwrap();
+        assert_eq!(kept.read, text.len());
+        assert_eq!(kept.whole(), None);
+        assert_eq!(kept.tail(), &text[text.len() - TAIL_BYTES..]);
+        assert!(kept.last.len() <= TAIL_BYTES * 2);
+        assert!(kept.first.is_empty());
+    }
+
+    /// A reader that fails.
+    struct Broken;
+
+    impl Read for Broken {
+        fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("the pipe broke"))
+        }
+    }
+
+    #[test]
+    fn a_stream_that_cannot_be_read_says_why() {
+        let error = Stream::read(Some(Broken), 10).err().unwrap();
+        assert_eq!(error.to_string(), "the pipe broke");
     }
 }
