@@ -29,7 +29,7 @@ const MOST_ID: u64 = (1 << 53) - 1;
 /// application is as valid here as its own.
 ///
 /// ```
-/// use lunarlight_gitconfig::Forge;
+/// use lunarlight_forges::Forge;
 /// use lunarlight_oauth::vendors::forge::{Instance, TokenInfo};
 /// use lunarlight_secret::Secret;
 ///

@@ -62,7 +62,7 @@ fn vendors(case: &str, input: &Value) -> Result<Value, &'static str> {
 
 /// Where the forge `input` names is asked for a sign-in.
 fn forge_endpoints(input: &Value) -> Result<Value, Value> {
-    use lunarlight_gitconfig::Forge;
+    use lunarlight_forges::Forge;
     use lunarlight_oauth::vendors::forge::Instance;
 
     let forge = Forge::named(text(&input["forge"])).unwrap();
