@@ -15,11 +15,12 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use js_sys::{Function, Object, Reflect};
+use js_sys::{Array, Function, Object, Reflect};
 use lunarlight_dom::{
-    Listener, NotCopied, Timer, Waited, ask_before_closing, closed, copy, direction, dress, forget,
-    height, keep, kept, listen, mark_of, mark_value, names, open, platform, press, pressed, push,
-    replace, say, scroll, select, settle, settle_drawn, stay, storage, view,
+    Length, Listener, NotCopied, Timer, Waited, ask_before_closing, closed, copy, direction, dress,
+    forget, height, keep, kept, language_in, languages, listen, mark_of, mark_value, moment_in,
+    names, open, platform, press, pressed, push, replace, say, scroll, select, settle,
+    settle_drawn, stay, storage, view,
 };
 use lunarlight_parts::{
     Area, Attribute, Dialog, Direction, Key, List, Mark, Name, Notices, Plan, Pressed, Role, Shelf,
@@ -29,7 +30,8 @@ use lunarlight_shortcuts::{Answer, Input, Modifier, Platform, Press};
 use wasm_bindgen::{JsCast as _, JsValue};
 use wasm_bindgen_test::wasm_bindgen_test;
 use web_sys::{
-    Document, Element, Event, EventTarget, History, HtmlElement, KeyboardEvent, Storage, Window,
+    Document, Element, Event, EventTarget, History, HtmlElement, KeyboardEvent, Navigator, Storage,
+    Window,
 };
 
 /// The object `members` names, each as its name and its value.
@@ -683,4 +685,59 @@ fn a_window_answers_its_storage_or_why_it_has_none() {
     let refusing = window(&[("refuses", "SecurityError".into())]);
     assert_eq!(storage(&refusing, Area::Local), Err(Unkept::Refused));
     assert_eq!(storage(&refusing, Area::Session), Err(Unkept::Refused));
+}
+
+#[wasm_bindgen_test]
+fn the_readers_languages_are_the_browsers_in_their_order() {
+    let set = Array::new();
+    for language in [JsValue::from("nl-NL"), 7.into(), "en".into()] {
+        set.push(&language);
+    }
+    let navigator: Navigator = object(&[("languages", set.into())]).unchecked_into();
+    assert_eq!(languages(&navigator), ["nl-NL", "en"]);
+}
+
+#[wasm_bindgen_test]
+fn a_language_is_named_in_the_readers_words() {
+    assert_eq!(language_in(&["nl"], "en").as_deref(), Some("Engels"));
+    let british = language_in(&["en"], "en-GB");
+    assert_eq!(british.as_deref(), Some("British English"));
+    // A tag the browser does not read is passed over, and the next is asked.
+    let french = language_in(&["en_US", "de"], "fr");
+    assert_eq!(french.as_deref(), Some("Französisch"));
+    assert!(language_in(&[] as &[&str], "en").is_some());
+    assert_eq!(language_in(&["en"], "not a tag"), None);
+    assert_eq!(language_in(&["en"], "zz"), None);
+}
+
+#[wasm_bindgen_test]
+fn a_moment_is_written_in_the_readers_words() {
+    // Noon of the first day of 1970, which is that day in nearly every zone.
+    let noon = 43_200_000.0;
+    let date = |languages: &[&str], length| moment_in(languages, noon, Some(length), None);
+    assert_eq!(date(&["en-US"], Length::Short).as_deref(), Some("1/1/70"));
+    assert_eq!(
+        date(&["en-US"], Length::Medium).as_deref(),
+        Some("Jan 1, 1970")
+    );
+    assert_eq!(
+        date(&["en-US"], Length::Long).as_deref(),
+        Some("January 1, 1970")
+    );
+    let full = date(&["en-US"], Length::Full);
+    assert_eq!(full.as_deref(), Some("Thursday, January 1, 1970"));
+    assert_eq!(
+        date(&["nl"], Length::Long).as_deref(),
+        Some("1 januari 1970")
+    );
+    let figures = moment_in(&["en-US"], noon, None, None);
+    assert_eq!(figures.as_deref(), Some("1/1/1970"));
+    let time = moment_in(&["en-US"], noon, None, Some(Length::Short)).unwrap();
+    assert!(time.ends_with("PM") || time.ends_with("AM"), "{time}");
+    assert!(!time.contains("1970"), "{time}");
+    let both = moment_in(&["en-US"], noon, Some(Length::Long), Some(Length::Short)).unwrap();
+    assert!(both.starts_with("January 1, 1970"), "{both}");
+    assert_eq!(moment_in(&["en"], f64::NAN, Some(Length::Long), None), None);
+    let named = Length::ALL.map(Length::name);
+    assert_eq!(named, ["short", "medium", "long", "full"]);
 }

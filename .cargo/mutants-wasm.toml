@@ -65,6 +65,7 @@ files = [
     "crates/lunarlight-dom/src/mark.rs",
     "crates/lunarlight-dom/src/page.rs",
     "crates/lunarlight-dom/src/timer.rs",
+    "crates/lunarlight-dom/src/words.rs",
 ]
 
 # The page joined to Leptos, whose signals run anywhere.

@@ -53,6 +53,8 @@
 //!   a field's text selected for the person to copy, which `select` does alone.
 //! - `storage`, `keep`, `kept`, `forget` and `names` hold the values of a
 //!   `Shelf` in the browser's storage, and answer why where they cannot.
+//! - `moment_in` and `language_in` write a moment and a language's name in
+//!   the reader's words, which `languages` says, by the browser's own `Intl`.
 //!
 //! What only a browser does, such as moving the focus by Tab, is asked of
 //! one: `.github/scripts/page.sh` opens the page in `examples/` in Chrome. A
@@ -80,6 +82,8 @@ mod mark;
 mod page;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod timer;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+mod words;
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use copying::{NotCopied, copy, select};
@@ -100,3 +104,5 @@ pub use page::{
 };
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use timer::Timer;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub use words::{Length, language_in, languages, moment_in};
