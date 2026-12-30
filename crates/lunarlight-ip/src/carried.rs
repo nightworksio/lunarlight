@@ -74,8 +74,10 @@ impl Carried {
     /// before ISATAP, whose identifier may sit under any of them.
     #[must_use]
     pub fn of(address: Ipv6Addr) -> Option<Self> {
+        // The high half shifted past the low one: their sum is the bits of
+        // both, and its mutants change them, where a `|` read as `^` would not.
         let pair =
-            |high: u16, low: u16| Ipv4Addr::from_bits(u32::from(high) << 16 | u32::from(low));
+            |high: u16, low: u16| Ipv4Addr::from_bits((u32::from(high) << 16) + u32::from(low));
         Some(match address.segments() {
             [0, 0, 0, 0, 0, 0xffff, high, low] => Self::Mapped(pair(high, low)),
             [0, 0, 0, 0, 0, 0, 0, 0 | 1] => return None,
