@@ -30,6 +30,7 @@ pub(crate) use said::told;
     feature = "secret",
     feature = "session",
     feature = "statement",
+    feature = "token",
     feature = "webhook"
 ))]
 pub(crate) use raising::guarded;
@@ -63,6 +64,7 @@ pub(crate) use raising::answered;
     feature = "secret",
     feature = "session",
     feature = "statement",
+    feature = "token",
     feature = "webhook"
 ))]
 mod raising;

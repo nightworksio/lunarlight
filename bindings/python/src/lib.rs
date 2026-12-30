@@ -55,6 +55,9 @@
 //!   application's own pages;
 //! - `statement`: detecting and reading a bank's export, and its
 //!   self-check;
+//! - `token`: short signed tokens for a purpose minted and read under a
+//!   ring of keys, a token of random bytes alone and its hash, one-time
+//!   codes minted and held to their kept form, and TOTP codes;
 //! - `trace`: a span's context read and carried on, and a tracer, a meter
 //!   and a logger that keep what they are told, each text through a
 //!   redactor, until the package sends it through its own client;
@@ -177,6 +180,7 @@ mod secret;
     feature = "hls",
     feature = "redact",
     feature = "session",
+    feature = "token",
     feature = "webhook"
 ))]
 mod secrets;
@@ -191,6 +195,8 @@ mod statement;
     feature = "webhook"
 ))]
 mod task;
+#[cfg(feature = "token")]
+mod token;
 #[cfg(feature = "trace")]
 mod trace;
 mod versions;
@@ -242,6 +248,8 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     session::register(module)?;
     #[cfg(feature = "statement")]
     statement::register(module)?;
+    #[cfg(feature = "token")]
+    token::register(module)?;
     #[cfg(feature = "trace")]
     trace::register(module)?;
     #[cfg(feature = "webhook")]
