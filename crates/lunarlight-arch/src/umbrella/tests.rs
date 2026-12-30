@@ -55,6 +55,7 @@ const CARRIERS: Carriers<u8> = Carriers {
     layers: LAYERS,
     across: &["problem"],
     native: &["x-b-host"],
+    opt_in: &[],
 };
 
 const LIBRARY: &str = "//! Everything.\n#![forbid(unsafe_code)]\n\
@@ -423,6 +424,49 @@ fn a_whole_carrier_has_a_part_for_every_feature_a_component_s_crate_makes_option
         judged(umbrella(Some(library)), &[("host", &[])]),
         [
             "x-b's feature `host` would be the part `b-host` of x, which is the name of x-b-host; rename the feature"
+        ]
+    );
+}
+
+#[test]
+fn a_part_a_build_asks_for_by_name_is_had_and_left_out_of_the_default() {
+    /// What the rules find of `umbrella` where `x-b` declares `weak` too,
+    /// a part a build asks for by name.
+    fn judged(umbrella: Package) -> Vec<String> {
+        let carriers = Carriers {
+            opt_in: &["weak"],
+            ..CARRIERS
+        };
+        let mut tree = workspace(umbrella, binding());
+        for package in &mut tree.packages {
+            if package.name == "x-b" {
+                package.features.extend(features(&[("weak", &[])]));
+            }
+        }
+        findings(&TABLE, &tree, &carriers).expect("the library is read")
+    }
+    let scratch = Scratch::new("opt-in");
+    let library = scratch.library(LIBRARY);
+    let weak = || -> Vec<String> { vec!["b".to_owned(), "x-b?/weak".to_owned()] };
+    let mut kept_out = umbrella(Some(library.clone()));
+    kept_out.features.insert("b-weak".to_owned(), weak());
+    assert_eq!(judged(kept_out.clone()), [] as [String; 0]);
+    let mut asked = kept_out;
+    asked
+        .features
+        .entry("default".to_owned())
+        .or_default()
+        .push("b-weak".to_owned());
+    assert_eq!(
+        judged(asked),
+        [
+            "x turns `b-weak` on by default; `weak` is a part a build asks for by name, so it stays out of the default"
+        ]
+    );
+    assert_eq!(
+        judged(umbrella(Some(library))),
+        [
+            "x has no feature `b-weak` for the feature `weak` of x-b; add `b-weak = [\"b\", \"x-b?/weak\"]` and leave it out of the default, as a part a build asks for by name"
         ]
     );
 }

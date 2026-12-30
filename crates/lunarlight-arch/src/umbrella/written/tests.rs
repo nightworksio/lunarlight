@@ -1,7 +1,8 @@
 use super::*;
 
-/// A component that a layer's feature turns on, whose crate has a default
-/// and two parts, and the `js` feature that reaches across.
+/// A component that a layer's feature turns on, whose crate has a default,
+/// two parts and one a build asks for by name, and the `js` feature that
+/// reaches across.
 fn a() -> Named<'static> {
     Named {
         name: "x-a",
@@ -9,7 +10,8 @@ fn a() -> Named<'static> {
         layer: Some("base"),
         native: false,
         defaults: true,
-        parts: vec!["one", "two"],
+        parts: vec!["one", "two", "weak"],
+        opt_in: vec!["weak"],
         across: vec!["js"],
     }
 }
@@ -24,6 +26,7 @@ fn problem() -> Named<'static> {
         native: false,
         defaults: false,
         parts: Vec::new(),
+        opt_in: Vec::new(),
         across: Vec::new(),
     }
 }
@@ -37,6 +40,7 @@ fn tokio() -> Named<'static> {
         native: true,
         defaults: false,
         parts: Vec::new(),
+        opt_in: Vec::new(),
         across: vec!["problem"],
     }
 }
@@ -74,6 +78,10 @@ a-one = [
 a-two = [
   "a",
   "x-a?/two",
+]
+a-weak = [
+  "a",
+  "x-a?/weak",
 ]
 problem = [
   "dep:x-problem",
