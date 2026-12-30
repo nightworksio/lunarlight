@@ -41,6 +41,10 @@
 //!   value and a stream, and the values learned while the process runs,
 //!   the gate, the spellings of a value, the matching by shape and whether
 //!   a name is one left as a reference beside it;
+//! - `schedule`: when a cron expression or an interval fires, and whether a
+//!   quiet window of every day or of chosen days holds, in a zone read from
+//!   its file; with `zones`, a zone by its name, from a time zone database
+//!   a build may leave out;
 //! - `secret`: the hosts a secret is bound to, which are no secret, read
 //!   from a list as it is written and from the host of a request's URL;
 //! - `statement`: detecting and reading a bank's export, and its
@@ -154,6 +158,8 @@ mod messageformat;
 mod problem;
 #[cfg(feature = "redact")]
 mod redact;
+#[cfg(feature = "schedule")]
+mod schedule;
 #[cfg(feature = "secret")]
 mod secret;
 #[cfg(any(
@@ -214,6 +220,8 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     problem::register(module)?;
     #[cfg(feature = "redact")]
     redact::register(module)?;
+    #[cfg(feature = "schedule")]
+    schedule::register(module)?;
     #[cfg(feature = "secret")]
     secret::register(module)?;
     #[cfg(feature = "statement")]

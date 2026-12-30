@@ -35,6 +35,8 @@ pub(crate) fn versions() -> String {
         "problem",
         #[cfg(feature = "redact")]
         "redact",
+        #[cfg(feature = "schedule")]
+        "schedule",
         #[cfg(feature = "secret")]
         "secret",
         #[cfg(feature = "statement")]
@@ -47,5 +49,7 @@ pub(crate) fn versions() -> String {
         "webhook-id-token",
         #[cfg(feature = "webhook-sign")]
         "webhook-sign",
+        #[cfg(feature = "zones")]
+        "zones",
     ])
 }
