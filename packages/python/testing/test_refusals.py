@@ -20,6 +20,7 @@ PACKAGES = (
     "messageformat",
     "problem",
     "redact",
+    "schedule",
     "secret",
     "statement",
     "trace",
