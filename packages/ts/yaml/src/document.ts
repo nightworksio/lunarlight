@@ -59,7 +59,7 @@ export type Style = ScalarStyle;
 export type Value = null | boolean | bigint | number | string | Sequence | Mapping;
 
 /** The kind of a value: `null`, `bool`, `integer`, `float`, `string`, `sequence` or `mapping`. */
-export type Kind = Held['kind'];
+export type Kind = 'null' | 'bool' | 'integer' | 'float' | 'string' | 'sequence' | 'mapping';
 
 /**
  * One YAML document, read.

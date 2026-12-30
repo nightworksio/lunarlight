@@ -1,11 +1,13 @@
 import { inspect } from 'node:util';
 
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, expectTypeOf, test, vi } from 'vitest';
 
+import type { Held } from '../src/document.ts';
 import {
     BYTES,
     DEPTH,
     Key,
+    type Kind,
     Limits,
     Mapping,
     MERGE_KEYS,
@@ -20,6 +22,10 @@ import {
     VALUES,
     YamlError,
 } from '../src/index.ts';
+
+test('the kinds a value is of are those a value is held as', () => {
+    expectTypeOf<Held['kind']>().toEqualTypeOf<Kind>();
+});
 
 /** The error `text` is refused with. */
 function refusal(text: string, options: Options = new Options()): YamlError {
