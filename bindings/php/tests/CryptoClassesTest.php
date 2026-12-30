@@ -217,6 +217,16 @@ final class CryptoClassesTest extends TestCase
                 ],
                 [$refused->reason, $refused->reason(), $refused->kind(), $refused->name, $refused->getMessage()],
             );
+            self::assertSame(
+                [
+                    'id' => 'crypto.unread',
+                    'arguments' => [
+                        'key' => ['id' => 'crypto.key.named', 'arguments' => ['name' => 'RECORD_KEY']],
+                        'reason' => ['id' => 'crypto.reason.invalid', 'arguments' => []],
+                    ],
+                ],
+                $refused->said(),
+            );
         }
         $unnamed = self::thrown(static fn(): SharedKey => new SharedKey(''));
         self::assertInstanceOf(KeyError::class, $unnamed);

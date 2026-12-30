@@ -19,6 +19,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_crypto::password::{self, Making};
+use lunarlight_said::Says as _;
 
 use super::drawn::drawing_or;
 use crate::entries::invalid_argument_exception;
@@ -587,7 +588,7 @@ impl PasswordError {
                     refusal: error,
                 },
                 message: error.to_string(),
-                said: None,
+                said: Some(error.said().into_owned()),
                 previous,
             });
         made.map_or(unknown, Made::thrown)

@@ -123,12 +123,12 @@ impl JwsError {
             _ => JwsReason::try_from(error.kind()),
         };
         let made = reason.ok().map(|reason| {
-            Made::new(
+            Made::of(
                 Self {
                     reason,
                     refusal: error,
                 },
-                error.to_string(),
+                &error,
             )
         });
         made.map_or(unknown, Made::thrown)

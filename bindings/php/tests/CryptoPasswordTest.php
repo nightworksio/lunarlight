@@ -15,6 +15,7 @@ use Lunarlight\Crypto\PasswordReason;
 use Lunarlight\Problem\Code;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Handed;
+use Lunarlight\Tests\Support\Said;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\TestCase;
 use Random\Randomizer;
@@ -111,6 +112,7 @@ final class CryptoPasswordTest extends TestCase
             [PasswordReason::BelowFloor, PasswordReason::BelowFloor, 'below_floor'],
             [$refused->reason, $refused->reason(), $refused->kind()],
         );
+        self::assertContains('crypto.password.below_floor', Said::ids($refused->said()));
         $below = $cheap->belowFloor();
         self::assertSame([false, false, true], [$below->meetsFloor(), $below->floored(), $cheap->floored()]);
         $made = PasswordHash::salted($below, $password, $salt);

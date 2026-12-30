@@ -9,6 +9,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
 use lunarlight_crypto::x509;
+use lunarlight_said::Says as _;
 
 use super::CryptoError;
 use crate::entries::{invalid_argument_exception, runtime_exception};
@@ -104,12 +105,12 @@ impl X509Error {
     pub(crate) fn thrown(error: x509::X509Error) -> PhpException {
         let unknown = failure::uncased(error.kind());
         let made = X509Reason::try_from(error.kind()).ok().map(|reason| {
-            Made::new(
+            Made::of(
                 Self {
                     reason,
                     refusal: error,
                 },
-                error.to_string(),
+                &error,
             )
         });
         made.map_or(unknown, Made::thrown)
@@ -234,12 +235,12 @@ impl ChainError {
     pub(crate) fn thrown(error: x509::ChainError) -> PhpException {
         let unknown = failure::uncased(error.kind());
         let made = ChainReason::try_from(error.kind()).ok().map(|reason| {
-            Made::new(
+            Made::of(
                 Self {
                     reason,
                     refusal: error,
                 },
-                error.to_string(),
+                &error,
             )
         });
         made.map_or(unknown, Made::thrown)
@@ -358,13 +359,16 @@ impl MadeError {
         let unknown = failure::uncased(kind);
         let made = MadeReason::try_from(kind).ok().map(|reason| {
             let message = error.to_string();
-            Made::new(
-                Self {
-                    reason,
-                    refusal: error,
-                },
-                message,
-            )
+            Made {
+                said: Some(error.said().into_owned()),
+                ..Made::new(
+                    Self {
+                        reason,
+                        refusal: error,
+                    },
+                    message,
+                )
+            }
         });
         made.map_or(unknown, Made::thrown)
     }

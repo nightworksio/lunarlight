@@ -7,6 +7,7 @@ use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
+use lunarlight_said::Says as _;
 
 use crate::entries::{invalid_argument_exception, runtime_exception};
 use crate::failure;
@@ -105,13 +106,16 @@ impl KeyError {
         let unknown = failure::uncased(error.kind());
         let made = Reason::try_from(error.kind()).ok().map(|reason| {
             let message = error.to_string();
-            Made::new(
-                Self {
-                    reason,
-                    refusal: error,
-                },
-                message,
-            )
+            Made {
+                said: Some(error.said().into_owned()),
+                ..Made::new(
+                    Self {
+                        reason,
+                        refusal: error,
+                    },
+                    message,
+                )
+            }
         });
         made.map_or(unknown, Made::thrown)
     }
@@ -265,12 +269,12 @@ impl CryptoError {
         let made = Failure::try_from(error.kind()).ok().map(|failure| {
             let message = error.to_string();
             Made {
+                said: Some(error.said().into_owned()),
                 fields: Self {
                     failure,
                     refusal: error,
                 },
                 message,
-                said: None,
                 previous,
             }
         });

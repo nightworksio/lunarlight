@@ -384,12 +384,12 @@ impl VapidError {
     fn thrown(error: vapid::VapidError) -> PhpException {
         let unknown = failure::uncased(error.kind());
         let made = VapidReason::try_from(error.kind()).ok().map(|reason| {
-            Made::new(
+            Made::of(
                 Self {
                     reason,
                     refusal: error,
                 },
-                error.to_string(),
+                &error,
             )
         });
         made.map_or(unknown, Made::thrown)

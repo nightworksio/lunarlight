@@ -156,12 +156,12 @@ impl PemError {
     fn thrown(error: pem::PemError) -> ext_php_rs::exception::PhpException {
         let unknown = failure::uncased(error.kind());
         let made = PemReason::try_from(error.kind()).ok().map(|reason| {
-            Made::new(
+            Made::of(
                 Self {
                     reason,
                     refusal: error,
                 },
-                error.to_string(),
+                &error,
             )
         });
         made.map_or(unknown, Made::thrown)

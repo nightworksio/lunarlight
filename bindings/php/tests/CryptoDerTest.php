@@ -17,6 +17,7 @@ use Lunarlight\Crypto\Tag;
 use Lunarlight\Crypto\TagClass;
 use Lunarlight\Problem\Code;
 use Lunarlight\Secret\Secret;
+use Lunarlight\Tests\Support\Said;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -170,6 +171,7 @@ final class CryptoDerTest extends TestCase
         self::assertInstanceOf(PemError::class, $refused);
 
         self::assertSame([$reason, $reason, $reason->value], [$refused->reason, $refused->reason(), $refused->kind()]);
+        self::assertContains('crypto.pem.' . $reason->value, Said::ids($refused->said()));
     }
 
     public function testARefusalExplainsItselfAsTheCrateDoes(): void

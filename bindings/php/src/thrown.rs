@@ -156,6 +156,7 @@ impl<T: RegisteredClass> Made<T> {
         feature = "codeowners",
         feature = "config",
         feature = "crawl",
+        feature = "crypto",
         feature = "csv",
         feature = "glob",
         feature = "ical",
