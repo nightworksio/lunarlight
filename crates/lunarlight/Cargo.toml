@@ -104,6 +104,7 @@ values = [
   "typed",
   "url",
   "version",
+  "wrangler",
   "xml",
   "yaml",
 ]
@@ -458,6 +459,7 @@ unicode = ["dep:lunarlight-unicode"]
 units = ["dep:lunarlight-units"]
 url = ["dep:lunarlight-url"]
 version = ["dep:lunarlight-version"]
+wrangler = ["dep:lunarlight-wrangler"]
 webauthn = ["dep:lunarlight-webauthn"]
 webhook = [
   "dep:lunarlight-webhook",
@@ -596,6 +598,7 @@ lunarlight-unicode = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }
 lunarlight-url = { workspace = true, optional = true }
 lunarlight-version = { workspace = true, optional = true }
+lunarlight-wrangler = { workspace = true, optional = true }
 lunarlight-webauthn = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
 lunarlight-webhook-sender = { workspace = true, optional = true }

@@ -63,6 +63,7 @@ the areas.
   keys, JWS, X.509, password hashes.
 - [`json`](components/formats.md#json), [`yaml`](components/formats.md#yaml),
   [`toml`](components/formats.md#toml),
+  [`wrangler`](components/formats.md#wrangler),
   [`xml`](components/formats.md#xml), [`csv`](components/formats.md#csv),
   [`gitconfig`](components/formats.md#gitconfig),
   [`tar`](components/formats.md#tar),

@@ -66,6 +66,9 @@ pub(super) const VALUES: &[Component] = &[
     // A TOML file read and edited in place, and its string writer.
     // `toml` converts its error in the same way, behind the same feature.
     at(1, core("lunarlight-toml", Layer::Values)),
+    // A Worker's Wrangler file read for what it deploys, through `toml` and
+    // `json`, a rank below.
+    at(2, core("lunarlight-wrangler", Layer::Values)),
     Component {
         // `crypto` converts its errors in the same way, behind the same
         // feature. Its vectors are answered through its pure-Rust adapter,

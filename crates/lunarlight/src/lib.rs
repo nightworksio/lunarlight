@@ -211,6 +211,9 @@ pub use lunarlight_url as url;
 #[cfg(feature = "version")]
 pub use lunarlight_version as version;
 
+#[cfg(feature = "wrangler")]
+pub use lunarlight_wrangler as wrangler;
+
 #[cfg(feature = "xml")]
 pub use lunarlight_xml as xml;
 

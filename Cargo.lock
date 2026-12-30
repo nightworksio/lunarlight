@@ -1949,6 +1949,7 @@ dependencies = [
  "lunarlight-webhook-sender",
  "lunarlight-webpush",
  "lunarlight-workflow",
+ "lunarlight-wrangler",
  "lunarlight-xml",
  "lunarlight-yaml",
 ]
@@ -4896,6 +4897,14 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-store",
  "lunarlight-testkit",
+]
+
+[[package]]
+name = "lunarlight-wrangler"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-json",
+ "lunarlight-toml",
 ]
 
 [[package]]

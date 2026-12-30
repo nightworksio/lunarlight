@@ -317,6 +317,42 @@ in [L1 names](l1-names.md), the readers of archives in
 - What each refusal says is a message of the crate's catalog, and
   `said()` its id with its arguments, the path of a setting private.
 
+## L1 `lunarlight-wrangler` (Rust only)
+
+- A Worker's Wrangler file, read for what it deploys: `Wrangler::toml`,
+  `Wrangler::json`, which takes a wrangler.jsonc, and `Wrangler::read`,
+  by the file's name. Nothing touches a disk.
+- **A key at a time.** Only the keys named here are read, each by its
+  path through `toml`'s `keys`, `len` and `get` or `json`'s document, so a
+  float or a date elsewhere in the file leaves them whole. A key it does
+  not know is passed over, and a value of `vars` is never read.
+- **JSON with comments.** Each comment, and each comma before a closing
+  bracket, is blanked byte for byte, a line's end kept, before `json`
+  reads it, so a refusal is at its line and column in the file.
+- **A `Deployment`**: the Worker's `name`; `triggers.crons`, none where
+  the file writes no `crons`, as a deployment then keeps the triggers it
+  had; each `Binding`, by its `BindingKind` and the name the Worker
+  reaches it by; and the queues of `queues.consumers`.
+- **The bindings**: the arrays `kv_namespaces`, `r2_buckets`,
+  `d1_databases`, `durable_objects.bindings`, `queues.producers`,
+  `services`, `analytics_engine_datasets`, `vectorize`, `hyperdrive`,
+  `workflows`, `send_email`, `mtls_certificates`, `dispatch_namespaces`,
+  `secrets_store_secrets` and `pipelines`; the tables `ai`, `browser`,
+  `version_metadata` and `images`; `assets` where it names a binding; and
+  each key of `vars`.
+- **Environments.** Each key of `env` is one, in the order the file writes
+  them. It inherits `triggers` and `assets` where it writes none, and its
+  name is its own or the file's with `-` and its name after it, as
+  Wrangler names it. No other binding is inherited.
+- **A check.** `untriggered` names the crons a Worker has jobs for that no
+  trigger fires, and `unhandled` the triggers no job is for, each compared
+  character for character, as the runtime names the cron that fired and
+  `moth-workers`' `Worker::cron` takes it.
+- `WranglerError` is `toml` or `json`, with the reader's refusal as its
+  source, `shape` for a key that holds what Wrangler does not take there,
+  with its key path from `at`, and `unnamed`. Its text never quotes the
+  file. No twin and no vectors: a deployment is checked where it is built.
+
 ## L1 `lunarlight-sse` (Rust + TS, ext)
 
 - `sse` reads, writes and resumes Server-Sent Events as the HTML standard

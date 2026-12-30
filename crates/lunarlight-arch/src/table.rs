@@ -36,7 +36,7 @@ pub enum Layer {
     /// above them `http`, `locale`, `xml`, `json`, `yaml`, `toml`, `crypto`,
     /// `version`, `schedule`, `csv`, `ident`, `gitconfig`, `re2`, `tar`,
     /// `gzip`, `url`, `merge` and `settings`; above those `socket`, `sse`, `schema`,
-    /// `exposition` and `crypto-rustcrypto`, the adapter of `crypto`; above
+    /// `exposition`, `wrangler` and `crypto-rustcrypto`, the adapter of `crypto`; above
     /// those `codegen`, `trace` and the adapters `crypto-native` and
     /// `crypto-webcrypto`; and above those `cloudevents`, `typed` and `log`.
     Values,

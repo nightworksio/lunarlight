@@ -10,6 +10,7 @@ never what.
 | [`json`](#json) | JSON read with spans, edited in place, canonical, JSON Pointer, JSON-RPC | yes | yes | yes |
 | [`yaml`](#yaml) | YAML read with spans and edited in place, alias bombs refused | yes | yes | yes |
 | [`toml`](#toml) | TOML read with spans and edited in place, and its strings written one way | yes | yes | yes |
+| [`wrangler`](#wrangler) | a Worker's Wrangler file read for its name, its crons, its bindings and its environments | yes | | |
 | [`xml`](#xml) | XML and HTML read with spans, escaped one way | yes | | |
 | [`csv`](#csv) | CSV read and written, with the spreadsheet guard | yes | yes | yes |
 | [`config`](#config) | `.env`, INI, TOML and PHP arrays edited in place, a value at a path of any format, regions of others' files | yes | yes | yes |
@@ -139,6 +140,25 @@ $file->put(['server', 'host'], Value::text('h'));
 
 See the [crate README](../../crates/lunarlight-toml/README.md),
 [the spec](../spec/l1-formats.md) and [`vectors/toml`](../../vectors/toml).
+
+## `wrangler`
+
+A Worker's wrangler.toml, wrangler.json or wrangler.jsonc, read for what
+it deploys, so that a check of the deployment holds the Worker's crons
+and bindings to the file:
+
+<!-- from: crates/lunarlight-wrangler/src/lib.rs -->
+
+```rust
+let deployed = file.deployment();
+assert_eq!(deployed.worker(), Some("notes"));
+assert_eq!(deployed.untriggered(&["0 3 * * *", "*/5 * * * *"]), ["*/5 * * * *"]);
+```
+
+An environment of `env` inherits the triggers, the assets and a name, and
+no other binding. A key the crate does not read is passed over. See the
+[crate README](../../crates/lunarlight-wrangler/README.md) and
+[the spec](../spec/l1-formats.md#l1-lunarlight-wrangler-rust-only).
 
 ## `xml`
 
