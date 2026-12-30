@@ -358,7 +358,8 @@ impl<'a> Node<'a> {
     /// The span of time a number counts in `unit`, as a service names a
     /// wait in a body: Discord's `retry_after` in seconds, Matrix's
     /// `retry_after_ms` in milliseconds. Nothing for any other value, a
-    /// number below nothing, or one longer than a [`Duration`] holds.
+    /// number of more than `units`' `MOST_DECIMAL_BYTES`, one below
+    /// nothing, or one longer than a [`Duration`] holds.
     ///
     /// The number is read as it is written, in decimal, and not through a
     /// double, as `units` reads a number of a [`Unit`] in decimal: `2500.5`
