@@ -1,13 +1,21 @@
 // Why a schema is not taken, a check not finished or a model not read, and where, as the Rust
 // crate says it.
 
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import type { JsonError, Reason as JsonReason } from '@nightworksio/lunarlight-json';
+import { Message, type Said, type Says } from '@nightworksio/lunarlight-said';
 
+import type { Limits } from './limits.ts';
 import * as messages from './messages.ts';
 
-/** What is wrong, by the name it has in every language. */
-export type Kind =
-    | 'json'
+/**
+ * What is wrong, by the name it has in every language: one of this package's own, or the reason the
+ * json package names for a text that is not JSON, whose bounds are this package's `too_large` and
+ * `too_deep`.
+ */
+export type Kind = Own | Exclude<JsonReason, 'too_large' | 'too_deep'>;
+
+/** What is wrong, by a name of this package's own. */
+type Own =
     | 'untaken'
     | 'dialect'
     | 'invalid'
@@ -21,9 +29,22 @@ export type Kind =
     | 'too_much'
     | 'unmodelled';
 
-/** What each kind says, in the order the Rust crate declares them. */
-const SAID: Readonly<Record<Kind, () => Message>> = {
-    json: () => messages.kindJson(),
+/** Which of the limits a schema, a document or a check passed, as the Rust crate's `Bound`. */
+export type Bound = 'bytes' | 'depth' | 'documents' | 'schemas' | 'pattern' | 'digits' | 'nesting';
+
+/** Every bound, in the order the Rust crate declares them. */
+export const BOUNDS: readonly Bound[] = [
+    'bytes',
+    'depth',
+    'documents',
+    'schemas',
+    'pattern',
+    'digits',
+    'nesting',
+];
+
+/** What each kind of this package's own says, in the order the Rust crate declares them. */
+const SAID: Readonly<Record<Own, (limit: number) => Message>> = {
     untaken: () => messages.kindUntaken(),
     dialect: () => messages.kindDialect(),
     invalid: () => messages.kindInvalid(),
@@ -32,16 +53,17 @@ const SAID: Readonly<Record<Kind, () => Message>> = {
     unresolved: () => messages.kindUnresolved(),
     duplicate: () => messages.kindDuplicate(),
     cycle: () => messages.kindCycle(),
-    too_large: () => messages.kindTooLarge(),
-    too_deep: () => messages.kindTooDeep(),
-    too_much: () => messages.kindTooMuch(),
+    too_large: (limit) => messages.kindTooLarge(limit),
+    too_deep: (limit) => messages.kindTooDeep(limit),
+    too_much: (limit) => messages.kindTooMuch(limit),
     unmodelled: () => messages.kindUnmodelled(),
 };
 
-/** Every kind, in the order the Rust crate declares them, with what it says. */
-export const KINDS: readonly (readonly [Kind, string])[] = Object.entries(SAID).map(
-    ([kind, message]) => [kind as Kind, message().english],
-);
+/** Every kind of this package's own, in the order the Rust crate declares them. */
+export const KINDS: readonly Kind[] = Object.keys(SAID) as Own[];
+
+/** The kinds that are a limit passed. */
+const PAST: ReadonlySet<Kind> = new Set<Kind>(['too_large', 'too_deep', 'too_much']);
 
 /** Where an error is: each part it names. */
 export interface Place {
@@ -51,24 +73,41 @@ export interface Place {
     readonly at?: string | undefined;
     /** The keyword it is about. */
     readonly keyword?: string | undefined;
-    /** For a text that is not JSON, the byte it was refused at. */
+    /** For a text the json package refuses, the byte it was refused at. */
     readonly offset?: number | undefined;
+    /** For a text the json package refuses, the line it was refused on. */
+    readonly line?: number | undefined;
 }
 
-/** What an error of `kind` at `place` says: what is wrong, and where. */
-function wrong(kind: Kind, { document, at = '', keyword, offset }: Place): Message {
-    const what = SAID[kind]();
+/** A limit passed: which, where it names one, and what it is set to. */
+export interface Past {
+    readonly what?: Bound | undefined;
+    readonly limit: number;
+}
+
+/** What an error of `kind` at `place` says, `fault` where the json package said it: what is wrong, and where. */
+function wrong(fault: Message, { document, at = '', keyword, offset, line = 1 }: Place): Message {
     if (document === undefined) {
         return offset === undefined
-            ? messages.placeValue(what)
-            : messages.placeValueByte(what, offset);
+            ? messages.placeValue(fault)
+            : messages.placeValueByte(fault, line, offset);
     }
     if (offset !== undefined) {
-        return messages.placeSchemaByte(what, document, offset);
+        return messages.placeSchemaByte(fault, document, line, offset);
     }
     return keyword === undefined
-        ? messages.placeSchema(what, document, at)
-        : messages.placeKeyword(what, keyword, document, at);
+        ? messages.placeSchema(fault, document, at)
+        : messages.placeKeyword(fault, keyword, document, at);
+}
+
+/** What the json package's `error` says is wrong, without its line. */
+function faultOf(error: JsonError): Message {
+    const within = error.said.given.find(({ name }) => name === 'fault')?.argument;
+    // The message is its line, then `: ` and what is wrong.
+    const english = error.message.slice(error.message.indexOf(': ') + 2);
+    return within?.kind === 'said'
+        ? new Message(within.value.id, english, within.value.given)
+        : new Message(error.said.id, english, error.said.given);
 }
 
 /**
@@ -76,8 +115,8 @@ function wrong(kind: Kind, { document, at = '', keyword, offset }: Place): Messa
  * where it is.
  *
  * The place is in a schema, which its author wrote: the name of its document and a JSON Pointer
- * within it. Of the value checked, an error names the byte it is at and nothing else, as a value
- * may hold a credential.
+ * within it. Of a text the json package refuses, the value checked among them, an error names the
+ * line and the byte it is at and nothing else, as a value may hold a credential.
  */
 export class SchemaError extends Error implements Says {
     override readonly name = 'SchemaError';
@@ -87,14 +126,20 @@ export class SchemaError extends Error implements Says {
     readonly document: string | undefined;
     /**
      * The JSON Pointer of the place in the document: the keyword where it is about one, the schema
-     * where it is about a whole schema. Empty for a text that is not JSON, and for the document's
-     * own value.
+     * where it is about a whole schema. Empty for a text the json package refuses, and for the
+     * document's own value.
      */
     readonly at: string;
     /** The keyword it is about, where it is about one. */
     readonly keyword: string | undefined;
-    /** For a text that is not JSON, the byte it was refused at. */
+    /** For a text the json package refuses, the byte it was refused at, counted from 0. */
     readonly offset: number | undefined;
+    /** For a text the json package refuses, the line it was refused on, counted from 1. */
+    readonly line: number | undefined;
+    /** For `too_large` and `too_deep`, which of the limits it passed. */
+    readonly what: Bound | undefined;
+    /** For `too_large`, `too_deep` and `too_much`, what the limit passed is set to. */
+    readonly limit: number | undefined;
 
     /**
      * What it says in no language. The document's name, the keyword and the place are private in
@@ -102,9 +147,9 @@ export class SchemaError extends Error implements Says {
      */
     readonly said: Said;
 
-    /** @internal */
-    constructor(kind: Kind, place: Place = {}) {
-        const message = wrong(kind, place);
+    /** @internal `past` is the limit passed, `fault` what the json package said is wrong. */
+    constructor(kind: Kind, place: Place = {}, past?: Past, fault?: Message) {
+        const message = wrong(fault ?? SAID[kind as Own](past?.limit ?? 0), place);
         super(message.english);
         this.said = message.said;
         this.kind = kind;
@@ -112,5 +157,31 @@ export class SchemaError extends Error implements Says {
         this.at = place.at ?? '';
         this.keyword = place.keyword;
         this.offset = place.offset;
+        this.line = place.offset === undefined ? undefined : (place.line ?? 1);
+        this.what = past?.what;
+        this.limit = past?.limit;
+    }
+
+    /** Whether a limit was passed, which the caller may raise, rather than something being wrong. */
+    isBound(): boolean {
+        return PAST.has(this.kind);
+    }
+
+    /**
+     * @internal The json package's refusal of the document named `document`, or of the value
+     * checked where that is undefined, read within `limits`: its bounds as this package's own.
+     */
+    static json(error: JsonError, document: string | undefined, limits: Limits): SchemaError {
+        const place = { document, offset: error.at, line: error.line };
+        if (error.kind === 'too_large') {
+            return new SchemaError('too_large', place, {
+                what: 'bytes',
+                limit: limits.mostBytes(),
+            });
+        }
+        if (error.kind === 'too_deep') {
+            return new SchemaError('too_deep', place, { what: 'depth', limit: limits.mostDepth() });
+        }
+        return new SchemaError(error.kind as Kind, place, undefined, faultOf(error));
     }
 }

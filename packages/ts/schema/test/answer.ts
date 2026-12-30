@@ -114,7 +114,10 @@ export function places(error: unknown): Readonly<Record<string, unknown>> {
 /** A refusal as a vector writes one within its answer. */
 function refused(error: unknown): unknown {
     if (error instanceof SchemaError) {
-        return { error: error.kind, ...places(error) };
+        const read = error.offset === undefined ? {} : { line: error.line, offset: error.offset };
+        const past = error.limit === undefined ? {} : { what: error.what, limit: error.limit };
+        const named = Object.entries(past).filter(([, value]) => value !== undefined);
+        return { error: error.kind, ...places(error), ...read, ...Object.fromEntries(named) };
     }
     throw error;
 }

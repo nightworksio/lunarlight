@@ -328,5 +328,5 @@ test('a walk is held to the limits a check is', () => {
     );
     expect(read(new Limits().nesting(2)).checkEvery('[1]', 16).holds).toBe(true);
     const unread = refusal(() => Schema.read('{}').checkEvery('[', 16));
-    expect(unread.kind).toBe('json');
+    expect(unread.kind).toBe('end');
 });

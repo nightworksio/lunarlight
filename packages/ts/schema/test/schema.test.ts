@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import {
+    BOUNDS,
     BYTES,
     compare,
     DEPTH,
@@ -32,6 +33,7 @@ test("the constants are the crate's", () => {
     expect(table['DIALECT']).toBe(DIALECT);
     expect(table['KEYWORDS']).toEqual(KEYWORDS);
     expect(table['KINDS']).toEqual(KINDS);
+    expect(table['BOUNDS']).toEqual(BOUNDS);
     expect(table['LIMITS']).toEqual({
         bytes: BYTES,
         depth: DEPTH,
@@ -153,38 +155,74 @@ test('a refusal names its place and keyword', () => {
     expect(untaken.message).toBe(
         'the keyword is not one this reader takes: `minimun`, in "a.json" at "/properties/x/minimun"',
     );
-    const schema = refusal(() => Schema.readAll('a.json', [['a.json', '{']]));
-    expect([schema.kind, typeof schema.offset]).toEqual(['json', 'number']);
-    expect(schema.message).toMatch(
-        /^the text is not JSON within the limits, in "a\.json" at byte \d+$/,
+    const schema = refusal(() => Schema.readAll('a.json', [['a.json', '{\n"a" 1}']]));
+    expect([schema.kind, schema.line, schema.offset, schema.isBound()]).toEqual([
+        'unexpected',
+        2,
+        6,
+        false,
+    ]);
+    expect(schema.message).toBe(
+        'a character stands where JSON allows none, in "a.json" on line 2 at byte 6',
     );
     const value = refusal(() => Schema.read('{}').check('['));
-    expect([value.kind, value.document]).toEqual(['json', undefined]);
-    expect(value.message).toMatch(
-        /^the text is not JSON within the limits, in the value checked at byte \d+$/,
+    expect([value.kind, value.document, value.line, value.offset]).toEqual([
+        'end',
+        undefined,
+        1,
+        1,
+    ]);
+    expect(value.message).toBe(
+        'the text ends before the value does, in the value checked on line 1 at byte 1',
+    );
+    // A bound of the json package is this package's own.
+    const long = refusal(() => Schema.readAll('a', [['a', '{}']], new Limits().bytes(1)));
+    expect([long.kind, long.what, long.limit, long.offset, long.isBound()]).toEqual([
+        'too_large',
+        'bytes',
+        1,
+        1,
+        true,
+    ]);
+    const shallow = Schema.readAll('', [['', '{}']], new Limits().depth(1));
+    const nests = refusal(() => shallow.check('[[]]'));
+    expect([nests.kind, nests.what, nests.limit, nests.offset]).toEqual([
+        'too_deep',
+        'depth',
+        1,
+        1,
+    ]);
+    expect(nests.message).toBe(
+        'the schema or the text nests past its limit of 1, in the value checked on line 1 at byte 1',
     );
     const tight = new Limits().nesting(1);
     const nested = Schema.readAll('', [['', '{"items": {"items": {}}}']], tight);
     const deep = refusal(() => nested.check('[[1]]'));
-    expect([deep.kind, deep.document, deep.at, deep.keyword]).toEqual([
+    expect([deep.kind, deep.document, deep.at, deep.keyword, deep.what, deep.limit]).toEqual([
         'too_deep',
         undefined,
         '',
         undefined,
+        'nesting',
+        1,
     ]);
-    expect(deep.message).toBe('the check nests deeper than the limits take, in the value checked');
+    expect(deep.message).toBe(
+        'the schema or the text nests past its limit of 1, in the value checked',
+    );
     const remote = refusal(() => Schema.readAll('b.json', [['a.json', '{}']]));
     expect([remote.kind, remote.document, remote.at]).toEqual(['remote', 'b.json', '']);
     expect(remote.message).toBe(
         'the reference names a document that was not handed over, in "b.json" at ""',
     );
-    const said = KINDS.map(([, words]) => words);
-    expect(new Set(said).size).toBe(KINDS.length);
+    expect(new Set(KINDS).size).toBe(KINDS.length);
 });
 
 test('what an error says names its kind, and keeps its place private', () => {
     const said = (error: SchemaError): unknown => JSON.parse(JSON.stringify(error.said));
-    const what = (kind: string): unknown => ({ id: `schema.kind.${kind}`, arguments: {} });
+    const what = (kind: string, given: object = {}): unknown => ({
+        id: `schema.kind.${kind}`,
+        arguments: given,
+    });
     expect(said(refusal(() => Schema.readAll('b.json', [['a.json', '{}']])))).toEqual({
         id: 'schema.place.schema',
         arguments: { what: what('remote'), document: null, at: null },
@@ -197,20 +235,21 @@ test('what an error says names its kind, and keeps its place private', () => {
         id: 'schema.place.keyword',
         arguments: { what: what('untaken'), keyword: null, document: null, at: null },
     });
+    const end = { id: 'json.kind.end', arguments: {} };
     const unread = refusal(() => Schema.readAll('a.json', [['a.json', '{']]));
     expect(said(unread)).toEqual({
         id: 'schema.place.schema_byte',
-        arguments: { what: what('json'), document: null, byte: unread.offset },
+        arguments: { what: end, document: null, line: 1, byte: 1 },
     });
     const value = refusal(() => Schema.read('{}').check('['));
     expect(said(value)).toEqual({
         id: 'schema.place.value_byte',
-        arguments: { what: what('json'), byte: value.offset },
+        arguments: { what: end, line: 1, byte: 1 },
     });
     const nested = Schema.readAll('', [['', '{"items": {"items": {}}}']], new Limits().nesting(1));
     expect(said(refusal(() => nested.check('[[1]]')))).toEqual({
         id: 'schema.place.value',
-        arguments: { what: what('too_deep') },
+        arguments: { what: what('too_deep', { limit: 1 }) },
     });
 });
 

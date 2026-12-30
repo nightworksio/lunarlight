@@ -353,8 +353,9 @@ class Reader {
     /** `cost` more work done, refused past the limit. */
     #spend(cost: number): void {
         this.#work += cost;
-        if (this.#work > this.#schema.limits().mostWork()) {
-            throw new SchemaError('too_much');
+        const limit = this.#schema.limits().mostWork();
+        if (this.#work > limit) {
+            throw new SchemaError('too_much', {}, { limit });
         }
     }
 
@@ -373,15 +374,15 @@ class Reader {
             throw this.#schema.error('unmodelled', id);
         }
         const start = this.#visiting.length;
-        const most = this.#schema.limits().mostNesting();
-        if (start >= most) {
-            throw this.#schema.error('too_deep', id);
+        const limit = this.#schema.limits().mostNesting();
+        if (start >= limit) {
+            throw this.#schema.error('too_deep', id, undefined, { what: 'nesting', limit });
         }
         // What reads in place without a fault reads the same wherever it is reached, but for how
         // deep it reaches: one reached where it would reach past the nesting is read again, and
         // refused where reading it is.
         const read = this.#read.get(id);
-        if (read !== undefined && start + read.height < most) {
+        if (read !== undefined && start + read.height < limit) {
             this.#spend(read.weight);
             this.#deepest = Math.max(this.#deepest, start + read.height);
             return read.type;

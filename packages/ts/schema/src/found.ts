@@ -10,7 +10,7 @@
 import { percentDecodeText, resolve } from '@nightworksio/lunarlight-http';
 import { type Document, type Node, Pointer, pointed } from '@nightworksio/lunarlight-json';
 
-import { type Kind, SchemaError } from './error.ts';
+import { type Kind, type Past, SchemaError } from './error.ts';
 import { DIALECT, holds, taken } from './keyword.ts';
 import type { Limits } from './limits.ts';
 
@@ -123,18 +123,16 @@ export class Index {
         return held(this.texts, document).name;
     }
 
-    /** An error of `kind` at `pointer` in the document `document`. */
+    /** An error of `kind` at `pointer` in the document `document`, `past` the limit it passed. */
     error(
         kind: Kind,
         document: number,
         pointer: Pointer,
         keyword: string | undefined,
+        past?: Past,
     ): SchemaError {
-        return new SchemaError(kind, {
-            document: this.name(document),
-            at: pointer.toString(),
-            keyword,
-        });
+        const place = { document: this.name(document), at: pointer.toString(), keyword };
+        return new SchemaError(kind, place, past);
     }
 
     /** The schema at `node` and every schema within it, found. */
@@ -276,7 +274,8 @@ export class Index {
     /** The schema at `node`, given its place among them. */
     #place(document: number, node: Node, pointer: Pointer, base: string): number {
         if (this.places.length >= this.limits.mostSchemas()) {
-            throw this.error('too_large', document, pointer, undefined);
+            const limit = this.limits.mostSchemas();
+            throw this.error('too_large', document, pointer, undefined, { what: 'schemas', limit });
         }
         const id = this.places.length;
         this.#found.set(`${document}:${node.span[0]}`, id);

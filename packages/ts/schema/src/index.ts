@@ -8,7 +8,15 @@
 export { Every, Failure, Unmet } from './check.ts';
 export { type Change, compare, type What } from './compare.ts';
 export { Schema } from './compile.ts';
-export { KINDS, type Kind, type Place, SchemaError } from './error.ts';
+export {
+    BOUNDS,
+    type Bound,
+    KINDS,
+    type Kind,
+    type Past,
+    type Place,
+    SchemaError,
+} from './error.ts';
 export { DIALECT, KEYWORDS } from './keyword.ts';
 export {
     BYTES,
