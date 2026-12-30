@@ -3797,7 +3797,6 @@ dependencies = [
  "lunarlight-moth-otel",
  "lunarlight-moth-queue",
  "lunarlight-moth-spa",
- "lunarlight-moth-sql",
  "lunarlight-native",
  "lunarlight-oauth",
  "lunarlight-port",
