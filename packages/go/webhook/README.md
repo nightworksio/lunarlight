@@ -22,7 +22,9 @@ verified, err = verified.Once(ctx, store, time.Now().Add(24*time.Hour))
 
 `Verify` holds a delivery to its vendor's scheme, one of `Vendors(ctx)` or a
 `Scheme` of your own (`BodyScheme`, `StampedScheme`, `TokenScheme`), with
-the key it is signed with, and answers what is `Verified`.
+the key it is signed with, and answers what is `Verified`: its
+`Key()` names the key that held, by its id, and its `Digest()` the body it
+was checked with. Hold what you read to that digest, and to your own key.
 
 Every check reads the time through its clock, a `func() time.Time`: the
 `Clock` of a `Delivery`, a `PushedToken` or an `Activity`, and the last
