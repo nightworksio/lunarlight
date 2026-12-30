@@ -4,7 +4,8 @@ Bindings: the engines of Lunarlight as a C ABI, for every language that
 calls a C function.
 
 Every engine is reached through `lunarlight-bridge`, the surface of JSON
-and bytes that every binding is a layer over, and this crate is the glue
+and bytes that every binding to a host that cannot call a crate is a
+layer over, and this crate is the glue
 between it and C: what crosses is pointers and lengths, and what the
 bridge answers.
 
