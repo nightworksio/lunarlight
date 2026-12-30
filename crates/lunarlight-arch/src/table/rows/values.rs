@@ -33,10 +33,11 @@ pub(super) const VALUES: &[Component] = &[
     // names nothing else.
     at(1, core("lunarlight-re2", Layer::Values)),
     // `tar` converts its error in the same way, behind the same feature,
-    // and holds a path to the rule of `glob`, below it.
+    // holds a path to the rule of `glob`, below it, and refuses as `lines`'
+    // `ByteRefusal`, in the layer below.
     at(1, core("lunarlight-tar", Layer::Values)),
     // `gzip` converts its error in the same way, behind the same feature,
-    // and names nothing else.
+    // and refuses as `lines`' `ByteRefusal`, in the layer below.
     at(1, core("lunarlight-gzip", Layer::Values)),
     // `csv` converts its error in the same way, behind the same feature,
     // and reads its bytes through `lines`, below it.
