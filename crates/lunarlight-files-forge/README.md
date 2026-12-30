@@ -1,6 +1,6 @@
 # lunarlight-files-forge
 
-Layer 3, edges, adapter: the files port over one branch of a repository
+Layer 3, edges, backend: the files port over one branch of a repository
 on GitHub, GitLab or Forgejo.
 
 `BranchFiles` is a `Files` whose root is a
@@ -157,6 +157,9 @@ The token is `lunarlight-forge`'s to hold, as a secret. What a file
 holds may be one, and is handed back as bytes that this crate never
 prints: a `Held` and a `Stage` show it by its length alone, and a
 refusal quotes the forge through `lunarlight_secret::withheld::Quoted`.
+
+With the `problem` feature, which is off by default, `Error` explains
+itself as a `lunarlight_problem::Problem`.
 
 ## Lunarlight
 
