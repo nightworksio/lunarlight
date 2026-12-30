@@ -67,6 +67,8 @@ const COMPONENTS: &[&str] = &[
     "JSONLD",
     #[cfg(feature = "named")]
     "NAMED",
+    #[cfg(feature = "oauth")]
+    "OAUTH",
     #[cfg(feature = "locale")]
     "LOCALE",
     #[cfg(feature = "mail")]

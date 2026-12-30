@@ -1,6 +1,8 @@
 //! The steps of a path PHP hands over, `['server', 'port']`, to a file of
-//! settings `config` or `toml` reads, and the path of the setting such a
-//! file's error is about, handed back.
+//! settings `config` or `toml` reads, or of a claim `oauth` reads, and the
+//! path of the setting such a file's error is about, handed back. A list of
+//! names `oauth` takes, of scopes or of an order, is handed over the same
+//! way.
 
 use ext_php_rs::convert::FromZval;
 use ext_php_rs::flags::DataType;
@@ -34,6 +36,7 @@ impl<'a> FromZval<'a> for Steps<'a> {
 
 /// The key path of the setting an error of a file is about, as PHP holds
 /// it, where it is about one.
+#[cfg(any(feature = "config", feature = "toml"))]
 pub(crate) fn path(path: Option<&[String]>) -> Option<Vec<String>> {
     path.map(<[String]>::to_vec)
 }
@@ -42,6 +45,7 @@ pub(crate) fn path(path: Option<&[String]>) -> Option<Vec<String>> {
 /// setting it is about as `said` writes it, for the file's author, or
 /// nothing where PHP made the error with no constructor, which it never does
 /// of a final class of an extension.
+#[cfg(any(feature = "config", feature = "toml"))]
 pub(crate) fn with_path<E, D: std::fmt::Display>(
     refusal: Option<&E>,
     said: impl FnOnce(&E) -> D,

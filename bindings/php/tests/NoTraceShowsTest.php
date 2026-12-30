@@ -33,6 +33,7 @@ use Lunarlight\MessageFormat\Message;
 use Lunarlight\MessageFormat\PluralForms;
 use Lunarlight\MessageFormat\Pseudo;
 use Lunarlight\Named\Nearest;
+use Lunarlight\OAuth;
 use Lunarlight\Problem;
 use Lunarlight\Redact\Alike;
 use Lunarlight\Redact\Gate;
@@ -227,6 +228,44 @@ final class NoTraceShowsTest extends TestCase
             'a server that sends no reply, repeating a token' => [
                 static fn(): mixed => Mail\Dialogue::probing('client.example.org', Mail\Opening::Tls)
                     ->receive(self::SECRET . "\r\n"),
+            ],
+            'a PKCE verifier too short to be one' => [
+                static fn(): mixed => new OAuth\Verifier(Secret::of(self::SECRET)),
+            ],
+            'a state that is no text of a URL' => [
+                static fn(): mixed => new OAuth\State(Secret::of(self::SECRET . "\n")),
+            ],
+            'a callback of another state, carrying a code' => [
+                static fn(): mixed => OAuth\Authorization::callback(
+                    'https://app.example/back?code=' . self::SECRET . '&state=theirs',
+                    new OAuth\State(Secret::of('ours')),
+                ),
+            ],
+            'a refresh token that is not UTF-8' => [
+                static fn(): mixed => OAuth\Grant::refresh(Secret::of(self::SECRET . "\xFF")),
+            ],
+            'an answer of a token that is no JSON, holding one' => [
+                static fn(): mixed => OAuth\Token::read(
+                    new Http\Response(200, null, '{"access_token":"' . self::SECRET . '"'),
+                ),
+            ],
+            'a token presented that is no JWT' => [
+                static fn(): mixed => new OAuth\ProviderKeys(OAuth\Metadata::read(
+                    new Http\Response(200, null, '{"issuer":"https://id.example","jwks_uri":"https://id.example/k"}'),
+                    'https://id.example',
+                ))->keyOf(
+                    static fn(): never => throw new RuntimeException('nobody is asked'),
+                    Secret::of(self::SECRET),
+                ),
+            ],
+            'an opaque token of no prefix the issuer writes' => [
+                static fn(): mixed => new OAuth\Introspector(
+                    'https://id.example/introspect',
+                    OAuth\Client::basic('notes-api', Secret::of('s3cr3t')),
+                )->prefix('tok_')->check(
+                    static fn(): never => throw new RuntimeException('nobody is asked'),
+                    Secret::of(self::SECRET),
+                ),
             ],
             'a text that is no GTIN' => [static fn(): mixed => Ident\Gtin::read(self::SECRET)],
             'a text that is no IBAN' => [static fn(): mixed => Ident\Iban::read('NL' . self::SECRET)],

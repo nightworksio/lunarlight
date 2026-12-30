@@ -329,7 +329,7 @@ impl Key {
 /// A `CryptoError` of `Failure::Unread` where the secret holds no key,
 /// with the `KeyError` it holds as its message, a `TypeError` for a value
 /// of another type, and what `work` answers.
-pub(super) fn signing<T>(
+pub(crate) fn signing<T>(
     algorithm: Algorithm,
     key: &Zval,
     work: impl FnOnce(lunarlight_crypto::SigningKey<'_>) -> Result<T, PhpException>,

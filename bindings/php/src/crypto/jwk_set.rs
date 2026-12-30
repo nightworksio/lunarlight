@@ -73,6 +73,15 @@ impl Limits {
     }
 }
 
+#[cfg(feature = "oauth")]
+impl Limits {
+    /// The crate's limits these are, for an engine that reads a key set it
+    /// fetches itself, as a provider's keys are.
+    pub(crate) const fn read(&self) -> lunarlight_crypto::Limits {
+        self.0
+    }
+}
+
 /// The keys of a JWK set. A member of a type, a curve or a form that is
 /// not read here, or one without a member its type needs, is passed over,
 /// as RFC 7517 (section 5) asks, so one new key in a set does not stop the

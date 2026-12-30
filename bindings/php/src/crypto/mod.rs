@@ -77,6 +77,7 @@ pub(crate) use drawn::Drawn;
 #[cfg(any(
     feature = "activitypub",
     feature = "gateway",
+    feature = "oauth",
     feature = "token",
     feature = "webpush"
 ))]
@@ -85,7 +86,12 @@ pub(crate) use encoding::Encoding;
 pub(crate) use error::{CryptoError, Failure, KeyError, Reason};
 pub(crate) use jwk::Jwk;
 pub(crate) use jwk_set::{JwkSet, Limits};
-#[cfg(any(feature = "activitypub", feature = "token", feature = "webpush"))]
+#[cfg(any(
+    feature = "activitypub",
+    feature = "oauth",
+    feature = "token",
+    feature = "webpush"
+))]
 pub(crate) use jws::at_once;
 pub(crate) use jws::{Compact, Jws};
 pub(crate) use jws_error::{JwsError, JwsReason};
@@ -98,6 +104,8 @@ pub(crate) use password::{Hashing, PasswordError, PasswordHash, PasswordLimits, 
 pub(crate) use pem::{Pem, PemError, PemReason};
 #[cfg(feature = "crypto-rustcrypto")]
 pub(crate) use pkcs12::{BundleError, BundleReason, Bundling, Pkcs12};
+#[cfg(feature = "oauth")]
+pub(crate) use private::signing;
 pub(crate) use private::{Key, PrivateKey};
 pub(crate) use public::PublicKey;
 pub(crate) use push::{AgreementPrivateKey, AgreementPublicKey, AuthSecret, Subscription};

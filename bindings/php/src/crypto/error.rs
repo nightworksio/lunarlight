@@ -176,7 +176,7 @@ pub enum Failure {
     Unread,
 }
 
-#[cfg(feature = "webpush")]
+#[cfg(any(feature = "oauth", feature = "webpush"))]
 impl Failure {
     /// The case of what `error` says could not be done, where PHP has one:
     /// a component's refusal that holds what its signer or sealer refused

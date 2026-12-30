@@ -39,6 +39,7 @@ lunarlight-egress = { path = "../../crates/lunarlight-egress" }
 lunarlight-egress-tokio = { path = "../../crates/lunarlight-egress-tokio" }
 lunarlight-encoding = { path = "../../crates/lunarlight-encoding" }
 lunarlight-gateway = { path = "../../crates/lunarlight-gateway" }
+lunarlight-gitconfig = { path = "../../crates/lunarlight-gitconfig" }
 lunarlight-glob = { path = "../../crates/lunarlight-glob" }
 lunarlight-http = { path = "../../crates/lunarlight-http" }
 lunarlight-ical = { path = "../../crates/lunarlight-ical" }
@@ -49,6 +50,7 @@ lunarlight-jsonld = { path = "../../crates/lunarlight-jsonld" }
 lunarlight-mail = { path = "../../crates/lunarlight-mail" }
 lunarlight-merge = { path = "../../crates/lunarlight-merge" }
 lunarlight-named = { path = "../../crates/lunarlight-named" }
+lunarlight-oauth = { path = "../../crates/lunarlight-oauth" }
 lunarlight-port = { path = "../../crates/lunarlight-port" }
 lunarlight-problem = { path = "../../crates/lunarlight-problem" }
 lunarlight-prose = { path = "../../crates/lunarlight-prose" }
@@ -113,7 +115,7 @@ doctest = false
 default = ["base", "crypto-rustcrypto", "edges", "egress-tokio", "engines", "proof", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
 values = ["cloudevents", "codegen", "crypto", "csv", "http", "ident", "json", "locale", "merge", "problem", "schedule", "socket", "sse", "toml", "trace", "yaml"]
-engines = ["activitypub", "ci", "codeowners", "config", "crawl", "gateway", "ical", "jsonld", "mail", "messageformat", "prose", "redact", "statement", "token", "webhook", "webpush"]
+engines = ["activitypub", "ci", "codeowners", "config", "crawl", "gateway", "ical", "jsonld", "mail", "messageformat", "oauth", "prose", "redact", "statement", "token", "webhook", "webpush"]
 edges = ["egress"]
 proof = ["cassette", "doctor"]
 # ActivityPub's documents read within bounds, an inbox's checks of a
@@ -251,6 +253,22 @@ messageformat = [
 # The known name a misspelt one most likely meant, and a name split into
 # its words and written in a case.
 named = ["dep:lunarlight-named"]
+# OAuth 2.0 as `http`'s requests and answers: a client's token requests,
+# a browser's authorization, a device's codes and a revocation; an API's
+# metadata, its challenge and its checks of the access tokens it is handed,
+# signed as `crypto` signs and fetched through the caller's own client; and
+# the services that write OAuth their own way, a forge named as
+# `lunarlight-gitconfig` names one.
+oauth = [
+  "dep:lunarlight-oauth",
+  "lunarlight-oauth/vendors",
+  "dep:lunarlight-gitconfig",
+  "dep:lunarlight-clock",
+  "dep:jiff",
+  "crypto",
+  "http",
+  "secret",
+]
 # A problem under a code an application declares, written as the crate
 # writes its document, and how often to try again over `backoff`'s
 # `Backoff`. A component's error its crate explains is explained in PHP
@@ -278,6 +296,7 @@ problem = [
   "lunarlight-jsonld?/problem",
   "lunarlight-mail?/problem",
   "lunarlight-merge?/problem",
+  "lunarlight-oauth?/problem",
   "lunarlight-schedule?/problem",
   "lunarlight-socket?/problem",
   "lunarlight-sse?/problem",
@@ -378,6 +397,7 @@ lunarlight-egress = { workspace = true, optional = true }
 lunarlight-egress-tokio = { workspace = true, optional = true }
 lunarlight-encoding = { workspace = true, optional = true }
 lunarlight-gateway = { workspace = true, optional = true }
+lunarlight-gitconfig = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-ical = { workspace = true, optional = true }
@@ -388,6 +408,7 @@ lunarlight-jsonld = { workspace = true, optional = true }
 lunarlight-mail = { workspace = true, optional = true }
 lunarlight-merge = { workspace = true, optional = true }
 lunarlight-named = { workspace = true, optional = true }
+lunarlight-oauth = { workspace = true, optional = true }
 # What polls a port's future once: the native backend answers a token's
 # check at once, and PHP waits for nothing.
 lunarlight-port = { workspace = true, optional = true }

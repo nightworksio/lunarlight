@@ -44,7 +44,12 @@ mod activitypub;
     feature = "secret"
 ))]
 mod asked;
-#[cfg(any(feature = "activitypub", feature = "token", feature = "webpush"))]
+#[cfg(any(
+    feature = "activitypub",
+    feature = "oauth",
+    feature = "token",
+    feature = "webpush"
+))]
 mod at;
 #[cfg(feature = "backoff")]
 mod backoff;
@@ -212,6 +217,8 @@ mod module;
 #[cfg(feature = "named")]
 mod named;
 mod number;
+#[cfg(feature = "oauth")]
+mod oauth;
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
@@ -252,7 +259,7 @@ mod socket;
 mod sse;
 #[cfg(feature = "statement")]
 mod statement;
-#[cfg(any(feature = "config", feature = "toml"))]
+#[cfg(any(feature = "config", feature = "oauth", feature = "toml"))]
 mod steps;
 #[cfg(any(
     feature = "backoff",

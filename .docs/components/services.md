@@ -7,7 +7,7 @@ natively, in a Worker and in a test, and a test needs no network.
 
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
-| [`oauth`](#oauth) | OAuth 2.0 token requests, answers read, tokens held, and an API's access tokens checked | yes | | yes |
+| [`oauth`](#oauth) | OAuth 2.0 token requests, answers read, tokens held, and an API's access tokens checked | yes | yes | yes |
 | [`aws`](#aws) | Signature Version 4, endpoints, and a few services' calls | yes | | |
 | [`aws-lambda`](#aws) | a function run under Lambda's runtime API | yes | | |
 | [`llm`](#llm) | a language model asked for JSON within a schema | yes | | |
@@ -149,6 +149,21 @@ let api = ProtectedResource::new("https://api.example/notes")?;
 let asked = BearerChallenge::new().resource(&api);
 assert_eq!(asked.status(), 401);
 ```
+
+In PHP the extension carries all of it under `Lunarlight\OAuth\`, and the
+services under `Vendors\`. A request is `http`'s `Request` and an answer its
+`Response`, and where the engine asks a server itself, for its keys or after
+a token, it sends through a callable the caller hands it:
+
+<!-- from: bindings/php/tests/OAuthClassesTest.php -->
+
+```php
+$api = new AccessTokens(self::keys(), 'https://api.example', [Algorithm::fromJws('EdDSA')]);
+$token = $api->check(self::answering(600, 'one'), Secret::of(self::token()), self::at(0));
+```
+
+What the callable throws is the refusal's previous throwable, and every
+credential goes in and comes out as a `Secret`.
 
 Moth's [sign-in](../moth/sign-in.md) is built on it. See the
 [crate README](../../crates/lunarlight-oauth/README.md),

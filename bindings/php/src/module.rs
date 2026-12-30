@@ -87,6 +87,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::merge::register(module);
     #[cfg(feature = "messageformat")]
     let module = crate::messageformat::register(module);
+    #[cfg(feature = "oauth")]
+    let module = crate::oauth::register(module);
     #[cfg(feature = "problem")]
     let module = crate::problem::register(module);
     #[cfg(feature = "prose")]

@@ -57,6 +57,10 @@ pub(super) fn started(kind: i32, module_number: i32) -> i32 {
         // `named`'s `Casing` has a method of its cases.
         #[cfg(feature = "named")]
         crate::named::startup,
+        // `oauth`'s `WellKnown` has methods of its cases, and its
+        // `Vendors\Cloud` a case named `Public`, a word of PHP's.
+        #[cfg(feature = "oauth")]
+        crate::oauth::startup,
         #[cfg(feature = "schedule")]
         crate::cases::plain::<crate::schedule::Reason>,
         #[cfg(feature = "secret")]

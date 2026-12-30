@@ -10,7 +10,7 @@ Those that speak to a cloud or a registry are in
 one that speaks to GitHub, GitLab and Forgejo in
 [the L2 engine that speaks to a forge](l2-forge.md).
 
-## L2 `lunarlight-oauth` (Rust + TS)
+## L2 `lunarlight-oauth` (Rust + TS, ext)
 
 - A client secret, a refresh token or an assertion bound to hosts holds
   the request it is written into to them, in Basic and in the body
@@ -198,6 +198,15 @@ one that speaks to GitHub, GitLab and Forgejo in
   and answers; `vendors` is an entry of its own. It reads JSON, URLs and
   keys with the `json`, `http` and `crypto` packages. Vectors under
   `vectors/oauth/`.
+- PHP's extension carries all of it under `Lunarlight\OAuth\` and
+  `Vendors\`: a request `http`'s `Request` and an answer its `Response`, a
+  date a `DateTimeInterface`, a clock its `Clock` or PSR-20's, and every
+  credential, a token presented to an API among them, `secret`'s `Secret`,
+  taken as a `SensitiveParameter`. Where the engine asks a server itself,
+  for a provider's keys or after an opaque token, it sends through a
+  callable that takes a `Request` and answers its `Response`; what the
+  callable throws is nothing answered, with the throw as the previous
+  throwable, and an answer that is no `Response` a `TypeError`.
 
 ## L2 `lunarlight-mail` (Rust + TS, ext)
 

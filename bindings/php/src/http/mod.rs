@@ -104,7 +104,7 @@ pub(crate) use poll::{After, Cursor, ReadBack, Stamped, Validators};
 pub(crate) use proxy::{Client, Forwarding, Proxy};
 pub(crate) use range::{ByteRange, ByteRanges, ContentRange, Part, RangeAnswer};
 pub(crate) use reference::Reference;
-#[cfg(any(feature = "cassette", feature = "ci"))]
+#[cfg(any(feature = "cassette", feature = "ci", feature = "oauth"))]
 pub(crate) use refusal::Kind;
 pub(crate) use refused::ServiceRefusal;
 pub(crate) use request::Request;
@@ -470,7 +470,8 @@ pub(crate) fn status_of(given: i64) -> Result<u16, PhpException> {
     feature = "activitypub",
     feature = "ci",
     feature = "gateway",
-    feature = "mail"
+    feature = "mail",
+    feature = "oauth"
 ))]
 /// A number a service answered a component's request with, its status or
 /// its code, as PHP's integer, where it answered one. Each component's
@@ -479,7 +480,7 @@ pub(crate) fn answered_number(answered: Option<impl Into<i64>>) -> Option<i64> {
     answered.map(Into::into)
 }
 
-#[cfg(feature = "mail")]
+#[cfg(any(feature = "mail", feature = "oauth"))]
 /// A name a service gave its refusal, as PHP's string, where it gave one.
 /// Each component's refusal names it the same way for every service.
 pub(crate) fn answered_text(answered: Option<impl Into<String>>) -> Option<String> {
