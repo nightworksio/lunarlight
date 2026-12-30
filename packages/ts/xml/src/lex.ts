@@ -5,7 +5,7 @@
 // tokens lie end to end and cover every byte. What state the tokenizer is in, raw text or markup,
 // is the tree's to say: it is the element just opened that decides it.
 
-import { lossy, sameAscii } from '@nightworksio/lunarlight-shared';
+import { fromPoints, lossy, sameAscii } from '@nightworksio/lunarlight-shared';
 
 import { unescape } from './decode.ts';
 import { XmlError } from './error.ts';
@@ -97,7 +97,7 @@ function find(bytes: Uint8Array, byte: number, from: number): number | undefined
  * an ASCII byte as itself, and any other as no ASCII character.
  */
 const written = (bytes: Uint8Array, at: number, length: number): string =>
-    String.fromCodePoint(...bytes.subarray(at, at + length));
+    fromPoints(bytes.subarray(at, at + length));
 
 /** Whether `prefix`, ASCII, is written at `at`, whatever its case. */
 export const starts = (bytes: Uint8Array, at: number, prefix: string): boolean =>
