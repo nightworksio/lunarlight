@@ -1632,7 +1632,6 @@ dependencies = [
  "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-native",
- "lunarlight-places",
  "lunarlight-port",
  "lunarlight-rand",
  "lunarlight-secret",
@@ -1985,13 +1984,6 @@ dependencies = [
  "serde",
  "serde_json",
  "zeroize",
-]
-
-[[package]]
-name = "lunarlight-places"
-version = "0.0.0"
-dependencies = [
- "lunarlight-ip",
 ]
 
 [[package]]

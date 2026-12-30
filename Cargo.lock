@@ -2742,7 +2742,6 @@ dependencies = [
  "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-native",
- "lunarlight-places",
  "lunarlight-port",
  "lunarlight-rand",
  "lunarlight-secret",
