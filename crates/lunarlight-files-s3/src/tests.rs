@@ -208,8 +208,148 @@ fn a_bucket_is_configured_as_the_sdks_read_one() {
             endpoint: Some("http://127.0.0.1:9000".to_owned()),
         }
     );
+    let default = vars(&[("AWS_REGION", ""), ("AWS_DEFAULT_REGION", "eu-west-1")]);
+    assert_eq!(Bucket::configured("notes", default).unwrap(), bucket());
     let unset = Bucket::configured("notes", vars(&[("AWS_REGION", "")])).unwrap_err();
-    assert_eq!(unset.detail(), "AWS_REGION is not set");
+    assert_eq!(
+        unset.detail(),
+        "neither AWS_REGION nor AWS_DEFAULT_REGION is set"
+    );
+}
+
+/// A provider that answers the session tokens it was given, in turn, or
+/// the error it was given.
+struct Rotating {
+    tokens: std::sync::Mutex<Vec<&'static str>>,
+    failing: Option<CredentialsKind>,
+}
+
+impl Rotating {
+    fn new(tokens: &[&'static str]) -> Self {
+        Self {
+            tokens: std::sync::Mutex::new(tokens.iter().rev().copied().collect()),
+            failing: None,
+        }
+    }
+
+    fn failing(kind: CredentialsKind) -> Self {
+        Self {
+            failing: Some(kind),
+            ..Self::new(&[])
+        }
+    }
+
+    fn next(&self) -> Result<lunarlight_aws::Dated, CredentialsError> {
+        if let Some(kind) = self.failing {
+            return Err(CredentialsError::new(kind, "the source failed"));
+        }
+        let token = self.tokens.lock().unwrap().pop().unwrap();
+        let keys = keys().with_session_token(Secret::new(token));
+        Ok(lunarlight_aws::Dated::new(keys, None))
+    }
+}
+
+impl Provide for Rotating {
+    fn credentials(
+        &self,
+    ) -> impl Future<Output = Result<lunarlight_aws::Dated, CredentialsError>> + Send {
+        std::future::ready(self.next())
+    }
+}
+
+#[test]
+fn each_request_is_signed_with_what_the_provider_answers_then() {
+    let http = ScriptedHttp::default()
+        .answering(Method::Head, KEPT, answer(200, ""))
+        .answering(Method::Head, KEPT, answer(200, ""));
+    let provider = Rotating::new(&["first", "second"]);
+    let objects = S3Objects::new(&bucket(), &provider, &http, clock()).unwrap();
+    let key = "state/kept.json";
+    assert_eq!(answered(objects.exists(key)).unwrap(), Ok(true));
+    assert_eq!(answered(objects.exists(key)).unwrap(), Ok(true));
+    http.finish().unwrap();
+    let tokens: Vec<String> = http
+        .sent()
+        .iter()
+        .map(|sent| {
+            let token = sent.headers.get("x-amz-security-token").unwrap();
+            token.expose().as_str().to_owned()
+        })
+        .collect();
+    assert_eq!(tokens, ["first", "second"]);
+}
+
+#[test]
+fn credentials_that_cannot_be_had_send_nothing_and_are_told_by_their_kind() {
+    for (kind, reason) in [
+        (CredentialsKind::Unavailable, FilesErrorKind::Unavailable),
+        (CredentialsKind::Refused, FilesErrorKind::Refused),
+        (CredentialsKind::Unset, FilesErrorKind::Refused),
+    ] {
+        let http = ScriptedHttp::default();
+        let provider = Rotating::failing(kind);
+        let objects = S3Objects::new(&bucket(), provider, &http, clock()).unwrap();
+        let error = answered(objects.exists("kept")).unwrap().unwrap_err();
+        assert_eq!(error.reason(), reason, "{kind:?}");
+        assert_eq!(error.detail(), "the source failed");
+        http.finish().unwrap();
+        assert_eq!(http.sent().len(), 0);
+    }
+    // Credentials no header carries are refused as the request is signed.
+    let http = ScriptedHttp::default();
+    let broken = Credentials::new(Secret::new("the\nid"), Secret::new("key"));
+    let objects = S3Objects::new(&bucket(), broken, &http, clock()).unwrap();
+    let error = answered(objects.exists("kept")).unwrap().unwrap_err();
+    assert_eq!(error.reason(), FilesErrorKind::Refused);
+    assert_eq!(http.sent().len(), 0);
+}
+
+#[test]
+fn a_bucket_in_a_private_network_is_reached_over_plain_http_when_the_caller_says_so() {
+    let minio = Bucket {
+        endpoint: Some("http://minio:9000".to_owned()),
+        ..bucket()
+    };
+    let url = "http://minio:9000/notes/kept";
+    let http = ScriptedHttp::default().answering(Method::Head, url, answer(404, ""));
+    let refused = S3Objects::new(&minio, keys(), &http, clock()).unwrap_err();
+    assert!(refused.detail().contains("URL"), "{refused}");
+    let objects = S3Objects::in_private_network(&minio, keys(), &http, clock()).unwrap();
+    assert_eq!(Objects::identity(&objects), "http://minio:9000/notes");
+    assert_eq!(answered(objects.exists("kept")).unwrap(), Ok(false));
+    http.finish().unwrap();
+    // Its own region's endpoint is reached as ever, and the rest is
+    // refused as `new` refuses it.
+    let regional = S3Objects::in_private_network(&bucket(), keys(), &http, clock()).unwrap();
+    let place = "https://s3.eu-west-1.amazonaws.com/notes";
+    assert_eq!(Objects::identity(&regional), place);
+    for (bucket, refused) in [
+        (
+            Bucket {
+                region: "eu west".to_owned(),
+                ..minio.clone()
+            },
+            "a region",
+        ),
+        (
+            Bucket {
+                endpoint: Some("ftp://minio:9000".to_owned()),
+                ..bucket()
+            },
+            "URL",
+        ),
+        (
+            Bucket {
+                name: "No".to_owned(),
+                ..minio
+            },
+            "bucket's name",
+        ),
+    ] {
+        let error = S3Objects::in_private_network(&bucket, keys(), &http, clock()).unwrap_err();
+        assert_eq!(error.reason(), FilesErrorKind::Refused);
+        assert!(error.detail().contains(refused), "{error}");
+    }
 }
 
 #[test]
