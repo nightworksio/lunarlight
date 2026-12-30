@@ -513,7 +513,7 @@ twins and its docs, as a pull request of its own or a stack of them.
       sign in, each value a secret that `shots` reads from the environment by
       its name. Both protocols, Rust and TypeScript, with vectors, and tried in
       Chrome and Firefox in CI.
-- [ ] **P9.228 `store-forge`: a file planted in the branch stops nothing.**
+- [x] **P9.228 `store-forge`: a file planted in the branch stops nothing.**
       (agent: `lunarlight-extractor`, S) A file longer than an answer is read
       within, at a key's path, is `foreign`, so a listing names it and answers
       the rest, and a value that could not be read back is refused before it
@@ -521,82 +521,82 @@ twins and its docs, as a pull request of its own or a stack of them.
       share. A token that may not write is refused after a few requests, as
       `forge` makes a blob before it compares the files, in Rust and
       TypeScript, with vectors. `NoBranch` tells a branch that is not there.
-- [ ] **P9.229 `store-forge`: a forge's error as a store's.** (agent:
+- [x] **P9.229 `store-forge`: a forge's error as a store's.** (agent:
       `lunarlight-extractor`, S) `store_error` says which of a forge's
       refusals may pass and keeps the forge's error as the source, so an
       application that writes its own store on `forge` tells them alike.
-- [ ] **P9.230 `forge`: many files read at one commit.** (agent:
+- [x] **P9.230 `forge`: many files read at one commit.** (agent:
       `lunarlight-extractor`, M) `read_files` finds each file with the
       revision a write names, in one GraphQL query on GitHub, and tells what
       is no file or too long of its own path. Rust and TypeScript, with
       vectors.
-- [ ] **P9.231 `forge`: an owner's repositories by REST.** (agent:
+- [x] **P9.231 `forge`: an owner's repositories by REST.** (agent:
       `lunarlight-extractor`, S) `repositories_by_rest` lists them through
       pages that answer 304, in an order and with subgroups, as
       `repositories` does. Rust and TypeScript, with vectors.
-- [ ] **P9.232 `forge`: a branch with no history of any number of files.**
+- [x] **P9.232 `forge`: a branch with no history of any number of files.**
       (agent: `lunarlight-extractor`, S) `found_branch` makes one on GitHub
       of `Files`, the branch last. Rust and TypeScript, with vectors.
-- [ ] **P9.233 `forge`: who did what, in the webhooks read.** (agent:
+- [x] **P9.233 `forge`: who did what, in the webhooks read.** (agent:
       `lunarlight-extractor`, S) A workflow run says when it changed and who
       started it, GitLab's author is named where they acted, and a draft made
       ready is an action of its own. Rust and TypeScript, with vectors.
-- [ ] **P9.234 `forge`: the webhooks of plans, deployments, alerts, checks,
+- [x] **P9.234 `forge`: the webhooks of plans, deployments, alerts, checks,
       reviews and comments.** (agent: `lunarlight-extractor`, L) Eight kinds
       of event: `milestone`, `deployment`, `alert`, `check`, `check_suite`,
       `review`, `comment` and `merge_group`, as GitHub, GitLab, Forgejo and
       Gitea send them. Rust and TypeScript, with vectors of the payloads each
       vendor documents.
-- [ ] **P9.250 `chat`: more of what a Matrix bot reads and answers.** (agent:
+- [x] **P9.250 `chat`: more of what a Matrix bot reads and answers.** (agent:
       `lunarlight-extractor`, M) A press is read from a reply the caller
       kept, a sync asks for as many of a room's messages as the caller sets,
       and an answer is of as many messages, each within a most of its own.
       Slack's response URL takes five whatever is set. Rust, with vectors.
-- [ ] **P9.251 `chat`: a Discord role, and who may view a channel.** (agent:
+- [x] **P9.251 `chat`: a Discord role, and who may view a channel.** (agent:
       `lunarlight-extractor`, M) A role says what it grants, where it stands,
       and who may mention and give it; a bot's standing says which roles it
       may give. A channel's viewers follow from its overwrites, its server's
       roles and its server's onboarding, and an answer that does not say all
       of it is refused. Rust, with vectors.
-- [ ] **P9.252 `chat`: what a Matrix room's state says.** (agent:
+- [x] **P9.252 `chat`: what a Matrix room's state says.** (agent:
       `lunarlight-extractor`, M) Its power levels, with the power its
       creators have from room version 12 on, its join rules and its history's
       visibility, each as the specification has it where it was never set.
       Rust, with vectors.
-- [ ] **P9.253 `chat`: what a Mastodon server allows.** (agent:
+- [x] **P9.253 `chat`: what a Mastodon server allows.** (agent:
       `lunarlight-extractor`, S) The most characters of a status, what a web
       address counts as, and whether the account approves its followers.
       Rust, with vectors.
-- [ ] **P9.254 `glob`: `?` read as itself, and what could still match.**
+- [x] **P9.254 `glob`: `?` read as itself, and what could still match.**
       (agent: `lunarlight-extractor`, S) A format whose one wildcard is `*`
       reads `?` as a character, and a walk passes over a directory that leads
       to no path a glob matches. Rust, TypeScript and the PHP extension, with
       vectors.
-- [ ] **P9.255 `chat`: until when a Discord bot is timed out.** (agent:
+- [x] **P9.255 `chat`: until when a Discord bot is timed out.** (agent:
       `lunarlight-extractor`, S) A bot's permissions and its standing say
       that a timeout holds it back, and until when, so that a permission
       missing for the while is told from one never granted. Nothing is said
       of the server's owner or an administrator, whom none holds back. Rust,
       with vectors.
-- [ ] **P9.256 `chat`: a message gone with what it was in is deleted.**
+- [x] **P9.256 `chat`: a message gone with what it was in is deleted.**
       (agent: `lunarlight-extractor`, S) A deletion is done where a Discord
       channel or a Teams conversation is not there, and where Matrix leaves
       a `404` to say so. A Discord webhook that is gone leaves what it
       posted, and a Discord or Matrix `404` with no code of the vendor's is
       not its word, so each is a refusal. Rust, with vectors.
-- [ ] **P9.257 `forge`: GitLab's pipelines of a scope.** (agent:
+- [x] **P9.257 `forge`: GitLab's pipelines of a scope.** (agent:
       `lunarlight-extractor`, S) `RunQuery::scope`, `unsupported` on GitHub
       and Forgejo. Rust and TypeScript, with vectors.
-- [ ] **P9.258 `forge`: the tags the newest first.** (agent:
+- [x] **P9.258 `forge`: the tags the newest first.** (agent:
       `lunarlight-extractor`, S) `tags_newest_first` lists them so on every
       forge, and a poll of it stops at a name it knows on GitHub too. Rust and
       TypeScript, with vectors.
-- [ ] **P9.259 `forge`: a file read again keeps its path, and a refusal is
+- [x] **P9.259 `forge`: a file read again keeps its path, and a refusal is
       told.** (agent: `lunarlight-extractor`, S) `ReadFile` started again after
       a blob names its file, and `commit_files_graphed` is `declined` where
       GitHub shows the token none of the repository or of a file. Every link in
       the crate's documentation resolves. Rust and TypeScript, with vectors.
-- [ ] **P9.260 `oauth`: a forge's other endpoints.** (agent:
+- [x] **P9.260 `oauth`: a forge's other endpoints.** (agent:
       `lunarlight-extractor`, S) `Instance` names where a device asks for its
       codes, where a token is revoked and where it says what it is, and
       `TokenInfo` asks and reads GitLab's. Rust and TypeScript, with vectors.

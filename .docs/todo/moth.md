@@ -238,7 +238,7 @@ P9.96 and P9.100. Before P10.18: P9.97.
 
 ## What an application on it still needed
 
-- [ ] **P10.97 Sign-in with no store that is current.** (L)
+- [x] **P10.97 Sign-in with no store that is current.** (L)
       `IrrevocableSessions` and `ReplayableProvider` in `signin`: a session
       and a sign-in at a provider, a device's among them, sealed in the
       browser's cookie under `CookieKeys`, and `AppAuth::irrevocable_sessions`
@@ -247,12 +247,12 @@ P9.96 and P9.100. Before P10.18: P9.97.
       is replaced by, and is refused `overfull` past what a browser keeps.
       What is lost without a store is in each type's name and on the sign-in
       page. The owner's choice: such a sign-in is built, and not refused.
-- [ ] **P10.98 The hosts' suite asked from another repository.** (S)
+- [x] **P10.98 The hosts' suite asked from another repository.** (S)
       `conformance::SUITE` is the path of the script that asks a host the
       cases, `clients: false` says a host is told no client's address, and
       `hosts/unaddressed/` holds what such a host answers. The test host
       answers every other case with and without an address.
-- [ ] **P10.99 A future that yields on Compute.** (S) `moth`'s `run` runs a
+- [x] **P10.99 A future that yields on Compute.** (S) `moth`'s `run` runs a
       future to its answer on a host with no executor, for Spin and Fastly
       alike: the start, the answer, a body's pieces, the work after an answer
       and a queue's consumers go on where they wake themselves. Work after an
@@ -260,7 +260,7 @@ P9.96 and P9.100. Before P10.18: P9.97.
 - [ ] **P10.100 A cron trigger that fires one job.** (S) `Worker::cron` names
       the job a trigger fires by the text its deployment writes, and the
       trigger of the rest passes that job over.
-- [ ] **P10.101 A schedule of EventBridge Scheduler.** (S) `moth-lambda`
+- [x] **P10.101 A schedule of EventBridge Scheduler.** (S) `moth-lambda`
       fires a job by the event of the schedule of its name, as by a rule's.
 - [ ] **P10.102 A host of the application's own over Fetch or `wasi:http`.**
       (S) Which part of `moth-workers` and `moth-spin` an application needs to
