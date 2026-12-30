@@ -577,6 +577,7 @@ fn every_rank_above_the_engines_is_the_one_spec_2_2_writes() {
             ("daemon-std", 2),
             ("queue", 3),
             ("sql", 3),
+            ("ledger", 3),
             ("workflow", 1),
             ("mailer", 1),
             ("signin", 1),

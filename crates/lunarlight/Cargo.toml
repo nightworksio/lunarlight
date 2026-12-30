@@ -162,6 +162,7 @@ edges = [
   "daemon",
   "egress",
   "files",
+  "ledger",
   "mailer",
   "pace",
   "queue",
@@ -267,6 +268,7 @@ ical = ["dep:lunarlight-ical"]
 ip = ["dep:lunarlight-ip"]
 json = ["dep:lunarlight-json"]
 jsonld = ["dep:lunarlight-jsonld"]
+ledger = ["dep:lunarlight-ledger"]
 leptos = ["dep:lunarlight-leptos"]
 lines = ["dep:lunarlight-lines"]
 llm = ["dep:lunarlight-llm"]
@@ -543,6 +545,7 @@ lunarlight-ical = { workspace = true, optional = true }
 lunarlight-ip = { workspace = true, optional = true }
 lunarlight-json = { workspace = true, optional = true }
 lunarlight-jsonld = { workspace = true, optional = true }
+lunarlight-ledger = { workspace = true, optional = true }
 lunarlight-leptos = { workspace = true, optional = true }
 lunarlight-lines = { workspace = true, optional = true }
 lunarlight-llm = { workspace = true, optional = true }

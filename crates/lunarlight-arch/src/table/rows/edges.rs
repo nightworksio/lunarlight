@@ -274,6 +274,11 @@ pub(super) const EDGES: &[Component] = &[
     // its lease. It is tested over SQLite, through `store-sqlite`, which it
     // stands a rank above.
     at(3, core("lunarlight-sql", Layer::Edges)),
+    // Which run of a scheduled job is due, and which of the processes that
+    // share a database runs it: a table of `store`'s SQL, read by the
+    // instants of `schedule`'s. It is tested over SQLite, through
+    // `store-sqlite`, which it stands a rank above.
+    at(3, core("lunarlight-ledger", Layer::Edges)),
     // Work in steps that survives a restart, each record kept in `store`'s
     // keys and values under its lease, a try decided by the rule `pace`
     // decides failed work by.

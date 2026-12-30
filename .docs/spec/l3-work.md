@@ -273,6 +273,33 @@ over every database a host has one for, and builds no query of its own.
 - What each refusal says is a message of the crate's catalog, and
   `Field::wanted` answers one: what a column was to hold.
 
+## L3 `lunarlight-ledger` (Rust only)
+
+Which run of a scheduled job is due, and which of the processes that
+share one SQL database runs it. A host reads it on a trigger of its own,
+a platform's cron or a timer, and runs what it claims.
+
+- **The table.** `lunarlight_cron` holds, by the job's name, the instant
+  its schedule was read up to, in milliseconds since the Unix epoch. It is
+  laid out by `store`'s `migrate` under the history `lunarlight-cron`.
+- **Due.** A job is due for the last instant its `When` fires at after
+  that instant and no later than now. A job that fell behind runs once,
+  for the last instant it missed. An instant held that is after now, from
+  a clock that is ahead, is not due until now reaches it.
+- **Claimed once.** A take moves the job's instant to now in one `UPDATE`
+  whose `WHERE` holds it to the instant it read. The caller that moved it
+  runs the job; any other that read the same instant changes nothing.
+- **Met.** A job the table does not know is written in as read up to now,
+  with `ON CONFLICT DO NOTHING`, and runs from its next instant on. A
+  host that starts writes its jobs in, so the first instant after a start
+  is not lost.
+- **A fault.** A row the ledger does not write is refused as `row`, a
+  table that cannot be made as `layout`, and a read or write that fails
+  as `store`. A run whose claim failed is not run, and is due at the next
+  take.
+- `vectors/ledger/` holds which instant is due and what takes in turn come
+  to.
+
 ## L3 `lunarlight-workflow` (Rust only)
 
 `workflow` runs work in steps that survives a restart. A workflow is a

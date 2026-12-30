@@ -1874,6 +1874,7 @@ dependencies = [
  "lunarlight-ip",
  "lunarlight-json",
  "lunarlight-jsonld",
+ "lunarlight-ledger",
  "lunarlight-leptos",
  "lunarlight-lines",
  "lunarlight-llm",
@@ -3079,6 +3080,20 @@ dependencies = [
  "lunarlight-xml",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-ledger"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-schedule",
+ "lunarlight-store",
+ "lunarlight-store-sqlite",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
