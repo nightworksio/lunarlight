@@ -148,6 +148,17 @@ impl Sitemap {
         whole(self.0.skipped())
     }
 
+    /// Whether `entry`'s address is within the site of this sitemap, read
+    /// from `url`, as the sitemap protocol holds it: the same scheme, host
+    /// and port, and for a page, a path under the directory the sitemap is
+    /// in; an index lists sitemaps anywhere on its site. An address or a
+    /// `url` that is no URL is within nothing. Reading keeps every entry,
+    /// since a site's robots.txt may name another's sitemap, so whoever
+    /// fetches what it lists asks this first and decides.
+    pub fn within(&self, url: &str, entry: &Entry) -> bool {
+        self.0.within(url, &entry.0)
+    }
+
     /// It, written as the sitemap protocol writes it: UTF-8, with its
     /// declaration, its namespace, and each entry on a line of its own.
     /// Each address is listed once, the first time it is given; an entry

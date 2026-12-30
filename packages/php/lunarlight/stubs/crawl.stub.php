@@ -582,6 +582,17 @@ namespace Lunarlight\Crawl {
         }
 
         /**
+         * Whether `entry`'s address is within the site of this sitemap, read from `url`, as the
+         * sitemap protocol holds it: the same scheme, host and port, and for a page, a path under the
+         * directory the sitemap is in; an index lists sitemaps anywhere on its site. An address or a
+         * `url` that is no URL is within nothing. Reading keeps every entry, since a site's
+         * robots.txt may name another's sitemap, so whoever fetches what it lists asks this first.
+         */
+        public function within(string $url, Entry $entry): bool
+        {
+        }
+
+        /**
          * It, written as the sitemap protocol writes it, each address once and every text escaped so
          * that it reads back as it was given and closes no element.
          *

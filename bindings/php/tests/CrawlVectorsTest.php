@@ -124,6 +124,7 @@ final class CrawlVectorsTest extends VectorsTestCase
             throw new RuntimeException((string) $base64 . ' is no base64');
         }
         $sitemap = Sitemap::read($bytes, self::limits($input));
+        $url = $input->maybe('url');
 
         return [
             'index' => $sitemap->isIndex,
@@ -135,6 +136,7 @@ final class CrawlVectorsTest extends VectorsTestCase
                     'changefreq' => $entry->changefreq,
                     'priority' => $entry->priority,
                     'images' => $entry->images,
+                    ...($url === null ? [] : ['within' => $sitemap->within($url, $entry)]),
                 ],
                 $sitemap->entries,
             ),
