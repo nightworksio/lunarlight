@@ -62,7 +62,7 @@ export type { Integers } from './canonical.ts';
 export type { Step } from './edit.ts';
 export { Edits, Replacement } from './edits.ts';
 export { JsonError, type Reason } from './error.ts';
-export { type Indent, type LineEnd, NewValue } from './new.ts';
+export { type Indent, type LineEnd, MOST_INDENT, NewValue } from './new.ts';
 export {
     BYTES,
     DEPTH,
@@ -101,6 +101,6 @@ export {
     rpcRequests,
     type RpcVersion,
 } from './rpc.ts';
-export { Session } from './session.ts';
+export { COMPACTS_PAST, Session } from './session.ts';
 export type { Layout } from './style.ts';
 export { number, quoted } from './write.ts';

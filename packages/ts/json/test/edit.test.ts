@@ -374,17 +374,15 @@ describe('an edit', () => {
                 refused(() => parse(text).set(keys('a'), NewValue.raw(raw))),
                 raw,
             ).toEqual(['spelling', 6]);
-            // Refused where a number spelled wrong in its place is.
+            // Refused at the place of the value it is in.
             const within = (value: NewValue): NewValue => NewValue.array([value]);
             expect(refused(() => parse(text).insert([], 'b', within(NewValue.raw(raw))))).toEqual(
-                refused(() => parse(text).insert([], 'b', within(NewValue.number('01')))),
+                refused(() => parse(text).insert([], 'b', within(NewValue.raw('01')))),
             );
         }
-        for (const number of ['1.', '.5', '+1', '1e', '0x1', '1_0', '١']) {
-            expect(
-                refused(() => parse(text).set(keys('a'), NewValue.number(number))),
-                number,
-            ).toEqual(['spelling', 6]);
+        // A number spelled wrong is refused where it is made, before any text is read.
+        for (const number of ['1.', '.5', '+1', '1e', '0x1', '1_0', '١', '01', '', '1\n']) {
+            expect(refused(() => NewValue.number(number)), number).toEqual(['spelling', 0]);
         }
     });
 

@@ -40,6 +40,12 @@ test.each([
         { limit: 2 },
     ],
     [messages.kindTooDeep(2), 'the text nests deeper than 2', 'json.kind.too_deep', { limit: 2 }],
+    [
+        messages.kindTooWide(16),
+        'an indent is wider than 16 spaces',
+        'json.kind.too_wide',
+        { limit: 16 },
+    ],
     [messages.kindNoPath(), 'the path names no value', 'json.kind.no_path', {}],
     [
         messages.kindMismatch(),

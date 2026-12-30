@@ -11,7 +11,8 @@ import * as messages from './messages.ts';
  * `repeated` where the value or the canonical form of a text with a key written twice is asked for,
  * `overflow` and `inexact` for a number that has no canonical form, `not_an_object` for bytes read
  * as one object whose value is none, and for an edit `no_path`, `mismatch`,
- * `key_exists`, `duplicate_key`, `spelling` and `range`.
+ * `key_exists`, `duplicate_key`, `spelling` and `range`, and `too_wide` for an indent of more
+ * spaces than `MOST_INDENT`.
  */
 export type Reason =
     | 'end'
@@ -32,7 +33,8 @@ export type Reason =
     | 'key_exists'
     | 'duplicate_key'
     | 'spelling'
-    | 'range';
+    | 'range'
+    | 'too_wide';
 
 /** What each reason means, by the name it has in every language. */
 const SAID: Readonly<Record<Reason, (limit: number) => Message>> = {
@@ -55,6 +57,7 @@ const SAID: Readonly<Record<Reason, (limit: number) => Message>> = {
     duplicate_key: messages.kindDuplicateKey,
     spelling: messages.kindSpelling,
     range: messages.kindRange,
+    too_wide: messages.kindTooWide,
 };
 
 /**

@@ -433,5 +433,6 @@ describe('a text at its edges', () => {
         expect(says('duplicate_key')).toBe('line 1: the object has that key more than once');
         expect(says('spelling')).toBe('line 1: the new value is not spelled as JSON spells one');
         expect(says('range')).toBe('line 1: a replacement does not fit the text');
+        expect(says('too_wide', 16)).toBe('line 1: an indent is wider than 16 spaces');
     });
 });
