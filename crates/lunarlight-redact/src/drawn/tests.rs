@@ -111,9 +111,7 @@ impl Random for Short {
 fn a_source_that_gives_too_few_bytes_draws_no_key() {
     assert_eq!(
         MarkerKey::random(&Short).unwrap_err(),
-        RandomError::Unavailable {
-            detail: "the source gave fewer bytes than it was asked for".to_owned()
-        }
+        RandomError::unavailable("the source gave fewer bytes than it was asked for")
     );
 }
 
