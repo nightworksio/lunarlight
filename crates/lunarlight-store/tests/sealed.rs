@@ -6,7 +6,9 @@
 mod sealed {
     use std::future::{Future, ready};
 
-    use lunarlight_crypto::{CryptoError, Sealer, Sealing, SharedKey};
+    use lunarlight_crypto::{
+        CryptoError, NONCE_LENGTH, SEALED_SALT_LENGTH, Sealer, Sealing, SharedKey, TAG_LENGTH,
+    };
     use lunarlight_secret::Secret;
     use lunarlight_store::{
         Change, Cursor, FailedKind, Kv, MemoryKv, Page, PageSize, Pair, Record, Records, Sealed,
@@ -86,7 +88,8 @@ mod sealed {
 
         let beneath = done(kv.get(&key())).unwrap().unwrap();
         assert_eq!(Some(&beneath.versionstamp), written.as_ref());
-        assert_eq!(beneath.value.len(), 12 + PLAIN.len() + 16);
+        let around = SEALED_SALT_LENGTH + NONCE_LENGTH + TAG_LENGTH;
+        assert_eq!(beneath.value.len(), around + PLAIN.len());
         assert!(
             !beneath
                 .value
@@ -394,7 +397,8 @@ mod sealed {
             Ok(Change::Keep(Count(2)))
         );
         assert_eq!(done(records.get(&key())), Ok(Some(Count(2))));
-        assert_eq!(raw(&kv, &key()).len(), 12 + 1 + 16);
+        let around = SEALED_SALT_LENGTH + NONCE_LENGTH + TAG_LENGTH;
+        assert_eq!(raw(&kv, &key()).len(), around + 1);
         assert_eq!(done(records.remove(&key())), Ok(true));
         assert_eq!(done(kv.get(&key())), Ok(None));
     }
@@ -422,7 +426,8 @@ mod sealed {
         };
         let beneath = done(kv.get(&key())).unwrap().unwrap();
         assert_eq!(written, [Some(beneath.versionstamp.clone()), None]);
-        assert_eq!(beneath.value.len(), 12 + PLAIN.len() + 16);
+        let around = SEALED_SALT_LENGTH + NONCE_LENGTH + TAG_LENGTH;
+        assert_eq!(beneath.value.len(), around + PLAIN.len());
         let sealing = Sealing::new(PURPOSE, BOUND);
         let opened = done(FakeCrypto::new().open(&shared(7), sealing, &beneath.value)).unwrap();
         assert_eq!(opened.expose(), PLAIN);
