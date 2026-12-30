@@ -26,6 +26,9 @@
 //!   `2500.5` milliseconds. It is the only reading here past whole
 //!   milliseconds and past [`MOST_MILLISECONDS`], as long as a
 //!   [`Duration`] holds, since a service's wait is read to the nanosecond.
+//! - [`iso8601`]: a duration as ISO 8601 writes one, `P1DT2H30M`, walked
+//!   into its parts for a reader that holds them to its own rules, and a
+//!   length of time written as `PT1H30M`.
 //!
 //! ```
 //! use core::time::Duration;
@@ -60,6 +63,7 @@ use core::time::Duration;
 
 mod decimal;
 mod error;
+pub mod iso8601;
 
 pub use decimal::{MOST_DECIMAL_BYTES, decimal};
 pub use error::Error;
