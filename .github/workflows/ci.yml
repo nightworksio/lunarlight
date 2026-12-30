@@ -30,16 +30,28 @@ name: ci
 # A batch is pushed to main, and this runs on each push, as php.yml,
 # python.yml, security.yml and, where the push changes its paths, kit.yml
 # do. Its nightly run is on main too.
+#
+# A push to a preflight/* branch is a pull request's run before the pull
+# request is opened: the same jobs, held against the merge base with main
+# as a pull request is against its base (the bases job), whose steps keep
+# going past a failure (KEEP_GOING), so one run names every fault. php.yml
+# and python.yml run on it too. .docs/guides/main-stays-green.md says how
+# it is used.
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "preflight/**"]
   # The nightly run, and a run started by hand, hold every suite and the
   # benchmarks. Every mutant of the workspace, of the extension and of the
   # TypeScript packages is whole.yml's, a seventh of them each night.
   schedule:
     - cron: "17 2 * * *"
   workflow_dispatch:
+    inputs:
+      keep-going:
+        description: Whether a job's checks run on past one that failed, as on a preflight branch
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -49,21 +61,28 @@ permissions:
 # last commit where it passed (the bases job, and the kit's own), so the
 # next run asks again what a cancelled one did not answer. A nightly run or
 # one started by hand is grouped by itself, so it is never cancelled and
-# never cancels.
+# never cancels. A preflight branch pushed again cancels the run on its old
+# head, as a pull request does.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && 'push' || github.run_id }}
+  group: ${{ github.workflow }}-${{ (github.event_name == 'pull_request' || github.ref != 'refs/heads/main' && github.event_name == 'push') && github.ref || github.event_name == 'push' && 'push' || github.run_id }}
   cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+  # Whether a job's checks run on past one that failed: a step that checks
+  # something of its own, in a job of several, runs where this is true and
+  # the job has not been cancelled. The job fails all the same.
+  KEEP_GOING: ${{ inputs.keep-going || startsWith(github.ref, 'refs/heads/preflight/') }}
 
 jobs:
   # The commit each kind of job is held against, by green-base.sh on a push:
   # the merge base with the newest commit pushed to main where that job passed,
   # or that landed what a pull request answered, so what one push left missed is
-  # asked of the next until a run passes; on a pull request, its base. An empty
-  # one takes everything. The kit's tiers find their own (kit-base.sh).
+  # asked of the next until a run passes; on a pull request, its base; on a push
+  # to a preflight branch, its merge base with main, the output `preflight`,
+  # which the kit's tiers take as a pull request's base. An empty one takes
+  # everything. The kit's tiers find their own (kit-base.sh).
   bases:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -78,17 +97,21 @@ jobs:
       links: ${{ steps.bases.outputs.links }}
       landed: ${{ steps.landed.outputs.commit }}
       again: ${{ steps.landed.outputs.again }}
+      preflight: ${{ steps.preflight.outputs.base }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - id: preflight
+        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/preflight/') }}
+        run: echo "base=$(git merge-base origin/main HEAD)" >> "$GITHUB_OUTPUT"
       - id: bases
         env:
-          EVENT: ${{ github.event_name }}
+          EVENT: ${{ steps.preflight.outputs.base && 'pull_request' || github.event_name }}
           BEFORE: ${{ github.event.before }}
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || steps.preflight.outputs.base }}
           GH_TOKEN: ${{ github.token }}
           BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
         run: |
@@ -108,7 +131,7 @@ jobs:
       # The pushed commit, where its pull request's run answered for it.
       - id: landed
         env:
-          EVENT: ${{ github.event_name }}
+          EVENT: ${{ steps.preflight.outputs.base && 'pull_request' || github.event_name }}
           BEFORE: ${{ github.event.before }}
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/landed.py ci.yml >> "$GITHUB_OUTPUT"
@@ -147,15 +170,18 @@ jobs:
       # A crate builds without its optional features, and the code behind
       # them is held to the same lints.
       - run: .github/scripts/over.sh cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: .github/scripts/over.sh cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - if: ${{ !cancelled() && (env.KEEP_GOING == 'true' || success()) }}
+        run: .github/scripts/over.sh cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       # markdown reads HTML without its parser, the build its `html` feature
       # promises, so its tests build that way too. alone.sh builds no test.
-      - run: .github/scripts/over.sh --if lunarlight-markdown cargo clippy -p lunarlight-markdown --no-default-features --features html --all-targets --locked -- -D warnings
+      - if: ${{ !cancelled() && (env.KEEP_GOING == 'true' || success()) }}
+        run: .github/scripts/over.sh --if lunarlight-markdown cargo clippy -p lunarlight-markdown --no-default-features --features html --all-targets --locked -- -D warnings
       # Every fuzz target builds, on the host and the stable toolchain, so a
       # change to a crate's API that breaks one fails the push it is in, and
       # not the night or main's run of fuzz.yml after it. It builds into the
       # target this job restored, to take what it can of its work.
-      - run: cargo check --manifest-path fuzz/Cargo.toml --target-dir target --bins --locked
+      - if: ${{ !cancelled() && (env.KEEP_GOING == 'true' || success()) }}
+        run: cargo check --manifest-path fuzz/Cargo.toml --target-dir target --bins --locked
       - &save
         uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
 
@@ -192,7 +218,7 @@ jobs:
       - id: suites
         env:
           AGAIN: ${{ needs.bases.outputs.again }}
-          BASE: ${{ github.event.pull_request.base.sha || needs.bases.outputs.landed }}
+          BASE: ${{ github.event.pull_request.base.sha || needs.bases.outputs.preflight || needs.bases.outputs.landed }}
         run: .github/scripts/affected.py run ${BASE:+"$BASE"}
 
   # Every commit since the base builds, not only the last, each in the Cargo
@@ -259,12 +285,14 @@ jobs:
   # nothing here: whole.yml mutates the workspace, and its night's proofs
   # come off what is carried.
   rust:
-    needs: reach
+    needs: [bases, reach]
     permissions:
       contents: read
       actions: read
     uses: ./.github/workflows/kit-rust.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
+      # A preflight branch's run is held as a pull request's against main.
+      pull-request-base: ${{ needs.bases.outputs.preflight }}
       tiers: >-
         smoke supply-chain
         ${{ contains(fromJSON(needs.reach.outputs.suites), 'rust') && 'test' || '' }}
@@ -374,13 +402,14 @@ jobs:
   # 110 its command is given. A change runs the shards that hold a line of
   # it. `just ts mutants` runs the whole.
   ts:
-    needs: reach
+    needs: [bases, reach]
     if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'ts') }}
     permissions:
       contents: read
       actions: read
     uses: ./.github/workflows/kit-ts.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
+      pull-request-base: ${{ needs.bases.outputs.preflight }}
       tiers: test ${{ (github.event_name == 'push' || github.event_name == 'pull_request') && 'mutants' || '' }}
       node-directory: packages/ts
       # redact's suite builds the Rust probe it compares the crate with, into
@@ -619,7 +648,8 @@ jobs:
           kind: mutants
           target: ""
       - run: .github/scripts/over.sh cargo check --workspace --all-targets --locked
-      - run: .github/scripts/over.sh cargo test --workspace --all-features --locked
+      - if: ${{ !cancelled() && (env.KEEP_GOING == 'true' || success()) }}
+        run: .github/scripts/over.sh cargo test --workspace --all-features --locked
 
   # Every core crate lunarlight-arch names, built without a warning for both wasm32
   # targets (SPEC 2.1), the glue whose tests run in Node, and the example page and a built app in Chrome.
@@ -907,7 +937,8 @@ jobs:
         with:
           persist-credentials: false
       - run: .github/scripts/line-cap.sh
-      - run: .github/scripts/paragraphs.py
+      - if: ${{ !cancelled() && (env.KEEP_GOING == 'true' || success()) }}
+        run: .github/scripts/paragraphs.py
       - run: .github/scripts/vector_lists.py
 
   # Every commit ends with its author's sign-off (CONTRIBUTING.md), from the
