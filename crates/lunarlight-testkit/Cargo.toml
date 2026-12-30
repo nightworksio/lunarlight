@@ -35,6 +35,7 @@ default = [
     "llm",
     "log",
     "mailer",
+    "markdown",
     "pace",
     "promql",
     "queue",
@@ -107,6 +108,11 @@ log = ["dep:lunarlight-log"]
 # What a mail leaves through; its tests hand a mailer the time and the bytes
 # of an id.
 mailer = ["clock", "dep:lunarlight-mailer", "rand"]
+# Whether a message a chat profile of `lunarlight-markdown` wrote could
+# mention anyone or lead anywhere it does not show, judged of the crate's
+# own `Message` and `Profile`. The oracle that judges a message handed over
+# as text needs no feature, so the crate's own tests take it without one.
+markdown = ["dep:lunarlight-markdown"]
 # A breaker kept in a store; its tests hand the breaker the time.
 pace = ["dep:jiff", "dep:lunarlight-pace"]
 # The series a store of metrics selects from, which it can answer late.
@@ -172,6 +178,7 @@ lunarlight-json = { workspace = true, optional = true }
 lunarlight-llm = { workspace = true, optional = true }
 lunarlight-log = { workspace = true, optional = true }
 lunarlight-mailer = { workspace = true, optional = true }
+lunarlight-markdown = { workspace = true, optional = true }
 lunarlight-pace = { workspace = true, optional = true }
 # How a test polls a future once, which every fake answers within.
 lunarlight-port.workspace = true

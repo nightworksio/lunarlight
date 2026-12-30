@@ -65,6 +65,11 @@ What is here:
   which makes damaged copies of good files from a seed, and asks that a
   format refuses each or gives it back unchanged, and never panics. A format
   is a `RoundTrip` to both.
+- `inert`, the oracle that judges whether a message a chat profile of
+  `lunarlight-markdown` wrote could mention anyone or lead anywhere it
+  does not show, and the hostile texts a writer is judged over. It is
+  handed a message as text and its profile as plain values, and, with
+  the `markdown` feature, a `Message` and a `Profile` of the crate's.
 - `tables`, which holds the file a crate writes its constants into for
   its twins in other languages to read, and writes it anew when asked.
 - `live`, the gate before a test that reaches a real service: it runs
