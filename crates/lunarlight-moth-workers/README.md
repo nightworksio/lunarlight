@@ -187,6 +187,11 @@ Worker is given a trigger of its own with `Worker::cron`, by the text the
 deployment writes it with: that trigger fires that job and no other, and
 the trigger of the rest leaves it alone.
 
+A job of a moment, `App::schedule_at`, is looked at by the trigger of the
+rest: each firing asks its moment, and runs it for that moment where the
+moment has come by the firing's instant. It runs no sooner than that
+firing; one that must run to the second is a Durable Object's alarm.
+
 A firing whose jobs did not all run throws, naming the jobs that failed,
 so that the platform counts it as failed; the application logged each
 failure as it happened.

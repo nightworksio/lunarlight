@@ -246,3 +246,26 @@ fn a_trigger_is_named_for_a_job_there_is_and_for_each_once() {
     let again = again.unwrap_err();
     assert_eq!((again.kind(), again.name()), ("repeated", "report"));
 }
+
+#[test]
+fn the_trigger_of_every_job_runs_a_job_of_a_moment_whose_moment_came() {
+    let moment = instant_at(7);
+    let app = app(false)
+        .schedule_at(
+            "post",
+            move |_| async move { Ok::<_, Stuck>(Some(moment)) },
+            kept,
+        )
+        .unwrap();
+    assert_eq!(answered(swept_by(&app, at(6), MINUTE)).unwrap(), Ok(0));
+    assert_eq!(answered(swept_by(&app, at(8), MINUTE)).unwrap(), Ok(1));
+    assert_eq!(ran(&app), [("post".to_owned(), moment)]);
+    // A trigger of a job's own runs that job alone, and looks at no moment.
+    let crons = nightly(&app);
+    let firing = Firing {
+        cron: "0 3 * * *",
+        milliseconds: at(9),
+    };
+    assert_eq!(answered(fire(&app, firing, &crons, MINUTE)).unwrap(), Ok(1));
+    assert_eq!(ran(&app).len(), 2);
+}

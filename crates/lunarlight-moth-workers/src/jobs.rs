@@ -95,7 +95,8 @@ pub(crate) struct Firing<'f> {
 ///
 /// The jobs `crons` names its trigger for run for the firing's instant.
 /// Where it names none, the trigger is the one of every other job, as
-/// [`swept`] says.
+/// [`swept`] says, and looks at each job of a moment: one whose moment has
+/// come by the firing's instant runs for that moment.
 ///
 /// Each job runs whether those before it failed: one job's fault is no
 /// other's.
@@ -110,6 +111,7 @@ pub(crate) async fn fire(
     let due = if named.is_empty() {
         let mut due = swept(app, until, every);
         due.retain(|(name, _)| !crons.fires(name));
+        due.extend(app.moments_due(until).await);
         due
     } else {
         let named = named.into_iter();
