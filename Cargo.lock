@@ -3967,11 +3967,11 @@ dependencies = [
 name = "lunarlight-parts"
 version = "0.0.0"
 dependencies = [
- "lunarlight-locale",
  "lunarlight-named",
  "lunarlight-problem",
  "lunarlight-secret",
  "lunarlight-testkit",
+ "lunarlight-unicode",
  "serde",
  "serde_json",
 ]

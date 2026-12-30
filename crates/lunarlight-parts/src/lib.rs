@@ -111,8 +111,9 @@ mod tables;
 #[cfg(test)]
 mod tests;
 
-/// The way a text runs, as `lunarlight-locale` answers it for a language.
-pub use lunarlight_locale::Direction;
+/// The way a text runs, `lunarlight-unicode`'s, which `lunarlight-locale`
+/// answers for a language.
+pub use lunarlight_unicode::Direction;
 
 pub use asking::{Asking, Does, State};
 pub use attribute::{Attribute, id};
