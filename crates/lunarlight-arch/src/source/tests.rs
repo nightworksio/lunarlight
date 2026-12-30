@@ -499,6 +499,18 @@ fn a_name_is_read_as_its_words_however_it_is_cased() {
         "SigningKeys",
         "secret_name_token",
         "TokenTyped",
+        "jwt",
+        "otp_code",
+        "Pin",
+        "passcode",
+        "pwd",
+        "database_dsn",
+        "code_verifier",
+        "SessionId",
+        "MasterKey",
+        "shared_keys",
+        "HmacKey",
+        "encryption_key",
     ] {
         assert!(credential(name), "{name}");
     }
@@ -513,6 +525,11 @@ fn a_name_is_read_as_its_words_however_it_is_cased() {
         "TokenType",
         "issued_token_type",
         "ApiKeyName",
+        "Spinner",
+        "pinned_to",
+        "Session",
+        "SessionIdName",
+        "MasterKeyType",
     ] {
         assert!(!credential(name), "{name}");
     }
