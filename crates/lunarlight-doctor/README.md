@@ -85,10 +85,6 @@ std::process::exit(report.exit_code(ExitCodes::FAILURES).into());
   `Report::set_extension_checked`, which keeps an application's own
   object only once a `lunarlight_redact::Gate` finds none of the
   secrets it holds in it, and `ExtensionError`, why it did not.
-- With the `testing` feature, which is off by default, `testing::Fixed`,
-  a check that answers the finding it is made with and counts how often
-  it was asked, and `testing::Never`, one that never answers, for a
-  crate whose tests run checks through what it builds of them.
 
 ## The format
 

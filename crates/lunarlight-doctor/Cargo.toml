@@ -35,11 +35,6 @@ problem = ["dep:lunarlight-problem"]
 # only once a `lunarlight_redact::Gate` finds none of its secrets in it.
 # Off by default, so that taking this crate never brings in the redactor.
 redact = ["dep:lunarlight-redact"]
-# A check that answers the finding it is made with and counts how often it
-# was asked, and one that never answers, for a crate whose tests run checks
-# through what it builds of them. Off by default, as no build that ships
-# takes them.
-testing = []
 
 [dependencies]
 # The escapes of a workflow command, the text a step's summary quotes and
@@ -94,8 +89,9 @@ schemars.workspace = true
 # take (src/schema.rs).
 lunarlight-schema.workspace = true
 # A future polled once, for the tests of checks that answer at once or never,
-# and the tables the twins read, written.
-lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
+# the fake check those tests run from `tests/`, and the tables the twins
+# read, written.
+lunarlight-testkit = { workspace = true, features = ["doctor", "tables", "vectors"] }
 
 # Every vector holds the output of all seven renderers, and the SARIF log is
 # held to its schema, so both need the renderers for a CI.
