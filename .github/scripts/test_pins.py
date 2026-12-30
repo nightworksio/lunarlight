@@ -424,6 +424,7 @@ class DataFiles(unittest.TestCase):
             ("crates/lunarlight-messageformat/data/laravel.txt", "laravel-message-selector"),
             ("crates/lunarlight-messageformat/data/locales.txt", "cldr"),
             ("crates/lunarlight-unicode/data/alphabetic.txt", "unicode"),
+            ("crates/lunarlight-unicode/data/escaped.txt", "unicode"),
             ("crates/lunarlight-unicode/data/grapheme-break-test.txt", "unicode"),
             ("crates/lunarlight-unicode/data/graphemes.txt", "unicode"),
             ("crates/lunarlight-unicode/data/idna.txt", "unicode"),
