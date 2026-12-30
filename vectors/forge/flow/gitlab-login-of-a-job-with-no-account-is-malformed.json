@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-login-of-a-job-with-no-account-is-malformed",
+  "input": {
+    "forge": "gitlab",
+    "token": {
+      "job": "t0ken"
+    },
+    "call": {
+      "login": {}
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"id\": 8, \"status\": \"running\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

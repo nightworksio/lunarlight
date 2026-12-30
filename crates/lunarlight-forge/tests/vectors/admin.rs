@@ -38,7 +38,8 @@
 //!   "permissions", "project", "group" }`, and `expires` a day,
 //!   `YYYY-MM-DD`, or `null`.
 //! - `identity` `{}`, written `{ "id", "login", "name", "email" }`, `name`
-//!   and `email` each `null` where the account has none that is read.
+//!   and `email` each `null` where the account has none that is read;
+//!   `login` `{}`, written `{ "id", "login", "name" }`.
 //! - `own_access` `{}` finds a level's name; `permission`: a login, and
 //!   `member_access`: an account's id, each written `{ "level", "said" }`;
 //!   `user_id`: a login, finding its id.
@@ -67,7 +68,7 @@
 use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_forge::{
     AccessLevel, ActionsPermissions, ActionsSecret, AllowedActions, AppInfo, Error, GranularScope,
-    Hook, HookConfig, HookEvent, Identity, Integration, Membership, NamespaceKind, NewHook,
+    Hook, HookConfig, HookEvent, Identity, Integration, Login, Membership, NamespaceKind, NewHook,
     OwnedRepository, Owner, Permission, Repository, RepositoryOrder, RepositoryProperties,
     SelectedActions, Team, TokenInfo, Validators, Variable, WorkflowPermissions,
 };
@@ -260,6 +261,7 @@ fn hooks_and_access(
             }
             "token_self" => got(api.token_self()?, token),
             "identity" => made(api.identity(), identity),
+            "login" => made(api.login(), login),
             "own_access" => got(repository.own_access(), |level: &AccessLevel| {
                 json!(level.name())
             }),
@@ -451,6 +453,10 @@ fn identity(found: &Identity) -> Json {
         "id": found.id(), "login": found.login(), "name": found.name(),
         "email": found.email(),
     })
+}
+
+fn login(found: &Login) -> Json {
+    json!({ "id": found.id(), "login": found.login(), "name": found.name() })
 }
 
 fn permission(found: &Permission) -> Json {

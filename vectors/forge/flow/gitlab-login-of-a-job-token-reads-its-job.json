@@ -1,0 +1,50 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-login-of-a-job-token-reads-its-job",
+  "input": {
+    "forge": "gitlab",
+    "token": {
+      "job": "t0ken"
+    },
+    "call": {
+      "login": {}
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"id\": 8, \"status\": \"running\", \"ref\": \"main\", \"user\": {\"id\": 7, \"username\": \"ana\", \"name\": \"\", \"state\": \"active\"}, \"pipeline\": {\"id\": 6}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "id": 7,
+        "login": "ana",
+        "name": null
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/job",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/json"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ],
+            [
+              "JOB-TOKEN",
+              "t0ken"
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "component": "forge",
+  "case": "flow/github-login-alone",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "t0ken"
+    },
+    "call": {
+      "login": {}
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"login\": \"octocat\", \"id\": 583231, \"type\": \"User\", \"name\": \"The Octocat\", \"email\": \"public@example.com\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "id": 583231,
+        "login": "octocat",
+        "name": "The Octocat"
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/user",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/vnd.github+json"
+            ],
+            [
+              "X-GitHub-Api-Version",
+              "2022-11-28"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ],
+            [
+              "Authorization",
+              "Bearer t0ken"
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}
