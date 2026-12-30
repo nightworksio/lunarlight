@@ -39,9 +39,10 @@ each extractor says what it needs.
   a host's connections name what they read, as the section below says, and an
   application that lacks it does not start.
 - **A need of the route's own.** `Need::parameter(name)` is met by the
-  route's whole template, a group's prefix among it. A verified delivery,
-  a stream of events and a WebSocket are given by `App::webhook`,
-  `App::events` and `App::socket`, each to the routes it adds.
+  route's whole template, a group's prefix among it. A stream of events
+  and a WebSocket are given by `App::events` and `App::socket`, and a
+  verified delivery by `moth-webhook`'s `app.webhook`, each to the routes
+  it adds.
 - **A fault.** `Need::fault(why)` is met by nothing: what is taken cannot
   be made, such as a body of a type that has no schema.
 - **When it is asked.** An extractor is asked once, as its route is added,
@@ -53,9 +54,11 @@ each extractor says what it needs.
   `Wiring::keeping` puts beside each request of its route. It is the
   route's, and no state of the process.
 
-What a feature crate's middleware gives is a need too. `Sending`, the
-webhooks a handler writes, needs `app.run_webhooks` of `moth-webhook`: the
-route builds without it, and what it wrote would wait for ever.
+A part a feature crate keeps meets a need too: `Need::kept::<F>` is met
+where the application keeps a part of the type `F`, and nothing is put
+beside a request for it. `Sending`, the webhooks a handler writes and the
+context holds, needs the mark `app.run_webhooks` of `moth-webhook` keeps:
+the route builds without it, and what it wrote would wait for ever.
 
 A parameter is taken by a type that names it, a `Param<P>` whose `P` says
 its name and what its value is read as. `Path` hands over whatever the

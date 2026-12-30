@@ -214,7 +214,7 @@ application on any host.
 - [Routing and handlers](moth/routing.md), [auth](moth/auth.md),
   [sign-in](moth/sign-in.md),
   [queues](moth/queues.md), [workflows](moth/workflows.md),
-  [webhooks that go out](moth/webhooks.md),
+  [webhooks](moth/webhooks.md),
   [SQL](moth/sql.md), [from an ORM to SQL](moth/from-an-orm.md), [events and sockets](moth/streams.md).
 - [Contracts and clients](moth/contracts.md),
   [commands](moth/commands.md), [observing](moth/observing.md),

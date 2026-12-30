@@ -128,7 +128,7 @@ See the [crate README](../../crates/lunarlight-webhook/README.md),
 [the spec](../spec/l2.md) and [`vectors/webhook`](../../vectors/webhook).
 
 A Moth application verifies a delivery before its handler with
-`App::webhook`: [routing](../moth/routing.md#inbound-webhooks).
+`app.webhook` of `lunarlight-moth-webhook`: [webhooks](../moth/webhooks.md#webhooks-that-come-in).
 
 ## `cloudevents`
 

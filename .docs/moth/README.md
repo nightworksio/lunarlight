@@ -149,8 +149,8 @@ assert_eq!(response.body(), b"Buy milk");
 - [The reader's language](languages.md): pages, mails, refusals and problems
   in the language a request asks for.
 - [Queues](queues.md), [workflows](workflows.md) and [SQL](sql.md).
-- [Webhooks that go out](webhooks.md): events sent to your subscribers,
-  signed and tried again.
+- [Webhooks](webhooks.md): events sent to your subscribers, signed and
+  tried again, and deliveries to you, verified.
 - [From an ORM to SQL](from-an-orm.md): finding, filtering, relations,
   N+1, transactions, pages and factories, each as a statement.
 - [Events and sockets](streams.md): server-sent events and the
