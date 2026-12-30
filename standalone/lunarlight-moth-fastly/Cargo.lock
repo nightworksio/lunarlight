@@ -513,6 +513,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "lunarlight-audit"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-clock",
+ "lunarlight-encoding",
+ "lunarlight-json",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-shown",
+ "lunarlight-store",
+]
+
+[[package]]
 name = "lunarlight-aws"
 version = "0.0.0"
 dependencies = [
@@ -573,6 +586,16 @@ dependencies = [
  "lunarlight-said",
  "lunarlight-schema",
  "lunarlight-trace",
+]
+
+[[package]]
+name = "lunarlight-codegen"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-named",
+ "lunarlight-schema",
+ "lunarlight-shown",
+ "lunarlight-unicode",
 ]
 
 [[package]]
@@ -795,6 +818,7 @@ name = "lunarlight-moth"
 version = "0.0.0"
 dependencies = [
  "http",
+ "lunarlight-audit",
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-doctor",
@@ -840,6 +864,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-moth-contract"
+version = "0.0.0"
+dependencies = [
+ "http",
+ "lunarlight-codegen",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-moth",
+ "lunarlight-port",
+ "lunarlight-problem",
+ "lunarlight-said",
+ "lunarlight-schema",
+ "lunarlight-typed",
+]
+
+[[package]]
 name = "lunarlight-moth-fastly"
 version = "0.0.0"
 dependencies = [
@@ -854,6 +894,7 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-moth",
  "lunarlight-moth-auth",
+ "lunarlight-moth-contract",
  "lunarlight-moth-files",
  "lunarlight-moth-queue",
  "lunarlight-port",
@@ -866,6 +907,9 @@ dependencies = [
  "lunarlight-store",
  "lunarlight-store-fastly-kv",
  "lunarlight-token",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -1173,6 +1217,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-typed"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-codegen",
+ "lunarlight-json",
+ "lunarlight-named",
+ "lunarlight-said",
+ "lunarlight-schema",
+]
+
+[[package]]
 name = "lunarlight-unicode"
 version = "0.0.0"
 
@@ -1253,6 +1308,12 @@ name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
+
+[[package]]
+name = "pin-project-lite"
+version = "0.2.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "portable-atomic"
@@ -1573,6 +1634,27 @@ checksum = "abc840c238154d58f9e86b2792261edfde565a17696e1cda1a449de27979801a"
 dependencies = [
  "displaydoc",
  "zerovec",
+]
+
+[[package]]
+name = "tokio"
+version = "1.54.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f7702d3d4e86c25d85d951165f46c3ca888d603a63ed730268bec62f60d67312"
+dependencies = [
+ "pin-project-lite",
+ "tokio-macros",
+]
+
+[[package]]
+name = "tokio-macros"
+version = "2.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "78773a2a397f451582ce068015985c33193cf6dea8b74d2a639fe457b2f07b0e"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]
