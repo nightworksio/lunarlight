@@ -18,7 +18,7 @@ use crate::outward::Inward;
 use crate::pins::PinListFault;
 use crate::proxy::{NotAProxy, ProxyFault};
 use crate::resolver::Unresolved;
-use crate::tunnel::Refused;
+use crate::tunnel::{Refused, looked_up};
 
 /// What to do about a refusal of the policy.
 fn instead(why: &Inward) -> Sentence<'static> {
@@ -161,7 +161,9 @@ impl Explain for NotALogin {
 
 /// The same sentence as the answer's body, which never names an internal
 /// address nor what a resolver said, with what to do about it. A refusal of
-/// the policy is told what to do as the policy's own refusal is.
+/// the policy for what the host stands for is told one thing to do whatever
+/// it stood for, as its answer is; another is told what to do as the
+/// policy's own refusal is.
 impl Explain for Refused {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
@@ -178,6 +180,7 @@ impl Explain for Refused {
             Self::HostHeader => explained::explained_tunnel_host_header(),
             Self::Content => explained::explained_tunnel_content(),
             Self::UnlistedPort { .. } => explained::explained_tunnel_unlisted_port(),
+            Self::Inward(why) if looked_up(why) => explained::explained_tunnel_refused(),
             Self::Inward(why) => instead(why),
             Self::Unreached => explained::explained_tunnel_unreached(),
             Self::TimedOut => explained::explained_tunnel_timed_out(),
@@ -562,19 +565,28 @@ mod tests {
             assert_eq!(problem.todo(), todo, "{refused:?}");
         }
         // What the resolver said is no more in the problem than in the
-        // answer: it may name the network's nameservers.
-        let unresolved = Refused::Inward(Inward::Unresolved(Unresolved::new("ns1.corp")));
-        let problem = unresolved.explain(INWARD);
-        assert_eq!(
-            problem.what(),
-            "The tunnel was not opened: the tunnel's host could not be looked up."
-        );
-        assert_eq!(problem.detail(), None);
-        assert_eq!(
-            problem.todo(),
-            "Check the name, and that names can be looked up from here."
-        );
-        assert!(!format!("{problem:?}").contains("ns1.corp"));
+        // answer: it may name the network's nameservers. Nor what the host
+        // stands for: each refusal for it is explained alike.
+        let address = IpAddr::from([10, 0, 0, 7]);
+        for refused in [
+            Refused::Inward(Inward::Unresolved(Unresolved::new("ns1.corp"))),
+            Refused::Inward(Inward::Nowhere),
+            Refused::Inward(Inward::Internal(address)),
+            Refused::Inward(Inward::Own(address)),
+        ] {
+            let problem = refused.explain(INWARD);
+            assert_eq!(
+                problem.what(),
+                "The tunnel was not opened: the tunnel may not be opened to that host."
+            );
+            assert_eq!(problem.detail(), None);
+            assert_eq!(
+                problem.todo(),
+                "Ask for a host on the internet that the policy lets a tunnel reach."
+            );
+            assert!(!format!("{problem:?}").contains("ns1.corp"));
+            assert!(!format!("{problem:?}").contains("10.0.0.7"));
+        }
     }
 
     #[test]

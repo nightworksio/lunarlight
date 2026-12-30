@@ -399,11 +399,13 @@ impl<C, R: Resolver> Egress<C, R> {
 /// Why a tunnel is not opened, and the answer that says so.
 ///
 /// Each says it by its kind and its status, and its answer's body says it
-/// in a sentence: never the internal address a host stands for, as
-/// [`Inward`] never says it, nor what the resolver said of a name it could
-/// not look up, which may name the network's nameservers, since whoever
-/// asked for the tunnel would learn the network's layout from it one name
-/// at a time.
+/// in a sentence. A refusal that came of what the host stands for, an
+/// internal address, one of this host's own, none or a name the resolver
+/// could not look up, is answered alike, `403` and one sentence, and only
+/// [`kind`](Self::kind) tells them apart, for the proxy's own log: whoever
+/// asked for the tunnel would otherwise learn which names stand for the
+/// network's inside, one name at a time, and what the resolver said may
+/// name the network's nameservers.
 #[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Refused {
@@ -528,10 +530,10 @@ impl Refused {
     }
 
     /// The status it is answered with: `400` for a request written wrong,
-    /// `403` for a tunnel that may not go where it asks, `502` where the
-    /// host stands for nothing that can be reached, and `504` where it did
-    /// not answer in time; `405`, `407`, `408`, `431` and `505` as HTTP
-    /// names them.
+    /// `403` for a tunnel that may not go where it asks, whatever its host
+    /// stands for, `502` where the connection to a host it may go to
+    /// failed, and `504` where that host did not answer in time; `405`,
+    /// `407`, `408`, `431` and `505` as HTTP names them.
     #[must_use]
     pub const fn status(&self) -> u16 {
         match self {
@@ -551,13 +553,15 @@ impl Refused {
                 | Inward::Unlisted(_)
                 | Inward::Cleartext
                 | Inward::Own(_)
-                | Inward::Misdirected(_),
+                | Inward::Misdirected(_)
+                | Inward::Unresolved(_)
+                | Inward::Nowhere,
             ) => 403,
             Self::Method => 405,
             Self::Login => 407,
             Self::Late => 408,
             Self::TooLong => 431,
-            Self::Unreached | Self::Inward(Inward::Unresolved(_) | Inward::Nowhere) => 502,
+            Self::Unreached => 502,
             Self::TimedOut => 504,
             Self::Version => 505,
         }
@@ -599,19 +603,32 @@ const fn reason(status: u16) -> &'static str {
     }
 }
 
+/// Whether the policy refused it for what the host stands for, which the
+/// client is not told: an address inside or one of this host's own, none,
+/// or no answer from the resolver.
+pub(crate) const fn looked_up(why: &Inward) -> bool {
+    matches!(
+        why,
+        Inward::Internal(_) | Inward::Own(_) | Inward::Nowhere | Inward::Unresolved(_)
+    )
+}
+
 impl Refused {
-    /// What it says to the client, who may read all of it: a resolver's own
-    /// words may name the network's nameservers or its search domains, which
-    /// the client is not to learn, so a refusal that holds them says that
-    /// the host could not be looked up.
+    /// What it says to the client, who may read all of it. A refusal for
+    /// what the host stands for says one sentence whatever it stood for,
+    /// and any refusal whose words are not all public says the same: the
+    /// client is not to learn the network's inside, its nameservers or its
+    /// search domains.
     pub(crate) fn sentence(&self) -> Sentence<'_> {
-        match Sentence::of(self.whole()) {
-            Some(said) => said,
-            None => messages::tunnel_unresolved(),
-        }
+        let said = match self {
+            Self::Inward(why) if looked_up(why) => None,
+            _ => Sentence::of(self.whole()),
+        };
+        said.unwrap_or(messages::tunnel_refused())
     }
 
-    /// What it says, with the words of the resolver where there are any.
+    /// What it says, before the words the client may not read are left
+    /// out.
     fn whole(&self) -> Message<'_> {
         match self {
             Self::Head => messages::tunnel_head(),

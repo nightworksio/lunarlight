@@ -268,10 +268,10 @@ message = "naar die poort wordt geen tunnel geopend"
 state = "reviewed"
 source = "6e0bdcb7dde6dd84"
 
-[tunnel.unresolved]
-message = "de host van de tunnel kon niet worden opgezocht"
-state = "reviewed"
-source = "6369bb9e8688dc2f"
+[tunnel.refused]
+message = "de tunnel mag niet naar die host worden geopend"
+state = "draft"
+source = "20c7dd1bfde8af4b"
 
 [tunnel.inward]
 message = "de tunnel mag niet worden geopend: {$reason}"
@@ -572,6 +572,11 @@ source = "435c5efc00db2028"
 message = "Vraag om een poort die in het beleid staat, of zet de poort erin als die bereikt hoort te worden."
 state = "reviewed"
 source = "3a9e206846d252e4"
+
+[explained.tunnel.refused]
+message = "Vraag om een host op het internet waar het beleid een tunnel heen laat gaan."
+state = "draft"
+source = "9285e9a1a51fb9c4"
 
 [explained.tunnel.misdirected]
 message = "Controleer de URL van het verzoek: een geheim gaat alleen naar de hosts waaraan de code die het leest het bindt, en over HTTPS, tenzij die code onversleuteld HTTP toestaat."

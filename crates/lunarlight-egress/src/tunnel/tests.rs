@@ -328,9 +328,9 @@ fn each_refusal_has_its_kind_and_status() {
         (
             Refused::Inward(Inward::Unresolved(Unresolved::new("no answer"))),
             "unresolved",
-            502,
+            403,
         ),
-        (Refused::Inward(Inward::Nowhere), "nowhere", 502),
+        (Refused::Inward(Inward::Nowhere), "nowhere", 403),
         (Refused::Inward(Inward::Internal(address)), "internal", 403),
         (
             Refused::Inward(Inward::SpecialUse("local")),
@@ -402,13 +402,54 @@ fn an_answer_never_names_the_internal_address_a_host_stands_for() {
     let inside = Refused::Inward(Inward::Internal(IpAddr::from([10, 0, 0, 7])));
     let answer = String::from_utf8(inside.answer()).unwrap();
     assert!(!answer.contains("10.0.0.7"), "{answer}");
-    assert!(answer.ends_with(
-        "the tunnel may not be opened: its host stands for an address that is not on the internet"
-    ));
+    assert!(answer.ends_with("\r\n\r\nthe tunnel may not be opened to that host"));
     assert_eq!(
         lunarlight_said::Says::said(&inside).json(),
-        r#"{"id":"egress.tunnel.inward","arguments":{"reason":{"id":"egress.inward.internal","arguments":{}}}}"#
+        r#"{"id":"egress.tunnel.refused","arguments":{}}"#
     );
+}
+
+#[test]
+fn every_refusal_for_what_a_host_stands_for_is_answered_alike() {
+    // A client that could tell these apart would learn which names stand
+    // for the network's inside, one name at a time. The proxy's log tells
+    // them apart by their kind.
+    let address = IpAddr::from([10, 0, 0, 7]);
+    let alike = [
+        Refused::Inward(Inward::Internal(address)),
+        Refused::Inward(Inward::Own(address)),
+        Refused::Inward(Inward::Nowhere),
+        Refused::Inward(Inward::Unresolved(Unresolved::new("no answer"))),
+    ];
+    let answer = alike[0].answer();
+    let kinds: Vec<_> = alike.iter().map(Refused::kind).collect();
+    assert_eq!(kinds, ["internal", "own", "nowhere", "unresolved"]);
+    for refused in &alike {
+        assert_eq!(refused.answer(), answer, "{refused:?}");
+        assert_eq!(
+            refused.to_string(),
+            "the tunnel may not be opened to that host"
+        );
+    }
+    assert!(
+        String::from_utf8(answer)
+            .unwrap()
+            .starts_with("HTTP/1.1 403 Forbidden\r\n")
+    );
+    // What the client chose, the name or the port, is told as it is.
+    for (refused, said) in [
+        (
+            Refused::Inward(Inward::SpecialUse("local")),
+            "the tunnel may not be opened: its host is a special-use name, which leads nowhere on the internet",
+        ),
+        (
+            Refused::Inward(Inward::Cleartext),
+            "the tunnel may not be opened: ",
+        ),
+    ] {
+        assert!(refused.to_string().starts_with(said), "{refused}");
+        assert_ne!(refused.answer(), alike[0].answer(), "{refused:?}");
+    }
 }
 
 #[test]
@@ -418,15 +459,12 @@ fn an_answer_never_says_what_the_resolver_said() {
     let answer = String::from_utf8(refused.answer()).unwrap();
     assert!(!answer.contains("10.0.0.53"), "{answer}");
     assert!(!answer.contains("corp.internal"), "{answer}");
-    assert!(
-        answer.starts_with("HTTP/1.1 502 Bad Gateway\r\n"),
-        "{answer}"
-    );
-    assert!(answer.ends_with("\r\n\r\nthe tunnel's host could not be looked up"));
+    assert!(answer.starts_with("HTTP/1.1 403 Forbidden\r\n"), "{answer}");
+    assert!(answer.ends_with("\r\n\r\nthe tunnel may not be opened to that host"));
     assert_eq!(refused.kind(), "unresolved");
     assert_eq!(
         lunarlight_said::Says::said(&refused).json(),
-        r#"{"id":"egress.tunnel.unresolved","arguments":{}}"#
+        r#"{"id":"egress.tunnel.refused","arguments":{}}"#
     );
 }
 
