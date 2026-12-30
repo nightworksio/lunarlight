@@ -12,7 +12,8 @@
 //!   dependency.
 //! - [`manifests`] reads every crate's `Cargo.toml`, and what lies beside
 //!   it: a dependency declared outside `[workspace.dependencies]`, and a
-//!   `clippy.toml` of a crate's own that the table does not allow.
+//!   `clippy.toml` of a crate's own that the table does not allow, or that
+//!   is not what [`clippy`] writes from the workspace's and the crate's row.
 //! - [`lints`] reads the lints a manifest sets, for the crates that cannot
 //!   inherit the root's: each sets every one of them as strictly.
 //! - [`source`] reads every `src/` as tokens: lint suppressions, the ways
@@ -93,6 +94,7 @@
 #![forbid(unsafe_code)]
 
 pub mod affected;
+pub mod clippy;
 pub mod graph;
 pub mod kinds;
 pub mod layout;
