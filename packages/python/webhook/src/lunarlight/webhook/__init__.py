@@ -80,40 +80,10 @@ VERSION: Final = "0.0.0"
 
 lunarlight_native.require("webhook", VERSION)
 
-VENDORS: Final = (
-    "booking_experts",
-    "calendly",
-    "discord",
-    "forgejo_gitea",
-    "github",
-    "gitlab",
-    "gitlab_token",
-    "google_ads",
-    "hubspot",
-    "leat",
-    "linkedin",
-    "mailchimp",
-    "matrix_appservice",
-    "meta",
-    "mollie",
-    "pipedrive",
-    "plug_and_pay",
-    "resos",
-    "shopify",
-    "slack",
-    "standard_webhooks",
-    "standard_webhooks_asymmetric",
-    "stripe",
-    "tally",
-    "trengo",
-    "twilio",
-    "typeform",
-    "webinargeek",
-    "weeztix",
-    "woocommerce",
-    "zapier",
-)
-"""The vendors whose schemes the engine knows, by name."""
+VENDORS: Final[tuple[str, ...]] = tuple(json.loads(native.webhook_vendors()))
+"""The vendors whose schemes the engine knows, by name: asked of the engine
+once, as the package is read, and kept, so the list is the catalogue's
+whatever vendor a build adds."""
 
 MOST_SIGNATURES: Final = 16
 """The most signatures of one delivery that are tried, and the most a
