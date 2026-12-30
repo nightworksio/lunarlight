@@ -47,6 +47,11 @@ call at a time. A handle that holds something of the engine's, such as a
 redactor, is freed when the garbage collector finds it unreachable, or at
 once by its `Close`.
 
+Its memory grows to 256 MiB at most, and never past it, so one large
+untrusted input cannot grow the process toward the 4 GiB the engine could
+address. An input past it is a fault, and the next call is answered as
+before.
+
 Compiling it takes 0.7 s on four cores and 1.7 on one, whichever packages a
 program uses. `engine.Start()` does it ahead, for a server that would rather
 wait while it starts than at its first request.
