@@ -215,3 +215,47 @@ def test_threads_share_a_recorder_whose_clock_lets_another_run() -> None:
 
     at_once([send, send, send])
     assert len(recorder.cassette().exchanges()) == 60
+
+
+def test_how_long_an_answer_took_is_read_once_the_client_has_answered() -> None:
+    read: list[datetime] = []
+
+    def clock() -> datetime:
+        read.append(datetime.fromtimestamp(1_797_000_000 + 0.25 * len(read), UTC))
+        return read[-1]
+
+    recorder = Recorder(fine, timing=True, clock=clock)
+    recorder.send(SIGNED)
+    [exchange] = recorder.cassette().exchanges()
+    assert exchange.latency_ms == 250
+
+
+def test_a_clock_that_raises_dates_the_recording_at_the_first_instant() -> None:
+    def clock() -> datetime:
+        raise RuntimeError("no time")
+
+    recorder = Recorder(fine, timing=True, clock=clock)
+    recorder.send(SIGNED)
+    cassette = recorder.cassette()
+    assert len(cassette.exchanges()) == 1
+    assert (cassette.recorded_at() or "").startswith("-009999-")
+
+
+def test_a_clock_that_calls_back_into_its_own_recorder_waits_for_nothing() -> None:
+    inside: list[Recorder] = []
+
+    def clock() -> datetime:
+        if inside:
+            inside.pop().cassette()
+        return at_nine()
+
+    recorder = Recorder(fine, clock=clock)
+    inside.append(recorder)
+
+    def send() -> None:
+        recorder.send(SIGNED)
+        inside.append(recorder)
+        recorder.cassette()
+
+    at_once([send], seconds=10)
+    assert len(recorder.cassette().exchanges()) == 1
