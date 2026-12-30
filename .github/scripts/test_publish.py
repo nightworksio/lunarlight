@@ -104,6 +104,15 @@ class Workflow(unittest.TestCase):
         self.assertIn("run: .github/scripts/publishes.sh pypi\n", pypi)
         self.assertNotIn("Do Not Upload", RELEASE)
 
+    def test_each_python_distribution_is_uploaded_by_a_job_and_none_says_it_may_not_be(self):
+        listed = re.search(r"(?m)^        package: \[(.+)\]$", RELEASE).group(1).split(", ")
+        packages = sorted(path.parent.name for path in (ROOT / "packages/python").glob("*/pyproject.toml"))
+        self.assertEqual(sorted(listed), sorted(["native", *packages]))
+        for path in [ROOT / "bindings/python/pyproject.toml",
+                     *[(ROOT / "packages/python" / name / "pyproject.toml") for name in packages]]:
+            with self.subTest(path=str(path.relative_to(ROOT))):
+                self.assertNotIn("Private ::", path.read_text())
+
 
 class Scratch(unittest.TestCase):
     def setUp(self):

@@ -1,8 +1,5 @@
 # lunarlight-native, the wheel of the engines every Python package of
-# Lunarlight is a layer over, built by maturin from this crate. Nothing is
-# published before 0.1.0 (SPEC 1.5): `Private :: Do Not Upload` is a
-# classifier PyPI refuses to take, and release.yml uploads nothing while a
-# package says it.
+# Lunarlight is a layer over, built by maturin from this crate.
 [build-system]
 requires = ["maturin>=1.16,<2"]
 build-backend = "maturin"
@@ -16,7 +13,6 @@ requires-python = ">=3.11"
 license = "MIT OR Apache-2.0"
 authors = [{ name = "NightWorksIO" }]
 classifiers = [
-  "Private :: Do Not Upload",
   "Programming Language :: Python :: 3",
   "Programming Language :: Rust",
   "Typing :: Typed",
