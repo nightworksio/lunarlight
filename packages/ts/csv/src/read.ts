@@ -8,7 +8,7 @@ import {
     type Encoding,
 } from '@nightworksio/lunarlight-lines';
 
-import { CsvError, type Reason, decodeRefused } from './error.ts';
+import { CsvError, type Kind, decodeRefused } from './error.ts';
 import { Limits } from './limits.ts';
 import type { Delimiter } from './write.ts';
 
@@ -354,7 +354,7 @@ function here(state: Cutting): readonly [number, number] {
  */
 function refusal(
     state: Cutting,
-    kind: Reason,
+    kind: Kind,
     most: number | undefined,
     [at, line]: readonly [number, number],
 ): CsvError {

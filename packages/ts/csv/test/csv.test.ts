@@ -61,7 +61,7 @@ test("the bounds, signs, delimiters, mark and kinds are the crate's own", () => 
         MOST_ROW_BYTES,
         SIGNS,
     });
-    expect(kinds).toEqual(KINDS);
+    expect(kinds).toEqual(KINDS.map((kind) => [kind, says(kind)]));
     expect(says('unclosed')).toBe('a quoted cell has no closing quote');
 });
 
