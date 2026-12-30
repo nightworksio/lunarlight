@@ -6,6 +6,7 @@ namespace Lunarlight\Native\Tests;
 
 use ArgumentCountError;
 use Closure;
+use Lunarlight\Tests\Support\Said;
 use Lunarlight\Webhook\Unsigned;
 use Lunarlight\Webhook\UnsignedReason;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -26,6 +27,7 @@ final class WebhookUnsignedTest extends TestCase
             self::assertInstanceOf(RuntimeException::class, $unsigned);
             self::assertSame($reason, $unsigned->reason);
             self::assertSame($reason->message(), $unsigned->getMessage());
+            self::assertContains("webhook.unsigned.{$reason->value}", Said::ids($unsigned->said()));
             self::assertNull($unsigned->getPrevious());
         }
         self::assertTrue((new ReflectionClass(Unsigned::class))->isFinal());

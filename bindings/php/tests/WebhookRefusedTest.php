@@ -7,6 +7,7 @@ namespace Lunarlight\Native\Tests;
 use ArgumentCountError;
 use Closure;
 use Exception;
+use Lunarlight\Tests\Support\Said;
 use Lunarlight\Webhook\Reason;
 use Lunarlight\Webhook\Refused;
 use Lunarlight\Webhook\Timing;
@@ -93,6 +94,7 @@ final class WebhookRefusedTest extends TestCase
             }
         }
         self::assertSame(Reason::Missing, $refused->reason);
+        self::assertSame(['id' => 'webhook.refused.missing', 'arguments' => ['what' => 'x']], $refused->said());
     }
 
     public function testWhatAStoreThrewIsWithheldInTheRefusalAndTheOneBeforeIt(): void
@@ -105,6 +107,8 @@ final class WebhookRefusedTest extends TestCase
         self::assertInstanceOf(RuntimeException::class, $before);
         self::assertSame($refused->what, $before->getMessage());
         self::assertStringNotContainsString('hunter2', (string) $refused);
+        self::assertContains('webhook.refused.unkept', Said::ids($refused->said()));
+        self::assertStringNotContainsString('redis', (string) json_encode($refused->said()));
     }
 
     /** @return iterable<string, array{Closure(): mixed, class-string<Throwable>}> */

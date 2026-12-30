@@ -89,7 +89,11 @@ impl Refused {
             timing,
             explanation: Explanation::of(failure),
         };
-        Made::new(fields, failure.message.as_str()).thrown()
+        Made {
+            said: failure.said.as_deref().cloned(),
+            ..Made::new(fields, failure.message.as_str())
+        }
+        .thrown()
     }
 }
 
@@ -132,7 +136,7 @@ pub(crate) fn unkept(failed: &ZendObject) -> Result<Made<Refused>, PhpException>
             explanation: Explanation::of(&refusal),
         },
         message: refusal.message,
-        said: None,
+        said: refusal.said.map(|said| *said),
         previous: Some(previous),
     })
 }
@@ -205,7 +209,7 @@ extern "C" fn construct_refused(call: &mut ExecuteData, _: &mut Zval) {
                     explanation: Explanation::of(&refusal),
                 },
                 message: refusal.message,
-                said: None,
+                said: refusal.said.map(|said| *said),
                 previous,
             })
         })();

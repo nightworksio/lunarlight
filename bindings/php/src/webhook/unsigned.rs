@@ -48,7 +48,10 @@ impl Unsigned {
             reason,
             explanation,
         };
-        Made::new(fields, failure.message.as_str())
+        Made {
+            said: failure.said.as_deref().cloned(),
+            ..Made::new(fields, failure.message.as_str())
+        }
     }
 
     /// The same, to be thrown.
