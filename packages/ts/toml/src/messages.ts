@@ -49,6 +49,16 @@ export function kindKeyExists(): said.Message {
     return new said.Message('toml.kind.key_exists', 'the table has that key already');
 }
 
+/** A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it. */
+export function kindNoSource(): said.Message {
+    return new said.Message('toml.kind.no_source', 'the path in the file to take from names no value');
+}
+
+/** A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it. */
+export function kindSourceMismatch(): said.Message {
+    return new said.Message('toml.kind.source_mismatch', 'the path in the file to take from steps into a value of another kind');
+}
+
 /** TOML is a way to write settings as text, a setting on each line. */
 export function reasonToml(): said.Message {
     return new said.Message('toml.reason.toml', 'the TOML reader refuses the file');

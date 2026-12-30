@@ -22,6 +22,18 @@ import { dottedKey, TomlValue } from './value.ts';
 import type { Document } from './walk.ts';
 
 /**
+ * The kinds a path is refused as where it names nothing, and where it steps into a value of
+ * another kind.
+ */
+type Missed = readonly ['no_path' | 'no_source', 'mismatch' | 'source_mismatch'];
+
+/** Those of a path of this file. */
+const PATH: Missed = ['no_path', 'mismatch'];
+
+/** Those of a path of the file a section is spliced from, whose place is in that file's text. */
+const SOURCE: Missed = ['no_source', 'source_mismatch'];
+
+/**
  * A TOML file: its text, and the tables, keys and values in it, edited one edit after another,
  * each made on the file as the ones before it left it.
  *
@@ -646,20 +658,22 @@ export class Toml {
      *
      * A last line with no line end is given the file's.
      *
-     * @throws {TomlError} `no_path` and `mismatch` as for {@link Toml.set}, about `from` and in its
-     * text, where `from` has no table at `fromPath`, and `mismatch` where what it names is no table
-     * a header opens and no item of an array of tables. As for {@link Toml.set} about this file
-     * where `path` is empty or steps into a value of another kind, and `mismatch` where it names a
-     * value that is neither a table a header can open nor an array of tables, or is within one, an
-     * inline table, a table dotted keys write or an array, which no header can open. The bounds
-     * of the limits this file was read within over the file it would make, and a refusal of what it
-     * would make as {@link Toml.read} refuses a file, at its place in that text.
+     * @throws {TomlError} `no_source` and `source_mismatch`, where {@link Toml.set} would refuse
+     * `fromPath` as `no_path` and `mismatch`, about `from` and in its text, and `source_mismatch`
+     * where what it names is no table a header opens and no item of an array of tables: kinds of
+     * their own, so that a caller knows which of the two files the place is in. As for
+     * {@link Toml.set} about this file where `path` is empty or steps into a value of another kind,
+     * and `mismatch` where it names a value that is neither a table a header can open nor an array
+     * of tables, or is within one, an inline table, a table dotted keys write or an array, which no
+     * header can open. The bounds of the limits this file was read within over the file it would
+     * make, and a refusal of what it would make as {@link Toml.read} refuses a file, at its place in
+     * that text.
      */
     splice(path: readonly string[], from: Toml, fromPath: readonly string[]): void {
-        const source = from.#found(fromPath);
+        const source = from.#found(fromPath, SOURCE);
         const fromHow = from.#document.table(source)?.how;
         if (fromHow !== 'header' && fromHow !== 'item') {
-            throw from.#refusal('mismatch', source, fromPath);
+            throw from.#refusal('source_mismatch', source, fromPath);
         }
         const document = this.#document;
         const walk = document.walk(path);
@@ -787,21 +801,32 @@ export class Toml {
         return path.length === 0 ? 0 : this.#found(path);
     }
 
-    /** The node `path` names. @throws {TomlError} why it names none */
-    #found(path: readonly string[]): number {
+    /**
+     * The node `path` names. @throws {TomlError} why it names none: `no_path` and `mismatch`, or,
+     * for the file a section is spliced from, the kinds `names` gives in their place, `no_source`
+     * and `source_mismatch`, so that a caller knows which of the two files the place is in
+     */
+    #found(path: readonly string[], names: Missed = PATH): number {
         const walk = this.#document.walk(path);
         if ('found' in walk && path.length > 0) {
             return walk.found;
         }
+        const [missing, mismatch] = names;
         if ('blocked' in walk) {
-            throw this.#refusal(walk.mismatch ? 'mismatch' : 'no_path', walk.blocked, path);
+            throw this.#refusal(walk.mismatch ? mismatch : missing, walk.blocked, path);
         }
-        throw this.#refusal('no_path', reached(walk), path);
+        throw this.#refusal(missing, reached(walk), path);
     }
 
     /** The refusal of `reason`, at the first character that names the node `index`, about `path`. */
     #refusal(
-        reason: 'no_path' | 'mismatch' | 'key_exists' | 'duplicate_key',
+        reason:
+            | 'no_path'
+            | 'mismatch'
+            | 'key_exists'
+            | 'duplicate_key'
+            | 'no_source'
+            | 'source_mismatch',
         index: number,
         path: readonly string[],
     ) {
