@@ -1,0 +1,10 @@
+{
+  "component": "store",
+  "case": "remote/failed/a-code-as-a-number-is-unreadable",
+  "input": {
+    "body": "{\"error\":{\"kind\":\"refused\",\"reason\":\"x\",\"sqlite_code\":2067}}"
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

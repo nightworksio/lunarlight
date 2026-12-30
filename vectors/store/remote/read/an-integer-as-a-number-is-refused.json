@@ -1,0 +1,22 @@
+{
+  "component": "store",
+  "case": "remote/read/an-integer-as-a-number-is-refused",
+  "input": {
+    "catalog": [
+      {
+        "name": "notes.add",
+        "sql": "INSERT INTO notes (id, body) VALUES (?1, ?2)",
+        "answers": "changes"
+      },
+      {
+        "name": "notes.all",
+        "sql": "SELECT id, body FROM notes",
+        "answers": "rows"
+      }
+    ],
+    "body": "{\"statements\":[{\"name\":\"notes.add\",\"values\":[{\"integer\":7},{\"text\":\"hi\"}]}]}"
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

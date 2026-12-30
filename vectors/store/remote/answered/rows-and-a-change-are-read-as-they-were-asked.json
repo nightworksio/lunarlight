@@ -1,0 +1,43 @@
+{
+  "component": "store",
+  "case": "remote/answered/rows-and-a-change-are-read-as-they-were-asked",
+  "input": {
+    "body": "{\"answers\":[{\"names\":[\"id\",\"body\"],\"rows\":[[{\"integer\":\"7\"},{\"text\":\"hi\"}],[{\"integer\":\"8\"},null]],\"changed\":\"0\"},{\"names\":[],\"rows\":[],\"changed\":\"1\"}]}",
+    "asked": [
+      "rows",
+      "changes"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "names": [
+          "id",
+          "body"
+        ],
+        "rows": [
+          [
+            {
+              "integer": "7"
+            },
+            {
+              "text": "hi"
+            }
+          ],
+          [
+            {
+              "integer": "8"
+            },
+            null
+          ]
+        ],
+        "changed": "0"
+      },
+      {
+        "names": [],
+        "rows": [],
+        "changed": "1"
+      }
+    ]
+  }
+}

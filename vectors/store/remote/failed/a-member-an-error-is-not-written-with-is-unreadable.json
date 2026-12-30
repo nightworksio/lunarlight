@@ -1,0 +1,10 @@
+{
+  "component": "store",
+  "case": "remote/failed/a-member-an-error-is-not-written-with-is-unreadable",
+  "input": {
+    "body": "{\"error\":{\"kind\":\"refused\",\"reason\":\"x\",\"detail\":\"Key (id)=(7) already exists.\"}}"
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

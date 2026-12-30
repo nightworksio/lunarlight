@@ -1,0 +1,26 @@
+{
+  "component": "store",
+  "case": "remote/request/two-statements-in-their-order",
+  "input": {
+    "statements": [
+      {
+        "name": "notes.all",
+        "values": []
+      },
+      {
+        "name": "notes.add",
+        "values": [
+          {
+            "integer": "9007199254740993"
+          },
+          {
+            "text": ""
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "{\"statements\":[{\"name\":\"notes.all\",\"values\":[]},{\"name\":\"notes.add\",\"values\":[{\"integer\":\"9007199254740993\"},{\"text\":\"\"}]}]}"
+  }
+}

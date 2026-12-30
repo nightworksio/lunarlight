@@ -271,7 +271,7 @@ validator, and is written from the row.
 | `sql` | the head of `crates/lunarlight-sql/tests/vectors.rs` | the directories: `cursor/made/` or `cursor/read/` |
 | `sse` | the head of `crates/lunarlight-sse/tests/vectors.rs` | the directory: `parse/` or `write/` |
 | `statement` | [`statement/README.md`](statement/README.md) | `input.op`: `detect`, `read`, `check` or `options` |
-| `store` | the head of `crates/lunarlight-store/tests/vectors.rs` | the directories: `limit/take/`, `limit/kept/`, `page/cursor/`, `page/cut/` or `together/` |
+| `store` | the head of `crates/lunarlight-store/tests/vectors.rs` | the directories: `limit/take/`, `limit/kept/`, `page/cursor/`, `page/cut/`, `together/`, `remote/request/`, `remote/read/`, `remote/answers/`, `remote/answered/`, `remote/error/` or `remote/failed/` |
 | `tar` | the head of `crates/lunarlight-tar/tests/vectors.rs` | the directory: `read/`, `hostile/`, `limits/` or `write/` |
 | `textmark` | the head of `crates/lunarlight-textmark/tests/vectors.rs` | the directory: `mark/` or `read/` |
 | `token` | [`token/README.md`](token/README.md) | the directories: `mint/`, `read/`, `once/`, `hash/of/`, `hash/read/`, `random/`, `code/mint/`, `code/holds/`, `totp/code/`, `totp/check/`, `totp/base32/` or `totp/uri/` |

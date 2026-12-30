@@ -1,0 +1,25 @@
+{
+  "component": "store",
+  "case": "remote/read/more-values-than-the-bounds-hold-are-refused",
+  "input": {
+    "catalog": [
+      {
+        "name": "notes.add",
+        "sql": "INSERT INTO notes (id, body) VALUES (?1, ?2)",
+        "answers": "changes"
+      },
+      {
+        "name": "notes.all",
+        "sql": "SELECT id, body FROM notes",
+        "answers": "rows"
+      }
+    ],
+    "body": "{\"statements\":[{\"name\":\"notes.add\",\"values\":[{\"integer\":\"7\"},{\"text\":\"hi\"}]},{\"name\":\"notes.all\",\"values\":[]}]}",
+    "bounds": {
+      "values": 1
+    }
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

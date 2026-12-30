@@ -1,0 +1,12 @@
+{
+  "component": "store",
+  "case": "remote/error/a-constraint-alone",
+  "input": {
+    "kind": "refused",
+    "reason": "a check failed",
+    "constraint": "notes_body"
+  },
+  "expect": {
+    "ok": "{\"error\":{\"kind\":\"refused\",\"reason\":\"a check failed\",\"constraint\":\"notes_body\"}}"
+  }
+}

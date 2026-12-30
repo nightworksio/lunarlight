@@ -1,0 +1,39 @@
+{
+  "component": "store",
+  "case": "remote/answers/rows-and-a-change",
+  "input": {
+    "answers": [
+      {
+        "names": [
+          "id",
+          "body"
+        ],
+        "rows": [
+          [
+            {
+              "integer": "7"
+            },
+            {
+              "text": "hi"
+            }
+          ],
+          [
+            {
+              "integer": "8"
+            },
+            null
+          ]
+        ],
+        "changed": "0"
+      },
+      {
+        "names": [],
+        "rows": [],
+        "changed": "1"
+      }
+    ]
+  },
+  "expect": {
+    "ok": "{\"answers\":[{\"names\":[\"id\",\"body\"],\"rows\":[[{\"integer\":\"7\"},{\"text\":\"hi\"}],[{\"integer\":\"8\"},null]],\"changed\":\"0\"},{\"names\":[],\"rows\":[],\"changed\":\"1\"}]}"
+  }
+}

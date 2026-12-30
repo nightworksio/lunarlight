@@ -1,0 +1,14 @@
+{
+  "component": "store",
+  "case": "remote/answered/fewer-answers-than-statements-are-unreadable",
+  "input": {
+    "body": "{\"answers\":[{\"names\":[\"id\",\"body\"],\"rows\":[[{\"integer\":\"7\"},{\"text\":\"hi\"}],[{\"integer\":\"8\"},null]],\"changed\":\"0\"}]}",
+    "asked": [
+      "rows",
+      "changes"
+    ]
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

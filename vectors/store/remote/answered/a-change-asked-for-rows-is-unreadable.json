@@ -1,0 +1,13 @@
+{
+  "component": "store",
+  "case": "remote/answered/a-change-asked-for-rows-is-unreadable",
+  "input": {
+    "body": "{\"answers\":[{\"names\":[],\"rows\":[],\"changed\":\"1\"}]}",
+    "asked": [
+      "rows"
+    ]
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

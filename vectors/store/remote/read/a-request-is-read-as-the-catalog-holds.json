@@ -1,0 +1,40 @@
+{
+  "component": "store",
+  "case": "remote/read/a-request-is-read-as-the-catalog-holds",
+  "input": {
+    "catalog": [
+      {
+        "name": "notes.add",
+        "sql": "INSERT INTO notes (id, body) VALUES (?1, ?2)",
+        "answers": "changes"
+      },
+      {
+        "name": "notes.all",
+        "sql": "SELECT id, body FROM notes",
+        "answers": "rows"
+      }
+    ],
+    "body": "{\"statements\":[{\"name\":\"notes.add\",\"values\":[{\"integer\":\"7\"},{\"text\":\"hi\"}]},{\"name\":\"notes.all\",\"values\":[]}]}"
+  },
+  "expect": {
+    "ok": [
+      {
+        "sql": "INSERT INTO notes (id, body) VALUES (?1, ?2)",
+        "answers": "changes",
+        "values": [
+          {
+            "integer": "7"
+          },
+          {
+            "text": "hi"
+          }
+        ]
+      },
+      {
+        "sql": "SELECT id, body FROM notes",
+        "answers": "rows",
+        "values": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "store",
+  "case": "remote/request/a-statement-with-each-kind-of-value",
+  "input": {
+    "statements": [
+      {
+        "name": "notes.add",
+        "values": [
+          {
+            "integer": "-7"
+          },
+          {
+            "text": "a \"quoted\"\nline é"
+          },
+          {
+            "bytes": "AAH/"
+          },
+          null
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "{\"statements\":[{\"name\":\"notes.add\",\"values\":[{\"integer\":\"-7\"},{\"text\":\"a \\\"quoted\\\"\\nline é\"},{\"bytes\":\"AAH/\"},null]}]}"
+  }
+}

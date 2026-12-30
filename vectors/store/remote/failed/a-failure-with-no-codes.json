@@ -1,0 +1,13 @@
+{
+  "component": "store",
+  "case": "remote/failed/a-failure-with-no-codes",
+  "input": {
+    "body": "{\"error\":{\"kind\":\"standby\",\"reason\":\"the database is a standby\"}}"
+  },
+  "expect": {
+    "ok": {
+      "kind": "standby",
+      "reason": "the database is a standby"
+    }
+  }
+}

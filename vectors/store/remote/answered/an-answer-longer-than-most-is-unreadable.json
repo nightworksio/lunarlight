@@ -1,0 +1,15 @@
+{
+  "component": "store",
+  "case": "remote/answered/an-answer-longer-than-most-is-unreadable",
+  "input": {
+    "body": "{\"answers\":[{\"names\":[\"id\",\"body\"],\"rows\":[[{\"integer\":\"7\"},{\"text\":\"hi\"}],[{\"integer\":\"8\"},null]],\"changed\":\"0\"},{\"names\":[],\"rows\":[],\"changed\":\"1\"}]}",
+    "asked": [
+      "rows",
+      "changes"
+    ],
+    "most": 32
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

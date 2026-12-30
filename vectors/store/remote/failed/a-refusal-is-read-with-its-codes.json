@@ -1,0 +1,16 @@
+{
+  "component": "store",
+  "case": "remote/failed/a-refusal-is-read-with-its-codes",
+  "input": {
+    "body": "{\"error\":{\"kind\":\"refused\",\"reason\":\"UNIQUE constraint failed: notes.id\",\"sqlstate\":\"23505\",\"sqlite_code\":\"2067\",\"constraint\":\"notes_pkey\"}}"
+  },
+  "expect": {
+    "ok": {
+      "kind": "refused",
+      "reason": "UNIQUE constraint failed: notes.id",
+      "sqlstate": "23505",
+      "sqlite_code": 2067,
+      "constraint": "notes_pkey"
+    }
+  }
+}

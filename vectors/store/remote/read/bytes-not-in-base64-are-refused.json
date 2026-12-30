@@ -1,0 +1,22 @@
+{
+  "component": "store",
+  "case": "remote/read/bytes-not-in-base64-are-refused",
+  "input": {
+    "catalog": [
+      {
+        "name": "notes.add",
+        "sql": "INSERT INTO notes (id, body) VALUES (?1, ?2)",
+        "answers": "changes"
+      },
+      {
+        "name": "notes.all",
+        "sql": "SELECT id, body FROM notes",
+        "answers": "rows"
+      }
+    ],
+    "body": "{\"statements\":[{\"name\":\"notes.add\",\"values\":[{\"integer\":\"7\"},{\"bytes\":\"not base64!\"}]}]}"
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "store",
+  "case": "remote/error/a-failure-with-no-codes",
+  "input": {
+    "kind": "unavailable",
+    "reason": "the database could not be reached"
+  },
+  "expect": {
+    "ok": "{\"error\":{\"kind\":\"unavailable\",\"reason\":\"the database could not be reached\"}}"
+  }
+}
