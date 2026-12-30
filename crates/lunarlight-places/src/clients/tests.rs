@@ -12,24 +12,49 @@ const NOW: Duration = Duration::ZERO;
 
 #[test]
 fn a_client_is_an_ipv4_address_or_a_network_of_ipv6_of_the_length_that_is_set() {
-    let mut bounds = PerClient::new(some(1));
+    let bounds = PerClient::new(some(1));
     let counted = |bounds: &PerClient, address| bounds.counted(at(address)).to_string();
     assert_eq!(counted(&bounds, "192.0.2.7"), "192.0.2.7/32");
     assert_eq!(counted(&bounds, "2001:db8:1:2::7"), "2001:db8:1:2::/64");
-    bounds.network = 48;
+    let bounds = bounds.network(48).unwrap();
     assert_eq!(counted(&bounds, "2001:db8:1:2::7"), "2001:db8:1::/48");
     assert_eq!(counted(&bounds, "192.0.2.7"), "192.0.2.7/32");
     // An IPv4 client of a socket that speaks both is one client all the same.
     assert_eq!(counted(&bounds, "::ffff:192.0.2.7"), "192.0.2.7/32");
-    bounds.network = 129;
-    assert_eq!(counted(&bounds, "2001:db8:1:2::7"), "2001:db8:1:2::/64");
+    let whole = bounds.network(128).unwrap();
+    assert_eq!(counted(&whole, "2001:db8:1:2::7"), "2001:db8:1:2::7/128");
+    // No address is longer than 128 bits, so a longer network is refused
+    // where it is set, and the bounds are as they were.
+    assert_eq!(bounds.network(129), None);
+    assert_eq!(bounds.network(u8::MAX), None);
+}
+
+#[test]
+fn each_bound_is_set_by_its_own_method_and_answered_by_another() {
+    let bounds = PerClient::new(some(20))
+        .places(some(6))
+        .clients(some(3))
+        .network(56)
+        .unwrap();
+    assert_eq!(
+        (
+            bounds.most_places().get(),
+            bounds.network_bits(),
+            bounds.most_clients().get()
+        ),
+        (6, 56, 3)
+    );
 }
 
 #[test]
 fn the_bounds_nobody_set_are_those_that_are_written() {
     let bounds = PerClient::new(some(20));
     assert_eq!(
-        (bounds.most.get(), bounds.network, bounds.clients.get()),
+        (
+            bounds.most_places().get(),
+            bounds.network_bits(),
+            bounds.most_clients().get()
+        ),
         (20, 64, 16_384)
     );
 }
@@ -63,8 +88,7 @@ fn a_client_holds_as_many_as_it_may_and_is_told_of_once() {
 
 #[test]
 fn no_more_clients_are_remembered_than_may_be() {
-    let mut bounds = PerClient::new(some(2));
-    bounds.clients = some(1);
+    let bounds = PerClient::new(some(2)).clients(some(1));
     let clients = Arc::new(Clients::new(bounds));
     let one = clients.seat(at("192.0.2.7"), NOW).unwrap();
     let crowded = clients.seat(at("192.0.2.8"), NOW).unwrap_err();
