@@ -22,6 +22,23 @@ use stdClass;
  * answers it. The shapes are written at the head of `crates/lunarlight-toml/tests/vectors.rs`: a
  * case's directories say what it asks, and a refusal is answered as its kind, its byte and its
  * line, and for a case of `where/` its column and the key path of its setting too.
+ *
+ * @phpstan-type Asked array{
+ *     text: string,
+ *     bytes: ?int,
+ *     lines: ?int,
+ *     key: ?string,
+ *     path: list<string>,
+ *     index: ?int,
+ *     typed: mixed,
+ *     lists: int,
+ *     start: ?int,
+ *     end: ?int,
+ *     message: ?string,
+ *     from: ?string,
+ *     from_path: list<string>,
+ *     comment: ?string,
+ * }
  */
 final class TomlVectorsTest extends VectorsTestCase
 {
@@ -64,7 +81,7 @@ final class TomlVectorsTest extends VectorsTestCase
      * Every field a case may hand over, each read before anything is asked, as a refusal ends the
      * case.
      *
-     * @return array<string, mixed>
+     * @return Asked
      */
     private static function asked(Input $input): array
     {
@@ -89,7 +106,7 @@ final class TomlVectorsTest extends VectorsTestCase
         ];
     }
 
-    /** @param array<string, mixed> $asked */
+    /** @param Asked $asked */
     private static function limits(array $asked): Limits
     {
         $limits = new Limits();
@@ -101,13 +118,11 @@ final class TomlVectorsTest extends VectorsTestCase
     /**
      * What `how`, the directory that names what a case asks, answers.
      *
-     * @param array<string, mixed> $asked
+     * @param Asked $asked
      */
     private static function asking(string $how, array $asked): mixed
     {
-        $text = (string) $asked['text'];
-        /** @var list<string> $path */
-        $path = $asked['path'];
+        [$text, $path] = [$asked['text'], $asked['path']];
         switch ($how) {
             case 'quoted':
                 return Toml::quoted($text);
@@ -118,9 +133,7 @@ final class TomlVectorsTest extends VectorsTestCase
             case 'spelt':
                 return Toml::spelt($text)?->value;
             case 'refused':
-                $message = (string) $asked['message'];
-
-                throw TomlError::refused($text, $message, self::int($asked['start']), self::int($asked['end']));
+                throw TomlError::refused($text, (string) $asked['message'], $asked['start'], $asked['end']);
             case 'setting':
                 throw TomlError::setting($text, $path);
         }
@@ -163,9 +176,7 @@ final class TomlVectorsTest extends VectorsTestCase
                 $file->comment($path, (string) $asked['comment']);
                 break;
             case 'splice':
-                /** @var list<string> $from */
-                $from = $asked['from_path'];
-                $file->splice($path, Toml::read((string) $asked['from']), $from);
+                $file->splice($path, Toml::read((string) $asked['from']), $asked['from_path']);
                 break;
             default:
                 self::changed($file, $how, $asked);
@@ -177,14 +188,13 @@ final class TomlVectorsTest extends VectorsTestCase
     /**
      * `file` with the value a case writes set, put, pushed or inserted, as `how` says.
      *
-     * @param array<string, mixed> $asked
+     * @param Asked $asked
      */
     private static function changed(Toml $file, string $how, array $asked): void
     {
-        /** @var list<string> $path */
         $path = $asked['path'];
         $value = self::typed($asked['typed']);
-        for ($lists = (int) $asked['lists']; $lists > 0; $lists--) {
+        for ($lists = $asked['lists']; $lists > 0; $lists--) {
             $value = Value::list([$value]);
         }
         match ($how) {
@@ -195,11 +205,6 @@ final class TomlVectorsTest extends VectorsTestCase
             'insert_at' => $file->insertAt($path, (int) $asked['index'], (string) $asked['key'], $value),
             default => throw new RuntimeException("no kind of case {$how}"),
         };
-    }
-
-    private static function int(mixed $value): ?int
-    {
-        return \is_int($value) ? $value : null;
     }
 
     /** @return array<string, mixed> `value` as a vector writes a TOML value */
@@ -240,22 +245,33 @@ final class TomlVectorsTest extends VectorsTestCase
         $held = $json->{$kind};
 
         return match ($kind) {
-            'text' => Value::text((string) $held),
-            'integer' => Value::integer((int) $held),
+            'text' => Value::text(\is_string($held) ? $held : throw new RuntimeException('a text is a string')),
+            'integer' => Value::integer(self::whole($held)),
             'bool' => Value::bool((bool) $held),
-            'list' => Value::list(array_map(self::typed(...), (array) $held)),
+            'list' => Value::list(array_map(self::typed(...), array_values((array) $held))),
             'table' => Value::table(self::members($held)),
             'inline' => Value::inline(self::members($held)),
             default => throw new RuntimeException("no TOML value {$kind}"),
         };
     }
 
+    /** An integer a vector writes: a number, or the decimal text of one a JSON reader does not hold exactly. */
+    private static function whole(mixed $held): int
+    {
+        if (\is_int($held)) {
+            return $held;
+        }
+        $read = \is_string($held) ? filter_var($held, FILTER_VALIDATE_INT) : false;
+
+        return \is_int($read) ? $read : throw new RuntimeException('an integer is a number or its decimal text');
+    }
+
     /** @return list<array{string, Value}> the entries of a table a vector writes */
     private static function members(mixed $held): array
     {
         return array_map(
-            static fn(mixed $entry): array => $entry instanceof stdClass
-                ? [(string) $entry->key, self::typed($entry->value)]
+            static fn(mixed $entry): array => $entry instanceof stdClass && \is_string($entry->key)
+                ? [$entry->key, self::typed($entry->value)]
                 : throw new RuntimeException('an entry is an object of a key and a value'),
             array_values((array) $held),
         );

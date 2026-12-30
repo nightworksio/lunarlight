@@ -93,7 +93,9 @@ final class TomlClassesTest extends TestCase
         }
         self::assertSame(ValueKind::List, $value->kind);
         $file = Toml::read("x = 1\n");
-        $deep = Printing::thrown(static fn(): mixed => $file->put(['a'], $value));
+        $deep = Printing::thrown(static function () use ($file, $value): void {
+            $file->put(['a'], $value);
+        });
         self::assertInstanceOf(TomlError::class, $deep);
         self::assertSame([Reason::TooDeep, null], [$deep->reason, $deep->at]);
         $past = Printing::thrown(static fn(): mixed => Value::list([$value]));
@@ -129,7 +131,9 @@ final class TomlClassesTest extends TestCase
         $ports = Toml::read("ports = [1, 2]\n");
         self::assertSame([2, null], [$ports->len(['ports']), $ports->len(['client'])]);
         $file->spelling();
-        $misspelt = Printing::thrown(static fn(): mixed => Toml::read("a = 012\n")->spelling());
+        $misspelt = Printing::thrown(static function (): void {
+            Toml::read("a = 012\n")->spelling();
+        });
         self::assertInstanceOf(TomlError::class, $misspelt);
         self::assertSame(
             [Reason::Toml, 4, 1, 5],
@@ -187,7 +191,9 @@ final class TomlClassesTest extends TestCase
     public function testARefusalSaysWhereAndAboutWhichSetting(): void
     {
         $file = Toml::read("\n[t]\n");
-        $refused = Printing::thrown(static fn(): mixed => $file->set(['t', 'x', 'y'], Value::integer(1)));
+        $refused = Printing::thrown(static function () use ($file): void {
+            $file->set(['t', 'x', 'y'], Value::integer(1));
+        });
         self::assertInstanceOf(TomlError::class, $refused);
         self::assertSame(RuntimeException::class, get_parent_class($refused));
         self::assertSame(
@@ -240,31 +246,64 @@ final class TomlClassesTest extends TestCase
             'no TOML' => [static fn(): mixed => Toml::read('a = '), Reason::Toml],
             'a key set twice' => [static fn(): mixed => Toml::read("a = 1\na = 2\n"), Reason::DuplicateKey],
             'a value set where there is none' => [
-                static fn(): mixed => $file()->set(['client'], Value::bool(true)), Reason::NoPath,
+                static function () use ($file): void {
+                    $file()->set(['client'], Value::bool(true));
+                },
+                Reason::NoPath,
             ],
             'a key inserted twice' => [
-                static fn(): mixed => $file()->insert(['server'], 'port', Value::bool(true)), Reason::KeyExists,
+                static function () use ($file): void {
+                    $file()->insert(['server'], 'port', Value::bool(true));
+                },
+                Reason::KeyExists,
             ],
             'a key renamed to one the table has' => [
-                static fn(): mixed => $file()->rename(['server', 'port'], 'name'), Reason::KeyExists,
+                static function () use ($file): void {
+                    $file()->rename(['server', 'port'], 'name');
+                },
+                Reason::KeyExists,
             ],
             'a key into a value' => [
-                static fn(): mixed => $file()->put(['server', 'port', 'x'], Value::bool(true)),
+                static function () use ($file): void {
+                    $file()->put(['server', 'port', 'x'], Value::bool(true));
+                },
                 Reason::Mismatch,
             ],
-            'a value that is not there removed' => [static fn(): mixed => $file()->remove(['client']), Reason::NoPath],
+            'a value that is not there removed' => [
+                static function () use ($file): void {
+                    $file()->remove(['client']);
+                },
+                Reason::NoPath,
+            ],
             'a value that is no table cleared' => [
-                static fn(): mixed => $file()->clear(['server', 'port']), Reason::Mismatch,
+                static function () use ($file): void {
+                    $file()->clear(['server', 'port']);
+                },
+                Reason::Mismatch,
             ],
             'an item pushed to no array' => [
-                static fn(): mixed => $file()->push(['server', 'port'], Value::bool(true)), Reason::Mismatch,
+                static function () use ($file): void {
+                    $file()->push(['server', 'port'], Value::bool(true));
+                },
+                Reason::Mismatch,
             ],
-            'a comment above nothing' => [static fn(): mixed => $file()->comment(['client'], 'x'), Reason::NoPath],
+            'a comment above nothing' => [
+                static function () use ($file): void {
+                    $file()->comment(['client'], 'x');
+                },
+                Reason::NoPath,
+            ],
             'a key inserted past the members' => [
-                static fn(): mixed => $file()->insertAt(['server'], 9, 'k', Value::bool(true)), Reason::NoPath,
+                static function () use ($file): void {
+                    $file()->insertAt(['server'], 9, 'k', Value::bool(true));
+                },
+                Reason::NoPath,
             ],
             'a table spliced from none' => [
-                static fn(): mixed => $file()->splice(['x'], $file(), ['client']), Reason::NoPath,
+                static function () use ($file): void {
+                    $file()->splice(['x'], $file(), ['client']);
+                },
+                Reason::NoPath,
             ],
         ];
     }
@@ -284,7 +323,9 @@ final class TomlClassesTest extends TestCase
 
         return [
             'an index below zero' => [
-                static fn(): mixed => $file()->insertAt(['server'], -1, 'k', Value::bool(true)),
+                static function () use ($file): void {
+                    $file()->insertAt(['server'], -1, 'k', Value::bool(true));
+                },
                 ValueError::class,
                 'an index is a count from 0, not -1',
             ],
