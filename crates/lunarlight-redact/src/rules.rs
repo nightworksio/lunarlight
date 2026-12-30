@@ -743,6 +743,53 @@ impl Rules {
         marked.covered.saturating_sub(part.end)
     }
 
+    /// Where each part of what [`write`](Self::write) writes of `part` of
+    /// `text`, with `spans` and the mark left `open` before it, came from in
+    /// `text`.
+    pub(crate) fn places(
+        &self,
+        text: &[u8],
+        part: &Range<usize>,
+        spans: Vec<Span>,
+        open: Option<Mark>,
+    ) -> Places {
+        let mut marked = self.marked(text, spans, part.start, open);
+        let end = marked
+            .left_open(part.end)
+            .map_or(part.end, |mark| mark.range.start);
+        let mut places = Places::new(end);
+        self.place(&mut places, marked, end);
+        places
+    }
+
+    /// Moves `places` on over a writing of what is `marked` in the text as
+    /// it reads now, up to `end`: what is before where the writing starts
+    /// is let go of, and each mark stands that much less far into it.
+    fn place(&self, places: &mut Places, marked: Marked, end: usize) {
+        let from = marked.from;
+        places.after(from);
+        let marks: Vec<Mark> = marked
+            .marks
+            .into_iter()
+            .map(|mark| Mark {
+                range: mark.range.start.saturating_sub(from)..mark.range.end.saturating_sub(from),
+                ..mark
+            })
+            .collect();
+        places.read(&marks, end.saturating_sub(from), |mark| {
+            self.marker_length(mark)
+        });
+    }
+
+    /// How many bytes the marker of `mark` is written as, with the quote it
+    /// is written between.
+    fn marker_length(&self, mark: &Mark) -> usize {
+        let quote = mark.quote.as_ref().map_or(0, ExactSizeIterator::len);
+        self.written(mark)
+            .len()
+            .saturating_add(quote.saturating_mul(2))
+    }
+
     /// Writes `text` up to `end` to `out`, from where what is `marked` starts
     /// to be written, with a marker in place of each of its marks, and a
     /// marker that was there already written back as it was.
@@ -847,15 +894,10 @@ impl Rules {
         report: &mut Report,
         places: Option<&mut Places>,
     ) -> Option<Vec<u8>> {
-        let (out, marks) =
+        let (out, marked) =
             self.reading_marked(text, before, &mut Carried::reading(before), report)?;
         if let Some(places) = places {
-            places.read(&marks, text.len(), |mark| {
-                let quote = mark.quote.as_ref().map_or(0, ExactSizeIterator::len);
-                self.written(mark)
-                    .len()
-                    .saturating_add(quote.saturating_mul(2))
-            });
+            places.read(&marked.marks, text.len(), |mark| self.marker_length(mark));
         }
         Some(out)
     }
@@ -868,9 +910,13 @@ impl Rules {
         before: usize,
         carried: &mut Carried,
         report: &mut Report,
+        places: Option<&mut Places>,
     ) -> Option<Vec<u8>> {
-        self.reading_marked(text, before, carried, report)
-            .map(|(out, _)| out)
+        let (out, marked) = self.reading_marked(text, before, carried, report)?;
+        if let Some(places) = places {
+            self.place(places, marked, text.len());
+        }
+        Some(out)
     }
 
     /// As [`reading_on`](Self::reading_on), with where each marker it wrote
@@ -881,7 +927,7 @@ impl Rules {
         before: usize,
         carried: &mut Carried,
         report: &mut Report,
-    ) -> Option<(Vec<u8>, Vec<Mark>)> {
+    ) -> Option<(Vec<u8>, Marked)> {
         let looked = &mut Looked::default();
         let mut spans = self.spans(text, text.len(), carried, &[], false, looked);
         if spans.iter().all(|span| span.order == MARKER) {
@@ -896,7 +942,7 @@ impl Rules {
         };
         let mut out = Vec::with_capacity(text.len());
         self.write_marks(text, text.len(), &marked, &mut out, report);
-        Some((out, marked.marks))
+        Some((out, marked))
     }
 }
 

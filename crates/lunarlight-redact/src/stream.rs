@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use crate::report::Report;
 use crate::rules::{Carried, Looked, OVERLONG, READINGS, Rules, Span, breaks, line_end, lines};
-use crate::taken::Mark;
+use crate::taken::{Mark, Places};
 
 /// The longest line that is read whole, unless the caller says otherwise.
 pub(crate) const LONGEST: usize = 64 * 1024;
@@ -53,7 +53,8 @@ pub(crate) const LONGEST: usize = 64 * 1024;
 ///   begins a body once what is before it is removed, and nothing above it is
 ///   of that body then. No more than 64 KiB of them are held: of a line of
 ///   a body above that, the word is let go of as the marker, since an end
-///   may still run back over it.
+///   may still run back over it. The marker stands for what the readings
+///   leave of it, as a later one may find a key that begins in it.
 /// - The lines an end that is itself held may run back over, 128 more at most.
 ///   Where still more wait, each for the end on the next line, the first are
 ///   answered as they stand, but for what the ends that are held take of them
@@ -333,10 +334,10 @@ impl Stream {
         spans.extend(
             unread
                 .into_iter()
-                .chain(std::mem::take(&mut self.stand_in))
                 .filter(|line| before.contains(&line.start))
                 .map(|line| Span::new(line, OVERLONG)),
         );
+        let stand_in = std::mem::take(&mut self.stand_in);
         if self.rules.by_line() {
             // A line is let go of whole, so what is next is another.
             self.overlong &= until == 0;
@@ -348,10 +349,24 @@ impl Stream {
             let before = ..cut;
             spans.retain(|span| before.contains(&span.range.start));
         }
+        // A word that stands in for itself is written as the marker once
+        // every reading has read it: a later reading may find a key that
+        // begins in it once what is before it is removed, which goes on into
+        // the lines after it, or take the word into a marker of its own. So
+        // the readings read the text as it is, and of what they leave of the
+        // word, the marker is written.
+        let part = self.covered..until;
+        let places = (!stand_in.is_empty()).then(|| {
+            (
+                self.rules
+                    .places(&self.held, &part, spans.clone(), self.open.clone()),
+                stand_in,
+            )
+        });
         let mut written = Vec::new();
         self.covered = self.rules.write(
             &self.held,
-            &(self.covered..until),
+            &part,
             spans,
             &mut self.open,
             &mut written,
@@ -363,7 +378,7 @@ impl Stream {
         self.hold = None;
         self.broken = self.broken.saturating_sub(until);
         self.unbroken = self.unbroken.saturating_sub(until);
-        out.extend(self.read_before(written));
+        out.extend(self.read_before(written, places));
     }
 
     /// What `written` comes to once it is read again, with the marker that is
@@ -374,16 +389,56 @@ impl Stream {
     /// wait for it, but it reads otherwise than what a line ends with. So it
     /// is read with a marker behind it, and that marker is left off again. A
     /// line that went whole took the marker with it, and leaves none.
-    fn read_before(&mut self, mut written: Vec<u8>) -> Vec<u8> {
+    ///
+    /// Where words stand in for themselves, `stood` holds where each part of
+    /// `written` came from, and those words, of which what the readings
+    /// leave is written as the marker.
+    fn read_before(
+        &mut self,
+        mut written: Vec<u8>,
+        mut stood: Option<(Places, Vec<Range<usize>>)>,
+    ) -> Vec<u8> {
         let wall = self.open.as_ref().map_or_else(Vec::new, |open| {
             self.rules.written(open).as_bytes().to_vec()
         });
         written.extend(&wall);
-        let mut read = self.read_again(written);
+        let mut read = self.read_again(written, stood.as_mut().map(|(places, _)| places));
         if read.ends_with(&wall) {
             read.truncate(read.len().saturating_sub(wall.len()));
         }
-        read
+        if let Some((places, words)) = stood {
+            self.stood_in(&read, &places, &words)
+        } else {
+            read
+        }
+    }
+
+    /// `read` with the marker in place of what is left in it of `words`,
+    /// each a range of the text as it was held, in order, which `places`
+    /// says where each part of `read` came from in.
+    fn stood_in(&mut self, read: &[u8], places: &Places, words: &[Range<usize>]) -> Vec<u8> {
+        let mut out = Vec::with_capacity(read.len());
+        // How far `read` is written.
+        let mut written = 0;
+        for (now, given) in places.kept() {
+            let first = words.partition_point(|word| word.end <= given.start);
+            for word in words.iter().skip(first) {
+                if word.start >= given.end {
+                    break;
+                }
+                // Where the word and the run meet, in what is read.
+                let start = word.start.max(given.start).saturating_sub(given.start);
+                let end = word.end.min(given.end).saturating_sub(given.start);
+                out.extend(
+                    read.get(written..now.start.saturating_add(start))
+                        .unwrap_or_default(),
+                );
+                self.rules.mark(OVERLONG, &mut out, &mut self.report);
+                written = now.start.saturating_add(end);
+            }
+        }
+        out.extend(read.get(written..).unwrap_or_default());
+        out
     }
 
     /// What the first reading `written` comes to once it is read again as
@@ -403,16 +458,22 @@ impl Stream {
     /// marker is a wall that nothing after it changes how what is before it
     /// reads. Where known values alone are looked for, nothing is read by its
     /// line.
-    fn read_again(&mut self, written: Vec<u8>) -> Vec<u8> {
+    ///
+    /// Where `places` are kept, each reading moves them on.
+    fn read_again(&mut self, written: Vec<u8>, mut places: Option<&mut Places>) -> Vec<u8> {
         // What the first reading wrote is new to the second.
         let mut changed = true;
         let mut text = written;
         for (index, carried) in self.again.iter_mut().enumerate() {
             if changed || carried.keeps_key() {
                 let before = index.saturating_add(1);
-                let read = self
-                    .rules
-                    .reading_on(&text, before, carried, &mut self.report);
+                let read = self.rules.reading_on(
+                    &text,
+                    before,
+                    carried,
+                    &mut self.report,
+                    places.as_deref_mut(),
+                );
                 changed = read.is_some();
                 text = read.unwrap_or(text);
             }
