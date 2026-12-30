@@ -15,8 +15,8 @@
  * - {@link Allowance}, what a run may spend in a {@link Currency} the caller names, tokens,
  *   characters, requests or bytes, reserved at an estimate before a piece of work starts and
  *   settled to what it came to, with {@link Overdrawn} for a piece of work it cannot pay for. A
- *   text is counted in the `Measure` its limit counts in, which the lines package's `measured`
- *   counts.
+ *   text is counted in the lines package's `Measure` its limit counts in, which that package's
+ *   `measured` counts.
  * - {@link Retry}, how many attempts in all and after how long a request is sent again, {@link Hint},
  *   where a service names in its answer's body how long to wait or that it refused for its rate
  *   limit, and `Jitter`, how far a wait the sender chose is moved at random. A {@link Decision} is
@@ -63,7 +63,6 @@ export { Tries } from './tries.ts';
 // where a store's bucket of requests coming in is kept by the same rate.
 export {
     type Admission,
-    type AdmissionKind,
     Backoff,
     Breaker,
     Jitter,
@@ -72,5 +71,3 @@ export {
     Target,
     Trip,
 } from '@nightworksio/lunarlight-backoff';
-// How a text is counted, as a limit counts it, for a run whose allowance is in characters.
-export { MEASURES, type Measure, fits, measured } from '@nightworksio/lunarlight-lines';
