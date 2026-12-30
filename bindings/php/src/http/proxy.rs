@@ -73,7 +73,11 @@ impl Proxy {
     }
 
     /// `headers` without those of one connection: each hop-by-hop header,
-    /// and each that `Connection` lists, whatever the case of its name.
+    /// and each that `Connection` lists, whatever the case of its name, but
+    /// those the server behind a proxy decides by (`Authorization`,
+    /// `Cookie`, `Host`, `Forwarded`, the `X-Forwarded-` headers,
+    /// `X-Real-IP` and the `Content-` headers of the body), which no
+    /// `Connection` strips.
     pub fn end_to_end(headers: &Headers) -> Headers {
         Headers(proxy::end_to_end(&headers.0))
     }

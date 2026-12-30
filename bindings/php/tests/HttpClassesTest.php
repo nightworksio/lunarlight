@@ -29,6 +29,7 @@ final class HttpClassesTest extends TestCase
     private const array ASKED = [
         'CACHING' => ['CONTRADICTIONS', 'DIRECTIVES'],
         'CONDITIONAL' => ['FIELDS', 'OF_A_BODY'],
+        'PROXY' => ['END_TO_END', 'HOP_BY_HOP'],
         'WITHHELD' => [
             'ADDRESSES',
             'ADDRESS_LAST_WORDS',
