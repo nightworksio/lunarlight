@@ -31,7 +31,10 @@ test('a refusal quotes its body withheld, with what is not UTF-8 replaced', () =
         throw new Error('the refusal was read');
     })();
     expect(refused).toBeInstanceOf(CallError);
-    expect(refused).toMatchObject({ kind: 'status', said: 'bad � input password=[REDACTED]' });
+    expect(refused).toMatchObject({
+        kind: 'status',
+        answered: 'bad � input password=[REDACTED]',
+    });
     expect(() => jsonBodyOf({ status: 503, headers: [], body: null })).toThrow(
         new CallError('status', 503),
     );
