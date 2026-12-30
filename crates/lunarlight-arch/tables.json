@@ -295,7 +295,7 @@
     "store-sqlite": 2,
     "store-sqlite-dialect": 1,
     "tar": 1,
-    "testkit": 0,
+    "testkit": 1,
     "textmark": 1,
     "token": 0,
     "toml": 1,

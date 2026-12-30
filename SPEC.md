@@ -315,7 +315,8 @@ L3 edges     .0 egress · pace · store · files · open · stop-tokio · prompt
                 store-postgres · store-spin · store-sqlite · signin-mailer
                 claim-std · daemon-std · webhook-sender
              .3 store-d1 · store-deno-kv · store-durable-object
-L4 proof     testkit · cassette · doctor
+L4 proof     .0 cassette · doctor
+             .1 testkit
 moth core    moth
 moth features .0 moth-sql · moth-queue · moth-workflow · moth-webhook
                  moth-auth · moth-otel · moth-contract · moth-files · moth-spa
@@ -439,6 +440,8 @@ What stands above another in its own layer, and why:
   crate over is no part of what it ships. The tests of `queue` run over
   `store-sqlite` and `store-spin`, and those of `sql`, `ledger` and
   `webhook-sender` over `store-sqlite`. A normal or a build dependency on one is counted.
+- **L4, over `doctor`.** `testkit` fakes `doctor`'s `Check`, as it fakes
+  every port below it.
 - **L2, over a page.** `dom` reads a page's events for `shortcuts`,
   and its places, heights, focus and clipboard for `parts`. `leptos` holds both for
   as long as a part of a page lives.

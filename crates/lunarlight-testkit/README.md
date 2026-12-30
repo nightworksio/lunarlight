@@ -42,7 +42,8 @@ What is here:
   the tokens a test gives it, in turn, and `FakeLog` keeps each line a
   program writes. `FakeDiscordBot` and `FakeSlackApp` keep what a
   session of `lunarlight-gateway` hands them, and stop it where a test
-  says.
+  says. `FakeCheck` is a doctor's check that answers the finding it is
+  made with, or never answers, and counts how often it was asked.
   `ScriptedHttp`,
   `ScriptedSql` and `ScriptedInfer` stand in for what cannot be done
   there: each is told what it will be asked and what to answer, and its

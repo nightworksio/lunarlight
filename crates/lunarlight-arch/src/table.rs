@@ -76,7 +76,8 @@ pub enum Layer {
     /// `ledger` and `webhook-sender` run over SQLite, which their ranks are
     /// not counted from.
     Edges,
-    /// L4: `testkit`, `cassette`, `doctor`.
+    /// L4: `cassette` and `doctor`, which name none of the layer; and a
+    /// rank above them `testkit`, which fakes `doctor`'s check.
     Proof,
     /// Above the five layers, Moth's core, `moth`: the router, an
     /// application's context and its extractors, the pipeline and the entry

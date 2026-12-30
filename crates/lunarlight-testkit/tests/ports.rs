@@ -13,10 +13,9 @@ mod ports {
     const CRATES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
 
     /// What lies beside or above this crate, whose ports it does not fake.
-    const BESIDE: [&str; 4] = [
+    const BESIDE: [&str; 3] = [
         "lunarlight-arch",
         "lunarlight-cassette",
-        "lunarlight-doctor",
         "lunarlight-testkit",
     ];
 

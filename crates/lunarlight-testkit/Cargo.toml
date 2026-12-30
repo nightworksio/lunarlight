@@ -24,6 +24,7 @@ default = [
     "crypto",
     "daemon",
     "described",
+    "doctor",
     "egress",
     "files",
     "forge",
@@ -81,6 +82,9 @@ daemon = ["dep:lunarlight-daemon"]
 # The values a vector describes rather than writes out, read back from the
 # JSON an answer is, and the bytes it writes in base64.
 described = ["dep:serde_json"]
+# A check that answers the finding it is made with, or never answers, and
+# counts how often it was asked.
+doctor = ["dep:lunarlight-doctor"]
 # An answer can be late, on the fake clock's timer, so the fakes of these two
 # need a clock. Together, on a wasm target, they bring the suite every egress
 # adapter is held to inside its host.
@@ -153,6 +157,8 @@ lunarlight-claim = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-daemon = { workspace = true, optional = true }
+# The port of a check, without the renderers for a CI.
+lunarlight-doctor = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
 # The bytes a vector writes in hex and in base64, read and written as every
 # component reads and writes them.

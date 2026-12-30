@@ -652,6 +652,7 @@ fn every_rank_above_the_engines_is_the_one_spec_2_2_writes() {
             ("webhook-sender", 2),
         ]
     );
+    assert_eq!(ranked(Layer::Proof), [("testkit", 1)]);
     assert_eq!(ranked(Layer::MothFeatures), []);
     assert_eq!(
         ranked(Layer::Bindings),
@@ -673,6 +674,7 @@ fn every_rank_above_the_engines_is_the_one_spec_2_2_writes() {
                     Layer::Values,
                     Layer::Engines,
                     Layer::Edges,
+                    Layer::Proof,
                     Layer::MothFeatures,
                     Layer::Bindings,
                 ]
