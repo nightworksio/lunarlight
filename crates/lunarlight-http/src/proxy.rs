@@ -17,7 +17,10 @@
 //!
 //! A proxy drops the headers of one connection as it passes a message on
 //! (RFC 9110 §7.6.1): the ones [`HOP_BY_HOP`] names, and every header the
-//! message's `Connection` lists. [`end_to_end`] leaves them out.
+//! message's `Connection` lists. [`end_to_end`] leaves them out, but for
+//! those [`END_TO_END`] names: a client that lists `Authorization` or
+//! `X-Forwarded-For` in its `Connection` would otherwise have the proxy
+//! strip what the server behind it decides by.
 //!
 //! ```
 //! use lunarlight_http::Headers;
@@ -67,6 +70,28 @@ pub const HOP_BY_HOP: [&str; 9] = [
     "trailer",
     "transfer-encoding",
     "upgrade",
+];
+
+/// The headers a proxy passes on whatever a `Connection` lists, in lower
+/// case: those the server behind it decides by. A client may list any name
+/// in its `Connection`, so a proxy that dropped each would strip, at the
+/// client's word, what the server reads of who asks (`Authorization`,
+/// `Cookie`), of who the client is (`Forwarded` and the `X-Forwarded-`
+/// headers, `X-Real-IP`), or of what the message is (`Host` and the
+/// `Content-` headers that frame and read its body). None of them belongs
+/// to one connection, and [`HOP_BY_HOP`] names none of them.
+pub const END_TO_END: [&str; 11] = [
+    "authorization",
+    "content-encoding",
+    "content-length",
+    "content-type",
+    "cookie",
+    "forwarded",
+    "host",
+    "x-forwarded-for",
+    "x-forwarded-host",
+    "x-forwarded-proto",
+    "x-real-ip",
 ];
 
 /// The header a caller's proxies name each client in.
@@ -191,8 +216,12 @@ pub fn client(
 }
 
 /// `headers` without those of one connection: each that [`HOP_BY_HOP`]
-/// names, and each that `Connection` lists, whatever the case of its name.
-/// A header that could not be written, and so was not held, stays refused.
+/// names, and each that `Connection` lists but [`END_TO_END`] does not,
+/// whatever the case of its name. A header that could not be written, and
+/// so was not held, stays refused.
+///
+/// A proxy that writes headers of its own, such as `X-Forwarded-For`,
+/// writes them after this, onto what it answers.
 #[must_use]
 pub fn end_to_end(headers: &Headers) -> Headers {
     let listed: Vec<String> = headers
@@ -208,9 +237,12 @@ pub fn end_to_end(headers: &Headers) -> Headers {
         .collect();
     headers.without(|name| {
         HOP_BY_HOP.iter().any(|hop| name.eq_ignore_ascii_case(hop))
-            || listed
+            || (listed
                 .iter()
                 .any(|listed| name.eq_ignore_ascii_case(listed))
+                && !END_TO_END
+                    .iter()
+                    .any(|kept| name.eq_ignore_ascii_case(kept)))
     })
 }
 

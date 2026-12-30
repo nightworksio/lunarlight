@@ -289,6 +289,32 @@
     "escape",
     "text"
   ],
+  "PROXY": {
+    "END_TO_END": [
+      "authorization",
+      "content-encoding",
+      "content-length",
+      "content-type",
+      "cookie",
+      "forwarded",
+      "host",
+      "x-forwarded-for",
+      "x-forwarded-host",
+      "x-forwarded-proto",
+      "x-real-ip"
+    ],
+    "HOP_BY_HOP": [
+      "connection",
+      "keep-alive",
+      "proxy-authenticate",
+      "proxy-authorization",
+      "proxy-connection",
+      "te",
+      "trailer",
+      "transfer-encoding",
+      "upgrade"
+    ]
+  },
   "QUOTA": {
     "DRAFT": "draft-ietf-httpapi-ratelimit-headers-12",
     "LIMIT": "ratelimit",
