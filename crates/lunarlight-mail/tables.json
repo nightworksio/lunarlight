@@ -59,6 +59,12 @@
   "MOST_REPLY": 16384,
   "MOST_REPLY_LINE": 2048,
   "MOST_REPLY_LINES": 128,
+  "NEXTS": [
+    "receive",
+    "send",
+    "starttls",
+    "quit"
+  ],
   "QUIT": "QUIT\r\n",
   "RELATED_BOUNDARY": "=_related",
   "VENDORS": {

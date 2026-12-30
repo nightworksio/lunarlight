@@ -1,7 +1,8 @@
 //! The constants the twins in other languages hold themselves to, written
 //! into `tables.json` for their tests to read: every bound, the boundaries
-//! and the words of the dialogue, and what each kind of error says, by its
-//! name; and under `VENDORS` the same of `vendors`.
+//! and the words of the dialogue, what a step of it names next, and what
+//! each kind of error says, by its name; and under `VENDORS` the same of
+//! `vendors`.
 //!
 //! The file holds `vendors`'s constants, so it is checked where that
 //! feature is on, as every test is run in CI.
@@ -18,7 +19,7 @@ use crate::{
     MOST_ENCODED_LINE, MOST_ENCODED_WORD, MOST_FIELD_NAME, MOST_FILENAME, MOST_HEADER_LINE,
     MOST_LABEL, MOST_LINE, MOST_LOCAL, MOST_MEDIA_TYPE, MOST_MESSAGE_ID, MOST_NAME,
     MOST_QUOTED_LINE, MOST_RECIPIENTS, MOST_REPLY, MOST_REPLY_LINE, MOST_REPLY_LINES, QUIT,
-    RELATED_BOUNDARY,
+    RELATED_BOUNDARY, Step,
 };
 
 /// The constants of `vendors`, with what each of its kinds of error says.
@@ -100,6 +101,7 @@ fn the_tables_are_the_constants() {
             "MOST_REPLY": MOST_REPLY,
             "MOST_REPLY_LINE": MOST_REPLY_LINE,
             "MOST_REPLY_LINES": MOST_REPLY_LINES,
+            "NEXTS": Step::NEXTS,
             "QUIT": QUIT,
             "RELATED_BOUNDARY": RELATED_BOUNDARY,
             "VENDORS": vendors(),
