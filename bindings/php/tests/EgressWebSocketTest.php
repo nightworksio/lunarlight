@@ -149,6 +149,44 @@ final class EgressWebSocketTest extends TestCase
         self::assertSame('still here', self::next($socket)->data());
     }
 
+    /** A receive waits past its first slice for what arrives later. */
+    public function testAReceiveWaitsForWhatArrivesAfterASlice(): void
+    {
+        $server = WebSocketServer::started('echo');
+        $socket = self::opened($server);
+        $socket->send('later');
+
+        self::assertSame('later', self::next($socket)->data());
+    }
+
+    /** A receive waits in slices, so a signal's handler runs within one and the receive answers null. */
+    public function testASignalCutsAReceiveShort(): void
+    {
+        if (!function_exists('pcntl_alarm')) {
+            self::markTestSkipped('pcntl is not loaded');
+        }
+        $server = WebSocketServer::started('silent');
+        $socket = self::opened($server);
+        $handled = false;
+        pcntl_async_signals(true);
+        pcntl_signal(SIGALRM, static function () use (&$handled): void {
+            $handled = true;
+        });
+        $started = hrtime(true);
+        pcntl_alarm(1);
+        try {
+            $received = $socket->receive(30_000);
+        } finally {
+            pcntl_alarm(0);
+            pcntl_signal(SIGALRM, SIG_DFL);
+        }
+        $waited = (hrtime(true) - $started) / 1e9;
+
+        self::assertNull($received);
+        self::assertTrue($handled);
+        self::assertLessThan(5.0, $waited);
+    }
+
     public function testASendLongerThanTheIdleTimesOut(): void
     {
         $server = WebSocketServer::started('silent');
