@@ -1,0 +1,24 @@
+{
+  "component": "pace",
+  "case": "failure/a-wait-as-long-as-the-longest-is-waited",
+  "input": {
+    "failure": {
+      "made": "after",
+      "reason": "busy",
+      "after_ms": 60000
+    },
+    "attempt": 1,
+    "most": 3,
+    "longest_ms": 60000
+  },
+  "expect": {
+    "ok": {
+      "kind": "after",
+      "passes": true,
+      "named_ms": 60000,
+      "decided": {
+        "wait_ms": 60000
+      }
+    }
+  }
+}

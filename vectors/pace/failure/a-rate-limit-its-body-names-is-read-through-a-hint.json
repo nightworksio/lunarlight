@@ -1,0 +1,35 @@
+{
+  "component": "pace",
+  "case": "failure/a-rate-limit-its-body-names-is-read-through-a-hint",
+  "input": {
+    "failure": {
+      "made": "answered",
+      "reason": "limited",
+      "hints": [
+        {
+          "path": [
+            "retry_after"
+          ],
+          "unit": "seconds"
+        }
+      ],
+      "answer": {
+        "status": 429,
+        "body": "{\"retry_after\": 3}"
+      }
+    },
+    "attempt": 2,
+    "most": 3,
+    "longest_ms": 60000
+  },
+  "expect": {
+    "ok": {
+      "kind": "after",
+      "passes": true,
+      "named_ms": 3000,
+      "decided": {
+        "wait_ms": 3000
+      }
+    }
+  }
+}

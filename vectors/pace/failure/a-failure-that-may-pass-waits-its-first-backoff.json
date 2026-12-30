@@ -1,0 +1,23 @@
+{
+  "component": "pace",
+  "case": "failure/a-failure-that-may-pass-waits-its-first-backoff",
+  "input": {
+    "failure": {
+      "made": "again",
+      "reason": "down"
+    },
+    "attempt": 1,
+    "most": 3,
+    "longest_ms": 60000
+  },
+  "expect": {
+    "ok": {
+      "kind": "again",
+      "passes": true,
+      "named_ms": null,
+      "decided": {
+        "wait_ms": 1000
+      }
+    }
+  }
+}

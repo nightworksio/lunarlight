@@ -1,0 +1,29 @@
+{
+  "component": "pace",
+  "case": "failure/a-refused-request-is-never-tried-again",
+  "input": {
+    "failure": {
+      "made": "answered",
+      "reason": "not found",
+      "answer": {
+        "status": 404
+      }
+    },
+    "attempt": 1,
+    "most": 3,
+    "longest_ms": 60000
+  },
+  "expect": {
+    "ok": {
+      "kind": "never",
+      "passes": false,
+      "named_ms": null,
+      "decided": {
+        "given_up": {
+          "kind": "refused",
+          "said": "not found"
+        }
+      }
+    }
+  }
+}

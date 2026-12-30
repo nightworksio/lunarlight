@@ -1,0 +1,30 @@
+{
+  "component": "pace",
+  "case": "failure/a-failure-naming-its-wait-waits-it-unmoved",
+  "input": {
+    "failure": {
+      "made": "after",
+      "reason": "busy",
+      "after_ms": 5000
+    },
+    "attempt": 1,
+    "most": 3,
+    "backoff": {
+      "first_ms": 1000,
+      "longest_ms": 60000,
+      "jitter": true
+    },
+    "longest_ms": 60000,
+    "draw": 0
+  },
+  "expect": {
+    "ok": {
+      "kind": "after",
+      "passes": true,
+      "named_ms": 5000,
+      "decided": {
+        "wait_ms": 5000
+      }
+    }
+  }
+}

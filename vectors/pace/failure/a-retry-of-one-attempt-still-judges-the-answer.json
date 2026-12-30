@@ -1,0 +1,40 @@
+{
+  "component": "pace",
+  "case": "failure/a-retry-of-one-attempt-still-judges-the-answer",
+  "input": {
+    "failure": {
+      "made": "answered",
+      "reason": "unavailable",
+      "retry": {
+        "attempts": 1,
+        "wait_ms": 1000,
+        "longest_ms": 1000
+      },
+      "answer": {
+        "status": 503,
+        "headers": [
+          [
+            "Retry-After",
+            "120"
+          ]
+        ]
+      }
+    },
+    "attempt": 1,
+    "most": 3,
+    "longest_ms": 60000
+  },
+  "expect": {
+    "ok": {
+      "kind": "after",
+      "passes": true,
+      "named_ms": 120000,
+      "decided": {
+        "given_up": {
+          "kind": "too_long",
+          "said": "it asked to wait 120s, longer than the 60s it may wait: unavailable"
+        }
+      }
+    }
+  }
+}
