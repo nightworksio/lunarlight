@@ -2,6 +2,8 @@ import { inspect } from 'node:util';
 
 import { expect, test, vi } from 'vitest';
 
+import { Secret } from '@nightworksio/lunarlight-secret';
+
 import { thrown } from '../../tools/thrown.ts';
 import {
     MOST_DEPTH,
@@ -40,6 +42,78 @@ test('text with nothing to remove is the text itself, also where it is no Unicod
     expect(standard.text('an ordinary line')).toBe('an ordinary line');
     expect(standard.text('﻿half \ud83d')).toBe('﻿half \ud83d');
     expect(standard.text('﻿password=hunter2')).toBe('﻿password=[REDACTED]');
+});
+
+test('a known value is a Secret, as in every language, or its value and name written out', () => {
+    const redactor = new Redactor({ known: [Secret.named('DB', 'hunter2')], namedKnown: true });
+    expect(redactor.text('login failed for hunter2')).toBe('login failed for [REDACTED:DB]');
+
+    const named = { marker: '[X]', namedKnown: true };
+    const secrets = new Redactor({
+        ...named,
+        known: [Secret.named('DB', 'hunter2'), Secret.of('opensesame')],
+    });
+    const written = new Redactor({
+        ...named,
+        known: [{ value: 'hunter2', name: 'DB' }, { value: 'opensesame' }],
+    });
+    for (const redactor of [secrets, written, secrets.handing([])]) {
+        const report: Report = new Map();
+        expect(redactor.text('an ordinary line', report)).toBe('an ordinary line');
+        expect(redactor.text('db hunter2, door opensesame', report)).toBe(
+            'db [REDACTED:DB], door [X]',
+        );
+        expect(Object.fromEntries(report)).toEqual({ 'known:DB': 1, known: 1 });
+        expect(redactor.value({ said: 'hunter2' })).toEqual({ said: '[REDACTED:DB]' });
+    }
+    // A blank Secret is a credential never set, and is left out as a blank value is.
+    const blank = new Redactor({ known: [Secret.of(' '), { value: '' }] });
+    expect(blank.text('an ordinary line')).toBe('an ordinary line');
+    expect(new Redactor({ known: null as never }).text('an ordinary line')).toBe(
+        'an ordinary line',
+    );
+});
+
+test('a known value of any other shape is refused, and nothing of it is said', () => {
+    const expected = 'a known value is a Secret or a { value, name? } whose value is a text';
+    const cases: [unknown, string][] = [
+        [Secret.of('hunter2'), `the known values are a list, and this is an object; ${expected}`],
+        ['hunter2', `the known values are a list, and this is a string; ${expected}`],
+        [{ value: 'hunter2' }, `the known values are a list, and this is an object; ${expected}`],
+        [['hunter2'], `known value 0 is a string; ${expected}`],
+        [[Secret.of('x'), 42], `known value 1 is a number; ${expected}`],
+        [[null], `known value 0 is null; ${expected}`],
+        [[undefined], `known value 0 is missing; ${expected}`],
+        [[['hunter2']], `known value 0 is a list; ${expected}`],
+        [[{}], `known value 0 is an object whose value is missing; ${expected}`],
+        [[{ name: 'DB' }], `known value 0 is an object whose value is missing; ${expected}`],
+        [[{ secret: 'hunter2' }], `known value 0 is an object whose value is missing; ${expected}`],
+        [[{ value: 7 }], `known value 0 is an object whose value is a number; ${expected}`],
+        [[{ value: ['hunter2'] }], `known value 0 is an object whose value is a list; ${expected}`],
+        [[{ value: null }], `known value 0 is an object whose value is null; ${expected}`],
+        [
+            [{ value: 'hunter2', name: 7 }],
+            'known value 0 is an object whose name is a number; a name is a text, or nothing',
+        ],
+        [
+            [{ value: 'hunter2', name: null }],
+            'known value 0 is an object whose name is null; a name is a text, or nothing',
+        ],
+        [
+            [new Secret(7 as never)],
+            `known value 0 is a Secret whose value is a number; ${expected}`,
+        ],
+        [
+            [new Secret('hunter2', 7 as never)],
+            'known value 0 is a Secret whose name is a number; a name is a text, or nothing',
+        ],
+    ];
+    for (const [known, message] of cases) {
+        const refused = thrown(() => new Redactor({ known: known as never }));
+        expect(refused, message).toBeInstanceOf(RuleError);
+        expect(refused).toMatchObject({ name: 'RuleError', kind: 'known', message });
+        expect(inspect(refused)).not.toContain('hunter2');
+    }
 });
 
 test('everything that ships is on unless it is replaced', () => {

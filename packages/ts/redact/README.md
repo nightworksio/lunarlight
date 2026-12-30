@@ -7,8 +7,9 @@ hold both to that. It runs in Node, in a browser and in a Cloudflare Worker.
 
 ```ts
 import { Redactor } from '@nightworksio/lunarlight-redact';
+import { Secret } from '@nightworksio/lunarlight-secret';
 
-const redactor = new Redactor({ known: [{ name: 'database', value: env.DB_PASSWORD }] });
+const redactor = new Redactor({ known: [Secret.named('database', env.DB_PASSWORD)] });
 redactor.text('connecting with password=hunter2'); // 'connecting with password=[REDACTED]'
 
 const report = new Map<string, number>();
@@ -17,6 +18,13 @@ redactor.value({ headers: { Authorization: 'Bearer abc' } }, report);
 const stream = redactor.stream();
 const out = [stream.push(chunk), stream.finish()];
 ```
+
+A known value is a `Secret`, as the Rust crate and the other languages take
+one, whose name is what a report calls it. Its value and name written out,
+`{ value, name? }`, is one too. Anything else, such as a bare string, a
+`Secret` not in a list, or an object whose `value` is no text, is refused as a
+`RuleError` of kind `known`, which says where it stands and never what it
+holds. A blank value is left out, as a credential that was never set.
 
 Everything that ships is on unless it is replaced: the marker `[REDACTED]`,
 the keys of the sets `credentials` and `private_content`, and the shapes in
@@ -70,7 +78,7 @@ import { Redactor } from '@nightworksio/lunarlight-redact';
 
 const redactor = new Redactor();
 const found = redactor.taken('GET /password/reset/3f9ac2e1?email=a'); // [Secret]
-const everywhere = new Redactor({ known: found.map((secret) => ({ value: secret.expose() })) });
+const everywhere = new Redactor({ known: found });
 ```
 
 ## What leaked
@@ -147,7 +155,8 @@ reference.isReference('SERVER_TOKEN'); // true: a name a redactor leaves as a re
   gate makes, or throw a `Leak` of kind `leak`, which says neither which secret
   nor where.
 - `spellings` and `spellingsInEitherCase` write a secret in every `Spelling`,
-  each a value of its own to hand a redactor's `known`, under the secret's name.
+  each a `Secret` of its own to hand a redactor's `known`, under the secret's
+  name.
   The case is changed for `A` to `Z` alone.
 - `Learned` holds values learned while the process runs: `keep` for good,
   `keepUntil` until `margin` (`Learned.MARGIN`, 600 seconds) past an expiry, and

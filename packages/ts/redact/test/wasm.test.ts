@@ -12,6 +12,7 @@ import { vectorsOf } from '../../tools/files.ts';
 import { counted } from '../../tools/module.ts';
 import { deep } from '../../tools/nesting.ts';
 import { quick } from '../../tools/quick.ts';
+import { thrown } from '../../tools/thrown.ts';
 import { failures } from '../../tools/vectors.ts';
 import {
     Alike,
@@ -166,6 +167,34 @@ test('only the rules the package reads are handed over', async () => {
     new Redactor();
     expect(given).toBe('{}');
     expect(lent).toEqual([[], []]);
+    // A Secret is handed as its value and its name, as a value written out is.
+    new Redactor({ known: [Secret.named('DB', 'k'), Secret.of('l'), { value: 'm' }] });
+    expect(JSON.parse(given)).toEqual({ known: [0, 1, 2] });
+    expect(lent).toEqual([
+        ['k', 'l', 'm'],
+        ['DB', undefined, undefined],
+    ]);
+});
+
+test('a known value of no shape the package reads is refused before a module is asked', async () => {
+    let made = 0;
+    const module = fake();
+    await useWasm({
+        ...module,
+        Redactor: class extends module.Redactor {
+            constructor(rules: string, values: string[], names: (string | undefined)[]) {
+                super(rules, values, names);
+                made += 1;
+            }
+        },
+    });
+    for (const known of [Secret.of('hunter2'), ['hunter2'], [{ name: 'DB' }], [{ value: 7 }]]) {
+        expect(thrown(() => new Redactor({ known: known as never }))).toMatchObject({
+            name: 'RuleError',
+            kind: 'known',
+        });
+    }
+    expect(made).toBe(0);
 });
 
 test('what a module refuses is refused as the package refuses it', async () => {

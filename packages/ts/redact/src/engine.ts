@@ -2,7 +2,7 @@
 
 import type { Keys } from './keys.ts';
 import type { Report } from './report.ts';
-import type { Known } from './rules.ts';
+import type { KnownValue } from './known.ts';
 import type { Shape } from './shape.ts';
 
 /**
@@ -46,8 +46,12 @@ export interface Options {
      *
      * Hand over credentials and nothing beside them. An account's provider or its address is not a
      * secret, and looking for it takes an ordinary word out of every line. A blank value is left out.
+     *
+     * Each is a `Secret`, as the other languages take one, its name what a report calls it, or its
+     * value and name written out. Anything else is refused as `known`: a value that is no text would
+     * be looked for as nothing, and found between every two letters.
      */
-    readonly known?: readonly Known[] | undefined;
+    readonly known?: readonly KnownValue[] | undefined;
     /**
      * The keys under which a secret's name is left, written as {@link keys} is, and with them a
      * marker `[REDACTED:NAME]` that names a secret. None, unless it is given; with no keys, markers

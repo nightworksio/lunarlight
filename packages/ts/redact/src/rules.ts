@@ -100,7 +100,7 @@ export interface Carried {
     readonly again?: boolean;
 }
 
-/** A secret that this process holds. */
+/** A secret that this process holds, its value and name written out, as a `Secret` holds them. */
 export interface Known {
     readonly value: string;
     /** What a report calls it. */

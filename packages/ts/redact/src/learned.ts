@@ -216,13 +216,9 @@ export class Learned {
         if (this.#built !== undefined) {
             return this.#built;
         }
-        const learned = this.#known().map((secret) => ({
-            value: secret.expose(),
-            name: secret.name,
-        }));
         this.#built = new Redactor({
             ...this.#rules,
-            known: [...(this.#rules.known ?? []), ...learned],
+            known: [...(this.#rules.known ?? []), ...this.#known()],
         });
         return this.#built;
     }
