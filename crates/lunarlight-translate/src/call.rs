@@ -130,7 +130,7 @@ impl Api {
     ///     call.request().url.expose().as_str(),
     ///     "https://api-free.deepl.com/v2/translate"
     /// );
-    /// // `lunarlight_translate::run(call, &client).await?` sends it and reads the answer.
+    /// // `lunarlight_http::run(call, &client).await?` sends it and reads the answer.
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     ///
@@ -272,7 +272,7 @@ impl Translated {
 /// One request to translate, held as values: the request to send, and the
 /// reading of the answer to it.
 ///
-/// It is a [`Flow`] of one request, so [`run`](crate::run) sends it
+/// It is a [`Flow`] of one request, so [`run`](lunarlight_http::run) sends it
 /// through any client.
 #[derive(Debug, Clone)]
 pub struct Call {

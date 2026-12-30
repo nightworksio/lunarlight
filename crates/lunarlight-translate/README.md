@@ -8,10 +8,11 @@ answer read as its translations or a refusal of a known kind.
 
 Nothing here sends a request. A `Call` is the request a service's API
 reads and the reading of what it answers, so the same code runs on any
-client, in any runtime and against a recording: `run` sends it
-through an `Http`, and a caller that sends in
-its own way takes its `request` and hands the answer
-to `read`.
+client, in any runtime and against a recording: `lunarlight-http`'s
+`run` sends it through an
+`Http`, and a caller that sends in its own way
+takes its `request` and hands the answer to
+`read`.
 
 ```rust
 use lunarlight_locale::Tag;
@@ -26,7 +27,7 @@ let api = Api::azure().key(Secret::new("test-key".to_owned()))?.region("westeuro
 for batch in api.batches(&translate)? {
     let call = api.call(&batch)?;
     assert!(call.request().url.expose().as_str().ends_with("&from=en&textType=html"));
-    // `lunarlight_translate::run(call, &client).await?` sends it and reads the answer.
+    // `lunarlight_http::run(call, &client).await?` sends it and reads the answer.
 }
 ```
 

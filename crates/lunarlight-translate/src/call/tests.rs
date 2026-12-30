@@ -5,8 +5,8 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::api::{Bounds, Limits};
-use crate::run;
 use crate::text::Formality;
+use lunarlight_http::run;
 
 fn tag(text: &str) -> Tag {
     text.parse::<Tag>().unwrap()
