@@ -284,8 +284,10 @@ class Workflow(unittest.TestCase):
             on = re.search(r"(?ms)^on:\n(.*?)^\S", text).group(1)
             found = re.search(r"(?m)^  push:\n    branches: \[(.*)\]$", on)
             with self.subTest(workflow=workflow):
+                # A preflight branch is a pull request not yet opened, whose
+                # runs say nothing of main and are not read.
                 if found:
-                    self.assertEqual(found.group(1).split(", "), [red.BRANCH])
+                    self.assertIn(found.group(1).split(", "), [[red.BRANCH], [red.BRANCH, '"preflight/**"']])
         self.assertIn(f"    branches: [{red.BRANCH}]\n", self.TEXT)
 
     def test_each_scheduled_workflow_has_a_window_longer_than_its_period(self):
