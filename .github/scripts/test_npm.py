@@ -1,0 +1,164 @@
+"""npm.py, which packs the TypeScript packages and publishes each version
+once, over a pnpm and an npm made here: python3 -m unittest discover
+.github/scripts"""
+import io
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tarfile
+import tempfile
+import unittest
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+# A pnpm that packs the package it runs in as npm would, its package.json and
+# what of the licences lies beside it.
+PNPM = """#!/usr/bin/env python3
+import json, pathlib, sys, tarfile
+out = pathlib.Path(sys.argv[sys.argv.index("--pack-destination") + 1])
+said = json.loads(pathlib.Path("package.json").read_text())
+name = said["name"].lstrip("@").replace("/", "-")
+with tarfile.open(out / f"{name}-{said['version']}.tgz", "w:gz") as packed:
+    for each in ("package.json", "LICENSE-APACHE", "LICENSE-MIT", "NOTICE.md"):
+        if pathlib.Path(each).exists():
+            packed.add(each, arcname=f"package/{each}")
+"""
+# An npm of VERSION that holds the packages HELD names, says how it was
+# published to, and refuses the first publish of REFUSE for its rate.
+NPM = """#!/usr/bin/env python3
+import os, pathlib, sys
+arguments = sys.argv[1:]
+if arguments == ["--version"]:
+    print(os.environ.get("VERSION", "11.6.2"))
+    sys.exit(0)
+with open(os.environ["CALLS"], "a") as calls:
+    config = pathlib.Path(os.environ.get("NPM_CONFIG_USERCONFIG", "/none"))
+    said = config.read_text().strip() if config.exists() else ""
+    calls.write(" ".join(arguments) + " | " + os.environ.get("NODE_AUTH_TOKEN", "") + " | " + said + "\\n")
+if arguments[0] == "view":
+    if arguments[1] in os.environ.get("HELD", "").split():
+        print(arguments[1].rsplit("@", 1)[1])
+        sys.exit(0)
+    print("npm error code E404", file=sys.stderr)
+    sys.exit(1)
+refused = pathlib.Path(os.environ["CALLS"] + ".refused")
+if os.environ.get("REFUSE") and os.environ["REFUSE"] in arguments[1] and not refused.exists():
+    refused.write_text("")
+    print("npm error code E429", file=sys.stderr)
+    sys.exit(1)
+"""
+
+
+class Npm(unittest.TestCase):
+    def setUp(self):
+        self.top = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.root = self.top / "repository"
+        (self.root / ".github/scripts").mkdir(parents=True)
+        for script in ("npm.py", "licences.py", "third_party.py"):
+            (self.root / ".github/scripts" / script).write_text((HERE / script).read_text())
+        for name in ("LICENSE-APACHE", "LICENSE-MIT", "NOTICE.md"):
+            (self.root / name).write_text(f"{name}\n")
+        for name, private in (("redact", False), ("secret", False), ("tools", True)):
+            package = self.root / "packages/ts" / name
+            package.mkdir(parents=True)
+            said = {"name": f"@nightworksio/lunarlight-{name}", "version": "0.1.0"} | ({"private": True} if private else {})
+            (package / "package.json").write_text(json.dumps(said))
+        (self.top / "bin").mkdir()
+        for tool, text in (("pnpm", PNPM), ("npm", NPM)):
+            (self.top / "bin" / tool).write_text(text)
+            (self.top / "bin" / tool).chmod(0o755)
+        self.out = self.top / "out"
+        self.calls = self.top / "calls"
+
+    def npm(self, *arguments: str, **variables: str) -> subprocess.CompletedProcess:
+        environment = {**os.environ, "PATH": f"{self.top / 'bin'}{os.pathsep}{os.environ['PATH']}",
+                       "CALLS": str(self.calls), "NPM_WAIT": "0", **variables}
+        return subprocess.run([sys.executable, str(self.root / ".github/scripts/npm.py"), *arguments],
+                              env=environment, capture_output=True, text=True, check=False)
+
+    def called(self) -> list[str]:
+        return self.calls.read_text().splitlines()
+
+    def test_each_package_that_is_not_private_is_packed_with_its_licences(self):
+        ran = self.npm("pack", str(self.out))
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertEqual(sorted(path.name for path in self.out.iterdir()),
+                         ["nightworksio-lunarlight-redact-0.1.0.tgz", "nightworksio-lunarlight-secret-0.1.0.tgz"])
+        self.assertFalse((self.root / "packages/ts/tools/LICENSE-MIT").exists())
+
+    def test_a_package_packed_without_its_licences_stops_the_run(self):
+        script = self.root / ".github/scripts/licences.py"
+        script.write_text(script.read_text().replace("    for name in CARRIED:\n        shutil.copyfile",
+                                                     "    for name in CARRIED[:1]:\n        shutil.copyfile"))
+        ran = self.npm("pack", str(self.out))
+        self.assertEqual(ran.returncode, 1)
+        self.assertIn("is packed without LICENSE-MIT, NOTICE.md", ran.stderr)
+
+    def packed(self):
+        self.assertEqual(self.npm("pack", str(self.out)).returncode, 0)
+
+    def test_each_version_npm_lacks_is_published_with_provenance_and_the_rest_left(self):
+        self.packed()
+        ran = self.npm("publish", str(self.out), HELD="@nightworksio/lunarlight-redact@0.1.0", NPM_TOKEN="a-token")
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertIn("npm holds @nightworksio/lunarlight-redact 0.1.0 already", ran.stdout)
+        published = [line for line in self.called() if line.startswith("publish")]
+        self.assertEqual(published, [
+            f"publish {self.out}/nightworksio-lunarlight-secret-0.1.0.tgz --provenance --access public | a-token | "
+            "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}",
+        ])
+        self.assertNotIn("a-token", ran.stdout + ran.stderr)
+
+    def test_without_a_token_npm_is_left_to_prove_the_run_itself(self):
+        self.packed()
+        ran = self.npm("publish", str(self.out))
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertTrue(all(" |  | " in line for line in self.called() if line.startswith("publish")))
+
+    def test_a_publish_refused_for_the_rate_is_tried_again(self):
+        self.packed()
+        ran = self.npm("publish", str(self.out), REFUSE="secret")
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertEqual(sum("secret" in line for line in self.called() if line.startswith("publish")), 2)
+
+    def test_a_refusal_an_npm_too_old_or_no_package_stops_the_run(self):
+        self.packed()
+        npm = self.top / "bin/npm"
+        npm.write_text(NPM.replace('refused = pathlib', 'sys.exit(1)\nrefused = pathlib'))
+        self.assertEqual(self.npm("publish", str(self.out)).returncode, 1)
+        too_old = self.npm("publish", str(self.out), VERSION="10.9.2")
+        self.assertEqual(too_old.returncode, 1)
+        self.assertIn("npm 10.9.2 cannot publish by trusted publishing", too_old.stdout)
+        self.assertEqual(self.npm("publish", str(self.top)).returncode, 1)
+        self.assertEqual(self.npm("yank", str(self.out)).returncode, 2)
+
+    def test_a_tarball_says_its_name_and_version(self):
+        sys.path.insert(0, str(HERE))
+        import npm
+        tarball = self.top / "a.tgz"
+        with tarfile.open(tarball, "w:gz") as packed:
+            text = json.dumps({"name": "a", "version": "1.2.3"}).encode()
+            entry = tarfile.TarInfo("package/package.json")
+            entry.size = len(text)
+            packed.addfile(entry, io.BytesIO(text))
+        self.assertEqual(npm.described(tarball), ("a", "1.2.3"))
+
+
+class Packages(unittest.TestCase):
+    def test_every_typescript_package_ships_and_says_where_it_is_built(self):
+        for manifest in sorted((ROOT / "packages/ts").glob("*/package.json")):
+            said = json.loads(manifest.read_text())
+            with self.subTest(package=manifest.parent.name):
+                self.assertNotIn("private", said)
+                self.assertTrue(said["name"].startswith("@nightworksio/lunarlight-"))
+                # npm holds provenance to the repository the package says.
+                self.assertEqual(said["repository"]["url"], "git+https://github.com/nightworksio/lunarlight.git")
+                self.assertEqual(said["repository"]["directory"], f"packages/ts/{manifest.parent.name}")
+                for name in ("LICENSE-APACHE", "LICENSE-MIT", "NOTICE.md"):
+                    self.assertIn(name, said["files"])
+
+
+if __name__ == "__main__":
+    unittest.main()
