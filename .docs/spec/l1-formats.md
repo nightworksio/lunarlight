@@ -243,9 +243,12 @@ in [L1 names](l1-names.md), the readers of archives in
   reads it, a lone `\r` among them. A path to a key or an index
   that is not there, through a scalar, to a sequence or a mapping, through
   an alias or an anchor, or that would add a key to a flow mapping is
-  refused, each by a kind of its own. The text written is read again and
-  held to the old one, event for event, but for the value set or the keys
-  added: where it says anything else, the edit is refused as `layout`.
+  refused, each by a kind of its own, and so is a key added that would be
+  written in more than 1024 characters, which a reader takes for no key
+  on its line: `long_key`, before anything is written. The text written
+  is read again and held to the old one, event for event, but for the
+  value set or the keys added: where it says anything else, the edit is
+  refused as `layout`.
   `config` and `markdown`'s front matter edit YAML with it.
 - `Yaml::push`, `Yaml::insert_at` and `Yaml::remove_at` add a scalar to a
   sequence and take any item out, in a block or in brackets, every comment
