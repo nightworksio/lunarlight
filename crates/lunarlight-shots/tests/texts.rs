@@ -142,6 +142,7 @@ fn ran(program: (Kind, &Path), out: &Path, listed: &Json, more: &[&str]) -> (u8,
     arguments.extend(more.iter().map(|one| (*one).to_owned()));
     let host = Host {
         path: &variable("PATH").unwrap_or_default(),
+        applications: &[],
         temp: out.parent().unwrap(),
         variable: &|name| (name == "APP_WORD").then(|| WORD.to_owned()),
     };

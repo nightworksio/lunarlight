@@ -29,8 +29,13 @@ Firefox in its output. When the run is over, or cannot begin, the
 browser is killed and its profile removed. A signal that ends the
 command itself ends it before it can do so.
 
+On macOS, where an app keeps its program off the PATH, a browser the
+PATH does not hold is looked for as its app in `/Applications` and
+then in the user's own `~/Applications`: `Google Chrome.app`,
+`Chromium.app`, `Microsoft Edge.app` or `Firefox.app`.
+
 No browser is downloaded: one that is not installed is not found, and
-the command says so. On a system that keeps its browsers off the PATH,
+the command says so. On a system that keeps its browsers elsewhere,
 `--binary` names the program.
 
 `--endpoint` names a browser that is running already, in place of one

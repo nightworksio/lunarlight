@@ -61,6 +61,19 @@ impl Kind {
         }
     }
 
+    /// Its program within the app it is installed as on macOS, from the
+    /// directory of applications that holds the app: macOS keeps an app's
+    /// program off the PATH.
+    #[must_use]
+    pub const fn bundle(self) -> &'static str {
+        match self {
+            Self::Chrome => "Google Chrome.app/Contents/MacOS/Google Chrome",
+            Self::Chromium => "Chromium.app/Contents/MacOS/Chromium",
+            Self::Edge => "Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+            Self::Firefox => "Firefox.app/Contents/MacOS/firefox",
+        }
+    }
+
     /// The protocol its own WebSocket speaks: the `DevTools` Protocol for
     /// the Chromium family, and `WebDriver` `BiDi` for Firefox.
     #[must_use]
@@ -152,6 +165,16 @@ mod tests {
         assert_eq!(Kind::Chromium.programs(), ["chromium", "chromium-browser"]);
         assert_eq!(Kind::Edge.programs()[2], "msedge");
         assert_eq!(Kind::Firefox.programs(), ["firefox"]);
+        let bundles: Vec<&str> = Kind::ALL.into_iter().map(Kind::bundle).collect();
+        assert_eq!(
+            bundles,
+            [
+                "Google Chrome.app/Contents/MacOS/Google Chrome",
+                "Chromium.app/Contents/MacOS/Chromium",
+                "Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+                "Firefox.app/Contents/MacOS/firefox",
+            ]
+        );
         let protocols: Vec<Protocol> = Kind::ALL.into_iter().map(Kind::protocol).collect();
         assert_eq!(
             protocols,

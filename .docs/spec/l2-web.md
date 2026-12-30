@@ -291,8 +291,9 @@ The others are in [L2 engines](l2.md),
 - Safari is not driven: it speaks neither protocol over a WebSocket of
   its own, only `safaridriver`'s HTTP.
 - `lunarlight-shots`, a tool, is the run as a command. It starts the
-  first Chrome, Chromium, Edge or Firefox the PATH holds, or the program
-  `--binary` names, headless, on a profile it makes under the system's
+  first Chrome, Chromium, Edge or Firefox the PATH holds, on macOS then
+  the first app of one in `/Applications` or `~/Applications`, or the
+  program `--binary` names, headless, on a profile it makes under the system's
   temporary directory and removes, and reads where the browser listens
   from the profile (`DevToolsActivePort`) or the browser's output; or it
   takes a running browser's `--endpoint`. It never downloads a browser.

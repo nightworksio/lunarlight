@@ -335,6 +335,7 @@ fn ran_over(
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let host = Host {
         path: OsStr::new(""),
+        applications: &[],
         temp,
         variable: &|name| (name == "APP_WORD").then(|| "hunter2".to_owned()),
     };
@@ -356,6 +357,33 @@ fn ran(arguments: &[&str], temp: &Path) -> (u8, String) {
 }
 
 #[test]
+fn a_browser_the_path_does_not_hold_is_started_as_its_app() {
+    let scratch = Scratch::new("shots-app").unwrap();
+    let applications = [scratch.path().join("Applications")];
+    // A program that is no program, so that it is found and fails to start.
+    let program = applications[0].join(Kind::Chrome.bundle());
+    std::fs::create_dir_all(program.parent().unwrap()).unwrap();
+    std::fs::write(&program, "").unwrap();
+    let out = scratch.path().join("out");
+    let arguments = ["--out".to_owned(), out.to_str().unwrap().to_owned()];
+    let arguments = [&arguments[..], &["https://a.example/".to_owned()]].concat();
+    let host = Host {
+        path: OsStr::new(""),
+        applications: &applications,
+        temp: scratch.path(),
+        variable: &|_| None,
+    };
+    let (mut said, mut err) = (Vec::new(), Vec::new());
+    let code = run(&arguments, host, &mut said, &mut err);
+    let err = String::from_utf8(err).unwrap();
+    assert_eq!(code, UNBEGUN);
+    assert!(
+        err.starts_with("lunarlight-shots: the browser could not be started: "),
+        "{err}"
+    );
+}
+
+#[test]
 fn a_command_that_cannot_begin_says_why() {
     let scratch = Scratch::new("shots-unbegun").unwrap();
     let temp = scratch.path();
@@ -372,7 +400,7 @@ fn a_command_that_cannot_begin_says_why() {
     assert_eq!(code, UNBEGUN);
     assert_eq!(
         err,
-        "lunarlight-shots: no chrome is on the PATH: name its program with --binary\n"
+        "lunarlight-shots: no chrome is on the PATH or among the applications: name its program with --binary\n"
     );
     assert!(Path::new(out).is_dir());
 
@@ -608,11 +636,12 @@ fn the_steps_are_read_from_their_file_before_any_browser_is_started() {
 fn what_a_run_takes_from_its_process_shows_no_variable() {
     let host = Host {
         path: OsStr::new("/bin"),
+        applications: &[PathBuf::from("/Applications")],
         temp: Path::new("/tmp"),
         variable: &|_| None,
     };
     assert_eq!(
         format!("{host:?}"),
-        r#"Host { path: "/bin", temp: "/tmp", .. }"#
+        r#"Host { path: "/bin", applications: ["/Applications"], temp: "/tmp", .. }"#
     );
 }

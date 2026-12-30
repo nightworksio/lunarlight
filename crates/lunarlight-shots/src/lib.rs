@@ -27,8 +27,13 @@
 //! browser is killed and its profile removed. A signal that ends the
 //! command itself ends it before it can do so.
 //!
+//! On macOS, where an app keeps its program off the PATH, a browser the
+//! PATH does not hold is looked for as its app in `/Applications` and
+//! then in the user's own `~/Applications`: `Google Chrome.app`,
+//! `Chromium.app`, `Microsoft Edge.app` or `Firefox.app`.
+//!
 //! No browser is downloaded: one that is not installed is not found, and
-//! the command says so. On a system that keeps its browsers off the PATH,
+//! the command says so. On a system that keeps its browsers elsewhere,
 //! `--binary` names the program.
 //!
 //! `--endpoint` names a browser that is running already, in place of one
@@ -148,7 +153,7 @@ mod tab;
 use std::ffi::OsStr;
 use std::fmt::{self, Display};
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use lunarlight_browser::{Protocol, Shots};
 use lunarlight_clock::{Clock, SystemClock};
@@ -158,7 +163,7 @@ use lunarlight_socket::WebSockets;
 pub use browser::{ACTIVE_PORT, Kind};
 pub use carry::{Shot, Socket, carry, open, policy};
 pub use endpoint::Endpoint;
-pub use launch::{LOOK, LOOKS, NotStarted, Running, find, start};
+pub use launch::{LOOK, LOOKS, NotStarted, Running, bundled, find, start};
 pub use options::{Options, USAGE};
 pub use output::{Directory, Files, MANIFEST, Manifest, element_file, page_file, text_file};
 pub use steps::steps;
@@ -179,6 +184,10 @@ pub const UNBEGUN: u8 = 2;
 pub struct Host<'a> {
     /// The PATH a browser is found on, as the system writes one.
     pub path: &'a OsStr,
+    /// The directories of applications a browser is found in as an app
+    /// where the PATH holds none of its programs: macOS's `/Applications`
+    /// and the user's own, and none on another system.
+    pub applications: &'a [PathBuf],
     /// Where the browser's profile is made.
     pub temp: &'a Path,
     /// The environment, by the name of a variable, which is asked for those
@@ -190,6 +199,7 @@ impl fmt::Debug for Host<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Host")
             .field("path", &self.path)
+            .field("applications", &self.applications)
             .field("temp", &self.temp)
             .finish_non_exhaustive()
     }
@@ -233,6 +243,7 @@ pub fn run_over<W: WebSockets, E: Display>(
                     .binary
                     .clone()
                     .or_else(|| find(options.browser, host.path))
+                    .or_else(|| bundled(options.browser, host.applications))
                     .ok_or(NotStarted::NotFound(options.browser))
                     .and_then(|program| start(options.browser, &program, host.temp, &stamp, LOOKS))
                     .map_err(|why| why.to_string())?;

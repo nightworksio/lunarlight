@@ -22,7 +22,8 @@ pub const LOOKS: u32 = 600;
 /// Why no browser was started.
 #[derive(Debug)]
 pub enum NotStarted {
-    /// No directory of the PATH holds one of the browser's programs.
+    /// No directory of the PATH holds one of the browser's programs, and
+    /// no directory of applications holds its app.
     NotFound(Kind),
     /// The profile could not be made, or the program not started.
     Failed(io::Error),
@@ -37,7 +38,7 @@ impl fmt::Display for NotStarted {
         match self {
             Self::NotFound(kind) => write!(
                 f,
-                "no {} is on the PATH: name its program with --binary",
+                "no {} is on the PATH or among the applications: name its program with --binary",
                 kind.name()
             ),
             Self::Failed(error) => write!(f, "the browser could not be started: {error}"),
@@ -120,6 +121,17 @@ pub fn find(kind: Kind, path: &OsStr) -> Option<PathBuf> {
             .map(|directory| directory.join(program))
             .find(|file| file.is_file())
     })
+}
+
+/// The program of the app `kind` is installed as in the first of
+/// `applications` that holds it, each a directory of applications as macOS
+/// has them: `/Applications` and the user's own.
+#[must_use]
+pub fn bundled(kind: Kind, applications: &[PathBuf]) -> Option<PathBuf> {
+    applications
+        .iter()
+        .map(|directory| directory.join(kind.bundle()))
+        .find(|file| file.is_file())
 }
 
 /// `program` started as a `kind`, headless, on a fresh profile under
@@ -226,6 +238,26 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_browser_is_found_as_its_app_in_the_first_directory_of_applications_that_holds_it() {
+        let home = Scratch::new("shots-bundled").unwrap();
+        let [none, mine, theirs] = ["none", "mine", "theirs"].map(|name| home.path().join(name));
+        let program = |directory: &Path| directory.join(Kind::Edge.bundle());
+        for directory in [&mine, &theirs] {
+            let file = program(directory);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, "").unwrap();
+        }
+        std::fs::create_dir_all(&none).unwrap();
+        let applications = [none.clone(), mine.clone(), theirs];
+        assert_eq!(bundled(Kind::Edge, &applications), Some(program(&mine)));
+        assert_eq!(bundled(Kind::Chrome, &applications), None);
+        assert_eq!(bundled(Kind::Edge, &[]), None);
+        // A directory of the program's name is no program.
+        std::fs::create_dir_all(program(&none)).unwrap();
+        assert_eq!(bundled(Kind::Edge, &[none]), None);
+    }
+
+    #[test]
     fn a_browser_is_started_and_killed_and_its_profile_removed() {
         let (home, program) = fake("shots-started", &listening());
         let (running, endpoint) = start(Kind::Chrome, &program, home.path(), "run", LOOKS).unwrap();
@@ -276,7 +308,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             NotStarted::NotFound(Kind::Edge).to_string(),
-            "no edge is on the PATH: name its program with --binary"
+            "no edge is on the PATH or among the applications: name its program with --binary"
         );
     }
 
