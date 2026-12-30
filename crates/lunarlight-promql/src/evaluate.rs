@@ -10,7 +10,7 @@ mod binary;
 mod call;
 mod range;
 
-use lunarlight_exposition::number::double;
+use lunarlight_number::double;
 
 use crate::ast::{Expr, Node, Select, Subquery};
 use crate::error::Kind;

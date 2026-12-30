@@ -1,6 +1,7 @@
 //! A number and a length of time, as a query and a request write them.
 
-use lunarlight_exposition::number::{self, double};
+use lunarlight_exposition::number;
+use lunarlight_number::double;
 
 /// The units a length of time is written in, the longest first, each with
 /// its milliseconds. A year is 365 days and a day 24 hours, always.

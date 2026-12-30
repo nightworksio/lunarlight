@@ -3,7 +3,7 @@
 
 use std::cmp::Ordering;
 
-use lunarlight_exposition::number::{double, whole};
+use lunarlight_number::{double, whole};
 
 use crate::ast::{Aggregator, Arithmetic, Compare};
 

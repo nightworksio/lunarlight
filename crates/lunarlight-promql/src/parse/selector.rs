@@ -1,7 +1,7 @@
 //! The selectors of a query, and what is written after an expression to
 //! move it in time.
 
-use lunarlight_exposition::number;
+use lunarlight_number::whole;
 
 use super::{Parser, length};
 use crate::ast::{Expr, Extended, Length, Moment, Node, Pin, Select, Subquery};
@@ -177,7 +177,7 @@ impl Parser<'_> {
         };
         self.go();
         let signed = if negative { -seconds } else { seconds };
-        number::whole((signed * 1000.0).round())
+        whole((signed * 1000.0).round())
             .map(Pin::At)
             .ok_or(misplaced)
     }
