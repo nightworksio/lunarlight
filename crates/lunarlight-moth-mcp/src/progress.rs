@@ -11,7 +11,7 @@ use crate::post::{Engine, engine};
 
 /// What a tool tells its client how far it has come through: an argument
 /// of a tool of a server mounted with
-/// [`Mounted::mcp_streamed`](crate::Mounted::mcp_streamed).
+/// [`AppMcp::mcp_streamed`](crate::AppMcp::mcp_streamed).
 ///
 /// An application whose tool takes one and whose server is mounted
 /// otherwise does not start: such a server answers with JSON, which has no
@@ -79,7 +79,7 @@ impl Progress {
 
     /// What gives a tool its progress.
     fn need() -> Need {
-        Need::given::<Self>("a tool's progress to tell", "`Mounted::mcp_streamed`")
+        Need::given::<Self>("a tool's progress to tell", "`AppMcp::mcp_streamed`")
     }
 }
 

@@ -17,8 +17,8 @@
 //!   tool is, and [`Gives`] what it may answer with.
 //! - [`ToolError`] is why a tool failed, whose words no client reads unless
 //!   the application says it may.
-//! - [`Mounted::mcp`] mounts the server for any host, and
-//!   [`Mounted::mcp_streamed`] for one that holds a connection, where a tool
+//! - [`AppMcp::mcp`] mounts the server for any host, and
+//!   [`AppMcp::mcp_streamed`] for one that holds a connection, where a tool
 //!   tells its [`Progress`]. [`Anyone`] is the guard of a server that has
 //!   none.
 //! - [`McpError`] is why a tool is not listed.
@@ -29,7 +29,7 @@
 //! use lunarlight_http::local::Listening;
 //! use lunarlight_mcp::{Info, Limits};
 //! use lunarlight_moth::{App, Holds, Part, TestHost};
-//! use lunarlight_moth_mcp::{About, Anyone, Input, Mcp, Mounted, ToolError};
+//! use lunarlight_moth_mcp::{About, Anyone, Input, Mcp, AppMcp, ToolError};
 //! use lunarlight_testkit::answered;
 //! use lunarlight_typed::Typed;
 //! use serde::Deserialize;
@@ -115,7 +115,7 @@
 //!   the server was given with [`Mcp::origin`]. A page that rebinds a name
 //!   to a server on its visitor's machine is refused by it, `421` or `403`.
 //! - **Who sent it.** The guard the server is mounted with is an extractor
-//!   of the application's, `G` of [`Mounted::mcp`]. An access token's check
+//!   of the application's, `G` of [`AppMcp::mcp`]. An access token's check
 //!   is an admission of the application's, whose extractor answers a post
 //!   without one `401`, with the `WWW-Authenticate` that names where one is
 //!   given (RFC 9728).
@@ -134,8 +134,8 @@
 //!
 //! # Hosts
 //!
-//! [`Mounted::mcp`] is served by every host, and answers each post with
-//! JSON. [`Mounted::mcp_streamed`] makes the application one that holds a
+//! [`AppMcp::mcp`] is served by every host, and answers each post with
+//! JSON. [`AppMcp::mcp_streamed`] makes the application one that holds a
 //! connection, an `App<C, Held>`, which a host that holds none does not
 //! build with; and a tool that takes a [`Progress`] keeps an application
 //! from starting whose server is mounted without a stream.
@@ -163,15 +163,16 @@
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod app;
 mod call;
 mod endpoint;
-mod mounted;
 mod post;
 mod progress;
 mod server;
 #[cfg(test)]
 mod testing;
 
+pub use app::{Anyone, AppMcp};
 pub use call::{ByExtract, ByInput, Call, Called, First};
 /// What a tool is listed as, takes and gives, and why it is not listed or
 /// failed: `lunarlight-mcp`'s, so that a tool is written one way wherever it
@@ -179,6 +180,5 @@ pub use call::{ByExtract, ByInput, Call, Called, First};
 pub use lunarlight_mcp::typed::{
     About, Gives, Input, McpError, McpErrorKind, Structured, ToolError,
 };
-pub use mounted::{Anyone, Mounted};
 pub use progress::Progress;
 pub use server::Mcp;

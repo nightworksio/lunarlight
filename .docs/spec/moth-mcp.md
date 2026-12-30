@@ -30,7 +30,7 @@ or a name listed twice is refused as the application is built.
 
 ## The route
 
-`Mounted::mcp` mounts a server for `POST` at a path, `/mcp` by custom.
+`AppMcp::mcp` mounts a server for `POST` at a path, `/mcp` by custom.
 
 - **Where a post was sent.** `Mcp::new` takes `http`'s `Listening`, so no
   server is without it: a `Host` that names elsewhere is refused `421`, and
@@ -63,7 +63,7 @@ and no session to end.
 
 ## Progress
 
-`Mounted::mcp_streamed` mounts a server that may answer with a stream. Where
+`AppMcp::mcp_streamed` mounts a server that may answer with a stream. Where
 a client gives a progress token, its call is answered with events: what the
 tool tells through its `Progress`, and then the reply. Every other post is
 answered with JSON.
