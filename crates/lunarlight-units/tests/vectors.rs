@@ -179,8 +179,8 @@ mod runner {
         let Text { text } = serde_json::from_value(input).unwrap();
         match Rate::read(&text) {
             Ok(rate) => json!({ "ok": {
-                "count": rate.count.get(),
-                "per": rate.per.name(),
+                "count": rate.count().get(),
+                "per": rate.per().name(),
                 "written": rate.to_string(),
             } }),
             Err(error) => refused(error),

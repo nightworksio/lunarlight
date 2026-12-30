@@ -41,7 +41,7 @@
 //! assert_eq!(time::read("5hh"), Err(Error::Unit { meant: Some("h") }));
 //!
 //! let rate = Rate::read("120/m")?;
-//! assert_eq!(rate.per, Unit::Minute);
+//! assert_eq!(rate.per(), Unit::Minute);
 //! assert_eq!(rate.to_string(), "120/m");
 //! assert!(Rate::read("3/s")?.exceeds(&rate));
 //! # Ok::<(), Error>(())
@@ -250,6 +250,18 @@ impl Rate {
     #[must_use]
     pub const fn new(count: NonZeroU32, per: Unit) -> Self {
         Self { count, per }
+    }
+
+    /// How many.
+    #[must_use]
+    pub const fn count(&self) -> NonZeroU32 {
+        self.count
+    }
+
+    /// In how long.
+    #[must_use]
+    pub const fn per(&self) -> Unit {
+        self.per
     }
 
     /// The rate `text` writes: a whole count, a slash and a unit, ASCII
