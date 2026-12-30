@@ -215,7 +215,8 @@ export function either(prefixes: readonly string[]): readonly [string, boolean] 
         const rests = prefixes.map((prefix) => prefix.slice(common));
         return [`${literal(first.slice(0, common))}${grouped(rests)}`, false];
     }
-    // As they stand in the order of their bytes, those that open with one character stand together.
+    // As they stand in the order of their bytes, those that open with one character stand together,
+    // and as no character opens them all, there are two runs of them or more.
     const parts: string[][] = [];
     for (const prefix of prefixes) {
         const last = parts.at(-1);
@@ -225,7 +226,7 @@ export function either(prefixes: readonly string[]): readonly [string, boolean] 
             parts.push([prefix]);
         }
     }
-    return [parts.map((alike) => either(alike)[0]).join('|'), parts.length > 1];
+    return [parts.map((alike) => either(alike)[0]).join('|'), true];
 }
 
 /** `prefix` as a pattern that reads it as written: with a `\` before each of its {@link ESCAPED}. */
