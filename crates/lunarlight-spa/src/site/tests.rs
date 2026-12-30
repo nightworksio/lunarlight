@@ -2,7 +2,7 @@ use lunarlight_http::csp::{Directive, Source};
 use lunarlight_http::{EntityTag, HostName, SecurityHeaders, SecurityPart};
 
 use super::*;
-use crate::{Asset, Coding, Entry, Error, Keeping, Kind, List, Page, Spa};
+use crate::{Asset, Coding, Entry, Error, Keeping, Kept, Kind, List, Page, Spa};
 
 const PAGE: &str = "<script type=\"module\" src=\"/app-3f9c2a1b.js\"></script>";
 
@@ -188,6 +188,27 @@ fn a_part_is_answered_of_the_version_its_client_holds() {
         &[("Range", "bytes=2-4"), ("If-Range", "\"other\"")],
     );
     assert_eq!((other.status(), other.body().len()), (200, 10));
+}
+
+#[test]
+fn an_answer_keeps_its_bytes_where_the_site_does() {
+    let site = site();
+    let part = get(&site, SCRIPT, &[("Range", "bytes=2-4")]);
+    assert_eq!(part.kept(), Kept::Lasting(b"234"));
+    let head = site.answer("HEAD", SCRIPT, &Headers::new()).unwrap();
+    assert_eq!(head.kept(), Kept::Lasting(b""));
+    let gzip = get(&site, SCRIPT, &[("Accept-Encoding", "gzip")]);
+    let Kept::Shared { bytes, range } = gzip.kept() else {
+        panic!("bytes packed here are shared");
+    };
+    assert_eq!(bytes.get(range.clone()), Some(gzip.body()));
+    assert_eq!(range, 0..gzip.body().len());
+    let shown = format!("Kept {{ length: {}, .. }}", range.len());
+    assert_eq!(format!("{:?}", gzip.kept()), shown);
+    assert_eq!(
+        format!("{:?}", Kept::Lasting(b"abc")),
+        "Kept { length: 3, .. }"
+    );
 }
 
 #[test]
