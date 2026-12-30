@@ -19,5 +19,5 @@ export {
     toUnicode,
 } from './uts46.ts';
 
-/** The version of Unicode every table is read at. */
-export const UNICODE = '17.0.0';
+/** The version of Unicode every table is read at, `unicode`'s. */
+export { UNICODE } from '@nightworksio/lunarlight-unicode';

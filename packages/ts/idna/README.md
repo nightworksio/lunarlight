@@ -33,8 +33,8 @@ aLabel('xn--abc-'); // undefined: it writes ASCII alone
 - `UNICODE` is the version every table is read at.
 
 The tables are the files of the Rust crate `lunarlight-unicode`,
-`data/idna.txt` and `data/uts46.txt`, whole. Its `regenerate.py` writes the
-copies, and a test holds them to the files.
+`data/idna.txt` and `data/uts46.txt`, whole, which this package reads from
+`@nightworksio/lunarlight-unicode`, each set by its `Runs`.
 
 Punycode and the grammar of a host's name in ASCII are `shared`'. This
 package answers the grammar's vectors in `vectors/idna/host/` through it,
