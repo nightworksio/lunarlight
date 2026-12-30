@@ -60,7 +60,11 @@ final class Messages {
             case "pseudo_laravel":
                 return pseudo(held, Pseudo::laravel);
             case "pseudo_keeping":
-                return keeping(held);
+                return keeping(held, Pseudo::keeping);
+            case "pseudo_write_keeping":
+                return keeping(held, (made, text, keep) -> made.writeKeeping(text, syntax, keep));
+            case "pseudo_laravel_keeping":
+                return keeping(held, Pseudo::laravelKeeping);
             default:
                 return plural(asked.get(0), held);
         }
@@ -192,7 +196,11 @@ final class Messages {
                 });
     }
 
-    private static Object keeping(@Nullable Object groups) {
+    private interface Keeps {
+        String write(Pseudo made, String text, List<Range> keep);
+    }
+
+    private static Object keeping(@Nullable Object groups, Keeps keeps) {
         return Json.each(
                 groups,
                 item -> {
@@ -203,7 +211,9 @@ final class Messages {
                             (text, ranges) -> {
                                 List<Range> keep = Json.each(ranges, Messages::range);
                                 return pseudo(
-                                        options, text, (made, given) -> made.keeping(given, keep));
+                                        options,
+                                        text,
+                                        (made, given) -> keeps.write(made, given, keep));
                             });
                 });
     }

@@ -99,11 +99,7 @@ public final class Pseudo {
      */
     public String keeping(String text, List<Range> keep) {
         Given.here(text, "text");
-        Given.here(keep, "keep");
-        List<List<Long>> ranges =
-                keep.stream()
-                        .map(range -> Arrays.asList(range.start(), range.end()))
-                        .collect(Collectors.toList());
+        List<List<Long>> ranges = ranges(keep);
         return FullEngine.run(
                 frame ->
                         frame.call("lunarlight_messageformat_pseudo_keeping")
@@ -111,5 +107,54 @@ public final class Pseudo {
                                 .json(ranges)
                                 .json(options)
                                 .answered());
+    }
+
+    /**
+     * The message {@code text}, in {@code syntax}, written as {@link #write} writes it, but for
+     * what of its texts is in the ranges of it to {@code keep}, as {@link #keeping} takes them:
+     * that is written as it is, with the escapes of the syntax, and is not lengthened for.
+     *
+     * @throws io.nightworks.lunarlight.LunarlightException as {@link #write} does, and once the
+     *     message is read of kind {@code keep_out_of_place} where a range is out of its place
+     */
+    public String writeKeeping(String text, Syntax syntax, List<Range> keep) {
+        Given.here(text, "text");
+        Given.here(syntax, "syntax");
+        List<List<Long>> ranges = ranges(keep);
+        return FullEngine.run(
+                frame ->
+                        frame.call("lunarlight_messageformat_pseudo_write_keeping")
+                                .text(text)
+                                .text(Word.of(syntax))
+                                .json(ranges)
+                                .json(options)
+                                .answered());
+    }
+
+    /**
+     * The plain message of Laravel {@code text}, written as {@link #laravel} writes it, but for
+     * what is in the ranges of it to {@code keep}, as {@link #keeping} takes them.
+     *
+     * @throws io.nightworks.lunarlight.LunarlightException of kind {@code pseudo_too_long}, and
+     *     after the length of the message of kind {@code keep_out_of_place}
+     */
+    public String laravelKeeping(String text, List<Range> keep) {
+        Given.here(text, "text");
+        List<List<Long>> ranges = ranges(keep);
+        return FullEngine.run(
+                frame ->
+                        frame.call("lunarlight_messageformat_pseudo_laravel_keeping")
+                                .text(text)
+                                .json(ranges)
+                                .json(options)
+                                .answered());
+    }
+
+    /** The ranges to keep as the engine reads them. */
+    private static List<List<Long>> ranges(List<Range> keep) {
+        Given.here(keep, "keep");
+        return keep.stream()
+                .map(range -> Arrays.asList(range.start(), range.end()))
+                .collect(Collectors.toList());
     }
 }
