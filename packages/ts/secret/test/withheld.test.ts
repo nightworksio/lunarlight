@@ -172,9 +172,10 @@ test('a word that runs past what is read is withheld where the excerpt reaches i
         '(set, not shown)',
     );
     // What is read ends in a space, or is all there is: its last word is whole.
-    const read = `refused https://ana:${'x'.repeat(990)}@host.example `;
+    // A line with a credential in it is written again without the space at its end.
+    const read = `refused https://ana:${'x'.repeat(986)}@host.example and `;
     expect(Array.from(read)).toHaveLength(1024);
-    expect(excerpt(`${read}tail`, 256)).toBe('refused https://[REDACTED]@host.example ');
+    expect(excerpt(`${read}tail`, 256)).toBe('refused https://[REDACTED]@host.example and');
     expect(excerpt(`refused https://ana:${'x'.repeat(900)}@host.example tail`, 256)).toBe(
         'refused https://[REDACTED]@host.example tail',
     );
