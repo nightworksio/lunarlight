@@ -2,7 +2,7 @@
 // crate says it in.
 
 import { type DecodeError, Refusal, onLine } from '@nightworksio/lunarlight-lines';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { type Message, type Said, type Says, kindsOf, saysOf } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -30,12 +30,10 @@ const SAID: Readonly<Record<Kind, () => Message>> = {
 };
 
 /** Every kind, in the order the Rust crate declares them. */
-export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
+export const KINDS: readonly Kind[] = kindsOf(SAID);
 
 /** What `kind` says, without where or how much. */
-export function says(kind: Kind): string {
-    return SAID[kind]().english;
-}
+export const says: (kind: Kind) => string = saysOf(SAID);
 
 /** The message that says how many of what is read, where a limit counts no bytes. */
 const COUNTED: Readonly<Partial<Record<Kind, (what: Message, most: number) => Message>>> = {
@@ -57,7 +55,7 @@ function within(what: Message, kind: Kind, most: number | undefined): Message {
  * file: a cell may be anything its author wrote, a credential included, and an error is the thing
  * most often printed.
  */
-export class CsvError extends Refusal<Reason> implements Says {
+export class CsvError extends Refusal<Kind> implements Says {
     override readonly name = 'CsvError';
     /** The limit the file passed, for a kind that is one. */
     readonly most: number | undefined;
