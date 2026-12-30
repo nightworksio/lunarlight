@@ -174,6 +174,10 @@ pub enum ChainReason {
     /// The last certificate is signed by none of the roots.
     #[php(value = "no_root")]
     NoRoot,
+    /// The root that signed the last certificate does not hold at the
+    /// moment of checking.
+    #[php(value = "root_out_of_date")]
+    RootOutOfDate,
     /// The name constraints of an authority cannot be read.
     #[php(value = "unreadable_constraints")]
     UnreadableConstraints,
