@@ -97,16 +97,21 @@ function failed(failure: Failure): Readonly<Record<string, unknown>> {
 /**
  * The places a refusal names beside its kind, each that is not empty: no `document` where it is
  * about the value checked or the document named `""`, no `at` where it is about a document's own
- * value, and no `keyword` where it is about a whole schema.
+ * value, and no `keyword` where it is about a whole schema; the `line` and `offset` of a text the
+ * json package refuses; and `what` limit was passed, but for the work, and its `limit`.
  */
 export function places(error: unknown): Readonly<Record<string, unknown>> {
     if (!(error instanceof SchemaError)) {
         return {};
     }
-    const named: [string, string | undefined][] = [
+    const named: [string, string | number | undefined][] = [
         ['document', error.document],
         ['at', error.at],
         ['keyword', error.keyword],
+        ['line', error.line],
+        ['offset', error.offset],
+        ['what', error.what],
+        ['limit', error.limit],
     ];
     return Object.fromEntries(named.filter(([, place]) => place !== undefined && place !== ''));
 }
@@ -114,10 +119,7 @@ export function places(error: unknown): Readonly<Record<string, unknown>> {
 /** A refusal as a vector writes one within its answer. */
 function refused(error: unknown): unknown {
     if (error instanceof SchemaError) {
-        const read = error.offset === undefined ? {} : { line: error.line, offset: error.offset };
-        const past = error.limit === undefined ? {} : { what: error.what, limit: error.limit };
-        const named = Object.entries(past).filter(([, value]) => value !== undefined);
-        return { error: error.kind, ...places(error), ...read, ...Object.fromEntries(named) };
+        return { error: error.kind, ...places(error) };
     }
     throw error;
 }
