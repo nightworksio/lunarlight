@@ -3,7 +3,8 @@
 
 use serde::Deserialize;
 
-use super::{either, wrote};
+use super::review::{self, LAB_APPROVED};
+use super::{Event, either, wrote};
 use crate::account::{Account, LabUser};
 use crate::answer::{Counted, hook_at, hook_at_any, number};
 use crate::api::Forge;
@@ -227,7 +228,9 @@ struct LabEvent {
 }
 
 impl LabEvent {
-    fn read(self) -> Result<PullEvent, Error> {
+    /// The merge request's event, or the review GitLab tells as one of its
+    /// actions: `approved`, a review sent that approves it, by who acted.
+    fn read(self) -> Result<Event, Error> {
         let attributes = self.object_attributes;
         let said = attributes.action.unwrap_or_default();
         let draft = self.changes.and_then(|changes| changes.draft?.current);
@@ -261,34 +264,39 @@ impl LabEvent {
             closed: None,
             detail: Detail::lab(&attributes.state),
         };
-        Ok(PullEvent {
-            source: self.project.read(),
+        let source = self.project.read();
+        if said == LAB_APPROVED {
+            return Ok(Event::Review(review::lab_approved(source, acted, pull)));
+        }
+        Ok(Event::PullRequest(PullEvent {
+            source,
             action,
             said,
             before: attributes.oldrev,
             pull,
-        })
+        }))
     }
 }
 
-/// The pull request event `forge` sent as `body`.
+/// The pull request event `forge` sent as `body`, or the review a GitLab
+/// merge request's `approved` is.
 ///
 /// # Errors
 ///
 /// [`Kind::Malformed`](crate::Kind::Malformed) where it is not one.
-pub(super) fn read(forge: Forge, body: &[u8]) -> Result<PullEvent, Error> {
+pub(super) fn read(forge: Forge, body: &[u8]) -> Result<Event, Error> {
     either(
         forge,
         body,
         |event: HubEvent| {
             let pull = event.pull_request.read(forge)?;
-            Ok(PullEvent {
+            Ok(Event::PullRequest(PullEvent {
                 source: event.repository.read(forge),
                 action: PullAction::hub(forge, &event.action, &pull),
                 said: event.action,
                 before: event.before,
                 pull,
-            })
+            }))
         },
         LabEvent::read,
     )

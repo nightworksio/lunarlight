@@ -7,6 +7,7 @@ use super::*;
 use crate::Account;
 use crate::Visibility;
 use crate::check::CheckState;
+use crate::review::ReviewState;
 use crate::state::State;
 
 fn headers(pairs: &[(&str, &str)]) -> Headers {
@@ -808,12 +809,41 @@ fn a_gitlab_merge_request_names_who_acted_where_that_is_its_author_or_merger() {
     for (said, action) in [
         ("reopen", PullAction::Reopened),
         ("close", PullAction::Closed),
-        ("approved", PullAction::Other),
+        ("unapproved", PullAction::Other),
     ] {
         assert_eq!(lab(Some(said), None, "opened").action(), action);
     }
     let unnamed = lab(None, None, "closed");
     assert_eq!((unnamed.action(), unnamed.said()), (PullAction::Other, ""));
+}
+
+#[test]
+fn a_gitlab_merge_request_approved_is_a_review_sent_that_approves() {
+    let body = json!({
+        "user": { "username": "ana" },
+        "project": { "path_with_namespace": "g/a" },
+        "object_attributes": {
+            "iid": 3, "title": "x", "url": "https://gitlab.example/g/a/-/merge_requests/3",
+            "state": "opened", "action": "approved", "author_id": 9,
+            "created_at": "2026-01-01 10:00:00 UTC",
+        },
+    });
+    let Event::Review(event) = read(Forge::GitLab, "Merge Request Hook", &body) else {
+        panic!("not a review");
+    };
+    assert_eq!(
+        (event.action(), event.said(), event.repository()),
+        (ReviewAction::Submitted, "approved", "g/a")
+    );
+    assert_eq!(event.actor().map(Account::login), Some("ana"));
+    let review = event.review();
+    assert_eq!(
+        (review.state(), review.said(), review.id(), review.commit()),
+        (ReviewState::Approved, "approved", None, None)
+    );
+    assert_eq!(review.author().map(Account::login), Some("ana"));
+    assert_eq!((event.body(), event.url()), (None, None));
+    assert_eq!((event.pull().number(), event.pull().author()), (3, None));
 }
 
 fn run_of(event: Event) -> WorkflowRun {

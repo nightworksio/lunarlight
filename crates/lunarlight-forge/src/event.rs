@@ -118,7 +118,9 @@ pub enum EventKind {
     /// `Release Hook`.
     Release,
     /// A pull request opened, pushed to, closed or merged: `pull_request`,
-    /// and GitLab's `Merge Request Hook`.
+    /// and GitLab's `Merge Request Hook`. GitLab tells an approval as one of
+    /// a merge request's actions, `approved`, and that one is read as the
+    /// [`Event::Review`] it is.
     PullRequest,
     /// A CI run requested, started or ended: GitHub's and Gitea's
     /// `workflow_run`, Forgejo's `workflow_run_*` and `action_run_*`, and
@@ -452,7 +454,7 @@ impl Delivery {
         match self.kind {
             EventKind::Push => Ok(Event::Push(push::read(forge, within()?, limits)?)),
             EventKind::Release => Ok(Event::Release(release::read(forge, within()?)?)),
-            EventKind::PullRequest => Ok(Event::PullRequest(pull::read(forge, within()?)?)),
+            EventKind::PullRequest => pull::read(forge, within()?),
             EventKind::WorkflowRun => {
                 Ok(Event::WorkflowRun(run::read(forge, &self.name, within()?)?))
             }
