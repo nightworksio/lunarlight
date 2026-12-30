@@ -117,8 +117,10 @@ configuration:
   secret, kept where it cannot be printed.
 - **Metrics**: `Env::binding`, a dataset of Analytics Engine, which
   `Analytics` writes a meter's points to.
-- **The time and random bytes**: `SystemClock` and `SystemRandom`,
-  which `Worker::new` draws each request's id from as well.
+- **The time and random bytes**: `lunarlight-clock`'s
+  `SystemClock` and `lunarlight-rand`'s
+  `SystemRandom`, which `Worker::new`
+  draws each request's id from as well.
 
 The application's lines are written where it names a sink with
 `App::log`; `Console` writes them to the

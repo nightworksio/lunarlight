@@ -115,8 +115,10 @@
 //!   secret, kept where it cannot be printed.
 //! - **Metrics**: `Env::binding`, a dataset of Analytics Engine, which
 //!   `Analytics` writes a meter's points to.
-//! - **The time and random bytes**: [`SystemClock`] and [`SystemRandom`],
-//!   which `Worker::new` draws each request's id from as well.
+//! - **The time and random bytes**: `lunarlight-clock`'s
+//!   [`SystemClock`](lunarlight_clock::SystemClock) and `lunarlight-rand`'s
+//!   [`SystemRandom`](lunarlight_rand::SystemRandom), which `Worker::new`
+//!   draws each request's id from as well.
 //!
 //! The application's lines are written where it names a sink with
 //! [`App::log`](lunarlight_moth::App::log); `Console` writes them to the
@@ -565,13 +567,11 @@ pub use crate::sender::WorkersQueues;
 pub use crate::timer::WorkersTimer;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::workflows::WorkersWorkflows;
-pub use lunarlight_clock::SystemClock;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use lunarlight_files_r2 as files_r2;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use lunarlight_moth_fetch_handler::Console;
 pub use lunarlight_moth_fetch_handler::Told;
-pub use lunarlight_rand::SystemRandom;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use lunarlight_store_d1 as d1;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]

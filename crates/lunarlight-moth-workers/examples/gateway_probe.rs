@@ -15,14 +15,14 @@ mod worker {
     use std::time::{Duration, UNIX_EPOCH};
 
     use http::StatusCode;
-    use lunarlight_clock::Clock as _;
+    use lunarlight_clock::{Clock as _, SystemClock};
     use lunarlight_egress::{Outward, Policy};
     use lunarlight_gateway::discord::{Dispatch, Handler, Identify, Settings};
     use lunarlight_gateway::{Backoff, Flow, Lost};
     use lunarlight_json::{New, Node};
     use lunarlight_moth::{App, Level, Log as _, Param, Parameter, host_line};
     use lunarlight_moth_workers::{
-        Calls, Console, DiscordGateway, Env, Object, SystemClock, Worker, Working, serve,
+        Calls, Console, DiscordGateway, Env, Object, Worker, Working, serve,
     };
     use lunarlight_queue::{Failure, Message, Unfit};
     use lunarlight_redact::Redactor;
