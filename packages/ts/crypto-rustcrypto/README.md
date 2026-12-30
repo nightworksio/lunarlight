@@ -102,6 +102,8 @@ await verify('EcdsaP256Sha256', published, message, signature); // true
   each key and each IV that is derived counted.
   Cloudflare Workers derives no key of PBKDF2 past 100,000 iterations, and
   a bundle of more is refused there as `iterations`.
+  Chromium's WebCrypto has no AES-192, so a bundle encrypted under it is
+  read in Node and in a Worker, but refused in a Chromium browser.
 - A bundle under SHA-1, triple DES or RC2, as older programs write one, is
   refused as `old_algorithm` unless `allowed` names each (`sha1`,
   `triple_des`, `rc2`). Web Crypto carries neither cipher, so the two are
