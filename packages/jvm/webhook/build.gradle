@@ -1,7 +1,8 @@
-description = 'Webhook deliveries and ID tokens, verified as their senders sign them, and signed.'
+description = 'Webhook deliveries, and the tokens of a push and of the Bot Framework, verified as their senders sign them, and signed.'
 
 dependencies {
     api project(':engine')
+    api project(':openid')
     api project(':secret')
     implementation project(':engine-full')
 }
