@@ -65,7 +65,7 @@ impl Manifest {
         let mut pins = BTreeMap::new();
         for (tool, pin) in tools {
             let field = |key: &str| pin.get(key).and_then(Value::as_str);
-            let lacks = |lacks| ManifestError::Pin {
+            let lacks = |lacks| ManifestError::Incomplete {
                 tool: tool.clone(),
                 lacks,
             };
@@ -128,7 +128,7 @@ pub enum ManifestError {
     /// It has no `tools` object.
     NoTools,
     /// A tool's pin lacks what it must hold.
-    Pin {
+    Incomplete {
         /// The tool.
         tool: String,
         /// What the pin lacks.
@@ -148,7 +148,7 @@ impl fmt::Display for ManifestError {
         match self {
             Self::Json(reason) => write!(f, "the manifest is not JSON: {reason}"),
             Self::NoTools => f.write_str("the manifest has no `tools` object"),
-            Self::Pin { tool, lacks } => write!(f, "the pin of {tool} has no {lacks}"),
+            Self::Incomplete { tool, lacks } => write!(f, "the pin of {tool} has no {lacks}"),
             Self::Build { tool, platform } => {
                 write!(f, "the build of {tool} for {platform} has no {SHA256}")
             }
