@@ -40,7 +40,7 @@ mod program;
 mod written {
     use std::error::Error;
 
-    use lunarlight_moth_contract::{Contract, diff};
+    use lunarlight_contract::{Contract, diff};
     use lunarlight_moth_tokio::{Backend, Store};
 
     /// The contract the project is written with.

@@ -3771,6 +3771,7 @@ dependencies = [
  "hyper-util",
  "jiff",
  "lunarlight-clock",
+ "lunarlight-contract",
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
  "lunarlight-egress",

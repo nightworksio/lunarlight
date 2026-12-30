@@ -137,6 +137,7 @@ lunarlight-signin.workspace = true
 lunarlight-token.workspace = true
 # The contract of the starter project, `tests/starter/`, and the body it
 # holds to a type.
+lunarlight-contract.workspace = true
 lunarlight-moth-contract.workspace = true
 # The directory the application every host is held to serves by its grants.
 lunarlight-moth-files.workspace = true

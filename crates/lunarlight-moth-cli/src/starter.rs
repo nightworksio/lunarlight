@@ -54,6 +54,7 @@ const TAKEN: &[&str] = &[
     "let",
     "loop",
     "lunarlight_clock",
+    "lunarlight_contract",
     "lunarlight_moth",
     "lunarlight_moth_contract",
     "lunarlight_moth_sql",
