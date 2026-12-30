@@ -72,6 +72,10 @@ final class LocaleClassesTest extends TestCase
         self::assertSame('"a\\"b\\n" cannot be where it is in a language tag', $error->getMessage());
         self::assertSame(Fault::Malformed, $error->fault);
         self::assertSame("a\"b\n", $error->subtag);
+        self::assertSame(['id' => 'locale.tag.malformed', 'arguments' => ['subtag' => null]], $error->said());
+        $long = (new TagError(Fault::TooLong))->said();
+        self::assertSame('locale.tag.too_long', $long['id'] ?? null);
+        self::assertIsInt($long['arguments']['most'] ?? null);
         self::assertSame('"" cannot be where it is in a language tag', (new TagError(Fault::Malformed))->getMessage());
         self::assertNull((new TagError(Fault::TooLong))->subtag);
         self::assertTrue((new ReflectionClass(TagError::class))->isFinal());

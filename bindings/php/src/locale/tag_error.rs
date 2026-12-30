@@ -64,7 +64,10 @@ impl TagError {
             subtag,
             explanation: Explanation::of(&failure),
         };
-        Made::new(fields, failure.message)
+        Made {
+            said: failure.said.map(|said| *said),
+            ..Made::new(fields, failure.message)
+        }
     }
 
     /// The same, to be thrown.
