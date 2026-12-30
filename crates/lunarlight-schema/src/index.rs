@@ -15,7 +15,7 @@ use lunarlight_http::percent::decode_text;
 use lunarlight_http::reference::resolve;
 use lunarlight_json::{Document, Node, Pointer, Value};
 
-use crate::error::{Error, Kind};
+use crate::error::{Bound, Error, Kind};
 use crate::keyword::{DIALECT, Holds, holds, taken};
 use crate::limits::Limits;
 
@@ -237,7 +237,11 @@ impl<'d, 't> Index<'d, 't> {
         base: String,
     ) -> Result<usize, Error> {
         if self.places.len() >= self.limits.most_schemas() {
-            return Err(self.error(Kind::TooLarge, document, &pointer, None));
+            let past = Kind::TooLarge {
+                what: Bound::Schemas,
+                limit: self.limits.most_schemas(),
+            };
+            return Err(self.error(past, document, &pointer, None));
         }
         let id = self.places.len();
         self.found.insert((document, node.span().start), id);

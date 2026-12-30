@@ -6,7 +6,7 @@ use std::fmt;
 
 use lunarlight_json::{Node, Options, Pointer, Value, parse};
 
-use crate::error::{Error, Kind};
+use crate::error::{Bound, Error, Kind};
 use crate::index::{Index, Place, Text, uri_of};
 use crate::keyword::KEYWORDS;
 use crate::limits::Limits;
@@ -131,17 +131,20 @@ impl Schema {
     ///
     /// # Errors
     ///
-    /// [`Error`] of the kind [`Kind::Json`] where a document is not JSON
-    /// within the limits; [`Kind::Untaken`] where a schema anywhere in them
-    /// uses a keyword not taken; [`Kind::Dialect`], [`Kind::Invalid`] and
+    /// [`Error`] of the kind [`Kind::Json`] where a document is not JSON,
+    /// [`Kind::TooLarge`] where it is longer than its bytes and
+    /// [`Kind::TooDeep`] where it nests past its depth; [`Kind::Untaken`]
+    /// where a schema anywhere in them uses a keyword not taken;
+    /// [`Kind::Dialect`], [`Kind::Invalid`] and
     /// [`Kind::Pattern`] where one holds what it does not take;
     /// [`Kind::Remote`] where a `$ref` names a document not handed over, or
     /// `entry` is none of them; [`Kind::Unresolved`] where it names no
     /// schema within one; [`Kind::Duplicate`] where two documents or `$id`s
     /// name one URI, or an object has a key twice; [`Kind::Cycle`] where a
     /// schema reaches itself without reading into the value; and
-    /// [`Kind::TooLarge`] where there are more documents, schemas or
-    /// instructions of a pattern than the limits take. Each is the first
+    /// [`Kind::TooLarge`] where there are more documents, schemas,
+    /// instructions of a pattern or digits of a `multipleOf` than the limits
+    /// take, each bound naming which limit it passed. Each is the first
     /// found, in the order the documents are given and their text is
     /// written.
     pub fn read_all(
@@ -150,13 +153,17 @@ impl Schema {
         limits: &Limits,
     ) -> Result<Self, Error> {
         if let Some((name, _)) = documents.get(limits.most_documents()) {
-            return Err(Error::new(Kind::TooLarge, name, "", None));
+            let past = Kind::TooLarge {
+                what: Bound::Documents,
+                limit: limits.most_documents(),
+            };
+            return Err(Error::new(past, name, "", None));
         }
         let options = Options::new().limits(limits.json());
         let mut texts = Vec::with_capacity(documents.len());
         for (name, text) in documents {
             let document =
-                parse(text, &options).map_err(|error| Error::json(Some(*name), error.at()))?;
+                parse(text, &options).map_err(|error| Error::json(Some(*name), &error))?;
             texts.push(Text {
                 name,
                 uri: uri_of(name),
@@ -403,7 +410,10 @@ impl Reader<'_, '_, '_> {
         Regex::new(pattern, self.index.limits().most_pattern()).map_err(|refused| {
             let kind = match refused {
                 Refused::Pattern => Kind::Pattern,
-                Refused::TooLarge => Kind::TooLarge,
+                Refused::TooLarge => Kind::TooLarge {
+                    what: Bound::Pattern,
+                    limit: self.index.limits().most_pattern(),
+                },
             };
             self.error(kind, key, name)
         })
@@ -452,7 +462,11 @@ impl Reader<'_, '_, '_> {
                     return Err(invalid());
                 }
                 if divisor.precision() > DIVISOR_DIGITS {
-                    return Err(self.error(Kind::TooLarge, key, None));
+                    let past = Kind::TooLarge {
+                        what: Bound::Digits,
+                        limit: DIVISOR_DIGITS,
+                    };
+                    return Err(self.error(past, key, None));
                 }
                 self.keywords.multiple_of = Some(divisor);
             }

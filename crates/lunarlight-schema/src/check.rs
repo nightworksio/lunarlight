@@ -106,10 +106,11 @@ impl Schema {
     ///
     /// # Errors
     ///
-    /// [`Error`] of the kind [`Kind::Json`] where `text` is not JSON within
-    /// the limits, [`Kind::TooDeep`] where the check applies more schemas
-    /// within each other than they take, and [`Kind::TooMuch`] where it
-    /// does more work.
+    /// [`Error`] of the kind [`Kind::Json`] where `text` is not JSON,
+    /// [`Kind::TooLarge`] and [`Kind::TooDeep`] where it is past the bytes
+    /// or the depth of the limits, [`Kind::TooDeep`] where the check applies
+    /// more schemas within each other than they take, and [`Kind::TooMuch`]
+    /// where it does more work.
     pub fn check(&self, text: &str) -> Result<Option<Failure>, Error> {
         let value = self.value(text)?;
         let mut run = Run {
@@ -125,11 +126,11 @@ impl Schema {
     ///
     /// # Errors
     ///
-    /// [`Error`] of the kind [`Kind::Json`] where it is not JSON within
-    /// them.
+    /// [`Error`] of the kind [`Kind::Json`] where it is not JSON, and
+    /// [`Kind::TooLarge`] or [`Kind::TooDeep`] where it is past them.
     fn value(&self, text: &str) -> Result<Json, Error> {
         let options = Options::new().limits(self.limits.json());
-        let document = parse(text, &options).map_err(|error| Error::json(None, error.at()))?;
+        let document = parse(text, &options).map_err(|error| Error::json(None, &error))?;
         Ok(Json::of(document.root()))
     }
 
@@ -190,7 +191,8 @@ impl Run<'_> {
     fn spend(&mut self, cost: u64) -> Result<(), Error> {
         self.work = self.work.saturating_add(cost);
         if self.work > self.schema.limits.most_work() {
-            return Err(Error::unfinished(Kind::TooMuch));
+            let limit = self.schema.limits.most_work();
+            return Err(Error::unfinished(Kind::TooMuch { limit }));
         }
         Ok(())
     }
@@ -221,7 +223,7 @@ impl Run<'_> {
     fn apply(&mut self, id: usize, value: &Json, depth: usize) -> Outcome {
         self.spend(1)?;
         if depth > self.schema.limits.most_nesting() {
-            return Err(Error::unfinished(Kind::TooDeep));
+            return Err(Error::unfinished(self.schema.limits.too_deep()));
         }
         let schema = self.schema;
         let keywords = match schema.compiled.get(id) {

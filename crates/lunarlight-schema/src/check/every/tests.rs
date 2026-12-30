@@ -424,6 +424,6 @@ fn a_walk_is_held_to_the_limits_a_check_is() {
         .unwrap()
         .check_every("[", 16)
         .unwrap_err();
-    assert_eq!(error.kind(), "json");
-    assert!(error.offset().is_some());
+    assert_eq!(error.kind(), "end");
+    assert_eq!((error.line(), error.offset()), (Some(1), Some(1)));
 }

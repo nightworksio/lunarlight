@@ -177,6 +177,15 @@ impl Limits {
         self.work
     }
 
+    /// What a check or a model that applies more schemas within each other
+    /// than [`Limits::nesting`] is refused for.
+    pub(crate) const fn too_deep(self) -> crate::Kind {
+        crate::Kind::TooDeep {
+            what: crate::Bound::Nesting,
+            limit: self.nesting,
+        }
+    }
+
     /// The limits `json` reads each document within.
     pub(crate) const fn json(self) -> lunarlight_json::Limits {
         lunarlight_json::Limits::new()

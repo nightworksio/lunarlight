@@ -1,5 +1,5 @@
 use super::*;
-use crate::Limits;
+use crate::{Bound, Limits};
 
 /// The keyword, place and bytes checking `value` against `schema` fails
 /// at, or `None` where it meets it.
@@ -457,11 +457,21 @@ fn a_length_is_counted_once_as_the_value_is_read() {
 }
 
 #[test]
-fn a_value_that_is_not_json_is_named_by_its_byte() {
+fn a_value_that_is_not_json_is_named_by_its_line_and_byte() {
     let error = Schema::read("{}").unwrap().check("[1,").unwrap_err();
-    assert_eq!(error.kind(), "json");
+    assert_eq!(error.kind(), "end");
     assert_eq!(error.document(), None);
-    assert!(error.offset().is_some());
+    assert_eq!((error.line(), error.offset()), (Some(1), Some(3)));
     let deep = Schema::read_all("", &[("", "{}")], &Limits::new().depth(1)).unwrap();
-    assert_eq!(deep.check("[[]]").unwrap_err().kind(), "json");
+    let error = deep.check("[[]]").unwrap_err();
+    assert_eq!(
+        (error.reason(), error.offset()),
+        (
+            Kind::TooDeep {
+                what: Bound::Depth,
+                limit: 1
+            },
+            Some(1)
+        )
+    );
 }
