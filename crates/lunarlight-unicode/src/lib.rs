@@ -25,6 +25,8 @@
 //!   NFC makes of two.
 //! - [`uts46`], what UTS #46's mapping does to a character: keeps it,
 //!   takes it out or writes it as others, and whether a label may hold it.
+//! - [`Direction`], which way a text is read, left to right or right to
+//!   left, by its name as HTML's `dir` writes it.
 //!
 //! ```
 //! use lunarlight_unicode::{columns, grapheme, idna, is_alphabetic, is_mark, uts46};
@@ -53,6 +55,7 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod class;
+mod direction;
 pub mod grapheme;
 pub mod idna;
 mod mark;
@@ -65,6 +68,7 @@ mod width;
 mod word;
 
 pub use class::{is_alphabetic, is_alphanumeric, is_lowercase, is_numeric, is_white_space};
+pub use direction::Direction;
 pub use mark::is_mark;
 pub use small::small_letter;
 pub use width::columns;

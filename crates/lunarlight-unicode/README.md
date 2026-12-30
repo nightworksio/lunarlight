@@ -27,6 +27,8 @@ each component asks its question of them:
   NFC makes of two.
 - `uts46`, what UTS #46's mapping does to a character: keeps it,
   takes it out or writes it as others, and whether a label may hold it.
+- `Direction`, which way a text is read, left to right or right to
+  left, by its name as HTML's `dir` writes it.
 
 ```rust
 use lunarlight_unicode::{columns, grapheme, idna, is_alphabetic, is_mark, uts46};
