@@ -88,15 +88,18 @@ discovered, so requiring the package changes no log on its own.
 
 ## What the extension carries
 
-`secret`, `clock`, `redact`, `webhook`, `statement`, `locale`, `messageformat`,
-`json`, `yaml`, `csv`, `cbor`, `problem`, `sse`, `schedule`, `codegen`,
-`crypto`, `crawl`, `jsonld`, `http`, `ident`, `trace`, `ip`, `glob`, `units`,
-`named`, `shown`, `backoff`, `socket`, `merge`, `prose`, `cloudevents`,
-`cassette`, `doctor`, `codeowners`, `ical`, `config`, `ci`, `token`, `toml`,
-`webpush`, `activitypub`, `gateway`, `mail`, `oauth` and `egress`.
-
 Each [component page](../components/README.md) shows its PHP beside its
-Rust.
+Rust. The extension carries these:
+
+- secrets and keys: `secret`, `redact`, `crypto`, `token`, `webhook`;
+- formats: `json`, `yaml`, `toml`, `csv`, `cbor`, `ical`, `jsonld`,
+  `cloudevents`, `codeowners`, `statement`, `ident`;
+- the network: `http`, `egress`, `socket`, `ip`, `sse`, `crawl`, `webpush`,
+  `activitypub`, `gateway`, `mail`, `oauth`;
+- text and languages: `locale`, `messageformat`, `named`, `shown`, `prose`;
+- time and quantities: `clock`, `schedule`, `units`, `backoff`;
+- an application and its build: `problem`, `trace`, `doctor`, `config`,
+  `ci`, `codegen`, `cassette`, `merge`, `glob`.
 
 - [packages/php/lunarlight](../../packages/php/lunarlight/README.md): the
   stubs, the adapters and PHPStan.

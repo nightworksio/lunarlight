@@ -13,14 +13,9 @@ composer require nightworksio/lunarlight
 
 ## What it declares
 
-`stubs/` holds a file for each component the extension carries.
-
-They are `secret`, `clock`, `cbor`, `named`, `shown`, `backoff`, `glob`, `ip`,
-`units`, `redact`, `webhook`, `statement`, `locale`, `messageformat`,
-`json`, `csv`, `problem`, `sse`, `yaml`, `schedule`, `codegen`,
-`crypto`, `crawl`, `jsonld`, `trace`, `http`, `ident`, `merge`, `prose`,
-`cloudevents`, `cassette`, `doctor`, `codeowners`, `ical`, `config`, `ci`,
-`token`, `toml`, `webpush`, `activitypub`, `gateway`, `mail` and `oauth`.
+`stubs/` holds a file for each component the extension carries, as
+[What the extension carries](../../../.docs/start/php.md#what-the-extension-carries)
+lists them.
 
 A component too large for one file, or with a part a build may leave out,
 has a file for each of its parts, `<component>-<part>.stub.php`:
@@ -37,6 +32,7 @@ has a file for each of its parts, `<component>-<part>.stub.php`:
   `activitypub-webfinger` and `activitypub-nodeinfo`;
 - `gateway`'s are `gateway`, `gateway-discord` and `gateway-slack`;
 - `mail`'s are `mail`, `mail-message`, `mail-dialogue` and `mail-vendors`;
+- `ical`'s are `ical`, `ical-calendars`, `ical-events` and `ical-rules`;
 - `oauth`'s are `oauth`, `oauth-flows`, `oauth-discovery`,
   `oauth-resource` and `oauth-vendors`;
 - `ident`'s are `ident-error`, `ident-codes`, `ident-vat`, `ident-phone`
