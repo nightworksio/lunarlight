@@ -394,6 +394,17 @@ fn a_compacted_session_keeps_where_each_byte_was_given() {
         .set(&keys(&["a"]), &New::String("s"))
         .expect("it is set");
     fewest_runs(&edited);
+    let runs = &edited.given.as_ref().expect("it compacted").runs;
+    assert_eq!(
+        *runs,
+        [
+            (0, Some(0)),
+            (6, None),
+            (7, Some(7)),
+            (8, None),
+            (16, Some(8))
+        ]
+    );
     assert_eq!(edited.original(), "{\"a\":\"s\"}");
     assert_eq!(edited.text(), "{\"a\":\"s\",\"b\":\"t\"}");
     assert_eq!(changes(&edited), [(8..8, ",\"b\":\"t\"".to_owned())]);
