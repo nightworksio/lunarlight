@@ -3,8 +3,8 @@ description = 'The shared vectors, answered through the packages'
 // Each component there is a package of, and vectors for.
 def components = [
     'cassette', 'cloudevents', 'doctor', 'egress', 'hls', 'http', 'locale',
-    'messageformat', 'problem', 'redact', 'schedule', 'secret', 'statement',
-    'trace', 'webhook',
+    'messageformat', 'openid', 'problem', 'redact', 'schedule', 'secret',
+    'statement', 'trace', 'webhook',
 ]
 
 configurations {

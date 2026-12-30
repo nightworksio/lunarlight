@@ -69,6 +69,11 @@ class VectorsTest {
     }
 
     @Test
+    void everyTokenIsChecked() {
+        assertTrue(Tokens.all(vectors) > 170);
+    }
+
+    @Test
     void everyDeliveryIsJudged() {
         assertTrue(Webhooks.all(vectors) > 300);
     }
