@@ -30,18 +30,19 @@ pub(crate) struct Explanation {
 }
 
 impl Explanation {
-    /// What `failure` is explained with.
-    #[cfg(feature = "problem")]
+    /// What `failure` is explained with: nothing, in a build without
+    /// `problem`.
+    ///
+    /// The two builds share one body, so that what is mutated in the build
+    /// the suite loads is what that build runs, and no body is left that it
+    /// does not compile.
     pub(crate) fn of(failure: &Failure) -> Self {
+        #[cfg(not(feature = "problem"))]
+        let _ = failure;
         Self {
+            #[cfg(feature = "problem")]
             error: failure.explained.clone(),
         }
-    }
-
-    /// What `failure` is explained with: nothing, in this build.
-    #[cfg(not(feature = "problem"))]
-    pub(crate) fn of(_: &Failure) -> Self {
-        Self::default()
     }
 
     /// The problem the engine makes of its error, under `code`.

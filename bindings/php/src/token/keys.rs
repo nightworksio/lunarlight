@@ -97,7 +97,6 @@ impl Signing {
 #[php_class]
 #[php(name = "Lunarlight\\Token\\Keys")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[derive(Default)]
 pub struct Keys(lunarlight_token::Keys);
 
 #[php_impl]
@@ -107,7 +106,7 @@ impl Keys {
 
     /// No keys, which read no token.
     pub fn __construct() -> Self {
-        Self::default()
+        Self(lunarlight_token::Keys::new())
     }
 
     /// These keys, and tokens signed with HMAC-SHA-256 under `key`, named
