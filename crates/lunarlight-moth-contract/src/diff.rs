@@ -769,15 +769,9 @@ fn names(shape: &Shape) -> Vec<&str> {
             }
             Part::Type(Type::Inline(inline)) => open.push(Part::Shape(inline)),
             Part::Type(Type::Named(name)) => found.push(name.as_str()),
-            Part::Type(
-                Type::Any
-                | Type::Null
-                | Type::Boolean
-                | Type::Integer(_)
-                | Type::Number(_)
-                | Type::String(_)
-                | Type::Enum(_),
-            ) => {}
+            // A scalar, a closed set, or a part the model may come to hold
+            // that names no type this crate knows of.
+            Part::Shape(_) | Part::Type(_) => {}
         }
     }
     found
