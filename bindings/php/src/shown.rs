@@ -80,7 +80,7 @@ impl Shown {
     /// one for any other. A piece that is not UTF-8 is read as U+FFFD.
     #[php(sensitive(text))]
     pub fn columns(text: BinarySlice<u8>) -> i64 {
-        whole(lunarlight_shown::columns(&String::from_utf8_lossy(
+        whole(lunarlight_unicode::columns(&String::from_utf8_lossy(
             text.into(),
         )))
     }
