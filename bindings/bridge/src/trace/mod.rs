@@ -628,9 +628,9 @@ impl Random for Drawn {
     fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
         let mut drawn = self.0.drawn();
         if drawn.len() < bytes.len() {
-            return Err(RandomError::Unavailable {
-                detail: "the host handed too few random bytes".to_owned(),
-            });
+            return Err(RandomError::unavailable(
+                "the host handed too few random bytes",
+            ));
         }
         let taken: Vec<u8> = drawn.drain(..bytes.len()).collect();
         bytes.copy_from_slice(&taken);
