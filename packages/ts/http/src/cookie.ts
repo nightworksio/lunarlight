@@ -6,7 +6,7 @@
 import { cut, holdsControl, longerThan, lower, trimmed } from '@nightworksio/lunarlight-shared';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
-import { httpDate } from './date.ts';
+import { fixdate, httpDate } from './date.ts';
 import { isToken } from './field.ts';
 import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP } from './timestamp.ts';
 
@@ -239,7 +239,7 @@ export class SetCookie {
     header(): SecretText {
         const { expires, maxAge, domain, path, secure, httpOnly, sameSite } = this.#attributes;
         const attributes = [
-            expires === undefined ? '' : `; Expires=${new Date(expires * 1000).toUTCString()}`,
+            expires === undefined ? '' : `; Expires=${fixdate(expires)}`,
             maxAge === undefined ? '' : `; Max-Age=${maxAge}`,
             domain === undefined ? '' : `; Domain=${domain}`,
             path === undefined ? '' : `; Path=${path}`,

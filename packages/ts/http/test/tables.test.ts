@@ -3,6 +3,7 @@
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
+import { MONTH_NAMES, WEEKDAY_NAMES } from '../src/date.ts';
 import {
     ACCEPT_ENCODING,
     Authorization,
@@ -133,4 +134,8 @@ test('the bounds of each reader are the crate’s', () => {
 test('the URL a service led to and the ways a request goes unanswered are the crate’s', () => {
     expect(bounds('BASE')).toEqual({ LED });
     expect(crate['UNANSWERED_KINDS']).toEqual(UNANSWERED);
+});
+
+test('an HTTP date is written with the crate’s names of the days and the months', () => {
+    expect(crate['DATE']).toEqual({ MONTHS: MONTH_NAMES, WEEKDAYS: WEEKDAY_NAMES });
 });
