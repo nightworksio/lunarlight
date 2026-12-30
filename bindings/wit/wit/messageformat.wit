@@ -4,8 +4,9 @@ interface messageformat {
   use said.{said};
   enum syntax { mf1, mf2 }
 
-  /// An error of a message, at the bytes of its UTF-8 from `start` to `end`.
-  record fault { kind: string, start: u32, end: u32 }
+  /// An error of a message, at the bytes of its UTF-8 from `start` to `end`,
+  /// and on the line `line` from 1, the line `start` is on.
+  record fault { kind: string, line: u32, start: u32, end: u32 }
 
   variant refusal {
     request,
