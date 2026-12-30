@@ -107,6 +107,9 @@ type StrayedError struct {
 	Unused    []Unused `json:"unused"`
 }
 
+// Kind is `strayed`, the engine's name for the refusal.
+func (e *StrayedError) Kind() string { return e.said.Kind() }
+
 // Error is the message.
 func (e *StrayedError) Error() string { return e.said.Error() }
 

@@ -61,7 +61,7 @@ const (
 // host on its own. Neither it nor its message says the entry, which may be
 // a URL that carries a credential.
 type BoundError struct {
-	said string
+	said *lunarlight.Error
 	// Place is where the entry stands in the list, the first being 1.
 	Place int
 	// Reason is what is wrong with the entry.
@@ -74,7 +74,10 @@ type BoundError struct {
 func (e *BoundError) Kind() string { return NotAHost }
 
 // Error is the message, which says the place, the fault and the byte.
-func (e *BoundError) Error() string { return e.said }
+func (e *BoundError) Error() string { return e.said.Error() }
+
+// Unwrap is the engine's failure the error is read from.
+func (e *BoundError) Unwrap() error { return e.said }
 
 // counted is the whole number detail holds under name, as the engine
 // writes one.
@@ -94,7 +97,7 @@ func unlisted(err error) error {
 	detail := said.Detail()
 	reason, _ := detail["reason"].(string)
 	return &BoundError{
-		said:   said.Error(),
+		said:   said,
 		Place:  counted(detail, "place"),
 		Reason: HostFault(reason),
 		At:     counted(detail, "at"),

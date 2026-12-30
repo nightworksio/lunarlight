@@ -62,6 +62,10 @@ is a `*lunarlight.Error` of kind `request`, `unanswered` or `fault`. A
 fault is the engine breaking off, which no input should make it do: the
 package answers it, and starts the engine afresh.
 
+Every one of them is a `lunarlight.Refusal`, whose `Kind()` is the name
+every language shares, so one handler matches on it for any component;
+`lunarlight.KindOf(err)` finds it in a chain of wrapped errors.
+
 A component's error read from the engine's failure unwraps to it, a
 `*lunarlight.Error`, whose `Said()` is what the engine's error said in no language: the id of
 its message and its arguments, each private one nil, for a caller that
