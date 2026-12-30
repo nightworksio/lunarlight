@@ -4738,6 +4738,7 @@ dependencies = [
 name = "lunarlight-toml"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-bytes",
  "lunarlight-calendar",
  "lunarlight-lines",
  "lunarlight-problem",
