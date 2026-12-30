@@ -14,7 +14,7 @@ use crate::http::refusal::{Kind, kinds};
 use crate::number::whole;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 
 kinds!(
     /// Where a connection may lead.
@@ -56,7 +56,7 @@ kinds!(
 #[php(name = "Lunarlight\\Egress\\NotAHost")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct NotAHost(Option<lunarlight_egress::NotAHost>);
 
@@ -130,7 +130,7 @@ impl Explain for NotAHost {
 #[php(name = "Lunarlight\\Egress\\NotAPinList")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct NotAPinList(Option<PinRefusal>);
 
@@ -198,7 +198,7 @@ impl Explain for NotAPinList {
 #[php(name = "Lunarlight\\Egress\\NotAProxy")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct NotAProxy(Option<lunarlight_egress::NotAProxy>);
 

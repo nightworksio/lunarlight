@@ -11,7 +11,7 @@ use jiff::Timestamp;
 use super::kept::{self, Members};
 use super::{MOST, MOST_COUNT, Target, Trip, UNREADABLE, drawn, millis};
 use crate::entries::{json_serializable, unexpected_value_exception};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, made_by_factories, thrown_by_factories};
 use crate::{failure, time};
 
 /// Which way an `Admission` went, by the name it has in every language.
@@ -425,7 +425,7 @@ impl Breaker {
 #[php(name = "Lunarlight\\Backoff\\UnreadableBreaker")]
 #[php(extends(ce = unexpected_value_exception, stub = "\\UnexpectedValueException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 pub struct UnreadableBreaker {
     kind: &'static str,
 }

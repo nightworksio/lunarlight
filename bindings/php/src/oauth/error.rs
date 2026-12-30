@@ -19,7 +19,7 @@ use crate::number::{ms, whole};
 use crate::problem::made::explained_if_made;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 
 /// Why a request cannot be written, or an answer gives nothing to use, by
 /// the name each has in every language.
@@ -94,7 +94,7 @@ pub enum Reason {
 #[php(name = "Lunarlight\\OAuth\\OAuthError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct OAuthError {
     reason: Reason,
@@ -223,6 +223,7 @@ impl OAuthError {
                 reason,
                 refusal: Some(refusal),
             },
+            said: None,
             previous,
         })
     }

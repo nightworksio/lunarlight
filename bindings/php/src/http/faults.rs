@@ -9,7 +9,7 @@ use crate::entries::runtime_exception;
 use crate::http::refusal::{kinds, refusal};
 #[cfg(feature = "problem")]
 use crate::problem::{Explain, PhpInterfaceExplain};
-use crate::thrown::made_by_factories;
+use crate::thrown::thrown_by_factories;
 
 kinds!(
     /// Why the answer to a JSON call is not the JSON it should be.

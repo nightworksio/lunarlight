@@ -22,6 +22,13 @@ pub(crate) fn made_by_factories(class: ClassBuilder) -> ClassBuilder {
     )
 }
 
+/// Adds the constructor of an exception only the extension makes, as
+/// [`made_by_factories`] adds it, and `said()`, which answers what the
+/// exception said in no language.
+pub(crate) fn thrown_by_factories(class: ClassBuilder) -> ClassBuilder {
+    super::saying(made_by_factories(class))
+}
+
 /// The private constructor, which only reflection reaches.
 extern "C" fn unmade(_: &mut ExecuteData, _: &mut Zval) {
     crate::fault::caught(|| {

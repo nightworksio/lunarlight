@@ -14,7 +14,7 @@ use crate::number::whole;
 use crate::problem::made::explained_if_made;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 
 /// Why a document, a delivery or an answer was refused, by the name each
 /// has in every language.
@@ -127,7 +127,7 @@ pub enum Reason {
 #[php(name = "Lunarlight\\ActivityPub\\ActivityPubError")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct ActivityPubError {
     reason: Reason,
@@ -201,6 +201,7 @@ impl ActivityPubError {
                 kind: refusal.kind(),
                 refusal: Some(refusal),
             },
+            said: None,
             previous,
         });
         made.map_or(unknown, Made::thrown)

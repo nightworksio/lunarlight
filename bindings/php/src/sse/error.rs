@@ -9,7 +9,7 @@ use crate::failure;
 use crate::number::whole;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 
 /// Why a stream was not read on, or an event not written, by the name each
 /// has in every language. An object PHP makes with no constructor holds
@@ -57,7 +57,7 @@ pub enum Reason {
 #[php(name = "Lunarlight\\Sse\\SseError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct SseError {
     reason: Reason,

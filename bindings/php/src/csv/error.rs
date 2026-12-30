@@ -9,7 +9,7 @@ use crate::number::whole;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
 use crate::refused::refused;
-use crate::thrown::made_by_factories;
+use crate::thrown::thrown_by_factories;
 
 /// Why a file was not read, by the name each has in every language. An
 /// object PHP makes with no constructor holds the first, which PHP never
@@ -51,7 +51,7 @@ pub enum Reason {
 #[php(name = "Lunarlight\\Csv\\CsvError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 pub struct CsvError {
     reason: Reason,
     refusal: Error,

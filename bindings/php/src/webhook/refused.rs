@@ -132,21 +132,24 @@ pub(crate) fn unkept(failed: &ZendObject) -> Result<Made<Refused>, PhpException>
             explanation: Explanation::of(&refusal),
         },
         message: refusal.message,
+        said: None,
         previous: Some(previous),
     })
 }
 
-/// Adds `Refused`'s constructor to its class.
+/// Adds `Refused`'s constructor to its class, and `said()`.
 fn refused_constructor(class: ClassBuilder) -> ClassBuilder {
     let [reason, what, timing, previous] = refused_parameters();
-    class.method(
-        FunctionBuilder::new("__construct", construct_refused)
-            .arg(reason)
-            .not_required()
-            .arg(what)
-            .arg(timing)
-            .arg(previous),
-        MethodFlags::Public,
+    thrown::saying(
+        class.method(
+            FunctionBuilder::new("__construct", construct_refused)
+                .arg(reason)
+                .not_required()
+                .arg(what)
+                .arg(timing)
+                .arg(previous),
+            MethodFlags::Public,
+        ),
     )
 }
 
@@ -202,6 +205,7 @@ extern "C" fn construct_refused(call: &mut ExecuteData, _: &mut Zval) {
                     explanation: Explanation::of(&refusal),
                 },
                 message: refusal.message,
+                said: None,
                 previous,
             })
         })();

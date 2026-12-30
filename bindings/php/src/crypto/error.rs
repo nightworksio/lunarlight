@@ -12,7 +12,7 @@ use crate::entries::{invalid_argument_exception, runtime_exception};
 use crate::failure;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 
 /// Why a key could not be read, by the name each has in every language.
 /// An object PHP makes with no constructor holds the first, which PHP
@@ -52,7 +52,7 @@ pub enum Reason {
 #[php(name = "Lunarlight\\Crypto\\KeyError")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 pub struct KeyError {
     reason: Reason,
     refusal: lunarlight_crypto::KeyError,
@@ -195,7 +195,7 @@ impl Failure {
 #[php(name = "Lunarlight\\Crypto\\CryptoError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 pub struct CryptoError {
     failure: Failure,
     refusal: lunarlight_crypto::CryptoError,
@@ -270,6 +270,7 @@ impl CryptoError {
                     refusal: error,
                 },
                 message,
+                said: None,
                 previous,
             }
         });

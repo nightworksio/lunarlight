@@ -14,7 +14,7 @@ use crate::entries::invalid_argument_exception;
 use crate::number;
 #[cfg(feature = "problem")]
 use crate::problem::{Explain, PhpInterfaceExplain};
-use crate::thrown::made_by_factories;
+use crate::thrown::{made_by_factories, thrown_by_factories};
 
 kinds!(
     /// Why directives are no `CacheControl`.

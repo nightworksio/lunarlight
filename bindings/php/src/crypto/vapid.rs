@@ -31,7 +31,7 @@ use crate::number::count;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
 use crate::secret::{Secret, SecretText};
-use crate::thrown::{Made, made_by_factories, unmade_object};
+use crate::thrown::{Made, made_by_factories, thrown_by_factories, unmade_object};
 use crate::time::instant;
 
 /// A VAPID key: a private key on P-256, and its public half as the
@@ -339,7 +339,7 @@ pub enum VapidReason {
 #[php(name = "Lunarlight\\Crypto\\VapidError")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 pub struct VapidError {
     reason: VapidReason,
     refusal: vapid::VapidError,

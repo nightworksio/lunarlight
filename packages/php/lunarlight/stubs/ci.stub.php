@@ -146,6 +146,16 @@ namespace Lunarlight\Ci {
         public function explain(Code $code): Problem
         {
         }
+
+        /**
+         * What it said in no language, by the id of its message in the crate's catalog and its
+         * arguments by name, each private one `null`; or `null` where it said it in words alone.
+         *
+         * @return array{id: string, arguments: array<string, mixed>}|null
+         */
+        public function said(): ?array
+        {
+        }
     }
 
     /** What a job asks of its ID token, each part left out where its CI needs none. */

@@ -67,12 +67,12 @@ impl Explain for Unsigned {
     }
 }
 
-/// Adds `Unsigned`'s constructor to its class.
+/// Adds `Unsigned`'s constructor to its class, and `said()`.
 fn unsigned_constructor(class: ClassBuilder) -> ClassBuilder {
-    class.method(
+    thrown::saying(class.method(
         FunctionBuilder::new("__construct", construct_unsigned).arg(reason_parameter()),
         MethodFlags::Public,
-    )
+    ))
 }
 
 /// The parameter of `Unsigned`'s constructor.

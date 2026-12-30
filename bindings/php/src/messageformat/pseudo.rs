@@ -23,7 +23,7 @@ use crate::explanation::Explanation;
 use crate::failure::type_error;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 
 /// Options past their bounds, a message that would be written too long, or
 /// a range to keep out of its place.
@@ -32,7 +32,7 @@ use crate::thrown::{Made, made_by_factories};
 #[php(name = "Lunarlight\\MessageFormat\\PseudoRefused")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct PseudoRefused {
     kind: &'static str,

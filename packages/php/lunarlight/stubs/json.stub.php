@@ -156,6 +156,16 @@ namespace Lunarlight\Json {
         public function explain(Code $code): Problem
         {
         }
+
+        /**
+         * What it said in no language, by the id of its message in the crate's catalog and its
+         * arguments by name, each private one `null`; or `null` where it said it in words alone.
+         *
+         * @return array{id: string, arguments: array<string, mixed>}|null
+         */
+        public function said(): ?array
+        {
+        }
     }
 
     /**
@@ -189,6 +199,16 @@ namespace Lunarlight\Json {
          * with the refusal's message as the detail.
          */
         public function explain(Code $code): Problem
+        {
+        }
+
+        /**
+         * What it said in no language, by the id of its message in the crate's catalog and its
+         * arguments by name, each private one `null`; or `null` where it said it in words alone.
+         *
+         * @return array{id: string, arguments: array<string, mixed>}|null
+         */
+        public function said(): ?array
         {
         }
     }

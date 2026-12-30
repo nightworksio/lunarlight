@@ -1911,6 +1911,7 @@ dependencies = [
  "lunarlight-problem",
  "lunarlight-prose",
  "lunarlight-rand",
+ "lunarlight-said",
  "lunarlight-schedule",
  "lunarlight-schema",
  "lunarlight-secret",

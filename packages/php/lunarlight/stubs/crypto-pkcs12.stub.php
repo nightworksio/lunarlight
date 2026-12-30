@@ -309,6 +309,16 @@ namespace Lunarlight\Crypto {
         public function kind(): string
         {
         }
+
+        /**
+         * What it said in no language, by the id of its message in the crate's catalog and its
+         * arguments by name, each private one `null`; or `null` where it said it in words alone.
+         *
+         * @return array{id: string, arguments: array<string, mixed>}|null
+         */
+        public function said(): ?array
+        {
+        }
     }
 
     /** Why a bundle is not written. */
@@ -346,6 +356,16 @@ namespace Lunarlight\Crypto {
 
         /** Why, in `snake_case`: the name of the reason, the same in every language. */
         public function kind(): string
+        {
+        }
+
+        /**
+         * What it said in no language, by the id of its message in the crate's catalog and its
+         * arguments by name, each private one `null`; or `null` where it said it in words alone.
+         *
+         * @return array{id: string, arguments: array<string, mixed>}|null
+         */
+        public function said(): ?array
         {
         }
     }

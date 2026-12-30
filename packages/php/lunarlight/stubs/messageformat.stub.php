@@ -139,6 +139,16 @@ namespace Lunarlight\MessageFormat {
         public function __construct(string $kind)
         {
         }
+
+        /**
+         * What it said in no language, by the id of its message in the crate's catalog and its
+         * arguments by name, each private one `null`; or `null` where it said it in words alone.
+         *
+         * @return array{id: string, arguments: array<string, mixed>}|null
+         */
+        public function said(): ?array
+        {
+        }
     }
 
     final class Formatter
@@ -331,6 +341,16 @@ namespace Lunarlight\MessageFormat {
         public function explain(Code $code): Problem
         {
         }
+
+        /**
+         * What it said in no language, by the id of its message in the crate's catalog and its
+         * arguments by name, each private one `null`; or `null` where it said it in words alone.
+         *
+         * @return array{id: string, arguments: array<string, mixed>}|null
+         */
+        public function said(): ?array
+        {
+        }
     }
 
     /** An expression of gettext that has no value for a count. Only the extension makes one. */
@@ -345,6 +365,16 @@ namespace Lunarlight\MessageFormat {
 
         /** This error, explained as the engine explains it, as the problem `code`. */
         public function explain(Code $code): Problem
+        {
+        }
+
+        /**
+         * What it said in no language, by the id of its message in the crate's catalog and its
+         * arguments by name, each private one `null`; or `null` where it said it in words alone.
+         *
+         * @return array{id: string, arguments: array<string, mixed>}|null
+         */
+        public function said(): ?array
         {
         }
     }
@@ -445,6 +475,16 @@ namespace Lunarlight\MessageFormat {
 
         /** This error, explained as the engine explains it, as the problem `code`. */
         public function explain(Code $code): Problem
+        {
+        }
+
+        /**
+         * What it said in no language, by the id of its message in the crate's catalog and its
+         * arguments by name, each private one `null`; or `null` where it said it in words alone.
+         *
+         * @return array{id: string, arguments: array<string, mixed>}|null
+         */
+        public function said(): ?array
         {
         }
     }

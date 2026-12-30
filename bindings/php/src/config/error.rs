@@ -12,7 +12,7 @@ use crate::problem::made::explained_if_made;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::steps;
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 
 /// Why a file is not read or not changed: what is wrong, by the name every
 /// language has for it, and where, as an editor counts.
@@ -24,7 +24,7 @@ use crate::thrown::{Made, made_by_factories};
 #[php(name = "Lunarlight\\Config\\ConfigError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct ConfigError {
     /// None where PHP made it with no constructor, which it never does of a

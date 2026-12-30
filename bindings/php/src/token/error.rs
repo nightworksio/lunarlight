@@ -13,7 +13,7 @@ use crate::failure;
 use crate::problem::made::explained_if_made;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 
 /// Why a token or a code is refused, or could not be made, by the name each
 /// has in every language. The first ten are refusals of a presented token.
@@ -118,7 +118,7 @@ pub enum Reason {
 #[php(name = "Lunarlight\\Token\\TokenError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct TokenError {
     reason: Reason,
@@ -177,6 +177,7 @@ impl TokenError {
                 reason,
                 refusal: Some(refusal),
             },
+            said: None,
             previous,
         });
         made.map_or(unknown, Made::thrown)

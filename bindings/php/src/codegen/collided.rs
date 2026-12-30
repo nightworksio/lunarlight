@@ -7,7 +7,7 @@ use ext_php_rs::prelude::*;
 use crate::entries::runtime_exception;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
-use crate::thrown::made_by_factories;
+use crate::thrown::{made_by_factories, thrown_by_factories};
 
 /// Two names a `Generator`'s language writes alike, so that the second has
 /// none of its own, each said as the schema writes it.
@@ -70,7 +70,7 @@ impl Collision {
 #[php(name = "Lunarlight\\Codegen\\Collided")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 pub struct Collided(lunarlight_codegen::Collided);
 
 /// A schema of no collision, which PHP never makes of a final class of an

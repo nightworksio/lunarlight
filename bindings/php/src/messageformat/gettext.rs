@@ -17,7 +17,7 @@ use crate::explanation::Explanation;
 use crate::failure::refused;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 
 /// An expression that has no value for a count. Its message says why.
 /// Only the extension makes one.
@@ -25,7 +25,7 @@ use crate::thrown::{Made, made_by_factories};
 #[php(name = "Lunarlight\\MessageFormat\\Unevaluable")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct Unevaluable {
     kind: &'static str,

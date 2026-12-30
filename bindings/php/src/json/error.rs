@@ -12,7 +12,7 @@ use crate::failure;
 use crate::number::whole;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 
 /// Why a text is not JSON, or why an edit or a canonical form cannot be
 /// made, by the name each has in every language. An object PHP makes with
@@ -95,7 +95,7 @@ pub enum Reason {
 #[php(name = "Lunarlight\\Json\\JsonError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Clone)]
 pub struct JsonError {
     reason: Reason,
@@ -225,7 +225,7 @@ pub enum PointerKind {
 #[php(name = "Lunarlight\\Json\\PointerError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 pub struct PointerError {
     reason: PointerKind,
     refusal: lunarlight_json::PointerError,

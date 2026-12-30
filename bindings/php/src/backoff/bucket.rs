@@ -9,7 +9,7 @@ use jiff::Timestamp;
 use super::kept::{self, Members};
 use super::{MOST, UNREADABLE, count, millis, ms};
 use crate::entries::{json_serializable, unexpected_value_exception};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, made_by_factories, thrown_by_factories};
 use crate::time;
 
 /// How fast requests may go: `burst` at once, and one more each `every`
@@ -262,7 +262,7 @@ impl Bucket {
 #[php(name = "Lunarlight\\Backoff\\UnreadableBucket")]
 #[php(extends(ce = unexpected_value_exception, stub = "\\UnexpectedValueException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 pub struct UnreadableBucket {
     kind: &'static str,
 }

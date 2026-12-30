@@ -14,7 +14,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 
 use crate::entries::runtime_exception;
-use crate::thrown::{Made, made_by_factories, unmade_object};
+use crate::thrown::{Made, made_by_factories, thrown_by_factories, unmade_object};
 use crate::{enumeration, failure, number, php};
 
 /// What is wrong with a text that is no host on a list, by the name it has
@@ -102,7 +102,7 @@ enumeration::enumeration!(HostFault, "Lunarlight\\Secret\\HostFault", [
 #[php(name = "Lunarlight\\Secret\\BoundError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct BoundError {
     kind: &'static str,

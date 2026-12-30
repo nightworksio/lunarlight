@@ -15,7 +15,7 @@ use crate::problem::made::explained_if_made;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::steps::{self, Steps};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 
 /// What is wrong, by the name every language has for it: the bounds of a
 /// file, a path the file does not have, and each reason a TOML reader, or a
@@ -85,7 +85,7 @@ pub enum Reason {
 #[php(name = "Lunarlight\\Toml\\TomlError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct TomlError {
     reason: Reason,

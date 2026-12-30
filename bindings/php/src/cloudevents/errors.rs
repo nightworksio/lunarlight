@@ -5,7 +5,7 @@ use crate::entries::runtime_exception;
 use crate::http::refusal::{crated, kinds, refusal};
 #[cfg(feature = "problem")]
 use crate::problem::{Explain, PhpInterfaceExplain};
-use crate::thrown::made_by_factories;
+use crate::thrown::thrown_by_factories;
 
 kinds!(
     /// Why something is no event of CloudEvents 1.0.

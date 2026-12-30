@@ -199,7 +199,7 @@ macro_rules! refusal {
         #[php(flags = ::ext_php_rs::flags::ClassFlags::Final
             .union(::ext_php_rs::flags::ClassFlags::NotSerializable)
             .union(::ext_php_rs::flags::ClassFlags::NoDynamicProperties))]
-        #[php(no_constructor, modifier = made_by_factories)]
+        #[php(no_constructor, modifier = thrown_by_factories)]
         #[derive(Default)]
         pub struct $class {
             pub(super) reason: $reason,

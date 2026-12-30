@@ -11,7 +11,7 @@ use crate::problem::made::explained_if_made;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::refused::refused;
-use crate::thrown::made_by_factories;
+use crate::thrown::thrown_by_factories;
 
 /// Why a file is refused whole, or a path's owners are not looked for, by
 /// the name each has in every language. An object PHP makes with no
@@ -43,7 +43,7 @@ pub enum Reason {
 #[php(name = "Lunarlight\\Codeowners\\CodeownersError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct CodeownersError {
     reason: Reason,

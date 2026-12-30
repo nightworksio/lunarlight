@@ -14,7 +14,7 @@ use crate::problem::made::explained_if_made;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::refused::refused_after;
-use crate::thrown::made_by_factories;
+use crate::thrown::thrown_by_factories;
 
 /// Why a request to a push service was not written, by the name each has
 /// in every language.
@@ -68,7 +68,7 @@ pub enum Reason {
 #[php(name = "Lunarlight\\WebPush\\WebPushError")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct WebPushError {
     reason: Reason,

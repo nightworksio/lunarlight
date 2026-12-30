@@ -12,7 +12,7 @@ use crate::failure;
 use crate::problem::made::explained_if_made;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
-use crate::thrown::{Made, made_by_factories, unmade_object};
+use crate::thrown::{Made, thrown_by_factories, unmade_object};
 
 /// Why an access token is not taken, by the name each has in every
 /// language. Each but the last is the token's own fault.
@@ -80,7 +80,7 @@ pub enum RefusedKind {
 #[php(name = "Lunarlight\\OAuth\\Refused")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct Refused {
     kind: RefusedKind,
@@ -177,6 +177,7 @@ impl Refused {
                 kind,
                 refused: Some(refused),
             },
+            said: None,
             previous: before,
         })
     }

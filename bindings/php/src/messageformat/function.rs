@@ -92,12 +92,12 @@ impl FunctionError {
     }
 }
 
-/// Adds `FunctionError`'s constructor to its class.
+/// Adds `FunctionError`'s constructor to its class, and `said()`.
 fn constructor(class: ClassBuilder) -> ClassBuilder {
-    class.method(
+    thrown::saying(class.method(
         FunctionBuilder::new("__construct", construct).arg(parameter()),
         MethodFlags::Public,
-    )
+    ))
 }
 
 /// The parameter of `FunctionError`'s constructor.

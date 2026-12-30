@@ -492,6 +492,16 @@ namespace Lunarlight\Backoff {
         public function kind(): string
         {
         }
+
+        /**
+         * What it said in no language, by the id of its message in the crate's catalog and its
+         * arguments by name, each private one `null`; or `null` where it said it in words alone.
+         *
+         * @return array{id: string, arguments: array<string, mixed>}|null
+         */
+        public function said(): ?array
+        {
+        }
     }
 
     /**
@@ -662,6 +672,16 @@ namespace Lunarlight\Backoff {
 
         /** The kind of the error, in `snake_case`: the name it has in every language. */
         public function kind(): string
+        {
+        }
+
+        /**
+         * What it said in no language, by the id of its message in the crate's catalog and its
+         * arguments by name, each private one `null`; or `null` where it said it in words alone.
+         *
+         * @return array{id: string, arguments: array<string, mixed>}|null
+         */
+        public function said(): ?array
         {
         }
     }

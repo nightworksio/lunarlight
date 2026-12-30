@@ -26,7 +26,7 @@ use crate::number::{count, whole};
 #[cfg(feature = "problem")]
 use crate::problem::{Explain, PhpInterfaceExplain};
 use crate::socket::{Handshake, Received};
-use crate::thrown::made_by_factories;
+use crate::thrown::{made_by_factories, thrown_by_factories};
 
 kinds!(
     /// Why no socket can be opened under a policy.

@@ -10,7 +10,7 @@ use crate::entries::{invalid_argument_exception, runtime_exception};
 use crate::http::refusal::{kinds, refusal};
 #[cfg(feature = "problem")]
 use crate::problem::{Explain, PhpInterfaceExplain};
-use crate::thrown::made_by_factories;
+use crate::thrown::thrown_by_factories;
 
 kinds!(
     /// What part of a header cannot be written as one header.

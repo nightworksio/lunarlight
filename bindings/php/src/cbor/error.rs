@@ -4,7 +4,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
 use crate::number::whole;
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 use crate::{entries, enumeration, failure};
 
 /// Why bytes are not one CBOR item in CTAP2's canonical form, by the name
@@ -147,7 +147,7 @@ enumeration::enumeration!(
 #[php(name = "Lunarlight\\Cbor\\CborError")]
 #[php(extends(ce = entries::invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct CborError {
     reason: Reason,

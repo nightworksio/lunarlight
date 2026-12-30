@@ -19,7 +19,7 @@ use crate::number::whole;
 use crate::problem::made::explained_if_made;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 
 /// Why a frame was not read, a frame not sent, or a session stopped, by the
 /// name each has in every language.
@@ -96,7 +96,7 @@ pub enum Reason {
 #[php(name = "Lunarlight\\Gateway\\GatewayError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct GatewayError {
     reason: Reason,
@@ -199,6 +199,7 @@ impl GatewayError {
                 kind: name,
                 refusal: Some(refusal),
             },
+            said: None,
             previous,
         })
     }

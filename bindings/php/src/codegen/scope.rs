@@ -10,7 +10,7 @@ use crate::entries::runtime_exception;
 use crate::failure;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
-use crate::thrown::made_by_factories;
+use crate::thrown::{made_by_factories, thrown_by_factories};
 
 /// The names of one scope of generated code, the constants of a class or
 /// the fields of a struct, as the crate's `Scope` takes them: a name that
@@ -216,7 +216,7 @@ impl Named {
 #[php(name = "Lunarlight\\Codegen\\Unnamed")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 pub struct Unnamed(lunarlight_codegen::Unnamed);
 
 /// A source of nothing that gives no name, which PHP never makes of a final

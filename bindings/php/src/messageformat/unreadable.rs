@@ -13,7 +13,7 @@ use crate::explanation::Explanation;
 use crate::failure::refused;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 
 /// A message that cannot be read. Its message names the first error, and
 /// its `errors` every one. Only the extension makes one.
@@ -21,7 +21,7 @@ use crate::thrown::{Made, made_by_factories};
 #[php(name = "Lunarlight\\MessageFormat\\Unreadable")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct Unreadable {
     errors: Json,

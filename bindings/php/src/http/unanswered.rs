@@ -21,7 +21,7 @@ use crate::entries::runtime_exception;
 #[cfg(feature = "problem")]
 use crate::problem::{Explain, PhpInterfaceExplain};
 use crate::secret::Misdirected;
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 
 kinds!(
     /// How far a request got before it went unanswered.
@@ -47,7 +47,7 @@ kinds!(
 #[php(name = "Lunarlight\\Http\\HttpError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct HttpError(pub(crate) Option<lunarlight_http::HttpError>);
 

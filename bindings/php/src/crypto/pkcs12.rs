@@ -26,7 +26,7 @@ use crate::entries::invalid_argument_exception;
 use crate::failure;
 use crate::number::count;
 use crate::secret::Secret;
-use crate::thrown::{Made, made_by_factories, unmade_object};
+use crate::thrown::{Made, made_by_factories, thrown_by_factories, unmade_object};
 
 /// What a bundle is written under: a password, which may be empty, a name
 /// it files the certificate and its key under, if any, and the iterations
@@ -280,7 +280,7 @@ pub enum BundleReason {
 #[php(name = "Lunarlight\\Crypto\\BundleError")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct BundleError {
     reason: BundleReason,

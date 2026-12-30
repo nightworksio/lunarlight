@@ -14,7 +14,7 @@ use crate::entries::runtime_exception;
 use crate::failure;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
-use crate::thrown::made_by_factories;
+use crate::thrown::{made_by_factories, thrown_by_factories};
 
 /// Writes the types of a schema in one language, a file for each type, as
 /// a client reads and writes the JSON the schema checks: serde's structs
@@ -272,7 +272,7 @@ impl File {
 #[php(name = "Lunarlight\\Codegen\\Unread")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 pub struct Unread(lunarlight_codegen::Unread);
 
 /// A file of no path read back by nothing, which PHP never makes of a

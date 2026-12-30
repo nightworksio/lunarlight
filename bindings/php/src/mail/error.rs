@@ -21,7 +21,7 @@ use crate::number::whole;
 use crate::problem::made::explained_if_made;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 
 /// What went wrong with an address, a message or a dialogue, by the name
 /// each has in every language. An object PHP makes with no constructor
@@ -288,7 +288,7 @@ pub enum Stage {
 #[php(name = "Lunarlight\\Mail\\MailError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct MailError {
     reason: Reason,

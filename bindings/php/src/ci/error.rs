@@ -13,7 +13,7 @@ use crate::number::whole;
 use crate::problem::made::explained_if_made;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 
 /// Why the run's ID token is not had, by the name each has in every
 /// language.
@@ -70,7 +70,7 @@ pub enum IdTokenReason {
 #[php(name = "Lunarlight\\Ci\\IdTokenError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct IdTokenError {
     reason: IdTokenReason,
@@ -149,6 +149,7 @@ impl IdTokenError {
         Ok(Made {
             fields: Self { reason, refusal },
             message,
+            said: None,
             previous,
         })
     }

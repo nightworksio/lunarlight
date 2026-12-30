@@ -92,6 +92,7 @@ pub(crate) fn refused_after<T: RegisteredClass, R: TryFrom<&'static str>, E: Ref
     let made = R::try_from(kind).ok().map(|reason| Made {
         message: error.to_string(),
         fields: held(reason, error),
+        said: None,
         previous,
     });
     made.map_or(unknown, Made::thrown)

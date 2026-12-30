@@ -8,7 +8,7 @@ use crate::entries::runtime_exception;
 use crate::number::whole;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 use crate::{enumeration, failure};
 
 /// Why a text was not read, or an edit not made, by the name each has in
@@ -147,7 +147,7 @@ enumeration::enumeration!(Reason, "Lunarlight\\Yaml\\Reason", [
 #[php(name = "Lunarlight\\Yaml\\YamlError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 pub struct YamlError {
     reason: Reason,
     refusal: Error,

@@ -15,7 +15,7 @@ use crate::entries::{invalid_argument_exception, runtime_exception};
 use crate::failure;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 
 /// Why a certificate is not read, by the name each has in every language.
 /// An object PHP makes with no constructor holds the first, which PHP
@@ -59,7 +59,7 @@ pub enum X509Reason {
 #[php(name = "Lunarlight\\Crypto\\X509Error")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 pub struct X509Error {
     reason: X509Reason,
     refusal: x509::X509Error,
@@ -192,7 +192,7 @@ pub enum ChainReason {
 #[php(name = "Lunarlight\\Crypto\\ChainError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 pub struct ChainError {
     reason: ChainReason,
     refusal: x509::ChainError,
@@ -306,7 +306,7 @@ pub enum MadeReason {
 #[php(name = "Lunarlight\\Crypto\\MadeError")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 pub struct MadeError {
     reason: MadeReason,
     refusal: x509::MadeError,

@@ -23,7 +23,7 @@ use crate::explanation::Explanation;
 use crate::failure;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
-use crate::thrown::{self, Made, made_by_factories};
+use crate::thrown::{self, Made, thrown_by_factories};
 
 /// The refusal of `kind` about `about`, as the engine tells it.
 ///
@@ -85,12 +85,12 @@ impl Explain for TooMany {
     }
 }
 
-/// Adds `TooMany`'s constructor to its class.
+/// Adds `TooMany`'s constructor to its class, and `said()`.
 fn too_many_constructor(class: ClassBuilder) -> ClassBuilder {
-    class.method(
+    thrown::saying(class.method(
         FunctionBuilder::new("__construct", construct_too_many),
         MethodFlags::Public,
-    )
+    ))
 }
 
 /// `new TooMany()`, which says what the engine says of it.
@@ -113,7 +113,7 @@ extern "C" fn construct_too_many(call: &mut ExecuteData, _: &mut Zval) {
 #[php(name = "Lunarlight\\Redact\\InvalidRule")]
 #[php(extends(ce = entries::invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct InvalidRule {
     kind: String,
@@ -250,12 +250,12 @@ impl Explain for Leak {
     }
 }
 
-/// Adds `Leak`'s constructor to its class.
+/// Adds `Leak`'s constructor to its class, and `said()`.
 fn leak_constructor(class: ClassBuilder) -> ClassBuilder {
-    class.method(
+    thrown::saying(class.method(
         FunctionBuilder::new("__construct", construct_leak),
         MethodFlags::Public,
-    )
+    ))
 }
 
 /// `new Leak()`, which says what the engine says of it.

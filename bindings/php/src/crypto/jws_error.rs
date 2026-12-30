@@ -11,7 +11,7 @@ use crate::entries::runtime_exception;
 use crate::failure;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 
 /// Why a token is refused, by the name each has in every language, in the
 /// order they are asked. An object PHP makes with no constructor holds the
@@ -62,7 +62,7 @@ pub enum JwsReason {
 #[php(name = "Lunarlight\\Crypto\\JwsError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 pub struct JwsError {
     reason: JwsReason,
     refusal: jws::JwsError,

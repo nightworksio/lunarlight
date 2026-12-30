@@ -27,7 +27,7 @@ use crate::number::count;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
 use crate::secret::Secret;
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, made_by_factories, thrown_by_factories};
 
 /// How a password is hashed and what each hash costs, held to the floor of
 /// cost unless `belowFloor()` says otherwise. It is made by its factories
@@ -534,7 +534,7 @@ pub enum PasswordReason {
 #[php(name = "Lunarlight\\Crypto\\PasswordError")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 pub struct PasswordError {
     reason: PasswordReason,
     refusal: password::PasswordError,
@@ -587,6 +587,7 @@ impl PasswordError {
                     refusal: error,
                 },
                 message: error.to_string(),
+                said: None,
                 previous,
             });
         made.map_or(unknown, Made::thrown)

@@ -68,6 +68,16 @@ namespace Lunarlight\Units {
         public static function meantSays(string $meant): string
         {
         }
+
+        /**
+         * What it said in no language, by the id of its message in the crate's catalog and its
+         * arguments by name, each private one `null`; or `null` where it said it in words alone.
+         *
+         * @return array{id: string, arguments: array<string, mixed>}|null
+         */
+        public function said(): ?array
+        {
+        }
     }
 
     /** A system of units, by the name it has in every language: steps of 1000 or of 1024. */
@@ -292,6 +302,16 @@ namespace Lunarlight\Units {
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
         public function kind(): string
+        {
+        }
+
+        /**
+         * What it said in no language, by the id of its message in the crate's catalog and its
+         * arguments by name, each private one `null`; or `null` where it said it in words alone.
+         *
+         * @return array{id: string, arguments: array<string, mixed>}|null
+         */
+        public function said(): ?array
         {
         }
     }

@@ -157,6 +157,16 @@ namespace Lunarlight\Webhook {
         public function explain(Code $code): Problem
         {
         }
+
+        /**
+         * What it said in no language, by the id of its message in the crate's catalog and its
+         * arguments by name, each private one `null`; or `null` where it said it in words alone.
+         *
+         * @return array{id: string, arguments: array<string, mixed>}|null
+         */
+        public function said(): ?array
+        {
+        }
     }
 
     /** Where the deliveries that were accepted are remembered: only the application knows what its processes share. */

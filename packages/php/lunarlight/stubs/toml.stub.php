@@ -209,6 +209,16 @@ namespace Lunarlight\Toml {
         public function explain(Code $code): Problem
         {
         }
+
+        /**
+         * What it said in no language, by the id of its message in the crate's catalog and its
+         * arguments by name, each private one `null`; or `null` where it said it in words alone.
+         *
+         * @return array{id: string, arguments: array<string, mixed>}|null
+         */
+        public function said(): ?array
+        {
+        }
     }
 
     /** How much of a file is read. One past a limit is refused whole, and so is an edit that would make one. */

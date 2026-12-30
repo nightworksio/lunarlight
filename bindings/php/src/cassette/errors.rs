@@ -13,7 +13,7 @@ use crate::explanation::Explanation;
 use crate::failure;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, made_by_factories, thrown_by_factories};
 
 /// A text that is no cassette, by its kind, `not_json`, `too_long`,
 /// `version` or `invalid`, with the name of the format it most likely meant
@@ -22,7 +22,7 @@ use crate::thrown::{Made, made_by_factories};
 #[php(name = "Lunarlight\\Cassette\\ReadError")]
 #[php(extends(ce = unexpected_value_exception, stub = "\\UnexpectedValueException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct ReadError {
     kind: &'static str,
@@ -78,7 +78,7 @@ impl Explain for ReadError {
 #[php(name = "Lunarlight\\Cassette\\Refused")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct Refused {
     kind: &'static str,
@@ -160,7 +160,7 @@ impl Unused {
 #[php(name = "Lunarlight\\Cassette\\Strayed")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct Strayed {
     unmatched: Vec<String>,

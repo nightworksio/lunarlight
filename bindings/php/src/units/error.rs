@@ -9,7 +9,7 @@ use super::{TimeUnit, Unit};
 use crate::entries::runtime_exception;
 use crate::enumeration;
 use crate::failure;
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 
 /// Why a text is not a size, by the name it has in every language. An
 /// object PHP makes with no constructor holds the first, which PHP never
@@ -92,7 +92,7 @@ enumeration::enumeration!(Reason, "Lunarlight\\Units\\Reason", [
 #[php(name = "Lunarlight\\Units\\UnitsError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct UnitsError {
     reason: Reason,
@@ -238,7 +238,7 @@ enumeration::enumeration!(TimeReason, "Lunarlight\\Units\\TimeReason", [
 #[php(name = "Lunarlight\\Units\\TimeError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct TimeError {
     reason: TimeReason,

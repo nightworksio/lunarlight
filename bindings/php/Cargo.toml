@@ -56,6 +56,7 @@ lunarlight-problem = { path = "../../crates/lunarlight-problem" }
 lunarlight-prose = { path = "../../crates/lunarlight-prose" }
 lunarlight-rand = { path = "../../crates/lunarlight-rand" }
 lunarlight-schema = { path = "../../crates/lunarlight-schema" }
+lunarlight-said = { path = "../../crates/lunarlight-said" }
 lunarlight-schedule = { path = "../../crates/lunarlight-schedule" }
 lunarlight-secret = { path = "../../crates/lunarlight-secret" }
 lunarlight-shown = { path = "../../crates/lunarlight-shown" }
@@ -418,6 +419,9 @@ lunarlight-prose = { workspace = true, optional = true }
 # randomizer answers.
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-schema = { workspace = true, optional = true }
+# What each exception said, by id and arguments, which `said()` answers:
+# every component that throws one has it.
+lunarlight-said.workspace = true
 lunarlight-schedule = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-shown = { workspace = true, optional = true }

@@ -8,7 +8,7 @@ use crate::entries::runtime_exception;
 use crate::enumeration;
 use crate::failure;
 use crate::number::whole;
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 
 /// Why a glob is refused, why a path does not stay below its root, or why
 /// a glob cannot write a path back, by the name each has in every
@@ -108,7 +108,7 @@ enumeration::enumeration!(Reason, "Lunarlight\\Glob\\Reason", [
 #[php(name = "Lunarlight\\Glob\\GlobError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct GlobError {
     reason: Reason,

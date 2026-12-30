@@ -153,6 +153,16 @@ namespace Lunarlight\Http {
         public function explain(Problem\Code $code): Problem\Problem
         {
         }
+
+        /**
+         * What it said in no language, by the id of its message in the crate's catalog and its
+         * arguments by name, each private one `null`; or `null` where it said it in words alone.
+         *
+         * @return array{id: string, arguments: array<string, mixed>}|null
+         */
+        public function said(): ?array
+        {
+        }
     }
 
     /** Why a path template is not filled. */
@@ -204,6 +214,16 @@ namespace Lunarlight\Http {
         }
 
         public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
+
+        /**
+         * What it said in no language, by the id of its message in the crate's catalog and its
+         * arguments by name, each private one `null`; or `null` where it said it in words alone.
+         *
+         * @return array{id: string, arguments: array<string, mixed>}|null
+         */
+        public function said(): ?array
         {
         }
     }

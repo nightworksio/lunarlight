@@ -35,7 +35,7 @@ use crate::explanation::{Explanation, kinded};
 use crate::failure::refused;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
-use crate::thrown::made_by_factories;
+use crate::thrown::thrown_by_factories;
 
 pub(crate) use format::{Format, startup};
 
@@ -222,7 +222,7 @@ impl Statement {
 #[php(name = "Lunarlight\\Statement\\Unreadable")]
 #[php(extends(ce = unexpected_value_exception, stub = "\\UnexpectedValueException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct Unreadable {
     kind: &'static str,

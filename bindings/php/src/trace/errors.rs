@@ -12,14 +12,14 @@ use serde_json::Value;
 use crate::explanation::{Explanation, kinded};
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 
 /// A `traceparent` that cannot be read.
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Trace\\TraceparentError")]
 #[php(extends(ce = ce::exception, stub = "\\Exception"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct TraceparentError {
     kind: &'static str,
@@ -59,7 +59,7 @@ impl Explain for TraceparentError {
 #[php(name = "Lunarlight\\Native\\Trace\\TraceStateError")]
 #[php(extends(ce = ce::exception, stub = "\\Exception"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct TraceStateError {
     kind: &'static str,
@@ -99,7 +99,7 @@ impl Explain for TraceStateError {
 #[php(name = "Lunarlight\\Native\\Trace\\ExportError")]
 #[php(extends(ce = ce::exception, stub = "\\Exception"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct ExportError {
     kind: &'static str,

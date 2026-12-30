@@ -4,7 +4,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
 use crate::entries::runtime_exception;
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 use crate::{enumeration, failure};
 
 /// Why a text is not an address or a range, by the name it has in every
@@ -76,7 +76,7 @@ enumeration::enumeration!(Reason, "Lunarlight\\Ip\\Reason", [
 #[php(name = "Lunarlight\\Ip\\IpError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct IpError {
     reason: Reason,

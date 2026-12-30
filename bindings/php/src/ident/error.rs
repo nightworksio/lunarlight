@@ -7,7 +7,7 @@ use lunarlight_ident::{Error, Kind};
 use crate::entries::runtime_exception;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, thrown_by_factories};
 use crate::{enumeration, failure};
 
 /// What is wrong with a text, in the order the checks are made, by the
@@ -152,7 +152,7 @@ impl Scheme {
 #[php(name = "Lunarlight\\Ident\\IdentError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct IdentError {
     scheme: Scheme,

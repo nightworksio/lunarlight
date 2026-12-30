@@ -16,7 +16,7 @@ use crate::failure;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
 use crate::secret::Secret;
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::{Made, made_by_factories, thrown_by_factories};
 
 /// One PEM block that was read: its label and the DER it holds. Nothing in
 /// it is a secret, so both are shown.
@@ -111,7 +111,7 @@ pub enum PemReason {
 #[php(name = "Lunarlight\\Crypto\\PemError")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
+#[php(no_constructor, modifier = thrown_by_factories)]
 pub struct PemError {
     reason: PemReason,
     refusal: pem::PemError,

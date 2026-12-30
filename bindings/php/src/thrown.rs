@@ -15,6 +15,10 @@
 //! writes them. The extension makes its own refusals the same way. A
 //! messageformat `FunctionError` is one an application makes and the
 //! extension reads, so a build of messageformat alone throws none.
+//!
+//! Each also answers `said()`: what its crate said of it in no language,
+//! by the id of the crate's message and its public arguments, so that an
+//! application says it in a language of its own.
 
 use std::ptr;
 
@@ -23,6 +27,7 @@ use ext_php_rs::convert::IntoZval;
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::types::{ZendObject, Zval};
 use ext_php_rs::zend::ce;
+use lunarlight_said::Said;
 
 use crate::property;
 
@@ -79,7 +84,7 @@ mod unmade;
     feature = "units",
     feature = "yaml"
 ))]
-pub(crate) use unmade::made_by_factories;
+pub(crate) use unmade::{made_by_factories, thrown_by_factories};
 // What reads an object only the extension makes: `schedule`, and `secret`
 // with every component that turns it on.
 #[cfg(any(
@@ -119,10 +124,17 @@ pub(crate) use unmade::never_made;
 ))]
 pub(crate) use unmade::unmade_object;
 
-/// An exception: its fields, its message, and the throwable before it.
+mod saying;
+pub(crate) use saying::saying;
+
+/// An exception: its fields, its message, what it said in no language,
+/// and the throwable before it.
 pub(crate) struct Made<T> {
     pub(crate) fields: T,
     pub(crate) message: String,
+    /// What its crate said of it, which `said()` answers: none where it is
+    /// said in words alone.
+    pub(crate) said: Option<Said<'static>>,
     pub(crate) previous: Option<Zval>,
 }
 
@@ -132,6 +144,7 @@ impl<T: RegisteredClass> Made<T> {
         Self {
             fields,
             message: message.into(),
+            said: None,
             previous: None,
         }
     }
@@ -182,7 +195,12 @@ impl<T: RegisteredClass> Made<T> {
         self,
     ) -> Result<ext_php_rs::boxed::ZBox<ext_php_rs::types::ZendClassObject<T>>, PhpException> {
         let mut object = ext_php_rs::types::ZendClassObject::new(self.fields);
-        said(object.get_mut_zend_obj(), &self.message, self.previous)?;
+        written(
+            object.get_mut_zend_obj(),
+            &self.message,
+            self.said.as_ref(),
+            self.previous,
+        )?;
         Ok(object)
     }
 
@@ -213,7 +231,7 @@ pub(crate) fn construct<T: RegisteredClass>(
         let this = call.get_object::<T>().ok_or(no_object())?;
         this.initialize(made.fields).map_err(PhpException::from)?;
         let this = call.get_self().ok_or(no_object())?;
-        said(this, &made.message, made.previous)
+        written(this, &made.message, made.said.as_ref(), made.previous)
     });
     if let Err(thrown) = constructed {
         thrown.throw();
@@ -250,10 +268,12 @@ pub(crate) fn throwable(value: &Zval, name: &str) -> Result<Zval, PhpException> 
 }
 
 /// Writes `message` and `previous` into `exception`, as
-/// `Exception::__construct` writes them.
-fn said(
+/// `Exception::__construct` writes them, and what was `said`, which
+/// `said()` answers.
+fn written(
     exception: &mut ZendObject,
     message: &str,
+    said: Option<&Said<'static>>,
     previous: Option<Zval>,
 ) -> Result<(), PhpException> {
     // `Exception` declares both, `previous` as its own private property.
@@ -262,6 +282,9 @@ fn said(
     property::written(exception, scope, "message", &mut message);
     if let Some(mut previous) = previous {
         property::written(exception, scope, "previous", &mut previous);
+    }
+    if let Some(said) = said {
+        saying::written(exception, said)?;
     }
     Ok(())
 }

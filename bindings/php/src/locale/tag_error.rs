@@ -95,15 +95,17 @@ fn refusal(fault: Fault, subtag: Option<&str>) -> Result<Failure, PhpException> 
     failure::known(kind, bridge::refused(kind, &about.to_string()))
 }
 
-/// Adds `TagError`'s constructor to its class.
+/// Adds `TagError`'s constructor to its class, and `said()`.
 fn constructor(class: ClassBuilder) -> ClassBuilder {
     let [fault, subtag] = parameters();
-    class.method(
-        FunctionBuilder::new("__construct", construct)
-            .arg(fault)
-            .not_required()
-            .arg(subtag),
-        MethodFlags::Public,
+    thrown::saying(
+        class.method(
+            FunctionBuilder::new("__construct", construct)
+                .arg(fault)
+                .not_required()
+                .arg(subtag),
+            MethodFlags::Public,
+        ),
     )
 }
 
