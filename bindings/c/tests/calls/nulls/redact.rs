@@ -65,7 +65,7 @@ fn a_redactor_s_calls_refuse_a_null_and_free_one() {
     });
     unplaced(|failure| {
         // SAFETY: both are lent for the call.
-        unsafe { lunarlight_redact_spelled(b"url".as_ptr(), 3, b"a".as_ptr(), 1, None, failure) }
+        unsafe { lunarlight_redact_spelled(b"base64".as_ptr(), 6, b"a".as_ptr(), 1, None, failure) }
     });
     unplaced(|failure| {
         // SAFETY: the value is lent for the call.

@@ -90,7 +90,7 @@ fn the_shapes_that_ship_and_the_spellings_are_the_bridge_s() {
     ] {
         assert_eq!(check_shape(shape), bridge::check_shape(shape));
     }
-    for (spelling, value) in [("url", "a b/c"), ("rot13", "hunter2"), ("base64-url", "x")] {
+    for (spelling, value) in [("base64", "a b/c"), ("rot13", "hunter2"), ("base64-url", "x")] {
         assert_eq!(spelled(spelling, value), bridge::spelled(spelling, value));
     }
     assert_eq!(spellings("a b", false), bridge::spellings("a b", false));
