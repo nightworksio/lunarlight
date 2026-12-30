@@ -133,7 +133,8 @@ its own: longer than any word or version a path is built from, and shorter
 than the keys services put there."""
 
 JWT: Final = (
-    r"(?:^|[^A-Za-z0-9_-]|\\[nrt]|%[0-9A-Fa-f]{2})"
+    r"(?:^|\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9_-])"
+    r"(?:[A-Za-z0-9]*[_-]){0,3}?"
     r"(eyJ[A-Za-z0-9_-]{11,}\.(?:[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"
     r"|eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*))"
 )
@@ -148,11 +149,16 @@ characters at the least. A signed token is the header, a payload that
 starts ``eyJ`` too and a signature, which may be empty; an encrypted token
 is the header and four parts, the first of which may be empty, and is tried
 first. What stands before it is the start, a character base64url does not
-write, or an escape, ``\\n``, ``\\r``, ``\\t`` or a percent-encoded byte. It
-ends at its last part: a full stop after it is the sentence's."""
+write, or an escape, ``\\n``, ``\\r``, ``\\t``, JSON's ``\\u0022`` or a
+percent-encoded byte. A name may be glued to it by ``_`` or ``-``: up to three
+words, each closed by one of the two, from where its run of base64url
+begins. It ends at its last part: a full stop after it is the sentence's."""
 
 _OPENING: Final = "eyJ"
 _SHORTEST_HEADER: Final = 14
+_MOST_GLUED: Final = 3
+"""The most words, each closed by ``_`` or ``-``, a token may be glued
+behind: the ``{0,3}`` of :data:`JWT`."""
 _BASE64URL: Final = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
 _HEX: Final = frozenset("0123456789abcdefABCDEF")
 _SMALL_HEX: Final = frozenset("0123456789abcdef")
@@ -202,17 +208,35 @@ def _run(text: str, at: int) -> int:
 
 def _begins(text: str, at: int) -> bool:
     """Whether a token may begin at ``at``: at the start, after a character
-    base64url does not write, or after an escape whose last characters are
-    its own."""
+    base64url does not write, after an escape whose last characters are its
+    own, or behind a name glued to it."""
     if at == 0:
         return True
     before = text[at - 1]
     if before not in _BASE64URL:
         return True
-    back = text[max(at - 3, 0) : at]
+    if before in "_-":
+        return _glued(text, at)
+    back = text[max(at - 6, 0) : at]
     escaped = before in "nrt" and back[-2:-1] == "\\"
-    encoded = len(back) == 3 and back[0] == "%" and back[1] in _HEX and before in _HEX
-    return escaped or encoded
+    encoded = back[-3:-2] == "%" and all(character in _HEX for character in back[-2:])
+    unicode = back[:2] == "\\u" and len(back) == 6 and all(character in _HEX for character in back[2:])
+    return escaped or encoded or unicode
+
+
+def _glued(text: str, at: int) -> bool:
+    """Whether what is glued in front of a token at ``at``, back to where its
+    run of base64url begins, is no more than three words, each closed by
+    ``_`` or ``-``. It looks no further back than the word past them."""
+    joints = 0
+    at -= 1
+    while at >= 0 and text[at] in _BASE64URL:
+        if text[at] in "_-":
+            joints += 1
+            if joints > _MOST_GLUED:
+                return False
+        at -= 1
+    return True
 
 
 def _token(text: str, start: int) -> int | None:
@@ -254,14 +278,20 @@ def _signed(text: str, at: int) -> int | None:
 
 
 def _jwt_in(text: str, start: int) -> tuple[int, int] | None:
-    """Where the first JWT in ``text`` at or after ``start`` is."""
+    """Where the first JWT in ``text`` at or after ``start`` is.
+
+    Where a start that may begin one is no token, no later start in its run
+    of base64url is either, as each reads to where the run ends: the run is
+    passed over, and read once."""
     at = text.find(_OPENING, start)
     while at >= 0:
         if _begins(text, at):
             end = _token(text, at)
             if end is not None:
                 return at, end
-        at = text.find(_OPENING, at + 1)
+            at = text.find(_OPENING, at + _run(text, at))
+        else:
+            at = text.find(_OPENING, at + len(_OPENING))
     return None
 
 
