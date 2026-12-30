@@ -15,6 +15,7 @@ lunarlight-moth = "0.0.0"
 lunarlight-moth-contract = "0.0.0"
 lunarlight-moth-spin = "0.0.0"
 lunarlight-store = "0.0.0"
+lunarlight-typed = "0.0.0"
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]

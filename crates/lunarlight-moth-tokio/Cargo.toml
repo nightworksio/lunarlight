@@ -138,9 +138,10 @@ lunarlight-moth-auth.workspace = true
 lunarlight-signin.workspace = true
 lunarlight-token.workspace = true
 # The contract of the starter project, `tests/starter/`, and the body it
-# holds to a type.
+# holds to a type, which says its schema through `lunarlight-typed`.
 lunarlight-contract.workspace = true
 lunarlight-moth-contract.workspace = true
+lunarlight-typed.workspace = true
 # The directory the application every host is held to serves by its grants.
 lunarlight-moth-files.workspace = true
 # A meter of how long each request took, scraped past the same token as

@@ -107,6 +107,7 @@ lunarlight-testkit = { workspace = true, features = ["clock", "queue", "schedule
 # its tests send and expect.
 lunarlight-contract.workspace = true
 lunarlight-moth-contract.workspace = true
+lunarlight-typed.workspace = true
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 

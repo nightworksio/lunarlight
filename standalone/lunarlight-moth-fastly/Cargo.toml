@@ -104,6 +104,7 @@ lunarlight-token = { path = "../../crates/lunarlight-token", version = "0.0.0" }
 # and expect, and the runtime they run on.
 lunarlight-contract = { path = "../../crates/lunarlight-contract", version = "0.0.0" }
 lunarlight-moth-contract = { path = "../../crates/lunarlight-moth-contract", version = "0.0.0" }
+lunarlight-typed = { path = "../../crates/lunarlight-typed", version = "0.0.0" }
 serde = { version = "1", default-features = false, features = ["derive", "std"] }
 serde_json = "1"
 tokio = { version = "1", default-features = false, features = ["macros", "rt"] }

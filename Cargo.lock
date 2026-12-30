@@ -3875,6 +3875,7 @@ dependencies = [
  "lunarlight-testkit",
  "lunarlight-token",
  "lunarlight-trace",
+ "lunarlight-typed",
  "lunarlight-webhook-sender",
  "rcgen",
  "serde",

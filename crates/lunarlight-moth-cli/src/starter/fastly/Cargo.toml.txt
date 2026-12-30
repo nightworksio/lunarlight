@@ -11,6 +11,7 @@ lunarlight-moth = "{{version}}"
 lunarlight-moth-contract = "{{version}}"
 lunarlight-moth-fastly = "{{version}}"
 lunarlight-store = "{{version}}"
+lunarlight-typed = "{{version}}"
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
