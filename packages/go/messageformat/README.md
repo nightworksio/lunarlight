@@ -20,7 +20,8 @@ category, err := rules.Category("1") // "one"
 A `Message` is read once and then asked about: its `Arguments`, what a
 translator should look at in it (`Check`), and how it differs from its
 source (`Compare`). A message that cannot be read is an
-`*UnreadableError` listing every `Problem`.
+`*UnreadableError` listing every `Problem`: its kind, the line its first
+byte is on, and its bytes.
 
 A `Formatter` writes a message for a locale with arguments, each a text, a
 list of texts, a `Number` (which keeps its spelling, so `1.0` stays `1.0`)

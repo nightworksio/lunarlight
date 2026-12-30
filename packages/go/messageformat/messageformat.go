@@ -25,9 +25,13 @@ var functionErrorKinds = []string{
 // fails by.
 func FunctionErrorKinds() []string { return slices.Clone(functionErrorKinds) }
 
-// Problem is something wrong with a message, by its kind and its place.
+// Problem is something wrong with a message, by its kind and its place: the
+// line its first byte is on, from 1, and its bytes of UTF-8 from Start to
+// End. A message's lines end at \n, \r\n and a lone \r, and a Plural-Forms
+// header's at \n and \r\n, as gettext splits it.
 type Problem struct {
 	Kind  string `json:"kind"`
+	Line  int    `json:"line"`
 	Start int    `json:"start"`
 	End   int    `json:"end"`
 }
@@ -112,7 +116,12 @@ func problems(detail map[string]any) []Problem {
 	for _, one := range listed {
 		held, _ := one.(map[string]any)
 		kind, _ := held["kind"].(string)
-		found = append(found, Problem{Kind: kind, Start: number(held["start"]), End: number(held["end"])})
+		found = append(found, Problem{
+			Kind:  kind,
+			Line:  number(held["line"]),
+			Start: number(held["start"]),
+			End:   number(held["end"]),
+		})
 	}
 	return found
 }
