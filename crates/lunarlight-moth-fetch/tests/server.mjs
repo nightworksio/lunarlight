@@ -13,6 +13,23 @@ const waited = (time) => new Promise((done) => setTimeout(done, time));
 // was told its client went.
 const publisher = { parts: 0, gone: false };
 
+// Which of the answers to `/streamed` were told their client went, by the `n` each
+// was asked with.
+const cancelled = new Set();
+
+// A body that does not end by itself, a part every 20 milliseconds, which notes that it
+// was cancelled as `n`.
+const endless = (n) =>
+  new ReadableStream({
+    async pull(controller) {
+      await waited(20);
+      controller.enqueue(new TextEncoder().encode(`${n}\n`));
+    },
+    cancel() {
+      cancelled.add(n);
+    },
+  });
+
 // The application: it answers each request with its URL, and keeps each; and `/late`,
 // once its client may have gone, with a stream that does not end by itself.
 const asked = [];
@@ -20,7 +37,9 @@ const served = {
   limits: async () => ({ body: 16, connections: 8, read: 5_000, held: 10_000 }),
   fetch: async (request) => {
     asked.push(request);
-    if (new URL(request.url).pathname !== "/late") return new Response(request.url);
+    const url = new URL(request.url);
+    if (url.pathname === "/streamed") return new Response(endless(url.searchParams.get("n")));
+    if (url.pathname !== "/late") return new Response(request.url);
     await waited(300);
     const body = new ReadableStream({
       async pull(controller) {
@@ -101,12 +120,31 @@ try {
   late.destroy();
   const began = Date.now();
   while (!publisher.gone && Date.now() - began < 3_000) await waited(50);
+  // A part under way as it was told may still be made; none after it is.
+  await waited(100);
   const parts = publisher.parts;
   await waited(200);
   check(
     `a client that went before its answer: gone ${publisher.gone}, ${publisher.parts} parts`,
     publisher.gone && publisher.parts === parts,
   );
+
+  // Two requests sent at once, the second's answer queued behind the first's, which
+  // does not end: a client that goes cancels both.
+  //
+  // Node 26 destroys each answer queued on a connection itself as the connection
+  // closes (its server's `abortOutgoing`), so there this passes even with a host that
+  // listens on the answer alone, and no third request or answer held open makes it
+  // fail: each is queued, and destroyed, the same way. It holds the host to the
+  // socket's own close, for an implementation of `node:http` that does not.
+  const pipelined = connect(port, "127.0.0.1");
+  pipelined.on("error", () => {});
+  pipelined.write("GET /streamed?n=1 HTTP/1.1\r\nHost: localhost\r\n\r\nGET /streamed?n=2 HTTP/1.1\r\nHost: localhost\r\n\r\n");
+  await waited(300);
+  pipelined.destroy();
+  const dropped = Date.now();
+  while (cancelled.size < 2 && Date.now() - dropped < 3_000) await waited(50);
+  check(`two answers sent at once, their client gone: ${[...cancelled]} cancelled`, cancelled.has("1") && cancelled.has("2"));
 } finally {
   server.close();
   server.closeAllConnections();

@@ -61,18 +61,24 @@ const refused = (outgoing) => {
   outgoing.end();
 };
 
-// Whether the client of `outgoing` went, or its connection was broken off.
-const gone = (outgoing) => outgoing.destroyed || Boolean(outgoing.socket?.destroyed);
+// Whether the client of `outgoing`, on `socket`, went, or its connection was
+// broken off. The connection is the request's: an answer queued behind
+// another on it, as a client that sends several at once has them, has none of
+// its own until those before it are written.
+const gone = (outgoing, socket) => outgoing.destroyed || socket.destroyed;
 
-// Writes `response` to `outgoing`, each part once the client took the one
-// before, until it ends, its client goes, or it breaks off, when the
-// connection is broken off so that no client takes a part for the whole.
+// Writes `response` to `outgoing`, the answer to a request read on `socket`,
+// each part once the client took the one before, until it ends, its client
+// goes, or it breaks off, when the connection is broken off so that no client
+// takes a part for the whole.
 //
 // Where the client goes, its body is cancelled, and so whatever writes it, a
-// stream of events or a handler's pieces, is told so and ends.
-const written = async (response, outgoing) => {
+// stream of events or a handler's pieces, is told so and ends: the answer and
+// the connection are each listened to, as a queued answer hears nothing of a
+// connection that closes.
+const written = async (response, outgoing, socket) => {
   const body = response.body;
-  if (gone(outgoing)) {
+  if (gone(outgoing, socket)) {
     await body?.cancel().catch(() => {});
     return;
   }
@@ -85,28 +91,35 @@ const written = async (response, outgoing) => {
   }
   const reader = body.getReader();
   const cancel = () => reader.cancel().catch(() => {});
-  outgoing.once("close", cancel);
+  // What a wait for the client to take a part is woken by, where it waits.
+  let woken = () => {};
+  const wake = () => woken();
+  const closed = () => {
+    cancel();
+    wake();
+  };
+  outgoing.once("close", closed);
+  socket.once("close", closed);
+  outgoing.on("drain", wake);
   try {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      if (gone(outgoing)) return;
-      if (!outgoing.write(value) && !gone(outgoing)) {
+      if (gone(outgoing, socket)) return;
+      if (!outgoing.write(value) && !gone(outgoing, socket)) {
         await new Promise((drained) => {
-          const on = () => {
-            outgoing.off("drain", on).off("close", on);
-            drained();
-          };
-          outgoing.once("drain", on).once("close", on);
+          woken = drained;
         });
+        woken = () => {};
       }
-      if (gone(outgoing)) return;
+      if (gone(outgoing, socket)) return;
     }
     outgoing.end();
   } catch {
     outgoing.destroy();
   } finally {
-    outgoing.off("close", cancel);
+    outgoing.off("close", closed).off("drain", wake);
+    socket.off("close", closed);
     await cancel();
   }
 };
@@ -116,7 +129,8 @@ const written = async (response, outgoing) => {
 export const listen = async (served, options = {}) => {
   const limits = await served.limits();
   const server = createServer({ requestTimeout: limits.read, headersTimeout: limits.read }, async (incoming, outgoing) => {
-    const client = incoming.socket.remoteAddress;
+    const { socket } = incoming;
+    const client = socket.remoteAddress;
     let request;
     try {
       request = requested(incoming);
@@ -125,7 +139,7 @@ export const listen = async (served, options = {}) => {
       return;
     }
     try {
-      await written(await served.fetch(request, { client }), outgoing);
+      await written(await served.fetch(request, { client }), outgoing, socket);
     } catch (error) {
       console.error("lunarlight-moth-fetch: a request was not answered", error);
       outgoing.destroy();
