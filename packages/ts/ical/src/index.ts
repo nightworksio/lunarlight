@@ -22,7 +22,7 @@
 export { Alarm, type Related, type Trigger } from './alarm.ts';
 export { BUSY_TYPES, type Busy, type BusyPeriod, type BusyType, busyTypeOf } from './busy.ts';
 export { Calendar } from './calendar.ts';
-export { IcalError, KINDS, type Reason, says } from './error.ts';
+export { IcalError, KINDS, type Kind, says } from './error.ts';
 export {
     Event,
     type Range,
