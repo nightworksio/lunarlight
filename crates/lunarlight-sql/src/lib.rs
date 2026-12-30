@@ -212,13 +212,16 @@ mod seed;
 mod value;
 
 pub use database::{Bound, Database, SqlError};
-pub use lunarlight_store::{Answer, Dialect, Sql, Value};
 pub use migration::{Histories, Migration, Migrations, SetError, checksum};
 pub use migrator::{Applied, Ddl, Entry, Kept, Migrated, MigrationError, Migrator, Repair, State};
 pub use named::{Columns, Named};
 pub use page::{CursorError, Keyset, MOST_CURSOR, Offset, Page, Slice};
 pub use seed::{Draw, Factory, SeedError};
 pub use value::{Field, Param, Params, Row};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_store::{Answer, Dialect, Sql, Value};
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
