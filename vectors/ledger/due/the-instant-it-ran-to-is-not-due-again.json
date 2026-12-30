@@ -1,0 +1,13 @@
+{
+  "component": "ledger",
+  "case": "due/the-instant-it-ran-to-is-not-due-again",
+  "input": {
+    "cron": "* * * * *",
+    "zone": "UTC",
+    "ran_to": 1767225660000,
+    "now": "2026-01-01T00:01:30Z"
+  },
+  "expect": {
+    "ok": null
+  }
+}
