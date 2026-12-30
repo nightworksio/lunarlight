@@ -3,9 +3,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use http::header::CONTENT_TYPE;
 use http::{Method, Request};
 use lunarlight_doctor::Finding;
-use lunarlight_doctor::testing::{Fixed, Never};
 use lunarlight_port::poll_once;
 use lunarlight_secret::{Secret, SecretText};
+use lunarlight_testkit::FakeCheck;
 use serde_json::{Value, json};
 
 use super::*;
@@ -15,15 +15,15 @@ use crate::testing::answered;
 use crate::wiring::Wiring;
 
 /// The check `id`, which finds `finding`, and how often it was asked.
-fn counted(id: &'static str, finding: Finding) -> (Fixed, Arc<AtomicUsize>) {
-    let check = Fixed::new(id, "What a test checks", finding);
+fn counted(id: &'static str, finding: Finding) -> (FakeCheck, Arc<AtomicUsize>) {
+    let check = FakeCheck::new(id, "What a test checks", finding);
     let asked = check.counter();
     (check, asked)
 }
 
 /// The check `id`, which finds `finding`.
-fn fixed(id: &'static str, finding: Finding) -> Fixed {
-    Fixed::new(id, "What a test checks", finding)
+fn fixed(id: &'static str, finding: Finding) -> FakeCheck {
+    FakeCheck::new(id, "What a test checks", finding)
 }
 
 /// A guard of the tests' own: a request that says `x-operator: yes`, and
@@ -45,19 +45,19 @@ impl<C> Extract<C> for Operator {
     }
 }
 
-fn ok(id: &'static str) -> Fixed {
+fn ok(id: &'static str) -> FakeCheck {
     fixed(id, Finding::ok("It holds."))
 }
 
-fn warned(id: &'static str) -> Fixed {
+fn warned(id: &'static str) -> FakeCheck {
     fixed(id, Finding::warn("It is slow.", "means", "todo"))
 }
 
-fn failed(id: &'static str) -> Fixed {
+fn failed(id: &'static str) -> FakeCheck {
     fixed(id, Finding::fail("It is down.", "means", "todo"))
 }
 
-fn skipped(id: &'static str) -> Fixed {
+fn skipped(id: &'static str) -> FakeCheck {
     fixed(id, Finding::skip("Not set."))
 }
 
@@ -226,7 +226,7 @@ fn readiness_asks_its_own_checks_alone_and_each_time_it_is_asked() {
 
 #[test]
 fn readiness_waits_for_a_check_that_has_not_answered() {
-    let (app, _) = mounted(&Health::new("doctor").ready(Never));
+    let (app, _) = mounted(&Health::new("doctor").ready(FakeCheck::never()));
     assert!(poll_once(app.answer(get("/readyz", false))).is_pending());
 }
 

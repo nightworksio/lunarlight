@@ -133,9 +133,6 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-# The checks the health routes' tests mount: one that answers what it is
-# made with and counts how often it was asked, and one that never answers.
-lunarlight-doctor = { workspace = true, default-features = false, features = ["testing"] }
 # A secret an application's own redactor knows, in the tests of its logs.
 lunarlight-secret.workspace = true
 # The recording of a service the test host's application is answered over.
@@ -143,8 +140,10 @@ lunarlight-cassette.workspace = true
 # The types the tests read a JSON body into and write an answer from.
 serde = { workspace = true, features = ["derive", "std"] }
 # A clock the tests move, a store of the rate limits that fails when a test
-# says, random bytes a test chooses, and the reader of the shared vectors.
-lunarlight-testkit = { workspace = true, features = ["clock", "limit", "rand", "schedule", "vectors"] }
+# says, random bytes a test chooses, the reader of the shared vectors, and
+# the checks the health routes' tests mount: one that answers what it is
+# made with and counts how often it was asked, and one that never answers.
+lunarlight-testkit = { workspace = true, features = ["clock", "doctor", "limit", "rand", "schedule", "vectors"] }
 
 [lints]
 workspace = true
