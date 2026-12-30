@@ -9,7 +9,7 @@ use lunarlight_moth::Fired;
 use lunarlight_queue::{Consumer, Failure, MessageId, Received};
 use lunarlight_rand::Undrawn;
 use lunarlight_schedule::Schedule;
-use lunarlight_store::{Dialect, FailedKind};
+use lunarlight_store::{Answer, Dialect, FailedKind, Statement, Value};
 use lunarlight_store_sqlite::Sqlite;
 use lunarlight_testkit::schedule::utc;
 use lunarlight_testkit::{FakeBacklog, ScriptedSql, StoppedClock};
@@ -176,22 +176,6 @@ async fn an_instant_a_clock_ahead_wrote_is_not_due_until_now_reaches_it() {
         Vec::<(String, std::time::SystemTime)>::new()
     );
     assert_eq!(rows(&sqlite).await, [("sweep".to_owned(), ahead)]);
-    assert_eq!(behind(1_000, 400), Some(Duration::from_millis(600)));
-    assert_eq!(behind(400, 1_000), None);
-    assert_eq!(behind(i64::MIN, 1), None);
-}
-
-#[tokio::test]
-async fn of_two_ticks_that_read_one_instant_one_claims_the_run() {
-    let sqlite = Sqlite::in_memory().unwrap();
-    lay_out(&sqlite).await.unwrap();
-    met(&sqlite, "sweep", 1_000).await.unwrap();
-    // A second tick that met it at once leaves it as the first wrote it.
-    met(&sqlite, "sweep", 2_000).await.unwrap();
-    assert_eq!(rows(&sqlite).await, [("sweep".to_owned(), 1_000)]);
-    assert!(claim(&sqlite, "sweep", 1_000, 61_000).await.unwrap());
-    assert!(!claim(&sqlite, "sweep", 1_000, 61_001).await.unwrap());
-    assert_eq!(rows(&sqlite).await, [("sweep".to_owned(), 61_000)]);
 }
 
 #[tokio::test]
@@ -201,7 +185,7 @@ async fn a_run_another_tick_claimed_first_is_not_run_again() {
         StoppedClock::at(at(30)),
         sweeping(),
     );
-    lay_out(&sqlite).await.unwrap();
+    Ledger::new(&sqlite).lay_out().await.unwrap();
     tick(&sqlite, &clock, &app, Polling::new()).await;
     // Another tick moved the row on first, so this one's claim moves none.
     let claimed =
@@ -257,7 +241,10 @@ async fn a_table_that_cannot_be_made_is_said_and_runs_nothing() {
         .failing([MADE], down())
         .failing([READ], down());
     let ticked = tick(&sql, &StoppedClock::at(at(0)), &sweeping(), Polling::new()).await;
-    assert!(matches!(ticked.broke.as_slice(), [Broke::Layout(_)]));
+    assert!(matches!(
+        ticked.broke.as_slice(),
+        [Broke::Ledger(LedgerError::Layout(_))]
+    ));
     let said = "the table of the scheduled jobs could not be made".to_owned();
     assert_eq!(ticked.said(), Err(said.clone()));
     let lines = ticked.lines();
@@ -274,19 +261,22 @@ async fn a_table_that_cannot_be_read_is_said() {
         StoppedClock::at(at(30)),
         sweeping(),
     );
-    lay_out(&sqlite).await.unwrap();
+    Ledger::new(&sqlite).lay_out().await.unwrap();
     run_sql(&sqlite, "DROP TABLE lunarlight_cron").await;
     let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
-    assert!(matches!(ticked.broke.as_slice(), [Broke::Table(_)]));
+    assert!(matches!(
+        ticked.broke.as_slice(),
+        [Broke::Ledger(LedgerError::Store(_))]
+    ));
     assert_eq!(
         ticked.said(),
-        Err("the table of the scheduled jobs could not be read".to_owned())
+        Err("the table of the scheduled jobs could not be read or written".to_owned())
     );
     let lines = ticked.lines();
     assert!(
         lines[0]
             .1
-            .starts_with("the table of the scheduled jobs could not be read: ")
+            .starts_with("the table of the scheduled jobs could not be read or written: ")
     );
 }
 
@@ -297,14 +287,17 @@ async fn a_row_this_host_did_not_write_is_said_and_runs_nothing() {
         StoppedClock::at(at(30)),
         sweeping(),
     );
-    lay_out(&sqlite).await.unwrap();
+    Ledger::new(&sqlite).lay_out().await.unwrap();
     run_sql(
         &sqlite,
         "INSERT INTO lunarlight_cron (job, ran_to) VALUES ('sweep', 'soon')",
     )
     .await;
     let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
-    assert!(matches!(ticked.broke.as_slice(), [Broke::Row]));
+    assert!(matches!(
+        ticked.broke.as_slice(),
+        [Broke::Ledger(LedgerError::Row)]
+    ));
     let said = "the table of the scheduled jobs holds a row of no job";
     assert_eq!(ticked.said(), Err(said.to_owned()));
     assert_eq!(ticked.lines(), [(true, said.to_owned())]);
@@ -317,7 +310,7 @@ async fn a_row_that_cannot_be_written_is_said_and_its_job_does_not_run() {
         StoppedClock::at(at(30)),
         sweeping(),
     );
-    lay_out(&sqlite).await.unwrap();
+    Ledger::new(&sqlite).lay_out().await.unwrap();
     let refuse = |when: &str| {
         format!(
             "CREATE TRIGGER refused_{when} BEFORE {when} ON lunarlight_cron BEGIN SELECT RAISE(ABORT, 'refused'); END"
@@ -325,14 +318,20 @@ async fn a_row_that_cannot_be_written_is_said_and_its_job_does_not_run() {
     };
     run_sql(&sqlite, &refuse("INSERT")).await;
     let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
-    assert!(matches!(ticked.broke.as_slice(), [Broke::Table(_)]));
+    assert!(matches!(
+        ticked.broke.as_slice(),
+        [Broke::Ledger(LedgerError::Store(_))]
+    ));
 
     run_sql(&sqlite, "DROP TRIGGER refused_INSERT").await;
     tick(&sqlite, &clock, &app, Polling::new()).await;
     run_sql(&sqlite, &refuse("UPDATE")).await;
     clock.set(at(90));
     let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
-    assert!(matches!(ticked.broke.as_slice(), [Broke::Table(_)]));
+    assert!(matches!(
+        ticked.broke.as_slice(),
+        [Broke::Ledger(LedgerError::Store(_))]
+    ));
     assert_eq!(
         app.context().runs(),
         Vec::<(String, std::time::SystemTime)>::new()
@@ -508,7 +507,7 @@ async fn queues_that_cannot_be_polled_are_said() {
 async fn what_broke_is_said_in_the_order_it_did() {
     let failed = StoreError::new(FailedKind::Unavailable, "the disk is full");
     let ticked = Ticked {
-        broke: vec![Broke::Row, Broke::Queues(failed)],
+        broke: vec![Broke::Ledger(LedgerError::Row), Broke::Queues(failed)],
         ..Ticked::default()
     };
     assert_eq!(
@@ -635,7 +634,7 @@ async fn a_job_of_a_moment_another_tick_claimed_first_is_not_run_again() {
         StoppedClock::at(at(50)),
         posting(Some(due(45))),
     );
-    lay_out(&sqlite).await.unwrap();
+    Ledger::new(&sqlite).lay_out().await.unwrap();
     let claimed =
         "CREATE TRIGGER claimed BEFORE UPDATE ON lunarlight_cron BEGIN SELECT RAISE(IGNORE); END";
     run_sql(&sqlite, claimed).await;
@@ -651,7 +650,7 @@ async fn a_job_of_a_moment_whose_row_cannot_be_written_is_said_and_does_not_run(
         StoppedClock::at(at(50)),
         posting(Some(due(45))),
     );
-    lay_out(&sqlite).await.unwrap();
+    Ledger::new(&sqlite).lay_out().await.unwrap();
     for when in ["INSERT", "UPDATE"] {
         let refused = format!(
             "CREATE TRIGGER refused BEFORE {when} ON lunarlight_cron BEGIN SELECT RAISE(ABORT, 'refused'); END"
@@ -659,7 +658,10 @@ async fn a_job_of_a_moment_whose_row_cannot_be_written_is_said_and_does_not_run(
         run_sql(&sqlite, &refused).await;
         let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
         assert!(
-            matches!(ticked.broke.as_slice(), [Broke::Table(_)]),
+            matches!(
+                ticked.broke.as_slice(),
+                [Broke::Ledger(LedgerError::Store(_))]
+            ),
             "{when}"
         );
         assert_eq!(app.context().runs(), Vec::<(String, SystemTime)>::new());

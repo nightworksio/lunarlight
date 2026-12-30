@@ -16,6 +16,9 @@ http.workspace = true
 # The time a tick reads which jobs are due by, and a claim on a message
 # runs out at.
 lunarlight-clock.workspace = true
+# Which of the scheduled jobs is due, and which tick of several runs it,
+# kept in a table of the database.
+lunarlight-ledger.workspace = true
 # The application, its pipeline and its scheduled jobs.
 lunarlight-moth = { workspace = true, features = ["schedule"] }
 # The consumers an application keeps for its queues.
@@ -29,8 +32,7 @@ lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 # The reader a component's settings are asked of, beside its application's.
 lunarlight-settings.workspace = true
-# The table of the scheduled jobs, laid out and claimed through the SQL
-# port.
+# The SQL port the ledger and the queues' table are kept through.
 lunarlight-store.workspace = true
 
 # What only a component reaches: the host's `wasi:http`, the world of its
