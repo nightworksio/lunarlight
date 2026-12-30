@@ -3615,6 +3615,7 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-moth",
  "lunarlight-moth-auth",
+ "lunarlight-moth-contract",
  "lunarlight-moth-queue",
  "lunarlight-moth-webhook",
  "lunarlight-port",
@@ -3629,6 +3630,8 @@ dependencies = [
  "lunarlight-testkit",
  "lunarlight-token",
  "lunarlight-webhook-sender",
+ "serde",
+ "serde_json",
  "tokio",
 ]
 
