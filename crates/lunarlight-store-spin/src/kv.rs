@@ -12,6 +12,10 @@ use lunarlight_store::{
 use crate::bucket::Bucket;
 use crate::cell::{self, Stamp};
 
+mod swept;
+
+pub use swept::Swept;
+
 /// How often a value is read again because it was replaced between the read of its
 /// cell and the read of its row.
 const READS: usize = 8;
