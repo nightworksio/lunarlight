@@ -75,7 +75,7 @@ written form are in [L1 formats](l1-formats.md).
   `distance`.
 - `Limits` bound the bytes read out (a gibibyte), how many are read out
   for each that went in (512; deflate packs at most 1032 to one), the
-  members (64), the blocks that hold nothing (16 384, in all members
+  members (16 384, any other a caller sets), the blocks that hold nothing (16 384, in all members
   together), and a header's name, comment and extra field (4096 bytes
   each). The lesser of the first two is held before a byte is made, and
   is the kind said: `too_large` or `ratio`.
