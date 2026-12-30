@@ -66,7 +66,9 @@
 //!
 //! # What it takes, and what it refuses
 //!
-//! - RSA keys from [`FEWEST_RSA_BITS`] to [`MOST_RSA_BITS`] bits, with an odd
+//! - RSA keys from `lunarlight-crypto`'s
+//!   [`FEWEST_RSA_BITS`](lunarlight_crypto::FEWEST_RSA_BITS) to
+//!   [`MOST_RSA_BITS`](lunarlight_crypto::MOST_RSA_BITS) bits, with an odd
 //!   modulus and an odd public exponent from 3 to 2^33 - 1. A key outside
 //!   that is [`CryptoError::Refused`](lunarlight_crypto::CryptoError::Refused)
 //!   rather than a signature that does not hold. The floor is the caller's
@@ -160,7 +162,7 @@ use std::fmt;
 
 pub use drawing::{DrawError, MOST_SCALAR_DRAWS, RSA_DRAWN_BITS, RSA_DRAWN_EXPONENT};
 #[cfg(feature = "rsa")]
-pub use keys::{FEWEST_RSA_BITS, KEPT, MOST_RSA_BITS};
+pub use keys::KEPT;
 #[cfg(feature = "pkcs12")]
 pub use pkcs12::{
     BundleError, Bundling, FLOOR_PKCS12_ITERATIONS, MOST_PKCS12_BAGS, MOST_PKCS12_BYTES,
