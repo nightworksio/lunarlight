@@ -109,7 +109,7 @@ pub use carried::{DATE_LANGUAGES, carries_dates_in};
 pub use check::{Finding, FindingKind};
 pub use error::{ErrorKind, Expected, FunctionErrorKind, MessageError};
 pub use format::{Formatted, FormattedPart, Formatter};
-pub use function::{Call, Direction, Input, MessageFunction, Options, Resolved, Selection};
+pub use function::{Call, Input, MessageFunction, Options, Resolved, Selection};
 pub use gettext::{
     EvaluationError, FormFinding, FormMapping, NotACount, PluralForms, PluralFormsError,
     PluralFormsErrorKind, PluralFormsExpected,
@@ -124,6 +124,11 @@ pub use tree::{
     Pattern, Select, Setting, Span, Syntax, Text, Variant,
 };
 pub use value::{Arguments, Value};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own: which way
+// something is read, `locale`'s, which says it of a language as well.
+pub use lunarlight_locale::Direction;
 
 #[cfg(test)]
 mod testing;
