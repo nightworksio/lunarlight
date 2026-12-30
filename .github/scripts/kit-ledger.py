@@ -47,9 +47,14 @@ timed out, that was not tested because the unmutated tree of its run
 failed its tests (a baseline-failed.txt beside the outcomes names it), or
 that no shard reported, as in a shard that was cancelled, stays. It writes
 `left=` to GITHUB_OUTPUT, what kinds are left of missed, baseline,
-timeout, unreported and carried, joined by `+`. It exits 1 naming the
-backlog where it is not empty, so a carried mutant keeps the tier red
-until a run proves it. Its standard input is the lines of every
+timeout, unreported and carried, joined by `+`, `carried=` how many the
+cap carried and `backlog=` how many the new backlog holds. It exits 1
+naming the backlog where it is not empty, so a carried mutant keeps the
+tier red until a run proves it. Its first line, in the log, the summary
+and the errors red.py lists, is how many are carried and how many the
+backlog holds of what one push's shards test (MUTANTS_PER_SHARD, as for
+`plan`); a backlog larger than that is an error of its own, as no single
+push can prove it, and it grows where pushes bring more than they prove. Its standard input is the lines of every
 baseline-said.txt (mutants.sh), each why a run was not tested, a tab and a
 mutant of it, so the mutants of one run are told once together. `proven` writes
 what the mutants.out directories under <results> proved. `regexes` writes the
@@ -252,7 +257,8 @@ def why(name: str, found: dict[str, set[str]], carried: list[str]) -> str:
     return CARRIED if name in carried else NOT_REPORTED
 
 
-def settle(selection: pathlib.Path, results: pathlib.Path, out: pathlib.Path, said: list[str]) -> int:
+def settle(selection: pathlib.Path, results: pathlib.Path, out: pathlib.Path, said: list[str],
+           cap: int = CAP) -> int:
     selected, carried = names(selection / "selected.txt"), names(selection / "carried.txt")
     found = outcomes(results)
     proven = found["caught"] | found["unviable"]
@@ -265,11 +271,20 @@ def settle(selection: pathlib.Path, results: pathlib.Path, out: pathlib.Path, sa
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output, "a", encoding="utf-8") as file:
-            file.write(f"left={'+'.join(LEFT[said] for said, count in counts.items() if count)}\n")
+            file.write(f"left={'+'.join(LEFT[said] for said, count in counts.items() if count)}\n"
+                       f"carried={counts[CARRIED]}\nbacklog={len(left)}\n")
     tested = sum(1 for name in selected if name in proven)
     line = (f"{tested} of {len(selected)} mutants taken were proven; {len(left)} are left unproven: "
             + ", ".join(f"{count} {said}" for said, count in counts.items()))
+    held = (f"{counts[CARRIED]} {'mutant is' if counts[CARRIED] == 1 else 'mutants are'} carried to the next "
+            f"push, and the backlog holds {len(left)} of the {cap} one push's shards test")
+    over = len(left) > cap
     print(f"kit-ledger: {line}")
+    if left:
+        print(f"::error::{escaped(f'kit-ledger: {held}')}")
+    if over:
+        print(f"::error::kit-ledger: the backlog holds more than one push's shards test, so no push proves it "
+              f"all; it shrinks only where pushes bring fewer than {cap} mutants, or more shards run")
     # A test that failed is one fault however many mutants it was to test, so
     # those are told in a line for each run.
     runs = [(reason, sum(1 for name in left if name in listed and reasons[name] == BASELINE))
@@ -280,7 +295,8 @@ def settle(selection: pathlib.Path, results: pathlib.Path, out: pathlib.Path, sa
     rows = "".join(f"| {told} | {BASELINE} |\n" for told in together)
     rows += "".join(f"| `{name}` | {reasons[name]} |\n" for name in alone[:SHOWN])
     more = f"\nAnd {len(alone) - SHOWN} more, in the ledger artifact.\n" if len(alone) > SHOWN else ""
-    summary(f"### Mutants\n\n{line}.\n\n" + (f"| Mutant | Why |\n| --- | --- |\n{rows}{more}" if left else ""))
+    bound = f"**{held}{', more than a push proves' if over else ''}.**\n\n" if left else ""
+    summary(f"### Mutants\n\n{bound}{line}.\n\n" + (f"| Mutant | Why |\n| --- | --- |\n{rows}{more}" if left else ""))
     for told in together:
         print(f"::error::{escaped(told)}")
     for name in alone[:SHOWN]:
@@ -351,7 +367,7 @@ def main(argv: list[str]) -> int:
                 return 0
             case ["settle", selection, results, out]:
                 return settle(pathlib.Path(selection), pathlib.Path(results), pathlib.Path(out),
-                              sys.stdin.read().splitlines())
+                              sys.stdin.read().splitlines(), shards.per_shard() * shards.MOST)
             case ["proven", results, out]:
                 found = outcomes(pathlib.Path(results))
                 pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True)

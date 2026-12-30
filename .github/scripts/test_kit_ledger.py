@@ -290,9 +290,12 @@ class Settle(Scratch):
         self.results(0, caught=["a:1:1: x"], missed=[])
         self.results(1, unviable=["a:2:1: y"])
         out = self.root / "ledger/backlog.txt"
-        self.assertEqual(ledger.settle(self.root / "selection", self.root / "results", out, []), 0)
+        with unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as said:
+            self.assertEqual(ledger.settle(self.root / "selection", self.root / "results", out, []), 0)
         self.assertEqual(out.read_text(), "")
         self.assertIn("2 of 2 mutants taken were proven; 0 are left", self.summary.read_text())
+        self.assertNotIn("carried to the next push", self.summary.read_text())
+        self.assertNotIn("::error::", said.getvalue())
 
     def test_what_is_missed_timed_out_unreported_or_carried_stays_and_fails(self):
         write(self.root / "selection/selected.txt", ["a:1:1: x", "a:2:1: y", "a:3:1: z", "a:4:1: w"])
@@ -304,10 +307,16 @@ class Settle(Scratch):
         with unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as said, \
                 unittest.mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
             self.assertEqual(ledger.settle(self.root / "selection", self.root / "results", out, []), 1)
-        self.assertEqual(output.read_text(), "left=missed+timeout+unreported+carried\n")
+        self.assertEqual(output.read_text(), "left=missed+timeout+unreported+carried\ncarried=1\nbacklog=4\n")
         self.assertEqual(ledger.names(out), ["a:2:1: y", "a:3:1: z", "a:4:1: w", "a:9:1: later"])
         self.assertIn("1 missed, 0 baseline failed, 1 timed out, 1 not reported, 1 carried", said.getvalue())
         self.assertIn("::error::mutant carried: a:9:1: later", said.getvalue())
+        # How many are carried, and how many the backlog holds, is the first error.
+        held = "kit-ledger: 1 mutant is carried to the next push, and the backlog holds 4 of the 2400 one push's shards test"
+        errors = [line for line in said.getvalue().splitlines() if line.startswith("::error::")]
+        self.assertEqual(errors[0], f"::error::{held}")
+        self.assertNotIn("more than one push's shards test", said.getvalue())
+        self.assertIn(f"### Mutants\n\n**{held.removeprefix('kit-ledger: ')}.**\n\n", self.summary.read_text())
         self.assertIn("| `a:4:1: w` | not reported |", self.summary.read_text())
 
     def test_a_mutant_of_a_run_whose_baseline_failed_is_said_to_be_left_for_it(self):
@@ -322,7 +331,7 @@ class Settle(Scratch):
         with unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as said, \
                 unittest.mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
             self.assertEqual(ledger.settle(self.root / "selection", self.root / "results", out, []), 1)
-        self.assertEqual(output.read_text(), "left=baseline+unreported\n")
+        self.assertEqual(output.read_text(), "left=baseline+unreported\ncarried=0\nbacklog=2\n")
         self.assertEqual(ledger.names(out), ["b:1:1: y", THIRD])
         self.assertIn("1 of 3 mutants taken were proven", said.getvalue())
         self.assertIn("::error::the unmutated tree fails its tests: 1 of its mutants is left untested\n", said.getvalue())
@@ -344,13 +353,39 @@ class Settle(Scratch):
         with unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as said:
             self.assertEqual(ledger.settle(self.root / "selection", self.root / "results", out, told), 1)
         errors = [line for line in said.getvalue().splitlines() if line.startswith("::error::")]
-        self.assertEqual(errors, [f"::error::{why}: {len(many)} of its mutants are left untested",
+        self.assertEqual(errors, [f"::error::kit-ledger: 0 mutants are carried to the next push, and the backlog holds "
+                                  f"{len(many) + 2} of the 2400 one push's shards test",
+                                  f"::error::{why}: {len(many)} of its mutants are left untested",
                                   "::error::the unmutated tree fails its tests: 1 of its mutants is left untested",
                                   f"::error::mutant missed: {FOURTH}"])
         self.assertEqual(ledger.names(out), [*many, THIRD, FOURTH], "each is left for the next push")
         self.assertIn(f"| {why}: {len(many)} of its mutants are left untested | baseline failed |",
                       self.summary.read_text())
         self.assertNotIn("in the ledger artifact", self.summary.read_text())
+
+    def test_a_backlog_larger_than_one_push_takes_is_an_error_of_its_own(self):
+        write(self.root / "selection/selected.txt", ["a:1:1: x", "a:2:1: y"])
+        write(self.root / "selection/carried.txt", ["a:9:1: later"])
+        self.results(0, missed=["a:1:1: x", "a:2:1: y"])
+        for cap, over in [(2, True), (3, False)]:
+            with self.subTest(cap=cap), unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as said:
+                self.summary.unlink(missing_ok=True)
+                self.assertEqual(ledger.settle(self.root / "selection", self.root / "results", self.root / "b.txt", [],
+                                               cap), 1)
+                self.assertIn(f"backlog holds 3 of the {cap} one push's shards test", said.getvalue())
+                self.assertEqual("::error::kit-ledger: the backlog holds more than one push's shards test, so no push "
+                                 "proves it all; it shrinks only where pushes bring fewer than 2 mutants, or more "
+                                 "shards run\n" in said.getvalue(), over)
+                self.assertEqual(", more than a push proves.**" in self.summary.read_text(), over)
+
+    def test_the_backlog_is_held_to_what_the_shards_test_as_mutants_per_shard_says(self):
+        write(self.root / "selection/carried.txt", ["a:9:1: later"])
+        call = ["settle", *(str(self.root / each) for each in ("selection", "results", "ledger/backlog.txt"))]
+        with unittest.mock.patch("sys.stdin", io.StringIO("")), \
+                unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as said, \
+                unittest.mock.patch.dict(os.environ, {"MUTANTS_PER_SHARD": "3"}):
+            self.assertEqual(ledger.main(call), 1)
+        self.assertIn("the backlog holds 1 of the 48 one push's shards test", said.getvalue())
 
     def test_what_the_runs_say_is_read_from_standard_input(self):
         write(self.root / "selection/selected.txt", [THIRD])
@@ -377,6 +412,8 @@ class Settle(Scratch):
             ledger.settle(self.root / "selection", self.root / "results", self.root / "backlog.txt", [])
         self.assertEqual(said.getvalue().count("::error::mutant carried"), ledger.SHOWN)
         self.assertIn("::error::2 more mutants are left unproven", said.getvalue())
+        self.assertIn(f"::error::kit-ledger: {ledger.SHOWN + 2} mutants are carried to the next push, and the backlog "
+                      f"holds {ledger.SHOWN + 2} of the 2400", said.getvalue())
         self.assertIn("And 2 more, in the ledger artifact.", self.summary.read_text())
 
     def test_proven_is_what_was_caught_or_unviable(self):

@@ -57,7 +57,9 @@ The push that lands it calls nothing.
 ## Mutants
 
 A push tests at most what 16 shards take in their time, and carries the
-rest, which is red until it is proven. What a pull request's run proved of
+rest, which is red until it is proven. The run's summary and the `ci-red`
+issue say how many are carried, and a ledger larger than one push can
+prove is an error of its own. What a pull request's run proved of
 its head comes off first, so a push that lands checked work carries none of
 it: [the kit's page](ci-baseline.md#mutants) says when such a proof counts.
 

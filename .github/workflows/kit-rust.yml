@@ -694,6 +694,9 @@ jobs:
           path: ${{ runner.temp }}/mutants-results
       - id: run
         continue-on-error: true
+        # What the shards test in their time, which the backlog is held to.
+        env:
+          MUTANTS_PER_SHARD: ${{ inputs.mutants-per-shard }}
         # What the runs whose unmutated tree failed say of it is handed over
         # (mutants.sh). Where no shard kept anything there is none.
         run: |
