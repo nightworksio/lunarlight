@@ -259,7 +259,7 @@ Every editor of a structured text names its edits and refusals as
 
 ```
 L0 base      .0 port · backoff · named · bytes · calendar · unicode
-                encoding · lock · said
+                encoding · lock · said · number
              .1 withheld · clock · lines · units · idna · glob · ip · cbor
                 textmark · forges
              .2 secret · rand · shown · places
@@ -478,9 +478,9 @@ Each layer's components are described in a file of their own:
 
 - [L0 base](.docs/spec/l0.md) and [what a text is read
   by](.docs/spec/l0-text.md): `secret`, `withheld`, `clock`, `rand`, `port`,
-  `lines`, `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `bytes`,
-  `calendar`, `idna`, `encoding`, `unicode`, `lock`, `places`, `said`,
-  `textmark`, `forges`.
+  `lines`, `glob`, `shown`, `backoff`, `named`, `number`, `ip`, `cbor`,
+  `units`, `bytes`, `calendar`, `idna`, `encoding`, `unicode`, `lock`,
+  `places`, `said`, `textmark`, `forges`.
 - [L1 values](.docs/spec/l1.md), [those of HTTP](.docs/spec/l1-http.md),
   [those that read and write a written form](.docs/spec/l1-formats.md),
   [versions, identifiers and URLs](.docs/spec/l1-names.md), [those that read
@@ -602,6 +602,7 @@ there, so no credential is written into the JSON either way.
 | `codeowners` | no | yes | no | no | no | no | no | no | A file read once for a repository and asked a path at a time. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `crawl` | package | yes | no | no | no | no | no | no | A robots.txt is read once for each site a crawl visits and asked a path at a time, and a sitemap is read or written once for each crawl, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `jsonld` | package | yes | no | no | no | no | no | no | A page is read once for each visit to it and a block written once for each page served, each a few kilobytes, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
+| `xml` | package | no | no | no | no | no | no | no | The HTML reader alone, which `jsonld` reads a page with: a page is read once for each visit to it, a few kilobytes, which crossing into a binding costs more than. The package carries the reader, `unescape`, the names HTML gives characters and `HtmlEscape`, and answers the vectors of `html/`; reading XML is Rust's alone. |
 | `mcp` | package | no | no | no | no | no | no | no | A message of a few kilobytes is read and answered once for each request of a client, which crossing into a binding costs more than. |
 | `browser` | package | no | no | no | no | no | no | no | A run is a few commands for each page and waits on the browser between them, which crossing into a binding costs more than. |
 | `said` | package | no | no | no | no | no | no | no | An id, a few arguments and a sentence, made once for each message, which crossing into a binding costs more than. The extension's errors carry the ones the crate made. |

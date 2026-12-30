@@ -136,8 +136,8 @@ The others are in [L2 engines](l2.md),
   strings is taken as its escape, as careless writers leave them there. What a caller bounds is a `Limits`: the
   page's bytes (10 MiB by default), the depth of its elements (512), the
   depth of the walk (6) and `json`'s limits for each block. A page past
-  its bytes is not read, since reading costs its bytes times the depth of
-  its elements: it has no blocks and stops at the byte past the bound
+  its bytes is not read, since reading costs time in its bytes: it has no
+  blocks and stops at the byte past the bound
   (`too_large`). Where a page is too deep or ends inside a tag, reading
   stops, the page says where (`too_deep`, `syntax`) and every block
   before is kept. A stop is a refusal of the kit's one shape, with its

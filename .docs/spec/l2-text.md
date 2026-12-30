@@ -42,7 +42,9 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   did not list is an `unknown_function`, and no call.
 - Number, date and list formatting are behind a feature each, over ICU4X, whose
   locale data is most of the size. Currencies are the application's to supply,
-  as ICU4X formats none stably.
+  as ICU4X formats none stably. The TS package writes numbers and lists from
+  `locales.txt`, which carries the same data of ICU4X, and dates with the
+  runtime's `Intl.DateTimeFormat`, whose release of CLDR is its own.
 - gettext's `Plural-Forms` header of a PO file: read within bounds with GNU
   gettext's grammar, evaluated for a count in 64-bit unsigned arithmetic as
   gettext evaluates it, and matched with the CLDR categories of a locale,
