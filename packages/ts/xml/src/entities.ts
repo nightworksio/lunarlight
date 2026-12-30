@@ -308,6 +308,17 @@ export function namedCharacters(name: string): string | undefined {
 }
 
 /**
+ * Whether `name`, written without its `;`, is one HTML gives a character, as WHATWG lists them:
+ * `amp`, `copy` and `nbsp` are, and `mystery` is not. `&name;` stands for that character in HTML,
+ * and a CommonMark reader decodes it, as it decodes no other `&name;`, so a writer of Markdown asks
+ * this to know which `&` to escape. The list is closed, and case counts: `AMP` is listed, and
+ * `Amp` is not.
+ */
+export function isReferenceName(name: string): boolean {
+    return namedCharacters(name) !== undefined;
+}
+
+/**
  * The name `text` starts with that may be written without its `;`, as `&amp` may and `&hellip` may
  * not, and what it stands for; nothing where it starts with none. No such name starts another, so
  * it is the longest.

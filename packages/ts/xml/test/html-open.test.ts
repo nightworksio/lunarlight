@@ -3,9 +3,9 @@
 import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
 import { expect, test } from 'vitest';
 
-import { type Space, folded, isBoundary, isSpecial } from '../src/html/names.ts';
-import { type Open, Elements, modeOf } from '../src/html/open.ts';
-import { HtmlReader } from '../src/html/tree.ts';
+import { type Space, folded, isBoundary, isSpecial } from '../src/names.ts';
+import { type Open, Elements, modeOf } from '../src/open.ts';
+import { HtmlReader } from '../src/tree.ts';
 import { steps } from './html.ts';
 
 /**

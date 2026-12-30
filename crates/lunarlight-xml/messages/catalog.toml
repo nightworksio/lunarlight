@@ -9,3 +9,9 @@ explained = ["problem"]
 [[written]]
 language = "rust"
 file = "src/messages.rs"
+
+# The kinds the TypeScript twin of the HTML reader refuses a page with.
+[[written]]
+language = "typescript"
+file = "../../packages/ts/xml/src/messages.ts"
+groups = ["kind.syntax", "kind.too_deep"]

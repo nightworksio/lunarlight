@@ -800,6 +800,9 @@ importers:
       '@nightworksio/lunarlight-units':
         specifier: workspace:^
         version: link:../units
+      '@nightworksio/lunarlight-xml':
+        specifier: workspace:^
+        version: link:../xml
 
   lines:
     dependencies:
@@ -1382,6 +1385,18 @@ importers:
       '@nightworksio/lunarlight-secret':
         specifier: workspace:^
         version: link:../secret
+
+  xml:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-lines':
+        specifier: workspace:^
+        version: link:../lines
+      '@nightworksio/lunarlight-said':
+        specifier: workspace:^
+        version: link:../said
 
   yaml:
     dependencies:

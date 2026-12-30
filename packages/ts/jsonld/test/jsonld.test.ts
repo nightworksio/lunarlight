@@ -28,7 +28,6 @@ import {
     stopSays,
     writeDuration,
 } from '../src/index.ts';
-import { unescape } from '../src/html/decode.ts';
 import { repaired } from '../src/repair.ts';
 
 const OPEN = '<script type="application/ld+json">';
@@ -314,29 +313,6 @@ test('what is thrown while a block is read that is no refusal of JSON is thrown 
     };
     const options = new Options().limits(new Limits().json(limits));
     expect(() => read(`${OPEN}{&quot;a&quot;:1}</script>`, options)).toThrow(TypeError);
-});
-
-test('references are read as a browser reads them', () => {
-    const cases: readonly (readonly [string, string])[] = [
-        ['a &amp; b', 'a & b'],
-        ['&quot;&lt;&gt;&hellip;', '"<>…'],
-        ['&amp &copy2026', '& ©2026'],
-        ['&notit;', '¬it;'],
-        ['&notin;', '∉'],
-        ['&#150;&#x2013;&#X2013', '–––'],
-        ['&#0;&#xD800;&#1114112;&#99999999999999999999;', '\uFFFD\uFFFD\uFFFD\uFFFD'],
-        ['&#x81;', '\u0081'],
-        ['&#;&#x;&mystery;&', '&#;&#x;&mystery;&'],
-        ['&nvlt;', '<\u20d2'],
-        ['a\r\nb\rc', 'a\nb\nc'],
-        ['&#13;', '\r'],
-    ];
-    for (const [raw, said] of cases) {
-        expect(unescape(raw), raw).toBe(said);
-    }
-    // In an attribute, a name without its `;` before `=` or a letter is text.
-    expect(unescape('?a=1&copy=2&amp;b', true)).toBe('?a=1&copy=2&b');
-    expect(unescape('&copyx &copy x', true)).toBe('&copyx © x');
 });
 
 test('a line end or a tab in a string is written as its escape, and nothing else', () => {
