@@ -13,4 +13,4 @@ file = "src/messages.rs"
 [[written]]
 language = "typescript"
 file = "../../packages/ts/activitypub/src/signature.ts"
-groups = ["digest", "draft", "refused", "target"]
+groups = ["base", "digest", "draft", "refused", "shown", "target"]
