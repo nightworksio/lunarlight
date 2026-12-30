@@ -59,12 +59,14 @@ fn each_kind_has_a_name_and_says_what_is_wrong() {
     for (kind, name, said) in kinds {
         assert_eq!(kind.name(), name);
         assert_eq!(kind.to_string(), said);
-        let error = PluralFormsError {
+        let error = Fault {
             reason: kind,
             span: 7..9,
-        };
-        assert_eq!(error.to_string(), format!("{said} (at byte 7)"));
+        }
+        .placed("a\r\nbc\rdefg");
+        assert_eq!(error.to_string(), format!("line 2: {said}"));
         assert_eq!(error.reason(), kind);
+        assert_eq!((error.place(), error.span()), (Place::at(7, 2), 7..9));
     }
 }
 

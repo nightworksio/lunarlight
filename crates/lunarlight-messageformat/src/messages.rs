@@ -225,15 +225,6 @@ pub(crate) fn kind_too_many_calls(most: impl Into<Whole>) -> Message<'static> {
         .public("most", most)
 }
 
-/// What is one of the messages under `kind`, `placeholder` or `plural_forms`. The byte is where in the text it is, counted from 0.
-pub(crate) fn at(what: &dyn Says, at: impl Into<Whole>) -> Message<'_> {
-    let at: Whole = at.into();
-    let english = format!("{what} (at byte {at})");
-    Message::new("messageformat.at", english)
-        .public("what", what.said())
-        .public("at", at)
-}
-
 /// It is a part of a sentence, which `plural_forms.syntax_error` ends. A field is a name with a value.
 pub(crate) const fn plural_forms_expected_field_name() -> Message<'static> {
     Message::plain("messageformat.plural_forms.expected.field_name", "a field name")

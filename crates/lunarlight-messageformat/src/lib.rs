@@ -2,7 +2,8 @@
 //! Unicode `MessageFormat` 2 (MF2), through one syntax tree.
 //!
 //! - [`Message::parse`] reads either [`Syntax`], and says of everything that
-//!   is wrong where it is.
+//!   is wrong where it is: a [`Place`], the byte and its line, and the byte
+//!   after the last it is about.
 //! - [`Message::arguments`] is what a message needs, [`Message::check`] what is
 //!   wrong with it in its language, and [`Message::compare`] what is wrong with
 //!   it as a translation.
@@ -84,6 +85,7 @@ mod mf2;
 mod name;
 mod number;
 mod numeric;
+mod place;
 pub mod placeholder;
 mod plural;
 #[cfg(feature = "problem")]
@@ -107,6 +109,8 @@ pub use gettext::{
     EvaluationError, FormFinding, FormMapping, NotACount, PluralForms, PluralFormsError,
     PluralFormsErrorKind, PluralFormsExpected,
 };
+/// Where an error is: its first byte, and the line that byte is on.
+pub use lunarlight_lines::Place;
 pub use number::{NotANumber, Number};
 pub use plural::{Category, PluralRules, Sample, Samples};
 pub use pseudo::{Pseudo, PseudoError, PseudoPreset};

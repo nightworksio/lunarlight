@@ -13,4 +13,4 @@ file = "src/messages.rs"
 [[written]]
 language = "typescript"
 file = "../../packages/ts/messageformat/src/messages.ts"
-groups = ["at", "evaluation", "expected", "explained.evaluation", "explained.header", "explained.text", "explained.pseudo", "kind", "plural_forms", "pseudo"]
+groups = ["evaluation", "expected", "explained.evaluation", "explained.header", "explained.text", "explained.pseudo", "kind", "plural_forms", "pseudo"]
