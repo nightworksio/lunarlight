@@ -254,7 +254,8 @@ impl Repository {
     ///
     /// As [`commit_files`](Self::commit_files) refuses a change, and
     /// [`Kind::Unsupported`] on GitLab and Forgejo, whose commits APIs take
-    /// a change whole.
+    /// a change whole, and where the change names an author or a committer,
+    /// which GitHub's GraphQL API does not take.
     pub fn commit_files_graphed(
         &self,
         branch: &str,
@@ -264,6 +265,7 @@ impl Repository {
         if self.forge() != Forge::GitHub {
             return Err(Error::new(Kind::Unsupported));
         }
+        change.signed.unnamed()?;
         Ok(CommittingGraphed {
             repository: self.clone(),
             branch: branch.to_owned(),

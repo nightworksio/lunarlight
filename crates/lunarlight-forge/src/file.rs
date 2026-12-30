@@ -27,6 +27,7 @@ use crate::error::{Error, Kind};
 use crate::issue::blank;
 use crate::repository::{MOST_NAME, Repository, queried, segment};
 
+mod author;
 mod founding;
 mod graphed;
 mod known;
@@ -37,9 +38,11 @@ mod orphan;
 mod set;
 mod texts;
 
+use author::Signed;
 pub(crate) use ladder::moved;
 use ladder::{Head, Ladder};
 
+pub use author::Author;
 pub use founding::Founding;
 pub use graphed::CommittingGraphed;
 pub use known::{
@@ -229,6 +232,7 @@ impl fmt::Debug for Changed {
 pub struct Change {
     message: String,
     files: Vec<Changed>,
+    signed: Signed,
 }
 
 impl Change {
@@ -238,7 +242,36 @@ impl Change {
         Self {
             message: message.to_owned(),
             files: Vec::new(),
+            signed: Signed::default(),
         }
+    }
+
+    /// The same change, its commit saying `author` wrote it, in place of
+    /// the token's account: on GitHub's REST API, GitLab's and Forgejo's.
+    #[must_use]
+    pub fn by(mut self, author: Author) -> Self {
+        self.signed.author = Some(author);
+        self
+    }
+
+    /// The same change, its commit saying `committer` committed it, in
+    /// place of the token's account: on GitHub's REST API and Forgejo's.
+    #[must_use]
+    pub fn committed_by(mut self, committer: Author) -> Self {
+        self.signed.committer = Some(committer);
+        self
+    }
+
+    /// Who its commit says wrote it, where it names anyone.
+    #[must_use]
+    pub const fn author(&self) -> Option<&Author> {
+        self.signed.author.as_ref()
+    }
+
+    /// Who its commit says committed it, where it names anyone.
+    #[must_use]
+    pub const fn committer(&self) -> Option<&Author> {
+        self.signed.committer.as_ref()
     }
 
     /// The same change, making a file at `path` that holds `content`,
@@ -807,13 +840,15 @@ impl Repository {
     ///
     /// # Errors
     ///
-    /// [`Kind::BadName`] where `branch` names nothing or a revision is
-    /// empty or longer than is read; [`Kind::BadPath`] where a path is not
-    /// a file's; [`Kind::Empty`] where the message is blank or the change
-    /// writes no file; and [`Kind::TooMany`] where it writes more than
-    /// [`MOST_CHANGED`] files or one twice.
+    /// [`Kind::BadName`] where `branch` names nothing, a revision is empty
+    /// or longer than is read, or an author is not as git writes one;
+    /// [`Kind::BadPath`] where a path is not a file's; [`Kind::Empty`] where
+    /// the message is blank, the change writes no file or an author is blank; [`Kind::TooMany`] where it
+    /// writes more than [`MOST_CHANGED`] files or one twice; and
+    /// [`Kind::Unsupported`] where it names a committer on GitLab.
     pub fn commit_files(&self, branch: &str, change: &Change) -> Result<Committing, Error> {
         let first = checked_change(branch, change)?;
+        change.signed.checked(self.forge())?;
         Ok(Committing {
             first: self.whole(branch, change, first),
             repository: self.clone(),
@@ -881,6 +916,7 @@ impl Repository {
                     .collect();
                 let body =
                     json!({ "branch": branch, "commit_message": message, "actions": actions });
+                let body = change.signed.onto(Forge::GitLab, body);
                 self.sealed(Method::Post, "/repository/commits", &body)
             }
             Forge::Forgejo if change.files.len() > 1 => {
@@ -896,6 +932,7 @@ impl Repository {
                     })
                     .collect();
                 let body = json!({ "branch": branch, "message": message, "files": files });
+                let body = change.signed.onto(Forge::Forgejo, body);
                 self.sealed(Method::Post, "/contents", &body)
             }
             forge => {
@@ -909,6 +946,7 @@ impl Repository {
                 let content = written.as_deref().map(|written| ("content", written));
                 let revision = first.revision().map(|r| ("sha", r.as_str()));
                 let body = object(named.into_iter().chain(content).chain(revision));
+                let body = change.signed.onto(forge, body);
                 let tail = format!("/contents/{}", path_segments(first.path()));
                 self.sealed(method, &tail, &body)
             }

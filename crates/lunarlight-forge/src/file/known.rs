@@ -18,6 +18,7 @@ use std::fmt;
 use lunarlight_http::{Flow, Method, Request, Response, Step};
 use serde_json::{Value, json};
 
+use super::author::{Author, Signed};
 use super::graphed::{landed, writes};
 use super::ladder::blob;
 use super::{Committed, HubSha, PLAIN, checked_path, moving};
@@ -56,6 +57,8 @@ pub struct Files {
     message: String,
     /// Each file as the commit is to leave it.
     left: Vec<Held>,
+    /// Who the commit names.
+    pub(super) signed: Signed,
 }
 
 impl Files {
@@ -65,7 +68,26 @@ impl Files {
         Self {
             message: message.to_owned(),
             left: Vec::new(),
+            signed: Signed::default(),
         }
+    }
+
+    /// The same files, their commit saying `author` wrote it, in place of
+    /// the token's account, where the write takes one, as
+    /// [`Change::by`](super::Change::by) says.
+    #[must_use]
+    pub fn by(mut self, author: Author) -> Self {
+        self.signed.author = Some(author);
+        self
+    }
+
+    /// The same files, their commit saying `committer` committed it, where
+    /// the write takes one, as
+    /// [`Change::committed_by`](super::Change::committed_by) says.
+    #[must_use]
+    pub fn committed_by(mut self, committer: Author) -> Self {
+        self.signed.committer = Some(committer);
+        self
     }
 
     /// The same files, and one at `path` that holds `content`.
@@ -355,6 +377,7 @@ impl Flow for Replacing {
                 let body = json!({
                     "message": self.files.message, "tree": made, "parents": [self.head],
                 });
+                let body = self.files.signed.onto(Forge::GitHub, body);
                 self.stage = Stage::Commit;
                 self.repository.send(Method::Post, "/git/commits", &body)
             }
@@ -399,7 +422,8 @@ impl Repository {
     /// not a file's; [`Kind::Empty`] where the message is blank or no file is
     /// named; [`Kind::TooMany`] where one is named twice; and
     /// [`Kind::Unsupported`] on GitLab and Forgejo, neither of whose APIs
-    /// compares a branch's head before it writes.
+    /// compares a branch's head before it writes, and where the files name
+    /// an author or a committer, which GitHub's GraphQL API does not take.
     pub fn commit_at(
         &self,
         branch: &str,
@@ -407,6 +431,7 @@ impl Repository {
         head: &str,
     ) -> Result<CommittingAt, Error> {
         checked_files(self, branch, files, Some(head))?;
+        files.signed.unnamed()?;
         let named = files
             .left
             .iter()
@@ -432,8 +457,10 @@ impl Repository {
     ///
     /// # Errors
     ///
-    /// As [`commit_at`](Self::commit_at) refuses, and [`Kind::Empty`] where
-    /// `files` holds none, as GitHub makes no empty tree.
+    /// As [`commit_at`](Self::commit_at) refuses, but for an author or a
+    /// committer, which it names, as [`Change::by`](super::Change::by) is
+    /// refused; and [`Kind::Empty`] where `files` holds none, as GitHub
+    /// makes no empty tree.
     pub fn replace_tree(
         &self,
         branch: &str,
@@ -441,6 +468,7 @@ impl Repository {
         head: &str,
     ) -> Result<Replacing, Error> {
         checked_files(self, branch, files, Some(head))?;
+        files.signed.checked(Forge::GitHub)?;
         if files.held().next().is_none() {
             return Err(Error::new(Kind::Empty));
         }

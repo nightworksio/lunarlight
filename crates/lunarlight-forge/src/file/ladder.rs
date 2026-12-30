@@ -25,6 +25,7 @@ use serde_json::{Value, json};
 
 use super::{Change, Changed, Committed, HubSha, PLAIN, encoded, moving, path_segments};
 use crate::answer::{checked, json, written};
+use crate::api::Forge;
 use crate::branch::HEADS;
 use crate::error::{Error, Kind};
 use crate::repository::Repository;
@@ -169,6 +170,7 @@ impl Ladder {
                     "tree": self.tree,
                     "parents": parents,
                 });
+                let body = change.signed.onto(Forge::GitHub, body);
                 repository.send(Method::Post, "/git/commits", &body)
             }
             Rung::Identified(_) | Rung::Unsaid(..) => moving::reading(repository, branch),

@@ -277,6 +277,7 @@ impl Repository {
     /// history holds none of.
     pub fn create_orphan_branch(&self, name: &str, change: &Change) -> Result<Orphaning, Error> {
         let first = checked_change(name, change)?;
+        change.signed.checked(self.forge())?;
         branch_name(name)?;
         if change
             .files

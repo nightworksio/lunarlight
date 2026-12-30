@@ -64,7 +64,8 @@
 //!   read whole unless the caller says they are the newest first.
 //! - Files on a branch: [`ReadFile`] reads a [`File`] with the [`Revision`]
 //!   a write names to replace it, and [`Committing`] writes a [`Change`] of
-//!   one file or several as one commit, each file made only where none is
+//!   one file or several as one commit, which names an [`Author`] and a
+//!   committer where the forge takes them, each file made only where none is
 //!   and replaced or removed only at the revision it names, which is the
 //!   compare-and-set, from the head a caller read where it names one, and
 //!   on GitHub [`CommittingGraphed`] in two requests of its GraphQL API
@@ -411,9 +412,9 @@ pub use event::{
     ReleaseAction, ReleaseEvent, RepositoryEvent, ReviewAction, ReviewEvent, WorkflowRun,
 };
 pub use file::{
-    Change, Committed, Committing, CommittingAt, CommittingGraphed, Ensured, Ensuring, File,
-    FileAt, FileRead, Files, Founding, MOST_CHANGED, MOST_FILE_PATH, MOST_INLINE_TEXT, MOST_TEXTS,
-    MOST_TREE_ENTRIES, MOST_TREE_TEXT, MOST_WRITTEN, Orphaning, ReadFile, ReadingFiles,
+    Author, Change, Committed, Committing, CommittingAt, CommittingGraphed, Ensured, Ensuring,
+    File, FileAt, FileRead, Files, Founding, MOST_CHANGED, MOST_FILE_PATH, MOST_INLINE_TEXT,
+    MOST_TEXTS, MOST_TREE_ENTRIES, MOST_TREE_TEXT, MOST_WRITTEN, Orphaning, ReadFile, ReadingFiles,
     ReadingTexts, Replacing, Revision, Wanted, WriteError, Writing,
 };
 pub use gesture::{LabelEvent, PushRecord};

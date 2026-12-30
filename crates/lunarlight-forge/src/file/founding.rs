@@ -101,6 +101,7 @@ impl Founding {
                     .collect();
                 let body =
                     json!({ "branch": branch, "commit_message": message, "actions": actions });
+                let body = self.files.signed.onto(Forge::GitLab, body);
                 self.repository
                     .sealed(Method::Post, "/repository/commits", &body)
             }
@@ -113,6 +114,7 @@ impl Founding {
                     })
                     .collect();
                 let body = json!({ "branch": branch, "message": message, "files": files });
+                let body = self.files.signed.onto(Forge::Forgejo, body);
                 self.repository.sealed(Method::Post, "/contents", &body)
             }
         }
@@ -177,6 +179,7 @@ impl Flow for Founding {
                 let parents: [&str; 0] = [];
                 let body =
                     json!({ "message": self.files.message(), "tree": made, "parents": parents });
+                let body = self.files.signed.onto(Forge::GitHub, body);
                 self.stage = Stage::Commit;
                 self.repository.send(Method::Post, "/git/commits", &body)
             }
@@ -207,10 +210,12 @@ impl Repository {
     ///
     /// [`Kind::BadName`] where `name` is no name git gives a branch;
     /// [`Kind::BadPath`] where a path is not a file's; [`Kind::Empty`] where
-    /// the message is blank or `files` holds none; and [`Kind::TooMany`]
-    /// where one is named twice.
+    /// the message is blank or `files` holds none; [`Kind::TooMany`] where
+    /// one is named twice; and as [`Change::by`](super::Change::by) and
+    /// [`Change::committed_by`](super::Change::committed_by) are refused.
     pub fn found_branch(&self, name: &str, files: &Files) -> Result<Founding, Error> {
         checked_known(name, files, None)?;
+        files.signed.checked(self.forge())?;
         branch_name(name)?;
         if files.held().next().is_none() {
             return Err(Error::new(Kind::Empty));
