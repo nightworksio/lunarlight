@@ -14,6 +14,7 @@ import {
     NewValue,
     parseUnique,
 } from '@nightworksio/lunarlight-json';
+import { append } from '@nightworksio/lunarlight-shared';
 import {
     type Body,
     isObject,
@@ -304,7 +305,7 @@ function protocolsOf(found: Json | undefined): readonly string[] {
     for (const side of ['inbound', 'outbound']) {
         const listed = member(found, side);
         if (listed !== undefined) {
-            both.push(...strings(listed));
+            append(both, strings(listed));
         }
     }
     // A protocol listed both ways, one right after the other, is one.
