@@ -355,6 +355,10 @@ What stands above another in its own layer, and why:
   vouched for it, and reads a Discord interaction from `gateway`'s.
 - **L3, over `store`.** `cache` keeps its values through `Kv`, and takes
   its turn to work one out by a lease of `store`'s.
+- **L3, over `webhook`.** `store`'s `remote`, behind its feature of that
+  name, signs and checks each request to a database another host holds,
+  and each answer, as `webhook` signs and checks a Standard Webhooks
+  delivery, and refuses a replay through its `Seen`.
 - **L3.** `native`, what the native adapters share, reads `egress`'s
   policy and resolver behind its `policy` feature. `egress-reqwest`,
   `egress-tokio`, `store-postgres` and `trace-grpc`, the native client

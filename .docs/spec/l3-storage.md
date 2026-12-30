@@ -473,6 +473,62 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   database, refused where nothing follows or options follow a `?`. The
   address is read from a `Secret` and never quoted: why one names no
   database is told by its name alone.
+- `remote`, behind the `remote` feature, is a `Sql` over HTTP to a
+  database another host of the same application holds: a Worker asking
+  the D1 or SQLite database a native host or a Durable Object keeps. A
+  `remote::Client` is a `Sql` whose transactions a `remote::Server` runs
+  against the host's own `Sql`. Both are handed the same `Terms`: a
+  `Catalog`, a `Shared` key and `Bounds`.
+- **No SQL crosses the wire.** A `Catalog` holds each statement the
+  application allows under a name of 1 to 64 of `a`–`z`, `0`–`9`, `_`,
+  `.` and `-`, in one dialect, each one statement that begins and ends no
+  transaction, with the highest number among its parameters. The client
+  finds a statement by its text and what it answers, and sends its name
+  and its values; the server runs the text its own catalog holds under the
+  name, with the values bound as parameters and never in the text. A
+  statement the client's catalog lacks is refused before anything is
+  sent; a name the server's lacks is refused there. A statement handed
+  another number of values than it names parameters is refused by both,
+  as SQLite binds one handed none as `NULL`. A statement whose meaning
+  changes takes a new name.
+- **Who may ask.** Each request is signed as Standard Webhooks signs a
+  delivery, through `lunarlight-webhook`: an HMAC-SHA256 under a key
+  both hold, `whsec_` and the base64 of at least 32 bytes, over an id of
+  16 random bytes the client draws, the time and the body. The server
+  takes one signed under a key `Shared` names, at a time at most
+  `Bounds::signed_within` seconds from its clock, a minute unless told,
+  for an id its `Seen` has not seen, which remembers it as long as that
+  time is taken. Every other is answered `401`, the same whichever check
+  failed. `Shared::also` takes a second key, so a key is replaced with no
+  request refused. The key is a link's own and never a webhook's, so a
+  delivery signed for that is no request here.
+- **Who answers.** Every answer to a request the server took is signed the
+  same way, over the request's id, a refusal of the database's among
+  them. The client takes one signed under a key it holds, for the id it
+  drew, within the same seconds, so rows come from the host that holds the
+  key, for that request. The address is `https`, or `http` on loopback,
+  as the values and the rows are the application's.
+- **How much.** `Bounds` hold a request to 1 MiB, 32 statements and 100
+  values to a statement, an answer to 8 MiB, and each body to one JSON
+  object read eight deep, none of whose members is named twice, with no
+  member but its own. The server answers a body past its bound `413`, and
+  any method but `POST` `405`, before it reads the signature; a client
+  reads no answer past its bound.
+- **What an answer means.** A request the server did not take (`401`,
+  `405`, `413`) and a refusal the database gave are `refused`: nothing was
+  kept. An answer that was not reached, not signed, too long, for another
+  request or not one the server writes is `unavailable`, and the
+  transaction may have been kept, as a database out of reach may have kept
+  it. The database's error crosses as its kind, its reason, its SQLSTATE,
+  its SQLite code and its constraint; what the database wrote, which may
+  quote a value, stays on the host.
+- **The wire.** A request is `{"statements":[{"name","values"}]}` and an
+  answer `{"answers":[{"names","rows","changed"}]}`, or
+  `{"error":{"kind","reason"}}` with `sqlstate`, `sqlite_code` and
+  `constraint` where the database named them. A value is `null`,
+  `{"integer":"…"}`, `{"text":…}` or `{"bytes":…}` in padded base64,
+  and an integer, a count and a code are decimal text in one spelling,
+  so a reader whose numbers are doubles reads each exactly.
 - What each refusal says is a message of the crate's catalog. The words of
   a driver or a record are private in it. `StoreError::said` is what the
   driver said, and `lunarlight_said::Says` what the error says.
