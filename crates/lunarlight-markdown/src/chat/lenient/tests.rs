@@ -1,9 +1,10 @@
+use lunarlight_lines::Measure;
 use std::cell::Cell;
 
 use super::*;
+use crate::chat::Profile;
 use crate::chat::examples::{all, backslash, html, plain};
 use crate::chat::judged::check_literal as literal_inert;
-use crate::chat::{Measure, Profile};
 use crate::{Kind, Limits};
 
 fn room(profile: Profile, most: usize) -> Profile {

@@ -204,7 +204,7 @@ mod tests {
         ];
         let narrow =
             crate::chat::Profile::new(crate::chat::Escape::Neutral, crate::chat::Links::Spelled)
-                .length(crate::chat::Measure::Chars, 8)
+                .length(lunarlight_lines::Measure::Chars, 8)
                 .chunk("[x](https://example.org/a-long-way)")
                 .expect_err("it is refused");
         let cases = cases.into_iter().chain([(

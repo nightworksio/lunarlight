@@ -169,7 +169,8 @@ fn an_error_of_no_vendor_or_of_sizes_says_so() {
 
 #[test]
 fn markdown_that_cannot_be_read_is_named_by_its_own_kind() {
-    use lunarlight_markdown::chat::{Escape, Links, Measure, Profile};
+    use lunarlight_lines::Measure;
+    use lunarlight_markdown::chat::{Escape, Links, Profile};
 
     let narrow = Profile::new(Escape::Neutral, Links::Spelled)
         .length(Measure::Chars, 1)

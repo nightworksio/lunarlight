@@ -1,11 +1,12 @@
 use std::cell::Cell;
 
+use lunarlight_lines::Measure;
 use lunarlight_testkit::Seeded;
 
 use super::*;
+use crate::chat::Fences;
 use crate::chat::examples::{all, backslash, html, piped, plain};
 use crate::chat::judged::check as inert;
-use crate::chat::{Fences, Measure};
 
 mod lazy;
 

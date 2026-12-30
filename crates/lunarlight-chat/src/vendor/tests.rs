@@ -1,4 +1,4 @@
-use lunarlight_markdown::chat::Measure;
+use lunarlight_lines::Measure;
 
 use super::*;
 

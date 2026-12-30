@@ -6,8 +6,8 @@
 //! need.
 
 use lunarlight_json::New;
-use lunarlight_lines::graphemes_within;
-use lunarlight_markdown::chat::{Measure, Message};
+use lunarlight_lines::{Measure, graphemes_within};
+use lunarlight_markdown::chat::Message;
 
 use crate::button::{self, Button};
 use crate::mention::{Mention, Whom};

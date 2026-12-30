@@ -8,7 +8,8 @@
 //! response as an answer.
 
 use lunarlight_json::New;
-use lunarlight_markdown::chat::{Measure, Message};
+use lunarlight_lines::Measure;
+use lunarlight_markdown::chat::Message;
 
 use super::reply::slack_said;
 use super::{Inbox, Interaction, Seen, Taking};
