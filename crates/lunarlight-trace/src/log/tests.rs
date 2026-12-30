@@ -1,10 +1,10 @@
+use lunarlight_http::trace_context::read_traceparent;
 use lunarlight_http::{Headers, Method};
 use lunarlight_secret::REDACTED;
 use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 use serde_json::json;
 
 use super::*;
-use crate::context::read_traceparent;
 use crate::testing::{COLLECTOR, Rules, at};
 
 /// A logger of the service `notes`, sent to [`COLLECTOR`], on a clock at

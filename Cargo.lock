@@ -4910,9 +4910,7 @@ name = "lunarlight-trace"
 version = "0.0.0"
 dependencies = [
  "jiff",
- "lunarlight-bytes",
  "lunarlight-clock",
- "lunarlight-encoding",
  "lunarlight-exposition",
  "lunarlight-http",
  "lunarlight-json",

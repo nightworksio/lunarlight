@@ -3,9 +3,8 @@
 use std::fmt;
 use std::future::Future;
 
+use lunarlight_http::trace_context::SpanContext;
 use lunarlight_http::{Http, HttpError, Request, Response};
-
-use crate::context::SpanContext;
 
 /// A client of the `lunarlight_http::Http` port that carries a span's
 /// trace on to every request it sends, by its `traceparent` and its

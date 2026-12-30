@@ -72,7 +72,9 @@ assert!(!sent.contains("hunter2"));
   `SpanContext::received`, and carried on to a request it sends with
   `SpanContext::carried_by`, as W3C Trace Context has it; each read on
   its own with `read_traceparent` and `TraceState::read`, and their
-  ids a `TraceId` and a `SpanId`. `Carrying` wraps any client of
+  ids a `TraceId` and a `SpanId`. They are values of `http`'s, which
+  a message that carries a trace without making one reads too, and a
+  span names them as its own. `Carrying` wraps any client of
   `lunarlight_http::Http`, an egress policy's among them, so that every
   request it sends carries a span's trace on.
 - `Tracing` and `Limits`: what a service traces with, and how much

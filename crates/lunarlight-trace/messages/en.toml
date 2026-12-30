@@ -1,47 +1,3 @@
-# Why a traceparent was not read.
-
-[traceparent.malformed]
-note = "A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it."
-message = "the traceparent is not of the form W3C Trace Context writes"
-
-[traceparent.forbidden_version]
-note = "A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it."
-message = "the traceparent is of the version ff, which is none"
-
-[traceparent.trailing]
-note = "A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it. The flags are its last field."
-message = "the traceparent of version 00 has more after its flags"
-
-[traceparent.zero_trace_id]
-note = "A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it."
-message = "the traceparent names a trace that is all zero"
-
-[traceparent.zero_parent_id]
-note = "A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it. The parent is the part of the trace the request was made in."
-message = "the traceparent names a parent that is all zero"
-
-# Why a tracestate was not read.
-
-[tracestate.member]
-note = "A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it."
-message = "a member of the tracestate has no `=`"
-
-[tracestate.key]
-note = "A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it."
-message = "a key of the tracestate is not of the form W3C Trace Context writes"
-
-[tracestate.value]
-note = "A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it."
-message = "a value of the tracestate is not of the form W3C Trace Context writes"
-
-[tracestate.repeated]
-note = "A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it."
-message = "a key of the tracestate is given twice"
-
-[tracestate.too_many]
-note = "A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it."
-message = "the tracestate holds more than 32 members"
-
 # Why records were not taken by a collector.
 
 [export.unanswered]
@@ -98,27 +54,3 @@ message = "The collector did not take what was sent."
 [explained.export.refused.todo]
 note = "A collector is the service the records of what a program did are sent to. A signal is a kind of record: a trace, a metric or a log."
 message = "Send to the collector's address for the signal, with the headers it asks for."
-
-[explained.traceparent.what]
-note = "A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it."
-message = "A traceparent could not be read."
-
-[explained.traceparent.means]
-note = "A span is one step of a trace, which follows a request through several services."
-message = "The request is traced as the first span of a trace of its own."
-
-[explained.traceparent.todo]
-note = "A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it."
-message = "Send a traceparent as W3C Trace Context writes one."
-
-[explained.tracestate.what]
-note = "A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it."
-message = "A tracestate could not be read."
-
-[explained.tracestate.means]
-note = "A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it."
-message = "The trace is carried on without what the services before kept of their own."
-
-[explained.tracestate.todo]
-note = "A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it."
-message = "Send a tracestate as W3C Trace Context writes one."

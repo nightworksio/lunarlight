@@ -1,6 +1,6 @@
+use lunarlight_http::trace_context::read_traceparent;
 use lunarlight_testkit::FakeRandom;
 
-use crate::context::read_traceparent;
 use crate::span::Kind;
 use crate::testing::{started, tracing};
 

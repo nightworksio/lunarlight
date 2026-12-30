@@ -71,7 +71,9 @@
 //!   [`SpanContext::received`], and carried on to a request it sends with
 //!   [`SpanContext::carried_by`], as W3C Trace Context has it; each read on
 //!   its own with [`read_traceparent`] and [`TraceState::read`], and their
-//!   ids a [`TraceId`] and a [`SpanId`]. [`Carrying`] wraps any client of
+//!   ids a [`TraceId`] and a [`SpanId`]. They are values of `http`'s, which
+//!   a message that carries a trace without making one reads too, and a
+//!   span names them as its own. [`Carrying`] wraps any client of
 //!   `lunarlight_http::Http`, an egress policy's among them, so that every
 //!   request it sends carries a span's trace on.
 //! - [`Tracing`] and [`Limits`]: what a service traces with, and how much
@@ -137,10 +139,8 @@
 
 mod attribute;
 mod carrying;
-mod context;
 mod export;
 pub mod grpc;
-mod id;
 mod limits;
 mod log;
 // Written by the generator, and laid out as it lays a file out.
@@ -161,14 +161,13 @@ mod tracer;
 
 pub use attribute::{Attribute, List, Scrub, Value};
 pub use carrying::Carrying;
-pub use context::{
-    MOST_MEMBERS, SpanContext, TRACEPARENT, TRACESTATE, TraceState, TraceStateError,
-    TraceparentError, read_traceparent,
-};
 pub use export::{Counts, Encoding, Endpoint, Export, ExportError, JSON, MOST_ANSWER, Signal};
-pub use id::{SpanId, TraceId};
 pub use limits::Limits;
 pub use log::{LogParts, LogRecord, Logger, Logging, Severity};
+pub use lunarlight_http::trace_context::{
+    MOST_MEMBERS, SpanContext, SpanId, TRACEPARENT, TRACESTATE, TraceId, TraceState,
+    TraceStateError, TraceparentError, read_traceparent,
+};
 pub use metric::{
     Counted, Counter, DEFAULT_BOUNDS, Data, Histogram, HistogramPoint, Meter, Metering, Metric,
     Number, NumberPoint, OVERFLOW, SECONDS_BOUNDS, Temporality,

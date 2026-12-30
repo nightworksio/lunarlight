@@ -1,4 +1,5 @@
-//! Tracing's errors, explained.
+//! Tracing's errors, explained. A trace context that could not be read
+//! is `http`'s error, and explains itself there.
 //!
 //! Each error's own sentence is its problem's detail, which is kept for the
 //! log and left out of the document a client is answered with, as every
@@ -6,7 +7,6 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::context::{TraceStateError, TraceparentError};
 use crate::export::ExportError;
 use crate::messages;
 
@@ -29,32 +29,6 @@ impl Explain for ExportError {
     }
 }
 
-/// A `traceparent` that could not be read.
-impl Explain for TraceparentError {
-    fn explain(&self, code: Code) -> Problem {
-        Problem::saying(
-            code,
-            &messages::explained_traceparent_what(),
-            &messages::explained_traceparent_means(),
-            &messages::explained_traceparent_todo(),
-        )
-        .detailed(self)
-    }
-}
-
-/// A `tracestate` that could not be read.
-impl Explain for TraceStateError {
-    fn explain(&self, code: Code) -> Problem {
-        Problem::saying(
-            code,
-            &messages::explained_tracestate_what(),
-            &messages::explained_tracestate_means(),
-            &messages::explained_tracestate_todo(),
-        )
-        .detailed(self)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use lunarlight_http::UnansweredKind;
@@ -62,10 +36,6 @@ mod tests {
 
     use super::*;
     use crate::export::Signal;
-
-    /// What it means that a trace context was not read: the request is traced
-    /// all the same, as the first span of a trace of its own.
-    const UNREAD: &str = "The request is traced as the first span of a trace of its own.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -87,14 +57,6 @@ mod tests {
         let problems = [
             (busy.explain(FAILED), Message::of(&busy)),
             (refused.explain(FAILED), Message::of(&refused)),
-            (
-                TraceparentError::Malformed.explain(FAILED),
-                Message::of(&TraceparentError::Malformed),
-            ),
-            (
-                TraceStateError::Key.explain(FAILED),
-                Message::of(&TraceStateError::Key),
-            ),
         ];
         for (problem, detail) in problems {
             assert_eq!(problem.code(), FAILED);
@@ -127,10 +89,6 @@ mod tests {
         assert_eq!(
             refused.explain(FAILED).what(),
             "The collector did not take what was sent."
-        );
-        assert_eq!(
-            TraceparentError::ZeroTraceId.explain(FAILED).means(),
-            UNREAD
         );
     }
 }
