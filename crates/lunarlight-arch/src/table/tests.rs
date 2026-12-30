@@ -236,6 +236,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "lunarlight-python",
             "lunarlight-wasm",
             "lunarlight-wit",
+            "lunarlight-wit-component",
             "lunarlight",
             "lunarlight-fuzz",
             "lunarlight-redact-probe",
@@ -273,8 +274,8 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
         .collect();
     assert_eq!(
         unsafe_allowed,
-        ["lunarlight-php", "lunarlight-c"],
-        "SPEC 2.1 allows `unsafe` in the PHP extension and the C ABI alone"
+        ["lunarlight-php", "lunarlight-c", "lunarlight-wit-component"],
+        "SPEC 2.1 allows `unsafe` in the PHP extension, the C ABI and the WIT component's export alone"
     );
     assert!(
         COMPONENTS

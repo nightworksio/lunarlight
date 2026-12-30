@@ -57,6 +57,15 @@ pub(super) const BESIDE: &[Component] = &[
     // The engines as a WebAssembly component: glue between a WIT world and
     // the bridge, for wasm32-wasip2 alone. Its README is its crate doc.
     at(1, Row::new("lunarlight-wit", Layer::Bindings, Role::Host)),
+    // That component, built: the export of the world `lunarlight-wit`
+    // implements, a crate a rank above it. The third crate that may hold
+    // `unsafe` (SPEC 2.1, principle 6), in the code that exports the world
+    // and nowhere else. Its README is its crate doc.
+    Component {
+        rank: 2,
+        unsafe_allowed: true,
+        ..Row::new("lunarlight-wit-component", Layer::Bindings, Role::Host)
+    },
     // Every component in one dependency, each behind a feature of its short
     // name. It holds no code, and its README is its crate doc. It reaches
     // the runtimes its adapters do, so it is no core crate: its layer
