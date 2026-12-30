@@ -12,7 +12,7 @@ others, each under its own licence.
 - **WHATWG HTML Living Standard**, Copyright © WHATWG (Apple, Google, Mozilla,
   Microsoft), <https://html.spec.whatwg.org/>: the named character references
   and the quirks-mode document type identifiers, in
-  `crates/lunarlight-xml/src/html/` and `packages/ts/jsonld/src/html/`. They are
+  `crates/lunarlight-xml/src/html/` and `packages/ts/xml/src/`. They are
   under the
   [Creative Commons Attribution 4.0 International licence](https://creativecommons.org/licenses/by/4.0/),
   which gives no warranty. We changed their form alone: each name is written
