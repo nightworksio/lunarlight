@@ -65,9 +65,7 @@ impl Random for Drawn {
             .filter(|drawn| drawn.len() == bytes.len());
         // Made before it is known to be needed, as a closure for it would be
         // code no draw that answers runs.
-        let none = RandomError::Unavailable {
-            detail: "the randomizer gave no bytes".to_owned(),
-        };
+        let none = RandomError::unavailable("the randomizer gave no bytes");
         drawn.map(|drawn| bytes.copy_from_slice(drawn)).ok_or(none)
     }
 }
