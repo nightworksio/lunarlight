@@ -1,7 +1,7 @@
 // What a name says about the value after it, and where an address carries a credential. Whether a
 // setting's name holds a credential is `isSecret`, by its words.
 
-import { classOf, cut, isWhite, upper } from '@nightworksio/lunarlight-bytes';
+import { classOf, cut, isWhite, upper } from '@nightworksio/lunarlight-shared';
 
 import { ALPHABETIC, LOWERCASE, NUMERIC } from './data.ts';
 import { read, writtenAt } from './escaped.ts';

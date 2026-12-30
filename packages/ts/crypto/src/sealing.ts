@@ -2,7 +2,7 @@
 // purpose its key is derived for, the data it is bound to, and the cipher. The value is sealed by
 // `@nightworksio/lunarlight-crypto-rustcrypto`, as the Rust adapter seals it beside the crate.
 
-import { type Bytes, joined, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, joined, utf8 } from '@nightworksio/lunarlight-shared';
 
 /**
  * The cipher a value is sealed with, by the name its standard gives it: AES-256-GCM, the default

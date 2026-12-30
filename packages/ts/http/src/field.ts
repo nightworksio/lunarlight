@@ -1,7 +1,7 @@
 // The pieces RFC 9110 builds a field's grammar from (section 5.6): tokens and quoted strings, read
 // the same way for every field made of them, as the Rust crate's `field` module reads them.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 
 /** A token (section 5.6.2), from where it is asked for. */
 const TOKEN = /[!#$%&'*+\-.^_`|~0-9A-Za-z]+/y;

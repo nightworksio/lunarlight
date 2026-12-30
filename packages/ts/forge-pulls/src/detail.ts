@@ -3,7 +3,7 @@
 // can merge, and the pipeline of its head, each where its forge says it. A merge queue weighs these
 // before it hands a pull request on, and a forge that says nothing of one leaves it none.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 import { Account, type Forge, PullRequest, type Visibility } from '@nightworksio/lunarlight-forge';
 import {
     type Members,

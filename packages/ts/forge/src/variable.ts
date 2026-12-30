@@ -1,7 +1,7 @@
 // A repository's CI variables: GitHub's Actions variables, GitLab's project variables and
 // Forgejo's Actions variables, listed, read, written and removed.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import type { HttpRequest, HttpResponse, Step } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 import { Secret, inspectedAs } from '@nightworksio/lunarlight-secret';

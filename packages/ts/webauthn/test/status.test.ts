@@ -1,7 +1,7 @@
 // Google's status list: read as Google writes it, each serial number case-blind and with any leading
 // zeros, what it does not read passed over, and a relying party given one only where it takes
 // Android keys.
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { x509 } from '@nightworksio/lunarlight-crypto';
 import { expect, test } from 'vitest';
 

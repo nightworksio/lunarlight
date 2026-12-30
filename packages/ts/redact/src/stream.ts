@@ -1,4 +1,4 @@
-import { joined, same } from '@nightworksio/lunarlight-bytes';
+import { joined, same } from '@nightworksio/lunarlight-shared';
 
 import { lastLine, lineEnd, lines } from './breaks.ts';
 import type { Stream as Public } from './engine.ts';

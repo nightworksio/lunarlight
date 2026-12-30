@@ -1,6 +1,6 @@
 // JSON Web Keys (RFC 7517), one at a time and as a set.
 
-import { type Bytes, byUnits, counts, jsonUnique, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, byUnits, counts, jsonUnique, utf8 } from '@nightworksio/lunarlight-shared';
 import { type Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { fromBase64url } from '@nightworksio/lunarlight-encoding';
 

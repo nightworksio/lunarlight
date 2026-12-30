@@ -1,6 +1,6 @@
 // What a run does before its pages, a sign-in most of all, as the Rust crate's `step` module does.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 import { Url } from '@nightworksio/lunarlight-url';
 

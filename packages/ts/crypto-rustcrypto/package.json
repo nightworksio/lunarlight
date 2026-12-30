@@ -27,9 +27,9 @@
     "build": "tsc -p ."
   },
   "dependencies": {
-    "@nightworksio/lunarlight-bytes": "workspace:^",
     "@nightworksio/lunarlight-crypto": "workspace:^",
     "@nightworksio/lunarlight-encoding": "workspace:^",
-    "@nightworksio/lunarlight-secret": "workspace:^"
+    "@nightworksio/lunarlight-secret": "workspace:^",
+    "@nightworksio/lunarlight-shared": "workspace:^"
   }
 }

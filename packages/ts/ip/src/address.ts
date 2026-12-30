@@ -2,7 +2,7 @@
 // one, with the IPv4 address it carries, the special-purpose blocks that hold it, and whether it is
 // public.
 
-import { byUnits, cut, longerThan } from '@nightworksio/lunarlight-bytes';
+import { byUnits, cut, longerThan } from '@nightworksio/lunarlight-shared';
 
 import { IpError } from './error.ts';
 import { parseAddress, parseIpv6 } from './parser.ts';

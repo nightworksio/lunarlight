@@ -1,6 +1,6 @@
 // How much of a calendar file is read.
 
-import { counts } from '@nightworksio/lunarlight-bytes';
+import { counts } from '@nightworksio/lunarlight-shared';
 
 /** 16 MiB of file. */
 export const MOST_BYTES: number = 16 * 1024 * 1024;

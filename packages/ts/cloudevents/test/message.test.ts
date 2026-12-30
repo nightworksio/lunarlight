@@ -1,7 +1,7 @@
 // An event over HTTP, for what the vectors do not ask and what every mutant is run past.
 import { inspect } from 'node:util';
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { expect, test } from 'vitest';
 
 import {

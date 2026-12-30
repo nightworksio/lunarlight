@@ -5,7 +5,7 @@ import {
     isWhite,
     trimmedWhite,
     wellFormed,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 
 import { read, writtenAt } from './escaped.ts';
 import { withoutJwts } from './jwt.ts';

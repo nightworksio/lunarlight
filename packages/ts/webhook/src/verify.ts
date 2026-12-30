@@ -1,4 +1,4 @@
-import { cut, lower, sha256 } from '@nightworksio/lunarlight-bytes';
+import { cut, lower, sha256 } from '@nightworksio/lunarlight-shared';
 import { hex } from '@nightworksio/lunarlight-encoding';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { instant } from '@nightworksio/lunarlight-openid/token';

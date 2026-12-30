@@ -1,7 +1,7 @@
 // A circuit breaker: a plain value a store can hold, which stops asking a service that keeps
 // failing, worked out as the Rust crate does.
 
-import { first, utf8 } from '@nightworksio/lunarlight-bytes';
+import { first, utf8 } from '@nightworksio/lunarlight-shared';
 
 import { Backoff, MOST_FAILURES, checked, checkedDraw } from './backoff.ts';
 

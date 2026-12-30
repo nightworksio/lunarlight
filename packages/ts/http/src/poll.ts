@@ -32,7 +32,7 @@
 // end. A read tells the caller which items are fresh to the poll, and makes what the poll found
 // `Polled`.
 
-import { counted } from '@nightworksio/lunarlight-bytes';
+import { counted } from '@nightworksio/lunarlight-shared';
 import { SecretText, inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { type HttpRequest, withHeader } from './flow.ts';

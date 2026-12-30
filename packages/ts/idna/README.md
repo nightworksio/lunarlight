@@ -32,7 +32,7 @@ mapping's table is some 33 kB more, gzipped, which no caller needs yet.
 The tables are the files of the Rust crate `lunarlight-unicode`,
 `data/idna.txt` whole and every line of `data/uts46.txt` but `mapped`. Its
 `regenerate.py` writes the copies, and a test holds them to the files.
-Punycode and the grammar of a host's name in ASCII are `bytes`', and this
+Punycode and the grammar of a host's name in ASCII are `shared`', and this
 package answers the grammar's vectors in `vectors/idna/host/` through it.
 
 ## Lunarlight

@@ -1,6 +1,6 @@
 // How much of a file is read.
 
-import { counts } from '@nightworksio/lunarlight-bytes';
+import { counts } from '@nightworksio/lunarlight-shared';
 
 /** 16 MiB of file, counted before it is decoded. */
 export const MOST_BYTES: number = 16 * 1024 * 1024;

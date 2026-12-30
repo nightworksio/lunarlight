@@ -5,7 +5,7 @@
 // a value is kept as it is written, and read as a type only when the caller, who knows the
 // attribute, asks for that type.
 
-import { MOST_U64, byteLength, cut } from '@nightworksio/lunarlight-bytes';
+import { MOST_U64, byteLength, cut } from '@nightworksio/lunarlight-shared';
 import { fromHex } from '@nightworksio/lunarlight-encoding';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 

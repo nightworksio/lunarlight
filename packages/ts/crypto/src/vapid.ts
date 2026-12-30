@@ -6,7 +6,7 @@
 // Without it a push service takes a push from anyone who holds the endpoint; with it, a
 // subscription made with one application server's key takes pushes from that server alone.
 
-import { type Bytes, longerThan, secondInDate, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, longerThan, secondInDate, utf8 } from '@nightworksio/lunarlight-shared';
 import { HoldsSecret, Secret, SecretBytes, SecretText } from '@nightworksio/lunarlight-secret';
 import { base64url, fromBase64url } from '@nightworksio/lunarlight-encoding';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';

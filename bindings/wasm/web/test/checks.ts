@@ -6,7 +6,6 @@
 import * as web from '@nightworksio/lunarlight-web';
 
 const {
-    bytes,
     clock,
     crypto,
     http,
@@ -14,6 +13,7 @@ const {
     openid,
     requireModule,
     secret,
+    shared,
     signing,
     url,
     webhook,
@@ -60,7 +60,7 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
         const names = namesOf(web);
         holds(
             names ===
-                'ENGINES ModuleRequired bytes clock crypto http ip openid requireExports requireModule secret signing url webhook webpush whyNot',
+                'ENGINES ModuleRequired clock crypto http ip openid requireExports requireModule secret shared signing url webhook webpush whyNot',
             `it exports ${names}`,
         );
         holds(
@@ -96,7 +96,7 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
         const key = {
             secret: new secret.Secret('whsec_c2VjcmV0IG9mIGEgdGVzdA==', 'STRIPE_KEY'),
         };
-        const body = bytes.utf8('{"id":"evt_1"}');
+        const body = shared.utf8('{"id":"evt_1"}');
         const headers = await webhook.sign('stripe', key, { body, at: AT });
         const verified = await webhook.verify('stripe', {
             headers: [...headers],
@@ -203,7 +203,7 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
                 },
             }),
         );
-        const payload = bytes.utf8('{"title":"hello"}');
+        const payload = shared.utf8('{"title":"hello"}');
         const push = await sender.request(
             to,
             webpush.Message.of(payload, 3600).withUrgency('high'),
@@ -240,7 +240,7 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
         const held = await signing.verify(
             'EcdsaP256Sha256',
             key.public(),
-            bytes.utf8(`${first}.${second}`),
+            shared.utf8(`${first}.${second}`),
             crypto.fromBase64url(third) ?? new Uint8Array(),
         );
         holds(held, "the token does not hold under the key's public half");

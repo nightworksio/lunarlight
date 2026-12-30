@@ -1,6 +1,6 @@
 // How much of three texts is merged.
 
-import { counts } from '@nightworksio/lunarlight-bytes';
+import { counts } from '@nightworksio/lunarlight-shared';
 
 /** 65 536 lines of one text. */
 export const MOST_LINES = 65_536;

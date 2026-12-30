@@ -17,7 +17,7 @@ import {
     xmlOwnText as ownText,
     XmlReader as Reader,
     type XmlRefusal as Refusal,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 
 import type { Account, Balance } from '../../statement.ts';
 import { admit, admitEntries, type Held, type Told } from '../limit.ts';

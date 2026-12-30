@@ -1,6 +1,6 @@
 import { inspect } from 'node:util';
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { ATEXT } from '@nightworksio/lunarlight-ident';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';

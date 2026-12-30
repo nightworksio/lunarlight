@@ -1,6 +1,9 @@
 import { expect, test } from 'vitest';
 
-import { decimal, digits, leadingDigits, utf8 } from '../src/index.ts';
+import { decimal, digits, leadingDigits } from '../src/index.ts';
+
+/** `text` as its bytes of UTF-8. */
+const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text);
 
 test('digits are ASCII digits, one at least, in a text or its bytes', () => {
     for (const text of ['0', '9', '0123456789', '000']) {

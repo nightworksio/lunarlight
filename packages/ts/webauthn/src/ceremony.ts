@@ -13,7 +13,7 @@ import {
     type Random,
     secondsOf,
     utf8,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { base64url } from '@nightworksio/lunarlight-crypto';
 
 import {

@@ -17,7 +17,7 @@
 // Each certificate is in base64 with its padding, as section 4.1.6 writes it, and there are at
 // most `MOST_CHAIN`.
 
-import { type Bytes, jsonUnique, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, jsonUnique, longerThan, utf8 } from '@nightworksio/lunarlight-shared';
 import { base64url, fromBase64, fromBase64url } from '@nightworksio/lunarlight-encoding';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { type Message, type Said, type Says, messageOf } from '@nightworksio/lunarlight-said';

@@ -1,6 +1,6 @@
 // What a text is written with: white space, letters, digits and marks.
 
-import { isWhite } from '@nightworksio/lunarlight-bytes';
+import { isWhite } from '@nightworksio/lunarlight-shared';
 
 /** ASCII's small letters, its capitals and its digits, each as the grammars here name them. */
 export const LOWER = 'abcdefghijklmnopqrstuvwxyz';

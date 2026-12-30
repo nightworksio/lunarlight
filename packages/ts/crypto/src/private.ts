@@ -1,6 +1,6 @@
 // The keys that are credentials: a private key, and a secret both sides hold.
 
-import { type Bytes, longerThan, same, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, longerThan, same, utf8 } from '@nightworksio/lunarlight-shared';
 import { HoldsSecret, type Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import { type Curve, type KeyKind, curveLength, kindOf } from './algorithm.ts';

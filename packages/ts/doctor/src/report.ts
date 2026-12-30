@@ -1,4 +1,4 @@
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { parseObject } from '@nightworksio/lunarlight-json';
 
 import { type Annotated, annotated, annotations } from './annotated.ts';

@@ -1,6 +1,6 @@
 // What the IANA language subtag registry says, from the two files in `data.ts`. Everything here but
 // a code of ISO 639-1 is asked in lower case.
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 
 import { line } from './cldr.ts';
 import { CANONICAL, SUBTAGS } from './data.ts';

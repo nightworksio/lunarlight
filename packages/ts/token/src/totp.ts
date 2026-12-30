@@ -1,7 +1,7 @@
 // TOTP (RFC 6238): the six digits an authenticator app shows, worked out from a secret the app and
 // the application share and the time.
 
-import { type Bytes, lower, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, lower, type Random, utf8 } from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { SharedKey } from '@nightworksio/lunarlight-crypto';
 import { hmac } from '@nightworksio/lunarlight-crypto-rustcrypto';

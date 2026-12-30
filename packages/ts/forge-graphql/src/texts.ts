@@ -7,7 +7,7 @@
 // that it does not hold at all is found as none, for the caller to read through the REST API as any
 // file is. Forgejo has no GraphQL API.
 
-import { isDigit, utf8 } from '@nightworksio/lunarlight-bytes';
+import { isDigit, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     type Flow,
     type Forge,

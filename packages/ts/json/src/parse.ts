@@ -9,7 +9,7 @@ import {
     textOf,
     utf8,
     validUpTo,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 
 import {
     Document,

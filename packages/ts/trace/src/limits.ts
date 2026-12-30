@@ -1,6 +1,6 @@
 // How much is kept of what a service says of its work.
 
-import { counted } from '@nightworksio/lunarlight-bytes';
+import { counted } from '@nightworksio/lunarlight-shared';
 
 /**
  * How much a tracer, a logger or a meter keeps, and how often what it keeps is due to be sent.

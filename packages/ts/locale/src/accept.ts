@@ -1,4 +1,4 @@
-import { cut, textOf, trimmed } from '@nightworksio/lunarlight-bytes';
+import { cut, textOf, trimmed } from '@nightworksio/lunarlight-shared';
 
 import { Range, lookup } from './range.ts';
 import type { Tag } from './tag.ts';

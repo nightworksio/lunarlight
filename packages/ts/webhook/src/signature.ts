@@ -1,7 +1,7 @@
 // Whether a signature is a key's, by the crypto-rustcrypto package, in time that says nothing of
 // where the two differ.
 
-import { type Bytes, sha256 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, sha256 } from '@nightworksio/lunarlight-shared';
 import { PublicKey } from '@nightworksio/lunarlight-crypto';
 import { ed25519Verifies, mac, macHolds } from '@nightworksio/lunarlight-crypto-rustcrypto';
 

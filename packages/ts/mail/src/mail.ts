@@ -1,6 +1,6 @@
 // The parts of a message written alone, and a message as `DATA` carries it.
 
-import { byteLength, isControl, upperHex, utf8 } from '@nightworksio/lunarlight-bytes';
+import { byteLength, isControl, upperHex, utf8 } from '@nightworksio/lunarlight-shared';
 
 import type { Mailbox } from './address.ts';
 import { wellFormed } from './characters.ts';

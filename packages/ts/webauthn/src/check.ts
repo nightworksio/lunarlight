@@ -1,7 +1,7 @@
 // A registration and an authentication checked, each in the order of Web Authentication's sections
 // 7.1 and 7.2, as the Rust crate checks them.
 
-import { joined, same, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { joined, same, sha256, utf8 } from '@nightworksio/lunarlight-shared';
 import { Document } from '@nightworksio/lunarlight-cbor';
 import { COSE_KEY_LIMITS, type Verify } from '@nightworksio/lunarlight-crypto';
 

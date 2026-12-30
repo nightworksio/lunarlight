@@ -1,7 +1,7 @@
 // How the wasm build answers the vectors of each engine it carries. The build is described here as
 // what its glue exports, so that what crosses into it is checked by the compiler, and everything is
 // plain data, so the same answers run in Node and in workerd.
-import { joined, lossy, lower } from '../bytes/src/index.ts';
+import { joined, lossy, lower } from '../shared/src/index.ts';
 import { described, nest, nesting, repeat, repeated } from './nesting.ts';
 import { type Answer, type Fields, type Places, fields, list, optional, text } from './vectors.ts';
 

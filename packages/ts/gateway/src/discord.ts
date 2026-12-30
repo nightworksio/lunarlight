@@ -20,7 +20,7 @@ import {
     numbered,
     type Random,
     utf8,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { quoted } from '@nightworksio/lunarlight-json';
 import {
     inspectedAs,

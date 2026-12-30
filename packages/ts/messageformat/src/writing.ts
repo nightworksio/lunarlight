@@ -1,6 +1,6 @@
 // Writing a message. There is always an answer: what could not be written has its source in the
 // place of it, in braces, and what was wrong is in the errors.
-import { byBytes, byteLength } from '@nightworksio/lunarlight-bytes';
+import { byBytes, byteLength } from '@nightworksio/lunarlight-shared';
 import type { Tag } from '@nightworksio/lunarlight-locale';
 
 import { MOST_CALLS } from './bounds.ts';

@@ -1,7 +1,7 @@
 // How a WebSocket is opened, as the Rust crate's `Handshake` writes it: where, with which headers
 // and sub-protocols, and how long a message it reads.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 import {
     MOST_RESPONSE,
     httpRequest,

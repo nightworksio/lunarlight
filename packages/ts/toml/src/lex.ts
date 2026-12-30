@@ -16,7 +16,7 @@
 // Every loop takes another turn only where the one before read a unit, so one whose reading goes
 // wrong ends at once rather than turning on the same unit for ever.
 
-import { type Bytes, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, lossy, utf8 } from '@nightworksio/lunarlight-shared';
 
 import type { TomlReason } from './place.ts';
 import { bareKey, control } from './value.ts';

@@ -10,7 +10,7 @@ import {
     type Placed,
     placed,
     utf8,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { type Ends, linesIn } from '@nightworksio/lunarlight-lines';
 
 import { ConfigError } from './error.ts';

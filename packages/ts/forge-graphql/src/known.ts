@@ -10,7 +10,7 @@
 // `createCommitOnBranch` by its `expectedHeadOid`, and `updateRefs` by a reference's `beforeOid`,
 // which the REST API's move of a reference does not.
 
-import { textOf } from '@nightworksio/lunarlight-bytes';
+import { textOf } from '@nightworksio/lunarlight-shared';
 import { base64 } from '@nightworksio/lunarlight-encoding';
 import {
     type Author,

@@ -1,6 +1,6 @@
 // The HTML reader held to the rest of a page and to each rule of the `xml` crate's HTML reader where
 // it is told apart, written as the steps it gives as `html.test.ts` writes them.
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { describe, expect, test } from 'vitest';
 
 import { XmlError } from '../src/error.ts';

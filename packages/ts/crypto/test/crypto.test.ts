@@ -1,6 +1,6 @@
 import { inspect } from 'node:util';
 
-import { type Bytes } from '@nightworksio/lunarlight-bytes';
+import { type Bytes } from '@nightworksio/lunarlight-shared';
 import { hex } from '@nightworksio/lunarlight-encoding';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';

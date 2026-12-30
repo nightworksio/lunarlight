@@ -37,7 +37,7 @@
 // digits, `parseInt(text.slice(at, at + 2), 16)`, is written under a package's `src/` in encoding's
 // `pairs` alone, which its `fromHex` and `fromLowerHex` read hexadecimal through as the crates'
 // `base16ct` does, and every other package calls one of them. So is a count with the word for what
-// it counts, `${n} ${n === 1 ? 'byte' : 'bytes'}`, which bytes' `numbered` alone writes, and a
+// it counts, `${n} ${n === 1 ? 'byte' : 'bytes'}`, which shared's `numbered` alone writes, and a
 // control character told as Unicode's `Cc`, by `\p{Cc}` or by the end of C1, `<= 0x9f`, which
 // bytes' `isControl` alone tells.
 import { createHash } from 'node:crypto';
@@ -566,7 +566,7 @@ test.each([
 });
 
 /** The one function under the packages' `src/` that writes a count with its word. */
-const COUNT_WRITER = 'packages/ts/bytes/src/bounds.ts:numbered';
+const COUNT_WRITER = 'packages/ts/shared/src/bounds.ts:numbered';
 
 /**
  * Whether `node` is a template that writes a count and then its word, `${n} ${n === 1 ? a : b}`,
@@ -603,7 +603,7 @@ test('a count is written with its word by bytes alone', () => {
     expect(writes).toContain(COUNT_WRITER);
     expect(
         writes.filter((label) => label !== COUNT_WRITER),
-        'write a count with its word with `numbered` of @nightworksio/lunarlight-bytes',
+        'write a count with its word with `numbered` of @nightworksio/lunarlight-shared',
     ).toEqual([]);
 });
 
@@ -645,14 +645,14 @@ test.each([
 });
 
 /** The one function under the packages' `src/` that tells a control character. */
-const CONTROL_TELLER = 'packages/ts/bytes/src/text.ts:isControl';
+const CONTROL_TELLER = 'packages/ts/shared/src/text.ts:isControl';
 
 /**
  * The functions that name Unicode's `Cc` or the end of C1 and tell no control character as
  * `isControl` does, each with why it writes its own.
  */
 const CONTROL_OTHERS: Readonly<Record<string, string>> = {
-    'packages/ts/bytes/src/text.ts:ESCAPED':
+    'packages/ts/shared/src/text.ts:ESCAPED':
         "it is the set Rust's `escape_debug` escapes, of which `Cc` is one category among several, read in one pattern over a text",
     'packages/ts/xml/src/decode.ts:character':
         'it is the range of a numeric reference that HTML reads as Windows-1252, which is no question of a control',
@@ -689,7 +689,7 @@ test('a control character is told by bytes alone', () => {
     expect(tells).toContain(CONTROL_TELLER);
     expect(
         tells.filter((label) => label !== CONTROL_TELLER && !(label in CONTROL_OTHERS)),
-        'tell a control character with `isControl` or `holdsControl` of @nightworksio/lunarlight-bytes',
+        'tell a control character with `isControl` or `holdsControl` of @nightworksio/lunarlight-shared',
     ).toEqual([]);
     expect(
         Object.keys(CONTROL_OTHERS).filter((label) => !tells.includes(label)),

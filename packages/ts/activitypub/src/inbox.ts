@@ -40,7 +40,7 @@
 // changed its key since: fetch it again before the delivery is refused, unless it was fetched a
 // moment ago.
 
-import { type Bytes, lower, trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, lower, trimmedWhite, utf8 } from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { Parts } from '@nightworksio/lunarlight-crypto';
 import { type Headers, type HttpRequest, headerValues } from '@nightworksio/lunarlight-http';

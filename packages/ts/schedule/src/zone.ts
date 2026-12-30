@@ -6,7 +6,11 @@
 // says. The conversion is left to the zone's rules as the time zone database writes them, never to
 // arithmetic on an offset, which would be an hour wrong for half of every year.
 
-import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, secondInDate } from '@nightworksio/lunarlight-bytes';
+import {
+    EARLIEST_TIMESTAMP,
+    LATEST_TIMESTAMP,
+    secondInDate,
+} from '@nightworksio/lunarlight-shared';
 
 import { FIRST_YEAR, LAST_YEAR, type Wall, fromSeconds, real, seconds } from './calendar.ts';
 

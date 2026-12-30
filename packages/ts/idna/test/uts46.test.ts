@@ -2,7 +2,7 @@
 // hold through `secret`: each check of a label an A-label writes, alone.
 import { expect, test } from 'vitest';
 
-import { points, punycode } from '@nightworksio/lunarlight-bytes';
+import { points, punycode } from '@nightworksio/lunarlight-shared';
 
 import { failures } from '../../tools/vectors.ts';
 import { keptAsAscii } from '../src/index.ts';

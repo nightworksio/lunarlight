@@ -8,7 +8,7 @@
 // control character but the tab is no part of a text RFC 5545 reads, so it is left out rather than
 // written for a reader to trip on.
 
-import { widthOf } from '@nightworksio/lunarlight-bytes';
+import { widthOf } from '@nightworksio/lunarlight-shared';
 
 /** The most octets of UTF-8 a written line holds, its line end not counted, as RFC 5545 asks. */
 export const MOST_LINE_OCTETS = 75;

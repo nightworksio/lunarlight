@@ -1,6 +1,6 @@
 // An SMTP server's replies, read from the bytes it sends as they arrive (RFC 5321 §4.2).
 
-import { joined, lossy } from '@nightworksio/lunarlight-bytes';
+import { joined, lossy } from '@nightworksio/lunarlight-shared';
 
 import { MailError } from './error.ts';
 

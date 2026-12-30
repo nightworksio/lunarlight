@@ -2,7 +2,7 @@
 // recurrence on the wall clock of its start, its exceptions and overrides applied, within a bound
 // of work. Instants are seconds from 1970 here, and wall clocks the same as if they were UTC's.
 
-import { asSecond, epochNanos, nanosAt, secondBefore } from '@nightworksio/lunarlight-bytes';
+import { asSecond, epochNanos, nanosAt, secondBefore } from '@nightworksio/lunarlight-shared';
 
 import { IcalError } from './error.ts';
 import { EVENT, Event, type Range, type Rdate } from './event.ts';

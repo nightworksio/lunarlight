@@ -4,7 +4,7 @@
 // and the info `sealingInfo` writes, which names the cipher where it is not AES-256-GCM. So each
 // value has a key of its own, and no count of values under one shared key nears GCM's bound.
 
-import { type Bytes, HOST_RANDOM, type Random } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, HOST_RANDOM, type Random } from '@nightworksio/lunarlight-shared';
 import {
     type Cipher,
     CryptoError,

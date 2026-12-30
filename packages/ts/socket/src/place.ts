@@ -2,7 +2,7 @@
 // a client dials the host and port and writes the path, a host that upgrades a request itself asks
 // for the web URL, and a policy judges that web URL, so each takes the URL from here.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 import { hostAndPort } from '@nightworksio/lunarlight-http';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import { SecretText } from '@nightworksio/lunarlight-secret';

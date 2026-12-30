@@ -27,7 +27,7 @@
 // or a tab right after its header, which a reader takes for its first line or refuses. Such a text
 // is written as any other is.
 
-import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { trimmedEnd } from '@nightworksio/lunarlight-shared';
 
 import { stands } from './spell.ts';
 

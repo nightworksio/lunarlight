@@ -2,7 +2,7 @@
 
 Cron expressions and quiet hours read on the wall clock of a time zone, the
 nights the clocks change included, as the Rust crate `lunarlight-schedule`
-reads them. Pure TypeScript, with `@nightworksio/lunarlight-bytes`,
+reads them. Pure TypeScript, with `@nightworksio/lunarlight-shared`,
 `@nightworksio/lunarlight-calendar` and `@nightworksio/lunarlight-clock`; a
 zone is its name in the IANA time zone database, read through `Intl`, which
 Workers have.

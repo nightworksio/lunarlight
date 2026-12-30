@@ -10,7 +10,7 @@
 // keep a different one.
 
 import type { MediaReading } from '@nightworksio/lunarlight-http';
-import { type Bytes, Limits as BytesLimits, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, Limits as BytesLimits, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     type Json,
     type JsonError,

@@ -10,7 +10,7 @@
 // as the edits before left it. So what an edit does is said once, here: the document answers the
 // bytes it replaces, and the session makes it.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 
 import { Edits } from './edits.ts';
 import { JsonError, type Reason } from './error.ts';

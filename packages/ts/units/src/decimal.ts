@@ -3,7 +3,7 @@
 // It is read as it is written, and not through a double, so `2500.5` milliseconds is 2.5005 seconds
 // exactly and `0.1` seconds a tenth of one, as the Rust crate's `time::decimal` reads it.
 
-import { longerThan } from '@nightworksio/lunarlight-bytes';
+import { longerThan } from '@nightworksio/lunarlight-shared';
 
 import { type TimeUnit, millisecondsOf } from './time.ts';
 

@@ -3,7 +3,7 @@
 // A header's value is a `SecretText`, so a secret in it is redacted wherever it is shown. A caller
 // may still give an `Authorization` as plain text, and that is shown nowhere either: by its
 // header's name it is known for a credential. What says how it is sent, such as `Bearer `, stays.
-import { isWhite, lower, trimmedWhite } from '@nightworksio/lunarlight-bytes';
+import { isWhite, lower, trimmedWhite } from '@nightworksio/lunarlight-shared';
 import {
     REDACTED,
     REDACTED_PREFIX,

@@ -10,7 +10,7 @@
 // counted in characters, which is what rustfmt counts for every character
 // a terminal shows one column wide.
 
-import { byUnits } from '@nightworksio/lunarlight-bytes';
+import { byUnits } from '@nightworksio/lunarlight-shared';
 
 import { width } from './layout.ts';
 

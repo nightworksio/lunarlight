@@ -1,5 +1,5 @@
 import { inspect } from 'node:util';
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { hex } from '@nightworksio/lunarlight-encoding';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { expect, test, vi } from 'vitest';

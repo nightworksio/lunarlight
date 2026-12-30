@@ -4,7 +4,7 @@
 // package reads the text first and refuses such a one, as the Rust crate's `lunarlight-json` does,
 // and the value is then read as serde_json reads it.
 
-import { jsonTree, textOf } from '@nightworksio/lunarlight-bytes';
+import { jsonTree, textOf } from '@nightworksio/lunarlight-shared';
 import { JsonError, Limits, parseUnique } from '@nightworksio/lunarlight-json';
 
 /**

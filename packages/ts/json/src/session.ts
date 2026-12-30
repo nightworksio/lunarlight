@@ -19,7 +19,7 @@
 // each byte of it was in the text as it was given, and lets go of the rest. A caller turns that off
 // with `compaction` false.
 
-import { joined, lossy, same, utf8 } from '@nightworksio/lunarlight-bytes';
+import { joined, lossy, same, utf8 } from '@nightworksio/lunarlight-shared';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import type { Document } from './document.ts';

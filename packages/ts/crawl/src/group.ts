@@ -1,6 +1,6 @@
 // The groups of a robots.txt, and whom each names.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 
 /** Whom a `User-agent` line names: `*`, every crawler no group names, or a product token. */
 export type Name = { readonly star: true } | { readonly product: string };

@@ -1,6 +1,6 @@
 // A report, written for a person and for a GitHub Actions run. What a report says is the same in
 // each, and in its JSON: only who reads it differs.
-import { isControl } from '@nightworksio/lunarlight-bytes';
+import { isControl } from '@nightworksio/lunarlight-shared';
 import { isFormat, shownLines } from '@nightworksio/lunarlight-shown';
 
 import type { Status } from './finding.ts';

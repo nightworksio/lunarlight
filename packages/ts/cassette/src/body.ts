@@ -1,4 +1,4 @@
-import { numbered } from '@nightworksio/lunarlight-bytes';
+import { numbered } from '@nightworksio/lunarlight-shared';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 /** Why a body is not in the cassette, as the format spells it. */

@@ -10,7 +10,7 @@ import * as webhook from '@nightworksio/lunarlight-webhook';
 export { ModuleRequired } from '@nightworksio/lunarlight-handoff';
 export { session, token, webauthn, webhook };
 // What a key, a secret, a clock and random bytes are made of, which the packages of sign-in take.
-export * as bytes from '@nightworksio/lunarlight-bytes';
+export * as shared from '@nightworksio/lunarlight-shared';
 export * as clock from '@nightworksio/lunarlight-clock';
 export * as crypto from '@nightworksio/lunarlight-crypto';
 export * as secret from '@nightworksio/lunarlight-secret';

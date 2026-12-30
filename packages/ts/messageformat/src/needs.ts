@@ -1,5 +1,5 @@
 // The arguments a message needs: by name, what it takes each for, and where it first needs it.
-import { byBytes } from '@nightworksio/lunarlight-bytes';
+import { byBytes } from '@nightworksio/lunarlight-shared';
 
 import type { Annotation, Expression, Operand, Pattern, Setting, Tree } from './tree.ts';
 

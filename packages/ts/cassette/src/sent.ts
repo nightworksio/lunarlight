@@ -1,4 +1,4 @@
-import { numbered, upper } from '@nightworksio/lunarlight-bytes';
+import { numbered, upper } from '@nightworksio/lunarlight-shared';
 import { withoutCredentials } from '@nightworksio/lunarlight-problem';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 

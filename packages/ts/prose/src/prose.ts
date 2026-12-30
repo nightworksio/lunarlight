@@ -1,6 +1,6 @@
 // Whether a text is prose or a token.
 
-import { trimmedWhite, widthOf } from '@nightworksio/lunarlight-bytes';
+import { trimmedWhite, widthOf } from '@nightworksio/lunarlight-shared';
 
 import { isEmail, isUrl } from './address.ts';
 import { isCssClasses } from './classes.ts';

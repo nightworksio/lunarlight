@@ -5,7 +5,7 @@
 // refuses to read (TS2456), so it is written as `unknown`, as PHP writes `mixed` where it cannot
 // say one.
 
-import { byBytes } from '@nightworksio/lunarlight-bytes';
+import { byBytes } from '@nightworksio/lunarlight-shared';
 import type { Constant } from '@nightworksio/lunarlight-schema';
 
 import { literal } from '../literal.ts';

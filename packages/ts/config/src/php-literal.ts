@@ -4,7 +4,7 @@
 // or `${`, so that it says what the program makes of it when it runs: here, nothing. Neither does
 // one whose escapes make bytes that are not UTF-8.
 
-import { isControl, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { isControl, textOf, utf8 } from '@nightworksio/lunarlight-shared';
 
 /** @internal The quotes a string is written in. */
 export type Quote = "'" | '"';

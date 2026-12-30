@@ -5,7 +5,7 @@
 // ignored, never half-read. Reading takes time linear in the text, and a key written again takes
 // the place of the value it had, which a `Map` keeps where it first stood.
 
-import { isDigit, lossy, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { isDigit, lossy, textOf, utf8 } from '@nightworksio/lunarlight-shared';
 import { fromLenientBase64 } from '@nightworksio/lunarlight-encoding';
 
 /**

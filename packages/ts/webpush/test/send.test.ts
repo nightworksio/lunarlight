@@ -1,6 +1,6 @@
 // What the vectors cannot hold of a push: the order things are checked in, the ports that refuse,
 // and that a sender never shows its private key.
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import {
     Compact,

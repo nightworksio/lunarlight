@@ -3,7 +3,7 @@
 // with `stringToVariant`, and `variantToString` with `iniEscapedString` and `iniEscapedStringList`.
 // A JavaScript string is UTF-16, as the text Qt works on is, so a value is read a unit at a time.
 
-import { lower, trimmedEnd, trimmedWhite, upperHex } from '@nightworksio/lunarlight-bytes';
+import { lower, trimmedEnd, trimmedWhite, upperHex } from '@nightworksio/lunarlight-shared';
 
 /** What an {@link IniValue} is. */
 export type IniKind = 'text' | 'list' | 'bytes' | 'rect' | 'size' | 'point' | 'invalid' | 'kept';

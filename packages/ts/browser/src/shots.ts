@@ -1,7 +1,7 @@
 // The run: for each page of a plan a tab of its own, the page loaded, measured and captured, as the
 // Rust crate's `shots` module does, over the seam both protocols answer.
 
-import { millisLater, millisOf } from '@nightworksio/lunarlight-bytes';
+import { millisLater, millisOf } from '@nightworksio/lunarlight-shared';
 
 import type { Address } from './address.ts';
 import { BidiWire } from './bidi.ts';

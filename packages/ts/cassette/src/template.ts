@@ -1,4 +1,4 @@
-import { longerThan } from '@nightworksio/lunarlight-bytes';
+import { longerThan } from '@nightworksio/lunarlight-shared';
 
 /**
  * The most bytes of UTF-8 of a path template that are read, as `lunarlight-http` reads one. An

@@ -9,7 +9,10 @@
 // time: a value forgotten to save memory is a value that is written. Past a count the caller
 // chose, that is said once instead.
 
-import { EARLIEST_TIMESTAMP_MILLIS, LATEST_TIMESTAMP_MILLIS } from '@nightworksio/lunarlight-bytes';
+import {
+    EARLIEST_TIMESTAMP_MILLIS,
+    LATEST_TIMESTAMP_MILLIS,
+} from '@nightworksio/lunarlight-shared';
 import { type Clock, systemClock } from '@nightworksio/lunarlight-clock';
 import type { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 

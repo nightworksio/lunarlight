@@ -1,7 +1,7 @@
 // A value at a path of a JSON file, read and set as the json package reads and edits one: a step is a
 // key of an object, or the index of an item where the path has reached an array.
 
-import { columnOf, stepIndex, utf8 } from '@nightworksio/lunarlight-bytes';
+import { columnOf, stepIndex, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     DEPTH,
     type Document,

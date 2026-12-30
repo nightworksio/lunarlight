@@ -1,6 +1,6 @@
 // The data of an event: a value of JSON, a text or bytes.
 
-import { textOf, utf8, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { textOf, utf8, wellFormed } from '@nightworksio/lunarlight-shared';
 import { type JsonError, type Node, parseUnique } from '@nightworksio/lunarlight-json';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 

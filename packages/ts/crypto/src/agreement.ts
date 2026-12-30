@@ -1,7 +1,7 @@
 // The keys of an elliptic curve Diffie-Hellman agreement on P-256, and what Web Push hands a sender
 // of a subscription: the browser's point, `p256dh`, and its `auth` secret.
 
-import type { Bytes } from '@nightworksio/lunarlight-bytes';
+import type { Bytes } from '@nightworksio/lunarlight-shared';
 import { HoldsSecret, type Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { base64url, fromBase64url } from '@nightworksio/lunarlight-encoding';
 import { type Message, type Said, type Says, messageOf } from '@nightworksio/lunarlight-said';

@@ -1,6 +1,6 @@
 // The lines of a text, indexed once and asked many times.
 
-import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, utf8 } from '@nightworksio/lunarlight-shared';
 
 import { LinesError } from './error.ts';
 import { Position, type Unit, continues, counted, weight } from './position.ts';

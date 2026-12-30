@@ -17,7 +17,7 @@ import {
     numbered,
     type Random,
     utf8,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import {
     Credential,
     type HttpRequest,

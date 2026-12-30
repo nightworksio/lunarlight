@@ -1,5 +1,5 @@
 // A translated message that was read, its arguments and what is wrong with it.
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { Tag } from '@nightworksio/lunarlight-locale';
 
 import { MOST_DEPTH } from './bounds.ts';

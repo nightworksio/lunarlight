@@ -1,6 +1,6 @@
 // How much of a page is read, how deep, and how far its data is walked.
 
-import { counts } from '@nightworksio/lunarlight-bytes';
+import { counts } from '@nightworksio/lunarlight-shared';
 import { Limits as JsonLimits } from '@nightworksio/lunarlight-json';
 
 /**

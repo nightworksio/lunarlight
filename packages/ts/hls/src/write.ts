@@ -11,7 +11,7 @@
 // for a variable, or hold half of a character that no UTF-8 can is refused, since the playlist it
 // makes says something the caller did not write.
 
-import { holdsControl, joined, lossy, utf8, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { holdsControl, joined, lossy, utf8, wellFormed } from '@nightworksio/lunarlight-shared';
 
 import { PlaylistError } from './error.ts';
 import type { Address, Role } from './playlist.ts';

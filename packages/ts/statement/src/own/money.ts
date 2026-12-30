@@ -1,6 +1,6 @@
 // An amount in whole minor units of its currency, never a float.
 
-import { upper } from '@nightworksio/lunarlight-bytes';
+import { upper } from '@nightworksio/lunarlight-shared';
 
 import type { Money } from '../statement.ts';
 

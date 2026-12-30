@@ -1,6 +1,6 @@
 import { inspect } from 'node:util';
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { expect, test } from 'vitest';
 
 import { thrown } from '../../tools/thrown.ts';

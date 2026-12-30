@@ -1,4 +1,4 @@
-import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, utf8 } from '@nightworksio/lunarlight-shared';
 import { hex } from '@nightworksio/lunarlight-encoding';
 import { expect, test, vi } from 'vitest';
 

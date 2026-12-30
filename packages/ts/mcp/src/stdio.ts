@@ -4,7 +4,7 @@
 // line from its standard output. A message holds no line end of its own. Nothing here reads or
 // writes: the host hands over the bytes it read, and writes the lines it is given.
 
-import { joined, textOf } from '@nightworksio/lunarlight-bytes';
+import { joined, textOf } from '@nightworksio/lunarlight-shared';
 import { RPC_FAILURES, rpcReply } from '@nightworksio/lunarlight-json';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 

@@ -8,7 +8,7 @@
 // (<https://docs.gitlab.com/api/commits/#create-a-commit-with-multiple-files-and-actions>).
 // GitHub's GraphQL API takes neither: `createCommitOnBranch` commits as the token's account.
 
-import { longerThan } from '@nightworksio/lunarlight-bytes';
+import { longerThan } from '@nightworksio/lunarlight-shared';
 
 import type { Members } from './body.ts';
 import { ForgeError } from './error.ts';

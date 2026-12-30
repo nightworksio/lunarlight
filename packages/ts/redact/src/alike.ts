@@ -7,7 +7,7 @@
 // moment. The same holds inside a string that holds JSON, which a service writes where it stores a
 // document of its own.
 
-import { JSON_DEPTH, isWellFormed } from '@nightworksio/lunarlight-bytes';
+import { JSON_DEPTH, isWellFormed } from '@nightworksio/lunarlight-shared';
 
 import { Comparison } from './comparison.ts';
 import { type Compares, alikeOf } from './wasm.ts';

@@ -8,7 +8,7 @@
 // proto3 has it, but for a field of a `oneof` or one marked `optional`, whose presence is what it
 // says.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 
 import type { Attribute, Held } from './attribute.ts';
 import { spanFlags } from './json.ts';

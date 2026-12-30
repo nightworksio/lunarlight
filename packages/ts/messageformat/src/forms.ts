@@ -11,7 +11,7 @@
 // A count and a value are 64-bit unsigned numbers, as C's `unsigned long` is where it has 64 bits:
 // `+`, `-` and `*` wrap around.
 import type { Tag } from '@nightworksio/lunarlight-locale';
-import { lineAt, lossy, lower, MOST_U64 } from '@nightworksio/lunarlight-bytes';
+import { lineAt, lossy, lower, MOST_U64 } from '@nightworksio/lunarlight-shared';
 import { Place } from '@nightworksio/lunarlight-lines';
 
 import { EVALUATED_DEPTH, MOST_FORMS, MOST_FORMS_BYTES, MOST_NODES, MOST_OPEN } from './bounds.ts';

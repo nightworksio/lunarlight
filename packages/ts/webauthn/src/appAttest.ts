@@ -21,7 +21,7 @@
 // extensions follow, and each is answered where it is written. An app for macOS, named by its
 // code-signing requirement, is not read: no App ID a check takes is written as one.
 
-import { joined, same, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { joined, same, sha256, utf8 } from '@nightworksio/lunarlight-shared';
 import { Document, type Item } from '@nightworksio/lunarlight-cbor';
 import { type Verify, x509 } from '@nightworksio/lunarlight-crypto';
 import { verify as verified } from '@nightworksio/lunarlight-crypto-rustcrypto';

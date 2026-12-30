@@ -5,7 +5,7 @@
 
 import * as auth from '@nightworksio/lunarlight-auth';
 
-const { bytes, clock, crypto, requireModule, secret, session, signing, token, webauthn, webhook } =
+const { clock, crypto, requireModule, secret, session, shared, signing, token, webauthn, webhook } =
     auth;
 
 /** A moment every check that reads a clock is stopped at. */
@@ -49,7 +49,7 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
         const names = namesOf(auth);
         holds(
             names ===
-                'ENGINES ModuleRequired bytes clock crypto requireExports requireModule secret session signing token webauthn webhook whyNot',
+                'ENGINES ModuleRequired clock crypto requireExports requireModule secret session shared signing token webauthn webhook whyNot',
             `it exports ${names}`,
         );
         holds(
@@ -143,7 +143,7 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
             userVerification: 'required',
         });
         const begun = party.beginRegistration(AT, {
-            id: bytes.utf8('user-1'),
+            id: shared.utf8('user-1'),
             name: 'user@example.org',
             displayName: 'User',
         });
@@ -165,7 +165,7 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
         const half = (await signing.publicOf(key)).material();
         holds(half.kind === 'ed25519', 'the public half is no Ed25519 key');
         const raw = half.kind === 'ed25519' ? btoa(String.fromCodePoint(...half.key)) : '';
-        const body = bytes.utf8('{"asked":"a thing"}');
+        const body = shared.utf8('{"asked":"a thing"}');
         const headers = await webhook.sign(
             'standard_webhooks_asymmetric',
             new webhook.PrivateKey(pemOf(key), 'endpoint-1'),
@@ -180,7 +180,7 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
         const refused = await webhook
             .verify('standard_webhooks_asymmetric', {
                 ...delivery,
-                body: bytes.utf8('{"asked":"another"}'),
+                body: shared.utf8('{"asked":"another"}'),
                 keys: [{ secret: new secret.Secret(`whpk_${raw}`, 'SENDER'), id: 'endpoint-1' }],
             })
             .then(() => false)
@@ -203,8 +203,8 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
             await globalThis.crypto.subtle.exportKey('pkcs8', pair.privateKey),
         );
         const key = crypto.PrivateKey.fromPkcs8(secret.SecretBytes.named('OIDC_KEY', der));
-        const header = bytes.utf8(crypto.jwtHeader('RsaPkcs1Sha256', 'key-1'));
-        const payload = bytes.utf8('{"iss":"https://example.org","sub":"user-1"}');
+        const header = shared.utf8(crypto.jwtHeader('RsaPkcs1Sha256', 'key-1'));
+        const payload = shared.utf8('{"iss":"https://example.org","sub":"user-1"}');
         const jwt = await crypto.sign(signing.sign, 'RsaPkcs1Sha256', key, header, payload);
         const [first, second, third, ...rest] = jwt.expose().split('.');
         holds(third !== undefined && rest.length === 0, 'the token is not three parts');
@@ -214,7 +214,7 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
         const held = await signing.verify(
             'RsaPkcs1Sha256',
             half,
-            bytes.utf8(`${first}.${second}`),
+            shared.utf8(`${first}.${second}`),
             signature ?? new Uint8Array(),
         );
         holds(held, 'the signature does not hold under the public half');

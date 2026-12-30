@@ -1,6 +1,6 @@
 // A `VEVENT`: something that happens at a time, read into its parts and written from them.
 
-import { upper } from '@nightworksio/lunarlight-bytes';
+import { upper } from '@nightworksio/lunarlight-shared';
 
 import { ALARM, Alarm } from './alarm.ts';
 import { IcalError } from './error.ts';

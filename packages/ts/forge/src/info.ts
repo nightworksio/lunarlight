@@ -5,7 +5,7 @@
 // what it did not say is told from what it said is not so: a filter that asks whether a repository
 // is archived must not read silence as no.
 
-import { byBytes } from '@nightworksio/lunarlight-bytes';
+import { byBytes } from '@nightworksio/lunarlight-shared';
 import type { Node } from '@nightworksio/lunarlight-json';
 
 import type { Forge } from './forge.ts';

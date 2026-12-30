@@ -1,7 +1,7 @@
 // What CLDR calls a language, in English and in that language, and the language a name is of, from
 // `names.txt` in `data.ts`, whose lines the data README describes. Each line is taken apart the
 // first time it is asked for, and kept.
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 
 import { line } from './cldr.ts';
 import { NAMES } from './data.ts';

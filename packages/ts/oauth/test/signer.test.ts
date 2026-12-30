@@ -1,4 +1,4 @@
-import { lossy } from '@nightworksio/lunarlight-bytes';
+import { lossy } from '@nightworksio/lunarlight-shared';
 import { fromBase64url } from '@nightworksio/lunarlight-encoding';
 import { ALGORITHMS, type Algorithm, KeyError, jwsNameOf } from '@nightworksio/lunarlight-crypto';
 import { Secret } from '@nightworksio/lunarlight-secret';

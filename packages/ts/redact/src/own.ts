@@ -1,4 +1,4 @@
-import { lineAt, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lineAt, lossy, utf8 } from '@nightworksio/lunarlight-shared';
 import { REDACTED } from '@nightworksio/lunarlight-secret';
 
 import { MarkerKey } from './drawn.ts';

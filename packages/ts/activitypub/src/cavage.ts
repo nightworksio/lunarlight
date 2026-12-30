@@ -12,7 +12,7 @@ import {
     trimmedEnd,
     trimmedWhite,
     utf8,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { base64, fromBase64 } from '@nightworksio/lunarlight-encoding';
 import { type Headers, headerValues, split } from '@nightworksio/lunarlight-http';
 import type { Message } from '@nightworksio/lunarlight-said';

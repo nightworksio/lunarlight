@@ -1,4 +1,4 @@
-import { type Bytes } from '@nightworksio/lunarlight-bytes';
+import { type Bytes } from '@nightworksio/lunarlight-shared';
 import { fromHex } from '@nightworksio/lunarlight-encoding';
 import { type Algorithm, type KeyKind, Jwk, PrivateKey } from '@nightworksio/lunarlight-crypto';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';

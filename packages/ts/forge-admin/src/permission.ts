@@ -7,7 +7,7 @@
 //
 // What a GitLab token itself may do is its scopes, which `tokenSelf` reads with the day it expires.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 import {
     type Api,
     type Forge,

@@ -1,4 +1,4 @@
-import { longerThan, textOf as decoded } from '@nightworksio/lunarlight-bytes';
+import { longerThan, textOf as decoded } from '@nightworksio/lunarlight-shared';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';

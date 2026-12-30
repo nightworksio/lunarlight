@@ -16,7 +16,7 @@ import {
     lower,
     trimmed,
     utf8,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { base64 } from '@nightworksio/lunarlight-encoding';
 import {
     type Bare,

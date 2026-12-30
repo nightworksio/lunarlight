@@ -1,6 +1,6 @@
 // The FIDO Metadata Service: its metadata fetched, checked against the revocation lists its
 // certificates name once it is the service's, and asked for again only where it is newer.
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { x509 } from '@nightworksio/lunarlight-crypto';
 import { base64, fromBase64 } from '@nightworksio/lunarlight-encoding';
 import type { HttpRequest, HttpResponse } from '@nightworksio/lunarlight-http';

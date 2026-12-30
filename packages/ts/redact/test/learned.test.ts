@@ -1,6 +1,6 @@
 import { inspect } from 'node:util';
 
-import { LATEST_TIMESTAMP_MILLIS } from '@nightworksio/lunarlight-bytes';
+import { LATEST_TIMESTAMP_MILLIS } from '@nightworksio/lunarlight-shared';
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';

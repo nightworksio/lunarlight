@@ -1,7 +1,7 @@
 // The names a request is asked with: a tag, a branch or a commit as a segment of a path or a value
 // of a query, a number, and a kept comment's marker, each refused where no forge would read it.
 
-import { longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
+import { longerThan, utf8 } from '@nightworksio/lunarlight-shared';
 import { isSegmentValue, percentEncode, percentForm } from '@nightworksio/lunarlight-http';
 
 import { ForgeError } from './error.ts';

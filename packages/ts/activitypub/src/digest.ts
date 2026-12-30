@@ -8,7 +8,7 @@ import {
     same,
     trimmed,
     upper,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { base64, fromBase64 } from '@nightworksio/lunarlight-encoding';
 
 import { type DigestHash, digestBy } from '@nightworksio/lunarlight-crypto';

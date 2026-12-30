@@ -1,7 +1,7 @@
 // The types of a client, written from a schema's model in each language, as the Rust crate's
 // `Generator` writes them.
 
-import { byBytes } from '@nightworksio/lunarlight-bytes';
+import { byBytes } from '@nightworksio/lunarlight-shared';
 import type { Model } from '@nightworksio/lunarlight-schema';
 
 import type { Language } from './escape.ts';

@@ -3,7 +3,7 @@
 YAML a stranger wrote, read within bounds into the values the core schema of
 YAML 1.2 says it holds, as the Rust crate `lunarlight-yaml` reads it: the same
 values, at the same bytes, and the same refusals by the same names. It needs
-`@nightworksio/lunarlight-bytes` and nothing of Node's: it runs in a Worker as
+`@nightworksio/lunarlight-shared` and nothing of Node's: it runs in a Worker as
 it does in Node.
 
 ```ts

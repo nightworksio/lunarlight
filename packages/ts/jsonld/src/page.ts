@@ -7,7 +7,7 @@ import {
     sameAscii,
     trimmed,
     utf8,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { JsonError, type Limits as JsonLimits, parse } from '@nightworksio/lunarlight-json';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 import {

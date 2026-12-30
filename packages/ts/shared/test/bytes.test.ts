@@ -12,7 +12,6 @@ import {
     decoderOf,
     first,
     holdsControl,
-    isLowerHex,
     halves,
     isControl,
     isDigit,
@@ -338,14 +337,6 @@ test('a number is written in hexadecimal with capitals, as wide as it is asked a
     expect(upperHex(0xff, 4)).toBe('00FF');
     expect(upperHex(0xabc, 2)).toBe('ABC');
     expect(upperHex(0, 1)).toBe('0');
-});
-
-test('lower hexadecimal is its sixteen digits alone', () => {
-    expect(isLowerHex('0123456789abcdef')).toBe(true);
-    expect(isLowerHex('')).toBe(true);
-    for (const text of ['A', 'g', '-', '0x1', ' 1', '1 ', '1\n', 'é', '٣']) {
-        expect(isLowerHex(text), text).toBe(false);
-    }
 });
 
 test('a bound is a count: a whole number, and not negative', () => {

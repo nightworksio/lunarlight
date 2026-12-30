@@ -4,7 +4,7 @@
 // it. What is here is what its header and its claims say, held to RFC 8725: the type that names its
 // purpose, the times and the bounds of each.
 
-import { isList, longerThan, lower, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { isList, longerThan, lower, wellFormed } from '@nightworksio/lunarlight-shared';
 
 import {
     MOST_LIFE,

@@ -11,7 +11,7 @@
 // An RSA key is drawn by its size, as its primes are searched for: WebCrypto searches with the
 // host's source and takes none from outside, so such a key is held to its shape, not its bytes.
 
-import { type Bytes, HOST_RANDOM, type Random } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, HOST_RANDOM, type Random } from '@nightworksio/lunarlight-shared';
 import { SecretBytes } from '@nightworksio/lunarlight-secret';
 import {
     ED25519_SEED_LENGTH,

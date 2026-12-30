@@ -1,4 +1,4 @@
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { Message } from '@nightworksio/lunarlight-said';
 import { expect, test } from 'vitest';
 

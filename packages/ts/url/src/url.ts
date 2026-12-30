@@ -2,7 +2,7 @@
 // it by the same standard, with the parts the Rust crate `lunarlight-url` holds told apart where
 // the platform's API runs them together, and its login and query withheld wherever it is shown.
 
-import { longerThan } from '@nightworksio/lunarlight-bytes';
+import { longerThan } from '@nightworksio/lunarlight-shared';
 import type { Said, Says } from '@nightworksio/lunarlight-said';
 import { REDACTED, inspectedAsRedacted, withoutCredentials } from '@nightworksio/lunarlight-secret';
 

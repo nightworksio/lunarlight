@@ -1,8 +1,8 @@
 // The vectors of `vectors/idna/`: a host's name held to the grammar `lunarlight-idna` holds one to,
-// which `bytes`' `hostNameFault` is the one copy of in TypeScript, for this package and every other.
+// which `shared`' `hostNameFault` is the one copy of in TypeScript, for this package and every other.
 import { expect, test } from 'vitest';
 
-import { hostNameFault } from '@nightworksio/lunarlight-bytes';
+import { hostNameFault } from '@nightworksio/lunarlight-shared';
 
 import { vectorsOf } from '../../tools/files.ts';
 import { type Fields, failures, fields, placesNamed, text } from '../../tools/vectors.ts';

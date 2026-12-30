@@ -6,7 +6,7 @@ import {
     holdsControl,
     lower as lowered,
     trimmedWhite,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { dotAtom } from '@nightworksio/lunarlight-ident';
 
 import { ascii, isHostName, wellFormed, whitespace } from './characters.ts';

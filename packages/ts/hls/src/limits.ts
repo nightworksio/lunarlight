@@ -1,6 +1,6 @@
 // How much of a playlist is read, and a rewrite gives back.
 
-import { counts } from '@nightworksio/lunarlight-bytes';
+import { counts } from '@nightworksio/lunarlight-shared';
 
 /** 16 MiB of a playlist, read or written. */
 export const MOST_BYTES: number = 16 * 1024 * 1024;

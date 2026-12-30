@@ -2,7 +2,7 @@
 // folded before a token that would make it longer than RFC 5322 and RFC 2047 allow, and text that
 // is not plain ASCII written as RFC 2047 encoded-words.
 
-import { byteLength, upperHex, utf8 } from '@nightworksio/lunarlight-bytes';
+import { byteLength, upperHex, utf8 } from '@nightworksio/lunarlight-shared';
 
 import type { Mailbox } from './address.ts';
 import { plain } from './characters.ts';

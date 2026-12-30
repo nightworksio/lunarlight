@@ -6,7 +6,7 @@ application comes out, which the application answers by its ticket.
 
 It holds a session as the Rust crate `lunarlight-mcp` does, and the shared
 vectors in `vectors/mcp` hold both to that. It needs
-`@nightworksio/lunarlight-bytes`, `-encoding`, `-http`, `-json`, `-schema`,
+`@nightworksio/lunarlight-shared`, `-encoding`, `-http`, `-json`, `-schema`,
 `-secret` and `-sse`, and nothing of Node's: it runs in a Worker as it does
 in Node.
 

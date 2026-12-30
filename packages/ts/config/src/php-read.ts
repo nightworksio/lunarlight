@@ -5,7 +5,7 @@
 // out when it runs names nothing, and neither do the elements after it with none. Arrays are read
 // on a stack of their own, at most `PHP_MOST_DEPTH` deep.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 
 import { type Quote, said } from './php-literal.ts';
 import { deepest, type Ended, Refusal, Scan } from './php-scan.ts';

@@ -1,7 +1,7 @@
 // What a server offers: its tools, its resources and their templates, and its prompts, each held to
 // the limits as it is given.
 
-import { holdsControl, longerThan } from '@nightworksio/lunarlight-bytes';
+import { holdsControl, longerThan } from '@nightworksio/lunarlight-shared';
 import { parse } from '@nightworksio/lunarlight-json';
 import { Schema, type SchemaError } from '@nightworksio/lunarlight-schema';
 

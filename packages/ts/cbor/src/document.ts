@@ -1,7 +1,7 @@
 // One CBOR item read whole, in one walk over its bytes with a stack of its own, as the Rust crate
 // reads it.
 
-import { bytewise, textOf } from '@nightworksio/lunarlight-bytes';
+import { bytewise, textOf } from '@nightworksio/lunarlight-shared';
 
 import { CborError } from './error.ts';
 import { Limits } from './limits.ts';

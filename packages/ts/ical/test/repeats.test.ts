@@ -2,11 +2,11 @@
 // exact: each instant a repeat is compared at is counted here.
 import { expect, test, vi } from 'vitest';
 
-import type * as bytes from '@nightworksio/lunarlight-bytes';
+import type * as bytes from '@nightworksio/lunarlight-shared';
 
 const compared = vi.hoisted(() => ({ times: 0 }));
 
-vi.mock(import('@nightworksio/lunarlight-bytes'), async (original): Promise<typeof bytes> => {
+vi.mock(import('@nightworksio/lunarlight-shared'), async (original): Promise<typeof bytes> => {
     const real = await original();
     return {
         ...real,

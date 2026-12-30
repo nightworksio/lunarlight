@@ -1,6 +1,6 @@
 // How much a server, a session and a stream take on, as the Rust crate's `Limits` bound them.
 
-import { counts } from '@nightworksio/lunarlight-bytes';
+import { counts } from '@nightworksio/lunarlight-shared';
 import { Limits as JsonLimits } from '@nightworksio/lunarlight-json';
 
 /** Each bound of {@link Limits}, by the name of the method that sets it. */

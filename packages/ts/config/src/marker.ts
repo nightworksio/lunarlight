@@ -1,7 +1,7 @@
 // A file that is wholly the caller's, marked so on its first line with the digest of the rest, as
 // the Rust crate's `Marker` marks one.
 
-import { cut, lineEnd, sha256, trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
+import { cut, lineEnd, sha256, trimmedWhite, utf8 } from '@nightworksio/lunarlight-shared';
 import { hex } from '@nightworksio/lunarlight-encoding';
 
 import { ConfigError } from './error.ts';

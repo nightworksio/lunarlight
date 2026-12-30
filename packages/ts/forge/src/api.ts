@@ -1,7 +1,7 @@
 // A forge's API, what is asked of it beside its repositories, and what a repository is asked to
 // make.
 
-import { longerThan, trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { longerThan, trimmedEnd } from '@nightworksio/lunarlight-shared';
 import {
     Base,
     Credential,

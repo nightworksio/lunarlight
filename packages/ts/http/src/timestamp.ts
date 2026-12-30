@@ -3,11 +3,11 @@
 // A service writes a moment this way in a rate limit's reset, and an API in its answers, so every
 // package that reads one reads it here and reads it alike.
 
-import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, nanosAt } from '@nightworksio/lunarlight-bytes';
+import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, nanosAt } from '@nightworksio/lunarlight-shared';
 import { days } from '@nightworksio/lunarlight-calendar';
 
 // The earliest moment that is read, -009999-01-02T01:59:59Z, and the last second, 9999-12-30T22:00:00Z,
-// are the bounds of the Rust crate's timestamps, held once in `bytes`.
+// are the bounds of the Rust crate's timestamps, held once in `shared`.
 export { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP };
 
 /** The most an offset may be, in seconds: 25:59:59. */

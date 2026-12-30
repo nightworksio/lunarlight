@@ -1,6 +1,6 @@
 // A URL and an email address.
 
-import { cut, lower } from '@nightworksio/lunarlight-bytes';
+import { cut, lower } from '@nightworksio/lunarlight-shared';
 import { dotAtom } from '@nightworksio/lunarlight-ident';
 import { Url } from '@nightworksio/lunarlight-url';
 

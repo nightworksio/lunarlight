@@ -7,7 +7,7 @@
 // checks: an RSA key the crypto package's key says is taken, and an Ed25519 key or signature that
 // a strict check takes.
 
-import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     type Algorithm,
     type KeyKind as Kind,

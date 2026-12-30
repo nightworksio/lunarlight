@@ -1,6 +1,6 @@
 // Where reading a page stopped, and why.
 
-import { RefusedAt } from '@nightworksio/lunarlight-bytes';
+import { RefusedAt } from '@nightworksio/lunarlight-shared';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';

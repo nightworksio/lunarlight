@@ -10,7 +10,7 @@
 // surrogates: the module reads a text as UTF-8, where such a half is U+FFFD, so the package's own
 // code writes it as it is where a spelling keeps it.
 
-import { isWellFormed } from '@nightworksio/lunarlight-bytes';
+import { isWellFormed } from '@nightworksio/lunarlight-shared';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { isBlank } from './bytes.ts';

@@ -2,7 +2,7 @@
 // did not state: a field a format has no place for is nothing, never a guess, and what a format
 // states that the model has no field for is kept by name in `raw`.
 
-import { byBytes } from '@nightworksio/lunarlight-bytes';
+import { byBytes } from '@nightworksio/lunarlight-shared';
 
 import type { Account, Balance, Counterparty, Money, Remark, Statement } from '../statement.ts';
 import type { Day } from './date.ts';

@@ -6,7 +6,7 @@
 // held in upper case, as RFC 5545 reads them in any. Every part is held in a private field, so
 // neither a log of one nor `JSON.stringify` shows what a value says.
 
-import { sameAscii, upper } from '@nightworksio/lunarlight-bytes';
+import { sameAscii, upper } from '@nightworksio/lunarlight-shared';
 import type { Place } from '@nightworksio/lunarlight-lines';
 
 import { escaped, unescaped, unescapedList } from './text.ts';

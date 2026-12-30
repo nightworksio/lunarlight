@@ -14,7 +14,7 @@
  * `moveSettled` what became of it by where the branch is. `branchNamed` holds a branch to be made to the names git gives a branch.
  */
 
-export { same, utf8 } from '@nightworksio/lunarlight-bytes';
+export { same, utf8 } from '@nightworksio/lunarlight-shared';
 export { percentForm } from '@nightworksio/lunarlight-http';
 
 export { type Signed, checkedSigned, signedOnto, unnamed } from '../author.ts';

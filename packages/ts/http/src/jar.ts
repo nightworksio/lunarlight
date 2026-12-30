@@ -15,7 +15,7 @@
 // `co.uk` set from `evil.co.uk` is kept and sent to every site under `co.uk`; a client that keeps
 // cookies by host takes the list.
 
-import { LATEST_TIMESTAMP_MILLIS, lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { LATEST_TIMESTAMP_MILLIS, lower, utf8 } from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 

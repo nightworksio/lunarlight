@@ -10,7 +10,7 @@
 // line of one that is too wide is written under `IGNORE`, which tells
 // Prettier to leave it.
 
-import { cut, lower } from '@nightworksio/lunarlight-bytes';
+import { cut, lower } from '@nightworksio/lunarlight-shared';
 
 import { width } from './layout.ts';
 

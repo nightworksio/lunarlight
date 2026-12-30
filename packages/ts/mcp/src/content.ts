@@ -1,7 +1,7 @@
 // What the application answers a question with: what a tool gave, what a resource holds, and the
 // messages of a prompt.
 
-import { byteLength } from '@nightworksio/lunarlight-bytes';
+import { byteLength } from '@nightworksio/lunarlight-shared';
 import { base64 } from '@nightworksio/lunarlight-encoding';
 import { NewValue } from '@nightworksio/lunarlight-json';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';

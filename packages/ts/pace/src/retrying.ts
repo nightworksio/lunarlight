@@ -1,7 +1,7 @@
 // A sender that sends a request again where it failed in a way that may pass.
 
 import { Jitter } from '@nightworksio/lunarlight-backoff';
-import { type Random, draw } from '@nightworksio/lunarlight-bytes';
+import { type Random, draw } from '@nightworksio/lunarlight-shared';
 import type { Clock, Timer } from '@nightworksio/lunarlight-clock';
 import {
     HttpError,

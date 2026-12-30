@@ -17,7 +17,7 @@
 // also reads the app it names and the phone's root of trust: whether its bootloader is locked and
 // what verified boot found.
 
-import { same } from '@nightworksio/lunarlight-bytes';
+import { same } from '@nightworksio/lunarlight-shared';
 import { type Verify, der } from '@nightworksio/lunarlight-crypto';
 
 import {

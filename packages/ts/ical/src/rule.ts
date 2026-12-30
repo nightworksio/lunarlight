@@ -1,7 +1,7 @@
 // A recurrence rule, `RRULE`, read strictly and written in one spelling, as the Rust crate reads
 // and writes one.
 
-import { upper } from '@nightworksio/lunarlight-bytes';
+import { upper } from '@nightworksio/lunarlight-shared';
 
 import { IcalError } from './error.ts';
 import { type When, bareWhen, number, writtenBare } from './value.ts';

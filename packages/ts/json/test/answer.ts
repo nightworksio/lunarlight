@@ -5,7 +5,7 @@
 // a `parse/` one does, or its bytes as one object where it asks so, and an `rpc/requests/` or
 // `rpc/answers/` case holds a text alone, so `workerd.ts` hands each over with its kind.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { fromBase64 } from '@nightworksio/lunarlight-encoding';
 import { readTimeUnit } from '@nightworksio/lunarlight-units';
 

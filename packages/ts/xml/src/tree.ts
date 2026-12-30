@@ -12,7 +12,7 @@
 // (`open.ts`), so no tag costs the depth: a loop here closes an element each time round, and an
 // element closes once.
 
-import { lossy, sameAscii } from '@nightworksio/lunarlight-bytes';
+import { lossy, sameAscii } from '@nightworksio/lunarlight-shared';
 
 import { firstSaid } from './decode.ts';
 import { XmlError } from './error.ts';

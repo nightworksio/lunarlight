@@ -8,7 +8,7 @@
 // (<https://docs.gitlab.com/api/jobs/#retrieve-job-with-a-job-token>), so a GitLab job token is
 // asked there.
 
-import { longerThan } from '@nightworksio/lunarlight-bytes';
+import { longerThan } from '@nightworksio/lunarlight-shared';
 import {
     type Api,
     type Flow,

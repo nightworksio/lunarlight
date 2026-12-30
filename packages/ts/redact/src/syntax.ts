@@ -4,7 +4,7 @@
 // look-around, and classes that are ASCII. Anything else is refused rather than read as
 // something near it.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 
 import { type Like, anyOf, members, noneOf } from './bytes.ts';
 

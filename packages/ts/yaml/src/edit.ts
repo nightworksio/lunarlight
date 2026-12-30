@@ -10,7 +10,7 @@
 // events are those of the old text but for the ones the edit says it writes. A slip in where its
 // characters are placed, which would change another value with it, is refused as `layout`.
 
-import { firstLineEnd, stepIndex, utf8, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { firstLineEnd, stepIndex, utf8, wellFormed } from '@nightworksio/lunarlight-shared';
 
 import { block } from './block.ts';
 import type { Document } from './document.ts';

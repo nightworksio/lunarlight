@@ -24,7 +24,7 @@
 // a contract kept as a file for each type reads as the types it holds. A reference to a named type
 // is a `named` type, and the comparison of two models compares each named type once.
 
-import { isList } from '@nightworksio/lunarlight-bytes';
+import { isList } from '@nightworksio/lunarlight-shared';
 
 /** A value of a closed set: `null`, a boolean, a number as the schema writes it, or a string. */
 export type Constant =

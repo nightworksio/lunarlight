@@ -11,7 +11,7 @@
 // read before, and in `full` all a release and a tag say, so a caller may ask a light batch of every
 // repository and a full one of those that hold one it has not read.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 import {
     type Api,
     type Flow,

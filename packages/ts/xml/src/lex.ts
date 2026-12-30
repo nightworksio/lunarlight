@@ -5,7 +5,7 @@
 // tokens lie end to end and cover every byte. What state the tokenizer is in, raw text or markup,
 // is the tree's to say: it is the element just opened that decides it.
 
-import { lossy, sameAscii } from '@nightworksio/lunarlight-bytes';
+import { lossy, sameAscii } from '@nightworksio/lunarlight-shared';
 
 import { unescape } from './decode.ts';
 import { XmlError } from './error.ts';

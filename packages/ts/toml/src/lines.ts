@@ -1,7 +1,7 @@
 // A file held to its bounds, as the Rust crate holds one: a line ends at `\n`, and a text that ends
 // in a line end has no empty line after it.
 
-import { bytesBefore, first, longerThan, placed, utf8 } from '@nightworksio/lunarlight-bytes';
+import { bytesBefore, first, longerThan, placed, utf8 } from '@nightworksio/lunarlight-shared';
 
 import { TomlError } from './error.ts';
 import type { Bounds } from './limits.ts';

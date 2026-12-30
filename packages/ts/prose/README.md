@@ -44,4 +44,4 @@ one character at a time is asked whether it is a letter.
 
 URLs are read by `@nightworksio/lunarlight-url`, the words of an
 identifier are found by `@nightworksio/lunarlight-named`, and white
-space is that of `@nightworksio/lunarlight-bytes`.
+space is that of `@nightworksio/lunarlight-shared`.

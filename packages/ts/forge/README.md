@@ -17,7 +17,7 @@ and reads the answers, so any HTTP client sends them.
 
 It reads every answer as the Rust crate `lunarlight-forge` does, and the
 shared vectors in `vectors/forge` hold both to that. It needs
-`@nightworksio/lunarlight-bytes`, `-calendar`, `-crypto`, `-http`, `-json`,
+`@nightworksio/lunarlight-shared`, `-calendar`, `-crypto`, `-http`, `-json`,
 `-problem`, `-secret` and `-units`, and nothing of Node's: it runs in a Worker
 as it does in Node.
 

@@ -10,7 +10,7 @@ import {
     trimmed,
     trimmedEnd,
     utf8,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { without } from '@nightworksio/lunarlight-lines';
 
 import { ConfigError } from './error.ts';

@@ -6,7 +6,7 @@ import {
     lineAt,
     type Placed as Place,
     utf8,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import type { JsonError } from '@nightworksio/lunarlight-json';
 import { Message, type Said, type Says, messageOf } from '@nightworksio/lunarlight-said';
 import { TomlError } from '@nightworksio/lunarlight-toml';

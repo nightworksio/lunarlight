@@ -1,4 +1,4 @@
-import { byBytes } from '@nightworksio/lunarlight-bytes';
+import { byBytes } from '@nightworksio/lunarlight-shared';
 
 /**
  * Which rule fired, and how often.

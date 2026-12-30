@@ -1,7 +1,7 @@
 // A pattern a configuration writes for a bot's title, read as the Rust crate `lunarlight-version`
 // reads it, whose `pattern` module says why each rule is as it is; and the size of a bump.
 
-import { longerThan, lower, MOST_U64 } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower, MOST_U64 } from '@nightworksio/lunarlight-shared';
 import { Glob, Options } from '@nightworksio/lunarlight-glob';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 

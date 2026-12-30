@@ -1,6 +1,6 @@
 // A public key, read from the forms it is published in and written back.
 
-import { type Bytes, longerThan, same } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, longerThan, same } from '@nightworksio/lunarlight-shared';
 import { CborError, Document, type Entries, Limits } from '@nightworksio/lunarlight-cbor';
 import { base64url } from '@nightworksio/lunarlight-encoding';
 

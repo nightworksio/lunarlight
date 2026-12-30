@@ -1,7 +1,7 @@
 // A name of ASCII as UTS #46 reads it, where its reading maps nothing: what the Rust crate's
 // `to_ascii` checks of a name that is written as DNS writes one already.
 
-import { fromPunycode, points, punycode } from '@nightworksio/lunarlight-bytes';
+import { fromPunycode, points, punycode } from '@nightworksio/lunarlight-shared';
 
 import { ACE, ascii, bidiDomain, joiners } from './label.ts';
 import { normalized, textOf } from './normal.ts';

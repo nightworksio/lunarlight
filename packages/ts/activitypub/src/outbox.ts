@@ -18,7 +18,7 @@
 // sent without one and the client writes it from the URL, as every client does.
 
 import type { Clock } from '@nightworksio/lunarlight-clock';
-import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lossy, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     type Bare,
     type HttpRequest,

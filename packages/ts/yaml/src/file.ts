@@ -1,7 +1,7 @@
 // A YAML file, edited a value at a time with every other byte as it was, as the Rust crate's `Yaml`
 // edits one.
 
-import { stepIndex, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { stepIndex, wellFormed } from '@nightworksio/lunarlight-shared';
 
 import { type Document, type Node, Sequence } from './document.ts';
 import { edited, refusal } from './edit.ts';

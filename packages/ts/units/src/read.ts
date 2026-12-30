@@ -4,7 +4,7 @@ import {
     MOST_I64,
     trimmedAscii,
     trimmedEnd,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { nearest } from '@nightworksio/lunarlight-named';
 
 import { UnitsError } from './error.ts';

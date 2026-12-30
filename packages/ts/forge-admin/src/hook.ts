@@ -6,7 +6,7 @@
 // events by their own names; GitLab writes a flag for each kind of event, which is read as the
 // name of each flag that is on.
 
-import { byUnits, utf8 } from '@nightworksio/lunarlight-bytes';
+import { byUnits, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     Create,
     type Forge,

@@ -1,4 +1,4 @@
-import { lossy } from '@nightworksio/lunarlight-bytes';
+import { lossy } from '@nightworksio/lunarlight-shared';
 import { expect, test } from 'vitest';
 
 import { Redactor, shapes } from '../src/index.ts';

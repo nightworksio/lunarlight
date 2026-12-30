@@ -1,6 +1,6 @@
 // How much a schema and a check may take on.
 
-import { counts } from '@nightworksio/lunarlight-bytes';
+import { counts } from '@nightworksio/lunarlight-shared';
 import { Limits as JsonLimits } from '@nightworksio/lunarlight-json';
 
 /** The most bytes of each document, a schema or a value checked: a mebibyte, as `json` reads. */

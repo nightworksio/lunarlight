@@ -1,7 +1,7 @@
 // The JSON event format: one event as an object, and a batch as an array of them (CloudEvents'
 // JSON format, sections 3 and 4).
 
-import { textOf } from '@nightworksio/lunarlight-bytes';
+import { textOf } from '@nightworksio/lunarlight-shared';
 import { base64, fromBase64 } from '@nightworksio/lunarlight-encoding';
 import { type Node, parseUnique, quoted } from '@nightworksio/lunarlight-json';
 

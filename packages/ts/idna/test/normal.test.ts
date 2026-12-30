@@ -2,7 +2,7 @@
 // what a mark blocks, and a Hangul syllable put together by arithmetic.
 import { expect, test } from 'vitest';
 
-import { points } from '@nightworksio/lunarlight-bytes';
+import { points } from '@nightworksio/lunarlight-shared';
 
 import { normalized } from '../src/normal.ts';
 import { Tables } from '../src/table.ts';

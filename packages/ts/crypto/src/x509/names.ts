@@ -1,7 +1,7 @@
 // The names a certificate is made out to beside its subject: its subject alternative names (RFC
 // 5280, section 4.2.1.6), each by its kind, as the Rust crate's `x509::AlternativeName` reads them.
 
-import { type Bytes, lossy } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, lossy } from '@nightworksio/lunarlight-shared';
 
 import { OID, Reader, SEQUENCE, explicit, implicit, whole } from '../der.ts';
 import { MOST_PARTS, Name } from '../x509.ts';

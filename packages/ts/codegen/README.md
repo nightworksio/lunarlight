@@ -4,7 +4,7 @@ What a code generator writes for each language, as the Rust crate
 `lunarlight-codegen` writes it: names cased and kept clear of reserved words,
 string literals that say exactly their text, indented lines with doc
 comments, and a client's types from a schema's model, for Rust, TypeScript, PHP
-and Python. It needs `@nightworksio/lunarlight-bytes`, `-schema` and `-shown`,
+and Python. It needs `@nightworksio/lunarlight-shared`, `-schema` and `-shown`,
 and nothing of Node's: it runs in a Worker as it does in Node.
 
 ```ts

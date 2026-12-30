@@ -1,5 +1,5 @@
 // What the tests of more than one part share.
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 
 import {
     Answered,

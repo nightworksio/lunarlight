@@ -6,7 +6,7 @@
 // signature are each checked against their parameter set's length first; a signature whose hint
 // is not written in its one way, or whose response is out of its bounds, signed nothing.
 
-import type { Bytes } from '@nightworksio/lunarlight-bytes';
+import type { Bytes } from '@nightworksio/lunarlight-shared';
 import type { KeyKind } from '@nightworksio/lunarlight-crypto';
 
 import { Shake, shake256 } from './shake.ts';

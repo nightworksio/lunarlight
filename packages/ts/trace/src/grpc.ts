@@ -3,7 +3,7 @@
 // runtime's: an export over gRPC is a request as any other here, sent by a client that speaks
 // HTTP/2 and hands the answer's trailers back among its headers.
 
-import { trimmedWhite } from '@nightworksio/lunarlight-bytes';
+import { trimmedWhite } from '@nightworksio/lunarlight-shared';
 
 import type { Signal } from './signal.ts';
 

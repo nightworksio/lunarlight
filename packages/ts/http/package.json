@@ -28,7 +28,6 @@
     "vectors": "vitest run --root .. http/test/vectors.test.ts"
   },
   "dependencies": {
-    "@nightworksio/lunarlight-bytes": "workspace:^",
     "@nightworksio/lunarlight-calendar": "workspace:^",
     "@nightworksio/lunarlight-clock": "workspace:^",
     "@nightworksio/lunarlight-encoding": "workspace:^",
@@ -36,6 +35,7 @@
     "@nightworksio/lunarlight-ip": "workspace:^",
     "@nightworksio/lunarlight-said": "workspace:^",
     "@nightworksio/lunarlight-secret": "workspace:^",
+    "@nightworksio/lunarlight-shared": "workspace:^",
     "@nightworksio/lunarlight-units": "workspace:^"
   }
 }

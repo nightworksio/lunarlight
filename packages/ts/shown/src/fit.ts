@@ -3,7 +3,7 @@
 // counted is what the terminal is sent, and is taken apart into pieces none of which is broken
 // where it need not be: a grapheme cluster, or one escape.
 
-import { classOf, textOf, trimmedEnd, trimmedWhiteEnd } from '@nightworksio/lunarlight-bytes';
+import { classOf, textOf, trimmedEnd, trimmedWhiteEnd } from '@nightworksio/lunarlight-shared';
 
 import { WIDTH } from './data.ts';
 import { escaped, shown } from './shown.ts';

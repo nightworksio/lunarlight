@@ -1,7 +1,7 @@
 // The functions for dates and times: `:date`, `:time` and `:datetime`, written by the platform's
 // `Intl.DateTimeFormat`, as the Rust crate writes them with ICU4X. Each runtime has its own release
 // of CLDR, which can write a date otherwise than the crate's does.
-import { byBytes } from '@nightworksio/lunarlight-bytes';
+import { byBytes } from '@nightworksio/lunarlight-shared';
 import type { Tag } from '@nightworksio/lunarlight-locale';
 
 import type { FunctionErrorKind } from './error.ts';

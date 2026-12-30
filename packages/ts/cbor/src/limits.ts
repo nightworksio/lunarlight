@@ -1,6 +1,6 @@
 // How much CBOR is read.
 
-import { counts } from '@nightworksio/lunarlight-bytes';
+import { counts } from '@nightworksio/lunarlight-shared';
 
 /** 64 KiB of bytes. */
 export const MOST_BYTES: number = 64 * 1024;

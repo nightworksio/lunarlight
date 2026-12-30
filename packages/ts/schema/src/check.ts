@@ -16,7 +16,7 @@
 // as a pointer only once a place is off, the bytes written spent as work. So a value that is deep or
 // wide and meets its schema costs no pointer.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { type JsonError, Pointer, parse } from '@nightworksio/lunarlight-json';
 
 import type { Keywords, Schema } from './compile.ts';

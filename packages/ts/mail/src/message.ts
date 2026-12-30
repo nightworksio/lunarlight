@@ -1,6 +1,6 @@
 // A message, written as RFC 5322 and RFC 2045 to 2047 say, and the envelope it is sent in.
 
-import { byteLength, lower } from '@nightworksio/lunarlight-bytes';
+import { byteLength, lower } from '@nightworksio/lunarlight-shared';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import type { Address, Mailbox, MessageId } from './address.ts';

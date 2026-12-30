@@ -1,7 +1,7 @@
 // The links a response points onward with (RFC 8288), read as the Rust crate `lunarlight-http`
 // reads them.
 
-import { holdsControl, longerThan, lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { holdsControl, longerThan, lower, utf8 } from '@nightworksio/lunarlight-shared';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { parameterIn, quotedAt, tokenAt } from './field.ts';

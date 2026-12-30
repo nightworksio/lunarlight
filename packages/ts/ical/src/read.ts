@@ -6,7 +6,7 @@
 // letters, digits and `-`, parameters each with one or more values, quoted or not, and a value, no
 // control character but the tab in any of them. Each limit is held as the file is read.
 
-import { cut, joined, textOf, trimmed, upper, utf8 } from '@nightworksio/lunarlight-bytes';
+import { cut, joined, textOf, trimmed, upper, utf8 } from '@nightworksio/lunarlight-shared';
 import { Place } from '@nightworksio/lunarlight-lines';
 
 import { IcalError } from './error.ts';

@@ -1,6 +1,6 @@
 // The names of one scope, each of its own, as the Rust crate's `Scope` takes them.
 
-import { classOf, lower } from '@nightworksio/lunarlight-bytes';
+import { classOf, lower } from '@nightworksio/lunarlight-shared';
 import { between, cased, type Casing } from '@nightworksio/lunarlight-named';
 
 import { ALPHABETIC, MARKS, NUMERIC } from './data.ts';

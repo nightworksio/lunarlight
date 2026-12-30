@@ -1,6 +1,6 @@
 // An event stream read a chunk at a time.
 
-import { counts, joined, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { counts, joined, lossy, utf8 } from '@nightworksio/lunarlight-shared';
 
 import { SseError } from './error.ts';
 import { carried, MOST_RETRY, Reconnect } from './reconnect.ts';

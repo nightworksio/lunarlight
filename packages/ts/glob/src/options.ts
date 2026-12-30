@@ -1,6 +1,6 @@
 // How long a glob may be, and how a glob is read.
 
-import { counts } from '@nightworksio/lunarlight-bytes';
+import { counts } from '@nightworksio/lunarlight-shared';
 
 /**
  * The most bytes of a glob that are read, unless the caller's {@link Limits} say otherwise: the

@@ -1,7 +1,7 @@
 // Busy times: the stretches a calendar's events take within a window, and the stretches of a
 // free/busy answer, as the Rust crate merges and reads them.
 
-import { epochNanos, upper } from '@nightworksio/lunarlight-bytes';
+import { epochNanos, upper } from '@nightworksio/lunarlight-shared';
 
 import type { Occurrence, Window } from './expand.ts';
 

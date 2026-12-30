@@ -2,7 +2,7 @@
 // read, and edited a value at a time with every other character as it was, as the Rust crate's
 // `Php` edits one.
 
-import { bytesBefore, placed, utf8 } from '@nightworksio/lunarlight-bytes';
+import { bytesBefore, placed, utf8 } from '@nightworksio/lunarlight-shared';
 
 import { ConfigError } from './error.ts';
 import { Limits } from './limits.ts';

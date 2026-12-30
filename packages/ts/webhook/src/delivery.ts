@@ -9,7 +9,7 @@ import {
     lower,
     trimmedWhite,
     utf8,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { fromBase64, fromHex, hex } from '@nightworksio/lunarlight-encoding';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { Authorization, formFields } from '@nightworksio/lunarlight-http';

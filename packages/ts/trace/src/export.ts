@@ -1,6 +1,6 @@
 // Where spans, metrics and log records are sent, the request that sends them, and what came of it.
 
-import { jsonMembers, jsonUnique, lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { jsonMembers, jsonUnique, lower, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     type HttpRequest,
     type HttpResponse,

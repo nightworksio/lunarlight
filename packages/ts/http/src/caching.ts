@@ -1,7 +1,7 @@
 // What an answer says of being kept: how long and by whom, in a `Cache-Control` (RFC 9111, section
 // 5.2), written as the Rust crate's `caching` module writes it.
 
-import { lower, trimmed } from '@nightworksio/lunarlight-bytes';
+import { lower, trimmed } from '@nightworksio/lunarlight-shared';
 
 /**
  * The most seconds a directive names, 2^31: what RFC 9111, section 1.2.2, has a cache read any more

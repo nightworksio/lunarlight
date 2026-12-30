@@ -6,7 +6,7 @@
 // than text is taken here, since what asks quotes a text that is, and quotes make it the same text
 // to them all.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 
 /**
  * The words of a boolean, in small letters: the definition lists each with a capital first and in

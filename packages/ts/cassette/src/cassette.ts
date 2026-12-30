@@ -1,4 +1,4 @@
-import { cut, same } from '@nightworksio/lunarlight-bytes';
+import { cut, same } from '@nightworksio/lunarlight-shared';
 import { type Unanswered, withoutLogin } from '@nightworksio/lunarlight-http';
 
 import { withoutCredentials } from '@nightworksio/lunarlight-problem';

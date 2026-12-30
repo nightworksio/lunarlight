@@ -18,7 +18,7 @@
 // to RFC 3986 and is sent to `evil.example`. A URL the two read differently where it matters is
 // given no origin and is below no base: what is judged here is where the request goes.
 
-import { lower, trimmed, trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { lower, trimmed, trimmedEnd } from '@nightworksio/lunarlight-shared';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 

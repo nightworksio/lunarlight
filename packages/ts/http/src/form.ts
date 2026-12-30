@@ -8,7 +8,7 @@
 // field named twice is kept twice, in order, as a header sent twice is; where one value is asked
 // for, a name given twice is refused, as which is meant cannot be told.
 
-import { counts, utf8 } from '@nightworksio/lunarlight-bytes';
+import { counts, utf8 } from '@nightworksio/lunarlight-shared';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { formFields } from './percent.ts';

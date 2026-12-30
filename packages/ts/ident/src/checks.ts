@@ -1,7 +1,7 @@
 // Each member state's check of its VAT numbers, as its tax administration publishes it: what is
 // wrong with a number after its prefix, or nothing where it holds.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 
 import { type Checked, digitIs, digitsOf, so } from './checked.ts';
 import { bulgaria, czechia, latvia, slovakia } from './people.ts';

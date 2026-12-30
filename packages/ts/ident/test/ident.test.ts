@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 
 import { tables } from '../../tools/files.ts';
 import {

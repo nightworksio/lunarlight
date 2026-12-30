@@ -10,7 +10,7 @@
 // an exact one the caller passes, left where it stands alone and nowhere else. A known value is
 // taken within a reference still: one that is held is a secret, whatever it is written beside.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 
 import { isBreak } from './breaks.ts';
 import { anyOf, has, isBlank, members } from './bytes.ts';

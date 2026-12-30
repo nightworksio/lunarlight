@@ -1,7 +1,7 @@
 // The words each language keeps for itself, each list written out from the source it cites, as the
 // Rust crate writes them. `vectors/codegen/reserved/` holds each whole.
 
-import { byBytes, lower } from '@nightworksio/lunarlight-bytes';
+import { byBytes, lower } from '@nightworksio/lunarlight-shared';
 
 import { type Casing, cased } from '@nightworksio/lunarlight-named';
 import type { Language } from './escape.ts';

@@ -107,7 +107,7 @@ export {
     MOST_USER_BYTES,
 } from './bounds.ts';
 export { Begun, Ceremony, type User } from './ceremony.ts';
-export type { Random } from '@nightworksio/lunarlight-bytes';
+export type { Random } from '@nightworksio/lunarlight-shared';
 export type { Authenticated, Registered } from './check.ts';
 export { KINDS, type Kind, WebAuthnError, says } from './error.ts';
 export { METADATA_ROOT, METADATA_SIGNER, METADATA_URL, MetadataService } from './metadata.ts';

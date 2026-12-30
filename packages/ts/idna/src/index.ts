@@ -6,7 +6,7 @@
  *
  * It holds the checks and no mapping: a name a person typed, with capitals, wide forms or
  * characters UTS #46 writes as others, is not read here. Punycode and the grammar of a host's name
- * in ASCII are `bytes`'.
+ * in ASCII are `shared`'.
  */
 
 export { ACE, aLabel, ascii, bidiDomain, uLabel } from './label.ts';

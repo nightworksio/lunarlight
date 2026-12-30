@@ -1,6 +1,6 @@
 import { inspect } from 'node:util';
 
-import { type Bytes, joined, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, joined, utf8 } from '@nightworksio/lunarlight-shared';
 import { CryptoError, PrivateKey, der, x509 } from '@nightworksio/lunarlight-crypto';
 import { fromBase64 } from '@nightworksio/lunarlight-encoding';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';

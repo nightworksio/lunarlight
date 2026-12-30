@@ -1,4 +1,4 @@
-import { textOf } from '@nightworksio/lunarlight-bytes';
+import { textOf } from '@nightworksio/lunarlight-shared';
 import { expect, test } from 'vitest';
 
 import { quiet, readings } from '../src/decoded.ts';

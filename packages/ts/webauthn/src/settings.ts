@@ -1,7 +1,7 @@
 // What a relying party is configured with, read and checked when it is built, as the Rust crate's
 // `RelyingParty` is.
 
-import { jsonMembers, same, utf8 } from '@nightworksio/lunarlight-bytes';
+import { jsonMembers, same, utf8 } from '@nightworksio/lunarlight-shared';
 import { base64 } from '@nightworksio/lunarlight-encoding';
 import { type Algorithm, fromCose, keyOf, x509 } from '@nightworksio/lunarlight-crypto';
 

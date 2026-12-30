@@ -2,7 +2,7 @@
 // once, made, carried and read as the Rust crate's `IdempotencyKey` is. A key is no credential, so
 // it is shown.
 
-import { longerThan, lower, RefusedAt, trimmed } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower, RefusedAt, trimmed } from '@nightworksio/lunarlight-shared';
 import { fromHex, hex } from '@nightworksio/lunarlight-encoding';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 

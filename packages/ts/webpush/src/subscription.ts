@@ -1,6 +1,6 @@
 // What a browser hands its application when it subscribes to pushes.
 
-import { jsonUnique, longerThan } from '@nightworksio/lunarlight-bytes';
+import { jsonUnique, longerThan } from '@nightworksio/lunarlight-shared';
 import {
     AgreementPublicKey,
     AuthSecret,

@@ -5,7 +5,7 @@ import {
     trimmedWhiteStart,
     utf8,
     wellFormed,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
 import { end, start } from './marker.ts';

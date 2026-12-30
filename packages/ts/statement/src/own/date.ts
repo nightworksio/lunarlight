@@ -2,7 +2,7 @@
 // refused: parsers that roll an impossible component forward book 31 February on 3 March without a
 // word, and a year written in two digits where four were asked for lands in the first century.
 
-import { isDigit } from '@nightworksio/lunarlight-bytes';
+import { isDigit } from '@nightworksio/lunarlight-shared';
 import { daysIn } from '@nightworksio/lunarlight-calendar';
 
 import { Flaw } from './refused.ts';

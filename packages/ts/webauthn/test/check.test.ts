@@ -1,7 +1,7 @@
 // A ceremony checked step by step: each step refuses what it checks, and lets the next step see
 // what it takes, for a registration of `none` written here, for each format's vector with a member
 // of its statement left out, and for an assertion of a passkey a ceremony lists among others.
-import { sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { sha256, utf8 } from '@nightworksio/lunarlight-shared';
 import { Document } from '@nightworksio/lunarlight-cbor';
 import { base64url, fromBase64url } from '@nightworksio/lunarlight-crypto';
 import { describe, expect, test } from 'vitest';

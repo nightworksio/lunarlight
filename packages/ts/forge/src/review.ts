@@ -1,6 +1,6 @@
 // A pull request's review, as each forge describes one, read into one review state.
 
-import { upper } from '@nightworksio/lunarlight-bytes';
+import { upper } from '@nightworksio/lunarlight-shared';
 import type { Node } from '@nightworksio/lunarlight-json';
 
 import { Account } from './account.ts';

@@ -1,7 +1,7 @@
 // The members a problem's document holds beside its own: extension members, as RFC 9457 names them,
 // held to what the Rust crate holds them to and refused by the same reasons in the same order.
 
-import { trimmed, utf8 } from '@nightworksio/lunarlight-bytes';
+import { trimmed, utf8 } from '@nightworksio/lunarlight-shared';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';

@@ -1,4 +1,4 @@
-import { lossy, lower, same, sameAscii, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lossy, lower, same, sameAscii, textOf, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     base64,
     base64Unpadded,

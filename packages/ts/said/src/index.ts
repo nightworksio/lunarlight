@@ -40,4 +40,4 @@ export {
     privately,
     publicly,
 } from './said.ts';
-export { debugQuoted as quoted } from '@nightworksio/lunarlight-bytes';
+export { debugQuoted as quoted } from '@nightworksio/lunarlight-shared';

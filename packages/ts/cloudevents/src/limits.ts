@@ -1,6 +1,6 @@
 // How much of an event is read.
 
-import { counts } from '@nightworksio/lunarlight-bytes';
+import { counts } from '@nightworksio/lunarlight-shared';
 import { Limits as JsonLimits } from '@nightworksio/lunarlight-json';
 
 /** 1 MiB of a document, or of a message's body and its attributes together. */

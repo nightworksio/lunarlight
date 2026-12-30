@@ -1,6 +1,6 @@
 // Where a text's lines are, one after another, without an index.
 
-import { firstLineEnd, joined, lineAt, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { firstLineEnd, joined, lineAt, lossy, utf8 } from '@nightworksio/lunarlight-shared';
 
 import { LinesError } from './error.ts';
 import { continues } from './position.ts';
@@ -142,7 +142,7 @@ export function split(text: string, ends: Ends = 'all'): Generator<Line, void, u
 
 /**
  * The line of `bytes`, which need not all be UTF-8, that the byte `offset` is on, from 1, as `ends`
- * ends them: counted by `bytes`' `lineAt`, the count a refusal's line is, so that a file has one
+ * ends them: counted by `shared`' `lineAt`, the count a refusal's line is, so that a file has one
  * count of its lines.
  */
 export function lineIn(bytes: Uint8Array, ends: Ends, offset: number): number {

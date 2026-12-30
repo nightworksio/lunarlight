@@ -2,7 +2,7 @@
 // one in any script as IDNA2008 (RFC 5890 to 5893) writes it, as the Rust crate reads each. What a
 // label holds is `idna`'s.
 
-import { lower, points, punycode } from '@nightworksio/lunarlight-bytes';
+import { lower, points, punycode } from '@nightworksio/lunarlight-shared';
 import { HostName, MOST_BYTES, MOST_LABEL_BYTES } from '@nightworksio/lunarlight-http';
 import { ACE, aLabel, ascii, bidiDomain, uLabel } from '@nightworksio/lunarlight-idna';
 

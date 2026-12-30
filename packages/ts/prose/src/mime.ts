@@ -1,6 +1,6 @@
 // A media type, as RFC 6838 names one and RFC 9110 writes its parameters.
 
-import { cut, lower } from '@nightworksio/lunarlight-bytes';
+import { cut, lower } from '@nightworksio/lunarlight-shared';
 
 import { ALNUM, Cursor, among } from './written.ts';
 

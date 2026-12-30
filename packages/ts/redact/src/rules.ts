@@ -1,6 +1,6 @@
 // Where in a text the rules match, and writing it without what they matched.
 
-import { debugQuoted, isWellFormed, joined, same, utf8 } from '@nightworksio/lunarlight-bytes';
+import { debugQuoted, isWellFormed, joined, same, utf8 } from '@nightworksio/lunarlight-shared';
 
 import {
     type Open,

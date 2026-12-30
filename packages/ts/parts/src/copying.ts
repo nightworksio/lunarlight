@@ -1,6 +1,6 @@
 // A text that is copied for the person, and what is left where it is not.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 
 /**
  * Why a text is not on the clipboard.

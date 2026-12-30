@@ -1,6 +1,6 @@
 // A number, with the sign and the unit it is written with.
 
-import { cut } from '@nightworksio/lunarlight-bytes';
+import { cut } from '@nightworksio/lunarlight-shared';
 
 import { DIGITS, among, isLetter } from './written.ts';
 

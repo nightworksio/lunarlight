@@ -6,7 +6,7 @@ import {
     hostNameSays,
     MOST_HOST_BYTES,
     MOST_HOST_LABEL_BYTES,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { expect, test } from 'vitest';
 
 import { source, tables } from '../../tools/files.ts';

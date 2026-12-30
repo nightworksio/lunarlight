@@ -3,7 +3,7 @@
 // code for the refusal, and the rest only as an excerpt with every credential withheld: a
 // provider's message may repeat an address, a header or a key it was sent.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import {
     type CallError,
     type HttpResponse,

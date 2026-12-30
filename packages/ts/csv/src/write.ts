@@ -1,6 +1,6 @@
 // Writing rows a spreadsheet opens as text.
 
-import { wellFormed } from '@nightworksio/lunarlight-bytes';
+import { wellFormed } from '@nightworksio/lunarlight-shared';
 
 import { guarded } from './guard.ts';
 import { checkedDelimiter, DELIMITERS } from './read.ts';

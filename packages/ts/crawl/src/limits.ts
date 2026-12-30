@@ -1,7 +1,7 @@
 // How much of a robots.txt and of a sitemap is read, and how much work a question of a robots.txt
 // may cost.
 
-import { counts } from '@nightworksio/lunarlight-bytes';
+import { counts } from '@nightworksio/lunarlight-shared';
 
 /** 512 000 bytes of a robots.txt: the 500 KiB below which RFC 9309 lets no crawler stop reading. */
 export const MOST_BYTES = 512_000;

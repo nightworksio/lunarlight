@@ -3,7 +3,7 @@
 // part may hold. `schema`, `mail` and `prose` each read an address by it, so that an address a form
 // takes is one the mailer takes too; each keeps its own domain.
 
-import { holdsControl } from '@nightworksio/lunarlight-bytes';
+import { holdsControl } from '@nightworksio/lunarlight-shared';
 
 /** The printable ASCII an atom holds besides letters and digits (RFC 5322 §3.2.3, `atext`). */
 export const ATEXT = "!#$%&'*+-/=?^_`{|}~";

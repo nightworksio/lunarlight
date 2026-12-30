@@ -12,7 +12,7 @@
 // the same certificates. Members of the list and of an entry that are not read here are passed
 // over, so a list Google adds to is read as it was.
 
-import { jsonMembers, jsonObject, lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { jsonMembers, jsonObject, lower, utf8 } from '@nightworksio/lunarlight-shared';
 import { hex } from '@nightworksio/lunarlight-encoding';
 import type { x509 } from '@nightworksio/lunarlight-crypto';
 

@@ -1,4 +1,4 @@
-import { sameAscii, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { sameAscii, textOf, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     Gate,
     type Options,

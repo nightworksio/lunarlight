@@ -1,6 +1,6 @@
 // How much of a file is read.
 
-import { counts } from '@nightworksio/lunarlight-bytes';
+import { counts } from '@nightworksio/lunarlight-shared';
 import { Options as YamlOptions } from '@nightworksio/lunarlight-yaml';
 
 /** A mebibyte, the most bytes a file has by default. */

@@ -1,6 +1,6 @@
 // The hours someone does not want to be woken in.
 
-import { cut, longerThan } from '@nightworksio/lunarlight-bytes';
+import { cut, longerThan } from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 
 import { at, fromSeconds, seconds } from './calendar.ts';

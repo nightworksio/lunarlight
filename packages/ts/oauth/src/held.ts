@@ -1,6 +1,6 @@
 // A token held in memory until shortly before it ends.
 
-import { LATEST_TIMESTAMP_MILLIS } from '@nightworksio/lunarlight-bytes';
+import { LATEST_TIMESTAMP_MILLIS } from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { inspectedAs, type Secret } from '@nightworksio/lunarlight-secret';
 

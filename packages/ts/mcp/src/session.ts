@@ -1,6 +1,6 @@
 // A session: the messages of one client, read one at a time, and what each is answered with.
 
-import { byteLength } from '@nightworksio/lunarlight-bytes';
+import { byteLength } from '@nightworksio/lunarlight-shared';
 import {
     Document,
     NewValue,

@@ -4,7 +4,7 @@
 // What looks for a secret is redact's `Gate`, which shares no code with what removes one. What is
 // the cassette's own is where it looks, and a credential in the clear, which a header or a body
 // that tells of one carries.
-import { textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { textOf, utf8 } from '@nightworksio/lunarlight-shared';
 import type { Gate } from '@nightworksio/lunarlight-redact';
 
 import { bytesOf } from './body.ts';

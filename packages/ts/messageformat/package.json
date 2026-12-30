@@ -28,11 +28,11 @@
     "vectors": "vitest run --root .. messageformat/test/vectors.test.ts"
   },
   "dependencies": {
-    "@nightworksio/lunarlight-bytes": "workspace:^",
     "@nightworksio/lunarlight-lines": "workspace:^",
     "@nightworksio/lunarlight-locale": "workspace:^",
     "@nightworksio/lunarlight-named": "workspace:^",
     "@nightworksio/lunarlight-problem": "workspace:^",
-    "@nightworksio/lunarlight-said": "workspace:^"
+    "@nightworksio/lunarlight-said": "workspace:^",
+    "@nightworksio/lunarlight-shared": "workspace:^"
   }
 }

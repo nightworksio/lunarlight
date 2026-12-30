@@ -1,7 +1,7 @@
 // The edges of the readers and writers that the vectors do not reach: each answered as the Rust
 // crate answers it.
 import { YamlError } from '@nightworksio/lunarlight-yaml';
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { describe, expect, test } from 'vitest';
 
 import { ConfigError, type Reason } from '../src/error.ts';

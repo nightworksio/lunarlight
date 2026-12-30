@@ -1,4 +1,4 @@
-import { textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { textOf, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     Gate,
     MOST_VALUES,

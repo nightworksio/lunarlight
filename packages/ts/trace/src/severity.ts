@@ -1,6 +1,6 @@
 // How severe what a log record says is, as OpenTelemetry's six ranges name it.
 
-import { upper } from '@nightworksio/lunarlight-bytes';
+import { upper } from '@nightworksio/lunarlight-shared';
 
 /** How severe what a record says is, by the name it has in every language. */
 export type Severity = 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal';

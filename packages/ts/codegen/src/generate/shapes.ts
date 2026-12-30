@@ -7,7 +7,7 @@
 // their tag only where each says every member it has, so a shape is written without the ones the
 // schema leaves open.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 
 import { type File } from './file.ts';
 import { lines as linesOf } from '../writer.ts';

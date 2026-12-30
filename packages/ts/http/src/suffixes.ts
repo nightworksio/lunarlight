@@ -6,7 +6,7 @@
 // Unicode (`公司.cn`), where a request's host is written in ASCII. Each is read here as the list
 // means it, and held in a set, so a lookup asks a few names and never walks the ten thousand rules.
 
-import { lower, points, punycode } from '@nightworksio/lunarlight-bytes';
+import { lower, points, punycode } from '@nightworksio/lunarlight-shared';
 import { ACE, ascii, uLabel } from '@nightworksio/lunarlight-idna';
 
 /** The white space a line of the list is read up to: ASCII's, as the Rust crate's. */

@@ -16,7 +16,7 @@
 // Beside such a field the customer's reference of field 61 is no end-to-end reference, so an entry
 // with code words has one only from `EREF`.
 
-import { lower as asciiLower, cut as cutAt } from '@nightworksio/lunarlight-bytes';
+import { lower as asciiLower, cut as cutAt } from '@nightworksio/lunarlight-shared';
 
 import type { Narrative } from './narrative.ts';
 import { lines, stated, trim, trimStart } from '../text.ts';

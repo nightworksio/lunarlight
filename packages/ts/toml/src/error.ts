@@ -1,6 +1,6 @@
 // Why a TOML file is not read or not changed, and where.
 
-import { type Placed, dotted, placed, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Placed, dotted, placed, utf8 } from '@nightworksio/lunarlight-shared';
 import { type Message, type Said, type Says, messageOf } from '@nightworksio/lunarlight-said';
 
 import { MOST_DEPTH } from './document.ts';

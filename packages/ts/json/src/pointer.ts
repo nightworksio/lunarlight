@@ -1,7 +1,7 @@
 // JSON Pointer (RFC 6901), read, written and resolved as the Rust crate's `Pointer` is: the tokens
 // on the way to a value, each a key of an object or an index of an array.
 
-import { isWhole, longerThan, RefusedAt, utf8 } from '@nightworksio/lunarlight-bytes';
+import { isWhole, longerThan, RefusedAt, utf8 } from '@nightworksio/lunarlight-shared';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
 import type { Document, Node } from './document.ts';

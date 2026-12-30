@@ -1,7 +1,7 @@
 // A label as IDNA2008 (RFC 5890 to 5893) writes it, as the Rust crate reads one: a U-label, the
 // U-label an A-label writes, the rules of the two joiners, and the Bidi rule of a name.
 
-import { fromPunycode, lower, punycode } from '@nightworksio/lunarlight-bytes';
+import { fromPunycode, lower, punycode } from '@nightworksio/lunarlight-shared';
 
 import { normalized, textOf } from './normal.ts';
 import { type Bidi, type Joining, Tables } from './table.ts';

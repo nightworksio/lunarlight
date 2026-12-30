@@ -1,6 +1,6 @@
 // A schema read into its types, as the Rust crate reads them.
 
-import { byBytes } from '@nightworksio/lunarlight-bytes';
+import { byBytes } from '@nightworksio/lunarlight-shared';
 
 import type { Keywords, Schema } from './compile.ts';
 import { SchemaError } from './error.ts';

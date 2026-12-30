@@ -1,7 +1,7 @@
 // A token bucket: how fast requests may come, as a plain value a store can hold, worked out as the
 // Rust crate does.
 
-import { counted } from '@nightworksio/lunarlight-bytes';
+import { counted } from '@nightworksio/lunarlight-shared';
 
 import { checked } from './backoff.ts';
 import { MOST_INSTANT, instant } from './breaker.ts';

@@ -2,7 +2,7 @@
 // found as `docs/en/a/b.md` by `docs/{locale}/**`, written for another language as
 // `docs/nl/a/b.md`.
 
-import { byteLength, isWhite } from '@nightworksio/lunarlight-bytes';
+import { byteLength, isWhite } from '@nightworksio/lunarlight-shared';
 
 import type { Captures } from './captures.ts';
 import { SLASH } from './class.ts';

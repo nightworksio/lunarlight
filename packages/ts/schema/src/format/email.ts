@@ -7,7 +7,7 @@
 // literal are this format's own, as JSON Schema asks for them.
 
 import { MOST_LABEL_BYTES } from '@nightworksio/lunarlight-http';
-import { byteLength, lower } from '@nightworksio/lunarlight-bytes';
+import { byteLength, lower } from '@nightworksio/lunarlight-shared';
 import { ascii } from '@nightworksio/lunarlight-idna';
 import { beyondAscii, dotAtom } from '@nightworksio/lunarlight-ident';
 

@@ -1,6 +1,6 @@
 // Why an offset or a position has no answer, or a range no text.
 
-import { numbered } from '@nightworksio/lunarlight-bytes';
+import { numbered } from '@nightworksio/lunarlight-shared';
 
 /**
  * Each way an offset has no position, a position no offset, or a range of a text names no part of

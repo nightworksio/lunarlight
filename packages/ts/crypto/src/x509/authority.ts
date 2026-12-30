@@ -2,7 +2,7 @@
 // `SelfSigned` writes, but for the parts that say who signed it, as the Rust crate's
 // `x509::Authority` issues it, byte for byte.
 
-import type { Bytes } from '@nightworksio/lunarlight-bytes';
+import type { Bytes } from '@nightworksio/lunarlight-shared';
 
 import { OCTET_STRING, whole } from '../der.ts';
 import type { Sign } from '../jws.ts';
