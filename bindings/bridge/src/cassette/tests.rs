@@ -155,6 +155,7 @@ fn a_scrub_takes_out_what_it_is_told_of_and_refuses_what_it_cannot() {
         "rules": { "shapes": [{ "standard": 0 }] },
         "renumbering": { "digits": [3, 3], "first": 100 },
         "keeping": ["x-request-id"],
+        "showing": ["x-hub-signature"],
         "at_most": 4,
     });
     let scrubbed = cassette.scrubbed(&all.to_string(), &[]).unwrap();

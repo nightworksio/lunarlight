@@ -200,6 +200,7 @@ fn a_rule_of_what_is_removed_or_replayed_is_never_null() {
         "replacing",
         "renumbering",
         "keeping",
+        "showing",
         "at_most",
     ];
     never_null("a scrub", &json!({}), &members, |scrub| {
