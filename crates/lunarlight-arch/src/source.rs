@@ -93,6 +93,10 @@ pub enum Rule {
     /// A crate of the framework that hands on a component, held by
     /// [`crate::shape::handed`].
     Framework,
+    /// A crate of the kit that hands on of a component what its own
+    /// signatures do not name, or `Boxed`, or not from one commented run in
+    /// its `lib.rs`, held by [`crate::shape::handed`].
+    Handed,
 }
 
 /// One place a source breaks a rule.

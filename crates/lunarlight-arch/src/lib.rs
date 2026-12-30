@@ -25,8 +25,9 @@
 //!   that are each written by the one macro, an error's quote that is
 //!   withheld by the one type, a fixed bound that is named `MOST_…`, a
 //!   `Limits` of the one shape every `Limits` has, a header that carries
-//!   a credential written from `http`'s `Credential` alone, and a crate of
-//!   the framework that hands on no component.
+//!   a credential written from `http`'s `Credential` alone, and a crate
+//!   that hands on of the components only what its own public API names,
+//!   listed once in its `lib.rs`, and in the framework none.
 //! - [`vectors`] reads the shared test vectors, so every implementation is
 //!   handed files of one format.
 //! - [`kinds`] reads the table of components in `vectors/README.md`
