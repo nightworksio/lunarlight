@@ -123,9 +123,12 @@ mod write;
 pub use error::{Error, Kind};
 pub use guard::{SIGNS, guarded, unguarded};
 pub use limits::Limits;
-pub use lunarlight_lines::Encoding;
 pub use read::{DELIMITERS, Reading, Row, Table};
 pub use write::{Delimiter, MARK, Writer};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_lines::Encoding;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
