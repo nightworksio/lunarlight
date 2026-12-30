@@ -4,7 +4,8 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
-use crate::backoff::{Backoff, count, drawn, ms};
+use crate::backoff::{Backoff, count, drawn};
+use crate::number::ms;
 
 /// How often to try, and how long to wait in between, each wait twice the
 /// one before as `Backoff` works it out. Nothing here waits: the caller

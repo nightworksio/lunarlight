@@ -22,7 +22,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
 use crate::failure;
-use crate::number::whole;
+use crate::number::{ms, whole};
 use crate::thrown::made_by_factories;
 
 pub(crate) use breaker::{
@@ -111,14 +111,6 @@ fn draw(draw: i64) -> Result<u16, PhpException> {
 /// As [`draw`].
 pub(crate) fn drawn(drawn: Option<i64>) -> Result<Option<u16>, PhpException> {
     drawn.map(draw).transpose()
-}
-
-/// `wait` in whole milliseconds. The crate holds every wait it answers
-/// here to [`MOST`] where it was handed one no longer, as every wait PHP
-/// hands it is, so none is past it; one that were would be the most PHP
-/// holds.
-pub(crate) fn ms(wait: Duration) -> i64 {
-    whole(wait.as_millis())
 }
 
 /// `instant`, milliseconds since 1970, as PHP's integer. The crate holds

@@ -210,7 +210,7 @@ impl Response {
     ///
     /// As `status`.
     pub fn retry_after(&self) -> Result<Option<i64>, PhpException> {
-        Ok(held(self.0.as_ref())?.retry_after().map(milliseconds))
+        Ok(held(self.0.as_ref())?.retry_after().map(number::ms))
     }
 
     /// How long until the service's rate limit lets another request
@@ -220,7 +220,7 @@ impl Response {
     ///
     /// As `status`.
     pub fn rate_limit_reset(&self) -> Result<Option<i64>, PhpException> {
-        Ok(held(self.0.as_ref())?.rate_limit_reset().map(milliseconds))
+        Ok(held(self.0.as_ref())?.rate_limit_reset().map(number::ms))
     }
 
     /// How many more requests the rate limit lets through before it
@@ -265,7 +265,7 @@ impl Response {
     ///
     /// As `status`.
     pub fn rate_limit_wait(&self) -> Result<Option<i64>, PhpException> {
-        Ok(held(self.0.as_ref())?.rate_limit_wait().map(milliseconds))
+        Ok(held(self.0.as_ref())?.rate_limit_wait().map(number::ms))
     }
 
     /// The milliseconds from its `Date` to `at`, a `DateTimeInterface`,
@@ -276,7 +276,7 @@ impl Response {
     /// As `status`, and a `TypeError` where `at` is no date.
     pub fn until(&self, at: &Zval) -> Result<Option<i64>, PhpException> {
         let at = time::given(at)?;
-        Ok(held(self.0.as_ref())?.until(at).map(milliseconds))
+        Ok(held(self.0.as_ref())?.until(at).map(number::ms))
     }
 
     /// Each link of its `Link` fields, read strictly, in order.
@@ -406,9 +406,4 @@ impl Response {
         shown.insert("body", length)?;
         Ok(shown)
     }
-}
-
-/// `wait` in whole milliseconds, the most PHP's integer holds past it.
-fn milliseconds(wait: std::time::Duration) -> i64 {
-    number::whole(wait.as_millis())
 }

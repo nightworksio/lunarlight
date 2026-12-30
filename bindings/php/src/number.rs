@@ -52,6 +52,14 @@ pub(crate) fn whole(count: impl TryInto<i64>) -> i64 {
     count.try_into().unwrap_or(i64::MAX)
 }
 
+#[cfg(any(feature = "backoff", feature = "http"))]
+/// `wait` in whole milliseconds, as every language writes a wait. A wait an
+/// engine answers is held to its bound, which is far below the most PHP's
+/// integer holds; one past it would be that most.
+pub(crate) fn ms(wait: std::time::Duration) -> i64 {
+    whole(wait.as_millis())
+}
+
 #[cfg(any(
     feature = "cbor",
     feature = "codeowners",
