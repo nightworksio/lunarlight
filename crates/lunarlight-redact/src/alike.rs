@@ -13,6 +13,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::LazyLock;
 
+use lunarlight_bytes::decimal;
 use lunarlight_http::idempotency::is_uuid;
 use lunarlight_ident::real_date;
 use lunarlight_json::strict::{Mark, unique};
@@ -359,13 +360,7 @@ fn moment(text: &[u8]) -> bool {
         return false;
     };
     let number = |digits: &[u8]| -> Option<u32> {
-        digits.iter().try_fold(0_u32, |number, digit| {
-            Some(
-                number
-                    .saturating_mul(10)
-                    .saturating_add(char::from(*digit).to_digit(10)?),
-            )
-        })
+        decimal(digits, u32::MAX.into()).and_then(|number| u32::try_from(number).ok())
     };
     let date = (
         number(&[*y1, *y2, *y3, *y4]),
