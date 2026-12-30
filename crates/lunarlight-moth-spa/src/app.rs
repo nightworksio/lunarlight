@@ -5,9 +5,10 @@ use std::sync::Arc;
 use http::{HeaderName, HeaderValue, StatusCode};
 use lunarlight_http::Headers;
 use lunarlight_moth::{
-    Answer as _, Answered, Answering, App, Handler, Hold, Incoming, Refusal, Response, Wiring,
+    Answer as _, AnswerStream, Answered, Answering, App, Extract, Handler, Hold, Incoming, Piece,
+    Refusal, Response, Wiring,
 };
-use lunarlight_spa::{Answer, Site};
+use lunarlight_spa::{Answer, Kept, Site};
 
 use crate::error::SpaError;
 
@@ -57,40 +58,66 @@ impl<C> Handler<C, Whole> for Serving {
         Wiring::nothing()
     }
 
-    fn call(&self, incoming: Incoming, _: &Arc<C>) -> Answering {
+    fn call(&self, incoming: Incoming, context: &Arc<C>) -> Answering {
+        let streaming = <Option<AnswerStream> as Extract<C>>::extract(&incoming, context);
         let headers = Headers::from(incoming.headers());
         let (method, path) = (incoming.method().as_str(), incoming.uri().path());
         let answer = self.0.answer(method, path, &headers);
         // A path of a template that ends as a file of the app does is a file
         // that is not there.
-        Answering::ready(answer.map_or_else(|| Refusal::NotFound.answer(), |found| said(&found)))
+        Answering::ready(answer.map_or_else(
+            || Refusal::NotFound.answer(),
+            |found| said(&found, streaming.ok().flatten()),
+        ))
     }
 }
 
-/// `answer` as Moth answers it.
+/// `answer` as Moth answers it, through `streaming` where its host sends an
+/// answer as it is written.
 ///
-/// Every answer of the app passes here. One whose bytes were packed
-/// beforehand says so in its `content-encoding`, so nothing packs it again on
-/// its way out. A `304` has no such header, and [`Answer::whole`] says what it
-/// stands for. Where that has a coding, its tag stays strong, as the tag of the
-/// bytes the client holds is. Where it has none, the pipeline may have packed
-/// it, and is told of the body, so that the `304` says the tag it gave.
-fn said(answer: &Answer<'_>) -> Answered {
-    let mut response = Response::new(answer.body().to_vec());
+/// Every answer of the app passes here. One of the bytes of a file, a `200`
+/// or a `206`, is sent from where the site keeps them where the host
+/// streams, and copied for no request: the pipeline packs none of it then,
+/// as a file is packed beforehand, by whoever builds the app. Elsewhere it is
+/// answered whole, and the pipeline may pack it.
+///
+/// One whose bytes were packed beforehand says so in its `content-encoding`,
+/// so nothing packs it again on its way out. A `304` has no such header, and
+/// [`Answer::whole`] says what it stands for. Where that has a coding, or the
+/// host streams, its tag stays strong, as the tag of the bytes the client
+/// holds is. Where it has none on a host that answers whole, the pipeline may
+/// have packed it, and is told of the body, so that the `304` says the tag it
+/// gave.
+fn said(answer: &Answer<'_>, streaming: Option<AnswerStream>) -> Answered {
     // The engine answers with statuses and headers HTTP has.
-    *response.status_mut() =
-        StatusCode::from_u16(answer.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-    for (name, value) in answer.headers() {
-        if let Ok(value) = HeaderValue::from_str(value) {
-            let name = HeaderName::from_static(name);
-            response.headers_mut().insert(name, value);
+    let status = StatusCode::from_u16(answer.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    let headers = answer.headers().iter().filter_map(|(name, value)| {
+        let name = HeaderName::from_bytes(name.as_bytes()).ok()?;
+        Some((name, HeaderValue::from_str(value).ok()?))
+    });
+    match streaming {
+        Some(stream) if matches!(status, StatusCode::OK | StatusCode::PARTIAL_CONTENT) => {
+            let piece = match answer.kept() {
+                Kept::Lasting(bytes) => Piece::from(bytes),
+                Kept::Shared { bytes, range } => Piece::shared(bytes, range),
+            };
+            let pieces = stream.whole(piece).status(status);
+            let pieces = headers.fold(pieces, |pieces, (name, value)| pieces.header(name, value));
+            pieces.answer()
         }
-    }
-    match answer.whole() {
-        Some(whole) if whole.coding.is_none() => {
-            response.answer().standing_for(whole.length, whole.media)
+        streaming => {
+            let mut response = Response::new(answer.body().to_vec());
+            *response.status_mut() = status;
+            for (name, value) in headers {
+                response.headers_mut().insert(name, value);
+            }
+            match answer.whole() {
+                Some(whole) if whole.coding.is_none() && streaming.is_none() => {
+                    response.answer().standing_for(whole.length, whole.media)
+                }
+                _ => response.answer(),
+            }
         }
-        _ => response.answer(),
     }
 }
 
