@@ -1,7 +1,7 @@
 // Why a server was not built, an answer not taken, a line not read or a request over HTTP not let
 // in, by the same reasons as in Rust.
 
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -106,12 +106,8 @@ export function saysOf(reason: Reason): string {
  * the keyword a value does not meet. It never holds a message, a name or a value, so any of it may
  * be printed.
  */
-export class McpError extends Error implements Says {
+export class McpError extends KindedError<Reason> {
     override readonly name = 'McpError';
-    /** What it says, in no language. */
-    readonly said: Said;
-    /** Why, by the name it has in every language. */
-    readonly kind: Reason;
     /**
      * The schema reader's word for it: for `bad_schema` the kind of its refusal, and for
      * `off_schema` the keyword not met.
@@ -124,9 +120,7 @@ export class McpError extends Error implements Says {
     constructor(kind: Reason, detail?: string) {
         const what = SAID[kind]();
         const message = detail === undefined ? what : messages.partDetail(what, detail);
-        super(message.english);
-        this.said = message.said;
-        this.kind = kind;
+        super(kind, message);
         this.detail = detail;
         this.status = STATUSES[kind];
     }
