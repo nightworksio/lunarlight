@@ -205,6 +205,17 @@ final class TomlClassesTest extends TestCase
         );
         self::assertStringContainsString('setting t.x.y: ', $refused->withPath());
         self::assertStringNotContainsString('t.x.y', $refused->getMessage());
+        self::assertSame(
+            [
+                'id' => 'toml.placed',
+                'arguments' => [
+                    'line' => 2,
+                    'column' => 2,
+                    'fault' => ['id' => 'toml.kind.no_path', 'arguments' => []],
+                ],
+            ],
+            $refused->said(),
+        );
         self::assertSame("\n[t]\n", $file->text());
         $code = Code::declare('ACME-1', 422, 'Not read', 'Fix the file.', 'https://acme.example/errors');
         self::assertSame($refused->getMessage(), $refused->explain($code)->detail());

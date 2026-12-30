@@ -204,9 +204,15 @@ impl TomlError {
     fn made(refusal: Error) -> Result<Made<Self>, PhpException> {
         let unknown = failure::uncased(refusal.kind());
         let reason = Reason::try_from(refusal.kind()).or(Err(unknown))?;
-        let message = refusal.to_string();
-        let refusal = Some(refusal);
-        Ok(Made::new(Self { reason, refusal }, message))
+        let mut made = Made::of(
+            Self {
+                reason,
+                refusal: None,
+            },
+            &refusal,
+        );
+        made.fields.refusal = Some(refusal);
+        Ok(made)
     }
 }
 
