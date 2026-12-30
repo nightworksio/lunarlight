@@ -146,6 +146,7 @@ lunarlight-moth-files.workspace = true
 # A meter of how long each request took, scraped past the same token as
 # Prometheus' text.
 lunarlight-moth-otel.workspace = true
+lunarlight-trace.workspace = true
 # The files of an app a browser runs, which an example serves.
 lunarlight-moth-spa.workspace = true
 lunarlight-spa.workspace = true
