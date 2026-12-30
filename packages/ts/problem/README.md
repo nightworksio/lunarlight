@@ -61,10 +61,8 @@ a service echoes back never reaches it, and the document leaves the detail
 out: it is for whoever runs the service.
 
 `withheld`, `withheldBy`, `withoutQuery`, `withoutCredentials` and
-`Withholder` are re-exported from `@nightworksio/lunarlight-secret`, as the
-Rust crate re-exports them, and a test here holds them to the Rust crate's
-answers for every text its own tests are written with and some three
-thousand more lines.
+`Withholder` are `@nightworksio/lunarlight-secret`'s, which a caller imports
+them from.
 
 White space is what Unicode and Rust call white space, which is not what
 `String.prototype.trim` takes away: a line is split and trimmed as the Rust

@@ -119,7 +119,7 @@ says which of it is a secret. So:
   as an unnamed one does: no request says the name of what it carries.
 - What a replay shows of a request it holds no answer to is its URL without
   what reads as a credential, as `withoutCredentials` of
-  `@nightworksio/lunarlight-problem` finds it.
+  `@nightworksio/lunarlight-secret` finds it.
 
 And `fetch` has rules of its own:
 

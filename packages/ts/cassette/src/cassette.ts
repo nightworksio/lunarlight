@@ -1,8 +1,6 @@
 import { cut, same } from '@nightworksio/lunarlight-shared';
 import { type Unanswered, withoutLogin } from '@nightworksio/lunarlight-http';
-
-import { withoutCredentials } from '@nightworksio/lunarlight-problem';
-import { inspectedAs } from '@nightworksio/lunarlight-secret';
+import { inspectedAs, withoutCredentials } from '@nightworksio/lunarlight-secret';
 
 import type { Body } from './body.ts';
 

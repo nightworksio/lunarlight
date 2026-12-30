@@ -1,6 +1,5 @@
 import { numbered, upper } from '@nightworksio/lunarlight-shared';
-import { withoutCredentials } from '@nightworksio/lunarlight-problem';
-import { inspectedAs } from '@nightworksio/lunarlight-secret';
+import { inspectedAs, withoutCredentials } from '@nightworksio/lunarlight-secret';
 
 import type { Header } from './cassette.ts';
 import { Unanswered } from './unanswered.ts';
