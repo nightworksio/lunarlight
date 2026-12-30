@@ -81,7 +81,7 @@ impl Query {
                 moment,
                 extended: None,
                 ..
-            }) if moment.offset.is_none() && moment.pin.is_none() => Some(matchers),
+            }) if moment.offset.is_none() && moment.pinned.is_none() => Some(matchers),
             _ => None,
         }
     }

@@ -74,7 +74,7 @@ fn selected(select: &Select) -> String {
 }
 
 fn moved(moment: &Moment) -> String {
-    let pin = match moment.pin {
+    let pin = match moment.pinned {
         None => String::new(),
         Some(Pin::At(at)) => format!("@{at}"),
         Some(Pin::Start) => "@start".to_owned(),

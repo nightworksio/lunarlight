@@ -140,7 +140,7 @@ impl Frame {
             Some(offset) => self.length(offset, true, at)?,
             None => 0,
         };
-        let pinned = moment.pin.map(|pin| match pin {
+        let pinned = moment.pinned.map(|pin| match pin {
             Pin::At(at) => at,
             Pin::Start => self.start,
             Pin::End => self.end,
