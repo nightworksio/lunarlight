@@ -3,6 +3,7 @@
 
 use lunarlight_http::{Base, Credential, Plain, is_segment_value};
 use lunarlight_secret::{Secret, SecretText};
+use lunarlight_slack::API as SLACK_API;
 
 use crate::act::segment;
 use crate::error::{Error, Kind};
@@ -11,9 +12,6 @@ use crate::marked::Marked;
 use crate::mention::slack_id;
 use crate::vendor::Vendor;
 
-/// Slack's Web API, where `chat.postMessage` is: `slack`'s one spelling
-/// of it, with no `/` at its end, as every base here is written.
-pub use lunarlight_slack::API as SLACK_API;
 /// Discord's API at the version this crate writes for
 /// (<https://discord.com/developers/docs/reference#api-versioning>).
 pub const DISCORD_API: &str = "https://discord.com/api/v10";
@@ -375,8 +373,10 @@ impl Target {
         Self::webhook(Vendor::Slack, url)
     }
 
-    /// Slack's Web API at [`SLACK_API`], posting to `channel` with the bot
-    /// token `token`, granted `chat:write`, through `chat.postMessage`
+    /// Slack's Web API at `lunarlight-slack`'s [`API`](lunarlight_slack::API),
+    /// with no `/` at its end as every base here is written, posting to
+    /// `channel` with the bot token `token`, granted `chat:write`, through
+    /// `chat.postMessage`
     /// (<https://docs.slack.dev/reference/methods/chat.postMessage/>). A
     /// message after the first is a reply in its thread.
     ///
