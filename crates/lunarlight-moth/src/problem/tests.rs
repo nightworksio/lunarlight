@@ -287,24 +287,6 @@ fn each_refusal_explains_itself_with_its_own_sentence_as_the_detail() {
     }
 }
 
-#[cfg(feature = "webhook")]
-#[test]
-fn a_delivery_not_verified_says_why_in_its_detail_and_not_in_its_document() {
-    let forged = Refusal::Unverified {
-        refused: lunarlight_webhook::Refused::WrongSignature,
-    }
-    .explain(REFUSED);
-    assert_eq!(forged.what(), "A webhook delivery was refused.");
-    assert_eq!(forged.means(), UNDONE);
-    assert!(!forged.todo().contains("signature"));
-    assert_eq!(
-        forged.detail(),
-        Some(
-            "the request is not a delivery the route's webhook verifies (wrong_signature: no key verifies the delivery)"
-        )
-    );
-}
-
 #[test]
 fn a_file_and_a_redirect_not_made_explain_themselves_as_their_refusals() {
     let file = FileError::Name.explain(REFUSED);

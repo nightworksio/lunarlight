@@ -121,9 +121,9 @@ impl Incoming {
         &mut self.parts
     }
 
-    /// What the host and the pipeline put beside it, to put more: what a
-    /// webhook's check proved, the connection its route holds, and what an
-    /// extractor of its handler made once for every request.
+    /// What the host and the pipeline put beside it, to put more: the
+    /// connection its route holds, and what an extractor of its handler made
+    /// once for every request.
     pub(crate) const fn extensions_mut(&mut self) -> &mut Extensions {
         &mut self.parts.extensions
     }

@@ -520,7 +520,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// and its middleware.
     ///
     /// `routes` is handed the application and adds routes as it would
-    /// anywhere, with [`App::get`], [`App::webhook`], [`App::events`] or
+    /// anywhere, with [`App::get`], [`App::events`], a feature crate's or
     /// any other builder that adds one; a template written `/users` in the
     /// group `/admin` is the route `/admin/users`, and one written empty is
     /// the route `/admin` itself. A group inside a group adds its prefix

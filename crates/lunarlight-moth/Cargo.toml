@@ -10,7 +10,7 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-default = ["audit", "caching", "compression", "health", "idempotency", "limit", "problem", "schedule", "socket", "sse", "webhook"]
+default = ["audit", "caching", "compression", "health", "idempotency", "limit", "problem", "schedule", "socket", "sse"]
 # An `AuditError` of `lunarlight-audit`, the audit log, answered as a
 # problem document. On by default, as every part of an application is; an
 # application that keeps no log leaves out the log's crate.
@@ -46,11 +46,6 @@ problem = ["dep:lunarlight-problem"]
 # `lunarlight-schedule`'s, which its host runs from a trigger of its own.
 # On by default, as every part of an application is.
 schedule = ["dep:lunarlight-schedule"]
-# Inbound webhooks: a route whose request `lunarlight-webhook` verifies by
-# its vendor's scheme before its handler runs. On by default, as every part
-# of an application is; an application that takes no webhook leaves out
-# the verifier and its schemes.
-webhook = ["dep:lunarlight-crypto", "dep:lunarlight-webhook"]
 # Rate limits on the requests an application is sent, kept through
 # `lunarlight-store`'s `Limiter` in a store every instance shares. On by
 # default, as every part of an application is; an application that limits
@@ -68,16 +63,14 @@ socket = ["dep:lunarlight-crypto", "dep:lunarlight-socket"]
 [dependencies]
 # The method, the target, the headers and the response a host hands over.
 http.workspace = true
-# The clock each line of the log is timed by, a webhook's signed time is
-# judged by, a delivery remembered until, a rate limit's buckets judged by
-# and an idempotency key ended by; and the timer a stream of events is kept
+# The clock each line of the log is timed by, a rate limit's buckets judged
+# by and an idempotency key ended by; and the timer a stream of events is kept
 # open by.
 lunarlight-clock.workspace = true
 # The audit log's error, which the core answers as a problem document.
 lunarlight-audit = { workspace = true, optional = true }
-# The port a webhook's signature is checked through, the digest and base64
-# a WebSocket's handshake is answered with, and the digest an answer's
-# entity tag is made of.
+# The digest and base64 a WebSocket's handshake is answered with, and the
+# digest an answer's entity tag is made of.
 lunarlight-crypto = { workspace = true, optional = true }
 # The checks readiness asks and doctor's report runs, and the report
 # written as JSON, every credential in its evidence withheld. Without its
@@ -128,9 +121,6 @@ lunarlight-store = { workspace = true, optional = true, features = ["limit"] }
 lunarlight-trace.workspace = true
 # When a job fires, on a wall clock of a zone.
 lunarlight-schedule = { workspace = true, optional = true }
-# A webhook's delivery verified by its vendor's scheme, and a replay
-# refused.
-lunarlight-webhook = { workspace = true, optional = true }
 # The types a JSON body is read into and an answer written from, which are
 # the application's own.
 serde.workspace = true
@@ -141,21 +131,15 @@ serde_json.workspace = true
 # The checks the health routes' tests mount: one that answers what it is
 # made with and counts how often it was asked, and one that never answers.
 lunarlight-doctor = { workspace = true, default-features = false, features = ["testing"] }
-# The time the tests' deliveries are judged at, and the zone their jobs'
-# schedules are read in.
-jiff.workspace = true
-# The verifier of the tests' webhooks, which answers at once.
-lunarlight-crypto-rustcrypto.workspace = true
 # A secret an application's own redactor knows, in the tests of its logs.
 lunarlight-secret.workspace = true
 # The recording of a service the test host's application is answered over.
 lunarlight-cassette.workspace = true
 # The types the tests read a JSON body into and write an answer from.
 serde = { workspace = true, features = ["derive", "std"] }
-# A clock the tests move, a store of deliveries that remembers them on it,
-# a store of the rate limits that fails when a test says, random bytes a
-# test chooses, and the reader of the shared vectors.
-lunarlight-testkit = { workspace = true, features = ["clock", "limit", "rand", "schedule", "vectors", "webhook"] }
+# A clock the tests move, a store of the rate limits that fails when a test
+# says, random bytes a test chooses, and the reader of the shared vectors.
+lunarlight-testkit = { workspace = true, features = ["clock", "limit", "rand", "schedule", "vectors"] }
 
 [lints]
 workspace = true
