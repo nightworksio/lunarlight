@@ -68,6 +68,25 @@ pub enum Step {
     Quit(Result<Reply, Error>),
 }
 
+impl Step {
+    /// Every step's name, in the order of the variants: the same in every
+    /// language, as the TypeScript package's `next` writes it.
+    pub const NEXTS: [&str; 4] = ["receive", "send", "starttls", "quit"];
+
+    /// What the caller does next, one of [`NEXTS`](Self::NEXTS): a binding
+    /// names its cases by it, and so has no case for a step it does not
+    /// know.
+    #[must_use]
+    pub const fn next(&self) -> &'static str {
+        match self {
+            Self::Receive => "receive",
+            Self::Send(_) => "send",
+            Self::StartTls => "starttls",
+            Self::Quit(_) => "quit",
+        }
+    }
+}
+
 /// Where a session is: waiting for a reply to what it said, waiting for
 /// TLS to begin, or ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

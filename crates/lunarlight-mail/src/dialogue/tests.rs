@@ -582,3 +582,18 @@ fn no_step_or_dialogue_shows_a_credential() {
     );
     assert!(shown.contains("[REDACTED:SMTP_PASSWORD]"), "{shown}");
 }
+
+#[test]
+fn each_step_names_what_comes_next_in_the_order_nexts_lists_them() {
+    let mut replies = Replies::default();
+    replies.take(OK.as_bytes());
+    let reply = replies.reply().unwrap().unwrap();
+    let steps = [
+        Step::Receive,
+        Step::Send(SecretText::plain(QUIT)),
+        Step::StartTls,
+        Step::Quit(Ok(reply)),
+    ];
+    assert_eq!(steps.map(|step| step.next()), Step::NEXTS);
+    assert_eq!(Step::Quit(Err(Error::new(Kind::Refused))).next(), "quit");
+}
