@@ -352,6 +352,15 @@ one that speaks to GitHub, GitLab and Forgejo in
   long again, and a silence of zero pings none, as on a host whose sockets
   cannot ping. They are Rust's alone, and so are their vectors under
   `vectors/gateway/driven/`.
+- `serve(handler)` of each driver hands every event to a `Handler`
+  until it answers `Flow::Stop`, and leaves the session as it stands for
+  its caller to suspend, stop or serve again. Discord's handler is told
+  each `Resumable` a handled dispatch moves the session on to, after the
+  dispatch, so a session taken up from the last one kept misses nothing.
+  Slack's answers each envelope with an `Acknowledged`, which `serve`
+  sends at once, its payload where it has one. Each handler's methods but
+  the one for dispatches and envelopes serve on unless told; the
+  handlers are Rust's alone, as the drivers are.
 - PHP's extension carries the sessions under `Lunarlight\Gateway\`, with
   `Discord\` and `Slack\` beneath: the time a `DateTimeInterface`, a wait
   in milliseconds, Slack's request `http`'s `Request` and its answer a
