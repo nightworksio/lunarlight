@@ -7,10 +7,9 @@ mod breaking {
     use std::time::Duration;
 
     use jiff::Timestamp;
+    use lunarlight_backoff::AdmissionKind;
     use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
-    use lunarlight_pace::{
-        AdmissionKind, Backoff, Breaker, Breaking, KeptError, Outcome, Trip, Tripped,
-    };
+    use lunarlight_pace::{Backoff, Breaker, Breaking, KeptError, Outcome, Trip, Tripped};
     use lunarlight_testkit::{FakeKept, ScriptedHttp, StoppedClock, answered};
 
     const NOTES: &str = "https://api.example/notes";

@@ -23,7 +23,8 @@
 //!   tokens, characters, requests or bytes, reserved at an estimate before
 //!   a piece of work starts and settled to what it came to, with
 //!   [`Overdrawn`] for a piece of work it cannot pay for. A text is
-//!   counted in the [`Measure`] its limit counts in.
+//!   counted in the `lunarlight-lines` `Measure` its limit counts in,
+//!   which a caller names from that crate.
 //! - [`Retry`], how many attempts in all and after how long a request is sent,
 //!   [`Hint`], where a service names in its answer's body how long to
 //!   wait or that it refused for its rate limit, and [`Jitter`], how far a
@@ -157,21 +158,7 @@ pub use budget::{Budget, Spent};
 pub use failure::{Failure, GivenUp, GivenUpKind};
 pub use gate::{Entering, Gate, Inside};
 pub use hint::Hint;
-pub use kept::{Boxed, DynKept, Held, Kept, KeptError};
-/// How far a wait the sender chose is moved, as [`Retrying::jittered`]
-/// takes it, so a caller names it from the crate it configures.
-pub use lunarlight_backoff::Jitter;
-/// The token bucket a [`Pace`] holds its requests to, as a caller names it
-/// from the crate it configures; it is `lunarlight-backoff`'s, where a
-/// store's bucket of requests coming in is kept by the same rate.
-pub use lunarlight_backoff::Rate;
-/// The breaker [`Breaking`] keeps, when it opens and the pause it waits,
-/// and what a request came to, as a caller names them from the crate it
-/// configures.
-pub use lunarlight_backoff::{Admission, AdmissionKind, Backoff, Breaker, Outcome, Target, Trip};
-/// How a text is counted, as a limit counts it, for a run whose allowance
-/// is in characters, so a caller names it from the crate it configures.
-pub use lunarlight_lines::Measure;
+pub use kept::{DynKept, Held, Kept, KeptError};
 pub use pace::Pace;
 pub use retry::{Decision, Heard, Retry, Wait};
 pub use retrying::{MOST_SENDINGS, NoClock, Retrying};
@@ -186,3 +173,11 @@ pub const MESSAGES: [(&str, &str); 3] = [
     ("en.toml", include_str!("../messages/en.toml")),
     ("nl.toml", include_str!("../messages/nl.toml")),
 ];
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own: the jitter
+// `Retrying::jittered` takes, the token bucket a `Pace` holds its requests
+// to, and the breaker `Breaking` keeps, when it opens, the pause
+// it waits and what a request came to, each `lunarlight-backoff`'s, where a
+// store's bucket of requests coming in is kept by the same rate.
+pub use lunarlight_backoff::{Admission, Backoff, Breaker, Jitter, Outcome, Rate, Target, Trip};

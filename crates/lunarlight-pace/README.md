@@ -25,7 +25,8 @@ What is here:
   tokens, characters, requests or bytes, reserved at an estimate before
   a piece of work starts and settled to what it came to, with
   `Overdrawn` for a piece of work it cannot pay for. A text is
-  counted in the `Measure` its limit counts in.
+  counted in the `lunarlight-lines` `Measure` its limit counts in,
+  which a caller names from that crate.
 - `Retry`, how many attempts in all and after how long a request is sent,
   `Hint`, where a service names in its answer's body how long to
   wait or that it refused for its rate limit, and `Jitter`, how far a

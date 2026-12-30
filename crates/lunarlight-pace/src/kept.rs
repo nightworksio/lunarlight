@@ -4,7 +4,6 @@ use std::future::{Future, ready};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use lunarlight_backoff::Breaker;
-pub use lunarlight_port::Boxed;
 use lunarlight_said::Message;
 use lunarlight_secret::withheld::Quoted;
 
