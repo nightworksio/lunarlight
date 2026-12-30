@@ -440,6 +440,7 @@ mod runner {
             vec!["receipts".to_owned()],
         );
         let app = conformance::streaming(conformance::application(limiter, once)?)?;
+        let app = conformance::later(app)?;
         Ok(app.random(FakeRandom::seeded(1)))
     }
 

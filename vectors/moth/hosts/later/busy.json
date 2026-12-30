@@ -1,0 +1,35 @@
+{
+  "component": "moth",
+  "case": "hosts/later/busy",
+  "input": {
+    "exchanges": [
+      {
+        "method": "POST",
+        "path": "/later"
+      },
+      {
+        "method": "POST",
+        "path": "/later/twice"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "left"
+      },
+      {
+        "status": 503,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "busy",
+        "waits": true
+      }
+    ]
+  }
+}
