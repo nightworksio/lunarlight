@@ -18,8 +18,8 @@
 //! A playlist is read as `{ "kind", "version", "tags", "addresses",
 //! "skipped", "variables" }`, whose members are:
 //!
-//! - `kind`, `media` or `multivariant`, and `version`, the digits of its
-//!   `EXT-X-VERSION` or `null`;
+//! - `kind`, `media`, `multivariant` or `either` where no line decides, and
+//!   `version`, the digits of its `EXT-X-VERSION` or `null`;
 //! - each tag, `{ "line", "name", "value", "attributes" }`, its value as it
 //!   is written or `null`, and its attributes as `[name, value]`, each value
 //!   with its variables replaced, and its quotes where it is quoted;
