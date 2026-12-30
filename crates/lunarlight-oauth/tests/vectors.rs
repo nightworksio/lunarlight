@@ -84,6 +84,13 @@
 //!   "pkce", "iss_parameter" } }`, the endpoints and lists named as the
 //!   metadata names them. A refusal adds `endpoint`, the member it is
 //!   about, where it is about one.
+//! - `discovery/kept/…`: the metadata of `https://id.example`, asked for
+//!   in order. `input` is `{ "steps" }`, and `least`, `most`, `last` and
+//!   `between` in seconds where they are not the default. A step is
+//!   `{ "at" }`, with `answer`, what the issuer answers where it is asked,
+//!   as in `keys/`. `expect` is `{ "ok": [...] }`, for each step `asked`,
+//!   whether the issuer was asked, and `token_endpoint`, the one the
+//!   metadata given names, or `failed`, the refusal's kind.
 //!
 //! - `device/request/…` and `device/preview/…`: `input` is `{ "endpoint",
 //!   "client", "params" }`, `client` as in `request/` and `params` each
@@ -186,8 +193,8 @@ mod runner {
     use lunarlight_http::{Headers, Method, Request, Response, UnansweredKind};
     use lunarlight_oauth::{
         Assertion, Authorization, Client, Device, DeviceAuthorization, Encoding, Error, Exchange,
-        Grant, Held, Metadata, Polling, Preview, ProviderKeys, Revocation, State, Token, Verifier,
-        WellKnown, callback,
+        Grant, Held, Metadata, Polling, Preview, ProviderKeys, ProviderMetadata, Revocation, State,
+        Token, Verifier, WellKnown, callback,
     };
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::{Vector, without_seams};
@@ -698,6 +705,44 @@ mod runner {
         Ok(steps.collect())
     }
 
+    /// The metadata of `https://id.example` asked for step by step, each
+    /// step answered by its own `answer`.
+    fn discovery_kept(input: &Value) -> Value {
+        let mut kept =
+            ProviderMetadata::new(WellKnown::OpenIdConfiguration, "https://id.example").unwrap();
+        let settings: [(&str, fn(ProviderMetadata, Duration) -> ProviderMetadata); 4] = [
+            ("least", ProviderMetadata::least),
+            ("most", ProviderMetadata::most),
+            ("last", ProviderMetadata::last),
+            ("between", ProviderMetadata::between),
+        ];
+        for (name, set) in settings {
+            if let Some(seconds) = input.get(name).and_then(Value::as_u64) {
+                kept = set(kept, Duration::from_secs(seconds));
+            }
+        }
+        let steps = input["steps"].as_array().unwrap().iter().map(|step| {
+            let clock = FakeClock::at(time(&step["at"]));
+            let http = ScriptedHttp::default().strays_answered();
+            let http = match step.get("answer") {
+                None => http,
+                Some(Value::Null) => {
+                    http.failing(Method::Get, kept.url(), UnansweredKind::TimedOut)
+                }
+                Some(answer) => http.answering(Method::Get, kept.url(), response(answer)),
+            };
+            let found = answered(kept.metadata(&http, &clock)).unwrap();
+            let asked = !http.sent().is_empty();
+            match found {
+                Ok(metadata) => {
+                    json!({ "asked": asked, "token_endpoint": metadata.token_endpoint() })
+                }
+                Err(error) => json!({ "asked": asked, "failed": error.kind() }),
+            }
+        });
+        json!(steps.collect::<Vec<_>>())
+    }
+
     fn assertion(input: &Value) -> Result<Value, &'static str> {
         let mut assertion = Assertion::new(
             text(&input["issuer"]),
@@ -871,6 +916,7 @@ mod runner {
         match kind {
             "token" => token(input),
             "discovery" if case.starts_with("discovery/read/") => discovery_read(input),
+            "discovery" if case.starts_with("discovery/kept/") => Ok(discovery_kept(input)),
             "discovery" if case.starts_with("discovery/url/") => discovery_url(input),
             "request" => request(input),
             "preview" => preview(input),

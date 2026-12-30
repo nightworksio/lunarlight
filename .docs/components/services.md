@@ -97,6 +97,10 @@ assert_eq!(own.issuer(), Some("https://example.com/gitlab"));
 the check of its ID tokens. A token that names a key it does not hold has the
 provider asked once more, and no oftener than every thirty seconds.
 
+`ProviderMetadata` keeps an issuer's metadata the same way. A provider that is
+out of reach for a while stops no sign-in: the kept copy is used for a week
+past its fetch while no other can be read.
+
 An API that takes the access tokens of a company's sign-in server names the
 server, itself and the algorithms. `AccessTokens` checks a JWT (RFC 9068), and
 `Introspector` asks the server after an opaque token (RFC 7662):

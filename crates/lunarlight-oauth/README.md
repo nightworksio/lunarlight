@@ -56,6 +56,9 @@ What is here:
   is, and that read for the issuer that was asked (`OpenID` Connect
   Discovery 1.0, RFC 8414): every endpoint it names, or only those the
   caller names (`Metadata::read_endpoints`).
+- `ProviderMetadata`, that metadata fetched and kept, as the keys are
+  below: so a provider out of reach for a while stops no sign-in, as
+  the kept metadata is used until its last.
 - `ProviderKeys`, the keys an `OpenID` provider signs with (RFC 7517),
   fetched from the `jwks_uri` of its metadata through the
   `Http` it is handed, and kept: one request at

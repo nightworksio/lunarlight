@@ -18,7 +18,7 @@ use crate::answer;
 use crate::discovery::Metadata;
 use crate::error::{Error, Reason};
 
-mod freshness;
+pub(crate) mod freshness;
 
 /// The member of a provider's metadata that says where its keys are.
 const JWKS_URI: &str = "jwks_uri";
@@ -215,7 +215,7 @@ impl ProviderKeys {
             .jwks_uri()
             .ok_or_else(|| at(Error::new(Reason::Malformed)))?;
         let uri = secure(uri, Tail::Query, Plain::Loopback).map_err(at)?;
-        let place = place(uri).ok_or_else(|| at(Error::url(Fault::Host)))?;
+        let place = place(uri, JWKS_URI).ok_or_else(|| at(Error::url(Fault::Host)))?;
         Ok(Self {
             issuer: metadata.issuer().to_owned(),
             uri: uri.to_owned(),
@@ -459,11 +459,11 @@ fn unread(refused: &KeyError) -> Error {
     })
 }
 
-/// The host of `uri`, as a request is held to one: by a secret bound to it,
-/// of which a request keeps the name and the hosts alone. The keys are no
-/// secret; what is held is where they come from. None where the host is
-/// neither a name DNS writes nor an address.
-fn place(uri: &str) -> Option<Carried> {
+/// The host of `uri`, as a request is held to one: by a secret named `name`
+/// bound to it, of which a request keeps the name and the hosts alone. What
+/// is fetched there is no secret; what is held is where it comes from. None
+/// where the host is neither a name DNS writes nor an address.
+pub(crate) fn place(uri: &str, name: &'static str) -> Option<Carried> {
     let origin = origin_of(uri)?;
     let (scheme, authority) = origin.split_once("://")?;
     let (host, _) = host_and_port(authority).ok()?;
@@ -473,9 +473,7 @@ fn place(uri: &str) -> Option<Carried> {
     } else {
         bound
     };
-    Secret::<String>::named(JWKS_URI, "")
-        .bound_to(bound)
-        .carried()
+    Secret::<String>::named(name, "").bound_to(bound).carried()
 }
 
 #[cfg(test)]

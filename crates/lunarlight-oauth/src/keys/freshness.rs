@@ -19,7 +19,7 @@ const SPACE: [char; 2] = [' ', '\t'];
 /// The field is cut at every `,`, one inside a quoted argument among them.
 /// An argument may so be read as a directive of its own, which the caller's
 /// least and most hold as they hold any other.
-pub(super) fn of(headers: &Headers) -> Duration {
+pub(crate) fn of(headers: &Headers) -> Duration {
     let mut fresh: Option<Duration> = None;
     for field in headers.all("cache-control") {
         for directive in field.expose().split(',') {
