@@ -114,3 +114,16 @@ test('a secret is masked whole and line by line, and white space alone is no mas
     expect(shown('\ufeff')).toEqual(['::add-mask::\ufeff']);
     expect(masks(new Secret('key', 'NAME'))[0]?.name).toBe('NAME');
 });
+
+test('www is found in any case and only before a dot', () => {
+    expect(inline('WwW.a www.b awww.c')).toBe('WwW&#46;a www&#46;b awww&#46;c');
+    expect(inline('www ww.a w.w.w. www')).toBe('www ww.a w.w.w. www');
+    expect(inline('éww.')).toBe('éww.');
+    expect(inline('a\r\nb\n')).toBe('a<br>b<br>');
+});
+
+test('each character Markdown or HTML reads as syntax is written as its reference', () => {
+    expect(inline('&<>!#$*:@[\\]_`|~a')).toBe(
+        '&amp;&lt;&gt;&#33;&#35;&#36;&#42;&#58;&#64;&#91;&#92;&#93;&#95;&#96;&#124;&#126;a',
+    );
+});
