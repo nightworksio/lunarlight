@@ -29,6 +29,7 @@ export {
     text,
     whole,
 } from './argument.ts';
+export { KindedError, kindsOf, saysOf } from './kinded.ts';
 export {
     type Field,
     type Given,
