@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 import pytest
 
 from lunarlight.redact import Learned, spellings
-from lunarlight.secret import Secret
+from lunarlight.secret import Secret, SecretText
 from lunarlight_testing import Offsetless, at_once
 
 
@@ -56,3 +56,35 @@ def test_a_value_handed_as_bytes_is_learned_as_the_text_it_is() -> None:
 def test_a_value_that_is_no_text_has_no_spelling() -> None:
     with pytest.raises(ValueError, match="expose_bytes"):
         spellings(Secret(bytes(range(256))))
+
+
+def test_a_clock_that_calls_back_into_its_own_learned_waits_for_nothing() -> None:
+    inside: list[Learned] = []
+
+    def clock() -> datetime:
+        if inside:
+            inside.pop().keep(Secret("told-by-the-clock-itself"))
+        return datetime(2026, 12, 14, 13, tzinfo=UTC)
+
+    learned = Learned(8).timed(clock)
+    inside.append(learned)
+
+    def keep() -> None:
+        learned.keep(Secret("hunter2hunter2"))
+
+    at_once([keep], seconds=10)
+    shown = learned.redactor().text("hunter2hunter2 told-by-the-clock-itself")
+    assert "hunter2hunter2" not in shown
+    assert "told-by-the-clock-itself" not in shown
+
+
+def test_a_clock_that_raises_lets_no_value_go() -> None:
+    def clock() -> datetime:
+        raise RuntimeError("no time")
+
+    learned = Learned(8).retained(1).timed(clock)
+    learned.sent(SecretText(["a ", Secret("hunter2hunter2")]))
+    learned.keep_until(Secret("swordfish-swordfish"), datetime(2000, 1, 1, tzinfo=UTC))
+    shown = learned.redactor().text("hunter2hunter2 swordfish-swordfish")
+    assert "hunter2hunter2" not in shown
+    assert "swordfish-swordfish" not in shown
