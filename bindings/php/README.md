@@ -5,26 +5,17 @@ The engines of Lunarlight as one PHP extension, built from Rust with
 `lunarlight`, and no Composer package of this repository is loaded
 beside it (SPEC 2.3).
 
-It is glue over `lunarlight-bridge`, the surface of JSON and bytes every
-binding is a layer over. Each class turns PHP's values into what the bridge
-reads, and what it answers into PHP's, and names no engine.
+Every component is glue over its crate (ADR-0017). Each class turns PHP's
+values into the crate's types, calls the crate's typed API, and turns what
+it answers into PHP's values, with no JSON between them.
+`lunarlight-bridge` is for the hosts that cannot call a crate; the
+extension, in PHP's own process, can.
 
-A component the extension alone carries, as `secret`, `clock`, `cbor`,
-`named`, `shown`, `backoff`, `glob`, `ip`, `units`, `csv`, `json`,
-`problem`, `sse`, `yaml`, `schedule`, `codegen`, `crypto`, `crawl`,
-`jsonld`, `prose`, `http`, `ident`, `socket`, `merge`, `cloudevents`,
-`codeowners`, `ical`, `config`, `ci`, `token`, `toml`, `webpush`,
-`activitypub`, `gateway`, `mail`, `oauth` or `egress`, is glue over its
-crate instead.
-So is `webhook`, which the bridge carries for the hosts that
-cannot call a crate: an extension in PHP's own process calls the crate's
-typed API, and asks the store a delivery is accepted once by on the thread
-of the request, as the crate asks its port.
-
-Where an engine asks something only PHP can answer, the bridge asks it
-through its question loop: an application's functions as a message is
-written, or the client a recorder sends a request through. The extension
-puts each question to the callable or the object it was handed.
+Where an engine asks something only PHP can answer, the extension calls
+the callable or the object it was handed as the crate calls its port: an
+application's functions as a message is written, the client a recorder
+sends a request through, the store a delivery is accepted once by, or a
+clock.
 
 ## What it carries
 
@@ -129,11 +120,11 @@ arrived before is handed once by `Frames::beforeFault()`.
 Rust program takes, and blocks each call until it is done
 ([websockets-in-php.md](../../.docs/guides/websockets-in-php.md)).
 
-Each refusal over the bridge implements `Problem\Explain` where the build
-carries `problem`, one an application constructs too: the bridge hands the
-engine's own error over with it, which holds no secret.
+Each refusal of an engine implements `Problem\Explain` where the build
+carries `problem`, one an application constructs too: it keeps the
+engine's own error, which holds no secret.
 
-The classes of `trace` follow the bridge's. A `Tracer`, a `Meter` and a
+The classes of `trace` follow the crate's. A `Tracer`, a `Meter` and a
 `Logger` are each made with a `Redactor`, which every text they are told
 passes through. Each holds what it is told until `take()` writes it as an
 `Export`, the request the application's client sends to the `Endpoint`.
@@ -229,7 +220,7 @@ each of these, none of which may show it:
 each refusal a credential is handed in, none of which may show it either.
 
 A panic, which no code of the extension or of an engine makes on purpose,
-is a fault, the bridge's `Failure::FAULT`. PHP is thrown an `Error` whose
+is a fault, said in the words of the bridge's `Failure::FAULT`. PHP is thrown an `Error` whose
 message is `the library broke off where it panicked`, and nothing the
 panic said, which may quote a value it was handed, is thrown or printed.
 
@@ -276,8 +267,8 @@ and `tests/IdentityTest.php` holds each class in the table of
 
 ## Building and installing
 
-It is a Cargo workspace of its own, which depends on the bridge by its
-path, so that no command of the main workspace needs what it does: PHP 8.4
+It is a Cargo workspace of its own, which depends on the components by
+their paths, so that no command of the main workspace needs what it does: PHP 8.4
 or later with `php-config`, and libclang, from which ext-php-rs generates
 its bindings to PHP.
 
