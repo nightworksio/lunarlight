@@ -362,6 +362,50 @@ mod remote {
     }
 
     #[test]
+    fn what_the_server_answers_before_it_reads_a_request_is_a_refusal() {
+        let clock = clock();
+        let sql = ScriptedSql::new(Dialect::Sqlite);
+        let seen = FakeSeen::new(&clock);
+        let narrow = terms(1).bounds(Bounds::new().request_bytes(50));
+        let server = server(&sql, &seen, narrow, &clock);
+        let http = Loop::to(&server);
+        let long = vec![add(1, &"a".repeat(50))];
+        let error = done(client(&http, terms(1), &clock).transaction(long)).unwrap_err();
+        assert!(reason(&error, FailedKind::Refused).contains("status 413"));
+        assert_eq!(http.statuses(), [413]);
+        sql.finish().unwrap();
+        for status in [401, 405] {
+            let refusing = Answering(move |_: &Request| Response::new(status, Headers::new(), ""));
+            let error = done(client(&refusing, terms(1), &clock).transaction(vec![all()]));
+            let why = reason(&error.unwrap_err(), FailedKind::Refused);
+            assert!(why.contains(&format!("status {status}")), "{why}");
+        }
+    }
+
+    #[test]
+    fn a_request_signed_for_an_id_no_client_draws_is_not_taken() {
+        let clock = clock();
+        let sql = ScriptedSql::new(Dialect::Sqlite).answering([(ALL, Answer::rows(vec![]))]);
+        let seen = FakeSeen::new(&clock);
+        let server = server(&sql, &seen, terms(1), &clock);
+        let body = br#"{"statements":[{"name":"notes.all","values":[]}]}"#;
+        let at = Timestamp::from_second(1_800_000_000).unwrap();
+        let key = Key::new(key(1));
+        let signer = RustCrypto::new(FakeRandom::seeded(0));
+        let long = "a".repeat(65);
+        let ids = [("a b", 401), (long.as_str(), 401), ("sql_A-z_09", 200)];
+        for (id, status) in ids {
+            let outgoing = Outgoing::new(body, at).id(id);
+            let shared = SendingKey::Shared(&key);
+            let signed = done(sign(&signer, &STANDARD_WEBHOOKS, shared, &outgoing)).unwrap();
+            let headers = Headers::received(signed.headers().iter().cloned());
+            let answer = done(server.answer(Method::Post, &headers, body));
+            assert_eq!(answer.status, status, "{id}");
+        }
+        sql.finish().unwrap();
+    }
+
+    #[test]
     fn a_request_naming_what_the_server_does_not_hold_is_refused_signed() {
         let clock = clock();
         let sql = ScriptedSql::new(Dialect::Sqlite);
