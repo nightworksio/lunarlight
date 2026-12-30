@@ -7,7 +7,7 @@
 // scheme, where it names one, is a signing scheme with its hash.
 
 import { ByteReader } from '@nightworksio/lunarlight-bytes';
-import { joined, same } from '@nightworksio/lunarlight-shared';
+import { append, joined, same } from '@nightworksio/lunarlight-shared';
 import {
     type Algorithm,
     type Curve,
@@ -194,9 +194,7 @@ export function namesTheTpm(value: Uint8Array<ArrayBuffer>): boolean {
             if (oids === undefined) {
                 return false;
             }
-            for (const oid of oids) {
-                found.push(oid);
-            }
+            append(found, oids);
         }
     }
     return (
