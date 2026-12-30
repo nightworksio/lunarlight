@@ -161,6 +161,10 @@
 //! A job that fell behind runs once, for the last instant it missed; a job
 //! the table does not know yet runs from its next instant on.
 //!
+//! A job an answer wakes, a [`Wake`](lunarlight_moth::Wake), is left on
+//! it: the component waits for no instant past its answer, so a job runs
+//! by the cron trigger alone.
+//!
 //! A queue is the table `lunarlight_queue`, which each tick polls a batch
 //! at a time, again while a whole batch was due, as many rounds as
 //! [`Polling`] allows, and which the application's start makes where it
