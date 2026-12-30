@@ -177,6 +177,7 @@ export class Rechecking implements Flow<Rechecked | undefined> {
                 pages.push([]);
                 continue;
             }
+            // One at a time: a listing holds as many as a caller's limit lets it.
             for (const check of found.listed.items()) {
                 checks.push(check);
             }
