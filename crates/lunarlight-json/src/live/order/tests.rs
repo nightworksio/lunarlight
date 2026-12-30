@@ -160,6 +160,6 @@ fn a_place_no_value_has_is_a_null_in_no_bytes() {
     let mut nodes = nodes(0);
     assert_eq!(nodes.len(), 1);
     assert_eq!(nodes.get(9).opened(), 0);
-    nodes.with(9, |_| unreachable!("there is none to change"));
+    nodes.with(9, |_| panic!("there is none to change"));
     assert_eq!(nodes.whole(9).extent, Extent::NONE);
 }
