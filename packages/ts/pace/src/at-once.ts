@@ -2,6 +2,8 @@
 
 import type { HttpRequest, HttpResponse, Send, Sending } from '@nightworksio/lunarlight-http';
 
+import { Gate } from './gate.ts';
+
 /**
  * Any sender, sending at most so many requests at once, the rest waiting their turn in the order
  * they came. Its {@link AtOnce.send} is a sender itself.
@@ -19,9 +21,7 @@ import type { HttpRequest, HttpResponse, Send, Sending } from '@nightworksio/lun
  */
 export class AtOnce {
     readonly #send: Send;
-    readonly #most: number;
-    #inside = 0;
-    readonly #waiting: (() => void)[] = [];
+    readonly #gate: Gate;
 
     /** `send`, sending at most `most` requests at once; a `RangeError` where `most` is not a count of one or more. */
     constructor(send: Send, most: number) {
@@ -31,7 +31,7 @@ export class AtOnce {
             );
         }
         this.#send = send;
-        this.#most = most;
+        this.#gate = new Gate(most);
     }
 
     /**
@@ -44,54 +44,11 @@ export class AtOnce {
         request: HttpRequest,
         sending?: Sending,
     ): Promise<HttpResponse> => {
-        const signal = sending?.signal;
-        signal?.throwIfAborted();
-        await this.#enter(signal);
+        const inside = await this.#gate.enter(sending?.signal);
         try {
             return await this.#send(request, sending);
         } finally {
-            this.#leave();
+            inside.leave();
         }
     };
-
-    /**
-     * Waits for a place, which is had once this settles, or rejects with the reason of `signal` once
-     * it is aborted, having left the queue.
-     */
-    async #enter(signal: AbortSignal | undefined): Promise<void> {
-        if (this.#inside < this.#most) {
-            this.#inside++;
-            return;
-        }
-        // Settles with whether a place was had: a wait given up has none to give back, and throws
-        // the reason of its signal below, as `throwIfAborted` gives it.
-        const placed = await new Promise<boolean>((resolve) => {
-            const entered = (): void => {
-                signal?.removeEventListener('abort', gaveUp);
-                resolve(true);
-            };
-            const gaveUp = (): void => {
-                // Still queued: a place is handed to it by taking it off the queue first, and
-                // `entered` stops this from being called before anything else happens.
-                this.#waiting.splice(this.#waiting.indexOf(entered), 1);
-                resolve(false);
-            };
-            this.#waiting.push(entered);
-            // A signal is aborted once, and a place had takes this off first.
-            signal?.addEventListener('abort', gaveUp);
-        });
-        if (!placed) {
-            signal?.throwIfAborted();
-        }
-    }
-
-    /** Gives a place back: to the first that waits, where one does. */
-    #leave(): void {
-        const next = this.#waiting.shift();
-        if (next === undefined) {
-            this.#inside--;
-        } else {
-            next();
-        }
-    }
 }

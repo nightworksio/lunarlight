@@ -25,15 +25,25 @@
  * - `Breaker` and `Trip`, the backoff package's circuit breaker, which {@link Breaking} keeps
  *   through a {@link Kept}: in memory with {@link Held}, or in whatever store the caller's processes
  *   share. {@link outcome} says what an answer is to it, and {@link Tripped} why it refused a request.
+ * - {@link Gate}, what {@link AtOnce} holds: so many through at once, the rest waiting their turn in
+ *   the order they came, for work other than a request.
+ * - {@link Failure}, why a piece of work was not done and whether trying again may do it, of a
+ *   reason or, by `Failure.answered`, of the answer to a request as a `Retry` would decide it.
+ *   `Failure.decide` says how long the work waits before its next try, or throws the
+ *   {@link GivenUp} that says why there is none: what a queue's message and a workflow's step are
+ *   tried again by.
  *
- * A {@link Spent}, an {@link Overdrawn}, a {@link Tripped} and a {@link KeptError} each explain
- * themselves as the problem package's `Problem`. Every wait is in milliseconds.
+ * A {@link Spent}, an {@link Overdrawn}, a {@link Tripped}, a {@link KeptError} and a
+ * {@link Failure} each explain themselves as the problem package's `Problem`. Every wait is in
+ * milliseconds.
  */
 
 export { Allowance, Currency, Overdrawn, Reserved } from './allowance.ts';
 export { AtOnce } from './at-once.ts';
 export { Breaking, Tripped, type TrippedKind, outcome } from './breaking.ts';
 export { Budget, Spent, type SpentKind } from './budget.ts';
+export { Failure, type FailureKind, GivenUp, type GivenUpKind } from './failure.ts';
+export { Gate, Inside } from './gate.ts';
 export { Hint } from './hint.ts';
 export { Held, type Kept, KeptError } from './kept.ts';
 export { Pace } from './pace.ts';

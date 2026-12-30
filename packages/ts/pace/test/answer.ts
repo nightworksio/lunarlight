@@ -16,8 +16,11 @@ import { type Fields, fields, list, number, optional, text } from '../../tools/v
 import {
     Allowance,
     type Answer,
+    Backoff,
     Budget,
     Currency,
+    Failure,
+    GivenUp,
     Hint,
     Jitter,
     Pace,
@@ -53,6 +56,8 @@ export async function answer(input: Fields): Promise<unknown> {
             return allowed(rest);
         case 'paced':
             return paced(rest);
+        case 'failure':
+            return failed(rest);
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
@@ -330,4 +335,66 @@ async function paced(rest: Fields): Promise<unknown> {
         answers.push({ wait_ms: refused ? null : (waits[waited] ?? 0), sent: pace.sent() });
     }
     return answers;
+}
+
+/** The failure `value` makes, as it says it was made. */
+function made(value: unknown): Failure {
+    const read = fields(value, ['made', 'reason', 'after_ms', 'retry', 'hints', 'answer']);
+    const reason = text(read['reason']);
+    const how = text(read['made']);
+    switch (how) {
+        case 'again':
+            return Failure.again(reason);
+        case 'after':
+            return Failure.after(reason, number(read['after_ms']));
+        case 'never':
+            return Failure.never(reason);
+        case 'answered':
+            return Failure.answered(
+                reason,
+                answered(read['answer']),
+                retry(read['retry']),
+                hints(read['hints']),
+            );
+        default:
+            throw new TypeError(`no such failure: ${how}`);
+    }
+}
+
+/** How long a piece of work waits before its next try, or why it is tried no more. */
+function failed(rest: Fields): unknown {
+    const read = fields(rest, ['failure', 'attempt', 'most', 'backoff', 'longest_ms', 'draw']);
+    let backoff = new Backoff(1000, 60_000);
+    if (read['backoff'] !== undefined) {
+        const waits = fields(read['backoff'], ['first_ms', 'longest_ms', 'jitter']);
+        backoff = new Backoff(
+            number(waits['first_ms']),
+            number(waits['longest_ms']),
+            waits['jitter'] === true,
+        );
+    }
+    const failure = made(read['failure']);
+    const draw = read['draw'] === undefined ? undefined : number(read['draw']);
+    let decided: unknown;
+    try {
+        const wait = failure.decide(
+            number(read['attempt']),
+            number(read['most']),
+            backoff,
+            number(read['longest_ms']),
+            draw,
+        );
+        decided = { wait_ms: wait };
+    } catch (error) {
+        if (!(error instanceof GivenUp)) {
+            throw error;
+        }
+        decided = { given_up: { kind: error.kind, said: error.said } };
+    }
+    return {
+        kind: failure.kind,
+        passes: failure.passes,
+        named_ms: failure.named ?? null,
+        decided,
+    };
 }
