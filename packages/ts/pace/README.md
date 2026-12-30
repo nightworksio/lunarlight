@@ -93,7 +93,7 @@ allowance cannot pay for is refused before it starts, as `Overdrawn`,
 which names the unit and the numbers and nothing of the work.
 
 ```ts
-import { Allowance, Currency, Overdrawn, measured } from '@nightworksio/lunarlight-pace';
+import { Allowance, Currency, Overdrawn } from '@nightworksio/lunarlight-pace';
 
 const allowance = new Allowance(Currency.TOKENS, 100_000);
 const reserved = allowance.reserve(estimate);
@@ -111,8 +111,8 @@ try {
   Where a reservation is let go of without either, `drop()` counts it at
   its estimate, since its work may have been done; the first of the
   three is the one that counts.
-- A text is counted in `lines`' `Measure`, which this package names too:
-  `measured(text, measure)`.
+- A text is counted in `lines`' `Measure`, which a caller names from that
+  package: `measured(text, measure)`.
 
 A `Spent`, an `Overdrawn`, a `Tripped`, a `KeptError` and a `Failure`
 explain themselves as a `Problem` for the code the caller gives. None says

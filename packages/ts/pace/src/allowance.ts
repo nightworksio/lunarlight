@@ -31,7 +31,7 @@ export class Currency {
     static readonly BYTES: Currency = new Currency('byte', 'bytes');
     /** The tokens a language model counts. */
     static readonly TOKENS: Currency = new Currency('token', 'tokens');
-    /** Characters, counted as a {@link Measure} the caller chooses counts them. */
+    /** Characters, counted as the lines package's `Measure` the caller chooses counts them. */
     static readonly CHARACTERS: Currency = new Currency('character', 'characters');
 
     /** Its name where there is one of it. */
