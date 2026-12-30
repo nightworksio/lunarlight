@@ -4049,6 +4049,7 @@ dependencies = [
  "lunarlight-exposition",
  "lunarlight-http",
  "lunarlight-json",
+ "lunarlight-lines",
  "lunarlight-number",
  "lunarlight-port",
  "lunarlight-problem",

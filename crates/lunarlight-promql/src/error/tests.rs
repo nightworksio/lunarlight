@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn a_place_is_a_line_and_a_column_counted_from_one_in_bytes() {
+fn a_position_is_a_line_and_a_column_counted_from_one_in_bytes() {
     for (query, at, found) in [
         ("up", 0, (1, 1)),
         ("up", 1, (1, 2)),
@@ -9,8 +9,12 @@ fn a_place_is_a_line_and_a_column_counted_from_one_in_bytes() {
         ("a\nbc", 2, (2, 1)),
         ("é b", 3, (1, 4)),
         ("a", 9, (1, 2)),
+        // A line ends at `\n` alone, as Prometheus counts one.
+        ("a\r\nbc", 3, (2, 1)),
+        ("a\rbc", 3, (1, 4)),
     ] {
-        assert_eq!(place(query, at), found, "{query:?} {at}");
+        let place = position(query, at);
+        assert_eq!((place.line, place.column), found, "{query:?} {at}");
         let error = Error::at_byte(Kind::Syntax, query, at);
         assert_eq!(error.at(), Some(at));
         assert_eq!(error.line_and_column(), Some(found));

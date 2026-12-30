@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use lunarlight_lines::{Ends, Lines, Position, Unit};
 use lunarlight_said::Message;
 
 use crate::messages;
@@ -221,13 +222,17 @@ lunarlight_said::says!(Kind);
 struct Spot {
     /// In bytes from its start.
     at: usize,
-    /// Counted from one.
-    line: usize,
-    /// In bytes of its line, counted from one.
-    column: usize,
+    /// Its line and its column, as [`position`] counts them.
+    position: Position,
 }
 
 /// Why a query is refused, or not answered, and where in it.
+///
+/// Where is a byte, and a line and a column, `1:5`, and not a
+/// `lunarlight_lines::Place` alone: Prometheus' API words an error and a
+/// note so, and the answers of the API are its text (ADR-0008 names this
+/// reader as the exception). An error about the query as a whole, as a
+/// limit passed while it is answered, is about no place in it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Error {
     kind: Kind,
@@ -242,10 +247,12 @@ impl Error {
 
     /// The error of `kind` at byte `at` of `query`.
     pub(crate) fn at_byte(kind: Kind, query: &str, at: usize) -> Self {
-        let (line, column) = place(query, at);
         Self {
             kind,
-            spot: Some(Spot { at, line, column }),
+            spot: Some(Spot {
+                at,
+                position: position(query, at),
+            }),
         }
     }
 
@@ -271,21 +278,20 @@ impl Error {
     /// Prometheus counts them.
     #[must_use]
     pub fn line_and_column(&self) -> Option<(usize, usize)> {
-        self.spot.map(|spot| (spot.line, spot.column))
+        self.spot
+            .map(|spot| (spot.position.line, spot.position.column))
     }
 }
 
-/// The line byte `at` of `query` is on and its column there, in bytes, each
-/// counted from one.
-pub(crate) fn place(query: &str, at: usize) -> (usize, usize) {
-    let before = query.as_bytes().get(..at).unwrap_or(query.as_bytes());
-    let mut line = 0_usize;
-    let mut column = 0_usize;
-    for part in before.split(|byte| *byte == b'\n') {
-        line = line.saturating_add(1);
-        column = part.len().saturating_add(1);
-    }
-    (line, column)
+/// The line byte `at` of `query` is on and its column there, each counted
+/// from one, as Prometheus counts them: a line is ended by `\n` alone, and
+/// a column counts bytes. A byte past the end is where the query ends.
+pub(crate) fn position(query: &str, at: usize) -> Position {
+    // An offset no further than the query's end always has a position in
+    // bytes, so the first column stands for an answer that never comes.
+    Lines::with_ends(query, Ends::Newline)
+        .position(at.min(query.len()), Unit::Byte)
+        .unwrap_or(Position::new(1, 1))
 }
 
 /// The place, where there is one, and the kind's sentence: `1:5: no
@@ -293,7 +299,7 @@ pub(crate) fn place(query: &str, at: usize) -> (usize, usize) {
 impl Error {
     fn message(&self) -> Message<'_> {
         match self.spot {
-            Some(spot) => messages::at(spot.line, spot.column, &self.kind),
+            Some(spot) => messages::at(spot.position.line, spot.position.column, &self.kind),
             None => self.kind.message(),
         }
     }
