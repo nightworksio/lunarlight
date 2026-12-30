@@ -1,9 +1,10 @@
-//! The rows of the engines, and of the adapters that stand among them.
+//! The rows of the engines, and of the adapters and backends that stand
+//! among them.
 
-use crate::layout::{Bans, Role, Row};
-use crate::table::{Component, Layer, adapter, at, core};
+use crate::layout::{Role, Row};
+use crate::table::{Component, Layer, adapter, at, backend, core};
 
-/// Every engine, and each adapter of one.
+/// Every engine, and each adapter and backend of one.
 pub(super) const ENGINES: &[Component] = &[
     // What Slack's Web API means by the error codes it answers with, which
     // `gateway` and `chat` both read from a rank above it. It names
@@ -33,15 +34,13 @@ pub(super) const ENGINES: &[Component] = &[
     // AWS's signatures and endpoints, over `http`'s request.
     core("lunarlight-aws", Layer::Engines),
     // A function run under Lambda's runtime API over any `Http`, each HTTP
-    // request read as `aws`'s payload. It reaches nothing the workspace
-    // bans, so the bans hold it as they hold a core crate. It stands a
-    // rank above `aws`, which it adapts.
-    Component {
-        rank: 1,
-        bans: Bans::Workspace,
-        outside: Some(&["jiff"]),
-        ..adapter("lunarlight-aws-lambda", Layer::Engines, "lunarlight-aws")
-    },
+    // request read as `aws`'s payload. It reaches no runtime and nothing
+    // the workspace bans, so it is a backend, held to every rule of a core
+    // crate. It stands a rank above `aws`, whose payloads it carries.
+    at(
+        1,
+        backend("lunarlight-aws-lambda", Layer::Engines, "lunarlight-aws"),
+    ),
     core("lunarlight-feed", Layer::Engines),
     // Signatures that travel with a message, over `http`'s structured
     // fields and `json`'s canonical form.

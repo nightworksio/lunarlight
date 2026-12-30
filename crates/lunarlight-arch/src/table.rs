@@ -1,15 +1,15 @@
 //! The one table that places every crate of Lunarlight's workspace.
 //!
 //! The rules read their facts about this workspace from [`TABLE`]: which
-//! layer a crate is in and its rank within it, whether it is a core crate
-//! or a runtime adapter, which crates of its own layer it may name whatever
-//! their rank, which adapters a core crate may name for more than its
-//! tests, whether it may hold `unsafe`,
-//! which of the workspace's bans on ambient I/O it is under, what no core
-//! crate may reach, and what the core crates of a layer may name from
-//! outside. A package that adds or moves a crate changes a row
-//! of [`COMPONENTS`] and nothing else. SPEC 2.2 is the prose form of this
-//! table, and the two change together.
+//! layer a crate is in and its rank within it, whether it is a core crate,
+//! a backend or a runtime adapter, which crates of its own layer it may
+//! name whatever their rank, which adapters and backends a core crate may
+//! name for more than its tests, whether it may hold `unsafe`, which of the
+//! workspace's bans on ambient I/O it is under, what no core crate may
+//! reach, and what the core crates of a layer may name from outside. A
+//! package that adds or moves a crate changes a row of [`COMPONENTS`] and
+//! nothing else. SPEC 2.2 is the prose form of this table, and the two
+//! change together.
 
 use crate::layout::{Allows, Bans, Reach, Role, Row, Table};
 use crate::spec::{Binding, Language, Overview, Part, Says, Spec};
@@ -51,7 +51,7 @@ pub enum Layer {
     /// `spa`, `client`, `shortcuts`, `parts` and `promql`, which name no
     /// engine; a rank above them `webhook`, over `openid`, `gateway`,
     /// `activitypub`, `catalog`, `contract`, `mail` and `llm`, which name
-    /// `aws`, `aws-lambda`, the adapter of `aws`, and `dom`, the adapter of
+    /// `aws`, `aws-lambda`, the backend of `aws`, and `dom`, the adapter of
     /// `shortcuts`; and above those `chat`, `llm-workers` and `llm-spin`, the
     /// adapters of `llm`, and `leptos`, the adapter of `dom`. These are the
     /// engines, and they answer the shared vectors.
@@ -161,6 +161,12 @@ const fn ambient(name: &'static str, layer: Layer, lifted: &'static [&'static st
         bans: Bans::Lifts(lifted),
         ..core(name, layer)
     }
+}
+
+/// A backend of `of`: a port of it carried out over other ports, held to
+/// every rule of a core crate.
+const fn backend(name: &'static str, layer: Layer, of: &'static str) -> Component {
+    Row::new(name, layer, Role::Backend { of })
 }
 
 const fn adapter(name: &'static str, layer: Layer, of: &'static str) -> Component {
@@ -392,7 +398,8 @@ pub const RUNTIMES: &[Reach] = &[
 /// a build dependency. Whoever takes one component takes what it names, so a
 /// crate joins a layer's list when a component of that layer needs it, and
 /// the list is where that is read. A runtime adapter, a binding and the
-/// tooling reach the outside by their purpose, and are held to no list.
+/// tooling reach the outside by their purpose, and are held to no list; a
+/// backend is held to its layer's, as a core crate is.
 pub const ALLOWS: &[Allows<Layer>] = &[
     Allows {
         layer: Layer::Base,
@@ -808,9 +815,10 @@ pub fn component(name: &str) -> Option<&'static Component> {
     TABLE.row(name)
 }
 
-/// The core crates, in the table's order. These are the crates the wasm32
-/// builds compile and the no-runtime rule reads: every component that is
-/// not an adapter, and Moth's core and feature crates.
+/// The core crates and the backends, in the table's order. These are the
+/// crates the wasm32 builds compile and the no-runtime rule reads: every
+/// component that is not a runtime adapter, and Moth's core and feature
+/// crates and `moth-cli`.
 pub fn core_crates() -> impl Iterator<Item = &'static str> {
     TABLE.core_crates()
 }

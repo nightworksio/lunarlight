@@ -422,6 +422,23 @@ fn a_heading_is_refused_for_each_crate_it_names_wrongly_or_says_wrongly_of() {
 }
 
 #[test]
+fn a_backend_is_named_beside_what_it_carries_out() {
+    let mut crates = crates();
+    crates.push(placed(
+        "pre-c-kept",
+        1,
+        Role::Backend { of: "pre-c" },
+        &[],
+        &[],
+    ));
+    let text = "## L1 `pre-c` (+ `pre-c-x`) (Rust only)\n## L1 `pre-c-kept` (Rust only)\n";
+    assert_eq!(
+        headings(&known(&crates), 1, &[("l1", text)]),
+        ["l1:2: the heading names `pre-c-kept` without `pre-c`, which it adapts"]
+    );
+}
+
+#[test]
 fn a_layer_s_headings_may_run_across_its_files() {
     let crates = crates();
     let first = "## L0 `pre-a` (Rust + Go + TS, ext + wasm)\n";

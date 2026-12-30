@@ -113,15 +113,12 @@ fn its_own_clippy_toml_is_for_adapters_tooling_two_ports_golden_files_check_and_
             "lunarlight-store-deno-kv",
             "lunarlight-store-durable-object",
             "lunarlight-store-dynamodb",
-            "lunarlight-store-forge",
             "lunarlight-store-postgres",
             "lunarlight-store-spin",
             "lunarlight-store-sqlite",
             "lunarlight-store-fastly-kv",
             "lunarlight-files-std",
-            "lunarlight-files-s3",
             "lunarlight-files-r2",
-            "lunarlight-files-forge",
             "lunarlight-claim-std",
             "lunarlight-daemon-std",
             "lunarlight-arch",
@@ -152,8 +149,8 @@ fn its_own_clippy_toml_is_for_adapters_tooling_two_ports_golden_files_check_and_
     );
 }
 
-/// The rows are built when the crate is compiled, so the three makers
-/// are run here once more, where a wrong default can be seen.
+/// The rows are built when the crate is compiled, so the makers are run
+/// here once more, where a wrong default can be seen.
 #[test]
 fn each_maker_fills_a_row_with_its_role_and_its_defaults() {
     let row = std::hint::black_box(core)("a", Layer::Values);
@@ -181,6 +178,13 @@ fn each_maker_fills_a_row_with_its_role_and_its_defaults() {
     assert!(!row.unsafe_allowed);
     assert_eq!(row.bans, Bans::Own);
     assert!(!row.stops_allowed);
+
+    let row = std::hint::black_box(backend)("g", Layer::Edges, "d");
+    assert_eq!(
+        row,
+        Row::new("g", Layer::Edges, Role::Backend { of: "d" }),
+        "a backend is under every ban, as a core crate is"
+    );
 
     let row = std::hint::black_box(harness)("e");
     assert_eq!(row, Row::new("e", Layer::Harnesses, Role::Host));
@@ -284,7 +288,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
         COMPONENTS
             .iter()
             .filter(|component| component.layer >= Layer::Umbrella)
-            .all(|component| component.role != Role::Core),
+            .all(|component| !component.role.is_core()),
         "the umbrella reaches what its adapters do, a binding is glue to its host and a harness is a program, none of them a core crate"
     );
 }
@@ -406,6 +410,42 @@ fn no_crate_is_listed_twice() {
     }
 }
 
+/// SPEC 2.1, principle 2: a crate that carries out a port over other
+/// ports, and reaches no runtime and no host's library, is a backend, held
+/// to every rule of a core crate. Each carries out a port of a core crate of
+/// its own layer.
+#[test]
+fn the_backends_carry_out_a_core_crate_s_port_and_reach_no_runtime() {
+    let backends: Vec<(&str, &str)> = COMPONENTS
+        .iter()
+        .filter_map(|row| match row.role {
+            Role::Backend { of } => Some((row.name, of)),
+            Role::Core | Role::Adapter { .. } | Role::Host | Role::Tooling => None,
+        })
+        .collect();
+    assert_eq!(
+        backends,
+        [
+            ("lunarlight-aws-lambda", "lunarlight-aws"),
+            ("lunarlight-store-postgres-dialect", "lunarlight-store"),
+            ("lunarlight-store-sqlite-dialect", "lunarlight-store"),
+            ("lunarlight-store-dynamodb", "lunarlight-store"),
+            ("lunarlight-store-forge", "lunarlight-store"),
+            ("lunarlight-files-s3", "lunarlight-files"),
+            ("lunarlight-files-forge", "lunarlight-files"),
+        ]
+    );
+    let core: Vec<&str> = core_crates().collect();
+    for (name, of) in backends {
+        let (row, carried) = (component(name).unwrap(), component(of).unwrap());
+        assert_eq!(carried.role, Role::Core, "{name}");
+        assert_eq!(row.layer, carried.layer, "{name}");
+        assert!(row.rank > carried.rank, "{name} stands above {of}");
+        assert!(core.contains(&name), "{name} is built for wasm32");
+        assert!(row.outside.is_none(), "{name} keeps to its layer's list");
+    }
+}
+
 #[test]
 fn every_sibling_and_adapted_component_is_a_row_of_the_same_layer() {
     // What the tooling lists is what its own tests hold the workspace with, of
@@ -414,11 +454,12 @@ fn every_sibling_and_adapted_component_is_a_row_of_the_same_layer() {
         .iter()
         .filter(|component| component.role != Role::Tooling);
     for component in of_a_layer {
-        let adapted = match component.role {
-            Role::Adapter { of } => Some(of),
-            Role::Core | Role::Host | Role::Tooling => None,
-        };
-        for name in component.siblings.iter().copied().chain(adapted) {
+        for name in component
+            .siblings
+            .iter()
+            .copied()
+            .chain(component.role.of())
+        {
             let other = super::component(name).expect("a named crate is in the table");
             assert_eq!(other.layer, component.layer, "{name} is not a sibling");
         }
@@ -846,16 +887,16 @@ fn only_the_kit_adapters_that_need_one_list_their_outside_crates() {
     assert!(
         COMPONENTS
             .iter()
-            .filter(|row| !FRAMEWORK.contains(&row.layer) && row.role == Role::Core)
+            .filter(|row| !FRAMEWORK.contains(&row.layer) && row.role.is_core())
             .all(|row| row.outside.is_none()),
-        "a core crate of the kit is held to its layer's list"
+        "a core crate or a backend of the kit is held to its layer's list"
     );
     let kept: Vec<&str> = COMPONENTS
         .iter()
         .filter(|row| !FRAMEWORK.contains(&row.layer) && row.outside.is_some())
         .map(|row| row.name)
         .collect();
-    assert_eq!(kept, ["lunarlight-aws-lambda", "lunarlight-egress-fastly"]);
+    assert_eq!(kept, ["lunarlight-egress-fastly"]);
 }
 
 /// A host of Moth, and a crate the hosts of one runtime share, is built in

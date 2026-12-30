@@ -27,7 +27,7 @@ use std::path::{Path, PathBuf};
 
 use cargo_metadata::{DependencyKind, Metadata, MetadataCommand, Node, PackageId, TargetKind};
 
-use crate::layout::{Facts, Role, Table};
+use crate::layout::{Facts, Table};
 
 /// How a package depends on another.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -368,7 +368,7 @@ impl Workspace {
             .filter(|package| {
                 table
                     .row(&package.name)
-                    .is_some_and(|row| row.role == Role::Core)
+                    .is_some_and(|row| row.role.is_core())
             })
             .filter(|package| package.features.contains_key(feature))
             .map(|package| package.name.as_str())
@@ -696,13 +696,14 @@ mod tests {
                 package("lunarlight-egress-fetch", &["js"]),
                 package("lunarlight-unplaced", &["js"]),
                 package("lunarlight-rand", &["js"]),
+                package("lunarlight-files-s3", &["js"]),
                 package("lunarlight-secret", &[]),
             ],
         };
         assert_eq!(
             workspace.core_with_feature(&TABLE, "js"),
-            ["lunarlight-clock", "lunarlight-rand"],
-            "an adapter is built for its own platform, not by the wasm32 step"
+            ["lunarlight-clock", "lunarlight-rand", "lunarlight-files-s3"],
+            "an adapter is built for its own platform, not by the wasm32 step, and a backend by it as a core crate is"
         );
         assert_eq!(
             workspace.core_with_feature(&TABLE, "problem"),

@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use super::*;
-use crate::layout::Row;
+use crate::layout::{Role, Row};
 use crate::workspace::Package;
 
 #[test]
@@ -72,6 +72,7 @@ const ROWS: &[Row<u8>] = &[
     Row::new("kept", 0, Role::Core),
     Row::new("adapter", 1, Role::Adapter { of: "core" }),
     Row::new("host", 1, Role::Host),
+    Row::new("backend", 1, Role::Backend { of: "core" }),
 ];
 
 pub(super) const TABLE: Table<u8> = Table {
@@ -104,7 +105,7 @@ pub(super) fn said(found: Result<Vec<Finding>, ReadError>) -> Vec<String> {
 fn a_core_crate_s_root_that_does_not_deny_arithmetic_is_named() {
     let scratch = Scratch::new("arithmetic");
     let plain = "//! A crate.\n\n#![forbid(unsafe_code)]\n";
-    for name in ["core", "adapter", "host", "unplaced"] {
+    for name in ["core", "adapter", "host", "backend", "unplaced"] {
         scratch.write(&format!("crates/{name}/src/lib.rs"), plain);
     }
     scratch.write(
@@ -113,7 +114,7 @@ fn a_core_crate_s_root_that_does_not_deny_arithmetic_is_named() {
     );
     let mut binary = scratch.package("core");
     binary.library = None;
-    let packages = ["core", "kept", "adapter", "host", "unplaced"]
+    let packages = ["core", "kept", "adapter", "host", "backend", "unplaced"]
         .into_iter()
         .map(|name| scratch.package(name))
         .chain([binary])
@@ -122,9 +123,10 @@ fn a_core_crate_s_root_that_does_not_deny_arithmetic_is_named() {
     assert_eq!(
         said(found),
         [
-            "crates/core/src/lib.rs:1: is a core crate's root without `#![deny(clippy::arithmetic_side_effects)]`; an overflow panics in a debug build and wraps in a release one, so deny it and check or saturate each sum"
+            "crates/core/src/lib.rs:1: is a core crate's root without `#![deny(clippy::arithmetic_side_effects)]`; an overflow panics in a debug build and wraps in a release one, so deny it and check or saturate each sum",
+            "crates/backend/src/lib.rs:1: is a core crate's root without `#![deny(clippy::arithmetic_side_effects)]`; an overflow panics in a debug build and wraps in a release one, so deny it and check or saturate each sum",
         ],
-        "only a core crate's library is asked"
+        "only the library of a core crate or a backend is asked"
     );
     let found = findings(&TABLE, &scratch.workspace(vec![scratch.package("core")]))
         .expect("the root is read");
@@ -371,6 +373,20 @@ fn the_rules_of_a_component_s_errors_are_held_over_its_shipped_files() {
             .map(|finding| (finding.file.as_str(), finding.line, finding.rule))
             .collect::<Vec<_>>(),
         [("crates/adapter/src/lib.rs", 3, Rule::Errors)]
+    );
+    scratch.write(
+        "crates/backend/src/lib.rs",
+        "#![deny(clippy::arithmetic_side_effects)]\npub struct BError;\n",
+    );
+    let found = findings(&TABLE, &scratch.workspace(vec![scratch.package("backend")]))
+        .expect("every file is read");
+    assert_eq!(
+        found
+            .iter()
+            .map(|finding| (finding.file.as_str(), finding.line, finding.rule))
+            .collect::<Vec<_>>(),
+        [("crates/backend/src/lib.rs", 2, Rule::Errors)],
+        "a backend's errors are held as a core crate's are"
     );
 }
 

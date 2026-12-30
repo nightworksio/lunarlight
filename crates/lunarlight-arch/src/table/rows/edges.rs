@@ -1,9 +1,10 @@
 //! The rows of the edges: the ports a component reaches the world by, and their
-//! adapters.
+//! adapters and backends.
 
 use crate::layout::{Bans, Role, Row};
 use crate::table::{
-    Component, Layer, STORE_JS, STORE_POSTGRES_DIALECT, STORE_SQLITE_DIALECT, adapter, at, core,
+    Component, Layer, STORE_JS, STORE_POSTGRES_DIALECT, STORE_SQLITE_DIALECT, adapter, at, backend,
+    core,
 };
 
 /// Every crate of the edges.
@@ -124,27 +125,16 @@ pub(super) const EDGES: &[Component] = &[
     ),
     // What the backends over one database share, out of the port crate so
     // that the ports hold nothing of one database and a store that keeps
-    // neither builds neither. Each reaches nothing the workspace bans, and
-    // stands a rank above `store` as an adapter does.
+    // neither builds neither. Each reaches no runtime and nothing the
+    // workspace bans, so each is a backend, and stands a rank above
+    // `store`, whose port it reads for.
     at(
         1,
-        Row::new(
-            STORE_POSTGRES_DIALECT,
-            Layer::Edges,
-            Role::Adapter {
-                of: "lunarlight-store",
-            },
-        ),
+        backend(STORE_POSTGRES_DIALECT, Layer::Edges, "lunarlight-store"),
     ),
     at(
         1,
-        Row::new(
-            STORE_SQLITE_DIALECT,
-            Layer::Edges,
-            Role::Adapter {
-                of: "lunarlight-store",
-            },
-        ),
+        backend(STORE_SQLITE_DIALECT, Layer::Edges, "lunarlight-store"),
     ),
     // The three backends behind a JavaScript binding are written with it,
     // a rank above it, and the two that are a SQLite read its counts as
@@ -165,19 +155,25 @@ pub(super) const EDGES: &[Component] = &[
             "lunarlight-store",
         ),
     ),
-    at(
-        1,
-        adapter(
+    // A table of DynamoDB's, through `aws`'s signatures over any client: a
+    // backend, held to every rule of a core crate. Its test reaches a local
+    // DynamoDB that the environment names, so it carries a `clippy.toml` of
+    // its own.
+    Component {
+        rank: 1,
+        bans: Bans::Own,
+        ..backend(
             "lunarlight-store-dynamodb",
             Layer::Edges,
             "lunarlight-store",
-        ),
-    ),
+        )
+    },
     // A branch on GitHub, GitLab or Forgejo, written through `forge`'s
-    // requests, each file stamped so its compare-and-set holds.
+    // requests, each file stamped so its compare-and-set holds: a backend
+    // over any client.
     at(
         1,
-        adapter("lunarlight-store-forge", Layer::Edges, "lunarlight-store"),
+        backend("lunarlight-store-forge", Layer::Edges, "lunarlight-store"),
     ),
     // Its TLS is `native`'s, which every native adapter shares, and what
     // the server says is read as every backend over Postgres reads it,
@@ -226,10 +222,10 @@ pub(super) const EDGES: &[Component] = &[
         adapter("lunarlight-files-std", Layer::Edges, "lunarlight-files"),
     ),
     // The files port kept in a bucket of S3's, or of any service that speaks
-    // its API, through `aws`'s requests over any client.
+    // its API, through `aws`'s requests over any client: a backend.
     at(
         1,
-        adapter("lunarlight-files-s3", Layer::Edges, "lunarlight-files"),
+        backend("lunarlight-files-s3", Layer::Edges, "lunarlight-files"),
     ),
     // The files port kept in a Cloudflare R2 bucket, through the binding a
     // Worker has to it.
@@ -238,10 +234,10 @@ pub(super) const EDGES: &[Component] = &[
         adapter("lunarlight-files-r2", Layer::Edges, "lunarlight-files"),
     ),
     // The files port kept on one branch of a repository on a forge, through
-    // `forge`'s requests over any client.
+    // `forge`'s requests over any client: a backend.
     at(
         1,
-        adapter("lunarlight-files-forge", Layer::Edges, "lunarlight-files"),
+        backend("lunarlight-files-forge", Layer::Edges, "lunarlight-files"),
     ),
     // A lock between processes, a claim that says who holds it kept through
     // `files`' port, a rank below it. A waiter counts time by `clock`'s
