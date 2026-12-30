@@ -75,4 +75,9 @@ exclude_re = [
     # body of `()` does as well, since the handle is its argument: the two
     # are the same code.
     'bindings/c/src/.*\.rs:\d+:\d+: replace lunarlight_\w+_free with \(\)$',
+    # The post-return of the WIT component's `secret.expose` frees what the
+    # host has copied, with zeros written over it first. A body of `()`
+    # leaves it in the instance's memory, which no host can read: what it
+    # does is tested on the host, by `answered`'s own test of `wiped`.
+    'bindings/wit/component/src/expose\.rs:\d+:\d+: replace exposed with \(\)$',
 ]
