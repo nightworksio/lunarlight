@@ -28,11 +28,12 @@ mod worker {
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::time::Duration;
 
+    use lunarlight_clock::SystemClock;
     use lunarlight_clock::Timer as _;
     use lunarlight_egress_fetch::FetchTimer;
     use lunarlight_moth::conformance;
     use lunarlight_moth_files::conformance::serving;
-    use lunarlight_moth_workers::{Console, Env, SystemClock, Worker, serve};
+    use lunarlight_moth_workers::{Console, Env, Worker, serve};
     use lunarlight_pace::Gate;
     use lunarlight_rand::SystemRandom;
     use lunarlight_store::{Limiter, Once, SqlKv};
