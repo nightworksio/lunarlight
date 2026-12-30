@@ -231,8 +231,7 @@ impl KeyKind {
     /// the extension's own crate makes: it is made before it is known to
     /// be needed, as a closure for it would be code nothing runs.
     pub(crate) fn of(kind: lunarlight_crypto::KeyKind) -> Result<Self, PhpException> {
-        let uncased = failure::uncased(kind.name());
-        Self::try_from(kind.name()).or(Err(uncased))
+        failure::cased(kind.name())
     }
 }
 

@@ -212,6 +212,17 @@ pub(crate) fn uncased(kind: impl std::fmt::Display) -> PhpException {
     failed("the crate refused for a reason PHP has no case for", kind)
 }
 
+#[cfg(feature = "crypto")]
+/// The case of PHP's enum that is the crate's, found by `name`, the name
+/// it has in every language. One PHP has no case for yet is an `Error`
+/// that names it, as `uncased` makes one: it is made before it is known to
+/// be needed, as a closure for it would be code no build of the
+/// extension's own crate runs.
+pub(crate) fn cased<T: TryFrom<&'static str>>(name: &'static str) -> Result<T, PhpException> {
+    let unknown = uncased(name);
+    T::try_from(name).or(Err(unknown))
+}
+
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
