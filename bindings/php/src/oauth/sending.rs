@@ -69,7 +69,11 @@ fn sent(request: lunarlight_http::Request) -> Result<lunarlight_http::Response, 
     // it: what it runs may check a token of its own.
     let send = HANDED.with_borrow(|handed| {
         let failed = handed.failed.is_some();
-        handed.send.as_ref().filter(|_| !failed).map(Zval::shallow_clone)
+        handed
+            .send
+            .as_ref()
+            .filter(|_| !failed)
+            .map(Zval::shallow_clone)
     });
     let Some(callable) = send.as_ref().and_then(|send| ZendCallable::new(send).ok()) else {
         return Err(unanswered);

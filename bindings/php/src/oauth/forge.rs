@@ -40,7 +40,9 @@ impl Forge {
     /// the extension's own crate makes.
     fn read(self) -> Result<lunarlight_gitconfig::Forge, PhpException> {
         let name: &'static str = self.into();
-        let known = lunarlight_gitconfig::Forge::ALL.into_iter().find(|forge| forge.name() == name);
+        let known = lunarlight_gitconfig::Forge::ALL
+            .into_iter()
+            .find(|forge| forge.name() == name);
         known.ok_or_else(|| crate::failure::uncased(name))
     }
 
@@ -194,7 +196,9 @@ impl TokenInfo {
     #[php(sensitive(token))]
     pub fn request(endpoint: &str, token: &Secret) -> Result<Request, PhpException> {
         let written = forge::TokenInfo::request(endpoint, &token.text()?);
-        written.map(|request| Request(Some(request))).map_err(OAuthError::thrown)
+        written
+            .map(|request| Request(Some(request)))
+            .map_err(OAuthError::thrown)
     }
 
     /// What `response` says of the token.

@@ -78,7 +78,10 @@ impl Client {
     /// A `ValueError` where the assertion is not UTF-8.
     #[php(sensitive(assertion))]
     pub fn assertion(assertion: &Secret, id: Option<&str>) -> Result<Self, PhpException> {
-        Ok(Self(lunarlight_oauth::Client::assertion(id, assertion.text()?)))
+        Ok(Self(lunarlight_oauth::Client::assertion(
+            id,
+            assertion.text()?,
+        )))
     }
 
     /// Its id, where it names one.

@@ -96,7 +96,11 @@ extern "C" fn url(call: &mut ExecuteData, answered: &mut Zval) {
 /// `WellKnown::urlAllowingHttp()`: the same, for an issuer that may be
 /// plain `http` to any host.
 extern "C" fn url_allowing_http(call: &mut ExecuteData, answered: &mut Zval) {
-    asked(call, answered, lunarlight_oauth::WellKnown::url_allowing_http);
+    asked(
+        call,
+        answered,
+        lunarlight_oauth::WellKnown::url_allowing_http,
+    );
 }
 
 /// `WellKnown::request()`: a `GET` of its `url()` that asks for JSON and

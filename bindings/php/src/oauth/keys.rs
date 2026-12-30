@@ -254,7 +254,12 @@ impl ProviderKeys {
         let key = sending(
             send,
             |sent| {
-                let key = async { self.keys.key_of(sent, &at, token.expose()).await.map_err(Some) };
+                let key = async {
+                    self.keys
+                        .key_of(sent, &at, token.expose())
+                        .await
+                        .map_err(Some)
+                };
                 at_once(key, None::<Error>)
             },
             OAuthError::after,

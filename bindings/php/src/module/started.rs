@@ -82,5 +82,7 @@ pub(super) fn started(kind: i32, module_number: i32) -> i32 {
         crate::cases::plain::<crate::yaml::Reason>,
     ];
     let started = steps.iter().try_for_each(|step| step());
-    started.map_or(super::FAILURE, |()| crate::version::startup(kind, module_number))
+    started.map_or(super::FAILURE, |()| {
+        crate::version::startup(kind, module_number)
+    })
 }

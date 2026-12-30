@@ -114,9 +114,14 @@ impl Refused {
     /// Memory for the object.
     #[php(getter)]
     pub fn get_unchecked(&self) -> Result<Option<Zval>, PhpException> {
-        let unchecked = self.refused.as_ref().and_then(lunarlight_oauth::Refused::unchecked);
+        let unchecked = self
+            .refused
+            .as_ref()
+            .and_then(lunarlight_oauth::Refused::unchecked);
         let unchecked = unchecked.cloned();
-        unchecked.map(|error| OAuthError::object(error, None)).transpose()
+        unchecked
+            .map(|error| OAuthError::object(error, None))
+            .transpose()
     }
 
     /// Why it is not taken, in `snake_case`: the name of the kind, the same
@@ -163,7 +168,9 @@ impl Refused {
         let unknown = failure::uncased(refused.kind());
         let kind = RefusedKind::try_from(refused.kind()).or(Err(unknown))?;
         let unchecked = refused.unchecked().cloned();
-        let before = unchecked.map(|error| OAuthError::object(error, previous)).transpose()?;
+        let before = unchecked
+            .map(|error| OAuthError::object(error, previous))
+            .transpose()?;
         Ok(Made {
             message: refused.to_string(),
             fields: Self {

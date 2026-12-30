@@ -152,7 +152,9 @@ impl Accepting {
         for (keys, form) in &self.issuers {
             let keys = keys.made()?;
             made = match form {
-                Some(form) => made.with_form(keys, form.clone()).map_err(OAuthError::thrown)?,
+                Some(form) => made
+                    .with_form(keys, form.clone())
+                    .map_err(OAuthError::thrown)?,
                 None => made.with_issuer(keys),
             };
         }
@@ -308,7 +310,10 @@ impl AccessTokens {
             send,
             |sent| {
                 let checked = async {
-                    let checked = self.tokens.check(sent, &at, &verifier, presented.expose()).await;
+                    let checked = self
+                        .tokens
+                        .check(sent, &at, &verifier, presented.expose())
+                        .await;
                     checked.map_err(Some)
                 };
                 at_once(checked, None)

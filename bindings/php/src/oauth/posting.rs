@@ -118,7 +118,9 @@ pub(super) fn request<P: Posted>(
     client: &super::Client,
 ) -> Result<Request, PhpException> {
     let written = posted.request(endpoint, &client.0);
-    written.map(|request| Request(Some(request))).map_err(OAuthError::thrown)
+    written
+        .map(|request| Request(Some(request)))
+        .map_err(OAuthError::thrown)
 }
 
 /// The preview of the request `posted` is at `endpoint`, as `client`.

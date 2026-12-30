@@ -20,8 +20,9 @@ use crate::secret::Secret;
 /// A `ValueError` where they are not `DRAWN_BYTES` long.
 fn drawn_bytes(bytes: BinarySlice<u8>) -> Result<[u8; DRAWN_BYTES], PhpException> {
     let bytes: &[u8] = bytes.into();
-    <[u8; DRAWN_BYTES]>::try_from(bytes)
-        .or(Err(failure::value_error("a verifier and a state are written from 32 bytes")))
+    <[u8; DRAWN_BYTES]>::try_from(bytes).or(Err(failure::value_error(
+        "a verifier and a state are written from 32 bytes",
+    )))
 }
 
 /// The proof key a client keeps for one authorization code (RFC 7636): it
@@ -186,7 +187,11 @@ impl Authorization {
     /// the challenge of `verifier`. Each is what keeps the code to the
     /// browser that asked for it, so neither is left out.
     pub fn __construct(client_id: &str, state: &State, verifier: &Verifier) -> Self {
-        Self(lunarlight_oauth::Authorization::new(client_id, &state.0, &verifier.0))
+        Self(lunarlight_oauth::Authorization::new(
+            client_id,
+            &state.0,
+            &verifier.0,
+        ))
     }
 
     /// The same request, naming `uri` as where the browser comes back to.

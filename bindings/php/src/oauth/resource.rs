@@ -171,7 +171,9 @@ impl ProtectedResource {
     /// As the constructor's.
     pub fn request(resource: &str) -> Result<Request, PhpException> {
         let written = lunarlight_oauth::ProtectedResource::request(resource);
-        written.map(|request| Request(Some(request))).map_err(OAuthError::thrown)
+        written
+            .map(|request| Request(Some(request)))
+            .map_err(OAuthError::thrown)
     }
 
     /// The same, for a `resource` that may be plain `http` to any host.
@@ -181,7 +183,9 @@ impl ProtectedResource {
     /// As `newAllowingHttp()`'s.
     pub fn request_allowing_http(resource: &str) -> Result<Request, PhpException> {
         let written = lunarlight_oauth::ProtectedResource::request_allowing_http(resource);
-        written.map(|request| Request(Some(request))).map_err(OAuthError::thrown)
+        written
+            .map(|request| Request(Some(request)))
+            .map_err(OAuthError::thrown)
     }
 
     /// The metadata `response` gives for `resource`, which must name it as
