@@ -4,6 +4,7 @@ use std::fmt;
 use std::str::FromStr;
 
 use fixed_decimal::{Decimal, SignedRoundingMode, UnsignedRoundingMode};
+use lunarlight_bytes::digits;
 
 use crate::messages;
 
@@ -121,7 +122,6 @@ pub(crate) fn is_number(text: &str) -> bool {
     let (whole, fraction) = written.split_once('.').unwrap_or((written, "0"));
     let exponent = exponent.strip_prefix(['-', '+']).unwrap_or(exponent);
     let padded = whole.len() > 1 && whole.starts_with('0');
-    let digits = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
     digits(whole) && digits(fraction) && digits(exponent) && !padded
 }
 

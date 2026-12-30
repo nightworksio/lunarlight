@@ -159,6 +159,6 @@ fn same(zone: &str) -> Option<&str> {
 }
 
 fn digits<T: std::str::FromStr>(text: &str, length: usize) -> Option<T> {
-    let digits = text.len() == length && text.bytes().all(|byte| byte.is_ascii_digit());
+    let digits = text.len() == length && lunarlight_bytes::digits(text);
     digits.then(|| text.parse().ok()).flatten()
 }
