@@ -13,15 +13,20 @@
           "targets/6fa2c9ea02d6b6cc4aeb86495d9a1beac7ebeba72023ebd2c1ec8564117f1c6e.a.txt": "the first",
           "metadata/2.root.json": "{\"signatures\":[{\"keyid\":\"7ab6b86cb2c9684b0ddc10896153aa2595decf4d4327a5ff1a8ab7422c828b12\",\"sig\":\"f242bb3e90762ee929beb04f397ca6698968fcb58204226708af7f46fc4c985299e02777d6e5de88885dd4d9c09f2e1884815b0984b93ca8e057dae3bd63bc08\"}],\"signed\":{\"_type\":\"root\",\"spec_version\":\"1.0.31\",\"version\":2,\"expires\":\"2030-01-01T00:00:00Z\",\"consistent_snapshot\":true,\"keys\":{\"7ab6b86cb2c9684b0ddc10896153aa2595decf4d4327a5ff1a8ab7422c828b12\":{\"keytype\":\"ed25519\",\"scheme\":\"ed25519\",\"keyval\":{\"public\":\"8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\"}},\"c3f860ca5da4454d33496ca33bb48f0cdcd5b731be7316b67ca191db0185aa26\":{\"keytype\":\"ed25519\",\"scheme\":\"ed25519\",\"keyval\":{\"public\":\"8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394\"}},\"8bf5a507dc237a32c90c0a23b34bab6b386826145a5b726da75c91d466e4bf33\":{\"keytype\":\"ed25519\",\"scheme\":\"ed25519\",\"keyval\":{\"public\":\"ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1\"}},\"3336b222894653a1c328c2636b5ada9d8c2f53be3b927369d64e7087014bf619\":{\"keytype\":\"ed25519\",\"scheme\":\"ed25519\",\"keyval\":{\"public\":\"ca93ac1705187071d67b83c7ff0efe8108e8ec4530575d7726879333dbdabe7c\"}},\"ab\":{\"keytype\":\"ed25519\",\"scheme\":\"ed25519\",\"keyval\":{\"public\":\"8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\"}}},\"roles\":{\"root\":{\"keyids\":[\"7ab6b86cb2c9684b0ddc10896153aa2595decf4d4327a5ff1a8ab7422c828b12\"],\"threshold\":1},\"timestamp\":{\"keyids\":[\"c3f860ca5da4454d33496ca33bb48f0cdcd5b731be7316b67ca191db0185aa26\"],\"threshold\":1},\"snapshot\":{\"keyids\":[\"8bf5a507dc237a32c90c0a23b34bab6b386826145a5b726da75c91d466e4bf33\"],\"threshold\":1},\"targets\":{\"keyids\":[\"3336b222894653a1c328c2636b5ada9d8c2f53be3b927369d64e7087014bf619\"],\"threshold\":1}}}}"
         },
-        "targets": []
+        "targets": [
+          "a.txt"
+        ]
       }
     ]
   },
   "expect": {
     "ok": [
       {
-        "error": "key_id",
-        "file": "root"
+        "targets": {
+          "a.txt": {
+            "text": "the first"
+          }
+        }
       }
     ]
   }
