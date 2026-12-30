@@ -220,7 +220,7 @@ fn model(documents: &ZendHashTable, entry: Option<&str>) -> Result<Model, PhpExc
         .map(|(name, text)| (name.as_str(), *text))
         .collect();
     let entry = entry.or_else(|| named.first().map(|(name, _)| *name));
-    let schema = Schema::read_all(entry.unwrap_or_default(), &named, &Limits::new());
+    let schema = Schema::read_all(entry.unwrap_or_default(), &named, Limits::new());
     let model = schema.and_then(|schema| schema.model());
     model.map_err(|refused| {
         failure::value_error(format!("the documents are not a schema: {refused}"))
