@@ -306,7 +306,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // message. Raised for a date written from the crate's names of the days and months.
     // Raised for the limit and the status a client puts around its own message, and for
     // whether a text is a URI, an IRI, a reference to either or a URI Template.
-    http: 35_100,
+    // Raised for W3C Trace Context's `traceparent` and `tracestate`, with the ids of a trace and a
+    // span.
+    http: 37_400,
     // The reader of a calendar's content lines, its events and their times, the writer with its
     // escapes and folds, and what each refusal says; recurrence rules read and walked period by
     // period, the file's own zones, the expansion with its exceptions and overrides, and the

@@ -13,6 +13,8 @@ HTTP read as the Rust crate `lunarlight-http` reads it:
   onward with;
 - whether a text is a URI, an IRI, a reference to either or a URI
   Template;
+- W3C Trace Context's `traceparent` and `tracestate` read from a
+  request and written onto the next, with the ids of a trace and a span;
 - the `Authorization` a request carries, and a credential checked once so
   that a header carries it as it is written;
 - a header held to what can be written as one header, and its target held
