@@ -65,6 +65,7 @@ pub struct Written {
     pub(crate) target: Target,
     pub(crate) file: String,
     pub(crate) groups: Vec<String>,
+    pub(crate) without: Vec<String>,
 }
 
 impl Written {
@@ -85,6 +86,14 @@ impl Written {
     #[must_use]
     pub fn groups(&self) -> &[String] {
         &self.groups
+    }
+
+    /// The groups and messages it leaves out of those, by their ids without
+    /// the prefix: what the crate alone says, of something only the crate
+    /// does, which nobody who calls the code it is written for can be told.
+    #[must_use]
+    pub fn without(&self) -> &[String] {
+        &self.without
     }
 }
 
@@ -131,6 +140,8 @@ impl Retired {
 /// language = "typescript"
 /// file = "../../packages/ts/locale/src/messages.ts"
 /// groups = ["tag"]
+/// # What the crate alone says, which the file leaves out.
+/// without = ["tag.unread"]
 ///
 /// # An id nothing is said under, kept here for good.
 /// [retired."tag.too_big"]
@@ -219,9 +230,11 @@ impl Settings {
         let sentences = self.sentences.iter().map(|group| ("sentences", group));
         let features = self.features.iter().map(|(group, _)| ("features", group));
         let written = self.written.iter().flat_map(Written::groups);
+        let without = self.written.iter().flat_map(Written::without);
         let groups = sentences
             .chain(features)
-            .chain(written.map(|group| ("written.groups", group)));
+            .chain(written.map(|group| ("written.groups", group)))
+            .chain(without.map(|group| ("written.without", group)));
         groups.map(|(key, group)| (key, group.as_str()))
     }
 
@@ -301,12 +314,13 @@ fn place(file: &str) -> Vec<&str> {
 }
 
 fn output(table: &Table<'_>) -> Result<Written, Error> {
-    table.only(&["language", "file", "groups"])?;
+    table.only(&["language", "file", "groups", "without"])?;
     let target = Target::named(table.needed("language")?);
     Ok(Written {
         target: target.ok_or_else(|| table.error(ErrorKind::UnknownWord, "language"))?,
         file: table.needed("file")?.to_owned(),
         groups: table.texts("groups")?,
+        without: table.texts("without")?,
     })
 }
 

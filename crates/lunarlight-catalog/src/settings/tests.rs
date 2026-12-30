@@ -19,6 +19,7 @@ fn the_settings_say_what_is_written_and_what_is_retired() {
         "prefix = \"acme\"\n\
          [[written]]\nlanguage = \"rust\"\nfile = \"a.rs\"\n\
          [[written]]\nlanguage = \"typescript\"\nfile = \"a.ts\"\ngroups = [\"tag\"]\n\
+         without = [\"tag.long\"]\n\
          [[written]]\nlanguage = \"python\"\nfile = \"a.py\"\n\
          [[written]]\nlanguage = \"go\"\nfile = \"a/a.go\"\n\
          [[written]]\nlanguage = \"swift\"\nfile = \"A.swift\"\n\
@@ -43,6 +44,12 @@ fn the_settings_say_what_is_written_and_what_is_retired() {
             (Target::Java, "src/main/java/a/A.java", Vec::new()),
         ]
     );
+    let without: Vec<Vec<String>> = settings
+        .written()
+        .iter()
+        .map(|one| one.without().to_vec())
+        .collect();
+    assert_eq!(without[..2], [Vec::new(), vec!["tag.long".to_owned()]]);
     let retired: Vec<_> = settings
         .retired()
         .map(|(id, retired)| (id, retired.since(), retired.successor()))
