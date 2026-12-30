@@ -242,7 +242,7 @@ assert_eq!(
     call.request().url.expose().as_str(),
     "https://api.anthropic.com/v1/messages"
 );
-// `lunarlight_llm::run(call, &client).await?.value()` is the answer.
+// `lunarlight_http::run(call, &client).await?.value()` is the answer.
 ```
 
 The `Infer` port runs a model the host serves:
@@ -569,7 +569,7 @@ assert_eq!(
     "https://git.example/api/v4/projects/group%2Fsubgroup%2Fapp/issues\
      ?state=opened&order_by=updated_at&sort=desc&per_page=100"
 );
-// `lunarlight_forge::run(issues, &client).await` reads them, page by page.
+// `lunarlight_http::run(issues, &client).await` reads them, page by page.
 ```
 
 The TypeScript twin is split into a package per family of calls. See the
@@ -647,7 +647,7 @@ assert_eq!(reference.to_string(), "docker.io/library/alpine:3.20");
 let registry = Registry::of(&reference);
 let mut session = Session::pull(&registry, reference.repository())?;
 let image = session.image(&reference.target(), Platform::parse("linux/arm64")?)?;
-// `lunarlight_oci::run(image, &client).await` reads the image of the
+// `lunarlight_http::run(image, &client).await` reads the image of the
 // platform: the index the tag names, then the manifest it lists.
 ```
 
@@ -698,7 +698,7 @@ let api = Api::azure().key(Secret::new("test-key".to_owned()))?.region("westeuro
 for batch in api.batches(&translate)? {
     let call = api.call(&batch)?;
     assert!(call.request().url.expose().as_str().ends_with("&from=en&textType=html"));
-    // `lunarlight_translate::run(call, &client).await?` sends it and reads the answer.
+    // `lunarlight_http::run(call, &client).await?` sends it and reads the answer.
 }
 ```
 
