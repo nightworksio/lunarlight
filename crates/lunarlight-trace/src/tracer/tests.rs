@@ -1,10 +1,10 @@
 use std::time::Duration;
 
+use lunarlight_http::trace_context::TRACEPARENT;
 use lunarlight_http::{Headers, Method, UnansweredKind};
 use lunarlight_testkit::{FakeRandom, ScriptedHttp, answered};
 
 use super::*;
-use crate::context::TRACEPARENT;
 use crate::testing::{COLLECTOR, at, guarded, sent, spans, started, tracer, tracing};
 
 /// Ends a span named `name` on `tracer`.

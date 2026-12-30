@@ -1,8 +1,7 @@
+use lunarlight_http::trace_context::{SpanContext, SpanId, TraceId};
 use lunarlight_testkit::vectors::{self, hex};
 
 use super::*;
-use crate::context::SpanContext;
-use crate::id::{SpanId, TraceId};
 use crate::limits::Limits;
 use crate::log::{LogParts, Severity};
 use crate::metric::{Counted, Temporality};

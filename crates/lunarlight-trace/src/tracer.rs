@@ -7,13 +7,12 @@ use std::future::Future;
 use std::sync::Arc;
 
 use lunarlight_clock::Clock;
+use lunarlight_http::trace_context::{SpanContext, SpanId, TraceId};
 use lunarlight_http::{Http, HttpError, Response};
 use lunarlight_rand::Random;
 
 use crate::attribute::{Scrub, Value, weight};
-use crate::context::SpanContext;
 use crate::export::{Counts, Encoding, Endpoint, Export, ExportError, Signal};
-use crate::id::{SpanId, TraceId};
 use crate::limits::Limits;
 use crate::otlp::{Described, Resource, Scope, json, proto};
 use crate::queue::{ITEM_BYTES, Queue, Queued};

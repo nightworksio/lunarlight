@@ -13,4 +13,4 @@ file = "src/messages.rs"
 [[written]]
 language = "typescript"
 file = "../../packages/ts/trace/src/messages.ts"
-groups = ["traceparent", "tracestate", "export", "lost"]
+groups = ["export", "lost"]
