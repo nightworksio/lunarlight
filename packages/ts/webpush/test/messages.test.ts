@@ -21,6 +21,12 @@ test.each([
         'webpush.kind.subscription',
         { most: 3 },
     ],
+    [
+        messages.kindService(),
+        'the endpoint is not at a push service a browser subscribes through',
+        'webpush.kind.service',
+        {},
+    ],
     [messages.kindKeys(), "the browser's p256dh or auth cannot be read", 'webpush.kind.keys', {}],
     [
         messages.kindTopic(3),
@@ -83,6 +89,18 @@ test.each([
         messages.explainedEndpointTodo(),
         "Drop the subscription, and ask the browser to subscribe again: a push service's endpoint is an https URL with a host and no login.",
         'webpush.explained.endpoint.todo',
+        {},
+    ],
+    [
+        messages.explainedServiceWhat(),
+        "The subscription's endpoint is not at a push service that is known.",
+        'webpush.explained.service.what',
+        {},
+    ],
+    [
+        messages.explainedServiceTodo(),
+        "Drop the subscription: a browser subscribes through Google's, Mozilla's, Microsoft's or Apple's push service, and an endpoint elsewhere was not written by one.",
+        'webpush.explained.service.todo',
         {},
     ],
     [

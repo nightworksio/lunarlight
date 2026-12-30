@@ -12,6 +12,11 @@ export function kindEndpoint(most: number | bigint): said.Message {
     ]);
 }
 
+/** The endpoint is the address at a push service a message for one browser is sent to. A browser subscribes through the push service of whoever made it. */
+export function kindService(): said.Message {
+    return new said.Message('webpush.kind.service', 'the endpoint is not at a push service a browser subscribes through');
+}
+
 /** A subscription is what a browser gave a site to push to it. `p256dh` and `auth` are names in it and stay as they are. */
 export function kindSubscription(most: number | bigint): said.Message {
     return new said.Message('webpush.kind.subscription', `the subscription is not a JSON object of at most ${most} bytes with an endpoint and the keys p256dh and auth as text`, [
@@ -81,6 +86,16 @@ export function explainedEndpointWhat(): said.Sentence {
 /** A subscription is what a browser gave a site to push to it, and the endpoint the address in it. */
 export function explainedEndpointTodo(): said.Sentence {
     return new said.Sentence('webpush.explained.endpoint.todo', "Drop the subscription, and ask the browser to subscribe again: a push service's endpoint is an https URL with a host and no login.");
+}
+
+/** The endpoint is the address at a push service a message for one browser is sent to. */
+export function explainedServiceWhat(): said.Sentence {
+    return new said.Sentence('webpush.explained.service.what', "The subscription's endpoint is not at a push service that is known.");
+}
+
+/** A subscription is what a browser gave a site to push to it. Google, Mozilla, Microsoft and Apple make browsers, and each runs a push service. */
+export function explainedServiceTodo(): said.Sentence {
+    return new said.Sentence('webpush.explained.service.todo', "Drop the subscription: a browser subscribes through Google's, Mozilla's, Microsoft's or Apple's push service, and an endpoint elsewhere was not written by one.");
 }
 
 /** A subscription is what a browser gave a site to push to it. */
