@@ -266,9 +266,10 @@ is built, what it holds and what a package over it adds.
   gzipped, checked in CI against the Workers script-size limit). Each build of one
   engine is shown to the packages of the others, and each refuses it. A part
   of an engine is a feature of its own, which a Worker that does not call it
-  leaves out: `webhook-id-token`, the check of an ID token, and
-  `webhook-sign`, the signer. The build of redact and webhook carries
-  neither, and the package answers what a build leaves out with its own code.
+  leaves out: `webhook-id-token`, the Bot Framework's token, and
+  `webhook-sign`, the signer, and `openid`, the check of an ID token, is
+  an engine of its own. The build of redact and webhook carries none of
+  them, and the package answers what a build leaves out with its own code.
 - `@nightworksio/lunarlight-<component>`: pure TS, WebCrypto-based for
   `webhook`. It uses the wasm build when it is passed in
   (`await useWasm(import('@nightworksio/lunarlight-wasm'))`) and its own code

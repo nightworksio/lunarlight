@@ -25,7 +25,7 @@ defaults off.
 | `SecondFactor` | a sign-in confirmed by an authenticator app's code or a recovery code | `token`'s TOTP, `crypto`'s sealing, `store`'s limits |
 | `AccessKeys` | keys people make, with scopes and an expiry, listed and revoked | `store`, `oauth`'s challenge |
 | `Policy`, `Allowed` | who may do what to which thing, asked in a handler | |
-| `Provider` | sign-in by OAuth and OpenID Connect, and a device's sign-in (RFC 8628) | `oauth`, `webhook`'s ID tokens |
+| `Provider` | sign-in by OAuth and OpenID Connect, and a device's sign-in (RFC 8628) | `oauth`, `openid` |
 | `ReplayableProvider` | the same with nothing in a store, a sign-in sealed in the browser's cookie | `oauth`, `crypto`'s sealing |
 | `Passkeys` | registration and sign-in by passkey | `webauthn` |
 
