@@ -166,8 +166,8 @@ function isProse(text: string, thresholds: Thresholds): boolean {
  * 14. `other`.
  *
  * White space around the text is not part of it, and only its first {@link READ} bytes are read.
- * It answers as the Rust crate does. The letters of a script are those of the Unicode the runtime
- * carries, so a character a later Unicode adds is a letter once the runtime knows it.
+ * It answers as the Rust crate does. The letters of a script are those of `unicode`'s tables, at the
+ * crate's version of Unicode, in every runtime alike.
  *
  * ```ts
  * kind('Save changes'); // { name: 'prose' }
