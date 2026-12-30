@@ -10,7 +10,7 @@ use lunarlight_clock::SystemClock;
 use lunarlight_egress::{Egress, NoResolver, Policy, Unkept};
 use lunarlight_egress_wasi::WasiHttp;
 use lunarlight_files::ObjectsError;
-use lunarlight_files_s3::{Bucket, Credentials, S3Files, S3Objects};
+use lunarlight_files_s3::{Bucket, Credentials, S3Files};
 use lunarlight_http::Http;
 use lunarlight_moth::{App, Log, LogForm, LogLines};
 use lunarlight_queue::{KvQueue, NoVisibility, SqlQueue};
@@ -132,8 +132,7 @@ impl Host {
         credentials: Credentials,
         http: H,
     ) -> Result<S3Files<H, SystemClock>, ObjectsError> {
-        let objects = S3Objects::new(bucket, credentials, http, SystemClock)?;
-        Ok(S3Files::new(objects))
+        lunarlight_files_s3::files(bucket, credentials, http, SystemClock)
     }
 
     /// The queue the component sends to: the table `lunarlight_queue` of
