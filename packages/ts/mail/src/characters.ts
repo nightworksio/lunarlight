@@ -2,10 +2,7 @@
 // space is Unicode's `White_Space`, a length is in bytes of UTF-8, and a text that holds half a
 // character is read with U+FFFD in its place, as a string of Rust holds it.
 
-import { holdsControl, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
-
-/** The printable ASCII an atom holds besides letters and digits (RFC 5322 §3.2.3, `atext`). */
-export const ATEXT = "!#$%&'*+-/=?^_`{|}~";
+import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 
 /**
  * `text` as a string of Rust holds it: half a character as U+FFFD. A text with none comes back
@@ -18,30 +15,6 @@ export function wellFormed(text: string): string {
 /** Whether `text` holds white space. */
 export function whitespace(text: string): boolean {
     return /\p{White_Space}/u.test(text);
-}
-
-/** Whether `character`, one character, is a letter or a digit of ASCII. */
-export function alphanumeric(character: string): boolean {
-    return /[A-Za-z0-9]/.test(character);
-}
-
-/**
- * Whether `character` is a format character that hides or reorders text, so that what is written
- * reads as something it is not, such as a right-to-left override that shows `gpj.exe` as `exe.jpg`.
- */
-export function hides(character: string): boolean {
-    const point = Number(character.codePointAt(0));
-    return (
-        point === 0xad ||
-        point === 0x61c ||
-        point === 0x180e ||
-        (point >= 0x200b && point <= 0x200f) ||
-        (point >= 0x202a && point <= 0x202e) ||
-        (point >= 0x2060 && point <= 0x206f) ||
-        point === 0xfeff ||
-        (point >= 0xfff9 && point <= 0xfffb) ||
-        (point >= 0xe0000 && point <= 0xe007f)
-    );
 }
 
 /**
@@ -61,34 +34,6 @@ export function plain(text: string): boolean {
  * character beyond ASCII, and no address, bare or in brackets as RFC 5321 §4.1.3 writes one.
  */
 export { isHostName } from '@nightworksio/lunarlight-bytes';
-
-/**
- * Whether `text` is a dot-atom: runs of `atext`, and where `utf8` says so of characters beyond
- * ASCII, joined by single dots (RFC 5322 §3.2.3, RFC 6532 §3.2).
- */
-export function dotAtom(text: string, utf8Allowed: boolean): boolean {
-    return text.split('.').every(
-        (run) =>
-            run !== '' &&
-            Array.from(run).every(
-                (character) =>
-                    alphanumeric(character) ||
-                    // A character of two code units is part of no string of ASCII.
-                    ATEXT.includes(character) ||
-                    (utf8Allowed && beyondAscii(character)),
-            ),
-    );
-}
-
-/**
- * Whether `character` is beyond ASCII and written in a local part: no control, space, or format
- * character that hides or reorders text, so an address reads as what it is.
- */
-function beyondAscii(character: string): boolean {
-    return (
-        !ascii(character) && !holdsControl(character) && !whitespace(character) && !hides(character)
-    );
-}
 
 /** Whether `text` is ASCII alone. */
 export function ascii(text: string): boolean {

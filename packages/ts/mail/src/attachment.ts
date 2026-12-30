@@ -4,9 +4,10 @@
 import { byteLength, holdsControl, lower } from '@nightworksio/lunarlight-bytes';
 import { base64 } from '@nightworksio/lunarlight-encoding';
 import { percentEncode } from '@nightworksio/lunarlight-http';
+import { hides } from '@nightworksio/lunarlight-ident';
 
 import { identified } from './address.ts';
-import { hides, plain, wellFormed } from './characters.ts';
+import { plain, wellFormed } from './characters.ts';
 import { MOST_FILENAME, MailError } from './error.ts';
 import { Head, MOST_HEADER_LINE } from './head.ts';
 
