@@ -204,6 +204,29 @@ mod tests {
     }
 
     #[test]
+    fn a_value_is_withheld_from_eight_characters_and_without_the_space_around_it() {
+        let job = [
+            ("API_KEY", "8charsxx"),
+            ("DB_PASSWORD", "7charsx"),
+            ("SIGNING_SECRET", "  spaced-secret-value \n"),
+        ];
+        let said = shown_in(&job, "8charsxx 7charsx spaced-secret-value", "");
+        assert_eq!(said, format!("{REDACTED} 7charsx {REDACTED}"));
+    }
+
+    #[test]
+    fn what_a_withholder_with_no_rules_shows_is_withheld_whole() {
+        let unmade = Withholder {
+            redactor: None,
+            known: 0,
+        };
+        assert_eq!(
+            unmade.shown("anything at all", "and more"),
+            format!("{REDACTED}: what it wrote is withheld whole")
+        );
+    }
+
+    #[test]
     fn a_withholder_prints_how_many_values_it_knows_and_never_one() {
         let variables: Variables = [("API_TOKEN", "n0t-a-r3al-t0ken"), ("HOME", "/home/ci")]
             .iter()

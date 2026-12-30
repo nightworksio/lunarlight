@@ -238,11 +238,7 @@ mod smoke {
         .unwrap();
         let answer = project.run(&["smoke", "--no-workflows"], &[]);
         assert_eq!(answer.code, 1);
-        assert!(
-            answer.out.contains("could not be started"),
-            "{}",
-            answer.out
-        );
+        assert!(answer.out.contains("could not be run: "), "{}", answer.out);
     }
 
     #[test]
