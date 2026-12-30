@@ -68,6 +68,11 @@ line.
 **A reader keeps its own line-end rule,** and says which in its
 documentation: a line is counted as the format's own tools count it.
 
+**A reader of bytes places a fault in the bytes it was handed.** `csv`
+refuses a row at the byte of the file it starts at, read back through the
+decoding, so a row of UTF-16 or Windows-1252 is at the byte it was sent
+as, and a file too large at the limit.
+
 ## Related
 
 - [ADR-0003](0003-one-answer-in-three-languages.md): an expected failure is a kind
