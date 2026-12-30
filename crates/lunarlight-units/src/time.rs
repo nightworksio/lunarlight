@@ -33,8 +33,9 @@
 //! use lunarlight_units::time::{self, Error, Rate, Unit};
 //!
 //! assert_eq!(time::read("30m"), Ok(Duration::from_secs(1_800)));
-//! assert_eq!(time::write(Duration::from_secs(5_400)), "90m");
-//! assert_eq!(time::write(Duration::from_secs(172_800)), "2d");
+//! assert_eq!(time::write(Duration::from_secs(5_400)).as_deref(), Some("90m"));
+//! assert_eq!(time::write(Duration::from_secs(172_800)).as_deref(), Some("2d"));
+//! assert_eq!(time::write(Duration::MAX), None);
 //! assert_eq!(time::read("1.5h"), Err(Error::Number));
 //! assert_eq!(time::read("30M"), Err(Error::Ambiguous));
 //! assert_eq!(time::read("5hh"), Err(Error::Unit { meant: Some("h") }));
@@ -206,13 +207,17 @@ pub fn read(text: &str) -> Result<Duration, Error> {
 /// `1500ms`; none at all is `0s`. Below a millisecond is left off, as no
 /// unit here counts it.
 ///
-/// [`read`] reads it back as `length`, to the millisecond, where it is at
-/// most [`MOST_MILLISECONDS`].
+/// [`read`] reads it back as `length`, to the millisecond. Nothing for a
+/// length of more than [`MOST_MILLISECONDS`], which [`read`] refuses and
+/// no language writes.
 #[must_use]
-pub fn write(length: Duration) -> String {
+pub fn write(length: Duration) -> Option<String> {
     let milliseconds = length.as_millis();
+    if milliseconds > u128::from(MOST_MILLISECONDS) {
+        return None;
+    }
     if milliseconds == 0 {
-        return format!("0{}", Unit::Second.name());
+        return Some(format!("0{}", Unit::Second.name()));
     }
     let unit = Unit::ALL
         .into_iter()
@@ -223,7 +228,7 @@ pub fn write(length: Duration) -> String {
     let count = milliseconds
         .checked_div(u128::from(unit.milliseconds()))
         .unwrap_or(milliseconds);
-    format!("{count}{}", unit.name())
+    Some(format!("{count}{}", unit.name()))
 }
 
 /// How many of something are allowed in a length of time: `120/m` is 120

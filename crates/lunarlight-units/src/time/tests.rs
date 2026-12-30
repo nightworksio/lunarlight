@@ -1,5 +1,9 @@
 use super::*;
 
+fn written(length: Duration) -> String {
+    write(length).unwrap()
+}
+
 fn rate(count: u32, per: Unit) -> Rate {
     Rate::new(NonZeroU32::new(count).unwrap(), per)
 }
@@ -10,13 +14,16 @@ fn a_length_is_written_in_its_largest_whole_unit_and_read_back() {
         "250ms", "45s", "30m", "12h", "90d", "2w", "1500ms", "61s", "0s",
     ] {
         let length = read(text).unwrap();
-        assert_eq!(write(length), text);
-        assert_eq!(read(&write(length)), Ok(length));
+        assert_eq!(write(length).as_deref(), Some(text));
+        assert_eq!(read(&written(length)), Ok(length));
     }
-    assert_eq!(write(Duration::from_hours(48)), "2d");
-    assert_eq!(write(Duration::from_hours(336)), "2w");
-    assert_eq!(write(Duration::from_secs(60)), "1m");
-    assert_eq!(write(Duration::from_millis(60_001)), "60001ms");
+    assert_eq!(write(Duration::from_hours(48)).as_deref(), Some("2d"));
+    assert_eq!(write(Duration::from_hours(336)).as_deref(), Some("2w"));
+    assert_eq!(write(Duration::from_secs(60)).as_deref(), Some("1m"));
+    assert_eq!(
+        write(Duration::from_millis(60_001)).as_deref(),
+        Some("60001ms")
+    );
 }
 
 #[test]
@@ -89,9 +96,15 @@ fn a_length_is_held_to_the_most_milliseconds() {
     );
     assert_eq!(read("9007199254741s"), Err(Error::TooLarge));
     assert_eq!(
-        write(Duration::from_millis(MOST_MILLISECONDS)),
-        "9007199254740991ms"
+        write(Duration::from_millis(MOST_MILLISECONDS)).as_deref(),
+        Some("9007199254740991ms")
     );
+    // A length read refuses is written by no language either.
+    assert_eq!(write(Duration::from_millis(MOST_MILLISECONDS + 1)), None);
+    // Below a millisecond is left off, so the last one is written whole.
+    let last = Duration::from_millis(MOST_MILLISECONDS) + Duration::from_nanos(999_999);
+    assert_eq!(write(last).as_deref(), Some("9007199254740991ms"));
+    assert_eq!(write(Duration::MAX), None);
 }
 
 #[test]
@@ -111,9 +124,9 @@ fn a_text_is_held_to_its_length_before_it_is_read() {
 
 #[test]
 fn below_a_millisecond_is_left_off() {
-    assert_eq!(write(Duration::from_nanos(999_999)), "0s");
-    assert_eq!(write(Duration::from_micros(1_500)), "1ms");
-    assert_eq!(write(Duration::new(60, 1)), "1m");
+    assert_eq!(write(Duration::from_nanos(999_999)).as_deref(), Some("0s"));
+    assert_eq!(write(Duration::from_micros(1_500)).as_deref(), Some("1ms"));
+    assert_eq!(write(Duration::new(60, 1)).as_deref(), Some("1m"));
 }
 
 #[test]
