@@ -16,6 +16,7 @@
 pub(crate) use bounds::{Bounds, bound};
 #[cfg(any(
     feature = "hls",
+    feature = "openid",
     feature = "redact",
     feature = "session",
     feature = "token",
@@ -30,6 +31,7 @@ pub(crate) use names::named;
     feature = "doctor",
     feature = "egress",
     feature = "hls",
+    feature = "openid",
     feature = "redact",
     feature = "session",
     feature = "token",
@@ -43,6 +45,7 @@ pub(crate) use read::Lent;
     feature = "doctor",
     feature = "egress",
     feature = "hls",
+    feature = "openid",
     feature = "redact",
     feature = "session",
     feature = "token",
