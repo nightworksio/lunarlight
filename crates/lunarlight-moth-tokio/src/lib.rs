@@ -100,6 +100,10 @@
 //!   A job of `App::schedule_at` is looked at once it starts, once it ran
 //!   and once a minute, and runs at the moment the application names, so
 //!   one named sooner meanwhile runs within a minute of it.
+//!   `Host` keeps its jobs in `lunarlight-ledger`'s table, laid out as it
+//!   starts, and of the processes that share its database the one that
+//!   claims a run there runs it, for the last instant it missed or the
+//!   moment named; `Server`, which keeps no database, runs each itself.
 //! - **It streams a body** its handler reads, or writes, piece by piece, as
 //!   `hyper` has it. A connection past its life is kept until that body
 //!   ended, and no longer than the time `Limits::reading` or
@@ -237,6 +241,8 @@ mod proxies;
 mod store;
 #[cfg(test)]
 mod testing;
+#[cfg(feature = "host")]
+mod turns;
 
 #[cfg(feature = "host")]
 pub use config::{Backend, Config, DATABASE_URL, Polling, Unaddressed};

@@ -37,7 +37,7 @@ mod served {
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_signin::Bearers;
     use lunarlight_sql::{Bound, Database};
-    use lunarlight_store::{Dialect, Kv, Limit, Limiter, Rate, Sql as _, Statement};
+    use lunarlight_store::{Answer, Dialect, Kv, Limit, Limiter, Rate, Sql as _, Statement, Value};
     use lunarlight_testkit::{FakeSender, FakeSubscribers};
     use lunarlight_token::{Keys, Mint, Signing};
     use lunarlight_webhook_sender::{
@@ -632,19 +632,26 @@ mod served {
         );
     }
 
-    /// A scheduled job's wait runs beside the connections and stops with them;
-    /// the job's runs are the unit tests', on a clock that is not the machine's.
-    #[tokio::test]
-    async fn a_job_waits_beside_the_connections_and_stops_with_them() {
-        let (host, mut said) = opened(Backend::Memory).await;
+    /// An application whose job `report` runs on New Year's Day.
+    fn reporting() -> App<()> {
         let schedule = lunarlight_schedule::Schedule::new(
             lunarlight_schedule::Cron::parse("0 0 1 1 *").unwrap(),
             jiff::tz::TimeZone::UTC,
         );
-        let app = hello()
+        hello()
             .schedule("report", schedule, |_, _| async { Ok::<(), io::Error>(()) })
-            .unwrap();
-        let (answer, served) = served(host, app, |address| async move {
+            .unwrap()
+    }
+
+    /// A scheduled job's wait runs beside the connections and stops with them,
+    /// the job written in the ledger of the database as the application
+    /// starts; the job's runs are the unit tests', on a clock that is not the
+    /// machine's.
+    #[tokio::test]
+    async fn a_job_waits_beside_the_connections_and_stops_with_them() {
+        let (host, mut said) = opened(Backend::Memory).await;
+        let store = host.store();
+        let (answer, served) = served(host, reporting(), |address| async move {
             let get = Request::get("/hello")
                 .header("host", "notes.example")
                 .body(String::new())
@@ -655,6 +662,47 @@ mod served {
         served.unwrap();
         assert_eq!(answer.status, StatusCode::OK);
         assert_eq!(notes(&mut said).last().unwrap(), "info stopped");
+        let read = Statement::query("SELECT job FROM lunarlight_cron", Vec::new());
+        let ledger = Answer::first(store.transaction(vec![read]).await.unwrap());
+        assert_eq!(ledger.rows, [vec![Value::from("report")]]);
+    }
+
+    /// A job of a moment is not written in the ledger before it runs, and the
+    /// table it is claimed in is laid out.
+    #[tokio::test]
+    async fn an_application_of_a_moment_alone_lays_out_the_table_of_the_scheduled_jobs() {
+        let (host, _) = opened(Backend::Memory).await;
+        let store = host.store();
+        let app = hello()
+            .schedule_at(
+                "post",
+                |_| async { Ok::<Option<std::time::SystemTime>, io::Error>(None) },
+                |_, _| async { Ok::<(), io::Error>(()) },
+            )
+            .unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        host.serve_on(app, listener, std::future::ready(()))
+            .await
+            .unwrap();
+        let read = Statement::query("SELECT job FROM lunarlight_cron", Vec::new());
+        let ledger = Answer::first(store.transaction(vec![read]).await.unwrap());
+        assert!(ledger.rows.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_table_of_the_scheduled_jobs_that_cannot_be_laid_out_is_a_start_that_failed() {
+        let (host, _) = opened(Backend::Memory).await;
+        let taken = Statement::change("CREATE TABLE lunarlight_cron (x INTEGER)", Vec::new());
+        host.store().transaction(vec![taken]).await.unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let refused = host
+            .serve_on(reporting(), listener, std::future::ready(()))
+            .await
+            .unwrap_err();
+        let HostError::Start(failed) = refused else {
+            panic!("the start failed");
+        };
+        assert_eq!(failed.step(), Some("the table of the scheduled jobs"));
     }
 
     /// Whether the store a key-value store is kept in answers: a check of
