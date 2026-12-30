@@ -37,7 +37,7 @@ fuzz_target!(|data: &[u8]| {
     let (schema, value) = text.split_once('\n').unwrap_or((text, ""));
     // Small enough that every input is checked in a moment.
     let limits = Limits::new().schemas(1_000).nesting(64).work(100_000);
-    let read = match Schema::read_all("", &[("", schema)], &limits) {
+    let read = match Schema::read_all("", &[("", schema)], limits) {
         Ok(read) => read,
         Err(error) => {
             assert!(
