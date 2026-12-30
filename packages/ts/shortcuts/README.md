@@ -80,3 +80,14 @@ const press = {
     keyCode: event.keyCode,
 };
 ```
+
+## The runtime's Unicode
+
+A key's capital and small letter are the runtime's own `toUpperCase` and
+`toLowerCase`, by the Unicode the engine was built with, where the Rust
+crate maps case by its toolchain's. Case mapping is left to the runtime,
+which a table of its own would make large.
+
+A runtime whose Unicode is older than the unicode crate's, 17.0.0, can
+answer otherwise of a character a later version added.
+`tools/runtime.test.ts` fails on such a runtime.
