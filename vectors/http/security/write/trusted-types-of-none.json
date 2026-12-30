@@ -1,0 +1,35 @@
+{
+  "component": "http",
+  "case": "security/write/trusted-types-of-none",
+  "input": {
+    "security": {
+      "csp": [
+        [
+          "trusted-types",
+          []
+        ]
+      ],
+      "encrypted": false
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "content-security-policy",
+        "trusted-types 'none'; frame-ancestors 'none'"
+      ],
+      [
+        "x-content-type-options",
+        "nosniff"
+      ],
+      [
+        "referrer-policy",
+        "same-origin"
+      ],
+      [
+        "x-frame-options",
+        "DENY"
+      ]
+    ]
+  }
+}

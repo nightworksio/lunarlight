@@ -1,0 +1,46 @@
+{
+  "component": "http",
+  "case": "security/write/frame-ancestors-of-the-policy-stand-aside-for-framing",
+  "input": {
+    "security": {
+      "csp": [
+        [
+          "frame-ancestors",
+          [
+            "self",
+            {
+              "host": "A.example"
+            }
+          ]
+        ],
+        [
+          "default-src",
+          [
+            "self"
+          ]
+        ]
+      ],
+      "encrypted": false
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "content-security-policy",
+        "default-src 'self'; frame-ancestors 'none'"
+      ],
+      [
+        "x-content-type-options",
+        "nosniff"
+      ],
+      [
+        "referrer-policy",
+        "same-origin"
+      ],
+      [
+        "x-frame-options",
+        "DENY"
+      ]
+    ]
+  }
+}

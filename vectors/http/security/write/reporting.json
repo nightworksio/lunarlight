@@ -1,0 +1,51 @@
+{
+  "component": "http",
+  "case": "security/write/reporting",
+  "input": {
+    "security": {
+      "reporting": [
+        [
+          "csp",
+          "https://r.example/csp?a=b"
+        ],
+        [
+          "default",
+          "https://r.example/all"
+        ],
+        [
+          "csp",
+          "https://r.example/csp"
+        ]
+      ],
+      "encrypted": true
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "content-security-policy",
+        "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+      ],
+      [
+        "strict-transport-security",
+        "max-age=31536000"
+      ],
+      [
+        "x-content-type-options",
+        "nosniff"
+      ],
+      [
+        "referrer-policy",
+        "same-origin"
+      ],
+      [
+        "x-frame-options",
+        "DENY"
+      ],
+      [
+        "reporting-endpoints",
+        "csp=\"https://r.example/csp\", default=\"https://r.example/all\""
+      ]
+    ]
+  }
+}

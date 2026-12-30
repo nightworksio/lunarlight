@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "security/write/a-trusted-types-policy-in-quotes",
+  "input": {
+    "security": {
+      "csp": [
+        [
+          "trusted-types",
+          [
+            "'none'"
+          ]
+        ]
+      ],
+      "encrypted": true
+    }
+  },
+  "expect": {
+    "error": "name"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "component": "http",
+  "case": "security/write/upgrade-insecure-requests-alone",
+  "input": {
+    "security": {
+      "csp": [
+        [
+          "upgrade-insecure-requests",
+          []
+        ]
+      ],
+      "without": [
+        "framing"
+      ],
+      "encrypted": false
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "content-security-policy",
+        "upgrade-insecure-requests"
+      ],
+      [
+        "x-content-type-options",
+        "nosniff"
+      ],
+      [
+        "referrer-policy",
+        "same-origin"
+      ]
+    ]
+  }
+}
