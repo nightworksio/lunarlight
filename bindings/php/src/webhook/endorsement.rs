@@ -4,7 +4,6 @@
 
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use serde::Deserialize;
 
 /// The keys of the Bot Framework's set endorsed for one channel, by their
 /// ids, and the ids of those it publishes that are not.
@@ -12,13 +11,6 @@ use serde::Deserialize;
 #[php(name = "Lunarlight\\Webhook\\Endorsement")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Endorsement {
-    endorsed: Vec<Option<String>>,
-    passed_over: Vec<String>,
-}
-
-/// What the bridge names of an endorsement.
-#[derive(Deserialize)]
-pub(super) struct Named {
     endorsed: Vec<Option<String>>,
     passed_over: Vec<String>,
 }
@@ -47,11 +39,12 @@ impl Endorsement {
     }
 }
 
-impl From<Named> for Endorsement {
-    fn from(named: Named) -> Self {
+impl From<&lunarlight_webhook::openid::Endorsement> for Endorsement {
+    fn from(endorsement: &lunarlight_webhook::openid::Endorsement) -> Self {
+        let keys = endorsement.keys().iter();
         Self {
-            endorsed: named.endorsed,
-            passed_over: named.passed_over,
+            endorsed: keys.map(|key| key.id().map(str::to_owned)).collect(),
+            passed_over: endorsement.passed_over().to_vec(),
         }
     }
 }

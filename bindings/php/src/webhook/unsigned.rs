@@ -8,12 +8,12 @@ use ext_php_rs::flags::{ClassFlags, DataType, MethodFlags};
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
 use ext_php_rs::zend::ExecuteData;
-use lunarlight_bridge::Failure;
 
-use super::enums::{UnsignedReason, unsigned_told};
+use super::enums::UnsignedReason;
 use crate::cases;
 use crate::entries;
-use crate::explanation::Explanation;
+#[cfg(feature = "problem")]
+use crate::problem::made::explained_if_made;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::thrown::{self, Made};
@@ -31,7 +31,10 @@ use crate::thrown::{self, Made};
 #[derive(Default)]
 pub struct Unsigned {
     reason: UnsignedReason,
-    explanation: Explanation,
+    /// The crate's refusal, which explains it. None where PHP made the
+    /// object with no constructor, which it never does of a final class of
+    /// an extension.
+    refusal: Option<lunarlight_webhook::Unsigned>,
 }
 
 #[php_impl]
@@ -50,23 +53,22 @@ impl Unsigned {
 }
 
 impl Unsigned {
-    /// The refusal to sign for `reason`, in the words of the `failure` the
-    /// bridge gave it as.
-    fn made(reason: UnsignedReason, failure: &Failure) -> Made<Self> {
-        let explanation = Explanation::of(failure);
+    /// The refusal to sign for `reason`, in the words of `refusal`, the
+    /// crate's.
+    fn made(reason: UnsignedReason, refusal: lunarlight_webhook::Unsigned) -> Made<Self> {
         let fields = Self {
             reason,
-            explanation,
+            refusal: Some(refusal),
         };
-        Made {
-            said: failure.said.as_deref().cloned(),
-            ..Made::new(fields, failure.message.as_str())
-        }
+        Made::of(fields, &refusal)
     }
 
     /// The same, to be thrown.
-    pub(crate) fn thrown(reason: UnsignedReason, failure: &Failure) -> PhpException {
-        Self::made(reason, failure).thrown()
+    pub(crate) fn thrown(
+        reason: UnsignedReason,
+        refusal: lunarlight_webhook::Unsigned,
+    ) -> PhpException {
+        Self::made(reason, refusal).thrown()
     }
 }
 
@@ -76,7 +78,7 @@ impl Unsigned {
 #[php_impl_interface]
 impl Explain for Unsigned {
     fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
-        self.explanation.under(code)
+        explained_if_made(self.refusal.as_ref(), code)
     }
 }
 
@@ -102,7 +104,7 @@ extern "C" fn construct_unsigned(call: &mut ExecuteData, _: &mut Zval) {
             return;
         }
         let made = cases::given::<UnsignedReason>(&mut reason, "reason")
-            .and_then(|reason| Ok(Unsigned::made(reason, &unsigned_told(reason)?)));
+            .map(|reason| Unsigned::made(reason, reason.engine()));
         thrown::construct(call, made);
     });
 }

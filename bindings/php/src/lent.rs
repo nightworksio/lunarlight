@@ -11,21 +11,13 @@ use lunarlight_secret::Segment;
 use serde_json::{Value, json};
 
 /// The secrets a request names by their places, the first being 0, in the
-/// order it names them: each a handle the extension holds, lent, or one
-/// made for the call from what PHP handed it. The bridge is handed them
-/// beside the request, so no credential is written into its JSON, and a
-/// held one is lent and never copied.
+/// order it names them: each one made for the call from what PHP handed
+/// it. The bridge is handed them beside the request, so no credential is
+/// written into its JSON.
 #[derive(Default)]
 pub(crate) struct Lent<'a>(Vec<Cow<'a, Secret>>);
 
 impl<'a> Lent<'a> {
-    /// The place of `secret`, a handle the extension holds. Only webhook's
-    /// classes hold one.
-    #[cfg(feature = "webhook")]
-    pub(crate) fn lend(&mut self, secret: &'a Secret) -> usize {
-        self.add(Cow::Borrowed(secret))
-    }
-
     /// The place of `secret`, made for this call.
     pub(crate) fn hand(&mut self, secret: Secret) -> usize {
         self.add(Cow::Owned(secret))

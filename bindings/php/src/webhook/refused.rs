@@ -4,6 +4,7 @@
 //! attacker can use: never which byte of a signature differed, and never a
 //! value that was presented. What a store threw may quote what it connects
 //! with, so a refusal of a store keeps it withheld, by `secret`'s rule.
+//! Each holds the crate's refusal, which explains it.
 
 use ext_php_rs::args::Arg;
 use ext_php_rs::boxed::ZBox;
@@ -13,12 +14,13 @@ use ext_php_rs::flags::{ClassFlags, DataType, MethodFlags};
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, ZendObject, Zval};
 use ext_php_rs::zend::{ExecuteData, ce};
-use lunarlight_bridge::Failure;
+use lunarlight_said::Says as _;
 use lunarlight_secret::withheld::withheld_text;
 
 use super::enums::{Reason, Timing, told};
 use crate::entries;
-use crate::explanation::Explanation;
+#[cfg(feature = "problem")]
+use crate::problem::made::explained_if_made;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::thrown::{self, Made};
@@ -40,7 +42,10 @@ pub struct Refused {
     reason: Reason,
     what: Option<String>,
     timing: Option<Timing>,
-    explanation: Explanation,
+    /// The crate's refusal, which explains it. None where PHP made the
+    /// object with no constructor, which it never does of a final class of
+    /// an extension.
+    refusal: Option<lunarlight_webhook::Refused>,
 }
 
 #[php_impl]
@@ -86,22 +91,24 @@ impl Refused {
 
 impl Refused {
     /// The refusal of `reason`, about `what` and of the time `timing`, in
-    /// the words the bridge gave it, to be thrown.
+    /// the words of `refusal`, the crate's, to be thrown.
     pub(crate) fn thrown(
         reason: Reason,
         what: Option<String>,
         timing: Option<Timing>,
-        failure: &Failure,
+        refusal: lunarlight_webhook::Refused,
     ) -> PhpException {
+        let message = refusal.to_string();
+        let said = refusal.said().into_owned();
         let fields = Self {
             reason,
             what,
             timing,
-            explanation: Explanation::of(failure),
+            refusal: Some(refusal),
         };
         Made {
-            said: failure.said.as_deref().cloned(),
-            ..Made::new(fields, failure.message.as_str())
+            said: Some(said),
+            ..Made::new(fields, message)
         }
         .thrown()
     }
@@ -113,7 +120,7 @@ impl Refused {
 #[php_impl_interface]
 impl Explain for Refused {
     fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
-        self.explanation.under(code)
+        explained_if_made(self.refusal.as_ref(), code)
     }
 }
 
@@ -133,16 +140,16 @@ pub(crate) fn unkept(failed: &ZendObject) -> Result<Made<Refused>, PhpException>
     let message = message.str().unwrap_or_default();
     let said = withheld_text(&format!("{class}: {message}"));
     let previous = failure::new("RuntimeException", vec![&said])?;
-    let refusal = told(Reason::Unkept, &said, None)?;
+    let refusal = told(Reason::Unkept, &said, None);
     Ok(Made {
+        message: refusal.to_string(),
+        said: Some(refusal.said().into_owned()),
         fields: Refused {
             reason: Reason::Unkept,
             what: Some(said),
             timing: None,
-            explanation: Explanation::of(&refusal),
+            refusal: Some(refusal),
         },
-        message: refusal.message,
-        said: refusal.said.map(|said| *said),
         previous: Some(previous),
     })
 }
@@ -206,16 +213,16 @@ extern "C" fn construct_refused(call: &mut ExecuteData, _: &mut Zval) {
                 Some(given) if !given.is_null() => Some(thrown::throwable(given, "previous")?),
                 _ => None,
             };
-            let refusal = told(reason, what.as_deref().unwrap_or_default(), timing)?;
+            let refusal = told(reason, what.as_deref().unwrap_or_default(), timing);
             Ok(Made {
+                message: refusal.to_string(),
+                said: Some(refusal.said().into_owned()),
                 fields: Refused {
                     reason,
                     what,
                     timing,
-                    explanation: Explanation::of(&refusal),
+                    refusal: Some(refusal),
                 },
-                message: refusal.message,
-                said: refusal.said.map(|said| *said),
                 previous,
             })
         })();

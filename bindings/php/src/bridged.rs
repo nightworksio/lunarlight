@@ -9,23 +9,13 @@ use ext_php_rs::{
     convert::IntoZval,
     types::{ZendHashTable, Zval},
 };
-#[cfg(any(feature = "redact", feature = "webhook"))]
+#[cfg(feature = "redact")]
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::failure;
 
-#[cfg(feature = "webhook")]
-/// The JSON the bridge answered, read.
-///
-/// # Errors
-///
-/// An `Error` where it is not JSON, which the bridge never answers.
-pub(crate) fn read(answer: &str) -> Result<Value, PhpException> {
-    typed(answer)
-}
-
-#[cfg(any(feature = "redact", feature = "webhook"))]
+#[cfg(feature = "redact")]
 /// The JSON the bridge answered, or that it checked, read as the shape it
 /// writes.
 ///
@@ -39,7 +29,7 @@ pub(crate) fn typed<T: DeserializeOwned>(answer: impl AsRef<[u8]>) -> Result<T, 
         .map_err(failure::unmet)
 }
 
-#[cfg(any(feature = "redact", feature = "webhook"))]
+#[cfg(feature = "redact")]
 /// What an answer of the bridge that cannot be read is refused with.
 const UNREAD: &str = "the bridge's answer cannot be read";
 

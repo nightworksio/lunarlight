@@ -4,8 +4,9 @@
 //! encodings, proofs, times and reasons of the engine.
 //!
 //! What a time, a reason and a reason not to sign say is the engine's own
-//! words, asked of the bridge: `Timing::says()`, `Reason::message()` and
-//! `UnsignedReason::message()` hold no copy of them.
+//! words, asked of the crate: `Timing::says()`, `Reason::message()` and
+//! `UnsignedReason::message()` hold no copy of them. Each case is the
+//! crate's case of the same name.
 
 use ext_php_rs::args::Arg;
 use ext_php_rs::builders::FunctionBuilder;
@@ -14,12 +15,10 @@ use ext_php_rs::flags::DataType;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
 use ext_php_rs::zend::ExecuteData;
-use lunarlight_bridge::Failure;
-use lunarlight_bridge::webhook as bridge;
-use serde_json::json;
+use lunarlight_webhook::SeenError;
 
-use super::scheme::{Bounds, Made, Scheme};
-use crate::{cases, failure};
+use super::scheme::{Bounds, Scheme, vendor_named};
+use crate::cases;
 
 /// The vendors of the catalogue, each by the name the engine gives it.
 #[php_enum]
@@ -268,12 +267,10 @@ extern "C" fn scheme(call: &mut ExecuteData, answered: &mut Zval) {
             return;
         }
         let vendor = cases::this::<Vendor>(call);
+        let scheme = vendor.and_then(|vendor| vendor_named(vendor.into()));
         cases::answer(
             answered,
-            vendor.map(|vendor| {
-                let made = Made::Vendor(<&str>::from(vendor).to_owned());
-                Scheme(made, Bounds::default())
-            }),
+            scheme.map(|scheme| Scheme(scheme, Bounds::default())),
         );
     });
 }
@@ -285,10 +282,7 @@ extern "C" fn says(call: &mut ExecuteData, answered: &mut Zval) {
         if call.parser().parse().is_err() {
             return;
         }
-        let said = cases::this::<Timing>(call).and_then(|timing| {
-            let kind: &str = timing.into();
-            failure::known(kind, bridge::timing(kind))
-        });
+        let said = cases::this::<Timing>(call).map(|timing| timing.engine().to_string());
         cases::answer(answered, said);
     });
 }
@@ -322,27 +316,70 @@ extern "C" fn message(call: &mut ExecuteData, answered: &mut Zval) {
             .and_then(|what| Ok((what, cases::maybe::<Timing>(&mut timing, "timing")?)));
         let said = given.and_then(|(what, timing)| {
             let reason = cases::this::<Reason>(call)?;
-            told(reason, &what, timing).map(|failure| failure.message)
+            Ok(told(reason, &what, timing).to_string())
         });
         cases::answer(answered, said);
     });
 }
 
 /// The refusal of `reason`, about `what` and of the time `timing`, as the
-/// engine tells it.
-///
-/// # Errors
-///
-/// An `Error` that names the reason where the bridge knows no such
-/// refusal, which no case of the enum is.
+/// crate makes it: the same kind, words and explanation, for a refusal a
+/// caller makes itself. A refusal that names what it is about names `what`;
+/// one of a time that names none is of one that expired, as every package
+/// makes it; and what a store said is `what`, withheld by its caller.
 pub(crate) fn told(
     reason: Reason,
     what: &str,
     timing: Option<Timing>,
-) -> Result<Failure, PhpException> {
-    let kind: &str = reason.into();
-    let about = json!({ "what": what, "timing": timing.map(<&str>::from) });
-    failure::known(kind, bridge::refused(kind, &about.to_string()))
+) -> lunarlight_webhook::Refused {
+    use lunarlight_webhook::Refused as Engine;
+
+    let what = what.to_owned();
+    match reason {
+        Reason::Missing => Engine::Missing { what },
+        Reason::Repeated => Engine::Repeated { what },
+        Reason::Malformed => Engine::Malformed { what },
+        Reason::WrongSignature => Engine::WrongSignature,
+        Reason::OutsideTolerance => Engine::OutsideTolerance {
+            timing: timing.map_or(lunarlight_webhook::Timing::Expired, Timing::engine),
+        },
+        Reason::Replayed => Engine::Replayed,
+        Reason::Unidentified => Engine::Unidentified,
+        Reason::Unkept => Engine::Unkept {
+            reason: SeenError::new(what),
+        },
+        Reason::NoKey => Engine::NoKey,
+        Reason::UnusableKey => Engine::UnusableKey,
+        Reason::UnknownKey => Engine::UnknownKey,
+        Reason::Unaddressed => Engine::Unaddressed,
+        Reason::Algorithm => Engine::Algorithm,
+        Reason::Critical => Engine::Critical,
+        Reason::UnfitKey => Engine::UnfitKey,
+        Reason::WrongIssuer => Engine::WrongIssuer,
+        Reason::WrongAudience => Engine::WrongAudience,
+        Reason::WrongAccount => Engine::WrongAccount,
+        Reason::WrongNonce => Engine::WrongNonce,
+        Reason::StaleSignIn => Engine::StaleSignIn,
+        Reason::WrongClaim => Engine::WrongClaim { what },
+    }
+}
+
+impl Timing {
+    /// The crate's time of the same name.
+    pub(crate) const fn engine(self) -> lunarlight_webhook::Timing {
+        use lunarlight_webhook::Timing as Engine;
+
+        match self {
+            Self::Expired => Engine::Expired,
+            Self::NotYet => Engine::NotYet,
+            Self::IssuedAhead => Engine::IssuedAhead,
+            Self::Backward => Engine::Backward,
+            Self::TooLong => Engine::TooLong,
+            Self::NoExpiry => Engine::NoExpiry,
+            Self::NoIssue => Engine::NoIssue,
+            Self::NotWhole => Engine::NotWhole,
+        }
+    }
 }
 
 #[cfg(feature = "webhook-sign")]
@@ -353,20 +390,29 @@ extern "C" fn unsigned_message(call: &mut ExecuteData, answered: &mut Zval) {
         if call.parser().parse().is_err() {
             return;
         }
-        let said = cases::this::<UnsignedReason>(call).and_then(unsigned_told);
-        let said = said.map(|failure| failure.message);
+        let said = cases::this::<UnsignedReason>(call);
+        let said = said.map(|reason| reason.engine().to_string());
         cases::answer(answered, said);
     });
 }
 
 #[cfg(feature = "webhook-sign")]
-/// The refusal to sign for `reason`, as the engine tells it.
-///
-/// # Errors
-///
-/// An `Error` that names the reason where the bridge knows no such
-/// refusal, which no case of the enum is.
-pub(crate) fn unsigned_told(reason: UnsignedReason) -> Result<Failure, PhpException> {
-    let kind: &str = reason.into();
-    failure::known(kind, bridge::refused_to_sign(kind))
+impl UnsignedReason {
+    /// The crate's refusal to sign of the same name.
+    pub(crate) const fn engine(self) -> lunarlight_webhook::Unsigned {
+        use lunarlight_webhook::Unsigned as Engine;
+
+        match self {
+            Self::Presented => Engine::Presented,
+            Self::WrongKey => Engine::WrongKey,
+            Self::UnusableKey => Engine::UnusableKey,
+            Self::Unaddressed => Engine::Unaddressed,
+            Self::NoId => Engine::NoId,
+            Self::NoKeyId => Engine::NoKeyId,
+            Self::Time => Engine::Time,
+            Self::Encoding => Engine::Encoding,
+            Self::Label => Engine::Label,
+            Self::Unwritable => Engine::Unwritable,
+        }
+    }
 }

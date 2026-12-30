@@ -75,13 +75,12 @@ impl Spelling {
     /// # Errors
     ///
     /// An `Error` that names the case where the crate has no system of its
-    /// name, which no case declared from the crate's own is. It is made
-    /// before it is known to be needed, as a closure for it would be code no
-    /// call runs.
+    /// name, which no case declared from the crate's own is.
     fn system(self) -> Result<lunarlight_locale::Spelling, PhpException> {
         let name = <&str>::from(self);
-        let unknown = failure::failed("a spelling", format_args!("the crate has no {name:?}"));
-        lunarlight_locale::Spelling::named(name).ok_or(unknown)
+        lunarlight_locale::Spelling::named(name)
+            .ok_or(("the crate has no such spelling", name))
+            .map_err(failure::unmet)
     }
 }
 

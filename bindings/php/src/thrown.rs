@@ -139,6 +139,7 @@ pub(crate) use unmade::never_made;
             feature = "oauth",
             feature = "token",
             feature = "toml",
+            feature = "webhook",
             feature = "webpush"
         )
     )

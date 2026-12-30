@@ -16,12 +16,15 @@ A component the extension alone carries, as `secret`, `clock`, `cbor`,
 `codeowners`, `ical`, `config`, `ci`, `token`, `toml`, `webpush`,
 `activitypub`, `gateway`, `mail`, `oauth` or `egress`, is glue over its
 crate instead.
+So is `webhook`, which the bridge carries for the hosts that
+cannot call a crate: an extension in PHP's own process calls the crate's
+typed API, and asks the store a delivery is accepted once by on the thread
+of the request, as the crate asks its port.
 
 Where an engine asks something only PHP can answer, the bridge asks it
 through its question loop: an application's functions as a message is
-written, the client a recorder sends a request through, or the store a
-delivery is accepted once by. The extension puts each question to the
-callable or the object it was handed.
+written, or the client a recorder sends a request through. The extension
+puts each question to the callable or the object it was handed.
 
 ## What it carries
 
