@@ -181,12 +181,19 @@ impl Tag {
     }
 
     /// The bytes the tag is written as, in its shortest form.
+    ///
+    /// The bits joined here are apart: the class's two high bits, the
+    /// constructed bit and a number of five bits, or a group of seven and
+    /// the bit that says more follow. Their sum is their union, and it is
+    /// written as a sum so that each mutant of it changes the bytes; a `|`
+    /// read as `^` would give the same bits, a mutant no test can see.
     fn identifier(self) -> Vec<u8> {
-        let first = self.class.bits() | if self.constructed { 0x20 } else { 0 };
+        let constructed = if self.constructed { 0x20 } else { 0 };
+        let first = self.class.bits().saturating_add(constructed);
         match u8::try_from(self.number) {
-            Ok(number) if number < 0x1f => vec![first | number],
+            Ok(number) if number < 0x1f => vec![first.saturating_add(number)],
             _ => {
-                let mut out = vec![first | 0x1f];
+                let mut out = vec![first.saturating_add(0x1f)];
                 let groups = (0..5_u32)
                     .rev()
                     .map(|group| (self.number >> group.saturating_mul(7)) & 0x7f)
@@ -195,7 +202,8 @@ impl Tag {
                 let last = groups.len().saturating_sub(1);
                 for (at, group) in groups.into_iter().enumerate() {
                     let more = if at < last { 0x80 } else { 0 };
-                    out.extend(u8::try_from(group).ok().map(|group| group | more));
+                    let group = u8::try_from(group).ok();
+                    out.extend(group.map(|group| group.saturating_add(more)));
                 }
                 out
             }
@@ -305,9 +313,11 @@ impl<'a> Reader<'a> {
             if bytes.first() == Some(&0) {
                 return None;
             }
-            let length = bytes
-                .iter()
-                .fold(0_usize, |length, byte| (length << 8) | usize::from(*byte));
+            // Each byte is shifted past the one before, so the sum is the
+            // bits of both, as in `Tag::identifier`.
+            let length = bytes.iter().fold(0_usize, |length, byte| {
+                (length << 8).saturating_add(usize::from(*byte))
+            });
             if length < 0x80 {
                 return None;
             }
@@ -409,7 +419,8 @@ fn tag(der: &[u8]) -> Option<(Tag, &[u8])> {
         if read == 1 && byte == 0x80 {
             return None;
         }
-        number = (number << 7) | u32::from(byte & 0x7f);
+        // A group shifted past the next, so the sum is the bits of both.
+        number = (number << 7).saturating_add(u32::from(byte & 0x7f));
         rest = after;
         if byte & 0x80 == 0 {
             return (number >= 0x1f).then_some((Tag::new(class, constructed, number), rest));
@@ -506,7 +517,8 @@ pub fn header(tag: Tag, length: usize) -> Vec<u8> {
         out.extend(
             u8::try_from(significant.len())
                 .ok()
-                .map(|count| 0x80 | count),
+                // The long form's bit beside a count below it.
+                .map(|count| 0x80_u8.saturating_add(count)),
         );
         out.extend_from_slice(significant);
     }
