@@ -83,8 +83,8 @@ export function answer(input: Fields): unknown {
     }
 }
 
-/** What a refusal names beside its kind: the line it is on, where it is on one. */
-export const places: Places = placesNamed('line');
+/** What a refusal names beside its kind: the byte and the line it is at, where it is anywhere. */
+export const places: Places = placesNamed('at', 'line');
 
 /** The calendars of the vector's file, read within its limits. */
 function read(rest: Fields): Calendar[] {

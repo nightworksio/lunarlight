@@ -1,7 +1,7 @@
 // Why a calendar is not read or not written, by the name each reason has in every language, and the
 // words the Rust crate says it in.
 
-import { onLine } from '@nightworksio/lunarlight-lines';
+import { onLine, type Place } from '@nightworksio/lunarlight-lines';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
@@ -87,10 +87,16 @@ export class IcalError extends Error implements Says {
     /** The reason's name, the same in every language. */
     readonly kind: Reason;
     /**
-     * The line it is on, counted from one: the line the content line that is refused starts on,
-     * before its folds are joined. Nothing for what is about the whole file, and for every refusal
-     * to write.
+     * Where it is: the first byte of the content line that is refused, counted from the start of
+     * the file, a byte order mark among them, and the line that content line starts on, before its
+     * folds are joined. A content line is the unit a refusal is about, and its folds would make a
+     * byte within it a byte of one fold or another. Nothing for what is about the whole file, for a
+     * component or a property made rather than read, and for every refusal to write.
      */
+    readonly place: Place | undefined;
+    /** The byte of its {@link place}, counted from 0. */
+    readonly at: number | undefined;
+    /** The line of its {@link place}, counted from one. */
     readonly line: number | undefined;
     /** The limit the file passed, for a reason that is one. */
     readonly most: number | undefined;
@@ -98,12 +104,14 @@ export class IcalError extends Error implements Says {
     readonly said: Said;
 
     /** @internal */
-    constructor(kind: Reason, line?: number, most?: number) {
+    constructor(kind: Reason, place?: Place, most?: number) {
         const fault = within(SAID[kind](), kind, most);
-        const message = line === undefined ? fault : onLine(line, fault);
+        const message = place === undefined ? fault : onLine(place.line, fault);
         super(message.english);
         this.kind = kind;
-        this.line = line;
+        this.place = place;
+        this.at = place?.offset;
+        this.line = place?.line;
         this.most = most;
         this.said = message.said;
     }

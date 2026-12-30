@@ -213,15 +213,15 @@ class Expanding {
         this.#floating = database(window.floating);
     }
 
-    /** The zone `name` names, refused on the line of `component` that names it. */
+    /** The zone `name` names, refused at the property of `component` that names it. */
     #zone(component: Component, name: string): Zone {
         const zone = this.#zones.get(name, this.#budget);
         if (zone === undefined) {
-            const line = component
+            const place = component
                 .properties()
                 .find((property) => property.findParam('TZID')?.value() === name)
-                ?.line();
-            throw new IcalError('zone', line);
+                ?.place();
+            throw new IcalError('zone', place);
         }
         return zone;
     }

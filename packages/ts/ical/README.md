@@ -41,7 +41,8 @@ for (const read of Calendar.read(bytes, new Limits().properties(10_000)).events(
   reads whole; half of a surrogate pair in a text is refused as `not_text`.
   A line that is no content line, a component left open or ended out of
   turn, and a property outside every component are each an `IcalError` whose
-  `kind` names it, with its `line`.
+  `kind` names it, with its `place`: `at`, the first byte of its content
+  line, a byte order mark counted, and `line`, the line that starts on.
 - `Calendar.events()` reads each `VEVENT` into an `Event`: its identity, its
   stamp and version, its start, end or `Duration`, its texts, its status and
   transparency, its `Rule`s, `RDATE`s, `EXDATE`s and `RECURRENCE-ID`, its

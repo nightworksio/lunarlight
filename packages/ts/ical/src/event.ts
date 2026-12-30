@@ -208,16 +208,15 @@ export class Event {
         const { start, end, duration, rules, rdates, exdates, recurrenceId } = reading;
         const unfit = unfitRecurrence(start, rules, rdates, exdates, recurrenceId?.[0]);
         if (unfit !== undefined) {
-            throw new IcalError('value', component.find(unfit)?.line());
+            throw new IcalError('value', component.find(unfit)?.place());
         }
         if (end !== undefined && duration !== undefined) {
-            const lines = [...component.findAll('DTEND'), ...component.findAll('DURATION')]
-                .map((property) => property.line())
-                .filter((line) => line !== undefined);
-            throw new IcalError(
-                'end_and_duration',
-                lines.length === 0 ? undefined : Math.max(...lines),
-            );
+            // The latest of them, where the second of the two is said.
+            const [latest] = [...component.findAll('DTEND'), ...component.findAll('DURATION')]
+                .map((property) => property.place())
+                .filter((place) => place !== undefined)
+                .toSorted((a, b) => b.offset - a.offset);
+            throw new IcalError('end_and_duration', latest);
         }
         return new Event({
             texts: reading.texts,
@@ -489,7 +488,7 @@ function yearRefused(): never {
 
 /** Refuses `property` as a value that cannot be read, on its first line. */
 function refusedAt(property: Property): never {
-    throw new IcalError('value', property.line());
+    throw new IcalError('value', property.place());
 }
 
 /** The `RDATE` that writes `rdate`: a time, or a period with the zone of its start. */
