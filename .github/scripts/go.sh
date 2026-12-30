@@ -34,7 +34,7 @@ engine="${module}/internal/native/lunarlight.wasm"
 # The components the module has a package of, and their parts: the engine it
 # embeds carries these and no other, since every program that takes the
 # module carries the engine whole.
-carried=cassette,cloudevents,doctor,egress,locale
+carried=cassette,cloudevents,doctor,egress,http,locale
 carried+=,messageformat,messageformat-dates,messageformat-lists,messageformat-numbers
 carried+=,problem,redact,secret,statement,trace
 carried+=,webhook,webhook-id-token,webhook-sign
