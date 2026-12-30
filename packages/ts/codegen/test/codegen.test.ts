@@ -1,3 +1,4 @@
+import { words } from '@nightworksio/lunarlight-named';
 import { runInNewContext } from 'node:vm';
 
 import { expect, test } from 'vitest';
@@ -12,7 +13,6 @@ import {
     literal,
     PLACES,
     reserved,
-    words,
     Writer,
 } from '../src/index.ts';
 
