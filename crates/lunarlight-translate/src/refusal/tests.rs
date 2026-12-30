@@ -68,7 +68,15 @@ fn each_word_google_writes_names_its_kind_and_no_other_word_names_one() {
     for (written, kind) in words {
         assert_eq!(word(written), Some(kind), "{written}");
     }
-    for written in ["", "INTERNAL", "quotaexceeded", "KEYINVALID", "NOT_FOUND"] {
+    for written in [
+        "",
+        "INTERNAL",
+        "UNAVAILABLE",
+        "backendError",
+        "quotaexceeded",
+        "KEYINVALID",
+        "NOT_FOUND",
+    ] {
         assert_eq!(word(written), None, "{written}");
     }
 }
