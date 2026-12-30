@@ -4135,6 +4135,7 @@ version = "0.0.0"
 dependencies = [
  "aho-corasick",
  "jiff",
+ "lunarlight-bytes",
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-encoding",

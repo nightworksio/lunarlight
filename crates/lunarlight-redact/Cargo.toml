@@ -23,6 +23,8 @@ trace = ["dep:lunarlight-trace"]
 fast-patterns = ["regex/perf-dfa"]
 
 [dependencies]
+# Digits read as a number within a bound, as every component reads one.
+lunarlight-bytes.workspace = true
 # A spelling found by the name every language writes it as.
 lunarlight-named.workspace = true
 # The length of each country's IBAN, MOD 97-10 and the 11-test, which a

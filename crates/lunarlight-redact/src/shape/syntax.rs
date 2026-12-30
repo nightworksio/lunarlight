@@ -13,6 +13,8 @@
 //! [`DEEPEST`] deep, and more than [`MOST`] steps once its counts are written
 //! out, which is how an engine that follows every way at once holds it.
 
+use lunarlight_bytes::{decimal, leading_digits};
+
 /// The most steps a pattern may make once its counts are written out. It
 /// keeps each engine quick, as `(?:a{1000}){1000}` is a million, and the
 /// compiled pattern within the 64 KiB PCRE holds, where a class of bytes is 33.
@@ -354,21 +356,10 @@ impl Reader<'_> {
     /// above [`MOST`] is read as that, which is too many steps whatever it
     /// counts.
     fn number(&mut self) -> Option<usize> {
-        let digits = self
-            .rest()
-            .iter()
-            .take_while(|byte| byte.is_ascii_digit())
-            .count();
-        let number = self
-            .rest()
-            .iter()
-            .take(digits)
-            .fold(0, |number: usize, byte| {
-                number
-                    .saturating_mul(10)
-                    .saturating_add(usize::from(byte.saturating_sub(b'0')))
-                    .min(MOST)
-            });
+        let digits = leading_digits(self.rest());
+        let written = self.rest().get(..digits)?;
+        let number = decimal(written, u64::try_from(MOST).unwrap_or(u64::MAX))
+            .map_or(MOST, |number| usize::try_from(number).unwrap_or(MOST));
         self.at = self.at.saturating_add(digits);
         (digits > 0).then_some(number)
     }
