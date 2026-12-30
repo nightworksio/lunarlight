@@ -185,7 +185,7 @@
     "claim-std": 2,
     "client": 0,
     "clock": 1,
-    "cloudevents": 4,
+    "cloudevents": 2,
     "codegen": 3,
     "codeowners": 0,
     "config": 0,

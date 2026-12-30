@@ -115,10 +115,11 @@ pub(super) const VALUES: &[Component] = &[
     at(4, core("lunarlight-typed", Layer::Values)),
     // An event as CloudEvents 1.0 writes one, in JSON and over HTTP. It
     // converts its error behind the same feature, reads its document
-    // through `json` and its message's headers through `http`, holds a URI
-    // and a moment to the formats of `schema`, and carries a span's context
-    // as `trace` writes one, a rank below it.
-    at(4, core("lunarlight-cloudevents", Layer::Values)),
+    // through `json` and its message's headers through `http`, each a rank
+    // below it, holds a URI to `http`'s grammar and a moment to
+    // `calendar`'s, below the layer, and carries a span's context as
+    // `http`'s trace context.
+    at(2, core("lunarlight-cloudevents", Layer::Values)),
     // A program's log lines, each part passed through a redactor that
     // `trace` names by a trait of its own, a rank below it, so that `redact`,
     // above the layer, is one; written as words or as JSON lines, each text
