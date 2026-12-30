@@ -443,7 +443,10 @@ request opens. The other values are in [L1 values](l1.md).
   Loopback's names (`localhost` and every name under it) and addresses answer;
   offered past the machine, any address answers too, as an address cannot be
   rebound; each name the caller gives answers anywhere. A port left out is the
-  scheme's. A request with no `Origin` is let through. `admits_host` and
+  scheme's. A request with no `Origin` is refused as `origin` where its
+  `Sec-Fetch-Site` (Fetch Metadata) says `cross-site`, as a browser's
+  navigation or image of another site's page does, and let through where
+  it has neither, as a script or a command-line client has. `admits_host` and
   `admits_origin` ask for one of the two alone: behind a proxy that writes the
   `Host`, or where a service's own CORS lets pages of other origins past. An
   `Origin` held alone stops no rebound name. `local::stays_here` tells a URL
