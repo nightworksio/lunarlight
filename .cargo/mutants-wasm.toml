@@ -318,3 +318,13 @@ files = [
     "bindings/wit/src/webauthn.rs",
     "bindings/wit/src/webhook.rs",
 ]
+
+# The export of `secret.expose` written by hand, which every vector that
+# reads a secret's value calls through the component under wasmtime.
+[[crate]]
+package = "lunarlight-wit-component"
+tests = "wasmtime"
+test-packages = ["lunarlight-wit"]
+files = [
+    "bindings/wit/component/src/expose.rs",
+]
