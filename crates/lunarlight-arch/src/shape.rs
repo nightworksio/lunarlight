@@ -38,6 +38,8 @@
 //!   `retry_after` and answers what it said as a `Quoted`, as the
 //!   `answered` module says, but for the few in `SERVED` that a server
 //!   answers a request with.
+//! - A crate of the framework hands on no component, but a host an adapter
+//!   it is built on, as the [`handed`] module says.
 //!
 //! Each rule reads tokens, the way [`crate::source`] does, and names a file
 //! and a line. What each one cannot see is written on the function that
@@ -798,6 +800,7 @@ fn bounds(all: &[Item]) -> Vec<Finding> {
 mod answered;
 mod carried;
 mod explained;
+pub mod handed;
 mod limits;
 
 #[cfg(test)]
