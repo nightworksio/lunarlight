@@ -41,7 +41,7 @@ lunarlight-json.workspace = true
 lunarlight-lines.workspace = true
 # Each vendor's markup, the text written in it inert, and cut into the
 # messages that fit.
-lunarlight-markdown.workspace = true
+lunarlight-markdown = { workspace = true, features = ["parse"] }
 # A Teams bot's sign-in, the client credentials grant at the Microsoft
 # cloud its Bot Framework cloud signs in at.
 lunarlight-oauth = { workspace = true, features = ["vendors"] }
