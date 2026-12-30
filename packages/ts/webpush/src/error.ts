@@ -3,11 +3,12 @@
 import { type CryptoError, type KeyError, MOST_PUSH_BYTES } from '@nightworksio/lunarlight-crypto';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 import {
+    KindedError,
     type Message,
-    type Said,
-    type Says,
     type Sentence,
+    kindsOf,
     messageOf,
+    saysOf,
 } from '@nightworksio/lunarlight-said';
 
 import {
@@ -46,7 +47,7 @@ const SAID: Readonly<Record<Kind, () => Message>> = {
 };
 
 /** Every kind, in the order Rust declares them. */
-export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
+export const KINDS: readonly Kind[] = kindsOf(SAID);
 
 /** What happened and what to do, for each kind. */
 const EXPLAINED: Readonly<Record<Kind, () => readonly [Sentence, Sentence]>> = {
@@ -66,9 +67,7 @@ const EXPLAINED: Readonly<Record<Kind, () => readonly [Sentence, Sentence]>> = {
 };
 
 /** What `kind` means, as the crate says it. */
-export function says(kind: Kind): string {
-    return SAID[kind]().english;
-}
+export const says: (kind: Kind) => string = saysOf(SAID);
 
 /**
  * Why a push request was not written: what was wrong, and the refusal of a key or of the
@@ -77,13 +76,8 @@ export function says(kind: Kind): string {
  * It never holds what was refused: an endpoint and a subscription's keys are a capability to push
  * to one person's browser, so it names what kind of thing was wrong, as the Rust crate's does.
  */
-export class WebPushError extends Error implements Explain, Says {
+export class WebPushError extends KindedError<Kind> implements Explain {
     override readonly name = 'WebPushError';
-    /** What it says, in no language. */
-    readonly said: Said;
-    readonly #message: Message;
-    /** What went wrong, the same in every language. */
-    readonly kind: Kind;
     /** The refusal of a browser's key, where that is why. */
     readonly key: KeyError | undefined;
     /** The refusal of the implementation of the ports, where that is why. */
@@ -97,18 +91,13 @@ export class WebPushError extends Error implements Explain, Says {
         const cause = refusal.key ?? refusal.crypto;
         const what = SAID[kind]();
         const message = cause === undefined ? what : messages.because(what, messageOf(cause));
-        super(message.english, { cause });
-        this.said = message.said;
-        this.#message = message;
-        this.kind = kind;
+        super(kind, message, { cause });
         this.key = refusal.key;
         this.crypto = refusal.crypto;
     }
 
     explain(code: Code): Problem {
         const [what, todo] = EXPLAINED[this.kind]();
-        return Problem.saying(code, what, messages.explainedUnsent(), todo).withDetail(
-            this.#message,
-        );
+        return Problem.saying(code, what, messages.explainedUnsent(), todo).withDetail(this.told);
     }
 }
