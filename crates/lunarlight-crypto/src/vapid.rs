@@ -35,12 +35,12 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_clock::whole_second;
+use lunarlight_encoding::{decode_base64url, encode_base64url};
 use lunarlight_said::Message;
 use lunarlight_secret::{Secret, SecretText};
 use zeroize::Zeroizing;
 
 use crate::algorithm::{Algorithm, Curve, KeyKind};
-use crate::base64url::{decode_base64url, encode_base64url};
 use crate::error::{CryptoError, KeyError, Reason};
 use crate::jws;
 use crate::messages;

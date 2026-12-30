@@ -788,7 +788,6 @@ version = "0.0.0"
 dependencies = [
  "hmac",
  "jiff",
- "lunarlight-bytes",
  "lunarlight-cbor",
  "lunarlight-clock",
  "lunarlight-encoding",

@@ -51,7 +51,7 @@ fn a_device_s_code_is_held_by_its_page_which_reads_none_of_it() {
         written(cookie),
         format!("__Host-device={value}; Max-Age=900; Path=/; Secure; HttpOnly; SameSite=Lax")
     );
-    let bytes = lunarlight_crypto::decode_base64url(value).unwrap();
+    let bytes = lunarlight_encoding::decode_base64url(value).unwrap();
     assert!(!String::from_utf8_lossy(&bytes).contains("device-1"));
     assert!(!format!("{begun:?}").contains("device-1"));
 }

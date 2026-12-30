@@ -1,7 +1,7 @@
 //! What `der/`, `der-write/`, `der-tag/`, `pem/armour/`, `pem/unarmour/`
 //! and `pem/private/` answer, as the head of the runner writes each.
 
-use lunarlight_crypto::encode_base64;
+use lunarlight_encoding::encode_base64;
 use serde_json::{Value, json};
 
 use super::{bytes, hex, text, unhex};

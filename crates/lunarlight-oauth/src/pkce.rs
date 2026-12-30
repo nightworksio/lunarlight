@@ -1,7 +1,8 @@
 //! The secrets a client keeps while a browser is away: the PKCE verifier
 //! and the state.
 
-use lunarlight_crypto::{Digest, encode_base64url};
+use lunarlight_crypto::Digest;
+use lunarlight_encoding::encode_base64url;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use zeroize::Zeroize as _;

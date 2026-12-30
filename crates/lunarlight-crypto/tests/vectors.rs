@@ -526,9 +526,10 @@ mod runner {
     use lunarlight_crypto::vapid::{Subject, VapidError};
     use lunarlight_crypto::{
         Algorithm, Curve, Jwk, JwkSet, Key, KeyKind, PrivateKey, PublicKey, SigningKey, bucket,
-        decode_base64, encode_base64, rollout,
+        rollout,
     };
     use lunarlight_crypto_rustcrypto::RustCrypto;
+    use lunarlight_encoding::{decode_base64, encode_base64};
     use lunarlight_secret::Secret;
     use lunarlight_testkit::FakeRandom;
     use lunarlight_testkit::vectors::{self, Vector, hex};

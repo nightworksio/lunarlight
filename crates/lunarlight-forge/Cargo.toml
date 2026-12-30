@@ -17,6 +17,8 @@ categories = ["api-bindings", "development-tools"]
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# A commit's name is lower-case hexadecimal, as bytes tells.
+lunarlight-bytes.workspace = true
 # The whole second an app's JWT is signed at, as every JWT here counts it.
 lunarlight-clock.workspace = true
 # An app's JWT, signed through the port and written as JWS writes it.

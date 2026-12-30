@@ -29,11 +29,10 @@ use std::time::Duration;
 use jiff::Timestamp;
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
-use lunarlight_crypto::{
-    Algorithm, Hash, JwkSet, Material, PrivateKey, SigningKey, encode_base64url, encode_hex,
-};
+use lunarlight_crypto::{Algorithm, Hash, JwkSet, Material, PrivateKey, SigningKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_openid::{ALGORITHMS, Rules};
+use lunarlight_encoding::{encode_base64url, encode_hex};
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeRandom, StoppedClock, answered};
 use serde_json::{Map, Value, json};

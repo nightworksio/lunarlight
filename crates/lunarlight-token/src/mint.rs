@@ -5,8 +5,9 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, whole_second};
+use lunarlight_crypto::Signer;
 use lunarlight_crypto::jws::{self, typed_jwt_header};
-use lunarlight_crypto::{Signer, encode_base64url};
+use lunarlight_encoding::encode_base64url;
 use lunarlight_rand::Random;
 
 use crate::error::{Error, Kind};

@@ -77,7 +77,7 @@ fn a_sign_in_is_held_by_the_browser_which_reads_none_of_it() {
     );
     assert_eq!(FLOW_LASTS.as_secs(), 600);
     let state = parameter(begun.url(), "state").unwrap();
-    let bytes = lunarlight_crypto::decode_base64url(value).unwrap();
+    let bytes = lunarlight_encoding::decode_base64url(value).unwrap();
     assert!(!String::from_utf8_lossy(&bytes).contains(&state));
     assert!(!begun.url().expose().contains(value.as_str()));
     assert_eq!(run(ports.kv.list(&[])).unwrap(), []);

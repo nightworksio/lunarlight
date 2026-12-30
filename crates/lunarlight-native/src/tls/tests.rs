@@ -431,7 +431,7 @@ fn webpki(case: &str, name: &str) -> Result<(), rustls::Error> {
         let (list, _) = after.split_once(']').unwrap();
         let written = list.split('"').skip(1).step_by(2);
         written
-            .map(|der| CertificateDer::from(lunarlight_crypto::decode_base64(der).unwrap()))
+            .map(|der| CertificateDer::from(lunarlight_encoding::decode_base64(der).unwrap()))
             .collect()
     };
     let mut roots = RootCertStore::empty();

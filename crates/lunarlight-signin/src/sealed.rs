@@ -11,7 +11,8 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_crypto::{Sealer, Sealing, SharedKey, decode_base64url, encode_base64url};
+use lunarlight_crypto::{Sealer, Sealing, SharedKey};
+use lunarlight_encoding::{decode_base64url, encode_base64url};
 use lunarlight_http::SetCookie;
 use lunarlight_http::cookie::MOST_BYTES;
 use lunarlight_secret::Secret;

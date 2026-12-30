@@ -26,7 +26,7 @@ impl Encoding {
     /// `bytes` in standard base64, padded.
     #[php(sensitive(bytes))]
     pub fn base64(bytes: BinarySlice<u8>) -> String {
-        lunarlight_crypto::encode_base64(bytes.into())
+        lunarlight_encoding::encode_base64(bytes.into())
     }
 
     /// The bytes `text` writes in standard base64, padded, with no other
@@ -35,14 +35,14 @@ impl Encoding {
     #[php(sensitive(text))]
     pub fn from_base64(text: BinarySlice<u8>) -> Option<Binary<u8>> {
         text_of(text)
-            .and_then(lunarlight_crypto::decode_base64)
+            .and_then(lunarlight_encoding::decode_base64)
             .map(Binary::from)
     }
 
     /// `bytes` in base64url without padding, as a JWS writes them.
     #[php(name = "base64url", sensitive(bytes))]
     pub fn base64url(bytes: BinarySlice<u8>) -> String {
-        lunarlight_crypto::encode_base64url(bytes.into())
+        lunarlight_encoding::encode_base64url(bytes.into())
     }
 
     /// The bytes `text` writes in base64url without padding, in the one
@@ -50,14 +50,14 @@ impl Encoding {
     #[php(name = "fromBase64url", sensitive(text))]
     pub fn from_base64url(text: BinarySlice<u8>) -> Option<Binary<u8>> {
         text_of(text)
-            .and_then(lunarlight_crypto::decode_base64url)
+            .and_then(lunarlight_encoding::decode_base64url)
             .map(Binary::from)
     }
 
     /// `bytes` in lower-case hexadecimal.
     #[php(sensitive(bytes))]
     pub fn hex(bytes: BinarySlice<u8>) -> String {
-        lunarlight_crypto::encode_hex(bytes.into())
+        lunarlight_encoding::encode_hex(bytes.into())
     }
 
     /// The bytes `text` writes as an even number of hexadecimal digits in
@@ -66,7 +66,7 @@ impl Encoding {
     #[php(sensitive(text))]
     pub fn from_hex(text: BinarySlice<u8>) -> Option<Binary<u8>> {
         text_of(text)
-            .and_then(lunarlight_crypto::decode_hex)
+            .and_then(lunarlight_encoding::decode_hex)
             .map(Binary::from)
     }
 
@@ -74,7 +74,7 @@ impl Encoding {
     /// case, an empty text among them.
     #[php(sensitive(text))]
     pub fn is_lower_hex(text: BinarySlice<u8>) -> bool {
-        text_of(text).is_some_and(lunarlight_crypto::is_lower_hex)
+        text_of(text).is_some_and(lunarlight_bytes::is_lower_hex)
     }
 }
 

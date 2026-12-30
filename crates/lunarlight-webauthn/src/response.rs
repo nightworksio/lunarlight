@@ -1,7 +1,7 @@
 //! What a browser hands back: the JSON its `PublicKeyCredential.toJSON()`
 //! writes, or the same parts given one by one.
 
-use lunarlight_crypto::decode_base64url;
+use lunarlight_encoding::decode_base64url;
 use serde_json::{Map, Value};
 
 use crate::error::{Error, Kind};

@@ -34,7 +34,8 @@ use jiff::Timestamp;
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_crypto::x509::Certificate;
-use lunarlight_crypto::{Algorithm, CryptoError, Verifier, VerifyingKey, decode_base64};
+use lunarlight_crypto::{Algorithm, CryptoError, Verifier, VerifyingKey};
+use lunarlight_encoding::decode_base64;
 use lunarlight_secret::SecretText;
 use lunarlight_testkit::answered;
 use lunarlight_webauthn::{

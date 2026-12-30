@@ -1,6 +1,7 @@
 //! What a relying party keeps of a passkey once it is registered.
 
-use lunarlight_crypto::{CoseKey, PublicKey, decode_base64url, encode_base64url};
+use lunarlight_crypto::{CoseKey, PublicKey};
+use lunarlight_encoding::{decode_base64url, encode_base64url};
 use lunarlight_http::idempotency::uuid_text;
 use serde_json::{Map, Value, json};
 

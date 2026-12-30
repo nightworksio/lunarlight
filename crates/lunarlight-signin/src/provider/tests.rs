@@ -1,6 +1,7 @@
 use http::header::{LOCATION, SET_COOKIE};
-use lunarlight_crypto::{Algorithm, Jwk, PrivateKey, SigningKey, encode_base64url};
+use lunarlight_crypto::{Algorithm, Jwk, PrivateKey, SigningKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_encoding::encode_base64url;
 use lunarlight_http::{Headers, Method, UnansweredKind};
 use lunarlight_store::Kv;
 use lunarlight_testkit::{FakeRandom, ScriptedHttp};

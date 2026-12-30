@@ -80,7 +80,8 @@
 use jiff::Timestamp;
 use lunarlight_crypto::der::{self, Reader, Tag};
 use lunarlight_crypto::x509::{Certificate, ChainError, MOST_CHAIN};
-use lunarlight_crypto::{PublicKey, Verifier, decode_base64url};
+use lunarlight_crypto::{PublicKey, Verifier};
+use lunarlight_encoding::decode_base64url;
 use serde_json::{Map, Value};
 
 use crate::attestation::{Description, Trust, X5c, certificates, described, rooted};

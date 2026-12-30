@@ -39,7 +39,12 @@ limit = [
 # another by what the `Random` port draws, and the caller, the key and the
 # request kept as digests. Off by default, so that a store nothing is asked
 # of twice builds none of the three.
-once = ["dep:lunarlight-clock", "dep:lunarlight-crypto", "dep:lunarlight-rand"]
+once = [
+  "dep:lunarlight-clock",
+  "dep:lunarlight-crypto",
+  "dep:lunarlight-encoding",
+  "dep:lunarlight-rand",
+]
 # `Pieced`, a key-value store whose values are kept over numbered keys of
 # another whose values are small, each generation of pieces drawn through
 # the `Random` port. Off by default, so that a store whose values fit draws

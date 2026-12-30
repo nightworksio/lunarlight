@@ -3,8 +3,8 @@
 
 use std::fmt;
 
-use lunarlight_crypto::{DIGEST_LENGTH, Digest, encode_base64url};
-use lunarlight_encoding::decode_hex_lower_into;
+use lunarlight_crypto::{DIGEST_LENGTH, Digest};
+use lunarlight_encoding::{decode_hex_lower_into, encode_base64url};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 

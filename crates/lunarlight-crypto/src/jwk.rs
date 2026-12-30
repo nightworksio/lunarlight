@@ -1,12 +1,12 @@
 //! JSON Web Keys (RFC 7517), one at a time and as a set.
 
 use lunarlight_json::strict::{self, Mark};
+use lunarlight_encoding::decode_base64url;
 use lunarlight_secret::Secret;
 use serde_json::{Map, Value};
 use zeroize::Zeroizing;
 
 use crate::algorithm::{Algorithm, Curve, KeyKind};
-use crate::base64url::decode_base64url;
 use crate::error::{KeyError, Reason};
 use crate::private::{PrivateKey, SharedKey, SigningKey, VerifyingKey};
 use crate::public::{ED25519_LENGTH, MOST_TEXT_BYTES, PublicKey};

@@ -1,4 +1,4 @@
-use lunarlight_crypto::encode_base64url;
+use lunarlight_encoding::encode_base64url;
 use serde_json::json;
 
 use super::*;

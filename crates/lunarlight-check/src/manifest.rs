@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use lunarlight_crypto::is_lower_hex;
+use lunarlight_bytes::is_lower_hex;
 use serde_json::Value;
 
 /// A tool's pin: the version it is held to, and the SHA-256 of the release

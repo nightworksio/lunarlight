@@ -8,8 +8,8 @@
 use std::future::Future;
 
 use jiff::Timestamp;
-use lunarlight_crypto::encode_base64url;
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_encoding::encode_base64url;
 use lunarlight_testkit::{answered, vectors};
 
 use crate::{

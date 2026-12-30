@@ -34,7 +34,7 @@ mod native {
 
     /// The PKCS#8 key of `body`, base64 over lines.
     fn private(body: &str) -> PrivateKey {
-        let der = lunarlight_crypto::decode_base64(&body.replace('\n', "")).unwrap();
+        let der = lunarlight_encoding::decode_base64(&body.replace('\n', "")).unwrap();
         PrivateKey::from_pkcs8(Secret::new(der)).unwrap()
     }
 

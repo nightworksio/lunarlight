@@ -1,4 +1,4 @@
-use lunarlight_crypto::decode_base64url;
+use lunarlight_encoding::decode_base64url;
 
 use super::*;
 use crate::testing::{hex, root, run, verifier};

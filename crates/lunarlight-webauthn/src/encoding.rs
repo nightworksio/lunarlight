@@ -1,8 +1,8 @@
 //! An AAGUID as the text of a UUID in lower case, and the JSON every text
 //! of the crate is read from. Bytes in Web Authentication's JSON are
 //! written in base64url without padding by
-//! `lunarlight_crypto::encode_base64url`, and read back by
-//! `lunarlight_crypto::decode_base64url`, in that one spelling alone.
+//! `lunarlight_encoding::encode_base64url`, and read back by
+//! `lunarlight_encoding::decode_base64url`, in that one spelling alone.
 
 use lunarlight_http::idempotency::{uuid_bytes, uuid_text};
 use lunarlight_json::strict::{self, Mark};

@@ -1,6 +1,7 @@
 use jiff::SignedDuration;
-use lunarlight_crypto::{Algorithm, CryptoError, PrivateKey, SigningKey, encode_base64url};
+use lunarlight_crypto::{Algorithm, CryptoError, PrivateKey, SigningKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_encoding::encode_base64url;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeCrypto, FakeRandom};
 

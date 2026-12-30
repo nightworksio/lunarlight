@@ -1,9 +1,10 @@
 //! What `vapid/key/` and `vapid/token/` answer, as the head of the runner
 //! writes each.
 
+use lunarlight_crypto::Algorithm;
 use lunarlight_crypto::jws::Compact;
 use lunarlight_crypto::vapid::{self, Claims, Subject, VapidError, VapidKey};
-use lunarlight_crypto::{Algorithm, decode_base64url};
+use lunarlight_encoding::decode_base64url;
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 

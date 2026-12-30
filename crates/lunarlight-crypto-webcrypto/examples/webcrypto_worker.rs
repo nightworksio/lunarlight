@@ -17,9 +17,10 @@ pub(crate) mod worker {
         AgreementPrivateKey, AgreementPublicKey, Algorithm, AuthSecret, Cipher, Coding,
         CryptoError, Curve, Jwk, KeyAgreement as _, PrivateKey, PublicKey, PushSealer as _,
         Sealer as _, Sealing, SharedKey, Signer as _, SigningKey, Subscription, Verifier as _,
-        VerifyingKey, decode_base64, encode_base64,
+        VerifyingKey,
     };
     use lunarlight_crypto_webcrypto::WebCrypto;
+    use lunarlight_encoding::{decode_base64, encode_base64};
     use lunarlight_secret::Secret;
     use lunarlight_testkit::FakeRandom;
     use lunarlight_testkit::conformance::{

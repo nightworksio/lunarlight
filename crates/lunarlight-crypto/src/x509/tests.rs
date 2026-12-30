@@ -1,8 +1,10 @@
 use std::future::{Ready, ready as now};
 
+use lunarlight_encoding::encode_base64;
+
 use super::*;
 use crate::testing::ready;
-use crate::{CryptoError, Verifier, VerifyingKey, encode_base64};
+use crate::{CryptoError, Verifier, VerifyingKey};
 
 mod authority;
 mod chain;

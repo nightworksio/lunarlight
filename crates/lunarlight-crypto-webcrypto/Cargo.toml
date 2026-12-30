@@ -31,6 +31,8 @@ lunarlight-crypto.workspace = true
 # made; and P-256's arithmetic, which works out the public point of a
 # private scalar that WebCrypto gives out only in a JWK.
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["chacha20-poly1305", "ecdh", "ml-dsa"] }
+# A key WebCrypto gives out in a JWK, spelled in base64url.
+lunarlight-encoding.workspace = true
 # Where a sealed value's nonce, a push message's key and a salt are drawn
 # from.
 lunarlight-rand.workspace = true
