@@ -31,6 +31,8 @@ lunarlight-http.workspace = true
 lunarlight-json.workspace = true
 # The application whose routes are described, which keeps the contract.
 lunarlight-moth.workspace = true
+# A name split into the words an operation and a type are named by.
+lunarlight-named.workspace = true
 # The future a rule that asks a store answers, boxed.
 lunarlight-port.workspace = true
 # What a refused body is told of as: a message's id and its English.

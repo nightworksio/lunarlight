@@ -1,6 +1,6 @@
 use super::*;
 use crate::random::Random;
-use crate::words;
+use lunarlight_named::words;
 
 #[test]
 fn each_list_is_written_in_order_and_names_a_word_once() {

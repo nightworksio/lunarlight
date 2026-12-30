@@ -18,7 +18,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use lunarlight_codegen::words;
+use lunarlight_named::words;
 
 use crate::operation::{Method, folded};
 

@@ -43,7 +43,7 @@ mod tests;
 ///   version of Unicode each reader was built with, so a name beyond ASCII
 ///   is refused where it is numbered, and no call normalises anything.
 /// - **Beyond ASCII.** A text that is reported is cased by
-///   [`words`](crate::words), which ends a word at every character that is
+///   [`words`](lunarlight_named::words), which ends a word at every character that is
 ///   no ASCII letter or digit and leaves it out of the name. That is right
 ///   of a full stop, a dash or a space, in ASCII or beyond it (`…`, `’`,
 ///   `–`, a no-break space). A letter of any script, a number or a
