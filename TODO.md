@@ -150,6 +150,20 @@ Not now, each with what would change that:
 
 ---
 
+## P7 — More components (agent: per item)
+
+- [ ] **P7.5.1 `yaml`: the edits `toml`'s file has.** (agent:
+      `lunarlight-extractor`, then `lunarlight-bindings`, M) A `Yaml` sets,
+      puts, pushes, inserts an item at an index and takes one out; `Toml`
+      also takes a key out of a table (`remove`), renames one (`rename`),
+      empties a table or an array (`clear`) and writes a comment above a
+      value (`comment`), and adds a key to a table by itself (`insert`).
+      Each on `Yaml` in the same form, held to the old text event for event
+      but for what it changes, in TypeScript and the extension's `Edit`
+      too, with vectors.
+
+---
+
 ## Q — Quality and architecture (agent: per item)
 
 What a review of the committed code asks to change, from the architecture
