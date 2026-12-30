@@ -34,7 +34,7 @@ test.each([
     ],
     [
         messages.kindShortcut(),
-        'the shortcut is none of @hourly, @daily, @weekly and @monthly',
+        'the shortcut is none of @hourly, @daily, @midnight, @weekly, @monthly, @yearly and @annually',
         'schedule.kind.shortcut',
         {},
     ],
@@ -70,7 +70,7 @@ test.each([
     ],
     [
         messages.kindStep(within, 2),
-        'within holds a step that is not 1 to 2',
+        'within holds a step that is not 1 to 2, or one after a single number',
         'schedule.kind.step',
         { field: { id: 'acme.within', arguments: {} }, high: 2 },
     ],

@@ -53,6 +53,10 @@ describe('Cron', () => {
 
     test('fields are read as the crate reads them', () => {
         expect(Cron.parse(' \t@hourly \t').values('minute')).toEqual([0]);
+        expect(Cron.parse('@yearly').values('month')).toEqual([1]);
+        expect(Cron.parse('@annually').values('day')).toEqual([1]);
+        expect(Cron.parse('@midnight').values('hour')).toEqual([0]);
+        expect(Cron.parse('10-59/20 * * * *').values('minute')).toEqual([10, 30, 50]);
         expect(Cron.parse('*/59 * * * *').values('minute')).toEqual([0, 59]);
         expect(Cron.parse('00000000005 * * * *').values('minute')).toEqual([5]);
         // A day its months never have is enough where a day of the week is too.
@@ -80,7 +84,12 @@ describe('Cron', () => {
         ['* * * * Wed', 'name', 'weekday'],
         ['* * 5-0 * *', 'out_of_bounds', 'day'],
         ['* 1- * * *', 'value', 'hour'],
-        ['@yearly', 'shortcut', undefined],
+        ['@Yearly', 'shortcut', undefined],
+        ['10/20 * * * *', 'step', 'minute'],
+        ['70/5 * * * *', 'step', 'minute'],
+        ['0 0 1/2 * *', 'step', 'day'],
+        ['*/2,5/2 * * * *', 'step', 'minute'],
+        ['70-80/5 * * * *', 'out_of_bounds', 'minute'],
         ['0 0 30 2 *', 'never', undefined],
     ])('%s is refused for its reason', (written, kind, field) => {
         const error = refusal(() => Cron.parse(written));
@@ -92,10 +101,10 @@ describe('Cron', () => {
             'the minute field holds a number outside 0 to 59',
         );
         expect(refusal(() => Cron.parse('* * */32 * *')).message).toBe(
-            'the day field holds a step that is not 1 to 31',
+            'the day field holds a step that is not 1 to 31, or one after a single number',
         );
         expect(refusal(() => Cron.parse('@reboot')).message).toBe(
-            'the shortcut is none of @hourly, @daily, @weekly and @monthly',
+            'the shortcut is none of @hourly, @daily, @midnight, @weekly, @monthly, @yearly and @annually',
         );
         expect(refusal(() => Quiet.parse('22:00-22:00', 'UTC')).message).toBe(
             'the window starts and ends at the same minute',
@@ -120,7 +129,7 @@ describe('Cron', () => {
             ],
             [
                 new ScheduleError('shortcut'),
-                'the shortcut is none of @hourly, @daily, @weekly and @monthly',
+                'the shortcut is none of @hourly, @daily, @midnight, @weekly, @monthly, @yearly and @annually',
             ],
             [
                 new ScheduleError('name', 'weekday'),
@@ -144,7 +153,7 @@ describe('Cron', () => {
             ],
             [
                 new ScheduleError('step', 'minute'),
-                'the minute field holds a step that is not 1 to 59',
+                'the minute field holds a step that is not 1 to 59, or one after a single number',
             ],
             [new ScheduleError('never'), 'the expression names only days its months never have'],
             [new ScheduleError('window'), 'the window is not two times of day joined by -'],
