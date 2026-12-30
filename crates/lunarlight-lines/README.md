@@ -24,6 +24,10 @@ past the end. They are answered here once.
   such reader gives: a kind of the reader's own, a `Reason`, and the
   place. `Limits` are the bytes and the depth a reader takes on, with
   the reader's own defaults.
+- A `ByteRefusal` is the error of a reader of bytes that are no text,
+  an archive or a packed stream: a kind of the reader's own, a
+  `ByteReason`, and the count it stood at, a byte or a header, with no
+  line.
 - `Decoding` reads bytes as text: UTF-8, UTF-16 in either byte order,
   or Windows-1252 for old exports, within a bound of bytes, into a
   `Decoded` text that knows the bytes each part was read from.
