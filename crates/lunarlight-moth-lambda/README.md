@@ -134,6 +134,10 @@ fails that invocation and starts the function again for the next.
 
 ## What is not here
 
+A job an answer wakes, a `Wake`: Lambda
+freezes an invocation once it is answered, so the job is left on the
+answer, and runs by its `EventBridge` rule alone.
+
 A body read, or an answer written, piece by piece: Lambda hands an
 invocation over whole and answers it whole, so an application with a
 route that takes a `BodyStream` or an `AnswerStream` does not start.
