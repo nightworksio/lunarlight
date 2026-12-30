@@ -1,6 +1,6 @@
 # lunarlight-store-forge
 
-Layer 3, edges, adapter: the key-value port kept in a branch on GitHub,
+Layer 3, edges, backend: the key-value port kept in a branch on GitHub,
 GitLab or Forgejo.
 
 `BranchKv` is a `Kv` whose every value is a file
@@ -123,6 +123,9 @@ A write is a commit, so a branch keeps what is written seldom: settings, a
 cursor, a lease, the state of a scheduled job. Every write is a request or
 two and a commit, a forge limits how often a token may ask, and a branch
 that every write runs CI on runs it for each.
+
+With the `problem` feature, which is off by default, `NoBranch`
+explains itself as a `lunarlight_problem::Problem`.
 
 ## Lunarlight
 

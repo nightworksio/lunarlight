@@ -4710,6 +4710,7 @@ dependencies = [
  "lunarlight-encoding",
  "lunarlight-forge",
  "lunarlight-http",
+ "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-secret",
  "lunarlight-store",
