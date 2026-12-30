@@ -1,0 +1,33 @@
+{
+  "component": "chat",
+  "case": "history/slack/pinned-to-not-a-list",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "account": "B0123ABCD",
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":true,\"messages\":[{\"type\":\"message\",\"bot_id\":\"B0123ABCD\",\"text\":\"Release 2\",\"ts\":\"1512085960.000300\",\"pinned_to\":{\"0\":\"C0123456789\"}}],\"has_more\":false}"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "1512085960.000300",
+          "permalink": null,
+          "marker": null,
+          "route": null,
+          "pinned": null,
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null
+        }
+      ],
+      "next": null
+    }
+  }
+}

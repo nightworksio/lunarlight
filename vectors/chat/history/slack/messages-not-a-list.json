@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "history/slack/messages-not-a-list",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "account": "B0123ABCD",
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":true,\"messages\":{\"0\":{\"type\":\"message\",\"bot_id\":\"B0123ABCD\",\"text\":\"Release 3\",\"ts\":\"1512085970.000400\",\"pinned_to\":[\"C0999999999\"]},\"1\":{\"type\":\"message\",\"bot_id\":\"B0123ABCD\",\"text\":\"Release 2\",\"ts\":\"1512085960.000300\",\"pinned_to\":[\"C0999999999\",\"C0123456789\"]},\"2\":{\"type\":\"message\",\"bot_id\":\"B0123ABCD\",\"text\":\"Release 1\",\"ts\":\"1512085950.000216\",\"pinned_to\":[]}},\"has_more\":false}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 200
+  }
+}
