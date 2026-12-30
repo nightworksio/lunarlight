@@ -1,6 +1,7 @@
 // How long a whole text is, as a limit counts it, and a text shortened to one.
 
 import { byteLength, longerThan, trimmedWhiteEnd } from '@nightworksio/lunarlight-shared';
+import { clusters } from '@nightworksio/lunarlight-unicode';
 
 /**
  * What a limit on a text's length counts, as each system that sets one picks its own.
@@ -22,14 +23,12 @@ export type Measure = 'bytes' | 'utf16' | 'chars' | 'graphemes';
 export const MEASURES: readonly Measure[] = Object.freeze(['bytes', 'utf16', 'chars', 'graphemes']);
 
 /**
- * Where a text's graphemes end, as Unicode's extended grapheme clusters end: what a segmenter
- * divides a text into where it is not asked for words or sentences, in every locale alike.
+ * The parts of `text` that `measure` counts, one after another. A grapheme ends where Unicode's
+ * extended grapheme cluster ends, by `unicode`'s tables at the crate's version of Unicode, where
+ * `Intl.Segmenter` would cut by the Unicode of the runtime's ICU and its default locale.
  */
-const GRAPHEMES = new Intl.Segmenter();
-
-/** The parts of `text` that `measure` counts, one after another. */
 function parts(measure: Measure, text: string): Iterable<unknown> {
-    return measure === 'chars' ? text : GRAPHEMES.segment(text);
+    return measure === 'chars' ? text : clusters(text);
 }
 
 /** How many of `items` there are. */
@@ -125,12 +124,12 @@ export function graphemesWithin(
 ): string {
     let kept = 0;
     let end = 0;
-    for (const { segment, index } of GRAPHEMES.segment(text)) {
-        kept += count(segment);
+    for (const cluster of clusters(text)) {
+        kept += count(cluster);
         if (kept > room) {
             break;
         }
-        end = index + segment.length;
+        end += cluster.length;
     }
     return text.slice(0, end);
 }
