@@ -55,9 +55,9 @@
 //! A feature per layer turns on that layer's components: `base`, `values`,
 //! `engines`, `edges` and `proof`. The layers below come in only as those
 //! components name them, so `engines` compiles the values an engine reads
-//! with and no other. A layer's feature takes its core crates and none of
-//! its adapters, so each builds for `wasm32-unknown-unknown` and
-//! `wasm32-wasip2`.
+//! with and no other. A layer's feature takes its core crates and its
+//! backends, and none of its runtime adapters, so each builds for
+//! `wasm32-unknown-unknown` and `wasm32-wasip2`.
 //!
 //! # Adapters
 //!
