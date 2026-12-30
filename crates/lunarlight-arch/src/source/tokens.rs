@@ -101,12 +101,28 @@ pub(super) fn suppresses(body: &[TokenTree]) -> bool {
         })
 }
 
-/// Whether an attribute's body is `cfg(test)`, exactly.
+/// Whether an attribute's body is a `cfg` that holds in a test build
+/// alone: `cfg(test)`, or `cfg(all(…))` with `test` among what it asks.
 pub(crate) fn is_cfg_test(body: &[TokenTree]) -> bool {
     body.len() == 2
         && is_ident(body.first(), "cfg")
-        && group(body.get(1), Delimiter::Parenthesis)
-            .is_some_and(|inner| inner.len() == 1 && is_ident(inner.first(), "test"))
+        && group(body.get(1), Delimiter::Parenthesis).is_some_and(|inner| needs_test(&inner))
+}
+
+/// Whether a `cfg` predicate holds only where `test` does: `test` itself,
+/// or an `all(…)` one of whose parts does. An `any(…)` or a `not(…)` holds
+/// without it.
+fn needs_test(predicate: &[TokenTree]) -> bool {
+    match predicate {
+        [only] => is_ident(Some(only), "test"),
+        [all, parts] if is_ident(Some(all), "all") => group(Some(parts), Delimiter::Parenthesis)
+            .is_some_and(|parts| {
+                parts
+                    .split(|tree| is_punct(Some(tree), ','))
+                    .any(needs_test)
+            }),
+        _ => false,
+    }
 }
 
 /// The names an attribute derives, wherever in it `derive(…)` is written.

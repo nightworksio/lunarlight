@@ -119,6 +119,29 @@ fn a_cfg_that_is_also_built_without_test_marks_no_test_code() {
 }
 
 #[test]
+fn a_cfg_that_asks_for_test_among_others_marks_test_code() {
+    let text = "\
+#[cfg(all(test, feature = \"ci\"))]
+mod tests {
+    fn a() { Some(1).unwrap(); }
+}
+#[cfg(all(feature = \"x\", all(unix, test)))]
+fn b() { Some(1).unwrap(); }
+#[cfg(all(feature = \"x\", unix))]
+fn c() { Some(1).unwrap(); }
+#[cfg(unix)]
+fn d() { Some(1).unwrap(); }
+";
+    assert_eq!(rules(text), [(8, Rule::Stops), (10, Rule::Stops)]);
+    let declared = scan(
+        "src/lib.rs",
+        "#[cfg(all(test, feature = \"x\"))]\nmod tests;\n",
+        false,
+    );
+    assert_eq!(declared.test_modules, ["tests"]);
+}
+
+#[test]
 fn a_file_that_opens_with_cfg_test_is_test_code() {
     let scan = scan(
         "src/a.rs",

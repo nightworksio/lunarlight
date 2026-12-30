@@ -201,10 +201,12 @@ pub const READ_PAST_JSON: &[ReadsPastJson] = &[
 /// `file` is only the name findings carry. `unsafe_allowed` is the answer
 /// of the row of the crate the file is in.
 ///
-/// Test code is what follows `#[cfg(test)]`, spelled exactly so, on an item:
-/// up to the end of the item's body, or the whole rest of the file after
-/// `#![cfg(test)]`. `cfg(any(test, …))` is not test code, because it is
-/// also built without `test`. Four things are not seen:
+/// Test code is what follows `#[cfg(test)]` on an item, or a `cfg(all(…))`
+/// that asks for `test` among the rest, such as
+/// `#[cfg(all(test, feature = "ci"))]`: up to the end of the item's body,
+/// or the whole rest of the file after `#![cfg(test)]`.
+/// `cfg(any(test, …))` is not test code, because it is also built without
+/// `test`. Four things are not seen:
 ///
 /// - a module file reached through `#[path]`, or declared `#[cfg(test)]`
 ///   inside an inline module, is judged as shipped code;
