@@ -358,7 +358,7 @@ pub struct Listing<'a> {
     walk: Walk<'a>,
     count: usize,
     after: Option<String>,
-    pin: String,
+    pinned_to: String,
     found: Vec<Found>,
 }
 
@@ -394,7 +394,7 @@ impl<'a> Listing<'a> {
             walk,
             count: 0,
             after: None,
-            pin: String::new(),
+            pinned_to: String::new(),
             found: Vec::new(),
         };
         if !after.is_start() {
@@ -402,7 +402,7 @@ impl<'a> Listing<'a> {
             let (count, place, pin) = read.ok_or_else(|| FilesError::bad_cursor(directory))?;
             listing.count = count;
             listing.after = Some(place);
-            listing.pin = pin;
+            listing.pinned_to = pin;
         }
         Ok(listing)
     }
@@ -413,7 +413,7 @@ impl<'a> Listing<'a> {
     /// to what it pins a listing to before it asks anything by it.
     #[must_use]
     pub fn pin(&self) -> Option<&str> {
-        Some(self.pin.as_str()).filter(|pin| !pin.is_empty())
+        Some(self.pinned_to.as_str()).filter(|pin| !pin.is_empty())
     }
 
     /// The same listing, pinned to `pin`: what every page of it is read
@@ -422,7 +422,7 @@ impl<'a> Listing<'a> {
     /// pin of the cursor it goes on after.
     #[must_use]
     pub fn pinned(mut self, pin: &str) -> Self {
-        pin.clone_into(&mut self.pin);
+        pin.clone_into(&mut self.pinned_to);
         self
     }
 
@@ -580,7 +580,7 @@ impl<'a> Listing<'a> {
     #[must_use]
     pub fn paused(self) -> Walked {
         let last = self.found.last().map(|last| last.path().as_str());
-        let next = last.map(|place| self.sealed(self.count, place, &self.pin));
+        let next = last.map(|place| self.sealed(self.count, place, &self.pinned_to));
         Walked::new(self.found, next)
     }
 
