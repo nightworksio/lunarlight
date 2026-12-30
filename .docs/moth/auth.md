@@ -53,6 +53,10 @@ Each holds the type of its name in `lunarlight-signin` and reads as it, so
 a handler passes `&session` where the engine asks for one. A
 `SignInRefusal` becomes an `AuthRefusal` by `?`.
 
+An application admits bearer tokens one way and sessions one way. A second
+`bearers` or `sessions` call is an `AdmitError`, so no later line swaps your
+tokens for ones that outlive a password reset.
+
 <!-- from: crates/lunarlight-moth-auth/src/app.rs -->
 
 ```rust
@@ -66,8 +70,8 @@ let app = App::new(())
         clock.clone(),
         sessions.clone(),
         Arc::clone(&kv),
-    )
-    .sessions(sessions, kv, clock)
+    )?
+    .sessions(sessions, kv, clock)?
     .get("/me", |bearer: Bearer| async move {
         bearer.subject().unwrap_or_default().to_owned()
     })?;
@@ -155,12 +159,14 @@ fn signing(env: &Env, db: &Arc<D1>) -> Result<(Bearers, Sessions, SessionKv), Bo
 ```rust
 let laid = Arc::clone(kv);
 let (verifier, held) = (RustCrypto::new(Undrawn), sessions.clone());
-app.bearers(bearers, verifier, SystemClock, held, Arc::clone(kv))
-    .sessions(sessions, Arc::clone(kv), SystemClock)
+let app = app
+    .bearers(bearers, verifier, SystemClock, held, Arc::clone(kv))?
+    .sessions(sessions, Arc::clone(kv), SystemClock)?
     .starting("sessions", async move { laid.lay_out().await })
     .post("/sign-in/{subject}", sign_in)?
     .get("/me", me)?
-    .get("/whoami", whoami)
+    .get("/whoami", whoami)?;
+Ok(app)
 ```
 
 A sign-in names the person with `proving` before it judges them, begins a
@@ -216,7 +222,7 @@ and `SameOrigin`:
 let key = SharedKey::new(Secret::named("COOKIE_KEY", vec![7; 32]))?;
 let sessions = IrrevocableSessions::new(CookieKeys::new(key)?);
 let app = App::new(())
-    .irrevocable_sessions(sessions, RustCrypto::new(Undrawn), StoppedClock::default())
+    .irrevocable_sessions(sessions, RustCrypto::new(Undrawn), StoppedClock::default())?
     .get("/me", |session: Session| async move {
         session.subject().to_owned()
     })?;

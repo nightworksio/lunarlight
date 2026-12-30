@@ -91,6 +91,7 @@ fn door(http: ScriptedHttp) -> (App<Door>, StoppedClock) {
     let sealer = RustCrypto::new(FakeRandom::seeded(3));
     let app = App::new(door)
         .irrevocable_sessions(sessions, sealer, clock.clone())
+        .unwrap()
         .get("/sign-in", begin)
         .unwrap()
         .get("/signed-in", signed_in)

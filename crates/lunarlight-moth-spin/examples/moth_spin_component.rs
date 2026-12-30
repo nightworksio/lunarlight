@@ -371,6 +371,7 @@ mod component {
                 RustCrypto::new(Undrawn),
                 SystemClock,
             )
+            .map_err(|_| Unbuilt("the operator's tokens"))?
             .log(host.log())
             .after(after)
             // A few seconds, so that a client that sends or reads nothing is late

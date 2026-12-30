@@ -81,6 +81,7 @@ fn access_keys_and_bearer_tokens_are_admitted_side_by_side() {
     let (clock, kv) = (ports.clock.clone(), Arc::clone(&ports.kv));
     let app = app(&ports)
         .bearers(bearers("api"), crypto(), clock, Sessions::new(), kv)
+        .unwrap()
         .get("/service", |bearer: Bearer| async move {
             bearer.subject().unwrap_or_default().to_owned()
         })

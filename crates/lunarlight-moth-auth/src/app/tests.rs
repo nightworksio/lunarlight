@@ -26,7 +26,9 @@ fn an_application_admits_bearer_tokens_and_sessions_side_by_side() {
             Sessions::new(),
             Arc::clone(&ports.kv),
         )
+        .unwrap()
         .sessions(sessions, Arc::clone(&ports.kv), ports.clock.clone())
+        .unwrap()
         .get("/api", |bearer: Bearer| async move {
             bearer.subject().unwrap_or_default().to_owned()
         })
@@ -78,10 +80,12 @@ fn bearer_tokens_held_to_sessions_are_ended_with_their_subject_s() {
             sessions.clone(),
             Arc::clone(&ports.kv),
         )
+        .unwrap()
         .get("/api", route)
         .unwrap();
     let plain = App::new(())
         .bearers_outliving_resets(bearers("api"), crypto(), ports.clock.clone())
+        .unwrap()
         .get("/api", route)
         .unwrap();
     let token = ports.authorized("api-1");
@@ -134,30 +138,50 @@ fn bearer_tokens_held_to_sessions_are_ended_with_their_subject_s() {
 }
 
 #[test]
-fn bearer_tokens_admitted_again_are_admitted_as_the_last_call_says() {
+fn bearer_tokens_admitted_again_are_refused() {
     let ports = Ports::seeded(1);
-    let app = App::new(())
-        .bearers(
+    let held = || {
+        App::new(()).bearers(
             bearers("magic-link"),
             crypto(),
             ports.clock.clone(),
             Sessions::new(),
             Arc::clone(&ports.kv),
         )
-        .bearers(
-            bearers("api"),
-            crypto(),
-            ports.clock.clone(),
-            Sessions::new(),
-            Arc::clone(&ports.kv),
-        )
-        .get("/api", |_: Bearer| async {})
-        .unwrap();
-    let token = ports.authorized("api-1");
-    assert_eq!(
-        get(&app, "/api", bearing(&token)).status(),
-        StatusCode::NO_CONTENT
+    };
+    let again = held().unwrap().bearers(
+        bearers("api"),
+        crypto(),
+        ports.clock.clone(),
+        Sessions::new(),
+        Arc::clone(&ports.kv),
     );
+    assert_eq!(again.err(), Some(AdmitError::Bearers));
+    let outliving =
+        held()
+            .unwrap()
+            .bearers_outliving_resets(bearers("api"), crypto(), ports.clock.clone());
+    assert_eq!(outliving.err(), Some(AdmitError::Bearers));
+    let first =
+        App::new(()).bearers_outliving_resets(bearers("api"), crypto(), ports.clock.clone());
+    let again = first.unwrap().bearers(
+        bearers("api"),
+        crypto(),
+        ports.clock.clone(),
+        Sessions::new(),
+        Arc::clone(&ports.kv),
+    );
+    assert_eq!(again.err(), Some(AdmitError::Bearers));
+    let error = AdmitError::Bearers;
+    assert_eq!(
+        error.to_string(),
+        "the application admits bearer tokens already"
+    );
+    let sessions =
+        held()
+            .unwrap()
+            .sessions(Sessions::new(), Arc::clone(&ports.kv), ports.clock.clone());
+    assert!(sessions.is_ok(), "a session is no bearer token");
 }
 
 #[test]
@@ -173,6 +197,7 @@ fn an_application_whose_routes_take_a_session_it_admits_none_of_does_not_start()
             Sessions::new(),
             Arc::clone(&ports.kv),
         )
+        .unwrap()
         .get("/me", |session: Session| async move {
             session.subject().to_owned()
         })
@@ -210,6 +235,7 @@ fn the_doctor_s_report_is_answered_past_a_bearer_token() {
             Sessions::new(),
             Arc::clone(&ports.kv),
         )
+        .unwrap()
         .doctor::<Bearer>("/doctor", &health)
         .unwrap();
     let token = ports.authorized("api-1");
@@ -237,6 +263,7 @@ fn an_application_that_names_its_audience_takes_no_token_made_for_nobody() {
     let status = |bearers: Bearers| {
         let app = App::new(())
             .bearers_outliving_resets(bearers, crypto(), ports.clock.clone())
+            .unwrap()
             .get("/api", |_: Bearer| async {})
             .unwrap();
         get(&app, "/api", bearing(&token)).status()

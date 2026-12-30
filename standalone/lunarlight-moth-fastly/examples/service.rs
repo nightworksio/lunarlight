@@ -263,7 +263,7 @@ mod service {
             started,
         };
         let app = App::new(service)
-            .bearers_outliving_resets(bearers, RustCrypto::new(Undrawn), SystemClock)
+            .bearers_outliving_resets(bearers, RustCrypto::new(Undrawn), SystemClock)?
             .limits(Limits::new().body(told.most))
             .starting("mark", mark)
             .get("/started", has_started)?
