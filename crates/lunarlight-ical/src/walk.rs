@@ -50,7 +50,7 @@
 use jiff::civil::DateTime;
 use lunarlight_calendar as calendar;
 
-use crate::days::{CYCLE, DAY, of_wall, to_wall, year_length};
+use crate::days::{CYCLE, DAY, first_of, of_wall, to_wall, year_length};
 use crate::rule::{Frequency, Rule};
 
 /// The most times one walk names before it is cut short.
@@ -243,10 +243,10 @@ impl Filter {
     /// Whether the day `day` passes every part.
     fn passes(&self, day: i64) -> bool {
         let (year, month, date) = calendar::civil(day);
-        let month_first = calendar::days(year, month, 1);
+        let month_first = first_of(year, month);
         let month_last =
             month_first.saturating_add(calendar::days_in(year, month).saturating_sub(1));
-        let year_first = calendar::days(year, 1, 1);
+        let year_first = first_of(year, 1);
         let year_day = day.saturating_sub(year_first).saturating_add(1);
         let from_end = |at: i64, length: i64| at.saturating_sub(length).saturating_sub(1);
         if !self.months.is_empty() && !self.months.contains(&month) {
@@ -297,7 +297,7 @@ impl Filter {
     /// the week that holds the 4th of January, so that it has at least four
     /// days of the year.
     fn week_one(&self, year: i64) -> i64 {
-        let fourth = calendar::days(year, 1, 4);
+        let fourth = first_of(year, 1).saturating_add(3);
         fourth.saturating_sub(
             calendar::weekday(fourth)
                 .saturating_sub(self.week_start)
@@ -629,13 +629,10 @@ impl<'a> Walk<'a> {
     /// it has, and those of them that pass the rule's parts about days.
     fn period(&self, index: i64) -> (i64, i64, Vec<i64>) {
         let (first, length) = match self.rule.frequency() {
-            Frequency::Yearly => (calendar::days(index, 1, 1), year_length(index)),
+            Frequency::Yearly => (first_of(index, 1), year_length(index)),
             Frequency::Monthly => {
                 let (year, month) = (index.div_euclid(12), index.rem_euclid(12).saturating_add(1));
-                (
-                    calendar::days(year, month, 1),
-                    calendar::days_in(year, month),
-                )
+                (first_of(year, month), calendar::days_in(year, month))
             }
             Frequency::Weekly => (
                 index.saturating_mul(7).saturating_add(self.week_offset()),

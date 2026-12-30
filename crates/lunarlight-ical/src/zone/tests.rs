@@ -353,7 +353,7 @@ fn a_rule_of_a_zone_walked_past_a_cycle_says_so() {
                 END:STANDARD\r\nEND:VTIMEZONE\r\nEND:VCALENDAR\r\n";
     let calendar = Calendar::read(text.as_bytes(), Limits::new()).unwrap();
     let lookup = |_: &str| None;
-    let today = lunarlight_calendar::days(2026, 1, 1);
+    let today = lunarlight_calendar::days(2026, 1, 1).unwrap();
     let mut zones = Zones::new(
         calendar.component(),
         &lookup,
@@ -386,8 +386,8 @@ fn a_rule_of_a_zone_ends_at_an_until_written_as_a_wall_clock() {
     let mut zones = Zones::new(
         calendar.component(),
         &lookup,
-        lunarlight_calendar::days(2004, 1, 1),
-        lunarlight_calendar::days(2016, 1, 1),
+        lunarlight_calendar::days(2004, 1, 1).unwrap(),
+        lunarlight_calendar::days(2016, 1, 1).unwrap(),
     );
     let here = zones
         .get("Here", &mut Budget::new())
@@ -420,8 +420,8 @@ fn a_rule_of_a_zone_ends_at_an_until_in_utc_and_makes_the_change_it_names() {
     let mut zones = Zones::new(
         calendar.component(),
         &lookup,
-        lunarlight_calendar::days(2004, 1, 1),
-        lunarlight_calendar::days(2016, 1, 1),
+        lunarlight_calendar::days(2004, 1, 1).unwrap(),
+        lunarlight_calendar::days(2016, 1, 1).unwrap(),
     );
     let here = zones
         .get("Here", &mut Budget::new())
@@ -477,8 +477,8 @@ fn a_rule_of_a_zone_makes_the_change_at_an_until_written_as_its_wall_clock() {
     let mut zones = Zones::new(
         calendar.component(),
         &lookup,
-        lunarlight_calendar::days(2004, 1, 1),
-        lunarlight_calendar::days(2016, 1, 1),
+        lunarlight_calendar::days(2004, 1, 1).unwrap(),
+        lunarlight_calendar::days(2016, 1, 1).unwrap(),
     );
     let here = zones
         .get("Here", &mut Budget::new())

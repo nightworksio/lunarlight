@@ -24,6 +24,7 @@ fn ends(last: (i64, i64, i64), from: Option<DateTime>) -> Ends<'static> {
     Ends {
         from: from.map(of_wall),
         last: calendar::days(last.0, last.1, last.2)
+            .unwrap()
             .saturating_add(1)
             .saturating_mul(DAY)
             .saturating_sub(1),
@@ -352,7 +353,7 @@ fn the_days_examined_end_a_walk_at_a_cycle_of_the_calendar() {
     );
     assert!(daily.cut_short);
     // Four hundred years of periods are examined, and the 401st is not.
-    let last = calendar::days(2026, 1, 1).saturating_add(CYCLE);
+    let last = calendar::days(2026, 1, 1).unwrap().saturating_add(CYCLE);
     let yearly = walk(&rule("FREQ=YEARLY"), start, &ends((9999, 1, 1), None));
     assert_eq!(yearly.times.len(), 399);
     assert!(yearly.cut_short);
@@ -373,7 +374,7 @@ fn a_walk_stops_at_its_until_and_at_the_end_of_the_years() {
     let until = |wall: DateTime| wall > date(2026, 1, 3).at(0, 0, 0, 0);
     let bounded = Ends {
         from: None,
-        last: calendar::days(2027, 1, 1).saturating_mul(DAY),
+        last: calendar::days(2027, 1, 1).unwrap().saturating_mul(DAY),
         past_until: &until,
     };
     assert_eq!(walk(&rule("FREQ=DAILY"), start, &bounded).times.len(), 2);
