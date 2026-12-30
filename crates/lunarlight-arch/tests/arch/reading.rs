@@ -568,6 +568,47 @@ fn a_workspace_on_disk_that_the_table_does_not_list_is_named() {
 }
 
 #[test]
+fn a_file_a_row_lists_may_stop_the_process_and_one_it_lists_must() {
+    let scratch = Scratch::new("stopping");
+    scratch.write(
+        "Cargo.toml",
+        &format!("{WORKSPACE}\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\n"),
+    );
+    // The real table lets one file of Moth stop the process, and no other.
+    scratch.member("lunarlight-moth", LINTS);
+    scratch.write(
+        "crates/lunarlight-moth/src/lib.rs",
+        &format!("{ROOT}mod conformance;\npub fn run() {{ assert!(true); }}\n"),
+    );
+    scratch.write(
+        "crates/lunarlight-moth/src/conformance.rs",
+        "mod panicking;\n",
+    );
+    scratch.write(
+        "crates/lunarlight-moth/src/conformance/panicking.rs",
+        "pub fn panicking(holds: bool) { assert!(holds, \"asked\"); }\n",
+    );
+    // The PHP extension's row lists a file this one does not have.
+    scratch.member("lunarlight-php", "");
+    scratch.write("crates/lunarlight-php/src/lib.rs", "//! A crate.\n");
+    scratch.lock();
+
+    let workspace = Workspace::read(&scratch.0).expect("the workspace is read");
+    let found: Vec<String> = source::findings(&TABLE, &workspace)
+        .expect("every source is read")
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        found,
+        [
+            "crates/lunarlight-moth/src/lib.rs:5: `assert!` outside #[cfg(test)]; answer an error value instead",
+            "crates/lunarlight-php/src/fault/entries.rs:1: stops nothing, and its crate's row lets it stop the process; take it out of `stops_in` in crates/lunarlight-arch/src/table.rs",
+        ]
+    );
+}
+
+#[test]
 fn a_fuzz_harness_keeps_every_source_rule_but_the_ban_on_stopping() {
     let scratch = Scratch::new("harness");
     scratch.write(

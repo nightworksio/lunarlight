@@ -21,6 +21,8 @@ pub(super) const BESIDE: &[Component] = &[
         unsafe_allowed: true,
         bans: Bans::Lifts(&["std::process::Command"]),
         readme: Readme::ByHand,
+        // The debug-only functions PHP's tests call to see a panic caught.
+        stops_in: &["src/fault/entries.rs"],
         ..Row::new("lunarlight-php", Layer::Bindings, Role::Host)
     },
     // The engines as one surface of JSON and bytes, which a binding to any
