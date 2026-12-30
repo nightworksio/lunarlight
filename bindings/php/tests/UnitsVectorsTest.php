@@ -16,6 +16,7 @@ use Lunarlight\Units\TimeError;
 use Lunarlight\Units\TimeUnit;
 use Lunarlight\Units\UnitsError;
 use RuntimeException;
+use ValueError;
 
 /**
  * Every vector under `vectors/units/`, answered by the extension's classes as the crate's own runner
@@ -37,9 +38,7 @@ final class UnitsVectorsTest extends VectorsTestCase
                 str_starts_with($path, 'duration/read/') => [
                     'ok' => ['milliseconds' => Duration::read($input->text('text'))],
                 ],
-                str_starts_with($path, 'duration/write/') => [
-                    'ok' => ['written' => Duration::write($input->number('milliseconds'))],
-                ],
+                str_starts_with($path, 'duration/write/') => ['ok' => self::writtenLength($input)],
                 str_starts_with($path, 'duration/decimal/') => [
                     'ok' => Duration::decimal($input->text('text'), TimeUnit::from($input->text('unit'))),
                 ],
@@ -67,6 +66,20 @@ final class UnitsVectorsTest extends VectorsTestCase
         $system = System::from($input->text('system'));
 
         return ['ok' => ['written' => Size::write((int) $bytes, $system, $places)]];
+    }
+
+    /**
+     * The length written, or null where it is past the most, which no language writes.
+     *
+     * @return array<string, string>|null
+     */
+    private static function writtenLength(Input $input): ?array
+    {
+        try {
+            return ['written' => Duration::write($input->number('milliseconds'))];
+        } catch (ValueError) {
+            return null;
+        }
     }
 
     /** @return array<string, mixed> */

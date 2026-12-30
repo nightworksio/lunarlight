@@ -160,6 +160,10 @@ final class UnitsClassesTest extends TestCase
         self::assertSame('2d', Duration::write(172_800_000));
         self::assertSame('1500ms', Duration::write(1500));
         self::assertSame('0s', Duration::write(0));
+        self::assertSame('9007199254740991ms', Duration::write(Duration::MOST_MILLISECONDS));
+        $past = self::thrown(static fn(): string => Duration::write(Duration::MOST_MILLISECONDS + 1));
+        self::assertInstanceOf(ValueError::class, $past);
+        self::assertSame('9007199254740992 is no length this writes', $past->getMessage());
         self::assertSame('2500500000', Duration::decimal('2500.5', TimeUnit::Millisecond));
         self::assertSame('1', Duration::decimal('1e-10', TimeUnit::Second));
         self::assertSame('90000000000', Duration::decimal('1.5', TimeUnit::Minute));
