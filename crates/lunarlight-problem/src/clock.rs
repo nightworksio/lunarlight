@@ -13,16 +13,25 @@ use crate::problem::{Explain, Problem};
 /// A timeout is the program's own choice, so the fault is its to change;
 /// no timeout was made, so nothing was begun that would wait on it. The
 /// error's own sentence is the detail, and names the ceiling where the
-/// timeout was held to one.
+/// timeout was held to one, as a message of this crate's catalog.
 impl Explain for NoTimeout {
     fn explain(&self, code: Code) -> Problem {
-        Problem::saying(
+        let problem = Problem::saying(
             code,
             &messages::clock_what(),
             &messages::clock_means(),
             &messages::clock_todo(),
-        )
-        .with_detail(&self.to_string())
+        );
+        // In milliseconds where the ceiling is a whole number of them, as
+        // a service writes one, and as Rust writes a duration where not.
+        match self.most() {
+            None => problem.detailed(&messages::clock_detail_untimed()),
+            Some(most) if most.subsec_nanos() % 1_000_000 == 0 => {
+                let millis = u64::try_from(most.as_millis()).unwrap_or(u64::MAX);
+                problem.detailed(&messages::clock_detail_millis(millis))
+            }
+            Some(most) => problem.detailed(&messages::clock_detail_lasting(&format!("{most:?}"))),
+        }
     }
 }
 
@@ -31,6 +40,7 @@ mod tests {
     use std::time::Duration;
 
     use lunarlight_clock::Timeout;
+    use lunarlight_said::Said;
 
     use super::*;
 
@@ -53,6 +63,8 @@ mod tests {
             "Nothing was begun that would wait on it, so nothing was changed."
         );
         assert_eq!(problem.detail(), Some("a timeout is more than no time"));
+        let said = problem.detail_said().map(Said::id);
+        assert_eq!(said, Some("problem.clock.detail.untimed"));
     }
 
     #[test]
@@ -68,5 +80,21 @@ mod tests {
             problem.detail(),
             Some("a timeout is more than no time and at most 2147483647 ms")
         );
+        let said = problem.detail_said().map(Said::id);
+        assert_eq!(said, Some("problem.clock.detail.millis"));
+    }
+
+    #[test]
+    fn a_ceiling_finer_than_a_millisecond_is_written_as_rust_writes_it() {
+        let most = Duration::from_micros(1_500);
+        let refused = Timeout::within(Duration::MAX, most).unwrap_err();
+        let problem = refused.explain(UNTIMED);
+        assert_eq!(
+            problem.detail(),
+            Some("a timeout is more than no time and at most 1.5ms")
+        );
+        assert_eq!(problem.detail(), Some(refused.to_string().as_str()));
+        let said = problem.detail_said().map(Said::id);
+        assert_eq!(said, Some("problem.clock.detail.lasting"));
     }
 }

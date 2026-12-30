@@ -283,6 +283,18 @@ pub(crate) const fn bytes_todo_other() -> Sentence<'static> {
     Sentence::plain("problem.bytes.todo.other", "Send the structure whole, as its writer wrote it; bytes cut short on their way are sent again.")
 }
 
+/// The bytes end before the structure does; a read names how many it takes.
+#[cfg(feature = "bytes")]
+pub(crate) const fn bytes_detail_short() -> Sentence<'static> {
+    Sentence::plain("problem.bytes.detail.short", "fewer bytes are left than a read names")
+}
+
+/// There are bytes after the end of the structure.
+#[cfg(feature = "bytes")]
+pub(crate) const fn bytes_detail_trailing() -> Sentence<'static> {
+    Sentence::plain("problem.bytes.detail.trailing", "bytes are left after the end of the structure")
+}
+
 /// CBOR is the name of a format and stays as it is.
 #[cfg(feature = "cbor")]
 pub(crate) const fn cbor_what() -> Sentence<'static> {
@@ -329,6 +341,29 @@ pub(crate) const fn clock_means() -> Sentence<'static> {
 #[cfg(feature = "clock")]
 pub(crate) const fn clock_todo() -> Sentence<'static> {
     Sentence::plain("problem.clock.todo", "Give the timeout more than no time, and no more than the detail says where it names a ceiling.")
+}
+
+/// A timeout of no time was given.
+#[cfg(feature = "clock")]
+pub(crate) const fn clock_detail_untimed() -> Sentence<'static> {
+    Sentence::plain("problem.clock.detail.untimed", "a timeout is more than no time")
+}
+
+/// A timeout of more than the longest that is taken was given; ms stands for milliseconds.
+#[cfg(feature = "clock")]
+pub(crate) fn clock_detail_millis(most: impl Into<Whole>) -> Sentence<'static> {
+    let most: Whole = most.into();
+    let english = format!("a timeout is more than no time and at most {most} ms");
+    Sentence::new("problem.clock.detail.millis", english)
+        .public("most", most)
+}
+
+/// A timeout of more than the longest that is taken was given. The longest is written as the program writes a length of time, such as 1.5µs, and stays as it is.
+#[cfg(feature = "clock")]
+pub(crate) fn clock_detail_lasting(most: &str) -> Sentence<'_> {
+    let english = format!("a timeout is more than no time and at most {most}");
+    Sentence::new("problem.clock.detail.lasting", english)
+        .public("most", most)
 }
 
 /// A pattern or a path was refused.
@@ -479,6 +514,15 @@ pub(crate) const fn lock_means() -> Sentence<'static> {
 #[cfg(feature = "lock")]
 pub(crate) const fn lock_todo() -> Sentence<'static> {
     Sentence::plain("problem.lock.todo", "Try again once other work is done, or give the lock room for more keys than the detail says it keeps.")
+}
+
+/// More work asked for a lock at one moment than there is room for; the number is the most keys there is room for.
+#[cfg(feature = "lock")]
+pub(crate) fn lock_detail(most: impl Into<Whole>) -> Sentence<'static> {
+    let most: Whole = most.into();
+    let english = format!("no more keys are held or waited for at once than {most}");
+    Sentence::new("problem.lock.detail", english)
+        .public("most", most)
 }
 
 /// The host is the machine or the platform the program runs on.

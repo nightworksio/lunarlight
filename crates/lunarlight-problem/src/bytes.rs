@@ -11,14 +11,17 @@ use crate::messages;
 use crate::problem::{Explain, Problem};
 
 /// The error is the kind of fault and holds nothing of the bytes, so its
-/// own sentence is the detail. Bytes cut short may only have been cut on
+/// own sentence, a message of this crate's catalog, is the detail. Bytes cut short may only have been cut on
 /// their way, and are sent again whole; bytes that go on past the end were
 /// written so, which only their writer can mend.
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
-        let todo = match self {
-            Self::Trailing => messages::bytes_todo_trailing(),
-            _ => messages::bytes_todo_other(),
+        let (todo, detail) = match self {
+            Self::Trailing => (
+                messages::bytes_todo_trailing(),
+                messages::bytes_detail_trailing(),
+            ),
+            _ => (messages::bytes_todo_other(), messages::bytes_detail_short()),
         };
         Problem::saying(
             code,
@@ -26,7 +29,7 @@ impl Explain for Error {
             &messages::bytes_means(),
             &todo,
         )
-        .with_detail(&self.to_string())
+        .detailed(&detail)
     }
 }
 
@@ -60,6 +63,13 @@ mod tests {
             );
             assert_eq!(problem.todo(), todo, "{error:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            let said = problem.detail_said().map(lunarlight_said::Said::id);
+            let kind = if error == Error::Short {
+                "short"
+            } else {
+                "trailing"
+            };
+            assert_eq!(said, Some(format!("problem.bytes.detail.{kind}").as_str()));
         }
     }
 }

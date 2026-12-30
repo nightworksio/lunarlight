@@ -229,6 +229,14 @@ message = "Send the structure alone, as its writer wrote it; a writer that adds 
 note = "The bytes end before the structure does."
 message = "Send the structure whole, as its writer wrote it; bytes cut short on their way are sent again."
 
+[bytes.detail.short]
+note = "The bytes end before the structure does; a read names how many it takes."
+message = "fewer bytes are left than a read names"
+
+[bytes.detail.trailing]
+note = "There are bytes after the end of the structure."
+message = "bytes are left after the end of the structure"
+
 # CBOR, a binary format. CTAP2 is the standard that says how it is written here.
 
 [cbor.what]
@@ -264,6 +272,20 @@ message = "Nothing was begun that would wait on it, so nothing was changed."
 [clock.todo]
 note = "The ceiling is the longest timeout that is taken."
 message = "Give the timeout more than no time, and no more than the detail says where it names a ceiling."
+
+[clock.detail.untimed]
+note = "A timeout of no time was given."
+message = "a timeout is more than no time"
+
+[clock.detail.millis]
+note = "A timeout of more than the longest that is taken was given; ms stands for milliseconds."
+message = "a timeout is more than no time and at most {$most :integer useGrouping=never} ms"
+arguments.most = { kind = "whole", shown = "public" }
+
+[clock.detail.lasting]
+note = "A timeout of more than the longest that is taken was given. The longest is written as the program writes a length of time, such as 1.5µs, and stays as it is."
+message = "a timeout is more than no time and at most {$most}"
+arguments.most = { kind = "text", shown = "public", holds = "name" }
 
 # A glob, a pattern that paths are matched by, such as `src/*.ts`.
 
@@ -373,6 +395,11 @@ message = "The key was not kept, so the work it guards was not begun and nothing
 [lock.todo]
 note = "The detail names the most keys there is room for."
 message = "Try again once other work is done, or give the lock room for more keys than the detail says it keeps."
+
+[lock.detail]
+note = "More work asked for a lock at one moment than there is room for; the number is the most keys there is room for."
+message = "no more keys are held or waited for at once than {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
 
 # Random bytes, which secrets are made from.
 
