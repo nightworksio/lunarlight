@@ -16,7 +16,7 @@
 // Beside such a field the customer's reference of field 61 is no end-to-end reference, so an entry
 // with code words has one only from `EREF`.
 
-import { lower as asciiLower, cut as cutAt } from '@nightworksio/lunarlight-shared';
+import { lower as asciiLower, cut as cutAt, smallest } from '@nightworksio/lunarlight-shared';
 
 import type { Narrative } from './narrative.ts';
 import { lines, stated, trim, trimStart } from '../text.ts';
@@ -98,7 +98,7 @@ function closed(text: string): Words | undefined {
         const cuts = ORDERED.slice(index + 1)
             .map((later) => body.indexOf(`//${later}/`))
             .filter((at) => at >= 0);
-        const cut = cuts.length === 0 ? undefined : Math.min(...cuts);
+        const cut = cuts.length === 0 ? undefined : smallest(cuts);
         const end = cut ?? body.length;
         // The first of the two slashes closes this code word, and a slash at the end the last.
         const value =
