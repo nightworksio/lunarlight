@@ -76,7 +76,11 @@ fn thrown(failure: &Failure) -> PhpException {
     ) {
         let explanation = Explanation::of(failure);
         let fields = PseudoRefused { kind, explanation };
-        return Made::new(fields, failure.message.clone()).thrown();
+        return Made {
+            said: failure.said.as_deref().cloned(),
+            ..Made::new(fields, failure.message.clone())
+        }
+        .thrown();
     }
     unreadable(failure)
 }

@@ -12,6 +12,7 @@ use Lunarlight\MessageFormat\PluralRules;
 use Lunarlight\MessageFormat\Sample;
 use Lunarlight\MessageFormat\Unevaluable;
 use Lunarlight\MessageFormat\Unreadable;
+use Lunarlight\Tests\Support\Said;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\TestCase;
 use ReflectionClassConstant;
@@ -101,6 +102,9 @@ final class MessageFormatAnswersTest extends TestCase
             self::fail('it was read');
         } catch (Unreadable $refused) {
             self::assertSame([['kind' => 'syntax_error', 'start' => 12, 'end' => 12]], $refused->errors);
+            $said = $refused->said();
+            self::assertSame(['messageformat.at', 12], [$said['id'] ?? null, $said['arguments']['at'] ?? null]);
+            self::assertContains('messageformat.kind.syntax_error', Said::ids($said));
         }
         try {
             PluralForms::parse('nplurals=2; plural=n/0;')->evaluate('7');
@@ -110,6 +114,7 @@ final class MessageFormatAnswersTest extends TestCase
                 $refused->kind,
                 $refused->getMessage(),
             ]);
+            self::assertContains('messageformat.evaluation.division_by_zero', Said::ids($refused->said()));
         }
     }
 }

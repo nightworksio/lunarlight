@@ -66,7 +66,11 @@ fn unevaluable(failure: &Failure) -> PhpException {
         kind: failure.kind,
         explanation: Explanation::of(failure),
     };
-    Made::new(fields, failure.message.clone()).thrown()
+    Made {
+        said: failure.said.as_deref().cloned(),
+        ..Made::new(fields, failure.message.clone())
+    }
+    .thrown()
 }
 
 /// What a `Plural-Forms` field says: how many forms a language has, and

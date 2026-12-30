@@ -8,6 +8,7 @@ use Lunarlight\MessageFormat\Message;
 use Lunarlight\MessageFormat\Pseudo;
 use Lunarlight\MessageFormat\PseudoRefused;
 use Lunarlight\MessageFormat\Unreadable;
+use Lunarlight\Tests\Support\Said;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -198,6 +199,7 @@ final class MessageFormatPseudoTest extends TestCase
             self::fail('the options were taken');
         } catch (PseudoRefused $refused) {
             self::assertSame([$kind, $said], [$refused->kind, $refused->getMessage()]);
+            self::assertContains("messageformat.pseudo.{$kind}", Said::ids($refused->said()));
         }
     }
 
