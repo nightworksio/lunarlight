@@ -7,7 +7,7 @@
 //! never its value. A message's headers are `http`'s.
 //!
 //! The trace an event is a part of is in its extensions `traceparent` and
-//! `tracestate`, texts that `trace`'s `SpanContext::received()` reads as it
+//! `tracestate`, texts that `http`'s `SpanContext::received()` reads as it
 //! reads the headers of the same names.
 
 mod errors;
