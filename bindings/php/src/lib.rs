@@ -3,12 +3,11 @@
 //! Each component is behind a feature of its own name (SPEC 2.3), and
 //! `Cargo.toml` says beside each feature what it carries.
 //!
-//! The classes of `redact`, `webhook`, `messageformat`, `cassette` and
-//! `trace` are glue over
-//! `lunarlight-bridge`, the surface of JSON and bytes every binding is a
-//! layer over: each turns PHP's values into what the bridge reads and what
-//! the bridge answers into PHP's, and names no engine. A port only PHP can
-//! answer, an application's functions or client or the store a delivery is
+//! The classes of `redact`, `webhook`, `cassette` and `trace` are glue
+//! over `lunarlight-bridge`, the surface of JSON and bytes every binding is
+//! a layer over: each turns PHP's values into what the bridge reads and
+//! what the bridge answers into PHP's, and names no engine. A port only PHP
+//! can answer, an application's client or the store a delivery is
 //! accepted once by, is asked through the bridge's question loop, and
 //! answered by the callable or the object PHP handed over. Every other
 //! component is glue over its crate, which calls what PHP handed over as it
@@ -58,7 +57,6 @@ mod at;
 mod backoff;
 #[cfg(any(
     feature = "crypto",
-    feature = "messageformat",
     feature = "redact",
     feature = "statement",
     feature = "webhook"
@@ -146,7 +144,6 @@ mod entries;
 ))]
 mod enumeration;
 #[cfg(any(
-    feature = "messageformat",
     feature = "redact",
     feature = "webhook"
 ))]

@@ -5,13 +5,13 @@
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use lunarlight_bridge::Failure;
+use lunarlight_messageformat::PseudoError;
+use lunarlight_said::Says as _;
 
-use super::super::unreadable;
+use super::super::Unreadable;
 use crate::entries::invalid_argument_exception;
-use crate::explanation::Explanation;
 #[cfg(feature = "problem")]
-use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
 use crate::thrown::{Made, thrown_by_factories};
 
 /// Options past their bounds, a message that would be written too long, or
@@ -26,10 +26,18 @@ use crate::thrown::{Made, thrown_by_factories};
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = thrown_by_factories)]
-#[derive(Default)]
 pub struct PseudoRefused {
-    kind: &'static str,
-    explanation: Explanation,
+    error: PseudoError,
+}
+
+/// A share out of its bounds, which PHP never makes of a final class of an
+/// extension with no constructor.
+impl Default for PseudoRefused {
+    fn default() -> Self {
+        Self {
+            error: PseudoError::ShareOutOfBounds,
+        }
+    }
 }
 
 #[php_impl]
@@ -39,46 +47,36 @@ impl PseudoRefused {
     /// `keep_out_of_place`.
     #[php(getter)]
     pub fn get_reason(&self) -> &'static str {
-        self.kind
+        self.error.kind()
     }
 
     /// The same name, which every refusal answers as its kind.
     pub fn kind(&self) -> &'static str {
-        self.kind
+        self.error.kind()
     }
 }
 
 /// The refusal turns into the problem its reader sees, under the code the
-/// caller gives it, as the engine explains it.
+/// caller gives it, as the crate explains it.
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for PseudoRefused {
     fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
-        self.explanation.under(code)
+        Ok(explained(&self.error, code))
     }
 }
 
-/// The `PseudoRefused` of a failure of one of its kinds, and for every
-/// other what a message that is parsed throws: the `Unreadable` of a
-/// message that cannot be read, or the `ValueError` of a syntax or a
-/// preset there is not.
-pub(super) fn thrown(failure: &Failure) -> PhpException {
-    let kind = failure.kind;
-    if matches!(
-        kind,
-        "share_out_of_bounds"
-            | "bracket_too_long"
-            | "bracket_character"
-            | "pseudo_too_long"
-            | "keep_out_of_place"
-    ) {
-        let explanation = Explanation::of(failure);
-        let fields = PseudoRefused { kind, explanation };
-        return Made {
-            said: failure.said.as_deref().cloned(),
-            ..Made::new(fields, failure.message.clone())
-        }
-        .thrown();
+/// The `PseudoRefused` of `error`, or the `Unreadable` of a message that
+/// cannot be read, to be thrown.
+pub(super) fn thrown(error: PseudoError) -> PhpException {
+    if let PseudoError::Unreadable(_) = error {
+        return Unreadable::pseudo(error);
     }
-    unreadable(failure)
+    let message = error.to_string();
+    let said = error.said().into_owned();
+    Made {
+        said: Some(said),
+        ..Made::new(PseudoRefused { error }, message)
+    }
+    .thrown()
 }

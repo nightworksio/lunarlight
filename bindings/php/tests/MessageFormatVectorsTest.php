@@ -520,7 +520,7 @@ final class MessageFormatVectorsTest extends VectorsTestCase
 
     /**
      * Whether `error` is the extension's refusal of an answer of a function's in no shape an answer
-     * has, which the bridge refuses as a `request`. A refusal said otherwise, such as of a number
+     * has, which the vectors name a `request`. A refusal said otherwise, such as of a number
      * no message is given, is of another kind, and fails the vector.
      */
     private static function misanswered(TypeError|ValueError $error): bool

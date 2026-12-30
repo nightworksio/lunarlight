@@ -39,6 +39,7 @@ use crate::failure;
     feature = "jsonld",
     feature = "locale",
     feature = "merge",
+    feature = "messageformat",
     feature = "named",
     feature = "problem",
     feature = "redact",

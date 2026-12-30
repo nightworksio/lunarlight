@@ -51,6 +51,7 @@ lunarlight-jsonld = { path = "../../crates/lunarlight-jsonld" }
 lunarlight-locale = { path = "../../crates/lunarlight-locale" }
 lunarlight-mail = { path = "../../crates/lunarlight-mail" }
 lunarlight-merge = { path = "../../crates/lunarlight-merge" }
+lunarlight-messageformat = { path = "../../crates/lunarlight-messageformat" }
 lunarlight-named = { path = "../../crates/lunarlight-named" }
 lunarlight-oauth = { path = "../../crates/lunarlight-oauth" }
 lunarlight-port = { path = "../../crates/lunarlight-port" }
@@ -248,12 +249,13 @@ merge = ["dep:lunarlight-merge"]
 # vectors write is passed over: an extension is installed once, and its size
 # costs no request.
 messageformat = [
-  "lunarlight-bridge/messageformat",
-  "lunarlight-bridge/messageformat-dates",
-  "lunarlight-bridge/messageformat-lists",
-  "lunarlight-bridge/messageformat-numbers",
-  "dep:serde",
-  "dep:serde_json",
+  "dep:lunarlight-messageformat",
+  "lunarlight-messageformat/dates",
+  "lunarlight-messageformat/lists",
+  "lunarlight-messageformat/numbers",
+  # The language tag a message is written for, and the words a tag that is
+  # none is refused in.
+  "dep:lunarlight-locale",
 ]
 # The known name a misspelt one most likely meant, and a name split into
 # its words and written in a case.
@@ -302,6 +304,7 @@ problem = [
   "lunarlight-locale?/problem",
   "lunarlight-mail?/problem",
   "lunarlight-merge?/problem",
+  "lunarlight-messageformat?/problem",
   "lunarlight-oauth?/problem",
   "lunarlight-schedule?/problem",
   "lunarlight-socket?/problem",
@@ -417,6 +420,7 @@ lunarlight-jsonld = { workspace = true, optional = true }
 lunarlight-locale = { workspace = true, optional = true }
 lunarlight-mail = { workspace = true, optional = true }
 lunarlight-merge = { workspace = true, optional = true }
+lunarlight-messageformat = { workspace = true, optional = true }
 lunarlight-named = { workspace = true, optional = true }
 lunarlight-oauth = { workspace = true, optional = true }
 # What polls a port's future once: the native backend answers a token's

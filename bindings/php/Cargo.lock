@@ -1907,6 +1907,7 @@ dependencies = [
  "lunarlight-locale",
  "lunarlight-mail",
  "lunarlight-merge",
+ "lunarlight-messageformat",
  "lunarlight-named",
  "lunarlight-oauth",
  "lunarlight-port",
