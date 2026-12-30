@@ -137,7 +137,7 @@ const token = Secret.named('TOKEN', minted);
 const gate = new Gate([token]);
 const checked = gate.redacted(redactor, line); // a `Checked`, or throws `Leak`
 
-spellings(token); // as written, for a URL, a form, a JSON string and Base64
+spellings(token); // as written and in Base64; escapes are read by the redactor
 
 const learned = new Learned(8, { marker: '[REDACTED]' }).timed({ now: () => new Date() });
 learned.keepUntil(token, expires);
@@ -158,9 +158,11 @@ reference.isReference('SERVER_TOKEN'); // true: a name a redactor leaves as a re
   gate makes, or throw a `Leak` of kind `leak`, which says neither which secret
   nor where.
 - `spellings` and `spellingsInEitherCase` write a secret in every `Spelling`,
-  each a `Secret` of its own to hand a redactor's `known`, under the secret's
-  name.
-  The case is changed for `A` to `Z` alone.
+  as it is and in Base64, each a `Secret` of its own to hand a redactor's
+  `known`, under the secret's name. The case is changed for `A` to `Z` alone.
+  A redactor reads each line with its escapes decoded by itself, as a URL
+  (`%2f` or `%2F`), a form (`+`) and a JSON string (`\u00e9`, `\/`) write
+  them, so a known value is removed whichever encoder wrote it.
 - `Learned` holds values learned while the process runs: `keep` for good,
   `keepUntil` until `margin` (`Learned.MARGIN`, 600 seconds) past an expiry, and
   `sent` for `retained` (`Learned.RETAINED`, a day) after a text carried them,

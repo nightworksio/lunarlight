@@ -8,33 +8,17 @@ import {
     base64url,
     base64urlPadded,
 } from '@nightworksio/lunarlight-encoding';
-import { FORM_KEPT, percentEncode, percentForm } from '@nightworksio/lunarlight-http';
 
 import type { Spelling } from './spelling.ts';
 
 /** Every spelling, in the order the spellings of a value are answered in. */
 export const SPELLINGS: readonly Spelling[] = Object.freeze([
     'written',
-    'url',
-    'form',
-    'form_spaced',
-    'json',
     'base64',
     'base64_unpadded',
     'base64url',
     'base64url_unpadded',
 ]);
-
-/** How JSON escapes a character below U+0020 that has an escape of its own, and `"` and `\`. */
-const ESCAPES: Readonly<Record<string, string>> = {
-    '"': String.raw`\"`,
-    '\\': String.raw`\\`,
-    '\n': String.raw`\n`,
-    '\r': String.raw`\r`,
-    '\t': String.raw`\t`,
-    '\b': String.raw`\b`,
-    '\f': String.raw`\f`,
-};
 
 /**
  * `value` as `spelling` writes it.
@@ -45,19 +29,6 @@ export function written(value: string, spelling: Spelling): string {
     switch (spelling) {
         case 'written':
             return value;
-        case 'url':
-            return percentEncode(value);
-        case 'form':
-            return percentForm(value);
-        case 'form_spaced':
-            return percentEncode(value, '', FORM_KEPT);
-        case 'json':
-            return value.replace(
-                /[\u0000-\u001f"\\]/g,
-                (sign) =>
-                    ESCAPES[sign] ??
-                    String.raw`\u${Number(sign.codePointAt(0)).toString(16).padStart(4, '0')}`,
-            );
         case 'base64':
             return base64(utf8(value));
         case 'base64_unpadded':

@@ -26,15 +26,23 @@ test('a credential is removed wherever the text is cut', () => {
     }
 });
 
-test('with known values alone only their length is held back', () => {
+/**
+ * A known value may be escaped, which writes a byte in as many as six, and an escape is read whole:
+ * so much is held, and no more.
+ */
+test('with known values alone only their escaped length is held back', () => {
     const only = { marker: '[X]', shapes: [], keys: {}, known: known('abcd') };
+    const reach = 4 * 6 + 12 + 3;
     const stream = new Redactor(only).stream();
     const push = (text: string) => together([stream.push(utf8(text))]);
-    expect(push('0123456ab')).toBe('01');
-    expect(push('cd')).toBe('23');
+    expect(push(`${'x'.repeat(reach + 2)}ab`)).toBe('xxxx');
+    expect(push('cd')).toBe('xx');
     // The marker is written when the value's start is let go of, and once.
-    expect(push('01234')).toBe('456[X]');
-    expect(together([stream.finish()])).toBe('01234');
+    expect(push('y'.repeat(reach + 1))).toBe(`${'x'.repeat(reach - 4)}[X]y`);
+    expect(together([stream.finish()])).toBe('y'.repeat(reach));
+    // An escape that the reach ends within is held whole.
+    const escaped = new Redactor(only).stream();
+    expect(together([escaped.push(utf8(`x%61${'x'.repeat(reach - 2)}`))])).toBe('x');
     // A marker that is there is let go of whole, and what follows it with it at the end.
     const marked = new Redactor(only).stream();
     expect(streamed(marked, [utf8('x[X'), utf8(']\n')])).toEqual(['x[X]\n', {}]);
@@ -479,7 +487,7 @@ function cutAnywhere(redactor: Redactor, text: string): string {
 test('a named marker waits for what may start within it', () => {
     const named = naming(['A', 'abcd'], ['B', 'cdef'], ['A', 'dgh'], ['B', 'fij']);
     // Enough after them that a stream lets go of each byte in turn.
-    const after = ' '.repeat(40);
+    const after = ' '.repeat(60);
     for (const redactor of [
         new Redactor({ ...named, keys: {}, shapes: [] }),
         new Redactor(named),
@@ -504,9 +512,10 @@ test('a named marker waits for what may start within it', () => {
 test('what is before a named marker that waits is let go of, and the marker once it is settled', () => {
     const stream = new Redactor({ ...naming(['A', 'aaaa']), keys: {}, shapes: [] }).stream();
     const push = (text: string) => together([stream.push(utf8(text))]);
-    // Held back are the value and the marker that names it, 16 bytes.
+    // Held back are the value escaped, the longest escape and the marker that names it.
+    const reach = 4 * 6 + 12 + '[REDACTED:A]'.length;
     expect(push('x'.repeat(16))).toBe('');
-    expect(push('a'.repeat(17))).toBe('x'.repeat(16));
+    expect(push('a'.repeat(reach + 1))).toBe('x'.repeat(16));
     for (let again = 0; again < 40; again++) {
         expect(push('a')).toBe('');
     }
@@ -725,6 +734,10 @@ test('markers side by side share no text, and each is let go of as soon as it is
         keys: {},
         known: known('abcd'),
     }).stream();
-    const pushed = chunks(utf8('[X][X]abcd[X]'), 4).map((piece) => together([stream.push(piece)]));
-    expect([...pushed, together([stream.finish()])]).toEqual(['', '[X]', '[X]', '', '[X][X]']);
+    const text = `[X][X]abcd[X]${'z'.repeat(40)}`;
+    const pushed = chunks(utf8(text), 4).map((piece) => together([stream.push(piece)]));
+    expect([...pushed, together([stream.finish()])]).toEqual([
+        ...Array.from({ length: 9 }, () => ''),
+        ...['[X]', '[X]', '[X]', '[X]', 'z', 'z'.repeat(39)],
+    ]);
 });

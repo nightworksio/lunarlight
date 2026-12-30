@@ -266,6 +266,8 @@ test('a value is not spelled unless it is asked to be', () => {
     const learned = new Learned(8);
     learned.keep(new Secret(SECRET));
     expect(learned.redactor().text(btoa(SECRET))).toBe(btoa(SECRET));
+    // A value escaped in a URL is no spelling, and is removed all the same.
+    expect(learned.redactor().text('hunter2%68unter2')).toBe('[REDACTED]');
 });
 
 test('a value kept without a clock is held for good, a clock given later included', () => {

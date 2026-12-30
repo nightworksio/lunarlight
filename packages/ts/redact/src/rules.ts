@@ -20,6 +20,7 @@ import {
 import { LONGEST_BODY_LINE, afterKey, previous, runStart } from './body.ts';
 import { isBreak, isWithinLine, lines } from './breaks.ts';
 import { anyOf, isBlank, noneOf } from './bytes.ts';
+import { LONGEST_ESCAPE, MOST_PER_BYTE, quiet, readings } from './decoded.ts';
 import { DRAWN, DRAWN_LENGTH, type MarkerKey, drawnAt } from './drawn.ts';
 import { RuleError } from './error.ts';
 import { Exact } from './exact.ts';
@@ -266,13 +267,17 @@ export class Rules {
         this.#spared = spared;
         this.byLine = shapes.length > 0 || keys.length > 0 || spared.hands;
         // A stream that reads by lines lets go at the end of one, and only a value of several lines
-        // can lie across one. A named marker is as much a wall as the marker is.
+        // can lie across one. A named marker is as much a wall as the marker is. Read by its bytes,
+        // a value may be escaped, which writes a byte in as many as six, and an escape that ends
+        // within reach is read whole.
         const across = this.byLine ? values.filter((value) => value.some(isBreak)) : values;
         const wall = walls.reduce(
             (most, { length }) => Math.max(most, length),
             Math.max(this.#marker.length, key === undefined ? 0 : DRAWN_LENGTH),
         );
-        this.#reach = across.reduce((reach, value) => Math.max(reach, value.length + wall), 0);
+        const written = ({ length }: Uint8Array): number =>
+            this.byLine ? length : length * MOST_PER_BYTE + LONGEST_ESCAPE;
+        this.#reach = across.reduce((reach, value) => Math.max(reach, written(value) + wall), 0);
         this.kept = Math.max(this.#reach, LONGEST_EDGE);
     }
 
@@ -321,11 +326,14 @@ export class Rules {
      * How much of an unfinished `text` no later text can change the answer for. Its first line ends
      * at `ended`, so nothing before that is looked at, and its last break is just before `broken`, so
      * that a long last line is not looked through again for each piece of it.
+     *
+     * Read by its bytes, a text is let go of between two escapes, where what is after reads alone
+     * as it does in the whole.
      */
     settled(text: Uint8Array, ended: number, broken: number): number {
         const seen = Math.max(text.length - this.#reach, 0);
         if (!this.byLine) {
-            return seen;
+            return quiet(text, seen);
         }
         // Where the last break is in what is seen, the look back ends right at it.
         const end = back(text, isWithinLine, Math.min(seen, broken), ended);
@@ -410,7 +418,8 @@ export class Rules {
      * Everything the rules match in `text` that starts before `until`.
      *
      * The known values are looked for as they overlap, because the end of one may be the start of
-     * another, and the leftmost alone would leave the rest of the second.
+     * another, and the leftmost alone would leave the rest of the second; and in each line as it
+     * reads decoded, as well as as it is.
      *
      * `carried` is what the line before `text` left it and, after, what the line before `until`
      * leaves. The lines in `unread` are too long to be read, and where `text` is `cut`, the first of
@@ -428,6 +437,8 @@ export class Rules {
         looked: Looked = new Looked(),
     ): Span[] {
         const { known, markers } = this.#exactly(text, looked);
+        // A known value may be escaped, as a URL, a form or JSON writes it.
+        known.push(...this.#decoded(text, known));
         // A marker of one's own may share text with a named one. Where two walls do, they are one.
         // A known value that holds a marker whole goes with it, or a secret with the marker in it
         // would be shown; one that holds a part of one is a value the wall cuts.
@@ -516,6 +527,39 @@ export class Rules {
             }
         }
         return { known, markers };
+    }
+
+    /**
+     * The known values that the lines of `text` hold escaped, each where it was read from, and none
+     * that is among `found` already.
+     */
+    #decoded(text: Uint8Array, found: readonly Span[]): Span[] {
+        if (this.#known === 0) {
+            return [];
+        }
+        const placed = ({ start, end, order }: Span): string => `${start}:${end}:${order}`;
+        const seen = new Set(found.map(placed));
+        const spans: Span[] = [];
+        for (const [first, last] of lines(text, 0, text.length)) {
+            for (const { bytes, from } of readings(text.subarray(first, last))) {
+                for (const { which, range } of this.#exact.found(bytes)) {
+                    const head = from[range[0]];
+                    const tail = from[range[1] - 1];
+                    if (head && tail && which >= 1 && which <= this.#known) {
+                        const span = {
+                            start: first + head[0],
+                            end: first + tail[1],
+                            order: MARKER + which,
+                        };
+                        if (!seen.has(placed(span))) {
+                            seen.add(placed(span));
+                            spans.push(span);
+                        }
+                    }
+                }
+            }
+        }
+        return spans;
     }
 
     /**

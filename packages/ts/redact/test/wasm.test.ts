@@ -394,7 +394,7 @@ test('a gate, a comparison, the spellings and the references are handed to a mod
     const gate = new Gate([new Secret('hunter2')]);
     expect(calls(() => new Gate([new Secret('hunter2')]))[1]).toBe(1);
     expect(calls(() => gate.finds('a aHVudGVyMg b'))).toEqual([true, 1]);
-    expect(calls(() => spelled('a b', 'url'))).toEqual(['a%20b', 1]);
+    expect(calls(() => spelled('a b', 'base64'))).toEqual(['YSBi', 1]);
     expect(calls(() => spellings(new Secret('a')).map((one) => one.expose()))).toEqual([
         ['a', 'YQ==', 'YQ'],
         1,
@@ -492,7 +492,7 @@ test("a text with half of a pair of surrogates is spelled by the package's own c
     const half = 'a\ud800b';
     const before = count.calls();
     expect(spelled(half, 'written')).toBe(half);
-    expect(spelled(half, 'json')).toBe(half);
+    expect(spelled(half, 'base64')).toBe('Ye+/vWI=');
     expect(spellings(new Secret(half)).map((one) => one.expose())).toContain(half);
     expect(count.calls()).toBe(before);
 });
