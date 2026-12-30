@@ -37,13 +37,14 @@ Python has a package of every component the bridge carries:
 `lunarlight-secret`, a secret of Python's own that nothing prints.
 
 Go's module runs the engines' WebAssembly build, which the module embeds
-and wazero runs. It builds without cgo on every platform Go does, and its
-`secret` package is Go's own.
+and wazero runs. It has a package of every component the bridge carries,
+builds without cgo on every platform Go does, and its `secret` package is
+Go's own.
 
 Swift's package links the C ABI as an XCFramework on iOS and macOS, and as
-a static library on Linux, on x86_64 and aarch64 with glibc 2.26 or later. Beside what Go has it carries `hls`, `http`'s
-byte ranges and `schedule`, and an application links only what the modules
-it imports call.
+a static library on Linux, on x86_64 and aarch64 with glibc 2.26 or later. It has a module of each
+component Go has a package of but `session`, `token` and `webauthn`, and an
+application links only what the modules it imports call.
 
 The JVM's packages run the same build compiled to JVM bytecode, so a jar
 holds nothing native. [packages/jvm](../packages/jvm/README.md) says which
