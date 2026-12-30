@@ -166,7 +166,11 @@ impl Builder {
         self
     }
 
-    /// Removes these exact values, and no others, wherever they are written.
+    /// Removes these exact values, and no others, wherever they are written:
+    /// as they are, and in each line as it reads with its escapes decoded, as
+    /// a URL (`%2f` or `%2F`), a form (`+` for a space) and a JSON string
+    /// (`\u00e9`, `\/`) write them. What an encoder chose to escape, and in
+    /// which case it wrote the digits, does not matter.
     ///
     /// Hand over credentials and nothing beside them. An account's provider or
     /// its address is not a secret, and looking for it takes an ordinary word

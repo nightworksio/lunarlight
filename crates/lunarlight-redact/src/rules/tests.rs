@@ -186,13 +186,14 @@ fn a_blank_value_is_not_looked_for() {
 
 #[test]
 fn the_reach_is_the_longest_value_that_can_lie_across_a_cut() {
-    assert_eq!(rules(&["abcd", "ab"], Vec::new()).reach(), 7);
+    // Each byte escaped in six, the longest escape and the marker.
+    assert_eq!(rules(&["abcd", "ab"], Vec::new()).reach(), 39);
     let shapes = || vec![shape("a", "a")];
     assert_eq!(rules(&["abcd", "ab"], shapes()).reach(), 0);
     assert_eq!(rules(&["abcdef", "a\nb"], shapes()).reach(), 6);
     // A value handed has a stream read by lines, as a shape has it.
     let handed = rules(&["abcd", "a\nb"], Vec::new());
-    assert_eq!(handed.reach(), 7);
+    assert_eq!(handed.reach(), 39);
     let handed = handed.handing(&known(&["x"])).unwrap();
     assert_eq!(handed.reach(), 6);
     assert!(handed.by_line());
@@ -200,7 +201,11 @@ fn the_reach_is_the_longest_value_that_can_lie_across_a_cut() {
 
 #[test]
 fn what_is_settled_is_what_is_out_of_reach() {
-    assert_eq!(rules(&["abcd"], Vec::new()).settled(b"0123456789", 0, 0), 3);
+    let text = "0123456789".repeat(4);
+    assert_eq!(
+        rules(&["abcd"], Vec::new()).settled(text.as_bytes(), 0, 0),
+        1
+    );
     assert_eq!(rules(&["abcd"], Vec::new()).settled(b"01", 0, 0), 0);
     let shapes = || vec![shape("a", "a")];
     assert_eq!(rules(&[], shapes()).settled(b"one\ntwo\nthree", 0, 8), 8);

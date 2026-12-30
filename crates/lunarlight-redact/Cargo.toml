@@ -37,8 +37,8 @@ lunarlight-crypto.workspace = true
 # The digits of a drawn marker, the spellings of a known value in base64, and the gate's reading of a
 # text in it and in hexadecimal.
 lunarlight-encoding.workspace = true
-# A value's spelling in a URL and in a form, and a percent-encoded secret
-# read again, by http's one encoder and its lenient decoder.
+# A percent-encoded secret read again by the gate, by http's lenient
+# decoder.
 lunarlight-http.workspace = true
 # Where two values differ is written as a JSON Pointer, as the json crate
 # writes one, and a document a string holds is read as it reads a

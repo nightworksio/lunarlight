@@ -18,7 +18,7 @@ fn escaped(text: &str) -> String {
 fn a_secret_is_found_however_it_is_written() {
     let secret = secret();
     let hex = |bytes: &str| encode_hex(bytes.as_bytes());
-    let form = Spelling::Form.of(&secret);
+    let form = lunarlight_http::percent::form(secret.as_bytes());
     let lines = encode_base64(format!("a longer text with {secret} in it").as_bytes());
     let (first, second) = lines.split_at(30);
     let xml = "hunt&#x2F;er&#43;2&amp;&quot;é &lt;&apos;\\\n=x";

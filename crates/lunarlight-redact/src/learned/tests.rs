@@ -543,8 +543,11 @@ fn a_spelled_value_is_removed_in_every_spelling() {
     let learned = learned(8);
     let value = format!("{}/+=", token("Sp1"));
     learned.keep(&Secret::new(value.as_str()));
-    let url = crate::Spelling::Url.of(&value);
-    assert_eq!(text(&learned, &url), url);
+    let base64 = crate::Spelling::Base64.of(&value);
+    assert_eq!(text(&learned, &base64), base64);
+    // A value escaped in a URL is removed spelled or not.
+    let url = lunarlight_http::percent::encode(value.as_bytes(), lunarlight_http::Kept::UNRESERVED);
+    assert_eq!(text(&learned, &url), "[REDACTED]");
     let learned = learned.spelled();
     for spelling in crate::Spelling::ALL {
         assert_eq!(

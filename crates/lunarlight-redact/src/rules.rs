@@ -18,10 +18,12 @@ use crate::spared::{self, Spared};
 use crate::taken::{Mark, Places, Shown};
 
 mod body;
+mod decoded;
 pub(crate) mod marked;
 
 use body::Above;
 pub(crate) use body::LONGEST_BODY_LINE;
+use decoded::{LONGEST_ESCAPE, MOST_PER_BYTE, quiet};
 use marked::{Marked, apart, begins_within, shown, stands_alone};
 
 /// The order of the rule for a line too long to be read whole. Before every
@@ -253,7 +255,9 @@ impl Rules {
             .collect();
         // A stream that reads by lines lets go at the end of one, and only a
         // value of several lines can lie across one. A named marker is as much
-        // a wall as the marker is.
+        // a wall as the marker is. Read by its bytes, a value may be escaped,
+        // which writes a byte in as many as six, and an escape that ends
+        // within reach is read whole.
         let longest = walls
             .iter()
             .map(String::len)
@@ -262,7 +266,17 @@ impl Rules {
         let reach = |lines: bool| {
             values()
                 .filter(|value| !lines || line_end(value).is_some())
-                .map(|value| value.len().saturating_add(longest))
+                .map(|value| {
+                    let written = if lines {
+                        value.len()
+                    } else {
+                        value
+                            .len()
+                            .saturating_mul(MOST_PER_BYTE)
+                            .saturating_add(LONGEST_ESCAPE)
+                    };
+                    written.saturating_add(longest)
+                })
                 .max()
                 .unwrap_or_default()
         };
@@ -399,6 +413,9 @@ impl Rules {
     /// for. Its first line ends at `ended`, so nothing before that is looked
     /// at, and its last break is just before `broken`, so that a long last line
     /// is not looked through again for each piece of it.
+    ///
+    /// Read by its bytes, a text is let go of between two escapes, where what
+    /// is after reads alone as it does in the whole.
     pub(crate) fn settled(&self, text: &[u8], ended: usize, broken: usize) -> usize {
         let seen = text.len().saturating_sub(self.reach());
         if self.by_line() {
@@ -413,7 +430,7 @@ impl Rules {
                 None => 0,
             }
         } else {
-            seen
+            quiet(text, seen)
         }
     }
 
@@ -421,7 +438,8 @@ impl Rules {
     ///
     /// The known values are looked for as they overlap, because the end of one
     /// may be the start of another, and the leftmost alone would leave the rest
-    /// of the second.
+    /// of the second; and in each line as it reads decoded, as well as as it
+    /// is.
     ///
     /// `carried` is what the line before `text` left it and, after, what the line
     /// before `until` leaves. The lines in `unread` are too long to be read, and
@@ -446,6 +464,9 @@ impl Rules {
                 Some(Span::new(range, self.order(pattern)))
             })
             .partition(|span| span.order == MARKER);
+        // A known value may be escaped, as a URL, a form or JSON writes it.
+        let decoded = self.decoded(text, &spans);
+        spans.extend(decoded);
         // A marker of one's own may share text with a named one. Where two
         // walls do, they are one. A known value that holds a marker whole
         // goes with it, or a secret with the marker in it would be shown;

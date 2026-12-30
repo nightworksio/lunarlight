@@ -56,8 +56,10 @@ fn a_credential_is_removed_wherever_the_text_is_cut() {
     }
 }
 
+/// A known value may be escaped, which writes a byte in as many as six, and
+/// an escape is read whole: so much is held, and no more.
 #[test]
-fn with_known_values_alone_only_their_length_is_held_back() {
+fn with_known_values_alone_only_their_escaped_length_is_held_back() {
     let redactor = Redactor::builder()
         .marker("[X]")
         .shapes(Vec::new())
@@ -65,12 +67,20 @@ fn with_known_values_alone_only_their_length_is_held_back() {
         .known(known(&["abcd"]))
         .build()
         .unwrap();
+    let reach = 4 * 6 + 12 + 3;
     let mut stream = redactor.stream();
-    assert_eq!(stream.push(b"0123456ab"), b"01");
-    assert_eq!(stream.push(b"cd"), b"23");
+    let text = format!("{}ab", "x".repeat(reach + 2));
+    assert_eq!(stream.push(text.as_bytes()), b"xxxx");
+    assert_eq!(stream.push(b"cd"), b"xx");
     // The marker is written when the value's start is let go of, and once.
-    assert_eq!(stream.push(b"01234"), b"456[X]");
-    assert_eq!(stream.finish(), b"01234");
+    let after = "y".repeat(reach + 1);
+    let shown = format!("{}[X]y", "x".repeat(reach - 4));
+    assert_eq!(stream.push(after.as_bytes()), shown.as_bytes());
+    assert_eq!(stream.finish(), &after.as_bytes()[1..]);
+    // An escape that the reach ends within is held whole.
+    let mut stream = redactor.stream();
+    let text = format!("x%61{}", "x".repeat(reach - 2));
+    assert_eq!(stream.push(text.as_bytes()), b"x");
 }
 
 /// `text` redacted whole, and answered the same however a stream is cut.
@@ -96,7 +106,7 @@ fn a_named_marker_waits_for_what_may_start_within_it() {
     let values = [("A", "abcd"), ("B", "cdef"), ("A", "dgh"), ("B", "fij")];
     let by_bytes = named(&values).keys(Keys::none()).shapes(Vec::new());
     // Enough after them that a stream lets go of each byte in turn.
-    let after = " ".repeat(40);
+    let after = " ".repeat(60);
     for redactor in [by_bytes, named(&values)] {
         let redactor = redactor.build().unwrap();
         for (text, expected) in [
@@ -129,11 +139,11 @@ fn a_named_marker_that_waits_holds_nothing_it_stands_for() {
         .build()
         .unwrap()
         .stream();
-    // The value and the marker that names it.
-    let reach = 4 + "[REDACTED:A]".len();
+    // The value escaped, the longest escape and the marker that names it.
+    let reach = 4 * 6 + 12 + "[REDACTED:A]".len();
     assert_eq!(stream.push(&[b'x'; 16]), b"");
     // What is before the marker is let go of, and the marker waits.
-    assert_eq!(stream.push(&[b'a'; 17]), [b'x'; 16]);
+    assert_eq!(stream.push(&vec![b'a'; reach + 1]), [b'x'; 16]);
     for _ in 0..1_000 {
         assert_eq!(stream.push(b"a"), b"");
         assert_eq!(stream.held.len(), reach);
@@ -387,8 +397,11 @@ fn a_stream_that_finished_can_begin_again() {
 /// meets every other in every way there is.
 #[test]
 fn any_text_is_redacted_the_same_whole_twice_and_in_pieces() {
-    const PARTS: [&str; 11] = ["a", "b", "c", "#", "[X]", "[", "X", "]", "\n", "\r", "ab"];
-    let values = ["ab", "bca", "a\nb", "X", "]a", "b[", "c\n\nc", "aaa"];
+    const PARTS: [&str; 17] = [
+        "a", "b", "c", "#", "[X]", "[", "X", "]", "\n", "\r", "ab", "%62", "\\u0061", "\\", "%",
+        "+", " ",
+    ];
+    let values = ["ab", "bca", "a\nb", "X", "]a", "b[", "c\n\nc", "aaa", "a b"];
     let shapes = [
         Shape::new("run", "#([a-c]+)").unwrap(),
         Shape::new("end", "c$").unwrap(),
