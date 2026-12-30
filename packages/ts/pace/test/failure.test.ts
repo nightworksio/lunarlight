@@ -106,6 +106,8 @@ test('work is given up where it never passes, its tries are spent or it asks too
     const spent = givenUp(() => decided(Failure.again('down'), 3));
     expect([spent.kind, spent.said]).toEqual(['spent', 'its last try, 3 of 3, failed: down']);
     expect(givenUp(() => decided(Failure.again('down'), 4)).kind).toBe('spent');
+    const past = givenUp(() => Failure.again('down').decide(5, 4, BACKOFF, 0));
+    expect(past.said).toBe('its last try, 5 of 4, failed: down');
     const year = Failure.after('busy', 24 * 365 * HOUR);
     const tooLong = givenUp(() => decided(year, 1));
     expect([tooLong.kind, tooLong.said]).toEqual([
