@@ -219,6 +219,8 @@ application on any host.
 - [guides/release-train.md](guides/release-train.md): the release train,
   which cuts a release from the newest green commit, for Lunarlight and
   for a project that calls the kit.
+- [guides/publishing.md](guides/publishing.md): what each release
+  publishes to every registry, and the owner's setup of each.
 - [guides/come-back-to-a-list.md](guides/come-back-to-a-list.md): a long
   list that is where it was left after back, a reload or a link.
 - [guides/ask-as-a-person-types.md](guides/ask-as-a-person-types.md): a
