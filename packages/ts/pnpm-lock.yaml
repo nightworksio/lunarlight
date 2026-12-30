@@ -1001,6 +1001,9 @@ importers:
       '@nightworksio/lunarlight-bytes':
         specifier: workspace:^
         version: link:../bytes
+      '@nightworksio/lunarlight-ident':
+        specifier: workspace:^
+        version: link:../ident
       '@nightworksio/lunarlight-named':
         specifier: workspace:^
         version: link:../named
