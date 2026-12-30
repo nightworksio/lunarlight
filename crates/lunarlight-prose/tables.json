@@ -11,6 +11,7 @@
     "identifier",
     "css_classes",
     "number",
+    "color",
     "pattern",
     "mime",
     "regex",

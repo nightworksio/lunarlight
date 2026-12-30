@@ -28,6 +28,7 @@ fn the_tables_are_the_constants() {
         Identifier(Style::Snake),
         CssClasses,
         Number,
+        Color,
         Pattern(PatternKind::Date),
         Mime,
         Regex,
