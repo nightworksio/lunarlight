@@ -5,7 +5,9 @@
 //! A delivery is checked first and read after, so that nothing a forged
 //! one says is ever believed: [`Inbox::read`] takes the
 //! [`Verified`] that `lunarlight_webhook::verify` answered under the
-//! scheme [`Inbox::scheme`] names, or, from a Teams bot, the token
+//! scheme [`Inbox::scheme`] names, for the very body it reads and, where
+//! the inbox is [`keyed`](Inbox::keyed), with its own key, or, from a Teams
+//! bot, the token
 //! [`Inbox::check_token`] checked with the keys [`Inbox::endorsed`] keeps. What
 //! it reads is the same for every service: a [`Command`] or a [`Press`],
 //! where it was given and by whom, and the [`Reply`] its answer goes
@@ -478,6 +480,9 @@ enum Taking {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Inbox {
     taking: Taking,
+    /// The id of the key a delivery is verified with, where the inbox is
+    /// held to one.
+    key: Option<String>,
 }
 
 impl Inbox {
@@ -490,6 +495,7 @@ impl Inbox {
             taking: Taking::Slack {
                 hooks: SLACK_HOOKS.to_owned(),
             },
+            key: None,
         }
     }
 
@@ -509,6 +515,7 @@ impl Inbox {
             taking: Taking::Discord {
                 application: application.to_owned(),
             },
+            key: None,
         })
     }
 
@@ -542,6 +549,7 @@ impl Inbox {
         let prefix = prefix.to_owned();
         Ok(Self {
             taking: Taking::Matrix { prefix, own },
+            key: None,
         })
     }
 
@@ -564,6 +572,7 @@ impl Inbox {
                 origin: origin_of(cloud.service())
                     .ok_or_else(|| Error::of(Kind::BadUrl, Vendor::Teams))?,
             },
+            key: None,
         })
     }
 
@@ -591,7 +600,32 @@ impl Inbox {
                 return Err(Error::of(Kind::Unsupported, vendor));
             }
         };
-        Ok(Self { taking })
+        Ok(Self {
+            taking,
+            key: self.key,
+        })
+    }
+
+    /// The same, reading only a delivery verified with the key whose id is
+    /// `id`, as `lunarlight-webhook`'s `Key::with_id` names it and
+    /// [`Verified::key`] tells: for an application that takes one service's
+    /// deliveries for several of its accounts, two Slack apps or two
+    /// homeservers, each with a key of its own. The scheme is the same for
+    /// both, and nothing else holds one's delivery away from the other's
+    /// inbox.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for Teams, whose deliveries carry a token the
+    /// inbox holds to its own bot.
+    pub fn keyed(self, id: &str) -> Result<Self, Error> {
+        if let Taking::Teams { .. } = self.taking {
+            return Err(Error::of(Kind::Unsupported, Vendor::Teams));
+        }
+        Ok(Self {
+            key: Some(id.to_owned()),
+            ..self
+        })
     }
 
     /// The service it takes deliveries of.
@@ -675,7 +709,9 @@ impl Inbox {
 
     /// What the delivery `body` asks, `vouched` for as its service vouches
     /// for one: a delivery verified under the [`scheme`](Self::scheme), as
-    /// [`Verified::scheme`] names it, or a Teams activity's token that
+    /// [`Verified::scheme`] names it, over this very body, as
+    /// [`Verified::vouches_for`] tells, and with the inbox's own key where
+    /// it is [`keyed`](Self::keyed); or a Teams activity's token that
     /// [`check_token`](Self::check_token) checked, issued by the inbox's
     /// cloud for its bot, whose `serviceurl` claim names the service the
     /// activity does.
@@ -690,8 +726,9 @@ impl Inbox {
     ///
     /// # Errors
     ///
-    /// [`Kind::Unvouched`] where `vouched` is not for this service: a
-    /// delivery verified under another scheme, a token for a service other
+    /// [`Kind::Unvouched`] where `vouched` is not for this service and this
+    /// body: a delivery verified under another scheme, over another body or
+    /// with another key than the inbox is keyed to, a token for a service other
     /// than Teams, one another issuer issued or one for another bot, or one
     /// that vouches for another service URL than the activity names, or
     /// one off the service's origin; [`Kind::Unread`]
@@ -704,13 +741,13 @@ impl Inbox {
         let unread = || Error::of(Kind::Unread, vendor);
         match (&self.taking, vouched) {
             (Taking::Slack { hooks }, Vouched::Delivery(verified)) => {
-                if !checked_under(verified, &vendors::SLACK) {
+                if !self.vouched(verified, &vendors::SLACK, body) {
                     return Err(unvouched());
                 }
                 slack::read(hooks, body).ok_or_else(unread)
             }
             (Taking::Discord { application }, Vouched::Delivery(verified)) => {
-                if !checked_under(verified, &vendors::DISCORD) {
+                if !self.vouched(verified, &vendors::DISCORD, body) {
                     return Err(unvouched());
                 }
                 discord::read(application, body)
@@ -718,7 +755,7 @@ impl Inbox {
                     .ok_or_else(unread)
             }
             (Taking::Matrix { prefix, own }, Vouched::Delivery(verified)) => {
-                if !checked_under(verified, &vendors::MATRIX_APPSERVICE) {
+                if !self.vouched(verified, &vendors::MATRIX_APPSERVICE, body) {
                     return Err(unvouched());
                 }
                 matrix::read(prefix, own, body).ok_or_else(unread)
@@ -840,11 +877,21 @@ impl Inbox {
     }
 }
 
-/// Whether `verified` was checked under `scheme`, as `lunarlight-webhook`
-/// names the scheme it checked a delivery under: a credential that signs
-/// nothing names no id, and its scheme alone tells it from another's.
-fn checked_under(verified: &Verified, scheme: &Scheme<'_>) -> bool {
-    verified.scheme() == scheme.name()
+impl Inbox {
+    /// Whether `verified` vouches for `body` in this inbox: it was checked
+    /// under `scheme`, as `lunarlight-webhook` names the scheme it checked a
+    /// delivery under, as a credential that signs nothing names no id and
+    /// its scheme alone tells it from another's; over `body` itself, so that
+    /// one kept or handed on vouches for no other; and with the inbox's own
+    /// key where it is keyed.
+    fn vouched(&self, verified: &Verified, scheme: &Scheme<'_>, body: &[u8]) -> bool {
+        verified.scheme() == scheme.name()
+            && verified.vouches_for(body)
+            && self
+                .key
+                .as_deref()
+                .is_none_or(|key| verified.key() == Some(key))
+    }
 }
 
 /// What of `url` lies under `base`, where it does: nothing past `base`, or

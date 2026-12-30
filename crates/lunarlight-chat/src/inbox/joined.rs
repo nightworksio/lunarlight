@@ -103,6 +103,7 @@ impl Inbox {
         let own = Own::Id(id.to_owned());
         Ok(Self {
             taking: Taking::Matrix { prefix, own },
+            key: self.key,
         })
     }
 
