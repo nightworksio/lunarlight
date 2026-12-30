@@ -3,8 +3,9 @@
 
 use std::error::Error;
 
+use lunarlight_contract::{Contract, diff};
 use lunarlight_moth::TestHost;
-use lunarlight_moth_contract::{AppContract, Contract, diff};
+use lunarlight_moth_contract::AppContract;
 use lunarlight_moth_tokio::{Backend, Store};
 use serde_json::json;
 
