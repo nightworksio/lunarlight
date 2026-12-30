@@ -14,6 +14,11 @@ What is here:
 - `AppSql`, through which an application runs its migrations as it
   starts, `app.migrate(migrator, migrations)`, after the steps they
   need, `app.before_migrations(name, work)`.
+- With the `remote` feature, off by default, `AppRemoteSql`, through which
+  the host that holds the application's database answers its other
+  hosts, `app.answer_remote_sql(template, server)`: a `POST` of the
+  template handed to a `lunarlight_store::remote::Server`, which signs
+  what it answers.
 - `Migrating`, both as the application keeps them: each `Step`, and
   each list with its runner, a `Listed`, which a program's commands
   run, read and repair.
@@ -27,7 +32,8 @@ A feature crate is a part an application may leave out, so it names no
 other feature crate, builds for both wasm32 targets, and reaches no
 runtime and no driver. This one names Moth's core, whose application it
 adds its migrations to, the engine, and the ports a runner is made of.
-Its row in the architecture table lists no outside crate.
+Its row in the architecture table lists `http` alone, the status of an
+answer the remote route cannot send.
 
 With the `problem` feature, on by default as Moth's core has it, each
 error of the engine explains itself as a `lunarlight_problem::Problem`

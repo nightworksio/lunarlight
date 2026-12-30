@@ -16,10 +16,30 @@ default = ["problem"]
 # default, as Moth's core is, since an application answers each error as a
 # problem; an application that answers otherwise turns it off.
 problem = ["lunarlight-moth/problem", "lunarlight-sql/problem"]
+# `AppRemoteSql`, the route the host that holds the application's database
+# answers its other hosts at, through `lunarlight-store`'s remote server.
+# Off by default, so that an application whose every host holds its own
+# database builds no signature and no route.
+remote = [
+  "dep:http",
+  "dep:lunarlight-crypto",
+  "dep:lunarlight-http",
+  "dep:lunarlight-webhook",
+  "lunarlight-store/remote",
+]
 
 [dependencies]
+# The status of an answer the remote route cannot send, with the `remote`
+# feature.
+http = { workspace = true, optional = true }
 # The clock and the timer of the runner an application is given.
 lunarlight-clock.workspace = true
+# The port a remote request's signature is checked through, with the
+# `remote` feature.
+lunarlight-crypto = { workspace = true, optional = true }
+# The headers a remote request is checked by, and its server's answer, in
+# the `http` crate's types, with the `remote` feature.
+lunarlight-http = { workspace = true, optional = true, features = ["http"] }
 # The application whose start runs the migrations.
 lunarlight-moth.workspace = true
 # The futures of a list's runner and of a step, their types forgotten, as
@@ -29,16 +49,28 @@ lunarlight-port.workspace = true
 lunarlight-sql.workspace = true
 # The database a runner runs over, and the store its lease is kept in.
 lunarlight-store.workspace = true
+# The port the remote requests taken are remembered through, with the
+# `remote` feature.
+lunarlight-webhook = { workspace = true, optional = true }
 
 [dev-dependencies]
+# The HMAC a remote request and its answer are signed and checked with.
+lunarlight-crypto-rustcrypto.workspace = true
+# The key a remote request is signed under.
+lunarlight-secret.workspace = true
 # The lease the tests' migrations run under, in a table of their database.
 lunarlight-store = { workspace = true, features = ["lease"] }
 # SQLite in memory, the database the store's own suite is proved on, which
 # runs each transaction on one of tokio's blocking threads.
 lunarlight-store-sqlite.workspace = true
-# The clock the leases are read by, and its timer.
-lunarlight-testkit = { workspace = true, features = ["clock"] }
+# The clock the leases are read by, and its timer, and what a remote
+# client draws its ids from.
+lunarlight-testkit = { workspace = true, features = ["clock", "rand"] }
 tokio = { workspace = true, features = ["macros", "rt"] }
+
+[[test]]
+name = "remote"
+required-features = ["remote"]
 
 [lints]
 workspace = true

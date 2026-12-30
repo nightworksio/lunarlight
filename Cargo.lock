@@ -3605,13 +3605,19 @@ dependencies = [
 name = "lunarlight-moth-sql"
 version = "0.0.0"
 dependencies = [
+ "http",
  "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-crypto-rustcrypto",
+ "lunarlight-http",
  "lunarlight-moth",
  "lunarlight-port",
+ "lunarlight-secret",
  "lunarlight-sql",
  "lunarlight-store",
  "lunarlight-store-sqlite",
  "lunarlight-testkit",
+ "lunarlight-webhook",
  "tokio",
 ]
 
