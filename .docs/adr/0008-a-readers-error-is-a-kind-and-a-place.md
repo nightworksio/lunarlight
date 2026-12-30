@@ -65,6 +65,14 @@ line or a limit, and `schedule`'s the field of a cron expression it is
 about, or a limit, without a `Place`, since an expression is one short
 line.
 
+**`promql` is an exception to item 2: its `Error` says a line and a
+column, `1:5`, beside the byte.** Prometheus' HTTP API words an error and
+a note so, and the bodies of its answers are Prometheus' text, which a
+client compares. The line is ended by `\n` alone and the column counts
+bytes, as Prometheus counts them, and both are `lunarlight-lines`'
+`Position` of the byte. An error about the query as a whole, as a limit
+passed while it is answered, has no place.
+
 **`locale` is an exception to item 3: its `TagError` holds the part of
 the tag it refuses.** A subtag is what makes the refusal readable, as
 in `"nl_BE" cannot be where it is in a language tag`, and the part is
