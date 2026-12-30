@@ -307,6 +307,16 @@ pub const CARRIERS: Carriers<Layer> = Carriers {
     // `system` gives each that has it the host's own source behind its
     // port.
     across: &["js", PROBLEM_FEATURE, "system"],
+    // Each reaches a runtime, or a C library that no wasm32 target has.
+    native: &[
+        "lunarlight-crypto-native",
+        "lunarlight-egress-reqwest",
+        "lunarlight-egress-tokio",
+        "lunarlight-mcp-tokio",
+        "lunarlight-store-postgres",
+        "lunarlight-store-sqlite",
+        "lunarlight-trace-grpc",
+    ],
 };
 
 /// The feature of a component that converts its errors into a `Problem`.

@@ -118,6 +118,10 @@ fn every_open_finding_is_still_found() {
     found.extend(
         umbrella::findings(&TABLE, &workspace, &CARRIERS).expect("every library can be read"),
     );
+    found.extend(
+        umbrella::written::findings(&TABLE, &workspace, &CARRIERS)
+            .expect("every carrier's files can be read"),
+    );
     found.extend(spec::findings(&TABLE, &SPEC, &workspace).expect("the specification can be read"));
     let mended: Vec<&str> = OPEN
         .iter()
@@ -263,13 +267,20 @@ fn every_crate_of_the_kit_reads_a_stranger_s_json_with_each_key_once() {
 }
 
 /// ADR-0011: the `lunarlight` crate carries and re-exports every component,
-/// each on by default and in its layer's feature, and names nothing else;
-/// each binding has every component it carries on by default and in its
-/// layer's feature. A new component that is left out of a list fails here.
+/// each on by default and in its layer's feature, has a part for each
+/// feature a component's crate makes optional, and names nothing else; each
+/// binding has every component it carries on by default and in its layer's
+/// feature. A new component that is left out of a list fails here, and so
+/// does a list of the `lunarlight` crate that is not what the table writes.
 #[test]
 fn every_carrier_carries_its_components_by_default() {
-    let broken =
-        umbrella::findings(&TABLE, &workspace(), &CARRIERS).expect("every library can be read");
+    let workspace = workspace();
+    let mut broken =
+        umbrella::findings(&TABLE, &workspace, &CARRIERS).expect("every library can be read");
+    broken.extend(
+        umbrella::written::findings(&TABLE, &workspace, &CARRIERS)
+            .expect("every carrier's files can be read"),
+    );
     held("a carrier of components leaves one out", &broken);
 }
 

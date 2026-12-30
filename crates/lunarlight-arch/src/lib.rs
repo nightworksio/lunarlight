@@ -49,7 +49,9 @@
 //! - [`umbrella`] reads the crates that carry components behind features,
 //!   the umbrella crate and the bindings: each component they carry is on
 //!   by default and in its layer's feature, and the umbrella carries and
-//!   re-exports every component and names nothing else.
+//!   re-exports every component, has a part for each feature a
+//!   component's crate makes optional, and names nothing else. Its lists
+//!   are what [`umbrella::written`] writes from the table.
 //! - [`spec`] reads the specification beside the table: its diagram of
 //!   the layers, its table of twins and bindings, and the heading of each
 //!   component's section name exactly the crates the table places, and say
