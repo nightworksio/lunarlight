@@ -22,6 +22,8 @@ host = [
   "dep:lunarlight-egress-tokio",
   "dep:lunarlight-files",
   "dep:lunarlight-files-std",
+  "dep:lunarlight-ledger",
+  "dep:lunarlight-schedule",
   "dep:lunarlight-store-postgres",
   "dep:lunarlight-store-sqlite",
   "lunarlight-moth-hyper/host",
@@ -55,6 +57,9 @@ lunarlight-port = { workspace = true, optional = true }
 lunarlight-socket = { workspace = true, optional = true }
 # The header the proxies in front of a process name its client in.
 lunarlight-http.workspace = true
+# Which of the scheduled jobs is due, and which of the processes that share
+# a database runs it, kept in a table of that database.
+lunarlight-ledger = { workspace = true, optional = true }
 # The application served, its scheduled jobs, which this host fires, and
 # the streams of events and WebSockets it holds open.
 lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }
@@ -74,6 +79,8 @@ lunarlight-rand = { workspace = true, features = ["system"] }
 lunarlight-redact.workspace = true
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
+# When a job runs, which the ledger is asked by.
+lunarlight-schedule = { workspace = true, optional = true }
 # A database's address, which may hold a password.
 lunarlight-secret.workspace = true
 # The reader a process's settings are asked of, beside its application's.
@@ -154,9 +161,10 @@ lunarlight-store = { workspace = true, features = ["lease", "limit", "once"] }
 lunarlight-sse.workspace = true
 # The fakes: a clock and its timer, the answers of a server, scripted
 # sockets and random bytes, a queue that keeps what it is sent, who
-# is sent webhooks, a directory of a test's own, and the suite every
-# implementation of the files port passes.
-lunarlight-testkit = { workspace = true, features = ["clock", "files", "gateway", "http", "queue", "rand", "schedule", "socket", "webhook-sender"] }
+# is sent webhooks, a directory of a test's own, a database that answers
+# what a test scripted, and the suite every implementation of the files
+# port passes.
+lunarlight-testkit = { workspace = true, features = ["clock", "files", "gateway", "http", "queue", "rand", "schedule", "socket", "store", "webhook-sender"] }
 # The webhooks the host's client sends, kept in its database.
 lunarlight-webhook-sender.workspace = true
 # The types the starter project reads a body into and answers with, and

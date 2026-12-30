@@ -152,7 +152,7 @@ each run is handed the instant it was due at.
 
 | Host | A run outlasts the next instant | The host slept or was down | Two processes at once |
 |---|---|---|---|
-| A native process | the instants it covered are passed over; two runs never overlap | slept: one run, for the instant it waited for; down: none | each runs it |
+| A native process | the instants it covered are passed over; two runs never overlap | slept: one run, for the last instant missed, and with no database for the instant it waited for; down: none | one of them runs it, by the ledger of their database; with none, each runs it |
 | Cloudflare Workers | the next firing runs beside it | none for a firing that never came | one firing, one run |
 | Spin | the next tick runs beside it | one run, for the last instant missed | one of the ticks runs it |
 | AWS Lambda | the rule fires beside it | EventBridge's to say | one event, one run |
@@ -177,7 +177,7 @@ refuses to start the application, as it refuses one of a schedule.
 
 | Host | It looks | Two processes at once |
 |---|---|---|
-| A native process | once it starts, once a run ended, and once a minute; it waits for a moment sooner than that | each runs it |
+| A native process | once it starts, once a run ended, and once a minute; it waits for a moment sooner than that | one of them runs it, by the ledger of their database; with none, each runs it |
 | Fetch, `moth-fetch` | `next()` names the job at its moment, or a minute from now where that is sooner; `run` runs it where its moment came | each runs it |
 | Cloudflare Workers | at each firing of the trigger of every job | one firing, one run |
 | Spin | at each tick | one of the ticks runs it |
@@ -363,7 +363,15 @@ over `hyper` on `tokio`.
   instant its schedule fires, the wall clock read again once a minute at
   least, so that a clock set right or a machine that slept moves a run by
   no more than that. Two runs of one job never overlap: a run that
-  outlasts the time to the next instant passes over those it missed.
+  outlasts the time to the next instant passes over those it missed. A
+  start step lays out `ledger`'s table, `lunarlight_cron`, and writes in
+  each job it does not know, so that a table that cannot be is a start
+  that failed. At each instant the process takes the job in the ledger,
+  and runs it where it claims the run, for the last instant the job
+  missed; where the ledger cannot be read or written that is noted, and
+  the run falls to the next instant. A job of a moment is taken in the
+  ledger as its moment comes, and where a run left the moment where it
+  was, a minute later again.
 - **Queues.** Where the application consumes a queue, or was handed one
   to send to, the queues' table is laid out by the last of its start
   steps, so that a table that cannot be is a start that failed. A queue
@@ -371,7 +379,8 @@ over `hyper` on `tokio`.
   again where a poll claimed a whole batch of a queue, and after a pause,
   a second unless it is set, otherwise.
 - **With no database.** `Server` serves an application and opens nothing:
-  the same connections, bounds and scheduled jobs. It polls the queue it
+  the same connections, bounds and scheduled jobs, each run by each
+  process that serves it. It polls the queue it
   is handed with `Server::queue`, in a key-value store or in its memory.
   Handed none, an application that consumes a queue does not start.
   Without the crate's `host` feature, on by default, neither SQLite,
@@ -759,8 +768,8 @@ panics is that crate's, with Spin's header on the client beside it.
   there or by the application.
 - **Scheduled jobs and queues.** Spin's cron trigger calls the component
   on the manifest's schedule, on every instance of Spin that runs it. A
-  tick runs each job whose schedule fired after the instant the table
-  `lunarlight_cron` holds for it: the tick that moves that instant on, in
+  tick runs each job whose schedule fired after the instant `ledger`'s
+  table `lunarlight_cron` holds for it: the tick that moves that instant on, in
   one `UPDATE` held to the instant it read, runs the job, once, for the
   last instant it missed; a job the table does not know yet runs from its
   next instant on. The tick then polls the queues the application

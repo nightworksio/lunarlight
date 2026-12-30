@@ -7,11 +7,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use lunarlight_clock::SystemClock;
+use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_egress::Egress;
 use lunarlight_egress_reqwest::ReqwestHttp;
 use lunarlight_egress_tokio::{Native, SystemResolver};
 use lunarlight_files_std::Directory;
+use lunarlight_ledger::Ledger;
 use lunarlight_moth::{App, Hold, Line, Runs};
 use lunarlight_moth_queue::{AppQueues as _, Consumers};
 use lunarlight_queue::SqlQueue;
@@ -30,6 +31,7 @@ use lunarlight_moth_hyper::{Beside, HostError, Notes, Opening, Terms, TokioTimer
 use crate::config::Config;
 use crate::files::TokioFiles;
 use crate::store::Store;
+use crate::turns::Shared;
 
 /// The requests an application sends, through `lunarlight-egress-reqwest`,
 /// each held to the configuration's egress policy.
@@ -259,16 +261,20 @@ impl Host {
     /// done.
     ///
     /// First the application is given this process's source of random bytes
-    /// for its requests' ids and started: its start steps run, the last of
-    /// them laying the queues' table out where it consumes a queue or was
-    /// handed one to send to. From then on each panic of the process is
-    /// written where the host's lines are, through the application's
-    /// redactor. Then each of its
-    /// scheduled jobs is fired at the instants its schedule fires, its
-    /// queues are polled and each message handed to its consumer, and each
-    /// connection is served as the configuration's `connections` say, in
-    /// plain text unless the host was given its TLS. Each
-    /// request's body is read within the application's limit and the
+    /// for its requests' ids and started: its start steps run, then one that
+    /// lays out `lunarlight-ledger`'s table of the scheduled jobs and writes
+    /// in each job of a schedule it does not know, where the application has
+    /// any job, and the last lays the queues' table out where it consumes a
+    /// queue or was handed one to send to. From then on each panic of the
+    /// process is written where the host's lines are, through the
+    /// application's redactor.
+    ///
+    /// Then each of its scheduled jobs is fired at the instants its schedule
+    /// fires, by one of the processes that share its database, as the ledger
+    /// claims each run. Its queues are polled and each message handed to its
+    /// consumer, and each connection is served as the configuration's
+    /// `connections` say, in plain text unless the host was given its TLS.
+    /// Each request's body is read within the application's limit and the
     /// request handed to `App::answer`. A stream of events is written as
     /// its publishers hand it events, and a request upgraded to a
     /// WebSocket is served on over its connection in HTTP/1.1: a client
@@ -287,9 +293,9 @@ impl Host {
     /// [`HostError::Bind`] and [`HostError::Start`] where a listener
     /// [beside it](Self::beside) cannot be listened on, or its application does
     /// not start. [`HostError::Start`] where the application did not start, a step
-    /// that laid the queues' table out among those it names, and workflows
-    /// it keeps for a host that has some, as this one has none; nothing is
-    /// served then.
+    /// that laid the ledger's or the queues' table out among those it names,
+    /// and workflows it keeps for a host that has some, as this one has none;
+    /// nothing is served then.
     pub async fn serve_on<C: Send + Sync + 'static, K: Hold>(
         self,
         app: App<C, K>,
@@ -298,6 +304,7 @@ impl Host {
     ) -> Result<(), HostError> {
         let Self {
             config,
+            store,
             queue,
             queued,
             opening,
@@ -310,6 +317,16 @@ impl Host {
         let mut app = app.random(SystemRandom).clock(SystemClock);
         if let Some(proxies) = config.proxies {
             app = app.trusting(proxies);
+        }
+        let ledger = Ledger::new(store);
+        let names: Vec<String> = app.jobs().map(|(name, _)| name.to_owned()).collect();
+        if !names.is_empty() || app.moments().next().is_some() {
+            let ledger = ledger.clone();
+            app = app.starting("the table of the scheduled jobs", async move {
+                ledger.lay_out().await?;
+                let names: Vec<&str> = names.iter().map(String::as_str).collect();
+                ledger.meet(&names, SystemClock.now()).await
+            });
         }
         if app.queues().is_some() || queued.into_inner() {
             let table = Arc::clone(&queue);
@@ -327,7 +344,7 @@ impl Host {
         let queues = app.take_queues();
         let app = Arc::new(app);
         let (stopping, told) = watch::channel(false);
-        let mut tasks = jobs::spawned(&app, &told, &notes);
+        let mut tasks = jobs::spawned_by(&app, &Arc::new(Shared(ledger)), &told, &notes);
         if let Some(queues) = queues {
             let (told, notes) = (told.clone(), notes.clone());
             let pause = config.polling.pause;
