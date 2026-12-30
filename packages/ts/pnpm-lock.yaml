@@ -368,6 +368,9 @@ importers:
       '@nightworksio/lunarlight-crypto':
         specifier: workspace:^
         version: link:../crypto
+      '@nightworksio/lunarlight-encoding':
+        specifier: workspace:^
+        version: link:../encoding
       '@nightworksio/lunarlight-http':
         specifier: workspace:^
         version: link:../http
@@ -974,6 +977,9 @@ importers:
       '@nightworksio/lunarlight-crypto-rustcrypto':
         specifier: workspace:^
         version: link:../crypto-rustcrypto
+      '@nightworksio/lunarlight-encoding':
+        specifier: workspace:^
+        version: link:../encoding
       '@nightworksio/lunarlight-http':
         specifier: workspace:^
         version: link:../http
@@ -1199,9 +1205,6 @@ importers:
       '@nightworksio/lunarlight-bytes':
         specifier: workspace:^
         version: link:../bytes
-      '@nightworksio/lunarlight-crypto':
-        specifier: workspace:^
-        version: link:../crypto
       '@nightworksio/lunarlight-encoding':
         specifier: workspace:^
         version: link:../encoding
@@ -1488,6 +1491,9 @@ importers:
       '@nightworksio/lunarlight-crypto-rustcrypto':
         specifier: workspace:^
         version: link:../crypto-rustcrypto
+      '@nightworksio/lunarlight-encoding':
+        specifier: workspace:^
+        version: link:../encoding
       '@nightworksio/lunarlight-http':
         specifier: workspace:^
         version: link:../http

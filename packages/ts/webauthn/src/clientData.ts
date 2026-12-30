@@ -1,12 +1,11 @@
 // The client data: what the browser says of the ceremony it ran, which the authenticator signs the
 // hash of.
 
-import { base64url } from '@nightworksio/lunarlight-crypto';
-
 import { MOST_CLIENT_DATA_BYTES } from './bounds.ts';
 import { refuse } from './error.ts';
 import { JsonObject } from './object.ts';
 import type { Settings } from './settings.ts';
+import { base64url } from '@nightworksio/lunarlight-encoding';
 
 /** The client data's `type` of a registration. */
 export const CREATE = 'webauthn.create';

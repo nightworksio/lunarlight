@@ -3,7 +3,6 @@
 // of its statement left out, and for an assertion of a passkey a ceremony lists among others.
 import { sha256, utf8 } from '@nightworksio/lunarlight-shared';
 import { Document } from '@nightworksio/lunarlight-cbor';
-import { base64url, fromBase64url } from '@nightworksio/lunarlight-crypto';
 import { describe, expect, test } from 'vitest';
 
 import { text } from '../../tools/vectors.ts';
@@ -28,6 +27,7 @@ import {
     registering,
     withObject,
 } from './make.ts';
+import { base64url, fromBase64url } from '@nightworksio/lunarlight-encoding';
 
 const NOW = new Date(1_800_000_000_000);
 const CHALLENGE = new Uint8Array(16).fill(5);

@@ -7,19 +7,18 @@
 // a forged token which of those it passes, so it is asked for and never done by `checkIdToken`.
 
 import {
+    LATEST_TIMESTAMP_MILLIS,
     byBytes,
     jsonMembers,
-    LATEST_TIMESTAMP_MILLIS,
     sha256,
     utf8,
 } from '@nightworksio/lunarlight-shared';
-import { hex } from '@nightworksio/lunarlight-encoding';
+import { base64url, hex } from '@nightworksio/lunarlight-encoding';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import {
     type Algorithm,
     type Compact,
     type DigestHash,
-    base64url,
     digestBy,
     hashOf,
 } from '@nightworksio/lunarlight-crypto';

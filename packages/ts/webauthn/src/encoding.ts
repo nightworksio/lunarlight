@@ -8,12 +8,12 @@ import {
     type CoseKey,
     KeyError,
     PublicKey,
-    fromBase64url,
     fromCose,
 } from '@nightworksio/lunarlight-crypto';
 import { uuidBytes, uuidText } from '@nightworksio/lunarlight-http';
 
 import { type Kind, WebAuthnError, refuse } from './error.ts';
+import { fromBase64url } from '@nightworksio/lunarlight-encoding';
 
 /**
  * The AAGUID the text of a UUID in lower case writes: the one spelling `http`'s `uuidText` writes

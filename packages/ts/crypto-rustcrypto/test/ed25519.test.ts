@@ -1,12 +1,11 @@
 import { type Bytes } from '@nightworksio/lunarlight-shared';
-import { fromBase64 } from '@nightworksio/lunarlight-encoding';
+import { fromBase64, fromBase64url } from '@nightworksio/lunarlight-encoding';
 import {
     CryptoError,
     Ed25519Pkcs8,
     PrivateKey,
     PublicKey,
     ed25519Weak,
-    fromBase64url,
 } from '@nightworksio/lunarlight-crypto';
 import { SecretBytes } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test, vi } from 'vitest';

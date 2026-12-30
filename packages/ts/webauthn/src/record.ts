@@ -1,7 +1,7 @@
 // What a relying party keeps of a passkey once it is registered.
 
 import { utf8 } from '@nightworksio/lunarlight-shared';
-import { type CoseKey, base64url, fromCose } from '@nightworksio/lunarlight-crypto';
+import { type CoseKey, fromCose } from '@nightworksio/lunarlight-crypto';
 import { uuidText } from '@nightworksio/lunarlight-http';
 
 import {
@@ -15,6 +15,7 @@ import { I64, coseKey, fromUuid } from './encoding.ts';
 import { readOr } from './error.ts';
 import { JsonObject } from './object.ts';
 import { FORMATS, type Format } from './settings.ts';
+import { base64url } from '@nightworksio/lunarlight-encoding';
 
 /**
  * What the authenticator's attestation vouched for: nothing (`none`); that it holds the key, which

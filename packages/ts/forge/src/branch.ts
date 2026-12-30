@@ -1,10 +1,9 @@
 // A repository's branches: one read with the commit it is at, and one made from a commit.
 
-import { isLowerHex } from '@nightworksio/lunarlight-crypto';
-
 import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
 import { flag, members, needed, root, text } from './read.ts';
+import { isLowerHex } from '@nightworksio/lunarlight-bytes';
 
 /** What a branch is named under, as a reference. */
 export const HEADS = 'refs/heads/';

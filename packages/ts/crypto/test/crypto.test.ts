@@ -1,7 +1,13 @@
 import { inspect } from 'node:util';
 
 import { type Bytes, utf8 } from '@nightworksio/lunarlight-shared';
-import { hex } from '@nightworksio/lunarlight-encoding';
+import {
+    base64url,
+    fromBase64Into,
+    fromBase64url,
+    fromBase64urlInto,
+    hex,
+} from '@nightworksio/lunarlight-encoding';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
@@ -37,13 +43,9 @@ import {
     PublicKey,
     SealingKey,
     SharedKey,
-    base64url,
     curveLength,
     curveOf,
     fits,
-    fromBase64Into,
-    fromBase64url,
-    fromBase64urlInto,
     fromHttp,
     fromJws,
     hashOf,

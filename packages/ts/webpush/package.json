@@ -34,6 +34,7 @@
     "@nightworksio/lunarlight-clock": "workspace:^",
     "@nightworksio/lunarlight-crypto": "workspace:^",
     "@nightworksio/lunarlight-crypto-rustcrypto": "workspace:^",
+    "@nightworksio/lunarlight-encoding": "workspace:^",
     "@nightworksio/lunarlight-http": "workspace:^",
     "@nightworksio/lunarlight-problem": "workspace:^",
     "@nightworksio/lunarlight-said": "workspace:^",

@@ -2,7 +2,6 @@
 // at the read that runs out, and the JSON of the client data, a response, a record and a ceremony
 // at the member that is missing or not of its type, each beside the one that is taken.
 import { sha256, utf8 } from '@nightworksio/lunarlight-shared';
-import { base64url } from '@nightworksio/lunarlight-crypto';
 import { describe, expect, test } from 'vitest';
 
 import { checkClientData } from '../src/clientData.ts';
@@ -23,6 +22,7 @@ import { JsonObject } from '../src/object.ts';
 import { type Configuration, built } from '../src/settings.ts';
 import { KEY, cborMap, cborText } from './make.ts';
 import { answered, thrown } from './thrown.ts';
+import { base64url } from '@nightworksio/lunarlight-encoding';
 
 const PARTY = { id: 'example.org', name: 'Example', origins: ['https://example.org'] };
 

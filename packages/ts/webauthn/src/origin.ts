@@ -6,7 +6,7 @@
 // refused when the relying party is built.
 
 import { isHostName } from '@nightworksio/lunarlight-shared';
-import { fromBase64url } from '@nightworksio/lunarlight-crypto';
+import { fromBase64url } from '@nightworksio/lunarlight-encoding';
 
 /**
  * An origin of the web: its scheme, its host, and its port where one is written, which takes all
