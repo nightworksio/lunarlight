@@ -353,22 +353,40 @@ The others are in [L2 engines](l2.md),
   does not hold under a kept key is checked with the key fetched again
   before it is refused.
 - `Inbox` checks a `Delivery` in two steps, so that one that fails what can
-  be seen of it costs no fetch: the signature covers the target, `Host`,
-  `Date` and `Digest` or `Content-Digest` (RFC 9530); it was made within
-  the window of the clock; the `Host` is the inbox's own; every digest is
-  the body's; then the key is held by the actor whose document lists it,
-  the signature is the key's, and the activity names that actor as its
-  own. The signature is read and checked by `signature`'s `cavage`,
+  be seen of it costs no fetch: the signature covers the target, the host,
+  the time it was made and `Digest` or `Content-Digest` (RFC 9530); it was
+  made within the window of the clock; the `Host` is the inbox's own;
+  every digest is the body's; then the key is held by the actor whose
+  document lists it, the signature is the key's, and the activity names
+  that actor as its own. The signature is read and checked by `signature`,
   through `crypto`'s `Verifier`, which is why the crate stands a rank
   above the engines that use none.
-- A delivery that was verified has a `name`, a digest of its signing
-  string under a tag of its own, by which an inbox knows one it has seen.
-  Nothing goes into it that no signature covers: an ECDSA signature has a
-  second that holds as well, and the header's `keyId` and `algorithm` are
+- A delivery that carries a `Signature-Input` is read by RFC 9421, with
+  `signature`'s `message`, and one that does not by the draft RFC 9421
+  came of, with its `cavage`. Of RFC 9421's, the first signature the field
+  names is checked; it names its key in `keyid` (`keyless` where it does
+  not) and says when it was made in `created`, which is taken within the
+  window either way, however long its `expires` says it lasts. The
+  inbox's demands are the draft's names, each standing for what RFC 9421
+  calls it: `(request-target)` for `@method` and `@target-uri`, or
+  `@path` and `@query` where the target has one; `host` for
+  `@target-uri` or `@authority`; `date` and `(created)` for `created`;
+  `(expires)` for `expires`; and `Content-Digest`, or a `Digest` covered
+  in its place, for a body. An `alg` names an algorithm an actor's key
+  signs with, or the delivery is refused before any fetch.
+- A delivery that was verified has a `name`, a digest of what its key
+  signed, RFC 9421's signature base or the draft's signing string, under
+  a tag of its own, by which an inbox knows one it has seen. Nothing goes
+  into it that no signature covers: an ECDSA signature has a second that
+  holds as well, and the label, the header's `keyId` and `algorithm` are
   not signed. The actor is left out, as the body names one and its digest
   is signed. It is kept for twice the inbox's window.
-- `outbox` writes a delivery as a request signed through a `Signer`, and
-  reads the inbox's answer as an `Outcome`. `webfinger` (RFC 7033) and
+- `outbox` writes a delivery as a request signed through a `Signer`, by
+  RFC 9421 (`sign_message`, under the label `sig1`, over `@method`,
+  `@target-uri`, `Content-Digest` and `Content-Type`, with `created` and
+  `keyid`) or by the draft (`sign`); where an inbox refuses the one, its
+  sender delivers again signed by the other. It reads the inbox's answer
+  as an `Outcome`. `webfinger` (RFC 7033) and
   `nodeinfo` ask, read and write their documents, each written with its
   members in one fixed order. A `NodeInfo` document is written with the
   server's own metadata after its `nodeName`, in the order given, a name
