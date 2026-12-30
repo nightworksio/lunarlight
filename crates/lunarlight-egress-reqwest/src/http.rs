@@ -3,7 +3,7 @@
 use std::fmt;
 use std::future::ready;
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use lunarlight_egress::outward::literal;
@@ -34,12 +34,17 @@ use crate::tunnel::Tunnels;
 /// judged. A proxy it reaches in the clear is the one `native` read, at
 /// the host and the port it read, told who asks in the words it wrote.
 ///
-/// A request held to addresses gets a client of its own. What a name stands
-/// for is a setting of a client, and so is the pool of open connections, in
-/// which one to an address this request may not reach could be waiting. So
-/// is how long a connection may take to open, which is the request's own
-/// `connect` where it carries one, what the lookup of its name left of the
-/// policy's, and never more than the policy's. The answer is held to the
+/// A request held to addresses is sent with a client of those addresses.
+/// What a name stands for is a setting of a client, and so is the pool of
+/// open connections, so a client whose resolver answers with the addresses
+/// a request is held to, and no others, holds no connection to an address
+/// that request may not reach. So is how long a connection may take to
+/// open, which is the request's own `connect` where it carries one, what
+/// the lookup of its name left of the policy's, and never more than the
+/// policy's; a shorter one is rounded down to its step, as below. The last
+/// 16 such clients are kept, each by its set of addresses and its
+/// step, so the requests a crawl or a sender makes to one host keep their
+/// connections, and none opens one it may not. The answer is held to the
 /// policy's idle and total alone.
 ///
 /// A request held to no address is sent with the one client whose
@@ -67,16 +72,84 @@ pub struct ReqwestHttp {
     cleartext: Vec<reqwest::Proxy>,
     unheld: reqwest::Client,
     /// The clients of the requests held to no address whose `connect` is
-    /// shorter than the policy's, each by that `connect`, the one used last
-    /// at the end. Shared by every clone, as the kept client's connections
-    /// are.
-    shorter: Arc<Mutex<Vec<(Duration, reqwest::Client)>>>,
+    /// shorter than the policy's, each by the step of that `connect`.
+    shorter: Arc<Kept<Duration>>,
+    /// The clients of the requests held to addresses, each by its set of
+    /// addresses, in order, and its step of `connect`.
+    held: Arc<Kept<(Vec<IpAddr>, Duration)>>,
 }
 
 /// How many clients of a shorter `connect` are kept: enough for the few
 /// times a caller asks for, and few enough that a caller asking a new time
 /// each time holds no more than these.
 const SHORTER: usize = 4;
+
+/// How many clients of requests held to addresses are kept: enough for the
+/// hosts a crawl or a sender sends to at once, and few enough that one
+/// that sends to a new host each time holds no more pools than these.
+pub(crate) const HELD: usize = 16;
+
+/// Clients kept by what they were built for, at most `most` of them, the
+/// one used last at the end. Shared by every clone of the adapter, as the
+/// kept client's connections are.
+pub(crate) struct Kept<K> {
+    most: usize,
+    clients: Mutex<Vec<(K, reqwest::Client)>>,
+}
+
+impl<K: PartialEq> Kept<K> {
+    /// None yet, and at most `most`.
+    const fn new(most: usize) -> Self {
+        Self {
+            most,
+            clients: Mutex::new(Vec::new()),
+        }
+    }
+
+    /// The clients kept, held while the guard is.
+    fn clients(&self) -> MutexGuard<'_, Vec<(K, reqwest::Client)>> {
+        self.clients.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The client kept for `key`, now the one used last, or the one `make`
+    /// builds, kept as [`keep`](Self::keep) keeps it. The client is built
+    /// with the lock let go of.
+    fn or_made(
+        &self,
+        key: K,
+        make: impl FnOnce() -> reqwest::Result<reqwest::Client>,
+    ) -> reqwest::Result<reqwest::Client> {
+        let found = used(&mut self.clients(), &key);
+        if let Some(client) = found {
+            return Ok(client);
+        }
+        Ok(self.keep(key, make()?))
+    }
+
+    /// `made`, kept for `key` in place of the client used longest ago; or
+    /// the one another call kept for `key` while `made` was built, which
+    /// is taken instead.
+    pub(crate) fn keep(&self, key: K, made: reqwest::Client) -> reqwest::Client {
+        let mut kept = self.clients();
+        if let Some(client) = used(&mut kept, &key) {
+            return client;
+        }
+        if kept.len() >= self.most {
+            kept.remove(0);
+        }
+        kept.push((key, made.clone()));
+        made
+    }
+
+    /// What each client kept was built for, the one used last at the end.
+    #[cfg(test)]
+    pub(crate) fn keys(&self) -> Vec<K>
+    where
+        K: Clone,
+    {
+        self.clients().iter().map(|(key, _)| key.clone()).collect()
+    }
+}
 
 impl ReqwestHttp {
     /// A client that connects as `policy` says, its proxy taken from the
@@ -126,7 +199,8 @@ impl ReqwestHttp {
             proxies,
             tunnels,
             cleartext,
-            shorter: Arc::default(),
+            shorter: Arc::new(Kept::new(SHORTER)),
+            held: Arc::new(Kept::new(HELD)),
         })
     }
 
@@ -145,40 +219,47 @@ impl ReqwestHttp {
             return Ok(self.unheld.clone());
         }
         let connect = step(connect);
-        let found = used(&mut self.shorter_clients(), connect);
-        if let Some(client) = found {
-            return Ok(client);
-        }
-        let builder = builder(&self.policy, &self.tls).connect_timeout(connect);
-        let made = cleartext_proxied(builder, &self.cleartext).build()?;
-        Ok(self.keep(connect, made))
+        self.shorter.or_made(connect, || {
+            let builder = builder(&self.policy, &self.tls).connect_timeout(connect);
+            cleartext_proxied(builder, &self.cleartext).build()
+        })
     }
 
-    /// `made`, kept for `connect` in place of the client used longest ago;
-    /// or the one another call kept for that time while `made` was built.
-    fn keep(&self, connect: Duration, made: reqwest::Client) -> reqwest::Client {
-        let mut kept = self.shorter_clients();
-        if let Some(client) = used(&mut kept, connect) {
-            return client;
-        }
-        if kept.len() >= SHORTER {
-            kept.remove(0);
-        }
-        kept.push((connect, made.clone()));
-        made
-    }
-
-    /// The clients of a shorter `connect` kept, held while the guard is.
-    fn shorter_clients(&self) -> std::sync::MutexGuard<'_, Vec<(Duration, reqwest::Client)>> {
-        self.shorter.lock().unwrap_or_else(PoisonError::into_inner)
+    /// The client of a request held to `addresses` that may take `connect`
+    /// to open its connection: the one kept for that set of addresses and
+    /// that step of `connect`, or one made and kept in place of the one used
+    /// longest ago. The set is in order, so the same addresses in another
+    /// order find the same client; a client made answers them in the order
+    /// its request was held to them.
+    fn held(&self, addresses: &[IpAddr], connect: Duration) -> reqwest::Result<reqwest::Client> {
+        // Never longer than the policy's, and a shorter one rounded down to
+        // its step, as a request held to no address is.
+        let most = self.policy.connect.get();
+        let connect = if connect >= most { most } else { step(connect) };
+        let mut set = addresses.to_vec();
+        set.sort_unstable();
+        set.dedup();
+        self.held.or_made((set, connect), || {
+            builder(&self.policy, &self.tls)
+                .no_proxy()
+                .connect_timeout(connect)
+                .dns_resolver(Arc::new(Held(addresses.to_vec())))
+                .build()
+        })
     }
 
     /// The times of the clients of a shorter `connect` kept, the one used
     /// last at the end.
     #[cfg(test)]
     pub(crate) fn shorter_kept(&self) -> Vec<Duration> {
-        let kept = self.shorter_clients();
-        kept.iter().map(|(connect, _)| *connect).collect()
+        self.shorter.keys()
+    }
+
+    /// The sets of addresses and the times of the clients of requests held
+    /// to addresses kept, the one used last at the end.
+    #[cfg(test)]
+    pub(crate) fn held_kept(&self) -> Vec<(Vec<IpAddr>, Duration)> {
+        self.held.keys()
     }
 
     /// The client `request`, whose URL reads as `url`, is sent with, or why
@@ -214,11 +295,7 @@ impl ReqwestHttp {
         }
         // Never longer than the policy's, whoever wrote the request's.
         let connect = request.connect_within(self.policy.connect.get());
-        Ok(builder(&self.policy, &self.tls)
-            .no_proxy()
-            .connect_timeout(connect)
-            .dns_resolver(Arc::new(Held(addresses.clone())))
-            .build())
+        Ok(self.held(addresses, connect))
     }
 }
 
@@ -283,9 +360,9 @@ fn cleartext(proxies: &Proxies, via: &Proxied) -> Result<reqwest::Proxy, BuildEr
     Ok(proxy.custom_http_auth(told))
 }
 
-/// The client of `kept` for `connect`, now the one used last, where one is.
-fn used(kept: &mut Vec<(Duration, reqwest::Client)>, connect: Duration) -> Option<reqwest::Client> {
-    let at = kept.iter().position(|(held, _)| *held == connect)?;
+/// The client of `kept` for `key`, now the one used last, where one is.
+fn used<K: PartialEq>(kept: &mut Vec<(K, reqwest::Client)>, key: &K) -> Option<reqwest::Client> {
+    let at = kept.iter().position(|(held, _)| held == key)?;
     let used = kept.remove(at);
     let client = used.1.clone();
     kept.push(used);

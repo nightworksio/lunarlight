@@ -27,6 +27,13 @@ A proxy reached in the clear is reqwest's to reach, and is told who asks
 only where the policy sends proxy credentials in the clear: `native`
 refuses one whose URL carries a user otherwise.
 
+Under the standard policy each request is held to the addresses its
+host was checked to stand for, and is sent with a client whose resolver
+answers those alone, so no pool holds a connection elsewhere. The last
+sixteen such clients are kept, each by its set of addresses and the
+time its connection may take, so a crawl or a sender of many requests
+to one host keeps its connections rather than opening one each time.
+
 ## Filling the port
 
 A function that calls another service takes the port, and the

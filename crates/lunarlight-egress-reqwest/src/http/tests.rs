@@ -947,10 +947,69 @@ async fn a_client_built_while_another_call_kept_one_for_the_same_time_gives_way(
     assert_eq!(response.text().await.unwrap(), "ok");
     // Built by a call that raced the first, and kept by none.
     let raced = builder(&client.policy, &client.tls).build().unwrap();
-    let given = client.keep(connect, raced);
+    let given = client.shorter.keep(connect, raced);
     let response = given.get(&url).send().await.unwrap();
     assert_eq!(response.text().await.unwrap(), "ok");
     // The first call's client, and its connection.
     assert_eq!(client.shorter_kept(), [connect]);
     assert_eq!(accepted.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn requests_held_to_the_same_addresses_keep_their_connections() {
+    let client = http(Policy::STANDARD);
+    let (port, accepted) = keeping().await;
+    let url = format!("http://service.invalid:{port}/");
+    let policy = Policy::STANDARD.connect.get();
+    // The same set in another order, or with an address twice, is the same
+    // client, and its one connection. The client made first answers in its
+    // request's order, so this machine is tried first.
+    let other = IpAddr::from([127, 0, 0, 2]);
+    for addresses in [
+        [HERE, other, other],
+        [other, HERE, HERE],
+        [HERE, other, HERE],
+    ] {
+        assert_eq!(body_of(&client, held(&url, &addresses)).await, "ok");
+    }
+    assert_eq!(accepted.load(Ordering::SeqCst), 1);
+    assert_eq!(client.held_kept(), [(vec![HERE, other], policy)]);
+    // Another set of addresses is another client, and a connection of its
+    // own: no pool holds one its requests may not reach.
+    assert_eq!(body_of(&client, held(&url, &[HERE])).await, "ok");
+    assert_eq!(accepted.load(Ordering::SeqCst), 2);
+    let kept = [(vec![HERE, other], policy), (vec![HERE], policy)];
+    assert_eq!(client.held_kept(), kept);
+}
+
+#[test]
+fn a_held_client_is_kept_by_its_set_of_addresses_and_its_step_of_connect() {
+    let client = http(Policy::STANDARD);
+    let policy = Policy::STANDARD.connect.get();
+    let (a, b) = (IpAddr::from([192, 0, 2, 1]), IpAddr::from([192, 0, 2, 2]));
+    client.held(&[b, a, b], policy).unwrap();
+    client.held(&[a, b], policy * 2).unwrap();
+    // What a deadline leaves, a little less each time: one step, rounded
+    // down, and the policy's own never rounded.
+    client.held(&[a], Duration::from_micros(3_987_400)).unwrap();
+    client.held(&[a], Duration::from_micros(3_941_000)).unwrap();
+    let step = Duration::from_millis(3_584);
+    assert_eq!(client.held_kept(), [(vec![a, b], policy), (vec![a], step)]);
+}
+
+#[test]
+fn no_more_held_clients_are_kept_than_a_few_and_the_one_used_longest_ago_goes() {
+    let client = http(Policy::STANDARD);
+    let connect = Policy::STANDARD.connect.get();
+    let at = |last: u8| vec![IpAddr::from([192, 0, 2, last])];
+    for last in 0..16 {
+        client.held(&at(last), connect).unwrap();
+    }
+    // The first is used again before a seventeenth comes, so the second goes.
+    client.held(&at(0), connect).unwrap();
+    client.held(&at(16), connect).unwrap();
+    let kept: Vec<_> = client.held_kept().into_iter().map(|(set, _)| set).collect();
+    let expected: Vec<_> = (2..16).chain([0, 16]).map(at).collect();
+    assert_eq!(HELD, 16);
+    assert_eq!(kept, expected);
 }
