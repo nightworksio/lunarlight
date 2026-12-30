@@ -54,3 +54,28 @@ def test_a_text_whose_read_ends_in_white_space_keeps_its_last_word(space: str) -
 def test_a_text_read_whole_keeps_its_last_word() -> None:
     ended = f"refused https://ana:{'x' * 900}@host.example tail"
     assert excerpt(ended, 256) == f"refused https://{REDACTED}@host.example tail"
+
+
+TOKEN = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl"
+
+
+@pytest.mark.parametrize(
+    ("line", "shown"),
+    [
+        (f"cookie session-{TOKEN}", f"cookie session-{REDACTED}"),
+        (f"my_app-session_{TOKEN}", f"my_app-session_{REDACTED}"),
+        (f"a_b-c_d-{TOKEN}", f"a_b-c_d-{TOKEN}"),
+        ("{\\u0022jwt\\u0022:\\u0022" + TOKEN + "\\u0022}", "{\\u0022jwt\\u0022:\\u0022" + REDACTED + "\\u0022}"),
+        (f"\\u002{TOKEN}", f"\\u002{TOKEN}"),
+        (f"x1234{TOKEN}", f"x1234{TOKEN}"),
+    ],
+)
+def test_a_jwt_behind_a_glued_name_or_a_json_escape_is_withheld(line: str, shown: str) -> None:
+    assert withheld(line) == shown
+
+
+def test_starts_of_a_token_glued_one_to_the_next_are_read_once() -> None:
+    glued = "-eyJ_eyJ" * 25_000
+    assert withheld(glued) == glued
+    named = "a-eyJhbGciOiIifQ" * 12_500 + ".eyJ"
+    assert withheld(named) == named
