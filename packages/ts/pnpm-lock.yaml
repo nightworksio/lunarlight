@@ -472,6 +472,9 @@ importers:
       '@nightworksio/lunarlight-said':
         specifier: workspace:^
         version: link:../said
+      '@nightworksio/lunarlight-url':
+        specifier: workspace:^
+        version: link:../url
 
   crypto:
     dependencies:

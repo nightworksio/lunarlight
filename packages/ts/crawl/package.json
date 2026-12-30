@@ -31,6 +31,7 @@
     "@nightworksio/lunarlight-bytes": "workspace:^",
     "@nightworksio/lunarlight-encoding": "workspace:^",
     "@nightworksio/lunarlight-lines": "workspace:^",
-    "@nightworksio/lunarlight-said": "workspace:^"
+    "@nightworksio/lunarlight-said": "workspace:^",
+    "@nightworksio/lunarlight-url": "workspace:^"
   }
 }
