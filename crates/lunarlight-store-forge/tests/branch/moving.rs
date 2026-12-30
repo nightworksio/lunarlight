@@ -108,11 +108,11 @@ async fn a_move_and_an_import_read_the_tree_of_what_their_keys_share_alone() {
 #[tokio::test]
 async fn a_move_leaves_a_key_and_an_old_file_that_became_longer_than_is_read() {
     for forge in FORGES {
-        let repository = within(&repository(forge, 100), 40_000);
+        let repository = within(&repository(forge, 100), 100_000);
         let model = Model::new(&repository);
         let kv = store(&model, repository);
         let moves = kept(&model, 2);
-        model.put(&new_of(0), &vec![b'x'; 40_000]);
+        model.put(&new_of(0), &vec![b'x'; 100_000]);
         let answers = kv.moving(moves.clone()).await.unwrap();
         assert_eq!(answers[0], Moved::Other, "{forge:?}");
         assert!(model.file(&old_of(0)).is_some(), "{forge:?}");
@@ -120,7 +120,7 @@ async fn a_move_leaves_a_key_and_an_old_file_that_became_longer_than_is_read() {
         for planted in ["100644", "120000"] {
             model.put(
                 &old_of(1),
-                &vec![b'x'; if planted == "100644" { 40_000 } else { 4 }],
+                &vec![b'x'; if planted == "100644" { 100_000 } else { 4 }],
             );
             model.mode(&old_of(1), planted);
             let again = kv.moving(moves[1..].to_vec()).await.unwrap_err();

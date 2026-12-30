@@ -69,8 +69,9 @@
 //!
 //! A file longer than an answer is read within is one of those, so none that
 //! is planted at a key's path keeps the rest from being listed; and a value
-//! that could not be read back for its length is refused before it is
-//! written.
+//! that could not be read back for its length at the longest path a key has
+//! is refused before it is written, whatever its own key: `most_value` says
+//! how long that is under the API's limits, about 5.9 MB at their default.
 //!
 //! A write on a branch that is not there is refused, and [`NoBranch`] tells
 //! it from every other refusal: also where the store makes its branch, and
