@@ -1,10 +1,11 @@
-//! Why an offset or a position has no answer.
+//! Why an offset or a position has no answer, or a range no text.
 
 use lunarlight_said::Sentence;
 
 use crate::messages;
 
-/// Why an offset has no position, or a position no offset.
+/// Why an offset has no position, a position no offset, or a range of a
+/// text names no part of it.
 ///
 /// Each holds numbers and nothing of the text, so any of them may be
 /// printed.
@@ -42,6 +43,15 @@ pub enum Error {
         /// The column asked for.
         column: usize,
     },
+    /// A range comes before what it follows: it ends, at `start`, before it
+    /// starts, at `after`, or it starts, at `start`, before the range
+    /// before it does, at `after`.
+    OutOfOrder {
+        /// The byte that comes too early.
+        start: usize,
+        /// The byte it follows.
+        after: usize,
+    },
 }
 
 impl Error {
@@ -54,6 +64,7 @@ impl Error {
             Self::InsideCharacter { .. } => "inside_character",
             Self::NoLine { .. } => "no_line",
             Self::NoColumn { .. } => "no_column",
+            Self::OutOfOrder { .. } => "out_of_order",
         }
     }
 }
@@ -68,6 +79,7 @@ impl Error {
             Self::InsideCharacter { start } => messages::place_inside_character(start),
             Self::NoLine { line, lines } => messages::place_no_line(line, lines),
             Self::NoColumn { line, column } => messages::place_no_column(line, column),
+            Self::OutOfOrder { start, after } => messages::place_out_of_order(start, after),
         }
     }
 }
@@ -113,6 +125,11 @@ mod tests {
                 Error::NoColumn { line: 2, column: 0 },
                 "no_column",
                 "line 2 has no column 0",
+            ),
+            (
+                Error::OutOfOrder { start: 1, after: 4 },
+                "out_of_order",
+                "byte 1 comes before byte 4, which it follows",
             ),
         ];
         for (error, name, message) in errors {
