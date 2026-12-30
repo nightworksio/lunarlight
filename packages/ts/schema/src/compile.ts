@@ -3,6 +3,7 @@
 
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 import { type Document, JsonError, type Node, Pointer, parse } from '@nightworksio/lunarlight-json';
+import { append } from '@nightworksio/lunarlight-shared';
 
 import { checked, checkedEvery, type Every, type Failure } from './check.ts';
 import { type Kind, type Past, SchemaError } from './error.ts';
@@ -562,7 +563,7 @@ class Reader {
             keywords[key] = textOf(member);
         } else if (isOf(ALL_IN_PLACE, key)) {
             keywords[key] = this.#ids(member);
-            keywords.inPlace.push(...keywords[key]);
+            append(keywords.inPlace, keywords[key]);
         } else if (inPlace === undefined) {
             this.#own(key, member);
         } else {
@@ -623,7 +624,10 @@ class Reader {
                 return;
             case 'dependentSchemas':
                 keywords.dependentSchemas = this.#schemas(member);
-                keywords.inPlace.push(...keywords.dependentSchemas.map(([, id]) => id));
+                append(
+                    keywords.inPlace,
+                    keywords.dependentSchemas.map(([, id]) => id),
+                );
                 return;
             case '$defs':
                 keywords.definitions = this.#schemas(member);
