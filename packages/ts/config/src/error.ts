@@ -8,7 +8,7 @@ import {
     utf8,
 } from '@nightworksio/lunarlight-shared';
 import type { JsonError } from '@nightworksio/lunarlight-json';
-import { Message, type Said, type Says, messageOf } from '@nightworksio/lunarlight-said';
+import { KindedError, Message, type Says, messageOf } from '@nightworksio/lunarlight-said';
 import { TomlError } from '@nightworksio/lunarlight-toml';
 import type { YamlError } from '@nightworksio/lunarlight-yaml';
 
@@ -89,14 +89,14 @@ const SAID: Readonly<Record<Exclude<Reason, Named>, (limit: number) => Message>>
  * so the message does not write it: the caller that shows it to the file's author asks for it, as
  * its steps or, with `withPath`, in the message.
  */
-export class ConfigError extends Error implements Says {
+export class ConfigError extends KindedError<string> {
     override readonly name = 'ConfigError';
     readonly reason: Reason;
     /**
      * Its reason's name, the word a vector expects, the same in every language. A refusal of the
      * YAML is named as the yaml package names it, and one of the TOML or the JSON as its package does.
      */
-    readonly kind: string;
+    declare readonly kind: string;
     /** The byte it is at, where the file is the reason: where it passes a bound, or what YAML names. */
     readonly at: number | undefined;
     /** The line that byte is on, from 1. */
@@ -128,8 +128,6 @@ export class ConfigError extends Error implements Says {
      * refusal and a program's of a setting carry their reason's. Nothing for any other error.
      */
     readonly fix: string | undefined;
-    /** What it says, in no language. */
-    readonly said: Said;
     /** What is wrong, without its place. */
     readonly #fault: Message;
 
@@ -147,11 +145,9 @@ export class ConfigError extends Error implements Says {
         const fault = named ?? SAID[reason as Exclude<Reason, Named>](limit ?? 0);
         const message =
             place === undefined ? fault : messages.placed(place.line, place.column, fault);
-        super(message.english);
-        this.said = message.said;
+        super(reason, message);
         this.#fault = fault;
         this.reason = reason;
-        this.kind = reason;
         this.at = place?.at;
         this.line = place?.line;
         this.column = place?.column;
