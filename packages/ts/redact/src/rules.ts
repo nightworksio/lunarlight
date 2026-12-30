@@ -1,6 +1,13 @@
 // Where in a text the rules match, and writing it without what they matched.
 
-import { debugQuoted, isWellFormed, joined, same, utf8 } from '@nightworksio/lunarlight-shared';
+import {
+    append,
+    debugQuoted,
+    isWellFormed,
+    joined,
+    same,
+    utf8,
+} from '@nightworksio/lunarlight-shared';
 
 import {
     type Open,
@@ -478,9 +485,7 @@ export class Rules {
             }
             const floor = this.#read(text, [from, until], carried, unread, cut, spans);
             const [wall = text.length] = apart.find(([start]) => start >= until) ?? [];
-            for (const span of this.#endsAfter(text, floor, [until, wall], unread, looked)) {
-                spans.push(span);
-            }
+            append(spans, this.#endsAfter(text, floor, [until, wall], unread, looked));
         }
         return [
             ...this.#spare(text, spans),
@@ -1180,9 +1185,7 @@ function wholeLines(text: Uint8Array, spans: readonly Span[]): Span[] {
         }
         const found = sorted.slice(first, next);
         const span = found.find(({ order }) => order !== MARKER);
-        for (const kept of span ? [{ start, end, order: span.order, part: true }] : found) {
-            whole.push(kept);
-        }
+        append(whole, span ? [{ start, end, order: span.order, part: true }] : found);
     }
     return whole;
 }
