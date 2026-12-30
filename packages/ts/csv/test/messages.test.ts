@@ -38,12 +38,6 @@ test.each([
     ],
     [messages.kindCellTooLong(), 'a cell is longer than is read', 'csv.kind.cell_too_long', {}],
     [
-        messages.partAt(within, 2),
-        'within, at byte 2',
-        'csv.part.at',
-        { what: { id: 'acme.within', arguments: {} }, at: 2 },
-    ],
-    [
         messages.partBytes(within, 1),
         'within, which is 1 byte',
         'csv.part.bytes',

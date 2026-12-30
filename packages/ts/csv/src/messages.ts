@@ -45,14 +45,6 @@ export function kindCellTooLong(): said.Message {
     return new said.Message('csv.kind.cell_too_long', 'a cell is longer than is read');
 }
 
-/** What is one of the messages under `kind`. The bytes are those of the file, counted from 0. */
-export function partAt(what: said.Message, at: number | bigint): said.Message {
-    return new said.Message('csv.part.at', `${what.english}, at byte ${at}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('at', said.whole(at)),
-    ]);
-}
-
 /** What is one of the messages under `kind`. The number is the most that is read. */
 export function partBytes(what: said.Message, most: number | bigint): said.Message {
     const given = [
