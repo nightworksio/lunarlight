@@ -1,5 +1,7 @@
 // The rules of a robots.txt that apply to one crawler, and what they say of a path.
 
+import { largest } from '@nightworksio/lunarlight-shared';
+
 import { type Group, isStar, names } from './group.ts';
 import { encoded, matches, type Steps } from './path.ts';
 import type { Robots, Rule } from './robots.ts';
@@ -88,7 +90,7 @@ export class Agent {
         const delays = this.#groups.flatMap((group) =>
             group.delay === undefined ? [] : [group.delay],
         );
-        this.crawlDelay = delays.length === 0 ? undefined : Math.max(...delays);
+        this.crawlDelay = delays.length === 0 ? undefined : largest(delays);
     }
 
     /**
