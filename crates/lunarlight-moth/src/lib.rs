@@ -698,7 +698,6 @@ pub use incoming::Incoming;
 #[cfg(feature = "schedule")]
 pub use jobs::{Fired, JobError, LOOK_EVERY, next_look};
 pub use json::Json;
-pub use keyed::Keyed;
 pub use later::{Busy, Later, Leave, Place, Undone, Unfinished};
 #[cfg(feature = "limit")]
 pub use limit::{Fails, RateLimits};
@@ -711,6 +710,10 @@ pub use log::{
 /// naming the crate itself.
 #[cfg(feature = "health")]
 pub use lunarlight_doctor as doctor;
+/// Whether each request to a route names an `Idempotency-Key`, as
+/// [`App::keyed`] answers: `lunarlight-http`'s, which a description of the
+/// route reads too.
+pub use lunarlight_http::Keyed;
 pub use method::method_name;
 pub use nonce::NonceUndrawn;
 #[cfg(feature = "compression")]

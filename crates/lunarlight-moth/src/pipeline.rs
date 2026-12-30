@@ -11,7 +11,7 @@ use http::request::Parts;
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
 use lunarlight_clock::Timestamp;
 use lunarlight_http::multipart::Limits as MultipartLimits;
-use lunarlight_http::{PathTemplate, SecurityHeaders, media};
+use lunarlight_http::{Keyed, PathTemplate, SecurityHeaders, media};
 use lunarlight_json::Limits as JsonLimits;
 #[cfg(feature = "problem")]
 use lunarlight_problem::{Problem, Rfc9457, Wire};
@@ -22,7 +22,6 @@ use crate::document;
 use crate::group::Going;
 use crate::held;
 use crate::ids::{Ids, RequestId};
-use crate::keyed::Keyed;
 use crate::log::{Level, LogField, Logger, Logs, field};
 use crate::method::method_name;
 #[cfg(feature = "compression")]

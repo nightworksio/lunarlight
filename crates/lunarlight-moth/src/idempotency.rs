@@ -10,7 +10,7 @@ use http::header::{CACHE_CONTROL, HeaderName, RETRY_AFTER};
 use http::{HeaderMap, HeaderValue, StatusCode};
 use lunarlight_clock::Clock;
 use lunarlight_http::idempotency::HEADER;
-use lunarlight_http::{Headers, IdempotencyKey};
+use lunarlight_http::{Headers, IdempotencyKey, Keyed};
 use lunarlight_port::Boxed;
 use lunarlight_rand::Random;
 use lunarlight_said::Sentence;
@@ -23,7 +23,6 @@ use crate::extract::Extract;
 use crate::feature::FeatureRefusal;
 use crate::handler::Answering;
 use crate::incoming::Incoming;
-use crate::keyed::Keyed;
 use crate::messages;
 #[cfg(feature = "compression")]
 use crate::packed::left_plain;
