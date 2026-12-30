@@ -150,6 +150,7 @@ class Landed(unittest.TestCase):
             ("php.yml", "extension / mutants", " php"), ("php.yml", "package / mutants", " php"),
             ("php.yml", "php-ext 8.5 zts", " php-platforms"),
             ("python.yml", "python-features", " python"), ("python.yml", "native / mutants", " python"),
+            ("python.yml", "python-mutants 3", " python"), ("python.yml", "python-coverage", " python"),
             ("python.yml", "wheel macos-arm64", " wheels"),
         ]:
             with self.subTest(job=job):
@@ -192,7 +193,8 @@ class Table(unittest.TestCase):
     NAMES = {"standalone": "standalone lunarlight-moth-fastly",
              "standalone-mutants": "standalone-mutants lunarlight-moth-fastly", "alone": "alone on host",
              "php-ext": "php-ext 8.4", "php-ext-macos": "php-ext 8.4 macos", "php-ext-zts": "php-ext 8.4 zts",
-             "php-ext-features": "php-ext features", "wheels": "wheel windows-x64"}
+             "php-ext-features": "php-ext features", "wheels": "wheel windows-x64",
+             "python-mutants": "python-mutants 0"}
     CALLS = {"rust": ["smoke", "supply-chain", "test", "coverage", "mutants", "vectors"], "ts": ["test", "mutants"],
              "extension": ["coverage", "mutants"], "package": ["coverage", "mutants"],
              "native": ["coverage", "mutants"],
