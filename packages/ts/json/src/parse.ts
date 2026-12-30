@@ -24,6 +24,7 @@ import {
 import type { Step } from './edit.ts';
 import { JsonError, type Reason } from './error.ts';
 import { Marks } from './marks.ts';
+import { step } from './new.ts';
 import type { Layout } from './style.ts';
 
 /** The most bytes a text may be by default: a megabyte, as in Rust. */
@@ -111,9 +112,15 @@ interface Slot {
  * `text` read as one JSON value, its spans counted in the bytes of its UTF-8. A byte order mark at
  * its start is passed over. It throws a {@link JsonError} where the text is longer or deeper than
  * `limits`, or is not JSON. What an edit adds where the text shows no layout of its own is laid out
- * as `layout` says.
+ * as `layout` says, and a layout whose indent is wider than `MOST_INDENT` spaces is refused as
+ * `too_wide` before the text is read.
  */
 export function parse(text: string, limits: Limits = new Limits(), layout: Layout = {}): Document {
+    // A layout past what an indent may be is refused before the text is read, as the Rust crate
+    // refuses it before it has options to read with.
+    if (layout.indent !== undefined) {
+        step(layout.indent);
+    }
     const most = limits.mostBytes();
     // A text past the bound is not encoded whole. Each character is at least one byte, so the byte
     // at the bound is within one character more than the bound counts bytes, and that character is

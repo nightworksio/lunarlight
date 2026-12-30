@@ -9,19 +9,21 @@ import type { Edits } from './edits.ts';
 import { JsonError } from './error.ts';
 import { Live } from './live.ts';
 import type { Marks } from './marks.ts';
-import type { NewValue } from './new.ts';
+import { type NewValue, spelled } from './new.ts';
 import type { Limits } from './parse.ts';
 import type { Layout } from './style.ts';
 
 /**
  * A number, as it is written: `3600`, `3.5` and `1e3` say different things to a reader that wants
- * a whole number, and a double would lose the difference.
+ * a whole number, and a double would lose the difference. As an id of a JSON-RPC call it is
+ * written as it is, so it is read where it is made, as the Rust crate's `Id::number` reads it.
  */
 export class JsonNumber {
     readonly written: string;
 
+    /** @throws {JsonError} `spelling` where JSON does not spell a number so */
     constructor(written: string) {
-        this.written = written;
+        this.written = spelled(written);
     }
 
     /** Nothing: what it is is its class, and what it says is not shown. */

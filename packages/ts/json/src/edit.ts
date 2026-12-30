@@ -34,9 +34,6 @@ import { line, type Style } from './style.ts';
 /** A step of a path: a member's key, or an element's index. */
 export type Step = string | number;
 
-/** A number as JSON spells one, and nothing else. */
-const NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
-
 /** An edit: the bytes it replaces of the text it is planned on, and what makes it in that text. */
 export interface Planned {
     readonly edits: Edits;
@@ -331,10 +328,7 @@ export class Planner {
      * document, and a raw value's inside is the only layout it keeps.
      */
     #check(value: NewValue, around: number, at: Value): void {
-        const { depth, spelled, raw } = measure(value);
-        if (!spelled) {
-            throw this.#refused('spelling', at);
-        }
+        const { depth, raw } = measure(value);
         const { limits } = this.#live;
         const limit = limits.mostDepth();
         if (around + depth > limit) {
@@ -436,25 +430,19 @@ function same({ inner }: Value, value: NewValue): boolean {
 }
 
 /**
- * How deep `value` nests, whether each of its numbers is spelled as JSON spells one, and the raw
- * values in it, each with how many arrays and objects of it are around it.
+ * How deep `value` nests, and the raw values in it, each with how many arrays and objects of it are
+ * around it. Its numbers were read where they were made.
  *
  * The value is the caller's, and may nest as deep as it likes, so it is walked with a list of what
  * is left rather than a call for each level.
  */
-function measure(value: NewValue): {
-    depth: number;
-    spelled: boolean;
-    raw: [string, number][];
-} {
-    const measured = { depth: 0, spelled: true, raw: [] as [string, number][] };
+function measure(value: NewValue): { depth: number; raw: [string, number][] } {
+    const measured = { depth: 0, raw: [] as [string, number][] };
     const pending: [NewValue, number][] = [[value, 0]];
     for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
         const [one, depth] = next;
         const held = NewValue.held(one);
-        if (held.kind === 'number') {
-            measured.spelled &&= NUMBER.test(held.text);
-        } else if (held.kind === 'raw') {
+        if (held.kind === 'raw') {
             measured.raw.push([held.text, depth]);
         } else if (held.kind === 'array' || held.kind === 'object') {
             measured.depth = Math.max(measured.depth, depth + 1);

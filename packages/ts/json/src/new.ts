@@ -3,13 +3,58 @@
 
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
+import { JsonError } from './error.ts';
 import { Style } from './style.ts';
 
 /**
  * What each level of a value written over lines is indented by, as the Rust crate's `Indent` is:
- * a whole number of spaces, or a tab.
+ * a whole number of spaces, at most {@link MOST_INDENT}, or a tab.
  */
 export type Indent = number | 'tab';
+
+/**
+ * The most spaces an {@link Indent} is, as the Rust crate's `MOST_INDENT` is: what a level of a
+ * file kept by hand is indented by is two, four or eight, and an indent read from a settings file
+ * or an editor's options is refused past it rather than written.
+ */
+export const MOST_INDENT = 16;
+
+/** A number as JSON spells one, and nothing else. */
+const NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
+
+/**
+ * `written`, where JSON spells a number so.
+ *
+ * @throws {JsonError} `spelling` where it does not, on the first line
+ * @internal
+ */
+export function spelled(written: string): string {
+    if (!NUMBER.test(written)) {
+        throw new JsonError('spelling', 1, 0);
+    }
+    return written;
+}
+
+/**
+ * What one level of `indent` is.
+ *
+ * @throws {JsonError} `too_wide` for more than {@link MOST_INDENT} spaces, as the Rust crate's
+ *     `Indent::spaces` refuses them
+ * @throws {RangeError} for a number of spaces that is not a whole one from 0
+ * @internal
+ */
+export function step(indent: Indent): string {
+    if (indent === 'tab') {
+        return '\t';
+    }
+    if (!Number.isInteger(indent) || indent < 0) {
+        throw new RangeError('an indent is a whole number of spaces from 0, or a tab');
+    }
+    if (indent > MOST_INDENT) {
+        throw new JsonError('too_wide', 1, 0, MOST_INDENT);
+    }
+    return ' '.repeat(indent);
+}
 
 /** How each line of a value written over lines ends, as the Rust crate's `LineEnd` says. */
 export type LineEnd = 'lf' | 'crlf';
@@ -31,6 +76,9 @@ export type Held =
  * string, an array, an object whose members keep their order and a key given twice, or a value
  * written as JSON already. Its JSON and what Node's inspector prints show its kind alone: it may be
  * a credential on its way into a file.
+ *
+ * A number is read where it is made, so a text handed over as a number is one number and nothing
+ * more: none adds members of its own to a document or an envelope.
  */
 export class NewValue {
     readonly #held: Held;
@@ -58,9 +106,14 @@ export class NewValue {
         return new NewValue({ kind: 'bool', value });
     }
 
-    /** A number, as it is to be written: `-0`, `12`, `1.50`, `6.02e23`. */
+    /**
+     * A number, as it is to be written: `-0`, `12`, `1.50`, `6.02e23`.
+     *
+     * @throws {JsonError} `spelling` where JSON does not spell a number so, as the Rust crate's
+     *     `New::number` refuses it
+     */
     static number(written: string): NewValue {
-        return new NewValue({ kind: 'number', text: written });
+        return new NewValue({ kind: 'number', text: spelled(written) });
     }
 
     /** A string, as it reads. */
@@ -83,7 +136,11 @@ export class NewValue {
         return new NewValue({ kind: 'object', members: [...members] });
     }
 
-    /** A value written as JSON already, put in as it is. */
+    /**
+     * A value written as JSON already, put in as it is, as the Rust crate's `New::Raw` is: it is
+     * not read where it is made, so it is for text the caller wrote as JSON itself. An edit reads
+     * it before it writes it; {@link compact} and {@link indented} write it unread.
+     */
     static raw(text: string): NewValue {
         return new NewValue({ kind: 'raw', text });
     }
@@ -111,6 +168,9 @@ export class NewValue {
      *
      * The values are walked with a list of their own, as {@link compact} walks them, so no depth
      * reaches the stack.
+     *
+     * @throws {JsonError} `too_wide` for an indent of more than {@link MOST_INDENT} spaces
+     * @throws {RangeError} for one that is not a whole number of spaces from 0
      */
     indented(indent: Indent = 2, lineEnd: LineEnd = 'lf'): string {
         return Style.indented(indent, lineEnd).spell(this);
