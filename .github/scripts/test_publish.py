@@ -219,6 +219,12 @@ class Mirror(Scratch):
 
     def test_only_a_repository_of_a_package_is_written(self):
         self.assertEqual(self.mirrored("0.1.0", "lunarlight").returncode, 2)
+        for repository in ("lunarlight-go", "lunarlight-php", "ext-lunarlight"):
+            with self.subTest(repository=repository):
+                self.git("init", "--quiet", "--bare", "--initial-branch=main", self.top / f"{repository}.git")
+                ran = self.mirrored("v0.1.0", repository)
+                self.assertEqual(ran.returncode, 0, ran.stderr)
+                self.assertIn(f"{repository} is written at v0.1.0", ran.stdout)
 
 
 class Attach(Scratch):

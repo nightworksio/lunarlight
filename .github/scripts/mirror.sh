@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Writes a package into the repository of its own that it is published from,
-# as one commit on main and its tag: a Go module and a SwiftPM package are
-# each read at a tag of a repository that holds nothing else.
+# as one commit on main and its tag: a Go module, a SwiftPM package and a
+# Composer package (the PHP library, lunarlight-php, and the extension PIE
+# installs, ext-lunarlight) are each read at a tag of a repository that
+# holds nothing else, with its manifest at the root.
 #
-# usage: mirror.sh <directory> <lunarlight-go|lunarlight-swift> <tag>
+# usage: mirror.sh <directory> <lunarlight-go|lunarlight-swift|lunarlight-php|ext-lunarlight> <tag>
 #
 # KEY is a deploy key of that repository alone, which ssh reads from a file
 # only this user may. Main and the tag are pushed together or not at all. A
@@ -14,12 +16,12 @@
 # With DRY_RUN=1 it says what it would write, and needs no key.
 set -euo pipefail
 
-usage="usage: mirror.sh <directory> <lunarlight-go|lunarlight-swift> <tag>"
+usage="usage: mirror.sh <directory> <lunarlight-go|lunarlight-swift|lunarlight-php|ext-lunarlight> <tag>"
 from="$(cd "${1:?$usage}" && pwd)"
 repository="${2:?$usage}"
 tag="${3:?$usage}"
 case "$repository" in
-  lunarlight-go | lunarlight-swift) ;;
+  lunarlight-go | lunarlight-swift | lunarlight-php | ext-lunarlight) ;;
   *)
     echo "mirror: ${repository} is no repository a package is published from" >&2
     exit 2
