@@ -272,6 +272,19 @@ P9.96 and P9.100. Before P10.18: P9.97.
       body. `moth-workers`, `moth-spin` and `moth-lambda` are written over it.
       A guide's page has a host of one's own whole, which the core's tests ask
       the hosts' suite. It adds no host crate and no dependency.
+- [ ] **P10.105 A plain `wasi:http` host.** (M) `moth-wasi`: a component of
+      `wasi:http`'s proxy world that imports its incoming handler, its
+      outgoing handler, `wasi:cli`'s environment and `wasi:filesystem`'s
+      preopened directories, where a configuration and its files are read,
+      and nothing of Spin's: no database, key-value store or cron, and no
+      scheduled entry. The answer is sent and its body finished, and then the
+      application's work after it is done before the handler returns. A body
+      is read to the limit and one byte more, `400` where it cannot be read,
+      and a request with no `Host` gains one of its authority. It passes the
+      hosts' suite as `wasmtime serve` serves it, with `clients: false`. What
+      it shares with `moth-spin` is `moth-wasi-http`, a shared host crate below
+      both, so that no host names another, and its outbound HTTP is
+      `egress-wasi`'s, which has nothing of Spin's.
 
 ## Adoption
 
