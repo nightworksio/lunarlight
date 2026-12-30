@@ -121,9 +121,9 @@ impl Kind {
 impl Kind {
     /// What is wrong, without where or how much: `a line is longer than is
     /// read`.
-    const fn message(self) -> Message<'static> {
+    fn message(self) -> Message<'static> {
         match self {
-            Self::TooLarge { .. } => messages::kind_too_large(),
+            Self::TooLarge { .. } => lunarlight_said::refused::file_too_large().into(),
             Self::LineTooLong { .. } => messages::kind_line_too_long(),
             Self::TooManyComponents { .. } => messages::kind_too_many_components(),
             Self::TooManyProperties { .. } => messages::kind_too_many_properties(),
