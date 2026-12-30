@@ -171,8 +171,7 @@ interface redact {
 
   /// A way a text carries a value.
   enum spelling {
-    written, url, form, form-spaced, json, base64, base64-unpadded, base64url,
-    base64url-unpadded,
+    written, base64, base64-unpadded, base64url, base64url-unpadded,
   }
 
   /// The names of the shapes that ship, in their order.

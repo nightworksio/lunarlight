@@ -37,10 +37,6 @@ impl From<Failed> for Failure {
 const fn name(spelling: Spelling) -> &'static str {
     match spelling {
         Spelling::Written => "written",
-        Spelling::Url => "url",
-        Spelling::Form => "form",
-        Spelling::FormSpaced => "form_spaced",
-        Spelling::Json => "json",
         Spelling::Base64 => "base64",
         Spelling::Base64Unpadded => "base64_unpadded",
         Spelling::Base64url => "base64url",

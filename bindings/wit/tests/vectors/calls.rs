@@ -169,10 +169,6 @@ fn a_secret_is_spelled_as_it_is_asked() {
     let held = secret::Secret::of_text(value, None);
     for (spelling, name) in [
         (redact::Spelling::Written, "written"),
-        (redact::Spelling::Url, "url"),
-        (redact::Spelling::Form, "form"),
-        (redact::Spelling::FormSpaced, "form_spaced"),
-        (redact::Spelling::Json, "json"),
         (redact::Spelling::Base64, "base64"),
         (redact::Spelling::Base64Unpadded, "base64_unpadded"),
         (redact::Spelling::Base64url, "base64url"),
