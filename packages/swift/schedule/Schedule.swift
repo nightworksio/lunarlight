@@ -2,8 +2,8 @@ import CLunarlight
 import Foundation
 import Lunarlight
 
-/// A cron expression of five fields, or `@hourly`, `@daily`, `@weekly` or
-/// `@monthly`.
+/// A cron expression of five fields, or `@hourly`, `@daily`, `@midnight`,
+/// `@weekly`, `@monthly`, `@yearly` or `@annually`.
 public struct Cron: Sendable, Hashable, CustomStringConvertible {
     /// The expression, as it was given.
     public let description: String
