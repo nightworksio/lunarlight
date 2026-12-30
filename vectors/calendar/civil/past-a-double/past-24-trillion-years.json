@@ -1,0 +1,16 @@
+{
+  "component": "calendar",
+  "case": "civil/past-a-double/past-24-trillion-years",
+  "input": {
+    "days": [
+      9007199254740992,
+      -9007199254740992
+    ]
+  },
+  "expect": {
+    "ok": [
+      [24660873954867, 1, 10],
+      [-24660873950928, 12, 22]
+    ]
+  }
+}
