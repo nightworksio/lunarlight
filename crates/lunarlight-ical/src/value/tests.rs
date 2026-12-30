@@ -182,6 +182,12 @@ fn a_length_is_read_in_each_form_rfc_5545_writes() {
         "--P1D",
         "P1DX",
         "PTH",
+        "PT1W",
+        "P1Y",
+        "P1D1D",
+        "P1DT1.5H",
+        "PT1H2X",
+        "PT4294967295S1S",
     ] {
         assert_eq!(read(text), None, "{text}");
     }
