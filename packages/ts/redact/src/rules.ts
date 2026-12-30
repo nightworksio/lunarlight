@@ -23,7 +23,7 @@ import { anyOf, isBlank, noneOf } from './bytes.ts';
 import { DRAWN, DRAWN_LENGTH, type MarkerKey, drawnAt } from './drawn.ts';
 import { RuleError } from './error.ts';
 import { Exact } from './exact.ts';
-import { type Below, fieldsIn, partOf } from './fields.ts';
+import { type Below, fieldsIn, partOf, took } from './fields.ts';
 import { Filter } from './filter.ts';
 import { type Entry, isSetting, position } from './keys.ts';
 import { shownBy } from './named.ts';
@@ -531,12 +531,19 @@ export class Rules {
         const isEnded = end === text.length || isBreak(text[end]);
         const line = text.subarray(start, isEnded ? back(text, isSpace, end, start) : end);
         const { found, below } = fieldsIn(line, this.#keys, this.#spared.references);
-        if (carried.below) {
-            const value = partOf(carried.below, line);
+        const above = carried.below;
+        if (above) {
+            const value = partOf(above, line);
             if (!value) {
                 carried.below = undefined;
             } else if (value[1] > value[0]) {
-                found.push({ key: carried.below.key, value });
+                // A line past the most a value below is read over is `overlong`, and ends it.
+                carried.below = took(above);
+                if (carried.below) {
+                    found.push({ key: above.key, value });
+                } else {
+                    spans.push({ start: start + value[0], end: start + value[1], order: OVERLONG });
+                }
             }
         }
         // What is after a marker is not at the margin, whatever is before it.

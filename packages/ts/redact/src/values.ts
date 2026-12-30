@@ -2,10 +2,10 @@
 
 import { lossy, lower } from '@nightworksio/lunarlight-bytes';
 
-import { type Like, anyOf, members, noneOf } from './bytes.ts';
+import { type Like, anyOf, has, members, noneOf } from './bytes.ts';
 import { type Entry, position } from './keys.ts';
 import { Pattern } from './pattern.ts';
-import { LOOK, type Range, back } from './scan.ts';
+import { LOOK, type Range, back, run } from './scan.ts';
 import { RANDOM } from './shape.ts';
 
 /** A place for a value, and not one: `$TOKEN`, `{token}`, `<token>`, `***`. */
@@ -63,6 +63,7 @@ export const isName: Like = members((byte) => /[A-Za-z0-9_.-]/.test(String.fromC
 export const isWord: Like = noneOf(' \t"\'\\');
 
 const isAfter = anyOf('),:;]');
+const isSetValue = noneOf('= \t');
 const place = new Pattern(PLACE);
 const random = new Pattern(RANDOM);
 
@@ -105,4 +106,10 @@ export function lookup(
 ): readonly [key: number, name: string] | undefined {
     const key = position(keys, name);
     return key < 0 ? undefined : [key, name];
+}
+
+/** Whether a setting starts at `from`: a name, and an `=` with a value after it. */
+export function startsSetting(line: Uint8Array, from: number): boolean {
+    const name = run(line, isName, from);
+    return name > from && has(line, '=', name) && isSetValue(line[name + 1]);
 }

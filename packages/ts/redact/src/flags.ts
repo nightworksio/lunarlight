@@ -13,11 +13,30 @@ import {
     isSpace,
     isWord,
     named,
+    startsSetting,
     word,
 } from './values.ts';
 
 /** Flags that take a user and a password, `name:password`, in either case. */
 export const LOGINS: readonly string[] = ['-u', '--user', '--proxy-user'];
+
+/**
+ * Commands that a long flag of `LOGINS` gives a user and a password, `name:password`, whatever the
+ * password reads as. A flag of one letter is curl's alone: `rsync -u` and `git push -u` update,
+ * `wget -U` names an agent and `ftp -u` uploads.
+ */
+export const LOGIN_COMMANDS: readonly string[] = [
+    'curl',
+    'wget',
+    'http',
+    'https',
+    'httpie',
+    'ftp',
+    'lftp',
+    'rsync',
+    'git',
+    'svn',
+];
 
 /** Commands whose `-p` has the password right after it, with no space. */
 export const DATABASES: readonly string[] = [
@@ -44,10 +63,19 @@ export const BETWEEN: readonly string[] = [
     'from',
 ];
 
+/**
+ * Words that say a line is about its flags, and not a command that uses them: `Use --password to
+ * set one`, `The --password flag is required`. There a word after a flag is a value only where it
+ * reads as random or is before another flag.
+ */
+export const PROSE: readonly string[] = ['the', 'use', 'flag', 'flags', 'option', 'options'];
+
 const isFlag = noneOf(' \t"\'\\=,');
 const isNoColon = noneOf(':');
 const isBetween = anyOf(' \t"\'\\,');
 const isOpening = anyOf('"\'\\');
+const isGap = anyOf(' \t,');
+const isOperator = anyOf(':=>');
 const isCommand = noneOf(' \t"\'\\/;|&($`');
 
 /** An argument: where it starts, and where it is between its quotes, if it has any. */
@@ -90,16 +118,22 @@ export class Flags extends LineReader {
     #unnamed(at: number, end: number): Range | undefined {
         const attached = at + 2;
         if (LOGINS.includes(word(this.line, [at, end]))) {
-            return this.#login(end);
+            return this.#login(end, end === attached);
         }
         // A flag shorter than that is a dash, which is neither of them.
         if (LOGINS.includes(word(this.line, [at, attached]))) {
-            return this.#login(attached);
+            return this.#login(attached, true);
         }
         return has(this.line, '-p', at) ? this.#password(attached, end === attached) : undefined;
     }
 
-    /** The value after a flag that is named for a key and ends at `end`. */
+    /**
+     * The value after a flag that is named for a key and ends at `end`: the word after it, unless it
+     * is one that is between two flags in a sentence. It is a value whatever it reads as where a
+     * space or a comma is before it, and it is neither an operator (`= x`, `:=`) nor a setting of
+     * its own (`id=npmrc,src=.npmrc`), and the line does not read as prose. Elsewhere it is one where
+     * it reads as random, or is before a flag.
+     */
     #named(end: number): Range | undefined {
         const argument = this.#argument(end);
         if (!argument || argument.start === end) {
@@ -114,13 +148,22 @@ export class Flags extends LineReader {
             return undefined;
         }
         const isBeforeFlag = has(line, '-', run(line, isSpace, value[1]));
-        return isRandom(line, value) || (isBeforeFlag && !BETWEEN.includes(word(line, value)))
+        const isPlain =
+            line.subarray(end, argument.start).some(isGap) &&
+            !isOperator(line[value[0]]) &&
+            !startsSetting(line, value[0]) &&
+            !this.#has(PROSE);
+        return isRandom(line, value) ||
+            (!BETWEEN.includes(word(line, value)) && (isBeforeFlag || isPlain))
             ? value
             : undefined;
     }
 
-    /** The `name:password` after a flag that ends at `end`. */
-    #login(end: number): Range | undefined {
+    /**
+     * The `name:password` after a flag that ends at `end`, and is `short`, of one letter, or a long
+     * one.
+     */
+    #login(end: number, short: boolean): Range | undefined {
         const argument = this.#argument(end);
         const value = argument && (argument.inQuotes ?? this.#word(argument.start));
         if (!value) {
@@ -131,7 +174,8 @@ export class Flags extends LineReader {
         const password: Range = [colon + 1, value[1]];
         // Without a colon, the password starts past where it ends, and is no value.
         return isReal(line, password) &&
-            (isRandom(line, password, SHORTEST_PASSWORD) || this.#has(['curl']))
+            (isRandom(line, password, SHORTEST_PASSWORD) ||
+                this.#has(short ? ['curl'] : LOGIN_COMMANDS))
             ? value
             : undefined;
     }
