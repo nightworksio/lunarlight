@@ -17,12 +17,12 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
+use lunarlight_http::trace_context::{
+    MOST_MEMBERS, TRACEPARENT, TRACESTATE, TraceState, read_traceparent,
+};
 use lunarlight_http::{Method, Request};
 use lunarlight_secret::SecretText;
-use lunarlight_trace::{
-    MOST_MEMBERS, SpanContext, SpanId, TRACEPARENT, TRACESTATE, TraceId, TraceState, grpc,
-    read_traceparent,
-};
+use lunarlight_trace::{SpanContext, SpanId, TraceId, grpc};
 
 fuzz_target!(|data: &[u8]| {
     received(data);
