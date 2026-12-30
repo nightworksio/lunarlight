@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "open/shorter-than-a-salt-a-nonce-and-a-tag",
+  "input": {
+    "under": "YSBrZXkgZXZlcnkgaW1wbGVtZW50YXRpb24gc2VhbHMgdGhlc2UgdW5kZXI=",
+    "purpose": "token",
+    "bound": "aW5zdGFsbGF0aW9uOjQy",
+    "sealed": "EBESExQVFhcYGRobHB0eHwABAgMEBQYHCAkKCyqUsh3sepDJWRUv5tmmRw=="
+  },
+  "expect": {
+    "error": "unsealed"
+  }
+}

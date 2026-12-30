@@ -5,7 +5,7 @@
     "under": "YSBrZXkgZXZlcnkgaW1wbGVtZW50YXRpb24gc2VhbHMgdGhlc2UgdW5kZXI=",
     "purpose": "token",
     "bound": "",
-    "sealed": "AAECAwQFBgcICQoL/xciYO0ym/UhHLqVZD4XTg==",
+    "sealed": "EBESExQVFhcYGRobHB0eHwABAgMEBQYHCAkKCx4wo+xm6SKsSPyOj5FgHs8=",
     "cipher": "ChaCha20-Poly1305"
   },
   "expect": {

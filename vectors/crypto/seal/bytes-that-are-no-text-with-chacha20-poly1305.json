@@ -6,10 +6,10 @@
     "purpose": "blob",
     "bound": "AP+A",
     "plain": "AAEC/f7/",
-    "nonce": "ffeeddccbbaa998877665544",
+    "drawn": "efeeedecebeae9e8e7e6e5e4e3e2e1e0ffeeddccbbaa998877665544",
     "cipher": "ChaCha20-Poly1305"
   },
   "expect": {
-    "ok": "/+7dzLuqmYh3ZlVEB9sJ/eftLvUmGMKxKkRbPo5hfyr5ag=="
+    "ok": "7+7t7Ovq6ejn5uXk4+Lh4P/u3cy7qpmId2ZVRGZRpzemjcfBveT1mlFs2odvbeX0Lv0="
   }
 }
