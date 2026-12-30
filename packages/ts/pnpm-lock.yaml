@@ -394,6 +394,9 @@ importers:
 
   cloudevents:
     dependencies:
+      '@nightworksio/lunarlight-calendar':
+        specifier: workspace:^
+        version: link:../calendar
       '@nightworksio/lunarlight-encoding':
         specifier: workspace:^
         version: link:../encoding
@@ -406,18 +409,12 @@ importers:
       '@nightworksio/lunarlight-said':
         specifier: workspace:^
         version: link:../said
-      '@nightworksio/lunarlight-schema':
-        specifier: workspace:^
-        version: link:../schema
       '@nightworksio/lunarlight-secret':
         specifier: workspace:^
         version: link:../secret
       '@nightworksio/lunarlight-shared':
         specifier: workspace:^
         version: link:../shared
-      '@nightworksio/lunarlight-trace':
-        specifier: workspace:^
-        version: link:../trace
 
   codegen:
     dependencies:

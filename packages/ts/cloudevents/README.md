@@ -38,7 +38,7 @@ events[0]?.data()?.text(); // '{"total":1250}'
 - A value of JSON is kept as the text that writes it: a number past what a
   double holds comes through a hop unchanged. `JSON.parse` it when you need it.
 - `withTrace` and `trace` carry the `SpanContext` of
-  `@nightworksio/lunarlight-trace` an event was made in.
+  `@nightworksio/lunarlight-http` an event was made in.
 - `Limits` bound the bytes, the depth, the extensions of an event and the events
   of a batch. A `CloudEventError` has a `kind`, the `attribute` it is about and
   the place of its `event` in a batch, and never a value.

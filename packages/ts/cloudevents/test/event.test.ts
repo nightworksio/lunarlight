@@ -1,7 +1,7 @@
 // An event made of its parts, for what the vectors do not ask.
 import { inspect } from 'node:util';
 
-import { SpanContext, SpanId, TraceId, TraceState } from '@nightworksio/lunarlight-trace';
+import { SpanContext, SpanId, TraceId, TraceState } from '@nightworksio/lunarlight-http';
 import { expect, test } from 'vitest';
 
 import {
