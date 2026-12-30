@@ -6,6 +6,13 @@ import { isWithinLine, lines } from './breaks.ts';
 import { type Range, back } from './scan.ts';
 
 /**
+ * The longest line, in bytes, that an end runs back over: eight times what PEM writes on one, which
+ * leaves room for what a log writes before it. A longer line is no key's, and holding up to twice
+ * `RUN` of them for an end still to come would hold megabytes for every stream.
+ */
+export const LONGEST_BODY_LINE = 512;
+
+/**
  * Where the lines of `text` that are of the key that is `open` before it end: at the first that is
  * not one, or at the end of `text`. A key is read here as a reading does: the one that begins last
  * in a line is the one that goes on after it.

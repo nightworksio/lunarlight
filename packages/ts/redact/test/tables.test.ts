@@ -4,6 +4,7 @@ import { CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS } from '@nightworksio/lunarli
 import { expect, test } from 'vitest';
 
 import * as block from '../src/block.ts';
+import { LONGEST_BODY_LINE } from '../src/body.ts';
 import { DRAWN, DRAWN_BYTES, SHORTEST_MARKER_KEY } from '../src/drawn.ts';
 import * as fields from '../src/fields.ts';
 import * as flags from '../src/flags.ts';
@@ -87,6 +88,7 @@ test.each([
     ['DRAWN_BYTES', DRAWN_BYTES],
     ['SHORTEST_MARKER_KEY', SHORTEST_MARKER_KEY],
     ['SHORTEST_MARKER', SHORTEST_MARKER],
+    ['LONGEST_BODY_LINE', LONGEST_BODY_LINE],
     ['LONGEST_EDGE', block.LONGEST_EDGE],
     ['MARGIN_SECONDS', Learned.MARGIN],
     ['RETAINED_SECONDS', Learned.RETAINED],

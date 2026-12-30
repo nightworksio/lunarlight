@@ -3,7 +3,7 @@ import { joined, same } from '@nightworksio/lunarlight-bytes';
 import { lastLine, lineEnd, lines } from './breaks.ts';
 import type { Stream as Public } from './engine.ts';
 import { type Report, inOrder } from './report.ts';
-import { type Carried, type Span, OVERLONG, READINGS, Rules, meets } from './rules.ts';
+import { type Carried, type Span, Looked, OVERLONG, READINGS, Rules, meets } from './rules.ts';
 import type { Range } from './scan.ts';
 import type { LeftOpen } from './taken.ts';
 
@@ -58,6 +58,17 @@ export class Stream implements Public {
     #holding: { readonly from: number; readonly to: number } | undefined;
     /** What the last line each reading after the first read left to the next, in turn. */
     #again: Carried[] = afresh();
+    /**
+     * What has been looked for in what is held, so that each piece is looked through once and not
+     * again for each line let go of after it.
+     */
+    readonly #looked = new Looked();
+    /**
+     * The lines held that have ended and are too long to be read, and where the first line begins
+     * that is not looked through for its length yet: each is looked through for it once, and not
+     * again for each line let go of.
+     */
+    #long: { lines: Range[]; from: number } = { lines: [], from: 0 };
 
     /** @internal */
     constructor(rules: Rules, longest: number = LONGEST) {
@@ -105,7 +116,7 @@ export class Stream implements Public {
             const carried = this.#overlong ? undefined : this.#carried;
             this.#holding = {
                 from: until,
-                to: this.#rules.heldBack(this.#held, until, carried),
+                to: this.#rules.heldBack(this.#held, until, carried, this.#looked),
             };
         }
         return this.#holding.to;
@@ -135,6 +146,15 @@ export class Stream implements Public {
     #forget(length: number): void {
         this.#buffer.copyWithin(0, length, this.#length);
         this.#length -= length;
+        this.#looked.forget(length);
+        // What is left of a line that is cut is a line too long while it is longer than the
+        // longest.
+        this.#long = {
+            lines: this.#long.lines
+                .filter(([start, end]) => end - Math.max(start, length) > this.#longest)
+                .map(([start, end]): Range => [Math.max(start - length, 0), end - length]),
+            from: Math.max(this.#long.from - length, 0),
+        };
         this.#unbroken = Math.max(this.#unbroken - length, 0);
         // Looked for again in what is left, which reads back no further than its last line.
         this.#broken = lastLine(this.#held);
@@ -172,13 +192,37 @@ export class Stream implements Public {
         }
     }
 
-    /** The lines that are held and too long to be read. */
+    /**
+     * The lines that are held and too long to be read: the first where it is, each that has ended
+     * and is longer than the longest, and the last where it is so far. Those that have ended are
+     * looked through for it once.
+     */
     #unread(): Range[] {
-        return this.#rules.byLine
-            ? Array.from(lines(this.#held, 0, this.#length)).filter(
-                  ([start, end]) => end - start > this.#longest || (this.#overlong && start === 0),
-              )
-            : [];
+        if (!this.#rules.byLine) {
+            return [];
+        }
+        let last: Range = [this.#length, this.#length];
+        for (const [start, end] of lines(
+            this.#held,
+            Math.min(this.#long.from, this.#length),
+            this.#length,
+        )) {
+            if (end < this.#length) {
+                if (end - start > this.#longest) {
+                    this.#long.lines.push([start, end]);
+                }
+                this.#long.from = end + 1;
+            } else {
+                last = [start, end];
+            }
+        }
+        const unread = [...this.#long.lines];
+        if (last[1] - last[0] > this.#longest) {
+            unread.push(last);
+        }
+        // The first line may be one of the others.
+        const first: Range = [0, lineEnd(this.#held, 0)];
+        return this.#overlong && unread[0]?.[0] !== 0 ? [first, ...unread] : unread;
     }
 
     /**
@@ -193,7 +237,14 @@ export class Stream implements Public {
         const overlong = unread
             .filter(([start]) => meets([[0, most]], start, start + 1))
             .map(([start, end]): Span => ({ start, end, order: OVERLONG }));
-        const found = this.#rules.spans(this.#held, most, this.#carried, unread, this.#cut);
+        const found = this.#rules.spans(
+            this.#held,
+            most,
+            this.#carried,
+            unread,
+            this.#cut,
+            this.#looked,
+        );
         // With lines, one is let go of whole, and what is next is another. Without, a marker that is
         // already there is let go of whole, or the rest of it would be read as text.
         const until = this.#rules.byLine ? most : Rules.cut(found, most);

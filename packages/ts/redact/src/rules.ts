@@ -17,7 +17,7 @@ import {
     passed,
     wordCount,
 } from './block.ts';
-import { afterKey, previous, runStart } from './body.ts';
+import { LONGEST_BODY_LINE, afterKey, previous, runStart } from './body.ts';
 import { isBreak, isWithinLine, lines } from './breaks.ts';
 import { anyOf, isBlank, noneOf } from './bytes.ts';
 import { DRAWN, DRAWN_LENGTH, type MarkerKey, drawnAt } from './drawn.ts';
@@ -106,6 +106,62 @@ export interface Carried {
     readonly again?: boolean;
 }
 
+/**
+ * What a stream has looked for in what it holds, so that what arrives is looked through once, and
+ * not again for each line let go of while it is held. A whole text is looked through once, and
+ * starts with nothing.
+ */
+export class Looked {
+    /** Each text the automaton found, and where. */
+    found: { readonly which: number; readonly range: Range }[] = [];
+    /** How much of what is held the automaton has read. */
+    read = 0;
+    /** Where the first line begins that is not known yet to end no private key. */
+    ended = 0;
+    /** What each line read for a body still to come is to it, by where the line after it begins. */
+    above: [number, Above][] = [];
+
+    /**
+     * Forgets the first `length` bytes of what is held, as they are let go of: what starts within
+     * them, and where the rest is moves up by them.
+     */
+    forget(length: number): void {
+        this.found = this.found
+            .filter(({ range: [start] }) => start >= length)
+            .map(({ which, range: [start, end] }) => ({
+                which,
+                range: [start - length, end - length],
+            }));
+        this.above = this.above
+            .filter(([, { start }]) => start >= length)
+            .map(([next, above]) => [next - length, { ...above, start: above.start - length }]);
+        this.read = Math.max(this.read - length, 0);
+        this.ended = Math.max(this.ended - length, 0);
+    }
+}
+
+/**
+ * What a line above an end still to come is to the body the end may run back over: where it begins,
+ * how long it is, and its last word where the line can be one of a body.
+ */
+interface Above {
+    readonly start: number;
+    readonly length: number;
+    readonly word?: {
+        /**
+         * How long it is, with a byte more where a word stands right before it: a marker may be
+         * written between quotes, and the one after it is of the word then.
+         */
+        readonly length: number;
+        /** Whether a word stands right before it, with no space between. */
+        readonly isTop: boolean;
+        /** Whether the end of a key stands before it. */
+        readonly isEnd: boolean;
+        /** Whether a key begins in the line and goes on past it. */
+        readonly keeps: boolean;
+    };
+}
+
 /** A secret that this process holds, its value and name written out, as a `Secret` holds them. */
 export interface Known {
     readonly value: string;
@@ -134,6 +190,8 @@ export class Rules {
     readonly #filter: Filter;
     /** The marker, the known values, the named markers, and what a drawn marker begins with. */
     readonly #exact: Exact;
+    /** How many bytes the longest of those has. */
+    readonly #longest: number;
     /** Which of those is what a drawn marker begins with, where markers are drawn. */
     readonly #drawn: number | undefined;
     /** How many known values there are. */
@@ -192,7 +250,9 @@ export class Rules {
         const block = shapes.some((shape) => shape.isBlock) ? [bodyStart] : [];
         this.#filter = new Filter([...shapes.map(({ pattern }) => pattern), ...block]);
         this.#key = key;
-        this.#exact = new Exact([this.#marker, ...values, ...walls, ...drawn]);
+        const patterns = [this.#marker, ...values, ...walls, ...drawn];
+        this.#exact = new Exact(patterns);
+        this.#longest = patterns.reduce((most, { length }) => Math.max(most, length), 0);
         this.#drawn = key && 1 + values.length + walls.length;
         this.#names = [
             'overlong',
@@ -285,8 +345,19 @@ export class Rules {
      * Two things are told from it. What the first reading takes as a key that was open before
      * `text`, as `carried` says, is gone whole. And no more than twice the lines of one end are
      * held: {@link spans} reads the ends in what is held with what is let go of before them.
+     *
+     * A line longer than {@link LONGEST_BODY_LINE} is held where it would be, and none above it but
+     * those an end in it runs back over: no end below runs back over it as it stands, and where a
+     * reading writes a marker in it, what is after the marker is the most of it an end reaches.
+     * What each line is to a body is `looked` up, so a line is read for it once however long it is
+     * held.
      */
-    heldBack(text: Uint8Array, until: number, carried: Carried | undefined): number {
+    heldBack(
+        text: Uint8Array,
+        until: number,
+        carried: Carried | undefined,
+        looked: Looked = new Looked(),
+    ): number {
         if (!this.#shapes.some((shape) => shape.isBlock)) {
             return until;
         }
@@ -298,31 +369,26 @@ export class Rules {
         let left = RUN;
         let isNearest = true;
         for (let taken = 0; taken < MOST_HELD && left > 0; taken++) {
-            const [start, end] = previous(text, floor, next);
-            const line = text.subarray(start, end);
-            const word = bodyEnd(line);
+            const { start, length, word } = aboveHeld(text, floor, next, looked);
             if (word === undefined) {
                 break;
             }
-            const ahead = line.subarray(0, word[0]);
-            const isTop = isWord(ahead.at(-1));
-            const isEnd = firstEnd(ahead) !== undefined;
-            // A marker may be written between quotes, and the one after it is of the word then.
-            const isFull = word[1] - word[0] + Number(isTop) >= FULL;
-            // The lines after a key that begins in a line are its own. Holding them is no fault, so
-            // it is asked only of a line that would be held for the end of its word.
-            if (!(isFull || isNearest) || (isTop && !isEnd && keepsKey(line))) {
+            const isFull = word.length >= FULL;
+            if (!(isFull || isNearest) || word.keeps) {
                 break;
             }
             if (isFull) {
                 held = start;
             }
-            left = isTop ? 0 : left - 1;
-            if (isEnd) {
+            left = word.isTop ? 0 : left - 1;
+            if (word.isEnd) {
                 left = RUN;
             }
-            isNearest = isEnd;
+            isNearest = word.isEnd;
             next = start;
+            if (length > LONGEST_BODY_LINE && !word.isEnd) {
+                break;
+            }
         }
         return held;
     }
@@ -359,8 +425,9 @@ export class Rules {
         carried: Carried,
         unread: readonly Range[] = [],
         cut?: boolean,
+        looked: Looked = new Looked(),
     ): Span[] {
-        const { known, markers } = this.#exactly(text);
+        const { known, markers } = this.#exactly(text, looked);
         // A marker of one's own may share text with a named one. Where two walls do, they are one.
         // A known value that holds a marker whole goes with it, or a secret with the marker in it
         // would be shown; one that holds a part of one is a value the wall cuts.
@@ -382,7 +449,7 @@ export class Rules {
             }
             const floor = this.#read(text, [from, until], carried, unread, cut, spans);
             const [wall = text.length] = apart.find(([start]) => start >= until) ?? [];
-            spans.push(...this.#endsAfter(text, floor, [until, wall], unread));
+            spans.push(...this.#endsAfter(text, floor, [until, wall], unread, looked));
         }
         return [
             ...this.#spare(text, spans),
@@ -394,29 +461,52 @@ export class Rules {
      * The private keys that begin before `until` and end in a line from there on, before `wall`, the
      * marker that is next. An end below a line that is of no body runs back over nothing above that
      * line, so what it finds begins after `until`, and is none of them.
+     *
+     * The lines before where `looked` says are known to end no key, as they were read for one while
+     * they were held, and are not read again. It is moved past each line that has ended and is
+     * known so.
      */
     #endsAfter(
         text: Uint8Array,
         floor: number,
         [until, wall]: Range,
         unread: readonly Range[],
+        looked: Looked,
     ): Span[] {
         const spans: Span[] = [];
-        for (const [start, end] of lines(text, until, wall)) {
+        let isKnown = true;
+        const from = Math.min(Math.max(looked.ended, until), wall);
+        for (const [start, end] of lines(text, from, wall)) {
             // A line that is not read ends no key, and no end runs back over it.
             if (meets(unread, start, start + 1)) {
                 break;
             }
-            this.#runBack(text, floor, [start, end], unread, spans);
+            const isEnd = this.#runBack(text, floor, [start, end], unread, spans);
+            isKnown = isKnown && !isEnd && end < wall && isBreak(text[end]);
+            if (isKnown) {
+                looked.ended = end + 1;
+            }
         }
         return spans.filter(({ start }) => meets([[0, until]], start, start + 1));
     }
 
-    /** The known values and the markers in `text`, also where they overlap. */
-    #exactly(text: Uint8Array): { known: Span[]; markers: Range[] } {
+    /**
+     * The known values and the markers in `text`, also where they overlap, as `looked` has them:
+     * what it found before, and what is in what it has not read, with as much before that as a text
+     * the automaton looks for can lie across.
+     */
+    #exactly(text: Uint8Array, looked: Looked = new Looked()): { known: Span[]; markers: Range[] } {
+        const read = Math.min(looked.read, text.length);
+        const from = Math.max(read - this.#longest + 1, 0);
+        for (const { which, range } of this.#exact.found(text.subarray(from))) {
+            if (from + range[1] > read) {
+                looked.found.push({ which, range: [from + range[0], from + range[1]] });
+            }
+        }
+        looked.read = text.length;
         const known: Span[] = [];
         const markers: Range[] = [];
-        for (const { which, range } of this.#exact.found(text)) {
+        for (const { which, range } of looked.found) {
             // Of a drawn marker the beginning alone is looked for, and the rest is read here.
             const marker = which === this.#drawn ? drawnAt(text, range[0]) : range;
             if (which >= 1 && which <= this.#known) {
@@ -510,7 +600,8 @@ export class Rules {
 
     /**
      * Adds the private key that ends in a line of `text` that is of no key open before it: the lines
-     * of its body right above it, after `floor`, and its end.
+     * of its body right above it, after `floor`, and its end. Answers whether an end stands in the
+     * line, which nothing else can add to: whatever is above it, it is the same line.
      */
     #runBack(
         text: Uint8Array,
@@ -518,19 +609,22 @@ export class Rules {
         [start, end]: Range,
         unread: readonly Range[],
         spans: Span[],
-    ): void {
+    ): boolean {
         const index = this.#shapes.findIndex((shape) => shape.isBlock);
         const last = index < 0 ? undefined : firstEnd(text.subarray(start, end));
         if (!last) {
-            return;
+            return false;
         }
         const before = wordCount(text.subarray(start, start + last[0]));
         const first = runStart(text, floor, start, ([from, to]) =>
-            meets(unread, from, from + 1) ? undefined : bodyIn(text.subarray(from, to), before),
+            meets(unread, from, from + 1) || to - from > LONGEST_BODY_LINE
+                ? undefined
+                : bodyIn(text.subarray(from, to), before),
         );
         if (first !== undefined) {
             spans.push({ start: first, end: start + last[1], order: this.#firstShape + index });
         }
+        return true;
     }
 
     /** Adds what is under a key in a line. */
@@ -979,6 +1073,42 @@ function holdsWhole(markers: readonly Range[], start: number, end: number): bool
         .slice(first)
         .filter(([from]) => from < end)
         .every(([from, to]) => start <= from && to <= end && !(start === from && end === to));
+}
+
+/**
+ * The line before the one that starts at `next`, where it starts at `floor` or after it, as
+ * `looked` has it where it was read before.
+ *
+ * What is kept is the whole line: the same for every floor at its start or before it, as no break
+ * stands within it. A line read from a floor within it is read again.
+ */
+function aboveHeld(text: Uint8Array, floor: number, next: number, looked: Looked): Above {
+    const at = firstOf(looked.above, ([end]) => end >= next);
+    const [end, kept] = looked.above[at] ?? [];
+    let whole = end === next ? kept : undefined;
+    if (whole === undefined) {
+        whole = above(text, 0, next);
+        looked.above.splice(at, 0, [next, whole]);
+    }
+    return whole.start >= floor ? whole : above(text, floor, next);
+}
+
+/** What the line before the one that starts at `next`, from `floor` on, is to a body. */
+function above(text: Uint8Array, floor: number, next: number): Above {
+    const [start, end] = previous(text, floor, next);
+    const line = text.subarray(start, end);
+    const found = bodyEnd(line);
+    if (found === undefined) {
+        return { start, length: end - start };
+    }
+    const ahead = line.subarray(0, found[0]);
+    const isTop = isWord(ahead.at(-1));
+    const isEnd = firstEnd(ahead) !== undefined;
+    // The lines after a key that begins in a line are its own. Holding them is no fault, so it is
+    // asked only of a line that would be held for the end of its word.
+    const keeps = isTop && !isEnd && keepsKey(line);
+    const word = { length: found[1] - found[0] + Number(isTop), isTop, isEnd, keeps };
+    return { start, length: end - start, word };
 }
 
 /** Whether one of `ranges`, which are in order and apart, shares text with `start` to `end`. */

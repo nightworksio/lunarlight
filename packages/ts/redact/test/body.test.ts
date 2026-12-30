@@ -1,6 +1,7 @@
 // The end of a private key with no beginning before it runs back over the lines of its body.
 import { expect, test } from 'vitest';
 
+import { LONGEST_BODY_LINE } from '../src/body.ts';
 import { Redactor, shapes } from '../src/index.ts';
 import { joined, streamed, utf8, whole as redacted } from './texts.ts';
 
@@ -50,6 +51,13 @@ test('an end runs back no further than the key that was cut short before it', ()
     // second reading would take it too, as the key's marker then stands in front of it; with a line
     // between it and the end, the first reading takes that line and leaves no end to run back from.
     expect(standard.text(`${BEGIN}\n${FULL}\nx ${FULL}\nx ${FULL}\nx ${END}\n`)).toBe('[X]x [X]\n');
+});
+
+test('an end runs back over no line longer than one of a body', () => {
+    const long = 'QUJD'.repeat(LONGEST_BODY_LINE / 4 + 1);
+    const most = 'QUJD'.repeat(LONGEST_BODY_LINE / 4);
+    expect(standard.text(`${long}\n${FULL}\n${END}`)).toBe(`${long}\n[X]`);
+    expect(standard.text(`${most}\n${FULL}\n${END}`)).toBe('[X]');
 });
 
 test('in a stream, an end runs back over no line too long to read', () => {
