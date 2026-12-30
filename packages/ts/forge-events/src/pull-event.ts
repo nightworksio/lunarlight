@@ -22,6 +22,7 @@ import {
 import type { Node } from '@nightworksio/lunarlight-json';
 
 import { hookAt, hookAtAny, hubRepository, labProject, wrote } from './delivered.ts';
+import { LAB_APPROVED, ReviewEvent } from './review-event.ts';
 
 /**
  * What a pull request event did, as every forge's actions are read into one: opened it (`opened`:
@@ -134,11 +135,12 @@ export class PullEvent {
     }
 
     /**
-     * The pull request event `forge` sent as `node`.
+     * The pull request event `forge` sent as `node`, or the review a GitLab merge request's
+     * `approved` is.
      *
      * @internal
      */
-    static read(forge: Forge, node: Node): PullEvent {
+    static read(forge: Forge, node: Node): PullEvent | ReviewEvent {
         if (forge === 'gitlab') {
             return PullEvent.#lab(node);
         }
@@ -154,8 +156,11 @@ export class PullEvent {
         );
     }
 
-    /** The merge request event GitLab sent as `node`. */
-    static #lab(node: Node): PullEvent {
+    /**
+     * The merge request event GitLab sent as `node`, or the review GitLab tells as one of its
+     * actions: `approved`, a review sent that approves it, by who acted.
+     */
+    static #lab(node: Node): PullEvent | ReviewEvent {
         const found = members(node);
         const user = maybe(found, 'user');
         const source = labProject(found);
@@ -207,6 +212,9 @@ export class PullEvent {
             merged: undefined,
             closed: undefined,
         });
+        if (read.said === LAB_APPROVED) {
+            return ReviewEvent.labApproved(source, acted, pull);
+        }
         return new PullEvent(source, [action, read.said], read.oldrev, pull);
     }
 

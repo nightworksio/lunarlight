@@ -87,23 +87,23 @@ const FORGEJO_RUNS = ['workflow_run_', 'action_run_'];
 
 /**
  * Which of the events read here a delivery is: a push (`push`), a release's (`release`), a pull
- * request's (`pull_request`), a workflow run's (`workflow_run`), an issue's (`issue`: `issues`, and
- * GitLab's `Issue Hook` and `Confidential Issue Hook` alike, the issue telling whether it is
- * confidential), a branch or a tag made (`create`, which GitHub and Forgejo say beside the push), a
- * package's version published, changed or deleted (`package`: GitHub's `package` and
- * `registry_package`, Forgejo's `package`), a repository made, deleted or changed (`repository`), an
- * app's installation given repositories or losing them (`installation_repositories`, GitHub's), a
- * milestone (`milestone`, GitHub's and GitLab's), a deployment made or come to stand elsewhere
- * (`deployment`: GitHub's `deployment` and `deployment_status`, GitLab's `Deployment Hook`), a
- * security alert (`alert`: GitHub's `code_scanning_alert`, `dependabot_alert` and
- * `secret_scanning_alert`, GitLab's `Vulnerability Hook`), a check run or a commit status (`check`:
- * GitHub's `check_run`, GitHub's and Gitea's `status`), a check suite (`check_suite`, GitHub's), a
- * pull request reviewed (`review`: GitHub's `pull_request_review`, Forgejo's and Gitea's
- * `pull_request_approved`, `pull_request_rejected` and `pull_request_comment`), a comment
- * (`comment`: `issue_comment`, GitHub's `pull_request_review_comment` and `commit_comment`, and
- * GitLab's `Note Hook` and `Confidential Note Hook` alike, the event telling whether it is
- * confidential), the checks of a merge queue's group asked for (`merge_group`, GitHub's), or any
- * other, which is not read (`other`).
+ * request's (`pull_request`, whose GitLab action `approved` is read as the review it is), a
+ * workflow run's (`workflow_run`), an issue's (`issue`: `issues`, and GitLab's `Issue Hook` and
+ * `Confidential Issue Hook` alike, the issue telling whether it is confidential), a branch or a tag
+ * made (`create`, which GitHub and Forgejo say beside the push), a package's version published,
+ * changed or deleted (`package`: GitHub's `package` and `registry_package`, Forgejo's `package`), a
+ * repository made, deleted or changed (`repository`), an app's installation given repositories or
+ * losing them (`installation_repositories`, GitHub's), a milestone (`milestone`, GitHub's and
+ * GitLab's), a deployment made or come to stand elsewhere (`deployment`: GitHub's `deployment` and
+ * `deployment_status`, GitLab's `Deployment Hook`), a security alert (`alert`: GitHub's
+ * `code_scanning_alert`, `dependabot_alert` and `secret_scanning_alert`, GitLab's `Vulnerability
+ * Hook`), a check run or a commit status (`check`: GitHub's `check_run`, GitHub's and Gitea's
+ * `status`), a check suite (`check_suite`, GitHub's), a pull request reviewed (`review`: GitHub's
+ * `pull_request_review`, Forgejo's and Gitea's `pull_request_approved`, `pull_request_rejected` and
+ * `pull_request_comment`), a comment (`comment`: `issue_comment`, GitHub's
+ * `pull_request_review_comment` and `commit_comment`, and GitLab's `Note Hook` and `Confidential
+ * Note Hook` alike, the event telling whether it is confidential), the checks of a merge queue's
+ * group asked for (`merge_group`, GitHub's), or any other, which is not read (`other`).
  */
 export type EventKind =
     | 'push'
