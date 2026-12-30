@@ -1,5 +1,6 @@
 // The characters a message is read by, the tags in its text, and what each error says: each edge
 // as the Rust crate draws it.
+import { Place } from '@nightworksio/lunarlight-lines';
 import { expect, test } from 'vitest';
 
 import { inName, startsName, width } from '../src/chars.ts';
@@ -58,12 +59,13 @@ test('a tag’s name starts with a letter', () => {
 });
 
 test('an error is the same as another of the same kind, the same expectation and the same place', () => {
-    const error = new MessageError('syntax_error', 1, 2, 'close');
-    expect(error.same(new MessageError('syntax_error', 1, 2, 'close'))).toBe(true);
-    expect(error.same(new MessageError('too_long', 1, 2))).toBe(false);
-    expect(error.same(new MessageError('syntax_error', 1, 2, 'expression'))).toBe(false);
-    expect(error.same(new MessageError('syntax_error', 0, 2, 'close'))).toBe(false);
-    expect(error.same(new MessageError('syntax_error', 1, 3, 'close'))).toBe(false);
+    const at = new Place(1, 1);
+    const error = new MessageError('syntax_error', at, 2, 'close');
+    expect(error.same(new MessageError('syntax_error', at, 2, 'close'))).toBe(true);
+    expect(error.same(new MessageError('too_long', at, 2))).toBe(false);
+    expect(error.same(new MessageError('syntax_error', at, 2, 'expression'))).toBe(false);
+    expect(error.same(new MessageError('syntax_error', new Place(0, 1), 2, 'close'))).toBe(false);
+    expect(error.same(new MessageError('syntax_error', at, 3, 'close'))).toBe(false);
 });
 
 test('each error of a message says what the crate says', () => {
@@ -86,7 +88,9 @@ test('each error of a message says what the crate says', () => {
         too_many_calls: "the message calls the application's functions over 64 times",
     };
     for (const [kind, said] of Object.entries(words)) {
-        expect(new MessageError(kind as ErrorKind, 7, 9).message).toBe(`${said} (at byte 7)`);
+        expect(new MessageError(kind as ErrorKind, new Place(7, 2), 9).message).toBe(
+            `line 2: ${said}`,
+        );
     }
 });
 
@@ -106,27 +110,27 @@ function refused(header: string): string {
 test('each error of a Plural-Forms header says what the crate says', () => {
     const plural = 'plural=n!=1;';
     expect(refused(`nplurals=2; plural=${'n'.repeat(5200)};`)).toBe(
-        'too_long: the plural forms are longer than 5140 bytes (at byte 0)',
+        'too_long: line 1: the plural forms are longer than 5140 bytes',
     );
     expect(refused(`nplurals=2; plural=${'n+'.repeat(200)}n;`)).toMatch(
-        /^too_many: the expression has more than 256 nodes \(at byte \d+\)$/,
+        /^too_many: line 1: the expression has more than 256 nodes$/,
     );
     expect(refused(`nplurals=2; plural=${'('.repeat(40)}n${')'.repeat(40)};`)).toMatch(
-        /^too_deep: more than 32 parentheses, `!` and `\?` are open at once \(at byte \d+\)$/,
+        /^too_deep: line 1: more than 32 parentheses, `!` and `\?` are open at once$/,
     );
     expect(refused(`nplurals=2; plural=n>99999999999999999999999;`)).toMatch(
-        /^too_large: the number is too large \(at byte \d+\)$/,
+        /^too_large: line 1: the number is too large$/,
     );
     expect(refused(`nplurals=2; ${plural} other=1;`)).toMatch(
-        /^unknown_field: the field is neither nplurals nor plural \(at byte \d+\)$/,
+        /^unknown_field: line 1: the field is neither nplurals nor plural$/,
     );
     expect(refused(`nplurals=2; nplurals=2; ${plural}`)).toMatch(
-        /^duplicate_field: the field is there twice \(at byte \d+\)$/,
+        /^duplicate_field: line 1: the field is there twice$/,
     );
-    expect(refused(plural)).toMatch(/^missing_nplurals: nplurals is missing \(at byte \d+\)$/);
-    expect(refused('nplurals=2;')).toMatch(/^missing_plural: plural is missing \(at byte \d+\)$/);
+    expect(refused(plural)).toMatch(/^missing_nplurals: line 1: nplurals is missing$/);
+    expect(refused('nplurals=2;')).toMatch(/^missing_plural: line 1: plural is missing$/);
     expect(refused(`nplurals=9; ${plural}`)).toMatch(
-        /^forms_out_of_range: nplurals is not from 1 to 6 \(at byte \d+\)$/,
+        /^forms_out_of_range: line 1: nplurals is not from 1 to 6$/,
     );
 });
 

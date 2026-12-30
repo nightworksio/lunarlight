@@ -19,14 +19,14 @@ function said(read: () => PluralForms | undefined): string | undefined {
 
 test('each refusal says what should be there', () => {
     const cases: [string, string][] = [
-        ['nplurals=2; plural=n n;', 'syntax_error: an operator should be here (at byte 21)'],
-        ['nplurals=2; plural=n?n;', 'syntax_error: `:` should be here (at byte 22)'],
-        ['nplurals=2; plural=(n;', 'syntax_error: `)` should be here (at byte 21)'],
-        ['nplurals=2; =1; plural=n;', 'syntax_error: a field name should be here (at byte 12)'],
-        ['nplurals 2; plural=n;', 'syntax_error: `=` should be here (at byte 8)'],
-        ['nplurals=; plural=n;', 'syntax_error: a number should be here (at byte 9)'],
-        ['nplurals=2 x; plural=n;', 'syntax_error: `;` should be here (at byte 11)'],
-        ['nplurals=10; plural=0;', 'forms_out_of_range: nplurals is not from 1 to 6 (at byte 9)'],
+        ['nplurals=2; plural=n n;', 'syntax_error: line 1: an operator should be here'],
+        ['nplurals=2; plural=n?n;', 'syntax_error: line 1: `:` should be here'],
+        ['nplurals=2; plural=(n;', 'syntax_error: line 1: `)` should be here'],
+        ['nplurals=2; =1; plural=n;', 'syntax_error: line 1: a field name should be here'],
+        ['nplurals 2; plural=n;', 'syntax_error: line 1: `=` should be here'],
+        ['nplurals=; plural=n;', 'syntax_error: line 1: a number should be here'],
+        ['nplurals=2 x; plural=n;', 'syntax_error: line 1: `;` should be here'],
+        ['nplurals=10; plural=0;', 'forms_out_of_range: line 1: nplurals is not from 1 to 6'],
     ];
     expect(cases.map(([value]) => [value, said(() => PluralForms.parse(value))])).toEqual(cases);
 });
@@ -44,11 +44,11 @@ test('blanks, zeros and an empty field are passed over', () => {
 test('a choice is a node, and is open until its last branch is read', () => {
     const many = `nplurals=2; plural=${'(n?n:n)+'.repeat(51)}(n?n:n);`;
     expect(said(() => PluralForms.parse(many))).toBe(
-        'too_many: the expression has more than 256 nodes (at byte 429)',
+        'too_many: line 1: the expression has more than 256 nodes',
     );
     const deep = `nplurals=2; plural=${'n?'.repeat(33)}n${':n'.repeat(33)};`;
     expect(said(() => PluralForms.parse(deep))).toBe(
-        'too_deep: more than 32 parentheses, `!` and `?` are open at once (at byte 84)',
+        'too_deep: line 1: more than 32 parentheses, `!` and `?` are open at once',
     );
 });
 
@@ -56,7 +56,7 @@ test('the longest value is read, and one byte more is not, alone or in a header'
     const blanks = ' '.repeat(PluralForms.MOST_BYTES - 20);
     const value = `nplurals=2; plural=${blanks}`;
     const header = `A: b\nPlural-Forms:nplurals=1; plural=0${blanks}`;
-    const refused = 'too_long: the plural forms are longer than 5140 bytes';
+    const refused = 'the plural forms are longer than 5140 bytes';
     expect([
         said(() => PluralForms.parse(`${value}n`)),
         said(() => PluralForms.parse(`${value} n`)),
@@ -64,9 +64,9 @@ test('the longest value is read, and one byte more is not, alone or in a header'
         said(() => PluralForms.fromHeader(`${header} `)),
     ]).toEqual([
         'nplurals=2; plural=n;',
-        `${refused} (at byte 0)`,
+        `too_long: line 1: ${refused}`,
         'nplurals=1; plural=0;',
-        `${refused} (at byte 18)`,
+        `too_long: line 2: ${refused}`,
     ]);
 });
 
@@ -102,7 +102,7 @@ test('a field of a header is a name before a `:`, with blanks around it', () => 
         ['Plural- Forms: nplurals=1; plural=0', undefined],
         [
             'Plural-Forms  : nplurals=1; plural=0\nplural-forms\t: nplurals=1; plural=0',
-            'duplicate_field: the field is there twice (at byte 37)',
+            'duplicate_field: line 2: the field is there twice',
         ],
         [':x\n \t:y\nPlural-Forms: nplurals=1; plural=0\n', 'nplurals=1; plural=0;'],
     ];

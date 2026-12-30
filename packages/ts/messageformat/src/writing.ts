@@ -22,6 +22,7 @@ import {
 import { dated } from './dates.ts';
 import { listText } from './localize.ts';
 import { numeric, plain } from './numeric.ts';
+import type { Starts } from './place.ts';
 import { isCategory } from './plural.ts';
 import type { Annotation, Expression, Markup, Pattern, Setting, Tree, Variant } from './tree.ts';
 
@@ -181,18 +182,27 @@ export class Writing {
     readonly #arguments: ReadonlyMap<string, Held>;
     readonly #functions: Bridge;
     readonly #isolate: boolean;
+    /** Where the lines of the message start, for the place of an error. */
+    readonly #starts: Starts;
 
     private constructor(
         locale: Tag,
         values: ReadonlyMap<string, Held>,
         functions: Bridge,
         isolate: boolean,
+        starts: Starts,
     ) {
         this.#locale = locale;
         this.#arguments = values;
         this.#functions = functions;
         this.#isolate = isolate;
+        this.#starts = starts;
         this.#rtl = locale.direction() === 'rtl';
+    }
+
+    /** The error `kind` about the bytes from `start` to `end`. */
+    #mistake(kind: ErrorKind, start: number, end: number): MessageError {
+        return new MessageError(kind, this.#starts.place(start), end);
     }
 
     /**
@@ -207,7 +217,13 @@ export class Writing {
         isolate: boolean | undefined,
         functions: Bridge,
     ): Writing {
-        const writing = new Writing(locale, values, functions, isolate ?? message.mf2);
+        const writing = new Writing(
+            locale,
+            values,
+            functions,
+            isolate ?? message.mf2,
+            message.starts,
+        );
         for (const declaration of message.declarations) {
             writing.#declared.set(declaration.name, writing.#resolve(declaration.value));
         }
@@ -279,7 +295,7 @@ export class Writing {
         for (const option of markup.options) {
             const text = textOf(this.#option(option, marked));
             if (text === undefined) {
-                marked.errors.push(new MessageError('bad_option', option.start, option.end));
+                marked.errors.push(this.#mistake('bad_option', option.start, option.end));
             } else {
                 known.set(option.name, text);
             }
@@ -287,7 +303,7 @@ export class Writing {
         const options = new Map([...known].sort(([one], [other]) => byBytes(one, other)));
         if (options.has('u:dir')) {
             options.delete('u:dir');
-            this.errors.push(new MessageError('bad_option', markup.start, markup.end));
+            this.errors.push(this.#mistake('bad_option', markup.start, markup.end));
         }
         const id = options.get('u:id');
         options.delete('u:id');
@@ -361,7 +377,7 @@ export class Writing {
                 continue;
             }
             if (answer?.bad?.includes(key) === true) {
-                this.errors.push(new MessageError('bad_variant_key', variant.start, variant.end));
+                this.errors.push(this.#mistake('bad_variant_key', variant.start, variant.end));
             }
             const rank = answer?.matches.indexOf(key) ?? -1;
             ranks.push(rank < 0 ? undefined : rank);
@@ -390,7 +406,7 @@ export class Writing {
 
     #variable(name: string, start: number, end: number): Found {
         if (this.#used > MOST_BYTES) {
-            return found(undefined, [new MessageError('too_long', start, end)]);
+            return found(undefined, [this.#mistake('too_long', start, end)]);
         }
         const declared = this.#declared.get(name);
         const given = this.#arguments.get(name);
@@ -401,7 +417,7 @@ export class Writing {
             const value = this.#given(given);
             resolved = { ...found(value), direction: value.direction };
         } else {
-            return found(undefined, [new MessageError('unresolved_variable', start, end)]);
+            return found(undefined, [this.#mistake('unresolved_variable', start, end)]);
         }
         if (resolved.value !== undefined && resolved.value.textError === undefined) {
             this.#used += byteLength(resolved.value.text);
@@ -496,7 +512,7 @@ export class Writing {
             }
         }
         for (const kind of errors) {
-            resolved.errors.push(new MessageError(kind, expression.start, expression.end));
+            resolved.errors.push(this.#mistake(kind, expression.start, expression.end));
         }
     }
 
@@ -515,7 +531,7 @@ export class Writing {
             }
             const value = this.#option(option, resolved);
             if (value === undefined) {
-                resolved.errors.push(new MessageError('bad_option', option.start, option.end));
+                resolved.errors.push(this.#mistake('bad_option', option.start, option.end));
             } else {
                 known.set(option.name, value);
             }
@@ -561,7 +577,7 @@ export class Writing {
     }
 
     #error(kind: ErrorKind, expression: Expression): void {
-        this.errors.push(new MessageError(kind, expression.start, expression.end));
+        this.errors.push(this.#mistake(kind, expression.start, expression.end));
     }
 }
 

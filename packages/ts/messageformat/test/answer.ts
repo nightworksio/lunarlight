@@ -156,8 +156,16 @@ function unreadable(error: unknown): Unreadable {
     throw error;
 }
 
-function errors(all: readonly { kind: string; start: number; end: number }[]): unknown[] {
-    return all.map(({ kind, start, end }) => [kind, start, end]);
+/** An error as a vector writes it: its kind, its line, and the bytes it is about. */
+interface Placed {
+    readonly kind: string;
+    readonly place: { readonly line: number };
+    readonly start: number;
+    readonly end: number;
+}
+
+function errors(all: readonly Placed[]): unknown[] {
+    return all.map(({ kind, place, start, end }) => [kind, place.line, start, end]);
 }
 
 function findings(all: readonly Finding[]): unknown[] {
@@ -277,7 +285,7 @@ function formatted(asked: Fields, syntax: Syntax): unknown {
     const values = (asked['arguments'] ?? {}) as Readonly<Record<string, Value>>;
     let written = '';
     let parts: unknown[] = [];
-    let found: readonly { kind: string; start: number; end: number }[] = [];
+    let found: readonly Placed[] = [];
     let refused: string | undefined;
     try {
         const result = formatter.format(Message.parse(text(asked['message']), syntax), values);
@@ -449,7 +457,7 @@ function pseudo(group: Fields, syntax: Syntax | 'laravel'): unknown {
             }
             if (error instanceof Unreadable) {
                 const [first] = error.errors;
-                return [first?.kind, first?.start, first?.end];
+                return [first?.kind, first?.place.line, first?.start, first?.end];
             }
             throw error;
         }
@@ -480,7 +488,7 @@ function keeping(group: Fields, syntax: Syntax | 'laravel' | undefined): unknown
             }
             if (error instanceof Unreadable) {
                 const [first] = error.errors;
-                return [first?.kind, first?.start, first?.end];
+                return [first?.kind, first?.place.line, first?.start, first?.end];
             }
             throw error;
         }

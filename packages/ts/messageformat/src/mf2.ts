@@ -2,7 +2,8 @@
 import { points } from '@nightworksio/lunarlight-bytes';
 
 import { inName, isBidi, isBlank, isSpace, item, nfc, point, startsName, width } from './chars.ts';
-import { MessageError, Mistake } from './error.ts';
+import { type MessageError, Mistake } from './error.ts';
+import type { Starts } from './place.ts';
 import { Reader } from './reader.ts';
 import type {
     Attribute,
@@ -21,8 +22,11 @@ import type {
 const STATEMENTS = ['.input', '.local', '.match', '{{'];
 
 /** Reads a message: its declarations, what it says, and what is wrong with it. */
-export function parseMf2(bytes: Uint8Array): [Declaration[], Pattern, MessageError[]] {
-    const reader = new Reader(bytes);
+export function parseMf2(
+    bytes: Uint8Array,
+    starts: Starts,
+): [Declaration[], Pattern, MessageError[]] {
+    const reader = new Reader(bytes, starts);
     const mf2 = new Mf2(reader);
     let start = 0;
     // Past the end is a zero, which is no space.
@@ -88,7 +92,9 @@ class Mf2 {
         this.space();
         const value = this.braced();
         if (value.operand?.variable !== true) {
-            throw new Mistake(new MessageError('syntax_error', value.start, value.end, 'variable'));
+            throw new Mistake(
+                this.#reader.error('syntax_error', value.start, value.end, 'variable'),
+            );
         }
         return { name: value.operand.value, value, input: true, start, end: this.#reader.at };
     }
@@ -188,7 +194,7 @@ class Mf2 {
             if (next === 0x7b) {
                 this.#placeholderOf(pattern, start);
             } else if (next !== undefined) {
-                reader.errors.push(new MessageError('syntax_error', start, reader.at, 'escape'));
+                reader.errors.push(reader.error('syntax_error', start, reader.at, 'escape'));
             } else {
                 if (quoted) {
                     reader.errors.push(reader.expected('close_pattern').error);

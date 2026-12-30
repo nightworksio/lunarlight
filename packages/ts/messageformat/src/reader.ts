@@ -2,7 +2,8 @@
 import { lossy } from '@nightworksio/lunarlight-bytes';
 
 import { item, point, width } from './chars.ts';
-import { type Expected, MessageError, Mistake } from './error.ts';
+import { type ErrorKind, type Expected, MessageError, Mistake } from './error.ts';
+import type { Starts } from './place.ts';
 
 export class Reader {
     /** Where the next character is, in bytes. */
@@ -10,10 +11,18 @@ export class Reader {
     readonly errors: MessageError[] = [];
     readonly bytes: Uint8Array;
     readonly length: number;
+    /** Where the lines of the message start, for the place of an error. */
+    readonly #starts: Starts;
 
-    constructor(bytes: Uint8Array) {
+    constructor(bytes: Uint8Array, starts: Starts) {
         this.bytes = bytes;
         this.length = bytes.length;
+        this.#starts = starts;
+    }
+
+    /** The error `kind` about the bytes from `start` to `end`. */
+    error(kind: ErrorKind, start: number, end: number, expected?: Expected): MessageError {
+        return new MessageError(kind, this.#starts.place(start), end, expected);
     }
 
     /** The next character, or nothing at the end. */
@@ -81,7 +90,7 @@ export class Reader {
     /** The error that something else should be next. */
     expected(expected: Expected): Mistake {
         const wide = this.at < this.length ? width(item(this.bytes, this.at, 0)) : 0;
-        return new Mistake(new MessageError('syntax_error', this.at, this.at + wide, expected));
+        return new Mistake(this.error('syntax_error', this.at, this.at + wide, expected));
     }
 
     /** Passes over `wanted`, which must be next. */

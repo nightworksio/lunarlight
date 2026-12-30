@@ -6,6 +6,7 @@
 import { MessageError } from './error.ts';
 import { parseMf1 } from './mf1.ts';
 import { parseMf2 } from './mf2.ts';
+import { Starts } from './place.ts';
 import { valid } from './valid.ts';
 
 /** Text, as it is, without what its syntax makes one write around it. */
@@ -97,6 +98,8 @@ export interface Tree {
     readonly mf2: boolean;
     readonly declarations: readonly Declaration[];
     readonly pattern: Pattern;
+    /** Where its lines start, for the place of what is wrong when it is written. */
+    readonly starts: Starts;
 }
 
 /** The longest message that is read, in bytes. */
@@ -111,12 +114,15 @@ export function parseTree(bytes: Uint8Array, mf2: boolean): Tree | MessageError[
     if (bytes.length > MOST_BYTES) {
         return [tooLong(bytes.length)];
     }
-    const [declarations, pattern, errors] = mf2 ? parseMf2(bytes) : [[], ...parseMf1(bytes)];
+    const starts = Starts.of(bytes);
+    const [declarations, pattern, errors] = mf2
+        ? parseMf2(bytes, starts)
+        : [[], ...parseMf1(bytes, starts)];
     if (errors.length > 0) {
         return errors;
     }
-    const invalid = valid(declarations, pattern);
-    return invalid.length === 0 ? { mf2, declarations, pattern } : invalid;
+    const invalid = valid(declarations, pattern, starts);
+    return invalid.length === 0 ? { mf2, declarations, pattern, starts } : invalid;
 }
 
 /** The same expression, at another place. */
@@ -124,6 +130,7 @@ export function moved(expression: Expression, start: number, end: number): Expre
     return { ...expression, start, end };
 }
 
+/** The first byte is on the first line, so the lines of a text too long to read are not counted. */
 function tooLong(length: number): MessageError {
-    return new MessageError('too_long', 0, length);
+    return new MessageError('too_long', Starts.NONE.place(0), length);
 }

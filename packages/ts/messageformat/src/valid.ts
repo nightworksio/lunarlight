@@ -1,10 +1,18 @@
 // What must be true of a whole message, however it was written.
-import { MessageError } from './error.ts';
+import { type ErrorKind, MessageError } from './error.ts';
+import type { Starts } from './place.ts';
 import type { Declaration, Expression, Pattern, Select, Setting } from './tree.ts';
 
-/** Everything the message breaks of the rules of MF2 for a whole message. */
-export function valid(declarations: readonly Declaration[], pattern: Pattern): MessageError[] {
-    const valid = new Valid();
+/**
+ * Everything the message breaks of the rules of MF2 for a whole message, each at its place in the
+ * message whose lines start at `starts`.
+ */
+export function valid(
+    declarations: readonly Declaration[],
+    pattern: Pattern,
+    starts: Starts,
+): MessageError[] {
+    const valid = new Valid(starts);
     for (const declaration of declarations) {
         valid.declaration(declaration);
     }
@@ -18,6 +26,17 @@ class Valid {
     readonly #seen = new Set<string>();
     /** The variables something can be chosen by. */
     readonly #annotated = new Set<string>();
+    /** Where the lines of the message start. */
+    readonly #starts: Starts;
+
+    constructor(starts: Starts) {
+        this.#starts = starts;
+    }
+
+    /** The error `kind` about the bytes from `start` to `end`. */
+    #error(kind: ErrorKind, start: number, end: number): MessageError {
+        return new MessageError(kind, this.#starts.place(start), end);
+    }
 
     declaration(declaration: Declaration): void {
         const value = declaration.value;
@@ -33,7 +52,7 @@ class Valid {
         }
         if (this.#seen.has(declaration.name)) {
             this.errors.push(
-                new MessageError('duplicate_declaration', declaration.start, declaration.end),
+                this.#error('duplicate_declaration', declaration.start, declaration.end),
             );
         }
         this.#seen.add(declaration.name);
@@ -70,9 +89,7 @@ class Valid {
         const names = new Set<string>();
         for (const option of options) {
             if (names.has(option.name)) {
-                this.errors.push(
-                    new MessageError('duplicate_option_name', option.start, option.end),
-                );
+                this.errors.push(this.#error('duplicate_option_name', option.start, option.end));
             }
             names.add(option.name);
         }
@@ -82,7 +99,7 @@ class Valid {
         for (const selector of select.selectors) {
             if (!this.isAnnotated(selector)) {
                 this.errors.push(
-                    new MessageError('missing_selector_annotation', selector.start, selector.end),
+                    this.#error('missing_selector_annotation', selector.start, selector.end),
                 );
             }
         }
@@ -91,22 +108,18 @@ class Valid {
         let fallback = false;
         for (const variant of select.variants) {
             if (variant.keys.length !== select.selectors.length) {
-                this.errors.push(
-                    new MessageError('variant_key_mismatch', variant.start, variant.end),
-                );
+                this.errors.push(this.#error('variant_key_mismatch', variant.start, variant.end));
             }
             const keys = JSON.stringify(variant.keys.map((key) => key ?? null));
             if (known.has(keys)) {
-                this.errors.push(new MessageError('duplicate_variant', variant.start, variant.end));
+                this.errors.push(this.#error('duplicate_variant', variant.start, variant.end));
             }
             known.add(keys);
             fallback ||= variant.keys.every((key) => key === undefined);
             this.pattern(variant.pattern);
         }
         if (!fallback) {
-            this.errors.push(
-                new MessageError('missing_fallback_variant', select.start, select.end),
-            );
+            this.errors.push(this.#error('missing_fallback_variant', select.start, select.end));
         }
     }
 }

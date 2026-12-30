@@ -7,8 +7,9 @@ import { byteLength, isWhite, lower, trimmedWhite } from '@nightworksio/lunarlig
 import { inName, isDigit, nfc } from './chars.ts';
 import { Decimal } from './decimal.ts';
 import { MOST_DEPTH } from './bounds.ts';
-import { type Expected, MessageError, Mistake } from './error.ts';
+import { type Expected, type MessageError, Mistake } from './error.ts';
 import { mistaken } from './mf2.ts';
+import type { Starts } from './place.ts';
 import { Reader } from './reader.ts';
 import {
     type Annotation,
@@ -20,8 +21,8 @@ import {
 } from './tree.ts';
 
 /** Reads what a message says, and what is wrong with it. */
-export function parseMf1(bytes: Uint8Array): [Part[], MessageError[]] {
-    const reader = new Reader(bytes);
+export function parseMf1(bytes: Uint8Array, starts: Starts): [Part[], MessageError[]] {
+    const reader = new Reader(bytes, starts);
     const pattern = new Mf1(reader).message(0, undefined);
     return [pattern, reader.errors];
 }
@@ -230,12 +231,7 @@ class Mf1 {
         }
         if (kind === 'choice') {
             throw new Mistake(
-                new MessageError(
-                    'syntax_error',
-                    named,
-                    named + byteLength(kind),
-                    'plural_or_select',
-                ),
+                reader.error('syntax_error', named, named + byteLength(kind), 'plural_or_select'),
             );
         }
         const style = reader.eat(',') ? this.style() : '';
@@ -328,7 +324,7 @@ class Mf1 {
             key = word === 'other' ? undefined : nfc(word);
         }
         if (depth === MOST_DEPTH) {
-            throw new Mistake(new MessageError('too_deep', start, reader.at));
+            throw new Mistake(reader.error('too_deep', start, reader.at));
         }
         reader.need('{', 'nested');
         const pattern = this.message(depth + 1, hash);
