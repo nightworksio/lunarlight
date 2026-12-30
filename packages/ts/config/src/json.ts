@@ -15,7 +15,7 @@ import {
 
 import { ConfigError } from './error.ts';
 import type { Limits } from './limits.ts';
-import { linesOf } from './lines.ts';
+import { within } from './lines.ts';
 
 /** A whole number as JSON writes one, with no fraction and no exponent. */
 const WHOLE = /^-?(?:0|[1-9]\d*)$/u;
@@ -50,7 +50,7 @@ export function setJson(
     const written = refusing(text, limits, () =>
         document.put(steps, fresh(old, value)).apply(text),
     );
-    linesOf(written, limits);
+    within(written, limits, 'all');
     return written;
 }
 
@@ -65,12 +65,12 @@ function fresh(old: Node | undefined, value: string): NewValue {
 }
 
 /**
- * The JSON `text`, read. Its bytes and its lines are counted before it is read and once it is
- * written, and the reader is held to the same bytes, so that an edit writes no further than they
+ * The JSON `text`, read. Its bytes and its lines, on the lines JSON has, which its errors are placed
+ * on, are counted before it is read and once it is written, and the reader is held to the same bytes, so that an edit writes no further than they
  * reach: what a wide indentation nests grows with the square of how deep it goes.
  */
 function read(text: string, limits: Limits): Document {
-    linesOf(text, limits);
+    within(text, limits, 'all');
     return refusing(text, limits, () => parse(text, new JsonLimits(limits.mostBytes())));
 }
 
