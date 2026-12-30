@@ -1,4 +1,4 @@
-use lunarlight_store::{Cursor, Page, PageSize, names};
+use lunarlight_store::{Cursor, Page, PageSize, Together, Write, names};
 
 use super::*;
 use crate::FakeKv;
@@ -65,6 +65,24 @@ enum Flaw {
     BreaksOnAnotherPrefix,
     /// It refuses every cursor, one of the prefix it is asked under too.
     RefusesEveryCursor,
+    /// It writes a batch a write at a time, and stops at the first whose key
+    /// moved, with the writes before it kept.
+    WritesInTurn,
+    /// It writes a batch whatever its keys are at.
+    WritesBlindly,
+    /// It names the first write of a batch that moved, whichever moved.
+    NamesTheFirst,
+    /// It says it writes nothing together, and writes a batch in turn.
+    FakesTogether,
+    /// It writes a batch in turn, a key twice as well.
+    TakesAKeyTwice,
+    /// It says it writes two keys together.
+    HoldsFewer,
+    /// It says it writes five keys together, and writes as many as it is
+    /// given.
+    TakesMore,
+    /// It answers no versionstamp for the sets of a batch.
+    StampsNothing,
 }
 
 /// The key `cursor` stands after, whatever prefix it is of, as its text has
@@ -133,6 +151,49 @@ impl Flawed {
             return Ok(self.2.lock().clone());
         }
         Ok(from.filter(|from| !self.is(Flaw::PagesFromWhereItsKeyIs) || keys.contains(from)))
+    }
+
+    /// `writes` made one after another, up to the first whose key moved.
+    async fn in_turn(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
+        let mut written = Vec::new();
+        for (place, write) in writes.into_iter().enumerate() {
+            let key = write.key().to_vec();
+            let made = match write {
+                Write::Set {
+                    key,
+                    value,
+                    expected,
+                } => self.0.set_if(&key, value, expected).await?.map(Some),
+                Write::Delete { key, expected } => {
+                    self.0.delete_if(&key, expected).await?.then_some(None)
+                }
+            };
+            match made {
+                Some(versionstamp) => written.push(versionstamp),
+                None => return Ok(Together::Moved { place, key }),
+            }
+        }
+        Ok(Together::Written(written))
+    }
+
+    /// `writes`, each expecting what its key is at.
+    async fn blind(&self, writes: Vec<Write>) -> Result<Vec<Write>, StoreError> {
+        let mut blind = Vec::new();
+        for write in writes {
+            let current = self.current(write.key()).await?;
+            blind.push(match write {
+                Write::Set { key, value, .. } => Write::Set {
+                    key,
+                    value,
+                    expected: current,
+                },
+                Write::Delete { key, expected } => Write::Delete {
+                    key,
+                    expected: current.unwrap_or(expected),
+                },
+            });
+        }
+        Ok(blind)
     }
 }
 
@@ -285,6 +346,39 @@ impl Kv for Flawed {
             *self.2.lock() = Some(last.clone());
         }
         Ok(page)
+    }
+
+    fn together(&self) -> usize {
+        match self.1 {
+            Flaw::FakesTogether => 0,
+            Flaw::HoldsFewer => 2,
+            Flaw::TakesMore => 5,
+            _ => self.0.together(),
+        }
+    }
+
+    async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
+        let first = writes.first().map(|write| write.key().to_vec());
+        match self.1 {
+            Flaw::WritesInTurn | Flaw::FakesTogether | Flaw::TakesAKeyTwice => {
+                self.in_turn(writes).await
+            }
+            Flaw::WritesBlindly => self.0.write_together(self.blind(writes).await?).await,
+            Flaw::NamesTheFirst => match self.0.write_together(writes).await? {
+                Together::Moved { .. } => Ok(Together::Moved {
+                    place: 0,
+                    key: first.unwrap_or_default(),
+                }),
+                written @ Together::Written(_) => Ok(written),
+            },
+            Flaw::StampsNothing => match self.0.write_together(writes).await? {
+                Together::Written(written) => {
+                    Ok(Together::Written(written.iter().map(|_| None).collect()))
+                }
+                moved @ Together::Moved { .. } => Ok(moved),
+            },
+            _ => self.0.write_together(writes).await,
+        }
     }
 }
 
@@ -441,6 +535,29 @@ fn each_flaw_fails_the_case_that_is_about_it() {
                 "of a write and a delete at one versionstamp one wins",
             ],
         ),
+        (
+            Flaw::WritesInTurn,
+            &["a conflict on one key leaves every key of its batch untouched"],
+        ),
+        (
+            Flaw::WritesBlindly,
+            &["a conflict on one key leaves every key of its batch untouched"],
+        ),
+        (
+            Flaw::NamesTheFirst,
+            &["a conflict on one key leaves every key of its batch untouched"],
+        ),
+        (
+            Flaw::FakesTogether,
+            &["a store that writes nothing together refuses a batch and keeps none of it"],
+        ),
+        (Flaw::TakesAKeyTwice, &["a batch writes each key once"]),
+        (Flaw::HoldsFewer, &["a batch is written whole"]),
+        (
+            Flaw::TakesMore,
+            &["a batch of more writes than the store makes together is refused"],
+        ),
+        (Flaw::StampsNothing, &["a batch is written whole"]),
     ] {
         fails(flaw, cases);
     }

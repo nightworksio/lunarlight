@@ -4,8 +4,15 @@ use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 
 use super::{Failure, ensure, together};
 
+mod batches;
 mod pages;
 
+use batches::{
+    a_batch_is_written_whole, a_batch_of_more_writes_than_the_store_makes_together_is_refused,
+    a_batch_writes_each_key_once, a_conflict_on_one_key_leaves_every_key_of_its_batch_untouched,
+    a_store_that_writes_nothing_together_refuses_a_batch_and_keeps_none_of_it,
+    of_batches_that_expect_the_same_one_is_written,
+};
 pub use pages::reads_a_page_alone;
 use pages::{
     a_cursor_is_refused_under_another_prefix,
@@ -26,6 +33,13 @@ crate::suite! {
     /// once, in one order whatever the size of a page, on past what was
     /// deleted and made between two pages, from a cursor or from its text,
     /// and never from a cursor of another prefix.
+    ///
+    /// A store that says by [`Kv::together`] that it writes keys together
+    /// writes three at least, makes every write of a batch or none, names
+    /// the write whose key moved, refuses a batch that writes a key twice
+    /// or holds more than it said, and lets one of several batches that
+    /// expect the same through. One that says it writes none refuses every
+    /// batch, and keeps nothing of it.
     ///
     /// Each case keeps to keys under `lunarlight-conformance` and clears them
     /// first, so a store that outlives the run is run again as it is.
@@ -48,6 +62,12 @@ crate::suite! {
         a_cursor_read_back_from_its_text_goes_on_where_it_stood,
         a_cursor_is_refused_under_another_prefix,
         a_page_tells_keys_apart_whatever_bytes_their_parts_hold,
+        a_store_that_writes_nothing_together_refuses_a_batch_and_keeps_none_of_it,
+        a_batch_is_written_whole,
+        a_conflict_on_one_key_leaves_every_key_of_its_batch_untouched,
+        a_batch_writes_each_key_once,
+        a_batch_of_more_writes_than_the_store_makes_together_is_refused,
+        of_batches_that_expect_the_same_one_is_written,
 }
 
 /// How many writers race for one key.

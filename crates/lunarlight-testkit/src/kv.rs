@@ -3,7 +3,8 @@
 use std::fmt;
 
 use lunarlight_store::{
-    Current, Cursor, Kv, MemoryKv, Page, PageSize, Pair, Stamped, StoreError, Versionstamp,
+    Current, Cursor, Kv, MemoryKv, Page, PageSize, Pair, Stamped, StoreError, Together,
+    Versionstamp, Write,
 };
 
 use crate::awaited::awaited;
@@ -89,6 +90,14 @@ impl Kv for FakeKv {
 
     fn one_wins(&self) -> bool {
         !self.unproven
+    }
+
+    fn together(&self) -> usize {
+        self.kv.together()
+    }
+
+    async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
+        self.answering().await?.write_together(writes).await
     }
 }
 
@@ -188,6 +197,26 @@ mod tests {
             finished(kv.page(&notes, None, one)).unwrap().keys,
             [note("a")]
         );
+    }
+
+    #[test]
+    fn a_batch_that_is_told_to_fail_writes_nothing_and_the_next_is_written() {
+        let (kv, key) = (FakeKv::default(), ["session".to_owned()]);
+        let batch = || {
+            vec![Write::Set {
+                key: key.to_vec(),
+                value: b"one".to_vec(),
+                expected: None,
+            }]
+        };
+        let away = StoreError::unavailable("the test took it away");
+        kv.fail_next(away.clone());
+        assert_eq!(finished(kv.write_together(batch())), Err(away));
+        assert!(finished(kv.get(&key)).unwrap().is_none());
+        let written = finished(kv.write_together(batch())).unwrap();
+        let made = finished(kv.get(&key)).unwrap().unwrap().versionstamp;
+        assert_eq!(written, Together::Written(vec![Some(made)]));
+        assert_eq!(kv.together(), usize::MAX);
     }
 
     #[test]
