@@ -23,9 +23,6 @@ lunarlight-moth-queue.workspace = true
 # The queues polled at each tick from a table, and the consumers each
 # message is handed to.
 lunarlight-queue.workspace = true
-# What the host writes of itself, through the same rules as the
-# application's lines.
-lunarlight-redact.workspace = true
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
 # The address of the database, read from the component's environment.
@@ -46,6 +43,9 @@ lunarlight-egress-wasi.workspace = true
 lunarlight-files.workspace = true
 lunarlight-files-s3.workspace = true
 lunarlight-http.workspace = true
+# What every host of `wasi:http` components does with a request, which a
+# request of Spin's HTTP trigger is answered through.
+lunarlight-moth-wasi-http.workspace = true
 lunarlight-rand = { workspace = true, features = ["system"] }
 lunarlight-store-spin.workspace = true
 wasip2.workspace = true

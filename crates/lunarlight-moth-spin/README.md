@@ -12,6 +12,11 @@ over `wasi:http` through `wasip2` and over the world of Spin's cron
 trigger through `wit-bindgen`, as the kit's Spin adapters are. Its row in
 the architecture table lists `http`, `wasip2` and `wit-bindgen`.
 
+Spin is a host of `wasi:http` with more of its own: a request is answered
+as every host of components answers one, through
+`lunarlight-moth-wasi-http`, and its triggers, its databases and its
+stores are given beside it.
+
 ## A component
 
 A component is a function that says how it is run, one that builds the

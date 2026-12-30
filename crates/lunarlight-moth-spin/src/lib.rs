@@ -10,6 +10,11 @@
 //! trigger through `wit-bindgen`, as the kit's Spin adapters are. Its row in
 //! the architecture table lists `http`, `wasip2` and `wit-bindgen`.
 //!
+//! Spin is a host of `wasi:http` with more of its own: a request is answered
+//! as every host of components answers one, through
+//! `lunarlight-moth-wasi-http`, and its triggers, its databases and its
+//! stores are given beside it.
+//!
 //! # A component
 //!
 //! A component is a function that says how it is run, one that builds the
@@ -185,10 +190,6 @@ mod cron;
 #[cfg(any(test, all(target_os = "wasi", target_env = "p2")))]
 mod head;
 #[cfg(any(test, all(target_os = "wasi", target_env = "p2")))]
-mod notes;
-#[cfg(any(test, all(target_os = "wasi", target_env = "p2")))]
-mod reading;
-#[cfg(any(test, all(target_os = "wasi", target_env = "p2")))]
 mod start;
 // Written by the generator, and laid out as it lays a file out.
 #[rustfmt::skip]
@@ -204,8 +205,6 @@ mod component;
 mod host;
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod spin_variables;
-#[cfg(all(target_os = "wasi", target_env = "p2"))]
-mod until;
 
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 pub use component::{scheduled, serve};

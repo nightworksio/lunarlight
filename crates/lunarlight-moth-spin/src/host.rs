@@ -205,12 +205,13 @@ impl Host {
         LogLines::stderr(LogForm::Json)
     }
 
-    /// `app`, with what the host adds before it starts: its randomness for
-    /// request ids, its clock for the log, and the making of the queues'
-    /// table where it consumes a queue or was handed one to send to.
+    /// `app`, with what every host of components adds before it starts, its
+    /// randomness for request ids and its clock for the log, and with the
+    /// making of the queues' table where it consumes a queue or was handed
+    /// one to send to.
     pub(crate) fn readied<C: Send + Sync + 'static>(&self, app: App<C>) -> App<C> {
         let visibility = self.config.polling.visibility;
-        let app = app.random(SystemRandom).clock(SystemClock);
+        let app = lunarlight_moth_wasi_http::readied(app);
         self.handing(|handed| laid_out(app, handed, self.sql(), visibility))
     }
 }

@@ -565,6 +565,10 @@ names no client.
 `wasi:http` and the world of Spin's cron trigger, which it binds with
 `wit-bindgen` as the kit's Spin adapters bind their host's.
 
+A request is answered through `moth-wasi-http`, as on any host of
+`wasi:http`: what follows of requests, answers, the work after them and
+panics is that crate's, with Spin's header on the client beside it.
+
 - **One instance, one call.** Spin makes an instance of the component for
   each request and each tick, so `export!` builds the application from
   the component's function each time, awaits its start and answers the
