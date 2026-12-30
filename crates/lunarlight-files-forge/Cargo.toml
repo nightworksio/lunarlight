@@ -23,7 +23,7 @@ lunarlight-files.workspace = true
 # Each forge's requests and answers: a branch, a directory, a file, a change
 # written as one commit, and the last commit that changed a path; and of its
 # contents, a tree read where nothing is only where it is empty.
-lunarlight-forge = { workspace = true, features = ["contents"] }
+lunarlight-forge = { workspace = true, features = ["contents", "graphql"] }
 # The client every request is sent through.
 lunarlight-http.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
