@@ -330,10 +330,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     lines: 3_500,
     // The six files every implementation reads, whole: IANA's subtag registry, CLDR's likely
     // subtags, aliases, and names of languages with the table a name is folded by, and the words
-    // of address. They are near 41,300 of it. The characters of a word and a capital's small
-    // letter are Unicode's tables, the Unicode crate's own, near 7,000 of it; the code that reads
-    // a tag and finds a word is the rest. Raised for the id and the arguments of each refusal.
-    locale: 57_500,
+    // of address. They are near 41,300 of it. The code that reads a tag and finds a word is the
+    // rest; the characters of a word and a capital's small letter are `unicode`'s. Raised for the
+    // id and the arguments of each refusal.
+    locale: 51_500,
     // The writer of a message and its attachments, and the SMTP dialogue, all of them its own code.
     // Raised for the id and the arguments of what each refusal says.
     mail: 9_600,
