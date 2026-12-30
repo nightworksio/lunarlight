@@ -197,8 +197,10 @@ type Renumbering struct {
 // nil, for what ships: the redactor's Keys and Shapes, none where Shapes is
 // empty but not nil; the secrets it is told of, Knowing; the Replacing of
 // each secret with a text of its own; the Renumbering of ids; the response
-// headers it Keeps beside those that ship; and the longest body it keeps,
-// AtMost bytes. The marker it writes is always a cassette's own.
+// headers it Keeps beside those that ship; the headers Showing, whose
+// values it keeps as they are though their names say they carry a
+// credential, as a webhook's signature a replay checks; and the longest
+// body it keeps, AtMost bytes. The marker it writes is always a cassette's own.
 type Scrub struct {
 	Keys        *redact.Keys
 	Shapes      []redact.Shape
@@ -206,6 +208,7 @@ type Scrub struct {
 	Replacing   []Replacement
 	Renumbering *Renumbering
 	Keeping     []string
+	Showing     []string
 	AtMost      *uint64
 }
 
@@ -229,7 +232,7 @@ func (s Scrub) written(secrets *[]secret.Secret) map[string]any {
 		replacing = append(replacing, [2]any{len(*secrets), one.With})
 		*secrets = append(*secrets, one.Secret)
 	}
-	written := map[string]any{"rules": rules, "knowing": knowing, "replacing": replacing, "keeping": append([]string{}, s.Keeping...)}
+	written := map[string]any{"rules": rules, "knowing": knowing, "replacing": replacing, "keeping": append([]string{}, s.Keeping...), "showing": append([]string{}, s.Showing...)}
 	if s.Renumbering != nil {
 		written["renumbering"] = map[string]any{
 			"digits": [2]int{s.Renumbering.Fewest, s.Renumbering.Most}, "first": s.Renumbering.First,
