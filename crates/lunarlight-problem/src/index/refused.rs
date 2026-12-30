@@ -22,19 +22,39 @@ pub enum Refusal {
     Twice(String),
     /// What is declared about the code does not explain it.
     Unexplained(String),
+    /// The code's `type` is not what was published. A program that reads
+    /// a problem keeps its `type` and matches on it, so it no longer finds
+    /// the code.
+    Moved(String),
+    /// The code is answered with another HTTP status than was published,
+    /// which a program that reads a problem acts on: a code that is retried
+    /// on a 503 is not retried on a 400.
+    Recast(String),
+    /// The code's `type` does not end in `#` and the code in lower case,
+    /// the place of its heading on the page.
+    Misplaced(String),
 }
 
 impl Refusal {
-    /// How a published code may not become what it is `now`, if it may not.
-    pub(super) fn of(was: &Entry, now: Option<&Entry>) -> Option<Self> {
-        let code = || was.code.clone();
+    /// Each way a published code may not become what it is `now`.
+    pub(super) fn of(was: &Entry, now: Option<&Entry>) -> Vec<Self> {
         let Some(now) = now else {
-            return Some(Self::Removed(code()));
+            return vec![Self::Removed(was.code.clone())];
         };
-        if was.retired.is_some() && now.retired.is_none() {
-            return Some(Self::Revived(code()));
-        }
-        (was.title != now.title && was.docs != now.docs).then(|| Self::Reused(code()))
+        let refused: [(bool, fn(String) -> Self); 4] = [
+            (
+                was.retired.is_some() && now.retired.is_none(),
+                Self::Revived,
+            ),
+            (was.uri != now.uri, Self::Moved),
+            (was.status != now.status, Self::Recast),
+            (was.title != now.title && was.docs != now.docs, Self::Reused),
+        ];
+        refused
+            .into_iter()
+            .filter(|(refused, _)| *refused)
+            .map(|(_, refusal)| refusal(was.code.clone()))
+            .collect()
     }
 }
 
@@ -46,6 +66,9 @@ impl Refusal {
             Self::Reused(code) => messages::index_reused(code),
             Self::Twice(code) => messages::index_twice(code),
             Self::Unexplained(code) => messages::index_unexplained(code),
+            Self::Moved(code) => messages::index_moved(code),
+            Self::Recast(code) => messages::index_recast(code),
+            Self::Misplaced(code) => messages::index_misplaced(code),
         }
     }
 }

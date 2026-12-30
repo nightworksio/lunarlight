@@ -73,6 +73,21 @@ message = "{$code :lunarlight:quoted} legt niets uit; een code bestaat uit lette
 state = "reviewed"
 source = "0f6e19aa11f74489"
 
+[index.moved]
+message = "de type van {$code} is anders dan gepubliceerd; houd de index waar die is gepubliceerd, of geef het probleem een eigen code"
+state = "draft"
+source = "e2c08d1f489ea014"
+
+[index.recast]
+message = "{$code} wordt met een andere HTTP-status beantwoord dan gepubliceerd; geef het probleem een eigen code"
+state = "draft"
+source = "65eeb4740b8de92d"
+
+[index.misplaced]
+message = "de type van {$code :lunarlight:quoted} eindigt niet op # en de code in kleine letters, waar de kop ervan op de pagina staat"
+state = "draft"
+source = "001dd827df7b6da4"
+
 [file.unread]
 message = "Er is niets in het bestand gelezen."
 state = "reviewed"

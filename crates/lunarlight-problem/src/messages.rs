@@ -100,6 +100,27 @@ pub(crate) fn index_unexplained(code: &str) -> Message<'_> {
         .public("code", code)
 }
 
+/// The type is the URI that names the code, which a program that reads the problem keeps and matches.
+pub(crate) fn index_moved(code: &str) -> Message<'_> {
+    let english = format!("{code} has another type than was published; keep the index where it was published, or give the problem a code of its own");
+    Message::new("problem.index.moved", english)
+        .public("code", code)
+}
+
+/// The status is the HTTP status the code is answered with, which a program that reads the problem acts on.
+pub(crate) fn index_recast(code: &str) -> Message<'_> {
+    let english = format!("{code} is answered with another HTTP status than was published; give the problem a code of its own");
+    Message::new("problem.index.recast", english)
+        .public("code", code)
+}
+
+/// The type is the URI that names the code. It ends in # and the code in lower case, the heading of the code on the page of the index.
+pub(crate) fn index_misplaced(code: &str) -> Message<'_> {
+    let english = format!("the type of {code:?} does not end in # and the code in lower case, where its heading is on the page");
+    Message::new("problem.index.misplaced", english)
+        .public("code", code)
+}
+
 /// The file is one a person keeps, such as JSON, XML or Markdown.
 pub(crate) const fn file_unread() -> Sentence<'static> {
     Sentence::plain("problem.file.unread", "Nothing in the file was read.")

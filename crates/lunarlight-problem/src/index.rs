@@ -1,5 +1,6 @@
 //! The error index: every code a project declares, as a file and as a page,
-//! and the check that no published code is removed or reused.
+//! and the check that no published code is removed, reused, moved or
+//! answered otherwise.
 //!
 //! The file is JSON, committed beside the code. It is what the next version of
 //! the registry is checked against, so a code cannot quietly leave it or come
@@ -129,6 +130,14 @@ impl Entry {
         let number = self.code.strip_prefix(family).unwrap_or_default();
         (family, number.parse().unwrap_or_default())
     }
+
+    /// Whether its `type` ends in `#` and its code in lower case, the anchor
+    /// of its heading on the page, as a declared code's does.
+    fn anchored(&self) -> bool {
+        self.uri
+            .strip_suffix(&self.code.to_ascii_lowercase())
+            .is_some_and(|index| index.ends_with('#'))
+    }
 }
 
 impl From<&Declaration> for Entry {
@@ -178,8 +187,10 @@ impl Index {
     ///
     /// # Errors
     ///
-    /// Every way it may not: a published code that is removed, a code that
-    /// was given to another problem, and one that explains nothing.
+    /// Every way it may not: a published code that is removed, revived,
+    /// moved to another `type`, answered with another status or given to
+    /// another problem; a code declared twice; one that explains nothing;
+    /// and one whose `type` does not point at its heading on the page.
     pub fn after(self, published: &Self) -> Result<Self, Refused> {
         let mut refusals = Vec::new();
         for (at, entry) in self.codes.iter().enumerate() {
@@ -194,6 +205,9 @@ impl Index {
             let mut before = self.codes.iter().take(at);
             if before.any(|other| other.code.eq_ignore_ascii_case(&entry.code)) {
                 refusals.push(Refusal::Twice(entry.code.clone()));
+            }
+            if !entry.anchored() {
+                refusals.push(Refusal::Misplaced(entry.code.clone()));
             }
         }
         for was in &published.codes {
