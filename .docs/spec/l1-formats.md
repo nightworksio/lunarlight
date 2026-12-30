@@ -227,18 +227,27 @@ in [L1 names](l1-names.md), the readers of archives in
   GitHub reads a workflow: nothing is merged, since the readers that merge
   disagree on what a merge says, and a key twice is refused still.
   `MergeKeys` is a closed set, `refused` and `plain`, found by its name.
-- `edit::set` writes a scalar at a path with every other byte of the text
+- A `Yaml` is a file read once, `Yaml::read(text, options)`, and edited
+  an edit at a time. It keeps its document between edits, so an edit reads
+  only the text it writes, and that read is the document the next edit
+  starts from; `text()` is the file as it is, `original()` as it was read,
+  and `get(path)` finds a value of it. A refused edit leaves the file as it
+  was. A file that holds no document takes a key `put` into it, and every
+  other edit refuses it as `empty`.
+- `Yaml::set` writes a scalar at a path with every other byte of the text
   as it was, comments and blank lines among them, in the style the old
-  value was written in where that style holds the new one; `edit::put`
+  value was written in where that style holds the new one; `Yaml::put`
   also adds the keys on the way that a block mapping does not have, each
   on a line of its own after the mapping's last member, at the column of
   its keys and with the line end of the text's first line, as `lines`
   reads it, a lone `\r` among them. A path to a key or an index
   that is not there, through a scalar, to a sequence or a mapping, through
   an alias or an anchor, or that would add a key to a flow mapping is
-  refused, each by a kind of its own. `config` and `markdown`'s front
-  matter edit YAML with it.
-- `edit::push`, `edit::insert_at` and `edit::remove_at` add a scalar to a
+  refused, each by a kind of its own. The text written is read again and
+  held to the old one, event for event, but for the value set or the keys
+  added: where it says anything else, the edit is refused as `layout`.
+  `config` and `markdown`'s front matter edit YAML with it.
+- `Yaml::push`, `Yaml::insert_at` and `Yaml::remove_at` add a scalar to a
   sequence and take any item out, in a block or in brackets, every comment
   that is not on the item's own lines kept above what it stands above.
   `[]` is left where the last item goes. The text is read again and held to
@@ -259,8 +268,9 @@ in [L1 names](l1-names.md), the readers of archives in
 - The extension's `Lunarlight\Yaml\…` answers every kind of
   `vectors/yaml/` over the crate: `Yaml::read()` and `readAll()` within
   `Options` and their `Limits`, a `Document` of `Node`s, `Sequence`s,
-  `Mapping`s and `Key`s whose texts are behind methods, `Edit::set()`,
-  `put()`, `push()`, `insertAt()` and `removeAt()`, the enums `Style`, `MergeKeys`, `Quoting` and `Reason`, and `YamlError`,
+  `Mapping`s and `Key`s whose texts are behind methods, an `Edit` file
+  that `Edit::read()` makes and `get()`, `set()`, `put()`, `push()`,
+  `insertAt()` and `removeAt()` edit, the enums `Style`, `MergeKeys`, `Quoting` and `Reason`, and `YamlError`,
   whose `at`, `textLine` and `limit` say where and which bound, and which
   implements `Problem\Explain` where the build carries `problem`. A text
   that is not UTF-8 is refused as `syntax` at its first byte that is no
