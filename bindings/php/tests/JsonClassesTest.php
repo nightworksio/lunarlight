@@ -65,6 +65,7 @@ final class JsonClassesTest extends TestCase
         $own = new Limits();
         self::assertSame([Limits::MOST_BYTES, Limits::MOST_DEPTH], [$own->mostBytes(), $own->mostDepth()]);
         self::assertSame([3, 2], [new Limits()->bytes(3)->mostBytes(), new Limits()->depth(2)->mostDepth()]);
+        self::assertSame(Tables::of('json')['MOST_INDENT'], Layout::MOST_INDENT);
     }
 
     public function testALimitBelowZeroIsRefused(): void
@@ -268,6 +269,32 @@ final class JsonClassesTest extends TestCase
         $layout = new Layout('tab', LineEnd::CrLf);
         self::assertSame(['tab', LineEnd::CrLf], [$layout->indent, $layout->lineEnd]);
         self::assertSame("[\n\t1\n]", NewValue::array([NewValue::number('1')])->indented('tab'));
+        self::assertSame(Layout::MOST_INDENT, new Layout(Layout::MOST_INDENT)->indent);
+        $sixteen = NewValue::array([NewValue::null()])->indented(Layout::MOST_INDENT);
+        self::assertSame("[\n" . str_repeat(' ', 16) . "null\n]", $sixteen);
+        $wide = [
+            static fn(): mixed => new Layout(Layout::MOST_INDENT + 1),
+            static fn(): mixed => NewValue::null()->indented(Layout::MOST_INDENT + 1),
+            static fn(): mixed => NewValue::null()->indented(PHP_INT_MAX),
+        ];
+        foreach ($wide as $made) {
+            try {
+                $made();
+                self::fail('an indent past sixteen spaces was taken');
+            } catch (JsonError $refused) {
+                self::assertSame(
+                    [Reason::TooWide, 'too_wide', 0, 1, 16, 'line 1: an indent is wider than 16 spaces'],
+                    [
+                        $refused->reason,
+                        $refused->kind(),
+                        $refused->at,
+                        $refused->textLine,
+                        $refused->limit,
+                        $refused->getMessage(),
+                    ],
+                );
+            }
+        }
         foreach ([-1, 'tabs'] as $wrong) {
             try {
                 new Layout($wrong);
@@ -279,6 +306,52 @@ final class JsonClassesTest extends TestCase
         $this->expectException(TypeError::class);
         // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         NewValue::null()->indented(1.5);
+    }
+
+    public function testANumberIsMadeOnlyWhereJsonSpellsOne(): void
+    {
+        foreach (['0', '-0', '12', '1.50', '6.02e23', '1E-5'] as $written) {
+            self::assertSame($written, NewValue::number($written)->compact());
+            self::assertSame($written, new JsonNumber($written)->written());
+        }
+        $made = [
+            static fn(string $written): mixed => NewValue::number($written),
+            static fn(string $written): mixed => new JsonNumber($written),
+        ];
+        foreach (['01', '+1', '1.', '', ' 1', "1\n", '1,"admin":true'] as $written) {
+            foreach ($made as $make) {
+                try {
+                    $make($written);
+                    self::fail("{$written} was taken as a number");
+                } catch (JsonError $refused) {
+                    self::assertSame(
+                        [Reason::Spelling, 0, 1, null],
+                        [$refused->reason, $refused->at, $refused->textLine, $refused->limit],
+                    );
+                    self::assertStringNotContainsString('admin', $refused->getMessage());
+                }
+            }
+        }
+    }
+
+    public function testASessionCompactsUnlessToldNotToAndAnswersAlike(): void
+    {
+        $given = '{"secret": "s", "b": 2}';
+        $compacted = new Session($given);
+        $kept = new Session($given, null, null, false);
+        $long = NewValue::string(str_repeat('x', 1024));
+        foreach ([$compacted, $kept] as $session) {
+            $session->set(['b'], NewValue::string('kept'));
+            for ($round = 0; $round < 50; $round++) {
+                $session->set(['secret'], $long);
+                $session->set(['secret'], NewValue::string('s'));
+            }
+            self::assertSame($given, $session->original());
+            self::assertSame('{"secret": "s", "b": "kept"}', $session->text());
+            $only = $session->edits()->replacements();
+            self::assertCount(1, $only);
+            self::assertSame([[21, 22], '"kept"'], [$only[0]->range, $only[0]->text()]);
+        }
     }
 
     public function testAValueToWriteIsMadeOfValuesToWrite(): void
@@ -502,6 +575,11 @@ final class JsonClassesTest extends TestCase
                 'The JSON is not an object.',
                 'Nothing in the file was read.',
                 'Send one JSON object, whose members are named.',
+            ],
+            'too_wide' => [
+                static fn(): mixed => new Layout(17),
+                ...$unchanged,
+                'Indent each level by 16 spaces or fewer, or by a tab.',
             ],
         ];
     }

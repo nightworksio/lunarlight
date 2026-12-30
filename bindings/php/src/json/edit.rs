@@ -64,12 +64,18 @@ impl NewValue {
         Self(Arc::new(Held::Bool(value)))
     }
 
-    /// A number, as it is to be written: `-0`, `12`, `1.50`, `6.02e23`. An
-    /// edit refuses one JSON does not spell so; `compact()` writes it as
-    /// it is.
+    /// A number, as it is to be written: `-0`, `12`, `1.50`, `6.02e23`. It
+    /// is read where it is made, as the crate's `New::number` reads it, so
+    /// a text handed over as a number is one number and nothing more.
+    ///
+    /// # Errors
+    ///
+    /// A `JsonError` of `Reason::Spelling` where JSON does not spell a
+    /// number so.
     #[php(sensitive(written))]
-    pub fn number(written: String) -> Self {
-        Self(Arc::new(Held::Number(written)))
+    pub fn number(written: String) -> Result<Self, PhpException> {
+        New::number(&written).map_err(JsonError::thrown)?;
+        Ok(Self(Arc::new(Held::Number(written))))
     }
 
     /// A string, as it reads.
@@ -111,8 +117,10 @@ impl NewValue {
     }
 
     /// A value written as JSON already, such as one read from another
-    /// document, put in as it is. An edit reads it first, and refuses it
-    /// unless it is one JSON value with nothing around it.
+    /// document, put in as it is: it is not read where it is made, as the
+    /// crate's `New::Raw` is not. An edit reads it first, and refuses it
+    /// unless it is one JSON value with nothing around it; `compact()` and
+    /// `indented()` write it unread.
     #[php(sensitive(text))]
     pub fn raw(text: String) -> Self {
         Self(Arc::new(Held::Raw(text)))
@@ -134,8 +142,10 @@ impl NewValue {
     ///
     /// # Errors
     ///
-    /// A `ValueError` for an indent below 0 or a text other than `'tab'`,
-    /// and a `TypeError` for one that is neither.
+    /// A `JsonError` of `Reason::TooWide` for more than
+    /// `Layout::MOST_INDENT` spaces, a `ValueError` for an indent below 0
+    /// or a text other than `'tab'`, and a `TypeError` for one that is
+    /// neither.
     pub fn indented(
         &self,
         indent: Option<&Zval>,
@@ -218,7 +228,11 @@ pub(super) fn new(held: &Held) -> New<'_> {
             }
             Held::Null => made.push(New::Null),
             Held::Bool(value) => made.push(New::Bool(*value)),
-            Held::Number(written) => made.push(New::Number(written)),
+            // Read where it was made, so it is a number; were it not, an
+            // edit would read it as the raw text it is, and refuse it.
+            Held::Number(written) => {
+                made.push(New::number(written).unwrap_or(New::Raw(written)));
+            }
             Held::String(text) => made.push(New::String(text)),
             Held::Raw(text) => made.push(New::Raw(text)),
         }
@@ -354,18 +368,23 @@ pub struct Session(lunarlight_json::Session);
 #[php_impl]
 impl Session {
     /// A session on `text`, read and edited within `limits`, or the
-    /// reader's own, and with `layout` where the text shows none.
+    /// reader's own, and with `layout` where the text shows none. It
+    /// compacts what it holds once that is more than four times what the
+    /// text is, writing its text out and reading it again, unless
+    /// `compaction` is false: then it holds every byte each edit wrote
+    /// until it is let go of.
     ///
     /// # Errors
     ///
     /// A `JsonError` where `text` is not JSON within the limits.
-    #[php(sensitive(text))]
+    #[php(sensitive(text), defaults(compaction = true))]
     pub fn __construct(
         text: BinarySlice<u8>,
         limits: Option<&Limits>,
         layout: Option<&Layout>,
+        compaction: bool,
     ) -> Result<Self, PhpException> {
-        let options = options(limits, layout);
+        let options = options(limits, layout).compaction(compaction);
         let read = super::options::text(text.into(), &Limits::or_own(limits))
             .and_then(|text| lunarlight_json::Session::new(text, &options));
         read.map(Self).map_err(JsonError::thrown)

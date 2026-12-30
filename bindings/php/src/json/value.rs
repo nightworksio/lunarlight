@@ -28,10 +28,18 @@ pub struct JsonNumber(pub(super) String);
 
 #[php_impl]
 impl JsonNumber {
-    /// The number written as `written`, which is taken as it is.
+    /// The number written as `written`, read as the crate's `Id::number`
+    /// reads it, so that one written as a call's id is one number and
+    /// nothing more.
+    ///
+    /// # Errors
+    ///
+    /// A `JsonError` of `Reason::Spelling` where JSON does not spell a
+    /// number so.
     #[php(sensitive(written))]
-    pub fn __construct(written: String) -> Self {
-        Self(written)
+    pub fn __construct(written: String) -> Result<Self, PhpException> {
+        lunarlight_json::New::number(&written).map_err(super::JsonError::thrown)?;
+        Ok(Self(written))
     }
 
     /// The number as it is written.

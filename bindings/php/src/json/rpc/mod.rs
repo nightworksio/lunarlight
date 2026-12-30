@@ -169,16 +169,18 @@ impl HeldId {
     /// The crate's `id`, as PHP holds it.
     pub(super) fn of(id: Id<'_>) -> Self {
         match id {
-            Id::Number(number) => Self::Number(number.to_owned()),
+            Id::Number(number) => Self::Number(number.written().into_owned()),
             Id::String(text) => Self::String(text.to_owned()),
             Id::Null => Self::Null,
         }
     }
 
-    /// The crate's id, which borrows it.
+    /// The crate's id, which borrows it. A number is held only as a
+    /// `JsonNumber` or a reader holds one, each of which is read, so it is
+    /// a number again.
     pub(super) fn id(&self) -> Id<'_> {
         match self {
-            Self::Number(number) => Id::Number(number),
+            Self::Number(number) => Id::number(number).unwrap_or(Id::Null),
             Self::String(text) => Id::String(text),
             Self::Null => Id::Null,
         }
