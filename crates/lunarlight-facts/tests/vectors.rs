@@ -39,9 +39,10 @@
 //! `rules` the `[rule, last line]` of each rule whose own span is told, as
 //! `vectors/directive/` writes them.
 
+use lunarlight_directive::{Form, Nothing};
 use lunarlight_facts::{
-    Argument, Covers, Element, Exit, Fact, Facts, Form, Kind, Location, Nothing, Piece, Position,
-    Step, Text, Value, blade, php, rust, script,
+    Argument, Covers, Element, Exit, Fact, Facts, Kind, Location, Piece, Position, Step, Text,
+    Value, blade, php, rust, script,
 };
 use lunarlight_testkit::vectors::Vector;
 use script::Dialect;

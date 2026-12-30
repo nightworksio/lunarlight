@@ -107,13 +107,16 @@ pub use facts::{
 };
 pub use location::{Lines, Location};
 pub use lookup::Lookup;
-pub use lunarlight_directive::{Covers, Directive, Form, Nothing};
 
 /// How many joined values and choices a value is taken apart inside. Each
 /// one is a step down the stack, and the code people write stays well below
 /// this.
 pub const MOST_DEPTH: usize = 32;
 pub use value::{Element, Kind, Piece, Quote, Text, Value};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_directive::{Covers, Directive};
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts why a
