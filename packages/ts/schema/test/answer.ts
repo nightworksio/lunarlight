@@ -22,7 +22,7 @@ export function answer(input: Fields): unknown {
     const { kind, ...rest } = input;
     switch (text(kind)) {
         case 'suite':
-            return list(fields(rest, ['cases'])['cases']).map((one) => suite(fields(one)));
+            return suite(rest);
         case 'read':
             read(fields(rest, ['documents', 'entry', 'limits']));
             return null;
@@ -116,14 +116,6 @@ export function places(error: unknown): Readonly<Record<string, unknown>> {
     return Object.fromEntries(named.filter(([, place]) => place !== undefined && place !== ''));
 }
 
-/** A refusal as a vector writes one within its answer. */
-function refused(error: unknown): unknown {
-    if (error instanceof SchemaError) {
-        return { error: error.kind, ...places(error) };
-    }
-    throw error;
-}
-
 /** The schema `input` names, read. */
 function read(input: Fields): Schema {
     const { documents, entry, limits } = fields(input, ['documents', 'entry', 'limits']);
@@ -178,8 +170,8 @@ function limitsOf(given: unknown): Limits {
 }
 
 /**
- * One case of a file of the suite, answered: its schema's refusal, or whether each test is valid,
- * checked with formats asserted where the case says so.
+ * A case of the suite, answered: whether each test is valid, checked with formats asserted where
+ * the case says so. Its schema's refusal, or a test's, is thrown.
  */
 function suite(one: Fields): unknown {
     const { schema, external, formats, tests } = fields(one, [
@@ -194,25 +186,12 @@ function suite(one: Fields): unknown {
         const [uri, said] = list(pair);
         documents.push([text(uri), text(said)]);
     }
-    let checking: Schema;
-    try {
-        checking = Schema.readAll('', documents);
-    } catch (error) {
-        return refused(error);
-    }
-    if (formats === true) {
-        checking = assertingFormats(checking);
-    }
-    return {
-        valid: list(tests).map((test) => {
-            const { data } = fields(test, ['description', 'data']);
-            try {
-                return checking.check(text(data)) === undefined;
-            } catch (error) {
-                return refused(error);
-            }
-        }),
-    };
+    const read = Schema.readAll('', documents);
+    const checking = formats === true ? assertingFormats(read) : read;
+    return list(tests).map((test) => {
+        const { data } = fields(test, ['description', 'data']);
+        return checking.check(text(data)) === undefined;
+    });
 }
 
 /** A model as a vector writes it. */
