@@ -166,6 +166,29 @@ On Lambda the EventBridge rule of the job's name has the schedule, and the
 application's own is not read: an interval is written there as a rate, whose
 instants EventBridge counts from the rule and not from the epoch.
 
+## A job of a moment
+
+A job of `App::schedule_at` runs at the moment the application names, which
+the host asks for each time it looks: `App::moment` for one job, or
+`App::moments_due` for each whose moment has come. Where the moment named
+has come, the job runs for it, and `Fired::due` is that moment. A moment a run
+left where it was runs again at the next look. A host that runs no job
+refuses to start the application, as it refuses one of a schedule.
+
+| Host | It looks | Two processes at once |
+|---|---|---|
+| A native process | once it starts, once a run ended, and once a minute; it waits for a moment sooner than that | each runs it |
+| Fetch, `moth-fetch` | `next()` names the job at its moment, or a minute from now where that is sooner; `run` runs it where its moment came | each runs it |
+| Cloudflare Workers | at each firing of the trigger of every job | one firing, one run |
+| Spin | at each tick | one of the ticks runs it |
+| AWS Lambda | at each event of the rule of its name | one event, one run |
+| Any host of `wasi:http`, Fastly Compute | never: the application does not start | |
+
+The core's `next_look` is the rule a host that keeps a timer looks by, so the
+native process and the timer of `fetch.js` look alike. A moment named sooner
+meanwhile runs within a minute of it, and one a run left where it was runs a
+minute later, not over and over.
+
 ## A job an answer wakes
 
 A handler's answer may carry a `Wake`, the name of a job and the instant it is

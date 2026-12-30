@@ -615,6 +615,29 @@ the work by the job's name and `fired.due()` where it is to be done once.
 [What each host does](../spec/moth-hosts.md#when-a-job-is-missed) with a run
 that lasts too long, or an instant it slept through, is in the specification.
 
+A job whose instant only the application knows, such as the earliest of the
+posts it holds back, is `App::schedule_at`. Its moment is asked each time the
+host looks, so it may read a store and name another moment each time:
+
+<!-- from: crates/lunarlight-moth/src/app/scheduled.rs -->
+
+```rust
+let app = App::new(held).schedule_at(
+    "post",
+    |earliest| async move { Ok::<_, std::io::Error>(Some(*earliest)) },
+    |_, fired| async move {
+        fired.logger().info("posted");
+        Ok::<(), std::io::Error>(())
+    },
+)?;
+```
+
+A moment that has come fires the job, and `fired.due()` is that moment. A
+job that leaves its moment where it was, as one that failed does, runs again
+at the next look. A native process looks once a minute and sleeps until a
+moment sooner than that. A host woken by its platform's trigger looks each
+time the trigger fires.
+
 On Workers a deployment may choose a job's hour itself. `Worker::cron` names the
 job that a trigger under `triggers.crons` fires, by the text it is written with:
 
