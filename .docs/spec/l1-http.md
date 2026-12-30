@@ -457,7 +457,19 @@ request opens. The other values are in [L1 values](l1.md).
   (RFC 6797), `nosniff`, a referrer policy and who may frame a page. The
   strict set is the default, and a part is left out by its name. A policy
   is written from typed parts, a source a keyword, a scheme, a `HostName`,
-  a digest or the answer's `Nonce`, so no text ends a directive.
+  a SHA-256, SHA-384 or SHA-512 digest or the answer's `Nonce`, so no
+  text ends a directive.
+- A policy may also say `upgrade-insecure-requests`,
+  `require-trusted-types-for 'script'`, `trusted-types` and `report-to`,
+  each name held to its grammar and refused by the kind `name`. Its own
+  `frame-ancestors` stands aside where the headers say who may frame a
+  page, and is written where that part is left out.
+- Beside the strict set a caller says `Cross-Origin-Opener-Policy`,
+  `Cross-Origin-Resource-Policy`, `Permissions-Policy` (each feature used
+  by nobody, by its own origin and hosts over TLS, or by anyone) and
+  `Reporting-Endpoints`; each is a part left out by its name. The strict
+  set says none of them, as `same-origin` of either cuts off a sign-in's
+  window or an asset served across origins.
 - The strict set's referrer policy is `same-origin`: it tells another site
   nothing, and a page's own form keeps its `Origin`, which Fetch has a
   page of `no-referrer` send as `null`.
