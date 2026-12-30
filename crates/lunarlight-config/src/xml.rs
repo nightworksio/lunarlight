@@ -66,7 +66,9 @@ impl Reason {
 
 /// What the XML reader's `kind` is to this crate: elements nested past
 /// the depth are its own [`Kind::TooDeep`], as a file of any format nested
-/// past its bound is.
+/// past its bound is. The reader's bounds on an element's text and on a
+/// document's nodes are not set here, so neither is ever answered: a file
+/// is held to [`Limits`]' bytes and lines, which bound both.
 const fn kind(kind: lunarlight_xml::Kind) -> Kind {
     match kind {
         lunarlight_xml::Kind::Doctype => Kind::Xml(Reason::Doctype),
