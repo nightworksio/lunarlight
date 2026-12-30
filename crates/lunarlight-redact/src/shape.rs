@@ -25,6 +25,18 @@ macro_rules! slash {
 /// What parts two segments of a URL's path, as a pattern.
 pub(crate) const SLASH: &str = slash!();
 
+/// What stands before a token whose first characters may end a word: the
+/// start, an escape, `\n`, `\r`, `\t`, JSON's `\u0022` or a percent-encoded
+/// byte, or a character a token is not written with. The escapes are asked
+/// for first, as their last characters are a token's own, and it is the rule
+/// `lunarlight-secret` asks before a JWT, but for the name a JWT may have
+/// glued in front.
+macro_rules! before {
+    () => {
+        r"(?:^|\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9_-])"
+    };
+}
+
 /// The shapes that ship: a name, a pattern, for some a proof, and for some a
 /// checksum.
 ///
@@ -253,7 +265,7 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
     (
         "discord_bot",
         concat!(
-            r"(?:^|[^A-Za-z0-9_-]|\\[nrt]|%[0-9A-Fa-f]{2})",
+            before!(),
             r"([MNO][A-Za-z0-9_-]{23,25}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,})"
         ),
         Some(RANDOM),
@@ -265,10 +277,7 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
     // and a name of words is told from a token by its proof.
     (
         "matrix",
-        concat!(
-            r"(?:^|[^A-Za-z0-9_-]|\\[nrt]|%[0-9A-Fa-f]{2})",
-            r"((?:syt|mat|mct|mcr)_[A-Za-z0-9_]{20,})"
-        ),
+        concat!(before!(), r"((?:syt|mat|mct|mcr)_[A-Za-z0-9_]{20,})"),
         Some(RANDOM),
         None,
     ),
@@ -304,7 +313,10 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
     // as `sk-admin-panel-component` is told from a key by its proof.
     (
         "openai",
-        r"(?:^|[^A-Za-z0-9_-]|\\[nrt]|%[0-9A-Fa-f]{2})(sk-(?:(?:proj|admin|svcacct)-[A-Za-z0-9_-]{20,}|[A-Za-z0-9]{32,}))",
+        concat!(
+            before!(),
+            r"(sk-(?:(?:proj|admin|svcacct)-[A-Za-z0-9_-]{20,}|[A-Za-z0-9]{32,}))"
+        ),
         Some(RANDOM),
         None,
     ),
@@ -360,11 +372,12 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
     ("pypi", r"pypi-AgEI[A-Za-z0-9_-]{61,}", None, None),
     // An IBAN, electronically or in groups of four, as ISO 13616 writes one,
     // and what is glued to its end, so that its checksum can tell whether it
-    // goes on past its length. What is before it is asked for as before a JWT:
-    // a code inside a longer one is none.
+    // goes on past its length. What is before it is asked for as before a JWT,
+    // but that a `-` or a `_` may stand there: a code inside a longer one is
+    // none.
     (
         "iban",
-        r"(?:^|[^A-Za-z0-9]|\\[nrt]|%[0-9A-Fa-f]{2})([A-Z]{2}[0-9]{2}(?:[A-Za-z0-9]{11,30}|(?: [A-Za-z0-9]{4}){2,7}(?: [A-Za-z0-9]{1,4})?)[A-Za-z0-9]*)",
+        r"(?:^|\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9])([A-Z]{2}[0-9]{2}(?:[A-Za-z0-9]{11,30}|(?: [A-Za-z0-9]{4}){2,7}(?: [A-Za-z0-9]{1,4})?)[A-Za-z0-9]*)",
         None,
         Some(Checksum::Iban),
     ),
@@ -375,7 +388,7 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
     // is asked for first, as `%20` is followed by digits.
     (
         "bsn",
-        r"(?:^|%[0-9A-Fa-f]{2}|\\[nrt]|[^A-Za-z0-9.,_-])([0-9][A-Za-z0-9]*(?:[.,][A-Za-z0-9]+)*)",
+        r"(?:^|%[0-9A-Fa-f]{2}|\\(?:[nrt]|u[0-9A-Fa-f]{4})|[^A-Za-z0-9.,_-])([0-9][A-Za-z0-9]*(?:[.,][A-Za-z0-9]+)*)",
         None,
         Some(Checksum::Bsn),
     ),
