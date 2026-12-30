@@ -97,6 +97,14 @@ lunarlight-egress = { path = "../../crates/lunarlight-egress", version = "0.0.0"
 lunarlight-moth-files = { path = "../../crates/lunarlight-moth-files", version = "0.0.0" }
 lunarlight-signin = { path = "../../crates/lunarlight-signin", version = "0.0.0", default-features = false }
 lunarlight-token = { path = "../../crates/lunarlight-token", version = "0.0.0" }
+# The contract of the starter project, `tests/starter/`, the body it holds to a
+# type, the types it reads a body into and answers with, the JSON its tests send
+# and expect, and the runtime they run on.
+lunarlight-contract = { path = "../../crates/lunarlight-contract", version = "0.0.0" }
+lunarlight-moth-contract = { path = "../../crates/lunarlight-moth-contract", version = "0.0.0" }
+serde = { version = "1", default-features = false, features = ["derive", "std"] }
+serde_json = "1"
+tokio = { version = "1", default-features = false, features = ["macros", "rt"] }
 
 [lints]
 workspace = true
