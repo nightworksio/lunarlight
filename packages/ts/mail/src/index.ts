@@ -25,6 +25,7 @@ export {
     MOST_RECIPIENTS,
     MailError,
     type Stage,
+    says,
 } from './error.ts';
 export { MOST_ENCODED_LINE, MOST_ENCODED_WORD, MOST_FIELD_NAME, MOST_HEADER_LINE } from './head.ts';
 export {
