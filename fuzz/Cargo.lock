@@ -1297,7 +1297,6 @@ name = "lunarlight-gitconfig"
 version = "0.0.0"
 dependencies = [
  "lunarlight-lines",
- "lunarlight-named",
  "lunarlight-said",
 ]
 
