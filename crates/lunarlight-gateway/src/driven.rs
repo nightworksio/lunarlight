@@ -37,6 +37,18 @@ use crate::lost::Lost;
 /// next turn would lose every connection as soon as it is made.
 pub const SILENCE: Duration = Duration::from_secs(30);
 
+/// Whether a driven session is served on, as a handler answers each event
+/// it is handed: the `serve` of each platform's driver asks after every
+/// one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Flow {
+    /// Serve on: wait for the next event.
+    On,
+    /// Stop serving, and leave the session as it stands, for its caller to
+    /// suspend, stop or serve again.
+    Stop,
+}
+
 /// What a platform's session names its sockets and its effects by, and the
 /// form the one loop reads each effect in.
 pub(crate) trait Platform {

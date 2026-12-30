@@ -54,6 +54,12 @@ Each opens and closes sockets as its session says, hands it every frame
 and every end of a connection, ticks it when its deadline comes, and
 answers the caller with the next event.
 
+Or `serve(handler)` hands each event to a `discord::Handler` or a
+`slack::Handler` until it answers `Flow::Stop`: a Discord bot is told
+each place its session can be taken up from as a dispatch it handled
+moves it on, and each envelope a Slack app answers is acknowledged at
+once, with the payload the app gave.
+
 A socket that cannot be opened or breaks off is a lost connection to the
 session. One that says nothing for `SILENCE` is pinged and given up
 after as long again, so a connection that died without a word is found

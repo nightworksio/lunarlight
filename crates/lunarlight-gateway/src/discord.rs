@@ -31,7 +31,7 @@ use lunarlight_url::Url;
 mod driven;
 mod standing;
 
-pub use driven::{Driven, Event};
+pub use driven::{Driven, Event, Handler};
 
 use crate::address::{queried, under, wss};
 use crate::error::{Error, Reason};

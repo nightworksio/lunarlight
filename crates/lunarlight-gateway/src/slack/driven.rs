@@ -2,6 +2,7 @@
 //! caller's clock.
 
 use std::fmt;
+use std::future::{Future, ready};
 use std::time::Duration;
 
 use jiff::Timestamp;
@@ -11,7 +12,7 @@ use lunarlight_rand::Random;
 use lunarlight_socket::WebSockets;
 
 use super::{CLOSE, Effect, Envelope, Link, Session};
-use crate::driven::{Carried, Driver, Platform, Step, Turn};
+use crate::driven::{Carried, Driver, Flow, Platform, Step, Turn};
 use crate::error::Error;
 use crate::lost::Lost;
 
@@ -44,6 +45,127 @@ pub enum Event {
         /// How long the session waits before it asks again.
         wait: Duration,
     },
+}
+
+/// What an app does with what its driven session hands it, as
+/// [`Driven::serve`] hands each over, and whether the session is served on
+/// after it.
+///
+/// An app implements [`envelope`](Self::envelope), and the rest where it
+/// minds them: each is served on from unless it says otherwise.
+///
+/// Every future is `Send`, as a port's is, so the app runs on a threaded
+/// host and in a Durable Object alike. A reference to a handler is one.
+pub trait Handler: Sync {
+    /// What the app does with `envelope`, which Slack delivered, and what
+    /// its acknowledgement carries.
+    ///
+    /// The envelope is acknowledged once this answers, whatever the app did
+    /// with it, and Slack delivers it again where that is not within three
+    /// seconds: work that takes longer is the app's to hand on, and to
+    /// answer by the envelope's `response_url` where it has one.
+    fn envelope(&self, envelope: Envelope) -> impl Future<Output = Acknowledged> + Send;
+
+    /// What the app does where Slack greeted a connection, with how many
+    /// the app holds where Slack said.
+    fn hello(&self, _connections: Option<u64>) -> impl Future<Output = Flow> + Send {
+        ready(Flow::On)
+    }
+
+    /// What the app does where the connection `link` was lost, or the one
+    /// asked for was not had where it is none, as `cause` says, and the
+    /// session asks again once `wait` is over.
+    fn lost(
+        &self,
+        _link: Option<Link>,
+        _cause: &Lost,
+        _wait: Duration,
+    ) -> impl Future<Output = Flow> + Send {
+        ready(Flow::On)
+    }
+
+    /// What the app does with a frame that was not read, as `error` says.
+    fn unreadable(&self, _error: &Error) -> impl Future<Output = Flow> + Send {
+        ready(Flow::On)
+    }
+
+    /// What the app does where an envelope's acknowledgement was not sent,
+    /// as `error` says: its socket broke off as it went, which the session
+    /// is told, or the payload was no JSON. Slack delivers the envelope
+    /// again.
+    fn unacknowledged(&self, _error: &Error) -> impl Future<Output = Flow> + Send {
+        ready(Flow::On)
+    }
+}
+
+impl<K: Handler + ?Sized> Handler for &K {
+    fn envelope(&self, envelope: Envelope) -> impl Future<Output = Acknowledged> + Send {
+        (**self).envelope(envelope)
+    }
+
+    fn hello(&self, connections: Option<u64>) -> impl Future<Output = Flow> + Send {
+        (**self).hello(connections)
+    }
+
+    fn lost(
+        &self,
+        link: Option<Link>,
+        cause: &Lost,
+        wait: Duration,
+    ) -> impl Future<Output = Flow> + Send {
+        (**self).lost(link, cause, wait)
+    }
+
+    fn unreadable(&self, error: &Error) -> impl Future<Output = Flow> + Send {
+        (**self).unreadable(error)
+    }
+
+    fn unacknowledged(&self, error: &Error) -> impl Future<Output = Flow> + Send {
+        (**self).unacknowledged(error)
+    }
+}
+
+/// What a [`Handler`] answers an envelope with: the payload its
+/// acknowledgement carries, where it carries one, and whether the session
+/// is served on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Acknowledged {
+    payload: Option<String>,
+    flow: Flow,
+}
+
+impl Acknowledged {
+    /// An acknowledgement that carries nothing, after which the session is
+    /// served on.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            payload: None,
+            flow: Flow::On,
+        }
+    }
+
+    /// The same, carrying `payload`, a JSON value, as an envelope that
+    /// accepts one is answered: a slash command's reply, among others.
+    #[must_use]
+    pub fn payload(self, payload: impl Into<String>) -> Self {
+        Self {
+            payload: Some(payload.into()),
+            ..self
+        }
+    }
+
+    /// The same, the session served on as `flow` says.
+    #[must_use]
+    pub fn then(self, flow: Flow) -> Self {
+        Self { flow, ..self }
+    }
+}
+
+impl Default for Acknowledged {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 /// A [`Session`] carried over the sockets a [`WebSockets`] opens and the
@@ -123,6 +245,44 @@ where
                     self.driver
                         .asked(|session, now| session.answered(now, &answer));
                 }
+            }
+        }
+    }
+
+    /// Serves the session to `handler`: hands it each event as it comes,
+    /// and acknowledges each envelope as it answers, until it answers
+    /// [`Flow::Stop`].
+    ///
+    /// The session stands as it was when this answers, so its caller
+    /// [`stop`](Self::stop)s it or serves it again. Given up on while it
+    /// waits, it loses nothing, as [`next`](Self::next) does not; given up
+    /// on while the handler works, the envelope it was handed is not
+    /// acknowledged, and Slack delivers it again.
+    ///
+    /// # Errors
+    ///
+    /// Where the session stopped, as [`next`](Self::next) says.
+    pub async fn serve<K: Handler>(&mut self, handler: &K) -> Result<(), Error> {
+        loop {
+            let flow = match self.next().await? {
+                Event::Hello { connections } => handler.hello(connections).await,
+                Event::Envelope(envelope) => {
+                    let id = envelope.id().to_owned();
+                    let answered = handler.envelope(envelope).await;
+                    let sent = self.acknowledge(&id, answered.payload.as_deref());
+                    match sent.await {
+                        Ok(()) => answered.flow,
+                        Err(error) => match handler.unacknowledged(&error).await {
+                            Flow::Stop => Flow::Stop,
+                            Flow::On => answered.flow,
+                        },
+                    }
+                }
+                Event::Lost { link, cause, wait } => handler.lost(link, &cause, wait).await,
+                Event::Unreadable(error) => handler.unreadable(&error).await,
+            };
+            if flow == Flow::Stop {
+                return Ok(());
             }
         }
     }
@@ -223,5 +383,7 @@ impl<R: Random> Carried for Session<R> {
     }
 }
 
+#[cfg(test)]
+mod served;
 #[cfg(test)]
 mod tests;

@@ -31,7 +31,7 @@ use lunarlight_slack::{Refusal, is_code};
 
 mod driven;
 
-pub use driven::{Driven, Event};
+pub use driven::{Acknowledged, Driven, Event, Handler};
 
 use crate::address::{under, wss};
 use crate::error::{Error, Reason};
