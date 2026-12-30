@@ -7,10 +7,10 @@ use std::fmt;
 use lunarlight_encoding::encode_base64_onto;
 use lunarlight_http::percent::{Kept, encode};
 
-use crate::address::hides;
 use crate::error::{Error, Kind};
 use crate::header::{Head, MOST_HEADER_LINE, plain};
 use crate::message::identified;
+use lunarlight_ident::email::hides;
 
 /// The most bytes of an attachment's name: what a file's name holds on the
 /// file systems a reader saves it to.
