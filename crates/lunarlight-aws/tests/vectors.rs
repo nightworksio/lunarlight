@@ -907,7 +907,7 @@ mod runner {
                 .map(|read| dated(&read))
                 .map_err(|e| told(&e)),
             Input::S3Answer(_) | Input::SecretAnswer(_) | Input::SecretValues(_) => {
-                unreachable!("an answer that names more than its kind is answered in `answer`")
+                panic!("an answer that names more than its kind is answered in `answer`")
             }
         };
         match answered {
