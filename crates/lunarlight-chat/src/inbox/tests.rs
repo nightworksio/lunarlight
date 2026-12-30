@@ -5,7 +5,7 @@ use lunarlight_http::percent;
 use lunarlight_http::{Headers, Method};
 use lunarlight_testkit::exchange::header;
 use lunarlight_testkit::{StoppedClock, answered};
-use lunarlight_webhook::{Keys, verify};
+use lunarlight_webhook::{Key, Keys, verify};
 use serde_json::{Value as Json, json};
 
 use super::*;
@@ -25,19 +25,29 @@ const BOT: &str = "b07f0000-1111-2222-3333-444455556666";
 
 /// Slack's example, verified as Slack signed it.
 fn slack_verified() -> Verified {
+    slack_signed(SLACK_COMMAND, SLACK_SIGNATURE, &Keys::from(slack_key()))
+}
+
+/// The secret Slack's example is signed with.
+fn slack_key() -> Secret<String> {
+    Secret::new(SLACK_SECRET.to_owned())
+}
+
+/// `body`, verified with `keys` as Slack signed it at its example's time
+/// with `signature`.
+fn slack_signed(body: &str, signature: &str, keys: &Keys) -> Verified {
     let headers = Headers::received([
         ("X-Slack-Request-Timestamp", "1531420618"),
-        ("X-Slack-Signature", SLACK_SIGNATURE),
+        ("X-Slack-Signature", signature),
     ]);
-    let keys = Keys::from(Secret::new(SLACK_SECRET.to_owned()));
     let clock = StoppedClock::at("2018-07-12T18:36:58Z".parse::<Timestamp>().unwrap());
     let crypto = RustCrypto::verifying();
     let checked = verify(
         &crypto,
         &vendors::SLACK,
         &headers,
-        SLACK_COMMAND.as_bytes(),
-        &keys,
+        body.as_bytes(),
+        keys,
         &clock,
     );
     answered(checked).unwrap().unwrap()
@@ -220,13 +230,85 @@ fn a_slack_command_slack_signed_is_read() {
     // there, and none answered at Slack's own.
     let proxied = Inbox::slack().at("https://hooks.proxy.example").unwrap();
     let there = SLACK_COMMAND.replace("hooks.slack.com", "hooks.proxy.example");
-    let read = proxied.read(Vouched::Delivery(&slack_verified()), there.as_bytes());
+    // Slack's example, its response URL at the proxy, signed as Slack signs.
+    let signature = "v0=30b8a88a60c993b87b15e6f3bf7d499dc61433a374f1d069bc3aa9f2243b06f3";
+    let signed = slack_signed(&there, signature, &Keys::from(slack_key()));
+    let read = proxied.read(Vouched::Delivery(&signed), there.as_bytes());
     assert_eq!(read.unwrap().len(), 1);
     let read = proxied.read(
         Vouched::Delivery(&slack_verified()),
         SLACK_COMMAND.as_bytes(),
     );
     assert_eq!(read.unwrap_err().reason(), Kind::Unread);
+}
+
+#[test]
+fn a_delivery_vouches_for_the_body_it_was_checked_with_alone() {
+    let slack = slack_verified();
+    // The body is the one that was verified, and nothing else: one byte
+    // more, or another delivery Slack signed, is vouched for by nothing.
+    let longer = format!("{SLACK_COMMAND}&");
+    let there = SLACK_COMMAND.replace("hooks.slack.com", "hooks.proxy.example");
+    for body in [longer.as_str(), there.as_str(), ""] {
+        let error = Inbox::slack()
+            .read(Vouched::Delivery(&slack), body.as_bytes())
+            .unwrap_err();
+        assert_eq!(error.reason(), Kind::Unvouched, "{body}");
+    }
+    let body = r#"{"events":[]}"#;
+    let matrix = matrix_verified(body);
+    let mx = Inbox::matrix("!deploy", "@bot:example.org").unwrap();
+    let error = mx
+        .read(Vouched::Delivery(&matrix), br#"{"events":[{}]}"#)
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::Unvouched);
+    assert!(mx.read(Vouched::Delivery(&matrix), body.as_bytes()).is_ok());
+}
+
+#[test]
+fn a_keyed_inbox_reads_what_its_own_key_verified_alone() {
+    let ours = Key::new(slack_key()).with_id("app-b");
+    let theirs = Key::new(Secret::new("another app's secret".to_owned())).with_id("app-a");
+    let keyed = |key: Key| {
+        let keys: Keys = [key].into_iter().collect();
+        slack_signed(SLACK_COMMAND, SLACK_SIGNATURE, &keys)
+    };
+    let inbox = Inbox::slack().keyed("app-b").unwrap();
+    let read = inbox.read(Vouched::Delivery(&keyed(ours)), SLACK_COMMAND.as_bytes());
+    assert_eq!(read.unwrap().len(), 1);
+    // Verified with both apps' keys, the one that held is named.
+    let both: Keys = [theirs, Key::new(slack_key()).with_id("app-b")]
+        .into_iter()
+        .collect();
+    let read = inbox.read(
+        Vouched::Delivery(&slack_signed(SLACK_COMMAND, SLACK_SIGNATURE, &both)),
+        SLACK_COMMAND.as_bytes(),
+    );
+    assert_eq!(read.unwrap().len(), 1);
+    // Another app's key, or one that names none, vouches for nothing here.
+    let other = Inbox::slack().keyed("app-a").unwrap();
+    let unnamed = slack_verified();
+    for (inbox, verified) in [
+        (&other, keyed(Key::new(slack_key()).with_id("app-b"))),
+        (&inbox, unnamed),
+    ] {
+        let error = inbox
+            .read(Vouched::Delivery(&verified), SLACK_COMMAND.as_bytes())
+            .unwrap_err();
+        assert_eq!(error.reason(), Kind::Unvouched);
+    }
+    // An inbox held to no key reads what any key verified.
+    let read = Inbox::slack().read(
+        Vouched::Delivery(&keyed(Key::new(slack_key()).with_id("app-b"))),
+        SLACK_COMMAND.as_bytes(),
+    );
+    assert_eq!(read.unwrap().len(), 1);
+    // It is kept as the inbox is moved to a proxy, or its Matrix user named.
+    let proxied = inbox.clone().at("https://hooks.proxy.example").unwrap();
+    assert_eq!(proxied.key.as_deref(), Some("app-b"));
+    // A Teams bot's token is held to its bot, and names no key.
+    let teams = Inbox::teams("b07f", Cloud::Public).unwrap().keyed("app-b");
+    assert_eq!(teams.unwrap_err().reason(), Kind::Unsupported);
 }
 
 #[test]
