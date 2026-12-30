@@ -62,7 +62,14 @@ export class Runs {
      * own, and a word that is no run is left out, which the tests of the tables would show.
      */
     static read(words: readonly string[]): Runs {
-        return new Runs(words.flatMap((word) => runOf(word) ?? []));
+        // Each run is kept whole: `flatMap` flattens what a word answers by one level, so a run
+        // is handed to it inside a list of its own, and a word that is none as the empty list.
+        return new Runs(
+            words.flatMap((word) => {
+                const run = runOf(word);
+                return run === undefined ? [] : [run];
+            }),
+        );
     }
 
     /** The runs of the line of `written`, a table, that `name` opens. */

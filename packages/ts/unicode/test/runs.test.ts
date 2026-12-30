@@ -3,7 +3,7 @@
 // line that holds it, whatever the lines' order.
 import { expect, test } from 'vitest';
 
-import { after, Kinds, pointOf, Runs, runOf, wordsOf } from '../src/index.ts';
+import { after, ALPHABETIC, Kinds, pointOf, Runs, runOf, wordsOf } from '../src/index.ts';
 
 test('a run is two code points or one, in hexadecimal', () => {
     expect(
@@ -118,4 +118,17 @@ test('the search of runs finds the first that ends at a code point or after it',
         [0, 0x20, 0x21, 0x30, 0x31, 0x32, 0x33, 0x40, 0x41].map((code) => after(runs, code)),
     ).toEqual([0, 0, 1, 1, 1, 2, 2, 2, 3]);
     expect(after([], 0x20)).toBe(0);
+});
+
+test('a table read holds its runs, each whole', () => {
+    const letters = Runs.line(ALPHABETIC, 'Alphabetic');
+    expect(letters.runs()[0]).toEqual([0x41, 0x5a]);
+    expect(letters.runs().every((run) => run.length === 2 && run[0] <= run[1])).toBe(true);
+    expect([0x41, 0x5a, 0x61, 0x5d0].map((code) => letters.has(code))).toEqual([
+        true,
+        true,
+        true,
+        true,
+    ]);
+    expect([0x40, 0x5b, 0x30].map((code) => letters.has(code))).toEqual([false, false, false]);
 });
