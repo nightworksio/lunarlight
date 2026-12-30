@@ -156,8 +156,8 @@ enumeration::enumeration!(Reason, "Lunarlight\\Ical\\Reason", [
     Recurrence = "Recurrence": "recurrence",
 ]);
 
-/// Why a calendar is not read or not written: the reason, the line it is on
-/// and the limit it passed. It holds nothing of the calendar, as a value in
+/// Why a calendar is not read or not written: the reason, where it is and
+/// the limit it passed. It holds nothing of the calendar, as a value in
 /// one may be anything its author wrote.
 #[php_class]
 #[php(name = "Lunarlight\\Ical\\IcalError")]
@@ -178,6 +178,14 @@ impl IcalError {
     #[php(getter)]
     pub fn get_reason(&self) -> Reason {
         self.reason
+    }
+
+    /// Where it is, in bytes from the start of the file, a byte order mark
+    /// counted: the first byte of the content line that is refused. Nothing
+    /// for what is about the whole file, and for a refusal to write.
+    #[php(getter)]
+    pub fn get_at(&self) -> Option<i64> {
+        self.refusal?.place().map(|place| whole(place.offset()))
     }
 
     /// The line of the file it is on, counted from 1: where the content line

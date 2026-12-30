@@ -90,7 +90,9 @@ final class IcalVectorsTest extends VectorsTestCase
         } catch (IcalError $refused) {
             $error = ['error' => $refused->kind()];
 
-            return $refused->fileLine === null ? $error : [...$error, 'line' => $refused->fileLine];
+            return $refused->at === null
+                ? $error
+                : [...$error, 'at' => $refused->at, 'line' => $refused->fileLine];
         }
     }
 

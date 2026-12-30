@@ -105,6 +105,13 @@ impl Property {
         self.0.line().map(whole)
     }
 
+    /// The byte its content line starts at, from the start of the file, or
+    /// nothing for one that was made.
+    #[php(getter)]
+    pub fn get_at(&self) -> Option<i64> {
+        self.0.place().map(|place| whole(place.offset()))
+    }
+
     /// Its parameters, in the order they are written.
     pub fn params(&self) -> Vec<Param> {
         self.0.params().iter().cloned().map(Param).collect()
@@ -189,6 +196,13 @@ impl Component {
     #[php(getter)]
     pub fn get_line(&self) -> Option<i64> {
         self.0.line().map(whole)
+    }
+
+    /// The byte its `BEGIN` starts at, from the start of the file, or
+    /// nothing for one that was made.
+    #[php(getter)]
+    pub fn get_at(&self) -> Option<i64> {
+        self.0.place().map(|place| whole(place.offset()))
     }
 
     /// Its properties, in order.

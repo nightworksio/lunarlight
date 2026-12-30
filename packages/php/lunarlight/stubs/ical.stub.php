@@ -92,13 +92,20 @@ namespace Lunarlight\Ical {
     }
 
     /**
-     * Why a calendar is not read or not written: the reason, the line it is on and the limit it
-     * passed. It holds nothing of the calendar, as a value in one may be anything its author wrote.
+     * Why a calendar is not read or not written: the reason, where it is and the limit it passed.
+     * It holds nothing of the calendar, as a value in one may be anything its author wrote.
      */
     final class IcalError extends RuntimeException implements Explain
     {
         /** What is wrong. */
         public readonly Reason $reason;
+
+        /**
+         * Where it is, in bytes from the start of the file, a byte order mark counted: the first
+         * byte of the content line that is refused. Nothing for what is about the whole file, and
+         * for a refusal to write.
+         */
+        public readonly ?int $at;
 
         /**
          * The line of the file it is on, counted from 1: where the content line that is refused
@@ -474,6 +481,12 @@ namespace Lunarlight\Ical {
         /** The line it was read from, or nothing for one that was made. */
         public readonly ?int $line;
 
+        /**
+         * The byte its content line starts at, from the start of the file, or nothing for one that
+         * was made.
+         */
+        public readonly ?int $at;
+
         private function __construct()
         {
         }
@@ -554,6 +567,12 @@ namespace Lunarlight\Ical {
 
         /** The line its `BEGIN` was read from, or nothing for one that was made. */
         public readonly ?int $line;
+
+        /**
+         * The byte its `BEGIN` starts at, from the start of the file, or nothing for one that was
+         * made.
+         */
+        public readonly ?int $at;
 
         /** The component `name`, such as `VTODO`, with nothing in it. */
         public function __construct(string $name)
