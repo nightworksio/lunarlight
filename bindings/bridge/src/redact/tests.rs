@@ -457,8 +457,8 @@ fn a_value_that_is_no_json_the_engine_reads_is_refused() {
 
 #[test]
 fn a_value_is_spelled_by_the_name_of_its_spelling() {
-    assert_eq!(spelled("url", "a b/c").unwrap(), "a%20b%2Fc");
-    assert_eq!(spelled("form", "a b/c").unwrap(), "a+b%2Fc");
+    assert_eq!(spelled("written", "a b/c").unwrap(), "a b/c");
+    assert_eq!(spelled("base64", "a b/c").unwrap(), "YSBiL2M=");
     assert_eq!(spelled("base64url_unpadded", "??>").unwrap(), "Pz8-");
     let refused = spelled("rot13", "hunter2").unwrap_err();
     assert_eq!(refused.kind, "request");
@@ -468,10 +468,10 @@ fn a_value_is_spelled_by_the_name_of_its_spelling() {
         slip.message,
         "there is no spelling base64-url; did you mean base64url?"
     );
-    assert_eq!(spellings("a b", false), r#"["a b","a%20b","a+b","YSBi"]"#);
+    assert_eq!(spellings("a b", false), r#"["a b","YSBi"]"#);
     assert_eq!(spellings(" ", true), "[]");
     let cased: Vec<String> = serde_json::from_str(&spellings("é", true)).unwrap();
-    assert!(cased.contains(&"%c3%a9".to_owned()) && cased.contains(&"%C3%A9".to_owned()));
+    assert!(cased.contains(&"w6k=".to_owned()) && cased.contains(&"W6K=".to_owned()));
 }
 
 #[test]
