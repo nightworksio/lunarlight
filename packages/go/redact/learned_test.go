@@ -1,0 +1,76 @@
+package redact_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/nightworksio/lunarlight-go/redact"
+	"github.com/nightworksio/lunarlight-go/secret"
+)
+
+// learnedValue is long enough to be removed by values of the shortest these take.
+const learnedValue = "tok_gH5gH5gH5gH5gH5gH5gH5gH5gH5gH5gH5gH5"
+
+// redactedAfter is what values set by set redact learnedValue as, once it is
+// held until a time long past.
+func redactedAfter(t *testing.T, set func(*redact.Learned) (*redact.Learned, error)) string {
+	t.Helper()
+	learned, err := redact.NewLearned(8)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if learned, err = set(learned); err != nil {
+		t.Fatal(err)
+	}
+	if err := learned.KeepUntil(secret.New(learnedValue), time.Unix(0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	redactor, err := learned.Redactor()
+	if err != nil {
+		t.Fatal(err)
+	}
+	said, err := redactor.Text(learnedValue, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return said
+}
+
+func TestValuesAreLetGoByTheSystemsClockByDefault(t *testing.T) {
+	same := func(l *redact.Learned) (*redact.Learned, error) { return l, nil }
+	if said := redactedAfter(t, same); said != learnedValue {
+		t.Errorf("a value long past is still removed: %q", said)
+	}
+}
+
+func TestValuesHeldForGoodAreNeverLetGo(t *testing.T) {
+	held := func(l *redact.Learned) (*redact.Learned, error) { return l.ForGood(), nil }
+	if said := redactedAfter(t, held); said != "[REDACTED]" {
+		t.Errorf("a value held for good is let go: %q", said)
+	}
+}
+
+func TestForGoodIsSharedByTheValuesMadeOfIt(t *testing.T) {
+	// The clock is turned off on the values a setting answered, and the
+	// values it was set on read the same.
+	shared := func(l *redact.Learned) (*redact.Learned, error) {
+		margin, err := l.Margin(0)
+		if err != nil {
+			return nil, err
+		}
+		margin.ForGood()
+		return l, nil
+	}
+	if said := redactedAfter(t, shared); said != "[REDACTED]" {
+		t.Errorf("a clock turned off on one is read by the other: %q", said)
+	}
+}
+
+func TestATimedClockReplacesTheDefault(t *testing.T) {
+	early := func(l *redact.Learned) (*redact.Learned, error) {
+		return l.Timed(func() time.Time { return time.Unix(0, 0) })
+	}
+	if said := redactedAfter(t, early); said != "[REDACTED]" {
+		t.Errorf("a value is let go before its time by the given clock: %q", said)
+	}
+}

@@ -252,7 +252,13 @@ func learnedOf(given map[string]any, now *time.Time) (*redact.Learned, error) {
 		return nil, err
 	}
 	learned, err := redact.NewLearned(uint32(shortest), options...)
-	if timed, ok := held["timed"]; ok && err == nil {
+	// A timed of system leaves the clock the values are made with.
+	timed, ok := held["timed"]
+	switch {
+	case err != nil:
+	case !ok:
+		learned = learned.ForGood()
+	case timed != "system":
 		if *now, err = moment(timed); err == nil {
 			learned, err = learned.Timed(func() time.Time { return *now })
 		}
