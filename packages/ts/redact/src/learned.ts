@@ -137,6 +137,12 @@ export class Learned {
      * its own as well: a key's lines are written one at a time as often as whole. A secret that
      * carries when it expires is held as {@link Learned.keepUntil} holds it, until it can no longer
      * be valid.
+     *
+     * Every line of at least the shortest length is held, whatever it reads as. A secret that is a
+     * whole document, such as a service account's JSON, makes each of its lines a known value, among
+     * them lines such as `"type": "service_account",` that are no secret, and those are removed from
+     * every text from then on. A caller that keeps such a document keeps the values in it, the
+     * private key among them, rather than the document.
      */
     keep(secret: Secret): void {
         this.#prune();
