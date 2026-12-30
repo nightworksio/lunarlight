@@ -104,7 +104,7 @@ fn it_is_a_session_the_application_holds_until_its_time_is_up() {
     let ports = Ports::seeded(2);
     let host = host(&ports, Sessions::new());
     let account = begun(&ports, &Sessions::new(), "account-7");
-    ports.later(lunarlight_signin::IDLE.as_secs().saturating_add(1));
+    ports.later(lunarlight_session::IDLE.as_secs().saturating_add(1));
     let asked = host.get("/me").acting(&account).answer().unwrap();
     asked.status(401).unwrap();
     // One begun in another store is none the application holds.

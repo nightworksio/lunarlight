@@ -477,8 +477,8 @@ pub use second_factor::{
     SecondFactor, SignInStep,
 };
 pub use session::{
-    ABSOLUTE, FRESH, IDLE, IRREVOCABLE_LASTS, IrrevocableSessions, MOST_IRREVOCABLE_LASTS,
-    SESSION_COOKIE, Session, Sessions, Started,
+    FRESH, IRREVOCABLE_LASTS, IrrevocableSessions, MOST_IRREVOCABLE_LASTS, SESSION_COOKIE, Session,
+    Sessions, Started,
 };
 pub use sweep::{KEY_SWEPT_AFTER, SWEPT_AFTER};
 

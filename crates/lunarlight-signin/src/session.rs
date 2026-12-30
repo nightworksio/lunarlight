@@ -65,8 +65,6 @@ pub use irrevocable::{IRREVOCABLE_LASTS, IrrevocableSessions, MOST_IRREVOCABLE_L
 /// it in the browser in its place.
 pub const SESSION_COOKIE: &str = "__Host-session";
 
-pub use lunarlight_session::{ABSOLUTE, IDLE};
-
 /// How long ago, at most, a person signed in who changes what their account
 /// is proven by, unless the application says.
 pub const FRESH: Duration = Duration::from_mins(10);
@@ -111,7 +109,8 @@ impl Default for Sessions {
 
 impl Sessions {
     /// Sessions in the cookie [`SESSION_COOKIE`], `Secure`, `HttpOnly` and
-    /// `SameSite=Lax`, kept [`IDLE`] unused and [`ABSOLUTE`] at most, below
+    /// `SameSite=Lax`, kept [`IDLE`](lunarlight_session::IDLE) unused and
+    /// [`ABSOLUTE`](lunarlight_session::ABSOLUTE) at most, below
     /// [`PREFIX`](crate::PREFIX) in the store.
     #[must_use]
     pub fn new() -> Self {
