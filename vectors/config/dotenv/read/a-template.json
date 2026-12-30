@@ -10,22 +10,26 @@
         {
           "key": "PUID",
           "value": "1000",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "WIREGUARD_PRIVATE_KEY",
           "value": "",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "INDENTED",
           "value": "yes",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "EXPORTED",
           "value": "1",
-          "refers": false
+          "refers": false,
+          "inherits": false
         }
       ]
     }

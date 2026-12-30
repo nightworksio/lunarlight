@@ -10,47 +10,56 @@
         {
           "key": "A",
           "value": "$HOME",
-          "refers": true
+          "refers": true,
+          "inherits": false
         },
         {
           "key": "B",
           "value": "${HOME}/x",
-          "refers": true
+          "refers": true,
+          "inherits": false
         },
         {
           "key": "C",
           "value": "$HOME",
-          "refers": true
+          "refers": true,
+          "inherits": false
         },
         {
           "key": "D",
           "value": "$HOME",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "E",
           "value": "$HOME",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "F",
           "value": "$HOME",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "G",
           "value": "cost $5",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "H",
           "value": "a$",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "I",
           "value": "a$_x",
-          "refers": true
+          "refers": true,
+          "inherits": false
         }
       ]
     }

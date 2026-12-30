@@ -10,17 +10,20 @@
         {
           "key": "APP_X_0_URL",
           "value": "",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "spring.profile",
           "value": "dev",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "my-key",
           "value": "v",
-          "refers": false
+          "refers": false,
+          "inherits": false
         }
       ]
     }

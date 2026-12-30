@@ -10,12 +10,14 @@
         {
           "key": "A",
           "value": "\"never closed",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "B",
           "value": "'open\\",
-          "refers": false
+          "refers": false,
+          "inherits": false
         }
       ]
     }

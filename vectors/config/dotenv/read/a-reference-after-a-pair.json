@@ -10,7 +10,8 @@
         {
           "key": "A",
           "value": "a$b$HOME",
-          "refers": true
+          "refers": true,
+          "inherits": false
         }
       ]
     }

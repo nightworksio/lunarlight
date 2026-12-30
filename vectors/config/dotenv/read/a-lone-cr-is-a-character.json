@@ -10,7 +10,8 @@
         {
           "key": "A",
           "value": "1\rB=2",
-          "refers": false
+          "refers": false,
+          "inherits": false
         }
       ]
     }

@@ -10,17 +10,20 @@
         {
           "key": "A",
           "value": "$LITERAL",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "B",
           "value": "it's",
-          "refers": false
+          "refers": false,
+          "inherits": false
         },
         {
           "key": "C",
           "value": "a\\nb",
-          "refers": false
+          "refers": false,
+          "inherits": false
         }
       ]
     }
