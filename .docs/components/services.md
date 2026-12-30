@@ -572,7 +572,8 @@ assert_eq!(
 // `lunarlight_http::run(issues, &client).await` reads them, page by page.
 ```
 
-The TypeScript twin is split into a package per family of calls. See the
+Each family of calls is a feature of the crate, all on by default, as the
+TypeScript twin has a package of each. See the
 [crate README](../../crates/lunarlight-forge/README.md),
 [the spec](../spec/l2-forge.md) and [`vectors/forge`](../../vectors/forge).
 
