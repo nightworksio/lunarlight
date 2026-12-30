@@ -40,7 +40,7 @@ default = [
 ]
 base = ["secret"]
 values = ["cloudevents", "http", "locale", "problem", "schedule", "trace"]
-engines = ["hls", "messageformat", "redact", "session", "statement", "webhook"]
+engines = ["hls", "messageformat", "redact", "session", "statement", "token", "webhook"]
 edges = ["egress"]
 proof = ["cassette", "doctor"]
 # A recorder reads the time from a clock the host tells it, which is
@@ -71,6 +71,9 @@ secret = ["lunarlight-bridge/secret"]
 # drawn is handed back as one.
 session = ["secret", "lunarlight-bridge/session"]
 statement = ["lunarlight-bridge/statement"]
+# Every key, token and code is lent as a secret handle, and one a call
+# makes is handed back as one.
+token = ["secret", "lunarlight-bridge/token"]
 # Each text is told through a redactor's handle, and a collector's address
 # and headers are lent as secret handles.
 trace = ["redact", "secret", "lunarlight-bridge/trace"]
@@ -97,10 +100,17 @@ zeroize.workspace = true
 jiff.workspace = true
 lunarlight-encoding.workspace = true
 lunarlight-testkit = { workspace = true, features = ["described", "vectors"] }
+lunarlight-token.workspace = true
 serde = { workspace = true, features = ["derive", "std"] }
 
 [package.metadata.cargo-machete]
-ignored = ["jiff", "lunarlight-encoding", "lunarlight-testkit", "serde"]
+ignored = [
+  "jiff",
+  "lunarlight-encoding",
+  "lunarlight-testkit",
+  "lunarlight-token",
+  "serde",
+]
 
 # The workspace's lints, but for `unsafe`: with `bindings/php`, this is the
 # crate that may hold it (SPEC 2.1, principle 6), and every block says why

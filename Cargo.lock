@@ -2168,6 +2168,7 @@ dependencies = [
  "lunarlight-bridge",
  "lunarlight-encoding",
  "lunarlight-testkit",
+ "lunarlight-token",
  "serde",
  "serde_json",
  "zeroize",

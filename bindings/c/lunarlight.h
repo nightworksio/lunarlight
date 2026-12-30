@@ -1966,6 +1966,128 @@ enum LunarlightStatus lunarlight_task_answer(struct LunarlightTask *task,
 // free.
 void lunarlight_task_free(struct LunarlightTask *task);
 
+// The token the JSON at `request` asks for, signed with the key it names
+// among `secrets`, its `jti` drawn from the `random_len` bytes at
+// `random`: `{ "token": { "secret": 0 }, "hash", "issued", "expires" }` at
+// `out`, and the token in the list at `minted`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_token_mint(const uint8_t *request,
+                                            size_t request_len,
+                                            const uint8_t *random,
+                                            size_t random_len,
+                                            struct LunarlightSecrets secrets,
+                                            struct LunarlightBuffer *out,
+                                            struct LunarlightSecretList **minted,
+                                            struct LunarlightFailure *failure);
+
+// The claims of the token the JSON at `request` presents among `secrets`,
+// read under the keys it names: `{ "key_id", "purpose", "issued",
+// "expires", "subject", "issuer", "hash", "until" }`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_token_read(const uint8_t *request,
+                                            size_t request_len,
+                                            struct LunarlightSecrets secrets,
+                                            struct LunarlightBuffer *out,
+                                            struct LunarlightFailure *failure);
+
+// A token of the `random_len` bytes at `random` alone, of which it takes
+// 32: `{ "token": { "secret": 0 }, "hash" }` at `out`, and the token in
+// the list at `minted`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_token_random(const uint8_t *random,
+                                              size_t random_len,
+                                              struct LunarlightBuffer *out,
+                                              struct LunarlightSecretList **minted,
+                                              struct LunarlightFailure *failure);
+
+// The hash of the token the JSON at `request` names among `secrets`, as a
+// JSON text, or, where it names a kept hash as `written`, whether the
+// token is the one it is of, as JSON's `true` or `false`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_token_hash(const uint8_t *request,
+                                            size_t request_len,
+                                            struct LunarlightSecrets secrets,
+                                            struct LunarlightBuffer *out,
+                                            struct LunarlightFailure *failure);
+
+// A one-time code minted as the JSON at `request` asks, under the key it
+// names among `secrets`, drawn from the `random_len` bytes at `random`:
+// `{ "code": { "secret": 0 }, "kept" }` at `out`, and the code in the list
+// at `minted`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_token_code_mint(const uint8_t *request,
+                                                 size_t request_len,
+                                                 const uint8_t *random,
+                                                 size_t random_len,
+                                                 struct LunarlightSecrets secrets,
+                                                 struct LunarlightBuffer *out,
+                                                 struct LunarlightSecretList **minted,
+                                                 struct LunarlightFailure *failure);
+
+// The kept form of the code the JSON at `request` names among `secrets`,
+// as a JSON text.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_token_code_kept(const uint8_t *request,
+                                                 size_t request_len,
+                                                 struct LunarlightSecrets secrets,
+                                                 struct LunarlightBuffer *out,
+                                                 struct LunarlightFailure *failure);
+
+// Whether the code the JSON at `request` presents among `secrets` is the
+// one kept, as JSON's `true` or `false`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_token_code_holds(const uint8_t *request,
+                                                  size_t request_len,
+                                                  struct LunarlightSecrets secrets,
+                                                  struct LunarlightBuffer *out,
+                                                  struct LunarlightFailure *failure);
+
+// The TOTP code of the step the JSON at `request` names, of the secret it
+// names among `secrets`, as a handle the host frees: the code is a
+// credential, and the whole answer.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_token_totp_code(const uint8_t *request,
+                                                 size_t request_len,
+                                                 struct LunarlightSecrets secrets,
+                                                 struct LunarlightSecret **out,
+                                                 struct LunarlightFailure *failure);
+
+// The step the TOTP code the JSON at `request` presents among `secrets`
+// holds at, or JSON's `null` where it holds at none.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_token_totp_check(const uint8_t *request,
+                                                  size_t request_len,
+                                                  struct LunarlightSecrets secrets,
+                                                  struct LunarlightBuffer *out,
+                                                  struct LunarlightFailure *failure);
+
 // The `traceparent` at `text`, read, as JSON: `{ "trace_id",
 // "parent_id", "sampled", "written" }`.
 //

@@ -56,6 +56,9 @@ mod session;
 #[path = "../../../bridge/tests/vectors/statement.rs"]
 mod statement;
 #[cfg(test)]
+#[path = "../../../bridge/tests/vectors/token.rs"]
+mod token;
+#[cfg(test)]
 #[path = "../../../bridge/tests/vectors/trace.rs"]
 mod trace;
 #[cfg(test)]
