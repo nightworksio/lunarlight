@@ -538,7 +538,7 @@ fn reference(
             Token::Star => "*".to_owned(),
             Token::Rest | Token::Skip(_) => "**".to_owned(),
             Token::Slot(slot) | Token::Word(slot) => format!("{{{}}}", glob.slots[slot]),
-            Token::Char(_) => unreachable!(),
+            Token::Char(_) => panic!(),
         };
         texts.into_iter().find_map(|text| {
             let mut found = walk(glob, past, &rest[text.len()..], accepts)?;
