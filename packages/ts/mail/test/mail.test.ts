@@ -1,6 +1,6 @@
 import { inspect } from 'node:util';
 
-import { utf8 } from '@nightworksio/lunarlight-shared';
+import { isHostName, utf8 } from '@nightworksio/lunarlight-shared';
 import { ATEXT } from '@nightworksio/lunarlight-ident';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
@@ -27,7 +27,6 @@ import {
     type Step,
     addressField,
     date,
-    isHostName,
     oneLine,
     port,
     quotedPrintable,
