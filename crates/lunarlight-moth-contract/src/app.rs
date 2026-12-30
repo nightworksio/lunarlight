@@ -19,9 +19,10 @@ use lunarlight_moth::{App, Feature, Hold};
 /// its own.
 ///
 /// ```
-/// use lunarlight_contract::{Operation, Typed};
+/// use lunarlight_contract::Operation;
 /// use lunarlight_moth::App;
 /// use lunarlight_moth_contract::AppContract;
+/// use lunarlight_typed::Typed;
 ///
 /// struct Note;
 ///
@@ -137,9 +138,10 @@ pub trait AppContract: Sized {
     /// of its own, which the contract does not see.
     ///
     /// ```
-    /// use lunarlight_contract::{Delivery, Typed};
+    /// use lunarlight_contract::Delivery;
     /// use lunarlight_moth::App;
     /// use lunarlight_moth_contract::AppContract;
+    /// use lunarlight_typed::Typed;
     ///
     /// struct Shipped;
     ///

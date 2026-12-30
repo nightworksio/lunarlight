@@ -12,6 +12,7 @@ lunarlight-moth-contract = "0.0.0"
 lunarlight-moth-tokio = "0.0.0"
 lunarlight-secret = "0.0.0"
 lunarlight-store = "0.0.0"
+lunarlight-typed = "0.0.0"
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "rt"] }
 

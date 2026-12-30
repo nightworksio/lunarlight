@@ -159,6 +159,7 @@ serde_json.workspace = true
 # holds to a type.
 lunarlight-contract.workspace = true
 lunarlight-moth-contract.workspace = true
+lunarlight-typed.workspace = true
 
 # The runtime the starter project's tests run on, natively.
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]

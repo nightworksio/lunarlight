@@ -55,9 +55,10 @@
 //! its tests are its own.
 //!
 //! ```
-//! use lunarlight_contract::{Contract, Operation, Typed, diff};
+//! use lunarlight_contract::{Contract, Operation, diff};
 //! use lunarlight_moth::App;
 //! use lunarlight_moth_contract::AppContract;
+//! use lunarlight_typed::Typed;
 //!
 //! struct Note;
 //!
@@ -96,12 +97,6 @@ mod testing;
 mod valid;
 
 pub use app::AppContract;
-/// A JSON Pointer (RFC 6901), `lunarlight-json`'s: the place in a body a
-/// rule names.
-pub use lunarlight_json::Pointer;
-/// A type and its schema, `lunarlight-typed`'s, which a body is read as;
-/// and a format one names that is not known.
-pub use lunarlight_typed::{Described, Typed, Types, Unknown};
 pub use rule::{Ask, Asking, Faults, Ruled, Rules};
 pub use valid::{INVALID, Invalid, MOST_PLACES, MOST_PLACES_BYTES, UNCHECKED, Unchecked, Valid};
 

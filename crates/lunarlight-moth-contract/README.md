@@ -57,9 +57,10 @@ Moth is written in Rust alone, so this crate has no twin and no vectors:
 its tests are its own.
 
 ```rust
-use lunarlight_contract::{Contract, Operation, Typed, diff};
+use lunarlight_contract::{Contract, Operation, diff};
 use lunarlight_moth::App;
 use lunarlight_moth_contract::AppContract;
+use lunarlight_typed::Typed;
 
 struct Note;
 

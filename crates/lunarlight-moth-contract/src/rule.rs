@@ -221,8 +221,10 @@ type Held<T> = Box<dyn Fn(&T, &mut Faults) + Send + Sync>;
 /// use std::sync::Arc;
 ///
 /// use http::StatusCode;
+/// use lunarlight_json::Pointer;
 /// use lunarlight_moth::{App, Holds};
-/// use lunarlight_moth_contract::{Ask, Asking, Faults, Pointer, Rules, Typed, Valid};
+/// use lunarlight_moth_contract::{Ask, Asking, Faults, Rules, Valid};
+/// use lunarlight_typed::Typed;
 /// use serde::Deserialize;
 ///
 /// #[derive(Deserialize)]

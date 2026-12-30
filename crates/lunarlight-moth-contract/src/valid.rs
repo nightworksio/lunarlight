@@ -120,7 +120,8 @@ pub const UNCHECKED: &str = "unchecked_body";
 /// use std::task::Poll;
 ///
 /// use lunarlight_moth::App;
-/// use lunarlight_moth_contract::{Typed, Valid};
+/// use lunarlight_moth_contract::Valid;
+/// use lunarlight_typed::Typed;
 /// use serde::Deserialize;
 ///
 /// #[derive(Deserialize)]
@@ -192,7 +193,8 @@ impl Invalid {
     /// whichever of the two said it.
     ///
     /// ```
-    /// use lunarlight_moth_contract::{Invalid, Pointer};
+    /// use lunarlight_json::Pointer;
+    /// use lunarlight_moth_contract::Invalid;
     ///
     /// let place = Pointer::root().child("address");
     /// let refused = Invalid::by_rule("address_taken", &place);

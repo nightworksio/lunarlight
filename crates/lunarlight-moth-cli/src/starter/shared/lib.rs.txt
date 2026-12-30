@@ -12,8 +12,9 @@ use http::StatusCode;
 use http::request::Parts;
 use lunarlight_contract::Operation;
 use lunarlight_moth::{Answer, Answered, App, Group, Holds, Json, Part, before_fn};
-use lunarlight_moth_contract::{AppContract, Typed, Types, Valid};
+use lunarlight_moth_contract::{AppContract, Valid};
 use lunarlight_store::{DynKv, Kv, Pair};
+use lunarlight_typed::{Typed, Types};
 use serde::{Deserialize, Serialize};
 
 /// The store this host gives the application, and how it serves it.
