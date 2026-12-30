@@ -10,6 +10,7 @@ use Lunarlight\Statement\Options;
 use Lunarlight\Statement\Reader;
 use Lunarlight\Statement\Unreadable;
 use Lunarlight\Tests\Support\Files;
+use Lunarlight\Tests\Support\Said;
 use Lunarlight\Tests\Support\Vector;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -66,6 +67,12 @@ final class StatementClassesTest extends TestCase
         self::assertSame(UnexpectedValueException::class, get_parent_class($refusal));
         self::assertTrue(new ReflectionClass(Unreadable::class)->isFinal());
         self::assertFalse(new ReflectionClass(Unreadable::class)->getConstructor()?->isPublic());
+    }
+
+    public function testARefusalSaysItsMessageByItsKind(): void
+    {
+        $refusal = self::refusal();
+        self::assertContains("statement.kind.{$refusal->kind}", Said::ids($refusal->said()));
     }
 
     public function testARefusalCannotBeSerialised(): void

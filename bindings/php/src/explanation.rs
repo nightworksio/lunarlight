@@ -61,12 +61,17 @@ impl Explanation {
 
 #[cfg(any(feature = "statement", feature = "trace"))]
 /// The exception `made` makes of the kind of `failure` and what explains
-/// it, saying what `failure` says: a refusal over the bridge that holds its
-/// kind and nothing else.
+/// it, saying what `failure` says, in its words and by the message its
+/// engine said it with: a refusal over the bridge that holds its kind and
+/// nothing else.
 pub(crate) fn kinded<T: RegisteredClass>(
     failure: &Failure,
     made: impl FnOnce(&'static str, Explanation) -> T,
 ) -> PhpException {
     let fields = made(failure.kind, Explanation::of(failure));
-    Made::new(fields, failure.message.clone()).thrown()
+    Made {
+        said: failure.said.as_deref().cloned(),
+        ..Made::new(fields, failure.message.clone())
+    }
+    .thrown()
 }

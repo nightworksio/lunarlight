@@ -17,6 +17,7 @@ use Lunarlight\Native\Trace\Tracer;
 use Lunarlight\Native\Trace\TraceState;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Secret\Secret;
+use Lunarlight\Tests\Support\Said;
 use Lunarlight\Tests\Support\Stopped;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\TestCase;
@@ -229,6 +230,8 @@ final class TraceClassesTest extends TestCase
             self::fail('a collector that refused is refused');
         } catch (ExportError $refused) {
             self::assertSame(['refused', 503, true], [$refused->kind, $refused->status, $refused->mayPass]);
+            self::assertSame('trace.export.refused', $refused->said()['id'] ?? null);
+            self::assertContains('trace.lost.logs', Said::ids($refused->said()));
         }
         $logger->emit('info', 'x');
         try {

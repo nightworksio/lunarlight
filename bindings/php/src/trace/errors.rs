@@ -150,7 +150,11 @@ impl ExportError {
             status: number("status"),
             explanation: Explanation::of(failure),
         };
-        Made::new(fields, failure.message.clone()).thrown()
+        Made {
+            said: failure.said.as_deref().cloned(),
+            ..Made::new(fields, failure.message.clone())
+        }
+        .thrown()
     }
 }
 
