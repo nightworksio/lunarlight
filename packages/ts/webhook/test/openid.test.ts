@@ -1,9 +1,12 @@
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
-import { JwsError, PublicKey, x509 } from '@nightworksio/lunarlight-crypto';
+import { PublicKey } from '@nightworksio/lunarlight-crypto';
+import * as openid from '@nightworksio/lunarlight-openid';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
+import { tables } from '../../tools/files.ts';
 import { Refused, type TokenDelivery, verifyToken } from '../src/index.ts';
-import { asked } from '../src/openid.ts';
+import { SKEW } from '../src/openid.ts';
+import { asDelivery, delivered } from '../src/refused.ts';
 
 const RSA = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
 const now = new Date('2027-01-15T08:00:00Z');
@@ -240,15 +243,31 @@ test('a key is one that cannot be forged and that any runtime takes', async () =
     await expect(verifyToken(await delivery())).rejects.toMatchObject({ kind: 'unusable_key' });
 });
 
-test('a chain crypto finds vouches for no key is a key that cannot be used', () => {
-    const chained = new JwsError(new x509.ChainError('empty'));
-    let thrown: unknown;
-    try {
-        asked(() => {
-            throw chained;
-        }, 'authorization');
-    } catch (error) {
-        thrown = error;
-    }
-    expect(thrown).toMatchObject({ kind: 'unusable_key' });
+test('a refusal of openid is the delivery’s of the same kind, and anything else stays', () => {
+    const late = asDelivery(new openid.Refused('outside_tolerance', undefined, 'not_whole'));
+    expect(late).toBeInstanceOf(Refused);
+    expect(late).toEqual(new Refused('outside_tolerance', undefined, 'not_whole'));
+    expect((late as Refused).message).toBe(
+        "the delivery's time is not accepted: it says a time that is not a whole number of seconds from 1970",
+    );
+    const claimed = asDelivery(new openid.Refused('wrong_claim', 'repository'));
+    expect(claimed).toEqual(new Refused('wrong_claim', 'repository'));
+    expect(asDelivery(new openid.Refused('unusable_key'))).toEqual(new Refused('unusable_key'));
+    const other = new TypeError('no rules');
+    expect(asDelivery(other)).toBe(other);
+    expect(() =>
+        delivered(() => {
+            throw new openid.Refused('malformed', 'authorization');
+        }),
+    ).toThrow(new Refused('malformed', 'authorization'));
+    expect(delivered(() => 7)).toBe(7);
+});
+
+test('the bounds of a pushed token are the Rust crate’s', () => {
+    const rust = tables('webhook');
+    expect([openid.MOST_TOKEN_BYTES, openid.FEWEST_RSA_BITS, SKEW]).toEqual([
+        rust['MOST_TOKEN_BYTES'],
+        rust['FEWEST_RSA_BITS'],
+        rust['TOKEN_SKEW'],
+    ]);
 });

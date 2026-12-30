@@ -94,13 +94,15 @@ no key.
 
 ## ID tokens
 
-`checkIdToken` checks an OpenID Connect ID token, from a CI run, a sign-in or
-a service, against the rules you state, with the issuer's keys you fetched:
+An OpenID Connect ID token, from a CI run, a sign-in or a service, is checked
+by `@nightworksio/lunarlight-openid`, against the rules you state.
+`verifiedToken` makes a token it checked the delivery `once` takes once:
 
 ```ts
 import { systemClock } from '@nightworksio/lunarlight-clock';
+import { checkIdToken } from '@nightworksio/lunarlight-openid';
 import { Secret } from '@nightworksio/lunarlight-secret';
-import { checkIdToken, once } from '@nightworksio/lunarlight-webhook';
+import { once, verifiedToken } from '@nightworksio/lunarlight-webhook';
 
 const token = await checkIdToken({
     token: Secret.of(bearer),
@@ -108,34 +110,13 @@ const token = await checkIdToken({
     clock: systemClock,
     issuers: ['https://token.actions.githubusercontent.com'],
     audiences: ['https://hooks.example.com'],
-    claims: { repository: 'my-org/*', ref: 'refs/heads/main' },
 });
-await once(token.verified, store, new Date(Date.now() + 3_600_000));
+await once(verifiedToken(token), store, new Date(Date.now() + 3_600_000));
 ```
 
-It is checked in this order:
-
-1. its signature, with `algorithms` of `TOKEN_ALGORITHMS` (RS256, RS384,
-   RS512, PS256, PS384, PS512, ES256, ES384 and Ed25519, as the crypto package
-   names them: `'RsaPkcs1Sha256'` and so on) and a key of the type its
-   algorithm names, one the token names that the set passed over being
-   `unusable_key`;
-2. its issuer;
-3. its audiences: each one has to be accepted, and a token for several names
-   its party, `azp`;
-4. its times give or take `leeway` (60 seconds unless given), and `maxAge`
-   against `auth_time`;
-5. the `nonce`;
-6. the `accessToken` and the `code` issued with it, where it names them by
-   `at_hash` and `c_hash` (the left half of their hash by its algorithm's,
-   SHA-512 for Ed25519), or lacks the hash of either where `requireHashes` is
-   `true`;
-7. last, each claim's pattern, cut at each `/`, where `*` stands for any run
-   of characters and `?` for any one.
-
-The refusals `wrong_nonce`, `stale_sign_in` and `wrong_claim` are its own;
-`wrong_claim` names the claim, never its value. The `IdToken` it answers shows
-its issuer, and nothing it says of whom: ask `subject()` and `claim(name)`.
+The delivery is `presented`, its id the token's, `openid:` and the SHA-256 of
+what it signs, and it is accepted until the token expires. Its refusals are
+openid's.
 
 ## The Bot Framework
 
@@ -160,6 +141,9 @@ const token = await verifyBotFramework({
 const service = token.claim(SERVICE_URL); // the activity's own `serviceUrl` has to be this
 ```
 
+It answers openid's `IdToken`, checked under rules of that package, and each
+refusal is the delivery's `Refused` of the same kind.
+
 The token is the bearer token of the delivery's one `Authorization`, checked
 with the keys of the set whose `endorsements` name the channel alone, so a key
 that signs for another channel vouches for nothing posted here
@@ -172,14 +156,14 @@ in lower case, as the Bot Connector writes it.
 
 `botFrameworkEndorsement(jwks, channel)` names the keys of the set endorsed for
 the channel and the ids of those it publishes for other channels alone. A
-token refused as `unknown_key` whose `keyId`, as `screenIdToken` reads it, is
-one of those (`passesOver(keyId)`) is signed with a key the framework does
-not let the channel use, and fetching the set again changes nothing; any other
-may be signed with a key it has yet to publish.
+token refused as `unknown_key` whose `keyId`, as openid's `screenIdToken`
+reads it, is one of those (`passesOver(keyId)`) is signed with a key the
+framework does not let the channel use, and fetching the set again changes
+nothing; any other may be signed with a key it has yet to publish.
 
 The Bot Connector sends one token with every activity while it lasts, about an
-hour, so the token's id is no delivery's: `once` would refuse every activity
-after the first. Tell a replay by the activity's own `id`.
+hour, so the token's id is no delivery's: taken `once`, it would refuse every
+activity after the first. Tell a replay by the activity's own `id`.
 
 ## The wasm module
 
@@ -195,9 +179,9 @@ await useWasm(import('@nightworksio/lunarlight-wasm')); // true where it is used
 await requireWasm(import('@nightworksio/lunarlight-wasm'));
 ```
 
-From then on `verify`, `verifyToken`, `checkIdToken`, `screenIdToken`,
-`verifyBotFramework`, `botFrameworkEndorsement`, `once`, `release` and `sign`
-hand their work to the module, with the same arguments, answers and refusals,
+From then on `verify`, `verifyToken`, `verifyBotFramework`,
+`botFrameworkEndorsement`, `once`, `release` and `sign` hand their work to the
+module, with the same arguments, answers and refusals,
 and they stay `async`: the module answers at once, and the package's own code
 waits on WebCrypto.
 
@@ -207,20 +191,19 @@ the package's own code answers: `whyNot()` says which of those it was, in
 words for a log, so a version that slipped is seen. The call made last
 decides, whichever settles first.
 
-Checking an ID token and signing are parts of the module a build may leave out:
-a Worker that verifies vendors' deliveries builds it with `webhook` and without
-`webhook-id-token` and `webhook-sign`, and carries no rules of an ID token and
-no signer.
+Checking the Bot Framework's token and signing are parts of the module a build
+may leave out: a Worker that verifies vendors' deliveries builds it with
+`webhook` and without `webhook-id-token` and `webhook-sign`, and carries no
+rules of an ID token and no signer.
 
-With such a module `verify` and the rest use it, and `checkIdToken`,
-`screenIdToken`, `verifyBotFramework`, `botFrameworkEndorsement` and `sign`
-answer with the package's own code, to the same tokens and headers;
-`whyNotCheckingIdTokens()` and `whyNotSigning()` say why. `screenIdToken` stays
-synchronous either way: it reads no key, and is answered before one is fetched.
+With such a module `verify` and the rest use it, and `verifyBotFramework`,
+`botFrameworkEndorsement` and `sign` answer with the package's own code, to
+the same tokens and headers; `whyNotCheckingIdTokens()` and `whyNotSigning()`
+say why. openid is handed the module of its own, with its own `useWasm`.
 
 `once` and `release` hand the module the delivery it verified. A `Verified` that
-the module did not make, such as one written out by hand or a token the
-package's own code checked, is accepted by the package's own code, which answers
+the module did not make, such as one written out by hand or one
+`verifiedToken` made, is accepted by the package's own code, which answers
 the same. An `until` that is no time is refused, as a `TypeError`, with or
 without the module.
 
@@ -230,7 +213,7 @@ own code never answers in its place. It rejects with a `ModuleRequired` where
 the verifier is refused, and every later call that finds no verifier in use
 throws one.
 
-Checking an ID token and signing are required too; where the module leaves
+Checking the Bot Framework's token and signing are required too; where the module leaves
 one out it is not refused for that, and the calls of that part throw a
 `ModuleRequired` instead of answering with the package's own code. Its `kind`
 is `module_required`, and its message says why no module is in use.

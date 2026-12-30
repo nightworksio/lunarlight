@@ -1403,9 +1403,9 @@ importers:
       '@nightworksio/lunarlight-http':
         specifier: workspace:^
         version: link:../http
-      '@nightworksio/lunarlight-json':
+      '@nightworksio/lunarlight-openid':
         specifier: workspace:^
-        version: link:../json
+        version: link:../openid
       '@nightworksio/lunarlight-said':
         specifier: workspace:^
         version: link:../said

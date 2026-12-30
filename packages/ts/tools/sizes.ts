@@ -569,11 +569,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // and the size of a bump read from plain numbers; a text's length in UTF-8 is `bytes`', and a
     // pattern is matched as a glob by `glob`.
     version: 4_700,
-    // With what it hands the wasm module, the check of an ID token with its nine algorithms and
-    // the hashes of what was issued with it, the Bot Framework's token with its two clouds and the
-    // keys of a set endorsed for a channel, and the signer; a token and its keys are read by
-    // `crypto`, and signatures made and checked by `crypto-rustcrypto`. Raised for the id and the
-    // arguments of each refusal.
+    // With what it hands the wasm module, the Bot Framework's token with its two clouds and the
+    // keys of a set endorsed for a channel, and the signer; an ID token is checked, and a token
+    // read, by `openid`, a token and its keys by `crypto`, and signatures made and checked by
+    // `crypto-rustcrypto`. Raised for the id and the arguments of each refusal.
     webhook: 11_500,
     // A relying party's configuration, each setting read as what it is, its options and
     // ceremonies, the client data, the authenticator data and the attestation object checked in

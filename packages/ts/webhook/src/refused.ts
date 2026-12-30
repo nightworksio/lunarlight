@@ -1,3 +1,4 @@
+import * as openid from '@nightworksio/lunarlight-openid';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
@@ -89,4 +90,24 @@ export class Refused extends Error implements Says {
 /** The refusal of a time that is not accepted, for the reason `timing` names. */
 export function outside(timing: Timing): Refused {
     return new Refused('outside_tolerance', undefined, timing);
+}
+
+/**
+ * `error` as a delivery's refusal: a token is read and checked by openid, and each of its refusals
+ * is the one of the same kind here, its timing the one of the same name, as the Rust crate turns one
+ * into the other. What else it is, it stays.
+ */
+export function asDelivery(error: unknown): unknown {
+    return error instanceof openid.Refused
+        ? new Refused(error.kind, error.what, error.timing)
+        : error;
+}
+
+/** What `ask` answers, a refusal of openid thrown as {@link asDelivery} makes it a delivery's. */
+export function delivered<T>(ask: () => T): T {
+    try {
+        return ask();
+    } catch (error) {
+        throw asDelivery(error);
+    }
 }

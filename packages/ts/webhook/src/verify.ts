@@ -1,8 +1,8 @@
 import { cut, lower, sha256 } from '@nightworksio/lunarlight-bytes';
 import { hex } from '@nightworksio/lunarlight-encoding';
 import type { Clock } from '@nightworksio/lunarlight-clock';
+import { instant } from '@nightworksio/lunarlight-openid/token';
 
-import { instant } from './clock.ts';
 import { type Algorithm, type Row, type Scheme, type Vendor, row } from './catalogue.ts';
 import {
     type Claim,

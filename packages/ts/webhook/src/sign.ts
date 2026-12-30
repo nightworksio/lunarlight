@@ -6,11 +6,11 @@ import { base64, hex } from '@nightworksio/lunarlight-encoding';
 import { PrivateKey as Read } from '@nightworksio/lunarlight-crypto';
 import { ed25519Signed, mac } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import { unwritable } from '@nightworksio/lunarlight-http';
+import { instant } from '@nightworksio/lunarlight-openid/token';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Carried, type Row, type Scheme, type Vendor, row } from './catalogue.ts';
-import { instant } from './clock.ts';
 import {
     type Key,
     type Sent,

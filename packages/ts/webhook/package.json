@@ -35,7 +35,7 @@
     "@nightworksio/lunarlight-encoding": "workspace:^",
     "@nightworksio/lunarlight-handoff": "workspace:^",
     "@nightworksio/lunarlight-http": "workspace:^",
-    "@nightworksio/lunarlight-json": "workspace:^",
+    "@nightworksio/lunarlight-openid": "workspace:^",
     "@nightworksio/lunarlight-said": "workspace:^",
     "@nightworksio/lunarlight-secret": "workspace:^"
   }

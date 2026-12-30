@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
+import { IdToken } from '@nightworksio/lunarlight-openid';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { afterEach, expect, test } from 'vitest';
 
@@ -11,17 +12,15 @@ import {
     type Seen,
     type Verified,
     BotFrameworkEndorsement,
-    IdToken,
     PrivateKey,
     Refused,
     Unsigned,
     botFrameworkEndorsement,
-    checkIdToken,
     once,
     release,
-    screenIdToken,
     sign,
     useWasm,
+    verifiedToken,
     verify,
     verifyBotFramework,
     verifyToken,
@@ -30,7 +29,6 @@ import {
     whyNotSigning,
 } from '../src/index.ts';
 import { endorsement as ownEndorsement } from '../src/bot-framework.ts';
-import { checkIdToken as ownCheck, screenIdToken as ownScreen } from '../src/id-token.ts';
 import { sign as ownSign } from '../src/sign.ts';
 import { VERSION } from '../src/wasm.ts';
 import { PRIVATE_PEM } from './signed.ts';
@@ -51,8 +49,6 @@ interface Asked {
 function fake(
     proven: object = { proof: 'signed', id: 'acme:1', until: null, key: null, digest: 'ab' },
     failure?: unknown,
-    subject: string | null = 's',
-    keyId: string | null = 'k',
 ) {
     const asked: Asked[] = [];
     const handle = { proven: () => JSON.stringify(proven) };
@@ -77,27 +73,15 @@ function fake(
             asked.push({ request: JSON.parse(request), secrets });
             return answer();
         },
-        checkIdToken: (request: string, secrets: string[]) => {
-            asked.push({ request: JSON.parse(request), secrets });
-            const verified = answer();
-            return {
-                said: () => JSON.stringify({ issuer: 'i', subject, proven }),
-                claim: (name: string) => (name === 'repository' ? 'org/plugin' : undefined),
-                verified: () => verified,
-            };
-        },
-        screenIdToken: (request: string, secrets: string[]) => {
-            asked.push({ request: JSON.parse(request), secrets });
-            answer();
-            return JSON.stringify({ issuer: 'i', key_id: keyId });
-        },
+        // The token it answers is openid's, which says which token it is and until when.
         checkBotFramework: (request: string, secrets: string[]) => {
             asked.push({ request: JSON.parse(request), secrets });
-            const verified = answer();
+            answer();
             return {
-                said: () => JSON.stringify({ issuer: 'i', subject: null, proven }),
+                said: () => JSON.stringify({ issuer: 'i', subject: null }),
                 claim: (name: string) => (name === 'serviceurl' ? 'https://s.example/' : undefined),
-                verified: () => verified,
+                id: () => 'openid:cd',
+                until: () => '2026-01-01T00:10:00Z',
             };
         },
         botFrameworkEndorsement: (jwks: string, channel: string) => {
@@ -318,225 +302,47 @@ test('a token is handed over with its keys and its issuers', async () => {
     expect(asked.map(({ secrets }) => secrets)).toEqual([['Bearer t'], ['Bearer t']]);
 });
 
-test('an ID token is handed over with its keys and its rules, and read back', async () => {
-    const proven = {
-        proof: 'presented',
-        id: 'openid:ab',
-        until: '2026-01-01T00:06:00Z',
-        key: null,
-        digest: null,
-    };
-    const { module, asked } = fake(proven);
-    await useWasm(module);
-    const check = {
-        token: Secret.of('t'),
+test("a refusal of the Bot Framework's token by the module is the package's, in its words", async () => {
+    const bot = {
+        headers: [['Authorization', 'Bearer t']] as [string, string][],
         clock: new StoppedClock(NOW),
-        issuers: ['i'],
-        audiences: ['a'],
-    };
-    const token = await checkIdToken({
-        ...check,
         jwks: { keys: [] },
-        issuers: ['i', 'j'],
-        audiences: ['a', 'b'],
-        party: 'p',
-        nonce: 'n',
-        accessToken: Secret.of('an access token'),
-        code: Secret.of('a code'),
-        requireHashes: true,
-        algorithms: ['Ed25519'],
-        leeway: 0,
-        maxAge: 600,
-        lifetime: 3600,
-        fewestRsaBits: 3072,
-        profile: 'jwt',
-        claims: { zz: 'z', repository: 'org/*' },
-    });
-    expect(token).toBeInstanceOf(IdToken);
-    expect(token.issuer).toBe('i');
-    expect(token.subject()).toBe('s');
-    expect(token.claim('repository')).toBe('org/plugin');
-    expect(token.claim('other')).toBeUndefined();
-    expect(token.verified).toEqual({ ...proven, scheme: 'openid', until: new Date(proven.until) });
-    await checkIdToken({
-        ...check,
-        jwks: undefined,
-        clock: new StoppedClock(new Date(Number.NaN)),
-    });
-    expect(asked.map(({ request }) => request)).toEqual([
-        {
-            token: 0,
-            jwks: { keys: [] },
-            issuers: ['i', 'j'],
-            audiences: ['a', 'b'],
-            profile: 'jwt',
-            party: 'p',
-            nonce: 1,
-            access_token: 2,
-            code: 3,
-            require_hashes: true,
-            algorithms: ['EdDSA'],
-            leeway: 0,
-            max_age: 600,
-            lifetime: 3600,
-            fewest_rsa_bits: 3072,
-            claims: { repository: 'org/*', zz: 'z' },
-            now: '2026-01-01T00:00:00.000Z',
-        },
-        {
-            token: 0,
-            jwks: null,
-            issuers: ['i'],
-            audiences: ['a'],
-            profile: 'id_token',
-            require_hashes: false,
-            algorithms: [
-                'RS256',
-                'RS384',
-                'RS512',
-                'PS256',
-                'PS384',
-                'PS512',
-                'ES256',
-                'ES384',
-                'EdDSA',
-            ],
-            leeway: 60,
-            fewest_rsa_bits: 2041,
-            claims: {},
-            now: '-009999-01-02T01:59:59.000Z',
-        },
-    ]);
-    // The token and each value issued with it are handed beside the request, by their places.
-    expect(asked.map(({ secrets }) => secrets)).toEqual([
-        ['t', 'n', 'an access token', 'a code'],
-        ['t'],
-    ]);
-    // The module's own delivery, which `once` hands back to it.
-    const seen = { insert: () => Promise.resolve(true) };
-    expect(await once(token.verified, seen, NOW)).toBe(token.verified);
-    expect(asked.at(-1)).toEqual({ until: '2026-01-01T00:00:00.000Z' });
-    // Rules that cannot be read are refused before the module is asked.
-    const before = asked.length;
-    await expect(checkIdToken({ ...check, jwks: null, issuers: [] })).rejects.toThrow(TypeError);
-    expect(asked).toHaveLength(before);
-});
-
-test('a refusal of a time by the module names which, as the package does', async () => {
-    for (const [detail, timing, said] of [
-        [{ timing: 'no_issue' }, 'no_issue', 'says no time it was issued'],
-        [{ timing: 'not_yet' }, 'not_yet', 'is not valid yet'],
-        [{ timing: 'somewhen' }, 'expired', 'was signed too long ago, or has expired'],
-        [{}, 'expired', 'was signed too long ago, or has expired'],
+        channel: 'msteams',
+        appId: 'b07f',
+    };
+    for (const [kind, detail, timing, said] of [
+        [
+            'outside_tolerance',
+            { timing: 'no_issue' },
+            'no_issue',
+            "the delivery's time is not accepted: it says no time it was issued",
+        ],
+        [
+            'outside_tolerance',
+            { timing: 'somewhen' },
+            'expired',
+            "the delivery's time is not accepted: it was signed too long ago, or has expired",
+        ],
+        [
+            'outside_tolerance',
+            {},
+            'expired',
+            "the delivery's time is not accepted: it was signed too long ago, or has expired",
+        ],
+        [
+            'wrong_claim',
+            { what: 'serviceurl' },
+            undefined,
+            'the token carries no accepted value of the claim serviceurl',
+        ],
+        ['wrong_audience', {}, undefined, 'the token was issued for someone else'],
     ] as const) {
         // The module's words are its own, and the package says the detail in its own.
-        const thrown = failed('outside_tolerance', 'in other words', detail);
-        await useWasm(fake(undefined, thrown).module);
-        const check = {
-            token: Secret.of('t'),
-            jwks: null,
-            clock: new StoppedClock(NOW),
-            issuers: ['i'],
-            audiences: ['a'],
-        };
-        const error = await checkIdToken(check).catch((thrown: unknown) => thrown);
+        await useWasm(fake(undefined, failed(kind, 'in other words', detail)).module);
+        const error = await verifyBotFramework(bot).catch((thrown: unknown) => thrown);
         expect(error).toBeInstanceOf(Refused);
-        expect(error).toMatchObject({
-            kind: 'outside_tolerance',
-            timing,
-            message: `the delivery's time is not accepted: it ${said}`,
-        });
+        expect(error).toMatchObject({ kind, timing, message: said });
     }
-});
-
-test('an ID token is screened by the module with its rules and no keys', async () => {
-    const { module, asked } = fake();
-    await useWasm(module);
-    const screen = {
-        token: Secret.of('t'),
-        clock: new StoppedClock(NOW),
-        issuers: ['i'],
-        audiences: ['a'],
-    };
-    expect(screenIdToken({ ...screen, fewestRsaBits: 2 ** 32, claims: { r: 'o/*' } })).toEqual({
-        issuer: 'i',
-        keyId: 'k',
-    });
-    expect(asked.map(({ request }) => request)).toEqual([
-        {
-            token: 0,
-            issuers: ['i'],
-            audiences: ['a'],
-            profile: 'id_token',
-            require_hashes: false,
-            algorithms: [
-                'RS256',
-                'RS384',
-                'RS512',
-                'PS256',
-                'PS384',
-                'PS512',
-                'ES256',
-                'ES384',
-                'EdDSA',
-            ],
-            leeway: 60,
-            fewest_rsa_bits: 2 ** 32,
-            claims: { r: 'o/*' },
-            now: '2026-01-01T00:00:00.000Z',
-        },
-    ]);
-    expect(asked.map(({ secrets }) => secrets)).toEqual([['t']]);
-    // A token that names no key is read back with none.
-    await useWasm(fake(undefined, undefined, 's', null).module);
-    expect(screenIdToken(screen)).toEqual({ issuer: 'i', keyId: undefined });
-    // A refusal is the package's, and rules that cannot be read are refused before it is asked.
-    const thrown = failed('wrong_issuer', 'in other words');
-    const refusing = fake(undefined, thrown);
-    await useWasm(refusing.module);
-    expect(() => screenIdToken(screen)).toThrow(new Refused('wrong_issuer'));
-    expect(() => screenIdToken({ ...screen, issuers: [] })).toThrow(TypeError);
-    expect(refusing.asked).toHaveLength(1);
-    // Without a module, the package screens it with its own code.
-    await useWasm(undefined);
-    expect(() => screenIdToken(screen)).toThrow(Refused);
-    expect(() => ownScreen(screen)).toThrow(new Refused('malformed', 'id_token'));
-});
-
-test('a token that names no one is read back with no subject', async () => {
-    const proven = {
-        proof: 'presented',
-        id: 'openid:ab',
-        until: '2026-01-01T00:06:00Z',
-        key: null,
-        digest: null,
-    };
-    const { module } = fake(proven, undefined, null);
-    await useWasm(module);
-    const check = {
-        token: Secret.of('t'),
-        jwks: null,
-        clock: new StoppedClock(NOW),
-        issuers: ['i'],
-        audiences: ['a'],
-    };
-    expect((await checkIdToken(check)).subject()).toBeUndefined();
-});
-
-test('a refusal of an ID token by the module names the claim as the package does', async () => {
-    const said = 'the token carries no accepted value of the claim repository';
-    const thrown = failed('wrong_claim', 'in other words', { what: 'repository' });
-    await useWasm(fake(undefined, thrown).module);
-    const check = {
-        token: Secret.of('t'),
-        jwks: null,
-        clock: new StoppedClock(NOW),
-        issuers: ['i'],
-        audiences: ['a'],
-    };
-    const error = await checkIdToken(check).catch((thrown: unknown) => thrown);
-    expect(error).toBeInstanceOf(Refused);
-    expect(error).toMatchObject({ kind: 'wrong_claim', message: said });
 });
 
 test('a refusal of the module is one of the package, in its words', async () => {
@@ -737,17 +543,20 @@ test('a refusal says why, and the call made last decides whichever settles first
     expect(asked).toHaveLength(1);
 });
 
-test('a module that verifies and does not check ID tokens is used for the one, and the package checks them', async () => {
+test("a module that verifies and does not check the Bot Framework's token is used for the one, and the package checks it", async () => {
     const { module, asked } = fake();
-    const check = {
-        token: Secret.of('t'),
-        jwks: null,
+    const bot = {
+        headers: [['Authorization', 'Bearer t']] as [string, string][],
         clock: new StoppedClock(NOW),
-        issuers: ['i'],
-        audiences: ['a'],
+        jwks: { keys: [] },
+        channel: 'msteams',
+        appId: 'b07f',
     };
-    const own: unknown = await ownCheck(check).catch((error: unknown) => error);
+    // The package's own code holds it to openid's rules, and refuses it as a delivery.
+    const own: unknown = await verifyBotFramework(bot).catch((error: unknown) => error);
     expect(own).toBeInstanceOf(Refused);
+    // A token not in its form is named as openid names it.
+    expect(own).toEqual(new Refused('malformed', 'id_token'));
     const unchecking: readonly [unknown, string][] = [
         [
             {
@@ -755,14 +564,6 @@ test('a module that verifies and does not check ID tokens is used for the one, a
                 versions: () => JSON.stringify({ webhook: VERSION, 'webhook-sign': VERSION }),
             },
             'the module names no version of webhook-id-token',
-        ],
-        [
-            { ...module, checkIdToken: undefined },
-            'the module exports no checkIdToken: it is not started, or was built without webhook-id-token',
-        ],
-        [
-            { ...module, screenIdToken: undefined },
-            'the module exports no screenIdToken: it is not started, or was built without webhook-id-token',
         ],
         [
             { ...module, checkBotFramework: undefined },
@@ -785,7 +586,7 @@ test('a module that verifies and does not check ID tokens is used for the one, a
         expect(await useWasm(given)).toBe(true);
         expect(whyNot()).toBeUndefined();
         expect(whyNotCheckingIdTokens()).toBe(why);
-        expect(await checkIdToken(check).catch((error: unknown) => error)).toEqual(own);
+        expect(await verifyBotFramework(bot).catch((error: unknown) => error)).toEqual(own);
     }
     // The check was never asked, and the verifier was.
     expect(asked).toEqual([]);
@@ -793,21 +594,14 @@ test('a module that verifies and does not check ID tokens is used for the one, a
     expect(asked).toHaveLength(1);
     expect(await useWasm(module)).toBe(true);
     expect(whyNotCheckingIdTokens()).toBeUndefined();
-    expect(await checkIdToken(check)).toBeInstanceOf(IdToken);
+    expect(await verifyBotFramework(bot)).toBeInstanceOf(IdToken);
     expect(asked).toHaveLength(2);
     expect(await useWasm(undefined)).toBe(false);
     expect(whyNotCheckingIdTokens()).toBe('what was given is no module');
 });
 
 test('a Bot Framework delivery is handed over with its keys, its cloud and its bot, and read back', async () => {
-    const proven = {
-        proof: 'presented',
-        id: 'openid:cd',
-        until: '2026-01-01T00:10:00Z',
-        key: null,
-        digest: null,
-    };
-    const { module, asked } = fake(proven);
+    const { module, asked } = fake();
     await useWasm(module);
     const delivery = {
         headers: [['Authorization', 'Bearer t']] as [string, string][],
@@ -821,7 +615,17 @@ test('a Bot Framework delivery is handed over with its keys, its cloud and its b
     expect(token.issuer).toBe('i');
     expect(token.subject()).toBeUndefined();
     expect(token.claim('serviceurl')).toBe('https://s.example/');
-    expect(token.verified).toEqual({ ...proven, scheme: 'openid', until: new Date(proven.until) });
+    expect(token.id).toBe('openid:cd');
+    expect(token.until).toEqual(new Date('2026-01-01T00:10:00Z'));
+    // It is the delivery the package's own `once` takes, as one the module did not make.
+    expect(verifiedToken(token)).toEqual({
+        scheme: 'openid',
+        proof: 'presented',
+        id: 'openid:cd',
+        until: new Date('2026-01-01T00:10:00Z'),
+        key: null,
+        digest: null,
+    });
     await verifyBotFramework({ ...delivery, jwks: undefined, cloud: 'us_government' });
     // The module reads the whole set, and keeps the keys endorsed for the channel itself.
     expect(asked.map(({ request }) => request)).toEqual([
