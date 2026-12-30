@@ -616,10 +616,9 @@ COPIES = [
     Copy(
         "packages/ts/idna/src/data.ts",
         "// What IDNA asks of each character a label may hold, as the Rust crate `lunarlight-idna` reads it\n"
-        "// through `lunarlight-unicode`: the file `idna.txt` of `crates/lunarlight-unicode/data`, and of\n"
-        "// its `uts46.txt` every line but `mapped`, which only a name that is mapped reads. Its README\n"
-        "// says what their lines hold. Its `regenerate.py` writes the files and these copies of them, and\n"
-        "// a test holds each copy to its file.\n",
+        "// through `lunarlight-unicode`: the files `idna.txt` and `uts46.txt` of\n"
+        "// `crates/lunarlight-unicode/data`, whose README says what their lines hold. Its `regenerate.py`\n"
+        "// writes the files and these copies of them, and a test holds each copy to its file.\n",
         [
             (
                 "idna.txt",
@@ -630,10 +629,9 @@ COPIES = [
                 "uts46.txt",
                 "UTS46",
                 "/**\n"
-                " * What UTS #46's mapping keeps, takes out and reads two ways, a table to a line, without the\n"
-                " * characters it writes as others.\n"
+                " * What UTS #46's mapping keeps, takes out, reads two ways and writes as other characters, a\n"
+                " * table to a line.\n"
                 " */\n",
-                "mapped",
             ),
         ],
     ),

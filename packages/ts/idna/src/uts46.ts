@@ -1,11 +1,244 @@
-// A name of ASCII as UTS #46 reads it, where its reading maps nothing: what the Rust crate's
-// `to_ascii` checks of a name that is written as DNS writes one already.
+// A domain name as UTS #46 (Unicode IDNA Compatibility Processing, revision 35, at Unicode 17.0.0)
+// reads it, as the Rust crate's `to_ascii` and `to_unicode` read it: mapped, normalised, each label
+// checked, and written in ASCII or in Unicode. The mapping folds case and width and drops what is
+// invisible, so that a name a person types reaches the name that was registered.
 
 import { fromPunycode, points, punycode } from '@nightworksio/lunarlight-shared';
 
+import { IdnaError } from './error.ts';
 import { ACE, ascii, bidiDomain, joiners } from './label.ts';
-import { normalized, textOf } from './normal.ts';
+import { nfc, normalized, textOf } from './normal.ts';
 import { Tables } from './table.ts';
+
+/**
+ * The most characters a label may hold once it is mapped. Punycode puts each character in its
+ * place among those before it, and the rule of a non-joiner reads the label each side of it, so
+ * either takes time that grows with the square of the label's length: a label of more is refused
+ * before it is read. DNS takes 63 bytes, and a label any reader meets is far below this.
+ */
+export const MOST_LABEL_CHARACTERS = 4096;
+
+/** The most bytes DNS takes in a label, and in a name without its root's dot. */
+const DNS_LABEL_BYTES = 63;
+const DNS_NAME_BYTES = 253;
+
+/** The dot that parts labels, and the hyphen, as code points. */
+const DOT = 0x2e;
+const HYPHEN = 0x2d;
+
+/** The ASCII STD3 takes in a label: letters in lower case, digits and the hyphen. */
+const STD3 = /^[a-z0-9-]$/u;
+
+/** What an A-label starts with, as code points. */
+const ACE_POINTS: readonly number[] = points(ACE);
+
+/**
+ * The options of UTS #46 (section 4), each named as UTS #46 names it. {@link OPTIONS} are those a
+ * browser reads a URL's host with, and {@link STRICT} adds the rules of hyphens, of STD3's
+ * characters and of DNS's lengths.
+ */
+export interface Options {
+    /**
+     * Whether a label is refused that starts or ends with a hyphen, or holds two in its third and
+     * fourth places. Where it is not, a label that starts with `xn--` once it is read is refused
+     * instead.
+     */
+    readonly checkHyphens: boolean;
+    /** Whether a name with a label written right to left holds every label to the Bidi rule. */
+    readonly checkBidi: boolean;
+    /** Whether each ZERO WIDTH JOINER and NON-JOINER is held to its rule (RFC 5892). */
+    readonly checkJoiners: boolean;
+    /** Whether a label's ASCII is held to STD3's: letters, digits and the hyphen. */
+    readonly useStd3AsciiRules: boolean;
+    /**
+     * Whether the four characters IDNA2003 and IDNA2008 read apart, `ß`, final sigma and the two
+     * joiners, are mapped as IDNA2003 mapped them.
+     */
+    readonly transitionalProcessing: boolean;
+    /** Whether the name in ASCII is held to DNS's lengths: labels of 1 to 63 bytes, names to 253. */
+    readonly verifyDnsLength: boolean;
+}
+
+/**
+ * The options a browser reads a URL's host with, as the URL Standard's *domain to ASCII* does
+ * where it is not strict, and the crate's `Options::new()`: the Bidi rule and the joiners' rules
+ * checked, nontransitional, and no rule of hyphens, of STD3's characters or of DNS's lengths.
+ */
+export const OPTIONS: Options = {
+    checkHyphens: false,
+    checkBidi: true,
+    checkJoiners: true,
+    useStd3AsciiRules: false,
+    transitionalProcessing: false,
+    verifyDnsLength: false,
+};
+
+/** The options of a name held to every rule, the crate's `Options::strict()`. */
+export const STRICT: Options = {
+    ...OPTIONS,
+    checkHyphens: true,
+    useStd3AsciiRules: true,
+    verifyDnsLength: true,
+};
+
+/**
+ * `domain` written in ASCII as UTS #46's `ToASCII` writes it: mapped, normalised, each label
+ * checked, and each that holds a character past ASCII written in Punycode after `xn--`.
+ *
+ * @throws {IdnaError} The first rule a label breaks, in the order UTS #46 checks them.
+ */
+export function toAscii(domain: string, options: Options = OPTIONS): string {
+    const written = processed(domain, options).map((label) => {
+        if (label.every((code) => code < 0x80)) {
+            return textOf(label);
+        }
+        const encoded = punycode(label);
+        if (encoded === undefined) {
+            throw new IdnaError('punycode');
+        }
+        return `${ACE}${encoded}`;
+    });
+    const name = written.join('.');
+    if (options.verifyDnsLength && !dnsLength(name)) {
+        throw new IdnaError('length');
+    }
+    return name;
+}
+
+/**
+ * `domain` written in Unicode as UTS #46's `ToUnicode` writes it: mapped, normalised, each label
+ * checked, and each A-label written as the label it writes.
+ *
+ * @throws {IdnaError} The first rule a label breaks, in the order UTS #46 checks them.
+ */
+export function toUnicode(domain: string, options: Options = OPTIONS): string {
+    return processed(domain, options)
+        .map((label) => textOf(label))
+        .join('.');
+}
+
+/**
+ * The labels of `domain` once UTS #46's processing (section 4) has mapped and normalised it, each
+ * A-label read as the label it writes, and every label checked.
+ */
+function processed(domain: string, options: Options): number[][] {
+    const tables = Tables.get();
+    const mapped: number[] = [];
+    for (const character of domain) {
+        const code = Number(character.codePointAt(0));
+        const status = tables.status(code);
+        const target =
+            status.kind === 'mapped' ||
+            (status.kind === 'deviation' && options.transitionalProcessing)
+                ? status.target
+                : [code];
+        if (status.kind !== 'ignored') {
+            for (const each of target) {
+                mapped.push(each);
+            }
+        }
+    }
+    const labels: number[][] = [];
+    for (const label of parted(nfc(tables, mapped))) {
+        if (label.length > MOST_LABEL_CHARACTERS) {
+            throw new IdnaError('too_long');
+        }
+        if (!startsWithAce(label)) {
+            check(tables, label, options);
+            labels.push(label);
+            continue;
+        }
+        const encoded = label.slice(ACE_POINTS.length);
+        const decoded = encoded.every((code) => code < 0x80)
+            ? fromPunycode(String.fromCodePoint(...encoded))
+            : undefined;
+        if (decoded === undefined || decoded.every((code) => code < 0x80)) {
+            throw new IdnaError('punycode');
+        }
+        // Each character Punycode adds takes at least one of its digits, so what it writes is no
+        // longer than the label, which was held to its most. It is checked as nontransitional,
+        // whatever the processing: what it writes was registered as it is, a deviation among it.
+        check(tables, decoded, options);
+        labels.push(decoded);
+    }
+    // An empty label, which a name ending in its root's dot has, holds nothing the rule could
+    // refuse.
+    if (options.checkBidi && !bidiDomain(labels.filter((label) => label.length > 0))) {
+        throw new IdnaError('bidi');
+    }
+    return labels;
+}
+
+/** `codes` parted at each dot, into one label more than it holds dots. */
+function parted(codes: readonly number[]): number[][] {
+    let label: number[] = [];
+    const labels = [label];
+    for (const code of codes) {
+        if (code === DOT) {
+            label = [];
+            labels.push(label);
+        } else {
+            label.push(code);
+        }
+    }
+    return labels;
+}
+
+/** Whether `label` starts with `xn--`. */
+function startsWithAce(label: readonly number[]): boolean {
+    return ACE_POINTS.every((code, at) => label[at] === code);
+}
+
+/**
+ * UTS #46's validity criteria (section 4.1), but the Bidi rule, which reads the whole name. The
+ * criterion that a label holds no `.` is met before: the name is parted at each, and Punycode adds
+ * no ASCII to what it writes.
+ *
+ * @throws {IdnaError} The first criterion `label` does not meet.
+ */
+function check(tables: Tables, label: readonly number[], options: Options): void {
+    if (!normalized(tables, label)) {
+        throw new IdnaError('normalization');
+    }
+    const hyphens = options.checkHyphens
+        ? (label[2] === HYPHEN && label[3] === HYPHEN) ||
+          label[0] === HYPHEN ||
+          label.at(-1) === HYPHEN
+        : startsWithAce(label);
+    if (hyphens) {
+        throw new IdnaError('hyphen');
+    }
+    if (tables.marks.has(Number(label[0]))) {
+        throw new IdnaError('mark');
+    }
+    for (const code of label) {
+        // A deviation is valid only where processing is nontransitional, and transitional
+        // processing has mapped each away before.
+        const { kind } = tables.status(code);
+        if (kind !== 'valid' && kind !== 'deviation') {
+            throw new IdnaError('disallowed');
+        }
+        if (options.useStd3AsciiRules && code < 0x80 && !STD3.test(String.fromCodePoint(code))) {
+            throw new IdnaError('std3');
+        }
+    }
+    if (options.checkJoiners && !joiners(tables, label)) {
+        throw new IdnaError('joiner');
+    }
+}
+
+/**
+ * Whether a name written in ASCII is of the lengths DNS takes: its root's dot aside, 1 to 253
+ * bytes, each label 1 to 63.
+ */
+function dnsLength(name: string): boolean {
+    const bare = name.endsWith('.') ? name.slice(0, -1) : name;
+    return (
+        bare.length >= 1 &&
+        bare.length <= DNS_NAME_BYTES &&
+        bare.split('.').every((label) => label.length >= 1 && label.length <= DNS_LABEL_BYTES)
+    );
+}
 
 /**
  * Whether UTS #46 gives `name` back as it is written, read as a browser reads a URL's host, which

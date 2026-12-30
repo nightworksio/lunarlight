@@ -11,7 +11,7 @@ import { expect, test } from 'vitest';
 
 import { source, tables } from '../../tools/files.ts';
 import { IDNA, UTS46 } from '../src/data.ts';
-import { ACE, UNICODE } from '../src/index.ts';
+import { ACE, MOST_LABEL_CHARACTERS, UNICODE } from '../src/index.ts';
 import { Runs, Tables } from '../src/table.ts';
 
 test("the constants, and the words of each fault of a host's name, are the crate's", () => {
@@ -31,17 +31,22 @@ test("the constants, and the words of each fault of a host's name, are the crate
             MOST_BYTES: MOST_HOST_BYTES,
             MOST_LABEL_BYTES: MOST_HOST_LABEL_BYTES,
         },
+        MOST_LABEL_CHARACTERS,
         UNICODE,
     });
 });
 
 test("the tables are the crate's, at its version of Unicode", () => {
     expect(IDNA).toBe(source('crates/lunarlight-unicode/data/idna.txt'));
-    const kept = source('crates/lunarlight-unicode/data/uts46.txt')
-        .split('\n')
-        .filter((line) => !line.startsWith('mapped '));
-    expect(UTS46).toBe(kept.join('\n'));
-    expect(kept).toHaveLength(5);
+    expect(UTS46).toBe(source('crates/lunarlight-unicode/data/uts46.txt'));
+    expect(UTS46.split('\n').map((line) => line.split(' ', 1)[0])).toEqual([
+        'uts46',
+        'valid',
+        'ignored',
+        'deviation',
+        'mapped',
+        '',
+    ]);
     expect(IDNA.startsWith(`idna unicode ${UNICODE}\n`)).toBe(true);
     expect(UTS46.startsWith(`uts46 unicode ${UNICODE}\n`)).toBe(true);
 });
@@ -126,4 +131,32 @@ test('a run of the tables is one code point or two, in hexadecimal and nothing e
     expect(read.scripts.map(([name]) => name)).toEqual(['']);
     expect(Tables.get().script(0x5d0, 'Greek')).toBe(false);
     expect(Tables.get().script(0x5d0, 'Hebrew')).toBe(true);
+});
+
+test("what UTS #46's mapping does to a character is read as the crate reads it", () => {
+    const read = Tables.get();
+    expect(read.status(0x61)).toEqual({ kind: 'valid' });
+    expect(read.status(0x41)).toEqual({ kind: 'mapped', target: [0x61] });
+    expect(read.status(0xbc)).toEqual({ kind: 'mapped', target: [0x31, 0x2044, 0x34] });
+    // Both ends of a run mapped alike, and the one after it.
+    expect(read.status(0x132)).toEqual({ kind: 'mapped', target: [0x69, 0x6a] });
+    expect(read.status(0x133)).toEqual({ kind: 'mapped', target: [0x69, 0x6a] });
+    expect(read.status(0x134)).toEqual({ kind: 'mapped', target: [0x135] });
+    expect(read.status(0xad)).toEqual({ kind: 'ignored' });
+    expect(read.status(0xdf)).toEqual({ kind: 'deviation', target: [0x73, 0x73] });
+    expect(read.status(0x200d)).toEqual({ kind: 'deviation', target: [] });
+    expect([0x80, 0xfffd, 0x10ffff].map((code) => read.status(code))).toEqual([
+        { kind: 'disallowed' },
+        { kind: 'disallowed' },
+        { kind: 'disallowed' },
+    ]);
+    // A word that is no run, or has no target, is left out; a part of a target that is no code
+    // point is left out of it.
+    const odd = Tables.read('mapped 41 x=61 42=zz+62 43-44=\ndeviation 45=46');
+    expect(odd.status(0x41)).toEqual({ kind: 'disallowed' });
+    expect(odd.status(0x42)).toEqual({ kind: 'mapped', target: [0x62] });
+    expect(odd.status(0x44)).toEqual({ kind: 'mapped', target: [] });
+    expect(odd.status(0x45)).toEqual({ kind: 'deviation', target: [0x46] });
+    expect(odd.status(0x40)).toEqual({ kind: 'disallowed' });
+    expect(Tables.read('mapped 41=61=62').status(0x41)).toEqual({ kind: 'mapped', target: [] });
 });
