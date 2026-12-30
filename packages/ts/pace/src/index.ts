@@ -44,7 +44,7 @@ export {
     type Settings,
     type Wait,
 } from './retry.ts';
-export { Retrying } from './retrying.ts';
+export { MOST_SENDINGS, Retrying } from './retrying.ts';
 // The rate a pace keeps, the jitter a retry moves its waits by, and the breaker a breaking sender
 // keeps, as a caller names them from the package it configures: they are the backoff package's,
 // where a store's bucket of requests coming in is kept by the same rate.

@@ -16,6 +16,14 @@ import type { Hint } from './hint.ts';
 import { type Decision, Retry, type Wait } from './retry.ts';
 import { answerOf, waited } from './sent.ts';
 
+/**
+ * The most times a {@link Retrying} sends one request, the first included, whatever its decision
+ * answers: the last answer is then the answer. A {@link Retry} keeps its own count, far below it; a
+ * rule of the caller's own need not, and one that never answers that a request is not sent again,
+ * under no deadline, would send it without end.
+ */
+export const MOST_SENDINGS = 100;
+
 /** A share to move waits by, and the source that draws each move. */
 interface Jittering {
     readonly jitter: Jitter;
@@ -173,7 +181,9 @@ export class Retrying<C extends Clock | undefined = Clock> {
         for (let sent = 0; ; sent++) {
             const answer = await answerOf(send, request, sending);
             const decided = decision.decide(sent, answer, hints);
-            const wait = decided === undefined ? undefined : this.#moved(decided);
+            // The sending numbered `sent` is the last where it is the most.
+            const last = sent + 1 >= MOST_SENDINGS;
+            const wait = decided === undefined || last ? undefined : this.#moved(decided);
             if (wait === undefined || !inTime(wait)) {
                 if (answer instanceof HttpError) {
                     throw sent === 0 ? answer : answer.after(sent + 1);
