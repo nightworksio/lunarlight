@@ -3699,6 +3699,7 @@ dependencies = [
  "lunarlight-files-s3",
  "lunarlight-http",
  "lunarlight-json",
+ "lunarlight-ledger",
  "lunarlight-moth",
  "lunarlight-moth-auth",
  "lunarlight-moth-files",

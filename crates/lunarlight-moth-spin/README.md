@@ -158,7 +158,8 @@ whose schedule fired since it last ran, then polls the queues it
 consumes, which `lunarlight-moth-queue`'s `queue` adds.
 
 Which job is due is kept in a table of the database, `lunarlight_cron`,
-so that of the instances that tick at once one runs each job.
+by `lunarlight-ledger`, so that of the instances that tick at once one
+runs each job.
 
 A job that fell behind runs once, for the last instant it missed; a job
 the table does not know yet runs from its next instant on.
