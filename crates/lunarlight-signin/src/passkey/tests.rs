@@ -1,5 +1,5 @@
-use lunarlight_crypto::{decode_hex, encode_base64url};
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_encoding::{decode_hex, encode_base64url};
 use lunarlight_store::Kv;
 use lunarlight_testkit::FakeRandom;
 

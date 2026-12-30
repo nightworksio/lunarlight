@@ -2,8 +2,9 @@
 
 use std::fmt;
 
+use lunarlight_encoding::encode_base64url;
+
 use crate::algorithm::{Curve, KeyKind};
-use crate::base64url::encode_base64url;
 use crate::der::{self, BIT_STRING, NULL, OID, Reader, SEQUENCE};
 use crate::error::{KeyError, Reason};
 use crate::pem;

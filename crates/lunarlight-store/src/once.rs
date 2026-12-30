@@ -49,7 +49,8 @@ use std::time::Duration;
 
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
-use lunarlight_crypto::{Framing, Parts, encode_hex};
+use lunarlight_crypto::{Framing, Parts};
+use lunarlight_encoding::encode_hex;
 use lunarlight_rand::Random;
 use lunarlight_secret::REDACTED;
 

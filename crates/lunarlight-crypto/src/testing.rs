@@ -2,11 +2,12 @@
 
 use std::future::{Future, Ready, ready as now};
 
+use lunarlight_encoding::decode_base64url;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::vectors::described::unbase64;
 use serde_json::Value;
 
-use crate::{Algorithm, CryptoError, PrivateKey, PublicKey, Signer, SigningKey, decode_base64url};
+use crate::{Algorithm, CryptoError, PrivateKey, PublicKey, Signer, SigningKey};
 
 /// An `oct` JWK, a signing input and its HS256 signature: RFC 7515, A.1.
 pub const RFC7515_A1: &str = include_str!("../fixtures/rfc7515-a1.json");

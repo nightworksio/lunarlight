@@ -2,8 +2,9 @@
 //! writes each.
 
 use lunarlight_crypto::jws::{self, Compact, JwsError, MOST_COMPACT_BYTES};
-use lunarlight_crypto::{Algorithm, Jwk, JwkSet, Limits, encode_base64};
+use lunarlight_crypto::{Algorithm, Jwk, JwkSet, Limits};
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_encoding::encode_base64;
 use serde_json::{Value, json};
 
 use super::{algorithm, text};

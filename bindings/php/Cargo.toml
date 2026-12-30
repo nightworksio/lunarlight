@@ -24,6 +24,7 @@ lunarlight-activitypub = { path = "../../crates/lunarlight-activitypub" }
 lunarlight-backoff = { path = "../../crates/lunarlight-backoff" }
 lunarlight-bridge = { path = "../bridge", default-features = false }
 lunarlight-cassette = { path = "../../crates/lunarlight-cassette" }
+lunarlight-bytes = { path = "../../crates/lunarlight-bytes" }
 lunarlight-cbor = { path = "../../crates/lunarlight-cbor" }
 lunarlight-ci = { path = "../../crates/lunarlight-ci" }
 lunarlight-clock = { path = "../../crates/lunarlight-clock" }
@@ -39,6 +40,7 @@ lunarlight-csv = { path = "../../crates/lunarlight-csv" }
 lunarlight-doctor = { path = "../../crates/lunarlight-doctor" }
 lunarlight-egress = { path = "../../crates/lunarlight-egress" }
 lunarlight-egress-tokio = { path = "../../crates/lunarlight-egress-tokio" }
+lunarlight-encoding = { path = "../../crates/lunarlight-encoding" }
 lunarlight-forges = { path = "../../crates/lunarlight-forges" }
 lunarlight-gateway = { path = "../../crates/lunarlight-gateway" }
 lunarlight-glob = { path = "../../crates/lunarlight-glob" }
@@ -173,12 +175,15 @@ crawl = ["dep:lunarlight-crawl"]
 # coded body, with RustCrypto, each drawing from PHP's randomizer. The
 # claims a token makes of itself reach PHP as `json_decode` reads them. A
 # password's hash is made and checked with the crate's `password`, in
-# Argon2id, bcrypt and Qt's PBKDF2.
+# Argon2id, bcrypt and Qt's PBKDF2. Base64 and hexadecimal are spelled as
+# `encoding` spells them, and lower-case hexadecimal told as `bytes` tells it.
 crypto = [
+  "dep:lunarlight-bytes",
   "dep:lunarlight-crypto",
   "lunarlight-crypto/password",
   "dep:lunarlight-crypto-native",
   "dep:lunarlight-crypto-rustcrypto",
+  "dep:lunarlight-encoding",
   "dep:lunarlight-port",
   "dep:lunarlight-rand",
   "dep:serde_json",
@@ -433,6 +438,7 @@ lunarlight-bridge.workspace = true
 lunarlight-activitypub = { workspace = true, optional = true }
 lunarlight-backoff = { workspace = true, optional = true }
 lunarlight-cassette = { workspace = true, optional = true }
+lunarlight-bytes = { workspace = true, optional = true }
 lunarlight-cbor = { workspace = true, optional = true }
 lunarlight-ci = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
@@ -453,6 +459,7 @@ lunarlight-csv = { workspace = true, optional = true }
 lunarlight-doctor = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
 lunarlight-egress-tokio = { workspace = true, optional = true }
+lunarlight-encoding = { workspace = true, optional = true }
 lunarlight-forges = { workspace = true, optional = true }
 lunarlight-gateway = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }

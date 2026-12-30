@@ -44,13 +44,12 @@
 
 use std::fmt;
 
+use lunarlight_encoding::{decode_base64, decode_base64url, encode_base64url};
 use lunarlight_said::Message;
 use lunarlight_secret::{REDACTED, Secret};
 use serde_json::{Map, Value};
 
 use crate::algorithm::Algorithm;
-use crate::base64url::{decode_base64url, encode_base64url};
-use crate::encoding::decode_base64;
 use crate::error::CryptoError;
 use crate::jwk::{Jwk, JwkSet, read_json};
 use crate::messages;

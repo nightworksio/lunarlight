@@ -73,6 +73,8 @@ webpki-roots = { workspace = true, optional = true }
 zeroize = { workspace = true, optional = true }
 
 [dev-dependencies]
+# The certificate a test hands a client, written in base64.
+lunarlight-encoding.workspace = true
 rcgen.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt", "time"] }
 tokio-rustls.workspace = true

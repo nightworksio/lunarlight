@@ -11,7 +11,7 @@
 use std::fmt;
 
 use jiff::Timestamp;
-use lunarlight_crypto::{decode_base64url, encode_base64url};
+use lunarlight_encoding::{decode_base64url, encode_base64url};
 use lunarlight_rand::Random;
 use serde_json::{Value, json};
 

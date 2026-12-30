@@ -56,12 +56,12 @@
 use std::fmt;
 
 use lunarlight_encoding::{
-    decode_base64_bcrypt, decode_base64_unpadded, encode_base64_bcrypt, encode_base64_unpadded,
+    decode_base64, decode_base64_bcrypt, decode_base64_unpadded, encode_base64,
+    encode_base64_bcrypt, encode_base64_unpadded,
 };
 use lunarlight_said::Message;
 use lunarlight_secret::Secret;
 
-use crate::encoding::{decode_base64, encode_base64};
 use crate::messages;
 
 #[cfg(feature = "password")]

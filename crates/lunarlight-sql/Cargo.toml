@@ -25,6 +25,8 @@ lunarlight-clock.workspace = true
 # signed with, which the crate computes itself: each has one answer, so no
 # backend is chosen for it. And the key a cursor is signed under.
 lunarlight-crypto.workspace = true
+# A page's cursor, spelled in base64url.
+lunarlight-encoding.workspace = true
 # Each error explained, with the `problem` feature.
 lunarlight-problem = { workspace = true, optional = true }
 # The source of random bytes a factory's rows are made from, which a test

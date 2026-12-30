@@ -1,7 +1,7 @@
 //! The client data: what the browser says of the ceremony it ran, which
 //! the authenticator signs the hash of.
 
-use lunarlight_crypto::encode_base64url;
+use lunarlight_encoding::encode_base64url;
 use serde_json::Value;
 
 use crate::error::{Error, Kind};

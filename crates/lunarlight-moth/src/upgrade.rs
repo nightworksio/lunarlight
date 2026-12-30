@@ -20,7 +20,8 @@ use http::header::{
     SEC_WEBSOCKET_VERSION, UPGRADE,
 };
 use http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
-use lunarlight_crypto::{Hash, decode_base64, encode_base64};
+use lunarlight_crypto::Hash;
+use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_http::is_token;
 use lunarlight_port::Boxed;
 use lunarlight_socket::DynWebSocket;

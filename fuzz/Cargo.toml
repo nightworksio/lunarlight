@@ -47,6 +47,7 @@ lunarlight-csv = { path = "../crates/lunarlight-csv" }
 lunarlight-daemon = { path = "../crates/lunarlight-daemon" }
 lunarlight-directive = { path = "../crates/lunarlight-directive" }
 lunarlight-egress = { path = "../crates/lunarlight-egress" }
+lunarlight-encoding = { path = "../crates/lunarlight-encoding" }
 lunarlight-exposition = { path = "../crates/lunarlight-exposition" }
 lunarlight-promql = { path = "../crates/lunarlight-promql" }
 # With the languages the target reads alone: Blade, PHP and what `script`

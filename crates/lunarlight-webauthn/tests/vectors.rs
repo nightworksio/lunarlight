@@ -213,7 +213,7 @@ mod runner {
     }
 
     fn base64url(text: &str) -> Vec<u8> {
-        lunarlight_crypto::decode_base64url(text).unwrap_or_default()
+        lunarlight_encoding::decode_base64url(text).unwrap_or_default()
     }
 
     fn registration(input: &Json) -> Result<Json, Error> {
@@ -248,7 +248,7 @@ mod runner {
     }
 
     fn bytes(input: &Json, name: &str) -> Vec<u8> {
-        lunarlight_crypto::decode_base64url(text(&input[name])).unwrap()
+        lunarlight_encoding::decode_base64url(text(&input[name])).unwrap()
     }
 
     fn app_attest(input: &Json) -> Result<AppAttest, Error> {
@@ -269,7 +269,7 @@ mod runner {
         .unwrap()?;
         Ok(json!({
             "key": attested.key().to_json(),
-            "receipt": lunarlight_crypto::encode_base64url(attested.receipt()),
+            "receipt": lunarlight_encoding::encode_base64url(attested.receipt()),
             "validation_category": attested.validation_category(),
             "bundle_version": attested.bundle_version(),
         }))
@@ -299,14 +299,14 @@ mod runner {
             .as_array()
             .unwrap()
             .iter()
-            .map(|certificate| lunarlight_crypto::decode_base64url(text(certificate)).unwrap())
+            .map(|certificate| lunarlight_encoding::decode_base64url(text(certificate)).unwrap())
             .collect();
         let verifier = RustCrypto::verifying();
         let attested =
             answered(check.attest(&verifier, &chain, &bytes(input, "challenge"), now(input)))
                 .unwrap()?;
         Ok(json!({
-            "key": lunarlight_crypto::encode_base64url(&attested.key().to_spki()),
+            "key": lunarlight_encoding::encode_base64url(&attested.key().to_spki()),
             "package": attested.package(),
             "version": attested.version().to_string(),
             "security_level": attested.security_level().name(),
@@ -320,7 +320,7 @@ mod runner {
             .unwrap()
             .iter()
             .map(|der| {
-                let der = lunarlight_crypto::decode_base64url(text(der)).unwrap();
+                let der = lunarlight_encoding::decode_base64url(text(der)).unwrap();
                 Certificate::read(&der).unwrap()
             })
             .collect();
@@ -331,7 +331,7 @@ mod runner {
             described.attestation_level().min(described.key_level())
         );
         Ok(json!({
-            "challenge": lunarlight_crypto::encode_base64url(described.challenge()),
+            "challenge": lunarlight_encoding::encode_base64url(described.challenge()),
             "attestation_level": described.attestation_level().name(),
             "key_level": described.key_level().name(),
             "hardware_origin": described.hardware_origin().map(KeyOrigin::name),
@@ -342,7 +342,7 @@ mod runner {
             "signers": described
                 .signers()
                 .iter()
-                .map(|signer| lunarlight_crypto::encode_base64url(signer))
+                .map(|signer| lunarlight_encoding::encode_base64url(signer))
                 .collect::<Vec<_>>(),
         }))
     }
@@ -376,7 +376,7 @@ mod runner {
             .as_array()
             .unwrap()
             .iter()
-            .map(|der| lunarlight_crypto::decode_base64(text(der)).unwrap())
+            .map(|der| lunarlight_encoding::decode_base64(text(der)).unwrap())
             .collect()
     }
 

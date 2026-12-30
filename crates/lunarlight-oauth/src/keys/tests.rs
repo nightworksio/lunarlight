@@ -447,7 +447,7 @@ fn a_tokens_key_is_the_one_its_header_names() {
     let (keys, clock) = (provider(), StoppedClock::default());
     let http = answering([holding("one")]);
     let of = |header: &str| {
-        let header = lunarlight_crypto::encode_base64url(header.as_bytes());
+        let header = lunarlight_encoding::encode_base64url(header.as_bytes());
         answered(sendable(keys.key_of(
             &http,
             &clock,

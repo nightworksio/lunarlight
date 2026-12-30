@@ -123,6 +123,8 @@ subtle = { workspace = true, optional = true }
 zeroize = { workspace = true, optional = true }
 
 [dev-dependencies]
+# The keys of the tests, spelled in base64url.
+lunarlight-encoding.workspace = true
 lunarlight-secret.workspace = true
 # A source of random bytes a test chose, futures polled with no runtime, the
 # suites every implementation of the ports passes, and the tables the twin

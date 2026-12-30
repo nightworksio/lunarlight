@@ -1,7 +1,8 @@
 use std::fmt;
 
+use lunarlight_encoding::encode_base64url;
+
 use super::*;
-use crate::encode_base64url;
 use crate::testing::{
     EC_PKCS8, EC_SPKI, ED_PKCS8, ED_SPKI, RFC7515_A1, RFC7515_A2, RFC7515_A3, RFC7517_A1,
     RFC7517_A2, RFC7517_A3, RFC8037, RSA_PKCS8, RSA_SPKI, base64, base64url, jwk, member,

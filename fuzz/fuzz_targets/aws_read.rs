@@ -22,7 +22,7 @@ use libfuzzer_sys::fuzz_target;
 use lunarlight_aws::lambda::{self, RequestPayload};
 use lunarlight_aws::s3;
 use lunarlight_aws::secrets::SecretValue;
-use lunarlight_crypto::decode_base64;
+use lunarlight_encoding::decode_base64;
 use lunarlight_http::{Headers, Response};
 use lunarlight_secret::SecretText;
 

@@ -31,6 +31,9 @@ lunarlight-clock.workspace = true
 # SHA-256 a challenge is of, and the reader of a provider's keys and of the
 # header a token names one in.
 lunarlight-crypto.workspace = true
+# A PKCE challenge spelled in base64url, and in the tests a JWT's parts and
+# the client's Basic credentials read back.
+lunarlight-encoding.workspace = true
 # The forge an instance is of, named as every component names one.
 lunarlight-forges = { workspace = true, optional = true }
 # The requests this crate writes and the responses it reads, and the
@@ -55,8 +58,6 @@ zeroize.workspace = true
 [dev-dependencies]
 # The published keys an assertion is signed with in the tests.
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519", "rsa"] }
-# A JWT's parts and the client's Basic credentials read back.
-lunarlight-encoding.workspace = true
 # Every vector answered, and every wrong answer named at once, a clock that
 # stands still, random bytes the tests chose, a provider that answers its
 # keys as scripted, the header a request carries, and the constants the

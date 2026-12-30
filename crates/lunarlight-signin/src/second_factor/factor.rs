@@ -1,7 +1,7 @@
 //! A second factor as the store keeps it, and an enrolment that waits for
 //! its first code.
 
-use lunarlight_crypto::{decode_base64url, encode_base64url};
+use lunarlight_encoding::{decode_base64url, encode_base64url};
 use lunarlight_json::New;
 
 use super::KEPT;

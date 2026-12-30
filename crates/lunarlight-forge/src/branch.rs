@@ -1,7 +1,7 @@
 //! A repository's branches: one read with the commit it is at, and one made
 //! from a commit.
 
-use lunarlight_crypto::is_lower_hex;
+use lunarlight_bytes::is_lower_hex;
 use lunarlight_http::{Method, encode_segment};
 use serde::Deserialize;
 use serde_json::json;

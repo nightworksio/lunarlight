@@ -4,9 +4,10 @@
 
 use lunarlight_crypto::{
     AgreementPrivateKey, AgreementPublicKey, AuthSecret, BoxPrivateKey, BoxPublicKey, Cipher,
-    Coded, Coding, Sealing, SealingKey, SharedKey, Subscription, encode_base64,
+    Coded, Coding, Sealing, SealingKey, SharedKey, Subscription,
 };
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_encoding::encode_base64;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::answered;
 use serde_json::{Value, json};

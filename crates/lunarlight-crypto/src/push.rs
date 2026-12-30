@@ -12,11 +12,11 @@
 
 use std::fmt;
 
+use lunarlight_encoding::decode_base64url;
 use lunarlight_secret::Secret;
 use zeroize::Zeroizing;
 
 use crate::agreement::AgreementPublicKey;
-use crate::base64url::decode_base64url;
 use crate::error::{KeyError, Reason};
 
 /// The bytes of a Web Push authentication secret (RFC 8291, section 3.2).

@@ -14,6 +14,8 @@ authors.workspace = true
 publish = false
 
 [dependencies]
+# A digest is written in lower-case hexadecimal digits, as bytes tells.
+lunarlight-bytes.workspace = true
 # A project's cassettes, read as a test reads them, for the cassettes tier.
 lunarlight-cassette.workspace = true
 # The project's messages, checked, and the code written of them.
@@ -21,8 +23,6 @@ lunarlight-catalog = { workspace = true, features = ["generate"] }
 # Where the job's CI wants the step's summary, and whether it reads
 # annotations of GitHub's kind.
 lunarlight-ci.workspace = true
-# A digest is written in lower-case hexadecimal digits, as crypto tells.
-lunarlight-crypto.workspace = true
 # One report of every check, written as text, annotations, the step's
 # summary and SARIF, the last three its renderers for a CI.
 lunarlight-doctor = { workspace = true, features = ["ci"] }

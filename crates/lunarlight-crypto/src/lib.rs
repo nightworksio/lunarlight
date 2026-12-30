@@ -120,17 +120,10 @@
 //! - [`KeyError`] and [`CryptoError`], why a key cannot be read and why a
 //!   port could not do what it was asked. A key error is a crypto error
 //!   too, so that a key read and used in one step answers one error.
-//! - [`encode_base64url`] and [`decode_base64url`], base64url without
-//!   padding written and read in the one spelling an encoder writes, as a
-//!   JWS and Web Authentication write bytes, so that no value is taken
-//!   under two; beside them [`encode_base64`] and [`decode_base64`],
-//!   standard base64 with its padding, held to the same one spelling;
-//!   [`decode_base64url_into`] and [`decode_base64_into`], each read as
-//!   strictly into the caller's buffer, with nothing allocated; and
-//!   [`encode_hex`] and [`decode_hex`], hexadecimal written in lower case
-//!   and read in either, its digits read in the same time whatever they
-//!   are, and [`is_lower_hex`], whether a text is written in lower-case
-//!   hexadecimal digits alone.
+//! - Keys, signatures and digests are written in base64url, standard
+//!   base64 and hexadecimal as `lunarlight-encoding` writes them, each in
+//!   one spelling and read back as strictly, a hexadecimal digit read in
+//!   the same time whatever it is; a caller names those from that crate.
 //! - [`Parts`], one SHA-256 of a named domain tag and a list of parts, each
 //!   framed as its [`Framing`] says so that no two lists are the same
 //!   bytes, and the [`Digest`] it gives, written as hex whole or half. A
@@ -185,13 +178,11 @@
 
 mod agreement;
 mod algorithm;
-mod base64url;
 mod bucket;
 mod cose;
 pub mod der;
 mod ecdsa;
 mod ed25519;
-mod encoding;
 mod error;
 // Written by the generator, and laid out as it lays a file out.
 #[cfg(feature = "problem")]
@@ -229,13 +220,9 @@ pub use agreement::{
     AgreementPublicKey,
 };
 pub use algorithm::{Algorithm, Curve, KeyKind};
-pub use base64url::{decode_base64url, decode_base64url_into, encode_base64url};
 pub use bucket::{bucket, rollout};
 pub use cose::{COSE_KEY_LIMITS, CoseKey};
 pub use ed25519::ed25519_weak;
-pub use encoding::{
-    decode_base64, decode_base64_into, decode_hex, encode_base64, encode_hex, is_lower_hex,
-};
 pub use error::{CryptoError, KeyError, Reason};
 pub use hash::Hash;
 pub use jwk::{Jwk, JwkSet, Limits};
