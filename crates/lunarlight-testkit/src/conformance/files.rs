@@ -18,8 +18,8 @@ crate::suite! {
     /// It makes a file only where nothing stands, for one of several that
     /// make it at once, moves a file only to a name nothing stands at,
     /// tells what stands at a path and when it was changed, makes a
-    /// directory once, and lists what a directory holds, in order and
-    /// within a bound.
+    /// directory once, takes one away only where it holds nothing, and
+    /// lists what a directory holds, in order and within a bound.
     ///
     /// It walks the files below a directory, those of the directory alone
     /// or of every one below it, each by its path from the root, in the
@@ -28,8 +28,8 @@ crate::suite! {
     /// or is another listing's, and goes no deeper and names no more
     /// files than the walk is bound to, the files of every page counted.
     ///
-    /// An implementation with no move that is one step, with no listing
-    /// or with no walk, refuses the call as
+    /// An implementation with no move that is one step, that takes no
+    /// directory away, with no listing or with no walk, refuses the call as
     /// [`FilesErrorKind::Unsupported`] and passes, where the refusal
     /// changed nothing. A file made only where nothing stands is asked of
     /// every one.
@@ -59,6 +59,7 @@ crate::suite! {
         a_move_takes_a_file_only_to_a_name_nothing_stands_at,
         what_stands_at_a_path_is_told_and_when_it_was_changed,
         a_directory_is_made_once_and_never_where_a_file_stands,
+        a_directory_is_taken_away_only_where_it_holds_nothing,
         a_listing_names_what_a_directory_holds_in_order,
         a_walk_names_the_files_below_a_directory_in_the_order_of_their_paths,
         a_walk_goes_on_a_page_at_a_time_after_the_cursor_of_the_page_before,
@@ -472,7 +473,7 @@ async fn a_directory_is_made_once_and_never_where_a_file_stands<F: Files>(
     let inside = path("directory-made", "made/deep/inside")?;
     let file = path("directory-made", "file")?;
     let unmade = path("directory-made", "never-made/deep")?;
-    // A run before left it made: a directory is not taken away by the port.
+    // A run before left it made: the case takes none away.
     let stood = files.exists(&made).await?;
     ensure(
         files.make_directory(&made, Kept::PRIVATE).await? != stood,
@@ -508,6 +509,65 @@ async fn a_directory_is_made_once_and_never_where_a_file_stands<F: Files>(
     ensure(
         !files.exists(&unmade).await?,
         "a directory whose making was refused was made",
+    )
+}
+
+async fn a_directory_is_taken_away_only_where_it_holds_nothing<F: Files>(
+    files: &F,
+) -> Result<(), Failure> {
+    let empty = path("directory-removed", "empty")?;
+    let full = path("directory-removed", "full")?;
+    let inside = path("directory-removed", "full/inside")?;
+    let file = path("directory-removed", "file")?;
+    let unmade = path("directory-removed", "never-made/deep")?;
+    written(files, &inside, b"inside").await?;
+    // A run before took it away, or left it where it was refused.
+    files.make_directory(&empty, Kept::PRIVATE).await?;
+    let removed = files.remove_directory(&empty).await;
+    if refused(&removed, FilesErrorKind::Unsupported) {
+        return ensure(
+            files.exists(&empty).await?,
+            "a directory whose taking away was refused as unsupported is gone",
+        );
+    }
+    ensure(
+        removed?,
+        "a directory that holds nothing was not taken away",
+    )?;
+    ensure(
+        !files.exists(&empty).await?,
+        "a directory taken away still stands",
+    )?;
+    ensure(
+        !files.remove_directory(&empty).await?,
+        "a directory that is not there was taken away",
+    )?;
+    ensure(
+        !files.remove_directory(&unmade).await?,
+        "a directory in one that is not there was taken away",
+    )?;
+    ensure(
+        refused(
+            &files.remove_directory(&full).await,
+            FilesErrorKind::Refused,
+        ),
+        "a directory that holds a file was not refused",
+    )?;
+    ensure(
+        held(files, &inside).await?.as_deref() == Some(b"inside"),
+        "a file in a directory whose taking away was refused is gone",
+    )?;
+    written(files, &file, b"file").await?;
+    ensure(
+        refused(
+            &files.remove_directory(&file).await,
+            FilesErrorKind::Escaped,
+        ),
+        "a directory taken away where a file stands was not refused as escaped",
+    )?;
+    ensure(
+        held(files, &file).await?.as_deref() == Some(b"file"),
+        "a file was taken away as a directory",
     )
 }
 

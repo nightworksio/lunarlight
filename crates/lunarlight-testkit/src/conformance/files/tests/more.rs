@@ -300,6 +300,8 @@ const AT_ONCE: &str = "of several making a file at once one makes it";
 const MOVED: &str = "a move takes a file only to a name nothing stands at";
 const LOOKED: &str = "what stands at a path is told and when it was changed";
 const DIRECTORY_MADE: &str = "a directory is made once and never where a file stands";
+const DIRECTORY_REMOVED: &str = "a directory is taken away only where it holds nothing";
+const UNSUPPORTED_GONE: &str = "a directory whose taking away was refused as unsupported is gone";
 const LISTED: &str = "a listing names what a directory holds in order";
 const NOT_ONE: &str =
     "of several that made a file at once, not exactly one was answered that it did";
@@ -401,7 +403,10 @@ const FAILS: &[(Lack, &[(&str, &str)])] = &[
     ),
     (
         Lack::SeesNoDirectory,
-        &[(LOOKED, "a directory was not told to stand")],
+        &[
+            (LOOKED, "a directory was not told to stand"),
+            (DIRECTORY_REMOVED, UNSUPPORTED_GONE),
+        ],
     ),
     (
         Lack::SeesWhatIsNotThere,
@@ -444,10 +449,13 @@ const FAILS: &[(Lack, &[(&str, &str)])] = &[
     ),
     (
         Lack::MakesADirectoryInNameOnly,
-        &[(
-            DIRECTORY_MADE,
-            "a write that makes no directory was refused in a directory made",
-        )],
+        &[
+            (
+                DIRECTORY_MADE,
+                "a write that makes no directory was refused in a directory made",
+            ),
+            (DIRECTORY_REMOVED, UNSUPPORTED_GONE),
+        ],
     ),
     (
         Lack::MakesADirectoryOverAFileAsNothing,

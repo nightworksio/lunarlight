@@ -51,6 +51,9 @@ use told::Told;
 ///   directory moved below itself [`FilesErrorKind::Refused`].
 /// - A directory is made once, with the mode its [`Kept`] names, and never
 ///   where a file stands, which is [`FilesErrorKind::Escaped`].
+/// - A directory is taken away only where nothing is below it, and is
+///   [`FilesErrorKind::Refused`] otherwise; a file at its name is
+///   [`FilesErrorKind::Escaped`].
 /// - A listing names what a directory holds, in order, and is
 ///   [`FilesErrorKind::TooLarge`] past its bound.
 /// - A walk names the files below a directory, those of the directory
@@ -344,6 +347,34 @@ impl Tree {
         Ok(true)
     }
 
+    fn remove_directory(&mut self, path: &Below) -> Result<bool, FilesError> {
+        if let Way::Missing(_) = self.way(path)? {
+            return Ok(false);
+        }
+        let at = path.segments();
+        if self.files.contains_key(at) {
+            return Err(FilesError::new(
+                FilesErrorKind::Escaped,
+                path,
+                "a file stands at its name, and is no directory",
+            ));
+        }
+        if !self.is_directory(path) {
+            return Ok(false);
+        }
+        let below = |key: &Vec<String>| key.len() > at.len() && key.starts_with(at);
+        if self.files.keys().any(below) || self.directories.keys().any(below) {
+            return Err(FilesError::new(
+                FilesErrorKind::Refused,
+                path,
+                "the directory holds something, and only an empty one is taken away",
+            ));
+        }
+        self.directories.remove(at);
+        self.made.remove(at);
+        Ok(true)
+    }
+
     /// Whether a directory stands at `place`, as the root does.
     ///
     /// # Errors
@@ -538,7 +569,8 @@ impl FakeFiles {
         self.counted(path.into()).writes
     }
 
-    /// How many times `path` was removed, whatever each removal answered.
+    /// How many times `path` was removed, whatever each removal answered:
+    /// of a file, or of a directory.
     #[must_use]
     pub fn removals(&self, path: &Below) -> usize {
         self.counted(path.into()).removals
@@ -649,6 +681,11 @@ impl Files for FakeFiles {
     async fn make_directory(&self, path: &Below, kept: Kept) -> Result<bool, FilesError> {
         let make = |tree: &mut Tree| tree.make_directory(path, kept);
         awaited(|| self.answer(path.into(), Call::Make, make)).await
+    }
+
+    async fn remove_directory(&self, path: &Below) -> Result<bool, FilesError> {
+        let remove = |tree: &mut Tree| tree.remove_directory(path);
+        awaited(|| self.answer(path.into(), Call::Remove, remove)).await
     }
 
     async fn list(

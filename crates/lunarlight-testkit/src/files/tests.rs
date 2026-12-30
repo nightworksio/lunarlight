@@ -430,6 +430,42 @@ fn a_directory_is_made_once_as_it_is_kept_and_never_where_a_file_stands() {
 }
 
 #[test]
+fn a_directory_is_taken_away_only_where_nothing_is_below_it() {
+    let files = FakeFiles::new();
+    let remove = |path: &str| finished(files.remove_directory(&below(path)));
+    finished(files.write(&below("a/file"), vec![], Kept::OWNER)).unwrap();
+    finished(files.make_directory(&below("a/b/c"), Kept::OWNER)).unwrap();
+    let held = remove("a").unwrap_err();
+    assert_eq!(
+        (held.reason(), held.detail()),
+        (
+            FilesErrorKind::Refused,
+            "the directory holds something, and only an empty one is taken away"
+        )
+    );
+    // A directory below is something it holds, though that holds nothing.
+    assert_eq!(reason(remove("a/b")), FilesErrorKind::Refused);
+    let file = remove("a/file").unwrap_err();
+    assert_eq!(
+        (file.reason(), file.detail()),
+        (
+            FilesErrorKind::Escaped,
+            "a file stands at its name, and is no directory"
+        )
+    );
+    assert_eq!(reason(remove("a/file/below")), FilesErrorKind::Escaped);
+    assert_eq!(remove("a/b/c"), Ok(true));
+    assert_eq!(files.directory_mode(&below("a/b/c")), None);
+    assert_eq!(finished(files.modified(&below("a/b/c"))), Ok(None));
+    assert_eq!(remove("a/b/c"), Ok(false));
+    assert_eq!(remove("never/there"), Ok(false));
+    assert_eq!(remove("a/b"), Ok(true));
+    assert_eq!(files.removals(&below("a/b")), 2);
+    assert_eq!(files.directory_mode(&below("a")), Some(0o700));
+    assert_eq!(files.paths(), ["a/file"]);
+}
+
+#[test]
 fn a_listing_names_what_a_directory_holds_in_order_within_its_bound() {
     let files = FakeFiles::new();
     for path in [

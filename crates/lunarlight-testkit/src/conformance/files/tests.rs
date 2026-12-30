@@ -502,6 +502,7 @@ fn files_with_no_directories_fail_where_a_file_and_a_directory_meet() {
             "a file is made at no name that is taken or has no way",
             "what stands at a path is told and when it was changed",
             "a directory is made once and never where a file stands",
+            "a directory is taken away only where it holds nothing",
         ],
         "{failures}"
     );
