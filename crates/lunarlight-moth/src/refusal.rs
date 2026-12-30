@@ -32,7 +32,9 @@ pub enum Refusal {
         allowed: Vec<Method>,
     },
     /// A value of a parameter of the path does not decode to text: an
-    /// escape that is none, or bytes that are no UTF-8. `400`.
+    /// escape that is none, or bytes that are no UTF-8; or it decodes to a
+    /// control character, NUL, a line's end or another, which no route
+    /// means. `400`.
     Parameter {
         /// The parameter.
         name: String,
@@ -433,7 +435,7 @@ mod tests {
                 Refusal::Parameter { name: name() },
                 "parameter",
                 400,
-                "the path's value of `id` does not decode to text",
+                "the path's value of `id` does not decode to text, or holds a control character",
             ),
             (
                 Refusal::Query,

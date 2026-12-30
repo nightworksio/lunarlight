@@ -719,7 +719,7 @@ pub use nonce::NonceUndrawn;
 #[cfg(feature = "compression")]
 pub use packed::{Compression, Packed};
 pub use panics::{Panicked, note_panics};
-pub use param::{Param, Parameter};
+pub use param::{Param, Parameter, Segment, SegmentError};
 pub use peer::{Encrypted, Peer};
 pub use pipeline::{Limits, Stage};
 pub use proxies::{ProxiesError, TrustedProxies};

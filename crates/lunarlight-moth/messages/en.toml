@@ -27,7 +27,7 @@ arguments.methods = { kind = "text", shown = "public", holds = "name" }
 
 [refused.parameter]
 note = "The name is of a part of the path, as the application names it."
-message = "the path's value of `{$name}` does not decode to text"
+message = "the path's value of `{$name}` does not decode to text, or holds a control character"
 arguments.name = { kind = "text", shown = "public", holds = "name" }
 
 [refused.query]
@@ -142,11 +142,11 @@ message = "Send it with one of the methods the answer's Allow names."
 
 [explained.parameter.what]
 note = "The request is one a browser or a program sent to a web application."
-message = "A value in the request's path does not decode to text."
+message = "A value in the request's path does not decode to text, or holds a control character."
 
 [explained.parameter.todo]
 note = "The request is one a browser or a program sent to a web application."
-message = "Write each value of the path in UTF-8, with each `%` the start of an escape."
+message = "Write each value of the path in UTF-8, with each `%` the start of an escape, and no control character."
 
 [explained.query.what]
 note = "The query is what follows the question mark in an address."

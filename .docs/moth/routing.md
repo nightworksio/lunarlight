@@ -140,6 +140,11 @@ answer.
 | `Option<Peer>` | the address the request came from, where its host puts it beside the request |
 | `Option<RequestId>` | the request's id, where the pipeline gave it one |
 
+A path's value is refused where it holds a control character. It may still
+hold a `/`, a `\` or `..` once decoded, as `%2F` is a `/`. A value that names
+a file is read as a `Segment`, which refuses those:
+`type Value = Segment;` in your `Parameter`.
+
 `Json<T>` reads a body whose one `Content-Type` is JSON, within the
 application's limits, each member named once:
 

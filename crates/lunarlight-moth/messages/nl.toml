@@ -29,9 +29,9 @@ state = "reviewed"
 source = "86114581638adebd"
 
 [refused.parameter]
-message = "de waarde van `{$name}` in het pad is niet als tekst te lezen"
+message = "de waarde van `{$name}` in het pad is niet als tekst te lezen, of bevat een stuurteken"
 state = "reviewed"
-source = "229ca710cd82f626"
+source = "e8b3503c4c385841"
 
 [refused.query]
 message = "de query is geen formulier waarvan namen en waarden als tekst te lezen zijn, met niet meer velden dan er worden gelezen"
@@ -159,14 +159,14 @@ state = "reviewed"
 source = "9ba6a255ce6b370a"
 
 [explained.parameter.what]
-message = "Een waarde in het pad van het verzoek is niet als tekst te lezen."
+message = "Een waarde in het pad van het verzoek is niet als tekst te lezen, of bevat een stuurteken."
 state = "reviewed"
-source = "d4bd6c066c0d9142"
+source = "489d7920845447a6"
 
 [explained.parameter.todo]
-message = "Schrijf elke waarde van het pad in UTF-8, met elke `%` als begin van een escape."
+message = "Schrijf elke waarde van het pad in UTF-8, met elke `%` als begin van een escape, en zonder stuurteken."
 state = "reviewed"
-source = "46d32ac6373205b2"
+source = "b3cabf55bfd1bd5e"
 
 [explained.query.what]
 message = "De query van het verzoek is niet als formulier te lezen."
