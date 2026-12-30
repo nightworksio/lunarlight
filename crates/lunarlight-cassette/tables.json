@@ -1,4 +1,30 @@
 {
+  "COMPRESSED_MAGIC": [
+    "1f8b",
+    "7801",
+    "785e",
+    "789c",
+    "78da",
+    "504b0304",
+    "504b0506",
+    "504b0708",
+    "28b52ffd",
+    "fd377a585a00",
+    "425a68",
+    "377abcaf271c"
+  ],
+  "COMPRESSED_TYPES": [
+    "application/gzip",
+    "application/x-gzip",
+    "application/zip",
+    "application/x-zip-compressed",
+    "application/zstd",
+    "application/x-xz",
+    "application/x-bzip2",
+    "application/x-brotli",
+    "application/x-compress",
+    "application/x-7z-compressed"
+  ],
   "FAILURES": [
     "refused",
     "unconnected",

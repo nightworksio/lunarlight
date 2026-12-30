@@ -217,6 +217,77 @@ fn a_body_that_cannot_be_scrubbed_is_left_out() {
 }
 
 #[test]
+fn a_compressed_body_is_left_out_by_its_first_bytes_or_its_type() {
+    let made = |header: &str, body: &[u8]| {
+        let mut response = answered(200, "");
+        response.headers = headers(&[header]);
+        response.body = Body::new(body);
+        let mut made = Scrub::default()
+            .scrubbed(&cassette(vec![exchange(asked(URL), response)]))
+            .unwrap();
+        made.exchanges.remove(0).answer.unwrap().body
+    };
+    let secret = Body::Omitted(OmittedKind::Secret);
+    for magic in COMPRESSED_MAGIC {
+        let body = [*magic, &b"\xff"[..]].concat();
+        assert_eq!(
+            made("Content-Type: application/octet-stream", &body),
+            secret,
+            "{magic:?}"
+        );
+        // Too short to be the container, it is what it is.
+        let front = &magic[..magic.len() - 1];
+        let short = [front, &b"\xff"[..]].concat();
+        assert_eq!(
+            made("X-A: b", &short),
+            Body::new(short.clone()),
+            "{magic:?}"
+        );
+    }
+    // A text that opens as a container does is text, which the gate reads.
+    assert_eq!(made("X-A: b", b"BZh text"), Body::new("BZh text"));
+    for media in COMPRESSED_TYPES {
+        let header = format!("content-type: {} ; charset=x", media.to_ascii_uppercase());
+        assert_eq!(made(&header, b"a"), secret, "{media}");
+        assert_eq!(
+            made(&format!("X-Type: {media}"), b"a"),
+            Body::new("a"),
+            "{media}"
+        );
+    }
+    assert_eq!(made("Content-Type: text/plain", b"a"), Body::new("a"));
+    assert_eq!(made("Content-Type: application/gzip", b""), Body::new(""));
+}
+
+#[test]
+fn a_header_named_for_a_credential_is_withheld_unless_a_test_shows_it() {
+    let recorded = |value: &str| {
+        let mut request = asked(URL);
+        request.headers = headers(&[&format!("X-Hub-Signature: {value}")]);
+        cassette(vec![exchange(
+            request,
+            answered(200, "sha1=0123456789abcdef0"),
+        )])
+    };
+    let header = |made: &Cassette| made.exchanges[0].request.headers[0].1.clone();
+    let body = |made: &Cassette| {
+        let answer = made.exchanges[0].answer.as_ref().unwrap();
+        String::from_utf8(answer.body.bytes().unwrap().to_vec()).unwrap()
+    };
+    let withheld = Scrub::default()
+        .scrubbed(&recorded("sha1=0123456789abcdef0"))
+        .unwrap();
+    assert_eq!(header(&withheld), "[REDACTED]");
+    assert_eq!(body(&withheld), "[REDACTED]");
+    let shown = Scrub::default()
+        .showing("x-hub-signature")
+        .scrubbed(&recorded("sha1=0123456789abcdef0"))
+        .unwrap();
+    assert_eq!(header(&shown), "sha1=0123456789abcdef0");
+    assert_eq!(body(&shown), "sha1=0123456789abcdef0");
+}
+
+#[test]
 fn the_rules_are_the_caller_s() {
     let rules = Redactor::builder().keys(Keys::none().named(&["colour"]));
     let scrub = Scrub::default().redacting(rules.clone().marker("***"));
@@ -242,6 +313,7 @@ fn a_value_too_large_to_read_goes_whole() {
     let none = Redactor::builder().keys(Keys::none()).build().unwrap();
     let redact = Redact {
         redactor: none,
+        shown: &[],
         texts: BTreeMap::new(),
         names: BTreeMap::new(),
     };

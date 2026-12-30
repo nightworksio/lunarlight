@@ -123,7 +123,7 @@ fn members(inner: &str, by: &mut dyn Rewrite) -> String {
 fn items(inner: &str, by: &mut dyn Rewrite) -> String {
     let items = apart(inner, b',');
     if let [name, held] = items.as_slice()
-        && string(name).is_some_and(|name| credentials::carries(&name))
+        && string(name).is_some_and(|name| credentials::withholds(&name))
         && string(held).is_some()
     {
         return format!("{name},{}", taken(held));

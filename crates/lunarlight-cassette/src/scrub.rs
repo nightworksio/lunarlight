@@ -34,6 +34,41 @@ pub(crate) const KEPT: &[&str] = &[
     "www-authenticate",
 ];
 
+/// The first bytes of a compressed container: gzip, zlib at each level, zip
+/// (a file, an empty archive and a spanned one), zstd, xz, bzip2 and 7-Zip.
+/// The gate reads no compressed text, so a body that is no text and opens
+/// with one of them is left out whole, whatever its headers say.
+pub(crate) const COMPRESSED_MAGIC: &[&[u8]] = &[
+    &[0x1f, 0x8b],
+    &[0x78, 0x01],
+    &[0x78, 0x5e],
+    &[0x78, 0x9c],
+    &[0x78, 0xda],
+    b"PK\x03\x04",
+    b"PK\x05\x06",
+    b"PK\x07\x08",
+    &[0x28, 0xb5, 0x2f, 0xfd],
+    &[0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00],
+    b"BZh",
+    &[0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c],
+];
+
+/// The media types of a compressed container, brotli's among them, which
+/// opens with no bytes of its own. A body sent as one of them is left out
+/// whole, as one with a `Content-Encoding` is.
+pub(crate) const COMPRESSED_TYPES: &[&str] = &[
+    "application/gzip",
+    "application/x-gzip",
+    "application/zip",
+    "application/x-zip-compressed",
+    "application/zstd",
+    "application/x-xz",
+    "application/x-bzip2",
+    "application/x-brotli",
+    "application/x-compress",
+    "application/x-7z-compressed",
+];
+
 /// The longest body that is kept, unless a [`Scrub`] says otherwise.
 pub(crate) const MOST_BODY_BYTES: usize = 1 << 20;
 
@@ -63,6 +98,9 @@ pub struct Scrub {
     replace: Vec<(Secret<String>, String)>,
     ids: Option<Ids>,
     headers: Vec<String>,
+    /// The headers a test keeps as they are, though their names say they
+    /// carry a credential.
+    shown: Vec<String>,
     longest: usize,
 }
 
@@ -74,6 +112,7 @@ impl Default for Scrub {
             replace: Vec::new(),
             ids: None,
             headers: KEPT.iter().map(|&name| name.to_owned()).collect(),
+            shown: Vec::new(),
             longest: MOST_BODY_BYTES,
         }
     }
@@ -157,6 +196,15 @@ impl Scrub {
         self
     }
 
+    /// Keeps the value of the header `name` as it is, though its name says it
+    /// carries a credential: a webhook's signature that a replay checks. Its
+    /// value is then no secret the gate looks for elsewhere either.
+    #[must_use]
+    pub fn showing(mut self, name: &str) -> Self {
+        self.shown.push(name.to_owned());
+        self
+    }
+
     /// Leaves out a body that is longer than `bytes`.
     #[must_use]
     pub const fn at_most(mut self, bytes: usize) -> Self {
@@ -175,7 +223,7 @@ impl Scrub {
     /// When a credential is left in it, or the rules are none.
     pub fn scrubbed(&self, cassette: &Cassette) -> Result<Cassette, Refused> {
         let mut secrets = self.secrets.clone();
-        secrets.extend(credentials_in(cassette));
+        secrets.extend(credentials_in(cassette, &self.shown));
         // A blank one is in every text.
         secrets.retain(|secret| !secret.expose().trim().is_empty());
         let rules = self.redact.clone().marker(REDACTED);
@@ -184,11 +232,11 @@ impl Scrub {
         let found = from_urls(&knowing(&rules, &secrets)?, cassette);
         secrets.extend(found);
         let gate = Gate::new(&secrets).map_err(Refused::Rules)?;
-        let mut redact = Redact::new(knowing(&rules, &secrets)?);
+        let mut redact = Redact::new(knowing(&rules, &secrets)?, &self.shown);
         let redacted = each(cassette, |exchange| {
             self.redacted(exchange, &mut redact, &gate)
         });
-        leak::check(&gate, &redacted).map_err(Refused::Leak)?;
+        leak::check(&gate, &redacted, &self.shown).map_err(Refused::Leak)?;
         let mut replace = Replace {
             pairs: &self.replace,
             ids: self.ids.as_ref().map(|ids| {
@@ -200,13 +248,13 @@ impl Scrub {
         };
         let replaced = each(&redacted, |exchange| rewritten(exchange, &mut replace));
         if replaced != redacted {
-            leak::check(&gate, &replaced).map_err(Refused::Leak)?;
+            leak::check(&gate, &replaced, &self.shown).map_err(Refused::Leak)?;
         }
         Ok(replaced)
     }
 
     /// `exchange` without its credentials, and without what is not kept.
-    fn redacted(&self, exchange: &Exchange, by: &mut Redact, gate: &Gate) -> Exchange {
+    fn redacted(&self, exchange: &Exchange, by: &mut Redact<'_>, gate: &Gate) -> Exchange {
         let mut kept = exchange.clone();
         let request = &mut kept.request.headers;
         request.retain(|(name, value)| !of_the_wire(name, value));
@@ -225,18 +273,37 @@ impl Scrub {
     }
 
     /// Leaves `body` out where it is too long, or where a secret in it cannot
-    /// be taken out, or could not be seen.
+    /// be taken out, or could not be seen: it is compressed, as a header says
+    /// or as its first bytes do.
     fn keep(&self, headers: &[(String, String)], body: &mut Body, gate: &Gate) {
         let Some(bytes) = body.bytes() else { return };
-        let mut names = headers.iter().map(|(name, _)| name);
-        let compressed = names.any(|name| name.eq_ignore_ascii_case("content-encoding"));
         let text = std::str::from_utf8(bytes).is_ok();
+        let compressed = headers.iter().any(|(name, value)| {
+            name.eq_ignore_ascii_case("content-encoding")
+                || (name.eq_ignore_ascii_case("content-type") && compressed_type(value))
+        }) || (!text && compressed_bytes(bytes));
         if bytes.len() > self.longest {
             *body = Body::Omitted(OmittedKind::TooLong);
         } else if !bytes.is_empty() && (compressed || (!text && gate.finds(bytes))) {
             *body = Body::Omitted(OmittedKind::Secret);
         }
     }
+}
+
+/// Whether the media type `value` of a `Content-Type` is that of a compressed
+/// container, whatever its parameters and its case.
+fn compressed_type(value: &str) -> bool {
+    let essence = value.split(';').next().unwrap_or_default().trim();
+    COMPRESSED_TYPES
+        .iter()
+        .any(|one| one.eq_ignore_ascii_case(essence))
+}
+
+/// Whether `bytes` open with the first bytes of a compressed container.
+fn compressed_bytes(bytes: &[u8]) -> bool {
+    COMPRESSED_MAGIC
+        .iter()
+        .any(|magic| bytes.starts_with(magic))
 }
 
 /// Whether a header says how long a body was, or how it was sent, and so
@@ -289,8 +356,11 @@ fn from_urls(redactor: &Redactor, cassette: &Cassette) -> Vec<Secret<String>> {
 }
 
 /// The credentials the headers of `cassette` carry, which may be in a body as
-/// well.
-fn credentials_in(cassette: &Cassette) -> impl Iterator<Item = Secret<String>> {
+/// well, but for those of the headers `shown`.
+fn credentials_in<'c>(
+    cassette: &'c Cassette,
+    shown: &'c [String],
+) -> impl Iterator<Item = Secret<String>> + 'c {
     cassette
         .exchanges
         .iter()
@@ -298,7 +368,7 @@ fn credentials_in(cassette: &Cassette) -> impl Iterator<Item = Secret<String>> {
             let response = exchange.answer.iter().flat_map(|answer| &answer.headers);
             exchange.request.headers.iter().chain(response)
         })
-        .filter(|(name, _)| credentials::carries(name))
+        .filter(|(name, _)| credentials::carries(name, shown))
         .flat_map(|(name, value)| credentials::held(name, value))
         .map(Secret::new)
 }
@@ -363,17 +433,20 @@ fn body<M: Message>(body: &Body, by: &mut M) -> Body {
 ///
 /// A list of a thousand notes has the same names a thousand times, so what was
 /// made of a text is remembered.
-struct Redact {
+struct Redact<'s> {
     redactor: Redactor,
+    /// The headers a test keeps as they are.
+    shown: &'s [String],
     texts: BTreeMap<String, String>,
     /// Whether what is under a name is a credential, as far as the name says.
     names: BTreeMap<String, bool>,
 }
 
-impl Redact {
-    fn new(redactor: Redactor) -> Self {
+impl<'s> Redact<'s> {
+    fn new(redactor: Redactor, shown: &'s [String]) -> Self {
         Self {
             redactor,
+            shown,
             texts: BTreeMap::new(),
             names: BTreeMap::new(),
         }
@@ -405,7 +478,7 @@ impl Redact {
     }
 }
 
-impl Rewrite for Redact {
+impl Rewrite for Redact<'_> {
     /// A string may hold a document of its own. A marker is put into one as
     /// JSON, which a redactor of text does not do.
     fn text(&mut self, text: &str) -> String {
@@ -427,7 +500,7 @@ impl Rewrite for Redact {
         if let Some(known) = self.names.get(name) {
             return *known;
         }
-        let announces = credentials::carries(name) || self.under(name, "a value".into());
+        let announces = credentials::withholds(name) || self.under(name, "a value".into());
         self.names.insert(name.to_owned(), announces);
         announces
     }
@@ -441,15 +514,17 @@ trait Message: Rewrite {
     fn header(&mut self, name: &str, value: &str) -> String;
 }
 
-impl Message for Redact {
+impl Message for Redact<'_> {
     fn line(&mut self, text: &str) -> String {
         outside(text, |piece| self.redactor.text(piece).into_owned())
     }
 
+    /// A header a test shows is kept but for the secrets known to be in it.
     fn header(&mut self, name: &str, value: &str) -> String {
-        if credentials::carries(name) {
+        let shown = self.shown.iter().any(|one| one.eq_ignore_ascii_case(name));
+        if credentials::carries(name, self.shown) {
             credentials::masked(name, value)
-        } else if !alone(value) && self.takes(name, &Value::from(value).to_string()) {
+        } else if !shown && !alone(value) && self.takes(name, &Value::from(value).to_string()) {
             REDACTED.to_owned()
         } else {
             self.line(value)

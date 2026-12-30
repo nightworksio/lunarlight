@@ -78,6 +78,16 @@
 //! sent, one the caller named, or a credential in a header or beside the name
 //! of one.
 //!
+//! A header carries a credential where `lunarlight-http` withholds its value
+//! by its name: `Authorization`, and `X-Csrf-Token` or `X-Hub-Signature` by
+//! a word of it. [`Scrub::showing`] keeps one as it is, for a test that
+//! checks a webhook's signature.
+//!
+//! The gate reads nothing compressed, so a body is left out whole where a
+//! `Content-Encoding` says it is compressed, where its `Content-Type` names a
+//! compressed container, or where it is no text and opens as gzip, zlib,
+//! zip, zstd, xz, bzip2 or 7-Zip does.
+//!
 //! The gate is `lunarlight_redact::Gate`, which shares no code with what
 //! removes credentials, and reads a text as JSON, URLs, XML, Base64 and
 //! hexadecimal write one. A secret that nobody named, in a place nothing
