@@ -15,6 +15,8 @@ import {
     ID_TOKEN_KINDS,
     MOST_ID_TOKEN_ANSWER_BYTES,
     MOST_ID_TOKEN_BYTES,
+    OUTPUT_KINDS,
+    STEP_SUMMARY,
     title,
 } from '../src/index.ts';
 
@@ -32,10 +34,12 @@ test('the variables and the bounds are the crate’s', () => {
         GITHUB_REQUEST_URL,
         MOST_ID_TOKEN_ANSWER_BYTES,
         MOST_ID_TOKEN_BYTES,
+        STEP_SUMMARY,
     }).toEqual(
         Object.fromEntries(
             Object.entries(crate).filter(
-                ([name]) => !['CIS', 'ID_TOKEN_KINDS', 'USES_KINDS'].includes(name),
+                ([name]) =>
+                    !['CIS', 'ID_TOKEN_KINDS', 'OUTPUT_KINDS', 'USES_KINDS'].includes(name),
             ),
         ),
     );
@@ -44,4 +48,5 @@ test('the variables and the bounds are the crate’s', () => {
 test('every CI and every kind is named in the crate’s order', () => {
     expect(CIS.map((ci) => [ci, title(ci)])).toEqual(crate['CIS']);
     expect(ID_TOKEN_KINDS).toEqual(crate['ID_TOKEN_KINDS']);
+    expect(OUTPUT_KINDS).toEqual(crate['OUTPUT_KINDS']);
 });

@@ -16,6 +16,12 @@
  *   request token and no URL asked is shown by a request printed or quoted by an error.
  * - {@link inertJson} writes JSON on one line of a log that no runner reads as a command, which
  *   every JSON reader reads back as the same value, each number as it was written.
+ * - The rest of what a job writes to its log, its outputs and its summary, each a string worked out
+ *   in a few microseconds on every line: {@link annotation}, a workflow command no text in it can
+ *   end; {@link masks}, the commands that hide a secret; {@link output}, a step's output in a
+ *   heredoc no value ends, or an {@link OutputError}; {@link inert}, {@link continuing} and
+ *   {@link LogLine}, text that starts no command of any runner; {@link inline}, text a summary
+ *   quotes that is no markup; and {@link summary}, a summary kept within {@link STEP_SUMMARY}.
  */
 
 export {
@@ -31,6 +37,20 @@ export {
     MOST_ID_TOKEN_BYTES,
 } from './bounds.ts';
 export { CIS, type Ci, type Variables, detect, title, variable } from './ci.ts';
+export {
+    type Level,
+    OUTPUT_KINDS,
+    OutputError,
+    type OutputKind,
+    type Placed,
+    annotation,
+    escapeMessage,
+    escapeProperty,
+    masks,
+    output,
+} from './command.ts';
 export { ID_TOKEN_KINDS, IdTokenError, type IdTokenKind } from './error.ts';
 export { type Ask, Asking, idToken, unreachable } from './id-token.ts';
 export { inertJson } from './json.ts';
+export { LogLine, continuing, inert } from './log.ts';
+export { type LeftOut, STEP_SUMMARY, inline, summary } from './summary.ts';

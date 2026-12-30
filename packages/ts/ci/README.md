@@ -31,6 +31,17 @@ const token = found instanceof Asking ? await run(found, send) : found; // send:
   same word in every language, and explains itself as a problem. One that
   refuses the URL to ask says what is wrong with it, as its `fault`.
 
-What a job's variables say of its run, what it writes to its log and
-summary, workflow files and GitHub Actions' cache and artifacts are the
-Rust crate's.
+What a job writes to its log, its outputs and its summary is written
+here as the crate writes it, each a string:
+
+- `annotation` is a workflow command no text in it can end, `masks` the
+  commands that hide a `Secret`, and `output` a step's output in a
+  heredoc no value ends, or an `OutputError` whose `kind` says why.
+- `inert`, `continuing` and `LogLine` keep text from starting a command
+  of any runner, a line or a stream at a time; `inertJson` does so for
+  JSON on one line.
+- `inline` quotes text in a summary as no markup, and `summary` keeps one
+  within `STEP_SUMMARY`, leaving out the last sections first.
+
+What a job's variables say of its run, workflow files and GitHub
+Actions' cache and artifacts are the Rust crate's.
