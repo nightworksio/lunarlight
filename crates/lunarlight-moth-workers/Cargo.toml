@@ -18,6 +18,13 @@ crate-type = ["cdylib"]
 name = "conformance_worker"
 crate-type = ["cdylib"]
 
+# The project `moth new --host workers` writes, `tests/starter/`, built
+# into the Worker's module it is.
+[[example]]
+name = "starter"
+path = "tests/starter/field-notes/src/lib.rs"
+crate-type = ["cdylib"]
+
 # A Durable Object that holds a bot's session, which the guide quotes.
 [[example]]
 name = "gateway_worker"
@@ -140,9 +147,18 @@ lunarlight-testkit = { workspace = true, features = ["clock", "files", "gateway"
 # redactor of the rules that ship.
 lunarlight-redact = { workspace = true, features = ["trace"] }
 # The shared vectors' cases, read into the runner's own types, and the
-# answers it writes.
-serde = { workspace = true, features = ["derive"] }
+# answers it writes; and the types the starter project reads a body into
+# and answers with, and the JSON its tests send and expect.
+serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
+# The contract of the starter project, `tests/starter/`, and the body it
+# holds to a type.
+lunarlight-contract.workspace = true
+lunarlight-moth-contract.workspace = true
+
+# The runtime the starter project's tests run on, natively.
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]
 workspace = true
