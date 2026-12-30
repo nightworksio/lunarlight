@@ -321,12 +321,8 @@ mod tests {
 
     #[test]
     fn it_tells_what_it_knows_of_a_metric() {
-        let told = |metric: &str, help: &str| Metadata {
-            metric: metric.to_owned(),
-            metric_type: MetricType::Gauge,
-            help: help.to_owned(),
-            unit: String::new(),
-        };
+        let told =
+            |metric: &str, help: &str| Metadata::new(metric, MetricType::Gauge).with_help(help);
         let known = [told("b", "1"), told("a", "2"), told("b", "3")];
         let store = known
             .iter()
