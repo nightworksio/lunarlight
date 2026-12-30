@@ -1,8 +1,10 @@
-# Every mutant of the workspace, of ext-lunarlight and of the TypeScript
-# packages, a seventh of them each night, so a week covers them all. ci.yml
-# mutates what each pull request and each push brought to the workspace and
-# the packages, and php.yml what they brought to the extension; this run takes the rest, which no run of the
-# gate can test within its time. `just mutants` runs the same.
+# Every mutant of the workspace, of ext-lunarlight, of lunarlight-native and
+# of the TypeScript, Python, Go and JVM packages, a seventh of them each
+# night, so a week covers them all. ci.yml mutates what each pull request
+# and each push brought to the workspace and the packages, php.yml what they
+# brought to the PHP extension and python.yml what they brought to the
+# Python extension and packages; this run takes the rest, which no run of
+# the gate can test within its time. `just mutants` runs the same.
 #
 # The organisation's plan runs 60 jobs at once across all its repositories.
 # The whole at once, 128 mutant shards of six hours, would hold every one
@@ -74,6 +76,14 @@ jobs:
       extension-total: ${{ steps.plan.outputs.extension-total }}
       ts: ${{ steps.plan.outputs.ts }}
       ts-total: ${{ steps.plan.outputs.ts-total }}
+      native: ${{ steps.plan.outputs.native }}
+      native-total: ${{ steps.plan.outputs.native-total }}
+      python: ${{ steps.plan.outputs.python }}
+      python-total: ${{ steps.plan.outputs.python-total }}
+      go: ${{ steps.plan.outputs.go }}
+      go-total: ${{ steps.plan.outputs.go-total }}
+      jvm: ${{ steps.plan.outputs.jvm }}
+      jvm-total: ${{ steps.plan.outputs.jvm-total }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -274,3 +284,161 @@ jobs:
           path: ${{ runner.temp }}/proven/proven.txt
           if-no-files-found: error
           retention-days: 30
+
+  # Every mutant of lunarlight-native, about four hundred, each the library
+  # built again and every Python package's tests run with it
+  # (bindings/python/tests/suite.rs), about half a minute each. They are
+  # dealt over seven shards, one a night (whole.py). A shard is the mutants
+  # action run in bindings/python, with the Python and the uv the suite
+  # makes the packages' environment with, and any missed mutant fails it.
+  native-whole:
+    name: native whole ${{ matrix.shard }}
+    needs: plan
+    if: ${{ needs.plan.outputs.native != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.native) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: .github/scripts/install-tool.sh uv
+      - uses: ./.github/actions/mutants # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          working-directory: bindings/python
+          command: ../../.github/scripts/kit-mutants.sh cargo mutants --in-place --no-shuffle --shard "${SHARD}/${SHARDS}" --sharding round-robin
+          artifact: native-mutants
+          shard: ${{ matrix.shard }}
+          shards: ${{ needs.plan.outputs.native-total }}
+          minutes: 340
+
+  # What the night proved of lunarlight-native, kept for python.yml's pushes
+  # as `proven` keeps the workspace's (kit-ledger.sh reads the artifact
+  # `native-mutants-ledger-proven`, `native` being python.yml's job that
+  # calls the kit).
+  native-proven:
+    needs: [plan, native-whole]
+    if: ${{ !cancelled() && needs.plan.outputs.native != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: native-mutants-*
+          path: ${{ runner.temp }}/mutants-results
+      - run: python3 .github/scripts/kit-ledger.py proven "${RUNNER_TEMP}/mutants-results" "${RUNNER_TEMP}/proven/proven.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-mutants-ledger-proven
+          path: ${{ runner.temp }}/proven/proven.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  # Every mutant of the Python packages (python.sh mutants, Cosmic Ray), the
+  # files dealt over 28 shards, four a night (whole.py), each mutant made in
+  # place and its package's tests run with it. A mutant they do not notice
+  # fails its shard, as one whose tests run out of time does.
+  python-whole:
+    name: python whole ${{ matrix.shard }}
+    needs: plan
+    if: ${{ needs.plan.outputs.python != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.python) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: python
+          target: bindings/python/target
+          lock: bindings/python/Cargo.lock
+      - run: .github/scripts/install-tool.sh uv
+      - env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ needs.plan.outputs.python-total }}
+        run: .github/scripts/python.sh mutants
+
+  # Every mutant of the Go module (go.sh mutants, gremlins), its packages
+  # dealt over 14 shards, two a night (whole.py), each mutant tested by its
+  # package's tests and those of the packages that import it.
+  go-whole:
+    name: go whole ${{ matrix.shard }}
+    needs: plan
+    if: ${{ needs.plan.outputs.go != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.go) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: c
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: packages/go/go.mod
+          cache: false
+      - run: .github/scripts/install-tool.sh gremlins
+      - run: .github/scripts/go.sh wasm
+      - env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ needs.plan.outputs.go-total }}
+        run: .github/scripts/go.sh mutants
+
+  # Every mutant of the JVM packages (jvm.sh mutants, PIT), the files dealt
+  # over 14 shards, two a night (whole.py), each mutant tested by every test
+  # that runs its line, on the oldest Java.
+  jvm-whole:
+    name: jvm whole ${{ matrix.shard }}
+    needs: plan
+    if: ${{ needs.plan.outputs.jvm != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.jvm) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: c
+      - run: echo "JAVA_HOME=${JAVA_HOME_21_X64}" >> "$GITHUB_ENV"
+      - run: .github/scripts/jvm.sh wasm
+      - env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ needs.plan.outputs.jvm-total }}
+        run: .github/scripts/jvm.sh mutants
