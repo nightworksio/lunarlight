@@ -18,10 +18,10 @@ use serde_json::json;
 use crate::block::{BODY, BODY_START, FULL, HEADER, LONGEST_EDGE, NAME, PATTERN, RUN, WITHIN};
 use crate::checksum::Checksum;
 use crate::drawn::{DRAWN, DRAWN_BYTES};
-use crate::fields::flags::{BETWEEN, DATABASES, LOGINS};
+use crate::fields::flags::{BETWEEN, DATABASES, LOGIN_COMMANDS, LOGINS, PROSE};
 use crate::fields::{
-    ABOUT, BELOW, LITERALS, LONGEST_NAME, NESTED, NEXT, NUMBER, ONE_WORD, PLACE, SHORTEST_KEY,
-    SHORTEST_PASSWORD, SOURCE, SOURCE_ENDS, WORDS,
+    ABOUT, BELOW, ESCAPED_AMPERSAND, ESCAPED_EQUALS, LITERALS, LONGEST_NAME, MOST_BELOW, NESTED,
+    NEXT, NUMBER, ONE_WORD, PLACE, SHORTEST_KEY, SHORTEST_PASSWORD, SOURCE, SOURCE_ENDS, WORDS,
 };
 use crate::keys::{ACCOUNTS, CREDENTIALS, PRIVATE_CONTENT, RESULTS, UNITS};
 use crate::reference;
@@ -37,7 +37,7 @@ use crate::{Learned, MOST_LAYERS, MarkerKey};
 #[test]
 fn the_tables_are_the_constants() {
     // `json!` reads an object of this many members past the compiler's
-    // recursion limit, so the tables are written as two halves, joined.
+    // recursion limit, so the tables are written in parts, joined.
     let mut tables = json!({
         "ABOUT": ABOUT,
         "ACCOUNTS": ACCOUNTS,
@@ -106,10 +106,19 @@ fn the_tables_are_the_constants() {
         "WITHIN": WITHIN,
         "WORDS": WORDS,
     });
-    tables
-        .as_object_mut()
-        .unwrap()
-        .extend(more.as_object().unwrap().clone());
+    let fields = json!({
+        "ESCAPED_AMPERSAND": ESCAPED_AMPERSAND,
+        "ESCAPED_EQUALS": ESCAPED_EQUALS,
+        "LOGIN_COMMANDS": LOGIN_COMMANDS,
+        "MOST_BELOW": MOST_BELOW,
+        "PROSE": PROSE,
+    });
+    for part in [more, fields] {
+        tables
+            .as_object_mut()
+            .unwrap()
+            .extend(part.as_object().unwrap().clone());
+    }
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&tables)
         .unwrap();

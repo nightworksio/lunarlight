@@ -152,6 +152,11 @@
   "DRAWN": "[REDACTED:~",
   "DRAWN_BYTES": 4,
   "ESCAPED": "\\.+*?()|[]{}^$",
+  "ESCAPED_AMPERSAND": "%26",
+  "ESCAPED_EQUALS": [
+    "%3d",
+    "\\u003d"
+  ],
   "FULL": 40,
   "GLUED": "%+-./:@_~",
   "GLUED_AFTER": "%+-./:=@_~",
@@ -167,6 +172,18 @@
     "--user",
     "--proxy-user"
   ],
+  "LOGIN_COMMANDS": [
+    "curl",
+    "wget",
+    "http",
+    "https",
+    "httpie",
+    "ftp",
+    "lftp",
+    "rsync",
+    "git",
+    "svn"
+  ],
   "LONGEST": 65536,
   "LONGEST_EDGE": 56,
   "LONGEST_NAME": 64,
@@ -174,6 +191,7 @@
   "LOOK": 128,
   "MANY_VALUES": 4096,
   "MARGIN_SECONDS": 600,
+  "MOST_BELOW": 64,
   "MOST_BYTES": 64,
   "MOST_LAYERS": 3,
   "MOST_WORD_BYTES": 15,
@@ -254,6 +272,8 @@
     "/",
     "\\/",
     "%2F",
+    "%3D",
+    "\\u003d",
     "hooks.sl<>ack.com/services/",
     "disc<>ord.com/api/webhooks/1/",
     "/bot1:",
@@ -265,6 +285,14 @@
     "filename",
     "original_filename",
     "source_filename"
+  ],
+  "PROSE": [
+    "the",
+    "use",
+    "flag",
+    "flags",
+    "option",
+    "options"
   ],
   "RANDOM": "[0-9][A-Za-z]|[A-Za-z][0-9]|[a-z][A-Z].*[a-z][A-Z]",
   "READINGS": 8,

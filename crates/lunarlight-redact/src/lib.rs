@@ -80,13 +80,24 @@
 //!   also written as Base64 or percent-encoded is handed over in that spelling
 //!   too: [`spellings`] are the ways a URL, a form, JSON and Base64 write it;
 //! - in text, an unquoted value of several plain words: `password: correct
-//!   horse` reads as a sentence. So does an `Authorization` header with a
-//!   scheme nobody knows, one plain word, and more words after it;
+//!   horse` reads as a sentence, and `password=correct horse` loses its first
+//!   word alone. Under a key spelled as no word is, `DB_PASSWORD=correct
+//!   horse` goes to the end of the line or the next `name=`. An
+//!   `Authorization` header with a scheme nobody knows, one plain word, and
+//!   more words after it reads as a sentence too;
 //! - in text, what is on the next line of a list, an object or an element, and
 //!   a key and its value that are fields of their own (`"name": "token",
 //!   "value": …`). Hand JSON to [`Redactor::value`], which does the first;
+//! - the tail of an unquoted `key=value` after a quote, where a quote of its
+//!   kind is before the key on its line, as a string the setting is in is;
 //! - what follows a marker that is already there, within the same value;
-//! - a plain word after a flag, where no other flag follows it;
+//! - a plain word after a flag where no other flag follows it, in a line that
+//!   reads as prose: one with `the`, `use`, `flag` or `option` in it;
+//! - a plain `name:password` after `-u` in a line without curl, whose `-u`
+//!   alone takes one, and after `--user` in a line without a command that
+//!   takes one so;
+//! - the lines of a value below its key (`token: |`) past the 65th, which goes
+//!   as `overlong` and ends the value;
 //! - a token of lower-case letters alone after `Bearer` or `Basic`, without its
 //!   header;
 //! - a JWT glued to a letter, a digit, `_` or `-` other than an escape such as
@@ -110,6 +121,9 @@
 //!
 //! - the one word after a key, also where it is a word (`secret: yes`), and
 //!   some values in source code (`token = other`, `'password' => 'required'`);
+//! - the word after a flag named for a key, whatever it is (`--password
+//!   later`), and under a key spelled as no word is, every word after `key=`
+//!   up to the end of the line (`DB_PASSWORD=x connecting to db`);
 //! - whatever is under a key that ends as a credential's does and is none:
 //!   `next_page_token`, `cost_per_token`, `has_password`;
 //! - after a private key that never ends, the lines of one word right after it,

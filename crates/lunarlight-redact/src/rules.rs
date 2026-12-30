@@ -537,10 +537,20 @@ impl Rules {
         let (mut found, below) = self
             .fields
             .found(readable, &self.keys, self.spared.references());
+        let mut overlong = None;
         if let Some(value) = carried.below {
             match value.part(readable) {
                 Some(part) if part.is_empty() => {}
-                Some(part) => found.push(Found::new(value.key, part)),
+                // A line past the most a value below is read over is
+                // `overlong`, and ends it.
+                Some(part) => {
+                    carried.below = value.took();
+                    if carried.below.is_some() {
+                        found.push(Found::new(value.key, part));
+                    } else {
+                        overlong = Some(part);
+                    }
+                }
                 None => carried.below = None,
             }
         }
@@ -560,6 +570,7 @@ impl Rules {
                 self.first_key().saturating_add(found.key),
             )
         }));
+        spans.extend(overlong.map(|part| Span::new(placed(part), OVERLONG)));
     }
 
     /// Adds what the shapes match within `text`, which is `line`, and which

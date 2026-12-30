@@ -12,7 +12,13 @@
 //!   a PIN or an account number is, and a list or an object that closes on
 //!   its line, go as the marker between the key's own quotes,
 //!   `"pin":"[REDACTED]"`, so that the JSON is still JSON;
-//! - `token=…` with no spaces is a setting, a query or a form wherever it is;
+//! - `token=…` with no spaces is a setting, a query or a form wherever it is.
+//!   In a query, a quote and `;` end the value too. Elsewhere a space, `&`
+//!   and the quote of a string it is in end it, and under a key spelled as
+//!   nobody spells a word (`DB_PASSWORD`) only the end of the line, `&`, that
+//!   quote or the next `name=` does;
+//! - `token%3D…` and `token\u003d…` are a query within a URL or a JSON string,
+//!   read as a query is;
 //! - `password: …` may be a sentence. It is a value where it is one word, or
 //!   where the word reads as a random one, or where the key is spelled as
 //!   nobody spells a word (`api_key`, `X-Api-Key`);
@@ -21,7 +27,8 @@
 //! - `--password …` may be a sentence about a flag, as [`flags`] reads it;
 //! - `<password>…</password>` is a value where the element ends, as [`tags`]
 //!   reads it;
-//! - `password: |` says that the lines below it are the value.
+//! - `password: |` says that the lines below it are the value, as far as
+//!   [`MOST_BELOW`] lines.
 //!
 //! It is read once, from the front, and [`scan`] says what keeps that linear.
 
@@ -61,6 +68,18 @@ pub(crate) const LITERALS: &[&str] = &["true", "false", "null"];
 /// What says that the value is the lines below: the sign that opens a block in
 /// YAML.
 pub(crate) const BELOW: &str = r"^[|>][+0-9-]{0,2}$";
+
+/// The most lines a value below its key is read over. A line further is part
+/// of no value that is likely, and is taken as `overlong`, which ends the
+/// value: one line of `token: |` hides no more of what follows it than this.
+pub(crate) const MOST_BELOW: usize = 64;
+
+/// An `=` as a URL within a query writes it, and as JSON does, in lower case.
+pub(crate) const ESCAPED_EQUALS: &[&str] = &["%3d", r"\u003d"];
+
+/// An `&` as a URL within a query writes it, in lower case, which ends a value
+/// as `&` does.
+pub(crate) const ESCAPED_AMPERSAND: &str = "%26";
 
 /// Words that say something about a value and are none, and the schemes that
 /// stand before one.
@@ -160,6 +179,8 @@ pub(crate) struct Below {
     pub(crate) key: usize,
     /// How far its key is from the margin. The value is further.
     indent: usize,
+    /// How many lines of it are taken.
+    taken: usize,
 }
 
 impl Below {
@@ -169,6 +190,15 @@ impl Below {
         let start = scan::run(line, is_space);
         let end = scan::back(line, is_space).max(start);
         (start == line.len() || start > self.indent).then_some(start..end)
+    }
+
+    /// The same value with one line more taken, or nothing where it has taken
+    /// [`MOST_BELOW`]: the line is then `overlong`, and the value ends.
+    pub(crate) fn took(self) -> Option<Self> {
+        (self.taken < MOST_BELOW).then_some(Self {
+            taken: self.taken.saturating_add(1),
+            ..self
+        })
     }
 }
 
@@ -197,6 +227,10 @@ impl Fields {
         let mut answered = 0;
         let mut tags = tags::Tags::default();
         let mut flags = flags::Flags::new(self, line, keys, references);
+        // Where the query starts that every key after it is in, and the first
+        // quote of each kind, if there is one.
+        let first = |signs: &[u8]| scan::run(line, |byte| !signs.contains(&byte));
+        let (query, double, single) = (first(b"?&"), first(b"\""), first(b"'"));
         for (at, byte) in line.iter().enumerate() {
             if *byte == b'<' {
                 found.extend(tags.read(self, line, at, keys, references));
@@ -206,15 +240,23 @@ impl Fields {
                 continue;
             }
             let value = match byte {
-                b'=' | b':' => match self.separated(line, at, keys, references) {
-                    Some(Read::Value(value)) => Some(value),
-                    Some(Read::Below(value)) => {
-                        below = Some(value);
-                        None
+                b'=' | b':' => {
+                    let behind = Behind {
+                        query: query < at,
+                        double: double < at,
+                        single: single < at,
+                    };
+                    match self.separated(line, at, keys, references, behind) {
+                        Some(Read::Value(value)) => Some(value),
+                        Some(Read::Below(value)) => {
+                            below = Some(value);
+                            None
+                        }
+                        None => None,
                     }
-                    None => None,
-                },
+                }
                 b'-' => flags.read(at),
+                b'%' | b'\\' => self.escaped(line, at, keys, references),
                 _ => None,
             };
             if let Some(value) = value {
@@ -227,13 +269,14 @@ impl Fields {
     }
 
     /// What is said by the separator at `at`, where the name of a key is before
-    /// it.
+    /// it, and what is `behind` that.
     fn separated(
         &self,
         line: &[u8],
         at: usize,
         keys: &Keys,
         references: Option<&Keys>,
+        behind: Behind,
     ) -> Option<Read> {
         let (before, from) = line.split_at_checked(at)?;
         let arrow = from.starts_with(b"=>");
@@ -263,11 +306,21 @@ impl Fields {
         } else if spaced {
             Written::Assigned
         } else {
-            Written::Joined
+            Written::Joined {
+                behind,
+                // A flag's value is one argument.
+                sure: !name.starts_with(b"-") && is_sure(name),
+            }
         };
         let look = scan::window(rest);
         if matches!(written, Written::Quoted | Written::Colon { .. }) && self.below.is_match(look) {
-            return indent(before.get(..start)?).map(|indent| Read::Below(Below { key, indent }));
+            return indent(before.get(..start)?).map(|indent| {
+                Read::Below(Below {
+                    key,
+                    indent,
+                    taken: 0,
+                })
+            });
         }
         // `DB_PASSWORD= DB_HOST=localhost` sets nothing.
         let unset = assigned && closed == at && after > 0 && self.next.is_match(look);
@@ -310,15 +363,7 @@ impl Fields {
         } else {
             None
         };
-        // A name under a key of the references says where a secret lives.
-        if spared::named(references, name, text) {
-            return None;
-        }
-        // A setting's value goes whatever it says, as the withholder takes it.
-        if text.len() <= LOOK
-            && !str::from_utf8(name).is_ok_and(|name| keys.is_setting(name))
-            && keys::means_otherwise(name, &String::from_utf8_lossy(text))
-        {
+        if is_no_value(keys, references, name, text) {
             return None;
         }
         let start = at.saturating_add(separator).saturating_add(after);
@@ -356,11 +401,39 @@ impl Fields {
                 let end = scan::run(rest, |byte| !b" \t,}]\"'\\".contains(&byte));
                 (end > 0).then_some(0..end)
             }
-            Written::Joined => self.real(rest, 0..joined(rest)),
+            Written::Joined { behind, sure } => self.real(rest, 0..joined(rest, behind, sure)),
             Written::Colon { sure } => pairs(rest).or_else(|| self.word(rest, sure, b"", b"")),
             Written::Assigned => self.word(rest, false, SOURCE_ENDS, SOURCE),
         };
         value.map(|value| (value, false))
+    }
+
+    /// The value after a key and an `=` that is written escaped, as a URL
+    /// within a query writes it, and as JSON within a string does. It is read
+    /// as a value in a query is, and `%26`, an `&` written so, ends it too.
+    fn escaped(
+        &self,
+        line: &[u8],
+        at: usize,
+        keys: &Keys,
+        references: Option<&Keys>,
+    ) -> Option<Found> {
+        let (before, from) = line.split_at_checked(at)?;
+        let sign = ESCAPED_EQUALS.iter().find(|sign| {
+            from.get(..sign.len())
+                .is_some_and(|start| start.eq_ignore_ascii_case(sign.as_bytes()))
+        })?;
+        let (key, name) = position(before, scan::back(before, is_name), keys)?;
+        let rest = from.get(sign.len()..)?;
+        let value = self.real(rest, 0..escaped_end(rest))?;
+        if is_no_value(keys, references, name, rest.get(value.clone())?) {
+            return None;
+        }
+        let start = at.saturating_add(sign.len());
+        Some(Found::new(
+            key,
+            start.saturating_add(value.start)..start.saturating_add(value.end),
+        ))
     }
 
     /// The scheme and the credentials `rest` begins with, as they are in an
@@ -377,7 +450,7 @@ impl Fields {
         let one_word = is_one_of(ONE_WORD, scheme);
         let known = one_word || is_one_of(&["token", "digest", "aws4-hmac-sha256"], scheme);
         // `authorization=ok user=12` and `?authorization=x HTTP/1.1`.
-        if matches!(written, Written::Joined) && !known {
+        if matches!(written, Written::Joined { .. }) && !known {
             return None;
         }
         let parameters = if one_word { None } else { parameters(rest) };
@@ -385,7 +458,7 @@ impl Fields {
             (Some(end), _) => Some(0..end),
             (None, Written::Assigned) => self.word(rest, known, SOURCE_ENDS, SOURCE),
             (None, Written::Colon { sure }) => self.word(rest, known || sure, b"", b""),
-            (None, Written::Quoted | Written::Joined) => self.word(rest, known, b"", b""),
+            (None, Written::Quoted | Written::Joined { .. }) => self.word(rest, known, b"", b""),
         }?;
         Some(0..start.saturating_add(value.end))
     }
@@ -457,12 +530,31 @@ impl Fields {
 enum Written {
     /// `"key":` or `[key] =>`: whatever follows is its value.
     Quoted,
-    /// `key=`, with no space.
-    Joined,
+    /// `key=`, with no space, after what is `behind` it, and `sure` where its
+    /// value may be words outside a query, as a passphrase is written: the
+    /// key is spelled as nobody spells a word.
+    Joined { behind: Behind, sure: bool },
     /// `key:`, which is sure to have a value where no sentence is written so.
     Colon { sure: bool },
     /// `key = `.
     Assigned,
+}
+
+/// What is before a key on its line that says where its value ends: a `?` or
+/// an `&`, which puts it in a query, and a quote of either kind, which may
+/// begin a string it is written in.
+#[derive(Clone, Copy)]
+struct Behind {
+    query: bool,
+    double: bool,
+    single: bool,
+}
+
+impl Behind {
+    /// Whether `byte` is a quote that ends the string the key may be in.
+    fn ends(self, byte: u8) -> bool {
+        (self.double && byte == b'"') || (self.single && byte == b'\'')
+    }
 }
 
 /// Which of `keys` the name is that ends `text` and starts at `start`, and the
@@ -513,9 +605,76 @@ fn indent(before: &[u8]) -> Option<usize> {
     (scan::back(before, |byte| b" -\"'".contains(&byte)) == 0).then_some(start)
 }
 
+/// Whether `text`, the value under the key `name`, is no value: a name under
+/// a key of the `references`, which says where a secret lives, or a word that
+/// means something else. A setting's value goes whatever it says, as the
+/// withholder takes it.
+fn is_no_value(keys: &Keys, references: Option<&Keys>, name: &[u8], text: &[u8]) -> bool {
+    spared::named(references, name, text)
+        || (text.len() <= LOOK
+            && !str::from_utf8(name).is_ok_and(|name| keys.is_setting(name))
+            && keys::means_otherwise(name, &String::from_utf8_lossy(text)))
+}
+
 /// How long the value is that comes right after `=`, up to what separates it
 /// from the next.
-fn joined(rest: &[u8]) -> usize {
+///
+/// In a query a quote and `;` separate the next as well. Elsewhere `key=` is a
+/// setting, whose value may hold both but begins with no quote, which says
+/// that it is quoted. A quote ends it where one of its kind is `behind` the
+/// key, and may begin a string the setting is written in. A `;` ends it only
+/// where it ends the setting: before a space, the end of the line or the next
+/// `name=`, as a connection string writes one. Where the key is `sure`, its
+/// value may be words, and a space ends it only before the next `name=` or the
+/// end of the line.
+fn joined(rest: &[u8], behind: Behind, sure: bool) -> usize {
+    if behind.query
+        || rest
+            .first()
+            .is_some_and(|byte| matches!(byte, b'"' | b'\''))
+    {
+        return queried(rest);
+    }
+    let set = |byte: u8| !b" \t&;\\".contains(&byte) && !behind.ends(byte);
+    let mut end = scan::run(rest, set);
+    loop {
+        let more = rest.get(end..).unwrap_or_default();
+        match more {
+            // A path, and neither an escape nor a quote.
+            [b'\\', next, ..] if !b"\"'nrt\\".contains(next) => end = end.saturating_add(2),
+            [b';', after @ ..] if !is_end(after) => end = end.saturating_add(1),
+            _ => {
+                let gap = scan::run(more, is_space);
+                let next = more.get(gap..).unwrap_or_default();
+                if !sure || gap == 0 || next.is_empty() || starts_setting(next) {
+                    return end;
+                }
+                end = end.saturating_add(gap);
+            }
+        }
+        end = end.saturating_add(scan::run(rest.get(end..).unwrap_or_default(), set));
+    }
+}
+
+/// Whether a setting ends before `after`: the line does, or a space or the
+/// next setting follows.
+fn is_end(after: &[u8]) -> bool {
+    after.first().is_none_or(|byte| is_space(*byte)) || starts_setting(after)
+}
+
+/// Whether `text` begins with a setting: a name, and an `=` with a value after
+/// it.
+pub(crate) fn starts_setting(text: &[u8]) -> bool {
+    let name = scan::run(text, is_name);
+    name > 0
+        && text.get(name) == Some(&b'=')
+        && text
+            .get(name.saturating_add(1))
+            .is_some_and(|byte| !b"= \t".contains(byte))
+}
+
+/// How long the value is that comes right after `=` in a query.
+fn queried(rest: &[u8]) -> usize {
     let mut end = 0_usize;
     loop {
         end = end.saturating_add(scan::run(rest.get(end..).unwrap_or_default(), |byte| {
@@ -527,6 +686,23 @@ fn joined(rest: &[u8]) -> usize {
             _ => return end,
         }
     }
+}
+
+/// How long the value is that comes right after an `=` written escaped, up to
+/// what ends a value in a query, or `%26`.
+fn escaped_end(rest: &[u8]) -> usize {
+    let value = |byte: u8| !b" \t&;\"'\\%".contains(&byte);
+    let mut end = scan::run(rest, value);
+    while rest.get(end..).is_some_and(|more| {
+        more.starts_with(b"%")
+            && !more
+                .get(..ESCAPED_AMPERSAND.len())
+                .is_some_and(|sign| sign.eq_ignore_ascii_case(ESCAPED_AMPERSAND.as_bytes()))
+    }) {
+        let after = end.saturating_add(1);
+        end = after.saturating_add(scan::run(rest.get(after..).unwrap_or_default(), value));
+    }
+    end
 }
 
 /// The pairs of a cookie header.
