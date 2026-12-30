@@ -15,10 +15,12 @@ use Lunarlight\OAuth\Assertion;
 use Lunarlight\OAuth\Metadata;
 use Lunarlight\OAuth\OAuthError;
 use Lunarlight\OAuth\ProviderKeys;
+use Lunarlight\OAuth\ProviderMetadata;
 use RuntimeException;
 
 /**
- * The cases of `vectors/oauth/` of keys: a provider's keys, and the assertion a client signs.
+ * The cases of `vectors/oauth/` of keeping and keys: an issuer's metadata kept, a provider's keys,
+ * and the assertion a client signs.
  * OAuthVectorsTest answers each by it, with the helpers it shares with the other families.
  */
 trait OAuthKeyCases
@@ -75,6 +77,40 @@ trait OAuthKeyCases
                     $only = $keys->key($client, $algorithm, $kid, self::at($at))->only();
                     $key = json_decode((string) $only?->toPublicJson(), flags: JSON_THROW_ON_ERROR);
                     $answers[] = ['asked' => $client->asked(), 'key' => $key];
+                } catch (OAuthError $error) {
+                    $answers[] = ['asked' => $client->asked(), 'failed' => $error->kind()];
+                }
+            }
+
+            return $answers;
+        };
+    }
+
+    /** @return Closure(): list<array<string, mixed>> */
+    private static function discoveryKept(Input $input): Closure
+    {
+        $settings = [];
+        foreach (['least', 'most', 'last', 'between'] as $setting) {
+            if ($input->has($setting)) {
+                $settings[$setting] = $input->number($setting);
+            }
+        }
+        $steps = array_map(
+            static fn(Input $step): array => [$step->text('at'), self::answering($step)],
+            $input->objects('steps'),
+        );
+
+        return static function () use ($settings, $steps): array {
+            $kept = new ProviderMetadata(self::ISSUER);
+            foreach ($settings as $setting => $seconds) {
+                $kept = $kept->{$setting}($seconds);
+            }
+            $answers = [];
+            foreach ($steps as [$at, $answer]) {
+                $client = self::service($answer, Method::Get, $kept->url);
+                try {
+                    $metadata = $kept->metadata($client, self::at($at));
+                    $answers[] = ['asked' => $client->asked(), 'token_endpoint' => $metadata->tokenEndpoint];
                 } catch (OAuthError $error) {
                     $answers[] = ['asked' => $client->asked(), 'failed' => $error->kind()];
                 }

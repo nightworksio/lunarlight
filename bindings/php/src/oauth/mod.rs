@@ -7,8 +7,9 @@
 //! Under `Vendors\`, what the services that write OAuth their own way need.
 //!
 //! Nothing here opens a connection: the caller's client sends each request.
-//! A provider's keys and an introspection are fetched inside the engine, so
-//! their checks are handed the caller's client as a callable (`sending`).
+//! A provider's keys, an issuer's metadata kept and an introspection are
+//! fetched inside the engine, so their checks are handed the caller's
+//! client as a callable (`sending`).
 //!
 //! Every token, code, secret and assertion is a `Secret`, and leaves
 //! through a method alone: no printing of PHP's shows any of them.
@@ -23,6 +24,7 @@ mod error;
 mod forge;
 mod grant;
 mod introspection;
+mod kept_metadata;
 mod keys;
 mod posting;
 mod refused;
@@ -49,6 +51,7 @@ pub(crate) use error::{OAuthError, Reason};
 pub(crate) use forge::{Forge, Instance, TokenInfo};
 pub(crate) use grant::{Encoding, Exchange, Grant, Preview, TokenType};
 pub(crate) use introspection::Introspector;
+pub(crate) use kept_metadata::ProviderMetadata;
 pub(crate) use keys::ProviderKeys;
 pub(crate) use refused::{Refused, RefusedKind};
 pub(crate) use resource::{BearerChallenge, BearerFault, ProtectedResource};
@@ -86,6 +89,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Revocation>()
         .class::<Metadata>()
         .class::<ProviderKeys>()
+        .class::<ProviderMetadata>()
         .class::<TokenForm>()
         .class::<AccessTokens>()
         .class::<AccessToken>()

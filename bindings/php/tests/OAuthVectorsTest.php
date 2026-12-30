@@ -111,7 +111,11 @@ final class OAuthVectorsTest extends VectorsTestCase
             'pkce' => self::pkce($input),
             'authorization' => self::authorization($input),
             'callback' => self::cameBack($input),
-            'discovery' => $part === 'url' ? self::discoveryUrl($input) : self::discoveryRead($input),
+            'discovery' => match ($part) {
+                'url' => self::discoveryUrl($input),
+                'kept' => self::discoveryKept($input),
+                default => self::discoveryRead($input),
+            },
             'device' => match ($part) {
                 'read' => self::deviceRead($input),
                 'poll' => self::poll($input),

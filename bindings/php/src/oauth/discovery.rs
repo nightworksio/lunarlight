@@ -37,7 +37,7 @@ pub enum WellKnown {
 
 impl WellKnown {
     /// The crate's case this one is.
-    const fn read(self) -> lunarlight_oauth::WellKnown {
+    pub(super) const fn read(self) -> lunarlight_oauth::WellKnown {
         match self {
             Self::OpenIdConfiguration => lunarlight_oauth::WellKnown::OpenIdConfiguration,
             Self::OAuthAuthorizationServer => lunarlight_oauth::WellKnown::OAuthAuthorizationServer,

@@ -127,6 +127,10 @@ final class OAuthPrintsNothingTest extends TestCase
             ],
             OAuth\Metadata::class => [static fn(): object => self::metadata(), ...$held],
             OAuth\ProviderKeys::class => [static fn(): object => self::keys(), ...$held],
+            OAuth\ProviderMetadata::class => [
+                static fn(): object => new OAuth\ProviderMetadata('https://id.example'),
+                ...$held,
+            ],
             OAuth\TokenForm::class => [static fn(): object => OAuth\TokenForm::plain('azp'), ...$held],
             OAuth\AccessTokens::class => [
                 static fn(): object => new OAuth\AccessTokens(

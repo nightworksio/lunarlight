@@ -27,6 +27,7 @@ use Lunarlight\OAuth\Metadata;
 use Lunarlight\OAuth\OAuthError;
 use Lunarlight\OAuth\Polling;
 use Lunarlight\OAuth\ProviderKeys;
+use Lunarlight\OAuth\ProviderMetadata;
 use Lunarlight\OAuth\Reason;
 use Lunarlight\OAuth\Refused;
 use Lunarlight\OAuth\RefusedKind;
@@ -88,6 +89,8 @@ final class OAuthClassesTest extends TestCase
                 $crate['KEYS_BETWEEN'], $crate['ACCESS_LEEWAY'], $crate['INTROSPECTED_LEEWAY'],
                 $crate['INTROSPECTED_KEEP'], $crate['INTROSPECTED_LONGEST'], $crate['INTROSPECTED_MOST_KEPT'],
                 $crate['INTROSPECTED_REFUSED'], $crate['INTROSPECTED_MOST_REFUSED'],
+                $crate['METADATA_LEAST'], $crate['METADATA_MOST'], $crate['METADATA_LAST'],
+                $crate['METADATA_BETWEEN'],
             ],
             [
                 Grant::MOST_ANSWER_BYTES, Verifier::DRAWN_BYTES, Verifier::MOST_VERIFIER_CHARS,
@@ -97,6 +100,8 @@ final class OAuthClassesTest extends TestCase
                 ProviderKeys::BETWEEN, AccessTokens::LEEWAY, Introspector::LEEWAY,
                 Introspector::KEEP, Introspector::LONGEST, Introspector::MOST_KEPT,
                 Introspector::REFUSED, Introspector::MOST_REFUSED,
+                ProviderMetadata::LEAST, ProviderMetadata::MOST, ProviderMetadata::LAST,
+                ProviderMetadata::BETWEEN,
             ],
         );
         // Read as the extension registers them, where an analysis would read the stub's.
@@ -389,6 +394,33 @@ final class OAuthClassesTest extends TestCase
         self::assertSame(Reason::BadUrl, $refused->reason);
     }
 
+    /** An issuer's metadata is fetched from where it publishes it, and kept while it is down. */
+    public function testAnIssuersMetadataIsKept(): void
+    {
+        $kept = new ProviderMetadata(self::ISSUER);
+        $url = self::ISSUER . '/.well-known/openid-configuration';
+        self::assertSame([self::ISSUER, $url], [$kept->issuer, $kept->url]);
+        $server = new ProviderMetadata(self::ISSUER, WellKnown::OAuthAuthorizationServer);
+        self::assertSame(self::ISSUER . '/.well-known/oauth-authorization-server', $server->url);
+        $document = json_encode(
+            ['issuer' => self::ISSUER, 'token_endpoint' => self::ISSUER . '/token'],
+            JSON_UNESCAPED_SLASHES,
+        );
+        $answered = Scripted::answering(Method::Get, $kept->url, new Response(
+            200,
+            Headers::received([['Cache-Control', 'max-age=300']]),
+            (string) $document,
+        ));
+        self::assertSame(self::ISSUER . '/token', $kept->metadata($answered, self::at(0))->tokenEndpoint);
+        // Due, and the issuer down: the kept one is given.
+        $down = Scripted::answering(Method::Get, $kept->url, null);
+        self::assertSame(self::ISSUER . '/token', $kept->metadata($down, self::at(300))->tokenEndpoint);
+        self::assertTrue($down->asked());
+        $refused = Printing::thrown(static fn(): mixed => new ProviderMetadata('http://id.example'));
+        self::assertInstanceOf(OAuthError::class, $refused);
+        self::assertSame(Reason::BadUrl, $refused->reason);
+    }
+
     /** A value that is no argument of its kind is refused before anything is made of it. */
     public function testWhatIsNoArgumentIsRefused(): void
     {
@@ -397,6 +429,7 @@ final class OAuthClassesTest extends TestCase
             static fn(): mixed => new Held(-1),
             static fn(): mixed => Grant::clientCredentials()->within(-1),
             static fn(): mixed => self::keys()->least(-1),
+            static fn(): mixed => new ProviderMetadata(self::ISSUER)->between(-1),
             static fn(): mixed => self::introspector()->keep(-1),
             static fn(): mixed => Grant::refresh(Secret::of("\xFF")),
         ] as $call) {
