@@ -152,8 +152,6 @@ mod testing;
 
 pub use apis::Apis;
 pub use error::{MailError, MailErrorKind};
-pub use lunarlight_mail::vendors::{Api, Provider};
-pub use lunarlight_mail::{Auth, Mailbox, Opening, Waits};
 pub use mail::{MOST_MESSAGE_BYTES, Mail};
 pub use mailer::Mailer;
 pub use settings::{AnyTransport, Ways};
@@ -161,6 +159,11 @@ pub use smtp::{OverSmtp, SMTP, Smtp};
 pub use template::{LINK_MARK, NAME_MARK, Template};
 pub use transport::{Carried, DynTransport, Outgoing, Transport};
 pub use wording::{TOKEN_PARAMETER, Worded, Wording};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_mail::vendors::Api;
+pub use lunarlight_mail::{Auth, Mailbox, Opening, Waits};
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
