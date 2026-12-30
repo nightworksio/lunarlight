@@ -572,13 +572,13 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Raised for the id and the arguments of what each refusal says. Raised for a text of several
     // lines kept over lines in three quotes.
     toml: 12_200,
-    // W3C Trace Context read and written, a tracer, a meter and a logger with their queues and
-    // limits, OTLP written in JSON and in protobuf with gRPC's framing, Prometheus' text, and each
-    // attribute through the caller's redactor; the clock and the random bytes are `clock`'s and
+    // A tracer, a meter and a logger with their queues and limits, OTLP written in JSON and in
+    // protobuf with gRPC's framing, Prometheus' text, and each attribute through the caller's
+    // redactor; W3C Trace Context is `http`'s, the clock and the random bytes are `clock`'s and
     // `shared`', and the address of a collector a secret of `secret`'s. Raised for a list of values,
     // held, cut and written in each of the three forms, and for the bytes the records held take.
     // Raised for the id and the arguments of what each refusal says.
-    trace: 13_700,
+    trace: 12_500,
     // Every table of Unicode's the packages read, the crate's own, near 55,000 of it, near 44,000
     // of that the two IDNA reads, with the readers of a set and of a character's kind, the classes,
     // a capital's small letter, the rules of a grapheme cluster and the columns of a text.

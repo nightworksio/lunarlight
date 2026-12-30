@@ -3,15 +3,20 @@
 // queue of a bounded length until it is sent.
 
 import type { Clock } from '@nightworksio/lunarlight-clock';
-import type { HttpError, HttpResponse, Send } from '@nightworksio/lunarlight-http';
+import type {
+    HttpError,
+    HttpResponse,
+    Send,
+    SpanContext,
+    SpanId,
+    TraceId,
+} from '@nightworksio/lunarlight-http';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 import { utf8 } from '@nightworksio/lunarlight-shared';
 
 import { type Attribute, type Scrub, type Value, scrubbedAll, scrubbedText } from './attribute.ts';
 import { nanos } from './clock.ts';
-import type { SpanContext } from './context.ts';
 import type { Counts, Export } from './export.ts';
-import type { SpanId, TraceId } from './id.ts';
 import { jsonLogs } from './json.ts';
 import type { Limits } from './limits.ts';
 import type { Described } from './otlp.ts';
