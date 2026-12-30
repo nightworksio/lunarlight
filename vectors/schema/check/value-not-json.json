@@ -11,6 +11,8 @@
     "value": "[1,"
   },
   "expect": {
-    "error": "json"
+    "error": "end",
+    "line": 1,
+    "offset": 3
   }
 }
