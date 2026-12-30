@@ -358,6 +358,12 @@ namespace Lunarlight\Units {
         public const int MOST_MILLISECONDS = 9_007_199_254_740_991;
 
         /**
+         * The longest text `decimal()` reads, in bytes: a number a service names a wait with is a few
+         * dozen at most.
+         */
+        public const int MOST_DECIMAL_BYTES = 128;
+
+        /**
          * The milliseconds `text` writes: a whole number and a unit's symbol, `30m` or `30 m`, ASCII
          * white space allowed around both and between them.
          *
@@ -382,7 +388,8 @@ namespace Lunarlight\Units {
          * fraction and an exponent among it, as JSON writes a number, and a part of a nanosecond
          * taken as a whole one: a wait a service names, `1.5` seconds or `2500.5` milliseconds. They
          * are a decimal text, as more than PHP's integer holds may be asked for, or null for a text
-         * that is no such number, one below nothing, or one past 2⁶⁴ seconds.
+         * of more than {@see Duration::MOST_DECIMAL_BYTES}, one that is no such number, one below
+         * nothing, or one past 2⁶⁴ seconds.
          *
          * @return numeric-string|null
          */

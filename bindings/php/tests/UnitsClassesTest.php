@@ -55,6 +55,7 @@ final class UnitsClassesTest extends TestCase
                         static fn(TimeReason $reason): array => [$reason->value, $reason->says()],
                         TimeReason::cases(),
                     ),
+                    'MOST_DECIMAL_BYTES' => Duration::MOST_DECIMAL_BYTES,
                     'MOST_MILLISECONDS' => Duration::MOST_MILLISECONDS,
                     'UNITS' => array_map(
                         static fn(TimeUnit $unit): array => [$unit->value, $unit->milliseconds()],
@@ -163,6 +164,9 @@ final class UnitsClassesTest extends TestCase
         self::assertSame('1', Duration::decimal('1e-10', TimeUnit::Second));
         self::assertSame('90000000000', Duration::decimal('1.5', TimeUnit::Minute));
         self::assertNull(Duration::decimal('-1', TimeUnit::Second));
+        $most = str_repeat('0', Duration::MOST_DECIMAL_BYTES - 1) . '1';
+        self::assertSame('1000000', Duration::decimal($most, TimeUnit::Millisecond));
+        self::assertNull(Duration::decimal('0' . $most, TimeUnit::Millisecond));
     }
 
     public function testARateIsReadAsItIsWrittenAndComparedByWhatItAllows(): void
