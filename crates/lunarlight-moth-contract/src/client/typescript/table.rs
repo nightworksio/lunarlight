@@ -55,6 +55,9 @@ impl Table<'_> {
                 New::Object(members)
             }
             Shape::Alias(aliased) => one("alias", self.ty(aliased)),
+            // A shape the model reads and the client does not know holds
+            // any value.
+            _ => one("alias", New::String("any")),
         }
     }
 
@@ -108,6 +111,9 @@ impl Table<'_> {
             Type::Nullable(inner) => one("nullable", self.ty(inner)),
             Type::Named(name) => one("ref", New::String(name)),
             Type::Inline(inline) => one("shape", self.shape(inline)),
+            // A type the model reads and the client does not know holds any
+            // value.
+            _ => New::String("any"),
         }
     }
 }
@@ -120,6 +126,9 @@ fn constant(value: &Constant) -> New<'_> {
         // Read from the schema's JSON, so written as JSON already.
         Constant::Number(written) => New::Raw(written),
         Constant::String(text) => New::String(text),
+        // A constant of a kind the client does not know is written as
+        // nothing.
+        _ => New::Null,
     }
 }
 
