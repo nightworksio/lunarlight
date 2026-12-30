@@ -12,7 +12,7 @@ import (
 // components is every component this module has a package for.
 var components = []string{
 	"cassette", "cloudevents", "doctor", "egress", "hls", "http", "locale", "messageformat",
-	"problem", "redact", "schedule", "secret", "session", "statement", "token", "trace", "webauthn", "webhook",
+	"openid", "problem", "redact", "schedule", "secret", "session", "statement", "token", "trace", "webauthn", "webhook",
 }
 
 func TestTheEngineCarriesEveryComponentAtThisVersion(t *testing.T) {
@@ -28,6 +28,16 @@ func TestAComponentTheEngineIsBuiltWithoutIsAFault(t *testing.T) {
 	_, err := native.Run(context.Background(), "nothing", func(*native.Frame) (struct{}, error) { return struct{}{}, nil })
 	if !errors.Is(err, lunarlight.ErrFault) {
 		t.Fatalf("a component that is not carried answers %v", err)
+	}
+}
+
+func TestATokenIsNeitherLentNorTakenBeforeOpenIDIsLoaded(t *testing.T) {
+	if native.IDToken("a token") != nil {
+		t.Fatal("a token is lent before openid is loaded")
+	}
+	_, err := native.Run("secret", func(f *native.Frame) (any, error) { return native.TakeIDToken(f) })
+	if !errors.Is(err, lunarlight.ErrFault) {
+		t.Fatalf("a token taken before openid is loaded answers %v", err)
 	}
 }
 
