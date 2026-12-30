@@ -34,6 +34,8 @@
  * - {@link Withholder} and {@link withheld}, which take credentials out of another service's words
  *   before an operator is shown them, as the Rust crate's `withheld` module does, and {@link JWT},
  *   the one rule a JWT is told by, which the redact package takes as its shape too.
+ * - {@link keyPattern}, the pattern a vendor's keys are written in, by the prefixes a path is read
+ *   by: the redact package takes the vendor's keys out of a text by it.
  * - {@link withheldSaid}, what a message says kept for another language, a credential in its arguments
  *   withheld as it is from its English.
  * - {@link inspectedAs} and {@link inspectedAsRedacted}, how Node's inspector shows a type of any
@@ -53,6 +55,7 @@ export {
 } from './bound.ts';
 export { HoldsSecret, SecretBytes } from './bytes.ts';
 export { JWT } from './jwt.ts';
+export { ESCAPED, type KeyPrefix, keyPattern } from './key.ts';
 export { login } from './login.ts';
 export {
     ACCOUNT_WORDS,
