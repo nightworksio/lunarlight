@@ -51,7 +51,7 @@ impl Api {
     ///     decide.request().url.expose().as_str(),
     ///     "https://api.typesafe.ai/v1/systemone"
     /// );
-    /// // `lunarlight_llm::run(decide, &client).await?.answer("billing")` is its answer.
+    /// // `lunarlight_http::run(decide, &client).await?.answer("billing")` is its answer.
     /// # Ok::<(), lunarlight_llm::Error>(())
     /// ```
     ///
@@ -141,7 +141,7 @@ fn written(question: &Question) -> Value {
 /// One request of questions to `TypeSafe`, held as values: the request to
 /// send, and the reading of the answer to it.
 ///
-/// It is a [`Flow`] of one request, so [`run`](crate::run) sends it
+/// It is a [`Flow`] of one request, so [`run`](lunarlight_http::run) sends it
 /// through any client.
 #[derive(Debug, Clone)]
 pub struct Decide {

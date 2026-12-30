@@ -3,7 +3,7 @@ use lunarlight_secret::Secret;
 use lunarlight_testkit::{ScriptedHttp, answered};
 
 use super::*;
-use crate::run;
+use lunarlight_http::run;
 
 fn questions() -> Questions {
     Questions::new("jev-latest", "I was charged twice: password=hunter2")

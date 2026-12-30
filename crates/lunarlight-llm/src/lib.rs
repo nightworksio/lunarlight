@@ -6,10 +6,11 @@
 //!
 //! Nothing here sends a request. A [`Call`] is the request a provider's API
 //! reads and the reading of what it answers, so the same code runs on any
-//! client, in any runtime and against a recording: [`run`] sends it
-//! through an [`Http`](lunarlight_http::Http), and a caller that sends in
-//! its own way, or signs a Bedrock request first, takes its
-//! [`request`](Call::request) and hands the answer to [`read`](Call::read).
+//! client, in any runtime and against a recording: `lunarlight-http`'s
+//! [`run`](lunarlight_http::run) sends it through an
+//! [`Http`](lunarlight_http::Http), and a caller that sends in its own way, or
+//! signs a Bedrock request first, takes its [`request`](Call::request) and
+//! hands the answer to [`read`](Call::read).
 //!
 //! ```
 //! use lunarlight_llm::{Api, Ask, Message, Schema};
@@ -32,7 +33,7 @@
 //!     call.request().url.expose().as_str(),
 //!     "https://api.anthropic.com/v1/messages"
 //! );
-//! // `lunarlight_llm::run(call, &client).await?.value()` is the answer.
+//! // `lunarlight_http::run(call, &client).await?.value()` is the answer.
 //! # Ok::<(), lunarlight_llm::Error>(())
 //! ```
 //!
@@ -147,7 +148,6 @@ pub use bound::{DynInfer, Infer};
 pub use call::Call;
 pub use error::{Error, Kind};
 pub use infer::Inference;
-pub use lunarlight_http::{Flow, Step, run};
 pub use questions::{
     MOST_LEVELS, MOST_OPTIONS, MOST_REFERENCE, MOST_REFERENCES, MOST_STATE_DEPTH, Question,
     QuestionType, Questions,
@@ -167,3 +167,6 @@ pub const MESSAGES: [(&str, &str); 3] = [
     ("en.toml", include_str!("../messages/en.toml")),
     ("nl.toml", include_str!("../messages/nl.toml")),
 ];
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_http::{Flow, Step};

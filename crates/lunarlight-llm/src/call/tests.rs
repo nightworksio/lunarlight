@@ -6,8 +6,8 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::ask::{Image, ImageType, Message, Role};
-use crate::run;
 use crate::testing::schema;
+use lunarlight_http::run;
 
 fn ask() -> Ask {
     Ask::new("model-1", schema(), 64)
