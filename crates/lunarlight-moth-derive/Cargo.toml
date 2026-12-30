@@ -27,8 +27,8 @@ quote.workspace = true
 syn.workspace = true
 
 [dev-dependencies]
-# The trait `Typed` writes, the same written by hand beside it, and a
-# body held to the schema each says.
+# A body held to the schema `Typed` writes and to the same written by hand
+# beside it.
 lunarlight-moth-contract.workspace = true
 # The contract a derived type is described in.
 lunarlight-contract.workspace = true
@@ -42,7 +42,8 @@ lunarlight-port.workspace = true
 lunarlight-sql.workspace = true
 # The formats a schema asserts, which the derive's own list is held to.
 lunarlight-schema.workspace = true
-# The same trait, for a struct that says it has it from its own crate.
+# The trait `Typed` writes, the same written by hand beside it, and a
+# struct that says the path it has the trait from.
 lunarlight-typed.workspace = true
 # The types a body is read into.
 serde = { workspace = true, features = ["derive", "std"] }

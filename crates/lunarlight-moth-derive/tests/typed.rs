@@ -7,11 +7,12 @@ mod typed {
 
     use lunarlight_contract::{Contract, Operation};
     use lunarlight_moth::App;
-    use lunarlight_moth_contract::{Described, Typed, Types, Valid};
+    use lunarlight_moth_contract::Valid;
+    use lunarlight_typed::{Described, Typed, Types};
 
     /// The types as an application writes them by hand.
     mod by_hand {
-        use lunarlight_moth_contract::{Typed, Types};
+        use lunarlight_typed::{Typed, Types};
         use serde::Deserialize;
 
         #[derive(Deserialize)]

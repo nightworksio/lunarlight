@@ -550,9 +550,10 @@ pub(crate) fn derive(input: TokenStream) -> syn::Result<TokenStream> {
     let schema = New::Object(given.collect()).compact();
     let ident = &shape.ident;
     let name = ident.unraw().to_string();
-    // An application of Moth names the contract, which hands the trait on.
+    // The trait is `lunarlight-typed`'s, under the name it is published by,
+    // unless the struct says another path to it.
     let home = shape.home.as_ref();
-    let home = home.map_or_else(|| quote!(::lunarlight_moth_contract), |home| quote!(#home));
+    let home = home.map_or_else(|| quote!(::lunarlight_typed), |home| quote!(#home));
     let schema = written(&schema, &uses, ident, &home);
     let adds = (!uses.is_empty()).then(|| {
         quote! {

@@ -3,8 +3,8 @@
 
 #[cfg(test)]
 mod refers {
-    use lunarlight_moth_contract::{Described, Typed};
     use lunarlight_moth_derive::Typed;
+    use lunarlight_typed::{Described, Typed};
 
     #[derive(Typed)]
     struct Money {
