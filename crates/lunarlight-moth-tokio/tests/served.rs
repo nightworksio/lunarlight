@@ -26,7 +26,7 @@ mod served {
         App, Body, Fails, Feature, Health, Limits, Line, Peer, RateLimits, TrustedProxies,
     };
     use lunarlight_moth_auth::{AppAuth, Bearer};
-    use lunarlight_moth_otel::{Metered as _, Metering, Scraped as _, Temporality};
+    use lunarlight_moth_otel::{AppOtel as _, Metering, Temporality};
     use lunarlight_moth_queue::AppQueues as _;
     use lunarlight_moth_tokio::{Backend, Config, DATABASE_URL, Host, HostError, Protocols};
     use lunarlight_queue::{

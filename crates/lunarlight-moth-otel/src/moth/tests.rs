@@ -8,6 +8,7 @@ use serde_json::{Value as Json, json};
 use lunarlight_trace::TRACEPARENT;
 
 use super::*;
+use crate::AppOtel;
 use crate::testing::{spans, started, tracer, tracing};
 
 /// A trace's parent as W3C Trace Context's example writes it.

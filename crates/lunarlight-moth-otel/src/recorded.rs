@@ -7,31 +7,17 @@ use lunarlight_trace::Logger;
 
 use crate::sending::Sending;
 
-/// An application whose log a [`Logger`] records.
-pub trait Recorded {
-    /// The application, handing each line of its log to `logger` beside the
-    /// sinks it has, and sending what the logger holds through `http` once
-    /// it has answered, as [`Traced::traced`](crate::Traced::traced) sends
-    /// a tracer's spans.
-    ///
-    /// A record says what the line does: its text as the body, its level as
-    /// the severity, its request's id and its fields as attributes, and the
-    /// trace and the span it was written in, where the application is traced
-    /// too, so that a backend shows a request's lines beside its spans.
-    ///
-    /// A line waits for no collector. It is kept in the logger's queue of a
-    /// bounded length, and lost where that is full or its collector did not
-    /// take it, each counted in the logger's counts. So an application that
-    /// must not lose a line writes it to its host's own log as well.
-    #[must_use]
-    fn recorded<H: Http + Send + 'static>(self, logger: &Logger, http: H) -> Self;
-}
-
-impl<C: Send + Sync + 'static, K: Hold> Recorded for App<C, K> {
-    fn recorded<H: Http + Send + 'static>(self, logger: &Logger, http: H) -> Self {
-        self.log(Recording(logger.clone()))
-            .after(Sending::new(logger.clone(), http))
-    }
+/// The application, handing each line of its log to `logger` and sending
+/// what the logger holds through `http` once it has answered: what
+/// [`AppOtel::recorded`](crate::AppOtel::recorded) does.
+pub(crate) fn recorded<C, K, H>(app: App<C, K>, logger: &Logger, http: H) -> App<C, K>
+where
+    C: Send + Sync + 'static,
+    K: Hold,
+    H: Http + Send + 'static,
+{
+    app.log(Recording(logger.clone()))
+        .after(Sending::new(logger.clone(), http))
 }
 
 /// A logger as a sink of an application's lines.

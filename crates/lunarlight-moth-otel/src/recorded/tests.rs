@@ -8,7 +8,7 @@ use lunarlight_trace::{Endpoint, Logging};
 use serde_json::{Value as Json, json};
 
 use super::*;
-use crate::Traced;
+use crate::AppOtel;
 use crate::testing::{COLLECTOR, at, tracer};
 
 /// A handler that logs a line with fields, a credential's among them.

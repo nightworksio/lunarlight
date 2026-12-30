@@ -9,7 +9,7 @@ use lunarlight_testkit::{StoppedClock, answered};
 use lunarlight_trace::{Metering, Temporality};
 
 use super::*;
-use crate::Metered;
+use crate::AppOtel;
 use crate::testing::at;
 
 /// A guard of the tests' own: a request that says `x-scraper: yes`, and

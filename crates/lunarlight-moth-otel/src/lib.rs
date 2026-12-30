@@ -23,7 +23,7 @@
 //! through. Given the host's clock and random bytes, it starts a
 //! [`Tracer`].
 //!
-//! And [`Traced::traced`] hands the tracer to the application, which then
+//! And [`AppOtel::traced`] hands the tracer to the application, which then
 //! begins a span for each request it answers and each job it runs, through
 //! the core's `lunarlight_moth::Watch`.
 //!
@@ -35,7 +35,7 @@
 //!
 //! use lunarlight_http::{Headers, Method, Response};
 //! use lunarlight_moth::{App, Then};
-//! use lunarlight_moth_otel::{Endpoint, Kind, Trace, Traced, Tracing};
+//! use lunarlight_moth_otel::{AppOtel, Endpoint, Kind, Trace, Tracing};
 //! use lunarlight_redact::Redactor;
 //! use lunarlight_testkit::{StoppedClock, FakeRandom, ScriptedHttp, answered};
 //!
@@ -74,7 +74,7 @@
 //!
 //! # An application measured
 //!
-//! [`Metered::metered`] hands a `lunarlight_trace` [`Meter`] to the
+//! [`AppOtel::metered`] hands a `lunarlight_trace` [`Meter`] to the
 //! application, which then measures how long each request took in the
 //! histogram `http.server.request.duration`, in seconds, as HTTP's semantic
 //! conventions name it, told by its method, its route's template and its
@@ -84,7 +84,7 @@
 //! points of a meter of delta points to Analytics Engine through
 //! `lunarlight-moth-workers`' `Analytics`.
 //!
-//! [`Scraped::prometheus`] mounts a `GET` route that answers
+//! [`AppOtel::prometheus`] mounts a `GET` route that answers
 //! [`Meter::prometheus`], the meter's text for a Prometheus server to
 //! scrape, as `text/plain; version=0.0.4`, which no cache keeps.
 //!
@@ -100,7 +100,7 @@
 //!
 //! use http::StatusCode;
 //! use lunarlight_moth::{App, Extract, Incoming, TestHost, Wiring};
-//! use lunarlight_moth_otel::{Metered, Metering, Scraped, Temporality};
+//! use lunarlight_moth_otel::{AppOtel, Metering, Temporality};
 //! use lunarlight_redact::Redactor;
 //! use lunarlight_testkit::{StoppedClock, answered};
 //!
@@ -145,7 +145,7 @@
 //!
 //! # An application's log sent
 //!
-//! [`Recorded::recorded`] hands a `lunarlight_trace::Logger`, which
+//! [`AppOtel::recorded`] hands a `lunarlight_trace::Logger`, which
 //! [`Logging`] starts, to the application as a sink of its log beside those
 //! it has. Each line is a record of its text, its level, its fields and its
 //! request's id, in the span the request is traced by, so that a backend
@@ -162,7 +162,7 @@
 //!
 //! use lunarlight_http::{Headers, Method, Response};
 //! use lunarlight_moth::{App, Logger, Then, field};
-//! use lunarlight_moth_otel::{Endpoint, Logging, Recorded};
+//! use lunarlight_moth_otel::{AppOtel, Endpoint, Logging};
 //! use lunarlight_redact::Redactor;
 //! use lunarlight_testkit::{StoppedClock, ScriptedHttp, answered};
 //!
@@ -190,11 +190,10 @@
 //!
 //! # What is here
 //!
-//! - [`Traced`] and [`Trace`]: an application traced, what it holds sent
-//!   once it has answered, and the trace a handler takes.
-//! - [`Metered`]: an application measured, and [`Scraped`]: its meter
-//!   answered to a Prometheus server's scrape.
-//! - [`Recorded`]: an application whose log is sent as records.
+//! - [`AppOtel`]: an application traced, measured, its meter answered to a
+//!   Prometheus server's scrape, and its log sent as records, what it holds
+//!   sent once it has answered.
+//! - [`Trace`]: the trace a handler takes.
 //! - What they are built of, from `lunarlight_trace`: [`Tracing`],
 //!   [`Tracer`], [`Span`] of a [`Kind`] and a [`Status`], [`SpanContext`],
 //!   [`Endpoint`], [`Counts`], [`Limits`], [`Logging`], [`Metering`],
@@ -203,7 +202,7 @@
 //! # Sending what is held
 //!
 //! The crate reaches no runtime, so nothing here sends a span in its own
-//! time: [`Traced::traced`] hands the application, beside the tracer, a
+//! time: [`AppOtel::traced`] hands the application, beside the tracer, a
 //! `lunarlight_moth::After` that sends what is held through the client it
 //! is given, and every host runs that work where it can do work that
 //! answers no one.
@@ -233,6 +232,7 @@
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod app;
 mod metered;
 mod moth;
 mod recorded;
@@ -241,11 +241,10 @@ mod sending;
 #[cfg(test)]
 mod testing;
 
+pub use app::AppOtel;
 pub use lunarlight_trace::{
     Counts, Endpoint, ExportError, Kind, Limits, Logging, Meter, Metering, Span, SpanContext,
     Status, Temporality, Tracer, Tracing,
 };
-pub use metered::{DURATION, Metered};
-pub use moth::{Trace, Traced};
-pub use recorded::Recorded;
-pub use scraped::Scraped;
+pub use metered::DURATION;
+pub use moth::Trace;
