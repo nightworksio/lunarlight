@@ -3486,6 +3486,7 @@ name = "lunarlight-moth-derive"
 version = "0.0.0"
 dependencies = [
  "http",
+ "lunarlight-contract",
  "lunarlight-json",
  "lunarlight-moth",
  "lunarlight-moth-contract",

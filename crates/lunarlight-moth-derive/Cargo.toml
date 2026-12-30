@@ -28,6 +28,8 @@ syn.workspace = true
 # The trait `Typed` writes, the same written by hand beside it, and a
 # body held to the schema each says.
 lunarlight-moth-contract.workspace = true
+# The contract a derived type is described in.
+lunarlight-contract.workspace = true
 # The application a test posts a body to.
 lunarlight-moth.workspace = true
 http.workspace = true

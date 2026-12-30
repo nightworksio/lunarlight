@@ -5,8 +5,9 @@
 mod typed {
     use std::task::Poll;
 
+    use lunarlight_contract::{Contract, Operation};
     use lunarlight_moth::App;
-    use lunarlight_moth_contract::{Contract, Described, Operation, Typed, Types, Valid};
+    use lunarlight_moth_contract::{Described, Typed, Types, Valid};
 
     /// The types as an application writes them by hand.
     mod by_hand {
