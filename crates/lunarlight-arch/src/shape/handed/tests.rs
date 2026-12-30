@@ -32,6 +32,7 @@ const CARRIED: Carriers<u8> = Carriers {
     }],
     layers: &[],
     across: &[],
+    native: &[],
 };
 
 /// What the `use` items of `text` hand on: each path, its name and whether

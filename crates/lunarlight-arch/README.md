@@ -18,6 +18,7 @@ empty, and names each place when it is not.
 | `runners`   | A Rust runner for each directory of vectors that answers all of it, each vector read as testkit's one `Vector` and none as a `Vector` of the runner's own. |
 | `twins`     | A `tables.json` at the root of every crate that has a package in another language, for a test of the package to read the crate's constants from; the crates listed as declaring no public constant have a package, no such file and no public constant. |
 | `lints`     | A crate that cannot inherit the root's lints sets each of them at the same level or a stricter one.                                                                           |
+| `umbrella`  | Each carrier has every component it carries on by default and in its layer's feature, and a feature `<component>-<part>` is a feature of the component's crate, turned on with it by default; a whole carrier carries and re-exports every component, has a part for each feature of its crate but its default, `testing` and the features across, names nothing else, and its lists are what `umbrella::written` writes from the table and the components' manifests. |
 | `readmes`   | A README for every crate with a library and every package that is installed, and a crate's is its crate doc as Markdown.                                                      |
 | `spec`      | SPEC's diagram of the layers, its table of twins and bindings, and each heading of a layer's file name exactly the table's crates, and say "(Rust only)" exactly where no other language has a package; the tables of `.docs/components.md` name every component of each layer, and say truly which PHP and TypeScript have. |
 | `scratch`   | No test names what it writes by `process::id`, which a fresh runner hands out again: no file of a package that is not shipped, and no item under `#[cfg(test)]`, names it. |
@@ -39,6 +40,12 @@ binary prints from it for the build steps:
   comment at its top that says why the crate lifts what it lifts, and
   prints each file it wrote. Without `--write` it writes nothing, and
   fails naming each file that is not what it would write.
+- `cargo run -p lunarlight-arch -- umbrella --write` writes the
+  features, the dependencies and the re-exports of each whole carrier
+  from the table and the components' manifests, below a line that each
+  file keeps what is its own above, and prints each file it wrote.
+  Without `--write` it writes nothing, and fails naming each file that
+  is not what it would write.
 - `cargo run -p lunarlight-arch -- vector-schema <component>` prints the
   schema of a component's vectors its row in `vectors/README.md` gives,
   which is what `schemas/vectors/<component>.schema.json` is held to.

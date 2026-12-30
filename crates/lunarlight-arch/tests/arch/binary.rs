@@ -187,7 +187,7 @@ fn it_says_how_it_is_used_when_asked_anything_else() {
         assert_eq!(
             lines(&output.stderr),
             [
-                "usage: lunarlight-arch <core|engines|js|hosts|standalone|affected|versions|clippy [--write]|readme <crate directory>|vector-schema <component>>"
+                "usage: lunarlight-arch <core|engines|js|hosts|standalone|affected|versions|clippy [--write]|umbrella [--write]|readme <crate directory>|vector-schema <component>>"
             ]
         );
     }
@@ -255,6 +255,38 @@ fn it_says_why_the_clippy_tomls_cannot_be_read() {
         }));
     }
     let output = asked(&["clippy", "--check"]);
+    assert_eq!(output.status.code(), Some(2));
+}
+
+/// The umbrella's manifest and library are what the command writes, which
+/// the rule over the carriers holds too, so asking it to write them again
+/// writes neither.
+#[test]
+fn it_finds_the_umbrella_as_it_writes_it() {
+    let output = asked(&["umbrella"]);
+    assert_eq!(output.stderr, b"");
+    assert!(output.status.success());
+    assert_eq!(output.stdout, b"");
+    let output = asked(&["umbrella", "--write"]);
+    assert_eq!(output.stderr, b"");
+    assert!(output.status.success());
+    assert_eq!(
+        lines(&output.stdout),
+        ["nothing to write: every whole carrier's manifest and library are as written"]
+    );
+}
+
+#[test]
+fn it_says_why_the_umbrella_cannot_be_read() {
+    for arguments in [&["umbrella"][..], &["umbrella", "--write"][..]] {
+        let output = asked_in(&std::env::temp_dir(), arguments);
+        assert_eq!(output.status.code(), Some(1));
+        assert_eq!(output.stdout, b"");
+        assert!(lines(&output.stderr).first().is_some_and(|line| {
+            line.starts_with("lunarlight-arch: cargo metadata did not answer")
+        }));
+    }
+    let output = asked(&["umbrella", "--check"]);
     assert_eq!(output.status.code(), Some(2));
 }
 

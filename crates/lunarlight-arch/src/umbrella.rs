@@ -34,8 +34,13 @@
 //! reach across, so a build of the carrier leaves out of each component
 //! what a build of the crate alone may leave out. Who may name the carrier
 //! is the layering's question, which [`crate::graph`] answers.
+//!
+//! What a whole carrier's manifest and library list follows from the table
+//! and the components' manifests alone, so [`written`] writes those lists,
+//! and holds the files to what it writes.
 
 use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 use proc_macro2::{TokenStream, TokenTree};
 
@@ -66,6 +71,10 @@ pub struct Carriers<L: 'static> {
     /// one of the same name, such as the conversion of each error into a
     /// common type.
     pub across: &'static [&'static str],
+    /// The components a whole carrier names off wasm32 alone, by package
+    /// name: each reaches a runtime or a C library that no wasm32 target
+    /// has, so the carrier's default builds on every target.
+    pub native: &'static [&'static str],
 }
 
 /// The features of a component's crate that are no part of it: its
@@ -84,6 +93,22 @@ pub fn findings<L: Ord>(
     workspace: &Workspace,
     carriers: &Carriers<L>,
 ) -> Result<Vec<String>, ReadError> {
+    over_each(table, workspace, carriers, &|judged, carrier| {
+        judged.carrier(carrier)
+    })
+}
+
+/// What is asked of a carrier, by what is known of its workspace.
+type Judge<'j, T> = &'j dyn Fn(&Judged<'_>, &Carrier) -> Result<Vec<T>, ReadError>;
+
+/// What `judge` answers of each carrier of `carriers`, one after another,
+/// over `table` and `workspace`.
+fn over_each<L: Ord, T>(
+    table: &Table<L>,
+    workspace: &Workspace,
+    carriers: &Carriers<L>,
+    judge: Judge<'_, T>,
+) -> Result<Vec<T>, ReadError> {
     let layers: Vec<(usize, &str)> = carriers
         .layers
         .iter()
@@ -98,11 +123,12 @@ pub fn findings<L: Ord>(
         workspace,
         layers: &layers,
         across: carriers.across,
+        native: carriers.native,
         carriers: carriers.crates,
     };
     let mut found = Vec::new();
     for carrier in carriers.crates {
-        found.extend(judged.carrier(carrier)?);
+        found.extend(judge(&judged, carrier)?);
     }
     Ok(found)
 }
@@ -113,6 +139,7 @@ struct Judged<'a> {
     workspace: &'a Workspace,
     layers: &'a [(usize, &'a str)],
     across: &'a [&'a str],
+    native: &'a [&'a str],
     carriers: &'a [Carrier],
 }
 
@@ -196,15 +223,11 @@ impl Judged<'_> {
         })
     }
 
-    fn carrier(&self, carrier: &Carrier) -> Result<Vec<String>, ReadError> {
-        let name = carrier.name;
-        let (Some(package), Some(row)) = (self.package(name), self.table.row(name)) else {
-            return Ok(vec![format!(
-                "{name} carries components, and is not a placed crate of the workspace; give it a row in {}, or take it out of the carriers there",
-                self.table.file
-            )]);
-        };
-        let taken: Vec<&Fact> = self
+    /// The package of `carrier`, its rank and the components it carries,
+    /// or `None` where it is no placed crate of the workspace.
+    fn taken(&self, carrier: &Carrier) -> Option<(&Package, usize, Vec<&Fact>)> {
+        let (package, row) = (self.package(carrier.name)?, self.table.row(carrier.name)?);
+        let taken = self
             .components(row.rank)
             .filter(|component| {
                 if carrier.whole {
@@ -215,6 +238,17 @@ impl Judged<'_> {
                 }
             })
             .collect();
+        Some((package, row.rank, taken))
+    }
+
+    fn carrier(&self, carrier: &Carrier) -> Result<Vec<String>, ReadError> {
+        let name = carrier.name;
+        let Some((package, rank, taken)) = self.taken(carrier) else {
+            return Ok(vec![format!(
+                "{name} carries components, and is not a placed crate of the workspace; give it a row in {}, or take it out of the carriers there",
+                self.table.file
+            )]);
+        };
         let mut found = Vec::new();
         let on = default_features(package);
         for component in &taken {
@@ -224,7 +258,8 @@ impl Judged<'_> {
         found.extend(self.parts(package, &taken, &on));
         if carrier.whole {
             found.extend(self.every_part(package, &taken));
-            found.extend(self.names_only_components(package, row.rank));
+            found.extend(self.native_carried(package, &taken));
+            found.extend(self.names_only_components(package, rank));
             found.extend(self.across(package, &taken));
             found.extend(self.re_exported(package, &taken)?);
         }
@@ -404,6 +439,86 @@ impl Judged<'_> {
         found
     }
 
+    /// Each component the table names off wasm32 alone is one a whole
+    /// carrier carries, so the list says nothing of a crate it does not.
+    fn native_carried(&self, package: &Package, carried: &[&Fact]) -> Vec<String> {
+        self.native
+            .iter()
+            .filter(|name| !carried.iter().any(|component| component.name == **name))
+            .map(|name| {
+                format!(
+                    "{name} is named off wasm32 alone in {}, and is no component {} carries; take it out of that list",
+                    self.table.file, package.name
+                )
+            })
+            .collect()
+    }
+
+    /// Each component `carried` holds, as [`written`] names it, by its
+    /// short name.
+    fn named<'s>(&'s self, carried: &[&'s Fact]) -> Vec<written::Named<'s>> {
+        let mut named: Vec<written::Named<'s>> = carried
+            .iter()
+            .map(|component| {
+                let short = self.short(component.name);
+                let features = self.package(component.name).map(|crate_| &crate_.features);
+                let declares =
+                    |feature: &str| features.is_some_and(|all| all.contains_key(feature));
+                let layer = self
+                    .layers
+                    .iter()
+                    .find(|(rank, _)| *rank == component.rank)
+                    .filter(|_| component.role.is_core())
+                    .map(|(_, layer)| *layer);
+                written::Named {
+                    name: component.name,
+                    short,
+                    layer,
+                    native: self.native.contains(&component.name),
+                    defaults: declares("default"),
+                    parts: self.parts_of(component.name),
+                    across: self
+                        .across
+                        .iter()
+                        .copied()
+                        .filter(|feature| *feature != short && declares(feature))
+                        .collect(),
+                }
+            })
+            .collect();
+        named.sort_by_key(|one| one.short);
+        named
+    }
+
+    /// Each file of a whole carrier that is not what [`written`] makes of
+    /// it, with the text it is to hold: its manifest, and its library where
+    /// it has one. A carrier that is no placed crate is named by
+    /// [`findings`], and has nothing written.
+    fn unwritten(&self, carrier: &Carrier) -> Result<Vec<(PathBuf, String)>, ReadError> {
+        let Some((package, _, taken)) = self.taken(carrier).filter(|_| carrier.whole) else {
+            return Ok(Vec::new());
+        };
+        let named = self.named(&taken);
+        let layers: Vec<&str> = self.layers.iter().map(|(_, layer)| *layer).collect();
+        let mut files = vec![(
+            package.directory.join("Cargo.toml"),
+            written::MANIFEST,
+            written::manifest(&named, &layers, self.across),
+        )];
+        if let Some(library) = &package.library {
+            files.push((library.clone(), written::LIBRARY, written::library(&named)));
+        }
+        let mut found = Vec::new();
+        for (path, mark, below) in files {
+            let own = read(&path)?;
+            let text = written::kept(&own, mark) + &below;
+            if text != own {
+                found.push((path, text));
+            }
+        }
+        Ok(found)
+    }
+
     /// A whole carrier names nothing but the components, so that taking it
     /// brings nothing they do not.
     fn names_only_components(&self, package: &Package, rank: usize) -> Vec<String> {
@@ -539,6 +654,8 @@ fn re_exports(text: &str) -> BTreeSet<(String, String)> {
         })
         .collect()
 }
+
+pub mod written;
 
 #[cfg(test)]
 mod tests;

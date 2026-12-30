@@ -30,6 +30,14 @@
 //! `clippy` alone writes nothing and fails naming each file that `--write`
 //! would write, which is what the rules hold every file to.
 //!
+//! `umbrella --write` writes the features, the dependencies and the
+//! re-exports of the umbrella crate again from the table and the
+//! components' manifests (`lunarlight_arch::umbrella::written`), below the
+//! line each file keeps what is its own above, and prints each file it
+//! wrote, or that it wrote none. `umbrella` alone writes nothing and fails
+//! naming each file that `--write` would write, which is what the rules
+//! hold both files to.
+//!
 //! `versions` prints every place a version is written by hand
 //! (`lunarlight_arch::versions`), its file, line and version apart by a
 //! tab, which the release writes the next version into.
@@ -40,6 +48,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::ExitCode;
 
+use lunarlight_arch::umbrella::written;
 use lunarlight_arch::{Workspace, affected, clippy, kinds, readmes, table, versions};
 
 /// The README of the crate in `directory`, as its crate doc gives it, or
@@ -109,6 +118,23 @@ fn configs(write: bool) -> Result<String, String> {
     answer.map_err(|error| error.to_string())
 }
 
+/// The manifest and the library of each whole carrier of the workspace the
+/// binary is started in, written again where `write` is asked: each file
+/// written, a file to a line, or that none was. Asked without `write`,
+/// nothing is written or said, and a file that would be written is named
+/// as the reason it fails.
+fn umbrellas(write: bool) -> Result<String, String> {
+    let workspace =
+        Workspace::read_every(Path::new("."), &table::TABLE).map_err(|error| error.to_string())?;
+    let (table, carriers) = (&table::TABLE, &table::CARRIERS);
+    let answer = if write {
+        written::write(table, &workspace, carriers).map(|wrote| written::said(&wrote))
+    } else {
+        written::check(table, &workspace, carriers).map(|()| String::new())
+    };
+    answer.map_err(|error| error.to_string())
+}
+
 /// Each of Moth's hosts and the target it runs on, a pair to a line.
 fn hosts() -> String {
     table::TARGETS
@@ -138,6 +164,8 @@ fn main() -> ExitCode {
         (Some("vector-schema"), Some(component)) => Some(vector_schema(component)),
         (Some("clippy"), None) => Some(configs(false)),
         (Some("clippy"), Some("--write")) => Some(configs(true)),
+        (Some("umbrella"), None) => Some(umbrellas(false)),
+        (Some("umbrella"), Some("--write")) => Some(umbrellas(true)),
         (Some("affected"), None) => Some(reach()),
         (Some("hosts"), None) => Some(Ok(hosts())),
         (Some("versions"), None) => Some(stated()),
@@ -173,7 +201,7 @@ fn main() -> ExitCode {
             }
         },
         _ => {
-            let usage = "usage: lunarlight-arch <core|engines|js|hosts|standalone|affected|versions|clippy [--write]|readme <crate directory>|vector-schema <component>>\n";
+            let usage = "usage: lunarlight-arch <core|engines|js|hosts|standalone|affected|versions|clippy [--write]|umbrella [--write]|readme <crate directory>|vector-schema <component>>\n";
             // Nothing is left to do when the usage itself cannot be written.
             let _ = std::io::stderr().write_all(usage.as_bytes());
             return ExitCode::from(2);
