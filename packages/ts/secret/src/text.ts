@@ -190,20 +190,56 @@ inspectedAsRedacted(SecretText);
  *
  * It is for a text that was never held in pieces, such as a client's account of a failure that
  * quotes the URL it failed on, or a recording of what was sent: the secrets known to be in it are
- * found again by their values. The longest is taken out first, counted in bytes of UTF-8 as Rust
- * counts it, so a secret that holds another is taken out whole, and not left in pieces around the
- * shorter one; of two as long, the one handed over first. A secret whose value is empty stands
- * everywhere and in nothing, and is passed over. What `standIn` answers is written as it is, with
- * no `$` in it read as a pattern.
+ * found again by their values. A secret whose value is empty stands everywhere and in nothing, and
+ * is passed over.
+ *
+ * Where values overlap in the text, two secrets or one secret twice, the run they cover together is
+ * taken out whole as one stand-in, so no end of either is left in clear. It is the stand-in of the
+ * longest of them, counted in bytes of UTF-8 as Rust counts it, so a secret that holds another is
+ * named as itself; of two as long, the one handed over first. Values that only touch are each taken
+ * out on their own.
+ *
+ * The text is read once, a code point at a time as Rust reads it, and what `standIn` answers is
+ * written as it is, with no `$` in it read as a pattern, and never read again: a value that stands
+ * in a stand-in, such as `E` in `[REDACTED]`, is not taken out of it.
  */
 export function withoutSecrets(
     text: string,
     secrets: Iterable<Secret>,
     standIn: (secret: Secret) => string,
 ): string {
-    return [...secrets]
+    const sorted = [...secrets]
         .filter((secret) => secret.expose() !== '')
         .map((secret) => ({ secret, bytes: byteLength(secret.expose()) }))
         .sort((one, other) => other.bytes - one.bytes)
-        .reduce((said, { secret }) => said.split(secret.expose()).join(standIn(secret)), text);
+        .map(({ secret }) => secret);
+    // The stand-in of the secret at `rank` in `sorted`, which is always one of them.
+    const standing = (rank: number): string =>
+        sorted
+            .slice(rank, rank + 1)
+            .map((secret) => standIn(secret))
+            .join('');
+    let said = '';
+    // The run being taken out: where it ends, and the place in `sorted` of the one it stands in
+    // for.
+    let open: { end: number; rank: number } | undefined;
+    let at = 0;
+    for (const character of text) {
+        if (open !== undefined && at >= open.end) {
+            said += standing(open.rank);
+            open = undefined;
+        }
+        // Sorted longest first, the first value that starts here reaches furthest and is the one
+        // to name.
+        const rank = sorted.findIndex((secret) => text.startsWith(secret.expose(), at));
+        const secret = sorted[rank];
+        if (secret === undefined) {
+            said += open === undefined ? character : '';
+        } else {
+            const end = Math.max(open?.end ?? 0, at + secret.expose().length);
+            open = { end, rank: Math.min(open?.rank ?? rank, rank) };
+        }
+        at += character.length;
+    }
+    return open === undefined ? said : said + standing(open.rank);
 }

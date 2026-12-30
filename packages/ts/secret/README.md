@@ -28,8 +28,8 @@ await connect(url.expose()); // the one place the password is written out
   secrets and `holdsSecret()` says whether it has any.
 - `withoutSecrets` takes the values of known secrets out of a text that was
   never held in pieces, such as a client's account of a failure that quotes
-  the URL it failed on, the longest first, with what its caller writes for
-  each in its place.
+  the URL it failed on, with what its caller writes for each in its place.
+  Values that overlap are taken out as one run, named by the longest.
 - `Secrets` is the port a component asks for a secret by name through, an
   interface alone: each host writes its own over what it has.
 - `secret.onlyTo(['api.example'])` binds a secret to the only hosts it may
