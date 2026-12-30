@@ -50,7 +50,8 @@ lunarlight-crypto = { workspace = true, optional = true }
 # A file's URI and the directory it is resolved against are percent-encoded
 # by the one encoder, as every other part of a URL is.
 lunarlight-encoding = { workspace = true, optional = true }
-lunarlight-forge = { workspace = true, optional = true }
+# An annotation of a check run is the forge's CI family's.
+lunarlight-forge = { workspace = true, optional = true, features = ["ci"] }
 # An application's own object is read as a stranger's object is, one JSON
 # object with each key once, within bounds, before a report keeps it.
 lunarlight-json.workspace = true
