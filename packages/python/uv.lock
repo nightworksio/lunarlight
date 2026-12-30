@@ -12,6 +12,7 @@ members = [
     "lunarlight-cloudevents",
     "lunarlight-doctor",
     "lunarlight-egress",
+    "lunarlight-hls",
     "lunarlight-http",
     "lunarlight-locale",
     "lunarlight-messageformat",
@@ -280,6 +281,21 @@ requires-dist = [
 name = "lunarlight-egress"
 version = "0.0.0"
 source = { editable = "egress" }
+dependencies = [
+    { name = "lunarlight-native" },
+    { name = "lunarlight-secret" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "lunarlight-native", directory = "../../bindings/python" },
+    { name = "lunarlight-secret", editable = "secret" },
+]
+
+[[package]]
+name = "lunarlight-hls"
+version = "0.0.0"
+source = { editable = "hls" }
 dependencies = [
     { name = "lunarlight-native" },
     { name = "lunarlight-secret" },

@@ -15,6 +15,7 @@ PACKAGES = (
     "cloudevents",
     "doctor",
     "egress",
+    "hls",
     "http",
     "locale",
     "messageformat",
