@@ -500,8 +500,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // bytes a string's places are at, the line end a file keeps and a line's indentation. Raised near
     // 500 for the characters XML's names are made of and where each part of an element is written.
     // Raised for the JSON object in which no name is written twice. Raised near 500 for a reader of
-    // JSON of its own, which reads a document once.
-    shared: 10_100,
+    // JSON of its own, which reads a document once. Raised for a list grown, its largest and
+    // smallest number and the text of its code points, an item at a time.
+    shared: 10_300,
     // The keys a shortcut is, read, written and held against each other, who keeps them already, the
     // list with its scopes and the sequence under way, and the words of each key and punctuation
     // mark for the help, near 900 of it. Raised for what the number pad's signs and the keys a
