@@ -371,21 +371,37 @@
       "worker-src",
       "manifest-src",
       "base-uri",
-      "form-action"
+      "form-action",
+      "frame-ancestors"
     ],
     "HSTS_SECONDS": 31536000,
+    "OPENERS": [
+      "same-origin",
+      "same-origin-allow-popups",
+      "noopener-allow-popups",
+      "unsafe-none"
+    ],
     "PARTS": [
       "csp",
       "hsts",
       "nosniff",
       "referrer",
-      "framing"
+      "framing",
+      "opener",
+      "resource",
+      "permissions",
+      "reporting"
     ],
     "REFERRERS": [
       "no-referrer",
       "same-origin",
       "strict-origin",
       "strict-origin-when-cross-origin"
+    ],
+    "RESOURCES": [
+      "same-origin",
+      "same-site",
+      "cross-origin"
     ]
   },
   "SESSION": {

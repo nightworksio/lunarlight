@@ -170,7 +170,12 @@ What is here:
   Content-Security-Policy written from typed parts (`csp`), with a
   `Nonce` for one answer, `Strict-Transport-Security` over
   TLS alone, `nosniff`, a `Referrer` policy and who may frame a page,
-  each on until it is left out by its name.
+  each on until it is left out by its name; and, where the caller says
+  them, an `OpenerPolicy`, a `ResourcePolicy`, `Permissions-Policy` and
+  `Reporting-Endpoints`.
+- A policy may also ask a page's `http://` addresses over TLS, require
+  Trusted Types, name the policies a page may make and report to a
+  group, and a source may be a SHA-256, SHA-384 or SHA-512 digest.
 - What a limit allows and what a client has left of one, written in the
   fields of the IETF draft that `quota::DRAFT` names (`quota`).
 - A `Retirement`: a route's `Deprecation`, its `Sunset`, and the links

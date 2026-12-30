@@ -305,7 +305,7 @@ pub use refusal::Refusal;
 pub use request::{Request, WithBody};
 pub use response::Response;
 pub use retirement::{Retirement, RetirementError};
-pub use security::{Referrer, SecurityHeaders, SecurityPart};
+pub use security::{OpenerPolicy, Referrer, ResourcePolicy, SecurityHeaders, SecurityPart};
 pub use service_answer::ServiceAnswer;
 pub use session::{Session, SessionError, SessionKind, Signed};
 pub use target::{Target, TargetError, TargetKind};

@@ -436,13 +436,21 @@
 //! a source is a word, `self`, `https`, `data`, `blob`, `nonce`,
 //! `strict-dynamic`, `wasm-unsafe-eval`, `unsafe-inline` or `unsafe-eval`,
 //! or an object of a `host`, with a `port` or none, of a name every host
-//! `under` it is let in by, or of a digest, `sha256`, in hexadecimal.
-//! `hsts` is `{ "max_age", "subdomains" }`, in seconds; `referrer` a
-//! policy; `framing` who may frame a page, nobody where it is empty,
-//! `self`, or hosts; and `without` the names of the parts left out, last.
-//! `nonce` is the 16 bytes of the answer's nonce in hexadecimal, and
-//! `encrypted` whether the client's connection is over TLS. `expect` is
-//! `{ "ok": [[name, value], …] }`, each header in order.
+//! `under` it is let in by, or of a digest, `sha256`, `sha384` or
+//! `sha512`, in hexadecimal. A directive may instead be
+//! `upgrade-insecure-requests` or `require-trusted-types-for`, of no
+//! sources, `trusted-types`, of the names of the policies a page may make,
+//! or `report-to`, of the one group it reports to. `hsts` is `{ "max_age",
+//! "subdomains" }`, in seconds; `referrer` a policy; `framing` who may
+//! frame a page, nobody where it is empty, `self`, or hosts; `opener` and
+//! `resource` a policy each; `permissions` each feature and who may use
+//! it, `*` for anyone or a list, empty for nobody and otherwise `self` and
+//! the hosts besides; `reporting` each group and the URL of its endpoint;
+//! and `without` the names of the parts left out, last. `nonce` is the 16
+//! bytes of the answer's nonce in hexadecimal, and `encrypted` whether the
+//! client's connection is over TLS. `expect` is `{ "ok": [[name, value],
+//! …] }`, each header in order, or `{ "error": "name" }` where a name it
+//! gives is held to a grammar it breaks.
 //!
 //! A case of `quota/policy/` or `quota/standing/` has `limits` in its
 //! `input`, each `{ "name", "count", "window" }`: its name, what it allows

@@ -23,7 +23,7 @@ use crate::percent::PercentKind;
 use crate::proxy::{self, Forwarding};
 use crate::quota;
 use crate::range::{self, ByteRangeKind, PartKind};
-use crate::security::{self, Referrer, SecurityPart};
+use crate::security::{self, OpenerPolicy, Referrer, ResourcePolicy, SecurityPart};
 use crate::structured::{self, StructuredError};
 use crate::template::{self, FillError, TemplateError};
 use crate::{
@@ -350,7 +350,8 @@ fn conditional() -> Value {
 
 /// How long a browser asks for a site over TLS alone unless told another,
 /// and the names of a policy's directives, of the parts of the security
-/// headers and of the referrer policies.
+/// headers, of the referrer policies, of the opener policies and of the
+/// resource policies.
 fn security() -> Value {
     let directives = every!(
         Directive: DefaultSrc,
@@ -366,9 +367,30 @@ fn security() -> Value {
         ManifestSrc,
         BaseUri,
         FormAction,
+        FrameAncestors,
     )
     .map(Directive::name);
-    let parts = every!(SecurityPart: Csp, Hsts, Nosniff, Referrer, Framing).map(SecurityPart::name);
+    let parts = every!(
+        SecurityPart: Csp,
+        Hsts,
+        Nosniff,
+        Referrer,
+        Framing,
+        Opener,
+        Resource,
+        Permissions,
+        Reporting,
+    )
+    .map(SecurityPart::name);
+    let openers = every!(
+        OpenerPolicy: SameOrigin,
+        SameOriginAllowPopups,
+        NoopenerAllowPopups,
+        UnsafeNone,
+    )
+    .map(OpenerPolicy::name);
+    let resources =
+        every!(ResourcePolicy: SameOrigin, SameSite, CrossOrigin).map(ResourcePolicy::name);
     let referrers = every!(
         Referrer: NoReferrer,
         SameOrigin,
@@ -379,8 +401,10 @@ fn security() -> Value {
     json!({
         "DIRECTIVES": directives,
         "HSTS_SECONDS": security::HSTS_SECONDS,
+        "OPENERS": openers,
         "PARTS": parts,
         "REFERRERS": referrers,
+        "RESOURCES": resources,
     })
 }
 
