@@ -122,7 +122,21 @@ impl Tools {
         variables: &[(&str, &OsStr)],
     ) -> Option<Ran> {
         let file = self.find(program)?;
-        let started = Command::new(&file)
+        Some(
+            self.ran(&file, arguments, variables)
+                .unwrap_or_else(|error| self.unrun(&file, &error)),
+        )
+    }
+
+    /// How `file` ended, run with `arguments` and `variables`, or why it
+    /// could not be started, read to its end or waited for.
+    fn ran<S: AsRef<OsStr>>(
+        &self,
+        file: &Path,
+        arguments: &[S],
+        variables: &[(&str, &OsStr)],
+    ) -> std::io::Result<Ran> {
+        let mut child = Command::new(file)
             .args(arguments)
             .current_dir(&self.directory)
             .env("PATH", &self.variable)
@@ -130,47 +144,35 @@ impl Tools {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .spawn();
-        let mut child = match started {
-            Ok(child) => child,
-            Err(error) => return Some(self.unrun(&file, "could not be started", &error)),
-        };
+            .spawn()?;
         let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
         let (out, err) = std::thread::scope(|scope| {
             let err = scope.spawn(move || Stream::read(stderr, 0));
             let out = Stream::read(stdout, MOST_ANSWER);
-            let err = err.join().unwrap_or_else(|_| {
-                Err(std::io::Error::other(
-                    "the reader of its standard error stopped",
-                ))
-            });
-            (out, err)
+            let stopped = std::io::Error::other("the reader of its standard error stopped");
+            (out, err.join().unwrap_or(Err(stopped)))
         });
         // Its streams are closed once read, so a tool still writing to one
         // ends, and is waited for.
-        let ended = child.wait();
-        Some(match (out, err, ended) {
-            (Ok(out), Ok(err), Ok(status)) => Ran {
-                passed: status.success(),
-                output: self.shown(
-                    &String::from_utf8_lossy(out.tail()),
-                    &String::from_utf8_lossy(err.tail()),
-                ),
-                answer: out
-                    .whole()
-                    .map(|whole| String::from_utf8_lossy(whole).into_owned()),
-            },
-            (Err(error), _, _) | (_, Err(error), _) | (_, _, Err(error)) => {
-                self.unrun(&file, "could not be read to its end", &error)
-            }
+        let status = child.wait()?;
+        let (out, err) = (out?, err?);
+        Ok(Ran {
+            passed: status.success(),
+            output: self.shown(
+                &String::from_utf8_lossy(out.tail()),
+                &String::from_utf8_lossy(err.tail()),
+            ),
+            answer: out
+                .whole()
+                .map(|whole| String::from_utf8_lossy(whole).into_owned()),
         })
     }
 
-    /// A run of `file` that failed as `what` says, for `error`.
-    fn unrun(&self, file: &Path, what: &str, error: &std::io::Error) -> Ran {
+    /// A run of `file` that could not be made, for `error`.
+    fn unrun(&self, file: &Path, error: &std::io::Error) -> Ran {
         Ran {
             passed: false,
-            output: self.shown(&format!("{} {what}: {error}", file.display()), ""),
+            output: self.shown(&format!("{} could not be run: {error}", file.display()), ""),
             answer: None,
         }
     }
