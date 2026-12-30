@@ -85,6 +85,9 @@ lunarlight-merge = { path = "../crates/lunarlight-merge" }
 lunarlight-messageformat = { path = "../crates/lunarlight-messageformat", features = ["dates", "lists", "numbers"] }
 lunarlight-oauth = { path = "../crates/lunarlight-oauth" }
 lunarlight-oci = { path = "../crates/lunarlight-oci" }
+# The rules an ID token is held to, which openid_check fuzzes and
+# webhook_verify checks tokens with.
+lunarlight-openid = { path = "../crates/lunarlight-openid" }
 # How a target polls a future once, where its implementations answer at once.
 lunarlight-port = { path = "../crates/lunarlight-port" }
 lunarlight-prose = { path = "../crates/lunarlight-prose" }
@@ -124,8 +127,8 @@ lunarlight-units = { path = "../crates/lunarlight-units" }
 # egress to and the host target holds a host name to.
 lunarlight-url = { path = "../crates/lunarlight-url" }
 lunarlight-version = { path = "../crates/lunarlight-version" }
-# The rules an ID token is held to, which webhook_verify checks tokens with,
-# and the signer chat_inbox signs the deliveries it reads with.
+# The Bot Framework's token and the signer chat_inbox reads and signs its
+# deliveries with.
 lunarlight-webhook = { path = "../crates/lunarlight-webhook", features = ["id-token", "sign"] }
 lunarlight-webauthn = { path = "../crates/lunarlight-webauthn" }
 lunarlight-webpush = { path = "../crates/lunarlight-webpush" }
@@ -252,8 +255,8 @@ doc = false
 bench = false
 
 [[bin]]
-name = "webhook_id_token"
-path = "fuzz_targets/webhook_id_token.rs"
+name = "openid_check"
+path = "fuzz_targets/openid_check.rs"
 test = false
 doc = false
 bench = false

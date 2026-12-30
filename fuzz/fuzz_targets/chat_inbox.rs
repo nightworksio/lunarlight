@@ -40,9 +40,10 @@ use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_gateway::discord::{Dispatch, Effect, Identify, Session, Settings};
 use lunarlight_gateway::slack::{self, Envelope, Link};
 use lunarlight_http::{Headers, Response};
+use lunarlight_openid::IdToken;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeRandom, StoppedClock, answered};
-use lunarlight_webhook::openid::{BotFramework, FEWEST_RSA_BITS, IdToken};
+use lunarlight_webhook::openid::{BotFramework, FEWEST_RSA_BITS};
 use lunarlight_webhook::{
     Key, Keys, Outgoing, Scheme, SendingKey, Verified, sign, vendors, verify,
 };
@@ -122,7 +123,7 @@ fn vouched_for(body: &[u8]) -> [Verified; 3] {
         &presented,
         body,
         &keys,
-        &FakeClock::at(now),
+        &StoppedClock::at(now),
     ))
     .expect("the homeserver's token is presented");
     [

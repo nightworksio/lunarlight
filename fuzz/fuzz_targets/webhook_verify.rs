@@ -28,9 +28,9 @@ use libfuzzer_sys::fuzz_target;
 use lunarlight_crypto::JwkSet;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
+use lunarlight_openid::Rules;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{StoppedClock, answered};
-use lunarlight_webhook::openid::Rules;
 use lunarlight_webhook::{Key, Keys, ProofKind, Sent, vendors, verify, verify_sent};
 
 /// More headers than a delivery of any vendor carries.

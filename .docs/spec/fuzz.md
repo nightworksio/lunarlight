@@ -15,7 +15,7 @@ This is what each target holds:
   in order and within the text.
 - Every `statement` reader.
 - `webhook::verify` over every vendor of the catalogue in one target.
-- `webhook_id_token`: a token the target signed held by `openid`'s rules to
+- `openid_check`: a token the target signed held by `openid`'s rules to
   every rule, the screen with no key taking every token the check takes, and
   one checked against another key of the same name refused.
 - `egress::outward::literal`.
