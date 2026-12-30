@@ -38,7 +38,9 @@ its facts by a tool, and the tools are Rust.
 2. **A component is Rust only where its callers are Rust tools, or where
    the other language has its own.** `facts` and `markdown` serve tools
    that read and change files. `lines` and `xml` are what those tools read
-   with, and PHP and TypeScript have readers of XML of their own. `json`
+   with, and PHP and TypeScript have readers of XML of their own. `xml`'s
+   reader of HTML reaches TypeScript, as the reader `jsonld`'s package
+   finds a page's blocks with. `json`
    reaches them because a reply from another service is read alike in
    every language, and TypeScript edits a file in place as Rust does, so
    that an editor's buffer and a tool agree on every byte; the canonical
@@ -70,8 +72,8 @@ its facts by a tool, and the tools are Rust.
 
 4. **A Rust-only component still has vectors,** in `vectors/<component>/`,
    wherever its answers are data. They hold the answers the extension or a
-   twin would give, so either starts from them. `xml` has none: the engines that read XML
-   hold its answers in their own.
+   twin would give, so either starts from them. `xml`'s are of HTML: what
+   `HtmlEscape` writes, and what a page says read as HTML.
 
 5. **What takes a Rust-only component to another language is a caller.**
    When an application in PHP or TypeScript needs the answer at run time,
