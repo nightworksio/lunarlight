@@ -159,7 +159,7 @@ test.each([
     ],
     [
         messages.kindTopOrigin(),
-        'the page the frame ran in is not one of the configured top origins',
+        'the browser does not name the page the frame ran in, or it is not one of the configured top origins',
         'webauthn.kind.top_origin',
         {},
     ],

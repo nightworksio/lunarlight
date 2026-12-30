@@ -135,6 +135,7 @@ export type {
     Format,
     Keystore,
     Roots,
+    UnnamedTop,
     Unrooted,
     UserVerification,
 } from './settings.ts';
