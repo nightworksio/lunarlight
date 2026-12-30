@@ -149,6 +149,10 @@ wakes itself, as one that yields does, goes on, and one that waits unwoken
 waits for something nothing here will ever wake. Work after an answer that
 does is cut, with a line on the standard error.
 
+The work a handler leaves through a `Leave` is started among the work
+after its answer, and cut at its deadline. Each piece the run's end leaves
+undone is named in a line of its own, and told so before the run ends.
+
 ## What is answered in the application's place
 
 Each with its status alone, as `lunarlight_moth::Unserved` says every

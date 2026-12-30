@@ -80,6 +80,31 @@ impl<C: Send + Sync + 'static> Answered<C> {
         Some(self.app.host_line(Level::Error, &line))
     }
 
+    /// Names each piece of work a handler left that the run's end leaves
+    /// undone, as the work after its answer was cut where it waited, and
+    /// tells each so, now, as the run ends with its request: the lines that
+    /// say so, none where every piece was done.
+    pub(crate) fn unfinished(&self) -> Vec<Line> {
+        let unfinished = self.app.undone();
+        let mut lines: Vec<Line> = unfinished
+            .names()
+            .iter()
+            .map(|name| {
+                let line = said(format_args!(
+                    "the work `{name}` a handler left was not done"
+                ));
+                self.app.host_line(Level::Warning, &line)
+            })
+            .collect();
+        if let Some(Err(stalled)) = unfinished.telling().map(run) {
+            let line = said(format_args!(
+                "telling the work handlers left that it was not done was cut: {stalled}"
+            ));
+            lines.push(self.app.host_line(Level::Error, &line));
+        }
+        lines
+    }
+
     /// Hands over a batch of the queue the service keeps, once the answer is
     /// sent, and answers the line to write of it.
     pub(crate) fn polled(&self) -> Option<Line> {

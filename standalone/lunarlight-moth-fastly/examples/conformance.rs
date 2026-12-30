@@ -30,7 +30,7 @@ mod service {
         let limiter = Limiter::new(kv()?, SystemClock, vec!["limits".to_owned()]);
         let receipts = vec!["receipts".to_owned()];
         let once = Once::new(kv()?, SystemClock, SystemRandom, receipts);
-        let app = conformance::application(limiter, once)?;
+        let app = conformance::later(conformance::application(limiter, once)?)?;
         let bucket = Bucket {
             name: "notes".to_owned(),
             region: "eu-west-1".to_owned(),

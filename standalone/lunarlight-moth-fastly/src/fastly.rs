@@ -85,7 +85,9 @@ where
     }
     // The answer is sent, and the run ends once this returns, so the work
     // no request waits for is done now.
-    for line in answered.worked().into_iter().chain(answered.polled()) {
+    let worked = answered.worked().into_iter();
+    let lines = worked.chain(answered.unfinished()).chain(answered.polled());
+    for line in lines {
         line.write_to(std::io::stderr());
     }
 }

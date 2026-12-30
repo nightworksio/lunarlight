@@ -6,7 +6,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use http::Method;
 use http::header::{CONTENT_LENGTH, CONTENT_TYPE};
-use lunarlight_moth::{After, AnswerStream, Body, Feature, Limits, RouteError, conformance};
+use lunarlight_moth::{
+    After, AnswerStream, Body, Feature, Later, Leave, Limits, Refusal, RouteError, conformance,
+};
 use lunarlight_port::Boxed;
 use lunarlight_rand::SystemRandom;
 
@@ -371,6 +373,34 @@ fn work_after_an_answer_that_waits_is_cut_and_said() {
         "error lunarlight-moth-fastly: the work after an answer was cut: it waited for something that nothing here wakes"
     );
     assert!(!done.load(Ordering::SeqCst));
+}
+
+/// Leaves work that waits for what never comes.
+async fn stuck(leave: Leave) -> Result<&'static str, Refusal> {
+    leave
+        .place()?
+        .leave("stuck", future::pending(), |_| async {});
+    Ok("left")
+}
+
+#[test]
+fn the_work_a_handler_left_that_the_run_s_end_leaves_undone_is_named_once() {
+    let built = app().map(|app| app.later(Later::new(std::num::NonZeroUsize::MIN)));
+    let built = built.and_then(|app| app.post("/stuck", stuck));
+    let url = "https://notes.example/stuck";
+    let answered = respond(built, SystemRandom, received(&Method::POST, url, &[], NONE)).unwrap();
+    assert_eq!(answered.response.body(), b"left");
+    assert!(answered.worked().is_some(), "the work waits, and is cut");
+    let lines: Vec<String> = answered
+        .unfinished()
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        lines,
+        ["warning lunarlight-moth-fastly: the work `stuck` a handler left was not done"]
+    );
+    assert!(answered.unfinished().is_empty(), "each is named once");
 }
 
 #[test]
