@@ -101,8 +101,9 @@ Two of the gates count in a way worth knowing before you meet them:
   `coverage.txt`.
 - **A mutant no test notices fails, and so does one whose tests time out.**
   Kill a survivor with a test. A mutant that cannot be noticed (it loops
-  for ever, or it is the same program) is skipped in
-  [`.cargo/mutants.toml`](.cargo/mutants.toml), with the reason beside it.
+  for ever, or it is the same program) is written out of the code: a loop
+  gets a bound its tests reach, disjoint bits are joined with `+`. No
+  mutant is skipped, in Rust or in TypeScript.
 
 Beside CI's gate:
 
