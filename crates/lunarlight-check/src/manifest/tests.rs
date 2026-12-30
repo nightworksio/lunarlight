@@ -41,7 +41,7 @@ fn a_pin_with_no_version_is_refused() {
     ] {
         assert_eq!(
             Manifest::parse(&manifest(&pin)),
-            Err(ManifestError::Pin {
+            Err(ManifestError::Incomplete {
                 tool: "zizmor".to_owned(),
                 lacks: VERSION
             }),
@@ -71,7 +71,7 @@ fn a_pin_with_no_digest_of_its_shape_is_refused() {
             Manifest::parse(&manifest(&format!(
                 r#"{{"version": "1", "sha256": "{digest}"}}"#
             ))),
-            Err(ManifestError::Pin {
+            Err(ManifestError::Incomplete {
                 tool: "zizmor".to_owned(),
                 lacks: SHA256
             }),
@@ -112,7 +112,7 @@ fn a_build_of_another_system_is_held_to_a_digest_of_its_own() {
     }
     assert_eq!(
         Manifest::parse(&pin("[]")),
-        Err(ManifestError::Pin {
+        Err(ManifestError::Incomplete {
             tool: "zizmor".to_owned(),
             lacks: PLATFORMS
         })
@@ -140,7 +140,7 @@ fn each_reason_is_written_for_a_person() {
         "the manifest has no `tools` object"
     );
     assert_eq!(
-        ManifestError::Pin {
+        ManifestError::Incomplete {
             tool: "zizmor".to_owned(),
             lacks: SHA256
         }
