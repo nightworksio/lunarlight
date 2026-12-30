@@ -10,13 +10,14 @@ import {
     MOST_PLACES,
     MOST_TEXT_BYTES,
     Places,
-    type Reason,
+    type Kind,
     STEP,
     UNITS,
     UNITS_OF,
     UnitsError,
     Written,
     meantSays,
+    says,
     bytesOf,
     read,
     write,
@@ -39,8 +40,8 @@ test("the bounds, the units and each kind's words are the Rust crate's", () => {
         PLACES: Places.ONE.get(),
     });
     expect(units).toEqual(UNITS.map((unit) => [unit, bytesOf(unit).toString()]));
-    expect(kinds).toEqual(KINDS);
-    expect(new UnitsError('ambiguous').message).toBe(KINDS[6]?.[1]);
+    expect(kinds).toEqual(KINDS.map((kind) => [kind, says(kind)]));
+    expect(new UnitsError('ambiguous').message).toBe(says('ambiguous'));
 });
 
 test('each unit is its step times the one before', () => {
@@ -150,7 +151,7 @@ test('a size is a number and a unit by its symbol, to the nearest byte', () => {
 });
 
 test('a text that is no size is refused, saying why', () => {
-    const cases: [string, Bare, Reason][] = [
+    const cases: [string, Bare, Kind][] = [
         [`${' '.repeat(61)}1 kB`, 'refused', 'too_long'],
         [`${'é'.repeat(31)}1 kB`, 'refused', 'too_long'],
         [`${'é'.repeat(30)}1 kB`, 'refused', 'number'],
@@ -213,7 +214,7 @@ test('a unit that is a slip of a symbol is refused with it', () => {
             expect([refused.kind, refused.meant, refused.message], text).toEqual([
                 'unit',
                 meant,
-                `${KINDS[5]?.[1] ?? ''}; did you mean \`${meant}\`?`,
+                `${says('unit')}; did you mean \`${meant}\`?`,
             ]);
         }
     }

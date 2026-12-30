@@ -1,4 +1,4 @@
-// Why a text is not a size, by the name each reason has in every language, and the words the Rust
+// Why a text is not a size, by the name each kind has in every language, and the words the Rust
 // crate says it in.
 
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
@@ -6,7 +6,7 @@ import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import * as messages from './messages.ts';
 
 /** Why a text is not a size. */
-export type Reason =
+export type Kind =
     | 'empty'
     | 'too_long'
     | 'number'
@@ -16,8 +16,8 @@ export type Reason =
     | 'ambiguous'
     | 'too_large';
 
-/** What each reason says, in the order the Rust crate declares them. */
-const SAID: Readonly<Record<Reason, () => Message>> = {
+/** What each kind says, in the order the Rust crate declares them. */
+const SAID: Readonly<Record<Kind, () => Message>> = {
     empty: messages.sizeEmpty,
     too_long: messages.sizeTooLong,
     number: messages.sizeNumber,
@@ -28,10 +28,13 @@ const SAID: Readonly<Record<Reason, () => Message>> = {
     too_large: messages.sizeTooLarge,
 };
 
-/** Every reason, in the order the Rust crate declares them, with what it says. */
-export const KINDS: readonly (readonly [Reason, string])[] = (Object.keys(SAID) as Reason[]).map(
-    (kind) => [kind, SAID[kind]().english],
-);
+/** Every kind, in the order the Rust crate declares them. */
+export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
+
+/** What `kind` says, without the symbol it may have meant. */
+export function says(kind: Kind): string {
+    return SAID[kind]().english;
+}
 
 /**
  * Why a text is not a size: the kind of fault and nothing else, so it may be printed wherever the
@@ -41,8 +44,8 @@ export class UnitsError extends Error implements Says {
     override readonly name = 'UnitsError';
     /** What it says, in no language. */
     readonly said: Said;
-    /** The reason's name, the same in every language. */
-    readonly kind: Reason;
+    /** The kind's name, the same in every language. */
+    readonly kind: Kind;
     /**
      * Where a unit there is not is a slip of a symbol, as `MBB` is of `MB`, that symbol. It is one of
      * the units' own symbols, so the error still holds nothing of the text.
@@ -50,7 +53,7 @@ export class UnitsError extends Error implements Says {
     readonly meant: string | undefined;
 
     /** @internal */
-    constructor(kind: Reason, meant?: string) {
+    constructor(kind: Kind, meant?: string) {
         const what = SAID[kind]();
         const message = meant === undefined ? what : messages.meant(what, meant);
         super(message.english);
