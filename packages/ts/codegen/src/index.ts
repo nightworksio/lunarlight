@@ -2,8 +2,8 @@
  * What a code generator writes for each language it writes, as the Rust crate `lunarlight-codegen`
  * writes it, for Rust, TypeScript, PHP and Python:
  *
- * - {@link words} and {@link cased}, which are `@nightworksio/lunarlight-named`'s: a name split into
- *   words and joined in any {@link Casing}, by one rule for acronyms and digits.
+ * - {@link cased}, which is `@nightworksio/lunarlight-named`'s, beside its `words`: a name split
+ *   into words and joined in any {@link Casing}, by one rule for acronyms and digits.
  * - {@link reserved}, {@link isReserved}, {@link unreserved} and {@link identifier}: the words a
  *   name cannot be in each {@link Place}, each list cited, and a name kept clear of them.
  * - {@link Scope}: the names of one scope, each of its own. A name that is taken is numbered as the
@@ -29,7 +29,7 @@
  *   of it is held in.
  */
 
-export { CASINGS, type Casing, cased, words } from '@nightworksio/lunarlight-named';
+export { CASINGS, type Casing, cased } from '@nightworksio/lunarlight-named';
 
 export { inert, span } from './doc.ts';
 export { HalfCharacter, type Language, LANGUAGES } from './escape.ts';
