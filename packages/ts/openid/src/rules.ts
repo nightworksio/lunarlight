@@ -194,7 +194,7 @@ export class IdToken {
      */
     readonly id: string;
     /**
-     * The last instant it is accepted: its `exp` with the leeway, and the last instant there is
+     * The instant it stops being accepted: its `exp` with the leeway, and the last instant there is
      * for one that expires past it.
      */
     readonly until: Date;
