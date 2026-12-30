@@ -288,8 +288,8 @@ moth features .0 moth-sql · moth-queue · moth-workflow · moth-webhook
                  moth-auth · moth-otel · moth-contract · moth-files · moth-spa
                  moth-locale · moth-mcp
 moth shared  moth-wasi-http
-moth hosts   moth-tokio · moth-workers · moth-spin · moth-fastly · moth-lambda
-             moth-cli
+moth hosts   moth-tokio · moth-workers · moth-wasi · moth-spin · moth-fastly
+             moth-lambda · moth-cli
 moth derive  moth-derive
 umbrella     lunarlight
 bindings     .0 bridge
@@ -639,8 +639,9 @@ JVM, and TypeScript and Workers.
 
 Moth is an application framework made of the components: an application
 declared once, its routes, jobs, queues, webhooks, commands, ports and
-config, runs natively, on Cloudflare Workers, on Spin, on Fastly Compute
-and on AWS Lambda. It is optional, and written in Rust only.
+config, runs natively, on Cloudflare Workers, on any host of `wasi:http`
+components, on Spin, on Fastly Compute and on AWS Lambda. It is optional,
+and written in Rust only.
 
 Its core and its feature crates keep the kit's rules, building for both
 wasm32 targets with no runtime; only its host crates, and the crates the

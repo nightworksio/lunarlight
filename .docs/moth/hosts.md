@@ -12,6 +12,7 @@ On any other runtime, write [a host of your own](own-host.md).
 |---|---|---|---|---|---|
 | a native process, `moth-tokio` | Postgres or SQLite | Postgres, SQLite | a table in the database | a timer | yes |
 | Cloudflare Workers, `moth-workers` | D1, a Durable Object | D1 | Workers Queues | a cron trigger | in the isolate, and in a Durable Object |
+| any host of `wasi:http`, `moth-wasi` | none | none | none | none | no |
 | Spin, `moth-spin` | Spin's key-value store | Spin's SQLite, or Postgres | a table, polled at each cron tick | Spin's cron trigger | no |
 | Fastly Compute, `moth-fastly` | a Fastly KV store, not for sign-in | none | [one it keeps itself](queues.md#a-queue-without-a-database) | none | no |
 | AWS Lambda, `moth-lambda` | DynamoDB | none | SQS | an EventBridge rule or schedule | no |
@@ -283,6 +284,36 @@ what writes it next. A reply the Worker cannot read is `Uncalled::Unread`: the
 object did the work, so asking again may do it twice. A failure the Worker does
 not know is `Uncalled::Unknown`: the object did not do the work.
 
+## Any host of `wasi:http`
+
+[`lunarlight-moth-wasi`](../../crates/lunarlight-moth-wasi/README.md)
+runs the application as a component of `wasi:http` and nothing more, as
+`wasmtime serve` runs one. The host makes an instance for each request, so
+`export!` builds the application each time:
+
+<!-- from: crates/lunarlight-moth-wasi/src/lib.rs -->
+
+```rust
+use lunarlight_moth::{App, RouteError};
+use lunarlight_moth_wasi::Host;
+
+fn app(host: &Host) -> Result<App<()>, RouteError> {
+    App::new(()).log(host.log()).get("/hello", || async { "hello" })
+}
+
+lunarlight_moth_wasi::export!(app);
+```
+
+It has no database, no key-value store and no trigger, so an application
+with a job, a queue's consumer or a workflow does not start. It reads its
+environment through `Host::environment`, and a configuration where the host
+preopened it, as `wasmtime serve --dir` does. Outbound HTTP and files in a
+bucket of S3's go through the outgoing handler.
+
+The host names no client, so a rate limit by the client holds nobody. Once
+the answer is sent and its body finished, the work after it is done before
+the handler returns.
+
 ## Spin
 
 [`lunarlight-moth-spin`](../../crates/lunarlight-moth-spin/README.md)
@@ -410,10 +441,10 @@ A native process and Lambda unwind, so the application answers `500` and
 the next request finds everything as it was. A build with
 `panic = "abort"` ends the process.
 
-On Workers, Spin and Fastly a panic ends the instance, and the platform
-answers a `500` of its own. On Spin and Fastly each request has an instance
-to itself. A Workers isolate may go on with what the panic left in its
-memory.
+On Workers, a host of `wasi:http`, Spin and Fastly a panic ends the instance,
+and the platform answers a `500` of its own. On all but Workers each request
+has an instance to itself. A Workers isolate may go on with what the panic left
+in its memory.
 
 On each host, what the panic said is written through your redactor. To
 keep a panic hook of your own, build the application with

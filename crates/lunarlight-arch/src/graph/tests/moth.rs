@@ -196,6 +196,7 @@ fn a_crate_of_moth_names_only_the_outside_crates_its_row_lists() {
         ("lunarlight-moth-tokio", "hyper"),
         ("lunarlight-moth-tokio", "tokio"),
         ("lunarlight-moth-workers", "worker"),
+        ("lunarlight-moth-wasi", "wasip2"),
         ("lunarlight-moth-spin", "wasip2"),
         ("lunarlight-moth-spin", "wit-bindgen"),
         ("lunarlight-moth-fastly", "fastly"),

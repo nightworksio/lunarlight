@@ -2,8 +2,9 @@
 # Runs the tests that need a component host. An adapter for Spin builds
 # its suite into a component for wasm32-wasip2 and serves it with wasmtime,
 # through the interfaces Spin hosts too, in a test that is ignored unless it
-# is asked for. The WIT component is composed with one that answers every
-# vector through it, and the two are run.
+# is asked for. Moth's host of `wasi:http` alone is asked the hosts' suite
+# under `wasmtime serve`, the same way. The WIT component is composed with
+# one that answers every vector through it, and the two are run.
 #
 # The crates are the ones that hold a `tests/wasmtime.mjs`, the script such
 # a test hands to node, so the next adapter is run without being added here.

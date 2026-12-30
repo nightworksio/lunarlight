@@ -222,7 +222,7 @@ by a path, as the cases are the repository's.
 | `packs: false` | has a platform that packs its answers |
 | `streams: false` | hands over a request or an answer whole |
 | `files: false` | gives its application no files |
-| `clients: false` | is told no client's address, as `wasmtime serve` is not |
+| `clients: false` | is told no client's address, as `wasmtime serve` is not, which `moth-wasi`'s suite is asked under |
 | `leave: false` | cannot let go of a client that takes nothing; otherwise what `leaving` makes |
 
 A host told no address is asked what it answers without one. No `Peer` is

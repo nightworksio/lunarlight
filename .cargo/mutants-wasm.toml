@@ -133,14 +133,26 @@ files = [
 
 # What every host of `wasi:http` components does with a request: the
 # exchange of a request and its answer, its entry's panic line and the time a
-# client is waited for, which each host's suite asks of a component.
+# client is waited for, which the hosts' suite asks of moth-wasi's component
+# under `wasmtime serve`.
 [[crate]]
 package = "lunarlight-moth-wasi-http"
 tests = "wasmtime"
+test-packages = ["lunarlight-moth-wasi"]
 files = [
     "crates/lunarlight-moth-wasi-http/src/component.rs",
     "crates/lunarlight-moth-wasi-http/src/exchange.rs",
     "crates/lunarlight-moth-wasi-http/src/until.rs",
+]
+
+# Moth served by a component of `wasi:http` alone: its entry and the host,
+# which the hosts' suite asks under `wasmtime serve`.
+[[crate]]
+package = "lunarlight-moth-wasi"
+tests = "wasmtime"
+files = [
+    "crates/lunarlight-moth-wasi/src/component.rs",
+    "crates/lunarlight-moth-wasi/src/host.rs",
 ]
 
 # Moth served by a Spin component, and the host it reaches through Spin.

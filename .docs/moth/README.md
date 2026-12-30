@@ -10,6 +10,7 @@ and commands, and a host crate runs it.
 |---|---|---|
 | a native process | [`lunarlight-moth-tokio`](../../crates/lunarlight-moth-tokio/README.md) | `hyper` over `tokio`, Postgres or SQLite |
 | Cloudflare Workers | [`lunarlight-moth-workers`](../../crates/lunarlight-moth-workers/README.md) | D1, KV, R2, Queues, Workflows, Durable Objects |
+| any host of `wasi:http` | [`lunarlight-moth-wasi`](../../crates/lunarlight-moth-wasi/README.md) | its incoming handler alone, as `wasmtime serve` runs one |
 | Spin | [`lunarlight-moth-spin`](../../crates/lunarlight-moth-spin/README.md) | Spin's HTTP and cron triggers, its SQLite and key-value |
 | Fastly Compute | [`lunarlight-moth-fastly`](../../standalone/lunarlight-moth-fastly/README.md) | a Fastly KV store, files in S3, dynamic backends |
 | AWS Lambda | [`lunarlight-moth-lambda`](../../crates/lunarlight-moth-lambda/README.md) | a function URL, or API Gateway |

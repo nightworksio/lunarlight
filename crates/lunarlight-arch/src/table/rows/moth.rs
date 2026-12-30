@@ -107,6 +107,13 @@ pub(super) const MOTH: &[Component] = &[
         ]),
         ..Row::new("lunarlight-moth-workers", Layer::MothHosts, Role::Host)
     },
+    // A component of any host of `wasi:http`, through `wasip2`'s bindings of
+    // its incoming handler and its environment, and nothing of a
+    // platform's own. What it does with a request is `moth-wasi-http`'s.
+    Component {
+        outside: Some(&["wasip2"]),
+        ..Row::new("lunarlight-moth-wasi", Layer::MothHosts, Role::Host)
+    },
     // A Spin component, through `wasip2`'s `wasi:http` and the world of
     // Spin's cron trigger bound by `wit-bindgen`, as the kit's Spin adapters
     // reach their host.

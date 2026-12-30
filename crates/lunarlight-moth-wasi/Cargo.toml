@@ -1,0 +1,56 @@
+[package]
+name = "lunarlight-moth-wasi"
+description = "Moth on any host of wasi:http components, with nothing of a platform's own"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The application, and what a host runs of it.
+lunarlight-moth.workspace = true
+
+# What only a component reaches: the incoming handler of `wasi:http`, which
+# every host of components answers alike, the host's environment, outbound
+# HTTP through it, and the files port in a bucket of S3's over that.
+[target.'cfg(all(target_os = "wasi", target_env = "p2"))'.dependencies]
+lunarlight-clock.workspace = true
+lunarlight-egress.workspace = true
+lunarlight-egress-wasi.workspace = true
+lunarlight-files.workspace = true
+lunarlight-files-s3.workspace = true
+lunarlight-http.workspace = true
+lunarlight-moth-wasi-http.workspace = true
+lunarlight-rand = { workspace = true, features = ["system"] }
+lunarlight-secret.workspace = true
+wasip2.workspace = true
+
+# The component `tests/wasmtime.rs` serves with `wasmtime serve`.
+[[example]]
+name = "conformance_wasi"
+crate-type = ["cdylib"]
+
+[dev-dependencies]
+# The status the example's route of work after its answer answers.
+http.workspace = true
+# The application every host is held to, whose guards hold a rate limit
+# and which carries a request out once for its `Idempotency-Key`.
+lunarlight-moth = { workspace = true, features = ["compression", "health", "idempotency", "limit"] }
+# The files that application serves, kept in a bucket.
+lunarlight-moth-files.workspace = true
+# The work after an answer the tests and the example leave, as a feature
+# crate leaves it.
+lunarlight-port.workspace = true
+# The key of the example's stand-in for S3.
+lunarlight-secret.workspace = true
+# The rate limit's buckets and the keys of the receipts, which no request
+# finds again here: no client is named, so none is counted or kept.
+lunarlight-store = { workspace = true, features = ["limit", "once"] }
+# The script that serves the component with `wasmtime serve`.
+lunarlight-testkit.workspace = true
+
+[lints]
+workspace = true

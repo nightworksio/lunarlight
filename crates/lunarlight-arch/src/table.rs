@@ -92,10 +92,10 @@ pub enum Layer {
     /// crates and the components. It names no host, and none names another.
     MothShared,
     /// Moth's host crates, the only crates of Moth that name a runtime:
-    /// `moth-tokio`, `moth-workers`, `moth-spin`, `moth-fastly`,
-    /// `moth-lambda`. Each names `moth`, the feature crates whose ports it
-    /// gives, the shared crate of its runtime where there is one, and the
-    /// kit's adapters for its host, and none names another.
+    /// `moth-tokio`, `moth-workers`, `moth-wasi`, `moth-spin`,
+    /// `moth-fastly`, `moth-lambda`. Each names `moth`, the feature crates
+    /// whose ports it gives, the shared crate of its runtime where there is
+    /// one, and the kit's adapters for its host, and none names another.
     /// Beside them stands `moth-cli`, a tool that drives an application,
     /// which names the feature crates whose commands it runs and is a core
     /// crate, reaching no runtime.
@@ -200,6 +200,7 @@ pub const TARGETS: &[(&str, &str)] = &[
     ("lunarlight-moth-wasi-http", "wasm32-wasip2"),
     ("lunarlight-moth-tokio", "host"),
     ("lunarlight-moth-workers", "wasm32-unknown-unknown"),
+    ("lunarlight-moth-wasi", "wasm32-wasip2"),
     ("lunarlight-moth-spin", "wasm32-wasip2"),
     ("lunarlight-moth-fastly", "wasm32-wasip1"),
     ("lunarlight-moth-lambda", "host"),

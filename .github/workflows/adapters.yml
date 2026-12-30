@@ -128,9 +128,11 @@ jobs:
       - run: cargo nextest run --locked -p lunarlight-store-dynamodb -p lunarlight-moth-lambda --run-ignored only
 
   # The suite of each adapter for Spin built into a component, served by
-  # wasmtime through the interfaces that Spin hosts too, and the WIT
-  # component asked every vector. wasmtime.sh finds the crates by their
-  # tests/wasmtime.mjs. The WIT component is called from Python besides.
+  # wasmtime through the interfaces that Spin hosts too, the hosts' suite
+  # asked of lunarlight-moth-wasi's component under `wasmtime serve`, and
+  # the WIT component asked every vector. wasmtime.sh finds the crates by
+  # their tests/wasmtime.mjs. The WIT component is called from Python
+  # besides.
   wasmtime:
     if: ${{ contains(fromJSON(inputs.suites), 'wasmtime') }}
     runs-on: ubuntu-latest

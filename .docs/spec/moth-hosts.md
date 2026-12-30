@@ -7,6 +7,7 @@ is made of; this part says each host it runs on, and what each gives it.
 |------|-------|---------------------------|-------|-----|-------|---------------|-----------------|
 | A native process | `moth-tokio` | `hyper` | `store-postgres`, `store-sqlite` | postgres, sqlite | a table in the SQL store | a timer | yes |
 | Cloudflare Workers | `moth-workers` | `worker` | `store-d1`, `store-durable-object` | D1 | Workers Queues | a cron trigger | in the isolate, and in a Durable Object |
+| Any host of `wasi:http` | `moth-wasi` | `wasip2`'s wasi-http | none | none | none | none | no |
 | Spin | `moth-spin` | `wasip2`'s wasi-http | `store-spin` | Spin's SQLite, or a Postgres server Spin reaches | a table in the SQL store, polled at each tick of the cron trigger | Spin's cron trigger | no |
 | Fastly Compute | `moth-fastly` | `fastly` | `store-fastly-kv` | none | one it keeps in its store, polled after each answer | none | no |
 | AWS Lambda | `moth-lambda` | `aws-lambda`'s runtime | `store-dynamodb` | none | SQS | an EventBridge rule or schedule | no |
@@ -61,8 +62,8 @@ opens to a bearer token alone.
 
 CI builds each host crate for the target it runs on, which the
 architecture table names beside it: a native process and Lambda on the
-machine's own, Workers on `wasm32-unknown-unknown`, Spin on
-`wasm32-wasip2` and Fastly Compute on `wasm32-wasip1`.
+machine's own, Workers on `wasm32-unknown-unknown`, a host of `wasi:http`
+and Spin on `wasm32-wasip2`, and Fastly Compute on `wasm32-wasip1`.
 
 ## What packs an answer
 
@@ -70,6 +71,7 @@ machine's own, Workers on `wasm32-unknown-unknown`, Spin on
 |---|---|
 | A native process | the application |
 | Cloudflare Workers | Cloudflare's edge, by its own rules, so the application packs none |
+| A host of `wasi:http` | the application |
 | Spin | the application |
 | Fastly Compute | the application: Fastly packs what a service sends only where it asks, with `X-Compress-Hint` |
 | AWS Lambda | the application: neither a function URL nor an HTTP API packs |
@@ -88,17 +90,19 @@ application's to know, which takes the part `compression` out.
 |---|---|
 | A native process | yes |
 | Cloudflare Workers | yes, in the isolate and in a Durable Object |
-| Spin | yes: each read and each write waits in the host |
+| A host of `wasi:http` | yes: each read and each write waits in the host |
+| Spin | yes, as on any host of `wasi:http` |
 | Fastly Compute | yes, as on Spin |
 | AWS Lambda | no: an invocation is handed over and answered whole |
 
 A host that streams says `Runs::streams`. On any other, an application
 with a route that takes a `BodyStream` or an `AnswerStream` does not start.
 
-Spin and Fastly have no timer. On Spin a wait for a client ends at the time
-of `Limits::reading` or `Limits::writing`, which hold a body read or an answer
-sent whole as well. On Fastly the time is asked of the clock at each piece, so
-a body whose client sends nothing more is ended by the platform.
+No host of `wasi:http`, Spin among them, has a timer, nor has Fastly. On a
+host of `wasi:http` a wait for a client ends at the time of `Limits::reading`
+or `Limits::writing`, which hold a body read or an answer sent whole as
+well. On Fastly the time is asked of the clock at each piece, so a body whose
+client sends nothing more is ended by the platform.
 
 Fastly has no setting for that. What bounds it is the longest a request may run,
 [two minutes, and one on a trial
@@ -106,8 +110,8 @@ account](https://docs.fastly.com/products/compute-resource-limits), whatever
 `Limits::reading` says. A client that sends a little at a time is held to both.
 
 An answer that broke off is an error of `hyper`'s body on a native
-process, an aborted stream on Workers, and a body dropped unfinished on Spin
-and Fastly.
+process, an aborted stream on Workers, and a body dropped unfinished on a
+host of `wasi:http` and on Fastly.
 
 An answer that says its length arrives with that `Content-Length` on every
 host that streams. A client that takes nothing of one is let go of at the time
@@ -121,6 +125,7 @@ such a client is the platform's to end.
 |---|---|---|
 | A native process | `Host::files`, a directory of the machine | `GrantedLinks`, which `moth-files` serves |
 | Cloudflare Workers | `Env::r2`, an R2 bucket | `R2Links`, or `GrantedLinks` where an upload is held to a size |
+| A host of `wasi:http` | `Host::files`, a bucket of S3's | `S3Links` |
 | Spin | `Host::files`, a bucket of S3's | `S3Links` |
 | Fastly Compute | `files-s3` over `egress-fastly`, a bucket of S3's | `S3Links` |
 | AWS Lambda | `Host::files`, a bucket of S3's | `S3Links` |
@@ -155,10 +160,11 @@ instants EventBridge counts from the rule and not from the epoch.
 
 ## A host of an application's own
 
-The kit has a host for the five platforms above and no other. On another
+The kit has a host for the six platforms above and no other. On another
 runtime an application serves itself, through the core's `handover`, which
-`moth-workers`, `moth-spin` and `moth-lambda` are written over too. `hyper` and
-Fastly hand over the `http` crate's own types, and need none of it.
+`moth-workers`, `moth-wasi`, `moth-spin` and `moth-lambda` are written over
+too. `hyper` and Fastly hand over the `http` crate's own types, and need none
+of it.
 
 On a runtime of `wasi:http`, the shared host crate `moth-wasi-http` does what
 every host of components does alike: a request of the incoming handler
@@ -176,7 +182,8 @@ platform gives beside it, so no host names another.
 - `Sent` is an answer as plain values. It has no body where its status has none.
 
 An answer with no body announces no length: that of a `HEAD`, and a `204`, `205`
-or `304`. Spin holds a body to a `Content-Length` and fails such an answer.
+or `304`. A host of `wasi:http`, Spin among them, holds a body to a
+`Content-Length` and fails such an answer.
 Workers, `hyper` and Lambda are handed the length as the application wrote it.
 
 The test host's cases are asked of such a host too, in the core's own tests.
@@ -188,6 +195,7 @@ The guide is [A host of your own](../moth/own-host.md).
 |---|---|
 | A native process | the address that connected |
 | Cloudflare Workers | `CF-Connecting-IP`, which the edge writes over a client's own |
+| A host of `wasi:http` | nobody: `wasi:http` names none beside a request |
 | Spin | `spin-client-addr`, which Spin writes over a client's own |
 | Fastly Compute | the address Fastly says connected to its edge |
 | AWS Lambda | the `sourceIp` of the event |
@@ -507,6 +515,49 @@ WebSocket:
   and cleared, and fires again once its work failed;
 - a room of the object's, whose socket's text reaches its streams until it
   lets go of them.
+
+## Any host of `wasi:http`
+
+`moth-wasi` runs an application as a component of `wasi:http`'s proxy world,
+over `wasip2`, with nothing of a platform's own, as `wasmtime serve` runs
+one.
+
+- **What it imports.** The incoming handler it exports, the outgoing handler,
+  `wasi:cli`'s environment, and what the standard library takes beside them:
+  the clocks, randomness, the standard streams and `wasi:filesystem`'s
+  preopened directories, where a configuration and its files are read. No
+  database, key-value store or trigger.
+- **One instance, one request.** The host makes an instance of the component
+  for each request, so `export!` builds the application from the component's
+  function each time, awaits its start and answers the request.
+- **Requests.** As on Spin: a request's method, scheme, authority, target and
+  fields become an `http` crate `Request`, with a `Host` field of its
+  authority where it has none. A body is read one byte past the limit at
+  most, and not at all where its `Content-Length` announces more. One that
+  cannot be read is answered `400`.
+- **No client.** `wasi:http` names none beside a request, and no header's
+  word is taken, so no `Peer` is there.
+- **After the answer.** The answer is sent and its body finished. Then the
+  work the application does once it has answered is done, before the handler
+  returns, and a line says where it was cut.
+- **What it runs.** The work after an answer, and bodies read and answers
+  written piece by piece. An application with a job, a queue's consumer or
+  a workflow does not start.
+- **What it gives.** The component's environment as secrets, `egress-wasi`'s
+  client over the outgoing handler, the files port in a bucket of S3's over
+  that client through `files-s3`, the system's clock and its random bytes.
+- **What it answers itself.** As on Spin, with no configuration to read.
+- **A panic.** It traps, the instance ends, and the host answers `500`. What
+  the panic said is a redacted line on the standard error first.
+- **What it stands on.** What it does with a request is `moth-wasi-http`'s:
+  `noting_panics`, `started`, `answer`, the `Exchange` it makes and `send`s,
+  `worked`, and the lines it writes. What it hands the application and what
+  it runs are its own.
+
+Its lines, how much of a body is asked for, and what it runs are tested off
+the target. CI builds the application every host is held to as a component,
+serves it with `wasmtime serve`, and asks it the hosts' suite as a host that
+names no client.
 
 ## Spin
 
