@@ -35,8 +35,8 @@ use lunarlight_yaml::{Node, Scalar, Value};
 use crate::ini::Value as IniValue;
 use crate::lined::within;
 use crate::php::Value as PhpValue;
-use crate::toml::Value as TomlValue;
 use crate::{Dotenv, Error, Ini, Kind, Limits, Php, Toml, json, xml};
+use lunarlight_toml::Value as TomlValue;
 
 /// The format of a file a value is reached in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -282,7 +282,7 @@ fn written(
         }
         Format::Toml => {
             let mut file = Toml::read(text, *limits)?;
-            let typed = match (file.get(path), crate::toml::bare(value)) {
+            let typed = match (file.get(path), lunarlight_toml::bare(value)) {
                 (Some(TomlValue::Integer(_)), Some(new @ TomlValue::Integer(_)))
                 | (Some(TomlValue::Bool(_)), Some(new @ TomlValue::Bool(_))) => new,
                 _ => TomlValue::Text(value.to_owned()),

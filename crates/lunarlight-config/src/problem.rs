@@ -144,7 +144,8 @@ const fn xml(
 mod tests {
     use super::*;
     use crate::ini::Value;
-    use crate::{Dotenv, Format, Ini, Limits, Regions, Toml, path, toml};
+    use crate::{Dotenv, Format, Ini, Limits, Regions, Toml, path};
+    use lunarlight_toml as toml;
 
     const UNCHANGED: &str = "The file was left as it was.";
     const UNREAD: &str = "Nothing in the file was read.";
