@@ -151,7 +151,7 @@ impl<T: RegisteredClass> Made<T> {
 
     /// `fields`, saying what `error` says: a crate's refusal, in its own
     /// words and by the id of its message.
-    #[cfg(any(feature = "cbor", feature = "ident", feature = "ip"))]
+    #[cfg(any(feature = "cbor", feature = "ident", feature = "ip", feature = "units"))]
     pub(crate) fn of(fields: T, error: &impl lunarlight_said::Says) -> Self {
         Self {
             fields,

@@ -211,6 +211,7 @@ final class UnitsClassesTest extends TestCase
         self::assertSame($meant, $error->meant);
         $says = $meant === null ? $reason->says() : $reason->says() . UnitsError::meantSays($meant->value);
         self::assertSame($says, $error->getMessage());
+        self::assertSame(self::said('units.size.' . $reason->value, $meant?->value), $error->said());
         self::assertSame(RuntimeException::class, get_parent_class($error));
     }
 
@@ -255,6 +256,7 @@ final class UnitsClassesTest extends TestCase
         self::assertSame($meant, $error->meant);
         $says = $meant === null ? $reason->says() : $reason->says() . UnitsError::meantSays($meant->value);
         self::assertSame($says, $error->getMessage());
+        self::assertSame(self::said('units.time.' . $reason->value, $meant?->value), $error->said());
         self::assertSame(RuntimeException::class, get_parent_class($error));
     }
 
@@ -335,5 +337,20 @@ final class UnitsClassesTest extends TestCase
             return $refused;
         }
         self::fail('nothing was refused');
+    }
+
+    /**
+     * What a refusal says of `id` by the message's id, within the one that says the symbol it most
+     * likely meant where there is one.
+     *
+     * @return array{id: string, arguments: array<string, mixed>}
+     */
+    private static function said(string $id, ?string $symbol): array
+    {
+        $said = ['id' => $id, 'arguments' => []];
+
+        return $symbol === null
+            ? $said
+            : ['id' => 'units.meant', 'arguments' => ['what' => $said, 'symbol' => $symbol]];
     }
 }

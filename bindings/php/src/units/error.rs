@@ -146,7 +146,7 @@ impl UnitsError {
         };
         let made = Reason::of(error).map(|reason| {
             let fields = Self { reason, meant };
-            Made::new(fields, error.to_string())
+            Made::of(fields, &error)
         });
         made.map_or(unknown, Made::thrown)
     }
@@ -286,7 +286,7 @@ impl TimeError {
         };
         let made = TimeReason::of(error).map(|reason| {
             let fields = Self { reason, meant };
-            Made::new(fields, error.to_string())
+            Made::of(fields, &error)
         });
         made.map_or(unknown, Made::thrown)
     }
