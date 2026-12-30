@@ -808,6 +808,54 @@ fn a_stream_holds_a_body_of_long_lines_to_a_bound_and_shows_none_of_it() {
     assert_eq!(streamed(redactor.stream(), pieces), whole(&redactor, &text));
 }
 
+/// A known value right before the start of a private key hides the key from
+/// the first reading, and a later one finds it. The words of its lines that
+/// a stream lets go of past what it holds are read by every reading first,
+/// so the key goes on over the lines after them, as in the whole text.
+#[test]
+fn a_key_a_later_reading_finds_in_lines_let_go_of_takes_the_lines_after_it() {
+    let redactor = Redactor::builder()
+        .known(known(&["hunter2"]))
+        .build()
+        .unwrap();
+    let line = format!("{}\n", "QUJD".repeat(500));
+    let text = joined("log hunter2MIIEvQIB<>ADANBgQUJD\n") + &line.repeat(40);
+    let pieces = text.as_bytes().split_inclusive(|byte| *byte == b'\n');
+    let (out, report) = streamed(redactor.stream(), pieces);
+    assert_eq!(out, "log [REDACTED][REDACTED]");
+    assert_eq!((out, report), whole(&redactor, &text));
+    // A word let go of beside what a rule took is the marker beside its own.
+    let text = format!("hunter2 {line}") + &line.repeat(39);
+    let pieces = text.as_bytes().split_inclusive(|byte| *byte == b'\n');
+    let (out, report) = streamed(redactor.stream(), pieces);
+    let early = "[REDACTED]\n".repeat(7);
+    assert_eq!(
+        out,
+        format!("[REDACTED] [REDACTED]\n{early}{}", line.repeat(32))
+    );
+    assert_eq!(report.count("overlong"), 8);
+    // And at the start of a word, within one and at its end, with all the
+    // words at once.
+    let body = "QUJD".repeat(499);
+    let rest = line.repeat(36);
+    let text = format!("{line}hunter2{body}\nQUJDhunter2{body}\n{body}hunter2\n{rest}");
+    let (out, report) = streamed(redactor.stream(), [text.as_bytes()]);
+    let marked = "[REDACTED]\n[REDACTED][REDACTED]\n[REDACTED][REDACTED][REDACTED]\n";
+    let ends = "[REDACTED][REDACTED]\n".to_owned() + &"[REDACTED]\n".repeat(4);
+    assert_eq!(out, format!("{marked}{ends}{}", line.repeat(32)));
+    assert_eq!(report.count("known"), 3);
+    assert_eq!(report.count("overlong"), 9);
+    // And so is one after where the key ends, in what a later reading
+    // starts to write past it.
+    let key = joined("log hunter2MIIEvQIB<>ADANBgQUJD\n");
+    let rest = joined("-----END PRIV<>ATE KEY-----\n") + &line.repeat(40);
+    let (out, report) = streamed(redactor.stream(), [key.as_bytes(), rest.as_bytes()]);
+    let marked = "log [REDACTED][REDACTED]\n[REDACTED]\n";
+    assert_eq!(out, format!("{marked}{early}{}", line.repeat(32)));
+    assert_eq!(report.count("overlong"), 8);
+    assert_eq!(report.count("shape:private_key"), 1);
+}
+
 /// While the line after a held body arrives in pieces, the body is not read
 /// back again for each of them: once more would cost more than all of them.
 #[test]

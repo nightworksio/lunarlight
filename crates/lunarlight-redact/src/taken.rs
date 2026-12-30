@@ -85,6 +85,24 @@ impl Places {
         }])
     }
 
+    /// The places once what reads before `from` now is let go of, with no
+    /// marker in its place.
+    pub(crate) fn after(&mut self, from: usize) {
+        let end = self.0.last().map_or(0, |piece| piece.now.end);
+        let mut pieces = Vec::with_capacity(self.0.len());
+        self.copied(from..end, 0, &mut pieces);
+        self.0 = pieces;
+    }
+
+    /// Each run of the text as it reads now that is the same bytes as it was
+    /// given, with where it was given.
+    pub(crate) fn kept(&self) -> impl Iterator<Item = (&Range<usize>, &Range<usize>)> {
+        self.0
+            .iter()
+            .filter(|piece| piece.taken.is_none())
+            .map(|piece| (&piece.now, &piece.given))
+    }
+
     /// The places after a reading of the text as it reads now, `length`
     /// bytes, wrote `marks`, each a marker as many bytes long as `marker`
     /// answers for it. A mark that was a marker already is the same bytes
