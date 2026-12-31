@@ -20,9 +20,9 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen_futures::spawn_local;
 use worker::worker_sys::DurableObjectStorage;
 
-use super::{KEY, Keep, STALE, Stamped, read, served};
+use super::{KEY, Keep, STALE, Stamped, Unkept, read, served};
 use crate::alarm::Woken;
-use crate::connections::{Object, done};
+use crate::connections::{Object, answered};
 use crate::console::said;
 use crate::objects::{Alarm, Working};
 use crate::timer::WorkersTimer;
@@ -133,8 +133,9 @@ impl<H: discord::Handler + 'static> Alarm for DiscordGateway<H> {
             if !live.lapsed(now, STALE) {
                 return Ok(());
             }
-            let storage = object.storage().map_err(Failure::again)?;
-            let kept = done(storage.get(KEY)).await.map_err(Failure::again)?;
+            let unread = |said| Failure::again(Unkept::Unread(said));
+            let storage = object.reached().map_err(unread)?;
+            let kept = answered(storage.get(KEY)).await.map_err(unread)?;
             let kept = kept.as_string().and_then(|kept| read(&kept));
             let generation = live.begin(now);
             let timer = Stamped::new(SystemClock, WorkersTimer, Arc::clone(&live));
@@ -167,11 +168,8 @@ impl Keep for Stored {
             None => self.0.delete(KEY),
         };
         SendWrapper::new(async move {
-            if let Err(unset) = done(asked).await {
-                said(
-                    None,
-                    format_args!("the place of a bot's session was not kept: {unset}"),
-                );
+            if let Err(withheld) = answered(asked).await {
+                said(None, Unkept::Unwritten(withheld));
             }
         })
     }

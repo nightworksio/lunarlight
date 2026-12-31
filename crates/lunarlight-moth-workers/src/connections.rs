@@ -289,8 +289,16 @@ impl Object {
     }
 
     /// The object's storage, which keeps its alarm.
-    pub(crate) fn storage(&self) -> Result<DurableObjectStorage, Unset> {
-        self.state.storage().map_err(|thrown| unset(&thrown))
+    fn storage(&self) -> Result<DurableObjectStorage, Unset> {
+        self.reached().map_err(Unset::Storage)
+    }
+
+    /// The object's storage, or what the runtime said where it cannot be
+    /// reached, every credential in its words withheld: for the parts of
+    /// the object that keep something other than its alarm, which say why
+    /// in words of their own.
+    pub(crate) fn reached(&self) -> Result<DurableObjectStorage, Quoted> {
+        self.state.storage().map_err(|thrown| withheld(&thrown))
     }
 
     /// The object's own SQLite database, where its storage can be reached.
@@ -301,17 +309,24 @@ impl Object {
     }
 }
 
-/// What the storage answered `asked`, a promise of it or what was thrown.
-pub(crate) async fn done(asked: Result<Promise, JsValue>) -> Result<JsValue, Unset> {
-    let promise = asked.map_err(|thrown| unset(&thrown))?;
-    JsFuture::from(promise)
-        .await
-        .map_err(|thrown| unset(&thrown))
+/// What the storage answered `asked` of the alarm, a promise of it or what
+/// was thrown.
+async fn done(asked: Result<Promise, JsValue>) -> Result<JsValue, Unset> {
+    answered(asked).await.map_err(Unset::Storage)
 }
 
-/// What the storage threw as it was asked of the alarm.
-fn unset(thrown: &JsValue) -> Unset {
-    Unset::Storage(Quoted::new(message(thrown)))
+/// What the storage answered `asked`, a promise of it, or the words of
+/// what was thrown, every credential in them withheld.
+pub(crate) async fn answered(asked: Result<Promise, JsValue>) -> Result<JsValue, Quoted> {
+    let promise = asked.map_err(|thrown| withheld(&thrown))?;
+    JsFuture::from(promise)
+        .await
+        .map_err(|thrown| withheld(&thrown))
+}
+
+/// What the storage threw, its credentials withheld.
+fn withheld(thrown: &JsValue) -> Quoted {
+    Quoted::new(message(thrown))
 }
 
 /// A WebSocket the object holds.

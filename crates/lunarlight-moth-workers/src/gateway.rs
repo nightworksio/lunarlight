@@ -8,6 +8,7 @@
 //! the serving under way where the object stayed, and begins one from the
 //! place it kept where it was let go of, or where the serving stopped.
 
+use std::fmt;
 use std::future::Future;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
@@ -18,6 +19,7 @@ use lunarlight_gateway::discord::{self, Dispatch, Resumable};
 use lunarlight_gateway::{Error, Flow, Lost};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
+use lunarlight_secret::withheld::Quoted;
 use lunarlight_socket::WebSockets;
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
@@ -37,6 +39,34 @@ pub(crate) const KEY: &str = "lunarlight-gateway/discord";
 
 /// The line a kept place begins with, which names its version.
 const HEAD: &str = "lunarlight-gateway 1\n";
+
+/// Why the place of a bot's session was not read from the object's
+/// storage or kept in it: the storage's failure, and not the alarm's, as
+/// the runtime said it, every credential in its words withheld.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Unkept {
+    /// The place kept could not be read.
+    Unread(Quoted),
+    /// The place was not kept, or the one kept not forgotten.
+    Unwritten(Quoted),
+}
+
+impl fmt::Display for Unkept {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unread(said) => write!(
+                f,
+                "the place of a bot's session could not be read from the object's storage: {said}"
+            ),
+            Self::Unwritten(said) => write!(
+                f,
+                "the place of a bot's session was not kept in the object's storage: {said}"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for Unkept {}
 
 /// One object's serving of its session, as the isolate that holds the
 /// object knows it. An object that was let go of comes back with none.

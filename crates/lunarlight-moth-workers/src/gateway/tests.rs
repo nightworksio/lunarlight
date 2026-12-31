@@ -36,6 +36,22 @@ fn a_place_is_kept_a_line_for_each_part_and_read_back_whole() {
 }
 
 #[test]
+fn a_place_the_storage_did_not_keep_is_its_failure_and_not_the_alarms() {
+    let said = || Quoted::new("storage is down");
+    let unread = Unkept::Unread(said()).to_string();
+    let unwritten = Unkept::Unwritten(said()).to_string();
+    for (line, done) in [
+        (unread, "could not be read from"),
+        (unwritten, "was not kept in"),
+    ] {
+        assert!(line.starts_with("the place of a bot's session "), "{line}");
+        assert!(line.contains(done), "{line}");
+        assert!(line.contains("the object's storage"), "{line}");
+        assert!(!line.contains("alarm"), "{line}");
+    }
+}
+
+#[test]
 fn a_place_this_version_did_not_write_is_none() {
     for kept in [
         "",
