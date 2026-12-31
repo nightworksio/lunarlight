@@ -24,8 +24,10 @@ use lunarlight_said::{Argument, Field, Marking, Said};
 use super::Made;
 use crate::property;
 
-/// The property what was said is kept in.
-const KEPT: &str = "said";
+/// The property what was said is kept in. It is not named `said`, which
+/// several exceptions answer as a getter of their own: what a service or a
+/// platform said.
+const KEPT: &str = "told";
 
 /// Adds `said()` to an exception's class, and the property it reads.
 pub(crate) fn saying(class: ClassBuilder) -> ClassBuilder {
