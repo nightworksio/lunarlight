@@ -1,0 +1,15 @@
+{
+  "component": "catalog",
+  "case": "check/refused/an-argument-s-most-as-a-text",
+  "input": {
+    "files": {
+      "catalog.toml": "prefix = \"acme\"\n",
+      "en.toml": "[a]\nnote = \"Said.\"\nmessage = \"{$n}\"\narguments.n = { kind = \"whole\", shown = \"public\", most = \"3\" }\n"
+    }
+  },
+  "expect": {
+    "error": "wrong_type",
+    "file": "en.toml",
+    "line": 4
+  }
+}

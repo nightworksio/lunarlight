@@ -1,0 +1,66 @@
+{
+  "component": "catalog",
+  "case": "check/length",
+  "input": {
+    "files": {
+      "catalog.toml": "prefix = \"acme\"\n",
+      "en.toml": "[a]\nnote = \"A button.\"\nmessage = 'Snooze {$lasts}'\nmost = 20\narguments.lasts = { kind = \"lasting\", shown = \"public\", most = 12 }\n\n[b]\nnote = \"A button.\"\nmessage = 'Snooze {$lasts}'\nmost = 19\narguments.lasts = { kind = \"lasting\", shown = \"public\", most = 12 }\n\n[c]\nnote = \"A mention.\"\nmessage = '@{$who}'\nmost = 32\narguments.who = { kind = \"text\", shown = \"public\", holds = \"name\" }\n\n[d]\nnote = \"A title.\"\nmessage = '''\n.input {$n :integer}\n.match $n\none {{an hour}}\n* {{{$n} hours}}\n'''\nmost = 9\narguments.n = { kind = \"whole\", shown = \"public\", most = 4 }\n\n[e]\nnote = \"A greeting.\"\nmessage = 'hi {$who}'\nmost = 12\narguments.who = { kind = \"text\", shown = \"private\", holds = \"name\", most = 3 }\n",
+      "nl.toml": "[a]\nmessage = 'Sluimer {$lasts}'\nstate = \"reviewed\"\nsource = \"453a4780d59da23a\"\n\n[b]\nmessage = 'Sluimer {$lasts}'\nstate = \"reviewed\"\nsource = \"453a4780d59da23a\"\n\n[c]\nmessage = '@{$who}'\nstate = \"reviewed\"\nsource = \"521e0a3a18b4d588\"\n\n[d]\nmessage = '''\n.input {$n :integer}\n.match $n\none {{een uur}}\n* {{{$n} uur}}\n'''\nstate = \"reviewed\"\nsource = \"f3a0a98573705313\"\n\n[e]\nmessage = 'hoi {$who}'\nstate = \"reviewed\"\nsource = \"b0680742cb1c224f\"\n",
+      "ar.toml": "[a]\nmessage = 'غفوة لـ {$lasts}'\nstate = \"reviewed\"\nsource = \"453a4780d59da23a\"\n"
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "kind": "unmeasured",
+        "file": "en.toml",
+        "id": "acme.c"
+      },
+      {
+        "kind": "too_long",
+        "file": "en.toml",
+        "id": "acme.d"
+      },
+      {
+        "kind": "too_long",
+        "file": "en.toml",
+        "id": "acme.e"
+      },
+      {
+        "kind": "too_long",
+        "file": "ar.toml",
+        "id": "acme.a"
+      },
+      {
+        "kind": "missing",
+        "file": "ar.toml",
+        "id": "acme.b"
+      },
+      {
+        "kind": "missing",
+        "file": "ar.toml",
+        "id": "acme.c"
+      },
+      {
+        "kind": "missing",
+        "file": "ar.toml",
+        "id": "acme.d"
+      },
+      {
+        "kind": "missing",
+        "file": "ar.toml",
+        "id": "acme.e"
+      },
+      {
+        "kind": "too_long",
+        "file": "nl.toml",
+        "id": "acme.b"
+      },
+      {
+        "kind": "too_long",
+        "file": "nl.toml",
+        "id": "acme.e"
+      }
+    ]
+  }
+}
