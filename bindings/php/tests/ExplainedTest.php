@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use ArgumentCountError;
 use Closure;
 use Lunarlight\Cassette;
 use Lunarlight\Http\Method;
@@ -20,6 +21,7 @@ use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Webhook;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
 use Throwable;
 
 /**
@@ -130,6 +132,17 @@ final class ExplainedTest extends TestCase
             self::assertNotSame('', $what);
             self::assertStringContainsString($refused->getMessage(), (string) $detail);
         }
+    }
+
+    /** What an exception said is asked for with nothing, and asked with something is refused. */
+    public function testWhatWasSaidIsAskedForWithNothing(): void
+    {
+        $refused = new Webhook\Refused(Webhook\Reason::WrongSignature);
+        self::assertSame(['webhook.refused.wrong_signature'], array_column([$refused->said()], 'id'));
+        // Handed through reflection, as no call written out may hand it an argument.
+        $said = new ReflectionMethod($refused, 'said');
+        $asked = Printing::thrown(static fn(): mixed => $said->invoke($refused, 'en'));
+        self::assertInstanceOf(ArgumentCountError::class, $asked);
     }
 
     /** A leak says neither which secret nor where, so it has no detail to give. */

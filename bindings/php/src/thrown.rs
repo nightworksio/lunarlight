@@ -222,12 +222,8 @@ impl<T: RegisteredClass> Made<T> {
         self,
     ) -> Result<ext_php_rs::boxed::ZBox<ext_php_rs::types::ZendClassObject<T>>, PhpException> {
         let mut object = ext_php_rs::types::ZendClassObject::new(self.fields);
-        written(
-            object.get_mut_zend_obj(),
-            &self.message,
-            self.said.as_ref(),
-            self.previous,
-        )?;
+        let (exception, said) = (object.get_mut_zend_obj(), self.said.as_ref());
+        written(exception, &self.message, said, self.previous)?;
         Ok(object)
     }
 
