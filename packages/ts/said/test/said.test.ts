@@ -17,6 +17,7 @@ import {
     name,
     nested,
     one,
+    phrase,
     privately,
     publicly,
     quoted,
@@ -149,12 +150,15 @@ test('a number that is not whole, or not held exactly, is no argument', () => {
     expect(decimal('12.5')).toEqual({ kind: 'decimal', value: '12.5' });
 });
 
-/** A message with an argument of a text, of a list, of a name and of another message. */
+/**
+ * A message with an argument of a text, of a list, of a phrase, of a name and of another message.
+ */
 const every = () =>
     new Said('acme.outer', [
         ...outer.given,
         publicly('texts', list(['a', 'b'])),
         privately('p', text('c')),
+        publicly('phrase', phrase('wait')),
     ]);
 
 test('each text is held wherever it is, whoever may see it', () => {
@@ -163,13 +167,14 @@ test('each text is held wherever it is, whoever may see it', () => {
         seen.push(one);
         return one.toUpperCase();
     });
-    expect(seen).toEqual(['Robert', '/home/robert', 'a', 'b', 'c']);
+    expect(seen).toEqual(['Robert', '/home/robert', 'a', 'b', 'c', 'wait']);
     expect(held.id).toBe('acme.outer');
     expect(held.given.filter(({ argument }) => argument.kind !== 'said')).toEqual([
         publicly('most', whole(3)),
         privately('name', text('ROBERT')),
         publicly('texts', list(['A', 'B'])),
         privately('p', text('C')),
+        publicly('phrase', phrase('WAIT')),
     ]);
     const [within] = held.given.flatMap(({ argument }) =>
         argument.kind === 'said' ? [argument.value] : [],
@@ -188,6 +193,7 @@ test('a message without its values keeps its names', () => {
         privately('name', withheld),
         publicly('texts', withheld),
         privately('p', withheld),
+        publicly('phrase', withheld),
     ]);
     const [within] = bare.given.flatMap(({ argument }) =>
         argument.kind === 'said' ? [argument.value] : [],

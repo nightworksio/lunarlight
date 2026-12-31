@@ -22,7 +22,7 @@ export interface Instant {
  * whatever has a `toString`: a type that holds a credential is no argument.
  */
 export type Argument =
-    | { readonly kind: 'text' | 'name'; readonly value: string }
+    | { readonly kind: 'text' | 'phrase' | 'name'; readonly value: string }
     | { readonly kind: 'whole' | 'bytes'; readonly value: bigint }
     | { readonly kind: 'lasting'; readonly value: number }
     | { readonly kind: 'list'; readonly value: readonly string[] }
@@ -31,13 +31,22 @@ export type Argument =
     | Decimal
     | Instant;
 
-function worded(kind: 'text' | 'name', value: string): Argument {
+function worded(kind: 'text' | 'phrase' | 'name', value: string): Argument {
     return { kind, value };
 }
 
 /** A text, which is written as it is. */
 export function text(value: string): Argument {
     return worded('text', value);
+}
+
+/**
+ * Words the application wrote itself for whoever reads it, such as a phrase of its own settings,
+ * said within a sentence of its catalog. No catalog has them, so every language writes them as they
+ * are, and the sentence stays in its reader's language.
+ */
+export function phrase(value: string): Argument {
+    return worded('phrase', value);
 }
 
 /** A name of a closed set, which no language translates. */

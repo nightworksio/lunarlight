@@ -41,6 +41,8 @@ function argumentOf(given: Fields): said.Argument {
     switch (text(kind)) {
         case 'text':
             return said.text(text(value));
+        case 'phrase':
+            return said.phrase(text(value));
         case 'name':
             return said.name(text(value));
         case 'whole':
@@ -75,6 +77,7 @@ function english(given: unknown): unknown {
     const { kind, value } = fields(given, ['kind', 'value']);
     switch (text(kind)) {
         case 'text':
+        case 'phrase':
         case 'name':
             return value;
         case 'whole': {

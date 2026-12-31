@@ -24,6 +24,7 @@ export {
     name,
     nested,
     one,
+    phrase,
     sized,
     text,
     whole,

@@ -65,7 +65,8 @@ export class Said {
         return this.#each((argument) => {
             switch (argument.kind) {
                 case 'text':
-                    return { kind: 'text', value: held(argument.value) };
+                case 'phrase':
+                    return { kind: argument.kind, value: held(argument.value) };
                 case 'list':
                     return { kind: 'list', value: argument.value.map((one) => held(one)) };
                 case 'said':

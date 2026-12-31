@@ -28,8 +28,9 @@ shown in any, and whoever shows it decides last.
   attributes of a span: `message.id` and each public argument, each `Field`
   as the JSON writes it. A private one is left out.
 - An `Argument` is of a closed set, each made by the function of its kind:
-  `text`, `whole`, `decimal`, `instant`, `lasting`, `bytes`, `list`, `name`
-  and `nested`, another message. None is made of whatever has a `toString`,
+  `text`, `phrase`, the application's own words, `whole`, `decimal`,
+  `instant`, `lasting`, `bytes`, `list`, `name` and `nested`, another
+  message. None is made of whatever has a `toString`,
   so a type that holds a credential is no argument.
 - `publicly` and `privately` say whether whoever reads the message may see an
   argument. A private one is no property an inspector lists.
