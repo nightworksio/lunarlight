@@ -138,6 +138,29 @@ readers may know it, or in a tunnel of your own. See the
 | [`egress-workers`](../../crates/lunarlight-egress-workers/README.md) | Cloudflare Workers | streams and WebSockets, over the Worker's sockets |
 | [`egress-wasi`](../../crates/lunarlight-egress-wasi/README.md) | any host of `wasi:http` components, Spin among them | requests, over `wasi:http` |
 
+A function that calls another service takes the port, and the application
+hands it the client of its host. Natively, over reqwest:
+
+<!-- from: crates/lunarlight-egress-reqwest/src/lib.rs -->
+
+```rust
+use lunarlight_egress::Policy;
+use lunarlight_http::{Http, HttpError, Method, Request, UnansweredKind};
+use lunarlight_secret::SecretText;
+
+/// The status a service's health page answers with.
+async fn health(http: &impl Http, url: &str) -> Result<u16, HttpError> {
+    let asked = Request::new(Method::Get, SecretText::plain(url));
+    Ok(http.send(asked).await?.status)
+}
+
+let client = lunarlight_egress_reqwest::client(Policy::STANDARD)?;
+// An address inside the network, such as a cloud's metadata service, is
+// refused before anything is sent, so this asks no network.
+let inward = health(&client, "http://169.254.169.254/latest/meta-data/").await;
+assert_eq!(inward.map_err(|refused| refused.unanswered()), Err(UnansweredKind::Refused));
+```
+
 Every adapter runs the same conformance suite from `lunarlight-testkit`,
 so a refusal is the same on every host.
 

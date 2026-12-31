@@ -24,6 +24,33 @@
 //! A proxy reached in the clear is reqwest's to reach, and is told who asks
 //! only where the policy sends proxy credentials in the clear: `native`
 //! refuses one whose URL carries a user otherwise.
+//!
+//! # Filling the port
+//!
+//! A function that calls another service takes the port, and the
+//! application hands it the client:
+//!
+//! ```
+//! use lunarlight_egress::Policy;
+//! use lunarlight_http::{Http, HttpError, Method, Request, UnansweredKind};
+//! use lunarlight_secret::SecretText;
+//!
+//! /// The status a service's health page answers with.
+//! async fn health(http: &impl Http, url: &str) -> Result<u16, HttpError> {
+//!     let asked = Request::new(Method::Get, SecretText::plain(url));
+//!     Ok(http.send(asked).await?.status)
+//! }
+//! # #[tokio::main(flavor = "current_thread")]
+//! # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+//!
+//! let client = lunarlight_egress_reqwest::client(Policy::STANDARD)?;
+//! // An address inside the network, such as a cloud's metadata service, is
+//! // refused before anything is sent, so this asks no network.
+//! let inward = health(&client, "http://169.254.169.254/latest/meta-data/").await;
+//! assert_eq!(inward.map_err(|refused| refused.unanswered()), Err(UnansweredKind::Refused));
+//! # Ok(())
+//! # }
+//! ```
 
 #![forbid(unsafe_code)]
 
