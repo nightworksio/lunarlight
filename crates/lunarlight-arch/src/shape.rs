@@ -327,16 +327,19 @@ fn answers_a_word(item: &Item, name: &str) -> bool {
             == ["-", ">", "&", "'", "static", "str"]
 }
 
-/// The error enums, each by its crate without the prefix, whose variants
-/// are every way there is for what they name to fail, so none is
-/// `#[non_exhaustive]`.
+/// The error and kind enums, each by its crate without the prefix, whose
+/// variants are every one there can be, so none is `#[non_exhaustive]`.
 ///
 /// A secret is missing, given more than one way, in a file that cannot be
 /// read, or in a store that did not answer: there is no fifth way. A user
 /// matches on all four and answers each in its own words, and a variant
 /// added would be a change it must answer, where a wildcard arm would hide
 /// it behind a sentence that fits none.
-const CLOSED: &[(&str, &str)] = &[("secret", "SecretError")];
+///
+/// A Microsoft tenant is one by its id, one by a domain, or one of the
+/// platform's three words for several: the PHP extension matches the
+/// five whole, with no arm for a kind no tenant can be.
+const CLOSED: &[(&str, &str)] = &[("secret", "SecretError"), ("oauth", "TenantKind")];
 
 /// The errors, each by its crate without the prefix, that a server answers
 /// a request with, so none is what a service answered and the `answered`
