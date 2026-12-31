@@ -306,6 +306,47 @@ A DynamoDB table is one that all your hosts reach in one region, or a global
 table with multi-Region strong consistency. Any other global table lets a
 writer through in each region, so a lease would have a holder in each.
 
+A function that keeps something takes the port, and the application hands
+it the backend. Over SQLite, in a file of its own:
+
+<!-- from: crates/lunarlight-store-sqlite/src/lib.rs -->
+
+```rust
+use std::time::Duration;
+
+use lunarlight_store::{Sql, Statement, StoreError, Value};
+use lunarlight_store_sqlite::Sqlite;
+
+/// Counts one more visit to `page`, and answers how many it has had.
+async fn visit(sql: &impl Sql, page: &str) -> Result<Option<i64>, StoreError> {
+    let at = sql.dialect().at(1);
+    let count = format!(
+        "INSERT INTO visits (page, seen) VALUES ({at}, 1) \
+         ON CONFLICT (page) DO UPDATE SET seen = visits.seen + 1"
+    );
+    let read = format!("SELECT seen FROM visits WHERE page = {at}");
+    let answers = sql
+        .transaction(vec![
+            Statement::change(count, vec![page.into()]),
+            Statement::query(read, vec![page.into()]),
+        ])
+        .await?;
+    let row = answers.last().and_then(|read| read.rows.first());
+    Ok(match row.map(Vec::as_slice) {
+        Some([Value::Integer(seen)]) => Some(*seen),
+        _ => None,
+    })
+}
+
+// A file of the application's own, which waits up to five seconds for
+// another process that holds it.
+let sql = Sqlite::open(&folder.join("visits.db"), Duration::from_secs(5))?;
+let table = "CREATE TABLE IF NOT EXISTS visits (page TEXT PRIMARY KEY, seen INTEGER NOT NULL)";
+sql.transaction(vec![Statement::change(table, vec![])]).await?;
+visit(&sql, "/").await?;
+assert_eq!(visit(&sql, "/").await?, Some(2));
+```
+
 On Spin, the key-value store is opened by its name:
 
 <!-- from: crates/lunarlight-store-spin/src/lib.rs -->

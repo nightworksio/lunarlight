@@ -7,6 +7,47 @@ in, so nothing has to be installed and every machine has the same one. It
 waits by blocking a thread, so each transaction runs on one of tokio's
 blocking threads: this is where a runtime is allowed.
 
+## Filling the port
+
+A function that keeps something takes the port, and the application hands
+it a `Sqlite`:
+
+```rust
+use std::time::Duration;
+
+use lunarlight_store::{Sql, Statement, StoreError, Value};
+use lunarlight_store_sqlite::Sqlite;
+
+/// Counts one more visit to `page`, and answers how many it has had.
+async fn visit(sql: &impl Sql, page: &str) -> Result<Option<i64>, StoreError> {
+    let at = sql.dialect().at(1);
+    let count = format!(
+        "INSERT INTO visits (page, seen) VALUES ({at}, 1) \
+         ON CONFLICT (page) DO UPDATE SET seen = visits.seen + 1"
+    );
+    let read = format!("SELECT seen FROM visits WHERE page = {at}");
+    let answers = sql
+        .transaction(vec![
+            Statement::change(count, vec![page.into()]),
+            Statement::query(read, vec![page.into()]),
+        ])
+        .await?;
+    let row = answers.last().and_then(|read| read.rows.first());
+    Ok(match row.map(Vec::as_slice) {
+        Some([Value::Integer(seen)]) => Some(*seen),
+        _ => None,
+    })
+}
+
+// A file of the application's own, which waits up to five seconds for
+// another process that holds it.
+let sql = Sqlite::open(&folder.join("visits.db"), Duration::from_secs(5))?;
+let table = "CREATE TABLE IF NOT EXISTS visits (page TEXT PRIMARY KEY, seen INTEGER NOT NULL)";
+sql.transaction(vec![Statement::change(table, vec![])]).await?;
+visit(&sql, "/").await?;
+assert_eq!(visit(&sql, "/").await?, Some(2));
+```
+
 ## Lunarlight
 
 One of [Lunarlight](../../README.md)'s independent components: take it alone,
