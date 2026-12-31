@@ -21,7 +21,10 @@ use crate::stream::WorkersStream;
 ///
 /// It is made by [`client`] alone, behind the policy: a Worker connects
 /// wherever a name leads, and there is nothing on a connection it could be
-/// held to but what the policy judged of the name as it is written.
+/// held to but what the policy judged of the name as it is written. A
+/// clone connects through the same function, as each session an object
+/// begins does.
+#[derive(Clone)]
 pub struct Workers {
     connect: SendWrapper<Function>,
     within: Timeout,
