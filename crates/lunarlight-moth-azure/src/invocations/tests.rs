@@ -178,6 +178,26 @@ fn the_window_a_due_instant_is_looked_for_in_is_an_hour_before_and_a_second_afte
 }
 
 #[test]
+fn a_timer_is_run_for_its_own_job_s_instant_and_not_another_s() {
+    let fires = Arc::new(Mutex::new(Vec::new()));
+    let half_past = Schedule::new(Cron::parse("30 3 * * *").unwrap(), TimeZone::UTC);
+    let app = App::new(Arc::clone(&fires))
+        .schedule("tidy", at_three(TimeZone::UTC), tidy)
+        .unwrap()
+        .schedule("later", half_past, stuck)
+        .unwrap()
+        .random(SystemRandom)
+        .clock(SystemClock);
+    let app = answered(app.start(Runs::nothing().jobs()))
+        .unwrap()
+        .unwrap();
+    let invocations = Invocations::new(Arc::new(app), None, kept(None).0);
+    // Half past three, the other job's instant, which is not this one's.
+    invoked(&invocations, "/tidy", &timer("2026-12-14T03:30:00.5Z"));
+    assert_eq!(*fires.lock().unwrap(), [instant("2026-12-14T03:00:00Z")]);
+}
+
+#[test]
 fn a_timer_that_names_no_instant_is_refused() {
     let (invocations, fires, lines) = functions();
     let no_time = r#"{"Data":{},"Metadata":{"sys":{"MethodName":"tidy"}}}"#;

@@ -62,12 +62,22 @@ async fn a_client_s_request_is_the_application_s_and_a_timer_s_its_job_s() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let (notes, lines) = kept(None);
+    let mut connections = Connections::new();
+    connections.held = 400;
     let azure = Azure::new()
-        .connections(Connections::new())
+        .connections(connections)
         .grace(Duration::from_secs(1))
         .notes(move |line| (notes.sink)(line))
         .redactor(Redactor::builder().build().unwrap());
-    assert!(format!("{azure:?}").starts_with("Azure { connections: "));
+    assert_eq!(
+        format!("{azure:?}"),
+        format!("Azure {{ connections: {connections:?}, grace: 1s, .. }}")
+    );
+    assert_eq!(
+        format!("{:?}", Azure::default()),
+        format!("{:?}", Azure::new()),
+        "a default handler is a new one"
+    );
     let (stop, stopped) = oneshot::channel::<()>();
     let asked = async move {
         let (status, body) = sent(port, "GET", "/api/tidy", "").await;
@@ -94,6 +104,21 @@ async fn a_client_s_request_is_the_application_s_and_a_timer_s_its_job_s() {
         said.iter()
             .any(|line| line.contains("listening on 127.0.0.1:")),
         "{said:?}"
+    );
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_handler_whose_address_is_taken_does_not_serve() {
+    let taken = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let listen = taken.local_addr().unwrap();
+    let (notes, _) = kept(None);
+    let served = Azure::new()
+        .notes(move |line| (notes.sink)(line))
+        .serve(App::new(()), listen)
+        .await;
+    assert!(
+        matches!(served, Err(lunarlight_moth_hyper::HostError::Bind(_))),
+        "{served:?}"
     );
 }
 
