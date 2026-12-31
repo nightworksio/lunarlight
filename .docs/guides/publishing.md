@@ -13,7 +13,7 @@ registry holds already, so "Re-run failed jobs" goes on where one stopped.
 
 | Registry | What it holds | Environment | Its secrets |
 |---|---|---|---|
-| crates.io, `crates` | every crate but `lunarlight-arch`, `lunarlight-check`, `lunarlight-testkit` and the bindings' | `crates` | `CARGO_REGISTRY_TOKEN`, only while a crate is new |
+| crates.io, `crates` | every crate but `lunarlight-arch`, `lunarlight-check`, `lunarlight-testkit` and the bindings', with the three Fastly crates under `standalone/` | `crates` | `CARGO_REGISTRY_TOKEN`, only while a crate is new |
 | npm, `npm` | every package under `packages/ts`, `@nightworksio/lunarlight-<name>` | `npm` | `NPM_TOKEN`, only while a package is new |
 | Packagist, `packagist` | `nightworksio/lunarlight` from `nightworksio/lunarlight-php`, `nightworksio/ext-lunarlight` from `nightworksio/ext-lunarlight` | `packagist` | `PHP_LIBRARY_DEPLOY_KEY`, `PHP_EXTENSION_DEPLOY_KEY`, `EXT_LUNARLIGHT_RELEASE_TOKEN` |
 | PyPI, `pypi` | `lunarlight-native` and a package per component | `pypi-<package>` | none |
@@ -36,6 +36,10 @@ from its package; `npm-package`, `packagist-package`, `go-module`,
   `crates-publish` then uploads each crate in dependency order with
   `--no-verify` (`crates.py`), by trusted publishing, or by
   `CARGO_REGISTRY_TOKEN` where it is set.
+- **The Fastly crates.** Each workspace under `standalone/` keeps a
+  lockfile of its own, so its crate is packed and uploaded from inside it,
+  after the crates it takes. `crates-verify` builds it against their
+  packages, which crates.io does not hold yet.
 - **npm.** `npm-package` builds and packs each package with pnpm, which
   writes each `workspace:` range as a version. `npm-publish` publishes
   each tarball with provenance (`npm.py`), by trusted publishing, or by
