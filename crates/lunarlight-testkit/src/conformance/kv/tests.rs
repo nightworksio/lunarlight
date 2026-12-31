@@ -83,6 +83,17 @@ enum Flaw {
     TakesMore,
     /// It answers no versionstamp for the sets of a batch.
     StampsNothing,
+    /// It says it writes nothing together, writes a batch in turn, and
+    /// refuses it after.
+    KeepsARefusedBatch,
+    /// It answers each set of a batch that replaced a value with the
+    /// versionstamp the value had.
+    StampsAsItWas,
+    /// It says it writes three keys together, and writes a batch in turn.
+    WritesThreeInTurn,
+    /// It says it writes two keys together, and writes a batch whatever
+    /// its keys are at.
+    WritesTwoBlindly,
 }
 
 /// The key `cursor` stands after, whatever prefix it is of, as its text has
@@ -350,9 +361,12 @@ impl Kv for Flawed {
 
     fn together(&self) -> usize {
         match self.1 {
-            Flaw::FakesTogether => 0,
-            Flaw::HoldsFewer => 2,
-            Flaw::TakesMore => 5,
+            Flaw::FakesTogether | Flaw::KeepsARefusedBatch => 0,
+            Flaw::HoldsFewer | Flaw::TakesAKeyTwice | Flaw::WritesTwoBlindly => 2,
+            Flaw::WritesThreeInTurn => 3,
+            // The most a case gives one more write than, which a store that
+            // says so is held to.
+            Flaw::TakesMore => 1000,
             _ => self.0.together(),
         }
     }
@@ -360,10 +374,31 @@ impl Kv for Flawed {
     async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
         let first = writes.first().map(|write| write.key().to_vec());
         match self.1 {
-            Flaw::WritesInTurn | Flaw::FakesTogether | Flaw::TakesAKeyTwice => {
-                self.in_turn(writes).await
+            Flaw::WritesInTurn
+            | Flaw::FakesTogether
+            | Flaw::TakesAKeyTwice
+            | Flaw::WritesThreeInTurn => self.in_turn(writes).await,
+            Flaw::KeepsARefusedBatch => {
+                self.in_turn(writes).await?;
+                Err(StoreError::refused("no batch is written"))
             }
-            Flaw::WritesBlindly => self.0.write_together(self.blind(writes).await?).await,
+            Flaw::WritesBlindly | Flaw::WritesTwoBlindly => {
+                self.0.write_together(self.blind(writes).await?).await
+            }
+            Flaw::StampsAsItWas => {
+                let was: Vec<_> = writes
+                    .iter()
+                    .map(|write| write.expected().cloned())
+                    .collect();
+                match self.0.write_together(writes).await? {
+                    Together::Written(written) => {
+                        let told = written.into_iter().zip(was);
+                        let told = told.map(|(now, was)| was.filter(|_| now.is_some()).or(now));
+                        Ok(Together::Written(told.collect()))
+                    }
+                    moved @ Together::Moved { .. } => Ok(moved),
+                }
+            }
             Flaw::NamesTheFirst => match self.0.write_together(writes).await? {
                 Together::Moved { .. } => Ok(Together::Moved {
                     place: 0,
@@ -557,7 +592,67 @@ const FLAWS: &[(Flaw, &[&str])] = &[
         &["a batch of more writes than the store makes together is refused"],
     ),
     (Flaw::StampsNothing, &["a batch is written whole"]),
+    (Flaw::KeepsARefusedBatch, &[REFUSED_WHOLE]),
+    (Flaw::StampsAsItWas, &[WHOLE]),
+    (
+        Flaw::WritesThreeInTurn,
+        &["a conflict on one key leaves every key of its batch untouched"],
+    ),
+    (
+        Flaw::WritesTwoBlindly,
+        &[WHOLE, "of batches that expect the same one is written"],
+    ),
 ];
+
+const REFUSED_WHOLE: &str =
+    "a store that writes nothing together refuses a batch and keeps none of it";
+const WHOLE: &str = "a batch is written whole";
+
+/// Each flaw of a batch whose case could fail for more than one reason, and
+/// the reason it fails for.
+const BATCHED: &[(Flaw, &str, &str)] = &[
+    (
+        Flaw::FakesTogether,
+        REFUSED_WHOLE,
+        "a store that writes nothing together did not refuse a batch",
+    ),
+    (
+        Flaw::KeepsARefusedBatch,
+        REFUSED_WHOLE,
+        "a store that writes nothing together kept a write of a batch",
+    ),
+    (
+        Flaw::StampsAsItWas,
+        WHOLE,
+        "a value replaced in a batch kept its versionstamp",
+    ),
+    (
+        Flaw::HoldsFewer,
+        WHOLE,
+        "a store that writes keys together writes fewer than three",
+    ),
+];
+
+#[test]
+fn each_flaw_of_a_batch_fails_its_case_for_its_own_reason() {
+    for &(flaw, case, why) in BATCHED {
+        let failures = finished(kv_conformance().run(&Flawed::new(flaw))).unwrap_err();
+        let told = failures.to_string();
+        assert!(
+            told.contains(&format!("\n- {case}: {why}")),
+            "{flaw:?}: {told}"
+        );
+    }
+}
+
+/// A store that writes as many keys together as a case asks of it, and no
+/// more, passes the cases of a batch at their edges.
+#[test]
+fn a_store_that_writes_three_together_writes_a_batch_whole() {
+    let failures = finished(kv_conformance().run(&Flawed::new(Flaw::WritesThreeInTurn)));
+    let failures = failures.unwrap_err();
+    assert!(failures.cases().all(|case| case != WHOLE), "{failures}");
+}
 
 #[test]
 fn each_flaw_fails_the_case_that_is_about_it() {

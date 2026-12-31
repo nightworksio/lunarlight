@@ -145,7 +145,10 @@ mod tests {
         let bot = FakeDiscordBot::stopping_on(
             |event| matches!(event, Event::Dispatch(dispatch) if dispatch.name() == "MESSAGE_CREATE"),
         );
-        assert_eq!(served(&bot, &sockets), ["READY", "MESSAGE_CREATE"]);
+        // Its clone is the one bot, which keeps into the same list.
+        let one = bot.clone();
+        assert_eq!(served(&one, &sockets), ["READY", "MESSAGE_CREATE"]);
+        assert_eq!(bot.seen().len(), 2);
         let kept = bot.resumable().map(|kept| kept.sequence());
         assert_eq!(kept, Some(2));
         assert_eq!(sockets.finish(), Ok(()));

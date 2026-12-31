@@ -83,12 +83,10 @@ mod tests {
     use super::*;
     use crate::testing::finished;
 
-    /// The token `lent` carries, and when it ends.
-    fn told(lent: &Lent) -> (String, Option<Timestamp>) {
-        let Token::Access(token) = lent.token() else {
-            return (String::new(), lent.ends());
-        };
-        (token.expose().clone(), lent.ends())
+    /// Whether `lent` carries the access token `token`, and ends at `ends`.
+    fn told(lent: &Lent, token: &str, ends: Option<Timestamp>) -> bool {
+        let carried = matches!(lent.token(), Token::Access(access) if access.expose() == token);
+        carried && lent.ends() == ends
     }
 
     #[test]
@@ -100,10 +98,12 @@ mod tests {
         let shared = tokens.clone();
         let mut lent = Vec::new();
         for _ in 0..3 {
-            lent.push(told(&finished(shared.token()).unwrap()));
+            lent.push(finished(shared.token()).unwrap());
         }
-        let t2 = ("t2".to_owned(), None);
-        assert_eq!(lent, [("t1".to_owned(), Some(ends)), t2.clone(), t2]);
+        assert!(told(&lent[0], "t1", Some(ends)));
+        assert!(told(&lent[1], "t2", None));
+        assert!(told(&lent[2], "t2", None));
+        assert!(!told(&lent[2], "t1", None));
         assert_eq!(tokens.asked(), 3);
         assert_eq!(format!("{tokens:?}"), "FakeTokens(..)");
     }

@@ -90,7 +90,35 @@ enum Lack {
     ListsAFileAsNothing,
     /// It lists nothing in the root.
     ListsNoRoot,
+    /// It takes no directory away, and says so.
+    RemovesNoDirectory,
+    /// It says it took a directory away, and keeps it.
+    KeepsTheDirectoryRemoved,
+    /// It says it took away a directory that is not there.
+    RemovesADirectoryNotThere,
+    /// It says it took away a directory in one that is not there.
+    RemovesADirectoryInOneNotThere,
+    /// It says it took away a directory that holds a file, and keeps it.
+    RemovesAFullDirectoryInNameOnly,
+    /// It refuses to take away a directory that holds a file, and takes
+    /// the file away all the same.
+    EmptiesTheDirectoryRefused,
+    /// It refuses to take away a file as a directory that holds something,
+    /// rather than as one that escapes.
+    RemovesAFileAsAFullDirectory,
 }
+
+/// Each lack that takes directories away: the others take none, as an
+/// implementation may.
+const REMOVING: [Lack; 7] = [
+    Lack::RemovesNoDirectory,
+    Lack::KeepsTheDirectoryRemoved,
+    Lack::RemovesADirectoryNotThere,
+    Lack::RemovesADirectoryInOneNotThere,
+    Lack::RemovesAFullDirectoryInNameOnly,
+    Lack::EmptiesTheDirectoryRefused,
+    Lack::RemovesAFileAsAFullDirectory,
+];
 
 /// Files in memory that lack one thing, and the directories it said it
 /// made.
@@ -242,6 +270,42 @@ impl Files for Lacking {
                 Err(error)
             }
             made => made,
+        }
+    }
+
+    async fn remove_directory(&self, path: &Below) -> Result<bool, FilesError> {
+        if !REMOVING.contains(&self.1) {
+            return Err(FilesError::new(FilesErrorKind::Unsupported, path, ""));
+        }
+        if self.is(Lack::RemovesNoDirectory) {
+            return Ok(false);
+        }
+        if self.is(Lack::KeepsTheDirectoryRemoved) {
+            return Ok(self.0.directory_mode(path).is_some());
+        }
+        let missing = Below::new(&path.parents().join("/"))
+            .is_ok_and(|parent| self.0.directory_mode(&parent).is_none());
+        match self.0.remove_directory(path).await {
+            Ok(false) if self.is(Lack::RemovesADirectoryNotThere) => Ok(true),
+            Ok(false) if missing && self.is(Lack::RemovesADirectoryInOneNotThere) => Ok(true),
+            Err(error) if error.reason() == FilesErrorKind::Refused => {
+                if self.is(Lack::EmptiesTheDirectoryRefused) {
+                    let listed = self.0.list(Place::Below(path), usize::MAX).await?;
+                    let names = listed.unwrap_or_default().into_iter();
+                    let names = names.map(|entry| format!("{}/{}", path.as_str(), entry.name()));
+                    for inside in names.filter_map(|name| Below::new(&name).ok()) {
+                        self.0.remove(&inside).await?;
+                    }
+                }
+                if self.is(Lack::RemovesAFullDirectoryInNameOnly) {
+                    return Ok(true);
+                }
+                Err(error)
+            }
+            removed if escaped(&removed) && self.is(Lack::RemovesAFileAsAFullDirectory) => {
+                Err(FilesError::new(FilesErrorKind::Refused, path, ""))
+            }
+            removed => removed,
         }
     }
 
@@ -501,6 +565,52 @@ const FAILS: &[(Lack, &[(&str, &str)])] = &[
         &[(
             LISTED,
             "a listing of the root does not name a directory in it",
+        )],
+    ),
+    (
+        Lack::RemovesNoDirectory,
+        &[(
+            DIRECTORY_REMOVED,
+            "a directory that holds nothing was not taken away",
+        )],
+    ),
+    (
+        Lack::KeepsTheDirectoryRemoved,
+        &[(DIRECTORY_REMOVED, "a directory taken away still stands")],
+    ),
+    (
+        Lack::RemovesADirectoryNotThere,
+        &[(
+            DIRECTORY_REMOVED,
+            "a directory that is not there was taken away",
+        )],
+    ),
+    (
+        Lack::RemovesADirectoryInOneNotThere,
+        &[(
+            DIRECTORY_REMOVED,
+            "a directory in one that is not there was taken away",
+        )],
+    ),
+    (
+        Lack::RemovesAFullDirectoryInNameOnly,
+        &[(
+            DIRECTORY_REMOVED,
+            "a directory that holds a file was not refused",
+        )],
+    ),
+    (
+        Lack::EmptiesTheDirectoryRefused,
+        &[(
+            DIRECTORY_REMOVED,
+            "a file in a directory whose taking away was refused is gone",
+        )],
+    ),
+    (
+        Lack::RemovesAFileAsAFullDirectory,
+        &[(
+            DIRECTORY_REMOVED,
+            "a directory taken away where a file stands was not refused as escaped",
         )],
     ),
 ];
