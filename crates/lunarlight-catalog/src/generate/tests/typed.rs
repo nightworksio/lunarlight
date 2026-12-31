@@ -14,7 +14,7 @@ fn a_file_of_swift_answers_texts() {
     assert!(Code::is_written(&code));
     assert_eq!(
         code,
-        r#"// Code generated from `messages/en.toml` by `lunarlight-check messages --write`. DO NOT EDIT.
+        r#"// Code generated from `messages/en.toml` by `lunarlight-catalog`. DO NOT EDIT.
 // swift-format-ignore-file
 
 /// What this package says to a person, each message a function of its arguments
@@ -80,7 +80,7 @@ fn a_file_of_java_answers_texts() {
     assert!(Code::is_written(&code));
     assert_eq!(
         code,
-        r#"// Code generated from `messages/en.toml` by `lunarlight-check messages --write`. DO NOT EDIT.
+        r#"// Code generated from `messages/en.toml` by `lunarlight-catalog`. DO NOT EDIT.
 package com.acme.shop;
 
 /**

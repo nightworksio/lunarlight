@@ -15,8 +15,8 @@ use crate::ArgumentKind;
 const HEAD: &str = concat!(
     "What this crate says to a person, each message a function of its arguments.\n",
     "\n",
-    "Written from `messages/en.toml` by `lunarlight-check messages --write`, and never by hand: a test\n",
-    "fails where the two differ.",
+    "Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails\n",
+    "where the two differ.",
 );
 
 /// The name each function holds the English by, which no argument has.

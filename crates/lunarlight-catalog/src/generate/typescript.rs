@@ -11,8 +11,8 @@ use crate::{ArgumentKind, Entry};
 const HEAD: &str = concat!(
     "What this package says to a person, each message a function of its arguments.\n",
     "\n",
-    "Written from the crate's `messages/en.toml` by `lunarlight-check messages --write`, and never by\n",
-    "hand: a test fails where the two differ.",
+    "Written from the crate's `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test\n",
+    "fails where the two differ.",
 );
 
 /// The name a module imports `lunarlight-said` under.

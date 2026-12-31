@@ -26,8 +26,9 @@ use crate::{Catalog, Entry, Finding, FindingKind, SETTINGS, SOURCE, Target, Writ
 use sentence::Sentence;
 
 /// What the comment at the head of every file of code says, on one line of
-/// it, whatever the language.
-const BY: &str = "`messages/en.toml` by `lunarlight-check messages --write`";
+/// it, whatever the language. It names the generator and no tool that runs
+/// it, as an application writes its code with a tool of its own.
+const BY: &str = "`messages/en.toml` by `lunarlight-catalog`";
 
 /// How many lines the comment at the head of a file is looked for in.
 const HEAD_LINES: usize = 8;

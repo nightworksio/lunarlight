@@ -16,7 +16,7 @@ use crate::{ArgumentKind, Entry};
 /// The comment at the head of a file, in the form Go's tools know a file
 /// nobody edits by, and which says the same to a reader of any language.
 pub(super) const HEAD: &str = concat!(
-    "Code generated from `messages/en.toml` by `lunarlight-check messages --write`. ",
+    "Code generated from `messages/en.toml` by `lunarlight-catalog`. ",
     "DO NOT EDIT.",
 );
 

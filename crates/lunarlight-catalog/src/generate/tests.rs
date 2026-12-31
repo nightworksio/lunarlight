@@ -491,7 +491,7 @@ def told(because: str, strconv: str) -> str:
 fn a_file_of_go_answers_texts() {
     let code = catalog(&written_in("go", "../go/shop/a.go"), PLAIN);
     let code = code.code().unwrap();
-    let head = "// Code generated from `messages/en.toml` by `lunarlight-check messages --write`. \
+    let head = "// Code generated from `messages/en.toml` by `lunarlight-catalog`. \
                 DO NOT EDIT.\n\npackage shop\n\nimport \"strconv\"\n\n// What this package says";
     assert!(code[0].text().starts_with(head), "{}", code[0].text());
     assert!(Code::is_written(code[0].text()));

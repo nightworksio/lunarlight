@@ -1,4 +1,4 @@
-// Code generated from `messages/en.toml` by `lunarlight-check messages --write`. DO NOT EDIT.
+// Code generated from `messages/en.toml` by `lunarlight-catalog`. DO NOT EDIT.
 // swift-format-ignore-file
 
 /// What this package says to a person, each message a function of its arguments

@@ -12,8 +12,8 @@ const HEAD: &str = concat!(
     "What this package says to a person, each message a function of its arguments that answers its\n",
     "English, a private argument in it too.\n",
     "\n",
-    "Written from the crate's `messages/en.toml` by `lunarlight-check messages --write`, and never by\n",
-    "hand: a test fails where the two differ.",
+    "Written from the crate's `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test\n",
+    "fails where the two differ.",
 );
 
 /// What has a formatter pass the module over, which is laid out one way, and

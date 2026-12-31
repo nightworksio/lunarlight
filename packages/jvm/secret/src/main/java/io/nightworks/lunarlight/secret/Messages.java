@@ -1,4 +1,4 @@
-// Code generated from `messages/en.toml` by `lunarlight-check messages --write`. DO NOT EDIT.
+// Code generated from `messages/en.toml` by `lunarlight-catalog`. DO NOT EDIT.
 package io.nightworks.lunarlight.secret;
 
 /**
