@@ -17,6 +17,7 @@ On any other runtime, write [a host of your own](own-host.md).
 | Spin, `moth-spin` | Spin's key-value store | Spin's SQLite, or Postgres | a table, polled at each cron tick | Spin's cron trigger | no |
 | Fastly Compute, `moth-fastly` | a Fastly KV store, not for sign-in | none | [one it keeps itself](queues.md#a-queue-without-a-database) | none | no |
 | AWS Lambda, `moth-lambda` | DynamoDB | none | SQS | an EventBridge rule or schedule | no |
+| Azure Functions, `moth-azure` | none | none | Azure Storage queues, through a queue trigger | a timer trigger | no |
 
 What a host does not have fails the build, not the first request. An
 application that asks for a SQL database on Fastly does not compile there,
@@ -542,9 +543,42 @@ fn main() -> ExitCode {
 }
 ```
 
+## Azure Functions
+
+[`lunarlight-moth-azure`](../../crates/lunarlight-moth-azure/README.md)
+is a Function app's custom handler. The Functions host forwards each
+client's request to it as it was sent, and invokes it for each timer and
+queue trigger. It listens where `FUNCTIONS_CUSTOMHANDLER_PORT` says:
+
+<!-- from: crates/lunarlight-moth-azure/src/azure.rs -->
+
+```rust
+use lunarlight_moth::App;
+use lunarlight_moth_azure::{Azure, handler_address};
+use lunarlight_secret::EnvSecrets;
+use lunarlight_settings::Reader;
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let secrets = EnvSecrets::from_env();
+    let mut from = Reader::new(&secrets);
+    let listen = handler_address(&mut from).await;
+    let listen = from.finish(|| listen)?;
+    let app = App::new(()).get("/api/hello", || async { "hello" })?;
+    Azure::new().serve(app, listen).await?;
+    Ok(())
+}
+```
+
+A timer's function fires the job of its name, and a queue's function
+hands its message to the consumer of the queue of its name. The crate's
+`deploy/` holds the `host.json` and a `function.json` of each kind.
+Keep the route prefix, `api` by default: it keeps a client's request off
+the path of an invocation.
+
 ## When a handler panics
 
-A native process and Lambda unwind, so the application answers `500` and
+A native process, Azure's custom handler and Lambda unwind, so the application answers `500` and
 the next request finds everything as it was. A build with
 `panic = "abort"` ends the process.
 

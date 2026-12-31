@@ -896,3 +896,45 @@ Lambda's runtime API as values over any client.
 Its mapping is tested off the target, by stepping `aws-lambda`'s runtime
 through answers a test scripted. CI builds it for the machine's own
 target, and calls no AWS service.
+
+## Azure Functions
+
+`moth-azure` runs an application as the custom handler of a Function
+app. A custom handler is a native process the Functions host starts and
+forwards to, on the port `FUNCTIONS_CUSTOMHANDLER_PORT` names. It is
+served over `moth-hyper`, as a native process is, and opens nothing.
+
+- **Requests.** `host.json` sets `enableForwardingHttpRequest`, so a
+  client's request reaches the handler as it was sent, under the route
+  prefix, `/api` unless `host.json` says otherwise. The application
+  answers it whole, as the Functions host sends an answer whole, so the
+  handler starts no application that streams.
+- **Invocations.** Every other trigger is a `POST` to the path of its
+  function's name, `/<name>`, of a JSON object of `Data` and `Metadata`.
+  It is answered with `Outputs`, `Logs` and `ReturnValue`, a status other
+  than `200` failing it. A path of one segment is never a client's while
+  the route prefix is not empty, so no client invokes a function.
+- **Scheduled jobs.** A timer's function fires the job of its name. The
+  job is handed the last instant of its own schedule from an hour before
+  `Metadata.sys.UtcNow` to a second after it, or that instant itself
+  where it names none there. A job that fails is answered `500`, its
+  words naming the job and not the fault.
+- **Queues.** A queue's function hands `Data.message` to the consumer of
+  the queue of its name, its try `Metadata.DequeueCount`. A message done
+  is answered `200`, and the Functions host deletes it. One tried again
+  is answered `500`, and is handed over again once its visibility
+  timeout is over: a handler cannot set the wait.
+- **Set aside.** A message set aside is answered `200` with its dead
+  letter in the output `aside`, a queue binding to `<queue>-poison`, where
+  the Functions host also puts one it gave up on. One that is no event is
+  set aside at once under `Metadata.Id`. `maxDequeueCount` is as many
+  tries as the consumer gives.
+- **What it gives.** The system's clock and its random bytes, which each
+  request's id is drawn from. The application brings its own store.
+- **A panic.** One of a handler is answered `500` by the application,
+  and the process goes on, as a native process's does.
+
+Its invocations are tested off Azure, in-process. CI builds it for the
+machine's own target, and asks it the shared suite over HTTP, as the
+Functions host forwards a request. `deploy/` holds a Function app's
+`host.json` and a `function.json` of each kind of trigger.

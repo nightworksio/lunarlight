@@ -15,6 +15,7 @@ and commands, and a host crate runs it.
 | Spin | [`lunarlight-moth-spin`](../../crates/lunarlight-moth-spin/README.md) | Spin's HTTP and cron triggers, its SQLite and key-value |
 | Fastly Compute | [`lunarlight-moth-fastly`](../../standalone/lunarlight-moth-fastly/README.md) | a Fastly KV store, files in S3, dynamic backends |
 | AWS Lambda | [`lunarlight-moth-lambda`](../../crates/lunarlight-moth-lambda/README.md) | a function URL, or API Gateway |
+| Azure Functions | [`lunarlight-moth-azure`](../../crates/lunarlight-moth-azure/README.md) | a Function app's custom handler, its timer and queue triggers |
 
 Moth is written in Rust only. A PHP or TypeScript application keeps its
 own framework and takes the components through the extension and the
@@ -126,7 +127,8 @@ assert_eq!(response.body(), b"Buy milk");
   piece at a time.
 - [Uploads and downloads](files.md): a link by which a client writes or reads
   one file.
-- [The hosts](hosts.md): tokio, Workers, Spin, Fastly and Lambda.
+- [The hosts](hosts.md): tokio, Workers, Spin, Fastly, Lambda and Azure
+  Functions.
 - [A host of your own](own-host.md): an application served on any other
   runtime.
 - [Auth](auth.md): sessions, CSRF, bearer tokens, access tokens, access
