@@ -322,8 +322,11 @@ let app = App::new(context).answer_remote_sql("/sql", server)?;
 No SQL crosses the wire. Both sides hold the same catalog, and a request
 names a statement in it with its values. Each request and each answer is
 signed under a key both hold. `KvSeen` keeps the ids the server took,
-so a replay is refused by every host. Never compress the route: its
-answer is signed byte for byte.
+so a replay is refused by every host.
+
+An answer is signed byte for byte, so the route's are never packed: each
+says `Cache-Control: no-store, no-transform`, which Moth and a platform
+that packs on its own both leave as it is.
 
 The specification is [l3-work.md](../spec/l3-work.md), and what an
 application adds is in [moth.md](../spec/moth.md#sql-and-migrations).
