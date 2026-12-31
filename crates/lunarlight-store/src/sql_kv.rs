@@ -488,16 +488,13 @@ impl<S: Sql> Kv for SqlKv<S> {
         }
         let mut named = Vec::with_capacity(writes.len());
         for (place, write) in writes.iter().enumerate() {
-            named.push((names::name(write.key())?, place));
+            named.push((names::name(write.key())?, place, write));
         }
-        // A key is named once in a batch, so no two places are compared.
-        named.sort();
+        // A key is named once in a batch, so the names alone order it.
+        named.sort_by(|(one, ..), (other, ..)| one.cmp(other));
         let mut statements = Vec::new();
         let mut kept = Vec::with_capacity(writes.len());
-        for (name, place) in named {
-            let Some(write) = writes.get(place) else {
-                continue;
-            };
+        for (name, place, write) in named {
             let Some((more, answer)) = self.batched(write, &name, statements.len())? else {
                 let key = write.key().to_vec();
                 return Ok(Together::Moved { place, key });

@@ -18,7 +18,7 @@ mod remote {
     use lunarlight_encoding::encode_base64;
     use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
     use lunarlight_secret::{Secret, SecretText};
-    use lunarlight_store::remote::{Bounds, Catalog, Client, KvSeen, Server, Shared, Terms};
+    use lunarlight_store::remote::{Bounds, Catalog, Client, KvSeen, Server, Shared, Terms, wire};
     use lunarlight_store::{
         Answer, Dialect, FailedKind, Kv, MemoryKv, PageSize, Pair, Said, Sql, Stamped, Statement,
         StoreError, Value, Versionstamp,
@@ -196,6 +196,83 @@ mod remote {
         // Nothing is asked of no statement.
         assert_eq!(done(client.transaction(Vec::new())), Ok(Vec::new()));
         assert_eq!(http.statuses().len(), 1);
+    }
+
+    #[test]
+    fn a_transaction_at_every_bound_is_taken_by_both_halves() {
+        let clock = clock();
+        let values = [Value::Integer(1), Value::from("hi")];
+        let request = wire::request([("notes.add", &values[..])]);
+        let answer = wire::answers(&[Answer::changed(1)]);
+        let bounds = Bounds::new()
+            .request_bytes(request.len())
+            .answer_bytes(answer.len())
+            .statements(1)
+            .values(2);
+        let sql = ScriptedSql::new(Dialect::Sqlite).answering([(ADD, Answer::changed(1))]);
+        let seen = FakeSeen::new(&clock);
+        let server = server(&sql, &seen, terms(1).bounds(bounds), &clock);
+        let http = Loop::to(&server);
+        let client = client(&http, terms(1).bounds(bounds), &clock);
+        let answers = done(client.transaction(vec![add(1, "hi")])).unwrap();
+        assert_eq!(answers, [Answer::changed(1)]);
+        assert_eq!(http.statuses(), [200]);
+        assert_eq!(http.requests()[0].body, request.as_bytes());
+        sql.finish().unwrap();
+    }
+
+    #[test]
+    fn a_request_is_not_sent_where_the_clock_cannot_sign_it() {
+        let clock = FakeClock::at(Timestamp::from_second(-1).unwrap());
+        let http = ScriptedHttp::default();
+        let client = client(&http, terms(1), &clock);
+        let unsigned = done(client.transaction(vec![all()])).unwrap_err();
+        let why = reason(&unsigned, FailedKind::Refused);
+        assert!(why.starts_with("the request cannot be signed: "), "{why}");
+        http.finish().unwrap();
+    }
+
+    /// A database that runs each transaction as the clock of its host is set
+    /// back before 1970, and answers it changed nothing.
+    struct Rewound(FakeClock);
+
+    impl Sql for Rewound {
+        fn dialect(&self) -> Dialect {
+            Dialect::Sqlite
+        }
+
+        fn transaction(
+            &self,
+            _statements: Vec<Statement>,
+        ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
+            self.0.set(Timestamp::from_second(-1).unwrap());
+            std::future::ready(Ok(vec![Answer::changed(0)]))
+        }
+    }
+
+    #[test]
+    fn an_answer_the_host_cannot_sign_is_an_error_the_client_takes_as_perhaps_kept() {
+        let clock = clock();
+        let (sql, seen) = (Rewound(clock.clone()), FakeSeen::new(&clock));
+        let server = Server::new(
+            &sql,
+            terms(1),
+            RustCrypto::verifying(),
+            clock.clone(),
+            &seen,
+        );
+        let server = server.unwrap();
+        let statuses = Mutex::new(Vec::new());
+        let http = Answering(|request: &Request| {
+            let (headers, body) = (&request.headers, &request.body);
+            let answered = done(server.answer(request.method, headers, body));
+            statuses.lock().unwrap().push(answered.status);
+            answered
+        });
+        let client = client(&http, terms(1), &clock);
+        let perhaps = done(client.transaction(vec![add(1, "hi")])).unwrap_err();
+        assert!(reason(&perhaps, FailedKind::Unavailable).contains("may have been kept"));
+        assert_eq!(*statuses.lock().unwrap(), [500]);
     }
 
     #[test]
@@ -596,6 +673,7 @@ mod remote {
             !shown.contains(&written) && !shown.contains("a-ticket"),
             "{shown}"
         );
+        assert!(shown.starts_with("Client { url: "), "{shown}");
         let sql = ScriptedSql::new(Dialect::Sqlite);
         let seen = FakeSeen::new(&clock);
         let shown = format!("{:?}", server(&sql, &seen, terms(1), &clock));
@@ -670,6 +748,59 @@ mod remote {
         assert_eq!(done(kv.keys(&prefix)).unwrap().len(), 3);
         assert_eq!(done(seen.insert("a", after(60))), Ok(true));
         assert_eq!(done(seen.insert("b", after(60))), Ok(false));
+        assert_eq!(done(seen.insert("c", after(60))), Ok(false));
+    }
+
+    /// The store in memory, whose every key is gone by the time it is read,
+    /// as where another host swept it between a page and its reading.
+    struct Gone<'k>(&'k MemoryKv);
+
+    impl Kv for Gone<'_> {
+        fn get(
+            &self,
+            _key: &[String],
+        ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
+            std::future::ready(Ok(None))
+        }
+
+        async fn set_if(
+            &self,
+            key: &[String],
+            value: Vec<u8>,
+            expected: Option<Versionstamp>,
+        ) -> Result<Option<Versionstamp>, StoreError> {
+            self.0.set_if(key, value, expected).await
+        }
+
+        async fn delete_if(
+            &self,
+            key: &[String],
+            expected: Versionstamp,
+        ) -> Result<bool, StoreError> {
+            self.0.delete_if(key, expected).await
+        }
+
+        async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+            self.0.list(prefix).await
+        }
+
+        fn one_wins(&self) -> bool {
+            true
+        }
+    }
+
+    #[test]
+    fn a_sweep_passes_over_an_id_gone_before_it_is_read() {
+        let (clock, kv) = (clock(), MemoryKv::new());
+        assert_eq!(
+            done(seen_over(&kv, &clock).insert("a", after(10))),
+            Ok(true)
+        );
+        clock.advance(Duration::from_secs(20));
+        let seen = seen_over(Gone(&kv), &clock);
+        let swept = done(seen.sweep(None, PageSize::new(10).unwrap())).unwrap();
+        assert_eq!((swept.removed, swept.foreign, swept.next), (0, 0, None));
+        assert_eq!(done(kv.keys(&["seen".to_owned()])).unwrap().len(), 1);
     }
 
     #[test]

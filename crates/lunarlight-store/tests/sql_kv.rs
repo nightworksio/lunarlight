@@ -667,6 +667,25 @@ mod sql_kv {
     }
 
     #[test]
+    fn a_batch_whose_making_is_answered_with_other_than_one_epoch_is_refused() {
+        let sql = ScriptedSql::new(Dialect::Sqlite)
+            .answering([(BATCH_MADE_SQLITE, rows(vec![vec![Value::Integer(1)]]))])
+            .answering([(BATCH_MADE_SQLITE, rows(vec![]))])
+            .answering([(BATCH_MADE_SQLITE, rows(vec![vec![text("9a8b")]; 2]))]);
+        let kv = SqlKv::new(&sql, "s");
+        for why in [
+            "a row of lunarlight_kv is not an epoch",
+            "a row of lunarlight_kv is not an epoch",
+            "lunarlight_kv answered more than one row for a key",
+        ] {
+            let refused = done(kv.write_together(vec![made("a")])).unwrap_err();
+            assert_eq!(refused.failed(), FailedKind::Refused);
+            assert_eq!(refused.reason(), why);
+        }
+        sql.finish().unwrap();
+    }
+
+    #[test]
     fn a_refused_batch_whose_keys_are_each_as_expected_after_is_answered_as_refused() {
         let refused = StoreError::refused("a value is more than the database holds");
         let sql = ScriptedSql::new(Dialect::Sqlite)

@@ -348,7 +348,8 @@ mod tests {
         assert_eq!(full.failed(), crate::FailedKind::Unavailable);
         assert!(full.reason().contains("no room for the values"), "{full}");
         assert_eq!(now(kv.get(&at("b"))).unwrap(), None);
-        // What a delete of the batch frees is room for its other writes.
+        // What a delete of the batch frees is room for its other writes,
+        // which may fill the store to the byte.
         let swapped = vec![
             Write::Delete {
                 key: at("a"),
@@ -356,16 +357,15 @@ mod tests {
             },
             Write::Set {
                 key: at("b"),
-                value: b"123456".to_vec(),
+                value: b"12345678".to_vec(),
                 expected: None,
             },
         ];
         let written = now(kv.write_together(swapped)).unwrap();
-        let Together::Written(stamps) = written else {
-            panic!("the batch was not written: {written:?}");
-        };
-        assert_eq!(stamps.len(), 2);
-        assert_eq!(stamps.first(), Some(&None));
+        assert!(
+            matches!(&written, Together::Written(stamps) if stamps.len() == 2 && stamps[0].is_none()),
+            "{written:?}"
+        );
         assert_eq!(now(kv.get(&at("a"))).unwrap(), None);
         assert_eq!(kv.together(), usize::MAX);
     }

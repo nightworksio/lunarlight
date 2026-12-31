@@ -144,11 +144,15 @@ fn a_request_is_read_within_its_bounds() {
         refused.reason().starts_with("the request is no JSON"),
         "{refused:?}"
     );
+    // Each bound is as many as it allows, and one fewer refuses.
+    let exact = bounds.request_bytes(body.len()).statements(2);
+    assert!(read_request(body.as_bytes(), &catalog, &exact).is_ok());
     let one = bounds.statements(1);
     let refused = read_request(body.as_bytes(), &catalog, &one).unwrap_err();
     assert!(refused.reason().contains("more statements"));
     let values = every_value();
     let added = request([("notes.add", values.as_slice())]);
+    assert!(read_request(added.as_bytes(), &catalog, &bounds.values(3)).is_ok());
     let two = bounds.values(2);
     let refused = read_request(added.as_bytes(), &catalog, &two).unwrap_err();
     assert!(refused.reason().contains("more values"));
@@ -207,6 +211,18 @@ fn an_answer_is_read_as_each_statement_asked_for_it() {
     ] {
         assert_eq!(
             read_answers(body.as_bytes(), &[Answers::Rows], most),
+            None,
+            "{body}"
+        );
+    }
+    // What changed is answered with no names and no rows, and neither of
+    // them alone.
+    for body in [
+        r#"{"answers":[{"names":["id"],"rows":[],"changed":"1"}]}"#,
+        r#"{"answers":[{"names":[],"rows":[[]],"changed":"1"}]}"#,
+    ] {
+        assert_eq!(
+            read_answers(body.as_bytes(), &[Answers::Changes], most),
             None,
             "{body}"
         );

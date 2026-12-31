@@ -776,4 +776,90 @@ mod pieced {
             assert_eq!(small.beneath().len(), before.len() + left);
         }
     }
+
+    #[test]
+    fn a_batch_with_a_value_too_long_to_keep_deletes_the_pieces_of_the_others() {
+        let small = Small::default();
+        let store = pieced(&small, FakeRandom::seeded(7));
+        let before = small.beneath();
+        let batch = vec![
+            Write::Set {
+                key: key(),
+                value: long(2),
+                expected: None,
+            },
+            Write::Set {
+                key: at("notes/b"),
+                value: long(5),
+                expected: None,
+            },
+        ];
+        let refused = done(store.write_together(batch)).unwrap_err();
+        assert_eq!(refused.failed(), FailedKind::Refused);
+        assert!(refused.reason().contains("needs 5 pieces"), "{refused}");
+        assert_eq!(
+            small.beneath(),
+            before,
+            "a piece of the batch was left beneath"
+        );
+    }
+
+    /// The store in memory, whose batches each move at a write they were
+    /// not given, as a store written wrong may say.
+    struct Astray(FakeKv);
+
+    impl Kv for Astray {
+        async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+            self.0.get(key).await
+        }
+
+        async fn set_if(
+            &self,
+            key: &[String],
+            value: Vec<u8>,
+            expected: Option<Versionstamp>,
+        ) -> Result<Option<Versionstamp>, StoreError> {
+            self.0.set_if(key, value, expected).await
+        }
+
+        async fn delete_if(
+            &self,
+            key: &[String],
+            expected: Versionstamp,
+        ) -> Result<bool, StoreError> {
+            self.0.delete_if(key, expected).await
+        }
+
+        async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+            self.0.list(prefix).await
+        }
+
+        fn together(&self) -> usize {
+            self.0.together()
+        }
+
+        fn write_together(
+            &self,
+            writes: Vec<Write>,
+        ) -> impl Future<Output = Result<Together, StoreError>> + Send {
+            let place = writes.len();
+            std::future::ready(Ok(Together::Moved {
+                place,
+                key: at("elsewhere"),
+            }))
+        }
+    }
+
+    #[test]
+    fn a_store_beneath_that_moves_at_a_write_it_was_not_given_is_refused() {
+        let store = pieced(Astray(FakeKv::default()), FakeRandom::seeded(7));
+        let batch = vec![Write::Set {
+            key: key(),
+            value: long(2),
+            expected: None,
+        }];
+        let refused = done(store.write_together(batch)).unwrap_err();
+        assert_eq!(refused.failed(), FailedKind::Refused);
+        assert!(refused.reason().contains("not given"), "{refused}");
+    }
 }
