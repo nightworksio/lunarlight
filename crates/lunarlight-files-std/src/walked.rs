@@ -25,7 +25,7 @@ pub(crate) type Lists<'a> = &'a dyn Fn(Place<'_>, usize) -> Result<Option<Vec<En
 pub(crate) fn walked(
     root: &str,
     directory: Place<'_>,
-    walk: Walk,
+    walk: Walk<'_>,
     after: &Cursor,
     list: Lists<'_>,
 ) -> Result<Option<Walked>, FilesError> {

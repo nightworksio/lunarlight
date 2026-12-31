@@ -34,7 +34,7 @@ fn paths(page: &Walked) -> Vec<&str> {
 fn page(
     files: &Directory,
     at: &str,
-    walk: Walk,
+    walk: Walk<'_>,
     after: &Cursor,
 ) -> Result<Option<Walked>, FilesError> {
     let directory = lunarlight_files::Below::or_root(at, lunarlight_files::Names::Any).unwrap();

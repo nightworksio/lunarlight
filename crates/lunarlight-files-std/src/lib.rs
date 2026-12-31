@@ -375,7 +375,7 @@ impl Directory {
     pub fn walk_blocking(
         &self,
         directory: Place<'_>,
-        walk: Walk,
+        walk: Walk<'_>,
         after: &Cursor,
     ) -> Result<Option<Walked>, FilesError> {
         let list = |place: Place<'_>, most: usize| platform::list(self, place, most, &|| ());
@@ -464,7 +464,7 @@ impl Files for Directory {
     fn walk(
         &self,
         directory: Place<'_>,
-        walk: Walk,
+        walk: Walk<'_>,
         after: &Cursor,
     ) -> impl Future<Output = Result<Option<Walked>, FilesError>> + Send {
         ready(self.walk_blocking(directory, walk, after))
