@@ -58,6 +58,9 @@ detail. The C ABI's `LunarlightFailure` ends in a `said` buffer. Go's
 `said()` and Swift's `EngineError` `said`. A Python package's `Failed`
 holds it as `said`, and a module's thrown `Error` as `said`.
 
+Each failure record of the WIT world has `said`, of the interface of that
+name: every message in one list, as WIT holds no type within itself.
+
 A problem's document writes its three texts in English for whoever called,
 so their groups are listed under `sentences` in `catalog.toml`. A private
 argument in one is refused, and belongs in the error the detail is made of.

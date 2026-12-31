@@ -13,6 +13,12 @@ through `expose` alone. A redactor, a verified delivery, a tracer and
 whatever else has a life is a resource too, and its memory is freed when
 its handle is dropped.
 
+Every failure carries `said`, of the interface of that name: what its
+engine's error said in no language, for a caller that says it in a
+language of its own. Its first message is the one said, and a message
+given to another is named by its place among them. A private argument
+has no value.
+
 ## The questions an engine asks
 
 An engine may need what only the host can answer: whether a delivery was
