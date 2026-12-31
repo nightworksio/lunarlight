@@ -312,6 +312,52 @@ connection, a chat gateway's WebSocket kept open for days.
 - `frame` reads and writes RFC 6455's frames, for an adapter that speaks
   WebSocket over bytes of its own.
 
+A protocol is written against the ports, so it runs over any adapter.
+Here a mailer turns its connection to TLS:
+
+<!-- from: crates/lunarlight-socket/src/lib.rs -->
+
+```rust
+use std::error::Error;
+
+use lunarlight_socket::{Dial, Dialer, DynStream, Stream as _};
+use lunarlight_testkit::{ScriptedDialer, ScriptedStream};
+
+/// A connection to `host`'s submission port, secured by `STARTTLS`.
+async fn secured(dialer: &impl Dialer, host: &str) -> Result<Box<dyn DynStream>, Box<dyn Error>> {
+    let mut stream = dialer.dial(Dial::plain(host, 587)?).await?;
+    replied(&mut stream, "220").await?;
+    stream.write("EHLO app.example\r\n".into()).await?;
+    replied(&mut stream, "250").await?;
+    stream.write("STARTTLS\r\n".into()).await?;
+    replied(&mut stream, "220").await?;
+    stream.start_tls().await?;
+    Ok(stream)
+}
+
+/// Whether the server's next reply has `code`.
+async fn replied(stream: &mut Box<dyn DynStream>, code: &str) -> Result<(), Box<dyn Error>> {
+    let mut reply = [0; 512];
+    let read = stream.read(&mut reply).await?;
+    if !reply[..read].starts_with(code.as_bytes()) {
+        return Err(format!("the server did not reply {code}").into());
+    }
+    Ok(())
+}
+
+// An application hands in the dialer of `lunarlight-egress-tokio`. This
+// hands in a server scripted as a test scripts one, so nothing is opened.
+let server = ScriptedStream::default()
+    .answers("220 mail.example ESMTP\r\n")
+    .expects("EHLO app.example\r\n")
+    .answers("250-mail.example\r\n250 STARTTLS\r\n")
+    .expects("STARTTLS\r\n")
+    .answers("220 Ready to start TLS\r\n")
+    .upgrades();
+let dialer = ScriptedDialer::default().opening(&Dial::plain("mail.example", 587)?, server);
+let stream = secured(&dialer, "mail.example").await?;
+```
+
 `lunarlight-egress-tokio` and `-workers` are its adapters, held to the
 egress policy.
 
