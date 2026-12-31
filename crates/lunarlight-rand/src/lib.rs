@@ -5,6 +5,34 @@
 //! Crypto API in a Worker. The port lets a component ask for bytes without
 //! knowing which host it is on, and lets a test supply bytes it chose.
 //!
+//! # Drawing a token
+//!
+//! A component takes the port, and the application hands it the host's
+//! source. Here an API token is drawn: 32 bytes, written in hex.
+//!
+//! ```
+//! use lunarlight_rand::{Random, RandomError};
+//!
+//! /// A token no one can guess, for a link or a key a person is sent.
+//! fn token(random: &impl Random) -> Result<String, RandomError> {
+//!     let bytes = random.bytes(32)?;
+//!     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+//! }
+//! # #[cfg(not(feature = "system"))]
+//! # fn main() {}
+//! # #[cfg(feature = "system")]
+//! # fn main() -> Result<(), RandomError> {
+//!
+//! // The host's own source, which the `system` feature turns on.
+//! let sent = token(&lunarlight_rand::SystemRandom)?;
+//! assert_eq!(sent.len(), 64);
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! A test hands `token` a source of its own, such as
+//! `lunarlight-testkit`'s `FakeRandom`, and knows the token it gets.
+//!
 //! # What is here, and what is not
 //!
 //! - [`Random`], the port, and [`RandomError`], what it answers when the

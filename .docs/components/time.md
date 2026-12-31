@@ -57,6 +57,22 @@ hands in `FakeRandom::seeded`. See the
 [crate README](../../crates/lunarlight-rand/README.md) and
 [the spec](../spec/l0.md).
 
+<!-- from: crates/lunarlight-rand/src/lib.rs -->
+
+```rust
+use lunarlight_rand::{Random, RandomError};
+
+/// A token no one can guess, for a link or a key a person is sent.
+fn token(random: &impl Random) -> Result<String, RandomError> {
+    let bytes = random.bytes(32)?;
+    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+}
+
+// The host's own source, which the `system` feature turns on.
+let sent = token(&lunarlight_rand::SystemRandom)?;
+assert_eq!(sent.len(), 64);
+```
+
 ## `port`
 
 Every port is written with `port!`: a trait whose methods return
