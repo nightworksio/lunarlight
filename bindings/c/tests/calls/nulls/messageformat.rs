@@ -24,10 +24,7 @@ use super::super::unheld;
 use super::{NOTHING, unplaced};
 
 #[test]
-fn every_call_refuses_an_answer_with_nowhere_to_go() {
-    let message = Message::parse("hi", "mf2").unwrap();
-    let lent = message.0.lent();
-
+fn the_text_calls_refuse_an_answer_with_nowhere_to_go() {
     unplaced(|failure| {
         // SAFETY: the number is lent for the call.
         unsafe { lunarlight_messageformat_number(b"1".as_ptr(), 1, None, failure) }
@@ -111,6 +108,13 @@ fn every_call_refuses_an_answer_with_nowhere_to_go() {
             )
         }
     });
+}
+
+#[test]
+fn every_call_refuses_an_answer_with_nowhere_to_go() {
+    let message = Message::parse("hi", "mf2").unwrap();
+    let lent = message.0.lent();
+
     unplaced(|failure| {
         // SAFETY: both are lent for the call.
         unsafe { lunarlight_message_parse(b"hi".as_ptr(), 2, b"mf2".as_ptr(), 3, None, failure) }

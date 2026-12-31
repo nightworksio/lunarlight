@@ -130,14 +130,15 @@ pub struct LunarlightFailure {
 // bytes, as layout.json writes it: a change of it fails the build of every
 // target, wasm32 among them, until the table and the hosts change with it.
 const _: () = {
-    let word = size_of::<usize>();
-    assert!(size_of::<LunarlightStr>() == 2 * word);
-    assert!(size_of::<LunarlightBuffer>() == 2 * word);
+    // Each a count of machine words, written as an array of them so that
+    // the build does no arithmetic of its own.
+    assert!(size_of::<LunarlightStr>() == size_of::<[usize; 2]>());
+    assert!(size_of::<LunarlightBuffer>() == size_of::<[usize; 2]>());
     assert!(offset_of!(LunarlightFailure, kind) == 0);
-    assert!(offset_of!(LunarlightFailure, message) == 2 * word);
-    assert!(offset_of!(LunarlightFailure, detail) == 4 * word);
-    assert!(offset_of!(LunarlightFailure, said) == 6 * word);
-    assert!(size_of::<LunarlightFailure>() == 8 * word);
+    assert!(offset_of!(LunarlightFailure, message) == size_of::<[usize; 2]>());
+    assert!(offset_of!(LunarlightFailure, detail) == size_of::<[usize; 4]>());
+    assert!(offset_of!(LunarlightFailure, said) == size_of::<[usize; 6]>());
+    assert!(size_of::<LunarlightFailure>() == size_of::<[usize; 8]>());
 };
 
 impl LunarlightFailure {
