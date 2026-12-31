@@ -25,11 +25,59 @@
       },
       {
         "kind": "lasting",
+        "value": 2000
+      },
+      {
+        "kind": "lasting",
+        "value": 60000
+      },
+      {
+        "kind": "lasting",
         "value": 90000
       },
       {
         "kind": "lasting",
+        "value": 120000
+      },
+      {
+        "kind": "lasting",
+        "value": 3600000
+      },
+      {
+        "kind": "lasting",
         "value": 3600250
+      },
+      {
+        "kind": "lasting",
+        "value": 5400000
+      },
+      {
+        "kind": "lasting",
+        "value": 7200000
+      },
+      {
+        "kind": "lasting",
+        "value": 86399000
+      },
+      {
+        "kind": "lasting",
+        "value": 86400000
+      },
+      {
+        "kind": "lasting",
+        "value": 259200000
+      },
+      {
+        "kind": "lasting",
+        "value": 604800000
+      },
+      {
+        "kind": "lasting",
+        "value": 1209600000
+      },
+      {
+        "kind": "lasting",
+        "value": 1296000000
       }
     ]
   },
@@ -38,10 +86,22 @@
       "0 seconds",
       "0.001 seconds",
       "0.999 seconds",
-      "1 second",
+      "a second",
       "1.5 seconds",
+      "2 seconds",
+      "a minute",
       "90 seconds",
-      "3600.25 seconds"
+      "2 minutes",
+      "an hour",
+      "3600.25 seconds",
+      "90 minutes",
+      "2 hours",
+      "86399 seconds",
+      "a day",
+      "3 days",
+      "a week",
+      "2 weeks",
+      "15 days"
     ]
   }
 }
