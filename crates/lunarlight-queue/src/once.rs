@@ -5,6 +5,7 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_clock::Clock;
+use lunarlight_store::marked::{marked, unmarked};
 use lunarlight_store::{Current, Kv, StoreError};
 
 use crate::Failure;
@@ -74,13 +75,12 @@ impl<K, C> fmt::Debug for Once<K, C> {
 
 /// The value of a mark written at `millisecond`.
 fn written(millisecond: i64) -> Vec<u8> {
-    format!("{MARK}\n{millisecond}").into_bytes()
+    marked(MARK, millisecond)
 }
 
 /// The instant a mark's `value` holds, or `None` where it is no mark.
 fn instant(value: &[u8]) -> Option<i64> {
-    let text = std::str::from_utf8(value).ok()?;
-    text.strip_prefix(MARK)?.strip_prefix('\n')?.parse().ok()
+    unmarked(MARK, value)
 }
 
 /// The day the first day not yet let go of holds as its `value`, or
