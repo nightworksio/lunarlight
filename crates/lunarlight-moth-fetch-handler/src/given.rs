@@ -27,16 +27,12 @@ use crate::time::millis;
 ///   within `waitUntil`.
 /// - `client`: the address that sent the request, as Node's socket and
 ///   Deno's `remoteAddr` name it.
+///
+/// It has no `Debug`: what is handed in says who sent a request, and
+/// nothing prints it.
 #[derive(Clone)]
 pub struct Given {
     given: JsValue,
-}
-
-/// What is handed in says who sent a request, which is not shown.
-impl std::fmt::Debug for Given {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Given").finish_non_exhaustive()
-    }
 }
 
 impl Given {

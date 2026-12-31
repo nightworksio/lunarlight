@@ -13,9 +13,9 @@ pub type Building<'a, T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + 'a>>;
 ///
 /// It is either a function that answers at once, `Fn(&I) -> Result<T, E>`,
 /// or an `async` one, `AsyncFn(&I) -> Result<T, E>`. An application that has
-/// to ask before it can be built, as one that signs in through OpenID
-/// Connect reads its provider's metadata first, is built by the second, and
-/// every other by either.
+/// to ask before it can be built, as one that reads its sign-in
+/// provider's metadata first, is built by the second, and every other by
+/// either.
 ///
 /// `M` says which of the two a function is, [`Now`] or [`Waits`], and is
 /// never written: the compiler finds the one the function is. So a host's
