@@ -24,6 +24,12 @@ name = "gateway_worker"
 crate-type = ["cdylib"]
 required-features = ["gateway"]
 
+# The same Durable Object aimed at no Discord, which tests/gateway.mjs runs.
+[[example]]
+name = "gateway_probe"
+crate-type = ["cdylib"]
+required-features = ["gateway"]
+
 [features]
 # `DiscordGateway`, a Discord bot's session held by a Durable Object and
 # taken up again by its alarm. Off by default, so that a Worker that holds
