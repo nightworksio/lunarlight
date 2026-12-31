@@ -274,6 +274,15 @@ and O7.
 - [ ] **O31 Terminal prompts with a secret unechoed.** (S) A prompt that
       reads a secret without showing it, and hands it over as a `Secret`.
 - [ ] **O32 `wrangler.toml` read for its crons and bindings.** (S)
+- [ ] **O33 `forge`: a listing read until the caller's rule stops it.**
+      (S) `List::until` hands each page's items to a closure that answers
+      go on or stop, and `Sought` tells whole, stopped or cut.
+- [ ] **O34 `catalog`: the most characters a message is.** (M) A `most`
+      in `en.toml` that `check` holds every language to, counted on the
+      longest variant with each argument's own `most`.
+- [ ] **O35 `catalog` and `said`: a length of time in words.** (S) In its
+      largest whole unit, `an hour` or `3 days`, in English and Dutch,
+      from the catalog's own messages.
 
 ---
 
