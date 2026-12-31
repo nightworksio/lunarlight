@@ -643,10 +643,11 @@ mod remote {
         );
         clock.advance(Duration::from_secs(20));
         let one = PageSize::new(1).unwrap();
-        let (mut removed, mut after_page, mut pages) = (0, None, 0);
+        let (mut removed, mut foreign, mut after_page, mut pages) = (0, 0, None, 0);
         loop {
             let swept = done(seen.sweep(after_page, one)).unwrap();
             removed = swept.removed.saturating_add(removed);
+            foreign = swept.foreign.saturating_add(foreign);
             pages = 1_usize.saturating_add(pages);
             match swept.next {
                 Some(next) => after_page = Some(next),
@@ -654,7 +655,7 @@ mod remote {
             }
         }
         // `a` is past its end; `b` ends now, and is kept.
-        assert_eq!(removed, 1);
+        assert_eq!((removed, foreign), (1, 1));
         assert!(pages >= 4, "{pages}");
         assert_eq!(done(kv.keys(&prefix)).unwrap().len(), 3);
         assert_eq!(done(seen.insert("a", after(60))), Ok(true));
@@ -674,7 +675,7 @@ mod remote {
         let refused = done(seen.insert("msg_1", after(660))).unwrap_err();
         assert_eq!(refused.kind(), "unkept");
         let swept = done(seen.sweep(None, PageSize::new(10).unwrap())).unwrap();
-        assert_eq!(swept.removed, 0);
+        assert_eq!((swept.removed, swept.foreign), (0, 1));
         assert!(done(kv.get(&at)).unwrap().is_some());
     }
 

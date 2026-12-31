@@ -469,25 +469,30 @@ impl<K: Kv, C: Clock, R: Random> Once<K, C, R> {
     /// that `after` asks for, the first page where it is `None`: what a job
     /// of the application's does now and then, as a key that nobody asks
     /// with again is otherwise kept for ever. A value that is not one kept
-    /// here is left as it is.
+    /// here is left as it is, and counted as foreign.
     ///
     /// # Errors
     ///
     /// When the store fails, as [`StoreError`] says.
     pub async fn sweep(&self, after: Option<Cursor>, size: PageSize) -> Result<Swept, StoreError> {
         let page = self.kv.page(&self.prefix, after, size).await?;
-        let mut removed: usize = 0;
+        let (mut removed, mut foreign) = (0_usize, 0_usize);
         for at in &page.keys {
             let Some(stamped) = self.kv.get(at).await? else {
                 continue;
             };
-            let ended = Kept::read(&stamped.value).is_some_and(|kept| kept.end <= self.clock.now());
+            let Some(kept) = Kept::read(&stamped.value) else {
+                foreign = foreign.saturating_add(1);
+                continue;
+            };
+            let ended = kept.end <= self.clock.now();
             if ended && self.kv.delete_if(at, stamped.versionstamp).await? {
                 removed = removed.saturating_add(1);
             }
         }
         Ok(Swept {
             removed,
+            foreign,
             next: page.next,
         })
     }

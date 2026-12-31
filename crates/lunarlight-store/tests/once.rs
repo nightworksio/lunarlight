@@ -256,7 +256,7 @@ mod once {
             let refused = done(once.begin("account-7", "a", PAY)).unwrap_err();
             assert_eq!(refused.failed(), FailedKind::Foreign, "{value}");
             let swept = done(once.sweep(None, PageSize::new(9).unwrap())).unwrap();
-            assert_eq!(swept.removed, 0, "{value}");
+            assert_eq!((swept.removed, swept.foreign), (0, 1), "{value}");
         }
     }
 
@@ -412,7 +412,7 @@ mod once {
         claimed(asked(&once));
         clock.advance(DAY);
         let swept = done(once.sweep(None, PageSize::new(9).unwrap())).unwrap();
-        assert_eq!(swept.removed, 0);
+        assert_eq!((swept.removed, swept.foreign), (0, 0));
     }
 
     #[test]
@@ -436,6 +436,7 @@ mod once {
             again,
             Swept {
                 removed: 0,
+                foreign: 0,
                 next: None
             }
         );

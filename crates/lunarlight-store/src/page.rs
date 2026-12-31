@@ -274,11 +274,17 @@ impl Page {
 }
 
 /// What a sweep of one page of keys came to, as each kind of key that ends
-/// is swept: those of `Once`, and the ids a remote server took.
+/// is swept: those of `Once`, the ids a remote server took, and what a
+/// component over the store keeps, such as a cache's entries or a sign-in's
+/// records. One type for all, so a job that sweeps several reads each alike.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Swept {
     /// How many keys past their end it took away.
     pub removed: usize,
+    /// How many keys hold what the sweeper did not write, and were left
+    /// alone: a sign that another part of the application shares the
+    /// prefix.
+    pub foreign: usize,
     /// What the next page is asked with, or `None` where every key was
     /// seen.
     pub next: Option<Cursor>,

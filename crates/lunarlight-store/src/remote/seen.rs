@@ -70,7 +70,8 @@ impl<K: Kv, C: Clock> KvSeen<K, C> {
     /// [`Swept::next`] is `None`, as often as it likes: an id is kept after
     /// its end until it is swept or taken again.
     ///
-    /// A key whose value is no id's is left as it is.
+    /// A key whose value is no id's is left as it is, and counted as
+    /// foreign.
     ///
     /// # Errors
     ///
@@ -79,18 +80,22 @@ impl<K: Kv, C: Clock> KvSeen<K, C> {
     pub async fn sweep(&self, after: Option<Cursor>, size: PageSize) -> Result<Swept, StoreError> {
         let page = self.kv.page(&self.prefix, after, size).await?;
         let now = self.clock.now();
-        let mut removed: usize = 0;
+        let (mut removed, mut foreign) = (0_usize, 0_usize);
         for at in &page.keys {
             let Some(stamped) = self.kv.get(at).await? else {
                 continue;
             };
-            let ended = ends(&stamped.value).is_some_and(|end| end < now);
-            if ended && self.kv.delete_if(at, stamped.versionstamp).await? {
+            let Some(end) = ends(&stamped.value) else {
+                foreign = foreign.saturating_add(1);
+                continue;
+            };
+            if end < now && self.kv.delete_if(at, stamped.versionstamp).await? {
                 removed = removed.saturating_add(1);
             }
         }
         Ok(Swept {
             removed,
+            foreign,
             next: page.next,
         })
     }
