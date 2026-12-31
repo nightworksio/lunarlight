@@ -33,7 +33,7 @@ from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
 from lunarlight.secret import REDACTED, Lent, Secret, SecretText, instant
-from lunarlight_native import Failed, Failure, Fault, shown, whole
+from lunarlight_native import Failed, Failure, Fault, Refusal, shown, whole
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -88,7 +88,7 @@ LONGEST_LINE: Final = 65536
 credential in a longer one is redacted where it falls within one window."""
 
 
-class RuleError(ValueError):
+class RuleError(Refusal, ValueError):
     """Rules that cannot be made: a ``marker`` the redactor cannot have, a
     shape's ``pattern`` that cannot be read, with its ``name`` and the
     ``reason``, ``known`` values too many or too long to look for at once,
@@ -103,13 +103,13 @@ class RuleError(ValueError):
         self.reason = reason
 
 
-class TooMany(ValueError):
+class TooMany(Refusal, ValueError):
     """A value that holds more values than a redactor reads, :data:`MOST_VALUES`."""
 
     kind: Final = "too_many"
 
 
-class Leak(ValueError):
+class Leak(Refusal, ValueError):
     """A text that holds a secret the gate was given. The message names none."""
 
     kind: Final = "leak"
@@ -125,7 +125,7 @@ def _rule(said: Failed) -> RuleError:
     )
 
 
-_KINDS: Final[Mapping[str, Callable[[Failed], ValueError]]] = {
+_KINDS: Final[Mapping[str, Callable[[Failed], RuleError | TooMany | Leak]]] = {
     "marker": _rule,
     "pattern": _rule,
     "known": _rule,

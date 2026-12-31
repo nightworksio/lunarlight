@@ -81,6 +81,10 @@ Its second argument is what the engine's error said in no language,
 where it is said in words alone. The exception's `said` reads it, and
 `failed()` reads both.
 
+Each package's exception of an engine's failure is a `Refusal`, whose
+`said` is its failure's, given by `error()`. One the caller's own code
+raised says `None`.
+
 The bridge's kinds `request`, of what was handed in wrong, and
 `unanswered` are joined by `fault`, of a call that broke off where the
 library panicked, which no code of it does on purpose: the panic is

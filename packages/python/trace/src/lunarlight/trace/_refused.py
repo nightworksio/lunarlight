@@ -7,10 +7,10 @@ from collections.abc import Callable
 from typing import Final, TypeVar
 
 import lunarlight_native
-from lunarlight_native import Failed, Failure, Fault
+from lunarlight_native import Failed, Failure, Fault, Refusal
 
 
-class TraceparentError(ValueError):
+class TraceparentError(Refusal, ValueError):
     """A ``traceparent`` that cannot be read, by its kind: ``malformed``,
     ``forbidden_version``, ``trailing``, ``zero_trace_id`` or
     ``zero_parent_id``."""
@@ -20,7 +20,7 @@ class TraceparentError(ValueError):
         self.kind = kind
 
 
-class TraceStateError(ValueError):
+class TraceStateError(Refusal, ValueError):
     """A ``tracestate`` that cannot be read, by its kind: ``member``,
     ``key``, ``value``, ``repeated`` or ``too_many``."""
 
@@ -29,7 +29,7 @@ class TraceStateError(ValueError):
         self.kind = kind
 
 
-class ExportError(Exception):
+class ExportError(Refusal):
     """Records the collector did not take, which are counted as failed and
     not sent again: ``unanswered``, ``refused`` or ``failed``, how many were
     lost, whether the next request may fare better, and the status the

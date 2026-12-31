@@ -28,7 +28,7 @@ from typing import Any, Final, NoReturn, TypeAlias, cast, final
 
 import lunarlight_native
 from lunarlight.secret import Lent, Misdirected, MisdirectedKind, Secret, SecretText, without_credentials
-from lunarlight_native import Failed, Failure, Fault, shown
+from lunarlight_native import Failed, Failure, Fault, Refusal, shown
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -84,7 +84,7 @@ class SpecialUse(StrEnum):
     for."""
 
 
-class NotAHost(ValueError):
+class NotAHost(Refusal, ValueError):
     """An entry of a policy's ``hosts`` that is no host on its own, or one of
     its ``one_label`` that is no host of one label. ``place`` is where it
     stands in its list, the first being 1, ``reason`` the name every
@@ -102,7 +102,7 @@ class NotAHost(ValueError):
         self.at = at
 
 
-class Refused(Exception):
+class Refused(Refusal):
     """A connection that is not let be made, by its ``kind``:
 
     - ``host`` or ``port``: the dial is none a connection is made to;

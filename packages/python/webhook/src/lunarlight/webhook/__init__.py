@@ -40,7 +40,7 @@ from typing import Any, Final, NamedTuple, Protocol, TypeAlias, final
 
 import lunarlight_native
 from lunarlight.secret import HoldsSecret, Secret, instant
-from lunarlight_native import Failed, Failure, Fault, shown, whole
+from lunarlight_native import Failed, Failure, Fault, Refusal, shown, whole
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -193,7 +193,7 @@ class Timing(StrEnum):
     """It says a time that is not a whole number of seconds from 1970."""
 
 
-class Refused(Exception):
+class Refused(Refusal):
     """A delivery or a token that is not accepted, by its :attr:`reason`;
     :attr:`what` names the header or the claim it is about, or what the
     store said where a delivery could not be kept, and :attr:`timing` which
@@ -212,7 +212,7 @@ class Refused(Exception):
         return str(self.reason)
 
 
-class Unsigned(Exception):
+class Unsigned(Refusal):
     """A delivery that is not signed: by its ``kind``, ``presented`` for a
     scheme that is a token presented rather than a signature, ``wrong_key``
     or ``unusable_key`` for a key the scheme does not sign with, and

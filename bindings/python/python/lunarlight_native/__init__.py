@@ -20,7 +20,20 @@ from typing import Any, Final, NamedTuple, TypeVar
 from lunarlight_native import _native
 from lunarlight_native._native import Failure
 
-__all__ = ["VERSION", "Failed", "Failure", "Fault", "asked", "carried", "error", "failed", "require", "shown", "whole"]
+__all__ = [
+    "VERSION",
+    "Failed",
+    "Failure",
+    "Fault",
+    "Refusal",
+    "asked",
+    "carried",
+    "error",
+    "failed",
+    "require",
+    "shown",
+    "whole",
+]
 
 VERSION: Final = "0.0.0"
 """The version of this build. A package refuses a build of another version."""
@@ -46,7 +59,17 @@ def failed(failure: Failure) -> Failed:
     return Failed(told["kind"], told["message"], told["detail"], failure.said)
 
 
-class Fault(RuntimeError):
+class Refusal(Exception):
+    """What every exception a package raises for its engine's failure is:
+    it keeps what the engine's error said in no language, for a caller that
+    says it in a language of its own, as :attr:`Failure.said` has it. It is
+    ``None`` where the error is said in words alone, or the exception was
+    raised by the caller's own code."""
+
+    said: dict[str, Any] | None = None
+
+
+class Fault(Refusal, RuntimeError):
     """The library broke off where it panicked: a fault of its own, which no
     input should cause, and which is reported rather than taken down with
     the process."""
@@ -76,7 +99,7 @@ def shown(written: Callable[[_Shown], str]) -> Callable[[_Shown], str]:
     return told
 
 
-_Refusal = TypeVar("_Refusal", bound=Exception)
+_Refusal = TypeVar("_Refusal", bound=Refusal)
 """The exception a package makes of a kind of failure of its own."""
 
 
@@ -91,16 +114,19 @@ def error(
     ``ValueError`` where the request itself could not be read, which a
     package's own types keep from happening, and the one ``default`` makes
     of any other kind, or a ``ValueError`` where it is not given. Every
-    package raises what it refuses through this one place."""
+    package raises what it refuses through this one place, which gives each
+    exception of its own the :attr:`Refusal.said` of ``failure``."""
     said = failed(failure)
     made = kinds.get(said.kind)
-    if made is not None:
-        return made(said)
-    if said.kind == "fault":
-        return Fault(said.message)
-    if said.kind == "request" or default is None:
-        return ValueError(said.message)
-    return default(said)
+    if made is None:
+        if said.kind == "fault":
+            return Fault(said.message)
+        if said.kind == "request" or default is None:
+            return ValueError(said.message)
+        made = default
+    refusal = made(said)
+    refusal.said = said.said
+    return refusal
 
 
 def carried() -> dict[str, str]:

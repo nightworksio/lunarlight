@@ -19,7 +19,7 @@ from types import MappingProxyType
 from typing import Any, Final, NamedTuple, NotRequired, Protocol, TypedDict, final, runtime_checkable
 
 import lunarlight_native
-from lunarlight_native import Failed, Failure, Fault, shown
+from lunarlight_native import Failed, Failure, Fault, Refusal, shown
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -91,7 +91,7 @@ class Argument(NamedTuple):
     end: int
 
 
-class Unreadable(ValueError):
+class Unreadable(Refusal, ValueError):
     """A message or a ``Plural-Forms`` field that cannot be read, with every
     error found in it; its kind is the first's."""
 
@@ -101,7 +101,7 @@ class Unreadable(ValueError):
         self.errors = list(errors)
 
 
-class Unevaluable(ArithmeticError):
+class Unevaluable(Refusal, ArithmeticError):
     """A ``Plural-Forms`` expression that has no value for a count:
     ``division_by_zero`` or ``too_deep``."""
 
@@ -122,7 +122,7 @@ class FunctionError(Exception):
         self.kind = kind
 
 
-class PseudoRefused(ValueError):
+class PseudoRefused(Refusal, ValueError):
     """Options of a :class:`Pseudo` past their bounds, a message it would
     write too long, or a range to keep out of its place:
     ``share_out_of_bounds``, ``bracket_too_long``, ``bracket_character``,

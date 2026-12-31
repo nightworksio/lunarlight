@@ -28,7 +28,7 @@ from typing import Any, Final, NamedTuple, TypeAlias, cast, final
 import lunarlight_native
 from lunarlight.redact import Keys, Shape
 from lunarlight.secret import Lent, Secret, SecretText, instant, without_credentials
-from lunarlight_native import Failed, Failure, Fault, shown, whole
+from lunarlight_native import Failed, Failure, Fault, Refusal, shown, whole
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -66,7 +66,7 @@ UNANSWERED: Final = ("unsendable", "refused", "unconnected", "broken", "timed_ou
 sends, which is not recorded, and the ways one that was sent fails."""
 
 
-class ReadError(ValueError):
+class ReadError(Refusal, ValueError):
     """A cassette that cannot be read, by its ``kind``, ``not_json``,
     ``too_long``, ``version`` or ``invalid``, with the name of the format it
     most likely ``meant`` where one is misspelt."""
@@ -77,7 +77,7 @@ class ReadError(ValueError):
         self.meant = meant
 
 
-class Refused(ValueError):
+class Refused(Refusal, ValueError):
     """A scrub that hands nothing over, by its ``kind``: ``leak`` where a
     credential is still in the cassette, at the ``places`` it names, and any
     other where the rules make no redactor or what is left cannot be
@@ -89,7 +89,7 @@ class Refused(ValueError):
         self.places = tuple(places)
 
 
-class TemplateError(ValueError):
+class TemplateError(Refusal, ValueError):
     """A path template of a :class:`Matching` that cannot be read, by its
     ``kind`` and its ``place`` among them, the first being 0."""
 
@@ -99,7 +99,7 @@ class TemplateError(ValueError):
         self.place = place
 
 
-class Unanswered(Exception):
+class Unanswered(Refusal):
     """A request that went unanswered, by its ``kind``, one of
     :data:`UNANSWERED`. A :data:`Client` raises one to say how a request
     went unanswered, which is then recorded."""
@@ -119,7 +119,7 @@ class Unused(NamedTuple):
     request: str
 
 
-class Strayed(Exception):
+class Strayed(Refusal):
     """A replay that strayed from its cassette: each request that was none it
     holds, in a line without its credentials, ``unmatched``, and each
     exchange that had to be asked for and was not, ``unused``."""

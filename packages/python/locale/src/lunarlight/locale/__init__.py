@@ -23,7 +23,7 @@ from enum import StrEnum
 from typing import Any, Final, TypeVar, final
 
 import lunarlight_native
-from lunarlight_native import Failed, Failure, shown
+from lunarlight_native import Failed, Failure, Refusal, shown
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -49,7 +49,7 @@ lunarlight_native.require("locale", VERSION)
 _T = TypeVar("_T")
 
 
-class TagError(ValueError):
+class TagError(Refusal, ValueError):
     """Why a text is no tag or no range, or a tag cannot be said, by the
     engine's ``kind``: ``too_long``, ``not_utf8``, ``malformed``,
     ``repeated``, ``unregistered``, ``no_likely_subtags`` or

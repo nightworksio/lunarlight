@@ -21,7 +21,7 @@ from enum import StrEnum
 from typing import NoReturn, final
 
 import lunarlight_native
-from lunarlight_native import Failed, Failure, shown, whole
+from lunarlight_native import Failed, Failure, Refusal, shown, whole
 from lunarlight_native import _native as native
 
 from . import _messages as messages
@@ -54,7 +54,7 @@ class HostFault(StrEnum):
     ``xn--a``."""
 
 
-class BoundError(ValueError):
+class BoundError(Refusal, ValueError):
     """An entry of the hosts a secret is bound to that is not a host on its
     own. ``kind`` is ``not_a_host``; ``place`` is where the entry stands in
     the list, the first being 1; ``reason`` is what is wrong with it; and

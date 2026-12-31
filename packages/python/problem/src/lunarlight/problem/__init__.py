@@ -29,7 +29,7 @@ from operator import itemgetter
 from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
-from lunarlight_native import Failure, Fault, whole
+from lunarlight_native import Failure, Fault, Refusal, whole
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -83,7 +83,7 @@ _MEMBER: Final = re.compile(r"[A-Za-z]\w{0,63}", re.ASCII)
 """A name a document takes for a member."""
 
 
-class MemberError(ValueError):
+class MemberError(Refusal, ValueError):
     """An extension member a problem does not take, by the ``kind`` that says
     why: ``name``, ``reserved``, ``repeated``, ``too_many``, ``too_long``,
     ``too_deep`` or ``json``."""
@@ -93,7 +93,7 @@ class MemberError(ValueError):
         self.kind = kind
 
 
-class OutOfRange(ValueError):
+class OutOfRange(Refusal, ValueError):
     """A draw past the 16 bits a jittered wait is spread by."""
 
     kind: Final = "out_of_range"

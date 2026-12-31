@@ -22,7 +22,7 @@ from collections.abc import Mapping
 from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
-from lunarlight_native import Failure, Fault, _native, shown
+from lunarlight_native import Failure, Fault, Refusal, _native, shown
 
 __all__ = ["VERSION", "Options", "Read", "Unreadable", "detect", "format", "formats", "read"]
 
@@ -32,7 +32,7 @@ VERSION: Final = "0.0.0"
 lunarlight_native.require("statement", VERSION)
 
 
-class Unreadable(Exception):
+class Unreadable(Refusal):
     """A file that cannot be read as the format it was read as, by the
     reader's ``kind``: ``malformed``, ``bad_amount``, ``too_many_lines`` and
     the others ``vectors/statement/`` names. The message names a line or a

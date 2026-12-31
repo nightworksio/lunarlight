@@ -26,7 +26,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any, Final, NamedTuple, Self, TypeAlias, final
 
 import lunarlight_native
-from lunarlight_native import Failure, Fault, _native, shown
+from lunarlight_native import Failure, Fault, Refusal, _native, shown
 
 __all__ = [
     "BATCH_JSON",
@@ -66,7 +66,7 @@ Value: TypeAlias = bool | int | str
 text. Over HTTP in the binary mode each is read back as a text."""
 
 
-class CloudEventError(Exception):
+class CloudEventError(Refusal):
     """Why something is no event of CloudEvents 1.0: its ``kind``, the name
     every language shares, the ``attribute`` it is about where that has a
     name to give, and the place of its ``event`` in a batch, the first being
