@@ -179,7 +179,7 @@ fn held_to_the_file(file: &Wrangler) {
             (BindingKind::Assets, "ASSETS"),
         ]
     );
-    assert!(staging.consumed().is_empty());
+    assert_eq!(staging.consumed(), [] as [String; 0]);
     let production = file.environment("production").unwrap();
     assert_eq!(production.worker(), Some("notes-live"));
     assert_eq!(production.crons(), Some(&[][..]));
@@ -220,8 +220,8 @@ fn the_crons_a_worker_handles_are_held_to_the_triggers_character_for_character()
     let unsaid = Wrangler::toml("name = \"a\"\n").unwrap();
     assert_eq!(unsaid.deployment().crons(), None);
     assert_eq!(unsaid.deployment().untriggered(&handled), handled);
-    assert!(unsaid.deployment().unhandled(&handled).is_empty());
-    assert!(unsaid.deployment().bindings().is_empty());
+    assert_eq!(unsaid.deployment().unhandled(&handled), [] as [&str; 0]);
+    assert_eq!(unsaid.deployment().bindings(), [] as [Binding; 0]);
 }
 
 #[test]
@@ -235,7 +235,7 @@ fn an_environment_of_a_file_with_no_name_has_none() {
 #[test]
 fn assets_served_with_no_binding_name_none() {
     let file = Wrangler::toml("[assets]\ndirectory = \"./public\"\n").unwrap();
-    assert!(file.deployment().bindings().is_empty());
+    assert_eq!(file.deployment().bindings(), [] as [Binding; 0]);
     let named = Wrangler::toml(concat!(
         "[assets]\nbinding = \"ASSETS\"\n",
         "[env.preview.assets]\nbinding = \"STATIC\"\n",

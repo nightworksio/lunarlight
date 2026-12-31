@@ -216,7 +216,7 @@ impl Deployment {
         handled
             .iter()
             .copied()
-            .filter(|cron| !fired(*cron))
+            .filter(|cron| !fired(cron))
             .collect()
     }
 
@@ -304,8 +304,8 @@ impl Wrangler {
         let mut environments = Vec::new();
         let named = path(&[], &["env"]);
         if file.is_set(&named) {
-            let names = file.keys(&named).ok_or_else(|| shape(&named))?;
-            for name in names {
+            let each = file.keys(&named).ok_or_else(|| shape(&named))?;
+            for name in each {
                 let at = path(&named, &[name.as_str()]);
                 if file.keys(&at).is_none() {
                     return Err(shape(&at));
