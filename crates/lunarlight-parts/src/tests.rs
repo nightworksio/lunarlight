@@ -827,3 +827,10 @@ fn a_person_is_asked_once_and_goes_the_way_they_were_going() {
     assert_eq!(leaving.leave(Way::Back), Leave::Go);
     assert_eq!(leaving.answered(true), None);
 }
+
+#[test]
+fn a_shelf_names_the_prefix_it_keeps_under() {
+    let shelf = Shelf::new("editor").unwrap();
+    assert_eq!(shelf.prefix(), "editor");
+    assert_eq!(Shelf::new("notes-2").unwrap().prefix(), "notes-2");
+}
