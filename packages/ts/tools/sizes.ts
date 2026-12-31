@@ -169,7 +169,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // for the repository a package is linked to as the forge describes it. Raised for packages said
     // to be the newest first, for a request of a path held below the API, and for the member an
     // answer did not read for. Raised for GitHub's branch moved from its head alone, near 750 of it.
-    forge: 34_600,
+    // Raised near 1,500 for a listing read until the caller's rule stops it.
+    forge: 36_600,
     // The building blocks of the families' packages, each an entry a family imports alone for what
     // it needs. Built alone, each holds what it re-exports of the core, which the families share
     // with `forge` in a bundle, and the error the core refuses with, near 2,100 of it, is in each.
@@ -208,8 +209,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // items are `forge`'s.
     // Raised for whose account a token is: the account read as each forge writes it, the list of
     // its addresses, and the caps a login, a name and an address taken are held to. Raised for
-    // whose a GitLab token is, whether it is active and its granular scopes.
-    'forge-admin': 6_950,
+    // whose a GitLab token is, whether it is active and its granular scopes. Raised for the login
+    // of a token's account without its addresses.
+    'forge-admin': 7_100,
     // Raised for a commit's checks asked again by the validators of each page of their listings,
     // and for a run, its failed jobs or one job started again. Raised for what a check came to
     // written on a commit: a status as each forge names its state, GitHub's check run made and
@@ -235,8 +237,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Raised for a batch's member that GitHub refuses alone, and for files and a whole tree
     // written from a head the caller knows. Raised for many files read at one commit, each with
     // its revision, and for a branch made of files with no history. Raised near 350 for a
-    // repository's tags the newest first, and a read GitHub refuses in part.
-    'forge-graphql': 7_750,
+    // repository's tags the newest first, and a read GitHub refuses in part. Raised near 450 for
+    // a branch founded of files of any number on every forge.
+    'forge-graphql': 8_300,
     // Raised for the pull requests from one head, each read in detail to pass over a fork's, and
     // the pull request of a branch kept up to date.
     'forge-pulls': 8_000,
@@ -432,12 +435,14 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // secret's name where the references say it lives, and a value handed that stands alone.
     // Raised for a marker drawn from its value: the HMAC over `bytes`' SHA-256, what it is drawn
     // from, and the scan that says which rule found a secret and where. Raised near 150 for the lines
-    // of a key's body that a stream holds for an end still to come.
-    redact: 22_600,
+    // of a key's body that a stream holds for an end still to come. Raised for a value handed and
+    // the marker key taken as a Secret or a text, and any other shape refused.
+    redact: 22_800,
     // A message with its arguments, the JSON it leaves as, and how English writes a number, a length
     // of time, a size and a list; a text in quotes and a count with its unit are `bytes`'.
-    // Raised for what was said with each text in it held, and with no value.
-    said: 1_500,
+    // Raised for what was said with each text in it held, and with no value. Raised for a length
+    // of time in its largest whole unit, and a phrase, the application's own words.
+    said: 1_850,
     // Cron and quiet hours, a wall clock as seconds, and each zone read through `Intl`, which
     // answers offsets alone, so the instant a skipped time jumps to is searched for, and a wall
     // clock checked to be a time the calendar has; a date's days from 1970 and a leap year are
@@ -527,8 +532,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // written above the line that names a path, and what a file answers of a path: its keys, an
     // array's length and the bytes a value is written in. Its error and its limits are its own.
     // Raised for how a value written without quotes is spelt, a number, a date or a time.
-    // Raised for the id and the arguments of what each refusal says.
-    toml: 11_900,
+    // Raised for the id and the arguments of what each refusal says. Raised for a text of several
+    // lines kept over lines in three quotes.
+    toml: 12_200,
     // W3C Trace Context read and written, a tracer, a meter and a logger with their queues and
     // limits, OTLP written in JSON and in protobuf with gRPC's framing, Prometheus' text, and each
     // attribute through the caller's redactor; the clock and the random bytes are `clock`'s and
