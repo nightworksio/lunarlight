@@ -82,3 +82,41 @@ async fn a_stop_names_the_work_a_handler_left_that_is_not_done_and_tells_it() {
         "{said:?}"
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn work_a_handler_left_that_panics_is_noted_and_the_process_goes_on() {
+    let (undone, _told) = mpsc::unbounded_channel();
+    let app = leaving(|| async { panic!("the delivery panicked") }, undone);
+    let (client, server) = connected(LEAVING).await;
+    let listener = Given(VecDeque::from([Ok(server)]));
+    let (answered, said) = asked(app, listener, within(SECOND), answer(client)).await;
+    assert!(answered.ends_with("\r\n\r\nleft"), "{answered}");
+    assert!(
+        said.iter()
+            .any(|line| line.contains("the work a handler left stopped with a panic")),
+        "{said:?}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn telling_the_work_left_undone_that_hangs_is_cut_and_said() {
+    let app = App::new(())
+        .later(Later::new(std::num::NonZeroUsize::MIN))
+        .post("/leave", |leave: Leave| async move {
+            leave
+                .place()?
+                .leave("stuck", std::future::pending(), |_| std::future::pending());
+            Ok::<_, Refusal>("left")
+        })
+        .unwrap();
+    let (client, server) = connected(LEAVING).await;
+    let listener = Given(VecDeque::from([Ok(server)]));
+    let grace = Duration::from_millis(100);
+    let (answered, said) = asked(app, listener, within(grace), answer(client)).await;
+    assert!(answered.ends_with("\r\n\r\nleft"), "{answered}");
+    let cut = format!(
+        "telling the work handlers left that it was not done was cut after {} ms",
+        LAST.as_millis()
+    );
+    assert!(said.iter().any(|line| line.contains(&cut)), "{said:?}");
+}

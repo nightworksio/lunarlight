@@ -263,6 +263,54 @@ async fn a_body_that_does_not_arrive_is_answered_408_and_its_connection_closed()
     }
 }
 
+/// What takes every request, which no test of a body it cannot read
+/// reaches.
+struct Unreached;
+
+impl Ahead for Unreached {
+    fn takes(&self, _: &http::Method, _: &str) -> bool {
+        true
+    }
+
+    fn answer(&self, _: Request<Vec<u8>>) -> Boxed<'_, Response<Vec<u8>>> {
+        Box::pin(async { Response::new(b"reached".to_vec()) })
+    }
+}
+
+#[test]
+fn a_platform_s_call_whose_body_cannot_be_read_is_answered_400_and_reaches_nothing() {
+    let frames = VecDeque::from([Ok(Frame::data(Bytes::from_static(b"half"))), Err(Cut)]);
+    let (body, _) = Frames::framed(frames);
+    let response = now(taken(&echo(5), &Unreached, posted(body, &[]), &carrying()));
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert!(!response.headers().contains_key(CONNECTION));
+    let (_, document) = opened(response);
+    let document = String::from_utf8(document).unwrap();
+    assert!(document.contains(r#""kind":"broken""#), "{document}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_platform_s_call_whose_body_does_not_arrive_is_answered_408_and_closes_in_http_1() {
+    let app = echo(5);
+    for (version, closes) in [
+        (Version::HTTP_10, true),
+        (Version::HTTP_11, true),
+        (Version::HTTP_2, false),
+    ] {
+        let began = tokio::time::Instant::now();
+        let mut request = posted(Stuck, &[]);
+        *request.version_mut() = version;
+        let response = taken(&app, &Unreached, request, &carrying()).await;
+        assert_eq!(began.elapsed(), SECOND);
+        assert_eq!(response.status(), StatusCode::REQUEST_TIMEOUT);
+        let connection = response.headers().get(CONNECTION);
+        assert_eq!(connection.is_some_and(|told| told == "close"), closes);
+        let (_, document) = opened(response);
+        let document = String::from_utf8(document).unwrap();
+        assert!(document.contains(r#""kind":"late""#), "{document}");
+    }
+}
+
 #[test]
 fn a_whole_body_is_one_frame_of_its_exact_length() {
     let body = Sent::whole(b"hello".to_vec());

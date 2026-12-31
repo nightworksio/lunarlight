@@ -458,3 +458,61 @@ async fn a_job_of_a_moment_that_names_none_is_looked_at_once_a_minute() {
     assert!(asked.contains(&at("2026-01-01T00:02:00Z")), "{asked:?}");
     assert_eq!(said(&kept), Vec::<String>::new());
 }
+
+#[tokio::test]
+async fn each_job_of_a_moment_is_a_task_that_ends_as_the_process_stops() {
+    let app = App::new(()).schedule_at(
+        "post",
+        |_| async { Ok::<Option<SystemTime>, io::Error>(None) },
+        |_, _| async { Ok::<(), io::Error>(()) },
+    );
+    let (notes, kept) = redacted();
+    let (stop, told) = watch::channel(false);
+    let mut tasks = spawned(&Arc::new(app.unwrap()), &told, &notes);
+    assert_eq!(tasks.len(), 1);
+    stop.send_replace(true);
+    while let Some(ended) = tasks.join_next().await {
+        ended.unwrap();
+    }
+    assert_eq!(said(&kept), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_run_of_a_moment_that_panics_is_said_and_the_job_is_looked_at_again() {
+    let clock = FakeClock::at(at("2026-01-01T00:00:30Z"));
+    let timer = FakeTimer::new(&clock);
+    let (stop, told) = watch::channel(false);
+    let runs = Arc::new(Mutex::new(0_usize));
+    let counted = Arc::clone(&runs);
+    let moment = SystemTime::try_from(at("2026-01-01T00:00:40Z")).unwrap();
+    let app = App::new(()).schedule_at(
+        "post",
+        move |_| async move { Ok::<_, io::Error>(Some(moment)) },
+        move |_, _| {
+            let run = {
+                let mut runs = counted.lock().unwrap();
+                *runs = runs.saturating_add(1);
+                *runs
+            };
+            if run >= 2 {
+                stop.send_replace(true);
+            }
+            assert!(run > 1, "the post panicked");
+            async { Ok::<(), io::Error>(()) }
+        },
+    );
+    let app = Arc::new(app.unwrap());
+    let (written, kept) = redacted();
+    timer
+        .run(looked(
+            &app,
+            "post",
+            &clock,
+            &timer,
+            stopped(told),
+            &written,
+        ))
+        .await;
+    assert_eq!(*runs.lock().unwrap(), 2);
+    assert_eq!(said(&kept), ["error the job `post` stopped with a panic"]);
+}

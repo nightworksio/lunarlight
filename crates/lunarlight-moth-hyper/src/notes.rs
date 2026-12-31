@@ -126,6 +126,7 @@ mod tests {
     fn the_host_writes_a_line_each_through_every_rule_that_ships() {
         let notes = Notes::new();
         assert!(notes.redactor.is_some());
+        assert!(Notes::default().redactor.is_some(), "as a default does");
         notes.write(Level::Debug, "a line of the host's own tests");
         let mut out = Vec::new();
         host_line(None, Level::Info, "written as it is").write_to(&mut out);

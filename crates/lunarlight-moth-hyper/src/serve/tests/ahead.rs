@@ -93,3 +93,16 @@ async fn an_opening_serves_the_application_with_what_takes_the_platform_s_calls_
     assert!(matches!(door.through, Through::Ahead(_)));
     assert!(door.said().unwrap().starts_with("listening on 127.0.0.1:"));
 }
+
+#[tokio::test]
+async fn an_opening_by_default_serves_the_application_alone() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let doors = Opening::default()
+        .opened(listener, Protocols::One)
+        .await
+        .unwrap();
+    let [door] = doors.as_slice() else {
+        panic!("one door");
+    };
+    assert!(matches!(door.through, Through::App));
+}
