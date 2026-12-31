@@ -403,6 +403,36 @@ fn the_work_a_handler_left_that_the_run_s_end_leaves_undone_is_named_once() {
     assert!(answered.unfinished().is_empty(), "each is named once");
 }
 
+/// Leaves work that waits for what never comes, and whose telling that it
+/// was not done waits too.
+async fn stuck_twice(leave: Leave) -> Result<&'static str, Refusal> {
+    leave
+        .place()?
+        .leave("stuck", future::pending(), |_| future::pending());
+    Ok("left")
+}
+
+#[test]
+fn telling_the_work_left_undone_that_waits_is_cut_and_said() {
+    let built = app().map(|app| app.later(Later::new(std::num::NonZeroUsize::MIN)));
+    let built = built.and_then(|app| app.post("/stuck", stuck_twice));
+    let url = "https://notes.example/stuck";
+    let answered = respond(built, SystemRandom, received(&Method::POST, url, &[], NONE)).unwrap();
+    assert!(answered.worked().is_some(), "the work waits, and is cut");
+    let lines: Vec<String> = answered
+        .unfinished()
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            "warning lunarlight-moth-fastly: the work `stuck` a handler left was not done",
+            "error lunarlight-moth-fastly: telling the work handlers left that it was not done was cut: it waited for something that nothing here wakes",
+        ]
+    );
+}
+
 #[test]
 fn an_answer_shows_its_response_and_whether_more_of_it_is_written() {
     let url = "https://notes.example/started";
