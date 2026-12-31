@@ -60,6 +60,18 @@ impl Reader<'_> {
     /// `component` says so.
     pub(super) fn element(&mut self, at: usize, component: bool) -> usize {
         self.shown(at);
+        // The element is kept before an echo in its name is read, so it
+        // comes before the echo's calls, as its tag comes before them. Where
+        // it is written is known once its tag ends.
+        self.facts.calls.push(Call {
+            kind: CallKind::Element,
+            name: None,
+            on: None,
+            arguments: Vec::new(),
+            at: self.template.locate(at..at),
+            within: None,
+        });
+        let call = self.facts.calls.len().saturating_sub(1);
         // Blade finds a component by a name it writes out, and compiles an
         // echo in another's.
         let (named, echoed) = if component {
@@ -75,15 +87,9 @@ impl Reader<'_> {
             .source
             .get(at.saturating_add(1)..named)
             .filter(|name| !echoed && !name.is_empty());
-        self.facts.calls.push(Call {
-            kind: CallKind::Element,
-            name: name.map(str::to_owned),
-            on: None,
-            arguments: Vec::new(),
-            at: self.template.locate(at..named),
-            within: None,
-        });
-        let call = self.facts.calls.len().saturating_sub(1);
+        if let Some(element) = self.facts.calls.get_mut(call) {
+            element.name = name.map(str::to_owned);
+        }
         let mut cursor = named;
         let end = loop {
             cursor = self.until(cursor, |byte| !blank(byte));
