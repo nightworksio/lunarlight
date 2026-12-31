@@ -48,3 +48,29 @@ fn a_refusal_of_toml_is_toml_s() {
     assert_eq!(error.kind(), "toml");
     assert!(std::error::Error::source(&error).is_some());
 }
+
+#[test]
+fn a_slash_or_a_star_alone_opens_or_closes_no_comment() {
+    assert_eq!(blanked("1/2"), "1/2");
+    assert_eq!(blanked("/* a * b */1"), "           1");
+}
+
+#[test]
+fn a_json_file_is_walked_into_its_objects_and_arrays_alone() {
+    let file = JsonFile::read(r#"{"a": [{"b": "c"}, 2], "d": "e"}"#).unwrap();
+    let path = |steps: &[&str]| {
+        steps
+            .iter()
+            .map(|&step| step.to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(file.text(&path(&["a", "0", "b"])), Some("c".to_owned()));
+    // A step into a text, or past an array's end, reaches nothing.
+    assert!(!file.is_set(&path(&["d", "x"])));
+    assert!(!file.is_set(&path(&["a", "2"])));
+    assert!(!file.is_set(&path(&["a", "x"])));
+    assert_eq!(file.items(&path(&["a"])), Some(2));
+    assert_eq!(file.items(&path(&["d"])), None);
+    assert_eq!(file.keys(&path(&["a", "0"])), Some(vec!["b".to_owned()]));
+    assert_eq!(file.keys(&path(&["a"])), None);
+}

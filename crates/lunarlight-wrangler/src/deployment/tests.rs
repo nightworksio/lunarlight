@@ -317,3 +317,14 @@ fn a_refusal_says_what_it_is_and_never_quotes_the_file() {
     );
     assert!(std::error::Error::source(&unnamed).is_none());
 }
+
+#[test]
+fn a_binding_is_found_by_its_name_alone() {
+    let file = Wrangler::toml(TOML).unwrap();
+    let deployed = file.deployment();
+    let found = deployed.binding("DB").unwrap();
+    assert_eq!((found.kind(), found.name()), (BindingKind::D1, "DB"));
+    let found = deployed.binding("METRICS").unwrap();
+    assert_eq!(found.kind(), BindingKind::AnalyticsEngine);
+    assert!(deployed.binding("NOWHERE").is_none());
+}
