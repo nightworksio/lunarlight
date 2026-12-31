@@ -413,7 +413,6 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// Done once a handler left work that no host started yet: at once
     /// where some waits, and never where the application was handed no
     /// [`Later`].
-    #[must_use]
     pub fn left(&self) -> Boxed<'static, ()> {
         match &self.later {
             Some(later) => later.left(),

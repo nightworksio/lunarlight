@@ -178,17 +178,15 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         let logger = self.pipeline.logger(None, None);
         let name = name.to_owned();
         async move {
-            match asked?.await {
-                Ok(moment) => moment,
+            let Ok(moment) = asked?.await else {
                 // The fault's own words may quote what it read, so the line
                 // names the job alone, as a failed run's does.
-                Err(_) => {
-                    let named = field("moth.job.name", name.as_str()).said();
-                    let text = format!("the moment of the job `{name}` could not be read");
-                    logger.write_own(Level::Error, &text, &[named]);
-                    None
-                }
-            }
+                let named = field("moth.job.name", name.as_str()).said();
+                let text = format!("the moment of the job `{name}` could not be read");
+                logger.write_own(Level::Error, &text, &[named]);
+                return None;
+            };
+            moment
         }
     }
 
