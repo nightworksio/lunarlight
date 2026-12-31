@@ -195,6 +195,51 @@ check them, with Apple's App Attest and Android's key attestation
 beside. The challenge and the stored credential are yours to keep;
 `lunarlight-signin`'s `Passkeys` keeps them in the store.
 
+<!-- from: crates/lunarlight-webauthn/src/lib.rs -->
+
+```rust
+use jiff::Timestamp;
+use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_testkit::FakeRandom;
+use lunarlight_webauthn::{
+    AuthenticationResponse, Ceremony, CredentialRecord, RegistrationResponse, RelyingParty,
+    Requirement, User,
+};
+
+let party = RelyingParty::builder("example.org", "Example")
+    .origin("https://example.org")
+    // The passkey of Web Authentication's own example does not verify
+    // its user. Leave this out, and a passkey must.
+    .user_verification(Requirement::Preferred)
+    .build()?;
+let verifier = RustCrypto::verifying();
+let now = Timestamp::from_second(1_800_000_000)?;
+// An application draws from `SystemRandom`. This draws the challenges
+// the example passkey answered, so that its answers hold.
+let random = FakeRandom::of(challenges);
+
+// Registering: the options go to `parseCreationOptionsFromJSON()`.
+let user = User::new(b"user", "ada@example.org", "Ada");
+let (options, ceremony) = party.begin_registration(&random, now, &user, &[])?.into_parts();
+let kept = ceremony.to_json();
+// The page posts what its credential's `toJSON()` wrote.
+let ceremony = Ceremony::from_json(kept.as_bytes())?;
+let response = RegistrationResponse::from_json(CREATED.as_bytes())?;
+let registered = party.register(&verifier, &ceremony, &response, now).await?;
+let stored = registered.into_record().to_json();
+
+// Signing in: the options go to `parseRequestOptionsFromJSON()`, and
+// naming no passkey lets the person pick any of theirs.
+let (options, ceremony) = party.begin_authentication(&random, now, &[])?.into_parts();
+let response = AuthenticationResponse::from_json(SIGNED.as_bytes())?;
+// The passkey names its user, whose record is looked up by its id.
+assert_eq!(response.user_handle(), Some(&b"user"[..]));
+let record = CredentialRecord::from_json(stored.as_bytes())?;
+let signed_in = party.authenticate(&verifier, &ceremony, &response, &record, now).await?;
+// The record comes back brought up to date, and is stored again.
+let stored = signed_in.into_record().to_json();
+```
+
 To take only certain models of authenticator, hand it `Models`: read from
 the FIDO Metadata Service by `MetadataService::fetch`, or made by hand. A
 model FIDO reported revoked or compromised is refused.

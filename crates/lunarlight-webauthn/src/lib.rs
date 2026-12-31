@@ -123,6 +123,89 @@
 //! refusal whatever the kind: one that tells a wrong origin from a wrong
 //! challenge from a wrong signature answers the questions of whoever
 //! probes it.
+//!
+//! # Registering a passkey and signing in with it
+//!
+//! The server hands each ceremony's options to the page, keeps the
+//! ceremony in the session until the page answers, and keeps the record
+//! the registration answers beside the user.
+//!
+//! ```
+//! # const CREATED: &str = concat!(
+//! #     r#"{"id":"-R85HbTJsv3g6nAYnLo_tj9Xm6YSKzOtlP8-wzAIS-Q","rawId":"-R85HbTJsv3g6nAYnLo_tj9Xm6Y"#,
+//! #     r#"SKzOtlP8-wzAIS-Q","type":"public-key","response":{"clientDataJSON":"eyJ0eXBlIjoid2ViYXV0"#,
+//! #     r#"aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiQU1NUHQ0VXh4R1RTdG5jZHE0MTdZRHdCRmk4dnBJYS1wdzhvT3VWVzRU"#,
+//! #     r#"QSIsIm9yaWdpbiI6Imh0dHBzOi8vZXhhbXBsZS5vcmciLCJjcm9zc09yaWdpbiI6ZmFsc2UsImV4dHJhRGF0YSI6"#,
+//! #     r#"ImNsaWVudERhdGFKU09OIG1heSBiZSBleHRlbmRlZCB3aXRoIGFkZGl0aW9uYWwgZmllbGRzIGluIHRoZSBmdXR1"#,
+//! #     r#"cmUsIHN1Y2ggYXMgdGhpczogQmtRZURqZGNUQnJYQmlBd0pUTEU1USJ9","attestationObject":"o2NmbXRkb"#,
+//! #     r#"m9uZWdhdHRTdG10oGhhdXRoRGF0YVikv6vDdDKViwYzYNOtZGHJxHNa5_jt1GWSpeDwFFKy5LVZAAAAAIRGzLmrH"#,
+//! #     r#"bN0dQsjZ_9vOh8AIPkfOR20ybL94OpwGJy6P7Y_V5umEiszrZT_PsMwCEvkpQECAyYgASFYIK_voW-XypstI-uGz"#,
+//! #     r#"LZAmNINuQhWBi6yScM6m2cvJt9hIlggkwpWuHovymYzSwNFir-HlxfBLMaO1zKQry4mZHlrkiA"}}"#,
+//! # );
+//! # const SIGNED: &str = concat!(
+//! #     r#"{"id":"-R85HbTJsv3g6nAYnLo_tj9Xm6YSKzOtlP8-wzAIS-Q","rawId":"-R85HbTJsv3g6nAYnLo_tj9Xm6Y"#,
+//! #     r#"SKzOtlP8-wzAIS-Q","type":"public-key","response":{"clientDataJSON":"eyJ0eXBlIjoid2ViYXV0"#,
+//! #     r#"aG4uZ2V0IiwiY2hhbGxlbmdlIjoiT2NEblVoUVh1bFRVUG8zSlVYVDBJOTdwdnp6WUJQOXRaY2hYeWF2MDFBZyIs"#,
+//! #     r#"Im9yaWdpbiI6Imh0dHBzOi8vZXhhbXBsZS5vcmciLCJjcm9zc09yaWdpbiI6ZmFsc2V9","authenticatorData"#,
+//! #     r#"":"v6vDdDKViwYzYNOtZGHJxHNa5_jt1GWSpeDwFFKy5LUZAAAAAA","signature":"MEYCIQD1Ck4uRAkknEqF"#,
+//! #     r#"O6NhKC8JhB303UVHoTqHeAIY3v_NOAIhAISArA8Lk1OBdPV1vxGh3V14xuSGAT-TcpXqE2U-Mx6H","userHandl"#,
+//! #     r#"e":"dXNlcg"}}"#,
+//! # );
+//! # const CHALLENGES: &str = concat!(
+//! #     "00c30fb78531c464d2b6771dab8d7b603c01162f2fa486bea70f283ae556e130",
+//! #     "39c0e7521417ba54d43e8dc95174f423dee9bf3cd804ff6d65c857c9abf4d408",
+//! # );
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! # lunarlight_testkit::answered(async {
+//! use jiff::Timestamp;
+//! use lunarlight_crypto_rustcrypto::RustCrypto;
+//! use lunarlight_testkit::FakeRandom;
+//! use lunarlight_webauthn::{
+//!     AuthenticationResponse, Ceremony, CredentialRecord, RegistrationResponse, RelyingParty,
+//!     Requirement, User,
+//! };
+//!
+//! let party = RelyingParty::builder("example.org", "Example")
+//!     .origin("https://example.org")
+//!     // The passkey of Web Authentication's own example does not verify
+//!     // its user. Leave this out, and a passkey must.
+//!     .user_verification(Requirement::Preferred)
+//!     .build()?;
+//! let verifier = RustCrypto::verifying();
+//! let now = Timestamp::from_second(1_800_000_000)?;
+//! // An application draws from `SystemRandom`. This draws the challenges
+//! // the example passkey answered, so that its answers hold.
+//! # let challenges = lunarlight_testkit::vectors::unhex(CHALLENGES).ok_or("not hex")?;
+//! let random = FakeRandom::of(challenges);
+//!
+//! // Registering: the options go to `parseCreationOptionsFromJSON()`.
+//! let user = User::new(b"user", "ada@example.org", "Ada");
+//! let (options, ceremony) = party.begin_registration(&random, now, &user, &[])?.into_parts();
+//! # let _ = options;
+//! let kept = ceremony.to_json();
+//! // The page posts what its credential's `toJSON()` wrote.
+//! let ceremony = Ceremony::from_json(kept.as_bytes())?;
+//! let response = RegistrationResponse::from_json(CREATED.as_bytes())?;
+//! let registered = party.register(&verifier, &ceremony, &response, now).await?;
+//! let stored = registered.into_record().to_json();
+//!
+//! // Signing in: the options go to `parseRequestOptionsFromJSON()`, and
+//! // naming no passkey lets the person pick any of theirs.
+//! let (options, ceremony) = party.begin_authentication(&random, now, &[])?.into_parts();
+//! # let _ = options;
+//! let response = AuthenticationResponse::from_json(SIGNED.as_bytes())?;
+//! // The passkey names its user, whose record is looked up by its id.
+//! assert_eq!(response.user_handle(), Some(&b"user"[..]));
+//! let record = CredentialRecord::from_json(stored.as_bytes())?;
+//! let signed_in = party.authenticate(&verifier, &ceremony, &response, &record, now).await?;
+//! // The record comes back brought up to date, and is stored again.
+//! let stored = signed_in.into_record().to_json();
+//! # let _ = stored;
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! # })
+//! # .map_err(|_| "a verifier of RustCrypto answers at once")?
+//! # }
+//! ```
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
