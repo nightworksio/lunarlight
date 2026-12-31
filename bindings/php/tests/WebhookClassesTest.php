@@ -91,6 +91,7 @@ final class WebhookClassesTest extends TestCase
                 self::fail('a time outside the tolerance was taken');
             } catch (Refused $refused) {
                 self::assertSame(Reason::OutsideTolerance, $refused->reason);
+                self::assertSame('webhook.refused.outside_tolerance', $refused->said()['id'] ?? null);
             }
         }
         $past = $stripe->withTolerance(PHP_INT_MAX)->withMostSignatures(PHP_INT_MAX);
