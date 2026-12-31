@@ -1,7 +1,7 @@
 //! Removing what is past its time, which nothing else does.
 
 use lunarlight_clock::Clock;
-use lunarlight_store::{Cursor, Kv, Lease, PageSize, StoreError, Taken};
+use lunarlight_store::{Cursor, Kv, Lease, PageSize, StoreError, Swept, Taken};
 
 use super::turn::TURN;
 use super::{Cache, ENTRY};
@@ -10,17 +10,6 @@ use crate::entry::read;
 /// What the sweep takes a lapsed lease as, so it is never mistaken for a
 /// process that works a value out.
 const SWEEPER: &str = "sweep";
-
-/// What a page of a sweep came to, as [`Cache::sweep`] answers it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Swept {
-    /// How many entries, marks and leases past their time were removed.
-    pub removed: usize,
-    /// How many keys hold what no cache wrote, and were left alone.
-    pub foreign: usize,
-    /// What the next page is swept with, or nothing where this was the last.
-    pub next: Option<Cursor>,
-}
 
 /// What became of one key.
 enum Fate {

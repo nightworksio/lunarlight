@@ -15,7 +15,6 @@ use crate::entry::{Entry, Until, forgotten, read, written};
 use crate::key::Key;
 use crate::limits::Limits;
 use crate::served::{How, Kept, Look, Refreshed, Served};
-pub use sweep::Swept;
 use turn::Turn;
 
 /// The part of a cache its entries are in.

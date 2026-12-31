@@ -179,10 +179,13 @@ mod messages;
 mod problem;
 mod served;
 
-pub use cache::{Cache, Swept};
+pub use cache::Cache;
 pub use key::{Everyone, Key, Kind, MOST_KEY_BYTES, NoKey, Subject};
 pub use lifetimes::Lifetimes;
 pub use limits::Limits;
+/// What a page of [`Cache::sweep`] came to: the store's, as every sweep of
+/// a store answers, so a job that sweeps several reads each alike.
+pub use lunarlight_store::Swept;
 pub use served::{How, Kept, Look, Refreshed, Served};
 
 /// The files of this crate's catalog, each its name and its text, for
