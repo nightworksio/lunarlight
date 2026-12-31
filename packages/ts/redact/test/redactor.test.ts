@@ -116,6 +116,82 @@ test('a known value of any other shape is refused, and nothing of it is said', (
     }
 });
 
+test('a value handed and the key markers are drawn with are a Secret, or a text', () => {
+    const text = 'token=7f3a9c password=hunter2';
+    const plain = new Redactor({ handed: ['7f3a9c'], markerKey: 'k'.repeat(32) });
+    const secrets = new Redactor({
+        handed: [Secret.named('LINK', '7f3a9c')],
+        markerKey: Secret.of('k'.repeat(32)),
+    });
+    const left = plain.text(text);
+    expect(left).toMatch(/^token=7f3a9c password=\[REDACTED:~[0-9a-f]{8}\]$/);
+    expect(secrets.text(text)).toBe(left);
+    expect(new Redactor().handing([Secret.of('7f3a9c')]).text(text)).toBe(
+        'token=7f3a9c password=[REDACTED]',
+    );
+    expect(secrets.handing([]).text(text)).toMatch(/^token=\[REDACTED:~/);
+    // A key too short is too short however it is held.
+    expect(thrown(() => new Redactor({ markerKey: Secret.of('k') }))).toMatchObject({
+        kind: 'marker_key',
+        message: 'the key markers are drawn with is shorter than 32 bytes',
+    });
+    expect(new Redactor({ handed: null as never, markerKey: null as never }).text(text)).toBe(
+        'token=[REDACTED] password=[REDACTED]',
+    );
+});
+
+test('a value handed or a key of any other shape is refused, and nothing of it is said', () => {
+    const handed = 'a value handed is a Secret or a text';
+    const key = 'the key markers are drawn with is a Secret or a text';
+    const cases: [Options, string, string][] = [
+        [
+            { handed: 'hunter2' },
+            'known',
+            `the values handed are a list, and this is a string; ${handed}`,
+        ],
+        [
+            { handed: Secret.of('hunter2') },
+            'known',
+            `the values handed are a list, and this is an object; ${handed}`,
+        ],
+        [{ handed: ['a', 7] }, 'known', `value handed 1 is a number; ${handed}`],
+        [{ handed: [null] }, 'known', `value handed 0 is null; ${handed}`],
+        [{ handed: [{ value: 'hunter2' }] }, 'known', `value handed 0 is an object; ${handed}`],
+        [{ handed: [['hunter2']] }, 'known', `value handed 0 is a list; ${handed}`],
+        [
+            { handed: [new Secret(7 as never)] },
+            'known',
+            `value handed 0 is a Secret whose value is a number; ${handed}`,
+        ],
+        [{ markerKey: 7 }, 'marker_key', `the key markers are drawn with is a number; ${key}`],
+        [
+            { markerKey: ['hunter2'] },
+            'marker_key',
+            `the key markers are drawn with is a list; ${key}`,
+        ],
+        [
+            { markerKey: { value: 'hunter2' } },
+            'marker_key',
+            `the key markers are drawn with is an object; ${key}`,
+        ],
+        [
+            { markerKey: new Secret(undefined as never) },
+            'marker_key',
+            `the key markers are drawn with is a Secret whose value is missing; ${key}`,
+        ],
+    ] as never;
+    for (const [options, kind, message] of cases) {
+        const refused = thrown(() => new Redactor(options));
+        expect(refused, message).toBeInstanceOf(RuleError);
+        expect(refused).toMatchObject({ name: 'RuleError', kind, message });
+        expect(inspect(refused)).not.toContain('hunter2');
+    }
+    expect(thrown(() => standard.handing(['hunter2', 7] as never))).toMatchObject({
+        kind: 'known',
+        message: `value handed 1 is a number; ${handed}`,
+    });
+});
+
 test('everything that ships is on unless it is replaced', () => {
     const text = joined('Authorization: Bearer ab<>c, db://u:p@h');
     expect(standard.text(text)).toBe('Authorization: [REDACTED] db://[REDACTED]@h');

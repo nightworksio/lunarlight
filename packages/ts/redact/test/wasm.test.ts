@@ -168,15 +168,19 @@ test('only the rules the package reads are handed over', async () => {
     expect(given).toBe('{}');
     expect(lent).toEqual([[], []]);
     // A Secret is handed as its value and its name, as a value written out is.
-    new Redactor({ known: [Secret.named('DB', 'k'), Secret.of('l'), { value: 'm' }] });
-    expect(JSON.parse(given)).toEqual({ known: [0, 1, 2] });
+    new Redactor({
+        known: [Secret.named('DB', 'k'), Secret.of('l'), { value: 'm' }],
+        handed: [Secret.named('LINK', 'n'), 'o'],
+        markerKey: Secret.of('p'.repeat(32)),
+    });
+    expect(JSON.parse(given)).toEqual({ known: [0, 1, 2], handed: [3, 4], marker_key: 5 });
     expect(lent).toEqual([
-        ['k', 'l', 'm'],
-        ['DB', undefined, undefined],
+        ['k', 'l', 'm', 'n', 'o', 'p'.repeat(32)],
+        ['DB', undefined, undefined, undefined, undefined, undefined],
     ]);
 });
 
-test('a known value of no shape the package reads is refused before a module is asked', async () => {
+test('a secret of no shape the package reads is refused before a module is asked', async () => {
     let made = 0;
     const module = fake();
     await useWasm({
@@ -192,6 +196,18 @@ test('a known value of no shape the package reads is refused before a module is 
         expect(thrown(() => new Redactor({ known: known as never }))).toMatchObject({
             name: 'RuleError',
             kind: 'known',
+        });
+    }
+    for (const handed of ['hunter2', [7], [{ value: 'hunter2' }]]) {
+        expect(thrown(() => new Redactor({ handed: handed as never }))).toMatchObject({
+            name: 'RuleError',
+            kind: 'known',
+        });
+    }
+    for (const markerKey of [7, { value: 'hunter2' }, new Secret(7 as never)]) {
+        expect(thrown(() => new Redactor({ markerKey: markerKey as never }))).toMatchObject({
+            name: 'RuleError',
+            kind: 'marker_key',
         });
     }
     expect(made).toBe(0);

@@ -62,7 +62,7 @@ export { Learned } from './learned.ts';
 export { Redactor } from './redactor.ts';
 export * as reference from './reference.ts';
 export type { Report } from './report.ts';
-export type { KnownValue } from './known.ts';
+export type { KnownValue, SecretValue } from './known.ts';
 export type { Known } from './rules.ts';
 export { type Shape, segmentAfter, shapes } from './shape.ts';
 export { SPELLINGS, type Spelling, spelled, spellings, spellingsInEitherCase } from './spelling.ts';

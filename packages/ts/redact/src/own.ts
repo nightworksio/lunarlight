@@ -3,7 +3,7 @@ import { REDACTED } from '@nightworksio/lunarlight-secret';
 
 import { MarkerKey } from './drawn.ts';
 import { type Keys, isCount, listed, meansOtherwise } from './keys.ts';
-import { knownValues } from './known.ts';
+import { handedValues, knownValues, markerKeyOf } from './known.ts';
 import { type Report, count } from './report.ts';
 import { Rules } from './rules.ts';
 import { Compiled, shapes } from './shape.ts';
@@ -32,14 +32,18 @@ export class Own implements Engine {
     /** @throws {@link RuleError} where the marker, its key or a pattern cannot be used. */
     constructor(options: Options) {
         this.marker = options.marker ?? REDACTED;
+        const key = markerKeyOf(options.markerKey);
         this.#rules = new Rules(
             this.marker,
             knownValues(options.known),
             listed(options.keys ?? SHIPPED),
             (options.shapes ?? shapes).map((shape) => new Compiled(shape)),
             options.namedKnown ?? false,
-            new Spared(options.references && listed(options.references), options.handed ?? []),
-            options.markerKey === undefined ? undefined : new MarkerKey(options.markerKey),
+            new Spared(
+                options.references && listed(options.references),
+                handedValues(options.handed),
+            ),
+            key === undefined ? undefined : new MarkerKey(key),
         );
     }
 

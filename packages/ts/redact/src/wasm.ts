@@ -6,7 +6,7 @@ import { REDACTED } from '@nightworksio/lunarlight-secret';
 import type { Engine, Options, Sighting, Stream } from './engine.ts';
 import { RuleError, TooMany } from './error.ts';
 import type { Keys } from './keys.ts';
-import { knownValues } from './known.ts';
+import { handedValues, knownValues, markerKeyOf } from './known.ts';
 import type { Finds } from './layers.ts';
 import { Own } from './own.ts';
 import { type Report, inOrder } from './report.ts';
@@ -239,6 +239,7 @@ function written(
     values: string[],
     names: Named,
 ): object {
+    const key = markerKeyOf(markerKey);
     const lent = (value: string, name?: string): number => {
         names.push(name);
         return values.push(value) - 1;
@@ -258,8 +259,8 @@ function written(
             known === undefined
                 ? undefined
                 : knownValues(known).map(({ value, name }) => lent(value, name)),
-        handed: handed?.map((value) => lent(value)),
-        marker_key: markerKey === undefined ? undefined : lent(markerKey),
+        handed: handed === undefined ? undefined : handedValues(handed).map((value) => lent(value)),
+        marker_key: key === undefined ? undefined : lent(key),
     };
 }
 

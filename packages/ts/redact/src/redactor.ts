@@ -1,6 +1,7 @@
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import type { Engine, Options, Sighting, Stream } from './engine.ts';
+import type { SecretValue } from './known.ts';
 import { held, restored } from './json.ts';
 import { type Report, inOrder } from './report.ts';
 import { engine } from './wasm.ts';
@@ -27,9 +28,10 @@ export class Redactor {
      * {@link Options.handed} says: values the caller shows a person on purpose. None that this
      * redactor left before is left. It is made with the engine in use now, as a new one is.
      *
-     * @throws {@link RuleError} where the values are too many to look for.
+     * @throws {@link RuleError} of kind `known` where the values are too many to look for, or one
+     * of them is neither a `Secret` nor a text.
      */
-    handing(handed: readonly string[]): Redactor {
+    handing(handed: readonly SecretValue[]): Redactor {
         return new Redactor({ ...this.#options, handed });
     }
 

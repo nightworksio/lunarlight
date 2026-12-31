@@ -2,7 +2,7 @@
 
 import type { Keys } from './keys.ts';
 import type { Report } from './report.ts';
-import type { KnownValue } from './known.ts';
+import type { KnownValue, SecretValue } from './known.ts';
 import type { Shape } from './shape.ts';
 
 /**
@@ -82,8 +82,11 @@ export interface Options {
      * within it is left, with the scheme of a header before it (`Bearer`). What a rule takes that
      * reaches past it goes whole. A blank value is left out, and so is one of several lines. With a
      * value handed, a stream holds back the line that has not ended, as it does with keys or shapes.
+     *
+     * Each is a `Secret`, as the other languages take one, or its value as a text. Anything else is
+     * refused as `known`.
      */
-    readonly handed?: readonly string[] | undefined;
+    readonly handed?: readonly SecretValue[] | undefined;
     /**
      * The key each marker is drawn from its value with, written `[REDACTED:~1f0c9ae2]`, so a reader
      * of a log sees that two places held one secret. None, unless it is given, and every marker is
@@ -102,8 +105,11 @@ export interface Options {
      * line, a line too long to be read, and in a value whatever under a key is no text. A known
      * value written by its name, with {@link namedKnown}, is written so. A drawn marker already in a
      * text is left as it is, whichever key drew it.
+     *
+     * It is a `Secret`, as the other languages take one, or its value as a text. Anything else is
+     * refused as `marker_key`.
      */
-    readonly markerKey?: string | undefined;
+    readonly markerKey?: SecretValue | undefined;
 }
 
 /**

@@ -44,7 +44,8 @@ standing alone, a name being words of capitals and digits joined by `_`.
 `handed` are values you show a person on purpose, a token or a signed link,
 each left, matched exactly, where it stands alone, and
 `redactor.handing(values)` is the same redactor handing those. A known value is
-never left by a name, and what reaches past a value handed goes.
+never left by a name, and what reaches past a value handed goes. Each is a
+`Secret` or a text; anything else is refused as `known`.
 
 A shape with a `checksum` fires only where what it finds starts with a value
 that holds to it: `iban`, an IBAN by its country's length and mod 97, and
@@ -100,15 +101,17 @@ so two places that held one secret can be told to be the same:
 
 ```ts
 import { Redactor } from '@nightworksio/lunarlight-redact';
+import { Secret } from '@nightworksio/lunarlight-secret';
 
-const markerKey = Array.from({ length: 2 }, () => crypto.randomUUID()).join('');
+const markerKey = Secret.of(Array.from({ length: 2 }, () => crypto.randomUUID()).join(''));
 const redactor = new Redactor({ markerKey });
 ```
 
 It is an HMAC under the key, cut to 32 bits. Without the key no guess at a PIN
 or a password can be tried against it. Whoever holds the key can try them, and
 so can whoever has texts of their own redacted with it and reads what comes
-out. A key of fewer than 32 bytes is refused, as `marker_key`.
+out. The key is a `Secret` or a text, and one of fewer than 32 bytes, or of
+any other shape, is refused as `marker_key`.
 
 A key drawn for one process, as above, tells that process's places apart; a
 secret the processes share tells those of them all. A private key of several
