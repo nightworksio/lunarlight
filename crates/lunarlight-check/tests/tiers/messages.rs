@@ -72,6 +72,25 @@ fn a_fault_fails_and_names_each_place() {
 }
 
 #[test]
+fn a_message_longer_in_a_language_than_its_most_fails() {
+    let english = ENGLISH.replace(
+        "message = \"it is closed\"\n",
+        "message = \"it is closed\"\nmost = 14\n",
+    );
+    let project = Project::new("messages-most");
+    project.write("shop/messages/catalog.toml", SETTINGS);
+    project.write("shop/messages/en.toml", &english);
+    project.write("shop/messages/nl.toml", DUTCH);
+    let answer = project.run(&["messages", "--write"], &[]);
+    let place = "nl.toml: acme.closed: it is 15 characters at its longest, and at most 14";
+    says(
+        &answer,
+        1,
+        &["1 place of what the catalog says is wrong", place],
+    );
+}
+
+#[test]
 fn what_is_left_to_a_translator_warns_and_fails_where_that_is_asked() {
     let dutch = DUTCH.replace("reviewed", "draft").replace("858a", "0000");
     let project = project("messages-left", &dutch);
