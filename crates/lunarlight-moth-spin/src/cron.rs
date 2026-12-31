@@ -258,15 +258,14 @@ async fn run_moments<S, X>(
         let Some(due) = moment.filter(|moment| *moment <= looked_at) else {
             continue;
         };
-        let ran_to = match known.iter().find(|(job, _)| *job == name) {
-            Some(&(_, ran_to)) => ran_to,
-            None => {
-                if let Err(fault) = met(sql, name, NEVER).await {
-                    ticked.broke.push(Broke::Table(fault));
-                    continue;
-                }
-                NEVER
+        let ran_to = if let Some(&(_, ran_to)) = known.iter().find(|(job, _)| *job == name) {
+            ran_to
+        } else {
+            if let Err(fault) = met(sql, name, NEVER).await {
+                ticked.broke.push(Broke::Table(fault));
+                continue;
             }
+            NEVER
         };
         // A tick of this instant ran it, or a machine whose clock is ahead
         // did, which is not run again until now reaches it.

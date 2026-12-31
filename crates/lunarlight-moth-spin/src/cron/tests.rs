@@ -565,7 +565,7 @@ async fn a_job_of_a_moment_runs_once_a_tick_for_its_moment_once_it_came() {
     let app = posting(Some(due(45)));
     tick(&sqlite, &clock, &app, Polling::new()).await;
     assert!(app.context().runs().is_empty(), "its moment has not come");
-    assert!(rows(&sqlite).await.is_empty());
+    assert_eq!(rows(&sqlite).await, Vec::<(String, i64)>::new());
 
     clock.set(at(50));
     let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
@@ -591,5 +591,5 @@ async fn a_job_of_no_moment_runs_at_no_tick() {
     let app = posting(None);
     let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
     assert_eq!(ticked.said(), Ok(()));
-    assert!(app.context().runs().is_empty());
+    assert_eq!(app.context().runs(), Vec::<(String, SystemTime)>::new());
 }
