@@ -143,10 +143,13 @@ fn a_message_is_written_around_what_it_keeps_within_its_texts() {
     );
 }
 
+/// A message, the ranges it keeps, and what it is written as.
+type Case = (&'static str, &'static [(usize, usize)], &'static str);
+
 #[test]
 fn a_plain_message_of_laravel_is_written_around_what_it_keeps() {
     let expanded = Pseudo::preset(PseudoPreset::Expanded);
-    let cases: [(&str, &[(usize, usize)], &str); 4] = [
+    let cases: [Case; 4] = [
         ("Hi %s, :name", &[(3, 5)], "[Ĥí %s,~~ :name]"),
         (
             "{0} None|[1,*] %d items",
