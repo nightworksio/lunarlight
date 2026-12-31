@@ -2,6 +2,7 @@
 //! what it reads is read the same, and every edit of every path of a corpus
 //! reads as that edit alone.
 
+use super::renamed::renamed;
 use super::*;
 use crate::{MOST_DEPTH, Reason};
 
