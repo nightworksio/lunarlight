@@ -32,13 +32,17 @@ def _typed(value, kind: str) -> bool:
     return isinstance(value, TYPES[kind])
 
 
+# What a path names where it names the file as a whole.
+WHOLE = "the file"
+
+
 def validate(value, schema: dict, root: dict | None = None, at: str = "") -> list[str]:
     """What is wrong with `value` by `schema`, each with the path it is at."""
     root = root if root is not None else schema
     unknown = set(schema) - KNOWN
     if unknown:
         raise ValueError(f"the schema uses {sorted(unknown)}, which this check does not know")
-    where = at or "the file"
+    where = at or WHOLE
     errors = []
     if "$ref" in schema:
         target = root
@@ -47,6 +51,19 @@ def validate(value, schema: dict, root: dict | None = None, at: str = "") -> lis
         errors += validate(value, target, root, at)
     if "type" in schema and not _typed(value, schema["type"]):
         return errors + [f"{where}: not of type {schema['type']}"]
+    errors += _scalar(value, schema, where)
+    if isinstance(value, list):
+        errors += _array(value, schema, root, at)
+    if isinstance(value, dict):
+        errors += _object(value, schema, root, at)
+    return errors + _applied(value, schema, root, at)
+
+
+def _scalar(value, schema: dict, where: str) -> list[str]:
+    """What is wrong with `value` by the words of `schema` that judge it as
+    one value: what it must be, the words it is one of, its text and its
+    least."""
+    errors = []
     if "const" in schema and value != schema["const"]:
         errors.append(f"{where}: is not {schema['const']!r}")
     if "enum" in schema and value not in schema["enum"]:
@@ -55,11 +72,7 @@ def validate(value, schema: dict, root: dict | None = None, at: str = "") -> lis
         errors += _string(value, schema, where)
     if isinstance(value, int) and not isinstance(value, bool) and value < schema.get("minimum", value):
         errors.append(f"{where}: below {schema['minimum']}")
-    if isinstance(value, list):
-        errors += _array(value, schema, root, at)
-    if isinstance(value, dict):
-        errors += _object(value, schema, root, at)
-    return errors + _applied(value, schema, root, at)
+    return errors
 
 
 def _string(value: str, schema: dict, where: str) -> list[str]:
@@ -74,7 +87,7 @@ def _string(value: str, schema: dict, where: str) -> list[str]:
 
 
 def _array(value: list, schema: dict, root: dict, at: str) -> list[str]:
-    where = at or "the file"
+    where = at or WHOLE
     errors = []
     if len(value) < schema.get("minItems", 0):
         errors.append(f"{where}: fewer than {schema['minItems']} items")
@@ -87,7 +100,7 @@ def _array(value: list, schema: dict, root: dict, at: str) -> list[str]:
 
 
 def _object(value: dict, schema: dict, root: dict, at: str) -> list[str]:
-    where = at or "the file"
+    where = at or WHOLE
     errors = [f"{where}: no {key}" for key in schema.get("required", []) if key not in value]
     for key, item in value.items():
         if "propertyNames" in schema:

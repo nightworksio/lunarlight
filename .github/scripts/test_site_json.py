@@ -257,7 +257,7 @@ class TheCommand(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             self.assertIsNotNone(site_json.written_to(f"{directory}/site.json"))
         self.assertIsNotNone(site_json.written_to(str(ROOT / "target/site.json")))
-        self.assertIsNotNone(site_json.written_to("/tmp/site.json"))
+        self.assertIsNotNone(site_json.written_to(f"{tempfile.gettempdir()}/site.json"))
 
     def test_a_file_anywhere_else_is_refused_before_anything_is_read(self):
         for path in ("/etc/site.json", str(ROOT / "../site.json"), f"{tempfile.gettempdir()}/../site.json",

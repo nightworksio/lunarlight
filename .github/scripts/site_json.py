@@ -40,8 +40,10 @@ import tomllib
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
-import docs  # noqa: E402  (the slugs and blocks docs.py reads pages by)
-from site_schema import validate  # noqa: E402  (the schema's check, apart as it is long)
+# The slugs and blocks docs.py reads pages by, and the schema's check, kept
+# apart as it is long: both found by the path set just above.
+import docs  # noqa: E402
+from site_schema import validate  # noqa: E402
 
 PREFIX = "lunarlight-"
 SCHEMA = "schemas/site.schema.json"
@@ -932,11 +934,11 @@ def dump(site: dict) -> str:
 
 def written_to(path: str) -> pathlib.Path | None:
     """Where `write` may write the file: inside the repository, the run's
-    own RUNNER_TEMP or the machine's directory for temporary files, as
-    every caller writes it, and nowhere else, so that an argument cannot
-    have the script overwrite a file of the machine's."""
+    own RUNNER_TEMP or the directory for temporary files Python finds by
+    TMPDIR, as every caller writes it, and nowhere else, so that an argument
+    cannot have the script overwrite a file of the machine's."""
     target = os.path.realpath(path)
-    bases = [ROOT, os.environ.get("RUNNER_TEMP"), tempfile.gettempdir(), "/tmp"]
+    bases = [ROOT, os.environ.get("RUNNER_TEMP"), tempfile.gettempdir()]
     for base in (os.path.realpath(b) for b in bases if b):
         if os.path.commonpath([base, target]) == base and target != base:
             return pathlib.Path(target)

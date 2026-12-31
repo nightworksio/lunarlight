@@ -291,7 +291,8 @@ workflows:
 # site.json is written from the sources, and holds to its schema and its
 # references. It builds nothing, and writes nothing unless given a file.
 
-# The site's file of this commit, checked: `just site /tmp/site.json` keeps it.
+# The site's file of this commit, checked: `just site "$TMPDIR/site.json"` keeps
+# it, or a path inside the repository.
 site OUT='':
     #!/usr/bin/env bash
     set -euo pipefail
