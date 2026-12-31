@@ -350,8 +350,10 @@ fn a_moment_that_could_not_be_read_is_none_and_keeps_its_fault_out_of_its_line()
 #[test]
 fn a_host_looks_again_at_a_moment_not_yet_run_and_never_past_its_wait() {
     let now = at(0);
-    let soon = at(1);
+    // Sooner than a look takes, so a moment kept apart from the look again.
+    let soon = now + Duration::from_secs(5);
     let again = now + LOOK_EVERY;
+    assert!(soon < again);
     assert_eq!(next_look(Some(soon), None, now), soon, "never run");
     assert_eq!(next_look(Some(soon), Some(now), now), soon, "run before it");
     assert_eq!(next_look(Some(soon), Some(soon), now), again, "run at it");
