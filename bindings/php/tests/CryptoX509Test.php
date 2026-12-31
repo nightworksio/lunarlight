@@ -175,6 +175,7 @@ final class CryptoX509Test extends TestCase
         $refused = self::thrown(static fn(): mixed => $authority->issue($stray, $certified));
         self::assertInstanceOf(MadeError::class, $refused);
         self::assertSame([MadeReason::OutsideConstraints, 'outside_constraints'], [$refused->reason, $refused->kind()]);
+        self::assertSame('crypto.made.outside_constraints', $refused->said()['id'] ?? null);
         $unpaired = Authority::of($holder, self::key());
         $wrong = self::thrown(static fn(): mixed => $unpaired->issue($stray, $certified));
         self::assertInstanceOf(MadeError::class, $wrong);
