@@ -374,6 +374,7 @@ problem = [
   "lunarlight-signin?/problem",
   "lunarlight-mailer?/problem",
   "lunarlight-workflow?/problem",
+  "lunarlight-wrangler?/problem",
   "lunarlight-sql?/problem",
   "lunarlight-queue?/problem",
   "lunarlight-re2?/problem",
