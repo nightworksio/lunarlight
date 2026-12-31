@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "set/a-text-of-lines-in-three-single-quotes-stays-in-them",
+  "input": {
+    "text": "a = '''\nx\ny'''\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "text": "x\nz"
+    }
+  },
+  "expect": {
+    "ok": "a = '''\nx\nz'''\n"
+  }
+}

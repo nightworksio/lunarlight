@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "set/a-quote-that-would-close-three-is-escaped",
+  "input": {
+    "text": "a = \"\"\"\nx\n\"\"\"\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "text": "\"\"\"\"\"\"\nx\""
+    }
+  },
+  "expect": {
+    "ok": "a = \"\"\"\n\"\"\\\"\"\"\\\"\nx\\\"\"\"\"\n"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "set/a-text-three-single-quotes-cannot-hold-is-in-three-double",
+  "input": {
+    "text": "a = '''\nx\ny'''\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "text": "say \"x\"\nit'''s"
+    }
+  },
+  "expect": {
+    "ok": "a = \"\"\"\nsay \"x\"\nit'''s\"\"\"\n"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "put/a-new-text-of-lines-is-written-over-lines",
+  "input": {
+    "text": "a = 1\n",
+    "path": [
+      "b"
+    ],
+    "typed": {
+      "text": "x\ny"
+    }
+  },
+  "expect": {
+    "ok": "a = 1\nb = \"\"\"\nx\ny\"\"\"\n"
+  }
+}

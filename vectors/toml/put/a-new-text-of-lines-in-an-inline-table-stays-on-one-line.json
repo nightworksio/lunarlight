@@ -1,0 +1,17 @@
+{
+  "component": "toml",
+  "case": "put/a-new-text-of-lines-in-an-inline-table-stays-on-one-line",
+  "input": {
+    "text": "t = { a = 1 }\n",
+    "path": [
+      "t",
+      "b"
+    ],
+    "typed": {
+      "text": "x\ny"
+    }
+  },
+  "expect": {
+    "ok": "t = { a = 1, b = \"x\\ny\" }\n"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "put/a-text-of-lines-in-a-file-of-crlf-is-on-one-line",
+  "input": {
+    "text": "a = \"\"\"\r\nx\r\ny\"\"\"\r\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "text": "x\nz"
+    }
+  },
+  "expect": {
+    "ok": "a = \"x\\nz\"\r\n"
+  }
+}

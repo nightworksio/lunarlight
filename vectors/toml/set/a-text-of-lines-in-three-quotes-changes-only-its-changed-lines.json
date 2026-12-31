@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "set/a-text-of-lines-in-three-quotes-changes-only-its-changed-lines",
+  "input": {
+    "text": "m = \"\"\"\n.input {$n}\n* {{many}}\n\"\"\"\nafter = 1\n",
+    "path": [
+      "m"
+    ],
+    "typed": {
+      "text": ".input {$n}\n* {{veel}}\n"
+    }
+  },
+  "expect": {
+    "ok": "m = \"\"\"\n.input {$n}\n* {{veel}}\n\"\"\"\nafter = 1\n"
+  }
+}
