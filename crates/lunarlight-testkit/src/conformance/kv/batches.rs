@@ -182,7 +182,7 @@ pub(super) async fn a_conflict_on_one_key_leaves_every_key_of_its_batch_untouche
 
 pub(super) async fn a_batch_writes_each_key_once<K: Kv>(kv: &K) -> Result<(), Failure> {
     let root = cleared(kv, "batch-twice").await?;
-    if kv.together() < 2 {
+    if kv.together() == 0 {
         return Ok(());
     }
     let key = under(&root, &["a"]);
