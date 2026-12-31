@@ -57,7 +57,11 @@ lunarlight-store = { workspace = true, features = ["limit", "once"] }
 # shared suite.
 lunarlight-testkit.workspace = true
 # A client's connection, which a test writes its request to.
-tokio = { workspace = true, features = ["io-util", "macros", "rt"] }
+tokio = { workspace = true, features = ["io-util", "macros", "rt", "sync"] }
+
+# A signal raised by a test to the process it runs in.
+[target.'cfg(unix)'.dev-dependencies]
+signal-hook.workspace = true
 
 [lints]
 workspace = true

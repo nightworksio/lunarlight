@@ -3346,6 +3346,7 @@ dependencies = [
  "lunarlight-settings",
  "lunarlight-store",
  "lunarlight-testkit",
+ "signal-hook",
  "tokio",
 ]
 
