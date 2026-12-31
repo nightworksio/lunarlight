@@ -12,7 +12,7 @@ import { join } from "node:path";
 
 import { REGION, s3 } from "../../lunarlight-files-s3/tests/s3.mjs";
 import { checked } from "../../lunarlight-files-s3/tests/stand_in.mjs";
-import { conform, heard, hello, leaving, overHttp, panicked, said, started } from "../../lunarlight-moth/tests/hosts.mjs";
+import { conform, freePort, heard, hello, leaving, overHttp, panicked, said, started } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const built = execFileSync(
   "cargo",
@@ -40,12 +40,44 @@ const lingered = async (send) => {
   return failures;
 };
 
-// The shared suite, the work after an answer, and after them a panic, which ends its
-// instance.
+// The region the component's environment holds, as wasmtime was told it.
+const environed = async (send) => {
+  const { status, body } = await send({ method: "GET", path: "/environment", headers: [["host", "localhost"]], body: "" });
+  return status === 200 && body === REGION ? [] : [`the environment handed over: ${status} ${body}`];
+};
+
+// The shared suite, the work after an answer, the environment, and after them a
+// panic, which ends its instance.
 const asked = async (port) => {
   const send = overHttp(port);
   const held = { unwinds: false, clients: false, leave: leaving(port, () => log()) };
-  return [...(await conform(send, held)), ...(await lingered(send)), ...(await panicked(send, () => log()))];
+  const conforms = await conform(send, held);
+  return [...conforms, ...(await lingered(send)), ...(await environed(send)), ...(await panicked(send, () => log()))];
+};
+
+// A component whose build panics before the application starts: its panic is a line
+// of the log, written through the rules that ship, with no password that it quotes.
+const beforeStart = async () => {
+  const port = await freePort();
+  const args = ["serve", "-Scli", "-Opooling-allocator=n", "--addr", `127.0.0.1:${port}`];
+  const panicking = spawn("wasmtime", [...args, "--env", "CONFORMANCE_BUILD=panics", wasm], {
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const told = heard(panicking);
+  try {
+    const send = overHttp(port);
+    const request = { method: "GET", path: "/", headers: [["host", "localhost"]], body: "" };
+    for (let tried = 0; tried < 50 && !told().includes("a panic at "); tried++) {
+      await send(request).catch(() => undefined);
+      await new Promise((waited) => setTimeout(waited, 100));
+    }
+    const failures = [];
+    if (!told().includes("a panic at ")) failures.push(`a panic before the start is no line of the log: ${told()}`);
+    if (told().includes("hunter2")) failures.push("the log holds the password a panic before the start quotes");
+    return failures;
+  } finally {
+    panicking.kill();
+  }
 };
 
 // wasmtime, told to listen on a free port, and started again on another where it ends
@@ -77,7 +109,8 @@ try {
   const { port, gone } = await started(up, (port) => hello(overHttp(port)));
   // The stand-in is held to what S3 refuses before the host is held to it.
   const failures = await checked();
-  said([...failures, ...(await Promise.race([asked(port), gone]))]);
+  const served = await Promise.race([asked(port), gone]);
+  said([...failures, ...served, ...(await beforeStart())]);
 } finally {
   host?.kill();
   bucket.end();

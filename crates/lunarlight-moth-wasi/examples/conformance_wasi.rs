@@ -10,6 +10,11 @@
 //!
 //! `POST /after` leaves work for after its answer that waits for what never
 //! comes, which the host is to cut and say so in its log.
+//!
+//! `GET /environment` answers the region the component's environment holds,
+//! as `wasi:cli` hands it over. Where the environment sets
+//! `CONFORMANCE_BUILD` to `panics`, the build panics before the application
+//! starts, quoting a password that its line in the log may not show.
 
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod component {
@@ -23,7 +28,7 @@ mod component {
     use lunarlight_moth_files::conformance::serving;
     use lunarlight_moth_wasi::Host;
     use lunarlight_port::Boxed;
-    use lunarlight_secret::Secret;
+    use lunarlight_secret::{Secret, Secrets};
     use lunarlight_store::{Limiter, MemoryKv, Once};
 
     /// Whether this instance's request left work for after its answer: an
@@ -49,6 +54,12 @@ mod component {
     }
 
     fn app(host: &Host) -> Result<App<()>, Box<dyn Error>> {
+        let told = host.var("CONFORMANCE_BUILD");
+        assert!(
+            told.as_deref() != Some("panics"),
+            "the build was told to panic, password=hunter2"
+        );
+        let environment = host.environment();
         let limiter = Limiter::new(MemoryKv::new(), host.clock(), vec!["limits".to_owned()]);
         let receipts = vec!["receipts".to_owned()];
         let once = Once::new(MemoryKv::new(), host.clock(), host.random(), receipts);
@@ -61,6 +72,15 @@ mod component {
         let bucket = Bucket::configured("notes", |name| host.var(name))?;
         let app = serving(app, host.files(&bucket, keys, http)?)?;
         let app = app.after(Lingering).post("/after", leave)?;
+        let app = app.get("/environment", move || {
+            let environment = environment.clone();
+            async move {
+                let region = environment.get("AWS_REGION").await;
+                region
+                    .map(|region| region.expose().clone())
+                    .unwrap_or_default()
+            }
+        })?;
         Ok(app.log(host.log()))
     }
 
