@@ -30,6 +30,7 @@ import {
     identity,
     identityScopes,
 } from '../src/index.ts';
+import { urls } from './answer.ts';
 
 /**
  * An account, as GitHub and Forgejo answer the token's own, each with the name the other writes
@@ -97,11 +98,6 @@ function nameKey(api: Api): string {
 function many(count: number): string {
     const one = '{"email": "a@example.com", "primary": false, "verified": true}';
     return `[${Array.from({ length: count }, () => one).join(',')}]`;
-}
-
-/** Where each of `requests` is sent. */
-function urls(requests: readonly HttpRequest[]): string[] {
-    return requests.map((request) => `${request.method} ${request.url.expose()}`);
 }
 
 describe('whose account a token is', () => {

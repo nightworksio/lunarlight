@@ -8,6 +8,7 @@ import { headerIn } from '../../http/src/index.ts';
 import { Secret } from '../../secret/src/index.ts';
 import { driven } from '../../tools/flows.ts';
 import { type Login, MOST_DISPLAY_NAME, MOST_LOGIN, login } from '../src/index.ts';
+import { urls } from './answer.ts';
 
 /** An account, as GitHub and Forgejo answer the token's own. */
 const HUB =
@@ -43,11 +44,6 @@ function read(found: Login): [number, string, string | undefined] {
     return [found.id(), found.login(), found.name()];
 }
 
-/** Each request, by its method and its URL. */
-function lines(sent: HttpRequest[]): string[] {
-    return sent.map((request) => `${request.method} ${request.url.expose()}`);
-}
-
 describe("a token's login", () => {
     test('is read in one request with no addresses', () => {
         for (const [api, name] of [
@@ -55,21 +51,21 @@ describe("a token's login", () => {
             [Api.codeberg(), 'Mona Lisa'],
         ] as const) {
             const [found, sent] = asked(api, 200, HUB);
-            expect(lines(sent)).toEqual([`GET ${api.base()}/user`]);
+            expect(urls(sent)).toEqual([`GET ${api.base()}/user`]);
             expect(read(found)).toEqual([583_231, 'octocat', name]);
         }
         const [found, sent] = asked(Api.gitlab(), 200, LAB);
-        expect(lines(sent)).toEqual(['GET https://gitlab.com/api/v4/user']);
+        expect(urls(sent)).toEqual(['GET https://gitlab.com/api/v4/user']);
         expect(read(found)).toEqual([7, 'ana', 'Ana Vidal']);
     });
 
     test("of a GitLab job's token is asked for its job", () => {
         const [found, sent] = asked(job(), 200, JOB);
-        expect(lines(sent)).toEqual(['GET https://gitlab.com/api/v4/job']);
+        expect(urls(sent)).toEqual(['GET https://gitlab.com/api/v4/job']);
         expect(read(found)).toEqual([7, 'ana', 'Ana Vidal']);
         expect(headerIn(login(job()).start(), 'JOB-TOKEN')).toBeDefined();
         const hub = Api.github().token(Token.job(Secret.of('not-a-real-token')));
-        expect(lines(asked(hub, 200, HUB)[1])).toEqual(['GET https://api.github.com/user']);
+        expect(urls(asked(hub, 200, HUB)[1])).toEqual(['GET https://api.github.com/user']);
     });
 
     test('is refused where it is none', () => {

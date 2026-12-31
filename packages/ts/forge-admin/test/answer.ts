@@ -3,6 +3,7 @@
 // and each call's in `crates/lunarlight-forge/tests/vectors/admin.rs`.
 
 import { answerWith } from '../../forge/test/answer.ts';
+import type { HttpRequest } from '../../forge/src/index.ts';
 import type { Answer } from '../../tools/vectors.ts';
 import { access } from './access.ts';
 import { apps } from './apps.ts';
@@ -25,3 +26,8 @@ export const answer: Answer = answerWith(
     hookCalls,
     secretCalls,
 );
+
+/** Each of `requests` by its method and its URL, as the tests compare where they were sent. */
+export function urls(requests: readonly HttpRequest[]): string[] {
+    return requests.map((request) => `${request.method} ${request.url.expose()}`);
+}
