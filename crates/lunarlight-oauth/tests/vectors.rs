@@ -705,12 +705,18 @@ mod runner {
         Ok(steps.collect())
     }
 
+    /// A setting of kept metadata by its name, and how it is set.
+    type MetadataSetting = (
+        &'static str,
+        fn(ProviderMetadata, Duration) -> ProviderMetadata,
+    );
+
     /// The metadata of `https://id.example` asked for step by step, each
     /// step answered by its own `answer`.
     fn discovery_kept(input: &Value) -> Value {
         let mut kept =
             ProviderMetadata::new(WellKnown::OpenIdConfiguration, "https://id.example").unwrap();
-        let settings: [(&str, fn(ProviderMetadata, Duration) -> ProviderMetadata); 4] = [
+        let settings: [MetadataSetting; 4] = [
             ("least", ProviderMetadata::least),
             ("most", ProviderMetadata::most),
             ("last", ProviderMetadata::last),

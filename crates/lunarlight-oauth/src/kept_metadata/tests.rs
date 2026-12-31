@@ -47,8 +47,8 @@ fn asked(
         .map_err(|error| error.reason())
 }
 
-fn endpoint(token: &str) -> Result<String, Reason> {
-    Ok(format!("{ISSUER}/{token}"))
+fn endpoint(token: &str) -> String {
+    format!("{ISSUER}/{token}")
 }
 
 fn seconds(seconds: u64) -> Duration {
@@ -81,12 +81,12 @@ fn it_is_fetched_from_where_the_issuer_publishes_it() {
 fn it_is_kept_as_long_as_its_answer_says() {
     let (kept, clock) = (kept(), FakeClock::default());
     let http = answering([naming("one"), naming("two")]);
-    assert_eq!(asked(&kept, &http, &clock), endpoint("one"));
+    assert_eq!(asked(&kept, &http, &clock), Ok(endpoint("one")));
     clock.advance(seconds(599));
-    assert_eq!(asked(&kept, &http, &clock), endpoint("one"));
+    assert_eq!(asked(&kept, &http, &clock), Ok(endpoint("one")));
     assert_eq!(http.sent().len(), 1);
     clock.advance(seconds(1));
-    assert_eq!(asked(&kept, &http, &clock), endpoint("two"));
+    assert_eq!(asked(&kept, &http, &clock), Ok(endpoint("two")));
     assert_eq!(http.sent().len(), 2);
     http.finish().unwrap();
 }
@@ -103,12 +103,12 @@ fn what_an_answer_says_is_held_within_a_least_and_a_most() {
     ] {
         let clock = FakeClock::default();
         let http = answering([lasting(said, "one"), lasting(said, "two")]);
-        assert_eq!(asked(&kept, &http, &clock), endpoint("one"));
+        assert_eq!(asked(&kept, &http, &clock), Ok(endpoint("one")));
         clock.advance(seconds(lasts - 1));
-        assert_eq!(asked(&kept, &http, &clock), endpoint("one"));
+        assert_eq!(asked(&kept, &http, &clock), Ok(endpoint("one")));
         assert_eq!(http.sent().len(), 1, "{said} for {lasts}");
         clock.advance(seconds(1));
-        assert_eq!(asked(&kept, &http, &clock), endpoint("two"));
+        assert_eq!(asked(&kept, &http, &clock), Ok(endpoint("two")));
         http.finish().unwrap();
     }
 }
@@ -119,16 +119,16 @@ fn the_kept_one_is_used_while_none_can_be_fetched_until_its_last() {
     asked(&kept, &answering([naming("one")]), &clock).unwrap();
     clock.advance(seconds(600));
     let down = ScriptedHttp::default().failing(Method::Get, URL, UnansweredKind::TimedOut);
-    assert_eq!(asked(&kept, &down, &clock), endpoint("one"));
+    assert_eq!(asked(&kept, &down, &clock), Ok(endpoint("one")));
     down.finish().unwrap();
     // The issuer is not asked again within the least time between two.
     clock.advance(seconds(29));
     let quiet = ScriptedHttp::default();
-    assert_eq!(asked(&kept, &quiet, &clock), endpoint("one"));
+    assert_eq!(asked(&kept, &quiet, &clock), Ok(endpoint("one")));
     quiet.finish().unwrap();
     clock.advance(seconds(1));
     let busy = answering([Response::new(503, Headers::new(), "")]);
-    assert_eq!(asked(&kept, &busy, &clock), endpoint("one"));
+    assert_eq!(asked(&kept, &busy, &clock), Ok(endpoint("one")));
     busy.finish().unwrap();
     // Past its last it is used no more.
     clock.advance(seconds(370));
@@ -148,7 +148,7 @@ fn an_issuer_down_from_the_start_has_its_failure_answered_until_it_may_be_asked(
     quiet.finish().unwrap();
     clock.advance(seconds(1));
     let http = answering([naming("one")]);
-    assert_eq!(asked(&kept, &http, &clock), endpoint("one"));
+    assert_eq!(asked(&kept, &http, &clock), Ok(endpoint("one")));
     http.finish().unwrap();
     down.finish().unwrap();
 }
@@ -205,14 +205,14 @@ fn the_kept_one_is_given_while_the_issuer_is_asked_again() {
     let mut asking = Box::pin(kept.metadata(&slow, &clock));
     assert!(poll_once(asking.as_mut()).is_pending());
     let quiet = ScriptedHttp::default();
-    assert_eq!(asked(&kept, &quiet, &clock), endpoint("one"));
+    assert_eq!(asked(&kept, &quiet, &clock), Ok(endpoint("one")));
     quiet.finish().unwrap();
     // It hangs up. The issuer was asked all the same, so nobody asks it
     // again within the least time.
     drop(asking);
     assert_eq!(
         asked(&kept, &ScriptedHttp::default(), &clock),
-        endpoint("one")
+        Ok(endpoint("one"))
     );
     slow.finish().unwrap();
 }
