@@ -193,6 +193,37 @@ Webhooks, over `https`, and never to an address inside your network. You
 write it in the transaction that saves the data it tells of, and a job sends
 it.
 
+<!-- from: crates/lunarlight-webhook-sender/src/lib.rs -->
+
+```rust
+use lunarlight_egress::{Egress, Policy};
+use lunarlight_queue::{Envelope, MessageId};
+use lunarlight_rand::Undrawn;
+use lunarlight_secret::Secret;
+use lunarlight_store::Dialect;
+use lunarlight_testkit::{
+    FakeClock, FakeResolver, FakeSubscribers, ScriptedHttp, ScriptedSql,
+};
+use lunarlight_webhook_sender::{Subscriber, SubscriberId, Webhooks};
+
+// Who is sent them, which an application reads from its own database.
+let billing = SubscriberId::new("billing")?;
+let subscriber = Subscriber::new("https://billing.example/hooks", Secret::new("whsec_AAAA"));
+let subscribers = FakeSubscribers::default().with(billing.clone(), subscriber);
+
+// The client and the database of its host. Here `lunarlight-testkit`'s
+// fakes stand in for them, so nothing is sent.
+let http = ScriptedHttp::default();
+let client = Egress::new(&http, FakeResolver::default(), Policy::STANDARD);
+let sql = ScriptedSql::new(Dialect::Postgres);
+let webhooks = Webhooks::new(&subscribers, client, &sql, FakeClock::default(), Undrawn)?;
+
+// An event, written in the transaction that saves the order it tells of.
+let placed = Envelope::new("https://shop.example/orders", "example.shop.order.placed")?;
+let event = placed.outgoing(MessageId::new("order-7-placed")?, &Placed)?;
+assert_eq!(webhooks.statements([&billing], &event)?.len(), 1);
+```
+
 A subscriber that is slow or down holds up no other. Each delivery is tried
 again after a growing wait and leaves a record; a subscriber that keeps
 failing is switched off, and you are told.

@@ -34,7 +34,8 @@
 //! let subscriber = Subscriber::new("https://billing.example/hooks", Secret::new("whsec_AAAA"));
 //! let subscribers = FakeSubscribers::default().with(billing.clone(), subscriber);
 //!
-//! // The client and the database of its host.
+//! // The client and the database of its host. Here `lunarlight-testkit`'s
+//! // fakes stand in for them, so nothing is sent.
 //! let http = ScriptedHttp::default();
 //! let client = Egress::new(&http, FakeResolver::default(), Policy::STANDARD);
 //! let sql = ScriptedSql::new(Dialect::Postgres);
