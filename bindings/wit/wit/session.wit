@@ -2,6 +2,7 @@
 /// request came from the application's own pages.
 interface session {
   use secret.{secret};
+  use said.{said};
 
   variant refusal {
     request,
@@ -10,7 +11,7 @@ interface session {
     other(string),
   }
 
-  record failure { kind: refusal, message: string }
+  record failure { kind: refusal, message: string, said: option<said> }
 
   /// A session drawn: its id, which is the cookie's value, and the key the
   /// store keeps it under.

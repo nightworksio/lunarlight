@@ -6,6 +6,7 @@
 interface trace {
   use secret.{secret, text, answered-text, misdirected};
   use redact.{redactor};
+  use said.{said};
 
   variant refusal {
     request,
@@ -17,7 +18,7 @@ interface trace {
     other(string),
   }
 
-  record failure { kind: refusal, message: string }
+  record failure { kind: refusal, message: string, said: option<said> }
 
   /// A `traceparent`, read, and as a child of the same span carries it on.
   record parent { trace-id: string, parent-id: string, sampled: bool, written: string }
@@ -96,7 +97,7 @@ interface trace {
     other(string),
   }
 
-  record export-failure { kind: export-refusal, message: string }
+  record export-failure { kind: export-refusal, message: string, said: option<said> }
 
   /// What came of every record so far.
   record counts {

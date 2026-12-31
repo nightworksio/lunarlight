@@ -4,6 +4,7 @@
 /// An instant is RFC 3339, answered in UTC, and a time on a wall clock is
 /// `YYYY-MM-DDTHH:MM:SS`.
 interface schedule {
+  use said.{said};
   enum field { minute, hour, day, month, weekday }
 
   variant refusal {
@@ -15,7 +16,7 @@ interface schedule {
   }
 
   /// `field` is the one of an expression it is about.
-  record failure { kind: refusal, message: string, field: option<field> }
+  record failure { kind: refusal, message: string, field: option<field>, said: option<said> }
 
   /// The values of each field of an expression from the least, Sunday as 0,
   /// and whether a day that either of its two days names is enough.

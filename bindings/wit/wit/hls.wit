@@ -3,6 +3,7 @@
 /// replaced and every other byte as it was.
 interface hls {
   use secret.{text};
+  use said.{said};
 
   /// The bounds of a reader. One left out is the reader's own.
   record limits {
@@ -104,6 +105,8 @@ interface hls {
     message: string,
     line: option<u32>,
     at: option<u32>,
+    /// What its engine's error said in no language.
+    said: option<said>,
   }
 
   /// The playlist `bytes` are.

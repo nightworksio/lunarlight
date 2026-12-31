@@ -16,6 +16,7 @@ impl From<Failed> for Failure {
         Self {
             kind: kind(&failure, None, Refusal::Other),
             field: field.and_then(|field| serde_json::from_value(field).ok()),
+            said: crate::said::of(&failure),
             message: failure.message,
         }
     }

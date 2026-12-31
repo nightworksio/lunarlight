@@ -4,6 +4,7 @@
 /// Every instant is RFC 3339's text: a component reads no clock.
 interface webhook {
   use secret.{secret, text};
+  use said.{said};
 
   enum hash { sha1, sha256 }
 
@@ -123,7 +124,7 @@ interface webhook {
   }
 
   /// Why a delivery is refused, in words that quote no value of it.
-  record failure { kind: refusal, message: string }
+  record failure { kind: refusal, message: string, said: option<said> }
 
   enum proof { signed, presented }
 
@@ -200,7 +201,7 @@ interface webhook {
     other(string),
   }
 
-  record signing-failure { kind: unsigned, message: string }
+  record signing-failure { kind: unsigned, message: string, said: option<said> }
 
   /// The vendors of the catalogue.
   vendors: func() -> list<string>;

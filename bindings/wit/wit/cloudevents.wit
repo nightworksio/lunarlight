@@ -1,5 +1,6 @@
 /// An event as CloudEvents 1.0 writes one, in JSON, as a batch and over HTTP.
 interface cloudevents {
+  use said.{said};
   /// The data of an event.
   variant data {
     /// The text of a value of JSON.
@@ -54,6 +55,8 @@ interface cloudevents {
     attribute: option<string>,
     /// The place of its event in a batch.
     event: option<u32>,
+    /// What its engine's error said in no language.
+    said: option<said>,
   }
 
   /// The events of a message. Its headers are those of the event alone, each

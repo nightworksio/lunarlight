@@ -3,6 +3,7 @@
 /// held to what was asked. The rest of HTTP is a client's or a server's,
 /// which a host has.
 interface http {
+  use said.{said};
   /// The bytes from `first` to `last`, both of them included.
   record span { first: u64, last: u64 }
 
@@ -50,7 +51,7 @@ interface http {
   }
 
   /// `at` is the byte of a field it is about.
-  record failure { kind: refusal, message: string, at: option<u32> }
+  record failure { kind: refusal, message: string, at: option<u32>, said: option<said> }
 
   /// The value of a `Range` that asks for `ranges`.
   write-range: func(ranges: list<byte-range>) -> result<string, failure>;

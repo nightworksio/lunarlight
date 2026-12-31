@@ -24,6 +24,7 @@ impl From<Failed> for Failure {
         };
         Self {
             kind: kind(&failure, about, Refusal::Other),
+            said: crate::said::of(&failure),
             message: failure.message,
         }
     }
@@ -37,6 +38,7 @@ impl From<Failed> for SendFailure {
                 |_| kind(&failure, None, SendRefusal::Other),
                 SendRefusal::Unanswered,
             ),
+            said: crate::said::of(&failure),
             message: failure.message,
         }
     }

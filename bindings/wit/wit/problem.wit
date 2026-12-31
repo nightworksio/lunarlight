@@ -1,5 +1,6 @@
 /// A problem's document and exit code, and the waits of a retry.
 interface problem {
+  use said.{said};
   enum severity { advisory, warning, error, critical }
 
   /// Where a problem stands with respect to being put right.
@@ -66,7 +67,7 @@ interface problem {
     other(string),
   }
 
-  record failure { kind: refusal, message: string }
+  record failure { kind: refusal, message: string, said: option<said> }
 
   /// A problem's document, RFC 9457's, as its JSON text, and its exit code.
   record written { document: string, exit: u8 }

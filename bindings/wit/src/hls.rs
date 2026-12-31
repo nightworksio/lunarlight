@@ -17,6 +17,7 @@ impl From<Failed> for Failure {
             kind: kind(&failure, None, Refusal::Other),
             line: number(&failure, "line"),
             at: number(&failure, "at"),
+            said: crate::said::of(&failure),
             message: failure.message,
         }
     }

@@ -3,6 +3,7 @@
 interface cassette {
   use secret.{secret, text};
   use redact.{keys, shape, pattern-fault, told};
+  use said.{said};
 
   /// Why a body is not in the cassette.
   enum omission { too-long, secret }
@@ -114,7 +115,7 @@ interface cassette {
     other(string),
   }
 
-  record failure { kind: refusal, message: string }
+  record failure { kind: refusal, message: string, said: option<said> }
 
   variant send-refusal {
     request,
@@ -123,7 +124,7 @@ interface cassette {
     other(string),
   }
 
-  record send-failure { kind: send-refusal, message: string }
+  record send-failure { kind: send-refusal, message: string, said: option<said> }
 
   /// What a recorded send comes to: it is done, or it asks the host's client
   /// to send the request the call was handed.

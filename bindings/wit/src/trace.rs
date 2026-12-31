@@ -27,6 +27,7 @@ impl From<Failed> for ExportFailure {
         let about = lost.then(|| failure.detail.clone().into());
         Self {
             kind: kind(&failure, about, ExportRefusal::Other),
+            said: crate::said::of(&failure),
             message: failure.message,
         }
     }

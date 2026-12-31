@@ -1,6 +1,7 @@
 /// Where a connection may be made, judged by a policy before it is made.
 interface egress {
   use secret.{secret, text, answered-text, misdirected};
+  use said.{said};
 
   /// Where a connection may lead: `names-unchecked` judges what the host is
   /// written as alone, and `internal-allowed` lets it lead anywhere.
@@ -62,7 +63,7 @@ interface egress {
 
   /// Why a connection is not made, in words that name no address, and no
   /// host but the one a secret would have gone to.
-  record failure { kind: refusal, message: string }
+  record failure { kind: refusal, message: string, said: option<said> }
 
   /// What a judgement comes to: it is done, or it asks what a name stands
   /// for.

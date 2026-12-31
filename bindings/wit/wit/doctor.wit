@@ -1,6 +1,7 @@
 /// A doctor's report, from what its checks found, and its renderings.
 interface doctor {
   use secret.{text};
+  use said.{said};
 
   enum status { ok, warn, fail, skip }
 
@@ -36,7 +37,7 @@ interface doctor {
     other(string),
   }
 
-  record failure { kind: refusal, message: string }
+  record failure { kind: refusal, message: string, said: option<said> }
 
   /// What a doctor found. No rendering shows a secret.
   resource report {

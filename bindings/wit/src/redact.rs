@@ -27,6 +27,7 @@ impl From<Failed> for Failure {
     fn from(failure: Failed) -> Self {
         Self {
             kind: kind(&failure, about(&failure), Refusal::Other),
+            said: crate::said::of(&failure),
             message: failure.message,
         }
     }

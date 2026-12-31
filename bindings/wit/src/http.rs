@@ -14,6 +14,7 @@ impl From<Failed> for Failure {
         Self {
             kind: kind(&failure, None, Refusal::Other),
             at: number(&failure, "at"),
+            said: crate::said::of(&failure),
             message: failure.message,
         }
     }

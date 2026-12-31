@@ -1,5 +1,6 @@
 /// A bank's export read, whichever format it is in, and its self-check.
 interface statement {
+  use said.{said};
   /// A format that is read.
   enum format {
     camt052, camt053, camt054, mt940, coda, paypal-csv, asn-csv, ing-nl-csv,
@@ -122,7 +123,7 @@ interface statement {
   }
 
   /// Why a file was not read, in words that quote nothing of it.
-  record failure { kind: refusal, message: string }
+  record failure { kind: refusal, message: string, said: option<said> }
 
   /// The format `bytes` are in, without reading the whole file.
   detect: func(bytes: list<u8>) -> option<format>;

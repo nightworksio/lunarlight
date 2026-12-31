@@ -2,6 +2,7 @@
 /// stream, the values learned while a process runs, and the gate.
 interface redact {
   use secret.{secret, text as handed-text};
+  use said.{said};
 
   /// A set of keys that ships.
   enum key-set { credentials, private-content, settings }
@@ -89,7 +90,7 @@ interface redact {
     other(string),
   }
 
-  record failure { kind: refusal, message: string }
+  record failure { kind: refusal, message: string, said: option<said> }
 
   /// Made once from its rules and used for every text.
   resource redactor {

@@ -5,6 +5,7 @@
 /// own, which the browser reads and writes, or the text a caller keeps and
 /// hands back byte for byte. So each is text.
 interface webauthn {
+  use said.{said};
   variant refusal {
     request,
     configuration, rp-id, app-id, android-apps, origins, top-origins,
@@ -25,7 +26,7 @@ interface webauthn {
     other(string),
   }
 
-  record failure { kind: refusal, message: string }
+  record failure { kind: refusal, message: string, said: option<said> }
 
   /// The person a passkey is registered for.
   record user { id: list<u8>, name: string, display-name: string }

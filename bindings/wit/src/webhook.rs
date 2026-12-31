@@ -19,6 +19,7 @@ impl From<Failed> for Failure {
         let about = detail.get("what").or_else(|| detail.get("timing")).cloned();
         Self {
             kind: kind(&failure, about, Refusal::Other),
+            said: crate::said::of(&failure),
             message: failure.message,
         }
     }

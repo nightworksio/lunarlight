@@ -4,6 +4,7 @@
 /// length of time is whole seconds. The random bytes are the host's.
 interface token {
   use secret.{secret};
+  use said.{said};
 
   variant refusal {
     request,
@@ -16,7 +17,7 @@ interface token {
     other(string),
   }
 
-  record failure { kind: refusal, message: string }
+  record failure { kind: refusal, message: string, said: option<said> }
 
   /// A key's material: its JWK, or the PEM of a private key.
   variant material { jwk(borrow<secret>), pem(borrow<secret>) }

@@ -247,7 +247,7 @@ pub(crate) fn kind<K: DeserializeOwned>(
 
 /// Has a failure of the bridge's be a `$failure` of the world's, a record of
 /// its kind, a case of `$refusal` that holds what else the failure says, or
-/// nothing, and its message.
+/// nothing, its message and what its engine's error said.
 macro_rules! refused {
     ($failure:ident, $refusal:ident) => {
         impl From<lunarlight_bridge::Failure> for $failure {
@@ -256,6 +256,7 @@ macro_rules! refused {
                 let about = says.then(|| failure.detail.clone().into());
                 Self {
                     kind: $crate::crossing::kind(&failure, about, $refusal::Other),
+                    said: $crate::said::of(&failure),
                     message: failure.message,
                 }
             }
