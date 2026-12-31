@@ -418,13 +418,18 @@
     },
     "host": {
       "type": "object",
-      "required": ["crate", "name", "runtime", "target", "docs", "offers"],
+      "required": ["crate", "module", "name", "runtime", "target", "docs", "offers"],
       "additionalProperties": false,
       "properties": {
         "crate": {
           "type": "string",
           "pattern": "^lunarlight-moth-[a-z0-9]+(-[a-z0-9]+)*$",
           "description": "The host's crate, a module of the `moth-hosts` layer."
+        },
+        "module": {
+          "type": "string",
+          "pattern": "^moth-[a-z0-9]+(-[a-z0-9]+)*$",
+          "description": "The host's module, by the name `modules[].name` gives it, as a reader that knows no language finds it."
         },
         "name": {
           "type": "string",

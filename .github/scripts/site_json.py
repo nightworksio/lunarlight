@@ -641,7 +641,7 @@ def hosts(src: dict, modules_: list[dict], problems: Problems) -> list[dict]:
             for name in offer.get("modules", []):
                 if PREFIX + name not in deps:
                     problems.append(f"{crate}/{capability}: offers {name}, which it does not depend on")
-        found.append({"crate": crate, "name": host["name"], "runtime": host["runtime"],
+        found.append({"crate": crate, "module": short(crate), "name": host["name"], "runtime": host["runtime"],
                       "target": targets[crate], "docs": host["docs"], "offers": host["offers"]})
     return found
 
