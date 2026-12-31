@@ -28,6 +28,7 @@ default = [
     "described",
     "egress",
     "files",
+    "gateway",
     "http",
     "lease",
     "limit",
@@ -113,6 +114,9 @@ signin = ["dep:lunarlight-secret", "dep:lunarlight-signin"]
 # A connection's answers can be late, on the fake clock's timer, and a
 # connection fails as a request goes unanswered.
 socket = ["clock", "http", "dep:lunarlight-socket"]
+# The sessions of the platforms `lunarlight-gateway` holds, Discord's and
+# Slack's, scripted over the fake sockets and requests.
+gateway = ["socket"]
 store = ["dep:lunarlight-secret", "dep:lunarlight-store"]
 # A store over the fake bucket draws its versionstamps, so its test needs randomness.
 store-spin = ["dep:lunarlight-store-spin", "rand", "store"]

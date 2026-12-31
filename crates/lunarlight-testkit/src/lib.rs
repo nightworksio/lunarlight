@@ -169,6 +169,8 @@ mod difference;
 pub mod exchange;
 #[cfg(feature = "files")]
 mod files;
+#[cfg(feature = "gateway")]
+pub mod gateway;
 pub mod golden;
 #[cfg(any(
     feature = "aws-lambda",
