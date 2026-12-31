@@ -114,6 +114,23 @@ let block = script(r#"{"@type":"Product","name":"</script><b>"}"#, Limits::new()
 assert!(!block.contains("</script><b>"));
 ```
 
+<!-- from: packages/ts/jsonld/README.md -->
+
+```ts
+import { Limits, Options, read, readDuration, script } from '@nightworksio/lunarlight-jsonld';
+
+const page = read(html);
+for (const node of page.data().nodes()) {
+    if (node.is('Recipe')) {
+        // node.json is the recipe's object, as `json` reads it.
+    }
+}
+readDuration('PT1H30M'); // 5400000000000n, in nanoseconds
+script('{"@type":"Review","reviewBody":"</script>"}');
+// '<script type="application/ld+json">{"@type":"Review","reviewBody":"\u003c/script>"}</script>'
+read(html, new Options().limits(new Limits().depth(2).htmlDepth(64)));
+```
+
 <!-- from: bindings/php/tests/JsonLdClassesTest.php -->
 
 ```php
