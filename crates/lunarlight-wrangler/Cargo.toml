@@ -9,12 +9,18 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+# `WranglerError` converts into a `lunarlight_problem::Problem`. Off by
+# default, so that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
 [dependencies]
 # A wrangler.json or a wrangler.jsonc, once its comments are blanked.
 lunarlight-json.workspace = true
 # A wrangler.toml, walked a key at a time, so that a float or a date the
 # file sets elsewhere leaves what is read here whole.
 lunarlight-toml.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
 
 [lints]
 workspace = true

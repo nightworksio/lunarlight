@@ -4976,6 +4976,7 @@ name = "lunarlight-wrangler"
 version = "0.0.0"
 dependencies = [
  "lunarlight-json",
+ "lunarlight-problem",
  "lunarlight-toml",
 ]
 

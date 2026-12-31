@@ -42,7 +42,8 @@
 //!   with what it inherits: the triggers, the assets, and a name after the
 //!   file's. Its other bindings are its own, as Wrangler inherits none.
 //! - [`WranglerError`], why a file was not read, by a kind. It never
-//!   quotes the file.
+//!   quotes the file. With the `problem` feature, which is off by
+//!   default, it explains itself as a `lunarlight_problem::Problem`.
 //!
 //! Only what is named here is read, a key at a time: a key it does not
 //! know is passed over, and a value of a variable is never read. Nothing
@@ -57,6 +58,8 @@
 
 mod deployment;
 mod error;
+#[cfg(feature = "problem")]
+mod problem;
 mod read;
 
 pub use deployment::{Binding, BindingKind, Deployment, Wrangler};
