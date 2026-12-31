@@ -207,3 +207,7 @@ required-features = ["tables"]
 
 [lints]
 workspace = true
+
+[package.metadata.lunarlight]
+# What the site says the crate does, in a sentence for someone new to it.
+plain = "Gives your tests stand-ins for the clock, chance, storage and the services your app calls."
