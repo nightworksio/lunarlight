@@ -14,6 +14,11 @@ publish.workspace = true
 name = "d1_worker"
 crate-type = ["cdylib"]
 
+# What a Worker keeps in its database through the port: the site shows it.
+[[example]]
+name = "d1_visits"
+crate-type = ["cdylib"]
+
 [dependencies]
 lunarlight-store.workspace = true
 lunarlight-store-js.workspace = true
